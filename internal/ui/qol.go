@@ -27,7 +27,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// Input.Hotkey actions, with persisted overrides in Prefs.Hotkeys; all fire on Ctrl+<key>.
+// Keymap actions, with persisted overrides in Prefs.Hotkeys; bare names default to Ctrl+<key>.
 const (
 	hotkeyHoldIt      = "holdit"
 	hotkeyObjection   = "objection"
@@ -80,8 +80,8 @@ const (
 // volumeKeyStep is how much the master-volume hotkeys nudge per press (percent).
 const volumeKeyStep = 5
 
-// hotkeyDefs drives both dispatch and the Settings rows: id, label and default key.
-var hotkeyDefs = []struct {
+// keyActions drives both dispatch and the Settings rows: id, label and default key, in priority order.
+var keyActions = [...]struct {
 	id, label, def string
 }{
 	{hotkeyHoldIt, "Hold It! shout", "1"},
@@ -109,7 +109,7 @@ var hotkeyDefs = []struct {
 	{hotkeyModcall, "Menu: Call mod", "o"},
 	{hotkeyUIChrome, "Menu: UI chrome", "f4"},
 	// Ctrl+F2: every Ctrl+letter, digit and symbol is taken by a row above or by the clipboard and editor undo chords.
-	// Plain F2 is a style-preset bind that requires !ctrlHeld, so it does not clash.
+	// Plain F2 is a style-preset bind that requires no Ctrl, so it does not clash.
 	{hotkeyEditLayout, "Edit layout (open the live editor)", "f2"},
 	{hotkeySettings, "Menu: Settings", ","}, // Ctrl+, (prefs convention); NOT z — that's the layout-editor undo
 	{hotkeyRandomChar, "Random character", "r"},
@@ -134,17 +134,44 @@ var hotkeyDefs = []struct {
 	{hotkeyToggleToolbox, "Show / hide the toolbox", "f6"},
 }
 
-// hotkeyFor resolves an action's key name (pref override or default).
-func (a *App) hotkeyFor(action string) string {
-	if key := a.d.Prefs.Load().Hotkey(action); key != "" {
-		return strings.ToLower(key)
+// keymap returns the ordered action bindings for the current preferences snapshot. Rebuild only when that snapshot
+// changes; resolving a chord on the frame path does not allocate.
+func (a *App) keymap() *uikit.Keymap {
+	prefs := a.d.Prefs.Load()
+	if a.keys != nil && a.keysPrefs == prefs {
+		return a.keys
 	}
-	for _, def := range hotkeyDefs {
-		if def.id == action {
-			return def.def
+	bindings := make([]uikit.KeyBinding, 0, len(keyActions))
+	for _, def := range keyActions {
+		saved := prefs.HotkeyMap[def.id]
+		if saved == "" {
+			saved = def.def
 		}
+		bindings = append(bindings, uikit.KeyBinding{
+			Action: def.id,
+			Chord:  uikit.ParseChord(saved, uikit.Chord{Ctrl: true}),
+		})
 	}
-	return ""
+	keymap, err := uikit.NewKeymap(bindings)
+	if err != nil {
+		panic("invalid built-in keymap: " + err.Error())
+	}
+	a.keys, a.keysPrefs = keymap, prefs
+	return keymap
+}
+
+// actionChord resolves an action's current chord, including its modifiers.
+func (a *App) actionChord(action string) uikit.Chord {
+	chord, _ := a.keymap().Chord(action)
+	return chord
+}
+
+// actionLabel is the canonical chord label shown on chips, sheets and tooltips.
+func (a *App) actionLabel(action string) string { return a.actionChord(action).String() }
+
+// chordEqual compares key names case-insensitively and modifiers exactly.
+func chordEqual(a, b uikit.Chord) bool {
+	return a.Ctrl == b.Ctrl && a.Shift == b.Shift && a.Alt == b.Alt && strings.EqualFold(a.Key, b.Key)
 }
 
 // toggleFXPref flips a bool viewer-FX pref via its setter and shows a brief on/off toast.
@@ -157,35 +184,34 @@ func (a *App) toggleFXPref(cur bool, set func(bool), label string) {
 	a.toast.Show(line, time.Now())
 }
 
-// hotkeyConflictKeys returns keys bound to several actions; handleHotkeys matches only the first,
+// hotkeyConflictKeys returns chords bound to several actions; the Keymap resolves only the first,
 // so the Controls tab flags them.
 func (a *App) hotkeyConflictKeys() map[string]bool {
-	count := make(map[string]int, len(hotkeyDefs))
-	for _, def := range hotkeyDefs {
-		if k := a.hotkeyFor(def.id); k != "" {
-			count[k]++
-		}
-	}
 	out := map[string]bool{}
-	for k, n := range count {
-		if n > 1 {
-			out[k] = true
-		}
+	for _, conflict := range a.keymap().Conflicts() {
+		out[conflict.Chord.String()] = true
 	}
 	return out
 }
 
-// bareBindKey returns the keycode the user-assignable key namespaces may act on this frame (Alt+<key>), or 0.
-// Typing claims the IC input on the first character (chatfocus.go), so these cannot fire on a bare letter.
-// Alt because Ctrl is fully claimed (hotkeyDefs) and Shift is text.
-// !ctrlHeld is required: AltGr on Windows reports as Ctrl+Alt and types real text, which altHeld alone would swallow.
-// The bind-capture paths keep reading the plain key: you press "m" to bind m, and it fires as Alt+M.
-func (a *App) bareBindKey() sdl.Keycode {
-	c := a.ctx
-	if c.Input.Key() == 0 || !c.Input.Alt() || c.Input.Ctrl() || a.capturingKey() {
-		return 0
+// bareBindChord returns the Alt chord used by the user-assignable key namespaces. Shift is ignored here, as it was
+// when these namespaces read plain keys; Ctrl+Alt remains AltGr and never fires a bind.
+func (a *App) bareBindChord() (uikit.Chord, bool) {
+	chord, ok := a.ctx.Input.Chord()
+	if !ok || !chord.Alt || chord.Ctrl || a.capturingKey() {
+		return uikit.Chord{}, false
 	}
-	return c.Input.Key()
+	chord.Shift = false
+	return chord, true
+}
+
+// altBindKey is the only saved spelling for user Alt maps: Alt is implied, so modifiers are never stored.
+func altBindKey(chord uikit.Chord) string { return strings.ToLower(chord.Key) }
+
+// lookupUserBind resolves a saved key map by its bare key; bareBindChord has already established the Alt modifier.
+func lookupUserBind(binds map[string]string, chord uikit.Chord) (string, bool) {
+	value, ok := binds[altBindKey(chord)]
+	return value, ok
 }
 
 // handleEmoteKeys picks the emote in number-key position N on Alt+1..9.
@@ -193,10 +219,15 @@ func (a *App) handleEmoteKeys() {
 	if a.d.Prefs.Load().DisableAltEmoteRow {
 		return // the user removed the Alt+1..9 number row; the digits are plain text again
 	}
-	key := a.bareBindKey()
+	chord, ok := a.bareBindChord()
+	if !ok {
+		return
+	}
+	key := sdl.GetKeyFromName(chord.Key)
 	if key < sdl.K_1 || key > sdl.K_9 || a.activeScreen().emotePerPage <= 0 {
 		return
 	}
+	a.ctx.Input.TakeChord()
 	// Map through the visible list (favs-only filters it), so the keys pick what that grid cell shows.
 	a.refreshEmoteView()
 	slot := a.emoteFirstSlot() + int(key-sdl.K_1)
@@ -205,32 +236,32 @@ func (a *App) handleEmoteKeys() {
 	}
 }
 
-// editorUndoChord routes Ctrl+Z and Ctrl+Y to the armed layout editor ahead of other chords, since Input.HandleEvent puts
-// them in c.Input.Hotkey() where the overlay editors' own c.Input.Key() checks cannot see them. It consumes the chord
+// editorUndoChord routes Ctrl+Z and Ctrl+Y to the armed layout editor ahead of other chords. It consumes the chord
 // regardless. Its call site is handleHotkeys, which runs only during the courtroom pass.
 func (a *App) editorUndoChord() bool {
 	c := a.ctx
 	if !a.classicEdit && !a.layoutEdit {
 		return false
 	}
-	if c.Input.Hotkey() != sdl.K_z && c.Input.Hotkey() != sdl.K_y {
+	chord, ok := c.Input.Chord()
+	if !ok || !chord.Ctrl || chord.Alt || !strings.EqualFold(chord.Key, "z") && !strings.EqualFold(chord.Key, "y") {
 		return false
 	}
 	switch {
-	case a.classicEdit && c.Input.Hotkey() == sdl.K_z:
+	case a.classicEdit && strings.EqualFold(chord.Key, "z"):
 		a.classicEditUndo()
 	case a.classicEdit:
 		a.classicEditRedo()
-	case c.Input.Hotkey() == sdl.K_z:
+	case strings.EqualFold(chord.Key, "z"):
 		a.layoutEditUndo()
 	default:
 		a.layoutEditRedo()
 	}
-	c.Input.TakeHotkey()
+	c.Input.TakeChord()
 	return true
 }
 
-// handleHotkeys consumes this frame's Ctrl chord on the courtroom screen, then macro and character keybinds;
+// handleHotkeys consumes this frame's chord on the courtroom screen, then macro and character keybinds;
 // macros win a key conflict.
 func (a *App) handleHotkeys() {
 	if a.ctx.Layers.IsOpen(serverNoticeLayerID) {
@@ -245,117 +276,143 @@ func (a *App) handleHotkeys() {
 	if a.editorUndoChord() {
 		return // Ctrl+Z / Ctrl+Y belong to the armed layout editor
 	}
-	if !a.handleMacroKeys() && !a.handleJukeboxKeys() && !a.handleShownameKeys() && !a.handleICPhraseKeys() && !a.handleStylePresetKeys() {
-		a.handleEmoteKeys()
-	}
-	key := a.ctx.Input.Hotkey()
-	if key == 0 || a.activeState().sess == nil {
+	if a.handleMacroKeys() || a.handleJukeboxKeys() || a.handleShownameKeys() || a.handleICPhraseKeys() || a.handleStylePresetKeys() {
 		return
 	}
-	// Hotkeys are opt-in: no Ctrl chord below fires until "Enable hotkeys" is ticked.
-	if !a.d.Prefs.Load().HotkeysEnabled {
+	a.handleEmoteKeys()
+	chord, ok := a.ctx.Input.Chord()
+	if !ok || a.activeState().sess == nil || !a.d.Prefs.Load().HotkeysEnabled {
 		return
 	}
-	name := strings.ToLower(sdl.GetKeyName(key))
-	switch name {
+	action, ok := a.keymap().Resolve(chord)
+	if !ok || action == hotkeyPinNote {
+		// Pin-note is contextual: the log under the pointer consumes it when it draws.
+		return
+	}
+	a.ctx.Input.TakeChord()
+	a.runHotkeyAction(action)
+}
+
+// handleQuickConnect dispatches the offline quick-connect action through the same Keymap and enable gate as every
+// other hotkey. The courtroom handler never runs in the lobby.
+func (a *App) handleQuickConnect() {
+	if a.activeState().sess != nil || a.ctx.Layers.IsOpen(serverNoticeLayerID) || a.tabLayerOpen(disconnectDialogLayerID) || !a.d.Prefs.Load().HotkeysEnabled {
+		return
+	}
+	chord, ok := a.ctx.Input.Chord()
+	if !ok {
+		return
+	}
+	action, ok := a.keymap().Resolve(chord)
+	if !ok || action != hotkeyQuickConnect {
+		return
+	}
+	a.ctx.Input.TakeChord()
+	a.runHotkeyAction(action)
+}
+
+// runHotkeyAction performs one resolved action id. Buttons and keys share these functions.
+func (a *App) runHotkeyAction(action string) {
+	switch action {
 	// The shout chords arm the interjection, like the buttons (courtroom.cpp:6048-6127); pressing again disarms.
-	case a.hotkeyFor(hotkeyHoldIt):
+	case hotkeyHoldIt:
 		a.toggleShout(protocol.ShoutHoldIt)
-	case a.hotkeyFor(hotkeyObjection):
+	case hotkeyObjection:
 		a.toggleShout(protocol.ShoutObjection)
-	case a.hotkeyFor(hotkeyTakeThat):
+	case hotkeyTakeThat:
 		a.toggleShout(protocol.ShoutTakeThat)
-	case a.hotkeyFor(hotkeyCustom):
+	case hotkeyCustom:
 		a.toggleShout(protocol.ShoutCustom)
-	case a.hotkeyFor(hotkeyPosCycle):
+	case hotkeyPosCycle:
 		a.cyclePos()
-	case a.hotkeyFor(hotkeyMusicStop):
+	case hotkeyMusicStop:
 		a.stopMusic()
-	case a.hotkeyFor(hotkeyVolDown):
+	case hotkeyVolDown:
 		a.nudgeMasterVolume(-volumeKeyStep)
-	case a.hotkeyFor(hotkeyVolUp):
+	case hotkeyVolUp:
 		a.nudgeMasterVolume(volumeKeyStep)
-	case a.hotkeyFor(hotkeyLogJump):
+	case hotkeyLogJump:
 		a.jumpLogs()
-	case a.hotkeyFor(hotkeyScreenshot):
+	case hotkeyScreenshot:
 		a.captureScreenshot()
-	case a.hotkeyFor(hotkeyRecordScene):
+	case hotkeyRecordScene:
 		a.toggleRecording()
-	case a.hotkeyFor(hotkeyReplayLast):
+	case hotkeyReplayLast:
 		a.toggleReplay()
-	case a.hotkeyFor(hotkeyClipReplay):
+	case hotkeyClipReplay:
 		a.clipInstantReplay()
-	case a.hotkeyFor(hotkeyPalette):
+	case hotkeyPalette:
 		a.togglePalette()
-	case a.hotkeyFor(hotkeyLogin):
+	case hotkeyLogin:
 		a.loginNow()
-	case a.hotkeyFor(hotkeyMuteSFX):
+	case hotkeyMuteSFX:
 		a.toggleSFXMute()
-	case a.hotkeyFor(hotkeyEmoteCycle):
+	case hotkeyEmoteCycle:
 		a.cycleEmote(1)
-	case a.hotkeyFor(hotkeyExtras):
+	case hotkeyExtras:
 		a.toggleExtrasBox()
-	case a.hotkeyFor(hotkeyCharMenu):
+	case hotkeyCharMenu:
 		a.openCharSelect()
-	case a.hotkeyFor(hotkeyWardrobe):
+	case hotkeyWardrobe:
 		a.openWardrobe()
-	case a.hotkeyFor(hotkeyJukebox):
+	case hotkeyJukebox:
 		a.openJukebox()
-	case a.hotkeyFor(hotkeyBackground):
+	case hotkeyBackground:
 		a.openBgPicker()
-	case a.hotkeyFor(hotkeyEvidence):
+	case hotkeyEvidence:
 		a.toggleEvidence()
-	case a.hotkeyFor(hotkeyPairMenu):
+	case hotkeyPairMenu:
 		a.openFloatPanel(floatPair)
-	case a.hotkeyFor(hotkeyModcall):
+	case hotkeyModcall:
 		a.openFloatPanel(floatModcall)
-	case a.hotkeyFor(hotkeyUIChrome):
+	case hotkeyUIChrome:
 		// Opens the per-piece panel even when the grip is hidden, so a user who hid the toolbox can recover it.
 		a.toolboxPinned = true
 		a.openToolboxPieces()
-	case a.hotkeyFor(hotkeyToggleMenuBar):
+	case hotkeyToggleMenuBar:
 		a.toggleChromePanel(panelMenuBar, "Menu bar")
-	case a.hotkeyFor(hotkeyToggleToolbox):
+	case hotkeyToggleToolbox:
 		a.toggleChromePanel(panelToolbox, "Toolbox")
-	case a.hotkeyFor(hotkeyEditLayout):
+	case hotkeyEditLayout:
 		// Keyboard way into the layout editor; openLayoutEditor picks classic or themed itself.
 		a.openLayoutEditor()
-	case a.hotkeyFor(hotkeySettings):
-		a.prevScreen = ScreenCourtroom
-		a.screen = ScreenSettings
-	case a.hotkeyFor(hotkeyRandomChar):
+	case hotkeySettings:
+		a.navigation.Go(ScreenSettings)
+	case hotkeyRandomChar:
 		a.randomChar()
-	case a.hotkeyFor(hotkeyShownameRand):
+	case hotkeyShownameRand:
 		a.randomShowname()
-	case a.hotkeyFor(hotkeyShownameCycle):
+	case hotkeyShownameCycle:
 		a.cycleShowname()
-	case a.hotkeyFor(hotkeyReshowSprites):
+	case hotkeyReshowSprites:
 		a.reshowSprites()
-	case a.hotkeyFor(hotkeySpotlight):
+	case hotkeyQuickConnect:
+		a.quickConnect()
+	case hotkeySpotlight:
 		a.toggleFXPref(a.d.Prefs.Load().Spotlight, func(v bool) {
 			a.d.Prefs.Update(func(sn *config.Settings) {
 				sn.Spotlight = v
 			})
 		}, "Speaker spotlight")
-	case a.hotkeyFor(hotkeyIdleBreath):
+	case hotkeyIdleBreath:
 		a.toggleFXPref(a.d.Prefs.Load().IdleBreath, func(v bool) {
 			a.d.Prefs.Update(func(sn *config.Settings) {
 				sn.IdleBreath = v
 			})
 		}, "Idle breathing")
-	case a.hotkeyFor(hotkeyReflection):
+	case hotkeyReflection:
 		a.toggleFXPref(a.d.Prefs.Load().Reflection, func(v bool) {
 			a.d.Prefs.Update(func(sn *config.Settings) {
 				sn.Reflection = v
 			})
 		}, "Glass-floor reflection")
-	case a.hotkeyFor(hotkeyWeather):
+	case hotkeyWeather:
 		a.cycleWeather()
-	case a.hotkeyFor(hotkeyModDash):
+	case hotkeyModDash:
 		a.toggleModDash()
-	case a.hotkeyFor(hotkeyFavEmotes):
+	case hotkeyFavEmotes:
 		a.toggleFavEmoteBox()
-	case a.hotkeyFor(hotkeySearchLog):
+	case hotkeySearchLog:
 		a.focusLogSearch()
 	}
 }
@@ -586,8 +643,6 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 		return
 	}
 	c.Text.Label(r.X+r.W-150, r.Y+10, "F1 to close", uikit.ColTextDim)
-	// The sheet does its own capture, or a rebind started here would wait until Settings opened.
-	a.consumeHotkeyCapture()
 	wasManip := a.hkWin.dragging || a.hkWin.resizing
 	a.floatWinDrag(&a.hkWin, sdl.Rect{X: r.X, Y: r.Y, W: r.W - 160, H: floatTitleH}, &pressed)
 	hgrip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
@@ -625,7 +680,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 				if e.custom {
 					keyCol = uikit.ColStar // a binding you remapped or created
 				}
-				// A row naming an action is rebindable here, through the same a.hkCapture as the Settings rows.
+				// A row naming an action is rebindable here, through the same KeyCapture as the Settings rows.
 				row := sdl.Rect{X: x, Y: y, W: labelW + hkKeyGap, H: hkRowH}
 				if e.action != "" {
 					if c.Input.Hovering(row) {
@@ -633,19 +688,19 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 						c.Tips.Tooltip(row, "Click to rebind · right-click to reset to the default")
 					}
 					if c.Input.Pressable(uikit.ID("App.drawHotkeyCheatSheet/row"), row, uikit.PressOpts{}).Clicked {
-						a.hkCapture = e.action // the next keypress binds this action
-						c.Focus.Blur()         // the capture owns that keypress
+						a.armKeyCapture(captureHotkeyKind, e.action)
+						c.Focus.Blur()
 					}
 					if c.Input.RightClicked() && c.Input.Hovering(row) {
 						a.d.Prefs.SetHotkey(e.action, "")
-						if a.hkCapture == e.action {
-							a.hkCapture = ""
+						if a.keyCaptureIs(captureHotkeyKind, e.action) {
+							a.keyCapture.Cancel()
 						}
 						a.hkCache = nil // the row's key changed; rebuild on the next frame
 					}
 				}
 				shown := e.key
-				if e.action != "" && a.hkCapture == e.action {
+				if e.action != "" && a.keyCaptureIs(captureHotkeyKind, e.action) {
 					shown = "press a key…"
 					keyCol = uikit.ColStar
 				}

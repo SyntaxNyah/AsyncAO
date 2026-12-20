@@ -17,17 +17,18 @@ func (a *App) refreshICPhraseKeys() {
 	a.icPhraseKeys = a.d.Prefs.Load().ICPhraseBinds()
 }
 
-// handleICPhraseKeys sends the phrase bound to Alt+<key>, returning true when it consumed the key so character and
-// emote binds don't also fire.
+// handleICPhraseKeys sends the phrase bound to its saved Alt chord, returning true when it consumed the chord so
+// character and emote binds don't also fire.
 func (a *App) handleICPhraseKeys() bool {
-	k := a.bareBindKey()
-	if k == 0 {
+	chord, ok := a.bareBindChord()
+	if !ok {
 		return false
 	}
-	phrase, ok := a.icPhraseKeys[strings.ToLower(sdl.GetKeyName(k))]
+	phrase, ok := lookupUserBind(a.icPhraseKeys, chord)
 	if !ok || a.activeState().sess == nil {
 		return false
 	}
+	a.ctx.Input.TakeChord()
 	a.sendICPhrase(phrase)
 	return true
 }
@@ -42,22 +43,6 @@ func (a *App) sendICPhrase(phrase string) {
 	a.draftRef().IC = phrase
 	a.sendIC()
 	a.draftRef().IC = draft
-}
-
-// pollICPhraseBind completes an armed key capture; it runs every frame so it works while Settings is up.
-func (a *App) pollICPhraseBind() {
-	if a.icPhraseBindFor == "" {
-		return
-	}
-	c := a.ctx
-	if c.Input.Key() == 0 {
-		return
-	}
-	key := strings.ToLower(sdl.GetKeyName(c.Input.Key()))
-	a.d.Prefs.SetICPhraseKey(key, a.icPhraseBindFor)
-	a.pushDebug(fmt.Sprintf("key %q now sends IC: %q", key, a.icPhraseBindFor))
-	a.icPhraseBindFor = ""
-	a.refreshICPhraseKeys()
 }
 
 // drawICPhraseSettings draws the quick-phrase list and editor in Settings and returns the next y.
@@ -85,12 +70,12 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 
 	settings.icPhrase, _ = c.Fields.TextField(uikit.ID("icphrase"), sdl.Rect{X: pad, Y: y, W: a.formW - 130, H: fieldH}, settings.icPhrase, "what your character says, e.g. Happy Pride Month")
 	keyLabel := "Bind key"
-	if a.icPhraseBindFor != "" {
+	if a.keyCaptureKind(captureICPhraseKind) {
 		keyLabel = "press..."
 	}
 	if c.Widgets.Button(uikit.ID("App.drawICPhraseSettings").With(keyLabel), sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, keyLabel) {
 		if p := strings.TrimSpace(settings.icPhrase); p != "" {
-			a.icPhraseBindFor = p // arm: pollICPhraseBind binds the next key to this line
+			a.armKeyCapture(captureICPhraseKind, p)
 			a.ctx.Focus.Blur()
 			settings.icPhrase = ""
 			settings.statusLine = "Press a key to bind that IC phrase (Esc cancels)."

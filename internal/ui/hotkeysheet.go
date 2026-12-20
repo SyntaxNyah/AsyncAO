@@ -2,13 +2,11 @@ package ui
 
 import (
 	"sort"
-	"strings"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// Input.Hotkey cheat-sheet: every shortcut including the user's own bindings (remaps, macros, character and showname keys).
+// Key cheat-sheet: every shortcut including the user's own bindings (remaps, macros, character and showname keys).
 // Opened with F1 or Extras > Hotkeys. Rows are cached once per open (hotkeyCheatEntries), not built per frame.
 
 // hkEntry is one cheat-sheet row; custom marks a user-created or remapped binding, drawn brighter.
@@ -17,41 +15,25 @@ type hkEntry struct {
 	label  string
 	custom bool
 	header bool // a section header row (label only)
-	// action is the hotkeyDefs id this row rebinds, or "" for rows bound elsewhere (fixed keys, layout gestures,
+	// action is the keyActions id this row rebinds, or "" for rows bound elsewhere (fixed keys, layout gestures,
 	// macro / character / showname sections). Non-empty makes the row clickable.
 	action string
-}
-
-// consumeHotkeyCapture binds the next keypress to the armed action; Esc cancels. The key is consumed so it fires
-// nothing else. Shared by the Settings rows and the F1 sheet so a capture armed in either completes; a change
-// invalidates the sheet's cached rows.
-func (a *App) consumeHotkeyCapture() {
-	c := a.ctx
-	if a.hkCapture == "" {
-		return
-	}
-	if c.Input.Key() == 0 {
-		return
-	}
-	a.d.Prefs.SetHotkey(a.hkCapture, strings.ToLower(sdl.GetKeyName(c.Input.Key())))
-	a.hkCache = nil
-	a.hkCapture = ""
-	c.Input.TakeKey()
 }
 
 // hotkeyCheatEntries gathers every binding in display order; map-derived sections are sorted so the list is stable.
 // Allocates; called once per open.
 func (a *App) hotkeyCheatEntries() []hkEntry {
-	out := make([]hkEntry, 0, len(hotkeyDefs)+24)
+	out := make([]hkEntry, 0, len(keyActions)+24)
 
 	out = append(out, hkEntry{label: "Shortcuts", header: true})
-	for _, def := range hotkeyDefs {
-		k := a.hotkeyFor(def.id)
+	for _, def := range keyActions {
+		chord := a.actionChord(def.id)
+		defaultChord := uikit.ParseChord(def.def, uikit.Chord{Ctrl: true})
 		// action carries the id so the sheet can rebind the row; only this section gets one.
 		out = append(out, hkEntry{
-			key:    "Ctrl+" + strings.ToUpper(k),
+			key:    chord.String(),
 			label:  def.label,
-			custom: k != def.def,
+			custom: !chordEqual(chord, defaultChord),
 			action: def.id,
 		})
 	}
@@ -81,13 +63,12 @@ func (a *App) hotkeyCheatEntries() []hkEntry {
 	if macros := a.d.Prefs.Load().Macros(); len(macros) > 0 {
 		out = append(out, hkEntry{label: "Your macros", header: true})
 		for _, m := range macros {
-			// Alt+, not Ctrl+: handleMacroKeys reads c.Input.Key(), which a Ctrl chord never reaches
-			// (Input.HandleEvent routes it to c.Input.Hotkey()), so the real chord is Alt (bareBindKey).
+			// These user key maps default to Alt; bareBindChord resolves their saved names through Chord.
 			out = append(out, hkEntry{key: bareBindLabel(m.Key), label: m.Name, custom: true})
 		}
 	}
 
-	// The user-bound key namespaces fire on ALT+<key> (bareBindKey, qol.go) since plain letters go to the IC input.
+	// The user-bound key namespaces fire on ALT+<key> (bareBindChord, qol.go) since plain letters go to the IC input.
 	out = appendKeyMapSection(out, "Showname keys", a.shownameKeys, "Showname: ")
 	out = appendKeyMapSection(out, "IC phrases", a.icPhraseKeys, "IC: ")
 	return out

@@ -309,7 +309,7 @@ func TestReconnectKeepsTheActiveRoomThroughTheHandshake(t *testing.T) {
 	})
 	room := courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
 	a.activeState().room = room
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 
 	close(dropFirst)
 	pumpConnectionReconnect(t, a, "reconnecting", func() bool {
@@ -322,8 +322,8 @@ func TestReconnectKeepsTheActiveRoomThroughTheHandshake(t *testing.T) {
 	if a.activeState().room != room {
 		t.Fatal("the active room was dropped during the reconnect handshake")
 	}
-	if a.screen != ScreenCourtroom {
-		t.Fatalf("screen = %v, want the frozen courtroom (not character select)", a.screen)
+	if a.Screen() != ScreenCourtroom {
+		t.Fatalf("screen = %v, want the frozen courtroom (not character select)", a.Screen())
 	}
 	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("an automatic reconnect must not open the disconnect dialog")

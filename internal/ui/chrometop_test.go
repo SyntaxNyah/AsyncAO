@@ -346,7 +346,7 @@ func TestThemeAuthorCanPlaceTheTabStripFromTheSidecar(t *testing.T) {
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	a.activeState().room = newRoomForTest(t)
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 
 	authored := theme.Rect{X: 120, Y: 300, W: 240, H: int(tabBarH)}
 	sc := theme.NewSidecar()
@@ -397,7 +397,7 @@ func stageTabbarlessCourtroom(t *testing.T, themeName string) *App {
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	a.activeState().room = newRoomForTest(t)
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	applyThemeGeometryForTest(a, stockLikeThemeLayout())
 	return a
 }
@@ -581,7 +581,7 @@ func TestThemedEditorDragMovesAndPersistsTheTabStrip(t *testing.T) {
 }
 
 // TestTabStripIgnoresExportSpaceGeometry pins the export guard. Gif export, replay and
-// the scene maker all PREEMPT the screen dispatch while leaving a.screen == Courtroom
+// the scene maker all PREEMPT the screen dispatch while leaving the courtroom current
 // and a.activeState().room non-nil, and they rebuild the SHARED layout cache at the export frame's
 // dimensions with no chrome band — so a strip that read the cache in those modes would
 // teleport for the whole export.
@@ -634,7 +634,7 @@ func TestTabStripFollowsTheThemeRect(t *testing.T) {
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	a.activeState().room = newRoomForTest(t)
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.themeRects = map[string]theme.Rect{
 		"courtroom":    {X: 0, Y: 0, W: 714, H: 579},
 		"viewport":     {X: 0, Y: 0, W: 256, H: 192},
@@ -659,7 +659,7 @@ func TestTabStripFollowsTheThemeRect(t *testing.T) {
 	}
 	// Off the courtroom the cache is still valid, but the strip must go back to its
 	// docked default.
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 	if got := a.tabStripOrigin(def, w, h); got != def {
 		t.Errorf("on the lobby the strip = %+v, want the docked default %+v", got, def)
 	}

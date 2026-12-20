@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -186,26 +187,29 @@ func TestWordDeleteBoundary(t *testing.T) {
 	}
 }
 
-// TestCtrlXFallsThroughToHotkey pins the Extras-keybind fix: Ctrl+X is clipboard
+// TestCtrlXFallsThroughToChord pins the Extras-keybind fix: Ctrl+X is clipboard
 // cut only with a field focused; with nothing focused it falls through to the
-// configurable hotkeys — otherwise the Extras toggle bound to "x" was dead (the
+// configurable keymap — otherwise the Extras toggle bound to "x" was dead (the
 // cut handler swallowed the chord before dispatch).
-func TestCtrlXFallsThroughToHotkey(t *testing.T) {
-	// A focused field → cut, never a hotkey.
+func TestCtrlXFallsThroughToChord(t *testing.T) {
+	// A focused field → cut, never a dispatchable chord.
 	c := NewBareCtx(nil, nil)
 	c.Frame.Begin(time.Millisecond)
 	c.Focus.focusID = ID("ic")
 	c.Input.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_x, Mod: sdl.KMOD_LCTRL}})
-	if !c.Input.cutReq || c.Input.hotkey != 0 {
-		t.Errorf("Ctrl+X with a focused field must cut (cutReq=%v hotkey=%d)", c.Input.cutReq, c.Input.hotkey)
+	if !c.Input.cutReq {
+		t.Error("Ctrl+X with a focused field must cut")
 	}
-	// Nothing focused → a hotkey, not a (no-op) cut.
+	if _, ok := c.Input.Chord(); ok {
+		t.Error("Ctrl+X with a focused field must not dispatch as a chord")
+	}
+	// Nothing focused → a chord, not a (no-op) cut.
 	c = NewBareCtx(nil, nil)
 	c.Frame.Begin(time.Millisecond)
 	c.Input.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_x, Mod: sdl.KMOD_LCTRL}})
-	if c.Input.cutReq || c.Input.hotkey != sdl.K_x {
-		t.Errorf("Ctrl+X with nothing focused must dispatch as a hotkey (cutReq=%v hotkey=%d, want %d)",
-			c.Input.cutReq, c.Input.hotkey, sdl.K_x)
+	chord, ok := c.Input.Chord()
+	if c.Input.cutReq || !ok || !strings.EqualFold(chord.Key, "x") || !chord.Ctrl {
+		t.Errorf("Ctrl+X with nothing focused must dispatch as Ctrl+X (cutReq=%v chord=%+v, ok=%v)", c.Input.cutReq, chord, ok)
 	}
 }
 

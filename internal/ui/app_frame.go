@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -81,7 +80,7 @@ func (a *App) mergedFavorites() []network.ServerEntry {
 
 func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	defer a.frameCrashLog() // last-resort: capture the stack of any unrecovered panic before it kills the app
-	if a.screen != ScreenSettings {
+	if a.Screen() != ScreenSettings {
 		resetTabLabelDrag()
 	}
 	a.frameNow = time.Now()
@@ -159,6 +158,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// Input.HandleEvent sets the chord flag when focused; the kit's text fields check this pref on consumption.
 	a.ctx.Fields.SetWordDelete(a.d.Prefs.Load().WordDelete)
+	// The one key capture owns the next chord, or Escape to cancel only itself, before any other key consumer or layer.
+	a.handleKeyCapture()
 	// Consumed so plain-key macro or character binds named "f3" can't double-fire.
 	if a.ctx.Input.Key() == sdl.K_F3 {
 		a.perfHUD = !a.perfHUD
@@ -178,20 +179,15 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.toggleDebugPanel()
 		a.ctx.Input.TakeKey()
 	}
-	// Key captures take Escape before any layer; screen fallbacks run only when no layer owns it.
-	if a.ctx.Input.Esc() && a.capturingKey() {
-		a.cancelKeyCapture()
-		a.ctx.Input.TakeEsc()
-	}
 	a.ctx.Layers.HandleInput()
 	if a.ctx.Input.Esc() {
 		handled := true
-		switch a.screen {
+		switch a.Screen() {
 		case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenLogs, ScreenHelp:
 			if a.ctx.Focus.ID() != uikit.NoWidget {
 				a.ctx.Focus.Blur()
 			} else {
-				a.screen = a.prevScreen
+				a.navigation.Back()
 			}
 		case ScreenLobby:
 			if !a.closeServerPart() {
@@ -207,7 +203,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			if a.ctx.Focus.ID() != uikit.NoWidget {
 				a.ctx.Focus.Blur()
 			} else if a.activeState().room != nil {
-				a.screen = ScreenCourtroom
+				a.navigation.Go(ScreenCourtroom)
 			} else {
 				a.requestDisconnect()
 			}
@@ -236,11 +232,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.pollConnectionReconnects() // connection-owned retry schedule: starts due off-thread dials
 	a.pumpTabRestore()           // restore-on-launch: one dial at a time, then idle
 	a.fireAutoConnect()          // one-shot: auto-connect to the last server on launch (opt-in)
-	// The courtroom hotkey handler never runs in the lobby, so dispatch here while offline.
-	// Not under the notice box: the server just removed us, and a keypress must not reconnect past it.
-	if a.activeState().sess == nil && !a.ctx.Layers.IsOpen(serverNoticeLayerID) && a.ctx.Input.Hotkey() != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.Input.Hotkey())) == a.hotkeyFor(hotkeyQuickConnect) {
-		a.quickConnect()
-	}
+	// The courtroom hotkey handler never runs in the lobby, so dispatch quick-connect here while offline.
+	a.handleQuickConnect()
 	a.maybeKickUpdateCheck()        // one-shot, off the boot path (fires on frame 1)
 	a.pollUpdate()                  // drain a found release
 	a.handleUpdateInput(winW, winH) // modal/chip clicks resolve before screens
@@ -285,12 +278,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.pollJukebox()
 	a.pollWardrobe()
 	a.pollCacheFolder()
-	a.pollJukeBind()
-	a.pollMacroBind()
-	a.pollShownameBind()
-	a.pollICPhraseBind()
-	a.pollStylePresetBind() // #126
-	// After every bind-capture poll, which owns the next keypress; before the draws, so the first character lands.
 	a.claimTypingForIC()
 	a.handleCommandHints() // Tab or a click on a hint, before any screen sees it
 	a.pollTimer()          // #97 local alarm: one compare while running, zero cost when idle
@@ -381,7 +368,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		// Drawn instead of any screen so it owns input.
 		a.drawSceneMaker(winW, winH)
 	} else {
-		switch a.screen {
+		switch a.Screen() {
 		case ScreenLobby:
 			a.drawLobby(winW, winH)
 		case ScreenCharSelect:

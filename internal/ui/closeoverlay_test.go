@@ -70,21 +70,20 @@ func TestEscapeClosesDropdownBeforeDialog(t *testing.T) {
 
 func TestCapturingKey(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.macroBind = macroBindIdle
 	if a.capturingKey() {
 		t.Fatal("fresh app should not be capturing a key")
 	}
-	a.shownameBindFor = "Judge"
+	a.armKeyCapture(captureShownameKind, "Judge")
 	if !a.capturingKey() {
 		t.Error("an armed showname capture should report capturingKey")
 	}
-	a.shownameBindFor = ""
-	a.macroBind = 0
+	a.keyCapture.Cancel()
+	a.armKeyCapture(captureMacroKind, "edit")
 	if !a.capturingKey() {
 		t.Error("an armed macro capture should report capturingKey")
 	}
-	a.macroBind = macroBindIdle
-	a.hkCapture = hotkeyToggleToolbox
+	a.keyCapture.Cancel()
+	a.armKeyCapture(captureHotkeyKind, hotkeyToggleToolbox)
 	if !a.capturingKey() {
 		t.Error("an armed hotkey-sheet capture should report capturingKey")
 	}
@@ -94,17 +93,17 @@ func TestEscapeCancelsHotkeyCaptureAndKeepsSheetOpen(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
 	a.openHotkeyCheatSheet()
-	a.hkCapture = hotkeyToggleToolbox
-	before := a.hotkeyFor(hotkeyToggleToolbox)
+	a.armKeyCapture(captureHotkeyKind, hotkeyToggleToolbox)
+	before := a.actionLabel(hotkeyToggleToolbox)
 	driveFrame(a)
 	driveEscape(a)
-	if a.hkCapture != "" {
+	if a.capturingKey() {
 		t.Fatal("Escape did not cancel the hotkey capture")
 	}
 	if !a.ctx.Layers.IsOpen(hotkeyLayerID) {
 		t.Fatal("Escape closed the hotkey sheet instead of only cancelling its capture")
 	}
-	if after := a.hotkeyFor(hotkeyToggleToolbox); after != before {
+	if after := a.actionLabel(hotkeyToggleToolbox); after != before {
 		t.Fatalf("Escape changed the binding from %q to %q", before, after)
 	}
 }

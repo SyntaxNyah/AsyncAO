@@ -90,8 +90,8 @@ func TestAPreCourtroomBanRaisesTheNoticeBoxWithTheTail(t *testing.T) {
 	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("the disconnect dialog opened too — it must never be up off the courtroom screen")
 	}
-	if a.screen != ScreenLobby {
-		t.Errorf("screen = %v, want the lobby: the box does not navigate, the drop path does", a.screen)
+	if a.Screen() != ScreenLobby {
+		t.Errorf("screen = %v, want the lobby: the box does not navigate, the drop path does", a.Screen())
 	}
 }
 
@@ -583,7 +583,7 @@ func TestTheNoticeBoxKeepsCourtroomHotkeysOffTheWire(t *testing.T) {
 	defer cleanup()
 	driveFrame(a)
 
-	key := sdl.GetKeyFromName(a.hotkeyFor(hotkeyEvidence))
+	key := sdl.GetKeyFromName(a.actionChord(hotkeyEvidence).Key)
 	if key == 0 {
 		t.Skip("no key is bound to the evidence action in this build")
 	}
@@ -663,7 +663,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 	// dial at all), and nothing listens there, so the arm that DOES reach Connect is
 	// refused by the OS in microseconds instead of waiting out a handshake.
 	const wantURL = "ws://127.0.0.1:1"
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 	a.servers = []network.ServerEntry{{Name: "Refuser", IP: "127.0.0.1", WSPort: 1}}
 	a.lobby.mark(wantURL)
 	a.ctx.Focus.Set(uikit.NoWidget) // the arrow/Enter block only runs when no field holds the caret

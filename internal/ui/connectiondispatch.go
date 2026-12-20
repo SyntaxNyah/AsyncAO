@@ -62,7 +62,7 @@ func (a *App) freezeAutoReconnectDrop(c *connection.Connection, reason string) {
 	if a.autoDropConn == c {
 		return // the dialog is already up for this drop
 	}
-	if a.activeState().room == nil || a.activeState().sess == nil || a.screen != ScreenCourtroom {
+	if a.activeState().room == nil || a.activeState().sess == nil || a.Screen() != ScreenCourtroom {
 		return // no courtroom to freeze
 	}
 	if reason == "" {

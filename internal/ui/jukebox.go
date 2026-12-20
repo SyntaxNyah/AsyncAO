@@ -188,7 +188,7 @@ func (a *App) openJukebox() {
 // closeJukebox hides the window and cancels a key capture it armed.
 func (a *App) closeJukebox() {
 	a.ctx.Layers.Close(jukeboxLayerID)
-	a.jukeBindFor = ""
+	a.cancelKeyCaptureKind(captureJukeKind)
 }
 
 func (a *App) drawJukeboxBody(panel sdl.Rect, w, h int32) {
@@ -500,33 +500,20 @@ func (a *App) refreshJukeFilter(pl int, entries []config.JukeboxEntry, query str
 	}
 }
 
-// handleJukeboxKeys fires a bind on Alt+<key> via bareBindKey: an entry key /plays that song, a playlist key a random
-// one. Ordered between macros and char/emote keys, so it shadows those on purpose. Returns true if it fired.
+// handleJukeboxKeys fires a bind on its Alt chord: an entry key /plays that song, a playlist key a random one.
+// Ordered between macros and char/emote keys, so it shadows those on purpose. Returns true if it fired.
 func (a *App) handleJukeboxKeys() bool {
-	k := a.bareBindKey()
-	if a.juke == nil || k == 0 {
+	chord, ok := a.bareBindChord()
+	if a.juke == nil || !ok {
 		return false
 	}
-	if url, ok := a.juke.ResolveKey(strings.ToLower(sdl.GetKeyName(k))); ok {
+	url, ok := a.juke.ResolveKey(altBindKey(chord))
+	if ok {
+		a.ctx.Input.TakeChord()
 		a.jukePlay(url)
 		return true
 	}
 	return false
-}
-
-// pollJukeBind completes an armed key capture; it runs before handleHotkeys and consumes the key, so binding a song
-// never also plays it the same frame.
-func (a *App) pollJukeBind() {
-	if a.jukeBindFor == "" || a.juke == nil {
-		return
-	}
-	c := a.ctx
-	if c.Input.Key() == 0 {
-		return
-	}
-	a.applyJukeKey(a.jukeBindFor, strings.ToLower(sdl.GetKeyName(c.Input.Key())))
-	a.jukeBindFor = ""
-	c.Input.TakeKey() // consume: don't let the just-bound key also fire this frame
 }
 
 // applyJukeKey sets (or clears, with "") the bind named by target: "p:<i>" is a playlist, "e:<pl>:<i>" a song.
@@ -550,7 +537,7 @@ func (a *App) applyJukeKey(target, key string) {
 // letter would advertise a press that only types into the IC box.
 func (a *App) drawJukeKeyBadge(r sdl.Rect, bound, target string) {
 	c := a.ctx
-	armed := a.jukeBindFor == target
+	armed := a.keyCaptureIs(captureJukeKind, target)
 	label, col := bindChipLabel(bound, armed, "press…", "key"), uikit.ColAccent
 	if bound == "" && !armed {
 		col = uikit.ColTextDim // an empty chip is a hint, not a value
@@ -560,8 +547,8 @@ func (a *App) drawJukeKeyBadge(r sdl.Rect, bound, target string) {
 	c.Tips.Tooltip(r, "Bind a key (click, then press a key) — it fires on "+bareBindChordPrefix+"that key. Right-click clears.")
 	press := c.Input.Pressable(uikit.ID("App.drawJukeKeyBadge").With(target), r, uikit.PressOpts{})
 	if press.Clicked {
-		a.jukeBindFor = target
-		c.Focus.Blur() // the capture owns the next keypress
+		a.armKeyCapture(captureJukeKind, target)
+		c.Focus.Blur()
 	} else if c.Input.Hovering(r) && c.Input.RightClicked() && bound != "" {
 		a.applyJukeKey(target, "")
 	}

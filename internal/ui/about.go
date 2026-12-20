@@ -186,7 +186,7 @@ func (a *App) drawAbout(w, h int32) {
 	c.Text.Heading(pad, hdrY, "About AsyncAO", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawAbout/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.mayoRoamers = a.mayoRoamers[:0] // #234: leave the loose Mayos behind
-		a.screen = a.prevScreen
+		a.navigation.Back()
 		return
 	}
 	top := hdrY + 48

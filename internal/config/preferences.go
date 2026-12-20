@@ -1796,12 +1796,6 @@ func (p *AssetPreferences) RemoveCallWord(word string) bool {
 	return changed
 }
 
-// Hotkey reports an action's key name, "" = unset; the UI owns defaults.
-func (s *Settings) Hotkey(action string) string {
-
-	return s.HotkeyMap[action]
-}
-
 func (p *AssetPreferences) SetHotkey(action, key string) {
 	p.Update(func(sn *Settings) {
 		sn.SetHotkey(action, key)

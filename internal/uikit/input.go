@@ -25,7 +25,7 @@ type Input struct {
 	lastClickY  int32
 	ctrlHeld    bool // live modifier state (Ctrl+wheel font sizing)
 	shiftHeld   bool // live modifier state (shift-extend text selection)
-	// altHeld is the live Alt state, used by the bare-key binds (bareBindKey). Read with !ctrlHeld, because AltGr on
+	// altHeld is the live Alt state, used by the bare-key binds (bareBindChord). Read with !ctrlHeld, because AltGr on
 	// Windows reports as Ctrl+Alt and produces text: a bare test would eat every accented character on a European
 	// layout.
 	altHeld       bool
@@ -52,21 +52,24 @@ type Input struct {
 	wordLeft   bool
 	wordRight  bool
 	// wheelTaken marks the wheel consumed by a hovered widget, so page-level scrolls don't double-act.
-	wheelTaken  bool
-	mouseDown   bool        // left button currently held (event-tracked)
-	middleHeld  bool        // middle (wheel) button held — fast log zoom modifier (event-tracked)
-	dropped     string      // SDL_DROPFILE path this frame ("" = none)
-	hotkey      sdl.Keycode // non-clipboard Ctrl chord this frame (0 = none)
-	pointerAway bool
-	tipText     string // hover hint to paint at end-of-frame ("" = none)
-	tabShift    bool   // shift held at the Tab press → cycle backwards
-	draw        *Draw
-	dropdowns   *Dropdowns
-	focus       *Focus
-	layers      *Layers
-	scale       *Scale
-	window      *Window
-	frame       *Frame
+	wheelTaken   bool
+	mouseDown    bool        // left button currently held (event-tracked)
+	middleHeld   bool        // middle (wheel) button held — fast log zoom modifier (event-tracked)
+	dropped      string      // SDL_DROPFILE path this frame ("" = none)
+	chord        keySnapshot // dispatchable chord, with its event-time modifiers
+	captureChord keySnapshot // every valid keydown, for the one KeyCapture owner
+	keyNames     [inputKeyNameCap]inputKeyName
+	keyNameN     int
+	pointerAway  bool
+	tipText      string // hover hint to paint at end-of-frame ("" = none)
+	tabShift     bool   // shift held at the Tab press → cycle backwards
+	draw         *Draw
+	dropdowns    *Dropdowns
+	focus        *Focus
+	layers       *Layers
+	scale        *Scale
+	window       *Window
+	frame        *Frame
 }
 
 func newInput(dr *Draw, fc *Focus, sc *Scale) *Input {
@@ -99,7 +102,8 @@ func (in *Input) clearKeys() {
 	in.undoReq = false
 	in.redoReq = false
 	in.dropped = ""
-	in.hotkey = 0
+	in.chord = keySnapshot{}
+	in.captureChord = keySnapshot{}
 	in.tipText = ""
 }
 
@@ -115,8 +119,15 @@ func (in *Input) sample() {
 
 func (in *Input) beginDraw(pass uint64) { in.drawnPass = pass }
 
-func (in *Input) clearSelectAll()        { in.selectAll = false }
-func (in *Input) clearUndoRedo()         { in.undoReq, in.redoReq = false, false }
+func (in *Input) clearSelectAll() {
+	in.selectAll = false
+	in.takeCode(sdl.K_a, true)
+}
+func (in *Input) clearUndoRedo() {
+	in.undoReq, in.redoReq = false, false
+	in.takeCode(sdl.K_z, true)
+	in.takeCode(sdl.K_y, true)
+}
 func (in *Input) setTipText(text string) { in.tipText = text }
 func (in *Input) tipTextValue() string   { return in.tipText }
 
@@ -200,6 +211,7 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 		if e.Type != sdl.KEYDOWN {
 			return
 		}
+		in.captureChord = in.makeKeySnapshot(e.Keysym.Sym, e.Keysym.Mod)
 		if e.Keysym.Mod&sdl.KMOD_CTRL != 0 {
 			// SDL filters control chords out of TEXTINPUT, so no double insert. Input.HandleEvent runs on the render thread.
 			switch e.Keysym.Sym {
@@ -211,7 +223,7 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 						in.pastedRaw += text
 					}
 				} else {
-					in.hotkey = e.Keysym.Sym
+					in.setChord()
 				}
 			case sdl.K_c:
 				in.copyReq = true
@@ -220,7 +232,7 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 				if in.focus.focusID != NoWidget {
 					in.cutReq = true
 				} else {
-					in.hotkey = e.Keysym.Sym
+					in.setChord()
 				}
 			case sdl.K_a:
 				// The focused field converts this into a real whole-value selection; select-all outranks the Ctrl+A
@@ -232,14 +244,14 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 				if in.focus.focusID != NoWidget {
 					in.wordBack = true
 				} else {
-					in.hotkey = e.Keysym.Sym
+					in.setChord()
 				}
 			case sdl.K_DELETE:
 				// Ctrl+Delete: the same focused-only capture and consumed no-op as Ctrl+Backspace.
 				if in.focus.focusID != NoWidget {
 					in.wordFwdDel = true
 				} else {
-					in.hotkey = e.Keysym.Sym
+					in.setChord()
 				}
 			case sdl.K_LEFT, sdl.K_RIGHT:
 				// Word caret jump; Shift makes it a selection through textField's extend path. Navigation, so not under
@@ -251,11 +263,11 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 						in.wordRight = true
 					}
 				} else {
-					in.hotkey = e.Keysym.Sym
+					in.setChord()
 				}
 			default:
 				// Everything else goes to the configurable Ctrl-chord hotkeys.
-				in.hotkey = e.Keysym.Sym
+				in.setChord()
 			}
 			return
 		}
@@ -273,7 +285,7 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 			in.fullscreenReq = true // toggle fullscreen — the keyboard escape from a too-big window
 		default:
 			// Plain keys feed the character keybinds; consumers check focus before acting.
-			in.keyPressed = e.Keysym.Sym
+			in.setKey(e.Keysym.Sym)
 		}
 	case *sdl.DropEvent:
 		if e.Type == sdl.DROPFILE {
@@ -302,7 +314,8 @@ type SuspendedInput struct {
 	rightClicked                             bool
 	mouseDown, middleHeld                    bool
 	backspace, enter, tabPressed, escPressed bool
-	keyPressed, hotkey                       sdl.Keycode
+	keyPressed                               sdl.Keycode
+	chord, captureChord                      keySnapshot
 	typed, pasted, pastedRaw, dropped        string
 	pressFresh                               bool
 	capture                                  WidgetID
@@ -325,7 +338,8 @@ func (in *Input) Suspend() SuspendedInput {
 		clicked: in.clicked, dblClick: in.dblClick, tripleClick: in.tripleClick, rightClicked: in.rightClicked,
 		mouseDown: in.mouseDown, middleHeld: in.middleHeld,
 		backspace: in.backspace, enter: in.enter, tabPressed: in.tabPressed, escPressed: in.escPressed,
-		keyPressed: in.keyPressed, hotkey: in.hotkey,
+		keyPressed: in.keyPressed,
+		chord:      in.chord, captureChord: in.captureChord,
 		typed: in.typed, pasted: in.pasted, pastedRaw: in.pastedRaw, dropped: in.dropped,
 		pressFresh: in.pressFresh, capture: in.capture,
 		copyReq: in.copyReq, cutReq: in.cutReq, selectAll: in.selectAll, wheelTaken: in.wheelTaken,
@@ -338,7 +352,8 @@ func (in *Input) Suspend() SuspendedInput {
 	in.clicked, in.dblClick, in.tripleClick, in.rightClicked = false, false, false, false
 	in.mouseDown, in.middleHeld = false, false
 	in.backspace, in.enter, in.tabPressed, in.escPressed = false, false, false, false
-	in.keyPressed, in.hotkey = 0, 0
+	in.keyPressed = 0
+	in.chord, in.captureChord = keySnapshot{}, keySnapshot{}
 	in.typed, in.pasted, in.pastedRaw, in.dropped = "", "", "", ""
 	in.pressFresh, in.capture = false, pressOnNothing
 	in.copyReq, in.cutReq, in.selectAll, in.wheelTaken = false, false, false, false
@@ -353,7 +368,8 @@ func (in *Input) Resume(saved SuspendedInput) {
 	in.clicked, in.dblClick, in.tripleClick, in.rightClicked = saved.clicked, saved.dblClick, saved.tripleClick, saved.rightClicked
 	in.mouseDown, in.middleHeld = saved.mouseDown, saved.middleHeld
 	in.backspace, in.enter, in.tabPressed, in.escPressed = saved.backspace, saved.enter, saved.tabPressed, saved.escPressed
-	in.keyPressed, in.hotkey = saved.keyPressed, saved.hotkey
+	in.keyPressed = saved.keyPressed
+	in.chord, in.captureChord = saved.chord, saved.captureChord
 	in.typed, in.pasted, in.pastedRaw, in.dropped = saved.typed, saved.pasted, saved.pastedRaw, saved.dropped
 	in.pressFresh, in.capture = saved.pressFresh, saved.capture
 	in.copyReq, in.cutReq, in.selectAll, in.wheelTaken = saved.copyReq, saved.cutReq, saved.selectAll, saved.wheelTaken
@@ -449,41 +465,54 @@ func (in *Input) PressIn(r sdl.Rect) bool {
 // Input.ForgetPress drops where the button went down, so letting go counts as no click on anything.
 func (in *Input) ForgetPress() { in.downX, in.downY = -1, -1 }
 
-// Key is this frame's plain key press, 0 for none or once taken; Ctrl chords arrive on Input.Hotkey instead.
+// Key is this frame's plain key press, 0 for none or once taken; chords arrive on Input.Chord instead.
 func (in *Input) Key() sdl.Keycode { return in.keyPressed }
 
 // Input.TakeKey uses up this frame's key press.
-func (in *Input) TakeKey() { in.keyPressed = 0 }
-
-// Input.Hotkey is this frame's Ctrl chord that no field handled, 0 for none.
-func (in *Input) Hotkey() sdl.Keycode { return in.hotkey }
-
-// Input.TakeHotkey uses up this frame's chord.
-func (in *Input) TakeHotkey() { in.hotkey = 0 }
+func (in *Input) TakeKey() {
+	code := in.keyPressed
+	in.keyPressed = 0
+	if code != sdl.K_UNKNOWN {
+		in.takeCode(code, false)
+	}
+}
 
 // Esc reports Escape pressed this frame and not yet taken.
 func (in *Input) Esc() bool { return in.escPressed }
 
 // Input.TakeEsc uses up this frame's Escape.
-func (in *Input) TakeEsc() { in.escPressed = false }
+func (in *Input) TakeEsc() {
+	in.escPressed = false
+	in.takeCode(sdl.K_ESCAPE, false)
+}
 
 // Enter reports Enter pressed this frame and not yet taken.
 func (in *Input) Enter() bool { return in.enter }
 
 // Input.TakeEnter uses up this frame's Enter.
-func (in *Input) TakeEnter() { in.enter = false }
+func (in *Input) TakeEnter() {
+	in.enter = false
+	in.takeCode(sdl.K_RETURN, false)
+	in.takeCode(sdl.K_KP_ENTER, false)
+}
 
 // Tab reports Tab pressed this frame, and whether Shift made it go back.
 func (in *Input) Tab() (pressed, back bool) { return in.tabPressed, in.tabShift }
 
 // Input.TakeTab uses up this frame's Tab, so focus stays where it is.
-func (in *Input) TakeTab() { in.tabPressed = false }
+func (in *Input) TakeTab() {
+	in.tabPressed = false
+	in.takeCode(sdl.K_TAB, false)
+}
 
 // Input.CopyRequested reports Ctrl+C this frame that no field took.
 func (in *Input) CopyRequested() bool { return in.copyReq }
 
 // Input.TakeCopy uses up this frame's Ctrl+C.
-func (in *Input) TakeCopy() { in.copyReq = false }
+func (in *Input) TakeCopy() {
+	in.copyReq = false
+	in.takeCode(sdl.K_c, true)
+}
 
 // Typed is the text typed this frame that no field has taken.
 func (in *Input) Typed() string { return in.typed }
@@ -507,18 +536,19 @@ func (in *Input) Shift() bool { return in.shiftHeld }
 func (in *Input) Alt() bool { return in.altHeld }
 
 // Input.RouteUndoChords turns this frame's Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y into undo or redo for the focused field, so no
-// later chord handler sees them; without a focused field they stay on Input.Hotkey.
+// later chord handler sees them; without a focused field they stay on Input.Chord.
 func (in *Input) RouteUndoChords() {
-	if in.focus.focusID == NoWidget {
+	if in.focus.focusID == NoWidget || !in.chord.valid || !in.chord.chord.Ctrl {
 		return
 	}
-	switch in.hotkey {
-	case sdl.K_z:
-		in.undoReq, in.redoReq = !in.shiftHeld, in.shiftHeld
-		in.hotkey = 0
-	case sdl.K_y:
+	switch {
+	case strings.EqualFold(in.chord.chord.Key, "z"):
+		shift := in.shiftHeld
+		in.consumeSnapshot(in.chord)
+		in.undoReq, in.redoReq = !shift, shift
+	case strings.EqualFold(in.chord.chord.Key, "y"):
+		in.consumeSnapshot(in.chord)
 		in.redoReq = true
-		in.hotkey = 0
 	}
 }
 

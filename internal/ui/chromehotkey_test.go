@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -16,7 +18,7 @@ import (
 // on being able to click the thing it controls is the whole point.
 
 // TestChromeTogglesAreRebindableAndListed is the pair of properties the owner
-// asked for, and both come from one place: an entry in hotkeyDefs drives the
+// asked for, and both come from one place: an entry in keyActions drives the
 // Settings row AND the F1 cheat sheet. This fails if either surface stops being
 // generated from that table, which is the only way these could silently become
 // unbindable or undiscoverable.
@@ -26,7 +28,7 @@ func TestChromeTogglesAreRebindableAndListed(t *testing.T) {
 		hotkeyToggleToolbox: "f6",
 	}
 	found := map[string]string{}
-	for _, def := range hotkeyDefs {
+	for _, def := range keyActions {
 		if _, ok := want[def.id]; ok {
 			found[def.id] = def.def
 			if def.label == "" {
@@ -37,7 +39,7 @@ func TestChromeTogglesAreRebindableAndListed(t *testing.T) {
 	for id, key := range want {
 		got, ok := found[id]
 		if !ok {
-			t.Errorf("%s is not in hotkeyDefs, so it is neither rebindable nor listed", id)
+			t.Errorf("%s is not in keyActions, so it is neither rebindable nor listed", id)
 			continue
 		}
 		if got != key {
@@ -50,7 +52,7 @@ func TestChromeTogglesAreRebindableAndListed(t *testing.T) {
 	sheet := a.hotkeyCheatEntries()
 	for id := range want {
 		label := ""
-		for _, def := range hotkeyDefs {
+		for _, def := range keyActions {
 			if def.id == id {
 				label = def.label
 			}
@@ -75,7 +77,7 @@ func TestChromeTogglesAreRebindableAndListed(t *testing.T) {
 func TestChromeToggleDefaultsAvoidThePlainFunctionKeys(t *testing.T) {
 	fixed := map[string]bool{"f1": true, "f3": true, "f8": true}
 	for _, id := range []string{hotkeyToggleMenuBar, hotkeyToggleToolbox} {
-		for _, def := range hotkeyDefs {
+		for _, def := range keyActions {
 			if def.id == id && fixed[def.def] {
 				t.Errorf("%s defaults to %q, which the cheat sheet also lists as a plain fixed key", id, def.def)
 			}
@@ -90,14 +92,14 @@ func TestChromeToggleDefaultsAvoidThePlainFunctionKeys(t *testing.T) {
 // each other.
 func TestChromeToggleDefaultsAvoidTheTakenSpace(t *testing.T) {
 	seen := map[string]string{}
-	for _, def := range hotkeyDefs {
+	for _, def := range keyActions {
 		if prev, dup := seen[def.def]; dup {
 			t.Errorf("default %q is claimed by both %q and %q", def.def, prev, def.id)
 		}
 		seen[def.def] = def.id
 	}
 	for _, id := range []string{hotkeyToggleMenuBar, hotkeyToggleToolbox} {
-		for _, def := range hotkeyDefs {
+		for _, def := range keyActions {
 			if def.id != id {
 				continue
 			}
@@ -135,13 +137,13 @@ func TestChromeToggleFlipsAndReports(t *testing.T) {
 
 // TestEveryBuiltInRowIsRebindableFromTheSheet: the F1 window is where people go
 // to find out what a key does, so it is where they want to change it. Every row
-// built from hotkeyDefs must carry its action id — that is what makes it
+// built from keyActions must carry its action id — that is what makes it
 // clickable — while the fixed keys and the sections with their own editors must
 // NOT, or clicking them would arm a capture that binds nothing.
 func TestEveryBuiltInRowIsRebindableFromTheSheet(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	byLabel := map[string]string{}
-	for _, def := range hotkeyDefs {
+	for _, def := range keyActions {
 		byLabel[def.label] = def.id
 	}
 	seen := 0
@@ -156,12 +158,12 @@ func TestEveryBuiltInRowIsRebindableFromTheSheet(t *testing.T) {
 		case isBuiltIn:
 			seen++
 		case e.action != "":
-			t.Errorf("row %q is not a hotkeyDefs action but carries %q — clicking it would arm a capture that binds nothing",
+			t.Errorf("row %q is not a keyActions action but carries %q — clicking it would arm a capture that binds nothing",
 				e.label, e.action)
 		}
 	}
-	if seen != len(hotkeyDefs) {
-		t.Errorf("%d of %d built-in actions reached the sheet as rebindable rows", seen, len(hotkeyDefs))
+	if seen != len(keyActions) {
+		t.Errorf("%d of %d built-in actions reached the sheet as rebindable rows", seen, len(keyActions))
 	}
 }
 
@@ -172,17 +174,17 @@ func TestEveryBuiltInRowIsRebindableFromTheSheet(t *testing.T) {
 // sheet-side rebinding was added to remove.
 func TestHotkeyCaptureCompletesOutsideSettings(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.hkCapture = hotkeyToggleToolbox
+	a.armKeyCapture(captureHotkeyKind, hotkeyToggleToolbox)
 	a.hkCache = a.hotkeyCheatEntries()
 	keyDown(a.ctx, sdl.K_F9, 0)
 
-	a.consumeHotkeyCapture()
+	a.handleKeyCapture()
 
-	if a.hkCapture != "" {
+	if a.capturingKey() {
 		t.Error("the capture never completed — the row would stay armed forever")
 	}
-	if got := a.hotkeyFor(hotkeyToggleToolbox); got != "f9" {
-		t.Errorf("bound key = %q, want f9", got)
+	if got := a.actionChord(hotkeyToggleToolbox); got.Key != "f9" || !got.Ctrl {
+		t.Errorf("bound chord = %+v, want Ctrl+F9", got)
 	}
 	if a.ctx.Input.Key() != 0 {
 		t.Error("the captured key was not consumed; it would also fire whatever else it is bound to")
@@ -191,6 +193,66 @@ func TestHotkeyCaptureCompletesOutsideSettings(t *testing.T) {
 		t.Error("the sheet's cached rows survived a rebind — it would keep showing the old key")
 	}
 
+}
+
+// TestHotkeyDispatchUsesChordOverride proves a saved modifier is part of dispatch, not just the label.
+func TestHotkeyDispatchUsesChordOverride(t *testing.T) {
+	a := newTestApp(t, fullTestApp, nil)
+	a.activeState().sess = &courtroom.Session{}
+	a.d.Prefs.SetHotkey(hotkeyToggleToolbox, "alt+f9")
+	keyDown(a.ctx, sdl.K_F9, sdl.KMOD_ALT)
+	a.handleHotkeys()
+	if !a.panelHidden(panelToolbox) {
+		t.Fatal("Alt+F9 did not dispatch the rebound toolbox action")
+	}
+	if chord, ok := a.ctx.Input.Chord(); ok {
+		t.Fatalf("dispatched chord remained pending: %+v", chord)
+	}
+}
+
+// TestKeyCaptureRunsBeforeFixedKeys proves the shared capture owns F1 before the sheet's fixed toggle sees it.
+func TestKeyCaptureRunsBeforeFixedKeys(t *testing.T) {
+	a, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	a.armKeyCapture(captureHotkeyKind, hotkeyToggleToolbox)
+	a.ctx.Frame.Begin(frameHarnessDt)
+	keyDown(a.ctx, sdl.K_F1, 0)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	if a.capturingKey() {
+		t.Fatal("F1 did not complete the armed capture")
+	}
+	if got := a.actionChord(hotkeyToggleToolbox); got.Key != "f1" || !got.Ctrl {
+		t.Fatalf("captured chord = %+v, want the default Ctrl modifier with F1", got)
+	}
+	if a.ctx.Layers.IsOpen(hotkeyLayerID) {
+		t.Fatal("the captured F1 also ran the fixed sheet toggle")
+	}
+}
+
+// TestQuickConnectObeysHotkeysEnabled pins the common enable gate on the offline dispatcher. With no saved server,
+// reaching quickConnect is observable through its toast and starts no network dial.
+func TestQuickConnectObeysHotkeysEnabled(t *testing.T) {
+	a := newTestApp(t, fullTestApp, nil)
+	key := sdl.GetKeyFromName("q")
+	if key == sdl.K_UNKNOWN {
+		t.Skip("SDL key names unavailable headless")
+	}
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.HotkeysEnabled = false })
+	a.ctx.Frame.Begin(0)
+	keyDown(a.ctx, key, sdl.KMOD_CTRL)
+	a.handleQuickConnect()
+	if strings.Contains(a.toast.Line(time.Now()), "No saved server") {
+		t.Fatal("quick-connect fired while hotkeys were disabled")
+	}
+
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.HotkeysEnabled = true })
+	a.toast.Clear()
+	a.ctx.Frame.Begin(0)
+	keyDown(a.ctx, key, sdl.KMOD_CTRL)
+	a.handleQuickConnect()
+	if !strings.Contains(a.toast.Line(time.Now()), "No saved server") {
+		t.Fatal("quick-connect did not dispatch through the Keymap while hotkeys were enabled")
+	}
 }
 
 // TestChromeToggleCannotStrandYou is the reason the hotkey routes through the

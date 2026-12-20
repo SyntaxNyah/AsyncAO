@@ -289,7 +289,7 @@ func menuToggleFullscreen(a *App, _ int)  { a.toggleFullscreen() }
 
 // menuInCourtroom enables the courtroom-only rows. Arming an editor from the lobby is worse than a no-op: the strip
 // stops painting on a screen that never draws the editor's way out.
-func menuInCourtroom(a *App, _ int) bool { return a.screen == ScreenCourtroom }
+func menuInCourtroom(a *App, _ int) bool { return a.Screen() == ScreenCourtroom }
 
 // These call the toolbox's own methods, so the menu, chips, command palette and hotkeys are one implementation each.
 func menuActEditLayout(a *App, _ int)   { a.compactEditLayout() }
@@ -343,21 +343,17 @@ func menuOpenSettings(a *App, _ int) { a.menuGoto(ScreenSettings) }
 
 func menuOpenAbout(a *App, _ int) { a.menuGoto(ScreenAbout) }
 
-// menuOpenHelpTab opens the Help screen on one section; re-picking while on Help must not overwrite prevScreen.
+// menuOpenHelpTab opens the Help screen on one section; re-picking while on Help keeps its return target.
 func menuOpenHelpTab(a *App, tab int) {
-	if a.screen != ScreenHelp {
-		a.prevScreen = a.screen
-	}
 	a.openHelp(tab)
 }
 
 func menuOpenLogs(a *App, _ int) {
-	if a.screen == ScreenLogs {
+	if a.Screen() == ScreenLogs {
 		return
 	}
-	a.prevScreen = a.screen
 	a.openLogBrowser()
-	a.screen = ScreenLogs
+	a.navigation.Go(ScreenLogs)
 }
 
 func menuOpenServerHelp(a *App, _ int) { a.menuGoto(ScreenServerHelp) }
@@ -371,14 +367,9 @@ func menuToggleHotkeys(a *App, _ int) {
 	a.openHotkeyCheatSheet()
 }
 
-// menuGoto enters a full-screen menu, remembering prevScreen. Re-selecting the current screen must not overwrite it, or
-// Esc would bounce between it and itself.
+// menuGoto enters a full-screen menu. Re-selecting the current screen keeps its return target.
 func (a *App) menuGoto(s Screen) {
-	if a.screen == s {
-		return
-	}
-	a.prevScreen = a.screen
-	a.screen = s
+	a.navigation.Go(s)
 }
 
 func menuThemeFitIs(a *App, mode int) bool { return a.d.Prefs.Load().ThemeFit == mode }

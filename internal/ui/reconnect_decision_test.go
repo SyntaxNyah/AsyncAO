@@ -133,7 +133,7 @@ func TestDispatchConnectionFreezesAnInCourtDrop(t *testing.T) {
 	}, "test-hdid")
 	// The difference from the test above: a courtroom the user is looking at.
 	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 
 	if err := conn.Send(0, protocol.NewPacket("HI", "x")); err != nil {
 		t.Fatalf("Send: %v", err)
@@ -150,8 +150,8 @@ func TestDispatchConnectionFreezesAnInCourtDrop(t *testing.T) {
 	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("an in-court drop must freeze under the disconnect dialog, not boot to the lobby")
 	}
-	if a.screen != ScreenCourtroom {
-		t.Errorf("the courtroom must stay on screen, got %v", a.screen)
+	if a.Screen() != ScreenCourtroom {
+		t.Errorf("the courtroom must stay on screen, got %v", a.Screen())
 	}
 	if a.activeState().sess == nil || a.activeState().room == nil {
 		t.Error("sess/room were torn down — the logs and last frame the user wanted to read are gone")

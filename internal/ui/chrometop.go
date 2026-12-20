@@ -10,7 +10,7 @@ import "github.com/SyntaxNyah/AsyncAO/internal/uikit"
 func (a *App) topChromeH() int32 { return a.menuBarHeight() + a.tabStripBandH() }
 
 // screenDispatchPreempted reports whether a full-window mode (gif, replay, maker) takes this frame instead of a screen.
-// a.screen still reads Courtroom during these modes, so testing a.screen is not enough.
+// the current screen still reads Courtroom during these modes, so testing it is not enough.
 func (a *App) screenDispatchPreempted() bool {
 	return a.gifExporting || (a.replaying && a.replayRoom != nil) || a.makerOpen
 }

@@ -57,19 +57,16 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	y += 28
 	if hcOn {
 		c.Text.Label(pad+16, y+4, "Clear key:", uikit.ColTextDim)
-		keyLabel := hcKey
-		if a.holdKeyArmed {
+		keyLabel := uikit.ParseChord(hcKey).String()
+		if a.keyCaptureIs(captureHoldKind, "key") {
 			keyLabel = "press a key…  (Esc cancels)"
 		}
 		if c.Widgets.Button(uikit.ID("App.drawSettingsChat").With(keyLabel), sdl.Rect{X: pad + 96, Y: y, W: 200, H: btnH}, keyLabel) {
-			a.holdKeyArmed = !a.holdKeyArmed
-		}
-		if a.holdKeyArmed && c.Input.Key() != 0 {
-			if c.Input.Key() != sdl.K_ESCAPE {
-				a.d.Prefs.SetHoldClearKey(sdl.GetKeyName(c.Input.Key()))
+			if a.keyCaptureIs(captureHoldKind, "key") {
+				a.keyCapture.Cancel()
+			} else {
+				a.armKeyCapture(captureHoldKind, "key")
 			}
-			a.holdKeyArmed = false
-			c.Input.TakeKey() // consume — don't let the captured key act elsewhere
 		}
 		y += btnH + 6
 		if next := a.sliderRow(y, uikit.ID("Hold time (ms)"), "  Hold time (ms)", hcMs, 100, config.MinHoldClearMs, config.MaxHoldClearMs); next != hcMs {

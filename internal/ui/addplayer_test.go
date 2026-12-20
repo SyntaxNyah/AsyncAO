@@ -107,8 +107,8 @@ func TestASecondPlayerGetsItsOwnTab(t *testing.T) {
 	pumpUntil(t, a, "second tab ready", func() bool {
 		return len(a.tabs) == 2 && a.activeState().sess.PlayerID == 4 && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
-	if a.screen != ScreenCharSelect || len(a.activeState().sess.Chars) != 2 || a.activeTab != 1 {
-		t.Fatalf("screen %v, %d characters, tab %d", a.screen, len(a.activeState().sess.Chars), a.activeTab)
+	if a.Screen() != ScreenCharSelect || len(a.activeState().sess.Chars) != 2 || a.activeTab != 1 {
+		t.Fatalf("screen %v, %d characters, tab %d", a.Screen(), len(a.activeState().sess.Chars), a.activeTab)
 	}
 	if label := a.tabChipLabel(1); label != "Akashi" {
 		t.Errorf("chip before a character is picked = %q, want the server name", label)

@@ -141,7 +141,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 	t.Run("our own Edit layout row arms one", func(t *testing.T) {
 		a := stageMenuBarApp(t)
 		c := a.ctx
-		a.screen = ScreenCourtroom // menuInCourtroom gates the row
+		a.navigation.Go(ScreenCourtroom) // menuInCourtroom gates the row
 		a.openMenuBar(menuIndex(menuExtrasTitle))
 		ei := menuIndex(menuExtrasTitle)
 		ri := menuItemIndex(menuExtrasItems, "Edit layout…")
@@ -179,7 +179,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		// courtroom pass, long after phase 1 — and early enough that the editor's own
 		// draw site still runs, so the banner is up.
 		a := stageMenuBarApp(t)
-		a.screen = ScreenCourtroom
+		a.navigation.Go(ScreenCourtroom)
 		menuBarFrameFor(a, w, h)
 		if !a.menuBarDraws {
 			t.Fatal("fixture: the bar must be painting before the editor arms")
@@ -196,7 +196,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		// editor paints no banner at all. Standing the bar down on the armed FLAG would
 		// blank the band for that frame — a fresh gap where the other two close one.
 		a := stageMenuBarApp(t)
-		a.screen = ScreenCourtroom
+		a.navigation.Go(ScreenCourtroom)
 		menuBarFrameFor(a, w, h)
 		a.startLayoutEdit() // armed, but nothing drew a banner this frame
 		if !a.menuBarPaintsNow() {
@@ -214,7 +214,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				a := stageMenuBarApp(t)
-				a.screen = ScreenCourtroom
+				a.navigation.Go(ScreenCourtroom)
 				a.stopClassicEdit()
 				a.startLayoutEdit()
 				menuBarFrameFor(a, w, h)
@@ -910,7 +910,7 @@ func stageMenuBarDrawApp(t *testing.T) (*App, func()) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.uiScalePct = 100
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 	return a, cleanup
 }
 

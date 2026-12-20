@@ -41,7 +41,8 @@ func TestLobbyEntryAutoRefresh(t *testing.T) {
 	a.d.MasterURL = "://no-network" // missing scheme: http.NewRequestWithContext errors before any I/O
 
 	// Entry edge with a cold (zero) stamp: fires immediately, arming the cap.
-	a.screen, a.drawnScreen = ScreenLobby, ScreenCourtroom
+	a.navigation.Go(ScreenLobby)
+	a.drawnScreen = ScreenCourtroom
 	a.noteScreenTransition()
 	if !a.lobbyFetching {
 		t.Fatal("entering the lobby with no prior fetch must refresh immediately")
@@ -72,14 +73,14 @@ func TestLobbyEntryAutoRefresh(t *testing.T) {
 
 	// Leaving the lobby: never fires, regardless of staleness.
 	a.lastLobbyRefreshAt = a.frameNow.Add(-2 * lobbyAutoRefreshMinInterval)
-	a.screen = ScreenSettings // drawnScreen settled on ScreenLobby above
+	a.navigation.Go(ScreenSettings) // drawnScreen settled on ScreenLobby above
 	a.noteScreenTransition()
 	if a.lobbyFetching {
 		t.Error("a transition OUT of the lobby must not refetch")
 	}
 
 	// Re-entry PAST the cap: fires again and re-arms the stamp.
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 	a.noteScreenTransition()
 	if !a.lobbyFetching {
 		t.Error("re-entering the lobby past the cap must refresh immediately")
@@ -129,7 +130,8 @@ func TestLobbyEntryDrainsParkedFetch(t *testing.T) {
 	// Re-entry past the cap: the edge must drain the parked result AND fire a
 	// fresh fetch.
 	a.lastLobbyRefreshAt = base.Add(-2 * lobbyAutoRefreshMinInterval)
-	a.screen, a.drawnScreen = ScreenLobby, ScreenSettings
+	a.navigation.Go(ScreenLobby)
+	a.drawnScreen = ScreenSettings
 	a.noteScreenTransition()
 	if len(a.masterEntries) != 1 || a.masterEntries[0].Name != "Alpha" {
 		t.Errorf("the parked result must be applied on entry, got masterEntries=%v", a.masterEntries)

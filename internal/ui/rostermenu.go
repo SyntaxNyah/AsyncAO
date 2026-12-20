@@ -105,7 +105,7 @@ func (a *App) closeRosterMenu() {
 // rosterMenuFrame publishes the open menu before the screen and keeps an outside press from clicking through.
 func (a *App) rosterMenuFrame(w, h int32) {
 	s := a.activeScreen()
-	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
+	live := a.Screen() == ScreenCourtroom && !a.gifExporting && !a.replaying &&
 		!a.makerOpen && a.activeTab == s.rosterMenuTab
 	c := a.ctx
 	if a.tabLayerOpen(rosterMenuInputID) && !live {

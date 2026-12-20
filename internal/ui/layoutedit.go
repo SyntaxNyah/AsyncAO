@@ -310,7 +310,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	pressed := c.Input.MouseDown() && !a.editPrev
 	a.editPrev = c.Input.MouseDown()
 
-	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.Input.Hotkey(), never c.Input.Key().
+	// Undo and redo fire from editorUndoChord through the Input chord snapshot.
 
 	doneClick := c.Input.Pressable(uikit.ID("App.drawLayoutEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
 	resetClick := c.Input.Pressable(uikit.ID("App.drawLayoutEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked

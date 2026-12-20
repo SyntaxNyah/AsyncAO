@@ -88,7 +88,7 @@ func (a *App) putRoomOnScreen() {
 
 // enterRoomScreen shows the courtroom screen for the active tab's room.
 func (a *App) enterRoomScreen() {
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.loadCharINI()
 	a.updatePresence()                        // character (and server) just became known
 	a.activeScreen().liveDetailsArea = "\x00" // force a fresh rich-roster pull for the new session
@@ -474,8 +474,8 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	savedPass := a.passState
 	savedPane := a.pane
 	savedVP := a.d.Viewport
-	savedScreen := a.screen // view-only pass must not change the primary's screen…
-	in := c.Input.Suspend() // …tooltip, focus order, or handle any input
+	savedNavigation := a.navigation // view-only pass must not change the primary's screen or history…
+	in := c.Input.Suspend()         // …tooltip, focus order, or handle any input
 
 	a.passState = a.splitTab.state // promotes the pinned tab's sess, room, draft and emote state for this pass
 	a.pane = a.splitPane
@@ -488,7 +488,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	a.passState = savedPass // back to the primary; the pass's side effects stayed on the pinned tab's state
 	a.pane = savedPane
 	a.d.Viewport = savedVP
-	a.screen = savedScreen
+	a.navigation = savedNavigation
 	c.Input.Resume(in)
 }
 

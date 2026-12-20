@@ -137,14 +137,14 @@ func TestCloseSpritePreviewDisarmsDwell(t *testing.T) {
 // ACTIVE cap and its ghost rect kept claiming wheel/press on the new screen.
 func TestScreenSwitchDropsOrphanPreview(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.screen = ScreenCharSelect
+	a.navigation.Go(ScreenCharSelect)
 	a.noteScreenTransition() // absorb the initial lobby→charselect flip
 	a.previewBase, a.previewPinned = "x", true
 	armHoverPreview(a.ctx, uikit.ID("char:x"), sdl.Rect{X: 1, Y: 1, W: 10, H: 10})
 	a.previewFrameRect = sdl.Rect{X: 5, Y: 5, W: 50, H: 50}
 	a.previewTriggerRect = sdl.Rect{X: 1, Y: 1, W: 10, H: 10}
 
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.noteScreenTransition()
 	if a.previewBase != "" || a.previewPinned || hoverArmed(a.ctx) {
 		t.Fatal("a screen switch must drop the orphaned preview + pin + trigger id")

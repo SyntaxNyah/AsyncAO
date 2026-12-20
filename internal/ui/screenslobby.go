@@ -69,7 +69,7 @@ func (a *App) drawCharSelect(w, h int32) {
 			backW := int32(90)
 			rightX -= backW
 			if c.Widgets.Button(uikit.ID("App.drawCharSelect/Back"), sdl.Rect{X: rightX, Y: hdrY, W: backW, H: btnH}, "Back") {
-				a.screen = ScreenCourtroom
+				a.navigation.Go(ScreenCourtroom)
 				return
 			}
 			rightX -= 8
@@ -85,7 +85,6 @@ func (a *App) drawCharSelect(w, h int32) {
 		privW := int32(120)
 		rightX -= privW
 		if c.Widgets.Button(uikit.ID("App.drawCharSelect/Privacy"), sdl.Rect{X: rightX, Y: hdrY, W: privW, H: btnH}, "Privacy") {
-			a.prevScreen = ScreenCharSelect
 			a.openHelp(1)
 		}
 		if a.charSelectReady() {
@@ -322,10 +321,10 @@ func previewDetachRect(frame sdl.Rect) sdl.Rect {
 // A surviving preview would be an invisible box whose stale rect eats input.
 // It also owns lobby-entry auto-refresh below.
 func (a *App) noteScreenTransition() {
-	if a.screen == a.drawnScreen {
+	if a.Screen() == a.drawnScreen {
 		return // settled frame: one int compare, nothing below runs (the lobby draw is 0-alloc-gated)
 	}
-	a.drawnScreen = a.screen
+	a.drawnScreen = a.Screen()
 	a.applyProxyFields() // leaving Settings ends an edit of the manual proxy
 	if a.previewInOwnWindow() {
 		a.ctx.Tips.DisarmHoverPreview() // its window stays, whatever the main one shows
@@ -334,9 +333,9 @@ func (a *App) noteScreenTransition() {
 	}
 	a.previewFrameRect = sdl.Rect{}
 	a.previewTriggerRect = sdl.Rect{}
-	// Entry edge for auto-refresh, catching every path to the lobby here rather than at each a.screen = ScreenLobby.
+	// Entry edge for auto-refresh, catching every path to the lobby here rather than at each navigation call.
 	// Boot is not an edge (drawnScreen's zero value is ScreenLobby); the constructor's RefreshServers covers launch.
-	if a.screen == ScreenLobby {
+	if a.Screen() == ScreenLobby {
 		// Drain a parked fetch first: otherwise RefreshServers' in-flight check would silently no-op and show the stale
 		// list.
 		a.pollLobbyFetch()

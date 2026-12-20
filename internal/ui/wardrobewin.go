@@ -232,13 +232,13 @@ func (a *App) CloseWardrobe() {
 
 // charSelectIsWardrobe reports whether the character select on screen is the Wardrobe rather than a theme's own.
 func (a *App) charSelectIsWardrobe() bool {
-	return a.screen == ScreenCharSelect && !a.charSelectPlan(a.winW, a.winH).grid.themed
+	return a.Screen() == ScreenCharSelect && !a.charSelectPlan(a.winW, a.winH).grid.themed
 }
 
 // openCharSelect opens the theme's character select, or the Wardrobe when the theme has none.
 func (a *App) openCharSelect() {
 	if a.activeState().room == nil || a.charSelectPlan(a.winW, a.winH).grid.themed {
-		a.screen = ScreenCharSelect
+		a.navigation.Go(ScreenCharSelect)
 		return
 	}
 	a.showWardrobeDefault()
@@ -331,7 +331,7 @@ func (a *App) openWardrobe() {
 func (a *App) closeWardrobe() {
 	w := &a.ward
 	if a.activeState().room != nil && a.charSelectIsWardrobe() {
-		a.screen = ScreenCourtroom
+		a.navigation.Go(ScreenCourtroom)
 	}
 	a.ctx.Layers.Close(wardrobeLayerID)
 	w.windowed = false
@@ -693,8 +693,8 @@ func (a *App) wardrobeWear(char string) bool {
 	a.markWardrobeWorn(char)
 	a.closeWardrobe()
 	a.setIniswap(char)
-	if a.screen == ScreenCharSelect {
-		a.screen = ScreenCourtroom
+	if a.Screen() == ScreenCharSelect {
+		a.navigation.Go(ScreenCourtroom)
 	}
 	return true
 }

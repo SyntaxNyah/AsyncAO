@@ -463,7 +463,7 @@ func (a *App) drawSettings(w, h int32) {
 	if c.Widgets.Button(uikit.ID("App.drawSettings/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.d.Prefs.SetTheme(settings.themeName, strings.TrimSpace(settings.themeDir))
 		_ = a.d.Prefs.SaveNow() // Settings-Apply synchronous flush
-		a.screen = a.prevScreen
+		a.navigation.Back()
 		return
 	}
 	contentTop := hdrY + settContentTop
@@ -942,7 +942,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	if c.Widgets.Button(uikit.ID("App.drawSettingsGeneral/Save current"), sdl.Rect{X: pad + 444, Y: y, W: 110, H: btnH}, "Save current") {
 		a.d.Prefs.AddShownamePreset(a.effectiveShowname())
 	}
-	c.Text.Label(pad+564, y+4, "global · Ctrl+H random · Ctrl+B cycle · bind a key per preset · resets on a factory wipe", uikit.ColTextDim)
+	c.Text.Label(pad+564, y+4, "global · "+a.actionLabel(hotkeyShownameRand)+" random · "+a.actionLabel(hotkeyShownameCycle)+" cycle · bind a key per preset · resets on a factory wipe", uikit.ColTextDim)
 	y += 32
 	if presets := a.d.Prefs.Load().ShownameList(); len(presets) == 0 {
 		c.Text.Label(pad+12, y+2, "(none yet — Save a name above; bind keys to swap them)", uikit.ColTextDim)
@@ -957,14 +957,13 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			if c.Widgets.Button(uikit.ID("App.drawSettingsGeneral/Use"), sdl.Rect{X: pad + 38, Y: y, W: 46, H: 18}, "Use") {
 				a.draftRef().Showname = name // apply now (the in-courtroom override)
 			}
-			// Arm a capture (pollShownameBind binds the next key); right-click clears the bind.
+			// Arm the one capture; right-click clears the bind.
 			bound := a.shownameKeyFor(name)
-			// bindChipLabel, not "Key: "+bound: this namespace fires on Alt+<key> (bareBindKey, qol.go).
-			keyLbl := bindChipLabel(bound, a.shownameBindFor == name, "press a key…", "Bind key")
+			keyLbl := bindChipLabel(bound, a.keyCaptureIs(captureShownameKind, name), "press a key…", "Bind key")
 			kr := sdl.Rect{X: pad + 90, Y: y, W: 96, H: 18}
 			if c.Widgets.Button(uikit.ID("App.drawSettingsGeneral").With(keyLbl), kr, keyLbl) {
-				a.shownameBindFor = name
-				c.Focus.Blur() // the capture owns the next keypress
+				a.armKeyCapture(captureShownameKind, name)
+				c.Focus.Blur()
 			}
 			if bound != "" && c.Input.RightClicked() && c.Input.Hovering(kr) {
 				a.d.Prefs.SetShownameKeyBind(bound, "")
@@ -1096,7 +1095,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	favBox := a.floatPanelOpen(floatID{layer: floatFavEmotes})
-	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsGeneral/Favourite-emotes box (OFF by default): a small movable box of just your starred emotes as clickable buttons — press one to use that emote. Also opens with Ctrl+A (rebindable in the Controls tab)."), pad, y, "Favourite-emotes box (OFF by default): a small movable box of just your starred emotes as clickable buttons — press one to use that emote. Also opens with Ctrl+A (rebindable in the Controls tab).", favBox); next != favBox {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsGeneral/Favourite-emotes box (OFF by default): a small movable box of just your starred emotes as clickable buttons — press one to use that emote. Also opens with Ctrl+A (rebindable in the Controls tab)."), pad, y, "Favourite-emotes box (OFF by default): a small movable box of just your starred emotes as clickable buttons — press one to use that emote. Also opens with "+a.actionLabel(hotkeyFavEmotes)+" (rebindable in the Controls tab).", favBox); next != favBox {
 		if next {
 			a.openFloatPanel(floatFavEmotes)
 		} else {

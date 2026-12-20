@@ -1,7 +1,7 @@
 package ui
 
 // Gates for the IC input's focus policy (chatfocus.go) and the bare-key namespaces
-// it retired (bareBindKey, qol.go).
+// it retired (bareBindChord, qol.go).
 
 import (
 	"strings"
@@ -13,8 +13,8 @@ import (
 
 // focusTestApp is a courtroom App with nothing focused.
 func focusTestApp(t testing.TB) *App {
-	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil), macroBind: -1})
-	a.screen = ScreenCourtroom
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
+	a.navigation.Go(ScreenCourtroom)
 	return a
 }
 
@@ -75,10 +75,10 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 	}{
 		{"another field is focused", func(a *App) { a.ctx.Focus.Set(uikit.ID("areasearch")) }},
 		{"no text this frame", func(a *App) { a.ctx.Input.TakeTyped() }},
-		{"not in the courtroom", func(a *App) { a.screen = ScreenSettings }},
+		{"not in the courtroom", func(a *App) { a.navigation.Go(ScreenSettings) }},
 		{"a Ctrl chord", func(a *App) { holdMods(a.ctx, sdl.KMOD_CTRL) }},
 		{"an Alt chord (a relocated bind namespace)", func(a *App) { holdMods(a.ctx, sdl.KMOD_ALT) }},
-		{"a key-bind capture is armed", func(a *App) { a.shownameBindFor = "Judge" }},
+		{"a key-bind capture is armed", func(a *App) { a.armKeyCapture(captureShownameKind, "Judge") }},
 		{"the layout editor owns the keyboard", func(a *App) { a.startLayoutEdit() }},
 		{"the classic editor owns the keyboard", func(a *App) { a.startClassicEdit() }},
 		{"the IC field is not on screen", func(a *App) { a.ctx.Frame.BeginDraw(); a.ctx.Frame.BeginDraw() }},
@@ -122,14 +122,14 @@ func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 	// Shared widgets (the SFX picker also appears in the theme editor's preview)
 	// call it unconditionally, so it must be inert off the courtroom.
 	b := focusTestApp(t)
-	b.screen = ScreenSettings
+	b.navigation.Go(ScreenSettings)
 	b.bounceFocusToIC()
 	if next := pendingFocus(b.ctx); next != uikit.NoWidget {
 		t.Error("the bounce must be a no-op outside the courtroom")
 	}
 	// …and while a bind capture owns the next key.
 	d := focusTestApp(t)
-	d.shownameBindFor = "Judge"
+	d.armKeyCapture(captureShownameKind, "Judge")
 	d.bounceFocusToIC()
 	if next := pendingFocus(d.ctx); next != uikit.NoWidget {
 		t.Error("the bounce must be a no-op while a key-bind capture is armed")
@@ -201,7 +201,6 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 	// inside the else.
 	b, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
-	b.macroBind = macroBindIdle
 	b.draftRef().IC = "hello world"
 	b.ctx.Focus.Set(icFieldID)
 	driveFrame(b) // the caret lands at the end
@@ -243,23 +242,20 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 // colorPickTestApp is a courtroom App with real preferences — applyICColorChoice
 // writes the rainbow/random flags through them — and no bind capture armed.
 //
-// macroBind is the one App field whose ZERO value means "armed" (slot 0), and
-// bounceFocusToIC is a no-op while a capture is armed, so without the sentinel
-// every bounce assertion below would pass or fail for the wrong reason.
+// The zero KeyCapture is disarmed, so these fixtures do not suppress focus bounces.
 func colorPickTestApp(t *testing.T) *App {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
-	a.screen = ScreenCourtroom
-	a.macroBind = macroBindIdle
+	a.navigation.Go(ScreenCourtroom)
 	return a
 }
 
-// TestBareBindKeyRequiresAlt pins the gate every plain-key bind namespace moved
+// TestBareBindChordRequiresAlt pins the gate every plain-key bind namespace moved
 // onto. The bare-letter space now belongs to the IC input, so a bare key must
-// return 0; AltGr (Ctrl+Alt on Windows) produces real text and must return 0 too,
+// return no chord; AltGr (Ctrl+Alt on Windows) produces real text and must return no chord too,
 // or every accented character on a European layout would fire a bind while being
 // typed.
-func TestBareBindKeyRequiresAlt(t *testing.T) {
+func TestBareBindChordRequiresAlt(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
 		alt, ctrl, arm bool
@@ -273,7 +269,7 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 		{"a capture owns the key", true, false, true, sdl.K_m, 0},
 		{"no key this frame", true, false, false, 0, 0},
 	} {
-		a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil), macroBind: -1})
+		a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 		var mod uint16
 		if tc.alt {
 			mod |= sdl.KMOD_ALT
@@ -283,18 +279,23 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 		}
 		keyDown(a.ctx, tc.key, mod)
 		if tc.arm {
-			a.shownameBindFor = "Judge"
+			a.armKeyCapture(captureShownameKind, "Judge")
 		}
-		if got := a.bareBindKey(); got != tc.want {
-			t.Errorf("%s: bareBindKey = %v, want %v", tc.name, got, tc.want)
+		got, ok := a.bareBindChord()
+		gotKey := sdl.Keycode(sdl.K_UNKNOWN)
+		if ok {
+			gotKey = sdl.GetKeyFromName(got.Key)
+		}
+		if gotKey != tc.want {
+			t.Errorf("%s: bareBindChord = %+v, %v, want key %v", tc.name, got, ok, tc.want)
 		}
 	}
 	// Focus is deliberately NOT a fence any more: an Alt chord is never text, so a
 	// bind must still fire while the user is in the chat box.
-	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil), macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	keyDown(a.ctx, sdl.K_m, sdl.KMOD_ALT)
 	a.ctx.Focus.Set(icFieldID)
-	if a.bareBindKey() != sdl.K_m {
+	if chord, ok := a.bareBindChord(); !ok || !strings.EqualFold(chord.Key, "m") || !chord.Alt {
 		t.Error("an Alt chord must fire even with the IC box focused — it can never be mistaken for typing")
 	}
 }
@@ -353,13 +354,13 @@ const bindChipAllocRuns = 100
 // to leave open: it printed a bare letter (and, for macros, a Ctrl chord that
 // never fired at all) for binds that are Alt chords.
 func TestHotkeySheetAdvertisesTheChordThatFires(t *testing.T) {
-	if got := bareBindLabel("m"); got != bareBindChordPrefix+"M" {
-		t.Errorf("bareBindLabel(m) = %q, want %q", got, bareBindChordPrefix+"M")
+	if got := bareBindLabel("m"); got != bareBindChordPrefix+"m" {
+		t.Errorf("bareBindLabel(m) = %q, want %q", got, bareBindChordPrefix+"m")
 	}
 	if got := bareBindLabel(""); got != "(no key)" {
 		t.Errorf("an unbound row reads %q, want %q", got, "(no key)")
 	}
-	if !strings.HasPrefix(bareBindChordPrefix, "Alt") {
-		t.Errorf("the advertised prefix is %q but bareBindKey gates on Alt — the sheet would lie", bareBindChordPrefix)
+	if !strings.HasPrefix(bareBindChordPrefix, "alt") {
+		t.Errorf("the advertised prefix is %q but bareBindChord gates on Alt — the sheet would lie", bareBindChordPrefix)
 	}
 }

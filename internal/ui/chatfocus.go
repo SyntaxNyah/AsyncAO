@@ -26,7 +26,7 @@ import "github.com/SyntaxNyah/AsyncAO/internal/uikit"
 // yet.
 func (a *App) claimTypingForIC() {
 	c := a.ctx
-	if c.Focus.ID() != uikit.NoWidget || c.Input.Typed() == "" || a.screen != ScreenCourtroom {
+	if c.Focus.ID() != uikit.NoWidget || c.Input.Typed() == "" || a.Screen() != ScreenCourtroom {
 		return
 	}
 	if c.Input.Ctrl() || c.Input.Alt() || c.Layers.ModalOpen() || c.Layers.PopoverOpen() {
@@ -44,7 +44,7 @@ func (a *App) claimTypingForIC() {
 // bounceFocusToIC is half (b): queued via Focus.Request so it survives the same frame's click-away unfocus in any draw
 // order. A no-op outside the courtroom and during key-bind capture, so shared widgets can call it unconditionally.
 func (a *App) bounceFocusToIC() {
-	if a.screen != ScreenCourtroom || a.capturingKey() {
+	if a.Screen() != ScreenCourtroom || a.capturingKey() {
 		return
 	}
 	a.ctx.Focus.Request(icFieldID)

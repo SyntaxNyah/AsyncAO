@@ -661,13 +661,11 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 	}
 	x += 106
 	if c.Widgets.Button(uikit.ID("App.drawICUtilityRowLegacy/Settings"), sdl.Rect{X: x, Y: y2, W: 90, H: btnH}, "Settings") {
-		a.prevScreen = ScreenCourtroom
-		a.screen = ScreenSettings
+		a.navigation.Go(ScreenSettings)
 	}
 	x += 96
 	if c.Widgets.Button(uikit.ID("App.drawICUtilityRowLegacy/About"), sdl.Rect{X: x, Y: y2, W: 80, H: btnH}, "About") {
-		a.prevScreen = ScreenCourtroom
-		a.screen = ScreenAbout
+		a.navigation.Go(ScreenAbout)
 	}
 	x += 86
 	if c.Widgets.Button(uikit.ID("App.drawICUtilityRowLegacy/Disconnect"), sdl.Rect{X: x, Y: y2, W: 110, H: btnH}, "Disconnect") {
@@ -827,8 +825,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 	}
 	if r, ok := a.ctrlSlot(&x, y2, 90, 96, w, h, "ctrl.settings"); ok {
 		if c.Widgets.Button(uikit.ID("App.drawICUtilityRowGrouped/Settings"), r, "Settings") {
-			a.prevScreen = ScreenCourtroom
-			a.screen = ScreenSettings
+			a.navigation.Go(ScreenSettings)
 		}
 	}
 	if r, ok := a.ctrlSlot(&x, y2, 90, 96, w, h, "ctrl.hotkeys"); ok {
@@ -839,8 +836,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 	}
 	if r, ok := a.ctrlSlot(&x, y2, 80, 86, w, h, "ctrl.about"); ok {
 		if c.Widgets.Button(uikit.ID("App.drawICUtilityRowGrouped/About"), r, "About") {
-			a.prevScreen = ScreenCourtroom
-			a.screen = ScreenAbout
+			a.navigation.Go(ScreenAbout)
 		}
 	}
 	// The login button shows the saved username (click: /account profile), else "Login..."; right-click always opens

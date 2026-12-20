@@ -353,7 +353,7 @@ func (a *App) closeMusicMenu() {
 // musicMenuFrame publishes the open menu before the screen and keeps an outside press from clicking through.
 func (a *App) musicMenuFrame(w, h int32) {
 	s := a.activeScreen()
-	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
+	live := a.Screen() == ScreenCourtroom && !a.gifExporting && !a.replaying &&
 		!a.makerOpen && a.activeTab == s.musicMenuTab
 	c := a.ctx
 	if a.tabLayerOpen(musicMenuInputID) && !live {

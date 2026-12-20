@@ -25,7 +25,8 @@ func stageServerList(t *testing.T, saved ...string) (*App, func()) {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
 	a := newTestApp(t, fullTestApp, nil)
-	a.ctx, a.uiScalePct, a.screen = ctx, 100, ScreenLobby
+	a.ctx, a.uiScalePct = ctx, 100
+	a.navigation.Go(ScreenLobby)
 	a.frameNow = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 	a.masterEntries = []network.ServerEntry{
 		{Name: "Alpha", IP: "a.example", WSSPort: 1, Players: 9, Listed: true, Description: "Casing every day. Discord: https://discord.gg/alpha"},
@@ -227,7 +228,7 @@ func TestDragSavedServer(t *testing.T) {
 func TestOpenDropdownDoesNotClickServerRow(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 	a.d.Prefs.AddFavorite("Home", "ws://home.home:1", "")
 	a.servers = a.mergedFavorites()
 	driveFrame(a)
@@ -253,7 +254,7 @@ func TestOpenDropdownDoesNotClickServerRow(t *testing.T) {
 func TestServerDragContinuesAcrossFloatingLayer(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 	const savedCount = 3
 	for _, name := range []string{"One", "Two", "Three"} {
 		a.d.Prefs.AddFavorite(name, "ws://"+strings.ToLower(name)+".home:1", "")

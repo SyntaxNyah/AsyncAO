@@ -273,7 +273,7 @@ func (a *App) attachSession(conn *connection.Connection, sess *courtroom.Session
 		conn.SetKeepalive(a.activeState().sess.KeepalivePacket())
 	}
 	a.resetWardrobeForSession()
-	a.screen = ScreenCharSelect
+	a.navigation.Go(ScreenCharSelect)
 }
 
 // connectWith opens the tab and session for a finished dial, or reports the dial's failure in the lobby.
@@ -308,7 +308,7 @@ func (a *App) connectWith(name, wsURL string, addedPlayers int, conn *connection
 		if prev := a.takePreviousActiveTab(); prev >= 0 {
 			a.activateTab(prev) // a failed new tab returns to the tab that was active before it
 		} else {
-			a.screen = ScreenLobby
+			a.navigation.Go(ScreenLobby)
 		}
 		if refused {
 			a.openServerNotice(serverNoticeRemoved, a.connErr, noticeServer, de.Body)
@@ -446,7 +446,7 @@ func (a *App) disconnectActive(returnToPrevious bool) {
 	a.updatePresence() // sess is nil now → clears the Discord activity
 	// A bound theme leaves with its server; the global pick returns.
 	a.ensureThemeForSession()
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 }
 
 // applyWindowSize resizes the window to a clamped, recentered size and persists it; it leaves fullscreen first.

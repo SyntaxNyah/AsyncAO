@@ -32,10 +32,10 @@ func TestMenuServersRefreshGatesOnItsOwnState(t *testing.T) {
 // The menu reaches the server list from every screen.
 func TestMenuConnectByAddress(t *testing.T) {
 	a := stageMenuBarApp(t)
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.fireMenuItem(menuRow(t, menuServersTitle, "Connect by address…"))
-	if next := pendingFocus(a.ctx); a.screen != ScreenLobby || !a.lobby.isByAddress || next != serverAddressID {
-		t.Errorf("the form is not open: screen %v, form %v, field %d", a.screen, a.lobby.isByAddress, next)
+	if next := pendingFocus(a.ctx); a.Screen() != ScreenLobby || !a.lobby.isByAddress || next != serverAddressID {
+		t.Errorf("the form is not open: screen %v, form %v, field %d", a.Screen(), a.lobby.isByAddress, next)
 	}
 }
 
@@ -217,7 +217,7 @@ func TestMenuExtrasCourtroomRowsDimElsewhere(t *testing.T) {
 	a := stageMenuBarApp(t)
 	rows := []string{"Edit layout…", "Hide UI pieces…"}
 
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 	for _, label := range rows {
 		row := menuRow(t, menuExtrasTitle, label)
 		if a.menuItemEnabled(row) {
@@ -234,7 +234,7 @@ func TestMenuExtrasCourtroomRowsDimElsewhere(t *testing.T) {
 		t.Fatal("a disabled Edit layout row armed an editor the lobby never draws — the bar would be inert forever")
 	}
 
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	for _, label := range rows {
 		if !a.menuItemEnabled(menuRow(t, menuExtrasTitle, label)) {
 			t.Errorf("%q must be live in the courtroom", label)
@@ -249,7 +249,7 @@ func TestMenuExtrasCourtroomRowsDimElsewhere(t *testing.T) {
 // handlers non-capturing package-level functions).
 func TestMenuHelpOpensEachDocument(t *testing.T) {
 	a := stageMenuBarApp(t)
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 
 	// The two args are positions in helpSectionNames, so a reorder there would
 	// silently swap the two rows' documents.
@@ -259,31 +259,36 @@ func TestMenuHelpOpensEachDocument(t *testing.T) {
 	}
 
 	a.fireMenuItem(menuRow(t, menuHelpTitle, "Privacy"))
-	if a.screen != ScreenHelp || a.helpTab != helpTabPrivacy {
-		t.Errorf("Privacy → screen %v tab %d, want Help/%d", a.screen, a.helpTab, helpTabPrivacy)
+	if a.Screen() != ScreenHelp || a.helpTab != helpTabPrivacy {
+		t.Errorf("Privacy → screen %v tab %d, want Help/%d", a.Screen(), a.helpTab, helpTabPrivacy)
 	}
-	if a.prevScreen != ScreenLobby {
-		t.Errorf("prevScreen = %v, want the screen we came from — Esc/Back rely on it", a.prevScreen)
+	a.navigation.Back()
+	if a.Screen() != ScreenLobby {
+		t.Errorf("Back from Privacy → screen %v, want the lobby", a.Screen())
 	}
-	// Re-picking a section while already on Help must not overwrite prevScreen, or
+	// Re-picking a section while already on Help must not overwrite the return target, or
 	// backing out would bounce between Help and itself.
+	a.fireMenuItem(menuRow(t, menuHelpTitle, "Privacy"))
 	a.fireMenuItem(menuRow(t, menuHelpTitle, "Glossary"))
 	if a.helpTab != helpTabGlossary {
 		t.Errorf("Glossary → tab %d, want %d", a.helpTab, helpTabGlossary)
 	}
-	if a.prevScreen != ScreenLobby {
-		t.Errorf("prevScreen = %v after a second Help pick, want it untouched", a.prevScreen)
+	a.navigation.Back()
+	if a.Screen() != ScreenLobby {
+		t.Errorf("Back after a second Help pick → screen %v, want the lobby", a.Screen())
 	}
 
-	a.screen, a.prevScreen = ScreenLobby, ScreenLobby
 	a.fireMenuItem(menuRow(t, menuHelpTitle, "Chat logs"))
-	if a.screen != ScreenLogs {
-		t.Errorf("Chat logs → screen %v, want the log browser", a.screen)
+	if a.Screen() != ScreenLogs {
+		t.Errorf("Chat logs → screen %v, want the log browser", a.Screen())
 	}
-	a.screen = ScreenLobby
+	a.navigation.Back()
+	if a.Screen() != ScreenLobby {
+		t.Errorf("Back from Chat logs → screen %v, want the lobby", a.Screen())
+	}
 	a.fireMenuItem(menuRow(t, menuHelpTitle, "For server owners…"))
-	if a.screen != ScreenServerHelp {
-		t.Errorf("For server owners → screen %v, want the upgrade guide", a.screen)
+	if a.Screen() != ScreenServerHelp {
+		t.Errorf("For server owners → screen %v, want the upgrade guide", a.Screen())
 	}
 }
 

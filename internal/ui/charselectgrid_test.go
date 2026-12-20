@@ -272,13 +272,13 @@ func TestCharSelectWithoutAThemeIsTheWardrobe(t *testing.T) {
 	const w, h int32 = 1152, 864
 	a := newTestApp(t, fullTestApp, nil)
 	a.winW, a.winH = w, h
-	a.screen = ScreenCharSelect
+	a.navigation.Go(ScreenCharSelect)
 	if a.charSelectPlan(w, h).grid.themed || !a.charSelectIsWardrobe() {
 		t.Error("no theme, but character select isn't the Wardrobe")
 	}
 	themed := stageCharSelect(t, stockCharSelectDesign())
 	themed.winW, themed.winH = w, h
-	themed.screen = ScreenCharSelect
+	themed.navigation.Go(ScreenCharSelect)
 	if !themed.charSelectPlan(w, h).grid.themed || themed.charSelectIsWardrobe() {
 		t.Error("the theme's own character select was replaced")
 	}

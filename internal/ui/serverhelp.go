@@ -217,9 +217,9 @@ func (a *App) drawServerHelp(w, h int32) {
 	// Content starts below the app-chrome band.
 	hdrY := a.topChromeH() + pad
 	c.Text.Heading(pad, hdrY, "For server owners — the AsyncAO-ready ecosystem", uikit.ColText)
-	// Back returns to prevScreen, like Esc, because the Help menu can open this screen from the courtroom.
+	// Back returns to the previous screen, like Esc, because the Help menu can open this screen from the courtroom.
 	if c.Widgets.Button(uikit.ID("App.drawServerHelp/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
-		a.screen = a.prevScreen
+		a.navigation.Back()
 		return
 	}
 	top := hdrY + 44

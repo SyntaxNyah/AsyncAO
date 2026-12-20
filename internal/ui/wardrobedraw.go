@@ -433,7 +433,6 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 		return true
 	}
 	if button("Privacy", wbNormal) {
-		a.prevScreen = a.screen
 		a.openHelp(1)
 		return true
 	}

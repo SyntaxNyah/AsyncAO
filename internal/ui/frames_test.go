@@ -51,7 +51,8 @@ func setRates(a *App, active, idle, unfocused int) {
 // courtApp is in a courtroom with an empty stage.
 func courtApp(t *testing.T) *App {
 	a := newTestApp(t, fullTestApp, nil)
-	a.activeState().room, a.activeState().sess, a.screen = &courtroom.Courtroom{}, &courtroom.Session{}, ScreenCourtroom
+	a.activeState().room, a.activeState().sess = &courtroom.Courtroom{}, &courtroom.Session{}
+	a.navigation.Go(ScreenCourtroom)
 	return a
 }
 
@@ -70,7 +71,7 @@ func expectFrame(t *testing.T, a *App, isFocused bool, want time.Duration, reaso
 func TestAStillScreenDrawsNothing(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	for _, screen := range []Screen{ScreenLobby, ScreenSettings, ScreenAbout, ScreenHelp, ScreenLogs} {
-		a.screen = screen
+		a.navigation.Go(screen)
 		drawn(a)
 		if wait, reasons := nextFrame(a, true); wait != notSoon {
 			t.Errorf("screen %d asks for a frame after %v for %b", screen, wait, reasons)

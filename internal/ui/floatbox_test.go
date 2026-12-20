@@ -19,7 +19,7 @@ const (
 func floatLayerProbeApp(t *testing.T) *App {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, &App{ctx: drawnCtx(t, nil)})
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	return a

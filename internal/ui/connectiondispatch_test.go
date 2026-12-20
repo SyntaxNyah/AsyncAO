@@ -359,7 +359,7 @@ func TestActiveDropWithAutoReconnectFreezesUnderDialog(t *testing.T) {
 	a.activeState().conn = conn
 	a.activeState().sess = courtroom.NewSession(a.senderFor(conn, connection.FirstPlayerID), "h")
 	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 
@@ -377,7 +377,7 @@ func TestActiveDropWithAutoReconnectFreezesUnderDialog(t *testing.T) {
 	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("an active drop with auto-reconnect on must show the reason over the frozen courtroom")
 	}
-	if a.screen != ScreenCourtroom || a.activeState().room == nil || a.activeState().sess == nil {
+	if a.Screen() != ScreenCourtroom || a.activeState().room == nil || a.activeState().sess == nil {
 		t.Error("the courtroom must stay frozen under the dialog")
 	}
 	if !conn.AutoReconnects() || a.activeState().conn != conn {

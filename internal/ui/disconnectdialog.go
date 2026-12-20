@@ -141,7 +141,7 @@ func (a *App) handleInvoluntaryDrop(reason string) {
 	a.connErr = reason // set FIRST: it must survive whichever branch runs below
 	// A live courtroom freezes under the dialog instead of being torn down, the same end state a parked tab reaches
 	// via activateTab. No grace window (see freezeSessionUnderDialog); the dialog's Reconnect button is the action.
-	if !deliberate && a.activeState().room != nil && a.activeState().sess != nil && a.screen == ScreenCourtroom {
+	if !deliberate && a.activeState().room != nil && a.activeState().sess != nil && a.Screen() == ScreenCourtroom {
 		a.freezeSessionUnderDialog(reason)
 		return
 	}

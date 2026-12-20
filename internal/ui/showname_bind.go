@@ -1,11 +1,6 @@
 package ui
 
-import (
-	"fmt"
-	"strings"
-
-	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
-)
+import "strings"
 
 // Showname keybinds: bind a key to a saved showname preset and press it in the courtroom to swap to it, the
 // per-preset companion to Ctrl+H (random) and Ctrl+B (cycle). Global, persisted, armed from Settings → General.
@@ -29,35 +24,18 @@ func (a *App) shownameKeyFor(showname string) string {
 	return a.shownameKeysRev[strings.ToLower(showname)]
 }
 
-// pollShownameBind completes an armed Settings key-capture: the next plain keypress binds key to the chosen
-// showname; Esc cancels. Runs every frame from the main poll loop, so it captures even while Settings is up.
-func (a *App) pollShownameBind() {
-	if a.shownameBindFor == "" {
-		return
-	}
-	c := a.ctx
-	if c.Input.Key() == 0 {
-		return
-	}
-	key := strings.ToLower(sdl.GetKeyName(c.Input.Key()))
-	a.d.Prefs.SetShownameKeyBind(key, a.shownameBindFor)
-	a.pushDebug(fmt.Sprintf("key %q now sets showname %q", key, a.shownameBindFor))
-	a.shownameBindFor = ""
-	a.refreshShownameKeys()
-}
-
-// handleShownameKeys applies a bound showname on Alt+<bound key> in the courtroom, through the shared bareBindKey
-// check (qol.go) that every plain-key namespace uses, so typing the same letter can't swap it. Returns true when it
-// consumed the key, so the character/emote keybinds don't also fire.
+// handleShownameKeys applies a bound showname on its saved Alt chord in the courtroom. Returns true when it consumed
+// the chord, so the character/emote keybinds don't also fire.
 func (a *App) handleShownameKeys() bool {
-	k := a.bareBindKey()
-	if k == 0 {
-		return false
-	}
-	sn, ok := a.shownameKeys[strings.ToLower(sdl.GetKeyName(k))]
+	chord, ok := a.bareBindChord()
 	if !ok {
 		return false
 	}
+	sn, ok := lookupUserBind(a.shownameKeys, chord)
+	if !ok {
+		return false
+	}
+	a.ctx.Input.TakeChord()
 	a.draftRef().Showname = sn // the in-courtroom override effectiveShowname reads
 	a.toast.Show(clampLine("Showname → "+sn), a.now())
 	return true

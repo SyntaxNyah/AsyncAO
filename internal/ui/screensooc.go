@@ -162,9 +162,9 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	visScroll := a.easeICScroll(maxScroll, c.Input.HasCapture(scrollID))
 	// Drag-select / Ctrl+C (before the loop so a real drag swallows the click).
 	a.handleLogSelect(logSelIC, list, visScroll, lineH, wrapW)
-	// Pin-to-notes chord (default Ctrl+N) pins the hovered line; resolved once, handleHotkeys leaves an
-	// unrecognized chord in c.Input.Hotkey().
-	pinChord := c.Input.Hotkey() != 0 && strings.EqualFold(sdl.GetKeyName(c.Input.Hotkey()), a.hotkeyFor(hotkeyPinNote))
+	// Pin-to-notes is contextual: the Keymap leaves this chord for the log under the pointer.
+	chord, chordOK := c.Input.Chord()
+	pinChord := chordOK && chordEqual(chord, a.actionChord(hotkeyPinNote))
 	// Per-speaker name colours, read once: tint the name prefix on an entry's first wrapped row.
 	nameInk := a.logNameInkPref()
 	boldNames := a.logRowBoldPref(logSelIC) // read once per frame, passed per line (#39: ic_chatlog_bold)

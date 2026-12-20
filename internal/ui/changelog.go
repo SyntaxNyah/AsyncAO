@@ -100,7 +100,7 @@ func (a *App) drawChangelog(w, h int32) {
 	}
 	c.Text.Label(x0, hdrY+30, sub, uikit.ColTextDim)
 	if c.Widgets.Button(uikit.ID("App.drawChangelog/Back"), sdl.Rect{X: x0 + colW - changelogBackW, Y: hdrY, W: changelogBackW, H: btnH}, "Back") {
-		a.screen = a.prevScreen
+		a.navigation.Back()
 		return
 	}
 	top := hdrY + 56

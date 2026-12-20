@@ -443,7 +443,7 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 				a := newTestApp(t, fullTestApp, nil)
 				a.tabs = []*courtTab{{state: a.activeState()}}
 				a.activeTab = 0
-				a.screen = ScreenCourtroom
+				a.navigation.Go(ScreenCourtroom)
 				a.activeState().room = newRoomForTest(t)
 				a.activeState().sess = &courtroom.Session{}
 				armEditor(a)
@@ -453,7 +453,7 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 				t.Fatal("on a live courtroom the editor's own pass must paint the strip, or its banner is buried")
 			}
 			for name, break_ := range map[string]func(*App){
-				"lobby":       func(a *App) { a.screen = ScreenLobby },
+				"lobby":       func(a *App) { a.navigation.Go(ScreenLobby) },
 				"no room":     func(a *App) { a.activeState().room = nil },
 				"no session":  func(a *App) { a.activeState().sess = nil },
 				"gif export":  func(a *App) { a.gifExporting = true },
@@ -470,7 +470,7 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 			a := newTestApp(t, fullTestApp, nil)
 			a.tabs = []*courtTab{{state: a.activeState()}}
 			a.activeTab = 0
-			a.screen = ScreenCourtroom
+			a.navigation.Go(ScreenCourtroom)
 			a.activeState().room = newRoomForTest(t)
 			a.activeState().sess = &courtroom.Session{}
 			if a.tabStripPaintsUnderEditor() {

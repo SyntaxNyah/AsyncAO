@@ -128,7 +128,7 @@ func stageThemedNudge(t *testing.T) *App {
 }
 
 // pressNudge feeds one arrow through the real router. coarse routes it as a Ctrl chord
-// (c.Input.hotkey), exactly as Input.HandleEvent would.
+// through Input.Chord, exactly as Input.HandleEvent would.
 func pressNudge(t *testing.T, a *App, key sdl.Keycode, coarse bool, w, h int32) bool {
 	t.Helper()
 	if coarse {
@@ -137,8 +137,8 @@ func pressNudge(t *testing.T, a *App, key sdl.Keycode, coarse bool, w, h int32) 
 		keyDown(a.ctx, key, 0)
 	}
 	took := a.editorNudgeKeys(w, h)
-	keyDown(a.ctx, 0, sdl.KMOD_CTRL)
-	keyDown(a.ctx, 0, 0)
+	holdMods(a.ctx, sdl.KMOD_CTRL)
+	holdMods(a.ctx, 0)
 	return took
 }
 
@@ -362,7 +362,7 @@ const (
 func stageClassicNudge(t *testing.T) *App {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.activeState().room = newRoomForTest(t)
 	a.activeState().sess = &courtroom.Session{}
 	a.startClassicEdit()
@@ -526,7 +526,7 @@ func TestArrowsAreUntouchedWithNoEditorArmed(t *testing.T) {
 			a.stopClassicEdit()
 			a.stopLayoutEdit()
 		}},
-		{"not on the courtroom screen", func(a *App) { a.screen = ScreenSettings }},
+		{"not on the courtroom screen", func(a *App) { a.navigation.Go(ScreenSettings) }},
 		{"no room", func(a *App) { a.activeState().room = nil }},
 		{"no session", func(a *App) { a.activeState().sess = nil }},
 		{"a gif export preempts the screen dispatch", func(a *App) { a.gifExporting = true }},
@@ -545,14 +545,14 @@ func TestArrowsAreUntouchedWithNoEditorArmed(t *testing.T) {
 				t.Error("the plain arrow was consumed: list scrolling, the recall rings and text-field carets never see it")
 			}
 			keyDown(a.ctx, sdl.K_LEFT, sdl.KMOD_CTRL)
-			keyDown(a.ctx, 0, 0)
+			holdMods(a.ctx, 0)
 			if a.editorNudgeKeys(classicNudgeW, classicNudgeH) {
 				t.Fatal("the nudge claimed a Ctrl chord on a frame where no editor owns the screen")
 			}
-			if a.ctx.Input.Hotkey() != sdl.K_LEFT {
+			if chord, ok := a.ctx.Input.Chord(); !ok || sdl.GetKeyFromName(chord.Key) != sdl.K_LEFT {
 				t.Error("the Ctrl chord was consumed: a user-rebound Ctrl+arrow hotkey would be dead")
 			}
-			keyDown(a.ctx, 0, sdl.KMOD_CTRL)
+			holdMods(a.ctx, sdl.KMOD_CTRL)
 			if got := classicNudgeRect(a); got != before {
 				t.Fatalf("nothing was armed, yet the slot moved %+v → %+v", before, got)
 			}
@@ -577,8 +577,8 @@ func TestNudgeConsumesTheKeyItOwns(t *testing.T) {
 	if !a.editorNudgeKeys(classicNudgeW, classicNudgeH) {
 		t.Fatal("an armed editor must claim the Ctrl chord")
 	}
-	if a.ctx.Input.Hotkey() != 0 {
-		t.Errorf("hotkey = %v after the coarse nudge, want it consumed", a.ctx.Input.Hotkey())
+	if chord, ok := a.ctx.Input.Chord(); ok {
+		t.Errorf("chord = %+v after the coarse nudge, want it consumed", chord)
 	}
 	// Nothing selected is still a consumed key: a bound action must not fire mid-edit.
 	a.classicTgt = noTarget()
@@ -656,7 +656,7 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 		if a.ctx.Input.Key() != key {
 			t.Errorf("%v was consumed: the palette loses row navigation and its caret", key)
 		}
-		keyDown(a.ctx, 0, 0)
+		holdMods(a.ctx, 0)
 	}
 	if got := classicNudgeRect(a); got != before {
 		t.Fatalf("the palette's arrows moved the slot %+v → %+v", before, got)
@@ -670,7 +670,7 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 	if a.editorNudgeKeys(classicNudgeW, classicNudgeH) || a.ctx.Input.Key() != sdl.K_DOWN {
 		t.Error("with the palette open but its field blurred, ↓ still belongs to the palette")
 	}
-	keyDown(a.ctx, 0, 0)
+	holdMods(a.ctx, 0)
 
 	// And the nudge comes straight back when the palette closes — the yield is scoped
 	// to the frames another surface actually owns.
@@ -703,7 +703,7 @@ func TestFocusedFieldKeepsItsCaretKeys(t *testing.T) {
 	if a.ctx.Input.Key() != sdl.K_LEFT {
 		t.Error("the caret key was consumed: the focused field cannot move its caret")
 	}
-	keyDown(a.ctx, 0, 0)
+	holdMods(a.ctx, 0)
 	if got := classicNudgeRect(a); got != before {
 		t.Fatalf("a focused field's arrow moved the slot %+v → %+v", before, got)
 	}
@@ -813,7 +813,7 @@ var elemNudgeRect = theme.Rect{X: 101, Y: 403, W: 90, H: 24}
 func stageElementNudge(t *testing.T, mutate func(*theme.Element)) *App {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.activeState().room = newRoomForTest(t)
 	a.activeState().sess = &courtroom.Session{}
 	a.startLayoutEdit()

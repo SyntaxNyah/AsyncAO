@@ -178,8 +178,7 @@ type App struct {
 	mainPane *pane
 	pane     *pane
 
-	screen     Screen
-	prevScreen Screen // for settings/about back navigation
+	navigation uikit.Navigation[Screen]
 
 	// Connection lifecycle: these must stay on App, not sessionState. They outlive a session, and auto-reconnect
 	// retries across the resetSessionState that Disconnect runs, which would wipe them.
@@ -236,16 +235,15 @@ type App struct {
 	timerLabels          [courtroom.TimerCount]string
 	timerLabelSecs       [courtroom.TimerCount]int
 	hkCache              []hkEntry
-	hkCapture            string
+	keyCapture           uikit.KeyCapture
+	keys                 *uikit.Keymap
+	keysPrefs            *config.Settings
 	showPowerUser        bool
 	powerNukeArm         bool
 	partEditSlot         int
 	partHexBuf           string
-	stylePresetBindFor   string
 	stylePresetNameInput string
-	icPhraseBindFor      string
 	icPhraseKeys         map[string]string
-	shownameBindFor      string
 	shownameKeys         map[string]string
 	shownameKeysRev      map[string]string
 	glitchHexA           string
@@ -307,10 +305,6 @@ type App struct {
 	// nameOpts caches the name-picker dropdown options; nameOptsLen is the preset count it was built at.
 	nameOpts    []string
 	nameOptsLen int
-	// macroBind is >= 0 while the settings macro editor captures a key.
-	macroBind int
-	// holdKeyArmed means the hold-to-clear rebind is capturing the next key.
-	holdKeyArmed bool
 	// F3 perf HUD: toggle plus the frame-time ring it graphs.
 	perfHUD    bool
 	frameDts   [perfHUDFrames]float32 // milliseconds
@@ -1077,7 +1071,6 @@ type App struct {
 	jukeAddURL      string // "add song" URL input
 	jukeAddTitle    string // "add song" optional title input
 	jukeDelPlaylist int    // playlist index awaiting delete confirmation (-1 = none)
-	jukeBindFor     string // key-capture target: "" / "p:<i>" / "e:<pl>:<i>"
 	jukeFiltered    []int  // memoized matching entry indices in the open playlist
 	jukeFilteredKey jukeFilterKey
 	jukeShowFav     bool // top-level jukebox view: ★ favorites vs playlists
@@ -1098,7 +1091,7 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 		ctx:                 ctx,
 		flash:               ctx.Window.Flash,
 		d:                   d,
-		screen:              ScreenLobby,
+		navigation:          uikit.NewNavigation(ScreenLobby),
 		lastDPIDisplayIndex: -1, // #77 Part B: no DPI query yet (SeedDisplayDPIScale sets it)
 		proxyURLApplied:     d.Prefs.Load().ProxyURL,
 		proxyBypassApplied:  d.Prefs.Load().ProxyBypass,
@@ -1106,7 +1099,6 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 		jukeDelPlaylist:     -1,
 		activeTab:           -1,
 		tabDragFrom:         -1,
-		macroBind:           -1,
 		themeTex:            map[string]bool{},
 		Scheduler:           platform.FrameScheduler{Wake: uikit.PushWake},
 		themeMediaKeys:      map[string]bool{},
@@ -1725,7 +1717,7 @@ func (a *App) frameCrashLog() {
 func (a *App) SetPump(p *render.Pump) { a.d.Pump = p }
 
 // Screen returns the active screen.
-func (a *App) Screen() Screen { return a.screen }
+func (a *App) Screen() Screen { return a.navigation.Current() }
 
 // Room exposes the courtroom (nil before joining).
 func (a *App) Room() *courtroom.Courtroom { return a.activeState().room }

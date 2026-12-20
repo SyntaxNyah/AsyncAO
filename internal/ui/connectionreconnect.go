@@ -345,7 +345,7 @@ func (a *App) settleRefusedActiveTab() {
 		return
 	}
 	a.parkActive()
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 	a.updatePresence()
 }
 

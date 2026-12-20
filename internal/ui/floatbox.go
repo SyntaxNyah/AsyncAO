@@ -4,6 +4,7 @@ package ui
 // Floating windows draw last in their kit layers and share one per-frame press edge.
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -90,16 +91,16 @@ var panelSlotTable = []panelSlot{
 func (a *App) extrasWidgets() []extrasWidget {
 	if a.extrasWidgetCache == nil {
 		a.extrasWidgetCache = []extrasWidget{
-			{"Character", "Open character select", hotkeyCharMenu, func() { a.openCharSelect() }},
-			{"Random char", "Swap to a random free character", hotkeyRandomChar, func() { a.randomChar() }},
-			{"Jukebox", "Your saved music playlists", hotkeyJukebox, func() { a.openJukebox() }},
-			{"Background", "Change the courtroom background", hotkeyBackground, func() { a.openBgPicker() }},
-			{"Evidence", "Add / view case evidence", hotkeyEvidence, func() { a.toggleEvidence() }},
-			{"Call Mod", "Call a moderator to this room", hotkeyModcall, func() { a.openFloatPanel(floatModcall) }},
-			{"Mod / CM", "Server-aware moderation + room (CM) controls — ban/kick with a live command preview", hotkeyModDash, func() { a.toggleModDash() }},
-			{"Pair", "Pair up — share the stage with another character", hotkeyPairMenu, func() { a.openFloatPanel(floatPair) }},
+			{"Character", "Open character select", hotkeyCharMenu, func() { a.runHotkeyAction(hotkeyCharMenu) }},
+			{"Random char", "Swap to a random free character", hotkeyRandomChar, func() { a.runHotkeyAction(hotkeyRandomChar) }},
+			{"Jukebox", "Your saved music playlists", hotkeyJukebox, func() { a.runHotkeyAction(hotkeyJukebox) }},
+			{"Background", "Change the courtroom background", hotkeyBackground, func() { a.runHotkeyAction(hotkeyBackground) }},
+			{"Evidence", "Add / view case evidence", hotkeyEvidence, func() { a.runHotkeyAction(hotkeyEvidence) }},
+			{"Call Mod", "Call a moderator to this room", hotkeyModcall, func() { a.runHotkeyAction(hotkeyModcall) }},
+			{"Mod / CM", "Server-aware moderation + room (CM) controls — ban/kick with a live command preview", hotkeyModDash, func() { a.runHotkeyAction(hotkeyModDash) }},
+			{"Pair", "Pair up — share the stage with another character", hotkeyPairMenu, func() { a.runHotkeyAction(hotkeyPairMenu) }},
 			{"Login", "Log in with saved credentials", hotkeyLogin, func() { a.openLoginDialog() }},
-			{"★ Fav Emotes", "Floating box of just your starred emotes (Ctrl+A)", hotkeyFavEmotes, func() {
+			{"★ Fav Emotes", "Floating box of just your starred emotes", hotkeyFavEmotes, func() {
 				a.openFloatPanel(floatFavEmotes)
 			}},
 			{"Hotkeys", "Show every keyboard shortcut, including your custom ones (F1)", "", func() { a.openHotkeyCheatSheet() }},
@@ -107,14 +108,14 @@ func (a *App) extrasWidgets() []extrasWidget {
 			{"Timer", "A personal countdown timer + alarm (for RP / casing pace)", "", func() { a.openTimer() }},
 			{"Sprite Style", "Recolour / glow / warp your character — other AsyncAO players see it", "", func() { a.openSpriteStyle() }},
 			{"SFX Browser", "Browse, preview (▶) and favourite (★) sounds for your next IC message — incl. any sound by name", "", func() { a.toggleSfxBrowser() }},
-			{"Screenshot", "Save a PNG of the current frame to the screenshots\\ folder next to AsyncAO — for sharing a moment (Ctrl+S)", hotkeyScreenshot, func() { a.captureScreenshot() }},
-			{"Logs", "Search your saved chat transcripts — any server, any session, filter by text", "", func() { a.prevScreen = ScreenCourtroom; a.openLogBrowser(); a.screen = ScreenLogs }},
-			{"Help", "Glossary of AO terms + a privacy explainer — what IC / OOC / CM / WTCE / HDID mean, and what a server can see", "", func() { a.prevScreen = ScreenCourtroom; a.openHelp(0) }},
+			{"Screenshot", "Save a PNG of the current frame to the screenshots\\ folder next to AsyncAO — for sharing a moment", hotkeyScreenshot, func() { a.runHotkeyAction(hotkeyScreenshot) }},
+			{"Logs", "Search your saved chat transcripts — any server, any session, filter by text", "", func() { a.openLogBrowser(); a.navigation.Go(ScreenLogs) }},
+			{"Help", "Glossary of AO terms + a privacy explainer — what IC / OOC / CM / WTCE / HDID mean, and what a server can see", "", func() { a.openHelp(0) }},
 			{"Group Chat", "Private DMs & group chats with other AsyncAO players — over the server's /pm, never the room", "", func() { a.toggleMessages() }},
-			{"Settings", "Open settings", hotkeySettings, func() { a.prevScreen = ScreenCourtroom; a.screen = ScreenSettings }},
+			{"Settings", "Open settings", hotkeySettings, func() { a.runHotkeyAction(hotkeySettings) }},
 			{"Disconnect", "Leave this server", "", func() { a.requestDisconnect() }},
 			// Last on purpose: torn-off boxes are saved by their place in this table, so a new entry goes at the end.
-			{"Wardrobe", "Your saved characters, in folders, and the server's iniswaps", hotkeyWardrobe, func() { a.openWardrobe() }},
+			{"Wardrobe", "Your saved characters, in folders, and the server's iniswaps", hotkeyWardrobe, func() { a.runHotkeyAction(hotkeyWardrobe) }},
 			{"Server settings", "What you can change about this area, the server and its plugins (servers with the settings_list feature)", "", func() { a.toggleServerSettings() }},
 			{"Commands", "Every command you may use here, in groups, with fields to fill in (servers with the command_packets feature)", "", func() { a.toggleTool(toolCommands) }},
 			{"Quick commands", "A small window with your own buttons, your favourite commands and a search", "", func() { a.toggleTool(toolQuick) }},
@@ -177,18 +178,82 @@ func (a *App) courtModalOpen() bool {
 	return a.blockingCourtPopup()
 }
 
-// capturingKey reports whether any key-bind capture is armed; they use Esc to cancel.
-func (a *App) capturingKey() bool {
-	return a.shownameBindFor != "" || a.jukeBindFor != "" || a.hkCapture != "" ||
-		a.icPhraseBindFor != "" || a.stylePresetBindFor != "" || a.holdKeyArmed || a.macroBind >= 0
+// Key-capture targets are kind:value strings. The value stays with its owner; the one KeyCapture owns only the arm.
+const (
+	captureHotkeyKind      = "hotkey"
+	captureMacroKind       = "macro"
+	captureHoldKind        = "hold"
+	captureJukeKind        = "juke"
+	captureShownameKind    = "showname"
+	captureICPhraseKind    = "ic"
+	captureStylePresetKind = "style"
+)
+
+func (a *App) armKeyCapture(kind, value string) {
+	a.keyCapture.Arm(kind + ":" + value)
 }
 
-// cancelKeyCapture disarms the active key capture without binding Escape.
-func (a *App) cancelKeyCapture() {
-	a.shownameBindFor, a.jukeBindFor, a.hkCapture = "", "", ""
-	a.icPhraseBindFor, a.stylePresetBindFor = "", ""
-	a.holdKeyArmed, a.macroBind = false, -1
-	a.hkCache = nil
+func (a *App) keyCaptureIs(kind, value string) bool {
+	targetKind, targetValue, ok := strings.Cut(a.keyCapture.Target(), ":")
+	return ok && targetKind == kind && targetValue == value
+}
+
+func (a *App) keyCaptureKind(kind string) bool {
+	targetKind, _, ok := strings.Cut(a.keyCapture.Target(), ":")
+	return ok && targetKind == kind
+}
+
+func (a *App) cancelKeyCaptureKind(kind string) {
+	if a.keyCaptureKind(kind) {
+		a.keyCapture.Cancel()
+	}
+}
+
+// capturingKey reports whether the one key-bind capture is armed; Escape cancels it before layers see input.
+func (a *App) capturingKey() bool { return a.keyCapture.Armed() }
+
+// handleKeyCapture delivers the one capture result to its owner. User key maps keep their bare-key storage; hotkeys
+// keep the complete chord so an explicit modifier override fires exactly as displayed.
+func (a *App) handleKeyCapture() {
+	result := a.keyCapture.HandleInput(a.ctx.Input)
+	if result.Cancelled {
+		a.hkCache = nil
+		return
+	}
+	if !result.Completed {
+		return
+	}
+	kind, value, _ := strings.Cut(result.Target, ":")
+	key := altBindKey(result.Chord)
+	switch kind {
+	case captureHotkeyKind:
+		a.d.Prefs.SetHotkey(value, result.Chord.String())
+		a.hkCache = nil
+	case captureMacroKind:
+		settings.macroKey = key
+	case captureHoldKind:
+		a.d.Prefs.SetHoldClearKey(result.Chord.Key)
+	case captureJukeKind:
+		if a.juke != nil {
+			a.applyJukeKey(value, key)
+		}
+	case captureShownameKind:
+		a.d.Prefs.SetShownameKeyBind(key, value)
+		a.pushDebug(fmt.Sprintf("key %q now sets showname %q", key, value))
+		a.refreshShownameKeys()
+	case captureICPhraseKind:
+		a.d.Prefs.SetICPhraseKey(key, value)
+		a.pushDebug(fmt.Sprintf("key %q now sends IC: %q", key, value))
+		a.refreshICPhraseKeys()
+	case captureStylePresetKind:
+		for i, preset := range a.d.Prefs.Load().StylePresets() {
+			if preset.Name == value {
+				a.d.Prefs.SetStylePresetKey(i, key)
+				a.pushDebug(fmt.Sprintf("key %q now applies style %q", key, preset.Name))
+				break
+			}
+		}
+	}
 }
 
 // extrasSurfaceLive reports whether the Extras surface may show: a live courtroom with no blocking popup;
@@ -603,7 +668,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		a.closeFloatPanel(floatExtras)
 		if !a.extrasCloseHintShown { // tell them how to get it back — once per session
 			a.extrasCloseHintShown = true
-			a.toast.Show(clampLine("Extras hidden — press Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyExtras))+" or Extras → AsyncAO Extras box to reopen"), a.now())
+			a.toast.Show(clampLine("Extras hidden — press "+a.actionLabel(hotkeyExtras)+" or Extras → AsyncAO Extras box to reopen"), a.now())
 		}
 		return
 	}
@@ -687,7 +752,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		}
 		tip := wd.desc
 		if wd.key != "" {
-			tip += "  ·  Ctrl+" + strings.ToUpper(a.hotkeyFor(wd.key))
+			tip += "  ·  " + a.actionLabel(wd.key)
 		}
 		c.Tips.TooltipAfter(uikit.ID("fextra:").With(wd.label), br, tip)
 	}

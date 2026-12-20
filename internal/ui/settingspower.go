@@ -2,7 +2,6 @@ package ui
 
 import (
 	"strconv"
-	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -21,7 +20,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	y = a.settingsSection(y, w, "Diagnostics")
 	if c.Widgets.Button(uikit.ID("App.drawSettingsPowerUser/Open Debug panel (F8)"), sdl.Rect{X: pad, Y: y, W: 260, H: btnH}, "Open Debug panel (F8)") {
 		a.openFloatPanel(floatDebug)
-		a.screen = a.prevScreen // back to the courtroom, where the panel is drawn
+		a.navigation.Back() // back to the courtroom, where the panel is drawn
 	}
 	y += btnH + 6
 	y = a.settingsDesc(pad, y, "Server software, live packet inspector, performance (frame graph, heap, GC), the three-tier asset cache, and the failure log — one floating panel. Also opens with F8 anywhere, or Extras → Debug.", uikit.ColTextDim)
@@ -296,7 +295,7 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 	pad := a.formX
 	w := a.formW2()
 	y = a.settingsSection(y, w, "Hotkeys")
-	y = a.settingsDesc(pad, y, "Click a binding, then press a key (Ctrl + that key triggers it). Esc cancels · right-click resets to default.", uikit.ColTextDim)
+	y = a.settingsDesc(pad, y, "Click a binding, then press a chord (a bare key keeps its Ctrl default). Esc cancels · right-click resets to default.", uikit.ColTextDim)
 	y += 8
 	// Hotkeys are opt-in: every Ctrl+key chord is OFF until ticked. Bindings stay editable either way.
 	hk := a.d.Prefs.Load().HotkeysEnabled
@@ -317,30 +316,31 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 	// Conflict scan: only the first action in the dispatch switch fires for a shared key, so flag both.
 	hkConflicts := a.hotkeyConflictKeys()
 	hx := pad
-	for _, def := range hotkeyDefs {
+	for _, def := range keyActions {
 		c.Text.LabelClipped(hx, y+4, 190, def.label, uikit.ColText)
-		key := a.hotkeyFor(def.id)
-		lbl := "Ctrl+" + strings.ToUpper(key)
+		chord := a.actionChord(def.id)
+		key := chord.String()
+		lbl := key
 		switch {
-		case a.hkCapture == def.id:
+		case a.keyCaptureIs(captureHotkeyKind, def.id):
 			lbl = "press a key…"
 		case key == "":
 			lbl = "(unset)"
 		}
 		br := sdl.Rect{X: hx + 198, Y: y, W: 110, H: btnH}
 		if c.Widgets.Button(uikit.ID("App.drawSettingsHotkeys").With(lbl), br, lbl) {
-			a.hkCapture = def.id // arm capture for this action
-			c.Focus.Blur()       // the capture owns the next keypress
+			a.armKeyCapture(captureHotkeyKind, def.id)
+			c.Focus.Blur()
 		}
 		if c.Input.RightClicked() && c.Input.Hovering(br) {
 			a.d.Prefs.SetHotkey(def.id, "") // reset to the built-in default
-			if a.hkCapture == def.id {
-				a.hkCapture = ""
+			if a.keyCaptureIs(captureHotkeyKind, def.id) {
+				a.keyCapture.Cancel()
 			}
 		}
-		if a.hkCapture != def.id && hkConflicts[key] {
-			c.Draw.Border(br, uikit.ColDanger) // clash: another action shares this key
-			c.Tips.Tooltip(br, "Ctrl+"+strings.ToUpper(key)+" is bound to more than one action — only the first fires. Rebind one.")
+		if !a.keyCaptureIs(captureHotkeyKind, def.id) && hkConflicts[key] {
+			c.Draw.Border(br, uikit.ColDanger) // clash: another action shares this chord
+			c.Tips.Tooltip(br, key+" is bound to more than one action — only the first fires. Rebind one.")
 		}
 		hx += 340
 		if hx > 560 {
@@ -351,10 +351,9 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 	if hx != pad {
 		y += 30 // finish a partial row
 	}
-	a.consumeHotkeyCapture()
 	y += 8
 	if c.Widgets.Button(uikit.ID("App.drawSettingsHotkeys/Reset all to defaults"), sdl.Rect{X: pad, Y: y, W: 170, H: btnH}, "Reset all to defaults") {
-		for _, def := range hotkeyDefs {
+		for _, def := range keyActions {
 			a.d.Prefs.SetHotkey(def.id, "")
 		}
 		settings.statusLine = "All hotkeys reset to their defaults."

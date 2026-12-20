@@ -468,7 +468,7 @@ func (a *App) activateTab(i int) {
 		}
 		a.updatePresence()
 		a.ensureThemeForSession()
-		a.screen = ScreenLobby
+		a.navigation.Go(ScreenLobby)
 		a.connErr = name + ": " + reason
 		return
 	}
@@ -487,7 +487,7 @@ func (a *App) activateTab(i int) {
 		}
 		a.updatePresence()
 		a.ensureThemeForSession()
-		a.screen = ScreenLobby
+		a.navigation.Go(ScreenLobby)
 		a.connErr = name + " disconnected while backgrounded"
 		return
 	}
@@ -495,7 +495,7 @@ func (a *App) activateTab(i int) {
 	if t.inCourt {
 		a.showRoom() // the tab's own room, WITHOUT the fresh-entry resets (enterCourtroom is for a fresh entry only)
 	} else {
-		a.screen = ScreenCharSelect
+		a.navigation.Go(ScreenCharSelect)
 	}
 	a.revealPendingEffects(t.state, a.activeScreen()) // background WT/CE banner and evidence popup wait for this
 	a.ensureThemeForSession()                         // the tab's theme binding follows it in
@@ -825,10 +825,10 @@ func (a *App) tabStripOrigin(def sdl.Rect, w, h int32) sdl.Rect {
 }
 
 // tabStripThemeRect returns the theme's home for the strip when the themed courtroom is on screen.
-// Excludes gif export, replay and scene maker: they keep a.screen == Courtroom but rebuild the shared layout cache at
+// Excludes gif export, replay and scene maker: they keep the courtroom current but rebuild the shared layout cache at
 // the export's own dimensions.
 func (a *App) tabStripThemeRect() (sdl.Rect, bool) {
-	if a.screen != ScreenCourtroom || a.activeState().room == nil || a.screenDispatchPreempted() {
+	if a.Screen() != ScreenCourtroom || a.activeState().room == nil || a.screenDispatchPreempted() {
 		return sdl.Rect{}, false
 	}
 	if !a.themeLay.valid || !a.d.Prefs.Load().ThemeLayoutOn {
@@ -1027,7 +1027,7 @@ func (a *App) handleTabBar(w, h int32) {
 		// Park the active session, which keeps running, and show the lobby, where connecting opens the new tab.
 		a.parkActive()
 		a.ensureThemeForSession()
-		a.screen = ScreenLobby
+		a.navigation.Go(ScreenLobby)
 		a.lobby.isForNewTab = true
 		a.updatePresence()
 		return
@@ -1049,7 +1049,7 @@ func (a *App) handleTabBar(w, h int32) {
 			// Clicking the active chip parks it and shows the lobby, to browse while connected.
 			a.parkActive()
 			a.ensureThemeForSession() // lobby shows the global theme
-			a.screen = ScreenLobby
+			a.navigation.Go(ScreenLobby)
 			a.updatePresence()
 		} else {
 			a.activateTab(i)

@@ -969,8 +969,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 	if r, ok := lay.rect("settings"); ok {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/settings"), "settings", "Settings", r) {
-			a.prevScreen = ScreenCourtroom // hotkeySettings, so Back returns to the room
-			a.screen = ScreenSettings
+			a.navigation.Go(ScreenSettings)
 		}
 	}
 	evLabel := "Evidence"
@@ -1183,7 +1182,7 @@ func (a *App) themedExtrasHint() {
 	}
 	a.themedHintShown = true
 	a.toast.Show(clampLine("AO2 theme — the Jukebox & all AsyncAO extras are in the Extras menu (or press ["+
-		a.hotkeyFor(hotkeyExtras)+"])"), time.Now())
+		a.actionLabel(hotkeyExtras)+"])"), time.Now())
 }
 
 // AO2 declares music_slider / sfx_slider / blip_slider with a label beside each (courtroom.cpp:1163-1175). Inside a

@@ -27,7 +27,7 @@ func froomApp(t *testing.T) *App {
 	a.activeTab = 0
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	return a
 }
 
@@ -90,8 +90,8 @@ func TestHandleInvoluntaryDropFreezesALiveCourtroom(t *testing.T) {
 		if !a.tabLayerOpen(disconnectDialogLayerID) {
 			t.Errorf("%s: a live courtroom must freeze under the dialog, not vanish", tc.name)
 		}
-		if a.screen != ScreenCourtroom {
-			t.Errorf("%s: the courtroom must stay on screen, got %v", tc.name, a.screen)
+		if a.Screen() != ScreenCourtroom {
+			t.Errorf("%s: the courtroom must stay on screen, got %v", tc.name, a.Screen())
 		}
 		// The whole point: the session and room survive so the logs and the last
 		// rendered frame are still there to read.
@@ -131,8 +131,8 @@ func TestHandleInvoluntaryDropWithNoRoomGoesToLobby(t *testing.T) {
 		if a.tabLayerOpen(disconnectDialogLayerID) {
 			t.Errorf("%s: nothing to freeze, so no dialog", tc.name)
 		}
-		if a.screen != ScreenLobby {
-			t.Errorf("%s: must land on the lobby, got %v", tc.name, a.screen)
+		if a.Screen() != ScreenLobby {
+			t.Errorf("%s: must land on the lobby, got %v", tc.name, a.Screen())
 		}
 		if a.connErr != tc.reason {
 			t.Errorf("%s: the lobby must show the reason, connErr=%q want %q", tc.name, a.connErr, tc.reason)
@@ -152,8 +152,8 @@ func TestVoluntaryDisconnectGoesToLobby(t *testing.T) {
 	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("a deliberate close must NEVER open the dialog")
 	}
-	if a.screen != ScreenLobby {
-		t.Errorf("a deliberate close lands on the lobby, got %v", a.screen)
+	if a.Screen() != ScreenLobby {
+		t.Errorf("a deliberate close lands on the lobby, got %v", a.Screen())
 	}
 }
 
@@ -167,8 +167,8 @@ func TestBackToLobbyLandsInPostDisconnectState(t *testing.T) {
 	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("Back to lobby must clear the dialog (release its fence)")
 	}
-	if a.screen != ScreenLobby {
-		t.Errorf("Back to lobby must land on the lobby, got %v", a.screen)
+	if a.Screen() != ScreenLobby {
+		t.Errorf("Back to lobby must land on the lobby, got %v", a.Screen())
 	}
 	if a.activeState().sess != nil || a.activeState().room != nil || a.activeState().conn != nil {
 		t.Error("Back to lobby runs the full teardown — session/room/conn must all be gone")
@@ -196,8 +196,8 @@ func TestReconnectFromDialogRedials(t *testing.T) {
 	if len(a.tabs) != 1 || a.activeTab != 0 {
 		t.Fatalf("Reconnect must keep the same tab: tabs=%d active=%d", len(a.tabs), a.activeTab)
 	}
-	if a.screen != ScreenCourtroom {
-		t.Errorf("a failed redial keeps the frozen courtroom, got %v", a.screen)
+	if a.Screen() != ScreenCourtroom {
+		t.Errorf("a failed redial keeps the frozen courtroom, got %v", a.Screen())
 	}
 }
 
@@ -211,8 +211,8 @@ func TestEscClosesDisconnectDialogToLobby(t *testing.T) {
 	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("Esc must clear the dialog")
 	}
-	if a.screen != ScreenLobby {
-		t.Errorf("Esc == Back to lobby: must land on the lobby, got %v", a.screen)
+	if a.Screen() != ScreenLobby {
+		t.Errorf("Esc == Back to lobby: must land on the lobby, got %v", a.Screen())
 	}
 }
 
@@ -286,8 +286,8 @@ func TestActivateDeadInCourtTabOpensDialog(t *testing.T) {
 	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Fatal("activating a dead-in-court tab must open the disconnect dialog")
 	}
-	if a.screen != ScreenCourtroom {
-		t.Errorf("the dialog sits over the tab's restored courtroom, screen=%v", a.screen)
+	if a.Screen() != ScreenCourtroom {
+		t.Errorf("the dialog sits over the tab's restored courtroom, screen=%v", a.Screen())
 	}
 	if a.activeScreen().disconnectDlg.reason.raw != "Banned: naughty" {
 		t.Errorf("the dialog must show the latched reason, got %q", a.activeScreen().disconnectDlg.reason.raw)
@@ -327,8 +327,8 @@ func TestBackToLobbyStaysInLobby(t *testing.T) {
 
 	a.closeDisconnectDialogToLobby()
 
-	if a.screen != ScreenLobby || a.activeTab != -1 {
-		t.Fatalf("Back to lobby: screen=%v active=%d, want lobby with no active tab", a.screen, a.activeTab)
+	if a.Screen() != ScreenLobby || a.activeTab != -1 {
+		t.Fatalf("Back to lobby: screen=%v active=%d, want lobby with no active tab", a.Screen(), a.activeTab)
 	}
 	if len(a.tabs) != 1 || a.tabs[0].state.serverName != "Test Server" {
 		t.Fatalf("Back to lobby must close only the active tab: %d tabs", len(a.tabs))

@@ -203,7 +203,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 	if r, ok := lay.rect(charSelectBackKey); ok {
 		if a.activeState().room != nil {
 			if c.Widgets.Button(uikit.ID("App.drawCharSelectControlsIn/Back"), r, "Back") {
-				a.screen = ScreenCourtroom
+				a.navigation.Go(ScreenCourtroom)
 				return true
 			}
 		} else if c.Widgets.ButtonCol(uikit.ID("App.drawCharSelectControlsIn/Disconnect"), r, "Disconnect", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {

@@ -77,7 +77,7 @@ func (a *App) drawCourtroom(w, h int32) {
 		if a.classicEdit {
 			a.stopClassicEdit() // session dropped mid-edit — disarm it so the lobby isn't stuck
 		}
-		a.screen = ScreenLobby
+		a.navigation.Go(ScreenLobby)
 		return
 	}
 

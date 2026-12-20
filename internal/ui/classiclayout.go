@@ -49,7 +49,7 @@ const (
 	slotPanelPair    = "panel:pair"    // pairWin (Pairing)
 	slotPanelMod     = "panel:mod"     // modWin (Mod dashboard)
 	slotPanelCM      = "panel:cm"      // cmWin (CM room controls)
-	slotPanelHK      = "panel:hk"      // hkWin (Input.Hotkey sheet)
+	slotPanelHK      = "panel:hk"      // hkWin (key cheat sheet)
 	slotPanelEvid    = "panel:evid"    // evidWin (Evidence)
 	slotPanelModcall = "panel:modcall" // modcallWin (Call Mod)
 	slotPanelBan     = "panel:ban"     // banWin (ban / kick box)
@@ -522,7 +522,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	pressed := c.Input.MouseDown() && !a.classicEditPrev
 	a.classicEditPrev = c.Input.MouseDown()
 
-	// Undo / redo fire from editorUndoChord: Ctrl chords use c.Input.Hotkey(), never c.Input.Key().
+	// Undo / redo fire from editorUndoChord through the Input chord snapshot.
 
 	doneClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
 	resetClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked

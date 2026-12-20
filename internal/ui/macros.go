@@ -110,15 +110,16 @@ func (a *App) runMacro(m config.MacroSpec) {
 	a.pushDebug(fmt.Sprintf("macro %q: %d line(s) queued", m.Name, len(m.Lines)))
 }
 
-// handleMacroKeys fires macros on Alt+<bound key>; macro binds win over character binds on conflict.
+// handleMacroKeys fires macros on their saved Alt chord; macro binds win over character binds on conflict.
 func (a *App) handleMacroKeys() bool {
-	k := a.bareBindKey()
-	if k == 0 {
+	chord, ok := a.bareBindChord()
+	if !ok {
 		return false
 	}
-	key := strings.ToLower(sdl.GetKeyName(k))
+	key := altBindKey(chord)
 	for _, m := range a.d.Prefs.Load().Macros() {
 		if m.Key != "" && m.Key == key {
+			a.ctx.Input.TakeChord()
 			a.runMacro(m)
 			return true
 		}
@@ -318,9 +319,9 @@ func (a *App) drawMacroSettings(y int32, w int32) int32 {
 
 	// Editor row: name, key capture, lines, add.
 	settings.macroName, _ = c.Fields.TextField(uikit.ID("macroname"), sdl.Rect{X: pad, Y: y, W: 130, H: fieldH}, settings.macroName, "name")
-	keyLabel := bindChipLabel(settings.macroKey, a.macroBind >= 0, "press...", "set key")
+	keyLabel := bindChipLabel(settings.macroKey, a.keyCaptureIs(captureMacroKind, "edit"), "press...", "set key")
 	if c.Widgets.Button(uikit.ID("App.drawMacroSettings").With(keyLabel), sdl.Rect{X: pad + 136, Y: y, W: 86, H: btnH}, keyLabel) {
-		a.macroBind = 0 // arm capture (Esc cancels)
+		a.armKeyCapture(captureMacroKind, "edit")
 		a.ctx.Focus.Blur()
 	}
 	settings.macroLines, _ = c.Fields.TextField(uikit.ID("macrolines"), sdl.Rect{X: pad + 228, Y: y, W: a.formW - 358, H: fieldH},
@@ -416,7 +417,7 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 		}
 	}
 	y += fieldH + 6
-	next := c.Widgets.Checkbox(uikit.ID("App.drawLoginSettings/#420"), pad+12, y, "Auto-login on join: OFF = log in only when YOU trigger it (Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyLogin))+" or the courtroom Login... button); ON = instantly on every join", settings.loginAuto)
+	next := c.Widgets.Checkbox(uikit.ID("App.drawLoginSettings/#420"), pad+12, y, "Auto-login on join: OFF = log in only when YOU trigger it ("+a.actionLabel(hotkeyLogin)+" or the courtroom Login... button); ON = instantly on every join", settings.loginAuto)
 	if next != settings.loginAuto {
 		settings.loginAuto = next
 		saveTarget()
@@ -455,17 +456,4 @@ func (a *App) loginTargets() ([]string, []string) {
 func (a *App) syncLoginBuffers() {
 	info := a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey)
 	a.prompts().Load(info.LoginUser, info.LoginPass, info.AutoLogin)
-}
-
-// pollMacroBind completes an armed macro key capture.
-func (a *App) pollMacroBind() {
-	if a.macroBind < 0 {
-		return
-	}
-	c := a.ctx
-	if c.Input.Key() == 0 {
-		return
-	}
-	settings.macroKey = strings.ToLower(sdl.GetKeyName(c.Input.Key()))
-	a.macroBind = -1
 }

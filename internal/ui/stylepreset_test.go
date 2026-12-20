@@ -18,7 +18,7 @@ func presetTestApp(t *testing.T) *App {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	return newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: uikit.NewBareCtx(nil, nil), macroBind: -1}) // -1 = no macro bind armed (real App default)
+	return newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: uikit.NewBareCtx(nil, nil)})
 }
 
 // TestStylePresetSaveApply pins #126's round-trip: saving captures the current style + colour +
@@ -55,8 +55,33 @@ func TestStylePresetSaveApply(t *testing.T) {
 	}
 }
 
+// TestStylePresetCaptureStoresBareKeyAndFiresOnAlt pins the one storage spelling for user Alt maps.
+func TestStylePresetCaptureStoresBareKeyAndFiresOnAlt(t *testing.T) {
+	a := presetTestApp(t)
+	key := strings.ToLower(sdl.GetKeyName(sdl.K_F2))
+	if key == "" {
+		t.Skip("SDL key names unavailable headless")
+	}
+	a.d.Prefs.AddStylePreset(config.StylePreset{Name: "Calm", Color: 5})
+	a.armKeyCapture(captureStylePresetKind, "Calm")
+	keyDown(a.ctx, sdl.K_F2, sdl.KMOD_ALT)
+	a.handleKeyCapture()
+	presets := a.d.Prefs.Load().StylePresets()
+	if len(presets) != 1 || presets[0].Key != key {
+		t.Fatalf("captured key = %+v, want bare %q", presets, key)
+	}
+
+	keyDown(a.ctx, sdl.K_F2, sdl.KMOD_ALT)
+	if !a.handleStylePresetKeys() {
+		t.Fatal("saved bare key did not fire on Alt+key")
+	}
+	if a.draftRef().ICColor != 5 {
+		t.Errorf("preset colour = %d, want 5", a.draftRef().ICColor)
+	}
+}
+
 // TestStylePresetKeyApply pins the keybind path: a key-bound preset applies on
-// ALT + the bound key (the shared bareBindKey gate, qol.go) and consumes it, while
+// ALT + the bound key (the shared bareBindChord gate, qol.go) and consumes it, while
 // a BARE press of the same key does nothing — the plain-letter space belongs to
 // the IC input under the Discord focus model (chatfocus.go).
 func TestStylePresetKeyApply(t *testing.T) {

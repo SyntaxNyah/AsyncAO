@@ -23,7 +23,7 @@ const (
 // editorDrawSiteRuns reports whether an armed editor's draw reaches the screen this frame; the editor flag can outlive
 // its overlay (no room, gif, replay, scene maker), and then it must not eat arrow keys.
 func (a *App) editorDrawSiteRuns() bool {
-	return a.layoutEditorArmed() && a.screen == ScreenCourtroom &&
+	return a.layoutEditorArmed() && a.Screen() == ScreenCourtroom &&
 		a.activeState().room != nil && a.activeState().sess != nil && !a.screenDispatchPreempted()
 }
 
@@ -49,13 +49,15 @@ func nudgeKeyDir(key sdl.Keycode) (dx, dy int, ok bool) {
 	return 0, 0, false
 }
 
-// takeNudgeKey reads and consumes this frame's nudge: Ctrl chords arrive on c.Input.Hotkey(), plain keys on c.Input.Key().
-// Consumed even if the nudge is a no-op, so a key an armed editor owns can't reach a hotkey, caret or recall ring.
-// Ctrl means coarser because Shift already means pixel-precise and Alt means force-move in the drag paths.
+// takeNudgeKey reads and consumes this frame's nudge through the chord snapshot. Consumed even if the nudge is a no-op,
+// so a key an armed editor owns can't reach a keymap action, caret or recall ring. Ctrl means coarser because Shift
+// already means pixel-precise and Alt means force-move in the drag paths.
 func takeNudgeKey(c *uikit.Ctx) (dx, dy int, coarse, ok bool) {
-	if dx, dy, ok = nudgeKeyDir(c.Input.Hotkey()); ok {
-		c.Input.TakeHotkey()
-		return dx, dy, true, true
+	if chord, chordOK := c.Input.Chord(); chordOK {
+		if dx, dy, ok = nudgeKeyDir(sdl.GetKeyFromName(chord.Key)); ok {
+			c.Input.TakeChord()
+			return dx, dy, chord.Ctrl, true
+		}
 	}
 	if dx, dy, ok = nudgeKeyDir(c.Input.Key()); ok {
 		c.Input.TakeKey()

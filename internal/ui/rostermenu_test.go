@@ -27,7 +27,7 @@ func menuKinds(a *App) map[rosterMenuKind]bool {
 // session), the spectator trims, and the UI…-popup hide prefs.
 func TestRosterMenuItems(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.activeState().serverKey = "ws://test"
 	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { return nil }, "")
 	p := areaPlayer{uid: "7", name: "Phoenix", ipid: "AbCd1234"}
@@ -80,7 +80,7 @@ func TestRosterMenuItems(t *testing.T) {
 func TestRosterMenuLayerLifetime(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.activeState().serverKey = "ws://test"
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.tabs = []*courtTab{{state: a.activeState()}, {state: &sessionState{sess: courtroom.NewOfflineSession()}}}
@@ -110,7 +110,7 @@ func TestRosterMenuLayerLifetime(t *testing.T) {
 	}
 
 	a.activateTab(0)
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.activeScreen().rosterMenuTab = 0
 	a.openRosterMenu(&p, false, false, sdl.Point{X: 5, Y: 5})
 	c.Frame.BeginDraw()
@@ -118,7 +118,7 @@ func TestRosterMenuLayerLifetime(t *testing.T) {
 	if !c.Layers.ModalOrPopoverUnderPointer() {
 		t.Fatal("re-open must publish the popover again")
 	}
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
 	c.Frame.BeginDraw()
@@ -130,7 +130,7 @@ func TestRosterMenuLayerLifetime(t *testing.T) {
 
 func TestRosterMenuOutsidePressDoesNotClickThrough(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	p := areaPlayer{uid: "3", name: "Edgeworth"}
 	a.openRosterMenu(&p, false, false, sdl.Point{})
 	const w, h = int32(1280), int32(720)

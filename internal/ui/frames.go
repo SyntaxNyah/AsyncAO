@@ -328,7 +328,7 @@ func (a *App) talkBudget(full time.Duration) time.Duration {
 
 // screenSkippable reports whether the current screen may stand still; others always draw.
 func (a *App) screenSkippable() bool {
-	switch a.screen {
+	switch a.Screen() {
 	case ScreenCourtroom, ScreenCharSelect:
 		return a.activeState().sess != nil
 	case ScreenLobby:

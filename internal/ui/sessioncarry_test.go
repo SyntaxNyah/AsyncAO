@@ -86,8 +86,8 @@ func TestReconnectFromDialogRestoresLogOnSameServer(t *testing.T) {
 	if a.activeState().conn == nil {
 		t.Fatal("the redial to a real, reachable server must have succeeded")
 	}
-	if a.screen != ScreenCourtroom {
-		t.Fatalf("a successful redial keeps the frozen courtroom until the char is picked, got %v", a.screen)
+	if a.Screen() != ScreenCourtroom {
+		t.Fatalf("a successful redial keeps the frozen courtroom until the char is picked, got %v", a.Screen())
 	}
 	if ic := a.logs().IC(); len(ic) != 1 || ic[0].Text != "before-ic-line" {
 		t.Errorf("IC log not restored, got %+v", ic)
@@ -165,8 +165,8 @@ func TestKickAndBanNeverCarryTheLog(t *testing.T) {
 			a.activeState().room = nil // no courtroom to freeze — the plain-teardown branch
 
 			a.handleInvoluntaryDrop(reason)
-			if a.screen != ScreenLobby {
-				t.Fatalf("test setup: expected the plain teardown to lobby, got %v", a.screen)
+			if a.Screen() != ScreenLobby {
+				t.Fatalf("test setup: expected the plain teardown to lobby, got %v", a.Screen())
 			}
 
 			a.Connect("Test Server", url)
@@ -194,8 +194,8 @@ func TestReconnectCarriesLogAcrossAFailedThenSuccessfulDial(t *testing.T) {
 	a.activeState().room = nil // roomless drop: takes handleInvoluntaryDrop's plain-teardown branch
 
 	a.handleInvoluntaryDrop("connection closed")
-	if a.screen != ScreenLobby {
-		t.Fatalf("test setup: expected the plain teardown to lobby, got %v", a.screen)
+	if a.Screen() != ScreenLobby {
+		t.Fatalf("test setup: expected the plain teardown to lobby, got %v", a.Screen())
 	}
 	if !logIsEmpty(a) {
 		t.Fatal("test setup: Disconnect must have wiped the live log before the retry")

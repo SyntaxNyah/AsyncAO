@@ -328,7 +328,8 @@ func TestWardrobeWearWithNoCharacterTakesAFreeSlotFirst(t *testing.T) {
 	a.d.Viewport = render.NewViewport(nil, false)
 	ensureTestAsyncResult(a, &a.activeScreen().charINIres)
 	a.activeState().sess.Chars[0].Taken = true
-	a.activeState().room, a.screen = nil, ScreenCharSelect
+	a.activeState().room = nil
+	a.navigation.Go(ScreenCharSelect)
 	if !a.wardrobeWear("Godot") {
 		t.Fatal("a free slot exists, so wearing must go ahead")
 	}
@@ -341,7 +342,8 @@ func TestWardrobeWearWithEveryCharacterTakenWearsNothing(t *testing.T) {
 	a := wardrobeTestApp(t)
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	a.activeState().sess.Chars[0].Taken = true
-	a.activeState().room, a.screen = nil, ScreenCharSelect
+	a.activeState().room = nil
+	a.navigation.Go(ScreenCharSelect)
 	if a.wardrobeWear("Godot") || a.ward.wearAfter != "" || a.toast.Line(time.Now()) == "" {
 		t.Fatalf("no free slot: wore anyway or said nothing (queued %q, warning %q)", a.ward.wearAfter, a.toast.Line(time.Now()))
 	}
@@ -355,7 +357,8 @@ func wardrobeClickTestApp(t *testing.T, single bool) (*App, sdl.Rect) {
 	joinGivingServer(a, "Phoenix", "Maya")
 	a.d.Viewport = render.NewViewport(nil, false)
 	ensureTestAsyncResult(a, &a.activeScreen().charINIres)
-	a.activeState().room, a.screen = nil, ScreenCharSelect
+	a.activeState().room = nil
+	a.navigation.Go(ScreenCharSelect)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeSingleClick = single })
 	const side = 100
 	card := sdl.Rect{W: side, H: side}
@@ -485,7 +488,8 @@ func charSelectApp(t *testing.T) *App {
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false })
 	joinGivingServer(a, "Phoenix", "Maya", "Godot")
 	a.activeState().sess.Chars[1].Taken = true
-	a.activeState().room, a.draftRef().Iniswap, a.activeScreen().charShowTaken, a.screen = nil, "", true, ScreenCharSelect
+	a.activeState().room, a.draftRef().Iniswap, a.activeScreen().charShowTaken = nil, "", true
+	a.navigation.Go(ScreenCharSelect)
 	a.resetWardrobeForSession()
 	a.refreshWardrobeView()
 	return a
@@ -516,8 +520,8 @@ func TestCharactersCanBePickedBeforeTheWardrobeFileLoads(t *testing.T) {
 	card := sdl.Rect{X: side, Y: side, W: side, H: side}
 	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
 	a.wardrobeItemInput(a.ward.flat[godot], card)
-	if a.activeState().sess.MyCharID != godot || a.screen != ScreenCourtroom {
-		t.Errorf("one click on a free character left slot %d on screen %v", a.activeState().sess.MyCharID, a.screen)
+	if a.activeState().sess.MyCharID != godot || a.Screen() != ScreenCourtroom {
+		t.Errorf("one click on a free character left slot %d on screen %v", a.activeState().sess.MyCharID, a.Screen())
 	}
 }
 
@@ -528,8 +532,8 @@ func TestATakenCharacterIsOnlySelectedByAClick(t *testing.T) {
 	card := sdl.Rect{X: side, Y: side, W: side, H: side}
 	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
 	a.wardrobeItemInput(a.ward.flat[maya], card)
-	if a.activeState().sess.MyCharID >= 0 || a.screen != ScreenCharSelect || a.ward.sel != "Maya" {
-		t.Errorf("a click on a taken character gave slot %d, screen %v, selection %q", a.activeState().sess.MyCharID, a.screen, a.ward.sel)
+	if a.activeState().sess.MyCharID >= 0 || a.Screen() != ScreenCharSelect || a.ward.sel != "Maya" {
+		t.Errorf("a click on a taken character gave slot %d, screen %v, selection %q", a.activeState().sess.MyCharID, a.Screen(), a.ward.sel)
 	}
 }
 
@@ -596,8 +600,8 @@ func TestWardrobeWindowKeepsItsListAndCharacterSelectResetsIt(t *testing.T) {
 	}
 	a.closeWardrobe()
 	a.openCharSelect()
-	if !a.ctx.Layers.IsOpen(wardrobeLayerID) || a.ward.source != wardrobe.SourceCharacters || a.screen != ScreenCourtroom {
-		t.Errorf("opening character select in court: window %v, source %v, screen %v", a.ctx.Layers.IsOpen(wardrobeLayerID), a.ward.source, a.screen)
+	if !a.ctx.Layers.IsOpen(wardrobeLayerID) || a.ward.source != wardrobe.SourceCharacters || a.Screen() != ScreenCourtroom {
+		t.Errorf("opening character select in court: window %v, source %v, screen %v", a.ctx.Layers.IsOpen(wardrobeLayerID), a.ward.source, a.Screen())
 	}
 }
 
@@ -607,7 +611,7 @@ func TestEscOnTheCharacterSelectClosesWhatIsOpenFirst(t *testing.T) {
 	a.openWardrobeAddLayer()
 	driveFrame(a)
 	driveEscape(a)
-	if a.ctx.Layers.IsOpen(wardrobeAddLayerID) || a.screen != ScreenCharSelect {
+	if a.ctx.Layers.IsOpen(wardrobeAddLayerID) || a.Screen() != ScreenCharSelect {
 		t.Error("Escape must close the Add window and stay on character select")
 	}
 	driveEscape(a)

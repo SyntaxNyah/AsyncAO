@@ -25,7 +25,7 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	y += 18
 	c.Text.Label(pad, y, "emote, text, timing), not video — so it's near-free and replays at perfect quality. All off by default.", uikit.ColTextDim)
 	y += 18
-	c.Text.Label(pad, y, "Record: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyRecordScene))+"   ·   Replay last: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyReplayLast))+"   (rebind in Controls). Files save under recordings\\.", uikit.ColTextDim)
+	c.Text.Label(pad, y, "Record: "+a.actionLabel(hotkeyRecordScene)+"   ·   Replay last: "+a.actionLabel(hotkeyReplayLast)+"   (rebind in Controls). Files save under recordings\\.", uikit.ColTextDim)
 	y += 26
 	srb := a.d.Prefs.Load().ShowRecordButton
 	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsStudio/Show a small ● Record button on the courtroom stage (OFF by default)"), pad, y, "Show a small ● Record button on the courtroom stage (OFF by default)", srb); next != srb {
@@ -70,7 +70,7 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 		}
 		c.Text.Label(track.X+track.W+10, y+4, formatReplayWindow(time.Duration(secs)*time.Second)+"  (10s … 1 hour)", uikit.ColAccent)
 		y += 26
-		c.Text.Label(pad+16, y, "Clip the last window: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyClipReplay))+"  (rebind in Controls). Saves to recordings\\ — open it in the Scene Maker to trim/export.", uikit.ColTextDim)
+		c.Text.Label(pad+16, y, "Clip the last window: "+a.actionLabel(hotkeyClipReplay)+"  (rebind in Controls). Saves to recordings\\ — open it in the Scene Maker to trim/export.", uikit.ColTextDim)
 		y += 22
 	}
 	y += 6
@@ -358,7 +358,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 
 	// Layout presets save the default-courtroom arrangement as window fractions; applying takes effect the same frame.
 	y = a.settingsSection(y, w, "Layout profiles")
-	for _, ln := range c.Text.Wrap("Save the WHOLE courtroom layout (the bottom-right toolbox's Edit chip — or Ctrl+Space → Edit Layout — lets you drag every box) under a name and switch between arrangements — a big stage for watching, a wide log for moderating. A profile captures the box positions, their corner anchors, their rotations, which chrome you hid, and the snap-grid step, so loading one restores everything at once. Stored as window fractions, so it looks right at any window size. Profiles cover the default courtroom layout; an AO2 theme's own layout, tilts and the chrome shape are saved separately (per-theme overrides / the chrome shape picker).", a.formW-8, 0) {
+	for _, ln := range c.Text.Wrap("Save the WHOLE courtroom layout (the bottom-right toolbox's Edit chip — or "+a.actionLabel(hotkeyPalette)+" → Edit Layout — lets you drag every box) under a name and switch between arrangements — a big stage for watching, a wide log for moderating. A profile captures the box positions, their corner anchors, their rotations, which chrome you hid, and the snap-grid step, so loading one restores everything at once. Stored as window fractions, so it looks right at any window size. Profiles cover the default courtroom layout; an AO2 theme's own layout, tilts and the chrome shape are saved separately (per-theme overrides / the chrome shape picker).", a.formW-8, 0) {
 		c.Text.Label(pad, y, ln, uikit.ColTextDim)
 		y += 16
 	}

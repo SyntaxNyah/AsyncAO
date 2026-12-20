@@ -99,7 +99,7 @@ func (a *App) serverNoteIsOn() bool {
 
 // nextServerListDue is when the list has to be drawn again by itself: a message ends.
 func (a *App) nextServerListDue(now time.Time) (time.Duration, bool) {
-	if a.screen != ScreenLobby {
+	if a.Screen() != ScreenLobby {
 		return 0, false
 	}
 	if rest := serverNoteTime - now.Sub(a.lobby.noteAt); a.lobby.note != "" && rest > 0 {
@@ -379,7 +379,7 @@ func (a *App) doServerPress() {
 	case serverImport:
 		a.importServers()
 	case serverOwners:
-		a.prevScreen, a.screen = ScreenLobby, ScreenServerHelp
+		a.navigation.Go(ScreenServerHelp)
 	case serverShowOld:
 		list.showOld = !list.showOld
 	case serverClearSearch:
@@ -395,10 +395,9 @@ func (a *App) doServerPress() {
 		if pressed.do == serverPrivacy {
 			page = 1
 		}
-		a.prevScreen = ScreenLobby
 		a.openHelp(page)
 	case serverNews:
-		a.prevScreen, a.screen = ScreenLobby, ScreenChangelog
+		a.navigation.Go(ScreenChangelog)
 		a.markChangelogSeen()
 	case serverFanat:
 		a.sayServers(fanatLines[rand.IntN(len(fanatLines))])
@@ -434,10 +433,10 @@ func (a *App) joinServer(name, url string) {
 		a.activateTab(tab)
 		return
 	case a.activeState().room != nil:
-		a.screen = ScreenCourtroom
+		a.navigation.Go(ScreenCourtroom)
 		return
 	default:
-		a.screen = ScreenCharSelect
+		a.navigation.Go(ScreenCharSelect)
 		return
 	}
 	if a.dial != nil && a.dial.url == url {

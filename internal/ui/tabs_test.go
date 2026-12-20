@@ -77,8 +77,8 @@ func TestHotkeyConflictKeys(t *testing.T) {
 	a.d.Prefs.SetHotkey(hotkeyPosCycle, "z")
 	a.d.Prefs.SetHotkey(hotkeyMusicStop, "z") // two actions, one key
 	got := a.hotkeyConflictKeys()
-	if !got["z"] || len(got) != 1 {
-		t.Errorf("only 'z' should conflict after the double-bind, got %v", got)
+	if !got["ctrl+z"] || len(got) != 1 {
+		t.Errorf("only Ctrl+Z should conflict after the double-bind, got %v", got)
 	}
 }
 
@@ -502,12 +502,12 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 	a.uiScalePct = 100
 	// Distinctive primary state that must survive the pinned pass untouched.
 	a.activeState().serverName = "PrimaryServer"
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	primaryVP := render.NewViewport(nil, false)
 	a.d.Viewport = primaryVP
 	a.mainPane = paneForStage(primaryVP)
 	// A pinned client whose swapped-in session is nil → the inner drawCourtroom
-	// early-returns (and sets a.screen=lobby, which the snapshot must undo).
+	// early-returns (and navigates to the lobby, which the snapshot must undo).
 	a.splitPane = paneForStage(render.NewViewport(nil, false))
 	a.splitRoom = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, nil, courtroom.NopAudio{})
 	a.splitTab = &courtTab{state: &sessionState{serverName: "PinnedServer"}} // sess stays nil
@@ -520,8 +520,8 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 	if a.d.Viewport != primaryVP {
 		t.Error("primary viewport (a.d.Viewport) not restored")
 	}
-	if a.screen != ScreenCourtroom {
-		t.Errorf("primary screen not restored: got %v (the pinned pass set it to lobby)", a.screen)
+	if a.Screen() != ScreenCourtroom {
+		t.Errorf("primary screen not restored: got %v (the pinned pass set it to lobby)", a.Screen())
 	}
 	if a.activeState().room != nil {
 		t.Error("primary room not restored (must stay nil here, not the splitRoom)")
@@ -534,6 +534,12 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 	}
 	if a.clientTex == nil {
 		t.Error("clientTex should have been created")
+	}
+	if !a.navigation.Back() {
+		t.Fatal("primary return target not restored: Back had no target")
+	}
+	if a.Screen() != ScreenLobby {
+		t.Errorf("Back after the pinned pass → screen %v, want the lobby", a.Screen())
 	}
 }
 

@@ -139,10 +139,10 @@ func (a *App) buildHelpFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 	return out
 }
 
-// openHelp switches to the Help screen on a section tab (0 = Glossary, 1 = Privacy); callers set prevScreen first.
+// openHelp switches to the Help screen on a section tab (0 = Glossary, 1 = Privacy).
 func (a *App) openHelp(tab int) {
 	a.helpTab, a.helpFlat, a.helpDocScroll = tab, nil, 0
-	a.screen = ScreenHelp
+	a.navigation.Go(ScreenHelp)
 }
 
 func (a *App) drawHelp(w, h int32) {
@@ -153,7 +153,7 @@ func (a *App) drawHelp(w, h int32) {
 	c.Text.Heading(pad, hdrY, "Help", uikit.ColText)
 	c.Text.Label(pad, hdrY+30, "What the words mean — and what a server can see about you.", uikit.ColTextDim)
 	if c.Widgets.Button(uikit.ID("App.drawHelp/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
-		a.screen = a.prevScreen
+		a.navigation.Back()
 		return
 	}
 

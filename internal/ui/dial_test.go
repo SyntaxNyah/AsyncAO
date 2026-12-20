@@ -53,8 +53,8 @@ func TestConnectDoesNotWaitForTheServer(t *testing.T) {
 	if a.dial == nil {
 		t.Fatal("Connect must leave a dial in progress")
 	}
-	if a.activeState().conn != nil || a.activeState().sess != nil || a.screen != ScreenLobby {
-		t.Fatalf("nothing may change until the dial finishes: conn=%v sess=%v screen=%v", a.activeState().conn, a.activeState().sess, a.screen)
+	if a.activeState().conn != nil || a.activeState().sess != nil || a.Screen() != ScreenLobby {
+		t.Fatalf("nothing may change until the dial finishes: conn=%v sess=%v screen=%v", a.activeState().conn, a.activeState().sess, a.Screen())
 	}
 	a.pollDial()
 	if a.dial == nil {
@@ -67,8 +67,8 @@ func TestDialResultOpensTheSession(t *testing.T) {
 	url := wsTestServer(t)
 	a.Connect("Test Server", url)
 	awaitDial(t, a)
-	if a.activeState().conn == nil || a.activeState().sess == nil || a.screen != ScreenCharSelect || a.activeState().serverKey != url {
-		t.Fatalf("conn=%v sess=%v screen=%v key=%q", a.activeState().conn, a.activeState().sess, a.screen, a.activeState().serverKey)
+	if a.activeState().conn == nil || a.activeState().sess == nil || a.Screen() != ScreenCharSelect || a.activeState().serverKey != url {
+		t.Fatalf("conn=%v sess=%v screen=%v key=%q", a.activeState().conn, a.activeState().sess, a.Screen(), a.activeState().serverKey)
 	}
 	if a.dial != nil {
 		t.Error("the finished dial must be cleared")
@@ -80,8 +80,8 @@ func TestCancelDialLeavesTheLobbyAlone(t *testing.T) {
 	a.Connect("Stalled", stalledServer(t))
 	a.cancelDial()
 	a.pollDial()
-	if a.dial != nil || a.activeState().conn != nil || a.screen != ScreenLobby || a.connErr != "" {
-		t.Fatalf("dial=%v conn=%v screen=%v err=%q", a.dial, a.activeState().conn, a.screen, a.connErr)
+	if a.dial != nil || a.activeState().conn != nil || a.Screen() != ScreenLobby || a.connErr != "" {
+		t.Fatalf("dial=%v conn=%v screen=%v err=%q", a.dial, a.activeState().conn, a.Screen(), a.connErr)
 	}
 }
 
@@ -203,8 +203,8 @@ func TestDisconnectGoesToLobbyAndConsumesIntent(t *testing.T) {
 
 	a.disconnectToLobby()
 
-	if a.screen != ScreenLobby || len(a.tabs) != 1 || a.activeTab != -1 {
-		t.Fatalf("explicit Disconnect: screen=%v tabs=%d active=%d, want lobby with the other tab left open", a.screen, len(a.tabs), a.activeTab)
+	if a.Screen() != ScreenLobby || len(a.tabs) != 1 || a.activeTab != -1 {
+		t.Fatalf("explicit Disconnect: screen=%v tabs=%d active=%d, want lobby with the other tab left open", a.Screen(), len(a.tabs), a.activeTab)
 	}
 	if a.deliberateClose {
 		t.Error("deliberateClose must be consumed by the teardown it applies to")
@@ -276,13 +276,13 @@ func TestLiveAkashiHeadless(t *testing.T) {
 	for time.Now().Before(deadline) {
 		a.dispatchConnection()
 		a.pollCharINI()
-		if a.screen == ScreenCourtroom && a.activeState().room != nil {
+		if a.Screen() == ScreenCourtroom && a.activeState().room != nil {
 			break
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if a.screen != ScreenCourtroom || a.activeState().room == nil {
-		t.Fatalf("character pick did not enter the courtroom: screen=%v", a.screen)
+	if a.Screen() != ScreenCourtroom || a.activeState().room == nil {
+		t.Fatalf("character pick did not enter the courtroom: screen=%v", a.Screen())
 	}
 
 	// OOC through the tab's own send builder, then wait for the server echo in the tab's OOC log.

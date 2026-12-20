@@ -220,7 +220,7 @@ func buildModcallClip(server, notice string, clip []string, n int, now time.Time
 }
 
 // drawLogBrowser paints the log browser: server and session pickers on the left, a main pane with a live text filter
-// (click a line to copy it). Back / Esc returns to prevScreen.
+// (click a line to copy it). Back / Esc returns to the previous screen.
 func (a *App) drawLogBrowser(w, h int32) {
 	c := a.ctx
 	lb := &a.logBrowser
@@ -231,7 +231,7 @@ func (a *App) drawLogBrowser(w, h int32) {
 	hdrY := a.topChromeH() + pad
 	c.Text.Heading(pad, hdrY, "Logs — search your saved transcripts", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawLogBrowser/Back"), sdl.Rect{X: w - 110 - pad, Y: hdrY, W: 110, H: btnH}, "Back") {
-		a.screen = a.prevScreen
+		a.navigation.Back()
 		return
 	}
 

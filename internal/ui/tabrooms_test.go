@@ -43,8 +43,8 @@ func TestABackgroundTabKeepsItsRoom(t *testing.T) {
 	if a.activeState().room != room {
 		t.Fatal("coming back built a new room")
 	}
-	if room.View() != courtroom.ViewAudible || a.screen != ScreenCourtroom {
-		t.Fatalf("back on the tab: view %v screen %v, want the audible courtroom", room.View(), a.screen)
+	if room.View() != courtroom.ViewAudible || a.Screen() != ScreenCourtroom {
+		t.Fatalf("back on the tab: view %v screen %v, want the audible courtroom", room.View(), a.Screen())
 	}
 	if room.Scene.Speaker.Name != "Edgeworth" {
 		t.Errorf("the message that arrived in the background is not on stage: speaker %q", room.Scene.Speaker.Name)

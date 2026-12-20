@@ -111,21 +111,8 @@ func stageFrameDrivenApp(t testing.TB) (*App, func()) {
 	// call is guarded, but latching it keeps the frame free of first-frame-only work
 	// so frame 1 and frame 2 are comparable.
 	a.activeState().presenceInit = true
-	// macroBind is the one App field whose ZERO VALUE means "armed" — slot 0 of the
-	// macro key-capture — which is why the real constructor spells it out
-	// (app.go:3322). A hand-built fixture that leaves it at 0 reports
-	// capturingKey() == true on every frame, so every input path that steps aside
-	// for an armed capture (the IC focus claim, every bare-key bind) is silently
-	// disabled and pollMacroBind eats the first keystroke into a preference. The
-	// gates read as "the feature is broken"; the feature was never reached.
-	a.macroBind = macroBindIdle
 	return a, cleanup
 }
-
-// macroBindIdle is App.macroBind's "no capture armed" sentinel, as app.go:3322
-// constructs it. Named here because -1 in a fixture is exactly the magic number
-// that made the harness lie.
-const macroBindIdle = -1
 
 // driveFrame runs ONE real frame at the harness geometry, in the event loop's own
 // order: Ctx.Frame.Begin, then App.Frame.
@@ -543,6 +530,7 @@ func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 	if a.d.RecordingsDir == "" {
 		a.d.RecordingsDir = filepath.Join(t.TempDir(), "recordings")
 	}
+	a.navigation = uikit.NewNavigation(ScreenLobby)
 	if a.appState == nil && len(a.tabs) == 0 {
 		a.appState = &sessionState{}
 	}

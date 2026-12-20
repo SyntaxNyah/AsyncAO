@@ -49,7 +49,7 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.uiScalePct = 100
-	a.screen = ScreenCourtroom
+	a.navigation.Go(ScreenCourtroom)
 	a.activeState().serverName = "AllocGate"
 	// Seed the layout scales exactly as the live app does (app.go: loadPrefs).
 	// newTestApp never runs that path, so vpPct/logPct/... default to Go's zero
@@ -351,7 +351,7 @@ func TestDrawLobbyZeroAlloc(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.uiScalePct = 100
-	a.screen = ScreenLobby
+	a.navigation.Go(ScreenLobby)
 
 	const w, h = 1280, 720
 	// noteScreenTransition rides inside the gated closure: its settled-frame

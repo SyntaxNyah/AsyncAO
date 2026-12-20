@@ -136,7 +136,7 @@ func TestSettingsSearchReleasesTheRowLabelLimit(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
 
-	a.screen = ScreenSettings
+	a.navigation.Go(ScreenSettings)
 	settings.loaded = true // skip the first-draw theme scan + catalog probe
 	settings.search = "fps"
 	defer func() {
