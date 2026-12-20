@@ -4,18 +4,17 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
 
 const (
-	defaultScreenFontSize   = 16
-	defaultScreenLineHeight = 1.25
-	trueClassValue          = "true"
-	falseClassValue         = "false"
+	defaultScreenFontSize = 16
+	trueClassValue        = "true"
+	falseClassValue       = "false"
 )
 
 // ScreenInstance is the game-thread state of one compiled screen.
@@ -37,6 +36,7 @@ type ScreenInstance struct {
 	scroll       layout.Scroll
 	boxIDs       []WidgetID
 	boxNodes     []*instanceNode
+	hitSkip      []int32
 	hovered      []*instanceNode
 	hoverScratch []*instanceNode
 	pressedID    WidgetID
@@ -73,19 +73,19 @@ type rowContext struct {
 	row    int
 }
 
-// NewScreenInstance creates game-thread state from an immutable compiled screen. An optional TextMeasurer
-// overrides the kit's current text pipeline; ImageSource and FontSource remain Painter inputs.
-func NewScreenInstance(template *ScreenTemplate, bindings *Bindings, navigate func(string), measurers ...layout.TextMeasurer) *ScreenInstance {
+// NewScreenInstance creates game-thread state from an immutable compiled screen. The TextMeasurer is required;
+// ImageSource and FontSource remain Painter inputs.
+func NewScreenInstance(template *ScreenTemplate, bindings *Bindings, navigate func(string), measurer layout.TextMeasurer) *ScreenInstance {
+	if measurer == nil {
+		panic("uikit: NewScreenInstance requires a TextMeasurer")
+	}
 	if bindings == nil && template != nil {
 		bindings = template.bindings
 	}
 	if bindings == nil {
 		bindings = &Bindings{byName: map[string]int{}}
 	}
-	instance := &ScreenInstance{template: template, bindings: bindings, navigate: navigate}
-	if len(measurers) > 0 {
-		instance.measurer = measurers[0]
-	}
+	instance := &ScreenInstance{template: template, bindings: bindings, navigate: navigate, measurer: measurer}
 	if template == nil {
 		return instance
 	}
@@ -104,9 +104,6 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		return
 	}
 	_ = now
-	if s.measurer == nil && c != nil {
-		s.measurer = ctxTextMeasurer{ctx: c}
-	}
 	if !s.initialized {
 		s.viewport = viewport
 		s.buildInstanceTree()
@@ -144,6 +141,34 @@ func (s *ScreenInstance) Paint(p *Painter) {
 		return
 	}
 	p.Paint(&s.draw)
+	s.armTooltip(p.ctx)
+}
+
+// RectForID returns the current logical rectangle of the element with id.
+func (s *ScreenInstance) RectForID(id string) (sdl.Rect, bool) {
+	if s == nil {
+		return sdl.Rect{}, false
+	}
+	for _, node := range s.nodes {
+		if node.template.id == id {
+			return s.nodeRect(node), true
+		}
+	}
+	return sdl.Rect{}, false
+}
+
+func (s *ScreenInstance) armTooltip(c *Ctx) {
+	if c == nil || c.Input == nil || c.Tips == nil {
+		return
+	}
+	for node := s.hitNode(s.pointer(c)); node != nil; node = node.parent {
+		for _, attr := range node.info.Attrs {
+			if attr.Name == "title" && attr.Value != "" {
+				c.Tips.Tooltip(s.nodeRect(node), attr.Value)
+				return
+			}
+		}
+	}
 }
 
 func (s *ScreenInstance) buildInstanceTree() {
@@ -734,49 +759,4 @@ func (s *ScreenInstance) NextDue(now time.Time) (time.Time, bool) {
 		}
 	}
 	return earliest, found
-}
-
-type ctxTextMeasurer struct {
-	ctx *Ctx
-}
-
-func (m ctxTextMeasurer) Measure(font style.FontKey, text string, _ float32) (float32, float32) {
-	face := m.ctx.Fonts.ChromeFaceFor(text)
-	width, ok := m.ctx.Text.FontWidth(face, text, font.Weight >= boldFontWeight)
-	if !ok {
-		return 0, m.LineHeight(font)
-	}
-	return float32(width), m.LineHeight(font)
-}
-
-func (m ctxTextMeasurer) MinContent(font style.FontKey, text string) float32 {
-	widest := float32(0)
-	for len(text) > 0 {
-		word := text
-		for len(word) > 0 {
-			r, size := utf8.DecodeRuneInString(word)
-			if r == ' ' || r == '\t' || r == '\n' {
-				break
-			}
-			word = word[size:]
-		}
-		width, _ := m.Measure(font, text[:len(text)-len(word)], -1)
-		widest = max(widest, width)
-		text = word
-		for len(text) > 0 {
-			r, size := utf8.DecodeRuneInString(text)
-			if r != ' ' && r != '\t' && r != '\n' {
-				break
-			}
-			text = text[size:]
-		}
-	}
-	return widest
-}
-
-func (m ctxTextMeasurer) LineHeight(font style.FontKey) float32 {
-	if font.Size <= 0 {
-		return defaultScreenFontSize * defaultScreenLineHeight
-	}
-	return font.Size * defaultScreenLineHeight
 }

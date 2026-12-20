@@ -186,6 +186,7 @@ type App struct {
 	pane     *pane
 
 	navigation uikit.Navigation[Screen]
+	about      aboutFeature
 
 	// Connection lifecycle: these must stay on App, not sessionState. They outlive a session, and auto-reconnect
 	// retries across the resetSessionState that Disconnect runs, which would wipe them.
@@ -519,19 +520,6 @@ type App struct {
 	colorHex       string
 	chromeEditSlot int    // which custom-chrome kit colour the wheel edits (0..6)
 	chromeHexBuf   string // in-progress hex for the custom-chrome wheel's hex field
-	// Mayo portrait on the About page, baked to the exact physical pixel size so it draws 1:1; rebuilt only when the
-	// UI scale changes. mayoTexFailed stops a failed decode from retrying every frame.
-	mayoTex            *sdl.Texture
-	mayoLogW, mayoLogH int32 // on-screen (logical) size; the texture itself is physical px
-	mayoTexScale       int   // UIScale() the texture was baked at
-	mayoTexFailed      bool
-	// Clicking the About portrait pets Mayo: mayoPets is the session count, mayoPetAt drives the wiggle and caption.
-	mayoPets  int
-	mayoPetAt time.Time
-	// Each pet launches a roaming Mayo. Bounded; mayoRoamAt makes the motion frame-rate independent.
-	mayoRoamers []mayoRoamer
-	mayoRoamAt  time.Time
-
 	// spriteTintHex is the in-progress sprite-tint hex; reflected from the pref when the field isn't focused.
 	spriteTintHex string
 
@@ -1059,18 +1047,14 @@ type App struct {
 	jukeOpen     int    // -1 = playlist list; else the open playlist index
 	jukeSearch   string // filters playlists (top) or songs (inside one)
 	jukeScroll   int32
-	aboutScroll  int32 // About screen scroll offset (the page outgrew small windows)
-	// About prose is reflowed with Text.Wrap and cached by column width, so the wrap runs only on a resize.
-	aboutFlatW int32           // content width the cache was built for (0 = none)
-	aboutFlat  []aboutFlatLine // flattened, wrapped render lines
-	// Changelog: same width-keyed reflow cache as About.
+	// Changelog: embedded release notes and their scroll offset.
 	changelogScroll int32
 	changelogBlocks []uikit.MarkdownBlock
-	// Help screen: same width-keyed reflow cache.
+	// Help screen: width-keyed reflow cache.
 	helpTab       int
 	helpDocScroll int32
 	helpFlatW     int32
-	helpFlat      []aboutFlatLine
+	helpFlat      []wrappedLine
 	// Settings content region right of the sidebar, set once per frame by drawSettings; helpers rebase onto formX.
 	formX, formW    int32
 	jukeNewName     string // "new playlist" input
@@ -1211,6 +1195,7 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	// Warm the local-pack index now: starting on connect would race the character-icon prefetch and lose to the
 	// resident-texture short-circuit. Starts no goroutine when no mounts are configured.
 	a.applyFolders()
+	a.about.init(a, d.Desktop.OpenURL)
 	return a
 }
 

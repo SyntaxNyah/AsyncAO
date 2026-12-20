@@ -160,7 +160,7 @@ func TestMarkupThemeImageArrivesDownscaledAndWakes(t *testing.T) {
 	}
 }
 
-func newMarkupTestServices(t *testing.T, ctx *uikit.Ctx, pkg *theme.Package, dir string, store *render.TextureStore, images *uikit.TextureImages) (*MarkupServices, *uikit.FontDatabase) {
+func newMarkupTestServices(t testing.TB, ctx *uikit.Ctx, pkg *theme.Package, dir string, store *render.TextureStore, images *uikit.TextureImages) (*MarkupServices, *uikit.FontDatabase) {
 	t.Helper()
 	db := uikit.NewFontDatabase()
 	if pkg == nil {

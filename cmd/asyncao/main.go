@@ -464,7 +464,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 			if id, ok := eventWindowID(ev); ok && app.HandleToolEvent(ev, id) {
 				return
 			}
-			uiCtx.Input.HandleEvent(ev)
+			app.HandleEvent(ev)
 			switch e := ev.(type) {
 			case *sdl.RenderEvent:
 				if e.Type == sdl.RENDER_DEVICE_RESET || e.Type == sdl.RENDER_DEVICE_LOST {

@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"log"
 	"math"
-	"math/rand"
+	"strconv"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 // The built-in About page: who made AsyncAO and the original developers it builds on.
@@ -20,501 +21,418 @@ const (
 	aboutWebAOURL    = "https://github.com/AttorneyOnline/webAO"
 	aboutAOSDLURL    = "https://github.com/AttorneyOnline/AO-SDL"
 	aboutAOSiteURL   = "https://aceattorneyonline.com"
-	aboutArtistURL   = "https://www.instagram.com/hlenbchan2" // app icon artist
+	aboutArtistURL   = "https://www.instagram.com/hlenbchan2"
 	aboutDROURL      = "https://github.com/Killing-Fever-Online/DRO-Client"
 	aboutKFOURL      = "https://github.com/Killing-Fever-Online/KFO-Client"
 	aboutSDLMixerURL = "https://github.com/libsdl-org/SDL_mixer"
-	// aboutMascotPx is the on-screen (logical) size of the Mayo portrait; the texture is downscaled to exactly this.
-	aboutMascotPx = int32(200)
-	// Reading-column and card geometry: prose is held to a readable measure and centered.
-	aboutMaxColW  = 760 // max reading-column width
-	aboutParaGap  = 12  // vertical space between paragraphs / blocks
-	aboutCardGap  = 12  // vertical space between credit cards
-	aboutCardPad  = 16  // inner padding of a credit card
-	aboutLinkGap  = 6   // vertical space between link buttons in a card
-	aboutTitleGap = 6   // gap under a card title, before its first row
+
+	aboutLinkGroupCount  = 6
+	aboutListVersion     = 1
+	aboutMotionQuantum   = time.Second / 60
+	motionFloatPrecision = 3
+	motionFloatBits      = 64
+
+	mayoWiggleDur    = 520 * time.Millisecond
+	mayoWiggleDeg    = 7.0
+	mayoWiggleCycles = 1.5
+	mayoTurnFactor   = 2
+	mayoFullTurn     = mayoTurnFactor * math.Pi
+	mayoCaptionDur   = 1100 * time.Millisecond
+	mayoCaptionRise  = 34.0
+	mayoCaptionStart = 4.0
+	mayoAngleZero    = "0deg"
+	mayoRiseZero     = "0px"
+	mayoOpacityFull  = "1"
+	mayoOpacityEmpty = "0"
+	mayoTooltipEmpty = "Pet Mayo!"
+	mayoImagePath    = "images/mayo.png"
+	mayoPortraitID   = "mayo"
+	aboutScrollID    = "about-scroll"
+	aboutReadingID   = "reading-column"
+	aboutBackID      = "back"
+	aboutFirstLinkID = "link-asyncao"
 )
 
-// aboutBlockKind classifies a prose block so the renderer can colour/indent it.
-type aboutBlockKind int
-
-const (
-	abTitle  aboutBlockKind = iota // the app name + version (accent)
-	abPara                         // a normal wrapped paragraph
-	abBullet                       // a "• " item with a hanging indent
-	abMayo                         // a paragraph with the Mayo portrait centered above it
-	abAccent                       // an accent-coloured call to action
-)
-
-// aboutBlock is one unit of About prose, stored unwrapped; the renderer reflows it to the column width.
-type aboutBlock struct {
-	kind aboutBlockKind
-	text string
-}
-
-var aboutBlocks = []aboutBlock{
-	{abTitle, "AsyncAO " + protocol.Version},
-	{abPara, "Made by SyntaxNyah."},
-	{abPara, "Why this exists: I was tired of people having to download 20 gigabytes of files just to play, of client lookups taking ages, and — let's be honest — the AO2 client being a bit slow. AsyncAO streams exactly the assets it needs, learns what formats your server ships, caches everything, and renders on a zero-allocation hot path. Every millisecond counts."},
-	{abPara, "Optional Discord Rich Presence shows what you're playing - on by default, toggle it in Settings -> Discord, and there's no Discord dependency. Don't want it at all? A Discord-free build (no Discord code) is on GitHub Actions."},
-	{abPara, "All credit to the original Attorney Online developers:"},
-	{abBullet, "FanatSors — creator of the original Attorney Online"},
-	{abBullet, "OmniTroid — original AO2-Client developer, and a huge help on the protocol documentation"},
-	{abBullet, "OmniTroid & SyntaxNyah — the aolib-go library and the JSON wire protocol it implements (created by OmniTroid, co-authored with SyntaxNyah), which AsyncAO now uses for all packet encoding"},
-	{abBullet, "The AttorneyOnline organization and every AO2-Client contributor — AsyncAO mirrors their protocol and courtroom semantics"},
-	{abBullet, "The webAO developers — the asset-URL conventions come from their work"},
-	{abBullet, "The AO-SDL developers — the SDL2 rendering model reference"},
-	{abPara, "Thank you for two decades of courtroom drama. None of this would exist without the things you built and the inspiration they provided."},
-	{abPara, "Closed-source beta testers — thank you for the bug reports, feature requests and feedback that shaped AsyncAO during development:"},
-	{abPara, "Cocoa Bean · Lala · Peen · Emerald · Extra7 · Poki · Xocfti · Dag · CherriPop · Nightingale ·"},
-	{abAccent, "Special thanks to Nightingale — a huge share of AsyncAO's quality-of-life ideas and UI suggestions, from v1.0.x through the releases since, came straight from their relentless, detailed playtesting. Go show them some love."},
-	{abAccent, "And to Crystalwarrior and ZeitHeld — whose suggestions, feedback and detailed issue reports drove the whole v1.1.0 release (the IC-bar rework, the floating evidence window and the audio fixes all came from what they asked for). The ideas are theirs; go support them too."},
-	{abAccent, "And to Crystalwarrior and the entire KFO (Killing Fever Online) community — for helping direct updates, extensive bug testing and pushing the client to its limits."},
-	{abPara, "A special thank-you to Northgate — who backed this project, including financially, and gave me the inspiration to keep going. Without that support AsyncAO wouldn't have come this far this fast. Thank you."},
-	{abMayo, "Mayo — the AsyncAO mascot and app icon. The client was almost named \"MayAO\" (Maya + AO), but became AsyncAO — we wanted more Maya representation, since the AO2 client only ever showed Phoenix and Edgeworth. So the mascot is Mayo: inspired by Maya Fey from Ace Attorney, with the Go gopher's blue palette (AsyncAO is written in Go)."},
-	{abPara, "Art commissioned by Nyah and illustrated by hlenbchan — please go support their work! Instagram: @hlenbchan2. Thank you for bringing Mayo to life."},
-	{abPara, "AsyncAO is FREE SOFTWARE — licensed under the GNU AGPL v3 (the LICENSE file), and free all the way down: EVERY dependency is open-source under an AGPL-v3-compatible licence (MIT / BSD / ISC / zlib / MPL-2.0 / LGPL / public-domain, plus the GCC runtime's linking exception). No proprietary or closed-source pieces anywhere. Each one is linked and credited below — please support them too. Full details: docs/THIRD-PARTY-LICENSES.md in the repo."},
-	{abPara, "Copyright (c) 2026 SyntaxNyah and the AsyncAO contributors. Because the whole stack is AGPL-v3-compatible free software, AsyncAO may be freely redistributed — including as binary GitHub releases — in full compliance with the AGPL and every dependency's licence (ship the third-party notices alongside binaries)."},
-	{abAccent, "Pull requests, bug fixes and feature requests are welcome!"},
-}
-
-// aboutLink is one row in the About link list; a blank url marks a section header (a card title).
 type aboutLink struct {
 	label string
 	url   string
 }
 
-var aboutLinks = []aboutLink{
-	{"AsyncAO — source & pull requests (AGPL-3.0)", aboutRepoURL},
-
-	{"Attorney Online — the project AsyncAO builds on", ""},
-	{"AO2-Client — the original client (GPLv3)", aboutAO2URL},
-	{"DRO-Client — the Danganronpa client (loop-point .ini convention)", aboutDROURL},
-	{"KFO-Client — Killing Fever Online's client (music/loop conventions)", aboutKFOURL},
-	{"webAO — AO in the browser (asset URL conventions)", aboutWebAOURL},
-	{"AO-SDL — an SDL2 AO client (thread-model reference)", aboutAOSDLURL},
-	{"aceattorneyonline.com — the AO community", aboutAOSiteURL},
-
-	{"Artwork", ""},
-	{"hlenbchan — Mayo mascot & app icon artist (Instagram)", aboutArtistURL},
-
-	// Every dependency, linked and credited.
-	{"Open-source dependencies — Go libraries (all free software)", ""},
-	{"coder/websocket — WebSocket client (ISC)", "https://github.com/coder/websocket"},
-	{"golang.org/x/image — image scaling & codecs (BSD-3)", "https://pkg.go.dev/golang.org/x/image"},
-	{"golang.org/x/sync — concurrency primitives (BSD-3)", "https://pkg.go.dev/golang.org/x/sync"},
-	{"golang.org/x/text — text encoding (BSD-3)", "https://pkg.go.dev/golang.org/x/text"},
-	{"cespare/xxhash — fast hashing for cache keys (MIT)", "https://github.com/cespare/xxhash"},
-	{"hashicorp/golang-lru — LRU caches (MPL-2.0)", "https://github.com/hashicorp/golang-lru"},
-	{"AO-Underground/aolib (go/v2) — AO2 wire protocol codec, FantaCode + JSON (MIT)", "https://github.com/AO-Underground/aolib"},
-	{"santhosh-tekuri/jsonschema (v6) — JSON Schema validation (Apache-2.0)", "https://github.com/santhosh-tekuri/jsonschema"},
-
-	{"Native engine — bundled C libraries (all free software)", ""},
-	{"SDL3 and SDL3_ttf — windowing, rendering, text & audio (zlib)", "https://www.libsdl.org"},
-	{"SDL3_mixer — music & sound mixing (zlib)", aboutSDLMixerURL},
-	{"libwebp — WebP image codec (BSD)", "https://chromium.googlesource.com/webm/libwebp"},
-	{"libavif — AVIF image codec (BSD)", "https://github.com/AOMediaCodec/libavif"},
-	{"dav1d / libaom — AV1 decoders (BSD)", "https://code.videolan.org/videolan/dav1d"},
-	{"FreeType — font rasterizer (FreeType License)", "https://freetype.org"},
-	{"HarfBuzz — text shaping (MIT)", "https://harfbuzz.github.io"},
-	{"Opus / Ogg — audio codecs (BSD, Xiph.Org)", "https://xiph.org"},
-	{"libpng / zlib — PNG & deflate (libpng / zlib licences)", "https://www.libpng.org"},
-
-	{"Font", ""},
-	{"OpenDyslexic — the dyslexia-friendly font (SIL OFL 1.1)", "https://opendyslexic.org"},
+// aboutLinkData is immutable: each inner slice is one of the six markup repeat models.
+var aboutLinkData = [aboutLinkGroupCount][]aboutLink{
+	{
+		{"AsyncAO — source & pull requests (AGPL-3.0)", aboutRepoURL},
+	},
+	{
+		{"AO2-Client — the original client (GPLv3)", aboutAO2URL},
+		{"DRO-Client — the Danganronpa client (loop-point .ini convention)", aboutDROURL},
+		{"KFO-Client — Killing Fever Online's client (music/loop conventions)", aboutKFOURL},
+		{"webAO — AO in the browser (asset URL conventions)", aboutWebAOURL},
+		{"AO-SDL — an SDL2 AO client (thread-model reference)", aboutAOSDLURL},
+		{"aceattorneyonline.com — the AO community", aboutAOSiteURL},
+	},
+	{
+		{"hlenbchan — Mayo mascot & app icon artist (Instagram)", aboutArtistURL},
+	},
+	{
+		{"coder/websocket — WebSocket client (ISC)", "https://github.com/coder/websocket"},
+		{"golang.org/x/image — image scaling & codecs (BSD-3)", "https://pkg.go.dev/golang.org/x/image"},
+		{"golang.org/x/sync — concurrency primitives (BSD-3)", "https://pkg.go.dev/golang.org/x/sync"},
+		{"golang.org/x/text — text encoding (BSD-3)", "https://pkg.go.dev/golang.org/x/text"},
+		{"cespare/xxhash — fast hashing for cache keys (MIT)", "https://github.com/cespare/xxhash"},
+		{"hashicorp/golang-lru — LRU caches (MPL-2.0)", "https://github.com/hashicorp/golang-lru"},
+		{"AO-Underground/aolib (go/v2) — AO2 wire protocol codec, FantaCode + JSON (MIT)", "https://github.com/AO-Underground/aolib"},
+		{"santhosh-tekuri/jsonschema (v6) — JSON Schema validation (Apache-2.0)", "https://github.com/santhosh-tekuri/jsonschema"},
+	},
+	{
+		{"SDL3 and SDL3_ttf — windowing, rendering, text & audio (zlib)", "https://www.libsdl.org"},
+		{"SDL3_mixer — music & sound mixing (zlib)", aboutSDLMixerURL},
+		{"libwebp — WebP image codec (BSD)", "https://chromium.googlesource.com/webm/libwebp"},
+		{"libavif — AVIF image codec (BSD)", "https://github.com/AOMediaCodec/libavif"},
+		{"dav1d / libaom — AV1 decoders (BSD)", "https://code.videolan.org/videolan/dav1d"},
+		{"FreeType — font rasterizer (FreeType License)", "https://freetype.org"},
+		{"HarfBuzz — text shaping (MIT)", "https://harfbuzz.github.io"},
+		{"Opus / Ogg — audio codecs (BSD, Xiph.Org)", "https://xiph.org"},
+		{"libpng / zlib — PNG & deflate (libpng / zlib licences)", "https://www.libpng.org"},
+	},
+	{
+		{"OpenDyslexic — the dyslexia-friendly font (SIL OFL 1.1)", "https://opendyslexic.org"},
+	},
 }
 
-// aboutFlatLine is one rendered line after a block is wrapped to the column.
-type aboutFlatLine struct {
-	text   string
-	indent int32 // x offset within the column (bullet hanging indent)
-	col    sdl.Color
-	mayo   bool  // draw the Mayo portrait centered above this line
-	gap    int32 // extra vertical space BEFORE this line (paragraph spacing)
-}
+var aboutLinkBindingNames = [aboutLinkGroupCount]string{"asyncao", "ao", "art", "go", "native", "font"}
 
-// buildAboutFlat reflows every prose block to colW; cached by width in drawAbout so it runs only on resize.
-func (a *App) buildAboutFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
-	out := make([]aboutFlatLine, 0, len(aboutBlocks)*3)
-	bulletIndent := c.Text.Width("•  ")
-	for bi, b := range aboutBlocks {
-		col := uikit.ColText
-		switch b.kind {
-		case abTitle, abAccent:
-			col = uikit.ColAccent
-		}
-		gap := int32(aboutParaGap)
-		if bi == 0 {
-			gap = 0
-		}
-		switch b.kind {
-		case abBullet:
-			lines := c.Text.Wrap(b.text, colW-bulletIndent, 0)
-			for i, ln := range lines {
-				fl := aboutFlatLine{text: ln, col: col, indent: bulletIndent}
-				if i == 0 {
-					fl.text = "•  " + ln
-					fl.indent = 0
-					fl.gap = 2 // bullets pack tighter than paragraphs
-				}
-				out = append(out, fl)
-			}
-		default:
-			lines := c.Text.Wrap(b.text, colW, 0)
-			for i, ln := range lines {
-				fl := aboutFlatLine{text: ln, col: col}
-				if i == 0 {
-					fl.gap = gap
-					fl.mayo = b.kind == abMayo
-				}
-				out = append(out, fl)
-			}
-		}
-	}
-	if a.d.GraphicsName != "" {
-		out = append(out, aboutFlatLine{text: "Drawing with " + a.d.GraphicsName, col: uikit.ColTextDim, gap: aboutParaGap})
-	}
-	return out
-}
-
-func (a *App) drawAbout(w, h int32) {
-	c := a.ctx
-	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
-
-	// Header band: content starts below the app-chrome band (chrometop.go).
-	hdrY := a.topChromeH() + pad
-	c.Text.Heading(pad, hdrY, "About AsyncAO", uikit.ColText)
-	if c.Widgets.Button(uikit.ID("App.drawAbout/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
-		a.mayoRoamers = a.mayoRoamers[:0] // #234: leave the loose Mayos behind
-		a.navigation.Back()
-		return
-	}
-	top := hdrY + 48
-	c.Draw.Fill(sdl.Rect{X: 0, Y: top - 10, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
-	viewH := h - top - pad
-
-	// Centered reading column.
-	colW := w - 2*pad - uikit.ScrollBarW - 2*pad
-	colW = value.Clamp(colW, 200, aboutMaxColW)
-	x0 := (w - uikit.ScrollBarW - colW) / 2
-	if x0 < pad {
-		x0 = pad
-	}
-
-	// Reflow only when the column width changes.
-	if a.aboutFlat == nil || a.aboutFlatW != colW {
-		a.aboutFlat = a.buildAboutFlat(c, colW)
-		a.aboutFlatW = colW
-	}
-
-	lineH := int32(c.Fonts.Base().Height()) + 4
-	mayoTex, mayoLogW, mayoLogH := a.mayoTexture()
-	hasMayo := mayoTex != nil && mayoLogW > 0 && mayoLogH > 0
-	mayoBlock := int32(0)
-	if hasMayo {
-		mayoBlock = mayoLogH + 12
-	}
-
-	// Total content height (prose, portrait and link cards).
-	contentH := int32(0)
-	for _, fl := range a.aboutFlat {
-		contentH += fl.gap + lineH
-		if fl.mayo && hasMayo {
-			contentH += mayoBlock
-		}
-	}
-	contentH += aboutParaGap
-	for _, g := range aboutLinkGroups() {
-		contentH += aboutCardGap + g.height(lineH)
-	}
-	contentH += pad
-
-	maxScroll := contentH - viewH
-	if maxScroll < 0 {
-		maxScroll = 0
-	}
-	a.aboutScroll -= c.Input.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
-	a.aboutScroll = value.Clamp(a.aboutScroll, 0, maxScroll)
-
-	// Draw.PushClip, not a raw SetClipRect, so Input.Hovering() honours the clip: a link or the portrait scrolled behind the
-	// header must not hit-test in its hidden half (raw clips are draw-only).
-	clip := sdl.Rect{X: 0, Y: top, W: w, H: viewH}
-	clipPrev := c.Draw.PushClip(clip)
-	defer c.Draw.PopClip(clipPrev)
-
-	y := top - a.aboutScroll
-	for _, fl := range a.aboutFlat {
-		y += fl.gap
-		if fl.mayo && hasMayo {
-			dst := sdl.Rect{X: x0 + (colW-mayoLogW)/2, Y: y, W: mayoLogW, H: mayoLogH}
-			a.drawMayoPortrait(c, mayoTex, dst)
-			y += mayoBlock
-		}
-		if y+lineH > top && y < top+viewH { // skip lines scrolled out of view
-			c.Text.Label(x0+fl.indent, y, fl.text, fl.col)
-		}
-		y += lineH
-	}
-
-	// Credit cards.
-	y += aboutParaGap
-	for gi, g := range aboutLinkGroups() {
-		y += aboutCardGap
-		ch := g.height(lineH)
-		// Only draw and hit-test a card while any of it is on screen.
-		if y+ch > top && y < top+viewH {
-			card := sdl.Rect{X: x0, Y: y, W: colW, H: ch}
-			c.Draw.Fill(card, uikit.CardColor())
-			c.Draw.Border(card, uikit.ColPanelHi)
-			ry := y + aboutCardPad
-			if g.title != "" {
-				c.Text.Label(x0+aboutCardPad, ry, g.title, uikit.ColAccent)
-				ry += lineH + aboutTitleGap
-			}
-			for ii, it := range g.items {
-				bw := c.Text.Width(it.label) + 24
-				if bw > colW-2*aboutCardPad {
-					bw = colW - 2*aboutCardPad
-				}
-				// No per-button guard: Draw.PushClip gates the hit-test through Input.Hovering(); the card cull only skips
-				// drawing.
-				if c.Widgets.Button(uikit.ID("App.drawAbout/link").At(gi).At(ii), sdl.Rect{X: x0 + aboutCardPad, Y: ry, W: bw, H: btnH}, it.label) {
-					a.openBrowser(it.url)
-				}
-				ry += btnH + aboutLinkGap
-			}
-		}
-		y += ch
-	}
-
-	// Loose bouncing Mayos roam the reading area, confined to the scroll viewport (the active clip).
-	a.updateAndDrawRoamers(c, mayoTex, clip)
-}
-
-// Pet-the-gopher easter egg.
 const (
-	mayoWiggleDur   = 520 * time.Millisecond  // portrait wiggle time after a pet
-	mayoWiggleDeg   = 7.0                     // peak wiggle angle (degrees)
-	mayoCaptionDur  = 1100 * time.Millisecond // floating caption lifetime after a pet
-	mayoCaptionRise = int32(34)               // px the caption drifts up over its life
+	aboutLinkURL uikit.Field = iota
+	aboutLinkLabel
 )
 
-// drawMayoPortrait draws the About Mayo portrait and runs the pet easter egg: clicking her bumps a session counter,
-// wiggles the art and floats a caption. It only hit-tests while the portrait is on screen in the scroll viewport.
-func (a *App) drawMayoPortrait(c *uikit.Ctx, tex *sdl.Texture, dst sdl.Rect) {
-	if tex == nil {
+type aboutLinkList struct {
+	rows []aboutLink
+}
+
+func (l *aboutLinkList) Len() int        { return len(l.rows) }
+func (l *aboutLinkList) Version() uint64 { return aboutListVersion }
+func (l *aboutLinkList) Value(row int, field uikit.Field) uikit.Value {
+	if row < 0 || row >= len(l.rows) {
+		return uikit.Value{}
+	}
+	switch field {
+	case aboutLinkURL:
+		return uikit.String(l.rows[row].url)
+	case aboutLinkLabel:
+		return uikit.String(l.rows[row].label)
+	default:
+		return uikit.Value{}
+	}
+}
+
+type aboutMotionTables struct {
+	angles    []string
+	rises     []string
+	opacities []string
+}
+
+type aboutFeature struct {
+	app            *App
+	version        string
+	graphics       string
+	hasGraphics    bool
+	pets           int
+	petAt          time.Time
+	tooltip        string
+	mayoAngle      string
+	caption        string
+	captionVisible bool
+	captionRise    string
+	captionOpacity string
+	motionActive   bool
+	motion         aboutMotionTables
+	links          [aboutLinkGroupCount]aboutLinkList
+	bindings       *uikit.Bindings
+	template       *uikit.ScreenTemplate
+	screen         *uikit.ScreenInstance
+	painter        *uikit.Painter
+	measurer       layout.TextMeasurer
+	mascot         *mascotElement
+	portraitRect   sdl.Rect
+	ready          bool
+	openURL        func(string) error
+}
+
+// makeAboutMotionTables precomputes CSS values so animation frames only swap strings, never format them.
+func makeAboutMotionTables() aboutMotionTables {
+	wiggleCount := int(mayoWiggleDur/aboutMotionQuantum) + 1
+	captionCount := int(mayoCaptionDur/aboutMotionQuantum) + 1
+	tables := aboutMotionTables{
+		angles:    make([]string, wiggleCount),
+		rises:     make([]string, captionCount),
+		opacities: make([]string, captionCount),
+	}
+	for index := range tables.angles {
+		progress := float64(index) * float64(aboutMotionQuantum) / float64(mayoWiggleDur)
+		if progress > 1 {
+			progress = 1
+		}
+		angle := mayoWiggleDeg * (1 - progress) * math.Sin(progress*mayoFullTurn*mayoWiggleCycles)
+		tables.angles[index] = strconv.FormatFloat(angle, 'f', motionFloatPrecision, motionFloatBits) + "deg"
+	}
+	for index := range tables.rises {
+		progress := float64(index) * float64(aboutMotionQuantum) / float64(mayoCaptionDur)
+		if progress > 1 {
+			progress = 1
+		}
+		rise := mayoCaptionStart - mayoCaptionRise*progress
+		tables.rises[index] = strconv.FormatFloat(rise, 'f', motionFloatPrecision, motionFloatBits) + "px"
+		tables.opacities[index] = strconv.FormatFloat(1-progress, 'f', motionFloatPrecision, motionFloatBits)
+	}
+	return tables
+}
+
+func (f *aboutFeature) init(a *App, openURL func(string) error) {
+	f.app = a
+	f.openURL = openURL
+	if f.openURL == nil {
+		f.openURL = a.d.Desktop.OpenURL
+	}
+	f.version = protocol.Version
+	f.graphics = a.d.GraphicsName
+	f.hasGraphics = f.graphics != ""
+	f.tooltip = mayoTooltipEmpty
+	f.mayoAngle = mayoAngleZero
+	f.captionRise = mayoRiseZero
+	f.captionOpacity = mayoOpacityFull
+	f.motion = makeAboutMotionTables()
+	for index := range f.links {
+		f.links[index].rows = aboutLinkData[index]
+	}
+	var images uikit.ImageSource
+	if a.d.ThemeImages != nil {
+		images = a.d.ThemeImages
+	}
+	themeName := ""
+	if a.d.ThemePackage != nil {
+		themeName = a.d.ThemePackage.Name
+	}
+	f.mascot = newMascotElement(a, images, themeName, a.now)
+	var fonts uikit.FontSource
+	if a.d.Markup != nil {
+		fonts = a.d.Markup
+		f.measurer = a.d.Markup
+	}
+	f.painter = uikit.NewPainter(a.ctx, images, fonts)
+	registry, err := uikit.NewBindings(f.makeBindings())
+	if err != nil {
+		log.Printf("ui: About bindings: %v", err)
 		return
 	}
-	// Wiggle: a decaying oscillation for a short window after the last pet.
-	angle := 0.0
-	if !a.mayoPetAt.IsZero() {
-		if el := a.now().Sub(a.mayoPetAt); el >= 0 && el < mayoWiggleDur {
-			p := float64(el) / float64(mayoWiggleDur)
-			angle = mayoWiggleDeg * (1 - p) * math.Sin(p*2*math.Pi*1.5)
-			a.NoteAnimating() // the wiggle decays on the wall clock: keep frames coming so it plays out at idle=0
-		}
+	f.bindings = registry
+	if a.d.ThemePackage == nil || a.d.Markup == nil {
+		return
 	}
-	c.Draw.TextureRotated(tex, dst, angle)
+	a.d.Markup.CompileScreen("about", registry, f.compiled)
+}
 
-	// No on-screen guard: the enclosing Draw.PushClip makes the press hit-test ignore the scrolled-out half.
-	press := c.Input.Pressable(uikit.ID("App.drawMayoPortrait/portrait"), dst, uikit.PressOpts{})
-	if press.Hover {
-		tip := "Pet Mayo!"
-		if a.mayoPets > 0 {
-			tip = fmt.Sprintf("Pet Mayo!  (petted %d)", a.mayoPets)
-		}
-		c.Tips.Tooltip(dst, tip)
-		if press.Clicked {
-			a.mayoPets++
-			a.mayoPetAt = a.now()
-			a.spawnMayoRoamer(dst)
-		}
+// compiled installs the worker's immutable template on the game thread. Until this runs, About has no screen to draw.
+func (f *aboutFeature) compiled(template *uikit.ScreenTemplate, problems []theme.Problem) {
+	if len(problems) != 0 {
+		log.Printf("ui: About theme: %v", problems)
+		return
 	}
-	// Floating caption drifting up above the portrait for a moment after each pet.
-	if !a.mayoPetAt.IsZero() {
-		if el := a.now().Sub(a.mayoPetAt); el >= 0 && el < mayoCaptionDur {
-			a.NoteAnimating()                             // the caption drifts + fades on the wall clock: keep frames coming at idle=0
-			frac := float64(el) / float64(mayoCaptionDur) // 0 → 1
-			msg := mayoPetFlavor(a.mayoPets)
-			cx := dst.X + (dst.W-c.Text.Width(msg))/2
-			cy := dst.Y + 4 - int32(float64(mayoCaptionRise)*frac)
-			col := uikit.ColAccent
-			col.A = uint8(255 * (1 - frac)) // fade out (if the kit honours text alpha)
-			c.Text.Label(cx, cy, msg, col)
-		}
+	if template == nil || f.measurer == nil {
+		return
 	}
+	f.template = template
+	f.screen = uikit.NewScreenInstance(template, f.bindings, f.navigate, f.measurer)
+	f.ready = false
+}
+
+func (f *aboutFeature) makeBindings() []uikit.Binding {
+	bindings := []uikit.Binding{
+		uikit.TextValue("about.version", &f.version),
+		uikit.TextValue("about.graphics", &f.graphics),
+		uikit.BoolValue("about.has_graphics", &f.hasGraphics),
+		uikit.TextFunc("about.mayo_tooltip", func() string { return f.tooltip }),
+		uikit.IntValue("about.pet_count", &f.pets),
+		uikit.TextValue("about.mayo_angle", &f.mayoAngle),
+		uikit.TextValue("about.caption", &f.caption),
+		uikit.BoolValue("about.caption_visible", &f.captionVisible),
+		uikit.TextValue("about.caption_rise", &f.captionRise),
+		uikit.TextValue("about.caption_opacity", &f.captionOpacity),
+		uikit.Action("about.open", f.open, 1),
+		uikit.Action("about.pet_mayo", func([]uikit.Value) { f.petMayo() }, 0),
+		uikit.Element(uikit.GoElementSpec{Tag: "mascot", New: func() uikit.GoElement { return f.mascot }}),
+	}
+	for index, name := range aboutLinkBindingNames {
+		bindings = append(bindings, uikit.List("about.links."+name, &f.links[index], "url", "label"))
+	}
+	return bindings
+}
+
+func (f *aboutFeature) open(args []uikit.Value) {
+	if len(args) == 0 || args[0].Text == "" {
+		return
+	}
+	url := args[0].Text
+	if err := f.openURL(url); err != nil {
+		log.Printf("ui: opening %s: %v", url, err)
+	}
+}
+
+func (f *aboutFeature) navigate(name string) {
+	if name == "back" {
+		f.leave()
+	}
+}
+
+func (f *aboutFeature) leave() {
+	if f.mascot != nil {
+		f.mascot.clear()
+	}
+	if f.app != nil {
+		f.app.navigation.Back()
+	}
+}
+
+func (f *aboutFeature) petMayo() {
+	f.pets++
+	now := time.Now()
+	if f.app != nil {
+		now = f.app.now()
+	}
+	f.petAt = now
+	f.caption = mayoPetFlavor(f.pets)
+	f.tooltip = mayoTooltip(f.pets)
+	f.updateMotion(now)
+	if f.mascot != nil {
+		f.mascot.spawn(f.portraitRect)
+	}
+}
+
+func mayoTooltip(count int) string {
+	if count == 0 {
+		return mayoTooltipEmpty
+	}
+	return fmt.Sprintf("Pet Mayo!  (petted %d)", count)
+}
+
+func aboutMotionIndex(elapsed time.Duration, length int) int {
+	if elapsed <= 0 {
+		return 0
+	}
+	index := int(elapsed / aboutMotionQuantum)
+	if index >= length {
+		return length - 1
+	}
+	return index
+}
+
+func (f *aboutFeature) updateMotion(now time.Time) {
+	f.motionActive = false
+	if f.petAt.IsZero() {
+		f.mayoAngle = mayoAngleZero
+		f.captionVisible = false
+		f.captionRise = mayoRiseZero
+		f.captionOpacity = mayoOpacityFull
+		return
+	}
+	elapsed := now.Sub(f.petAt)
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	if elapsed < mayoWiggleDur {
+		f.mayoAngle = f.motion.angles[aboutMotionIndex(elapsed, len(f.motion.angles))]
+		f.motionActive = true
+	} else {
+		f.mayoAngle = mayoAngleZero
+	}
+	if elapsed < mayoCaptionDur {
+		index := aboutMotionIndex(elapsed, len(f.motion.rises))
+		f.captionVisible = true
+		f.captionRise = f.motion.rises[index]
+		f.captionOpacity = f.motion.opacities[index]
+		f.motionActive = true
+	} else {
+		f.captionVisible = false
+		f.captionRise = mayoRiseZero
+		f.captionOpacity = mayoOpacityEmpty
+	}
+}
+
+func (f *aboutFeature) begin(viewport layout.Rect, now time.Time) {
+	if f.screen == nil {
+		return
+	}
+	f.updateMotion(now)
+	f.screen.BeginFrame(f.app.ctx, viewport, now)
+	f.ready = true
+	if rect, ok := f.screen.RectForID(mayoPortraitID); ok {
+		f.portraitRect = rect
+	}
+}
+
+func (f *aboutFeature) draw(w, h int32) {
+	if f.screen == nil {
+		return
+	}
+	top := f.app.topChromeH()
+	height := max(0, h-top)
+	f.begin(layout.Rect{Y: float32(top), W: float32(w), H: float32(height)}, f.app.now())
+	f.screen.Paint(f.painter)
+	if f.motionActive || f.mascot.ready {
+		f.app.NoteAnimating()
+	}
+}
+
+func (f *aboutFeature) nextDue(now time.Time) (time.Time, bool) {
+	if f.screen == nil || !f.ready {
+		return time.Time{}, false
+	}
+	if f.motionActive {
+		return now, true
+	}
+	return f.screen.NextDue(now)
 }
 
 // mayoPetFlavor is the caption for the Nth pet: a milestone fires at its exact count, others show the running count.
 func mayoPetFlavor(n int) string {
-	switch n {
-	case 1:
-		return "You petted Mayo!"
-	case 5:
-		return "Mayo wags happily (5)"
-	case 10:
-		return "Mayo is delighted! (10)"
-	case 15:
-		return "Mayo leans into it (15)"
-	case 20:
-		return "Mayo does a happy spin (20)"
-	case 25:
-		return "Mayo purrs contentedly (25)"
-	case 30:
-		return "Mayo shares her burger (30)"
-	case 40:
-		return "Mayo channels a spirit (40)"
-	case 50:
-		return "Mayo loves you! (50)"
-	case 69:
-		return "Nice. Mayo approves (69)"
-	case 75:
-		return "Mayo is your best friend now (75)"
-	case 100:
-		return "Mayo has ascended! (100)"
-	case 125:
-		return "Mayo can't stop giggling (125)"
-	case 150:
-		return "Mayo demands more burgers (150)"
-	case 200:
-		return "OBJECTION! ...to you stopping (200)"
-	case 250:
-		return "Mayo is basically a cat now (250)"
-	case 300:
-		return "Mayo is overwhelmed with joy (300)"
-	case 400:
-		return "Steel Samurai marathon! (400)"
-	case 500:
-		return "Mayo: certified gopher (500)"
-	case 666:
-		return "Mayo channels something spooky (666)"
-	case 750:
-		return "...are your fingers okay? (750)"
-	case 1000:
-		return "Mayo eternal. You win. (1000)"
-	default:
-		return fmt.Sprintf("*pet pet*  (%d)", n)
-	}
-}
-
-// mayoRoamer is a loose bouncing Mayo spawned by the pet easter egg; it bounces off the About edges and spins.
-type mayoRoamer struct {
-	x, y   float64 // top-left, screen space
-	vx, vy float64 // px/sec
-	angle  float64 // current rotation, degrees
-	spin   float64 // deg/sec
-	size   int32   // drawn square size
-}
-
-// Roaming-Mayo tuning; everything bounded (hard rule 4).
-const (
-	maxRoamingMayos  = 24                    // cap on the loose-Mayo pile (oldest drops out when full)
-	roamerSize       = int32(72)             // drawn size of a roaming Mayo
-	roamerMinSpeed   = 140.0                 // launch speed floor (px/sec)
-	roamerSpeedRange = 220.0                 // …plus up to this
-	roamerMaxSpin    = 240.0                 // spin range, ± deg/sec
-	roamerDtCap      = 60 * time.Millisecond // clamp dt so leaving + returning to About can't teleport them
-)
-
-// spawnMayoRoamer launches a new bouncing Mayo from the portrait centre; at the cap the oldest drops out.
-func (a *App) spawnMayoRoamer(from sdl.Rect) {
-	ang := rand.Float64() * 2 * math.Pi
-	speed := roamerMinSpeed + rand.Float64()*roamerSpeedRange
-	r := mayoRoamer{
-		x:    float64(from.X + (from.W-roamerSize)/2),
-		y:    float64(from.Y + (from.H-roamerSize)/2),
-		vx:   math.Cos(ang) * speed,
-		vy:   math.Sin(ang) * speed,
-		spin: (rand.Float64()*2 - 1) * roamerMaxSpin,
-		size: roamerSize,
-	}
-	if len(a.mayoRoamers) >= maxRoamingMayos {
-		copy(a.mayoRoamers, a.mayoRoamers[1:]) // drop the oldest
-		a.mayoRoamers[len(a.mayoRoamers)-1] = r
-		return
-	}
-	a.mayoRoamers = append(a.mayoRoamers, r)
-}
-
-// updateAndDrawRoamers advances every loose Mayo and draws it confined to box (the About scroll viewport).
-// dt is clamped so a tab-away doesn't fling them; when none are loose it just re-stamps the clock.
-func (a *App) updateAndDrawRoamers(c *uikit.Ctx, tex *sdl.Texture, box sdl.Rect) {
-	if len(a.mayoRoamers) == 0 || tex == nil {
-		a.mayoRoamAt = a.now()
-		return
-	}
-	a.NoteAnimating() // the loose Mayos bounce + spin on the wall clock: keep frames coming so they fly at idle=0
-	now := a.now()
-	dt := now.Sub(a.mayoRoamAt)
-	a.mayoRoamAt = now
-	dt = value.Clamp(dt, 0, roamerDtCap)
-	secs := dt.Seconds()
-	for i := range a.mayoRoamers {
-		r := &a.mayoRoamers[i]
-		r.x += r.vx * secs
-		r.y += r.vy * secs
-		r.angle += r.spin * secs
-		sz := float64(r.size)
-		switch { // bounce horizontally
-		case r.x < float64(box.X):
-			r.x, r.vx = float64(box.X), math.Abs(r.vx)
-		case r.x+sz > float64(box.X+box.W):
-			r.x, r.vx = float64(box.X+box.W)-sz, -math.Abs(r.vx)
+	for _, milestone := range mayoMilestones {
+		if n == milestone.count {
+			return milestone.caption
 		}
-		switch { // bounce vertically
-		case r.y < float64(box.Y):
-			r.y, r.vy = float64(box.Y), math.Abs(r.vy)
-		case r.y+sz > float64(box.Y+box.H):
-			r.y, r.vy = float64(box.Y+box.H)-sz, -math.Abs(r.vy)
-		}
-		dst := sdl.Rect{X: int32(r.x), Y: int32(r.y), W: r.size, H: r.size}
-		c.Draw.TextureRotated(tex, dst, r.angle)
 	}
+	return fmt.Sprintf("*pet pet*  (%d)", n)
 }
 
-// aboutLinkGroup is a titled card of links. Built once from aboutLinks.
-type aboutLinkGroup struct {
-	title string
-	items []aboutLink
+type mayoMilestone struct {
+	count   int
+	caption string
 }
 
-// height is the card's pixel height for a given line height: padding, an optional
-// title line, and one button per item.
-func (g aboutLinkGroup) height(lineH int32) int32 {
-	hgt := int32(2 * aboutCardPad)
-	if g.title != "" {
-		hgt += lineH + aboutTitleGap
-	}
-	n := int32(len(g.items))
-	hgt += n*btnH + max(0, n-1)*aboutLinkGap
-	return hgt
-}
-
-// aboutGroupsCache holds the parsed link groups (aboutLinks is static).
-var aboutGroupsCache []aboutLinkGroup
-
-// aboutLinkGroups parses aboutLinks into titled cards once: a blank-url entry
-// aboutLinkGroups parses aboutLinks into titled cards once: a blank-url entry starts a card, url entries are its items.
-func aboutLinkGroups() []aboutLinkGroup {
-	if aboutGroupsCache != nil {
-		return aboutGroupsCache
-	}
-	var groups []aboutLinkGroup
-	cur := -1
-	for _, l := range aboutLinks {
-		if l.url == "" { // section header → new card
-			groups = append(groups, aboutLinkGroup{title: l.label})
-			cur = len(groups) - 1
-			continue
-		}
-		if cur < 0 { // leading item with no header yet
-			groups = append(groups, aboutLinkGroup{})
-			cur = 0
-		}
-		groups[cur].items = append(groups[cur].items, l)
-	}
-	aboutGroupsCache = groups
-	return aboutGroupsCache
+//nolint:mnd // The count field gives each milestone table row its meaning.
+var mayoMilestones = [...]mayoMilestone{
+	{1, "You petted Mayo!"},
+	{5, "Mayo wags happily (5)"},
+	{10, "Mayo is delighted! (10)"},
+	{15, "Mayo leans into it (15)"},
+	{20, "Mayo does a happy spin (20)"},
+	{25, "Mayo purrs contentedly (25)"},
+	{30, "Mayo shares her burger (30)"},
+	{40, "Mayo channels a spirit (40)"},
+	{50, "Mayo loves you! (50)"},
+	{69, "Nice. Mayo approves (69)"},
+	{75, "Mayo is your best friend now (75)"},
+	{100, "Mayo has ascended! (100)"},
+	{125, "Mayo can't stop giggling (125)"},
+	{150, "Mayo demands more burgers (150)"},
+	{200, "OBJECTION! ...to you stopping (200)"},
+	{250, "Mayo is basically a cat now (250)"},
+	{300, "Mayo is overwhelmed with joy (300)"},
+	{400, "Steel Samurai marathon! (400)"},
+	{500, "Mayo: certified gopher (500)"},
+	{666, "Mayo channels something spooky (666)"},
+	{750, "...are your fingers okay? (750)"},
+	{1000, "Mayo eternal. You win. (1000)"},
 }
 
 // openBrowser opens a web address; a failure only logs, as no click depends on it.

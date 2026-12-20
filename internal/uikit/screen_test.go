@@ -89,7 +89,7 @@ const screenTestCSS = `
 #back { width: 100px; height: 40px; background: #ffffff; }
 `
 
-func newScreenHarness(t *testing.T, markup, css string, extra []Binding, measurers ...layout.TextMeasurer) *screenHarness {
+func newScreenHarness(t *testing.T, markup, css string, extra []Binding, measurer layout.TextMeasurer) *screenHarness {
 	t.Helper()
 	h := &screenHarness{text: "red", rows: &screenTestRows{version: 1}}
 	for index := 0; index < screenTestRowCount; index++ {
@@ -115,10 +115,7 @@ func newScreenHarness(t *testing.T, markup, css string, extra []Binding, measure
 	if len(problems) != 0 {
 		t.Fatalf("CompileScreen: %v", problems)
 	}
-	if len(measurers) == 0 {
-		measurers = []layout.TextMeasurer{paintMeasurer{}}
-	}
-	h.instance = NewScreenInstance(template, registry, func(name string) { h.navigated = name }, measurers...)
+	h.instance = NewScreenInstance(template, registry, func(name string) { h.navigated = name }, measurer)
 	h.ctx = NewBareCtx(nil, nil)
 	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
 	return h
@@ -180,7 +177,7 @@ func (h *screenHarness) wheel(y int32) {
 }
 
 func TestScreenWheelScrollsAndClamps(t *testing.T) {
-	h := newScreenHarness(t, screenTestMarkup, screenTestCSS, nil)
+	h := newScreenHarness(t, screenTestMarkup, screenTestCSS, nil, paintMeasurer{})
 	scroll := h.node("scroll")
 	if scroll == nil {
 		t.Fatal("scroll node missing")
@@ -202,7 +199,7 @@ func TestScreenWheelScrollsAndClamps(t *testing.T) {
 }
 
 func TestScreenBackRepeatActionAndInnermostHandler(t *testing.T) {
-	h := newScreenHarness(t, screenTestMarkup, screenTestCSS, nil)
+	h := newScreenHarness(t, screenTestMarkup, screenTestCSS, nil, paintMeasurer{})
 	h.click(h.node("back"))
 	if h.navigated != "back" {
 		t.Fatalf("navigate = %q, want back", h.navigated)
@@ -260,7 +257,7 @@ func TestScreenUnchangedBindingsSkipLayout(t *testing.T) {
 }
 
 func TestScreenWarmFrameAllocs(t *testing.T) {
-	h := newScreenHarness(t, screenTestMarkup, screenTestCSS, nil)
+	h := newScreenHarness(t, screenTestMarkup, screenTestCSS, nil, paintMeasurer{})
 	h.ctx = drawnCtx(t)
 	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
 	painter := NewPainter(h.ctx, nil, nil)
@@ -312,7 +309,7 @@ func TestScreenTemplatesModulesSlotsAndScopedStyles(t *testing.T) {
 }
 
 func TestScreenInlineBoundCustomProperty(t *testing.T) {
-	h := newScreenHarness(t, `<screen name="about"><div id="bound" style="--ink: {label}">Text</div></screen>`, `#bound { color: var(--ink); width: 20px; height: 20px; }`, nil)
+	h := newScreenHarness(t, `<screen name="about"><div id="bound" style="--ink: {label}">Text</div></screen>`, `#bound { color: var(--ink); width: 20px; height: 20px; }`, nil, paintMeasurer{})
 	node := h.node("bound")
 	if node.computed.Color.R != alphaOpaque {
 		t.Fatalf("initial inline colour = %v", node.computed.Color)
@@ -368,6 +365,21 @@ func (e *fakeScreenElement) Input(in *ElementInput, _ sdl.FRect, attrs ElementAt
 }
 func (e *fakeScreenElement) NextDue(time.Time) (time.Time, bool) { return e.due, true }
 
+func TestScreenTitleTooltip(t *testing.T) {
+	h := newScreenHarness(t, `<screen name="about"><div id="tip" title="{label}"></div></screen>`,
+		`#tip { width: 40px; height: 30px; background: #ffffff; }`, nil, paintMeasurer{})
+	h.ctx = drawnCtx(t)
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	rect := h.instance.nodeRect(h.node("tip"))
+	x, y := rect.X+rect.W/2, rect.Y+rect.H/2
+	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: x, Y: y})
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.Paint(NewPainter(h.ctx, nil, nil))
+	if got := h.ctx.Input.tipTextValue(); got != h.text {
+		t.Fatalf("tooltip = %q, want %q", got, h.text)
+	}
+}
+
 func TestScreenGoElementHost(t *testing.T) {
 	element := &fakeScreenElement{due: time.Unix(screenTestDueSeconds, 0)}
 	source := "ic"
@@ -377,7 +389,7 @@ func TestScreenGoElementHost(t *testing.T) {
 	}
 	h := newScreenHarness(t, `<screen name="about"><mascot source="{mascot.source}" on-click="screen(back)"></mascot></screen>`,
 		`mascot { background: #ffffff; }`,
-		[]Binding{Element(spec), TextValue("mascot.source", &source)})
+		[]Binding{Element(spec), TextValue("mascot.source", &source)}, paintMeasurer{})
 	h.ctx = drawnCtx(t)
 	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
 	h.instance.Paint(NewPainter(h.ctx, nil, nil))

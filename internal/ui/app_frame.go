@@ -87,6 +87,38 @@ func (a *App) fixedKeyPressed(key sdl.Keycode) bool {
 	return ok && chordEqual(chord, uikit.Chord{Key: sdl.GetKeyName(key)})
 }
 
+// HandleEvent feeds one window event to the active screen. Markup screens own their input snapshot while active;
+// the older hand-drawn screens retain the kit's direct input path.
+func (a *App) HandleEvent(ev sdl.Event) bool {
+	// The frame's key-capture pass runs before any screen input. Keep markup screens from consuming a captured chord
+	// while it is armed; Frame handles the capture and consumes Escape or the chord before the About Escape path.
+	if a.ctx != nil && a.ctx.Input != nil && a.capturingKey() {
+		if _, ok := ev.(*sdl.KeyboardEvent); ok {
+			a.ctx.Input.HandleEvent(ev)
+			return true
+		}
+	}
+	if a.Screen() == ScreenAbout && a.about.ready && a.about.screen != nil {
+		consumed := a.about.screen.HandleEvent(a.ctx, ev)
+		if key, ok := ev.(*sdl.KeyboardEvent); ok && key.Type == sdl.KEYDOWN && key.Keysym.Sym == sdl.K_ESCAPE {
+			if consumed {
+				a.ctx.Input.TakeEsc()
+				return true
+			}
+			if !a.capturingKey() {
+				a.about.leave()
+				a.ctx.Input.TakeEsc()
+				return true
+			}
+		}
+		return consumed
+	}
+	if a.ctx != nil && a.ctx.Input != nil {
+		a.ctx.Input.HandleEvent(ev)
+	}
+	return false
+}
+
 func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	defer a.frameCrashLog() // last-resort: capture the stack of any unrecovered panic before it kills the app
 	if a.Screen() != ScreenSettings {
@@ -192,7 +224,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	if a.ctx.Input.Esc() {
 		handled := true
 		switch a.Screen() {
-		case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenLogs, ScreenHelp:
+		case ScreenAbout:
+			a.about.leave()
+		case ScreenSettings, ScreenChangelog, ScreenServerHelp, ScreenLogs, ScreenHelp:
 			if a.ctx.Focus.ID() != uikit.NoWidget {
 				a.ctx.Focus.Blur()
 			} else {
@@ -408,7 +442,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		case ScreenSettings:
 			a.drawSettings(winW, winH)
 		case ScreenAbout:
-			a.drawAbout(winW, winH)
+			a.about.draw(winW, winH)
 		case ScreenChangelog:
 			a.drawChangelog(winW, winH)
 		case ScreenServerHelp:

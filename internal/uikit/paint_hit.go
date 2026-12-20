@@ -10,6 +10,12 @@ type hitClip struct {
 // HitTest returns the last painted node under point, with the list's clips and transforms applied.
 // The caller routes the result inside the phase U5 layer containing this screen.
 func (l *DrawList) HitTest(point layout.Point) (int32, bool) {
+	return l.hitTest(point, nil)
+}
+
+// hitTest is HitTest with nodes excluded by the screen's input router. Go-drawn elements with no declared
+// events are paint-only, so the router can find the markup underneath them without a second draw list.
+func (l *DrawList) hitTest(point layout.Point, skip []int32) (int32, bool) {
 	if l == nil {
 		return 0, false
 	}
@@ -64,13 +70,22 @@ func (l *DrawList) HitTest(point layout.Point) (int32, bool) {
 			opacityDepth--
 			opacity = opacities[opacityDepth]
 		case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget:
-			if opacity <= 0 || !pointInTransformedRect(point, op.Rect, transform) || !pointInClips(point, clips[:clipDepth]) {
+			if opacity <= 0 || hitNodeSkipped(op.Node, skip) || !pointInTransformedRect(point, op.Rect, transform) || !pointInClips(point, clips[:clipDepth]) {
 				continue
 			}
 			hit = op.Node
 		}
 	}
 	return hit, hit >= 0
+}
+
+func hitNodeSkipped(node int32, skip []int32) bool {
+	for _, excluded := range skip {
+		if node == excluded {
+			return true
+		}
+	}
+	return false
 }
 
 func pointInClips(point layout.Point, clips []hitClip) bool {

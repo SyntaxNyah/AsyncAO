@@ -41,11 +41,32 @@ func (s *ScreenInstance) pointer(c *Ctx) layout.Point {
 }
 
 func (s *ScreenInstance) hitNode(point layout.Point) *instanceNode {
+	s.hitSkip = s.hitSkip[:0]
 	box, ok := s.draw.HitTest(point)
-	if !ok || box < 0 || int(box) >= len(s.boxNodes) {
-		return nil
+	if ok && box >= 0 && int(box) < len(s.boxNodes) {
+		node := s.boxNodes[box]
+		if !inputPassThrough(node) {
+			return node
+		}
+		s.hitSkip = append(s.hitSkip, box)
 	}
-	return s.boxNodes[box]
+	for {
+		box, ok = s.draw.hitTest(point, s.hitSkip)
+		if !ok || box < 0 || int(box) >= len(s.boxNodes) {
+			return nil
+		}
+		node := s.boxNodes[box]
+		if !inputPassThrough(node) {
+			return node
+		}
+		s.hitSkip = append(s.hitSkip, box)
+	}
+}
+
+// inputPassThrough reports a paint-only Go element. Such an element has no events to receive, so it must not
+// hide the markup below it from clicks, hover or wheel scrolling.
+func inputPassThrough(node *instanceNode) bool {
+	return node != nil && node.element != nil && len(node.template.element.spec.Events) == 0
 }
 
 func (s *ScreenInstance) handleLeft(c *Ctx, event *sdl.MouseButtonEvent) bool {
@@ -381,7 +402,10 @@ func focusable(node *instanceNode) bool {
 	if node == nil || node.template.tag == "" {
 		return false
 	}
-	if node.element != nil || hasAction(node, "click") || hasAction(node, "submit") {
+	if node.element != nil {
+		return len(node.template.element.spec.Events) > 0
+	}
+	if hasAction(node, "click") || hasAction(node, "submit") {
 		return true
 	}
 	switch node.template.tag {

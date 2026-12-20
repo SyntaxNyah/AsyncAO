@@ -7,7 +7,7 @@ import (
 )
 
 // The in-app Help screen: an AO glossary and a Privacy section for newcomers, reached from the lobby top bar and the
-// courtroom Extras menu. Content is reflowed and cached by column width, like drawChangelog / drawAbout.
+// courtroom Extras menu. Content is reflowed and cached by column width, like drawChangelog.
 
 // helpSectionNames drives the section tab row (hidden when there is only one section).
 var helpSectionNames = []string{"Glossary", "Privacy"}
@@ -104,8 +104,8 @@ var privacySections = []privacySection{
 }
 
 // buildHelpFlat reflows the active section to colW, cached by width; mirrors drawChangelog.
-func (a *App) buildHelpFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
-	out := make([]aboutFlatLine, 0, 128)
+func (a *App) buildHelpFlat(c *uikit.Ctx, colW int32) []wrappedLine {
+	out := make([]wrappedLine, 0, 128)
 	switch a.helpTab {
 	case 1: // Privacy — what a server can see
 		for si, s := range privacySections {
@@ -113,10 +113,10 @@ func (a *App) buildHelpFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 			if si == 0 {
 				gap = 0
 			}
-			out = append(out, aboutFlatLine{text: s.heading, col: uikit.ColAccent, gap: gap})
+			out = append(out, wrappedLine{text: s.heading, col: uikit.ColAccent, gap: gap})
 			for pi, p := range s.body {
 				for i, ln := range c.Text.Wrap(p, colW, 0) {
-					fl := aboutFlatLine{text: ln, col: uikit.ColText}
+					fl := wrappedLine{text: ln, col: uikit.ColText}
 					if i == 0 && pi > 0 {
 						fl.gap = 8 // space between paragraphs in a section
 					}
@@ -130,9 +130,9 @@ func (a *App) buildHelpFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 			if i == 0 {
 				gap = 0
 			}
-			out = append(out, aboutFlatLine{text: e.term, col: uikit.ColAccent, gap: gap})
+			out = append(out, wrappedLine{text: e.term, col: uikit.ColAccent, gap: gap})
 			for _, ln := range c.Text.Wrap(e.def, colW, 0) {
-				out = append(out, aboutFlatLine{text: ln, col: uikit.ColText})
+				out = append(out, wrappedLine{text: ln, col: uikit.ColText})
 			}
 		}
 	}
@@ -179,7 +179,7 @@ func (a *App) drawHelp(w, h int32) {
 
 	// Centered reading column (mirrors drawChangelog).
 	colW := w - 2*pad - uikit.ScrollBarW - 2*pad
-	colW = value.Clamp(colW, 200, aboutMaxColW)
+	colW = value.Clamp(colW, 200, readingColumnMaxWidth)
 	x0 := (w - uikit.ScrollBarW - colW) / 2
 	if x0 < pad {
 		x0 = pad

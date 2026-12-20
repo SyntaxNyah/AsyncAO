@@ -118,6 +118,10 @@ func CompileScreen(pkg *theme.Package, name string, bindings *Bindings) (*Screen
 		compiler.error(theme.Pos{}, "nil theme package")
 		return &ScreenTemplate{}, compiler.problems
 	}
+	if pkg.Layout == nil {
+		compiler.error(theme.Pos{}, "nil theme layout")
+		return &ScreenTemplate{}, compiler.problems
+	}
 	compiler.collectTemplates(pkg.Layout)
 	for _, module := range pkg.Modules {
 		compiler.collectTemplates(module)

@@ -23,7 +23,7 @@ The table below is the source of truth for where each piece of state lives.
 | Chip colour, custom name | `tab.Tab` | | | |
 | Last background, asset origin, visit time, volume profile, server settings | | | yes | |
 | Learned asset formats and folder casing | | | per asset host | |
-| Graphics: stage view, chat raster, texture pages, wrap caches | | | | per `pane` (main, pinned, tool rooms); `App` keeps the shared scratch textures (`clientTex`, `popupCanvas`, `colorWheel`, `mayoTex`) |
+| Graphics: stage view, chat raster, texture pages, wrap caches | | | | per `pane` (main, pinned, tool rooms); `App` keeps the shared scratch textures (`clientTex`, `popupCanvas`, `colorWheel`) |
 | Music owner and the music channel | | | | `tabs.Music`, `render.Audio` |
 | Settings, callwords, volumes, window, font zooms, theme library, media and texture caches, lobby, debug log | | | | yes |
 

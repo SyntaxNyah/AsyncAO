@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"log"
 	"maps"
 	"math"
 	"net/url"
@@ -28,6 +29,9 @@ const (
 	markupFontFaceSourceCap  = 16
 	markupImageResultCap     = 4
 	markupImageCap           = render.ThemeMediaCap
+	markupScreenRequestCap   = 8
+	markupScreenResultCap    = 8
+	markupPollScreenCap      = 4
 	markupPollFontCap        = 16
 	markupPollImageCap       = 2
 	markupDefaultFontSize    = 16
@@ -51,13 +55,15 @@ type MarkupServices struct {
 	dir      string
 	animated bool
 
-	requests     chan style.FontKey
-	fontResults  chan markupFontResult
-	imageResults chan markupImageResult
-	done         chan struct{}
-	workerDone   chan struct{}
-	closeOnce    sync.Once
-	closed       bool
+	requests       chan style.FontKey
+	fontResults    chan markupFontResult
+	imageResults   chan markupImageResult
+	screenRequests chan markupScreenRequest
+	screenResults  chan markupScreenResult
+	done           chan struct{}
+	workerDone     chan struct{}
+	closeOnce      sync.Once
+	closed         bool
 
 	pending   map[style.FontKey]bool
 	fonts     map[style.FontKey]*markupFont
@@ -80,6 +86,18 @@ type markupImageResult struct {
 	dec  *assets.Decoded
 }
 
+type markupScreenRequest struct {
+	name     string
+	bindings *uikit.Bindings
+	ready    func(*uikit.ScreenTemplate, []theme.Problem)
+}
+
+type markupScreenResult struct {
+	request  markupScreenRequest
+	template *uikit.ScreenTemplate
+	problems []theme.Problem
+}
+
 type markupFont struct {
 	data    []byte
 	logical *ttf.Font
@@ -93,17 +111,19 @@ var _ layout.TextMeasurer = (*MarkupServices)(nil)
 func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.TextureStore, images *uikit.TextureImages, pkg *theme.Package, dir string, texBudgetMiB int, animated bool) *MarkupServices {
 	s := &MarkupServices{
 		ctx: ctx, db: db, store: store, images: images, pkg: pkg, dir: dir, animated: animated,
-		requests:     make(chan style.FontKey, markupFontRequestCap),
-		fontResults:  make(chan markupFontResult, markupFontResultCap),
-		imageResults: make(chan markupImageResult, markupImageResultCap),
-		done:         make(chan struct{}),
-		workerDone:   make(chan struct{}),
-		pending:      make(map[style.FontKey]bool, markupFontRequestCap),
-		fonts:        make(map[style.FontKey]*markupFont, markupFontCacheCap),
-		devicePct:    markupPercent,
-		imageBytes:   make(map[string]int64, markupImageCap),
-		imageByteCap: render.ThemeMediaByteCap(texBudgetMiB),
-		imageItemCap: render.ThemeMediaItemByteCap(texBudgetMiB),
+		requests:       make(chan style.FontKey, markupFontRequestCap),
+		fontResults:    make(chan markupFontResult, markupFontResultCap),
+		imageResults:   make(chan markupImageResult, markupImageResultCap),
+		screenRequests: make(chan markupScreenRequest, markupScreenRequestCap),
+		screenResults:  make(chan markupScreenResult, markupScreenResultCap),
+		done:           make(chan struct{}),
+		workerDone:     make(chan struct{}),
+		pending:        make(map[style.FontKey]bool, markupFontRequestCap),
+		fonts:          make(map[style.FontKey]*markupFont, markupFontCacheCap),
+		devicePct:      markupPercent,
+		imageBytes:     make(map[string]int64, markupImageCap),
+		imageByteCap:   render.ThemeMediaByteCap(texBudgetMiB),
+		imageItemCap:   render.ThemeMediaItemByteCap(texBudgetMiB),
 	}
 	if ctx != nil && ctx.Scale != nil {
 		s.devicePct = ctx.Scale.TextDevPct()
@@ -119,6 +139,13 @@ func (s *MarkupServices) run() {
 	}
 	images := s.themeImagePaths()
 	for {
+		// Compilation is the worker's first priority: a screen must not wait behind a theme's image backlog.
+		select {
+		case request := <-s.screenRequests:
+			s.compileScreen(request)
+			continue
+		default:
+		}
 		select {
 		case key := <-s.requests:
 			s.resolveFont(key)
@@ -133,9 +160,33 @@ func (s *MarkupServices) run() {
 		select {
 		case <-s.done:
 			return
+		case request := <-s.screenRequests:
+			s.compileScreen(request)
 		case key := <-s.requests:
 			s.resolveFont(key)
 		}
+	}
+}
+
+// CompileScreen queues compilation on the theme worker and runs ready from Poll on the game thread without blocking on a full queue.
+func (s *MarkupServices) CompileScreen(name string, bindings *uikit.Bindings, ready func(*uikit.ScreenTemplate, []theme.Problem)) {
+	if s == nil || s.closed || ready == nil {
+		return
+	}
+	request := markupScreenRequest{name: name, bindings: bindings, ready: ready}
+	select {
+	case s.screenRequests <- request:
+	default:
+		log.Printf("ui: markup screen queue full: %s", name)
+	}
+}
+
+func (s *MarkupServices) compileScreen(request markupScreenRequest) {
+	template, problems := uikit.CompileScreen(s.pkg, request.name, request.bindings)
+	select {
+	case s.screenResults <- markupScreenResult{request: request, template: template, problems: problems}:
+		uikit.PushWake()
+	case <-s.done:
 	}
 }
 
@@ -338,6 +389,7 @@ func (s *MarkupServices) Poll() {
 		return
 	}
 	s.rebuildDeviceFaces()
+	s.pollScreens()
 	fonts := 0
 	for fonts < markupPollFontCap {
 		select {
@@ -365,6 +417,18 @@ fontsDone:
 	if images == markupPollImageCap {
 		uikit.PushWake()
 	}
+}
+
+func (s *MarkupServices) pollScreens() {
+	for count := 0; count < markupPollScreenCap; count++ {
+		select {
+		case result := <-s.screenResults:
+			result.request.ready(result.template, result.problems)
+		default:
+			return
+		}
+	}
+	uikit.PushWake()
 }
 
 func (s *MarkupServices) installFont(result markupFontResult) {

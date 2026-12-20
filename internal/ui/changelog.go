@@ -85,7 +85,7 @@ func (a *App) drawChangelog(w, h int32) {
 
 	// One text column; the header row sits on the same margins so the title, the text and Back line up.
 	colW := w - 2*pad - uikit.ScrollBarW - 2*pad
-	colW = value.Clamp(colW, 200, aboutMaxColW)
+	colW = value.Clamp(colW, 200, readingColumnMaxWidth)
 	x0 := (w - uikit.ScrollBarW - colW) / 2
 	if x0 < pad {
 		x0 = pad

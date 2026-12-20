@@ -130,7 +130,13 @@ func (a *App) RequestFrames(now time.Time, windowFocused bool) {
 	ask(reasonFonts, a.fontWorkPending(), steady)
 	// Reported from the draw sites, not from state such as previewBase: a preview left behind by a screen switch has
 	// nobody to close it, and its state would keep the client drawing forever.
-	ask(reasonAnimChrome, a.drawnAnimChrome, steady)
+	animAt, animNeeded := steady, a.drawnAnimChrome
+	if a.Screen() == ScreenAbout {
+		if due, ok := a.about.nextDue(now); ok {
+			animAt, animNeeded = due, true
+		}
+	}
+	ask(reasonAnimChrome, animNeeded, animAt)
 	ask(reasonUpload, a.d.Store != nil && a.d.Store.Generation() != a.drawnGen, steady)
 	a.requestUIClocks(ask, now)
 

@@ -1,22 +1,304 @@
 package ui
 
-import "testing"
+import (
+	"strconv"
+	"strings"
+	"testing"
+	"time"
 
-// TestMayoPetFlavor pins the #234 pet-the-gopher captions: milestones fire at the
-// EXACT pet count (not >=), and every other pet shows the running counter.
-func TestMayoPetFlavor(t *testing.T) {
-	cases := map[int]string{
-		1:    "You petted Mayo!",
-		30:   "Mayo shares her burger (30)",
-		50:   "Mayo loves you! (50)",
-		200:  "OBJECTION! ...to you stopping (200)",
-		1000: "Mayo eternal. You win. (1000)",
-		3:    "*pet pet*  (3)",
-		51:   "*pet pet*  (51)", // just past a milestone reverts to the counter
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
+)
+
+const (
+	aboutTestWait             = 10 * time.Second
+	aboutTestPollGap          = time.Millisecond
+	aboutTestViewportW        = 900
+	aboutTestViewportH        = 5000
+	aboutTestScrollViewportH  = 400
+	aboutTestWheelCount       = 100
+	aboutTestAllocRuns        = 20
+	aboutTestMotionStep       = 100 * time.Millisecond
+	aboutTestRoamerW          = 800
+	aboutTestRoamerH          = 600
+	aboutTestRoamerX          = 100
+	aboutTestRoamerY          = 100
+	aboutTestRoamerPortraitW  = 200
+	aboutTestRoamerPortraitH  = 200
+	aboutTestOrdinaryPet      = 3
+	aboutTestAfterMilestone   = 51
+	aboutTestRoamerSpawnCount = maxRoamingMayos + 1
+	aboutTestTitleID          = "about-title"
+	aboutTestReadingMinW      = 200
+	aboutTestWideW            = 1200
+	aboutTestNarrowW          = 300
+	aboutTestTinyW            = 180
+)
+
+type aboutTestFixture struct {
+	t        testing.TB
+	app      *App
+	feature  *aboutFeature
+	ctx      *uikit.Ctx
+	viewport layout.Rect
+	now      time.Time
+	opened   []string
+}
+
+func newAboutTestFixture(t testing.TB) *aboutTestFixture {
+	t.Helper()
+	ren, cleanup := newCaptureHarness(t)
+	t.Cleanup(cleanup)
+	ctx, err := uikit.NewCtx(ren, nil)
+	if err != nil {
+		t.Skipf("kit unavailable: %v", err)
 	}
-	for n, want := range cases {
-		if got := mayoPetFlavor(n); got != want {
-			t.Errorf("mayoPetFlavor(%d) = %q, want %q", n, got, want)
+	t.Cleanup(ctx.Destroy)
+	pkg, err := theme.LoadDefaultPackage()
+	if err != nil {
+		t.Fatalf("load default theme: %v", err)
+	}
+	store, err := render.NewTextureStoreBudget(ren, 0)
+	if err != nil {
+		t.Fatalf("texture store: %v", err)
+	}
+	images := uikit.NewTextureImages(store, nil)
+	services, db := newMarkupTestServices(t, ctx, pkg, "", store, images)
+	app := newTestApp(t, bareTestApp, &App{ctx: ctx, d: Deps{
+		GraphicsName: "test", FontDatabase: db, ThemePackage: pkg, ThemeImages: images, Markup: services,
+	}})
+	app.navigation.Go(ScreenAbout)
+	fixture := &aboutTestFixture{
+		t: t, app: app, feature: &app.about, ctx: ctx, now: time.Unix(0, 0),
+		viewport: layout.Rect{W: aboutTestViewportW, H: aboutTestViewportH},
+	}
+	app.frameNow = fixture.now
+	fixture.feature.init(app, func(url string) error {
+		fixture.opened = append(fixture.opened, url)
+		return nil
+	})
+	if fixture.feature.screen != nil {
+		t.Fatal("About compiled on the game thread instead of waiting for the worker")
+	}
+	deadline := time.Now().Add(aboutTestWait)
+	for {
+		services.Poll()
+		_, imageReady := store.Get(uikit.ThemeImageKey(pkg.Name, mayoImagePath))
+		if fixture.feature.screen != nil && imageReady {
+			break
 		}
+		if time.Now().After(deadline) {
+			t.Fatal("About template or Mayo image did not arrive from the markup worker")
+		}
+		time.Sleep(aboutTestPollGap)
+	}
+	fixture.begin()
+	return fixture
+}
+
+func (f *aboutTestFixture) begin() {
+	f.app.frameNow = f.now
+	f.feature.begin(f.viewport, f.now)
+}
+
+func (f *aboutTestFixture) click(id string) {
+	f.ctx.Frame.Begin(0)
+	f.begin()
+	rect, ok := f.feature.screen.RectForID(id)
+	if !ok {
+		f.t.Fatalf("About element not found: %s", id)
+	}
+	x, y := rect.X+rect.W/2, rect.Y+rect.H/2
+	f.app.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: x, Y: y})
+	f.app.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: x, Y: y})
+	f.app.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: x, Y: y})
+}
+
+func (f *aboutTestFixture) wheel(id string, ticks int32) {
+	f.ctx.Frame.Begin(0)
+	f.begin()
+	rect, ok := f.feature.screen.RectForID(id)
+	if !ok {
+		f.t.Fatalf("About scroll element not found: %s", id)
+	}
+	x, y := rect.X+rect.W/2, rect.Y+rect.H/2
+	f.app.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: x, Y: y})
+	f.app.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: ticks})
+}
+
+func (f *aboutTestFixture) escape() {
+	f.ctx.Frame.Begin(0)
+	f.begin()
+	f.app.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_ESCAPE}})
+}
+
+func (f *aboutTestFixture) paint() {
+	f.feature.screen.Paint(f.feature.painter)
+}
+
+func TestAboutTemplateArrivesFromWorker(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	if fixture.feature.template == nil || fixture.feature.screen == nil {
+		t.Fatal("About has no worker-delivered template and screen instance")
+	}
+	fixture.begin()
+	if _, ok := fixture.feature.screen.RectForID(aboutTestTitleID); !ok {
+		t.Fatal("About did not lay out after its template arrived")
+	}
+	fixture.paint()
+}
+
+func TestMayoPetFlavor(t *testing.T) {
+	for _, milestone := range mayoMilestones {
+		if got := mayoPetFlavor(milestone.count); got != milestone.caption {
+			t.Errorf("mayoPetFlavor(%d) = %q, want %q", milestone.count, got, milestone.caption)
+		}
+	}
+	for _, count := range []int{aboutTestOrdinaryPet, aboutTestAfterMilestone} {
+		want := "*pet pet*  (" + strconv.Itoa(count) + ")"
+		if got := mayoPetFlavor(count); got != want {
+			t.Errorf("mayoPetFlavor(%d) = %q, want %q", count, got, want)
+		}
+	}
+}
+
+func TestAboutReadingColumnClamps(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	for _, width := range []float32{aboutTestWideW, aboutTestNarrowW, aboutTestTinyW} {
+		fixture.viewport.W = width
+		fixture.begin()
+		rect, ok := fixture.feature.screen.RectForID(aboutReadingID)
+		if !ok {
+			t.Fatal("reading column missing")
+		}
+		if rect.W < aboutTestReadingMinW || rect.W > readingColumnMaxWidth {
+			t.Errorf("column width at window %v = %d, want %d..%d", width, rect.W, aboutTestReadingMinW, readingColumnMaxWidth)
+		}
+		if rect.X < pad {
+			t.Errorf("column left margin at window %v = %d, want at least %d", width, rect.X, pad)
+		}
+	}
+}
+
+func TestAboutWheelScrollsAndClamps(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	fixture.viewport.H = aboutTestScrollViewportH
+	fixture.begin()
+	before, ok := fixture.feature.screen.RectForID(aboutTestTitleID)
+	if !ok {
+		t.Fatal("About title missing")
+	}
+	fixture.wheel(aboutScrollID, -1)
+	after, _ := fixture.feature.screen.RectForID(aboutTestTitleID)
+	if want := before.Y - uikit.ScrollStepPx; after.Y != want {
+		t.Fatalf("wheel moved title to %d, want %d (before %d)", after.Y, want, before.Y)
+	}
+	for index := 0; index < aboutTestWheelCount; index++ {
+		fixture.wheel(aboutScrollID, -1)
+	}
+	clamped, _ := fixture.feature.screen.RectForID(aboutTestTitleID)
+	fixture.wheel(aboutScrollID, -1)
+	still, _ := fixture.feature.screen.RectForID(aboutTestTitleID)
+	if still.Y != clamped.Y {
+		t.Fatalf("wheel passed the bottom clamp: %d then %d", clamped.Y, still.Y)
+	}
+}
+
+func TestAboutBackReturnsAndClearsRoamers(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	fixture.click(mayoPortraitID)
+	if len(fixture.feature.mascot.roamers) == 0 {
+		t.Fatal("pet did not spawn a roamer")
+	}
+	fixture.click(aboutBackID)
+	if got := fixture.app.Screen(); got != ScreenLobby {
+		t.Fatalf("Back screen = %v, want lobby", got)
+	}
+	if len(fixture.feature.mascot.roamers) != 0 {
+		t.Fatal("Back left roamers active")
+	}
+}
+
+func TestAboutEscapeReturnsAndClearsRoamers(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	fixture.click(mayoPortraitID)
+	fixture.escape()
+	if got := fixture.app.Screen(); got != ScreenLobby {
+		t.Fatalf("Escape screen = %v, want lobby", got)
+	}
+	if len(fixture.feature.mascot.roamers) != 0 {
+		t.Fatal("Escape left roamers active")
+	}
+}
+
+func TestAboutLinkClickOpensURL(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	fixture.click(aboutFirstLinkID)
+	if len(fixture.opened) != 1 || fixture.opened[0] != aboutRepoURL {
+		t.Fatalf("opened URLs = %v, want %q", fixture.opened, aboutRepoURL)
+	}
+}
+
+func TestAboutMayoClickPetsAndAnimates(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	fixture.click(mayoPortraitID)
+	if fixture.feature.pets != 1 || len(fixture.feature.mascot.roamers) != 1 {
+		t.Fatalf("pets = %d, roamers = %d", fixture.feature.pets, len(fixture.feature.mascot.roamers))
+	}
+	if !fixture.feature.captionVisible || fixture.feature.caption != "You petted Mayo!" {
+		t.Fatalf("caption = %q, visible %v", fixture.feature.caption, fixture.feature.captionVisible)
+	}
+	if !strings.Contains(fixture.feature.tooltip, "1") {
+		t.Fatalf("tooltip does not show the pet count: %q", fixture.feature.tooltip)
+	}
+	fixture.now = fixture.now.Add(aboutTestMotionStep)
+	fixture.begin()
+	if fixture.feature.mayoAngle == mayoAngleZero {
+		t.Fatal("Mayo wiggle did not advance")
+	}
+	if due, ok := fixture.feature.nextDue(fixture.now); !ok || !due.Equal(fixture.now) {
+		t.Fatalf("active About next due = %v, %v", due, ok)
+	}
+	fixture.paint()
+	if _, ok := fixture.feature.mascot.NextDue(fixture.now); !ok {
+		t.Fatal("drawn roamer did not request its next frame")
+	}
+}
+
+func TestAboutRoamersStayInsideAndAreCapped(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	mascot := fixture.feature.mascot
+	mascot.clear()
+	from := sdl.Rect{X: aboutTestRoamerX, Y: aboutTestRoamerY, W: aboutTestRoamerPortraitW, H: aboutTestRoamerPortraitH}
+	for index := 0; index < aboutTestRoamerSpawnCount; index++ {
+		mascot.spawn(from)
+	}
+	if len(mascot.roamers) != maxRoamingMayos {
+		t.Fatalf("roamer cap = %d, want %d", len(mascot.roamers), maxRoamingMayos)
+	}
+	box := sdl.FRect{W: aboutTestRoamerW, H: aboutTestRoamerH}
+	mascot.roamers[0].x = -aboutTestRoamerX
+	mascot.roamers[0].y = -aboutTestRoamerY
+	mascot.advance(box, fixture.now.Add(time.Second), 1)
+	size := mascotRoamerSize(mascotBox(box, 1))
+	for index, roamer := range mascot.roamers {
+		if roamer.x < 0 || roamer.y < 0 || roamer.x+size > aboutTestRoamerW || roamer.y+size > aboutTestRoamerH {
+			t.Errorf("roamer %d outside box: %+v, size %v", index, roamer, size)
+		}
+	}
+}
+
+func TestAboutPaintAllocsWarm(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	fixture.paint()
+	allocs := testing.AllocsPerRun(aboutTestAllocRuns, func() {
+		fixture.begin()
+		fixture.paint()
+	})
+	if allocs != 0 {
+		t.Fatalf("warm About BeginFrame+Paint allocated %v times", allocs)
 	}
 }

@@ -11,12 +11,28 @@
   --font-size: 12px;
   --heading-size: 18px;
   --line-height: 16px;
+  --heading-line-height: 24px;
 
   --unit: 8px;
   --gap: 12px;
   --radius: 4px;
+  --hairline: 1px;
   --button-height: 22px;
+  --button-padding-inline: 12px;
+  --back-width: 90px;
+  --header-height: 52px;
   --column: 760px;
+  --reading-min-width: 200px;
+  --column-padding-block: 10px;
+  --column-padding-inline: 16px;
+  --card-padding: 16px;
+  --card-gap: 6px;
+  --bullet-gap: 8px;
+  --bullet-list-gap: 2px;
+  --portrait-size: 200px;
+  --zero-angle: 0deg;
+  --zero-length: 0px;
+  --full-opacity: 1;
 
   --fast: 120ms;
 }
