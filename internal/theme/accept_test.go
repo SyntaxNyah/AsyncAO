@@ -118,6 +118,29 @@ func TestAcceptCSS(t *testing.T) {
 	}
 }
 
+func TestAcceptTheme(t *testing.T) {
+	for _, c := range readAcceptCases(t) {
+		if c.meta["read"] != "theme" {
+			continue
+		}
+		t.Run(c.meta["name"], func(t *testing.T) {
+			dir := t.TempDir()
+			for file, src := range c.files {
+				writeThemeFile(t, dir, file, []byte(src))
+			}
+			pkg, err := LoadPackage(dir)
+			if pkg == nil {
+				t.Fatalf("LoadPackage returned no package: %v", err)
+			}
+			wantError := strings.Contains(c.problems, ": error:")
+			if (err != nil) != wantError {
+				t.Fatalf("LoadPackage error = %v, want error = %v; problems = %+v", err, wantError, pkg.Problems)
+			}
+			checkAcceptProblems(t, pkg.Problems, c.problems)
+		})
+	}
+}
+
 func checkAcceptProblems(t *testing.T, got []Problem, want string) {
 	t.Helper()
 	var expected []string

@@ -56,6 +56,7 @@ func main() {
 	var (
 		flagServer      = flag.String("server", "", "skip the lobby and connect to this ws:// or wss:// URL")
 		flagMaster      = flag.String("master", network.DefaultMasterServerURL, "master server list endpoint")
+		flagTheme       = flag.String("theme", "", "use this theme for this run; default uses the embedded default")
 		flagDebug       = flag.Bool("debug", false, "expose pprof on "+debugPprofAddr+", draw the stage layer by layer for profiling, and write the log to asyncao-debug.log")
 		flagVsync       = flag.Bool("vsync", true, "use vsync presentation")
 		flagSoftGPU     = flag.Bool("software-gpu", false, "draw on the CPU, for broken GPU drivers")
@@ -84,7 +85,7 @@ func main() {
 	gpuOpts := host.GraphicsOptions{VSync: *flagVsync, ForceSoftware: *flagSoftGPU}
 	app := host.App{Name: windowTitle, Version: update.Version, ID: appID}
 	err := host.Main(app, platform.SystemProbe{}, func(rt *host.Runtime) error {
-		return run(rt, *flagServer, *flagMaster, gpuOpts, *flagGPURecovery, *flagStalled, *flagDebug)
+		return run(rt, *flagServer, *flagMaster, *flagTheme, gpuOpts, *flagGPURecovery, *flagStalled, *flagDebug)
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -108,7 +109,7 @@ func logSamples(p *metrics.Profiler) {
 	}
 }
 
-func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOptions, gpuRecoveries int, rendererStalled, debugMode bool) error {
+func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.GraphicsOptions, gpuRecoveries int, rendererStalled, debugMode bool) error {
 	vsync := gpuOpts.VSync
 	// --- engine singletons (SDL-free) ---
 	prefsPath, err := config.DefaultPath()
@@ -126,6 +127,13 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	// Corrupt settings were renamed aside; tell the user, since release builds have no console.
 	configQuarantine := prefs.Quarantine()
 	defer prefs.Close()
+
+	// The startup probe does its disk reads on the theme worker; the result channel holds one reply.
+	themeSettings := prefs.Load()
+	themeProblem := make(chan string, startupThemeResultCap)
+	go func() {
+		themeProblem <- startupThemeProblem(themeFlag, themeSettings, startupThemeRoots())
+	}()
 
 	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
 	if err != nil {
@@ -165,6 +173,10 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	window, err := rt.OpenMainWindow(host.WindowSpec{Title: windowTitle + " " + update.Current().Label(), Width: winW, Height: winH})
 	if err != nil {
 		return err
+	}
+	if problem := <-themeProblem; problem != "" {
+		_ = sdl.ShowErrorBox(windowTitle, problem, window)
+		return nil
 	}
 	mainWindowID, idErr := window.GetID()
 	if idErr != nil {
@@ -216,7 +228,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	// A frame stuck in the driver never returns an error, so only a clock notices it; the CPU renderer is the last step.
 	stalls := host.NewStallWatch(rendererStallLimit, stallCheckEvery, time.Now, func(time.Duration) {
 		if !graphics.Software {
-			fallBackToCPU(prefs, cpuFallbackArgs(masterURL, vsync, debugMode))
+			fallBackToCPU(prefs, withThemeFlag(cpuFallbackArgs(masterURL, vsync, debugMode), themeFlag))
 		}
 	})
 	defer stalls.Close()
@@ -373,7 +385,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			_ = sdl.ShowErrorBox(windowTitle, gpuGiveUpMessage, window)
 			running = false
 		default:
-			app.RequestRelaunch(gpuRecoveryArgs(recovery, masterURL, gpuOpts, gpuRecoveries, debugMode), true)
+			app.RequestRelaunch(withThemeFlag(gpuRecoveryArgs(recovery, masterURL, gpuOpts, gpuRecoveries, debugMode), themeFlag), true)
 		}
 	}
 	var lastRedrawLog time.Time

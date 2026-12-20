@@ -2,7 +2,10 @@ package theme
 
 import (
 	"net/url"
+	"path"
 	"strings"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/safepath"
 )
 
 // checkVocabulary rejects the rules that are independent of the screen's
@@ -138,23 +141,28 @@ func knownMarkupAttr(tag, name string) bool {
 }
 
 func checkMarkupURL(a Attr, probs *problemCollector) {
-	u, err := url.Parse(a.Value)
+	if _, msg := cleanPackageURL(a.Value); msg != "" {
+		probs.error(a.Pos, msg)
+	}
+}
+
+func cleanPackageURL(value string) (string, string) {
+	u, err := url.Parse(value)
 	if err != nil {
-		probs.error(a.Pos, "invalid URL "+a.Value)
-		return
+		return "", "invalid URL " + value
 	}
-	if u.IsAbs() {
-		probs.error(a.Pos, "URL scheme is not allowed: "+a.Value)
-		return
+	if u.IsAbs() || u.Host != "" {
+		return "", "URL scheme is not allowed: " + value
 	}
-	if strings.HasPrefix(a.Value, "/") {
-		probs.error(a.Pos, "absolute URL path is not allowed: "+a.Value)
-		return
+	if strings.HasPrefix(u.Path, "/") {
+		return "", "absolute URL path is not allowed: " + value
 	}
-	for _, part := range strings.Split(a.Value, "/") {
-		if part == ".." {
-			probs.error(a.Pos, "URL leaves its folder: "+a.Value)
-			return
-		}
+	if safepath.UnsafeRel(u.Path) || safepath.TooDeep(u.Path, safepath.MaxDepth) {
+		return "", "URL leaves its folder: " + value
 	}
+	file := path.Clean(u.Path)
+	if file == "." || file == ".." || strings.HasPrefix(file, "../") {
+		return "", "URL leaves its folder: " + value
+	}
+	return file, ""
 }
