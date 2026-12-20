@@ -1,6 +1,9 @@
 package uikit
 
-import "github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
+)
 
 type hitClip struct {
 	rect      layout.Rect
@@ -28,9 +31,13 @@ func (l *DrawList) hitTest(point layout.Point, skip []int32) (int32, bool) {
 	opacityDepth := 0
 	opacity := float32(1)
 	hit := int32(-1)
+	animatedValues := l.hasAnimatedValues()
 	for index := range l.Ops {
-		op := l.Ops[index]
-		applyPaintValues(l, &op)
+		var animated DrawOp
+		op := &l.Ops[index]
+		if animatedValues {
+			op = l.opAt(index, &animated)
+		}
 		switch op.Kind {
 		case DrawPushTransform:
 			if transformDepth >= maxPaintDepth {
@@ -38,7 +45,7 @@ func (l *DrawList) hitTest(point layout.Point, skip []int32) (int32, bool) {
 			}
 			transforms[transformDepth] = transform
 			transformDepth++
-			transform = pushPaintTransform(transform, op)
+			transform = pushPaintTransform(transform, *op)
 		case DrawPopTransform:
 			if transformDepth == 0 {
 				return 0, false
@@ -98,6 +105,9 @@ func pointInClips(point layout.Point, clips []hitClip) bool {
 }
 
 func pointInTransformedRect(point layout.Point, rect layout.Rect, transform paintTransform) bool {
+	if transform.matrix == style.IdentityMatrix() {
+		return pointInHitRect(point, rect)
+	}
 	inverse, ok := transform.matrix.Invert()
 	if !ok {
 		return false
@@ -120,9 +130,13 @@ func (l *DrawList) NodeRect(node int32) (layout.Rect, bool) {
 	depth := 0
 	var bounds layout.Rect
 	found := false
+	animatedValues := l.hasAnimatedValues()
 	for index := range l.Ops {
-		op := l.Ops[index]
-		applyPaintValues(l, &op)
+		var animated DrawOp
+		op := &l.Ops[index]
+		if animatedValues {
+			op = l.opAt(index, &animated)
+		}
 		switch op.Kind {
 		case DrawPushTransform:
 			if depth >= maxPaintDepth {
@@ -130,7 +144,7 @@ func (l *DrawList) NodeRect(node int32) (layout.Rect, bool) {
 			}
 			stack[depth] = transform
 			depth++
-			transform = pushPaintTransform(transform, op)
+			transform = pushPaintTransform(transform, *op)
 		case DrawPopTransform:
 			if depth == 0 {
 				return layout.Rect{}, false

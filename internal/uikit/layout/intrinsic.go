@@ -11,11 +11,19 @@ func (c *context) intrinsic(index int32, along axis, minimum bool) float32 {
 		minimumIndex = 1
 	}
 	scratch := &c.tree.Boxes[index].scratch
-	if scratch.intrinsicGeneration == c.generation && scratch.intrinsicValid[along][minimumIndex] {
+	revision := c.tree.Boxes[index].Revision
+	if revision != 0 && scratch.intrinsicRevision == revision && scratch.intrinsicValid[along][minimumIndex] {
+		return scratch.intrinsicValues[along][minimumIndex]
+	}
+	if revision == 0 && scratch.intrinsicGeneration == c.generation && scratch.intrinsicValid[along][minimumIndex] {
 		return scratch.intrinsicValues[along][minimumIndex]
 	}
 	value := c.computeIntrinsic(index, along, minimum)
-	if scratch.intrinsicGeneration != c.generation {
+	if revision != 0 && scratch.intrinsicRevision != revision {
+		scratch.intrinsicRevision = revision
+		scratch.intrinsicValid = [2][2]bool{}
+	}
+	if revision == 0 && scratch.intrinsicGeneration != c.generation {
 		scratch.intrinsicGeneration = c.generation
 		scratch.intrinsicValid = [2][2]bool{}
 	}
@@ -27,7 +35,11 @@ func (c *context) intrinsic(index int32, along axis, minimum bool) float32 {
 func (c *context) cacheableIntrinsic(index int32) bool {
 	b := &c.tree.Boxes[index]
 	scratch := &b.scratch
-	if scratch.measureFreeGeneration == c.generation {
+	revision := b.Revision
+	if revision != 0 && scratch.measureFreeRevision == revision {
+		return scratch.measureFree
+	}
+	if revision == 0 && scratch.measureFreeGeneration == c.generation {
 		return scratch.measureFree
 	}
 	free := b.Style != nil && b.Style.Display != style.DisplayNone && b.Style.Position != style.PositionAbsolute && b.Measure == nil
@@ -37,7 +49,11 @@ func (c *context) cacheableIntrinsic(index int32) bool {
 		}
 	}
 	scratch.measureFree = free
-	scratch.measureFreeGeneration = c.generation
+	if revision != 0 {
+		scratch.measureFreeRevision = revision
+	} else {
+		scratch.measureFreeGeneration = c.generation
+	}
 	return free
 }
 

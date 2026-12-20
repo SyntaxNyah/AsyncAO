@@ -37,10 +37,11 @@ type compiledRule struct {
 
 // Sheet is the compiled form of every rule that can apply in one screen.
 type Sheet struct {
-	rules []compiledRule
-	decls []compiledDecl
-	exprs []exprNode
-	index map[selectorKey][]RuleID
+	rules         []compiledRule
+	decls         []compiledDecl
+	exprs         []exprNode
+	index         map[selectorKey][]RuleID
+	stateBranches bool
 }
 
 type selectorKey struct {
@@ -118,6 +119,9 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 			*problems = appendProblem(*problems, theme.Problem{Pos: selector.Pos, Msg: "unexpanded nesting selector", Kind: theme.ProblemError})
 			continue
 		}
+		if hasAncestorState(compiledSelector) {
+			s.stateBranches = true
+		}
 		s.rules = append(s.rules, compiledRule{
 			selector: compiledSelector,
 			declFrom: from,
@@ -132,6 +136,20 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 	}
 	return sequence
 }
+
+func hasAncestorState(selector compiledSelector) bool {
+	for index := 1; index < len(selector.parts); index++ {
+		for _, item := range selector.parts[index].items {
+			if _, ok := pseudoState(item.name); item.kind == theme.SelectorItemPseudo && ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// HasAncestorStateSelectors reports whether a selector reads dynamic state from an ancestor.
+func (s *Sheet) HasAncestorStateSelectors() bool { return s.stateBranches }
 
 func sheetScope(source *theme.Sheet, scopes Scopes) (ScopeID, bool) {
 	for _, assignment := range scopes.Sheets {

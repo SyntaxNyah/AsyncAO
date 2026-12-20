@@ -142,19 +142,10 @@ func matchItem(item compiledItem, n NodeInfo, state State, staticOnly bool) bool
 }
 
 func matchPseudo(name string, n NodeInfo, state State, staticOnly bool) bool {
+	if flag, ok := pseudoState(name); ok {
+		return staticOnly || state&flag != 0
+	}
 	switch name {
-	case "hover":
-		return staticOnly || state&StateHover != 0
-	case "active":
-		return staticOnly || state&StateActive != 0
-	case "focus":
-		return staticOnly || state&StateFocus != 0
-	case "checked":
-		return staticOnly || state&StateChecked != 0
-	case "disabled":
-		return staticOnly || state&StateDisabled != 0
-	case "open":
-		return staticOnly || state&StateOpen != 0
 	case "first-child":
 		return n.Prev == nil
 	case "last-child":
@@ -163,6 +154,25 @@ func matchPseudo(name string, n NodeInfo, state State, staticOnly bool) bool {
 		return n.Root
 	}
 	return false
+}
+
+func pseudoState(name string) (State, bool) {
+	switch name {
+	case "hover":
+		return StateHover, true
+	case "active":
+		return StateActive, true
+	case "focus":
+		return StateFocus, true
+	case "checked":
+		return StateChecked, true
+	case "disabled":
+		return StateDisabled, true
+	case "open":
+		return StateOpen, true
+	default:
+		return 0, false
+	}
 }
 
 func hasClass(n NodeInfo, name string) bool {

@@ -83,31 +83,41 @@ func (c *context) layoutStack(index int32, content Rect, definiteH bool, block b
 		line := &scratch.lines[lineIndex]
 		items := scratch.items[line.first : line.first+line.count]
 		c.resolveFlexLine(items, innerMain, mainGap, mainDefinite, growing, shrinking)
+		singleLineCross := len(scratch.lines) == 1 && crossDefinite
 		line.cross = 0
-		for itemIndex := range items {
-			item := &items[itemIndex]
-			f := frame{x: origin.X, y: origin.Y, containing: childContaining, definiteH: definiteH}
-			c.layoutFlexItem(item, &f, mainAxis, crossAxis, mainDefinite, crossDefinite, nil)
-			item.naturalCross = crossAxis.size(itemBox(c, item).Out)
-			line.cross = max(line.cross, item.naturalCross+crossMargins(item, crossAxis))
-		}
-		if len(scratch.lines) == 1 && crossDefinite {
+		if singleLineCross {
 			line.cross = innerCross
 		}
 		for itemIndex := range items {
 			item := &items[itemIndex]
 			item.stretch = item.align == style.AlignStretch && item.crossAuto
+			var crossSize *float32
+			if singleLineCross && item.stretch {
+				size := max(0, line.cross-crossMargins(item, crossAxis))
+				crossSize = &size
+			}
+			f := frame{x: origin.X, y: origin.Y, containing: childContaining, definiteH: definiteH}
+			c.layoutFlexItem(item, &f, mainAxis, crossAxis, mainDefinite, crossDefinite, crossSize)
+			item.naturalCross = crossAxis.size(itemBox(c, item).Out)
+			if !singleLineCross {
+				line.cross = max(line.cross, item.naturalCross+crossMargins(item, crossAxis))
+			}
+		}
+		for itemIndex := range items {
+			item := &items[itemIndex]
 			crossSize := item.naturalCross
 			if item.stretch {
 				crossSize = max(0, line.cross-crossMargins(item, crossAxis))
 			}
-			f := frame{x: origin.X, y: origin.Y, containing: childContaining, definiteH: definiteH}
-			c.layoutFlexItem(item, &f, mainAxis, crossAxis, mainDefinite, crossDefinite, &crossSize)
+			if item.crossAuto && (!singleLineCross || !item.stretch) {
+				f := frame{x: origin.X, y: origin.Y, containing: childContaining, definiteH: definiteH}
+				c.layoutFlexItem(item, &f, mainAxis, crossAxis, mainDefinite, crossDefinite, &crossSize)
+			}
 			out := itemBox(c, item).Out
 			item.size = mainAxis.size(out)
 			item.crossSize = crossAxis.size(out)
 		}
-		if len(scratch.lines) != 1 || !crossDefinite {
+		if !singleLineCross {
 			line.cross = 0
 			for itemIndex := range items {
 				item := &items[itemIndex]

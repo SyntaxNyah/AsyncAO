@@ -19,54 +19,69 @@ const (
 
 // ScreenInstance is the game-thread state of one compiled screen.
 type ScreenInstance struct {
-	template     *ScreenTemplate
-	bindings     *Bindings
-	navigate     func(string)
-	measurer     layout.TextMeasurer
-	root         *instanceNode
-	nodes        []*instanceNode
-	bindingNodes [][]*instanceNode
-	values       []Value
-	nextValues   []Value
-	validValues  []bool
-	listVersions []uint64
-	tree         layout.Tree
-	paintNodes   []PaintNode
-	draw         DrawList
-	scroll       layout.Scroll
-	boxIDs       []WidgetID
-	boxNodes     []*instanceNode
-	hitSkip      []int32
-	hovered      []*instanceNode
-	hoverScratch []*instanceNode
-	pressedID    WidgetID
-	viewport     layout.Rect
-	initialized  bool
-	layoutNeeded bool
+	template          *ScreenTemplate
+	bindings          *Bindings
+	navigate          func(string)
+	measurer          layout.TextMeasurer
+	root              *instanceNode
+	nodes             []*instanceNode
+	bindingNodes      [][]*instanceNode
+	values            []Value
+	nextValues        []Value
+	validValues       []bool
+	listVersions      []uint64
+	tree              layout.Tree
+	paintNodes        []PaintNode
+	draw              DrawList
+	leafDraw          DrawList
+	scroll            layout.Scroll
+	boxIDs            []WidgetID
+	boxNodes          []*instanceNode
+	hitSkip           []int32
+	paragraphText     []byte
+	paragraphPrevious []string
+	changedNodes      []*instanceNode
+	changedParagraphs []*instanceNode
+	changedBoxes      []int32
+	hovered           []*instanceNode
+	hoverScratch      []*instanceNode
+	pressedID         WidgetID
+	viewport          layout.Rect
+	initialized       bool
+	layoutNeeded      bool
+	boxesNeeded       bool
+	revision          uint64
 }
 
 type instanceNode struct {
-	template     *screenNode
-	parent       *instanceNode
-	children     []*instanceNode
-	info         style.NodeInfo
-	computed     style.Computed
-	vars         style.Vars
-	candidates   []style.RuleID
-	box          int32
-	row          *rowContext
-	capture      WidgetID
-	state        style.State
-	dirty        bool
-	text         string
-	image        string
-	imageType    assets.AssetType
-	element      GoElement
-	attrs        ElementAttrs
-	actionArgs   [][]Value
-	textScratch  []byte
-	imageScratch []byte
-	attrScratch  [][]byte
+	template       *screenNode
+	parent         *instanceNode
+	children       []*instanceNode
+	info           style.NodeInfo
+	computed       style.Computed
+	vars           style.Vars
+	candidates     []style.RuleID
+	box            int32
+	row            *rowContext
+	capture        WidgetID
+	state          style.State
+	dirty          bool
+	childDirty     bool
+	paragraphDirty bool
+	layoutRevision uint64
+	text           string
+	image          string
+	imageKey       string
+	imageType      assets.AssetType
+	element        GoElement
+	attrs          ElementAttrs
+	actionArgs     [][]Value
+	textScratch    []byte
+	textPrevious   string
+	imageScratch   []byte
+	imagePrevious  string
+	attrScratch    [][]byte
+	attrPrevious   []string
 }
 
 type rowContext struct {
@@ -128,13 +143,20 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 	}
 	if s.layoutNeeded {
 		s.resolveTree(c)
-		s.rebuildBoxes()
+		fullBoxes := s.boxesNeeded
+		if fullBoxes {
+			s.rebuildBoxes()
+		} else {
+			s.updateChangedBoxes()
+		}
 		layout.Layout(&s.tree, viewport, s.measurer, s.scroll)
 		s.clampScroll()
 		s.layoutNeeded = false
-		if !s.draw.Build(&s.tree, s.paintNodes) {
+		updated := !fullBoxes && s.draw.UpdateLeaves(&s.tree, s.paintNodes, s.changedBoxIndices(), &s.leafDraw)
+		if !updated && !s.draw.Build(&s.tree, s.paintNodes) {
 			s.draw.Ops = s.draw.Ops[:0]
 		}
+		s.clearChangedBoxes()
 	}
 }
 
@@ -175,6 +197,7 @@ func (s *ScreenInstance) armTooltip(c *Ctx) {
 }
 
 func (s *ScreenInstance) buildInstanceTree() {
+	s.clearChangedBoxes()
 	oldScroll := make(map[WidgetID]layout.Point)
 	for _, node := range s.nodes {
 		if node.box >= 0 && int(node.box) < len(s.scroll) {
@@ -202,6 +225,7 @@ func (s *ScreenInstance) buildInstanceTree() {
 		s.scroll[index] = oldScroll[id]
 	}
 	s.layoutNeeded = true
+	s.boxesNeeded = true
 	s.markDirty(s.root)
 }
 
@@ -251,6 +275,7 @@ func (s *ScreenInstance) buildNode(template *screenNode, parent *instanceNode, r
 	}
 	node.actionArgs = make([][]Value, len(template.actions))
 	node.attrScratch = make([][]byte, len(template.attrs))
+	node.attrPrevious = make([]string, len(template.attrs))
 	for index, action := range template.actions {
 		node.actionArgs[index] = make([]Value, len(action.action.args))
 	}
@@ -355,7 +380,7 @@ func (s *ScreenInstance) readBindings(mark bool) {
 		s.validValues[index] = true
 		if mark {
 			for _, node := range s.bindingNodes[index] {
-				s.markDirty(node)
+				s.markNodeDirty(node)
 			}
 		}
 	}
@@ -397,6 +422,28 @@ func (s *ScreenInstance) markDirty(root *instanceNode) {
 	}
 }
 
+func (s *ScreenInstance) markNodeDirty(node *instanceNode) {
+	if node == nil {
+		return
+	}
+	s.layoutNeeded = true
+	node.dirty = true
+	for parent := node.parent; parent != nil; parent = parent.parent {
+		parent.childDirty = true
+	}
+}
+
+func (s *ScreenInstance) invalidateLayout(node *instanceNode) {
+	s.revision++
+	s.layoutNeeded = true
+	for current := node; current != nil; current = current.parent {
+		current.layoutRevision = s.revision
+		if current.box >= 0 && int(current.box) < len(s.tree.Boxes) {
+			s.tree.Boxes[current.box].Revision = s.revision
+		}
+	}
+}
+
 func (s *ScreenInstance) resolveTree(c *Ctx) {
 	if s.root != nil {
 		s.resolveNode(s.root, nil, c)
@@ -408,11 +455,17 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		return
 	}
 	if !node.dirty {
+		if !node.childDirty {
+			return
+		}
 		for _, child := range node.children {
 			s.resolveNode(child, node, c)
 		}
+		node.childDirty = false
 		return
 	}
+	s.changedNodes = append(s.changedNodes, node)
+	s.markParagraphDirty(node)
 	template := node.template
 	node.info.Parent = nil
 	if parent != nil {
@@ -448,15 +501,22 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 	if parent != nil {
 		node.vars.Parent = &parent.vars
 	}
+	oldDisplay := node.computed.Display
 	s.template.sheet.Resolve(node.candidates, node.info, node.info.State, parentComputed, &node.vars, &node.computed)
 	if template.hasCondition && !s.evalCondition(template.condition, template.condition.root, node) {
 		node.computed.Display = style.DisplayNone
 	}
+	if node.computed.Display != oldDisplay {
+		s.boxesNeeded = true
+	}
 	if template.element != nil {
 		s.resolveElementAttrs(node)
 	}
+	s.invalidateLayout(node)
 	node.dirty = false
+	node.childDirty = false
 	for _, child := range node.children {
+		child.dirty = true
 		s.resolveNode(child, node, c)
 	}
 }
@@ -480,8 +540,18 @@ func styleValue(value Value) style.Value {
 
 func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 	template := node.template
-	node.text = s.evalExpressionCached(template.text, node, &node.textScratch, node.text)
-	node.image = s.evalExpressionCached(template.image, node, &node.imageScratch, node.image)
+	node.text = s.evalExpressionCached(template.text, node, &node.textScratch, node.text, &node.textPrevious)
+	image := s.evalExpressionCached(template.image, node, &node.imageScratch, node.image, &node.imagePrevious)
+	if image != node.image {
+		node.image = image
+		node.imageKey = ""
+	}
+	if node.image != "" && node.imageKey == "" {
+		node.imageKey = node.image
+		if !template.imageBound {
+			node.imageKey = ThemeImageKey(s.template.pkg.Name, node.image)
+		}
+	}
 	node.imageType = assets.AssetTypeMisc
 	for _, part := range template.image.parts {
 		if part.binding {
@@ -493,7 +563,7 @@ func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 	}
 	for _, attr := range template.boundAttrs {
 		value := &node.info.Attrs[attr.index].Value
-		*value = s.evalExpressionCached(attr.expression, node, &node.attrScratch[attr.index], *value)
+		*value = s.evalExpressionCached(attr.expression, node, &node.attrScratch[attr.index], *value, &node.attrPrevious[attr.index])
 	}
 }
 
@@ -520,18 +590,31 @@ func (s *ScreenInstance) resolveElementAttrs(node *instanceNode) {
 	}
 }
 
-func (s *ScreenInstance) evalExpressionCached(expression valueExpression, node *instanceNode, scratch *[]byte, current string) string {
+func (s *ScreenInstance) evalExpressionCached(expression valueExpression, node *instanceNode, scratch *[]byte, current string, previous *string) string {
 	if len(expression.parts) == 0 {
 		return ""
 	}
-	if len(expression.parts) == 1 && !expression.parts[0].binding {
-		return expression.parts[0].literal
+	if len(expression.parts) == 1 {
+		part := expression.parts[0]
+		if !part.binding {
+			return part.literal
+		}
+		value := s.evalRef(part.ref, node)
+		if value.Kind == ValueText || value.Kind == ValueAsset {
+			return value.Text
+		}
 	}
 	buffer := s.appendExpression((*scratch)[:0], expression, node)
 	*scratch = buffer
 	if string(buffer) == current {
 		return current
 	}
+	if string(buffer) == *previous {
+		value := *previous
+		*previous = current
+		return value
+	}
+	*previous = current
 	return string(buffer)
 }
 
@@ -676,6 +759,8 @@ func valueBool(value Value) bool {
 }
 
 func (s *ScreenInstance) rebuildBoxes() {
+	oldBoxes := s.tree.Boxes
+	oldBoxNodes := s.boxNodes
 	s.tree.Boxes = s.tree.Boxes[:0]
 	s.paintNodes = s.paintNodes[:0]
 	s.boxIDs = s.boxIDs[:0]
@@ -684,23 +769,87 @@ func (s *ScreenInstance) rebuildBoxes() {
 		node.box = noExpressionNode
 	}
 	if s.root != nil {
-		s.appendBox(s.root, noExpressionNode)
+		s.appendBox(s.root, noExpressionNode, oldBoxes, oldBoxNodes)
+	}
+	s.boxesNeeded = false
+}
+
+func (s *ScreenInstance) updateChangedBoxes() {
+	for _, node := range s.changedNodes {
+		if node.box < 0 || int(node.box) >= len(s.tree.Boxes) {
+			continue
+		}
+		box := &s.tree.Boxes[node.box]
+		box.Revision = node.layoutRevision
+		if !node.template.paragraph || node.template.tag == "" {
+			box.Text = node.text
+		}
+		s.paintNodes[node.box] = s.paintNode(node)
+	}
+	for _, node := range s.changedParagraphs {
+		if node.box >= 0 && int(node.box) < len(s.tree.Boxes) {
+			s.flattenParagraph(node, node.box)
+		}
 	}
 }
 
-func (s *ScreenInstance) appendBox(node *instanceNode, parent int32) int32 {
-	index := int32(len(s.tree.Boxes))
-	node.box = index
-	box := layout.Box{Style: &node.computed, Text: node.text}
-	paint := PaintNode{GoElement: node.element, Attrs: node.attrs, ImageType: node.imageType}
-	if node.image != "" {
-		paint.Image = node.image
-		paint.ImageBound = node.template.imageBound
-		if !node.template.imageBound {
-			paint.Image = ThemeImageKey(s.template.pkg.Name, node.image)
+func (s *ScreenInstance) changedBoxIndices() []int32 {
+	s.changedBoxes = s.changedBoxes[:0]
+	for _, node := range s.changedNodes {
+		if node.box >= 0 {
+			s.changedBoxes = append(s.changedBoxes, node.box)
 		}
 	}
-	if node.element != nil {
+	for _, node := range s.changedParagraphs {
+		if node.box >= 0 {
+			s.changedBoxes = append(s.changedBoxes, node.box)
+		}
+	}
+	return s.changedBoxes
+}
+
+func (s *ScreenInstance) clearChangedBoxes() {
+	for _, node := range s.changedParagraphs {
+		node.paragraphDirty = false
+	}
+	s.changedNodes = s.changedNodes[:0]
+	s.changedParagraphs = s.changedParagraphs[:0]
+	s.changedBoxes = s.changedBoxes[:0]
+}
+
+func (s *ScreenInstance) markParagraphDirty(node *instanceNode) {
+	for current := node; current != nil; current = current.parent {
+		if !current.template.paragraph || current.template.tag == "" {
+			continue
+		}
+		if !current.paragraphDirty {
+			current.paragraphDirty = true
+			s.changedParagraphs = append(s.changedParagraphs, current)
+		}
+		return
+	}
+}
+
+func (s *ScreenInstance) paintNode(node *instanceNode) PaintNode {
+	return PaintNode{Image: node.imageKey, ImageBound: node.template.imageBound, GoElement: node.element, Attrs: node.attrs, ImageType: node.imageType}
+}
+
+func (s *ScreenInstance) appendBox(node *instanceNode, parent int32, oldBoxes []layout.Box, oldBoxNodes []*instanceNode) int32 {
+	index := int32(len(s.tree.Boxes))
+	node.box = index
+	var box layout.Box
+	if int(index) < len(oldBoxes) && oldBoxNodes[index] == node {
+		box = oldBoxes[index]
+		box.Kids = box.Kids[:0]
+		box.Spans = box.Spans[:0]
+	}
+	box.Style = &node.computed
+	box.Revision = node.layoutRevision
+	if !node.template.paragraph || node.template.tag == "" {
+		box.Text = node.text
+	}
+	paint := s.paintNode(node)
+	if node.element != nil && box.Measure == nil {
 		box.Measure = func(avail layout.Rect) (float32, float32) { return node.element.Measure(node.attrs, avail) }
 	}
 	s.tree.Boxes = append(s.tree.Boxes, box)
@@ -715,45 +864,58 @@ func (s *ScreenInstance) appendBox(node *instanceNode, parent int32) int32 {
 		return index
 	}
 	for _, child := range node.children {
-		s.appendBox(child, index)
+		s.appendBox(child, index, oldBoxes, oldBoxNodes)
 	}
 	return index
 }
 
 func (s *ScreenInstance) flattenParagraph(root *instanceNode, boxIndex int32) {
-	var text strings.Builder
+	text := s.paragraphText[:0]
 	spans := s.tree.Boxes[boxIndex].Spans[:0]
-	var walk func(*instanceNode, *style.Computed)
-	appendText := func(value string, owner *style.Computed) {
-		if value == "" {
-			return
-		}
-		start := int32(text.Len())
-		text.WriteString(value)
-		end := int32(text.Len())
-		if len(spans) > 0 && spans[len(spans)-1].End == start && spans[len(spans)-1].Style == owner {
-			spans[len(spans)-1].End = end
-			return
-		}
-		spans = append(spans, layout.TextSpan{Start: start, End: end, Style: owner})
-	}
-	walk = func(node *instanceNode, owner *style.Computed) {
-		if node.template.tag == "" {
-			appendText(node.text, owner)
-			return
-		}
-		if node != root {
-			owner = &node.computed
-		}
-		for _, child := range node.children {
-			walk(child, owner)
-		}
-	}
 	for _, child := range root.children {
-		walk(child, &root.computed)
+		appendParagraphText(child, &root.computed, root, &text, &spans)
 	}
-	s.tree.Boxes[boxIndex].Text = text.String()
-	s.tree.Boxes[boxIndex].Spans = spans
+	s.paragraphText = text
+	for len(s.paragraphPrevious) <= int(boxIndex) {
+		s.paragraphPrevious = append(s.paragraphPrevious, "")
+	}
+	box := &s.tree.Boxes[boxIndex]
+	previous := &s.paragraphPrevious[boxIndex]
+	switch {
+	case string(text) == box.Text:
+	case string(text) == *previous:
+		value := *previous
+		*previous = box.Text
+		box.Text = value
+	default:
+		*previous = box.Text
+		box.Text = string(text)
+	}
+	box.Spans = spans
+}
+
+func appendParagraphText(node *instanceNode, owner *style.Computed, root *instanceNode, text *[]byte, spans *[]layout.TextSpan) {
+	if node.template.tag == "" {
+		if node.text == "" {
+			return
+		}
+		start := int32(len(*text))
+		*text = append(*text, node.text...)
+		end := int32(len(*text))
+		lines := *spans
+		if len(lines) > 0 && lines[len(lines)-1].End == start && lines[len(lines)-1].Style == owner {
+			lines[len(lines)-1].End = end
+			return
+		}
+		*spans = append(lines, layout.TextSpan{Start: start, End: end, Style: owner})
+		return
+	}
+	if node != root {
+		owner = &node.computed
+	}
+	for _, child := range node.children {
+		appendParagraphText(child, owner, root, text, spans)
+	}
 }
 
 func (s *ScreenInstance) clampScroll() {

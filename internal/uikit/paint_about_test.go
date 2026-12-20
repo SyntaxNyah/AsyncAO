@@ -17,6 +17,13 @@ const (
 	aboutPaintGoRowCount     = 8
 	aboutPaintNativeRowCount = 9
 	aboutPaintVersion        = 1
+	aboutPaintHoverHeight    = 4000
+	aboutPaintWidthNarrow    = 280
+	aboutPaintWidthWide      = 360
+	aboutPaintWidthWider     = 400
+	aboutPaintHoverNodeCount = 2
+	aboutPaintVersionA       = "test"
+	aboutPaintVersionB       = "best"
 )
 
 type aboutPaintRow struct {
@@ -45,6 +52,7 @@ type aboutPaintFixture struct {
 	nodes    []PaintNode
 	pkg      *theme.Package
 	instance *ScreenInstance
+	version  *string
 }
 
 type aboutPaintGoElement struct{}
@@ -104,7 +112,7 @@ func buildAboutPaintFixture(t testing.TB) *aboutPaintFixture {
 	instance := NewScreenInstance(template, registry, nil, paintMeasurer{})
 	ctx := NewBareCtx(nil, nil)
 	instance.BeginFrame(ctx, layout.Rect{W: harnessW, H: harnessH}, time.Unix(0, 0))
-	return &aboutPaintFixture{tree: instance.tree, nodes: instance.paintNodes, pkg: pkg, instance: instance}
+	return &aboutPaintFixture{tree: instance.tree, nodes: instance.paintNodes, pkg: pkg, instance: instance, version: &version}
 }
 
 // BenchmarkAboutRestyleRelayout measures a complete style and layout pass, not instance construction.
@@ -117,5 +125,93 @@ func BenchmarkAboutRestyleRelayout(b *testing.B) {
 		fixture.instance.markDirty(fixture.instance.root)
 		fixture.instance.resolveTree(ctx)
 		layout.Layout(&fixture.instance.tree, viewport, fixture.instance.measurer, fixture.instance.scroll)
+		fixture.instance.clearChangedBoxes()
+	}
+}
+
+// BenchmarkAboutRestyle measures the cascade alone, with every node invalidated.
+func BenchmarkAboutRestyle(b *testing.B) {
+	fixture := buildAboutPaintFixture(b)
+	ctx := NewBareCtx(nil, nil)
+	b.ResetTimer()
+	for index := 0; index < b.N; index++ {
+		fixture.instance.markDirty(fixture.instance.root)
+		fixture.instance.resolveTree(ctx)
+		fixture.instance.clearChangedBoxes()
+	}
+}
+
+// BenchmarkAboutRelayout measures layout alone at an unchanged width.
+func BenchmarkAboutRelayout(b *testing.B) {
+	fixture := buildAboutPaintFixture(b)
+	viewport := layout.Rect{W: harnessW, H: harnessH}
+	b.ResetTimer()
+	for index := 0; index < b.N; index++ {
+		layout.Layout(&fixture.instance.tree, viewport, fixture.instance.measurer, fixture.instance.scroll)
+	}
+}
+
+// BenchmarkAboutResizeDrag measures layout alone while the width keeps changing.
+func BenchmarkAboutResizeDrag(b *testing.B) {
+	fixture := buildAboutPaintFixture(b)
+	widths := [...]float32{harnessW, aboutPaintWidthWide, aboutPaintWidthNarrow, aboutPaintWidthWider}
+	viewport := layout.Rect{W: harnessW, H: harnessH}
+	b.ResetTimer()
+	for index := 0; index < b.N; index++ {
+		viewport.W = widths[index%len(widths)]
+		layout.Layout(&fixture.instance.tree, viewport, fixture.instance.measurer, fixture.instance.scroll)
+	}
+}
+
+// BenchmarkAboutBindingChange measures a real frame after an equal-width bound text change.
+func BenchmarkAboutBindingChange(b *testing.B) {
+	fixture := buildAboutPaintFixture(b)
+	ctx := NewBareCtx(nil, nil)
+	viewport := layout.Rect{W: harnessW, H: harnessH}
+	versions := [...]string{aboutPaintVersionA, aboutPaintVersionB}
+	b.ResetTimer()
+	for index := 0; index < b.N; index++ {
+		*fixture.version = versions[index%len(versions)]
+		fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+	}
+}
+
+// BenchmarkAboutHover measures pointer hit-testing, restyle and a real frame as hover moves between cards.
+func BenchmarkAboutHover(b *testing.B) {
+	fixture := buildAboutPaintFixture(b)
+	ctx := NewBareCtx(nil, nil)
+	viewport := layout.Rect{W: harnessW, H: aboutPaintHoverHeight}
+	fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+	var points [aboutPaintHoverNodeCount]sdl.Point
+	var nodes [aboutPaintHoverNodeCount]*instanceNode
+	var events [aboutPaintHoverNodeCount]sdl.MouseMotionEvent
+	count := 0
+	for _, node := range fixture.instance.nodes {
+		if node.template.tag != "button" {
+			continue
+		}
+		rect := fixture.instance.nodeRect(node)
+		point := sdl.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2}
+		if fixture.instance.hitNode(layout.Point{X: float32(point.X), Y: float32(point.Y)}) != node {
+			continue
+		}
+		if count == 1 && node.parent == nodes[0].parent {
+			continue
+		}
+		points[count] = point
+		nodes[count] = node
+		events[count] = sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: point.X, Y: point.Y}
+		count++
+		if count == len(points) {
+			break
+		}
+	}
+	if count != len(points) {
+		b.Fatalf("found %d visible buttons, want %d", count, len(points))
+	}
+	b.ResetTimer()
+	for index := 0; index < b.N; index++ {
+		fixture.instance.HandleEvent(ctx, &events[index%len(events)])
+		fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
 	}
 }

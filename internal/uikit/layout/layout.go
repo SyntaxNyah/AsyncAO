@@ -9,6 +9,7 @@ const (
 	unwrappedWidth      = -1
 	maxGridTracks       = 256
 	autoPaintLength     = -1
+	layoutCacheWays     = 2
 )
 
 const (
@@ -71,6 +72,7 @@ type TextRun struct {
 // are represented by Spans rather than laid out as separate boxes.
 type Box struct {
 	Style      *style.Computed
+	Revision   uint64
 	Text       string
 	Spans      []TextSpan
 	Kids       []int32
@@ -99,8 +101,17 @@ type Tree struct {
 	Boxes []Box
 }
 
+type layoutCacheEntry struct {
+	revision uint64
+	frame    frame
+	scroll   Point
+	valid    bool
+}
+
 type boxScratch struct {
 	layoutGeneration      uint64
+	layoutCache           [layoutCacheWays]layoutCacheEntry
+	layoutCacheNext       int
 	items                 []flexItem
 	lines                 []flexLine
 	gridItems             []gridItem
@@ -114,9 +125,11 @@ type boxScratch struct {
 	insetCacheBase        float32
 	insetCacheGeneration  uint64
 	intrinsicGeneration   uint64
+	intrinsicRevision     uint64
 	intrinsicValues       [2][2]float32
 	intrinsicValid        [2][2]bool
 	measureFreeGeneration uint64
+	measureFreeRevision   uint64
 	measureFree           bool
 	paintKey              paintCacheKey
 	paintGeneration       uint64
@@ -192,6 +205,15 @@ func (c *context) layoutBox(index int32, f frame) {
 		c.hideBox(index)
 		return
 	}
+	scratch := &b.scratch
+	if b.Revision != 0 {
+		scroll := c.offset(index)
+		for _, entry := range scratch.layoutCache {
+			if entry.valid && entry.revision == b.Revision && entry.frame == f && entry.scroll == scroll {
+				return
+			}
+		}
+	}
 	insets := c.resolveInsets(index, b.Style, f.containing)
 	b.scratch.insets = insets
 	width, widthDefinite := c.dimension(b.Style, b.Style.Width, f, horizontal)
@@ -231,6 +253,7 @@ func (c *context) layoutBox(index int32, f frame) {
 	if b.Text != "" {
 		c.layoutParagraph(index, content, autoHeight, insets)
 		c.setPaintGeometry(index, contentRect(b.Out, insets), f.containing, insets)
+		c.rememberLayout(index, f)
 		return
 	}
 	b.Lines = b.Lines[:0]
@@ -253,6 +276,32 @@ func (c *context) layoutBox(index int32, f frame) {
 		Y: max(content.H, result.height),
 	}
 	c.setPaintGeometry(index, content, f.containing, insets)
+	c.rememberLayout(index, f)
+}
+
+func (c *context) rememberLayout(index int32, f frame) {
+	b := &c.tree.Boxes[index]
+	if b.Revision == 0 {
+		return
+	}
+	scroll := c.offset(index)
+	for way := range b.scratch.layoutCache {
+		entry := &b.scratch.layoutCache[way]
+		if entry.valid && entry.frame == f && entry.scroll == scroll {
+			*entry = layoutCacheEntry{revision: b.Revision, frame: f, scroll: scroll, valid: true}
+			return
+		}
+	}
+	for way := range b.scratch.layoutCache {
+		entry := &b.scratch.layoutCache[way]
+		if !entry.valid {
+			*entry = layoutCacheEntry{revision: b.Revision, frame: f, scroll: scroll, valid: true}
+			return
+		}
+	}
+	way := b.scratch.layoutCacheNext
+	b.scratch.layoutCache[way] = layoutCacheEntry{revision: b.Revision, frame: f, scroll: scroll, valid: true}
+	b.scratch.layoutCacheNext = (way + 1) % len(b.scratch.layoutCache)
 }
 
 func (c *context) dimension(s *style.Computed, length style.Length, f frame, axis axis) (float32, bool) {
@@ -401,6 +450,7 @@ func (c *context) hideBox(index int32) {
 	b.ScrollSize = Point{}
 	b.Transform = style.IdentityMatrix()
 	b.TransformOrigin = Point{}
+	b.scratch.layoutCache = [layoutCacheWays]layoutCacheEntry{}
 	b.scratch.heightDefinite = false
 	b.scratch.staticPos = Point{}
 	for _, kid := range b.Kids {
@@ -411,6 +461,9 @@ func (c *context) hideBox(index int32) {
 }
 
 func (c *context) offsetBox(index int32, dx, dy float32) {
+	if dx == 0 && dy == 0 {
+		return
+	}
 	b := &c.tree.Boxes[index]
 	b.Out.X += dx
 	b.Out.Y += dy

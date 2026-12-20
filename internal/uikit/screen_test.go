@@ -2,6 +2,7 @@ package uikit
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -274,14 +275,17 @@ func TestScreenBackRepeatActionAndInnermostHandler(t *testing.T) {
 
 type countingScreenMeasurer struct {
 	calls int
+	texts []string
 }
 
 func (m *countingScreenMeasurer) Measure(font style.FontKey, text string, wrap float32) (float32, float32) {
 	m.calls++
+	m.texts = append(m.texts, text)
 	return paintMeasurer{}.Measure(font, text, wrap)
 }
 func (m *countingScreenMeasurer) MinContent(font style.FontKey, text string) float32 {
 	m.calls++
+	m.texts = append(m.texts, text)
 	return paintMeasurer{}.MinContent(font, text)
 }
 func (m *countingScreenMeasurer) LineHeight(font style.FontKey) float32 {
@@ -303,6 +307,128 @@ func TestScreenUnchangedBindingsSkipLayout(t *testing.T) {
 	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
 	if measurer.calls == 0 {
 		t.Fatal("changed binding did not relayout")
+	}
+}
+
+func TestScreenBindingChangeUpdatesOnlyChangedBoxes(t *testing.T) {
+	measurer := &countingScreenMeasurer{}
+	h := newScreenHarness(t, `<screen name="about"><div id="bound">{label}</div><div id="sibling">fixed</div></screen>`,
+		`#bound, #sibling { display: block; width: 100px; height: 20px; }`, nil, measurer)
+	bound := h.node("bound")
+	sibling := h.node("sibling")
+	boundRevision := h.instance.tree.Boxes[bound.box].Revision
+	siblingRevision := h.instance.tree.Boxes[sibling.box].Revision
+	siblingOut := h.instance.tree.Boxes[sibling.box].Out
+	measurer.texts = nil
+	h.text = "tan"
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	if got := h.instance.tree.Boxes[bound.box].Text; got != "tan" {
+		t.Fatalf("bound text = %q, want tan", got)
+	}
+	if h.instance.tree.Boxes[bound.box].Revision == boundRevision {
+		t.Fatal("changed binding kept the old layout revision")
+	}
+	if h.instance.tree.Boxes[sibling.box].Revision != siblingRevision || h.instance.tree.Boxes[sibling.box].Out != siblingOut {
+		t.Fatal("changed binding invalidated its sibling")
+	}
+	for _, text := range measurer.texts {
+		if strings.ContainsAny(text, "fixed") {
+			t.Fatalf("changed binding measured sibling text %q", text)
+		}
+	}
+	found := false
+	for _, text := range h.instance.draw.Texts {
+		if text.Text == "tan" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("changed binding did not update the draw text")
+	}
+}
+
+func TestScreenHoverUpdatesOnlyHoveredButtons(t *testing.T) {
+	h := newScreenHarness(t, `<screen name="about"><button id="one">One</button><button id="two">Two</button><div id="other">fixed</div></screen>`,
+		`button { width: 100px; height: 20px; background: #000000; } button:hover { background: #ffffff; } #other { height: 20px; }`, nil, paintMeasurer{})
+	one := h.node("one")
+	two := h.node("two")
+	other := h.node("other")
+	otherRevision := h.instance.tree.Boxes[other.box].Revision
+	white := style.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}
+	black := style.Color{A: alphaOpaque}
+	move := func(node *instanceNode) {
+		t.Helper()
+		rect := h.instance.nodeRect(node)
+		h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
+		h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	}
+	move(one)
+	if one.computed.Background.Color != white || two.computed.Background.Color != black {
+		t.Fatalf("first hover colours = %v, %v", one.computed.Background.Color, two.computed.Background.Color)
+	}
+	move(two)
+	if one.computed.Background.Color != black || two.computed.Background.Color != white {
+		t.Fatalf("second hover colours = %v, %v", one.computed.Background.Color, two.computed.Background.Color)
+	}
+	if h.instance.tree.Boxes[other.box].Revision != otherRevision {
+		t.Fatal("hover invalidated an unrelated node")
+	}
+	found := false
+	for _, op := range h.instance.draw.Ops {
+		if op.Node == two.box && op.Kind == DrawFill && op.Color == white {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("hover did not update the draw colour")
+	}
+}
+
+func TestScreenHoverAncestorSelectorUpdatesChild(t *testing.T) {
+	h := newScreenHarness(t, `<screen name="about"><div id="parent"><span id="child">Child</span></div></screen>`,
+		`#parent { width: 100px; height: 40px; } #child { color: #000000; } #parent:hover #child { color: #ff0000; }`, nil, paintMeasurer{})
+	rect := h.instance.nodeRect(h.node("parent"))
+	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	child := h.node("child")
+	red := style.Color{R: alphaOpaque, A: alphaOpaque}
+	if child.computed.Color != red {
+		t.Fatalf("ancestor hover colour = %v, want %v", child.computed.Color, red)
+	}
+	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: -1, Y: -1})
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	black := style.Color{A: alphaOpaque}
+	if child.computed.Color != black {
+		t.Fatalf("cleared hover colour = %v, want %v", child.computed.Color, black)
+	}
+}
+
+func TestScreenConditionChangeRebuildsBoxes(t *testing.T) {
+	h := newScreenHarness(t, `<screen name="about"><div id="conditional" if="flag">Shown</div><div id="after">After</div></screen>`,
+		`#conditional, #after { display: block; height: 20px; }`, nil, paintMeasurer{})
+	conditional := h.node("conditional")
+	after := h.node("after")
+	initialY := h.instance.tree.Boxes[after.box].Out.Y
+	h.flag = true
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	if conditional.box < 0 {
+		t.Fatal("shown condition has no box")
+	}
+	if shownY := h.instance.tree.Boxes[after.box].Out.Y; shownY <= initialY {
+		t.Fatalf("shown condition sibling Y = %v, initial %v", shownY, initialY)
+	}
+	h.flag = false
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	if conditional.computed.Display != style.DisplayNone {
+		t.Fatal("hidden condition is still displayed")
+	}
+	for _, op := range h.instance.draw.Ops {
+		if op.Node == conditional.box {
+			t.Fatal("hidden condition kept its draw ops")
+		}
+	}
+	if got := h.instance.tree.Boxes[after.box].Out.Y; got != initialY {
+		t.Fatalf("hidden condition sibling Y = %v, want %v", got, initialY)
 	}
 }
 
