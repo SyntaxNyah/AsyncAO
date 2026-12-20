@@ -308,53 +308,6 @@ func knownPseudoClass(name string) bool {
 	}
 }
 
-func formatSelector(selector Selector) string {
-	var out strings.Builder
-	for i, part := range selector.Parts {
-		if i > 0 {
-			if part.Combinator == CombinatorChild {
-				out.WriteString(" > ")
-			} else {
-				out.WriteByte(' ')
-			}
-		}
-		for _, item := range part.Items {
-			switch item.Kind {
-			case SelectorItemTag, SelectorItemUniversal:
-				out.WriteString(item.Name)
-			case SelectorItemClass:
-				out.WriteByte('.')
-				out.WriteString(item.Name)
-			case SelectorItemID:
-				out.WriteByte('#')
-				out.WriteString(item.Name)
-			case SelectorItemAttr:
-				out.WriteByte('[')
-				out.WriteString(item.Name)
-				if item.HasValue {
-					out.WriteByte('=')
-					out.WriteString(item.Value)
-				}
-				out.WriteByte(']')
-			case SelectorItemPseudo:
-				out.WriteByte(':')
-				out.WriteString(item.Name)
-			case SelectorItemAmp:
-				out.WriteString(item.Name)
-			}
-		}
-	}
-	return out.String()
-}
-
-func formatSelectors(selectors []Selector) string {
-	parts := make([]string, len(selectors))
-	for i, selector := range selectors {
-		parts[i] = formatSelector(selector)
-	}
-	return strings.Join(parts, ", ")
-}
-
 func (p *cssParser) combineSelectors(parents, nested []Selector, pos Pos) ([]Selector, bool) {
 	if len(parents) == 0 || len(nested) == 0 {
 		return nil, false
