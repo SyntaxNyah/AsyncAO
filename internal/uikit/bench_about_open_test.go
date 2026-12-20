@@ -15,6 +15,7 @@ const (
 	benchAboutOpenTextCap   = 4096
 	benchAboutOpenEffectCap = 256
 	benchAboutOpenDrainCap  = 512
+	benchAboutOpenDrainGap  = time.Millisecond
 )
 
 type benchAboutOpenTimings struct {
@@ -27,6 +28,7 @@ type benchAboutOpenTimings struct {
 	textRaster   time.Duration
 	effectRaster time.Duration
 	upload       time.Duration
+	times        aboutBenchTimes
 }
 
 type benchAboutOpenText struct {
@@ -77,9 +79,12 @@ func BenchmarkAboutColdOpen(b *testing.B) {
 	base := buildBenchAboutPaintFixture(b)
 	viewport := layout.Rect{W: logicalW, H: logicalH}
 	var total benchAboutOpenTimings
-	b.ResetTimer()
-	for run := 0; run < b.N; run++ {
+	var elapsed aboutBenchTimes
+	for b.Loop() {
+		started := time.Now()
 		one := measureBenchAboutColdOpen(b, ctx, base.pkg, base.instance.bindings, viewport)
+		elapsed.build += time.Since(started) - one.times.submit
+		elapsed.submit += one.times.submit
 		total.compile += one.compile
 		total.instance += one.instance
 		total.style += one.style
@@ -90,7 +95,7 @@ func BenchmarkAboutColdOpen(b *testing.B) {
 		total.effectRaster += one.effectRaster
 		total.upload += one.upload
 	}
-	b.StopTimer()
+	reportAboutBenchTimes(b, elapsed, 1)
 	runs := float64(b.N)
 	b.ReportMetric(float64(total.compile)/runs/float64(time.Millisecond), "compile-ms")
 	b.ReportMetric(float64(total.instance)/runs/float64(time.Millisecond), "instance-ms")
@@ -145,10 +150,11 @@ func measureBenchAboutColdOpen(b *testing.B, ctx *Ctx, pkg *theme.Package, bindi
 	started = time.Now()
 	painter.Paint(&instance.draw)
 	out.paint = time.Since(started)
-	b.StopTimer()
+	out.times.submitTo(ctx.Ren)
 	for frame := 0; frame < benchAboutOpenDrainCap && instance.Preparing(ctx); frame++ {
 		painter.Paint(&instance.draw)
-		time.Sleep(time.Millisecond)
+		out.times.submitTo(ctx.Ren)
+		time.Sleep(benchAboutOpenDrainGap)
 	}
 	if instance.Preparing(ctx) {
 		b.Fatalf("About open raster work did not drain: text=%d effects=%d prepare=%v text-index=%d/%d", len(ctx.Text.pending), len(ctx.Draw.effects.pending), instance.prepareNeeded, instance.prepareTextIndex, len(instance.prepareText))
@@ -160,7 +166,7 @@ func measureBenchAboutColdOpen(b *testing.B, ctx *Ctx, pkg *theme.Package, bindi
 	out.textRaster = textTime
 	out.effectRaster = effectTime
 	out.upload = uploadBenchAboutOpen(ctx, text, effects)
-	b.StartTimer()
+	out.times.submitTo(ctx.Ren)
 	return out
 }
 

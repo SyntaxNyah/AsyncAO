@@ -11,26 +11,25 @@ import (
 )
 
 const (
-	benchAboutScrollWindowW      = int32(2582)
-	benchAboutScrollWindowH      = int32(1390)
-	benchAboutScrollScalePct     = 135
-	benchAboutScrollScale        = 1.35
-	benchAboutScrollFrames       = 8
-	benchAboutScrollWarmSteps    = 4
-	benchAboutEntranceWarmFrames = 2
-	benchAboutScrollInitial      = 0
-	benchAboutScrollHoverOffset  = 1500
-	benchAboutScrollStartSec     = 1
-	benchAboutScrollDirections   = 2
-	benchAboutScrollID           = "about-scroll"
-	benchAboutScrollWheelDown    = -1
-	benchAboutScrollWheelUp      = 1
-	benchAboutScrollSettleCap    = 4096
-	benchAboutScrollSettleStable = 16
-	benchAboutScrollSettleGap    = time.Millisecond
-	benchAboutScrollSettleWait   = 60 * time.Second
-	benchAboutScrollHoverWarm    = 8
-	benchAboutScrollStillCap     = 16
+	benchAboutScrollWindowW              = int32(2582)
+	benchAboutScrollWindowH              = int32(1390)
+	benchAboutScrollScalePct             = 135
+	benchAboutScrollScale                = 1.35
+	benchAboutScrollFrames               = 8
+	benchAboutScrollWarmSteps            = 4
+	benchAboutEntranceWarmFrames         = 2
+	benchAboutScrollInitial              = 0
+	benchAboutScrollHoverOffset          = 1500
+	benchAboutScrollStartSec             = 1
+	benchAboutScrollDirections           = 2
+	benchAboutScrollID                   = "about-scroll"
+	benchAboutScrollWheelDown            = -1
+	benchAboutScrollWheelUp              = 1
+	benchAboutScrollSettleCap            = 4096
+	benchAboutScrollSettleStable         = 1
+	benchAboutScrollEntranceSettleStable = 16
+	benchAboutScrollHoverWarm            = 8
+	benchAboutScrollStillCap             = 16
 )
 
 type aboutBenchMode uint8
@@ -48,6 +47,29 @@ type aboutBenchOptions struct {
 	hover         bool
 }
 
+type aboutBenchTimes struct {
+	build  time.Duration
+	submit time.Duration
+}
+
+func (t *aboutBenchTimes) submitTo(ren *sdl.Renderer) {
+	started := time.Now()
+	ren.Submit()
+	t.submit += time.Since(started)
+}
+
+func (t aboutBenchTimes) since(before aboutBenchTimes) aboutBenchTimes {
+	return aboutBenchTimes{build: t.build - before.build, submit: t.submit - before.submit}
+}
+
+func reportAboutBenchTimes(b *testing.B, elapsed aboutBenchTimes, frames int) {
+	b.ReportMetric(float64(elapsed.build)/float64(b.N), "ns/op")
+	b.ReportMetric(float64(elapsed.submit)/float64(b.N)/float64(time.Millisecond), "submit-ms/op")
+	if frames > 1 {
+		b.ReportMetric(float64(elapsed.build)/float64(b.N*frames), "ns/frame")
+	}
+}
+
 type aboutScrollBenchmark struct {
 	instance *ScreenInstance
 	ctx      *Ctx
@@ -58,6 +80,7 @@ type aboutScrollBenchmark struct {
 	pointer  sdl.MouseMotionEvent
 	nextStep int
 	now      time.Time
+	times    aboutBenchTimes
 }
 
 func newAboutScrollBenchmarkWithOptions(b testing.TB, options aboutBenchOptions) (*aboutScrollBenchmark, func()) {
@@ -202,6 +225,7 @@ func (b *aboutScrollBenchmark) findHoverTargets() bool {
 }
 
 func (b *aboutScrollBenchmark) frame(index int) {
+	started := time.Now()
 	b.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(b.ctx, b.pointer.X, b.pointer.Y)
 	b.now = b.now.Add(frameHarnessDt)
@@ -210,16 +234,21 @@ func (b *aboutScrollBenchmark) frame(index int) {
 	}
 	b.instance.BeginFrame(b.ctx, b.viewport, b.now)
 	b.instance.Paint(b.painter)
+	b.times.build += time.Since(started)
+	b.times.submitTo(b.ctx.Ren)
 }
 
 func (b *aboutScrollBenchmark) step(index int) { b.frame(index) }
 
 func (b *aboutScrollBenchmark) hover(index int) {
+	started := time.Now()
 	b.ctx.Frame.Begin(frameHarnessDt)
 	b.now = b.now.Add(frameHarnessDt)
 	b.instance.HandleEvent(b.ctx, &b.motions[index%len(b.motions)])
 	b.instance.BeginFrame(b.ctx, b.viewport, b.now)
 	b.instance.Paint(b.painter)
+	b.times.build += time.Since(started)
+	b.times.submitTo(b.ctx.Ren)
 }
 
 func settleAboutScrollBenchmark(fixture *aboutScrollBenchmark, mode aboutBenchMode) bool {
@@ -232,7 +261,10 @@ func settleAboutScrollBenchmark(fixture *aboutScrollBenchmark, mode aboutBenchMo
 		return true
 	}
 	stable := 0
-	deadline := time.Now().Add(benchAboutScrollSettleWait)
+	stableNeeded := benchAboutScrollSettleStable
+	if mode == aboutBenchEntrance {
+		stableNeeded = benchAboutScrollEntranceSettleStable
+	}
 	for frame := 0; frame < benchAboutScrollSettleCap; frame++ {
 		step := fixture.nextStep
 		fixture.nextStep++
@@ -249,13 +281,9 @@ func settleAboutScrollBenchmark(fixture *aboutScrollBenchmark, mode aboutBenchMo
 		} else {
 			stable = 0
 		}
-		if stable >= benchAboutScrollSettleStable {
+		if stable >= stableNeeded {
 			return true
 		}
-		if time.Now().After(deadline) {
-			return false
-		}
-		time.Sleep(benchAboutScrollSettleGap)
 	}
 	return false
 }
@@ -287,8 +315,8 @@ func benchmarkAboutScroll(b *testing.B, frames int, mode aboutBenchMode) {
 	texturesBefore := fixture.ctx.Ren.TextureStats
 	var effects EffectStats
 	still := 0
-	b.ResetTimer()
-	for index := 0; index < b.N; index++ {
+	timesBefore := fixture.times
+	for b.Loop() {
 		for frame := 0; frame < frames; frame++ {
 			step := fixture.nextStep
 			fixture.nextStep++
@@ -314,7 +342,7 @@ func benchmarkAboutScroll(b *testing.B, frames int, mode aboutBenchMode) {
 			effects.RasterBytes += fixture.painter.Effects.RasterBytes
 		}
 	}
-	b.StopTimer()
+	reportAboutBenchTimes(b, fixture.times.since(timesBefore), frames)
 	textures := sdl.TextureStats{
 		Created:        fixture.ctx.Ren.TextureStats.Created - texturesBefore.Created,
 		Destroyed:      fixture.ctx.Ren.TextureStats.Destroyed - texturesBefore.Destroyed,
@@ -326,7 +354,6 @@ func benchmarkAboutScroll(b *testing.B, frames int, mode aboutBenchMode) {
 	suffix := "/op"
 	if frames > 1 {
 		suffix = "/frame"
-		b.ReportMetric(float64(b.Elapsed().Nanoseconds())/runs, "ns/frame")
 	}
 	b.ReportMetric(float64(fixture.ctx.Ren.Calls()-callsBefore)/runs, "sdl-calls"+suffix)
 	b.ReportMetric(float64(textures.Created)/runs, "textures-created"+suffix)

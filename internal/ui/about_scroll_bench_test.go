@@ -35,11 +35,33 @@ const (
 	benchAboutAppPercent       = 100
 	benchAboutAppSlowFrame     = 8 * time.Millisecond
 	benchAboutAppSettleCap     = 4096
-	benchAboutAppSettleStable  = 16
+	benchAboutAppSettleStable  = 2
 	benchAboutAppSettleGap     = time.Millisecond
-	benchAboutAppSettleWait    = 60 * time.Second
 	benchAboutAppStillCap      = 16
 )
+
+type aboutAppBenchTimes struct {
+	build  time.Duration
+	submit time.Duration
+}
+
+func (t *aboutAppBenchTimes) submitTo(ren *sdl.Renderer) {
+	started := time.Now()
+	ren.Submit()
+	t.submit += time.Since(started)
+}
+
+func (t aboutAppBenchTimes) since(before aboutAppBenchTimes) aboutAppBenchTimes {
+	return aboutAppBenchTimes{build: t.build - before.build, submit: t.submit - before.submit}
+}
+
+func reportAboutAppBenchTimes(b *testing.B, elapsed aboutAppBenchTimes, frames int) {
+	b.ReportMetric(float64(elapsed.build)/float64(b.N), "ns/op")
+	b.ReportMetric(float64(elapsed.submit)/float64(b.N)/float64(time.Millisecond), "submit-ms/op")
+	if frames > 1 {
+		b.ReportMetric(float64(elapsed.build)/float64(b.N*frames), "ns/frame")
+	}
+}
 
 type aboutAppScrollBenchmark struct {
 	app      *App
@@ -51,6 +73,7 @@ type aboutAppScrollBenchmark struct {
 	nextStep int
 	logicalW int32
 	logicalH int32
+	times    aboutAppBenchTimes
 }
 
 type aboutAppBenchOptions struct {
@@ -201,7 +224,6 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 	fixture.nextStep = options.warmSteps
 	if !options.layoutOnly {
 		stable := 0
-		deadline := time.Now().Add(benchAboutAppSettleWait)
 		for frame := 0; frame < benchAboutAppSettleCap; frame++ {
 			fixture.frame(-1) // Settle the last warm-up animation without adding another wheel target.
 			fixture.nextStep++
@@ -213,9 +235,6 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 			if stable >= benchAboutAppSettleStable {
 				return fixture, cleanup
 			}
-			if time.Now().After(deadline) {
-				break
-			}
 			time.Sleep(benchAboutAppSettleGap)
 		}
 		cleanup()
@@ -225,6 +244,7 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 }
 
 func (b *aboutAppScrollBenchmark) frame(index int) {
+	started := time.Now()
 	b.app.BeginToolFrames(frameHarnessDt)
 	b.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(b.ctx, b.pointer.X, b.pointer.Y)
@@ -238,6 +258,8 @@ func (b *aboutAppScrollBenchmark) frame(index int) {
 	_ = b.renderer.SetDrawColor(0, 0, 0, screenBenchmarkOpaqueAlpha)
 	_ = b.renderer.Clear()
 	b.app.Frame(frameHarnessDt, b.logicalW, b.logicalH)
+	b.times.build += time.Since(started)
+	b.times.submitTo(b.renderer)
 }
 
 func benchmarkAboutAppScroll(b *testing.B, frames int) {
@@ -248,8 +270,8 @@ func benchmarkAboutAppScroll(b *testing.B, frames int) {
 	texturesBefore := fixture.renderer.TextureStats
 	var effects uikit.EffectStats
 	still := 0
-	b.ResetTimer()
-	for index := 0; index < b.N; index++ {
+	timesBefore := fixture.times
+	for b.Loop() {
 		for frame := 0; frame < frames; frame++ {
 			step := fixture.nextStep
 			fixture.nextStep++
@@ -269,7 +291,7 @@ func benchmarkAboutAppScroll(b *testing.B, frames int) {
 			effects.RasterBytes += fixture.app.about.painter.Effects.RasterBytes
 		}
 	}
-	b.StopTimer()
+	reportAboutAppBenchTimes(b, fixture.times.since(timesBefore), frames)
 	textures := sdl.TextureStats{
 		Created:        fixture.renderer.TextureStats.Created - texturesBefore.Created,
 		Destroyed:      fixture.renderer.TextureStats.Destroyed - texturesBefore.Destroyed,
@@ -281,7 +303,6 @@ func benchmarkAboutAppScroll(b *testing.B, frames int) {
 	suffix := "/op"
 	if frames > 1 {
 		suffix = "/frame"
-		b.ReportMetric(float64(b.Elapsed().Nanoseconds())/runs, "ns/frame")
 	}
 	b.ReportMetric(float64(fixture.renderer.Calls()-callsBefore)/runs, "sdl-calls"+suffix)
 	b.ReportMetric(float64(textures.Created)/runs, "textures-created"+suffix)
@@ -303,18 +324,20 @@ func BenchmarkAboutAppScrollFrames(b *testing.B) { benchmarkAboutAppScroll(b, be
 // BenchmarkAboutAppColdOpen measures the first complete App frame from a cold About draw list.
 func BenchmarkAboutAppColdOpen(b *testing.B) {
 	var total, worst time.Duration
-	b.StopTimer()
-	for run := 0; run < b.N; run++ {
+	var totalTimes aboutAppBenchTimes
+	for b.Loop() {
+		iterationStarted := time.Now()
 		fixture, cleanup := newAboutAppScrollBenchmarkWithOptions(b, aboutAppBenchOptions{layoutOnly: true})
-		b.StartTimer()
-		started := time.Now()
+		timesBefore := fixture.times
 		fixture.frame(-1)
-		elapsed := time.Since(started)
-		b.StopTimer()
-		total += elapsed
-		worst = max(worst, elapsed)
+		frameTimes := fixture.times.since(timesBefore)
+		total += frameTimes.build
+		worst = max(worst, frameTimes.build)
+		totalTimes.build += time.Since(iterationStarted) - frameTimes.submit
+		totalTimes.submit += frameTimes.submit
 		cleanup()
 	}
+	reportAboutAppBenchTimes(b, totalTimes, 1)
 	b.ReportMetric(float64(total)/float64(b.N)/float64(time.Millisecond), "first-frame-ms")
 	b.ReportMetric(float64(worst)/float64(time.Millisecond), "max-ms")
 }
@@ -330,20 +353,20 @@ type aboutAppColdFrame struct {
 func BenchmarkAboutAppColdScroll(b *testing.B) {
 	all := make([]time.Duration, 0, b.N*benchAboutAppColdFrameCap)
 	records := make([]aboutAppColdFrame, 0, b.N*benchAboutAppColdFrameCap)
-	b.StopTimer()
-	for run := 0; run < b.N; run++ {
+	var totalTimes aboutAppBenchTimes
+	for b.Loop() {
+		iterationStarted := time.Now()
 		fixture, cleanup := newAboutAppScrollBenchmarkWithOptions(b, aboutAppBenchOptions{layoutOnly: true})
 		frames := make([]time.Duration, benchAboutAppColdFrameCap)
 		count := 0
 		fixture.frame(-1) // Cold open is measured separately; scrolling starts with offscreen caches still cold.
-		b.StartTimer()
 		for step := 1; step < benchAboutAppColdFrameCap; step++ {
 			before, _ := fixture.app.about.screen.RectForID(aboutTestTitleID)
 			texturesBefore := fixture.renderer.TextureStats
 			fixture.app.about.screen.SetScroll(aboutScrollID, layout.Point{Y: float32(step * uikit.ScrollStepPx)})
-			started := time.Now()
+			buildBefore := fixture.times.build
 			fixture.frame(-1)
-			elapsed := time.Since(started)
+			elapsed := fixture.times.build - buildBefore
 			frames[count] = elapsed
 			afterTextures := fixture.renderer.TextureStats
 			records = append(records, aboutAppColdFrame{
@@ -360,13 +383,15 @@ func BenchmarkAboutAppColdScroll(b *testing.B) {
 				break
 			}
 		}
-		b.StopTimer()
 		all = append(all, frames[:count]...)
+		totalTimes.build += time.Since(iterationStarted) - fixture.times.submit
+		totalTimes.submit += fixture.times.submit
 		cleanup()
 		if count == benchAboutAppColdFrameCap {
 			b.Fatal("About cold scroll did not reach the bottom")
 		}
 	}
+	reportAboutAppBenchTimes(b, totalTimes, 1)
 	for _, record := range records {
 		if record.elapsed >= benchAboutAppSlowFrame {
 			b.Logf("slow step=%d ms=%.3f effects=%+v textures=%+v", record.step, float64(record.elapsed)/float64(time.Millisecond), record.effects, record.textures)

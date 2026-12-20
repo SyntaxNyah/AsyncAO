@@ -34,6 +34,7 @@ type aboutDrawBenchmark struct {
 	ctx      *Ctx
 	painter  *Painter
 	viewport layout.Rect
+	times    aboutBenchTimes
 }
 
 func newAboutDrawBenchmark(b *testing.B, now time.Time) *aboutDrawBenchmark {
@@ -53,8 +54,11 @@ func newAboutDrawBenchmark(b *testing.B, now time.Time) *aboutDrawBenchmark {
 }
 
 func (f *aboutDrawBenchmark) draw() {
+	started := time.Now()
 	effectTestClear(f.ctx)
 	f.painter.Paint(&f.fixture.instance.draw)
+	f.times.build += time.Since(started)
+	f.times.submitTo(f.ctx.Ren)
 }
 
 func BenchmarkAboutDrawFrame(b *testing.B) {
@@ -63,11 +67,12 @@ func BenchmarkAboutDrawFrame(b *testing.B) {
 		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0).Add(aboutDrawSettledAfter))
 		fixture.draw()
 	}
-	b.ResetTimer()
-	for range b.N {
+	timesBefore := fixture.times
+	for b.Loop() {
 		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0).Add(aboutDrawSettledAfter))
 		fixture.draw()
 	}
+	reportAboutBenchTimes(b, fixture.times.since(timesBefore), 1)
 }
 
 func BenchmarkAboutDrawHoverFrame(b *testing.B) {
@@ -100,12 +105,15 @@ func BenchmarkAboutDrawHoverFrame(b *testing.B) {
 		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, start)
 		fixture.draw()
 	}
-	b.ResetTimer()
-	for index := range b.N {
+	index := 0
+	timesBefore := fixture.times
+	for b.Loop() {
 		fixture.fixture.instance.HandleEvent(fixture.ctx, &events[index%len(events)])
 		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, start)
 		fixture.draw()
+		index++
 	}
+	reportAboutBenchTimes(b, fixture.times.since(timesBefore), 1)
 }
 
 func BenchmarkAboutDrawEntranceFrame(b *testing.B) {
@@ -116,12 +124,15 @@ func BenchmarkAboutDrawEntranceFrame(b *testing.B) {
 		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, now)
 		fixture.draw()
 	}
-	b.ResetTimer()
-	for index := range b.N {
+	index := 0
+	timesBefore := fixture.times
+	for b.Loop() {
 		now := start.Add(aboutDrawEntranceMid + time.Duration(index%aboutDrawAlternate)*aboutDrawEntranceStep)
 		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, now)
 		fixture.draw()
+		index++
 	}
+	reportAboutBenchTimes(b, fixture.times.since(timesBefore), 1)
 }
 
 func benchmarkShadowSizes(b *testing.B, fullReference bool) {
@@ -145,11 +156,13 @@ func benchmarkShadowSizes(b *testing.B, fullReference bool) {
 	run := func() {
 		if !fullReference {
 			painter.Paint(list)
+			ren.Submit()
 			return
 		}
 		for index := range list.Ops {
 			painter.shadowFull(list.Ops[index])
 		}
+		ren.Submit()
 	}
 	if fullReference {
 		painter.scale = 1
@@ -162,8 +175,7 @@ func benchmarkShadowSizes(b *testing.B, fullReference bool) {
 	for range aboutDrawWarmupFrames {
 		run()
 	}
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		run()
 	}
 }

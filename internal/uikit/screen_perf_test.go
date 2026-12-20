@@ -258,14 +258,16 @@ func benchmarkEnginePerf(b *testing.B, size int, testCase enginePerfCase) {
 			s.draw.HitTest(fixture.points[index%len(fixture.points)])
 		case enginePerfPaint:
 			painter.Paint(&s.draw)
+			ctx.Ren.Submit()
 		}
 	}
 	for index := 0; index < enginePerfWarmRuns; index++ {
 		run(index)
 	}
-	b.ResetTimer()
-	for index := 0; index < b.N; index++ {
+	index := 0
+	for b.Loop() {
 		run(index)
+		index++
 	}
 	b.ReportMetric(float64(elements), "elements")
 	b.ReportMetric(float64(b.Elapsed())/float64(b.N*elements), "ns/element")

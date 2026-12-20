@@ -338,8 +338,9 @@ func BenchmarkLabelAtFractionalScale(b *testing.B) {
 	c.Text.Label(4, 4, "Fit to screen", ColText) // prime the cache/atlas
 
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		c.Text.Label(4, 4, "Fit to screen", ColText)
+		ren.Submit()
 	}
 }
 
@@ -358,8 +359,9 @@ func BenchmarkLabelAtIdentityScale(b *testing.B) {
 	c.Text.Label(4, 4, "Fit to screen", ColText) // prime the cache/atlas
 
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		c.Text.Label(4, 4, "Fit to screen", ColText)
+		ren.Submit()
 	}
 }
 

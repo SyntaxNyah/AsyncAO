@@ -130,8 +130,7 @@ func BenchmarkAboutRestyleRelayout(b *testing.B) {
 	fixture := buildBenchAboutPaintFixture(b)
 	ctx := NewBareCtx(nil, nil)
 	viewport := layout.Rect{W: harnessW, H: harnessH}
-	b.ResetTimer()
-	for index := 0; index < b.N; index++ {
+	for b.Loop() {
 		fixture.instance.markDirty(fixture.instance.root)
 		fixture.instance.resolveTree(ctx, time.Unix(0, 0))
 		layout.Layout(&fixture.instance.tree, viewport, fixture.instance.measurer, fixture.instance.scroll)
@@ -143,8 +142,7 @@ func BenchmarkAboutRestyleRelayout(b *testing.B) {
 func BenchmarkAboutRestyle(b *testing.B) {
 	fixture := buildBenchAboutPaintFixture(b)
 	ctx := NewBareCtx(nil, nil)
-	b.ResetTimer()
-	for index := 0; index < b.N; index++ {
+	for b.Loop() {
 		fixture.instance.markDirty(fixture.instance.root)
 		fixture.instance.resolveTree(ctx, time.Unix(0, 0))
 		fixture.instance.clearChangedBoxes()
@@ -155,8 +153,7 @@ func BenchmarkAboutRestyle(b *testing.B) {
 func BenchmarkAboutRelayout(b *testing.B) {
 	fixture := buildBenchAboutPaintFixture(b)
 	viewport := layout.Rect{W: harnessW, H: harnessH}
-	b.ResetTimer()
-	for index := 0; index < b.N; index++ {
+	for b.Loop() {
 		layout.Layout(&fixture.instance.tree, viewport, fixture.instance.measurer, fixture.instance.scroll)
 	}
 }
@@ -166,10 +163,11 @@ func BenchmarkAboutResizeDrag(b *testing.B) {
 	fixture := buildBenchAboutPaintFixture(b)
 	widths := [...]float32{harnessW, aboutPaintWidthWide, aboutPaintWidthNarrow, aboutPaintWidthWider}
 	viewport := layout.Rect{W: harnessW, H: harnessH}
-	b.ResetTimer()
-	for index := 0; index < b.N; index++ {
+	index := 0
+	for b.Loop() {
 		viewport.W = widths[index%len(widths)]
 		layout.Layout(&fixture.instance.tree, viewport, fixture.instance.measurer, fixture.instance.scroll)
+		index++
 	}
 }
 
@@ -179,10 +177,11 @@ func BenchmarkAboutBindingChange(b *testing.B) {
 	ctx := NewBareCtx(nil, nil)
 	viewport := layout.Rect{W: harnessW, H: harnessH}
 	versions := [...]string{aboutPaintVersionA, aboutPaintVersionB}
-	b.ResetTimer()
-	for index := 0; index < b.N; index++ {
+	index := 0
+	for b.Loop() {
 		*fixture.version = versions[index%len(versions)]
 		fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+		index++
 	}
 }
 
@@ -219,10 +218,11 @@ func BenchmarkAboutHover(b *testing.B) {
 	if count != len(points) {
 		b.Fatalf("found %d visible buttons, want %d", count, len(points))
 	}
-	b.ResetTimer()
-	for index := 0; index < b.N; index++ {
+	index := 0
+	for b.Loop() {
 		fixture.instance.HandleEvent(ctx, &events[index%len(events)])
 		fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+		index++
 	}
 }
 
