@@ -566,6 +566,7 @@ func DPIScalePercent(dpi float64) int {
 // AssetPreferences is the persisted configuration; exported methods are safe for concurrent use.
 type AssetPreferences struct {
 	mu        sync.RWMutex
+	saveMu    sync.Mutex
 	path      string
 	dirty     chan struct{} // buffered 1: wake-up signal for the saver
 	stop      chan struct{}
@@ -988,7 +989,7 @@ func (p *AssetPreferences) saverLoop() {
 				timer.Reset(p.saveDelay)
 			}
 		case <-timerC:
-			if err := p.SaveNow(); err != nil {
+			if err := p.flushPending(); err != nil {
 				p.reportSaveError(err)
 			}
 		}
@@ -1055,6 +1056,22 @@ func (p *AssetPreferences) ResetAll() {
 
 // SaveNow synchronously replaces the file, for shutdown and Settings-Apply; routine mutations use the saver.
 func (p *AssetPreferences) SaveNow() error {
+	p.saveMu.Lock()
+	defer p.saveMu.Unlock()
+	return p.saveNowLocked()
+}
+
+// flushPending skips a timer write already completed by SaveNow while this goroutine waited for saveMu.
+func (p *AssetPreferences) flushPending() error {
+	p.saveMu.Lock()
+	defer p.saveMu.Unlock()
+	if !p.pending.Load() {
+		return nil
+	}
+	return p.saveNowLocked()
+}
+
+func (p *AssetPreferences) saveNowLocked() error {
 	if p.frozen.Load() {
 		return nil // an import owns the file now; restart applies it
 	}
