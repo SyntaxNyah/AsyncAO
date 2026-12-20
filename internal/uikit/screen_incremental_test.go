@@ -1,7 +1,9 @@
 package uikit
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
@@ -80,5 +82,82 @@ func TestScreenScrollWarmAllocs(t *testing.T) {
 	run()
 	if allocs := testing.AllocsPerRun(screenTestAllocRuns, run); allocs != 0 {
 		t.Fatalf("warm scrolling allocated %v times", allocs)
+	}
+}
+
+func TestScreenScrollMatchesFreshLayoutAndHover(t *testing.T) {
+	const (
+		markup = `<screen name="about"><div id="scroll"><div id="sticky">Title</div><button id="first" class="row">First</button><button id="second" class="row">Second</button><button id="third" class="row">Third</button><button id="fourth" class="row">Fourth</button><button id="fifth" class="row">Fifth</button><button id="sixth" class="row">Sixth</button></div></screen>`
+		css    = `
+#scroll { width: 320px; height: 100px; overflow: scroll; display: flex; flex-direction: column; }
+#sticky { position: sticky; top: 0; height: 20px; flex-shrink: 0; background: #ffffff; }
+.row { width: 200px; height: 40px; flex-shrink: 0; background: #ffffff; }
+.row:hover { background: #ff0000; }
+`
+		scrollOffset = 35
+	)
+	scrolled := newScreenHarness(t, markup, css, nil, paintMeasurer{})
+	fresh := newScreenHarness(t, markup, css, nil, paintMeasurer{})
+	if !scrolled.instance.SetScroll("scroll", layout.Point{Y: scrollOffset}) {
+		t.Fatal("scroll element missing")
+	}
+	scroll := fresh.node("scroll")
+	if scroll == nil {
+		t.Fatal("fresh scroll element missing")
+	}
+	fresh.instance.scroll[scroll.box].Y = scrollOffset
+	fresh.instance.tree.Boxes[0].Revision++
+	layout.Layout(&fresh.instance.tree, screenTestViewport(), fresh.instance.measurer, fresh.instance.scroll)
+	if !fresh.instance.draw.Build(&fresh.instance.tree, fresh.instance.paintNodes) {
+		t.Fatal("fresh draw build")
+	}
+	fresh.instance.layoutNeeded = false
+	fresh.instance.paintNeeded = false
+	fresh.instance.boxesNeeded = false
+	fresh.instance.clearChangedBoxes()
+	freshRect, ok := fresh.instance.RectForID("second")
+	if !ok {
+		t.Fatal("fresh hover target missing")
+	}
+	point := layout.Point{X: float32(freshRect.X + freshRect.W/2), Y: float32(freshRect.Y + freshRect.H/2)}
+	motion := sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: int32(point.X), Y: int32(point.Y)}
+	scrolled.ctx.Frame.Begin(frameHarnessDt)
+	fresh.ctx.Frame.Begin(frameHarnessDt)
+	scrolled.instance.HandleEvent(scrolled.ctx, &motion)
+	fresh.instance.HandleEvent(fresh.ctx, &motion)
+	scrolled.instance.BeginFrame(scrolled.ctx, screenTestViewport(), time.Unix(0, 0))
+	fresh.instance.BeginFrame(fresh.ctx, screenTestViewport(), time.Unix(0, 0))
+	if !slices.Equal(scrolled.instance.draw.Ops, fresh.instance.draw.Ops) {
+		for index := 0; index < min(len(scrolled.instance.draw.Ops), len(fresh.instance.draw.Ops)); index++ {
+			got := scrolled.instance.draw.Ops[index]
+			want := fresh.instance.draw.Ops[index]
+			if got != want {
+				t.Fatalf("draw op %d = %+v, fresh = %+v", index, got, want)
+			}
+		}
+		t.Fatalf("draw op count = %d, fresh = %d", len(scrolled.instance.draw.Ops), len(fresh.instance.draw.Ops))
+	}
+	if len(scrolled.instance.hovered) != len(fresh.instance.hovered) {
+		t.Fatalf("hover chain length = %d, fresh = %d", len(scrolled.instance.hovered), len(fresh.instance.hovered))
+	}
+	for index := range scrolled.instance.hovered {
+		got := scrolled.instance.hovered[index]
+		want := fresh.instance.hovered[index]
+		if got.template.id != want.template.id || got.box != want.box || got.state != want.state {
+			t.Errorf("hover %d = %q box %d state %v, fresh = %q box %d state %v",
+				index, got.template.id, got.box, got.state, want.template.id, want.box, want.state)
+		}
+	}
+	for _, id := range []string{"sticky", "second"} {
+		got, gotOK := scrolled.instance.RectForID(id)
+		want, wantOK := fresh.instance.RectForID(id)
+		if got != want || gotOK != wantOK {
+			t.Errorf("RectForID(%q) = %v, %v; fresh = %v, %v", id, got, gotOK, want, wantOK)
+		}
+	}
+	gotHit := scrolled.instance.hitNode(point)
+	wantHit := fresh.instance.hitNode(point)
+	if gotHit == nil || wantHit == nil || gotHit.box != wantHit.box {
+		t.Errorf("scrolled hit = %v, fresh hit = %v", gotHit, wantHit)
 	}
 }

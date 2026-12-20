@@ -10,10 +10,10 @@ import (
 )
 
 const (
-	maxGradientTextures       = 32
-	maxShadowTextures         = 32
-	maxGradientCacheBytes     = 8 << 20
-	maxShadowCacheBytes       = 8 << 20
+	maxGradientTextures       = 64
+	maxShadowTextures         = 128
+	maxGradientCacheBytes     = 16 << 20
+	maxShadowCacheBytes       = 64 << 20
 	maxEffectTextureDimension = 4096
 	effectBytesPerPixel       = 4
 	effectBlurSigmaDivisor    = 2
@@ -22,6 +22,10 @@ const (
 	effectPixelCentre         = 0.5
 	effectKernelSides         = 2
 	gradientMinStops          = 2
+	gradientGeometryMinPixels = 64
+	shadowSliceCentreWidth    = 1
+	shadowSliceVertexCount    = nineSliceParts * nineSliceParts * geometryQuadVertices
+	shadowSliceIndexCount     = nineSliceParts * nineSliceParts * geometryQuadIndices
 )
 
 type effectKey struct {
@@ -54,11 +58,23 @@ type effectTextureCache struct {
 	budget  int
 }
 
+// EffectStats counts cache misses and CPU raster work in one paint pass.
+type EffectStats struct {
+	Misses      uint64
+	Rasters     uint64
+	RasterBytes uint64
+}
+
 type effectCache struct {
 	ren       *sdl.Renderer
 	gradients effectTextureCache
 	shadows   effectTextureCache
 	clock     uint64
+	counters  EffectStats
+}
+
+func (s EffectStats) delta(before EffectStats) EffectStats {
+	return EffectStats{Misses: s.Misses - before.Misses, Rasters: s.Rasters - before.Rasters, RasterBytes: s.RasterBytes - before.RasterBytes}
 }
 
 func newEffectCache(ren *sdl.Renderer) *effectCache {
@@ -78,6 +94,7 @@ func (c *effectCache) get(cache *effectTextureCache, key effectKey) *effectEntry
 			return entry
 		}
 	}
+	c.counters.Misses++
 	return nil
 }
 
@@ -168,9 +185,7 @@ func (p *Painter) drawEffect(entry *effectEntry, dst layout.Rect, color *style.C
 	}
 }
 
-func (p *Painter) shadow(op DrawOp) {
-	cache := &p.ctx.Draw.effects.shadows
-	scale := p.effectScale()
+func makeShadowEffectKey(op DrawOp, scale float32) effectKey {
 	key := effectKey{kind: DrawShadow, inset: op.Inset, scale: scale}
 	key.radius = effectDevice(op.Radius, scale)
 	key.blur = effectDevice(op.Blur, scale)
@@ -178,18 +193,173 @@ func (p *Painter) shadow(op DrawOp) {
 	key.offsetX = effectDevice(op.ShadowOffset.X, scale)
 	key.offsetY = effectDevice(op.ShadowOffset.Y, scale)
 	key.extent = effectExtent(key.blur)
+	return key
+}
+
+func newShadowIndices() [shadowSliceIndexCount]int32 {
+	var indices [shadowSliceIndexCount]int32
+	for cell := 0; cell < nineSliceParts*nineSliceParts; cell++ {
+		vertexBase := int32(cell * geometryQuadVertices)
+		indexBase := cell * geometryQuadIndices
+		for index, offset := range [geometryQuadIndices]int32{0, quadTopRight, quadBottomRight, 0, quadBottomRight, quadBottomLeft} {
+			indices[indexBase+index] = vertexBase + offset
+		}
+	}
+	return indices
+}
+
+type shadowSliceCorners struct {
+	x, y         int32
+	fullW, fullH int32
+}
+
+// shadowSliceKey returns a fixed-size rounded-rectangle tile and its device destination.
+// Corners include the complete blur reach; the one-pixel centre is stretched along straight edges.
+func (p *Painter) shadowSliceKey(op DrawOp, scale float32) (effectKey, sdl.Rect, shadowSliceCorners, bool) {
+	shapeW := effectDevice(op.Rect.W, scale)
+	shapeH := effectDevice(op.Rect.H, scale)
+	key := makeShadowEffectKey(op, scale)
+	if shapeW <= 0 || shapeH <= 0 || key.blur < 0 || key.extent <= 0 || p.transform.affine() || p.transform.matrix.A != p.transform.matrix.D || p.flip() != sdl.FLIP_NONE {
+		return effectKey{}, sdl.Rect{}, shadowSliceCorners{}, false
+	}
+	radius := int64(key.radius)
+	if radius < 0 {
+		return effectKey{}, sdl.Rect{}, shadowSliceCorners{}, false
+	}
+	maxRadius := radius
+	if op.Inset {
+		innerRadius := radius - int64(key.spread)
+		if innerRadius < 0 || int64(shapeW)-2*int64(key.spread) <= 0 || int64(shapeH)-2*int64(key.spread) <= 0 {
+			return effectKey{}, sdl.Rect{}, shadowSliceCorners{}, false
+		}
+		maxRadius = max(maxRadius, innerRadius)
+		spread := int64(key.spread)
+		if spread < 0 {
+			spread = -spread
+		}
+		maxRadius += spread
+	}
+	cornerX, cornerY := maxRadius+int64(key.extent), maxRadius+int64(key.extent)
+	if op.Inset {
+		offsetX, offsetY := int64(key.offsetX), int64(key.offsetY)
+		if offsetX < 0 {
+			offsetX = -offsetX
+		}
+		if offsetY < 0 {
+			offsetY = -offsetY
+		}
+		cornerX += offsetX
+		cornerY += offsetY
+	}
+	if cornerX <= 0 || cornerY <= 0 || cornerX > maxEffectTextureDimension || cornerY > maxEffectTextureDimension ||
+		int64(shapeW) <= 2*cornerX || int64(shapeH) <= 2*cornerY {
+		return effectKey{}, sdl.Rect{}, shadowSliceCorners{}, false
+	}
+	canonicalW := 2*cornerX + shadowSliceCentreWidth
+	canonicalH := 2*cornerY + shadowSliceCentreWidth
+	key.w = int32(canonicalW + 2*int64(key.extent))
+	key.h = int32(canonicalH + 2*int64(key.extent))
+	if !validEffectSize(key.w, key.h) {
+		return effectKey{}, sdl.Rect{}, shadowSliceCorners{}, false
+	}
+	extent := float32(key.extent) / scale
+	logical := op.Rect
+	logical.X -= extent
+	logical.Y -= extent
+	logical.W += effectKernelSides * extent
+	logical.H += effectKernelSides * extent
+	dst := p.projectRect(logical, p.transform)
+	if dst.W <= 0 || dst.H <= 0 {
+		return effectKey{}, sdl.Rect{}, shadowSliceCorners{}, false
+	}
+	fullW := shapeW + effectKernelSides*key.extent
+	fullH := shapeH + effectKernelSides*key.extent
+	// Linear filtering did not change geometry's fractional inset sampling; keep those pixels exact.
+	if op.Inset && (dst.W != fullW || dst.H != fullH) {
+		return effectKey{}, sdl.Rect{}, shadowSliceCorners{}, false
+	}
+	return key, dst, shadowSliceCorners{x: int32(cornerX), y: int32(cornerY), fullW: fullW, fullH: fullH}, true
+}
+
+func (p *Painter) shadow(op DrawOp) {
+	const slicesEnabled = true
+	if slicesEnabled {
+		key, dst, corner, ok := p.shadowSliceKey(op, p.effectScale())
+		if ok {
+			cache := &p.ctx.Draw.effects.shadows
+			entry := p.ctx.Draw.effects.get(cache, key)
+			if entry == nil {
+				pixels := rasterShadow(key)
+				p.ctx.Draw.effects.counters.Rasters++
+				p.ctx.Draw.effects.counters.RasterBytes += uint64(len(pixels))
+				entry = p.uploadEffect(cache, key, pixels, key.w, key.h)
+			}
+			if entry != nil {
+				p.drawShadowSlices(entry, key, dst, corner, &op.Color)
+				return
+			}
+		}
+	}
+	p.shadowFull(op)
+}
+
+func (p *Painter) drawShadowSlices(entry *effectEntry, key effectKey, dst sdl.Rect, corners shadowSliceCorners, color *style.Color) {
+	borderX, borderY := key.extent+corners.x, key.extent+corners.y
+	centralX, centralY := entry.w-2*borderX, entry.h-2*borderY
+	sourceX := [nineSliceParts + 1]int32{0, borderX, borderX + centralX, entry.w}
+	sourceY := [nineSliceParts + 1]int32{0, borderY, borderY + centralY, entry.h}
+	scaleX, scaleY := float32(dst.W)/float32(corners.fullW), float32(dst.H)/float32(corners.fullH)
+	roundedX := float32(roundPixel(float32(borderX) * scaleX))
+	roundedY := float32(roundPixel(float32(borderY) * scaleY))
+	destX := [nineSliceParts + 1]float32{
+		float32(dst.X), float32(dst.X) + roundedX,
+		float32(dst.X+dst.W) - roundedX, float32(dst.X + dst.W),
+	}
+	destY := [nineSliceParts + 1]float32{
+		float32(dst.Y), float32(dst.Y) + roundedY,
+		float32(dst.Y+dst.H) - roundedY, float32(dst.Y + dst.H),
+	}
+	tint := sdl.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}
+	if color != nil {
+		tint = paintSDLColor(*color)
+	}
+	vertexColor := geometryColor(tint, p.ctx.Draw.opacity)
+	// shadowSliceKey guarantees positive cells, so the index template stays fixed.
+	for row := 0; row < nineSliceParts; row++ {
+		for column := 0; column < nineSliceParts; column++ {
+			cell := row*nineSliceParts + column
+			vertexBase := cell * geometryQuadVertices
+			src := sdl.Rect{X: sourceX[column], Y: sourceY[row], W: sourceX[column+1] - sourceX[column], H: sourceY[row+1] - sourceY[row]}
+			left, right := destX[column], destX[column+1]
+			top, bottom := destY[row], destY[row+1]
+			// Half-texel UVs match SDL software Geometry sampling to RenderCopy at destination edges.
+			u0, v0 := (float32(src.X)+effectPixelCentre)/float32(entry.w), (float32(src.Y)+effectPixelCentre)/float32(entry.h)
+			u1, v1 := (float32(src.X+src.W)+effectPixelCentre)/float32(entry.w), (float32(src.Y+src.H)+effectPixelCentre)/float32(entry.h)
+			positions := [geometryQuadVertices]sdl.FPoint{
+				{X: left, Y: top}, {X: right, Y: top}, {X: right, Y: bottom}, {X: left, Y: bottom},
+			}
+			coords := [geometryQuadVertices]sdl.FPoint{{X: u0, Y: v0}, {X: u1, Y: v0}, {X: u1, Y: v1}, {X: u0, Y: v1}}
+			for index := 0; index < geometryQuadVertices; index++ {
+				p.shadowVertices[vertexBase+index] = sdl.Vertex{Position: positions[index], Color: vertexColor, TexCoord: coords[index]}
+			}
+		}
+	}
+	_ = p.ctx.Ren.Geometry(entry.tex, p.shadowVertices[:], p.shadowIndices[:])
+	if !entry.cached {
+		_ = entry.tex.Destroy()
+	}
+}
+
+func fullShadowKey(op DrawOp, scale float32) (effectKey, bool) {
+	key := makeShadowEffectKey(op, scale)
 	shapeW := effectDevice(op.Rect.W, scale)
 	shapeH := effectDevice(op.Rect.H, scale)
 	key.w = shapeW + effectKernelSides*key.extent
 	key.h = shapeH + effectKernelSides*key.extent
-	if !validEffectSize(key.w, key.h) {
-		return
-	}
-	entry := p.ctx.Draw.effects.get(cache, key)
-	if entry == nil {
-		pixels := rasterShadow(key)
-		entry = p.uploadEffect(cache, key, pixels, key.w, key.h)
-	}
+	return key, validEffectSize(key.w, key.h)
+}
+
+func (p *Painter) drawFullShadow(entry *effectEntry, key effectKey, op DrawOp, scale float32) {
 	extent := float32(key.extent) / scale
 	dst := op.Rect
 	dst.X -= extent
@@ -197,6 +367,23 @@ func (p *Painter) shadow(op DrawOp) {
 	dst.W += effectKernelSides * extent
 	dst.H += effectKernelSides * extent
 	p.drawEffect(entry, dst, &op.Color)
+}
+
+func (p *Painter) shadowFull(op DrawOp) {
+	cache := &p.ctx.Draw.effects.shadows
+	scale := p.effectScale()
+	key, ok := fullShadowKey(op, scale)
+	if !ok {
+		return
+	}
+	entry := p.ctx.Draw.effects.get(cache, key)
+	if entry == nil {
+		pixels := rasterShadow(key)
+		p.ctx.Draw.effects.counters.Rasters++
+		p.ctx.Draw.effects.counters.RasterBytes += uint64(len(pixels))
+		entry = p.uploadEffect(cache, key, pixels, key.w, key.h)
+	}
+	p.drawFullShadow(entry, key, op, scale)
 }
 
 func rasterShadow(key effectKey) []byte {
@@ -316,9 +503,14 @@ func (p *Painter) gradient(op DrawOp) {
 	if !ok {
 		return
 	}
+	if p.linearGradientGeometry(op, key) {
+		return
+	}
 	entry := p.ctx.Draw.effects.get(cache, key)
 	if entry == nil {
 		pixels := rasterGradient(op.Gradient, key)
+		p.ctx.Draw.effects.counters.Rasters++
+		p.ctx.Draw.effects.counters.RasterBytes += uint64(len(pixels))
 		entry = p.uploadEffect(cache, key, pixels, key.w, key.h)
 	}
 	p.drawEffect(entry, op.Rect, nil)
@@ -346,6 +538,78 @@ func makeGradientKey(op DrawOp, scale float32) (effectKey, bool) {
 	key.originX = effectDevice(originX, scale)
 	key.originY = effectDevice(originY, scale)
 	return key, validEffectSize(key.w, key.h) && key.tileW > 0 && key.tileH > 0
+}
+
+// linearGradientGeometry uses SDL interpolation only where it is the same affine colour function as the raster path.
+func (p *Painter) linearGradientGeometry(op DrawOp, key effectKey) bool {
+	gradient := op.Gradient
+	if gradient == nil || gradient.Kind != style.GradientLinear || gradient.Repeating || len(gradient.Stops) != gradientMinStops ||
+		key.radius != 0 || key.tileW != key.w || key.tileH != key.h || key.originX != 0 || key.originY != 0 ||
+		key.w*key.h < gradientGeometryMinPixels || p.transform.affine() || p.transform.matrix.A != p.transform.matrix.D || p.flip() != sdl.FLIP_NONE {
+		return false
+	}
+	for _, stop := range gradient.Stops {
+		if stop.Color.A != alphaOpaque {
+			return false
+		}
+	}
+	first, last := gradient.Stops[0], gradient.Stops[1]
+	if first.HasPosition && (!first.Percent || first.Position != 0) || last.HasPosition && (!last.Percent || last.Position != 1) {
+		return false
+	}
+	if !first.HasPosition && first.Position != 0 {
+		return false
+	}
+	projected := p.projectFRect(op.Rect, p.transform)
+	device := p.projectRect(op.Rect, p.transform)
+	if projected.X != float32(device.X) || projected.Y != float32(device.Y) ||
+		projected.X+projected.W != float32(device.X+device.W) || projected.Y+projected.H != float32(device.Y+device.H) ||
+		device.W != key.w || device.H != key.h {
+		return false
+	}
+	w, h := float32(key.w), float32(key.h)
+	corners := [geometryQuadVertices][2]float32{{0, 0}, {w, 0}, {w, h}, {0, h}}
+	var colors [geometryQuadVertices]style.Color
+	for index, corner := range corners {
+		color, ok := twoStopGradientColor(gradient, corner[0], corner[1], w, h, key.scale)
+		if !ok {
+			return false
+		}
+		colors[index] = color
+	}
+	p.gradientGeometry(op.Rect, colors)
+	return true
+}
+
+// twoStopGradientColor is the allocation-free two-stop case of gradientRaster.colorAt.
+func twoStopGradientColor(gradient *style.Gradient, x, y, w, h, scale float32) (style.Color, bool) {
+	t, rayLength, ok := gradientCoordinate(gradient, x, y, w, h, scale)
+	if !ok || rayLength <= 0 {
+		return style.Color{}, false
+	}
+	first, last := gradient.Stops[0], gradient.Stops[1]
+	firstPosition, lastPosition := first.Position, float32(1)
+	if first.HasPosition && !first.Percent {
+		firstPosition = first.Position * scale / rayLength
+	}
+	if last.HasPosition {
+		lastPosition = last.Position
+		if !last.Percent {
+			lastPosition = last.Position * scale / rayLength
+		}
+	}
+	lastPosition = max(lastPosition, firstPosition)
+	if t <= firstPosition {
+		return first.Color, true
+	}
+	if t >= lastPosition {
+		return last.Color, true
+	}
+	fraction := float32(0)
+	if lastPosition > firstPosition {
+		fraction = (t - firstPosition) / (lastPosition - firstPosition)
+	}
+	return mixGradientColors(first.Color, last.Color, fraction), true
 }
 
 func rasterGradient(gradient *style.Gradient, key effectKey) []byte {

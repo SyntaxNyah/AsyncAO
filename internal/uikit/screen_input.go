@@ -208,6 +208,7 @@ func (s *ScreenInstance) setScroll(node *instanceNode, next layout.Point) {
 		return
 	}
 	s.scroll[node.box] = next
+	s.scrollMoved = true
 	if !s.draw.OffsetChildren(&s.tree, node.box, layout.Point{X: -delta.X, Y: -delta.Y}) {
 		s.draw.Build(&s.tree, s.paintNodes)
 	}

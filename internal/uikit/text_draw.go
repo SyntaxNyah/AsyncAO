@@ -18,6 +18,8 @@ type textKey struct {
 	font  *ttf.Font
 	// bold selects SDL_ttf's STYLE_BOLD; in the key because a bold and a plain string are different pixels.
 	bold bool
+	// tint marks a white label whose colour is applied when it is drawn.
+	tint bool
 }
 
 type cachedText struct {
@@ -93,10 +95,24 @@ func (tx *Text) textTextureBold(text string, col sdl.Color, font *ttf.Font, bold
 	if text == "" || font == nil {
 		return cachedText{}, false
 	}
-	col = tx.draw.fade(col)
+	return tx.textTextureCached(text, tx.draw.fade(col), font, bold, false)
+}
+
+// paintTextTexture keeps animated paint values out of the raster cache. tint draws a white label through a colour mod.
+func (tx *Text) paintTextTexture(text string, col sdl.Color, font *ttf.Font, bold, tint bool) (cachedText, bool) {
+	if tint {
+		col = sdl.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}
+	}
+	return tx.textTextureCached(text, col, font, bold, tint)
+}
+
+func (tx *Text) textTextureCached(text string, col sdl.Color, font *ttf.Font, bold, tint bool) (cachedText, bool) {
+	if text == "" || font == nil {
+		return cachedText{}, false
+	}
 	// Cached by the logical font, rasterized with its device sibling; cachedText.devPct records the scale.
 	// A textDevPct change purges the whole cache.
-	key := textKey{text: text, color: col, font: font, bold: bold}
+	key := textKey{text: text, color: col, font: font, bold: bold, tint: tint}
 	if t, ok := tx.textCache[key]; ok {
 		return t, true
 	}
@@ -432,7 +448,7 @@ func (tx *Text) blitLabelExact(t cachedText, x, y, wLog int32) {
 func (tx *Text) blitDevice(t cachedText, x, y int32) {
 	tx.drawSrc = sdl.Rect{X: t.src.X, Y: t.src.Y, W: t.w, H: t.h}
 	tx.drawDst = sdl.Rect{X: x, Y: y, W: t.w, H: t.h}
-	_ = tx.ren.Copy(t.tex, &tx.drawSrc, &tx.drawDst)
+	tx.draw.copyDevice(t.tex, &tx.drawSrc, &tx.drawDst, sdl.FLIP_NONE)
 }
 
 // Label draws text at (x, y) and returns its logical width. Under a row-label limit it ellipsises at the container's

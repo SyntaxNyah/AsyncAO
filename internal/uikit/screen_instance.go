@@ -58,6 +58,7 @@ type ScreenInstance struct {
 	layoutNeeded      bool
 	paintNeeded       bool
 	boxesNeeded       bool
+	scrollMoved       bool
 	revision          uint64
 	motionGeneration  uint64
 	fontGeneration    int
@@ -126,6 +127,8 @@ func NewScreenInstance(template *ScreenTemplate, bindings *Bindings, navigate fu
 		bindings = &Bindings{byName: map[string]int{}}
 	}
 	instance := &ScreenInstance{template: template, bindings: bindings, navigate: navigate, measurer: measurer}
+	instance.hovered = make([]*instanceNode, 0, maxPaintDepth)
+	instance.hoverScratch = make([]*instanceNode, 0, maxPaintDepth)
 	instance.imageMeasurer, _ = measurer.(ImageMeasurer)
 	if template == nil {
 		return instance
@@ -170,6 +173,10 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 	}
 	s.imagesChanged()
 	s.tickMotion(now)
+	if s.scrollMoved && c != nil && c.Input != nil {
+		s.scrollMoved = false
+		s.updateHover(c)
+	}
 	if s.layoutNeeded || s.paintNeeded {
 		s.resolveTree(c, now)
 		fullBoxes := s.boxesNeeded

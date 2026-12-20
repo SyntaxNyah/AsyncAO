@@ -155,6 +155,7 @@ type DrawList struct {
 	boxRevisions    []uint64
 	updateBoxes     []int32
 	updateMarks     []uint64
+	updatePaintOnly []bool
 	updateClock     uint64
 	updateHitChange bool
 	hitContexts     []hitContext
@@ -202,11 +203,12 @@ type drawBoxState struct {
 }
 
 type drawBuilder struct {
-	list   *DrawList
-	tree   *layout.Tree
-	nodes  []PaintNode
-	ok     bool
-	record bool
+	list         *DrawList
+	tree         *layout.Tree
+	nodes        []PaintNode
+	ok           bool
+	record       bool
+	skipChildren bool
 }
 
 // Build rebuilds the list in paint order, reusing its slices. False reports an invalid tree or a named cap reached.
@@ -225,6 +227,7 @@ func (l *DrawList) Build(tree *layout.Tree, nodes []PaintNode) bool {
 	l.boxRevisions = l.boxRevisions[:0]
 	l.updateBoxes = l.updateBoxes[:0]
 	l.updateMarks = l.updateMarks[:0]
+	l.updatePaintOnly = l.updatePaintOnly[:0]
 	l.blockMarks = l.blockMarks[:0]
 	l.hitValid = false
 	l.hitAttempted = false
@@ -252,6 +255,7 @@ func (l *DrawList) Build(tree *layout.Tree, nodes []PaintNode) bool {
 		l.boxStates = append(l.boxStates, drawBoxState{})
 		l.boxRevisions = append(l.boxRevisions, tree.Boxes[index].Revision)
 		l.updateMarks = append(l.updateMarks, 0)
+		l.updatePaintOnly = append(l.updatePaintOnly, false)
 		l.blockMarks = append(l.blockMarks, 0)
 	}
 	b.box(0, 0)
@@ -301,8 +305,10 @@ func (b *drawBuilder) box(index int32, depth int) {
 	b.border(index, box, node)
 	b.content(index, box, node)
 	childStart := len(b.list.Ops)
-	for _, kid := range b.childOrder(index, depth) {
-		b.box(kid, depth+1)
+	if !b.skipChildren {
+		for _, kid := range b.childOrder(index, depth) {
+			b.box(kid, depth+1)
+		}
 	}
 	if b.record {
 		b.list.childOps[index] = drawChildOps{opStart: childStart, opEnd: len(b.list.Ops), valid: true}
@@ -340,11 +346,11 @@ func makeDrawBoxState(box *layout.Box) drawBoxState {
 	}
 }
 
-// UpdateBlocks replaces changed leaf ops or one changed subtree and reports whether a full rebuild is needed.
+// UpdateBlocks replaces changed boxes or one changed subtree and reports whether a full rebuild is needed.
 func (l *DrawList) UpdateBlocks(tree *layout.Tree, nodes []PaintNode, changed []int32, scratch *DrawList) bool {
 	if l == nil || tree == nil || scratch == nil || len(l.leafOps) != len(tree.Boxes) || len(l.subtreeOps) != len(tree.Boxes) ||
 		len(l.childOps) != len(tree.Boxes) || len(l.boxStates) != len(tree.Boxes) || len(l.boxRevisions) != len(tree.Boxes) || len(l.values) != len(tree.Boxes) ||
-		len(l.updateMarks) != len(tree.Boxes) || len(l.blockMarks) != len(tree.Boxes) {
+		len(l.updateMarks) != len(tree.Boxes) || len(l.updatePaintOnly) != len(tree.Boxes) || len(l.blockMarks) != len(tree.Boxes) {
 		return false
 	}
 	l.updateClock++
@@ -353,6 +359,7 @@ func (l *DrawList) UpdateBlocks(tree *layout.Tree, nodes []PaintNode, changed []
 		l.updateClock = 1
 	}
 	l.updateBoxes = l.updateBoxes[:0]
+	clear(l.updatePaintOnly)
 	l.updateHitChange = false
 	for _, index := range changed {
 		l.addUpdateBox(index)
@@ -370,7 +377,9 @@ func (l *DrawList) UpdateBlocks(tree *layout.Tree, nodes []PaintNode, changed []
 			}
 			return false
 		}
+		l.updatePaintOnly[index] = oldRevision == box.Revision && state.Out == box.Out
 		if oldRevision == box.Revision && state.Out == box.Out {
+			l.boxStates[index] = makeDrawBoxState(box)
 			continue
 		}
 		next := makeDrawBoxState(box)
@@ -381,11 +390,17 @@ func (l *DrawList) UpdateBlocks(tree *layout.Tree, nodes []PaintNode, changed []
 	}
 	if len(l.updateBoxes) == 1 {
 		index := l.updateBoxes[0]
-		if len(tree.Boxes[index].Kids) > 0 {
+		if len(tree.Boxes[index].Kids) > 0 && !l.updatePaintOnly[index] {
 			return l.updateSubtree(tree, nodes, index, scratch)
 		}
 	}
 	for _, index := range l.updateBoxes {
+		if l.updatePaintOnly[index] {
+			if !l.updateSingle(tree, nodes, index, scratch) {
+				return false
+			}
+			continue
+		}
 		if !l.updateLeaf(tree, nodes, index, scratch) {
 			return false
 		}
@@ -447,6 +462,84 @@ func (l *DrawList) updateLeaf(tree *layout.Tree, nodes []PaintNode, index int32,
 	l.Elements[index] = node.Element
 	l.GoElements[index] = node.GoElement
 	l.ElementAttrs[index] = node.Attrs
+	return true
+}
+
+// updateSingle replaces only the changed box's ops when a paint-only revision leaves its children untouched.
+func (l *DrawList) updateSingle(tree *layout.Tree, nodes []PaintNode, index int32, scratch *DrawList) bool {
+	old := l.subtreeOps[index]
+	if !old.valid || old.opStart < 0 || old.opEnd < old.opStart || old.opEnd > len(l.Ops) {
+		return false
+	}
+	scratch.Ops = scratch.Ops[:0]
+	scratch.Images = scratch.Images[:0]
+	scratch.Texts = scratch.Texts[:0]
+	builder := drawBuilder{list: scratch, tree: tree, nodes: nodes, ok: true, skipChildren: true}
+	builder.box(index, 0)
+	if !builder.ok {
+		return false
+	}
+	oldPos := old.opStart
+	for opIndex := range scratch.Ops {
+		op := scratch.Ops[opIndex]
+		for oldPos < old.opEnd && l.Ops[oldPos].Node != index {
+			oldPos++
+		}
+		if oldPos >= old.opEnd {
+			return false
+		}
+		current := l.Ops[oldPos]
+		if current.Kind != op.Kind || current.Node != op.Node {
+			return false
+		}
+		switch op.Kind {
+		case DrawImage, DrawNineSlice, DrawTiled:
+			if op.Image < 0 || int(op.Image) >= len(scratch.Images) || current.Image < 0 || int(current.Image) >= len(l.Images) {
+				return false
+			}
+		case DrawText:
+			if op.Text < 0 || int(op.Text) >= len(scratch.Texts) || current.Text < 0 || int(current.Text) >= len(l.Texts) {
+				return false
+			}
+		}
+		oldPos++
+	}
+	for ; oldPos < old.opEnd; oldPos++ {
+		if l.Ops[oldPos].Node == index {
+			return false
+		}
+	}
+	oldPos = old.opStart
+	for opIndex := range scratch.Ops {
+		for oldPos < old.opEnd && l.Ops[oldPos].Node != index {
+			oldPos++
+		}
+		current := l.Ops[oldPos]
+		op := scratch.Ops[opIndex]
+		switch op.Kind {
+		case DrawImage, DrawNineSlice, DrawTiled:
+			l.Images[current.Image] = scratch.Images[op.Image]
+			op.Image = current.Image
+		case DrawText:
+			l.Texts[current.Text] = scratch.Texts[op.Text]
+			op.Text = current.Text
+		}
+		if hitOpChanged(current, op) {
+			l.updateHitChange = true
+		}
+		if current != op {
+			l.Ops[oldPos] = op
+		}
+		oldPos++
+	}
+	var node PaintNode
+	if int(index) < len(nodes) {
+		node = nodes[index]
+	}
+	l.Elements[index] = node.Element
+	l.GoElements[index] = node.GoElement
+	l.ElementAttrs[index] = node.Attrs
+	l.boxStates[index] = makeDrawBoxState(&tree.Boxes[index])
 	return true
 }
 
@@ -601,40 +694,52 @@ func hitOpChanged(before, after DrawOp) bool {
 
 // OffsetChildren moves an already-built subtree without rebuilding its draw ops.
 func (l *DrawList) OffsetChildren(tree *layout.Tree, index int32, delta layout.Point) bool {
-	if l == nil || tree == nil || delta == (layout.Point{}) || index < 0 || int(index) >= len(tree.Boxes) || int(index) >= len(l.childOps) {
+	if l == nil || tree == nil || delta == (layout.Point{}) || index < 0 || int(index) >= len(tree.Boxes) || len(l.boxStates) != len(tree.Boxes) {
 		return false
 	}
-	block := l.childOps[index]
-	if !block.valid || block.opStart < 0 || block.opEnd < block.opStart || block.opEnd > len(l.Ops) {
-		return false
-	}
-	layout.OffsetChildren(tree, index, delta)
-	if tree.HasSticky() {
-		return false
-	}
-	for opIndex := block.opStart; opIndex < block.opEnd; opIndex++ {
-		op := &l.Ops[opIndex]
-		if op.Kind == DrawPopTransform || op.Kind == DrawPopClip || op.Kind == DrawPopOpacity {
-			continue
-		}
-		op.Rect.X += delta.X
-		op.Rect.Y += delta.Y
-		if op.Kind == DrawPushTransform {
-			op.Origin.X += delta.X
-			op.Origin.Y += delta.Y
-		}
-	}
-	l.offsetNodes = l.offsetNodes[:0]
-	l.offsetNodes = append(l.offsetNodes, tree.Boxes[index].Kids...)
-	for len(l.offsetNodes) > 0 {
-		last := len(l.offsetNodes) - 1
-		node := l.offsetNodes[last]
-		l.offsetNodes = l.offsetNodes[:last]
-		if node < 0 || int(node) >= len(tree.Boxes) || int(node) >= len(l.boxStates) {
+	sticky := tree.HasSticky()
+	opStart, opEnd := 0, len(l.Ops)
+	if !sticky {
+		if int(index) >= len(l.childOps) {
 			return false
 		}
-		l.boxStates[node] = makeDrawBoxState(&tree.Boxes[node])
-		l.offsetNodes = append(l.offsetNodes, tree.Boxes[node].Kids...)
+		block := l.childOps[index]
+		if !block.valid || block.opStart < 0 || block.opEnd < block.opStart || block.opEnd > len(l.Ops) {
+			return false
+		}
+		opStart, opEnd = block.opStart, block.opEnd
+	}
+	layout.OffsetChildren(tree, index, delta)
+	for opIndex := opStart; opIndex < opEnd; opIndex++ {
+		op := &l.Ops[opIndex]
+		move := delta
+		if sticky {
+			if op.Node < 0 || int(op.Node) >= len(l.boxStates) {
+				continue
+			}
+			before := l.boxStates[op.Node]
+			if !before.valid {
+				continue
+			}
+			box := &tree.Boxes[op.Node]
+			move = layout.Point{X: box.Out.X - before.Out.X, Y: box.Out.Y - before.Out.Y}
+		}
+		if move == (layout.Point{}) {
+			continue
+		}
+		switch op.Kind {
+		case DrawPopTransform, DrawPopClip, DrawPopOpacity, DrawPushOpacity:
+			continue
+		}
+		op.Rect.X += move.X
+		op.Rect.Y += move.Y
+		if op.Kind == DrawPushTransform {
+			op.Origin.X += move.X
+			op.Origin.Y += move.Y
+		}
+	}
+	for index := range tree.Boxes {
+		l.boxStates[index] = makeDrawBoxState(&tree.Boxes[index])
 	}
 	l.hitValid = false
 	l.hitAttempted = false

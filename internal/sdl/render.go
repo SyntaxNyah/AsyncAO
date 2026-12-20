@@ -147,16 +147,26 @@ import "C"
 
 import "unsafe"
 
+// TextureStats counts texture work since renderer creation. It is render-thread-only, like the renderer itself.
+type TextureStats struct {
+	Created        uint64
+	Destroyed      uint64
+	Updated        uint64
+	UploadedBytes  uint64
+	TargetSwitches uint64
+}
+
 // Renderer draws into one window. Its cached state is render-thread-only.
 type Renderer struct {
 	raw *C.SDL_Renderer
 
-	calls     uint64
-	drawColor Color
-	drawBlend BlendMode
-	clip      Rect
-	clipOn    bool
-	target    *Texture
+	calls        uint64
+	TextureStats TextureStats
+	drawColor    Color
+	drawBlend    BlendMode
+	clip         Rect
+	clipOn       bool
+	target       *Texture
 }
 
 // Texture is a GPU image owned by one renderer. Its state changes through this binding, so the cached copy is
@@ -343,6 +353,7 @@ func (r *Renderer) CreateTexture(format uint32, access int, w, h int32) (*Textur
 	if raw == nil {
 		return nil, errorOr(false)
 	}
+	r.TextureStats.Created++
 	return r.wrapTexture(raw), nil
 }
 
@@ -356,6 +367,10 @@ func (r *Renderer) CreateTextureFromSurface(s *Surface) (*Texture, error) {
 	r.calls++
 	if raw == nil {
 		return nil, errorOr(false)
+	}
+	r.TextureStats.Created++
+	if s.Pitch > 0 && s.H > 0 {
+		r.TextureStats.UploadedBytes += uint64(s.Pitch) * uint64(s.H)
 	}
 	return r.wrapTexture(raw), nil
 }
@@ -586,6 +601,7 @@ func (r *Renderer) SetRenderTarget(t *Texture) error {
 	if err := errorOr(C.SDL_SetRenderTarget(r.c(), t.c())); err != nil {
 		return err
 	}
+	r.TextureStats.TargetSwitches++
 	r.target = t
 	return r.readState()
 }
@@ -664,6 +680,9 @@ func (t *Texture) Destroy() error {
 	wasTarget := owner != nil && owner.target == t
 	if owner != nil {
 		owner.calls++
+		if t.raw != nil {
+			owner.TextureStats.Destroyed++
+		}
 	}
 	C.SDL_DestroyTexture(t.c())
 	t.raw = nil
@@ -683,6 +702,14 @@ func (t *Texture) Update(rect *Rect, pixels unsafe.Pointer, pitch int) error {
 	t.owner.calls++
 	if err := errorOr(C.asyncaoUpdateTexture(t.c(), cr, pixels, C.int(pitch))); err != nil {
 		return err
+	}
+	rows := t.state.H
+	if rect != nil {
+		rows = rect.H
+	}
+	t.owner.TextureStats.Updated++
+	if pitch > 0 && rows > 0 {
+		t.owner.TextureStats.UploadedBytes += uint64(pitch) * uint64(rows)
 	}
 	t.state.Version++
 	return nil

@@ -141,6 +141,43 @@ func TestOpacityMultipliesChildren(t *testing.T) {
 	assertPaintChannel(t, "animated child opacity", animated[0], paintTestChildChannel)
 }
 
+func TestPaintAnimatedTextReusesTextures(t *testing.T) {
+	c := drawnCtx(t)
+	c.Scale.SetUI(DefaultScalePct)
+	list := DrawList{
+		Ops: []DrawOp{{Kind: DrawText, Rect: layout.Rect{W: paintTestViewportW, H: paintTestBoxSize},
+			Color: style.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}}},
+		Texts:  []PaintText{{Text: "Opacity", Font: style.FontKey{Size: paintTestFontSize}}},
+		values: make([]PaintValues, 1),
+	}
+	painter := NewPainter(c, nil, fontSourceFunc(func(_ style.FontKey, text string) *ttf.Font {
+		return c.Fonts.ChromeFaceFor(text)
+	}))
+	states := [...]PaintValues{
+		{Fields: PaintValueOpacity, Opacity: paintTestHalfOpacity},
+		{Fields: PaintValueOpacity, Opacity: 1},
+		{Fields: PaintValueText, Text: style.Color{R: alphaOpaque, A: alphaOpaque}},
+		{Fields: PaintValueText, Text: style.Color{G: alphaOpaque, A: alphaOpaque}},
+	}
+	for _, state := range states {
+		list.setValues(0, state)
+		painter.Paint(&list)
+	}
+	before := c.Ren.TextureStats
+	allocs := testing.AllocsPerRun(paintTestAllocRuns, func() {
+		for _, state := range states {
+			list.setValues(0, state)
+			painter.Paint(&list)
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("animated text paint allocated %v times", allocs)
+	}
+	if after := c.Ren.TextureStats; after != before {
+		t.Fatalf("animated text changed texture work from %+v to %+v", before, after)
+	}
+}
+
 func TestClipHidesScrolledHit(t *testing.T) {
 	rootStyle := resolvedPaintStyle(t)
 	rootStyle.Overflow = style.OverflowScroll

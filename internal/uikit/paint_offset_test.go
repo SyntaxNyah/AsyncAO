@@ -24,6 +24,77 @@ const (
 	offsetTestAlternate = 2
 )
 
+func TestOffsetChildrenStickyMatchesFreshLayout(t *testing.T) {
+	const (
+		viewportSize   = 120
+		stickyHeight   = 20
+		contentHeight  = 200
+		scrollOffset   = 30
+		pointNear      = 10
+		pointStickyEnd = 25
+		pointContent   = 80
+		pointOutside   = 200
+	)
+	newTree := func() (layout.Tree, layout.Scroll) {
+		styles := []style.Computed{resolvedPaintStyle(t), resolvedPaintStyle(t), resolvedPaintStyle(t)}
+		styles[0].Display = style.DisplayFlex
+		styles[0].Flex.Direction = style.FlexColumn
+		styles[0].Overflow = style.OverflowScroll
+		styles[0].Width = style.Length{Value: viewportSize, Unit: style.Px}
+		styles[0].Height = style.Length{Value: viewportSize, Unit: style.Px}
+		styles[1].Position = style.PositionSticky
+		styles[1].Height = style.Length{Value: stickyHeight, Unit: style.Px}
+		styles[1].Background.Color = style.Color{R: alphaOpaque, A: alphaOpaque}
+		styles[2].Height = style.Length{Value: contentHeight, Unit: style.Px}
+		styles[2].Background.Color = style.Color{B: alphaOpaque, A: alphaOpaque}
+		tree := layout.Tree{Boxes: []layout.Box{
+			{Style: &styles[0], Kids: []int32{1, 2}},
+			{Style: &styles[1], Text: "sticky"},
+			{Style: &styles[2], Text: "content"},
+		}}
+		scroll := make(layout.Scroll, len(tree.Boxes))
+		layout.Layout(&tree, layout.Rect{W: viewportSize, H: viewportSize}, paintMeasurer{}, scroll)
+		return tree, scroll
+	}
+	shiftedTree, shiftedScroll := newTree()
+	freshTree, freshScroll := newTree()
+	var shifted DrawList
+	if !shifted.Build(&shiftedTree, nil) {
+		t.Fatal("initial build")
+	}
+	shiftedScroll[0].Y = scrollOffset
+	freshScroll[0].Y = scrollOffset
+	if !shifted.OffsetChildren(&shiftedTree, 0, layout.Point{Y: -scrollOffset}) {
+		t.Fatal("offset sticky subtree")
+	}
+	layout.Layout(&freshTree, layout.Rect{W: viewportSize, H: viewportSize}, paintMeasurer{}, freshScroll)
+	var fresh DrawList
+	if !fresh.Build(&freshTree, nil) {
+		t.Fatal("fresh build")
+	}
+	if !slices.Equal(shifted.Ops, fresh.Ops) {
+		t.Fatalf("shifted sticky ops differ from fresh layout\nshifted: %+v\nfresh:   %+v", shifted.Ops, fresh.Ops)
+	}
+	points := [...]layout.Point{
+		{X: pointNear, Y: pointNear}, {X: pointNear, Y: pointStickyEnd},
+		{X: pointNear, Y: pointContent}, {X: pointOutside, Y: pointOutside},
+	}
+	for _, point := range points {
+		gotNode, gotOK := shifted.HitTest(point)
+		wantNode, wantOK := fresh.HitTest(point)
+		if gotNode != wantNode || gotOK != wantOK {
+			t.Errorf("HitTest(%v) = %d, %v; fresh layout = %d, %v", point, gotNode, gotOK, wantNode, wantOK)
+		}
+	}
+	for node := range freshTree.Boxes {
+		gotRect, gotOK := shifted.NodeRect(int32(node))
+		wantRect, wantOK := fresh.NodeRect(int32(node))
+		if gotRect != wantRect || gotOK != wantOK {
+			t.Errorf("NodeRect(%d) = %v, %v; fresh layout = %v, %v", node, gotRect, gotOK, wantRect, wantOK)
+		}
+	}
+}
+
 func TestOffsetChildrenMatchesFullBuild(t *testing.T) {
 	styles := []style.Computed{resolvedPaintStyle(t), resolvedPaintStyle(t), resolvedPaintStyle(t), resolvedPaintStyle(t)}
 	styles[0].Display = style.DisplayFlex

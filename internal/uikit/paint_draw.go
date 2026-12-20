@@ -38,10 +38,11 @@ type FontSource interface {
 
 // Painter walks a DrawList on the kit's renderer. It is render-thread-only.
 type Painter struct {
-	ctx    *Ctx
-	images ImageSource
-	fonts  FontSource
-	scale  float32
+	ctx     *Ctx
+	images  ImageSource
+	fonts   FontSource
+	scale   float32
+	Effects EffectStats
 
 	transform      paintTransform
 	transformStack [maxPaintDepth]paintTransform
@@ -55,11 +56,13 @@ type Painter struct {
 	window         layout.Rect
 	vertices       [geometryQuadVertices]sdl.Vertex
 	indices        [geometryQuadIndices]int32
+	shadowVertices [shadowSliceVertexCount]sdl.Vertex
+	shadowIndices  [shadowSliceIndexCount]int32
 }
 
 // NewPainter builds a markup painter with its image and font pipelines injected.
 func NewPainter(c *Ctx, images ImageSource, fonts FontSource) *Painter {
-	return &Painter{ctx: c, images: images, fonts: fonts, transform: identityPaintTransform(), opacity: 1, cull: true}
+	return &Painter{ctx: c, images: images, fonts: fonts, transform: identityPaintTransform(), opacity: 1, cull: true, shadowIndices: newShadowIndices()}
 }
 
 type paintTransform struct {
@@ -92,6 +95,7 @@ func (p *Painter) Paint(list *DrawList) {
 	}
 	c := p.ctx
 	dr := c.Draw
+	effectsBefore := c.Draw.effects.counters
 	p.scale = float32(c.Scale.RenderPct()) / percent * c.Scale.Device()
 	if p.scale <= 0 {
 		p.scale = 1
@@ -131,6 +135,7 @@ func (p *Painter) Paint(list *DrawList) {
 	} else {
 		_ = c.Ren.SetClipRect(nil)
 	}
+	p.Effects = c.Draw.effects.counters.delta(effectsBefore)
 }
 
 func (p *Painter) ops(list *DrawList) {
@@ -261,7 +266,9 @@ func (p *Painter) text(list *DrawList, op DrawOp, visible bool) {
 	if !visible {
 		return
 	}
-	cached, ok := p.ctx.Text.textTextureBold(text.Text, paintSDLColor(op.Color), face, text.Font.Weight >= boldFontWeight)
+	tint := op.Node >= 0 && int(op.Node) < len(list.values) && list.values[op.Node].Fields&PaintValueText != 0
+	col := paintSDLColor(op.Color)
+	cached, ok := p.ctx.Text.paintTextTexture(text.Text, col, face, text.Font.Weight >= boldFontWeight, tint)
 	if !ok {
 		return
 	}
@@ -270,8 +277,22 @@ func (p *Painter) text(list *DrawList, op DrawOp, visible bool) {
 		cached.tex.State(&state)
 		w, h := float32(cached.w)/p.scale, float32(cached.h)/p.scale
 		cx, cy := op.Rect.X+op.Rect.W/2, op.Rect.Y+op.Rect.H/2
-		p.geometryQuad(cached.tex, cached.src, layout.Rect{X: cx - w/2, Y: cy - h/2, W: w, H: h}, state.W, state.H,
-			sdl.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}, 1)
+		if !tint {
+			col = sdl.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}
+		}
+		p.geometryQuad(cached.tex, cached.src, layout.Rect{X: cx - w/2, Y: cy - h/2, W: w, H: h}, state.W, state.H, col, p.opacity)
+		return
+	}
+	if tint {
+		dr := p.ctx.Draw
+		cached.tex.State(&dr.textureState)
+		previous := dr.textureState
+		_ = cached.tex.SetColorMod(col.R, col.G, col.B)
+		_ = cached.tex.SetAlphaMod(col.A)
+		x, y := p.textPoint(op.Rect, p.transform)
+		p.ctx.Text.blitDevice(cached, x, y)
+		_ = cached.tex.SetColorMod(previous.R, previous.G, previous.B)
+		_ = cached.tex.SetAlphaMod(previous.A)
 		return
 	}
 	x, y := p.textPoint(op.Rect, p.transform)
@@ -486,6 +507,24 @@ func (p *Painter) geometryQuad(tex *sdl.Texture, src sdl.Rect, dst layout.Rect, 
 	p.indices = [geometryQuadIndices]int32{0, quadTopRight, quadBottomRight, 0, quadBottomRight, quadBottomLeft}
 	_ = p.ctx.Ren.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
 	_ = p.ctx.Ren.Geometry(tex, p.vertices[:], p.indices[:])
+}
+
+func (p *Painter) gradientGeometry(dst layout.Rect, colors [geometryQuadVertices]style.Color) {
+	if dst.W <= 0 || dst.H <= 0 {
+		return
+	}
+	points := [geometryQuadVertices]layout.Point{
+		{X: dst.X, Y: dst.Y},
+		{X: dst.X + dst.W, Y: dst.Y},
+		{X: dst.X + dst.W, Y: dst.Y + dst.H},
+		{X: dst.X, Y: dst.Y + dst.H},
+	}
+	for index, point := range points {
+		p.vertices[index] = sdl.Vertex{Position: p.projectPoint(point.X, point.Y, p.transform), Color: geometryColor(paintSDLColor(colors[index]), p.opacity)}
+	}
+	p.indices = [geometryQuadIndices]int32{0, quadTopRight, quadBottomRight, 0, quadBottomRight, quadBottomLeft}
+	_ = p.ctx.Ren.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
+	_ = p.ctx.Ren.Geometry(nil, p.vertices[:], p.indices[:])
 }
 
 func geometryColor(col sdl.Color, opacity float32) sdl.FColor {
