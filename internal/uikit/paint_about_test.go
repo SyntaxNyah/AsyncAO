@@ -17,7 +17,7 @@ const (
 	aboutPaintGoRowCount     = 8
 	aboutPaintNativeRowCount = 9
 	aboutPaintVersion        = 1
-	aboutPaintHoverHeight    = 4000
+	aboutPaintHoverHeight    = 10000
 	aboutPaintWidthNarrow    = 280
 	aboutPaintWidthWide      = 360
 	aboutPaintWidthWider     = 400

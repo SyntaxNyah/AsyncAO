@@ -26,9 +26,10 @@
 /* The mascot's box is the whole scroll area: the loose Mayos roam across it. */
 .about-screen .content {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 100%;
   grid-template-rows: 100%;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
@@ -40,6 +41,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   background-color: var(--color-page);
@@ -49,7 +52,7 @@
 .about-screen .reading-column {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-5);
   width: 100%;
   min-width: var(--reading-min-width);
   max-width: var(--reading-max-width);
@@ -62,8 +65,12 @@
   align-items: center;
   gap: var(--space-5);
   padding: var(--space-5);
+  border: var(--border-width) solid var(--color-surface-raised);
   border-radius: var(--radius-hero);
   background-color: var(--color-surface);
+  /* later: background: radial-gradient(circle at top left, #222c37, #181f27); */
+  /* later: box-shadow: 0 16px 40px #00000055; */
+  /* later: animation: about-enter 240ms ease-out both; */
 }
 
 .about-screen .hero-copy {
@@ -100,6 +107,55 @@
   line-height: var(--line-height-small);
 }
 
+.about-screen .graphics-note { align-self: flex-end; }
+
+.about-screen .highlights {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.about-screen .highlight-card,
+.about-screen .story-card,
+.about-screen .person-card,
+.about-screen .quote-card {
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-surface-raised);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  /* later: box-shadow: 0 8px 24px #00000040; */
+  /* later: transition: translate 120ms ease-out, box-shadow 120ms ease-out; */
+}
+
+.about-screen .highlight-card:hover,
+.about-screen .story-card:hover,
+.about-screen .person-card:hover,
+.about-screen .quote-card:hover {
+  border-color: var(--color-control-hover);
+  translate: 0 calc(0px - var(--card-lift));
+}
+
+.about-screen .highlight-value {
+  color: var(--color-accent);
+  font-size: var(--font-size-stat);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-stat);
+}
+
+.about-screen .highlight-label,
+.about-screen .person-role,
+.about-screen .quote-label,
+.about-screen .card-kicker {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.about-screen .highlight-label,
+.about-screen .person-role {
+  color: var(--color-text-secondary);
+}
+
 .about-screen .section {
   display: flex;
   flex-direction: column;
@@ -113,6 +169,12 @@
   font-size: var(--font-size-section);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-section);
+  /* later: ::before { content: ""; width: 4px; background: #82aaff; } */
+}
+
+.about-screen .section-intro,
+.about-screen .section-closing {
+  color: var(--color-text-secondary);
 }
 
 .about-screen .section-copy {
@@ -121,24 +183,130 @@
   gap: var(--space-3);
 }
 
-.about-screen .callout {
-  padding-left: var(--space-3);
-  border-left: var(--border-width) solid var(--color-accent);
-  color: var(--color-text-secondary);
+.about-screen .story-grid,
+.about-screen .people-grid,
+.about-screen .quotes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: 100%;
 }
 
-.about-screen .bullet-list {
+.about-screen .story-grid,
+.about-screen .people-grid,
+.about-screen .quotes-grid,
+.about-screen .tester-chips {
+  align-items: stretch;
+}
+
+.about-screen .card-kicker,
+.about-screen .quote-label {
+  margin-bottom: var(--space-2);
+  color: var(--color-accent);
+  font-weight: var(--font-weight-bold);
+}
+
+.about-screen .person-name {
+  margin-bottom: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--font-size-card);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-card);
+}
+
+.about-screen .tester-chips {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.about-screen .bullet-marker {
-  color: var(--color-accent);
-  flex-shrink: 0;
+.about-screen .tester-chip {
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--color-control-hover);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
 }
 
-.about-screen .bullet > div { flex: 1; }
+.about-screen .quote-card {
+  border-left: var(--border-width-strong) solid var(--color-accent);
+  color: var(--color-text-secondary);
+}
+
+.about-screen .licence-section {
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-surface-raised);
+}
+
+.about-screen .licence-copy {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.about-screen .link-groups,
+.about-screen .link-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: var(--space-0);
+}
+
+.about-screen .link-groups { gap: var(--space-5); }
+.about-screen .link-group { gap: var(--space-3); }
+
+.about-screen .link-group > .card-title {
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
+  /* later: position: sticky; top: 0; */
+}
+
+.about-screen .link-grid {
+  display: grid;
+  grid-template-columns: var(--link-grid-columns);
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.about-screen .link-grid > button {
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: var(--space-0);
+  min-height: var(--link-card-min-height);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  text-align: left;
+  white-space: normal;
+  /* later: box-shadow: 0 6px 18px #00000040; */
+}
+
+.about-screen .dependency-links .link-group > .card-title {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-card);
+  line-height: var(--line-height-card);
+}
+
+.about-screen .dependency-links .link-grid { gap: var(--space-2); }
+
+.about-screen .dependency-links .link-grid > button {
+  min-height: var(--link-card-min-height);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-surface-raised);
+  background-color: var(--color-page);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  translate: 0 0;
+  /* later: transition: translate 120ms ease-out, box-shadow 120ms ease-out; */
+}
+
+.about-screen .dependency-links .link-grid > button:hover {
+  border-color: var(--color-control-hover);
+  color: var(--color-text);
+  translate: 0 calc(0px - var(--card-lift));
+}
 
 .about-screen .portrait {
   display: grid;
@@ -182,36 +350,22 @@
   transform: translateY(var(--caption-rise));
 }
 
-.about-screen .link-groups,
-.about-screen .link-group {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-width: var(--space-0);
+@media (max-width: 700px) {
+  .about-screen .hero {
+    --portrait-size: 120px;
+    padding: var(--space-4);
+  }
+  .about-screen .highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .about-screen .story-grid,
+  .about-screen .people-grid,
+  .about-screen .quotes-grid { grid-template-columns: 1fr; }
 }
 
-.about-screen .link-groups { gap: var(--space-6); }
-.about-screen .link-group { gap: var(--space-3); }
-
-.about-screen .link-group > .card-title {
-  font-size: var(--font-size-section);
-  line-height: var(--line-height-section);
-}
-
-.about-screen .link-grid {
-  display: grid;
-  grid-template-columns: var(--link-grid-columns);
-  gap: var(--space-4);
-  width: 100%;
-}
-
-.about-screen .link-grid > button {
-  align-items: flex-start;
-  justify-content: flex-start;
-  min-width: var(--space-0);
-  min-height: var(--link-card-min-height);
-  padding: var(--space-4);
-  border-radius: var(--radius-card);
-  text-align: left;
-  white-space: normal;
+@media (max-width: 360px) {
+  .about-screen .scroll-area {
+    align-items: flex-start;
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+  }
+  .about-screen .highlights { grid-template-columns: 1fr; }
 }
