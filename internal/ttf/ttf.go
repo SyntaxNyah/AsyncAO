@@ -15,10 +15,16 @@ static const char *asyncaoEmptyText(void) { return ""; }
 import "C"
 
 import (
+	"log"
+	"sync/atomic"
 	"unsafe"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
+
+// SDL_ttf owns process-wide library state, so its init and open-font counts do too.
+var initCalls atomic.Int64
+var openFonts atomic.Int64
 
 // Font is an open font at one size.
 type Font struct{ f *C.TTF_Font }
@@ -35,11 +41,30 @@ func Init() error {
 	if !C.TTF_Init() {
 		return sdl.GetError()
 	}
+	initCalls.Add(1)
 	return nil
 }
 
-// Quit undoes one Init.
-func Quit() { C.TTF_Quit() }
+// Quit undoes one Init. The last Quit leaves SDL_ttf running if fonts are still open.
+func Quit() {
+	remaining := initCalls.Add(-1)
+	if remaining < 0 {
+		initCalls.Store(0)
+		log.Print("ttf: Quit without Init")
+		return
+	}
+	if remaining == 0 {
+		if open := OpenFonts(); open != 0 {
+			initCalls.Add(1)
+			log.Printf("ttf: Quit skipped with %d fonts still open", open)
+			return
+		}
+	}
+	C.TTF_Quit()
+}
+
+// OpenFonts returns the number of fonts opened through this binding and not yet closed.
+func OpenFonts() int { return int(openFonts.Load()) }
 
 // OpenFontRW opens a font from a stream at size points. A non-zero freesrc
 // closes the stream with the font; the stream's memory must outlive the font.
@@ -48,11 +73,19 @@ func OpenFontRW(src *sdl.RWops, freesrc, size int) (*Font, error) {
 	if f == nil {
 		return nil, sdl.GetError()
 	}
+	openFonts.Add(1)
 	return &Font{f: f}, nil
 }
 
-// Close frees the font.
-func (f *Font) Close() { C.TTF_CloseFont(f.f) }
+// Close frees the font. It is safe to call more than once.
+func (f *Font) Close() {
+	if f == nil || f.f == nil {
+		return
+	}
+	C.TTF_CloseFont(f.f)
+	f.f = nil
+	openFonts.Add(-1)
+}
 
 // AddFallbackFont makes fb draw every glyph f lacks, in the order fallbacks are
 // added, for both rendering and measuring. fb must be the same size as f and stay

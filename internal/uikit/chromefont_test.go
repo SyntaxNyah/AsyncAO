@@ -36,6 +36,7 @@ func TestSetChromeFontSwapAndLastResort(t *testing.T) {
 	}
 	c := NewBareCtx(nil, nil)
 	c.Fonts.font, c.Fonts.fontBig = font, fontBig
+	defer c.Destroy()
 
 	// Embedded default: the 100% chat set SHARES the chrome font (the
 	// no-duplicate-rasters fast path).
@@ -96,6 +97,7 @@ func TestSetChromeFontRejectsGarbage(t *testing.T) {
 	}
 	c := NewBareCtx(nil, nil)
 	c.Fonts.font = font
+	defer c.Destroy()
 	c.Text.widthCache["keep"] = 7
 
 	if c.Fonts.SetChrome([]byte("this is not a font file at all")) {

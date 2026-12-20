@@ -33,7 +33,7 @@ func (c *Ctx) Destroy() {
 		c.Window.cursors[i] = nil
 	}
 	c.Text.PurgeCache()
-	for _, s := range []*fontSet{&c.Fonts.chatSet, &c.Fonts.logSet, &c.Fonts.listSet} {
+	for _, s := range []*fontSet{&c.Fonts.chatSet, &c.Fonts.logSet, &c.Fonts.listSet, &c.Fonts.chromeSet} {
 		for _, f := range s.fonts {
 			if f != c.Fonts.font && f != nil {
 				c.Fonts.closeFont(f)
@@ -42,7 +42,7 @@ func (c *Ctx) Destroy() {
 		s.fonts = nil
 	}
 	// Device-scaled sets share c.Fonts.fontDev for their non-shared faces.
-	for _, s := range []*fontSet{&c.Fonts.chatSetDev, &c.Fonts.logSetDev, &c.Fonts.listSetDev} {
+	for _, s := range []*fontSet{&c.Fonts.chatSetDev, &c.Fonts.logSetDev, &c.Fonts.listSetDev, &c.Fonts.chromeSetDev} {
 		for _, f := range s.fonts {
 			if f != c.Fonts.fontDev && f != nil {
 				c.Fonts.closeFont(f)
@@ -64,6 +64,10 @@ func (c *Ctx) Destroy() {
 	if c.Fonts.fontBig != nil {
 		c.Fonts.closeFont(c.Fonts.fontBig)
 	}
+	for _, face := range c.Fonts.emojiFonts {
+		c.Fonts.closeFont(face)
+	}
+	clear(c.Fonts.emojiFonts)
 	clear(c.Fonts.rasterData)
 	c.Fonts.rasterBytes = 0
 }
@@ -77,6 +81,7 @@ func NewCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) (*Ctx, error) {
 	}
 	fontBig, err := loadEmbeddedFont(UIFontSizeBig)
 	if err != nil {
+		font.Close()
 		return nil, err
 	}
 	c := NewBareCtx(ren, tabRank)
