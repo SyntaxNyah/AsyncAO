@@ -1057,8 +1057,8 @@ Starting values; each a named constant in the package that enforces it.
 | `maxThemeBytes` (all images and fonts) | 64 MiB | theme |
 | `maxNodes` (per screen after expansion) | 20 000 | uikit |
 | `maxTemplateDepth` | 16 | uikit |
-| `maxRules` | 8192 | style |
-| `maxSelectorParts` | 32 | style |
+| `maxRules` | 8192 | theme (the CSS reader bounds parsing; style relies on it) |
+| `maxSelectorParts` | 32 | theme (the CSS reader bounds parsing; style relies on it) |
 | `maxProblems` (reported per load) | 200 | theme |
 | `maxRepeatRowsLaidOut` | 512 | layout |
 | `visibleRowMargin` (rows laid out beyond the view) | 2 | layout |
@@ -1686,6 +1686,10 @@ not describe (for example a widget that intentionally acts on press today).
 ---
 
 ### Phase 1 — One screen end to end: About from markup
+
+Built on the side branch `phase-1` (decided 2026-12-20): its exported readers and engine have no
+production caller until 1h wires About (rule 14), so phase 1 lands on `ui-markup` as one rebase
+once 1h is done.
 
 **Goal.** The About screen is drawn from `about` in the embedded default theme. Phase 1 lands
 as one commit: 1a–1g export API whose only production caller is About (1h), so no earlier
