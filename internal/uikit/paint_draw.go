@@ -11,10 +11,16 @@ import (
 )
 
 const (
-	borderDashDevicePx = 4
-	borderGapDevicePx  = 3
-	borderDotDevicePx  = 1
-	doubleBorderParts  = 2
+	borderDashDevicePx   = 4
+	borderGapDevicePx    = 3
+	borderDotDevicePx    = 1
+	doubleBorderParts    = 2
+	geometryQuadVertices = 4
+	geometryOtherCorners = 3
+	geometryQuadIndices  = 6
+	quadTopRight         = 1
+	quadBottomRight      = 2
+	quadBottomLeft       = 3
 )
 
 // ImageSource returns a resident image, or nil while it is loading. Implementations never block.
@@ -42,6 +48,8 @@ type Painter struct {
 	opacityStack   [maxPaintDepth]float32
 	opacityDepth   int
 	opacity        float32
+	vertices       [geometryQuadVertices]sdl.Vertex
+	indices        [geometryQuadIndices]int32
 }
 
 // NewPainter builds a markup painter with its image and font pipelines injected.
@@ -50,25 +58,26 @@ func NewPainter(c *Ctx, images ImageSource, fonts FontSource) *Painter {
 }
 
 type paintTransform struct {
-	x, y   float32
-	sx, sy float32
+	matrix style.Matrix
 }
 
-func identityPaintTransform() paintTransform { return paintTransform{sx: 1, sy: 1} }
+func identityPaintTransform() paintTransform { return paintTransform{matrix: style.IdentityMatrix()} }
 
-func (t paintTransform) point(x, y float32) (float32, float32) {
-	return x*t.sx + t.x, y*t.sy + t.y
-}
+func (t paintTransform) point(x, y float32) (float32, float32) { return t.matrix.Apply(x, y) }
+
+func (t paintTransform) affine() bool { return t.matrix.B != 0 || t.matrix.C != 0 }
 
 func pushPaintTransform(parent paintTransform, op DrawOp) paintTransform {
-	cx := op.Rect.X + op.Rect.W/2
-	cy := op.Rect.Y + op.Rect.H/2
-	localX := cx*(1-op.Scale[0]) + op.Translate.X
-	localY := cy*(1-op.Scale[1]) + op.Translate.Y
-	return paintTransform{
-		x: parent.x + parent.sx*localX, y: parent.y + parent.sy*localY,
-		sx: parent.sx * op.Scale[0], sy: parent.sy * op.Scale[1],
+	matrix := op.Transform
+	if matrix == (style.Matrix{}) {
+		matrix = style.IdentityMatrix()
 	}
+	local := style.Translation(op.Origin.X, op.Origin.Y).
+		Multiply(style.Translation(op.Translate.X, op.Translate.Y)).
+		Multiply(style.Scaling(op.Scale[0], op.Scale[1])).
+		Multiply(matrix).
+		Multiply(style.Translation(-op.Origin.X, -op.Origin.Y))
+	return paintTransform{matrix: parent.matrix.Multiply(local)}
 }
 
 // Paint draws list at device size, rounding transformed edges rather than sizes. The ambient renderer state is restored.
@@ -139,9 +148,17 @@ func (p *Painter) ops(list *DrawList) {
 			p.clipDepth--
 			dr.PopClip(p.clipStack[p.clipDepth])
 		case DrawFill:
-			dr.Fill(p.projectRect(op.Rect, p.transform), paintSDLColor(op.Color))
+			if p.transform.affine() {
+				p.geometryQuad(nil, sdl.Rect{}, op.Rect, 0, 0, paintSDLColor(op.Color), p.opacity)
+			} else {
+				dr.Fill(p.projectRect(op.Rect, p.transform), paintSDLColor(op.Color))
+			}
 		case DrawRoundFill:
-			dr.FillRound(p.projectRect(op.Rect, p.transform), p.radius(op.Radius), paintSDLColor(op.Color))
+			if p.transform.affine() {
+				p.geometryQuad(nil, sdl.Rect{}, op.Rect, 0, 0, paintSDLColor(op.Color), p.opacity)
+			} else {
+				dr.FillRound(p.projectRect(op.Rect, p.transform), p.radius(op.Radius), paintSDLColor(op.Color))
+			}
 		case DrawBorder:
 			p.border(op)
 		case DrawImage:
@@ -153,7 +170,9 @@ func (p *Painter) ops(list *DrawList) {
 		case DrawText:
 			p.text(list, op)
 		case DrawWidget:
-			if int(op.Node) < len(list.Elements) && list.Elements[op.Node] != nil {
+			if int(op.Node) < len(list.GoElements) && list.GoElements[op.Node] != nil {
+				list.GoElements[op.Node].Draw(p.ctx, p.projectFRect(op.Rect, p.transform), list.ElementAttrs[op.Node])
+			} else if int(op.Node) < len(list.Elements) && list.Elements[op.Node] != nil {
 				list.Elements[op.Node](p.ctx, p.projectRect(op.Rect, p.transform))
 			}
 		}
@@ -170,11 +189,24 @@ func (p *Painter) text(list *DrawList, op DrawOp) {
 	if !ok {
 		return
 	}
+	if p.transform.affine() {
+		var state sdl.TextureState
+		cached.tex.State(&state)
+		w, h := float32(cached.w)/p.scale, float32(cached.h)/p.scale
+		cx, cy := op.Rect.X+op.Rect.W/2, op.Rect.Y+op.Rect.H/2
+		p.geometryQuad(cached.tex, cached.src, layout.Rect{X: cx - w/2, Y: cy - h/2, W: w, H: h}, state.W, state.H,
+			sdl.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}, 1)
+		return
+	}
 	x, y := p.textPoint(op.Rect, p.transform)
 	p.ctx.Text.blitDevice(cached, x, y)
 }
 
 func (p *Painter) border(op DrawOp) {
+	if p.transform.affine() {
+		p.affineBorder(op)
+		return
+	}
 	r := p.projectRect(op.Rect, p.transform)
 	col := paintSDLColor(op.Color)
 	if op.Radius > 0 {
@@ -191,6 +223,70 @@ func (p *Painter) border(op DrawOp) {
 		p.doubleBorder(r, col)
 	default:
 		p.ctx.Draw.Fill(r, col)
+	}
+}
+
+func (p *Painter) affineBorder(op DrawOp) {
+	col := paintSDLColor(op.Color)
+	if op.Radius > 0 {
+		for _, edge := range borderEdgeRects(op.Rect, op.Border) {
+			if edge.W > 0 && edge.H > 0 {
+				p.geometryQuad(nil, sdl.Rect{}, edge, 0, 0, col, p.opacity)
+			}
+		}
+		return
+	}
+	switch op.BorderStyle {
+	case style.BorderDashed:
+		p.affineDashes(op.Rect, col, borderDashDevicePx)
+	case style.BorderDotted:
+		p.affineDashes(op.Rect, col, borderDotDevicePx)
+	case style.BorderDouble:
+		p.affineDoubleBorder(op.Rect, col)
+	default:
+		p.geometryQuad(nil, sdl.Rect{}, op.Rect, 0, 0, col, p.opacity)
+	}
+}
+
+func (p *Painter) affineDashes(r layout.Rect, col sdl.Color, deviceDash int32) {
+	dash := float32(deviceDash) / p.scale
+	gap := float32(borderGapDevicePx) / p.scale
+	horizontal := r.W >= r.H
+	length := r.H
+	if horizontal {
+		length = r.W
+	}
+	for at := float32(0); at < length; at += dash + gap {
+		part := r
+		if horizontal {
+			part.X += at
+			part.W = min(dash, length-at)
+		} else {
+			part.Y += at
+			part.H = min(dash, length-at)
+		}
+		p.geometryQuad(nil, sdl.Rect{}, part, 0, 0, col, p.opacity)
+	}
+}
+
+func (p *Painter) affineDoubleBorder(r layout.Rect, col sdl.Color) {
+	horizontal := r.W >= r.H
+	thickness := r.W
+	if horizontal {
+		thickness = r.H
+	}
+	part := thickness / doubleBorderParts
+	for index := 0; index < doubleBorderParts; index++ {
+		edge := r
+		offset := float32(index) * (thickness - part)
+		if horizontal {
+			edge.Y += offset
+			edge.H = part
+		} else {
+			edge.X += offset
+			edge.W = part
+		}
+		p.geometryQuad(nil, sdl.Rect{}, edge, 0, 0, col, p.opacity)
 	}
 }
 
@@ -240,25 +336,34 @@ func (p *Painter) radius(radius float32) int32 {
 }
 
 func (p *Painter) transformScale() float32 {
-	return min(absFloat(p.transform.sx), absFloat(p.transform.sy))
+	m := p.transform.matrix
+	return min(float32(math.Hypot(float64(m.A), float64(m.B))), float32(math.Hypot(float64(m.C), float64(m.D))))
 }
 
-func absFloat(value float32) float32 {
-	if value < 0 {
-		return -value
+func (p *Painter) projectPoint(x, y float32, transform paintTransform) sdl.FPoint {
+	x, y = transform.point(x, y)
+	return sdl.FPoint{X: x * p.scale, Y: y * p.scale}
+}
+
+func (p *Painter) projectFRect(r layout.Rect, transform paintTransform) sdl.FRect {
+	left, top := transform.point(r.X, r.Y)
+	right, bottom := left, top
+	for _, point := range [geometryOtherCorners]layout.Point{
+		{X: r.X + r.W, Y: r.Y}, {X: r.X + r.W, Y: r.Y + r.H}, {X: r.X, Y: r.Y + r.H},
+	} {
+		x, y := transform.point(point.X, point.Y)
+		left, right = min(left, x), max(right, x)
+		top, bottom = min(top, y), max(bottom, y)
 	}
-	return value
+	return sdl.FRect{X: left * p.scale, Y: top * p.scale, W: (right - left) * p.scale, H: (bottom - top) * p.scale}
 }
 
 func (p *Painter) projectRect(r layout.Rect, transform paintTransform) sdl.Rect {
-	x0, y0 := transform.point(r.X, r.Y)
-	x1, y1 := transform.point(r.X+r.W, r.Y+r.H)
-	left, right := min(x0, x1), max(x0, x1)
-	top, bottom := min(y0, y1), max(y0, y1)
-	x0Device := p.project(left)
-	y0Device := p.project(top)
-	x1Device := p.project(right)
-	y1Device := p.project(bottom)
+	projected := p.projectFRect(r, transform)
+	x0Device := int32(math.Round(float64(projected.X)))
+	y0Device := int32(math.Round(float64(projected.Y)))
+	x1Device := int32(math.Round(float64(projected.X + projected.W)))
+	y1Device := int32(math.Round(float64(projected.Y + projected.H)))
 	return sdl.Rect{X: x0Device, Y: y0Device, W: x1Device - x0Device, H: y1Device - y0Device}
 }
 
@@ -273,13 +378,47 @@ func (p *Painter) project(value float32) int32 {
 
 func (p *Painter) flip() sdl.RendererFlip {
 	var flip sdl.RendererFlip
-	if p.transform.sx < 0 {
+	if p.transform.matrix.A < 0 {
 		flip |= sdl.FLIP_HORIZONTAL
 	}
-	if p.transform.sy < 0 {
+	if p.transform.matrix.D < 0 {
 		flip |= sdl.FLIP_VERTICAL
 	}
 	return flip
+}
+
+func (p *Painter) geometryQuad(tex *sdl.Texture, src sdl.Rect, dst layout.Rect, texW, texH int32, col sdl.Color, opacity float32) {
+	if dst.W <= 0 || dst.H <= 0 {
+		return
+	}
+	points := [geometryQuadVertices]layout.Point{
+		{X: dst.X, Y: dst.Y},
+		{X: dst.X + dst.W, Y: dst.Y},
+		{X: dst.X + dst.W, Y: dst.Y + dst.H},
+		{X: dst.X, Y: dst.Y + dst.H},
+	}
+	color := geometryColor(col, opacity)
+	var u0, v0, u1, v1 float32
+	if tex != nil && texW > 0 && texH > 0 {
+		u0, v0 = float32(src.X)/float32(texW), float32(src.Y)/float32(texH)
+		u1, v1 = float32(src.X+src.W)/float32(texW), float32(src.Y+src.H)/float32(texH)
+	}
+	coords := [geometryQuadVertices]sdl.FPoint{{X: u0, Y: v0}, {X: u1, Y: v0}, {X: u1, Y: v1}, {X: u0, Y: v1}}
+	for index, point := range points {
+		p.vertices[index] = sdl.Vertex{Position: p.projectPoint(point.X, point.Y, p.transform), Color: color, TexCoord: coords[index]}
+	}
+	p.indices = [geometryQuadIndices]int32{0, quadTopRight, quadBottomRight, 0, quadBottomRight, quadBottomLeft}
+	_ = p.ctx.Ren.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
+	_ = p.ctx.Ren.Geometry(tex, p.vertices[:], p.indices[:])
+}
+
+func geometryColor(col sdl.Color, opacity float32) sdl.FColor {
+	return sdl.FColor{
+		R: float32(col.R) / alphaOpaque,
+		G: float32(col.G) / alphaOpaque,
+		B: float32(col.B) / alphaOpaque,
+		A: float32(col.A) / alphaOpaque * opacity,
+	}
 }
 
 func paintSDLColor(col style.Color) sdl.Color {

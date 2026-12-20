@@ -297,6 +297,16 @@ func (r *Renderer) CopyEx(t *Texture, src, dst *Rect, angle float64, center *Poi
 		C.double(angle), cp, C.SDL_FlipMode(flip)))
 }
 
+// Geometry draws indexed triangles, optionally textured, through SDL_RenderGeometry.
+func (r *Renderer) Geometry(t *Texture, vertices []Vertex, indices []int32) error {
+	if len(vertices) == 0 || len(indices) == 0 {
+		return nil
+	}
+	return errorOr(C.SDL_RenderGeometry(r.c(), t.c(),
+		(*C.SDL_Vertex)(unsafe.Pointer(&vertices[0])), C.int(len(vertices)),
+		(*C.int)(unsafe.Pointer(&indices[0])), C.int(len(indices))))
+}
+
 // SetDrawColor sets the colour for Clear, lines and rectangles.
 func (r *Renderer) SetDrawColor(red, green, blue, alpha uint8) error {
 	return errorOr(C.SDL_SetRenderDrawColor(r.c(), C.Uint8(red), C.Uint8(green), C.Uint8(blue), C.Uint8(alpha)))

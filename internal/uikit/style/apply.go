@@ -210,6 +210,10 @@ func applyProperty(decl *compiledDecl, values []Value, context *evalContext) {
 		applyLengthPair(values, context, &out.Translate)
 	case "scale":
 		applyScale(values, out)
+	case "transform":
+		out.Transform = appendTransforms(out.Transform[:0], values)
+	case "transform-origin":
+		applyTransformOrigin(values, context, out)
 	case "flex-direction":
 		out.Flex.Direction = flexDirection(values)
 	case "flex-wrap":

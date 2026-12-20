@@ -51,6 +51,13 @@ func collectTemplateNames(n *Node, out map[string]bool) {
 
 func checkMarkupAttr(n *Node, a Attr, probs *problemCollector) {
 	name := a.Name
+	if deferredElementTag(n.Tag) && !knownMarkupAttr(n.Tag, name) {
+		// Go-drawn elements declare their attributes and events with their bindings.
+		if name == "src" || name == "href" {
+			checkMarkupURL(a, probs)
+		}
+		return
+	}
 	if strings.HasPrefix(name, "on") && !allowedMarkupEvent(name) && !(n.Tag == "chat-log" && name == "on-name-click") {
 		probs.error(a.Pos, "unknown attribute "+name)
 		return
@@ -69,6 +76,15 @@ func checkMarkupAttr(n *Node, a Attr, probs *problemCollector) {
 	}
 	if name == "src" || name == "href" {
 		checkMarkupURL(a, probs)
+	}
+}
+
+func deferredElementTag(tag string) bool {
+	switch tag {
+	case "viewport", "chat-log", "mascot":
+		return true
+	default:
+		return false
 	}
 }
 

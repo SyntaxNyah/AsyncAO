@@ -83,6 +83,11 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 	valid := true
 	compiler := valueCompiler{sheet: s, probs: problems}
 	for _, decl := range rule.Decls {
+		if decl.Prop == "transform" && !validTransformDeclaration(decl.Value) {
+			compiler.error(decl.Pos, "invalid transform declaration")
+			valid = false
+			continue
+		}
 		expr, ok := compiler.compile(decl.Value)
 		if !ok {
 			valid = false

@@ -12,11 +12,12 @@ const (
 )
 
 type varEntry struct {
-	name   string
-	expr   int32
-	values []Value
-	state  varState
-	active bool
+	name     string
+	expr     int32
+	values   []Value
+	state    varState
+	active   bool
+	external bool
 }
 
 // Vars is the reusable custom-property and resolve storage for one node. Parent
@@ -28,6 +29,22 @@ type Vars struct {
 	matched []RuleID
 	scratch []Value
 	calcs   []*Calc
+}
+
+// SetResolved sets an external custom property, such as one supplied by a bound inline style.
+func (v *Vars) SetResolved(name string, values []Value) {
+	for index := range v.entries {
+		entry := &v.entries[index]
+		if entry.name != name {
+			continue
+		}
+		entry.values = append(entry.values[:0], values...)
+		entry.state = varResolved
+		entry.active = true
+		entry.external = true
+		return
+	}
+	v.entries = append(v.entries, varEntry{name: name, values: append([]Value(nil), values...), state: varResolved, active: true, external: true})
 }
 
 // Lookup returns a custom property's computed values after var() substitution.
@@ -47,6 +64,9 @@ func (v *Vars) Lookup(name string) ([]Value, bool) {
 
 func (v *Vars) reset() {
 	for index := range v.entries {
+		if v.entries[index].external {
+			continue
+		}
 		v.entries[index].active = false
 		v.entries[index].state = varUnresolved
 		v.entries[index].values = v.entries[index].values[:0]
@@ -129,7 +149,7 @@ func (c *evalContext) eval(index int32, dst *[]Value) bool {
 			}
 		}
 		return c.eval(node.first, dst)
-	case exprCalc, exprMin, exprMax, exprClamp:
+	case exprCalc, exprMin, exprMax, exprClamp, exprTransform:
 		value, ok := c.evalSingle(index)
 		if ok {
 			*dst = append(*dst, value)
@@ -147,6 +167,8 @@ func (c *evalContext) evalSingle(index int32) (Value, bool) {
 	switch node.kind {
 	case exprLiteral:
 		return node.value, true
+	case exprTransform:
+		return c.evalTransform(index)
 	case exprSequence:
 		if node.first == noExpr || c.sheet.exprs[node.first].next != noExpr {
 			return Value{}, false

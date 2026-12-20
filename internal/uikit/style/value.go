@@ -34,15 +34,18 @@ const (
 	ValueString
 	ValueURL
 	ValueTime
+	ValueAngle
+	ValueTransform
 )
 
 // Value is one value in a custom property. Text holds keywords, strings, URLs and time units.
 type Value struct {
-	Kind   ValueKind
-	Length Length
-	Color  Color
-	Number float32
-	Text   string
+	Kind      ValueKind
+	Length    Length
+	Color     Color
+	Number    float32
+	Text      string
+	Transform TransformFunction
 }
 
 type exprKind uint8
@@ -55,6 +58,7 @@ const (
 	exprMin
 	exprMax
 	exprClamp
+	exprTransform
 )
 
 type exprNode struct {
@@ -143,6 +147,9 @@ func (c *valueCompiler) compileFunction(tokens []theme.Token) (int32, bool) {
 		}
 		return c.newExpr(exprNode{kind: exprLiteral, value: Value{Kind: ValueURL, Text: text}, pos: open.Pos}), true
 	default:
+		if _, ok := transformName(name); ok {
+			return c.compileTransform(open, inside)
+		}
 		// Layout functions such as repeat() and timing functions such as steps()
 		// stay as one compiled keyword. var() inside them is resolved by the
 		// declaration parser when that property is applied.
@@ -265,6 +272,8 @@ func (c *valueCompiler) compileLiteral(tok theme.Token) (int32, bool) {
 			value = Value{Kind: ValueNumber, Number: number}
 		} else if strings.EqualFold(unit, "ms") || strings.EqualFold(unit, "s") {
 			value = Value{Kind: ValueTime, Number: number, Text: strings.ToLower(unit)}
+		} else if angle, ok := angleNumber(number, unit); ok {
+			value = Value{Kind: ValueAngle, Number: angle}
 		} else {
 			lengthUnit, ok := parseUnit(unit)
 			if !ok {

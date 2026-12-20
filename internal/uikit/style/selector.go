@@ -80,7 +80,7 @@ func matchSelector(selector *compiledSelector, n *NodeInfo, state State, staticO
 }
 
 func matchSelectorPart(selector *compiledSelector, index int, n *NodeInfo, state State, staticOnly bool, scope ScopeID, scoped bool) bool {
-	if n == nil || scoped && n.Scope != scope || !matchCompound(selector.parts[index].items, *n, state, staticOnly) {
+	if n == nil || scoped && n.Scope != scope && n.InlineScope != scope || !matchCompound(selector.parts[index].items, *n, state, staticOnly) {
 		return false
 	}
 	if index == len(selector.parts)-1 {

@@ -11,6 +11,13 @@ func (c *context) intrinsic(index int32, along axis, minimum bool) float32 {
 	if b.Text != "" {
 		return c.paragraphIntrinsic(b, along, minimum) + insets.main(along)
 	}
+	if b.Measure != nil {
+		w, h := b.Measure(Rect{W: b.Out.W, H: b.Out.H})
+		if along == horizontal {
+			return w + insets.main(along)
+		}
+		return h + insets.main(along)
+	}
 	mainAxis := vertical
 	gap := float32(0)
 	if b.Style.Display == style.DisplayFlex {

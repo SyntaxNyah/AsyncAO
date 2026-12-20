@@ -341,6 +341,8 @@ type Computed struct {
 	ImageRendering          ImageRendering
 	Translate               [2]Length
 	Scale                   [2]float32
+	Transform               []TransformFunction
+	TransformOrigin         [2]Length
 }
 
 // ScopeID identifies one template or module instance. Zero is the module scope.
@@ -375,6 +377,8 @@ type NodeInfo struct {
 	WindowWidth  float32
 	WindowHeight float32
 	RootFontSize float32
+	// InlineScope identifies the node's inline custom-property declarations.
+	InlineScope ScopeID
 }
 
 // RuleID identifies one compiled selector and its shared declaration range.

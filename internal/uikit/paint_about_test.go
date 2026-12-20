@@ -1,31 +1,54 @@
 package uikit
 
 import (
-	"strings"
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
-	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
 
-type aboutPaintNode struct {
-	source     *theme.Node
-	info       style.NodeInfo
-	computed   style.Computed
-	vars       style.Vars
-	candidates []style.RuleID
-	children   []*aboutPaintNode
-	box        int32
+const (
+	aboutPaintURL Field = iota
+	aboutPaintLabel
+	aboutPaintRowCount = 1
+	aboutPaintVersion  = 1
+)
+
+type aboutPaintRow struct {
+	url   string
+	label string
+}
+
+type aboutPaintRows struct {
+	rows []aboutPaintRow
+}
+
+func (r *aboutPaintRows) Len() int        { return len(r.rows) }
+func (r *aboutPaintRows) Version() uint64 { return aboutPaintVersion }
+func (r *aboutPaintRows) Value(row int, field Field) Value {
+	if row < 0 || row >= len(r.rows) {
+		return Value{}
+	}
+	if field == aboutPaintURL {
+		return String(r.rows[row].url)
+	}
+	return String(r.rows[row].label)
 }
 
 type aboutPaintFixture struct {
 	tree  layout.Tree
 	nodes []PaintNode
-	bySrc map[*theme.Node]*aboutPaintNode
 	pkg   *theme.Package
 }
+
+type aboutPaintGoElement struct{}
+
+func (aboutPaintGoElement) Measure(ElementAttrs, layout.Rect) (float32, float32) { return 0, 0 }
+func (aboutPaintGoElement) Draw(*Ctx, sdl.FRect, ElementAttrs)                   {}
+func (aboutPaintGoElement) Input(*ElementInput, sdl.FRect, ElementAttrs) bool    { return false }
+func (aboutPaintGoElement) NextDue(time.Time) (time.Time, bool)                  { return time.Time{}, false }
 
 func buildAboutPaintFixture(t *testing.T) *aboutPaintFixture {
 	t.Helper()
@@ -33,177 +56,30 @@ func buildAboutPaintFixture(t *testing.T) *aboutPaintFixture {
 	if err != nil {
 		t.Fatalf("load default theme: %v", err)
 	}
-	screen := findAboutPaintScreen(pkg.Layout)
-	if screen == nil {
-		t.Fatal("default theme has no About screen")
+	version, graphics := "test", "SDL"
+	hasGraphics := true
+	rows := &aboutPaintRows{rows: make([]aboutPaintRow, aboutPaintRowCount)}
+	bindings := []Binding{
+		TextValue("about.version", &version),
+		TextValue("about.graphics", &graphics),
+		BoolValue("about.has_graphics", &hasGraphics),
+		Action("about.open", func([]Value) {}, 1),
+		Action("about.pet_mayo", func([]Value) {}, 0),
+		Element(GoElementSpec{Tag: "mascot", New: func() GoElement { return aboutPaintGoElement{} }}),
 	}
-	screen = expandAboutPaintModules(screen, pkg)
-	sheet, problems := style.Compile(pkg.Sheets, style.Scopes{})
+	for _, name := range []string{"asyncao", "ao", "art", "go", "native", "font"} {
+		bindings = append(bindings, List("about.links."+name, rows, "url", "label"))
+	}
+	registry, err := NewBindings(bindings)
+	if err != nil {
+		t.Fatalf("NewBindings: %v", err)
+	}
+	template, problems := CompileScreen(pkg, "about", registry)
 	if len(problems) != 0 {
-		t.Fatalf("compile default theme: %v", problems)
+		t.Fatalf("CompileScreen: %v", problems)
 	}
-	fixture := &aboutPaintFixture{bySrc: make(map[*theme.Node]*aboutPaintNode), pkg: pkg}
-	root := fixture.addNode(screen, nil, nil, true)
-	fixture.resolve(root, nil, sheet)
-	fixture.buildBox(root)
-	layout.Layout(&fixture.tree, layout.Rect{W: harnessW, H: harnessH}, paintMeasurer{}, nil)
-	return fixture
-}
-
-func findAboutPaintScreen(node *theme.Node) *theme.Node {
-	if node.Tag == "screen" && aboutPaintAttr(node, "name") == "about" {
-		return node
-	}
-	for _, kid := range node.Kids {
-		if found := findAboutPaintScreen(kid); found != nil {
-			return found
-		}
-	}
-	return nil
-}
-
-func expandAboutPaintModules(node *theme.Node, pkg *theme.Package) *theme.Node {
-	clone := *node
-	clone.Kids = nil
-	for _, kid := range node.Kids {
-		if kid.Tag == "module" {
-			module := pkg.Modules[aboutPaintAttr(kid, "src")]
-			if module == nil {
-				continue
-			}
-			for _, moduleKid := range module.Kids {
-				clone.Kids = append(clone.Kids, expandAboutPaintModules(moduleKid, pkg))
-			}
-			continue
-		}
-		clone.Kids = append(clone.Kids, expandAboutPaintModules(kid, pkg))
-	}
-	return &clone
-}
-
-func aboutPaintAttr(node *theme.Node, name string) string {
-	for _, attr := range node.Attrs {
-		if attr.Name == name {
-			return attr.Value
-		}
-	}
-	return ""
-}
-
-func (f *aboutPaintFixture) addNode(source *theme.Node, parent, previous *aboutPaintNode, root bool) *aboutPaintNode {
-	n := &aboutPaintNode{source: source, box: -1}
-	n.info = style.NodeInfo{
-		Tag: source.Tag, Attrs: source.Attrs, Parent: aboutPaintParent(parent), Prev: aboutPaintParent(previous),
-		Root: root, WindowWidth: harnessW, WindowHeight: harnessH, RootFontSize: paintTestFontSize,
-	}
-	for _, attr := range source.Attrs {
-		switch attr.Name {
-		case "id":
-			n.info.ID = attr.Value
-		case "class":
-			n.info.Classes = strings.Fields(attr.Value)
-		}
-	}
-	f.bySrc[source] = n
-	var prev *aboutPaintNode
-	for _, kid := range source.Kids {
-		if kid.Tag == "" {
-			continue
-		}
-		child := f.addNode(kid, n, prev, false)
-		if prev != nil {
-			prev.info.Next = &child.info
-		}
-		prev = child
-		n.children = append(n.children, child)
-	}
-	return n
-}
-
-func aboutPaintParent(n *aboutPaintNode) *style.NodeInfo {
-	if n == nil {
-		return nil
-	}
-	return &n.info
-}
-
-func (f *aboutPaintFixture) resolve(n, parent *aboutPaintNode, sheet *style.Sheet) {
-	var parentComputed *style.Computed
-	if parent != nil {
-		parentComputed = &parent.computed
-		n.vars.Parent = &parent.vars
-	}
-	n.candidates = sheet.Candidates(n.info, n.candidates[:0])
-	sheet.Resolve(n.candidates, n.info, n.info.State, parentComputed, &n.vars, &n.computed)
-	for _, child := range n.children {
-		f.resolve(child, n, sheet)
-	}
-}
-
-func (f *aboutPaintFixture) buildBox(n *aboutPaintNode) int32 {
-	index := int32(len(f.tree.Boxes))
-	n.box = index
-	f.tree.Boxes = append(f.tree.Boxes, layout.Box{Style: &n.computed})
-	f.nodes = append(f.nodes, PaintNode{})
-	switch n.source.Tag {
-	case "img":
-		f.nodes[index].Image = ThemeImageKey(f.pkg.Name, aboutPaintAttr(n.source, "src"))
-	case "mascot":
-		f.nodes[index].Element = paintAboutElement
-	}
-	if aboutPaintParagraph(n.source) {
-		text, spans := f.flattenParagraph(n)
-		f.tree.Boxes[index].Text = text
-		f.tree.Boxes[index].Spans = spans
-		return index
-	}
-	for _, child := range n.children {
-		kid := f.buildBox(child)
-		f.tree.Boxes[index].Kids = append(f.tree.Boxes[index].Kids, kid)
-	}
-	return index
-}
-
-func paintAboutElement(*Ctx, sdl.Rect) {}
-
-func aboutPaintParagraph(node *theme.Node) bool {
-	for _, kid := range node.Kids {
-		if kid.Tag != "" && kid.Tag != "span" {
-			return false
-		}
-		if kid.Tag == "span" && !aboutPaintParagraph(kid) {
-			return false
-		}
-	}
-	return true
-}
-
-func (f *aboutPaintFixture) flattenParagraph(root *aboutPaintNode) (string, []layout.TextSpan) {
-	var text strings.Builder
-	var spans []layout.TextSpan
-	appendText := func(value string, owner *aboutPaintNode) {
-		if value == "" {
-			return
-		}
-		start := int32(text.Len())
-		text.WriteString(value)
-		end := int32(text.Len())
-		if len(spans) > 0 && spans[len(spans)-1].End == start && spans[len(spans)-1].Style == &owner.computed {
-			spans[len(spans)-1].End = end
-			return
-		}
-		spans = append(spans, layout.TextSpan{Start: start, End: end, Style: &owner.computed})
-	}
-	var walk func(*theme.Node, *aboutPaintNode)
-	walk = func(source *theme.Node, owner *aboutPaintNode) {
-		for _, kid := range source.Kids {
-			if kid.Tag == "" {
-				appendText(kid.Text, owner)
-				continue
-			}
-			walk(kid, f.bySrc[kid])
-		}
-	}
-	walk(root.source, root)
-	return text.String(), spans
+	instance := NewScreenInstance(template, registry, nil, paintMeasurer{})
+	ctx := NewBareCtx(nil, nil)
+	instance.BeginFrame(ctx, layout.Rect{W: harnessW, H: harnessH}, time.Unix(0, 0))
+	return &aboutPaintFixture{tree: instance.tree, nodes: instance.paintNodes, pkg: pkg}
 }

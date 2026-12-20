@@ -32,7 +32,7 @@ func knownCSSProperty(prop string) bool {
 		"transition", "transition-property", "transition-duration", "transition-timing-function",
 		"transition-delay", "animation", "animation-name", "animation-duration",
 		"animation-timing-function", "animation-delay", "animation-iteration-count",
-		"animation-direction", "animation-fill-mode", "translate", "scale", "-ao-resize-edge":
+		"animation-direction", "animation-fill-mode", "translate", "scale", "transform", "transform-origin", "-ao-resize-edge":
 		return true
 	default:
 		return false

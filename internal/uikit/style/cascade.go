@@ -23,6 +23,7 @@ func (s *Sheet) Resolve(cands []RuleID, n NodeInfo, st State, parent *Computed, 
 	area := out.Grid.Area[:0]
 	row := out.Grid.Row[:0]
 	column := out.Grid.Column[:0]
+	transforms := out.Transform[:0]
 	*out = initialFor(n.Tag)
 	out.Grid.Columns = columns
 	out.Grid.Rows = rows
@@ -30,6 +31,7 @@ func (s *Sheet) Resolve(cands []RuleID, n NodeInfo, st State, parent *Computed, 
 	out.Grid.Area = area
 	out.Grid.Row = row
 	out.Grid.Column = column
+	out.Transform = transforms
 	inherit(out, parent)
 	vars.reset()
 
@@ -96,16 +98,17 @@ func initialFor(_ string) Computed {
 			Align:     AlignStretch,
 			AlignSelf: AlignAuto,
 		},
-		Overflow:       OverflowVisible,
-		LineHeight:     Length{Unit: Auto},
-		TextAlign:      TextAlignLeft,
-		WhiteSpace:     WhiteSpaceNormal,
-		CaretColor:     Color{A: opaque},
-		AccentColor:    Color{A: opaque},
-		ObjectFit:      ObjectFitFill,
-		ObjectPosition: [2]Length{{Value: defaultObjectPositionPct, Unit: Percent}, {Value: defaultObjectPositionPct, Unit: Percent}},
-		ImageRendering: ImageRenderingAuto,
-		Scale:          [2]float32{1, 1},
+		Overflow:        OverflowVisible,
+		LineHeight:      Length{Unit: Auto},
+		TextAlign:       TextAlignLeft,
+		WhiteSpace:      WhiteSpaceNormal,
+		CaretColor:      Color{A: opaque},
+		AccentColor:     Color{A: opaque},
+		ObjectFit:       ObjectFitFill,
+		ObjectPosition:  [2]Length{{Value: defaultObjectPositionPct, Unit: Percent}, {Value: defaultObjectPositionPct, Unit: Percent}},
+		ImageRendering:  ImageRenderingAuto,
+		Scale:           [2]float32{1, 1},
+		TransformOrigin: [2]Length{{Value: defaultObjectPositionPct, Unit: Percent}, {Value: defaultObjectPositionPct, Unit: Percent}},
 	}
 	for side := 0; side < boxSides; side++ {
 		computed.Margin[side] = Length{Unit: Px}

@@ -83,6 +83,9 @@ type Box struct {
 	Border  style.Insets
 	// Paint lengths are resolved here so painting never resolves style again.
 	Translate          Point
+	Transform          style.Matrix
+	TransformOrigin    Point
+	Measure            func(avail Rect) (w, h float32)
 	BackgroundSize     Point
 	BackgroundPosition [2]Offset
 	ObjectPosition     [2]Offset
@@ -187,6 +190,10 @@ func (c *context) layoutBox(index int32, f frame) {
 	if !widthDefinite {
 		width = c.intrinsic(index, horizontal, false)
 	}
+	intrinsicHeight := float32(0)
+	if !heightDefinite && b.Measure != nil {
+		_, intrinsicHeight = b.Measure(Rect{W: width, H: height})
+	}
 	width = c.clampDimension(b.Style, horizontal, width, f.containing, f.definiteH)
 	height = c.clampDimension(b.Style, vertical, height, f.containing, f.definiteH)
 	if width < 0 {
@@ -215,7 +222,7 @@ func (c *context) layoutBox(index int32, f frame) {
 		result = c.layoutStack(index, content, heightDefinite, true)
 	}
 	if autoHeight {
-		b.Out.H = result.height + insets.border[topSide] + insets.border[bottomSide] +
+		b.Out.H = max(result.height, intrinsicHeight) + insets.border[topSide] + insets.border[bottomSide] +
 			insets.padding[topSide] + insets.padding[bottomSide]
 		content = contentRect(b.Out, insets)
 	}
@@ -294,6 +301,7 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 		X: c.paintLength(s.Translate[0], b.Out.W, containing, true, s.Font.Size),
 		Y: c.paintLength(s.Translate[1], b.Out.H, containing, true, s.Font.Size),
 	}
+	c.setTransform(b, containing)
 	b.BackgroundSize = Point{
 		X: c.paintSize(s.Background.Size[0], content.W, containing, true, s.Font.Size),
 		Y: c.paintSize(s.Background.Size[1], content.H, containing, b.scratch.heightDefinite, s.Font.Size),
@@ -349,6 +357,8 @@ func (c *context) hideBox(index int32) {
 	b.Border = style.Insets{}
 	b.Lines = b.Lines[:0]
 	b.ScrollSize = Point{}
+	b.Transform = style.IdentityMatrix()
+	b.TransformOrigin = Point{}
 	b.scratch.heightDefinite = false
 	b.scratch.staticPos = Point{}
 	for _, kid := range b.Kids {
@@ -366,6 +376,8 @@ func (c *context) offsetBox(index int32, dx, dy float32) {
 	b.Content.Y += dy
 	b.Clip.X += dx
 	b.Clip.Y += dy
+	b.TransformOrigin.X += dx
+	b.TransformOrigin.Y += dy
 	for lineIndex := range b.Lines {
 		line := &b.Lines[lineIndex]
 		line.Out.X += dx

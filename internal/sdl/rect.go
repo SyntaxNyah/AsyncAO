@@ -18,6 +18,28 @@ type Point struct {
 	X, Y int32
 }
 
+// FRect is a floating-point rectangle.
+type FRect struct {
+	X, Y, W, H float32
+}
+
+// FPoint is a floating-point point.
+type FPoint struct {
+	X, Y float32
+}
+
+// FColor is a floating-point RGBA colour with channels in [0, 1].
+type FColor struct {
+	R, G, B, A float32
+}
+
+// Vertex is one SDL_RenderGeometry vertex. Its layout matches SDL_Vertex.
+type Vertex struct {
+	Position FPoint
+	Color    FColor
+	TexCoord FPoint
+}
+
 // Intersect returns the intersection of a and b, and whether it is non-empty.
 func (a *Rect) Intersect(b *Rect) (Rect, bool) {
 	var out Rect

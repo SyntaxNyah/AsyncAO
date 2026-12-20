@@ -146,6 +146,13 @@ func offsetValue(offset layout.Offset, leftover float32) float32 {
 }
 
 func (p *Painter) copy(tex *sdl.Texture, src sdl.Rect, dst layout.Rect) {
+	if p.transform.affine() {
+		var state sdl.TextureState
+		tex.State(&state)
+		p.geometryQuad(tex, src, dst, state.W, state.H,
+			sdl.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}, p.opacity)
+		return
+	}
 	device := p.projectRect(dst, p.transform)
 	if device.W <= 0 || device.H <= 0 || src.W <= 0 || src.H <= 0 {
 		return

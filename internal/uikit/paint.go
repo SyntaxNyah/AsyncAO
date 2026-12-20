@@ -61,6 +61,8 @@ type DrawOp struct {
 	Opacity     float32
 	Translate   layout.Point
 	Scale       [2]float32
+	Transform   style.Matrix
+	Origin      layout.Point
 	Border      style.Insets
 	BorderStyle style.BorderStyle
 }
@@ -75,6 +77,8 @@ type PaintNode struct {
 	ImageBound bool
 	ImageExact bool
 	Element    ElementDraw
+	GoElement  GoElement
+	Attrs      ElementAttrs
 }
 
 // PaintImage is one image-table entry. Key is a TextureStore key; bound keys also name a media asset.
@@ -126,12 +130,14 @@ type PaintValues struct {
 
 // DrawList is a reusable flat paint list for one laid-out tree.
 type DrawList struct {
-	Ops      []DrawOp
-	Images   []PaintImage
-	Texts    []PaintText
-	Elements []ElementDraw
-	Values   []PaintValues
-	orders   [][]int32
+	Ops          []DrawOp
+	Images       []PaintImage
+	Texts        []PaintText
+	Elements     []ElementDraw
+	GoElements   []GoElement
+	ElementAttrs []ElementAttrs
+	Values       []PaintValues
+	orders       [][]int32
 }
 
 type drawBuilder struct {
@@ -147,6 +153,8 @@ func (l *DrawList) Build(tree *layout.Tree, nodes []PaintNode) bool {
 	l.Images = l.Images[:0]
 	l.Texts = l.Texts[:0]
 	l.Elements = l.Elements[:0]
+	l.GoElements = l.GoElements[:0]
+	l.ElementAttrs = l.ElementAttrs[:0]
 	l.Values = l.Values[:0]
 	l.orders = l.orders[:0]
 	b := drawBuilder{list: l, tree: tree, nodes: nodes, ok: true}
@@ -157,11 +165,13 @@ func (l *DrawList) Build(tree *layout.Tree, nodes []PaintNode) bool {
 		return false
 	}
 	for index := range tree.Boxes {
-		var element ElementDraw
+		var node PaintNode
 		if index < len(nodes) {
-			element = nodes[index].Element
+			node = nodes[index]
 		}
-		l.Elements = append(l.Elements, element)
+		l.Elements = append(l.Elements, node.Element)
+		l.GoElements = append(l.GoElements, node.GoElement)
+		l.ElementAttrs = append(l.ElementAttrs, node.Attrs)
 		l.Values = append(l.Values, PaintValues{})
 	}
 	b.box(0, 0)
@@ -179,9 +189,16 @@ func (b *drawBuilder) box(index int32, depth int) {
 		return
 	}
 	node := b.paintNode(index)
-	transformed := box.Translate != (layout.Point{}) || s.Scale != [2]float32{1, 1}
+	transform := box.Transform
+	origin := box.TransformOrigin
+	if transform == (style.Matrix{}) {
+		transform = style.IdentityMatrix()
+		origin = layout.Point{X: box.Out.X + box.Out.W/2, Y: box.Out.Y + box.Out.H/2}
+	}
+	transformed := box.Translate != (layout.Point{}) || s.Scale != [2]float32{1, 1} || !transform.IsIdentity()
 	if transformed {
-		b.emit(DrawOp{Kind: DrawPushTransform, Node: index, Rect: box.Out, Translate: box.Translate, Scale: s.Scale})
+		b.emit(DrawOp{Kind: DrawPushTransform, Node: index, Rect: box.Out, Translate: box.Translate, Scale: s.Scale,
+			Transform: transform, Origin: origin})
 	}
 	if s.Opacity < 1 {
 		b.emit(DrawOp{Kind: DrawPushOpacity, Node: index, Opacity: s.Opacity})
@@ -323,7 +340,7 @@ func (b *drawBuilder) content(index int32, box *layout.Box, node PaintNode) {
 			b.emitText(DrawOp{Kind: DrawText, Node: index, Rect: run.Out, Color: color}, PaintText{Text: run.Text, Font: font})
 		}
 	}
-	if node.Element != nil {
+	if node.Element != nil || node.GoElement != nil {
 		b.emit(DrawOp{Kind: DrawWidget, Node: index, Rect: box.Content})
 	}
 }
