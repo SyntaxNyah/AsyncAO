@@ -160,7 +160,7 @@ type Settings struct {
 	OpenTabs             []OpenTab                    `json:"openTabs"`
 	ReduceMotionOn       bool                         `json:"reduceMotion"`
 	DisableEffects       bool                         `json:"disableEffects"`
-	FontCensus           bool                         `json:"fontCensus"`
+	FontDiscovery        bool                         `json:"fontCensus"`
 	ScreenEffects        bool                         `json:"screenEffects"`
 	WordDelete           bool                         `json:"wordDelete"`
 	RecordingsKeepAssets bool                         `json:"recordingsKeepAssets"`

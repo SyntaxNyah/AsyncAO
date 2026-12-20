@@ -8,7 +8,6 @@ package theme
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -49,33 +48,22 @@ func TestSubthemeShippingOneFaceIsNotInvisible(t *testing.T) {
 	}
 }
 
-// TestSubthemeOverridesItsParentsFaceForOneFamily is the TIER ORDER, which is the
-// property Load exists to guarantee: the subtheme directory is ahead of the theme
-// directory, so a subtheme shipping its own file for a family the parent also
-// ships must win.
-// It could not, before: the subtheme dir was skipped outright, so the parent's
-// file was the only candidate and the variant was a variant of everything except
-// its typeface.
-func TestSubthemeOverridesItsParentsFaceForOneFamily(t *testing.T) {
+// TestSubthemeFontDirsPrecedeParent pins the tier order handed to FontDatabase: the subtheme is ahead of its parent,
+// and the default-theme fallback is not in the active theme's font folders.
+func TestSubthemeFontDirsPrecedeParent(t *testing.T) {
 	root := t.TempDir()
 	writeTheme(t, root, "Lantern", aoDefaultDesign, "message = 12\nmessage_font = Igiari\n")
 	parent := filepath.Join(root, ThemesDirName, "Lantern")
 	writeFontIn(t, parent, "Igiari.ttf")
-	// The subtheme ships its OWN Igiari, in a nested fonts/ folder so the walk has
-	// to descend rather than just list — the layout real packs use.
 	writeFontIn(t, filepath.Join(parent, "night", "fonts"), "Igiari.ttf")
 
 	th, err := Load("Lantern", "night", []string{root})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := th.FontFileFor("message", nil)
-	if got == "" {
-		t.Fatal("the declared family resolved to nothing at all")
-	}
-	if !strings.HasPrefix(got, filepath.Join(parent, "night")+string(filepath.Separator)) {
-		t.Errorf("message resolved to %q, want the SUBTHEME's copy under %q — the subtheme tier is ahead of the theme tier (AO2 path_functions.cpp:190-193)",
-			got, filepath.Join(parent, "night"))
+	dirs := th.FontDirs()
+	if len(dirs) < 2 || dirs[0] != filepath.Join(parent, "night") || dirs[1] != parent {
+		t.Fatalf("FontDirs = %v, want subtheme %q before parent %q", dirs, filepath.Join(parent, "night"), parent)
 	}
 }
 

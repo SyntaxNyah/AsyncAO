@@ -274,8 +274,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.ensureCJKFontLoad()
 	}
 	a.pollCJKFont()
-	a.drainMissingRunes() // a rune NOTHING covered → ask the census for an installed face
-	a.pollCensusFont()
+	a.drainMissingRunes() // a rune NOTHING covered → ask the font database for an installed face
+	a.pollFontDiscovery()
 	a.pollErrorSprite() // land an off-thread custom missingno image → UploadPinned over MissingKey
 	a.pollRecordingSave()
 	a.pollFolderChanges()

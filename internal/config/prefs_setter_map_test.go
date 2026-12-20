@@ -56,7 +56,7 @@ var setterFieldMap = map[string]setterField{
 	"SetEmoteHoverNamesMs":    {field: "EmoteHoverNamesMs"},
 	"SetFavEmoteBox":          {field: "FavEmoteBox"},
 	"SetFollowEnabled":        {field: "FollowEnabled"},
-	"SetFontCensus":           {field: "FontCensus"},
+	"SetFontDiscovery":        {field: "FontDiscovery"},
 	"SetFontEverywhere":       {field: "FontEverywhere"},
 	"SetForceCharNames":       {field: "ForceCharNames"},
 	"SetFrameLimiterDisabled": {field: "DisableFrameLimiter"},

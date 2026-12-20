@@ -321,227 +321,44 @@ const fontScanMaxDepth = 3
 // fontScanMaxFiles caps one resolution's file visits, so a theme root set to a whole drive cannot stall theme apply.
 const fontScanMaxFiles = 4096
 
-// systemFontAliases maps a family to its Windows file stem; AO2 uses Qt's database (courtroom.cpp:1263).
-var systemFontAliases = map[string]string{
-	"timesnewroman":        "times",
-	"couriernew":           "cour",
-	"comicsansms":          "comic",
-	"trebuchetms":          "trebuc",
-	"franklingothicmedium": "framd",
-	"palatinolinotype":     "pala",
-	"lucidaconsole":        "lucon",
-	"msshelldlg2":          "tahoma",
-	"msgothic":             "msgothic",
-	"microsoftsansserif":   "micross",
+// FontDirs returns the active theme's own folders and the base fonts/ folders, in lookup order. The default-theme
+// fallback is deliberately excluded: only the active theme may impose a font.
+func (t *Theme) FontDirs() []string {
+	dirs := append([]string(nil), t.ownDirs()...)
+	seen := make(map[string]struct{}, len(t.dirs))
+	for _, dir := range t.dirs {
+		fontsDir := filepath.Join(filepath.Dir(filepath.Dir(dir)), "fonts")
+		if _, dup := seen[fontsDir]; dup {
+			continue
+		}
+		seen[fontsDir] = struct{}{}
+		dirs = append(dirs, fontsDir)
+	}
+	return dirs
 }
 
 // HasAnyFontFile reports a font file reachable through this theme's dirs; off-thread only, walks the disk.
 func (t *Theme) HasAnyFontFile() bool {
-	idx := &fontIndex{budget: fontScanMaxFiles}
-	for _, dir := range t.ownDirs() { // the active theme's own tree only, as FontFiles does
-		idx.scan(dir, fontScanMaxDepth)
-		if len(idx.ents) > 0 {
+	for _, dir := range t.FontDirs() {
+		budget := fontScanMaxFiles
+		found := false
+		_ = safepath.WalkFiles(dir, fontScanMaxDepth, func(rel string) bool {
+			if budget <= 0 {
+				return false
+			}
+			budget--
+			switch strings.ToLower(filepath.Ext(rel)) {
+			case ".ttf", ".otf", ".ttc", ".otc":
+				found = true
+				return false
+			}
 			return true
-		}
-	}
-	seen := make(map[string]struct{}, len(t.dirs))
-	for _, dir := range t.dirs {
-		fontsDir := filepath.Join(filepath.Dir(filepath.Dir(dir)), "fonts")
-		if _, dup := seen[fontsDir]; dup {
-			continue
-		}
-		seen[fontsDir] = struct{}{}
-		idx.scan(fontsDir, fontScanMaxDepth)
-		if len(idx.ents) > 0 {
+		})
+		if found {
 			return true
 		}
 	}
 	return false
-}
-
-// ResolveFamilies maps family names to font paths, omitting misses; off-thread only (hard rule 2).
-func ResolveFamilies(families []string, contentDirs, sysDirs []string) map[string]string {
-	out := make(map[string]string, len(families))
-	want := make(map[string]struct{}, len(families))
-	for _, fam := range families {
-		fam = strings.TrimSpace(fam)
-		if fam == "" {
-			continue
-		}
-		if looksLikeFontPath(fam) {
-			if st, err := os.Stat(fam); err == nil && !st.IsDir() {
-				out[fam] = fam
-				continue
-			}
-		}
-		want[fam] = struct{}{}
-	}
-	if len(want) == 0 {
-		return out
-	}
-	idx := &fontIndex{budget: fontScanMaxFiles}
-	for _, dir := range contentDirs {
-		idx.scan(dir, fontScanMaxDepth)
-	}
-	resolve := func() int {
-		missing := 0
-		for fam := range want {
-			if out[fam] != "" {
-				continue
-			}
-			if p := idx.match(fam); p != "" {
-				out[fam] = p
-			} else {
-				missing++
-			}
-		}
-		return missing
-	}
-	if resolve() == 0 {
-		return out
-	}
-	for _, dir := range sysDirs {
-		idx.scan(dir, 1) // flat, like FontFiles: no per-family subdirs there
-	}
-	resolve()
-	return out
-}
-
-// looksLikeFontPath: families never contain a separator or end in a font extension.
-func looksLikeFontPath(s string) bool {
-	if strings.ContainsAny(s, `/\`) {
-		return true
-	}
-	ext := strings.ToLower(filepath.Ext(s))
-	return ext == ".ttf" || ext == ".otf" || ext == ".ttc"
-}
-
-// FontFileFor resolves an element's "<id>_font" family as Qt would after main.cpp:44-55; "" if none.
-func (t *Theme) FontFileFor(element string, sysDirs []string) string {
-	return t.FontFiles(sysDirs)[element]
-}
-
-// FontFiles resolves every FontElements entry in one bounded disk walk; off-thread only (hard rule 2).
-func (t *Theme) FontFiles(sysDirs []string) map[string]string {
-	// A theme that names no family must not touch the disk at all.
-	want := make(map[string]string, len(FontElements))
-	for _, id := range FontElements {
-		if fam := strings.TrimSpace(t.Font(id).Font); fam != "" {
-			want[id] = fam
-		}
-	}
-	out := map[string]string{}
-	if len(want) == 0 {
-		return out
-	}
-	idx := &fontIndex{budget: fontScanMaxFiles}
-	// The active theme's own tree, never the default fallback: only the active theme imposes fonts.
-	for _, dir := range t.ownDirs() {
-		idx.scan(dir, fontScanMaxDepth)
-	}
-	// <root>/fonts, the AO base sibling of themes/, deduped across roots.
-	seen := make(map[string]struct{}, len(t.dirs))
-	for _, dir := range t.dirs {
-		fontsDir := filepath.Join(filepath.Dir(filepath.Dir(dir)), "fonts")
-		if _, dup := seen[fontsDir]; dup {
-			continue
-		}
-		seen[fontsDir] = struct{}{}
-		idx.scan(fontsDir, fontScanMaxDepth)
-	}
-	resolve := func() int {
-		missing := 0
-		for id, fam := range want {
-			if out[id] != "" {
-				continue
-			}
-			if p := idx.match(fam); p != "" {
-				out[id] = p
-			} else {
-				missing++
-			}
-		}
-		return missing
-	}
-	if resolve() == 0 {
-		return out
-	}
-	// OS font folders, only when something is unresolved, so a self-contained theme never reads C:\Windows\Fonts.
-	for _, dir := range sysDirs {
-		idx.scan(dir, 1) // flat: the system font folder has no per-family subdirs
-	}
-	resolve()
-	return out
-}
-
-// fontEntry is one indexed font file; stem is normalized for comparison.
-type fontEntry struct{ stem, path string }
-
-// fontIndex is one pass's priority-ordered files; budget is what remains of fontScanMaxFiles.
-type fontIndex struct {
-	ents   []fontEntry
-	budget int
-}
-
-// scan appends dir's font files, then recurses; files first, so the theme root outranks a subfolder.
-func (idx *fontIndex) scan(dir string, depth int) {
-	if depth <= 0 || idx.budget <= 0 || dir == "" {
-		return
-	}
-	ents, err := os.ReadDir(dir)
-	if err != nil {
-		return
-	}
-	for _, e := range ents {
-		if e.IsDir() {
-			continue
-		}
-		if idx.budget <= 0 {
-			return
-		}
-		idx.budget--
-		name := e.Name()
-		switch strings.ToLower(filepath.Ext(name)) {
-		case ".ttf", ".otf", ".ttc":
-		default:
-			continue
-		}
-		idx.ents = append(idx.ents, fontEntry{
-			stem: normalizeFontKey(strings.TrimSuffix(name, filepath.Ext(name))),
-			path: filepath.Join(dir, name),
-		})
-	}
-	for _, e := range ents {
-		if e.IsDir() {
-			idx.scan(filepath.Join(dir, e.Name()), depth-1)
-		}
-	}
-}
-
-// match resolves a family: exact stem first, so "Igiari" cannot lose to "igiari-cyrillic.ttf",
-// then a containing stem, then both through systemFontAliases.
-func (idx *fontIndex) match(family string) string {
-	want := normalizeFontKey(family)
-	if want == "" {
-		return ""
-	}
-	cands := [2]string{want, systemFontAliases[want]}
-	for _, w := range cands {
-		if w == "" {
-			continue
-		}
-		for _, e := range idx.ents {
-			if e.stem == w {
-				return e.path
-			}
-		}
-		for _, e := range idx.ents {
-			if strings.Contains(e.stem, w) {
-				return e.path
-			}
-		}
-	}
-	return ""
 }
 
 // firstFontIn returns any font file directly inside dir, for a theme that bundles one.
@@ -560,19 +377,6 @@ func firstFontIn(dir string) string {
 		}
 	}
 	return ""
-}
-
-// normalizeFontKey lowercases and drops spaces, underscores and hyphens, so spellings of one family compare equal.
-func normalizeFontKey(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(s) {
-		switch r {
-		case ' ', '_', '-':
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }
 
 func (t *Theme) SoundName(key string) (string, bool) {

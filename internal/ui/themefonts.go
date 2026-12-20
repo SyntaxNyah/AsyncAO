@@ -16,7 +16,6 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
-	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/safepath"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -229,10 +228,16 @@ func (a *App) messageFontFor(pct int, text string) *ttf.Font {
 }
 
 // buildThemeFontTable resolves every courtroom_fonts.ini element of t into the apply result: point size to percent,
-// family to an interned face, bold. All disk work (the bounded fonts/ walks and the face reads) happens here on the
-// theme-apply goroutine (hard rule 2). Faces are deduped by resolved path.
-func (res *themeApply) buildThemeFontTable(t *theme.Theme, sysDirs []string) {
-	files := t.FontFiles(sysDirs)
+// family to an interned face, bold. The database does the disk work on this theme-apply goroutine; faces are deduped by
+// resolved path.
+func (res *themeApply) buildThemeFontTable(t *theme.Theme, db *uikit.FontDatabase) {
+	var families []string
+	for _, id := range theme.FontElements {
+		if family := strings.TrimSpace(t.Font(id).Font); family != "" {
+			families = append(families, family)
+		}
+	}
+	faces := resolveFontFaces(db, families, t.FontDirs())
 	for i, id := range theme.FontElements {
 		spec := t.Font(id)
 		slot := &res.fontTable.e[i]
@@ -240,12 +245,19 @@ func (res *themeApply) buildThemeFontTable(t *theme.Theme, sysDirs []string) {
 			slot.pct = themeFontPct(spec.Size)
 		}
 		slot.bold = spec.Bold
-		if p := files[id]; p != "" {
-			slot.face = res.internFace(p)
-		} else if fam := strings.TrimSpace(spec.Font); fam != "" {
-			// The theme named a family and nothing on this machine answers to it. Record it: otherwise the text
-			// silently renders in the client's face and the showname font just looks wrong.
-			res.noteMissingFamily(fam)
+		family := strings.TrimSpace(spec.Font)
+		path := existingFontPath(family)
+		switch {
+		case path != "":
+			slot.face = res.internFace(path)
+		default:
+			if face, ok := faces[family]; ok {
+				slot.face = res.internFontFace(db, face)
+			} else if family != "" {
+				// The theme named a family and nothing on this machine answers to it. Record it: otherwise the text
+				// silently renders in the client's face and the showname font just looks wrong.
+				res.noteMissingFamily(family)
+			}
 		}
 		// "<id>_color"; skipped for the two chatbox elements (see themeElemFont.color).
 		if !elemChat(uikit.ThemeFontElem(i)) {
@@ -271,7 +283,7 @@ const themeSidecarFontDir = "fonts"
 //
 // It runs after buildThemeFontTable and overrides it: the sidecar is the one that can point at a file. The user's
 // per-panel picks still outrank both (landThemeFonts). Theme-apply goroutine only: it stats and reads files.
-func (res *themeApply) applySidecarFonts(sc *theme.Sidecar, sidecarDir string) {
+func (res *themeApply) applySidecarFonts(sc *theme.Sidecar, sidecarDir string, db *uikit.FontDatabase) {
 	if sc == nil || sidecarDir == "" || len(sc.FontBind) == 0 {
 		return
 	}
@@ -291,6 +303,10 @@ func (res *themeApply) applySidecarFonts(sc *theme.Sidecar, sidecarDir string) {
 		if !ok {
 			res.noteMissingFamily(fam)
 			continue
+		}
+		if db != nil {
+			db.AddFolder(sidecarDir)
+			db.AddFont(fam, path)
 		}
 		if face := res.internFace(path); face != 0 {
 			res.fontTable.e[i].face = face
@@ -333,18 +349,17 @@ func themeSidecarFontPath(dir, file string) (string, bool) {
 //
 // The user's pick wins over the theme's. Sizes and families are independent. Colour and bold stay the theme's design;
 // size and family are what an accessibility need turns on.
-func (res *themeApply) applyPanelFonts(overrides map[string]config.PanelFont, contentDirs, sysDirs []string) {
+func (res *themeApply) applyPanelFonts(overrides map[string]config.PanelFont, contentDirs []string, db *uikit.FontDatabase) {
 	if len(overrides) == 0 {
 		return
 	}
-	// Resolve every requested family in one bounded walk, as theme.FontFiles does.
 	var wanted []string
 	for _, pf := range overrides {
 		if pf.Family != "" {
 			wanted = append(wanted, pf.Family)
 		}
 	}
-	paths := theme.ResolveFamilies(wanted, contentDirs, sysDirs)
+	faces := resolveFontFaces(db, wanted, contentDirs)
 	for i, id := range theme.FontElements {
 		pf, ok := overrides[id]
 		if !ok {
@@ -354,18 +369,27 @@ func (res *themeApply) applyPanelFonts(overrides map[string]config.PanelFont, co
 		if pf.SizePx > 0 {
 			res.panelPct[i] = pxToScalePct(pf.SizePx)
 		}
-		if pf.Family == "" {
+		family := strings.TrimSpace(pf.Family)
+		if family == "" {
 			continue
 		}
-		p := paths[pf.Family]
-		if p == "" {
+		if path := existingFontPath(family); path != "" {
+			if face := res.internFace(path); face != 0 {
+				res.panelFace[i] = face
+			} else {
+				res.panelFontsMissing = append(res.panelFontsMissing, id+" ("+pf.Family+", could not be loaded)")
+			}
+			continue
+		}
+		face, ok := faces[family]
+		if !ok {
 			res.panelFontsMissing = append(res.panelFontsMissing, id+" ("+pf.Family+")")
 			continue
 		}
 		// Interned here because reading the file is disk work; landThemeFonts decides on the render thread whether it
 		// wins. A face that fails to intern records nothing, leaving the theme's face in place.
-		if face := res.internFace(p); face != 0 {
-			res.panelFace[i] = face
+		if faceIndex := res.internFontFace(db, face); faceIndex != 0 {
+			res.panelFace[i] = faceIndex
 		} else {
 			res.panelFontsMissing = append(res.panelFontsMissing, id+" ("+pf.Family+", could not be loaded)")
 		}
@@ -483,19 +507,36 @@ func themeFontWarning(missing []string, anyFontsOnDisk bool, dropDir string) str
 	return msg
 }
 
-// internFace returns the 1-based index of an already-read face path, else reads and appends it. 0 = unreadable,
-// oversized or past ThemeFaceCap; the element then uses the client's own chain.
+// internFace reads an explicit user or sidecar path. Family lookups use internFontFace instead, so only a selected
+// database face is read.
 func (res *themeApply) internFace(path string) int {
+	if index := res.faceIndex(path); index != 0 {
+		return index
+	}
+	data, err := os.ReadFile(path)
+	return res.appendFace(path, data, err)
+}
+
+func (res *themeApply) internFontFace(db *uikit.FontDatabase, face uikit.FontFace) int {
+	if index := res.faceIndex(face.Path); index != 0 {
+		return index
+	}
+	data, err := db.Load(face)
+	return res.appendFace(face.Path, data, err)
+}
+
+func (res *themeApply) faceIndex(path string) int {
 	for i, p := range res.facePaths {
 		if p == path {
 			return i + 1
 		}
 	}
-	if len(res.faceData) >= uikit.ThemeFaceCap {
-		return 0
-	}
-	data, err := os.ReadFile(path)
-	if err != nil || len(data) == 0 || len(data) > fontFileMaxBytes {
+	return 0
+}
+
+// appendFace returns the 1-based index of a readable face, or 0 for an unreadable, oversized or over-cap file.
+func (res *themeApply) appendFace(path string, data []byte, err error) int {
+	if err != nil || len(data) == 0 || len(data) > fontFileMaxBytes || len(res.faceData) >= uikit.ThemeFaceCap {
 		return 0
 	}
 	res.faceData = append(res.faceData, data)
@@ -537,20 +578,6 @@ func (a *App) landThemeFonts(res *themeApply) {
 	a.stage().InvalidateChatText()
 }
 
-// systemFontDirs lists, in order, the fallback font folders theme.FontFiles searches for a family the theme doesn't
-// ship: (1) AsyncAO's own fonts folder, a drop folder, first because dropping a file there is explicit and should beat
-// an ambient system font of the same name; (2) the OS font folders, which make a theme declaring plain "Arial" resolve
-// at all (AO2 gets this from Qt, get_qfont, courtroom.cpp:1263).
-//
-// Both are scanned flat (depth 1), so files go directly in the folder. Called off-thread: it walks the disk.
-func systemFontDirs() []string {
-	var dirs []string
-	if d := config.UserFontsDir(); d != "" {
-		dirs = append(dirs, d)
-	}
-	return append(dirs, platform.SystemFonts().ThemeDirs...)
-}
-
 // userFontsReadme is written into the fonts folder when it is first created, since an empty config folder explains
 // nothing.
 const userFontsReadme = `Put font files (.ttf, .otf, .ttc) in this folder.
@@ -560,8 +587,8 @@ their fonts but usually do not include them - in AO2 they live in the base's
 "fonts" folder, so a theme downloaded on its own arrives with none of them.
 
 Drop the files straight into this folder (not into sub-folders), then use
-Settings -> Theme -> Reload theme. The file name is what is matched, so a theme
-asking for "Ace Name" wants a file called "Ace Name.ttf" or "acename.ttf".
+Settings -> Theme -> Reload theme. The font's embedded family name is what is
+matched, so a theme asking for "Ace Name" needs a font whose family is Ace Name.
 `
 
 // ensureUserFontsDir creates the drop folder and its README if absent and returns the folder path ("" if it could not

@@ -3,9 +3,10 @@ package ui
 import (
 	"context"
 	_ "embed"
-	"os"
+	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // twemojiTTF is the bundled Twemoji colour-emoji face (CC BY 4.0, see fonts/Twemoji-LICENSE.txt), used when the OS
@@ -50,12 +51,18 @@ func colorFontRenderable(b []byte) bool {
 	return false
 }
 
-// bestEmojiFont returns the colour-emoji face bytes to install: the OS font when colorFontRenderable, otherwise
-// the bundled Twemoji. Run off-thread (it reads the ~12 MB system font).
-func bestEmojiFont() []byte {
-	if path := platform.SystemFonts().Emoji; path != "" {
-		if b, err := os.ReadFile(path); err == nil && colorFontRenderable(b) {
-			return b
+// bestEmojiFont returns the colour-emoji face bytes to install: the preferred OS family when colorFontRenderable,
+// otherwise the bundled Twemoji. Run off-thread (it reads the system font only after the index selects it).
+func bestEmojiFont(db *uikit.FontDatabase) []byte {
+	families := platform.SystemFonts().EmojiFamilies
+	faces := resolveFontFaces(db, families, nil)
+	for _, family := range families {
+		face, ok := faces[strings.TrimSpace(family)]
+		if !ok {
+			continue
+		}
+		if data, err := db.Load(face); err == nil && colorFontRenderable(data) {
+			return data
 		}
 	}
 	return twemojiTTF
@@ -68,8 +75,9 @@ func (a *App) ensureEmojiFontLoad() {
 		return
 	}
 	a.emojiLoadStarted = true
+	db := a.fontDatabase()
 	a.emojiFontRes.Start("emoji font load", func(context.Context) ([]byte, error) {
-		return bestEmojiFont(), nil
+		return bestEmojiFont(db), nil
 	})
 }
 

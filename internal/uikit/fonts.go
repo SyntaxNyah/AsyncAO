@@ -74,13 +74,13 @@ type Fonts struct {
 	cjkData  [][]byte
 	cjkCover []*sfnt.Font
 	wantCJK  bool
-	// Faces the system-font search supplied for runes nothing in the curated chain covered (fontcensus.go). Appended
-	// last, so they never outrank a curated pick.
-	censusData  [][]byte
-	censusCover []*sfnt.Font
+	// Faces the font database supplied for runes nothing in the preferred chains covered. Appended last, so they never
+	// outrank a preferred pick.
+	discoveredData  [][]byte
+	discoveredCover []*sfnt.Font
 	// missingRunes records runes nothing could draw, drained once a frame by the App. A fixed array because Fonts.CoverRunes
 	// must not allocate; once full it stops recording, and the next frame picks up what is still missing.
-	missingRunes [CensusQueueCap]rune
+	missingRunes [DiscoveredQueueCap]rune
 	missingN     int
 	// Per-element theme faces from courtroom_fonts.ini, read off-thread (≤ ThemeFaceCap). The bytes must outlive the
 	// faces, so Fonts.SetThemeFaces closes the element sets first. themeFaceCover holds the index-aligned sfnt cmap face.
@@ -618,8 +618,8 @@ func (fo *Fonts) ThemeFaceRowPitch(face int, emPx int32) int32 {
 	return fo.themeFaceQt[face].Pitch(emPx)
 }
 
-// Fonts.CensusFaceCount is how many faces the machine-font scan has added to the chain.
-func (fo *Fonts) CensusFaceCount() int { return len(fo.censusData) }
+// Fonts.DiscoveredFaceCount is how many faces the font database has added to the chain.
+func (fo *Fonts) DiscoveredFaceCount() int { return len(fo.discoveredData) }
 
 // deviceCoverRunes is Fonts.CoverRunes over the device set; once per raster build.
 func (fo *Fonts) deviceCoverRunes(logicalPrimary *ttf.Font, runes []rune) []*ttf.Font {
@@ -862,7 +862,7 @@ func (fo *Fonts) buildSet(s *fontSet, chain [][]byte, chainCover []*sfnt.Font, p
 	// Embedded last resort, sharing the chrome face only at 1:1 (pct and devPct both 100) and only while chrome is the
 	// embedded face: a custom font's coverage isn't goregular's. Not with fallback faces either, because the first face
 	// carries them, and a shared chrome face would keep pointers to faces another set's rebuild closes.
-	hasFallbacks := len(chain) > 0 || len(fo.fallbackData) > 0 || len(fo.cjkData) > 0 || len(fo.censusData) > 0 || len(fo.emojiData) > 0
+	hasFallbacks := len(chain) > 0 || len(fo.fallbackData) > 0 || len(fo.cjkData) > 0 || len(fo.discoveredData) > 0 || len(fo.emojiData) > 0
 	if chromeShare == nil || (!hasFallbacks && pct == DefaultScalePct && devPct == DefaultScalePct && fo.chromeData == nil) {
 		s.fonts = append(s.fonts, chromeShare)
 	} else if f, err := loadEmbeddedFont(size); err == nil {
@@ -888,11 +888,11 @@ func (fo *Fonts) buildSet(s *fontSet, chain [][]byte, chainCover []*sfnt.Font, p
 			s.cover = append(s.cover, coverAt(fo.cjkCover, i))
 		}
 	}
-	// System-search faces after that, so they never win a rune a curated face could have drawn better (fontcensus.go).
-	for i, data := range fo.censusData {
+	// Database-discovered faces after that, so they never win a rune a preferred face could have drawn better.
+	for i, data := range fo.discoveredData {
 		if f, err := memFont(data, size); err == nil {
 			s.fonts = append(s.fonts, f)
-			s.cover = append(s.cover, coverAt(fo.censusCover, i))
+			s.cover = append(s.cover, coverAt(fo.discoveredCover, i))
 		}
 	}
 	// Colour-emoji last: a text face that has a symbol draws it in the text's style rather than as a picture.
@@ -932,7 +932,7 @@ func (fo *Fonts) noteUncovered(r rune) {
 	}
 	fo.missingRunes[fo.missingN] = r
 	fo.missingN++
-	PushWake() // the App hands queued runes to the census next frame, idle screen or not
+	PushWake() // the App hands queued runes to the font database next frame, idle screen or not
 }
 
 // Fonts.TakeMissingRunes copies out and clears the runes nothing could draw; the result aliases dst. Render thread.
@@ -945,18 +945,18 @@ func (fo *Fonts) TakeMissingRunes(dst []rune) []rune {
 	return dst
 }
 
-// Fonts.AddCensusFace installs a face found for an undrawable rune. As Fonts.SetFallbacks: the bytes must outlive the faces
-// (RWFromMem), every set rebuilds, and caches purge. A no-op past CensusFaceCap. Render thread.
-func (fo *Fonts) AddCensusFace(data []byte) {
-	if len(data) == 0 || len(fo.censusData) >= CensusFaceCap {
+// Fonts.AddDiscoveredFace installs a face found for an undrawable rune. As Fonts.SetFallbacks: the bytes must outlive the faces
+// (RWFromMem), every set rebuilds, and caches purge. A no-op past DiscoveredFaceCap. Render thread.
+func (fo *Fonts) AddDiscoveredFace(data []byte) {
+	if len(data) == 0 || len(fo.discoveredData) >= DiscoveredFaceCap {
 		return
 	}
 	cover := parseCover(data)
 	if cover == nil {
 		return // unparseable: adding it could only displace a face that works
 	}
-	fo.censusData = append(fo.censusData, data)
-	fo.censusCover = append(fo.censusCover, cover)
+	fo.discoveredData = append(fo.discoveredData, data)
+	fo.discoveredCover = append(fo.discoveredCover, cover)
 	fo.fontChainGen++
 	fo.text.purgeEmojiCache()
 }

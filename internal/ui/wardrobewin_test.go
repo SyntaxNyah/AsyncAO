@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -181,17 +180,8 @@ func TestWardrobeWornLabel(t *testing.T) {
 	}
 }
 
-func TestListFontNamesAndSuggestions(t *testing.T) {
-	dir := t.TempDir()
-	for _, name := range []string{"Arial.ttf", "arial.otf", "Comic Sans MS.ttf", "Segoe UI.ttc", "readme.txt"} {
-		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	names := listFontNames([]string{dir, filepath.Join(dir, "missing")})
-	if want := []string{"Arial", "Comic Sans MS", "Segoe UI"}; !slices.Equal(names, want) {
-		t.Fatalf("font names = %v, want %v (one per name ignoring case, no non-fonts)", names, want)
-	}
+func TestFontSuggestions(t *testing.T) {
+	names := []string{"Arial", "Comic Sans MS", "Segoe UI"}
 	fp := fontPicker{names: names, lower: []string{"arial", "comic sans ms", "segoe ui"}}
 	n := fp.fontSuggestions("s")
 	var got []string

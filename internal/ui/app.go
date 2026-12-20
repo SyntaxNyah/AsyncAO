@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -404,13 +405,14 @@ type App struct {
 	// CJK fonts are 13-35 MB, read only when a CJK rune is drawn; a separate flag so the broad load can't consume it.
 	cjkFontRes     *uikit.AsyncResult[[][]byte]
 	cjkLoadStarted bool
-	// System-font scan, the last resort for a rune nothing in the curated chain covers: the render thread sends it on
-	// censusReq and installs the face from censusRes. The scanning goroutine starts on the first miss.
-	// missingBuf is the reusable drain buffer; the drain runs every frame and must not allocate.
-	censusReq     chan rune
-	censusRes     chan []byte
-	censusStarted bool
-	missingBuf    []rune
+	// FontDatabase is the one asynchronous family/style/coverage index. The render thread sends uncovered runes on
+	// discoveryReq and installs faces from discoveryRes; missingBuf is reused so the drain does not allocate.
+	fontDB           *uikit.FontDatabase
+	fontDBOnce       sync.Once
+	discoveryReq     chan rune
+	discoveryRes     chan []byte
+	discoveryStarted bool
+	missingBuf       []rune
 
 	// Custom missing-image placeholder: read and decoded off-thread (hard rule 2), landing on errorSpriteRes.
 	// errorSpriteErr is the inline Settings error after a failed load.

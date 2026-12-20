@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
@@ -63,6 +64,29 @@ func bundledFont(t testing.TB, name string) []byte {
 // twemojiFace is the bundled colour-emoji face; dyslexicFace the bundled OpenDyslexic.
 func twemojiFace(t testing.TB) []byte  { return bundledFont(t, "Twemoji.ttf") }
 func dyslexicFace(t testing.TB) []byte { return bundledFont(t, "OpenDyslexic-Regular.otf") }
+
+// systemFallbackFaces loads the OS preference families through the public database, never through file-name matching.
+func systemFallbackFaces(t testing.TB) [][]byte {
+	t.Helper()
+	db := NewFontDatabase()
+	defer db.Close()
+	fonts := platform.SystemFonts()
+	for _, dir := range fonts.ScanDirs {
+		db.AddFolder(dir)
+	}
+	var out [][]byte
+	for _, family := range fonts.FallbackFamilies {
+		face, ok := db.Find(family, "")
+		if !ok {
+			continue
+		}
+		data, err := db.Load(face)
+		if err == nil {
+			out = append(out, data)
+		}
+	}
+	return out
+}
 
 // allocWindows is how many AllocsPerRun windows allocsPerCall tries before reporting the lowest.
 const allocWindows = 3

@@ -551,6 +551,7 @@ func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 		a.flash = func() {}
 	}
 	if kind == bareTestApp {
+		t.Cleanup(a.CloseFontDatabase)
 		return a
 	}
 	if a.ctx == nil {
@@ -591,6 +592,7 @@ func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 			}
 		}
 		a.CloseTranscript()
+		a.CloseFontDatabase()
 		_ = prefs.Close()
 	})
 	return a

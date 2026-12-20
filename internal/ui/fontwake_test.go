@@ -2,8 +2,6 @@ package ui
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -37,15 +35,13 @@ func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
 	drainWake := startWakeQueue(t)
 	drainWake()
 
-	const fileMode = 0o600
-	font := filepath.Join(t.TempDir(), "face.ttf")
-	if err := os.WriteFile(font, []byte("font bytes"), fileMode); err != nil {
-		t.Fatal(err)
-	}
+	db := uikit.NewFontDatabase()
+	defer db.Close()
+	db.AddFolder("fonts")
 	woke := make(chan struct{}, 1)
 	result := uikit.NewAsyncResult[[][]byte](func() { uikit.PushWake(); woke <- struct{}{} })
 	result.Start("test font load", func(context.Context) ([][]byte, error) {
-		return loadFontFiles([]string{font, filepath.Join(t.TempDir(), "missing.ttf")}), nil
+		return loadFontFamilies(db, []string{"OpenDyslexic", "Missing Family"}), nil
 	})
 	waitTestWake(t, woke)
 	if got, _, ok := result.Take(); !ok || len(got) != 1 {

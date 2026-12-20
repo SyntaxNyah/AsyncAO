@@ -57,7 +57,7 @@ func TestSidecarFontBindResolvesAFileInsideTheTheme(t *testing.T) {
 	}
 
 	var res themeApply
-	res.applySidecarFonts(sc, dir)
+	res.applySidecarFonts(sc, dir, nil)
 
 	idx := func(id string) int {
 		for i, e := range theme.FontElements {
@@ -98,14 +98,14 @@ func TestSidecarFontBindResolvesAFileInsideTheTheme(t *testing.T) {
 	// A theme with no [fontbind] changes nothing at all: the zero table is the
 	// pre-W4 path, byte for byte.
 	var untouched themeApply
-	untouched.applySidecarFonts(theme.NewSidecar(), dir)
+	untouched.applySidecarFonts(theme.NewSidecar(), dir, nil)
 	if untouched.fontTable != (themeFontTable{}) || len(untouched.faceData) != 0 {
 		t.Error("a sidecar with no [fontbind] touched the font table — every install without one must be " +
 			"identical to the build before this landed")
 	}
 	// And a nil sidecar (every stock AO2 theme) is nil-safe.
 	var stock themeApply
-	stock.applySidecarFonts(nil, dir)
+	stock.applySidecarFonts(nil, dir, nil)
 	if stock.fontTable != (themeFontTable{}) {
 		t.Error("a nil sidecar touched the font table")
 	}

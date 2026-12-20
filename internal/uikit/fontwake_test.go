@@ -37,6 +37,6 @@ func TestFontRequestsWakeAnIdleScreen(t *testing.T) {
 	}
 	c.Fonts.noteUncovered('ⵜ')
 	if !drainWake() {
-		t.Error("a rune queued for the census did not wake the loop")
+		t.Error("a rune queued for the font database did not wake the loop")
 	}
 }

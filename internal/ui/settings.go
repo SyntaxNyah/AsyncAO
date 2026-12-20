@@ -1605,19 +1605,11 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y = a.settingsSection(y, w, "Fonts")
 	// The scan reads the machine's own fonts, the only text path differing per OS,
 	// so a player seeing wrong text can take it out of the picture in one click.
-	census := a.d.Prefs.Load().FontCensus
-	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsGeneral/Use fonts installed on this computer (ON by default): lets text in scripts the bundled fonts don't cover borrow a font from your system. Turn off if text renders wrongly or goes missing — the client then uses only the fonts it ships with."), pad, y, "Use fonts installed on this computer (ON by default): lets text in scripts the bundled fonts don't cover borrow a font from your system. Turn off if text renders wrongly or goes missing — the client then uses only the fonts it ships with.", census); next != census {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				FontCensus =
-
-				next
-
+	discovery := a.d.Prefs.Load().FontDiscovery
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsGeneral/Use fonts installed on this computer (ON by default): lets text in scripts the bundled fonts don't cover borrow a font from your system. Turn off if text renders wrongly or goes missing — the client then uses only the fonts it ships with."), pad, y, "Use fonts installed on this computer (ON by default): lets text in scripts the bundled fonts don't cover borrow a font from your system. Turn off if text renders wrongly or goes missing — the client then uses only the fonts it ships with.", discovery); next != discovery {
+		a.d.Prefs.Update(func(sn *config.Settings) {
+			sn.FontDiscovery = next
 		})
-
 	}
 	y += 26
 	dys := a.d.Prefs.Load().DyslexiaFont

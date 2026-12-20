@@ -1,10 +1,8 @@
 package uikit
 
 import (
-	"os"
 	"testing"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -36,14 +34,8 @@ func TestChromeLabelFallsBackForNonLatin(t *testing.T) {
 		}
 	}
 
-	// Load a real broad face so the chain has something to fall back TO. Skips
-	// where none of the curated candidates exist (CI, containers).
-	var loaded [][]byte
-	for _, p := range platform.SystemFonts().Fallback {
-		if b, err := os.ReadFile(p); err == nil && len(b) > 0 {
-			loaded = append(loaded, b)
-		}
-	}
+	// Load real broad faces through the database so the chain has something to fall back to.
+	loaded := systemFallbackFaces(t)
 	if len(loaded) == 0 {
 		t.Skip("no system fallback face installed; nothing to fall back to")
 	}
@@ -87,15 +79,15 @@ func TestChromeFallbackLeavesPanelFacesAlone(t *testing.T) {
 	}
 }
 
-// TestUncoveredChromeLabelAsksTheCensus pins the hand-off that makes the chrome
+// TestUncoveredChromeLabelAsksTheFontDatabase pins the hand-off that makes the chrome
 // fallback self-healing rather than a one-shot.
 //
-// The chrome path is the ONE path that could not feed the census: it resolves
+// The chrome path is the ONE path that could not feed the font database: it resolves
 // through a single-face pick, not the per-glyph raster, so a character name in a
 // script nothing loaded covers drew boxes and never asked for a font. It only came
 // right by accident — if some MESSAGE elsewhere in the session happened to use the
 // same script and pulled the face in.
-func TestUncoveredChromeLabelAsksTheCensus(t *testing.T) {
+func TestUncoveredChromeLabelAsksTheFontDatabase(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 	c, err := NewCtx(ren, nil)
@@ -106,24 +98,19 @@ func TestUncoveredChromeLabelAsksTheCensus(t *testing.T) {
 
 	// A chain with something in it, so the pick has more than one face to consider
 	// (a single-face set short-circuits before the pick runs at all).
-	var loaded [][]byte
-	for _, p := range platform.SystemFonts().Fallback {
-		if b, err := os.ReadFile(p); err == nil && len(b) > 0 {
-			loaded = append(loaded, b)
-		}
-	}
+	loaded := systemFallbackFaces(t)
 	if len(loaded) == 0 {
 		t.Skip("no system fallback face installed")
 	}
 	c.Fonts.SetFallbacks(loaded)
 
-	// U+13000 (Egyptian hieroglyph) is not in the embedded face or in the curated
-	// broad tier — precisely the case the census exists for.
+	// U+13000 (Egyptian hieroglyph) is not in the embedded face or in the preferred
+	// broad tier — precisely the case the font database exists for.
 	const hieroglyph = "\U00013000"
 	c.Fonts.missingN = 0
 	c.Fonts.ChromeFaceFor(hieroglyph)
 	if c.Fonts.missingN == 0 {
-		t.Error("an uncoverable chrome label queued nothing — the census will never be asked, so it draws a box forever")
+		t.Error("an uncoverable chrome label queued nothing — the font database will never be asked, so it draws a box forever")
 	}
 
 	// And the SECOND frame must queue nothing: the pick is memoized, so this must
@@ -131,7 +118,7 @@ func TestUncoveredChromeLabelAsksTheCensus(t *testing.T) {
 	c.Fonts.missingN = 0
 	c.Fonts.ChromeFaceFor(hieroglyph)
 	if c.Fonts.missingN != 0 {
-		t.Errorf("the same label queued %d rune(s) again — the census hand-off leaked onto the per-frame path", c.Fonts.missingN)
+		t.Errorf("the same label queued %d rune(s) again — the font database hand-off leaked onto the per-frame path", c.Fonts.missingN)
 	}
 }
 

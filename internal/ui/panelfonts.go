@@ -65,7 +65,7 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 		y += 6
 	} else {
 		y = a.settingsSection(y, w, "Your font folder")
-		y = a.settingsDesc(pad, y, "AO themes name the fonts they want but usually don't include them — in AO2 those live in the base's fonts folder, so a theme downloaded on its own arrives with none of them. Drop font files (.ttf, .otf, .ttc) straight into the folder below and any theme can use them. The file name is what's matched, so a theme asking for \"Ace Name\" wants a file called \"Ace Name.ttf\".", uikit.ColTextDim)
+		y = a.settingsDesc(pad, y, "AO themes name the fonts they want but usually don't include them — in AO2 those live in the base's fonts folder, so a theme downloaded on its own arrives with none of them. Drop font files (.ttf, .otf, .ttc) straight into the folder below and any theme can use them. The font's embedded family name is what's matched, so a theme asking for \"Ace Name\" needs a font whose family is Ace Name.", uikit.ColTextDim)
 		y += 6
 	}
 	if dir := config.UserFontsDir(); dir != "" {
@@ -128,10 +128,10 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 	// Reported here as well as in the debug log, because an unresolved family is the likeliest confusion.
 	if len(a.panelFontMissing) > 0 {
 		y = a.settingsDesc(pad, y, "Not found, so the theme's font is still being used for: "+strings.Join(a.panelFontMissing, ", ")+
-			". On Windows a family name like \"Arial\" or \"Comic Sans MS\" works; elsewhere give the full path to a .ttf or .otf file.", uikit.ColDanger)
+			". Use the font's embedded family name, or give the full path to a .ttf, .otf, .ttc or .otc file.", uikit.ColDanger)
 		y += 6
 	}
-	y = a.settingsDesc(pad, y, "A family name is looked up in the theme's own fonts and then your system fonts; a full path to a .ttf, .otf or .ttc always works. Size is in pixels ("+
+	y = a.settingsDesc(pad, y, "A family name is looked up in the theme's own fonts and then your system fonts; a full path to a .ttf, .otf, .ttc or .otc always works. Size is in pixels ("+
 		strconv.Itoa(config.PanelFontMinPx)+"–"+strconv.Itoa(config.PanelFontMaxPx)+"), and the per-panel zoom (Ctrl+wheel over a panel) still applies on top of it.", uikit.ColTextDim)
 	y += 10
 	return y

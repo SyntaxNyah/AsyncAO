@@ -340,6 +340,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		AutoMounts:       autoMounts,
 	})
 	defer app.CloseToolWindows()
+	defer app.CloseFontDatabase()
 	if !vsync {
 		app.Scheduler.MinGap = frameCap
 	}

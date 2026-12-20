@@ -8,6 +8,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -37,7 +38,12 @@ func writeThemeFonts(t *testing.T, name, fonts string, files map[string]string) 
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+		data := []byte(body)
+		switch strings.ToLower(filepath.Ext(rel)) {
+		case ".ttf", ".otf", ".ttc", ".otc":
+			data = openDyslexicOTF
+		}
+		if err := os.WriteFile(full, data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -46,6 +52,23 @@ func writeThemeFonts(t *testing.T, name, fonts string, files map[string]string) 
 		t.Fatal(err)
 	}
 	return th, root
+}
+
+// fontDatabaseWithAliases registers real fixture files under the family names a theme declares. The files contain a
+// real font; the aliases exercise @font-face registration rather than file-stem matching.
+func fontDatabaseWithAliases(t *testing.T, th *theme.Theme, aliases map[string]string) *uikit.FontDatabase {
+	t.Helper()
+	db := uikit.NewFontDatabase()
+	t.Cleanup(db.Close)
+	for _, dir := range th.FontDirs() {
+		db.AddFolder(dir)
+	}
+	for family, path := range aliases {
+		if !db.AddFont(family, path) {
+			t.Fatalf("register %q at %q", family, path)
+		}
+	}
+	return db
 }
 
 // TestThemeFontElemOrder pins the ui enum against theme.FontElements. The apply
@@ -190,7 +213,7 @@ func TestElemLabelFontAtPctKeepsTheUndressedContract(t *testing.T) {
 // right per-element sizes, the right bold flags, and exactly TWO interned faces
 // (real themes reuse families, so the face reads must dedupe).
 func TestBuildThemeFontTablePerElement(t *testing.T) {
-	th, _ := writeThemeFonts(t, "3DS", `showname = 12
+	th, root := writeThemeFonts(t, "3DS", `showname = 12
 showname_font = Ace Name
 showname_bold = 1
 message = 24
@@ -204,8 +227,12 @@ area_list = 6
 		"fonts/ace_name_regular.ttf": "A",
 		"fonts/igiari-cyrillic.ttf":  "B",
 	})
+	db := fontDatabaseWithAliases(t, th, map[string]string{
+		"Ace Name":        filepath.Join(root, theme.ThemesDirName, "3DS", "fonts", "ace_name_regular.ttf"),
+		"Igiari Cyrillic": filepath.Join(root, theme.ThemesDirName, "3DS", "fonts", "igiari-cyrillic.ttf"),
+	})
 	var res themeApply
-	res.buildThemeFontTable(th, nil)
+	res.buildThemeFontTable(th, db)
 
 	if n := len(res.faceData); n != 2 {
 		t.Fatalf("interned %d faces, want 2 (one per DISTINCT family)", n)
@@ -247,18 +274,26 @@ area_list = 6
 func TestBuildThemeFontTableFaceCap(t *testing.T) {
 	fonts := ""
 	files := map[string]string{}
+	aliases := map[string]string{}
 	// Families are DERIVED from the element list, not a literal sized to match it.
 	// A hand-written slice indexed by element position panics the moment an
 	// identifier is appended to theme.FontElements — which is what adding
 	// debug_log did — and the panic reads like a production bug rather than a
 	// stale fixture.
 	for i, id := range theme.FontElements {
-		fonts += id + " = 12\n" + id + "_font = Fam " + string(rune('A'+i)) + "\n"
-		files["fonts/fam"+string(rune('a'+i))+".ttf"] = "x"
+		family := "Fam " + string(rune('A'+i))
+		rel := "fonts/fam" + string(rune('a'+i)) + ".ttf"
+		fonts += id + " = 12\n" + id + "_font = " + family + "\n"
+		files[rel] = "x"
+		aliases[family] = rel
 	}
-	th, _ := writeThemeFonts(t, "Many", fonts, files)
+	th, root := writeThemeFonts(t, "Many", fonts, files)
+	for family, rel := range aliases {
+		aliases[family] = filepath.Join(root, theme.ThemesDirName, "Many", filepath.FromSlash(rel))
+	}
+	db := fontDatabaseWithAliases(t, th, aliases)
 	var res themeApply
-	res.buildThemeFontTable(th, nil)
+	res.buildThemeFontTable(th, db)
 	if n := len(res.faceData); n != uikit.ThemeFaceCap {
 		t.Fatalf("interned %d faces, want the cap %d", n, uikit.ThemeFaceCap)
 	}

@@ -234,8 +234,8 @@ const (
 // defaultAutoLoginToast confirms a saved auto-login so a mod never has to guess whether the session is authenticated.
 const defaultAutoLoginToast = true
 
-// defaultFontCensus lets unsupported scripts use installed fonts; optional as its input is the user's OS.
-const defaultFontCensus = true
+// defaultFontDiscovery lets unsupported scripts use installed fonts; optional as its input is the user's OS.
+const defaultFontDiscovery = true
 
 // defaultScreenEffects renders AO2 screenshake and realization flash; Reduce motion also suppresses them.
 const defaultScreenEffects = true
@@ -822,7 +822,7 @@ func defaultSettings() *Settings {
 		WardrobePadPx:          WardrobePadDefaultPx,
 		AutoLoginToast:         defaultAutoLoginToast,
 		ScreenEffects:          defaultScreenEffects,
-		FontCensus:             defaultFontCensus,
+		FontDiscovery:          defaultFontDiscovery,
 		WordDelete:             defaultWordDelete,
 		RecordingsKeepAssets:   defaultRecordingsKeepAssets,
 		AdditiveText:           defaultAdditiveText,

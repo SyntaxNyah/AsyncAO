@@ -1,14 +1,10 @@
 package ui
 
-// A font-family text field that suggests the fonts a family name can resolve to. The names are the file names in
-// the folders a family is looked up in (systemFontDirs: AsyncAO's fonts folder, then the OS font folders), since the
-// file name is what a family matches. They are listed off-thread once, on first use.
+// A font-family text field suggests the family names in the same FontDatabase used to resolve them. The index lists
+// them off-thread once, on first use.
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -38,37 +34,17 @@ type fontPicker struct {
 	match [fontPickRows]int
 }
 
-// listFontNames returns the font file names in dirs, without extensions, once each (ignoring case), sorted. It walks
-// the disk: goroutine only.
-func listFontNames(dirs []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, dir := range dirs {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if e.IsDir() || !isFontFile(e.Name()) {
-				continue
-			}
-			name := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
-			if key := strings.ToLower(name); !seen[key] && len(out) < fontPickCap {
-				seen[key] = true
-				out = append(out, name)
-			}
-		}
-	}
-	slices.SortFunc(out, func(x, y string) int { return strings.Compare(strings.ToLower(x), strings.ToLower(y)) })
-	return out
-}
-
 // ensureFontNames starts the listing once and lands it when done.
 func (a *App) ensureFontNames() {
 	fp := &a.fontPick
 	if fp.names == nil && !fp.loading {
+		db := a.fontDatabase()
 		fp.loading = fp.res.Start("font name list", func(context.Context) ([]string, error) {
-			return listFontNames(systemFontDirs()), nil
+			names := db.Families()
+			if len(names) > fontPickCap {
+				names = names[:fontPickCap]
+			}
+			return names, nil
 		})
 	}
 	if names, err, ok := fp.res.Take(); ok && err == nil {

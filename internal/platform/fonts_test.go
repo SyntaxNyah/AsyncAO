@@ -12,24 +12,24 @@ const fakeHome = "/home/me"
 
 func noEnv(string) string { return "" }
 
-func TestFontsEveryDesktopHasAFallbackAndAScan(t *testing.T) {
+func TestFontsEveryDesktopHasFamiliesAndScanFolders(t *testing.T) {
 	for _, osKind := range []platform.OS{platform.Windows, platform.MacOS, platform.Linux, platform.OtherOS} {
 		fonts := platform.FontsFor(osKind, func(string) string { return "dir" }, fakeHome)
-		if len(fonts.Fallback) == 0 || len(fonts.ScanDirs) == 0 {
-			t.Errorf("%s: fallback %v, scan %v", osKind, fonts.Fallback, fonts.ScanDirs)
+		if len(fonts.FallbackFamilies) == 0 || len(fonts.ScanDirs) == 0 {
+			t.Errorf("%s: families %v, scan %v", osKind, fonts.FallbackFamilies, fonts.ScanDirs)
 		}
 	}
 }
 
-func TestFontsOnlyWindowsListsCJKEmojiAndThemeFolders(t *testing.T) {
+func TestFontsWindowsSuppliesCJKAndEmojiPreferences(t *testing.T) {
 	windows := platform.FontsFor(platform.Windows, func(string) string { return "dir" }, "")
-	if len(windows.CJKHan) == 0 || len(windows.CJKHangul) == 0 || windows.Emoji == "" || len(windows.ThemeDirs) == 0 {
-		t.Errorf("windows lacks a list: %+v", windows)
+	if len(windows.CJKHanFamilies) == 0 || len(windows.CJKHangulFamilies) == 0 || len(windows.EmojiFamilies) == 0 || len(windows.ThemeDirs) == 0 {
+		t.Errorf("windows lacks a preference: %+v", windows)
 	}
 	for _, osKind := range []platform.OS{platform.MacOS, platform.Linux} {
 		fonts := platform.FontsFor(osKind, noEnv, fakeHome)
-		if fonts.CJKHan != nil || fonts.Emoji != "" || fonts.ThemeDirs != nil {
-			t.Errorf("%s lists what only the scan should answer: %+v", osKind, fonts)
+		if fonts.CJKHanFamilies != nil || len(fonts.EmojiFamilies) != 0 || fonts.ThemeDirs != nil {
+			t.Errorf("%s lists Windows-only preferences: %+v", osKind, fonts)
 		}
 	}
 }
@@ -58,7 +58,7 @@ func TestFontsIncludePerUserFolders(t *testing.T) {
 
 func TestFontsMobileHasNoneYet(t *testing.T) {
 	fonts := platform.FontsFor(platform.Android, noEnv, fakeHome)
-	if fonts.Fallback != nil || fonts.ScanDirs != nil {
+	if fonts.FallbackFamilies != nil || fonts.ScanDirs != nil {
 		t.Errorf("android: %+v", fonts)
 	}
 }

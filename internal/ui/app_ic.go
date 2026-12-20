@@ -86,6 +86,7 @@ func (a *App) applyThemeAsync() *themeApplyJob {
 	a.themeRes.retire()
 	job := newThemeApplyJob(a.asyncWake)
 	a.themeRes = job
+	fonts := a.fontDatabase()
 	job.result.Start("theme apply", func(context.Context) (*themeApply, error) {
 		res := themeApply{
 			name:   name,
@@ -128,9 +129,9 @@ func (a *App) applyThemeAsync() *themeApplyJob {
 			res.fontPath = t.FontFile() // the theme's own bundled font, if any (#6)
 			// Per-element families, sizes and bold (Courtroom::set_fonts, courtroom.cpp:1188);
 			// disk reads stay here (hard rule 2).
-			res.buildThemeFontTable(t, systemFontDirs())
+			res.buildThemeFontTable(t, fonts)
 			// After the AO2 table because it overrides it; before applyPanelFonts because the user still wins.
-			res.applySidecarFonts(res.sidecar, t.SidecarDir())
+			res.applySidecarFonts(res.sidecar, t.SidecarDir(), fonts)
 			res.msgCol, res.hasMsg = declaredFontInk(t.Font("message"))
 			res.nameCol, res.hasName = declaredFontInk(t.Font("showname"))
 			// The chatbox ladder below locates its files differently but must land them the same way.
@@ -265,11 +266,11 @@ func (a *App) applyThemeAsync() *themeApplyJob {
 		// A theme's directories are searched when there is one; the user's font folder and system folders always are.
 		var themeDirs []string
 		if t != nil {
-			themeDirs = t.Dirs()
+			themeDirs = t.FontDirs()
 		}
 		// Created before resolving, so the drop folder is a search tier on this pass and the warning can name it.
 		res.userFontsDir = ensureUserFontsDir()
-		res.applyPanelFonts(panelFonts, themeDirs, systemFontDirs())
+		res.applyPanelFonts(panelFonts, themeDirs, fonts)
 		// The warning's wording depends on a disk probe, so it is decided here and not on the render thread.
 		if len(res.themeFontsMissing) > 0 {
 			anyOnDisk := t != nil && t.HasAnyFontFile()

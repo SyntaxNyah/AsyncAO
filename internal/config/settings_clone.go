@@ -720,7 +720,7 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.DisableEffects != o.DisableEffects {
 		return false
 	}
-	if s.FontCensus != o.FontCensus {
+	if s.FontDiscovery != o.FontDiscovery {
 		return false
 	}
 	if s.ScreenEffects != o.ScreenEffects {

@@ -221,16 +221,14 @@ func TestPanelSizeClearsAndClamps(t *testing.T) {
 	}
 }
 
-// writeFontFile drops a file with a font extension so ResolveFamilies has
-// something real to find. The bytes are not a valid font — nothing in this test
-// opens it, only resolves the path.
+// writeFontFile drops a real fixture face for database resolution.
 func writeFontFile(t *testing.T, dir, name string) string {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	p := filepath.Join(dir, name)
-	if err := os.WriteFile(p, []byte("not-a-real-font"), 0o644); err != nil {
+	if err := os.WriteFile(p, openDyslexicOTF, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return p
@@ -246,10 +244,17 @@ music_list = 8
 music_list_font = ThemeFace
 `, map[string]string{"fonts/themeface.ttf": "T"})
 	userDir := filepath.Join(root, "userfonts")
-	writeFontFile(t, userDir, "myface.ttf")
+	userFace := writeFontFile(t, userDir, "myface.ttf")
+	db := fontDatabaseWithAliases(t, th, map[string]string{
+		"ThemeFace": filepath.Join(root, theme.ThemesDirName, "Dressy", "fonts", "themeface.ttf"),
+	})
+	db.AddFolder(userDir)
+	if !db.AddFont("myface", userFace) {
+		t.Fatal("register the user's fixture face")
+	}
 
 	var res themeApply
-	res.buildThemeFontTable(th, nil)
+	res.buildThemeFontTable(th, db)
 	themeFace := res.fontTable.e[uikit.ElemICChatlog].face
 	if themeFace == 0 {
 		t.Fatal("fixture did not resolve the theme's own face")
@@ -260,7 +265,7 @@ music_list_font = ThemeFace
 		"ic_chatlog": {Family: "myface", SizePx: 20},
 		// size ONLY — the theme's family must survive
 		"music_list": {SizePx: 30},
-	}, []string{userDir}, nil)
+	}, []string{userDir}, db)
 
 	if got := res.panelPct[uikit.ElemICChatlog]; got != pxToScalePct(20) {
 		t.Errorf("ic_chatlog pct = %d, want %d (20 px)", got, pxToScalePct(20))

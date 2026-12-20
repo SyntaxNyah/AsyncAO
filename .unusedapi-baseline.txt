@@ -77,7 +77,6 @@ internal/render.MessageRaster.Text
 internal/render.Viewport.ChatKey
 internal/render.Viewport.RebindScenery
 internal/render.WrapEmojiAware
-internal/safepath.WalkFiles
 internal/tab.Alerts.Clear
 internal/tab.Logs.AppendIC
 internal/tab.Logs.ClearUnread
@@ -119,7 +118,6 @@ internal/theme.Sidecar.Write
 internal/theme.Theme.FindOverlayArt
 internal/theme.Theme.FindOverlayIcon
 internal/theme.Theme.FindOverlayMisc
-internal/theme.Theme.FontFileFor
 internal/theme.Theme.HasFont
 internal/themepack.Manifest.HasSidecar
 internal/ui.App.Room
