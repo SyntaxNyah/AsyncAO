@@ -162,7 +162,7 @@ func (tx *Text) beginRasterFrame() {
 	tx.requests = 0
 }
 
-func (tx *Text) pollTextResults() {
+func (tx *Text) takeTextResults() {
 	if tx.worker == nil {
 		return
 	}
@@ -178,6 +178,7 @@ func (tx *Text) pollTextResults() {
 			if !ok {
 				return
 			}
+			tx.results++
 		}
 		if result.generation != tx.rasterGeneration {
 			result.Release()

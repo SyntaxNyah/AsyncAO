@@ -2,8 +2,10 @@ package uikit
 
 import (
 	"math"
+	"time"
 	"unsafe"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
@@ -27,8 +29,8 @@ const (
 	shadowSliceVertexCount    = nineSliceParts * nineSliceParts * geometryQuadVertices
 	shadowSliceIndexCount     = nineSliceParts * nineSliceParts * geometryQuadIndices
 	maxPendingEffects         = 1024
-	maxEffectUploadsPerFrame  = 4
-	maxEffectUploadBytes      = 2 << 20
+	maxEffectUploadsPerFrame  = 2
+	maxEffectUploadBytes      = 256 << 10
 )
 
 type effectKey struct {
@@ -121,11 +123,13 @@ type effectCache struct {
 	counters    EffectStats
 	worker      RasterWorker
 	pending     map[effectKey]bool
+	results     uint64
 	pool        rasterPixelPool
 	deferred    EffectResult
 	hasDeferred bool
 	uploads     int
 	uploadBytes int
+	steps       *metrics.FrameSteps
 }
 
 func (s EffectStats) delta(before EffectStats) EffectStats {
@@ -236,6 +240,14 @@ func (c *effectCache) queue(key effectKey, gradient *style.Gradient) {
 }
 
 func (c *effectCache) pollUploads() {
+	started := time.Now()
+	c.takeEffectUploads()
+	if c.steps != nil {
+		c.steps.EffectUpload += time.Since(started)
+	}
+}
+
+func (c *effectCache) takeEffectUploads() {
 	if c.worker == nil {
 		return
 	}
@@ -251,6 +263,7 @@ func (c *effectCache) pollUploads() {
 			if !ok {
 				return
 			}
+			c.results++
 		}
 		if !result.ok || len(result.pixels) == 0 || !c.pending[result.key] {
 			delete(c.pending, result.key)
@@ -480,11 +493,13 @@ func (p *Painter) shadow(op DrawOp) {
 		if ok {
 			cache := &p.ctx.Draw.effects.shadows
 			entry := p.ctx.Draw.effects.effect(cache, key, nil)
-			if entry == nil && p.syncMissing {
+			if entry == nil && p.allowSync(int64(key.w)*int64(key.h)*effectBytesPerPixel) {
 				entry = p.ctx.Draw.effects.effectSync(cache, key, nil)
 			}
 			if entry != nil {
 				p.drawShadowSlices(entry, key, dst, corner, &op.Color)
+			} else {
+				p.Missing++
 			}
 			return
 		}
@@ -566,8 +581,12 @@ func (p *Painter) shadowFull(op DrawOp) {
 		return
 	}
 	entry := p.ctx.Draw.effects.effect(cache, key, nil)
-	if entry == nil && p.syncMissing {
+	if entry == nil && p.allowSync(int64(key.w)*int64(key.h)*effectBytesPerPixel) {
 		entry = p.ctx.Draw.effects.effectSync(cache, key, nil)
+	}
+	if entry == nil {
+		p.Missing++
+		return
 	}
 	p.drawFullShadow(entry, key, op, scale)
 }
@@ -715,8 +734,12 @@ func (p *Painter) gradient(op DrawOp) {
 		return
 	}
 	entry := p.ctx.Draw.effects.effect(cache, key, op.Gradient)
-	if entry == nil && p.syncMissing {
+	if entry == nil && p.allowSync(int64(key.w)*int64(key.h)*effectBytesPerPixel) {
 		entry = p.ctx.Draw.effects.effectSync(cache, key, op.Gradient)
+	}
+	if entry == nil {
+		p.Missing++
+		return
 	}
 	p.drawEffect(entry, op.Rect, nil)
 }

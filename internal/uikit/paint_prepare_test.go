@@ -50,7 +50,7 @@ func (waitingRasterWorker) TakeText() (TextResult, bool)     { return TextResult
 func TestScreenPaintDoesNotShowMissingTextBare(t *testing.T) {
 	c := drawnCtx(t)
 	c.SetRasterWorker(waitingRasterWorker{})
-	instance := &ScreenInstance{prepareNeeded: true}
+	instance := &ScreenInstance{prepareNeeded: true, prepareWait: true}
 	instance.draw.Ops = []DrawOp{{Kind: DrawText, Node: -1, Text: 0, Rect: layout.Rect{W: 100, H: 20}, Color: style.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}}}
 	instance.draw.Texts = []PaintText{{Text: "ready on the first frame", Font: style.FontKey{Size: 16}}}
 	instance.draw.window = layout.Rect{W: 100, H: 20}
@@ -70,13 +70,53 @@ func TestScreenPaintDoesNotShowMissingShadowBare(t *testing.T) {
 	)
 	c := drawnCtx(t)
 	c.SetRasterWorker(waitingRasterWorker{})
-	instance := &ScreenInstance{prepareNeeded: true}
+	instance := &ScreenInstance{prepareNeeded: true, prepareWait: true}
 	instance.draw.Ops = []DrawOp{{Kind: DrawShadow, Node: -1, Rect: layout.Rect{W: shadowSize, H: shadowSize}, Radius: shadowRadius, Blur: shadowBlur, Spread: shadowSpread, Color: style.Color{A: alphaOpaque}}}
 	instance.draw.window = layout.Rect{W: 100, H: 100}
 	painter := NewPainter(c, nil, nil)
 	instance.Paint(painter)
 	if len(c.Draw.effects.shadows.entries) == 0 {
 		t.Fatal("the screen presented a box without rasterizing its missing shadow")
+	}
+}
+
+func TestScreenPaintKeepsLaterMissingTextAsync(t *testing.T) {
+	const (
+		labelW        = 100
+		labelH        = 20
+		labelFontSize = 16
+	)
+	c := drawnCtx(t)
+	c.SetRasterWorker(waitingRasterWorker{})
+	instance := &ScreenInstance{prepareNeeded: true}
+	instance.draw.Ops = []DrawOp{{Kind: DrawText, Node: -1, Text: 0, Rect: layout.Rect{W: labelW, H: labelH}, Color: style.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}}}
+	instance.draw.Texts = []PaintText{{Text: "later label", Font: style.FontKey{Size: labelFontSize}}}
+	instance.draw.window = layout.Rect{W: labelW, H: labelH}
+	painter := NewPainter(c, nil, fontSourceFunc(func(_ style.FontKey, text string) *ttf.Font { return c.Fonts.ChromeFaceFor(text) }))
+	instance.Paint(painter)
+	if len(c.Text.textCache) != 0 {
+		t.Fatal("a later scroll frame rasterized missing text on the render thread")
+	}
+	if len(c.Text.pending) != 1 || painter.Missing != 1 {
+		t.Fatalf("pending = %d, missing = %d, want one queued label", len(c.Text.pending), painter.Missing)
+	}
+}
+
+func TestScreenPaintSkipsSyncRasterForLargeItem(t *testing.T) {
+	const (
+		largeItemSize = 1000
+		largeFontSize = 16
+	)
+	c := drawnCtx(t)
+	c.SetRasterWorker(waitingRasterWorker{})
+	instance := &ScreenInstance{prepareNeeded: true, prepareWait: true}
+	instance.draw.Ops = []DrawOp{{Kind: DrawText, Node: -1, Text: 0, Rect: layout.Rect{W: largeItemSize, H: largeItemSize}, Color: style.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}}}
+	instance.draw.Texts = []PaintText{{Text: "large label", Font: style.FontKey{Size: largeFontSize}}}
+	instance.draw.window = layout.Rect{W: largeItemSize, H: largeItemSize}
+	painter := NewPainter(c, nil, fontSourceFunc(func(_ style.FontKey, text string) *ttf.Font { return c.Fonts.ChromeFaceFor(text) }))
+	instance.Paint(painter)
+	if len(c.Text.textCache) != 0 {
+		t.Fatal("an over-budget item used the synchronous first-frame fallback")
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
@@ -121,6 +122,7 @@ func (a *App) HandleEvent(ev sdl.Event) bool {
 
 func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	defer a.frameCrashLog() // last-resort: capture the stack of any unrecovered panic before it kills the app
+	a.ctx.FrameSteps = metrics.FrameSteps{}
 	if a.Screen() != ScreenSettings {
 		resetTabLabelDrag()
 	}
@@ -309,6 +311,22 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.noteThemeReport("", report)
 		}
 	}
+	if a.about.opening && a.drawnScreen != a.Screen() && a.Screen() != ScreenAbout {
+		a.about.opening = false
+	}
+	if a.Screen() != ScreenAbout {
+		a.about.prepare(winW, winH, a.animationNow())
+	}
+	if a.about.opening {
+		timedOut := a.frameNow.Sub(a.about.openedAt) >= aboutOpenWait
+		if a.about.prepared || timedOut {
+			a.about.opening = false
+			if timedOut && !a.about.prepared && a.about.screen != nil {
+				a.about.screen.CancelPrepareWait()
+			}
+			a.navigation.Go(ScreenAbout)
+		}
+	}
 	a.pollThemesFolder()
 	a.pollThemeBundle() // lands a finished .aotheme inspect/extract (themeimport.go)
 	a.pollManifest()
@@ -387,7 +405,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.rederiveMessageDuck()
 		a.updateSlideshow(a.activeState().room.Phase())
 	}
+	uploadStarted := time.Now()
 	a.d.Pump.Frame()
+	a.ctx.FrameSteps.AssetUpload += time.Since(uploadStarted)
 	// After the pump so the live stage wins recency over this tick's uploads and eviction cannot blank the picture.
 	a.keepSceneAssetsWarm()
 	a.d.Store.DrainDestroyQueue()

@@ -259,7 +259,7 @@ func measureScreenBenchmarkSwitch(app *App, draw func()) (screenBenchmarkResult,
 		app.menuGoto(ScreenSettings)
 		draw()
 	case screenBenchmarkAbout:
-		app.menuGoto(ScreenAbout)
+		app.openAbout()
 		for frame := 0; !app.about.ready; frame++ {
 			if frame >= screenBenchmarkFrameCap {
 				return screenBenchmarkResult{}, fmt.Errorf("About did not draw in %d frames", screenBenchmarkFrameCap)

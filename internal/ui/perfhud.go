@@ -46,7 +46,7 @@ func frameTimingLines(s *metrics.Sample) [perfHUDFrameLineCount]string {
 		fmt.Sprintf("SDL submit %.2f/%.2f  present wait %.2f/%.2f",
 			frameMS(f.Submit.P50), frameMS(f.Submit.P99), frameMS(f.PresentWait.P50), frameMS(f.PresentWait.P99)),
 		fmt.Sprintf("SDL calls/frame %d/%d", f.SDLCalls.P50, f.SDLCalls.P99),
-		fmt.Sprintf("missed refreshes %d", f.MissedRefreshes),
+		fmt.Sprintf("missed refreshes %d  vsync fallbacks %d", f.MissedRefreshes, f.VSyncFallbacks),
 	}
 }
 

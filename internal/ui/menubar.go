@@ -341,7 +341,7 @@ func menuToggleToolbox(a *App, _ int) {
 
 func menuOpenSettings(a *App, _ int) { a.menuGoto(ScreenSettings) }
 
-func menuOpenAbout(a *App, _ int) { a.menuGoto(ScreenAbout) }
+func menuOpenAbout(a *App, _ int) { a.openAbout() }
 
 // menuOpenHelpTab opens the Help screen on one section; re-picking while on Help keeps its return target.
 func menuOpenHelpTab(a *App, tab int) {

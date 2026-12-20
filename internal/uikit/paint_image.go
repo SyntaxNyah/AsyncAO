@@ -87,17 +87,39 @@ func (p *Painter) page(list *DrawList, op DrawOp) (*render.TexturePage, *PaintIm
 	if tex == nil {
 		return nil, nil, nil
 	}
+	p.applyImageScaleMode(page, *image)
+	return page, image, tex
+}
+
+func (p *Painter) applyImageScaleMode(page *render.TexturePage, image PaintImage) {
 	mode := sdl.ScaleMode(sdl.ScaleModeLinear)
 	if image.Rendering == style.ImageRenderingPixelated {
 		mode = sdl.ScaleModeNearest
 	}
 	page.ApplyScaleMode(p.ctx.Ren, mode)
-	return page, image, tex
+}
+
+// prepareImages resolves image demand and scale modes before any screen draw flushes them mid-frame.
+func (p *Painter) prepareImages(list *DrawList) bool {
+	if p == nil || p.images == nil || list == nil {
+		return true
+	}
+	ready := true
+	for _, image := range list.Images {
+		page := p.images.Page(image)
+		if page == nil || firstTexture(page) == nil {
+			ready = false
+			continue
+		}
+		p.applyImageScaleMode(page, image)
+	}
+	return ready
 }
 
 func (p *Painter) image(list *DrawList, op DrawOp) {
 	page, image, tex := p.page(list, op)
 	if tex == nil {
+		p.Missing++
 		return
 	}
 	var r layout.Rect
@@ -179,6 +201,7 @@ func (p *Painter) copy(tex *sdl.Texture, src sdl.Rect, dst layout.Rect) {
 func (p *Painter) tiled(list *DrawList, op DrawOp) {
 	page, image, tex := p.page(list, op)
 	if tex == nil {
+		p.Missing++
 		return
 	}
 	tile := backgroundRect(op.Rect, page, *image)
@@ -220,6 +243,7 @@ func (p *Painter) tiles(tex *sdl.Texture, src sdl.Rect, tile, clip layout.Rect, 
 func (p *Painter) nineSlice(list *DrawList, op DrawOp) {
 	page, image, tex := p.page(list, op)
 	if tex == nil {
+		p.Missing++
 		return
 	}
 	xs := sliceEdges(op.Rect.X, op.Rect.W, image.Width.Left, image.Width.Right, image.Slice.Left, image.Slice.Right)

@@ -51,6 +51,32 @@ const (
 	ScreenHelp
 )
 
+// String returns the screen's log name.
+func (s Screen) String() string {
+	switch s {
+	case ScreenLobby:
+		return "lobby"
+	case ScreenCharSelect:
+		return "char-select"
+	case ScreenCourtroom:
+		return "courtroom"
+	case ScreenSettings:
+		return "settings"
+	case ScreenAbout:
+		return "about"
+	case ScreenServerHelp:
+		return "server-help"
+	case ScreenChangelog:
+		return "changelog"
+	case ScreenLogs:
+		return "logs"
+	case ScreenHelp:
+		return "help"
+	default:
+		return "unknown"
+	}
+}
+
 const (
 	lobbyRefreshTimeout = 15 * time.Second
 	// lobbyAutoRefreshMinInterval limits auto-refresh on entering the lobby; the Refresh button bypasses it.
@@ -1416,6 +1442,7 @@ func (a *App) advanceRoomFor(st *sessionState, dt time.Duration) {
 // Background runs the per-frame work of a pass that draws nothing. The time counts for the stage as it was before this
 // pass: what a packet starts now has not been running for dt.
 func (a *App) Background(dt time.Duration) {
+	a.ctx.FrameSteps = metrics.FrameSteps{}
 	// Resolve the active state and screen once for the pass (D6): every use below would otherwise re-run the
 	// resolver, and this pass is the hottest idle path.
 	st, scr := a.activeState(), a.activeScreen()
@@ -1453,7 +1480,9 @@ func (a *App) Background(dt time.Duration) {
 		a.rederiveMessageDuckFor(st, scr)
 		a.noteEffectStartFor(st)
 	}
+	uploadStarted := time.Now()
 	a.d.Pump.Frame()
+	a.ctx.FrameSteps.AssetUpload += time.Since(uploadStarted)
 	// After the upload pump, so the touch wins recency over this tick's upload burst, as on a drawn frame.
 	a.keepActiveAssetsWarmFor(st, scr)
 	a.keepSceneAssetsWarmFor(st) // the un-drawn stage must survive the burst too

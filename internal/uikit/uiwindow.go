@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -20,6 +21,7 @@ type Ctx struct {
 	Fields        *Fields
 	Dropdowns     *Dropdowns
 	Widgets       *Widgets
+	FrameSteps    metrics.FrameSteps
 	ReducedMotion bool
 }
 

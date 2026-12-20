@@ -41,10 +41,8 @@ const (
 	// minimizedNap paces the loop while nothing draws; the session still pumps.
 	minimizedNap = 50 * time.Millisecond
 	// maxFrameDelta clamps dt after a stall, so that animations don't jump; what is left out goes to NoteStall.
-	maxFrameDelta          = 100 * time.Millisecond
-	minimumFrameLatency    = 1
-	hitchRefreshMultiplier = 3
-	hitchRefreshDivisor    = 2
+	maxFrameDelta       = 100 * time.Millisecond
+	minimumFrameLatency = 1
 )
 
 // recordingsDir is the default recordings folder beside the executable.
@@ -232,7 +230,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		}
 	}
 	if prefs.Load().WindowFull {
-		_ = window.SetFullscreen(sdl.WINDOW_FULLSCREEN_DESKTOP)
+		_ = window.SetFullscreen(sdl.WINDOW_FULLSCREEN)
 	}
 
 	// Cap textures at the stage height, which keeps the per-frame GPU scale gentle.
@@ -257,17 +255,35 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	}
 	ren := graphics.Renderer
 	defer func() { _ = ren.Destroy() }()
-	vsyncActive := false
-	if err := ren.SetVSync(vsync); err == nil {
-		vsyncActive, _ = ren.VSync()
-	}
-	if vsyncActive {
-		if err := ren.SetMaximumFrameLatency(minimumFrameLatency); err != nil {
-			log.Printf("renderer: could not limit frame latency: %v", err)
+	setPresentationVSync := func(enabled bool) (bool, error) {
+		if err := ren.SetVSync(enabled); err != nil {
+			return false, err
 		}
+		active, err := ren.VSync()
+		if err == nil && active {
+			if latencyErr := ren.SetMaximumFrameLatency(minimumFrameLatency); latencyErr != nil {
+				log.Printf("renderer: could not limit frame latency: %v", latencyErr)
+			}
+		}
+		return active, err
 	}
+	vsyncActive, _ := setPresentationVSync(vsync)
 	refresh := displayFrameInterval(window)
-	pacer := newFramePacer(refresh, func() bool { return vsyncActive }, time.Now)
+	presentation, err := newPresentation(presentationConfig{
+		d3d11:          graphics.Name == direct3D11RendererName,
+		vsyncRequested: gpuOpts.VSync,
+		vsyncActive:    vsyncActive,
+		fullscreen:     window.GetFlags()&sdl.WINDOW_FULLSCREEN != 0,
+		refresh:        refresh,
+		setVSync:       setPresentationVSync,
+		waitVBlank:     ren.WaitForVBlank,
+	})
+	if err != nil {
+		log.Printf("presentation: %v", err)
+	}
+	pacer := newFramePacer(refresh, presentation.vsyncActive, time.Now)
+	gcMeter := newRuntimeGCMeter()
+	hitchLog := newHitchLogger(refresh, time.Now, func(line string) { log.Print(line) }, gcMeter.delta)
 	log.Printf("renderer: %s, display %s", graphics.Name, window.PixelFormatName())
 	if graphics.Software {
 		log.Printf("software renderer draws into %s", graphics.Format)
@@ -403,9 +419,18 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		ThemePackage:     startup.pkg,
 	}, ui.AppOptions{ThemeDir: startup.dir})
 	defer closeApp()
-	if !vsyncActive {
-		app.Scheduler.MinGap = refresh
+	updateSchedulerGap := func() {
+		if presentation.vsyncActive() {
+			if app.Scheduler.MinGap != 0 {
+				app.Scheduler.MinGap = 0
+			}
+			return
+		}
+		if app.Scheduler.MinGap != refresh {
+			app.Scheduler.MinGap = refresh
+		}
 	}
+	updateSchedulerGap()
 	pump := render.NewPump(store, results, cached, folders, app.IsLiveBase)
 	app.SetPump(pump)
 	uiCtx.Scale.SetDeviceFactor(retinaScale) // macOS Retina: device pixel scale for text raster only (no-op off macOS)
@@ -425,7 +450,8 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	scheduledNap := time.Duration(0)
 	// pendingEv is the event a wait dequeued; the next pass handles it first.
 	var pendingEv sdl.Event
-	presentPaced := false
+	presentPaced := presentation.vblankActive() && !graphics.Software &&
+		!app.Scheduler.Paused() && app.HasActiveFrames()
 	running := true
 	// recoverGPU acts on a lost device: restart, or quit when even the CPU renderer lost it.
 	recoverGPU := func(recovery host.GPURecovery) {
@@ -441,7 +467,20 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	}
 	var lastRedrawLog time.Time
 	missedRefreshTotal := 0
-	finishPresent := func(sample metrics.FrameSample, callsStart uint64, drawn bool) {
+	fallbackTotal := 0
+	pendingVSyncFallbacks := 0
+	presentationErrorLogged := false
+	logPresentationError := func(err error) {
+		if err != nil && !presentationErrorLogged {
+			log.Printf("presentation: %v", err)
+			presentationErrorLogged = true
+		}
+	}
+	finishPresent := func(sample metrics.FrameSample, callsStart uint64, drawn bool, inputStart time.Time, textureStart sdl.TextureStats, rasterStart uikit.RasterStats) {
+		if presentation.automatic() {
+			logPresentationError(presentation.SetFullscreen(window.GetFlags()&sdl.WINDOW_FULLSCREEN != 0))
+		}
+		updateSchedulerGap()
 		presentStart := time.Now()
 		presentErr := ren.Present()
 		presentEnd := time.Now()
@@ -452,7 +491,28 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		pacer.Presented()
 		app.NotePresentedFrame(pacer.PresentedInterval(), pacer.RefreshRate())
 		recoverGPU(gpuWatcher.Observe(presentErr))
+		sample.VSyncFallbacks = pendingVSyncFallbacks
+		pendingVSyncFallbacks = 0
 		profiler.RecordFrame(sample)
+		textureEnd := ren.TextureStats
+		rasterEnd := uiCtx.RasterStats()
+		textResults := rasterEnd.TextResults - rasterStart.TextResults
+		effectResults := rasterEnd.EffectResults - rasterStart.EffectResults
+		var presentP50, presentP99 time.Duration
+		if latest := profiler.Latest(); latest != nil {
+			presentP50, presentP99 = latest.Frame.PresentWait.P50, latest.Frame.PresentWait.P99
+		}
+		hitchLog.record(hitchFrame{
+			total: presentEnd.Sub(inputStart), inputUpdate: sample.InputUpdate,
+			layoutDraw: sample.LayoutDraw, submit: sample.Submit, present: sample.PresentWait,
+			presentP50: presentP50, presentP99: presentP99, missedRefreshes: missedRefreshTotal, vsyncFallbacks: fallbackTotal, drawn: drawn,
+			steps:           sample.Steps,
+			sdlCalls:        sample.SDLCalls,
+			texturesCreated: textureEnd.Created - textureStart.Created, texturesUpdated: textureEnd.Updated - textureStart.Updated,
+			uploadedBytes: textureEnd.UploadedBytes - textureStart.UploadedBytes,
+			rasterResults: textResults + effectResults, textRasterResults: textResults, effectRasterResults: effectResults,
+			effectQueue: rasterEnd.EffectQueue, textQueue: rasterEnd.TextQueue, screen: app.Screen().String(),
+		})
 		if drawn && afterFirstFrame != nil {
 			afterFirstFrame()
 			afterFirstFrame = nil
@@ -461,19 +521,10 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 			log.Printf("redraws: %s", app.RedrawSummary())
 			lastRedrawLog = time.Now()
 		}
-		total := sample.InputUpdate + sample.LayoutDraw + sample.Submit + sample.PresentWait
-		if debugMode && total > refresh*hitchRefreshMultiplier/hitchRefreshDivisor {
-			var presentP50, presentP99 time.Duration
-			if latest := profiler.Latest(); latest != nil {
-				presentP50, presentP99 = latest.Frame.PresentWait.P50, latest.Frame.PresentWait.P99
-			}
-			log.Printf("hitch: total=%s input+update=%s layout/draw=%s submit=%s present-wait=%s present-wait-p50=%s present-wait-p99=%s missed-refreshes=%d drawn=%t",
-				total, sample.InputUpdate, sample.LayoutDraw, sample.Submit, sample.PresentWait, presentP50, presentP99, missedRefreshTotal, drawn)
-		}
 		app.DrawToolWindows()
 		stalls.FrameDone()
 	}
-	drawFrame := func(dt time.Duration, sawEvent bool, inputStart, inputEnd time.Time, callsStart uint64) {
+	drawFrame := func(dt time.Duration, sawEvent bool, inputStart, inputEnd time.Time, callsStart uint64, textureStart sdl.TextureStats, rasterStart uikit.RasterStats) {
 		buildStart := time.Now()
 		// SDL's software renderer keeps the window's pixels, so a frame only the stage's animation or a playing message
 		// asked for redraws that region alone.
@@ -508,11 +559,12 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 			InputUpdate: inputEnd.Sub(inputStart),
 			LayoutDraw:  buildEnd.Sub(buildStart),
 			Submit:      submitEnd.Sub(buildEnd),
-		}, callsStart, true)
+			Steps:       uiCtx.FrameSteps,
+		}, callsStart, true, inputStart, textureStart, rasterStart)
 	}
-	presentOnly := func(inputStart, inputEnd time.Time, callsStart uint64) {
+	presentOnly := func(inputStart, inputEnd time.Time, callsStart uint64, textureStart sdl.TextureStats, rasterStart uikit.RasterStats) {
 		stalls.FrameStart()
-		finishPresent(metrics.FrameSample{InputUpdate: inputEnd.Sub(inputStart)}, callsStart, false)
+		finishPresent(metrics.FrameSample{InputUpdate: inputEnd.Sub(inputStart), Steps: uiCtx.FrameSteps}, callsStart, false, inputStart, textureStart, rasterStart)
 	}
 	// nextDelta is the time since the last pass, clamped after a stall (window drag, driver freeze, sleep wake).
 	nextDelta := func(now time.Time) time.Duration {
@@ -526,9 +578,30 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		return dt
 	}
 	for running {
-		now := time.Now()
 		callsStart := ren.Calls()
+		if presentation.automatic() {
+			logPresentationError(presentation.SetFullscreen(window.GetFlags()&sdl.WINDOW_FULLSCREEN != 0))
+		}
+		var workP99 time.Duration
+		if presentation.needsWorkP99() && !app.Scheduler.Paused() && app.HasActiveFrames() {
+			if latest := profiler.Latest(); latest != nil {
+				workP99 = latest.Frame.Work.P99
+			}
+		}
+		fallbackStarted, updateErr := presentation.Update(workP99, time.Now())
+		logPresentationError(updateErr)
+		if fallbackStarted {
+			fallbackTotal++
+			pendingVSyncFallbacks++
+		}
+		waitActive := presentPaced && !app.Scheduler.Paused() && app.HasActiveFrames()
+		waitErr := presentation.Wait(waitActive)
+		now := time.Now()
+		textureStart := ren.TextureStats
+		rasterStart := uiCtx.RasterStats()
 		dt := nextDelta(now)
+		updateSchedulerGap()
+		logPresentationError(waitErr)
 
 		sawEvent := false
 		sawInput := false // any non-motion event (click, key, wheel, window)
@@ -554,6 +627,10 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 					app.HandleFileDrop(e.File)
 				}
 			case *sdl.WindowEvent:
+				if e.Event == sdl.WINDOWEVENT_ENTER_FULLSCREEN || e.Event == sdl.WINDOWEVENT_LEAVE_FULLSCREEN {
+					logPresentationError(presentation.SetFullscreen(e.Event == sdl.WINDOWEVENT_ENTER_FULLSCREEN))
+					updateSchedulerGap()
+				}
 				// DISPLAY_CHANGED is exact; MOVED covers SDL builds without it.
 				if e.Event == sdl.WINDOWEVENT_DISPLAY_CHANGED || e.Event == sdl.WINDOWEVENT_MOVED {
 					app.NoteDisplayChanged()
@@ -620,21 +697,22 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		inputEnd := time.Now()
 		switch {
 		case draws:
-			drawFrame(dt, sawEvent, now, inputEnd, callsStart)
+			drawFrame(dt, sawEvent, now, inputEnd, callsStart, textureStart, rasterStart)
 			// A click's state change only appears on the next frame, so ask for one.
 			if sawInput {
 				app.NoteInteraction()
 			}
 		case presentPaced:
-			// Present is the vblank wait; Background keeps this pass's clock and session work moving.
+			// Presentation paces this pass; Background keeps its clock and session work moving.
 			app.Background(dt)
-			presentOnly(now, inputEnd, callsStart)
+			presentOnly(now, inputEnd, callsStart, textureStart, rasterStart)
 		default:
 			app.Background(dt)
 			app.DrawToolWindows() // they go on while the main one has nothing new
 		}
 		app.RequestFrames(now, focused)
-		presentPaced = vsyncActive && !graphics.Software && !app.Scheduler.Paused() && app.HasActiveFrames()
+		presentPaced = presentation.presentPaced() &&
+			!graphics.Software && !app.Scheduler.Paused() && app.HasActiveFrames()
 
 		// The cap: no event is read, as it would have to draw at once. But a message goes on in time under any cap.
 		if draws && !presentPaced {
@@ -647,9 +725,9 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 				}
 			}
 		}
-		// Then until something is due; an event or a wake ends it. Active vsync frames skip this wait.
+		// Then until something is due; an event or a wake ends it. Active vsync frames and the vblank wait skip this wait.
 		wait := app.Scheduler.Sleep(time.Now(), app.MaxSleep())
-		if pacer.ShouldSleep(presentPaced) {
+		if pacer.ShouldSleep(presentPaced) && !(presentation.vblankActive() && presentPaced) {
 			scheduledNap += wait
 			if ms := int(wait / time.Millisecond); ms > 0 {
 				pendingEv = sdl.WaitEventTimeout(ms)

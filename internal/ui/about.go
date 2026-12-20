@@ -26,11 +26,13 @@ const (
 	aboutKFOURL      = "https://github.com/Killing-Fever-Online/KFO-Client"
 	aboutSDLMixerURL = "https://github.com/libsdl-org/SDL_mixer"
 
-	aboutLinkGroupCount  = 6
-	aboutListVersion     = 1
-	aboutMotionQuantum   = time.Second / 60
-	motionFloatPrecision = 3
-	motionFloatBits      = 64
+	aboutLinkGroupCount   = 6
+	maxAboutPrepareFrames = 120
+	aboutOpenWait         = 2 * time.Second
+	aboutListVersion      = 1
+	aboutMotionQuantum    = time.Second / 60
+	motionFloatPrecision  = 3
+	motionFloatBits       = 64
 
 	mayoWiggleDur    = 520 * time.Millisecond
 	mayoWiggleDeg    = 7.0
@@ -134,30 +136,35 @@ type aboutMotionTables struct {
 }
 
 type aboutFeature struct {
-	app            *App
-	version        string
-	graphics       string
-	hasGraphics    bool
-	pets           int
-	petAt          time.Time
-	tooltip        string
-	mayoAngle      string
-	caption        string
-	captionVisible bool
-	captionRise    string
-	captionOpacity string
-	motionActive   bool
-	motion         aboutMotionTables
-	links          [aboutLinkGroupCount]aboutLinkList
-	bindings       *uikit.Bindings
-	template       *uikit.ScreenTemplate
-	screen         *uikit.ScreenInstance
-	painter        *uikit.Painter
-	measurer       layout.TextMeasurer
-	mascot         *mascotElement
-	portraitRect   sdl.Rect
-	ready          bool
-	openURL        func(string) error
+	app              *App
+	version          string
+	graphics         string
+	hasGraphics      bool
+	pets             int
+	petAt            time.Time
+	tooltip          string
+	mayoAngle        string
+	caption          string
+	captionVisible   bool
+	captionRise      string
+	captionOpacity   string
+	motionActive     bool
+	motion           aboutMotionTables
+	links            [aboutLinkGroupCount]aboutLinkList
+	bindings         *uikit.Bindings
+	template         *uikit.ScreenTemplate
+	screen           *uikit.ScreenInstance
+	painter          *uikit.Painter
+	measurer         layout.TextMeasurer
+	mascot           *mascotElement
+	portraitRect     sdl.Rect
+	ready            bool
+	prepared         bool
+	preparedViewport layout.Rect
+	prepareFrames    int
+	opening          bool
+	openedAt         time.Time
+	openURL          func(string) error
 }
 
 // makeAboutMotionTables precomputes CSS values so animation frames only swap strings, never format them.
@@ -187,6 +194,20 @@ func makeAboutMotionTables() aboutMotionTables {
 		tables.opacities[index] = strconv.FormatFloat(1-progress, 'f', motionFloatPrecision, motionFloatBits)
 	}
 	return tables
+}
+
+func (a *App) openAbout() {
+	if a.Screen() == ScreenAbout || a.about.prepared {
+		a.about.opening = false
+		a.navigation.Go(ScreenAbout)
+		return
+	}
+	if a.about.opening {
+		return
+	}
+	a.about.opening = true
+	a.about.openedAt = a.animationNow()
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 func (f *aboutFeature) init(a *App, openURL func(string) error) {
@@ -242,12 +263,24 @@ func (f *aboutFeature) compiled(template *uikit.ScreenTemplate, problems []theme
 		return
 	}
 	if f.template == template && f.screen != nil {
-		f.ready = false
+		f.resetPreparation()
 		return
 	}
 	f.template = template
+	started := time.Now()
 	f.screen = uikit.NewScreenInstance(template, f.bindings, f.navigate, f.measurer)
+	if f.app != nil && f.app.ctx != nil {
+		f.app.ctx.FrameSteps.ScreenCompile += time.Since(started)
+	}
+	f.resetPreparation()
+}
+
+func (f *aboutFeature) resetPreparation() {
 	f.ready = false
+	f.prepared = false
+	f.preparedViewport = layout.Rect{}
+	f.prepareFrames = 0
+	f.opening = false
 }
 
 func (f *aboutFeature) makeBindings() []uikit.Binding {
@@ -377,15 +410,40 @@ func (f *aboutFeature) begin(viewport layout.Rect, now time.Time) {
 	}
 }
 
+func (f *aboutFeature) viewport(w, h int32) layout.Rect {
+	top := f.app.topChromeH()
+	return layout.Rect{Y: float32(top), W: float32(w), H: float32(max(0, h-top))}
+}
+
+func (f *aboutFeature) prepare(w, h int32, now time.Time) {
+	if f.app == nil {
+		return
+	}
+	viewport := f.viewport(w, h)
+	if f.prepared && f.preparedViewport == viewport {
+		return
+	}
+	f.prepareFrames++
+	f.preparedViewport = viewport
+	if f.screen != nil {
+		f.prepared = f.screen.Prepare(f.app.ctx, f.painter, viewport, now)
+	}
+	if f.prepared || f.prepareFrames >= maxAboutPrepareFrames && !f.opening {
+		return
+	}
+	f.app.NoteAnimating()
+}
+
 func (f *aboutFeature) draw(w, h int32) {
 	if f.screen == nil {
 		return
 	}
-	top := f.app.topChromeH()
-	height := max(0, h-top)
-	f.begin(layout.Rect{Y: float32(top), W: float32(w), H: float32(height)}, f.app.animationNow())
+	viewport := f.viewport(w, h)
+	f.begin(viewport, f.app.animationNow())
 	f.screen.Paint(f.painter)
-	if f.motionActive || f.mascot.ready || f.screen.Preparing(f.app.ctx) {
+	f.preparedViewport = viewport
+	f.prepared = !f.screen.Preparing(f.app.ctx) && f.painter.Missing == 0
+	if f.motionActive || f.mascot.ready || !f.prepared {
 		f.app.NoteAnimating()
 	}
 }

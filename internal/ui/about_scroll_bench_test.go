@@ -2,12 +2,15 @@ package ui
 
 import (
 	"path/filepath"
+	"runtime"
+	runtimeMetrics "runtime/metrics"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform/host"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -38,6 +41,13 @@ const (
 	benchAboutAppSettleStable  = 2
 	benchAboutAppSettleGap     = time.Millisecond
 	benchAboutAppStillCap      = 16
+	benchAboutAppRefresh       = 5560 * time.Microsecond
+	benchAboutAppRecordWindow  = 2 * time.Second
+	benchAboutAppOpenFrames    = int(benchAboutAppRecordWindow / benchAboutAppRefresh)
+	benchAboutAppRecordCap     = 1024
+	benchAboutAppScrollCap     = 512
+	benchAboutAppFrameBudget   = 4 * time.Millisecond
+	benchAboutAppGCMetric      = "/cpu/classes/gc/pause:cpu-seconds"
 )
 
 type aboutAppBenchTimes struct {
@@ -45,10 +55,12 @@ type aboutAppBenchTimes struct {
 	submit time.Duration
 }
 
-func (t *aboutAppBenchTimes) submitTo(ren *sdl.Renderer) {
+func (t *aboutAppBenchTimes) submitTo(ren *sdl.Renderer) time.Duration {
 	started := time.Now()
 	ren.Submit()
-	t.submit += time.Since(started)
+	elapsed := time.Since(started)
+	t.submit += elapsed
+	return elapsed
 }
 
 func (t aboutAppBenchTimes) since(before aboutAppBenchTimes) aboutAppBenchTimes {
@@ -64,21 +76,40 @@ func reportAboutAppBenchTimes(b *testing.B, elapsed aboutAppBenchTimes, frames i
 }
 
 type aboutAppScrollBenchmark struct {
-	app      *App
-	ctx      *uikit.Ctx
-	renderer *sdl.Renderer
-	now      time.Time
-	wheels   [benchAboutAppDirections]sdl.MouseWheelEvent
-	pointer  sdl.MouseMotionEvent
-	nextStep int
-	logicalW int32
-	logicalH int32
-	times    aboutAppBenchTimes
+	app        *App
+	ctx        *uikit.Ctx
+	renderer   *sdl.Renderer
+	now        time.Time
+	wheels     [benchAboutAppDirections]sdl.MouseWheelEvent
+	pointer    sdl.MouseMotionEvent
+	nextStep   int
+	logicalW   int32
+	logicalH   int32
+	dt         time.Duration
+	beforeApp  time.Duration
+	appFrame   time.Duration
+	lastSubmit time.Duration
+	times      aboutAppBenchTimes
+}
+
+type aboutAppBenchSession struct {
+	active bool
+}
+
+// quit leaves a shared SDL session running until the benchmark process exits.
+func (s *aboutAppBenchSession) quit() {
+	if s != nil {
+		return
+	}
+	ttf.Quit()
+	sdl.Quit()
 }
 
 type aboutAppBenchOptions struct {
 	warmSteps  int
 	layoutOnly bool
+	lobby      bool
+	session    *aboutAppBenchSession
 }
 
 func newAboutAppScrollBenchmark(b testing.TB) (*aboutAppScrollBenchmark, func()) {
@@ -88,32 +119,35 @@ func newAboutAppScrollBenchmark(b testing.TB) (*aboutAppScrollBenchmark, func())
 
 func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOptions) (*aboutAppScrollBenchmark, func()) {
 	b.Helper()
-	if err := sdl.Init(sdl.INIT_VIDEO | sdl.INIT_EVENTS); err != nil {
-		b.Fatalf("SDL init: %v", err)
-	}
-	if err := ttf.Init(); err != nil {
-		sdl.Quit()
-		b.Fatalf("SDL_ttf init: %v", err)
+	session := options.session
+	if session == nil || !session.active {
+		if err := sdl.Init(sdl.INIT_VIDEO | sdl.INIT_EVENTS); err != nil {
+			b.Fatalf("SDL init: %v", err)
+		}
+		if err := ttf.Init(); err != nil {
+			sdl.Quit()
+			b.Fatalf("SDL_ttf init: %v", err)
+		}
+		if session != nil {
+			session.active = true
+		}
 	}
 	window, err := sdl.CreateWindow("About App benchmark", 0, 0, benchAboutAppWindowW, benchAboutAppWindowH, sdl.WINDOW_HIDDEN)
 	if err != nil {
-		ttf.Quit()
-		sdl.Quit()
+		session.quit()
 		b.Fatalf("About App window: %v", err)
 	}
 	renderer, err := sdl.CreateRenderer(window, -1, sdl.RENDERER_SOFTWARE)
 	if err != nil {
 		window.Destroy()
-		ttf.Quit()
-		sdl.Quit()
+		session.quit()
 		b.Fatalf("About App renderer: %v", err)
 	}
 	ctx, err := uikit.NewCtx(renderer, nil)
 	if err != nil {
 		renderer.Destroy()
 		window.Destroy()
-		ttf.Quit()
-		sdl.Quit()
+		session.quit()
 		b.Fatalf("About App context: %v", err)
 	}
 	ctx.Window.Set(window)
@@ -122,8 +156,7 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 		ctx.Destroy()
 		renderer.Destroy()
 		window.Destroy()
-		ttf.Quit()
-		sdl.Quit()
+		session.quit()
 		b.Fatalf("frozen About theme: %v", err)
 	}
 	store, err := render.NewTextureStoreBudget(renderer, 0)
@@ -131,8 +164,7 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 		ctx.Destroy()
 		renderer.Destroy()
 		window.Destroy()
-		ttf.Quit()
-		sdl.Quit()
+		session.quit()
 		b.Fatalf("About App texture store: %v", err)
 	}
 	images := uikit.NewTextureImages(store, nil)
@@ -153,7 +185,11 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 		settings.UIScalePct = benchAboutAppScalePct
 	})
 	ctx.Scale.SetUI(benchAboutAppScalePct)
-	app.navigation.Go(ScreenAbout)
+	if options.lobby {
+		app.navigation.Go(ScreenLobby)
+	} else {
+		app.navigation.Go(ScreenAbout)
+	}
 	app.about.init(app, func(string) error { return nil })
 	deadline := time.Now().Add(aboutTestWait)
 	for {
@@ -169,8 +205,7 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 			ctx.Destroy()
 			renderer.Destroy()
 			window.Destroy()
-			ttf.Quit()
-			sdl.Quit()
+			session.quit()
 			b.Fatal("About template or Mayo image did not arrive")
 		}
 		time.Sleep(aboutTestPollGap)
@@ -187,13 +222,16 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 	app.d.now = func() time.Time { return fixture.now }
 	cleanup := func() {
 		services.Close()
+		app.CloseFontDatabase()
 		app.d.Audio.Close()
 		store.Purge()
 		ctx.Destroy()
 		renderer.Destroy()
 		window.Destroy()
-		ttf.Quit()
-		sdl.Quit()
+		session.quit()
+	}
+	if options.lobby {
+		return fixture, cleanup
 	}
 	if options.layoutOnly {
 		top := app.topChromeH()
@@ -244,11 +282,15 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 }
 
 func (b *aboutAppScrollBenchmark) frame(index int) {
+	dt := b.dt
+	if dt <= 0 {
+		dt = frameHarnessDt
+	}
 	started := time.Now()
-	b.app.BeginToolFrames(frameHarnessDt)
-	b.ctx.Frame.Begin(frameHarnessDt)
+	b.app.BeginToolFrames(dt)
+	b.ctx.Frame.Begin(dt)
 	pointAt(b.ctx, b.pointer.X, b.pointer.Y)
-	b.now = b.now.Add(frameHarnessDt)
+	b.now = b.now.Add(dt)
 	if index >= 0 {
 		b.app.HandleEvent(&b.wheels[index%len(b.wheels)])
 	}
@@ -257,9 +299,13 @@ func (b *aboutAppScrollBenchmark) frame(index int) {
 	_ = b.renderer.SetScale(scale, scale)
 	_ = b.renderer.SetDrawColor(0, 0, 0, screenBenchmarkOpaqueAlpha)
 	_ = b.renderer.Clear()
-	b.app.Frame(frameHarnessDt, b.logicalW, b.logicalH)
-	b.times.build += time.Since(started)
-	b.times.submitTo(b.renderer)
+	appStarted := time.Now()
+	b.beforeApp = appStarted.Sub(started)
+	b.app.Frame(dt, b.logicalW, b.logicalH)
+	appEnd := time.Now()
+	b.appFrame = appEnd.Sub(appStarted)
+	b.times.build += appEnd.Sub(started)
+	b.lastSubmit = b.times.submitTo(b.renderer)
 }
 
 func benchmarkAboutAppScroll(b *testing.B, frames int) {
@@ -324,6 +370,7 @@ func BenchmarkAboutAppScrollFrames(b *testing.B) { benchmarkAboutAppScroll(b, be
 // BenchmarkAboutAppColdOpen measures the first complete App frame from a cold About draw list.
 func BenchmarkAboutAppColdOpen(b *testing.B) {
 	var total, worst time.Duration
+	var worstSteps metrics.FrameSteps
 	var totalTimes aboutAppBenchTimes
 	for b.Loop() {
 		iterationStarted := time.Now()
@@ -332,7 +379,10 @@ func BenchmarkAboutAppColdOpen(b *testing.B) {
 		fixture.frame(-1)
 		frameTimes := fixture.times.since(timesBefore)
 		total += frameTimes.build
-		worst = max(worst, frameTimes.build)
+		if frameTimes.build > worst {
+			worst = frameTimes.build
+			worstSteps = fixture.ctx.FrameSteps
+		}
 		totalTimes.build += time.Since(iterationStarted) - frameTimes.submit
 		totalTimes.submit += frameTimes.submit
 		cleanup()
@@ -340,11 +390,14 @@ func BenchmarkAboutAppColdOpen(b *testing.B) {
 	reportAboutAppBenchTimes(b, totalTimes, 1)
 	b.ReportMetric(float64(total)/float64(b.N)/float64(time.Millisecond), "first-frame-ms")
 	b.ReportMetric(float64(worst)/float64(time.Millisecond), "max-ms")
+	step, stepTime := worstSteps.Worst()
+	b.Logf("worst open step=%s step-ms=%.3f steps=%+v", step, float64(stepTime)/float64(time.Millisecond), worstSteps)
 }
 
 type aboutAppColdFrame struct {
 	step     int
 	elapsed  time.Duration
+	steps    metrics.FrameSteps
 	effects  uikit.EffectStats
 	textures sdl.TextureStats
 }
@@ -370,7 +423,7 @@ func BenchmarkAboutAppColdScroll(b *testing.B) {
 			frames[count] = elapsed
 			afterTextures := fixture.renderer.TextureStats
 			records = append(records, aboutAppColdFrame{
-				step: step, elapsed: elapsed, effects: fixture.app.about.painter.Effects,
+				step: step, elapsed: elapsed, steps: fixture.ctx.FrameSteps, effects: fixture.app.about.painter.Effects,
 				textures: sdl.TextureStats{
 					Created: afterTextures.Created - texturesBefore.Created, Destroyed: afterTextures.Destroyed - texturesBefore.Destroyed,
 					Updated: afterTextures.Updated - texturesBefore.Updated, UploadedBytes: afterTextures.UploadedBytes - texturesBefore.UploadedBytes,
@@ -394,7 +447,9 @@ func BenchmarkAboutAppColdScroll(b *testing.B) {
 	reportAboutAppBenchTimes(b, totalTimes, 1)
 	for _, record := range records {
 		if record.elapsed >= benchAboutAppSlowFrame {
-			b.Logf("slow step=%d ms=%.3f effects=%+v textures=%+v", record.step, float64(record.elapsed)/float64(time.Millisecond), record.effects, record.textures)
+			step, stepTime := record.steps.Worst()
+			b.Logf("slow step=%d ms=%.3f worst-step=%s step-ms=%.3f steps=%+v effects=%+v textures=%+v",
+				record.step, float64(record.elapsed)/float64(time.Millisecond), step, float64(stepTime)/float64(time.Millisecond), record.steps, record.effects, record.textures)
 		}
 	}
 	slices.Sort(all)
@@ -405,4 +460,142 @@ func BenchmarkAboutAppColdScroll(b *testing.B) {
 	b.ReportMetric(float64(all[len(all)-1])/float64(time.Millisecond), "max-ms")
 	b.ReportMetric(float64(p99)/float64(time.Millisecond), "p99-ms")
 	b.ReportMetric(float64(len(all)), "frames")
+}
+
+type aboutAppTimedFrame struct {
+	phase     string
+	frame     int
+	elapsed   time.Duration
+	total     time.Duration
+	beforeApp time.Duration
+	appFrame  time.Duration
+	submit    time.Duration
+	gcPause   time.Duration
+	steps     metrics.FrameSteps
+}
+
+func worstAboutAppFrame(records []aboutAppTimedFrame, phase string) (aboutAppTimedFrame, bool) {
+	var worst aboutAppTimedFrame
+	found := false
+	for _, record := range records {
+		if record.phase == phase && (!found || record.elapsed > worst.elapsed) {
+			worst, found = record, true
+		}
+	}
+	return worst, found
+}
+
+// BenchmarkAboutAppOpenAndFirstScroll records the real App at 180 Hz from the open through a top-to-bottom wheel scroll.
+func BenchmarkAboutAppOpenAndFirstScroll(b *testing.B) {
+	var worstOpen, worstScroll time.Duration
+	var slowOpen, slowScroll int
+	firstMissing := 0
+	// The process owns the shared SDL session; every fixture closes its fonts, mixer and renderer.
+	session := &aboutAppBenchSession{}
+	for iteration := 0; iteration < b.N; iteration++ {
+		func() {
+			fixture, cleanup := newAboutAppScrollBenchmarkWithOptions(b, aboutAppBenchOptions{lobby: true, session: session})
+			defer cleanup()
+			fixture.dt = benchAboutAppRefresh
+			fixture.frame(-1) // One lobby frame starts preparation before the open request.
+			fixture.app.openAbout()
+			records := make([]aboutAppTimedFrame, 0, benchAboutAppRecordCap)
+			seenAbout := false
+			var gcSamples [1]runtimeMetrics.Sample
+			gcSamples[0].Name = benchAboutAppGCMetric
+			procs := float64(runtime.GOMAXPROCS(0))
+			readGC := func() time.Duration {
+				runtimeMetrics.Read(gcSamples[:])
+				return time.Duration(gcSamples[0].Value.Float64() * float64(time.Second) / procs)
+			}
+			record := func(phase string, wheel, frame int) {
+				started := time.Now()
+				gcBefore := readGC()
+				fixture.frame(wheel)
+				gcPause := readGC() - gcBefore
+				total := time.Since(started)
+				if phase == "open" && fixture.app.Screen() == ScreenAbout && !seenAbout {
+					seenAbout = true
+					firstMissing = max(firstMissing, fixture.app.about.painter.Missing)
+				}
+				elapsed := fixture.beforeApp + fixture.appFrame // Software Submit is the headless fixture's pixel raster, not App CPU.
+				if len(records) >= benchAboutAppRecordCap {
+					b.Fatal("About frame recording cap reached")
+				}
+				records = append(records, aboutAppTimedFrame{
+					phase: phase, frame: frame, elapsed: elapsed, total: total, beforeApp: fixture.beforeApp,
+					appFrame: fixture.appFrame, submit: fixture.lastSubmit, gcPause: gcPause, steps: fixture.ctx.FrameSteps,
+				})
+				if elapsed > benchAboutAppFrameBudget {
+					if phase == "open" {
+						slowOpen++
+					} else {
+						slowScroll++
+					}
+				}
+				time.Sleep(benchAboutAppSettleGap) // Real time lets the real theme worker drain between fake-clock frames.
+			}
+			for frame := 0; frame < benchAboutAppOpenFrames; frame++ {
+				record("open", -1, frame)
+			}
+			if !seenAbout {
+				b.Fatal("About did not open within the two-second recording window")
+			}
+			rect, ok := fixture.app.about.screen.RectForID(aboutScrollID)
+			if !ok {
+				b.Fatal("About scroll rectangle missing after open")
+			}
+			fixture.pointer = sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.X + rect.W/2, Y: rect.Y + rect.H/2}
+			fixture.app.about.screen.SetScroll(aboutScrollID, layout.Point{Y: benchAboutAppInitialScroll})
+			still, moved := 0, false
+			for frame := 0; frame < benchAboutAppScrollCap; frame++ {
+				before, _ := fixture.app.about.screen.RectForID(aboutTestTitleID)
+				record("scroll", 0, frame)
+				after, _ := fixture.app.about.screen.RectForID(aboutTestTitleID)
+				if after.Y == before.Y {
+					still++
+				} else {
+					still, moved = 0, true
+				}
+				if still >= benchAboutAppStillCap {
+					break
+				}
+			}
+			if !moved || still < benchAboutAppStillCap {
+				b.Fatalf("About wheel scroll did not reach the bottom: moved=%t still=%d", moved, still)
+			}
+			for frame := 0; fixture.app.about.screen.Preparing(fixture.ctx); frame++ {
+				if frame >= benchAboutAppScrollCap {
+					b.Fatal("About raster work did not drain after the scroll")
+				}
+				fixture.frame(-1)
+				time.Sleep(benchAboutAppSettleGap)
+			}
+			openWorst, openOK := worstAboutAppFrame(records, "open")
+			scrollWorst, scrollOK := worstAboutAppFrame(records, "scroll")
+			if !openOK || !scrollOK {
+				b.Fatal("About open/scroll recording is incomplete")
+			}
+			openStep, openStepTime := openWorst.steps.Worst()
+			scrollStep, scrollStepTime := scrollWorst.steps.Worst()
+			b.Logf("open worst frame=%d cpu-ms=%.3f total=%s before=%s app=%s submit=%s gc=%s step=%s step-ms=%.3f steps=%+v", openWorst.frame, float64(openWorst.elapsed)/float64(time.Millisecond), openWorst.total, openWorst.beforeApp, openWorst.appFrame, openWorst.submit, openWorst.gcPause, openStep, float64(openStepTime)/float64(time.Millisecond), openWorst.steps)
+			b.Logf("scroll worst frame=%d cpu-ms=%.3f total=%s before=%s app=%s submit=%s gc=%s step=%s step-ms=%.3f steps=%+v", scrollWorst.frame, float64(scrollWorst.elapsed)/float64(time.Millisecond), scrollWorst.total, scrollWorst.beforeApp, scrollWorst.appFrame, scrollWorst.submit, scrollWorst.gcPause, scrollStep, float64(scrollStepTime)/float64(time.Millisecond), scrollWorst.steps)
+			worstOpen = max(worstOpen, openWorst.elapsed)
+			worstScroll = max(worstScroll, scrollWorst.elapsed)
+		}()
+	}
+	b.ReportMetric(float64(worstOpen)/float64(time.Millisecond), "open-max-ms")
+	b.ReportMetric(float64(worstScroll)/float64(time.Millisecond), "scroll-max-ms")
+	b.ReportMetric(float64(slowOpen), "open-frames-over-budget")
+	b.ReportMetric(float64(slowScroll), "scroll-frames-over-budget")
+	b.ReportMetric(float64(firstMissing), "first-open-missing")
+	if firstMissing != 0 {
+		b.Errorf("first About frame left %d text or effect items missing", firstMissing)
+	}
+	if worstOpen > benchAboutAppFrameBudget {
+		b.Errorf("About open used %s on the main thread, budget %s", worstOpen, benchAboutAppFrameBudget)
+	}
+	if worstScroll > benchAboutAppFrameBudget {
+		b.Errorf("About first scroll used %s on the main thread, budget %s", worstScroll, benchAboutAppFrameBudget)
+	}
 }

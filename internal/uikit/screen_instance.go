@@ -17,7 +17,6 @@ const (
 	trueClassValue        = "true"
 	falseClassValue       = "false"
 	maxPreparedStates     = 8
-	maxSyncPrepareOps     = 256
 )
 
 // ImageMeasurer returns an image's intrinsic size, or zero while it is unavailable.
@@ -68,6 +67,7 @@ type ScreenInstance struct {
 	paintNeeded       bool
 	prepareNeeded     bool
 	prepareWait       bool
+	asyncPrepared     bool
 	statePrepare      bool
 	prepareText       []int32
 	prepareTextIndex  int
@@ -179,14 +179,14 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 	s.refreshFontMetrics(c)
 	if !s.initialized {
 		s.viewport = viewport
-		s.buildInstanceTree()
+		s.buildInstanceTreeTimed(c)
 		s.readBindings(false)
 		s.rememberListVersions()
 		s.initialized = true
 		s.markDirty(s.root)
 	} else {
 		if s.listsChanged() {
-			s.buildInstanceTree()
+			s.buildInstanceTreeTimed(c)
 			s.rememberListVersions()
 		}
 		s.readBindings(true)
@@ -209,7 +209,12 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 	}
 	prepare := first || s.layoutNeeded || s.statePrepare || scrolled
 	if s.layoutNeeded || s.paintNeeded {
+		started := time.Now()
 		s.resolveTree(c, now)
+		if c != nil {
+			c.FrameSteps.Restyle += time.Since(started)
+		}
+		started = time.Now()
 		fullBoxes := s.boxesNeeded
 		if fullBoxes {
 			s.rebuildBoxes()
@@ -222,8 +227,12 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 			layout.Layout(&s.tree, viewport, s.measurer, s.scroll)
 			s.clampScroll()
 		}
+		if c != nil {
+			c.FrameSteps.Layout += time.Since(started)
+		}
 		s.layoutNeeded = false
 		s.paintNeeded = false
+		started = time.Now()
 		changed := s.changedBoxIndices()
 		updated := false
 		if !fullBoxes {
@@ -238,6 +247,9 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 			if !s.draw.Build(&s.tree, s.paintNodes) {
 				s.draw.Ops = s.draw.Ops[:0]
 			}
+		}
+		if c != nil {
+			c.FrameSteps.DrawList += time.Since(started)
 		}
 		s.clearChangedBoxes()
 	}
@@ -278,9 +290,44 @@ func (s *ScreenInstance) Paint(p *Painter) {
 	if s == nil || p == nil || p.ctx == nil {
 		return
 	}
+	initial := s.preparePaint(p, true)
+	p.syncMissing = initial && !s.asyncPrepared
+	p.syncBytes = 0
+	p.Paint(&s.draw)
+	p.syncMissing = false
+	s.armTooltip(p.ctx)
+}
+
+// Prepare advances layout and raster work without drawing, and reports whether no work remains.
+func (s *ScreenInstance) Prepare(c *Ctx, p *Painter, viewport layout.Rect, now time.Time) bool {
+	if s == nil {
+		return true
+	}
+	if c == nil || p == nil || p.ctx != c {
+		return false
+	}
+	s.BeginFrame(c, viewport, now)
+	imagesReady := p.prepareImages(&s.draw)
+	s.asyncPrepared = true
+	s.preparePaint(p, false)
+	p.syncMissing = false
+	c.Text.pollTextResults()
+	c.Draw.effects.pollUploads()
+	return imagesReady && !s.Preparing(c)
+}
+
+// CancelPrepareWait lets a timed-out open show asynchronous results without a synchronous raster burst.
+func (s *ScreenInstance) CancelPrepareWait() {
+	if s != nil {
+		s.prepareWait = false
+	}
+}
+
+func (s *ScreenInstance) preparePaint(p *Painter, present bool) bool {
 	p.beginRasterFrame()
 	p.scroll = &s.scroll
 	p.scrollIDs = s.boxIDs
+	prepareStarted := time.Now()
 	if s.prepareNeeded {
 		if s.statePrepare {
 			s.prepareText = p.prepareCurrent(&s.draw, s.prepareText)
@@ -293,19 +340,15 @@ func (s *ScreenInstance) Paint(p *Painter) {
 		s.prepareNeeded = false
 	}
 	initial := s.prepareWait
-	s.prepareWait = false
-	// Synchronous raster is bounded to small screens. A large page stays on its worker queue rather than
-	// turning a presented frame into a render-thread raster backlog.
-	syncPrepare := len(s.draw.Ops) <= maxSyncPrepareOps
-	syncInitial := initial && syncPrepare
-	if syncInitial {
-		s.prepareTextIndex = p.waitForPrepare(&s.draw, s.prepareText, s.prepareTextIndex)
+	if present {
+		s.prepareWait = false
+		if initial {
+			s.prepareTextIndex = p.waitForPrepare(&s.draw, s.prepareText, s.prepareTextIndex)
+		}
 	}
 	s.prepareTextIndex = p.prepareText(&s.draw, s.prepareText, s.prepareTextIndex)
-	p.syncMissing = syncPrepare
-	p.Paint(&s.draw)
-	p.syncMissing = false
-	s.armTooltip(p.ctx)
+	p.ctx.FrameSteps.Prepare += time.Since(prepareStarted)
+	return initial
 }
 
 // Preparing reports whether this screen still has text or effect work queued or waiting for upload.
@@ -349,6 +392,14 @@ func (s *ScreenInstance) armTooltip(c *Ctx) {
 				return
 			}
 		}
+	}
+}
+
+func (s *ScreenInstance) buildInstanceTreeTimed(c *Ctx) {
+	started := time.Now()
+	s.buildInstanceTree()
+	if c != nil {
+		c.FrameSteps.ScreenBuild += time.Since(started)
 	}
 }
 

@@ -15,13 +15,57 @@ const (
 	p50             = 0.50
 )
 
+// FrameSteps breaks down work that the main thread performs inside LayoutDraw.
+type FrameSteps struct {
+	ScreenCompile time.Duration
+	ScreenBuild   time.Duration
+	Restyle       time.Duration
+	Layout        time.Duration
+	DrawList      time.Duration
+	Prepare       time.Duration
+	Paint         time.Duration
+	ImagePaint    time.Duration
+	TextUpload    time.Duration
+	EffectUpload  time.Duration
+	AssetUpload   time.Duration
+}
+
+// Worst names the longest main-thread step.
+func (s FrameSteps) Worst() (string, time.Duration) {
+	steps := []struct {
+		name     string
+		duration time.Duration
+	}{
+		{"screen-compile", s.ScreenCompile},
+		{"screen-build", s.ScreenBuild},
+		{"restyle", s.Restyle},
+		{"layout", s.Layout},
+		{"draw-list", s.DrawList},
+		{"prepare", s.Prepare},
+		{"paint", s.Paint},
+		{"image-paint", s.ImagePaint},
+		{"text-upload", s.TextUpload},
+		{"effect-upload", s.EffectUpload},
+		{"asset-upload", s.AssetUpload},
+	}
+	name, worst := "none", time.Duration(0)
+	for _, step := range steps {
+		if step.duration > worst {
+			name, worst = step.name, step.duration
+		}
+	}
+	return name, worst
+}
+
 // FrameSample is the time spent in one presented frame's phases and the renderer calls it made.
 type FrameSample struct {
 	InputUpdate     time.Duration
 	LayoutDraw      time.Duration
 	Submit          time.Duration
 	PresentWait     time.Duration
+	Steps           FrameSteps
 	MissedRefreshes int
+	VSyncFallbacks  int
 	SDLCalls        uint64
 }
 
@@ -43,8 +87,10 @@ type FrameStats struct {
 	InputUpdate     TimingStats
 	LayoutDraw      TimingStats
 	Submit          TimingStats
+	Work            TimingStats
 	PresentWait     TimingStats
 	MissedRefreshes int
+	VSyncFallbacks  int
 	SDLCalls        CallStats
 }
 
@@ -56,8 +102,10 @@ type frameSlot struct {
 	inputUpdate     atomic.Int64
 	layoutDraw      atomic.Int64
 	submit          atomic.Int64
+	work            atomic.Int64
 	presentWait     atomic.Int64
 	missedRefreshes atomic.Int64
+	vsyncFallbacks  atomic.Int64
 	calls           atomic.Uint64
 }
 
@@ -77,8 +125,10 @@ func (h *frameHistory) record(s FrameSample) {
 	slot.inputUpdate.Store(int64(s.InputUpdate))
 	slot.layoutDraw.Store(int64(s.LayoutDraw))
 	slot.submit.Store(int64(s.Submit))
+	slot.work.Store(int64(s.InputUpdate + s.LayoutDraw + s.Submit))
 	slot.presentWait.Store(int64(s.PresentWait))
 	slot.missedRefreshes.Store(int64(s.MissedRefreshes))
+	slot.vsyncFallbacks.Store(int64(s.VSyncFallbacks))
 	slot.calls.Store(s.SDLCalls)
 	slot.write.Add(1) // even once the whole sample is visible.
 }
@@ -96,10 +146,11 @@ func (h *frameHistory) stats(since, end uint64) FrameStats {
 		start = end - frameHistoryCap + 1
 	}
 
-	var inputUpdate, layoutDraw, submit, presentWait [frameHistoryCap]int64
+	var inputUpdate, layoutDraw, submit, work, presentWait [frameHistoryCap]int64
 	var calls [frameHistoryCap]uint64
 	n := 0
 	missedRefreshes := 0
+	vsyncFallbacks := 0
 	for sequence := start; sequence <= end; sequence++ {
 		slot := &h.slots[(sequence-1)%frameHistoryCap]
 		read := false
@@ -118,8 +169,10 @@ func (h *frameHistory) stats(since, end uint64) FrameStats {
 				Submit:          time.Duration(slot.submit.Load()),
 				PresentWait:     time.Duration(slot.presentWait.Load()),
 				MissedRefreshes: int(slot.missedRefreshes.Load()),
+				VSyncFallbacks:  int(slot.vsyncFallbacks.Load()),
 				SDLCalls:        slot.calls.Load(),
 			}
+			workDuration := slot.work.Load()
 			after := slot.write.Load()
 			if before != after || after&1 != 0 || slot.sequence.Load() != sequence {
 				continue
@@ -127,8 +180,10 @@ func (h *frameHistory) stats(since, end uint64) FrameStats {
 			inputUpdate[n] = int64(s.InputUpdate)
 			layoutDraw[n] = int64(s.LayoutDraw)
 			submit[n] = int64(s.Submit)
+			work[n] = workDuration
 			presentWait[n] = int64(s.PresentWait)
 			missedRefreshes += s.MissedRefreshes
+			vsyncFallbacks += s.VSyncFallbacks
 			calls[n] = s.SDLCalls
 			n++
 			read = true
@@ -143,8 +198,10 @@ func (h *frameHistory) stats(since, end uint64) FrameStats {
 		InputUpdate:     timingStats(inputUpdate[:n]),
 		LayoutDraw:      timingStats(layoutDraw[:n]),
 		Submit:          timingStats(submit[:n]),
+		Work:            timingStats(work[:n]),
 		PresentWait:     timingStats(presentWait[:n]),
 		MissedRefreshes: missedRefreshes,
+		VSyncFallbacks:  vsyncFallbacks,
 		SDLCalls:        callStats(calls[:n]),
 	}
 }

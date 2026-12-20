@@ -63,7 +63,7 @@ func TestPerfHUDFrameValuesAfterSamples(t *testing.T) {
 				}
 			}
 			text := strings.Join(lines[:], "\n")
-			for _, want := range []string{"input+update", "layout/draw", "SDL submit", "present wait", "SDL calls/frame", "missed refreshes"} {
+			for _, want := range []string{"input+update", "layout/draw", "SDL submit", "present wait", "SDL calls/frame", "missed refreshes", "vsync fallbacks"} {
 				if !strings.Contains(text, want) {
 					t.Errorf("overlay %q does not contain %q", text, want)
 				}

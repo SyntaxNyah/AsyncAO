@@ -2,6 +2,7 @@ package uikit
 
 import (
 	"math"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -43,6 +44,7 @@ type Painter struct {
 	fonts   FontSource
 	scale   float32
 	Effects EffectStats
+	Missing int
 
 	transform      paintTransform
 	transformStack [maxPaintDepth]paintTransform
@@ -55,6 +57,7 @@ type Painter struct {
 	rasterFrame    bool
 	cull           bool
 	syncMissing    bool
+	syncBytes      int64
 	prepareVisible int
 	window         layout.Rect
 	scroll         *layout.Scroll
@@ -112,6 +115,8 @@ func (p *Painter) setPaintWindow(list *DrawList) {
 func (p *Painter) beginRasterFrame() {
 	p.ctx.Text.beginRasterFrame()
 	p.ctx.Draw.effects.beginFrame()
+	p.ctx.Text.steps = &p.ctx.FrameSteps
+	p.ctx.Draw.effects.steps = &p.ctx.FrameSteps
 	p.rasterFrame = true
 }
 
@@ -121,6 +126,7 @@ func (p *Painter) Paint(list *DrawList) {
 		return
 	}
 	c := p.ctx
+	p.Missing = 0
 	dr := c.Draw
 	if !p.rasterFrame {
 		p.beginRasterFrame()
@@ -146,7 +152,9 @@ func (p *Painter) Paint(list *DrawList) {
 	p.transform = identityPaintTransform()
 	p.transformDepth, p.clipDepth, p.opacityDepth = 0, 0, 0
 	p.opacity = 1
+	started := time.Now()
 	p.ops(list)
+	c.FrameSteps.Paint += time.Since(started)
 	_ = c.Ren.SetScale(p.scale, p.scale)
 	dr.device, dr.opacity = previousDevice, previousOpacity
 	dr.clipRect, dr.clipOn = previousClip, previousClipOn
@@ -224,7 +232,9 @@ func (p *Painter) ops(list *DrawList) {
 		case DrawBorder:
 			p.border(op)
 		case DrawImage:
+			started := time.Now()
 			p.image(list, op)
+			p.ctx.FrameSteps.ImagePaint += time.Since(started)
 		case DrawNineSlice:
 			p.nineSlice(list, op)
 		case DrawTiled:
@@ -297,10 +307,11 @@ func (p *Painter) text(list *DrawList, op DrawOp, visible bool) {
 	col := paintSDLColor(op.Color)
 	bold := text.Font.Weight >= boldFontWeight
 	cached, ok := p.ctx.Text.paintTextTexture(text.Text, col, face, bold, tint)
-	if !ok && p.syncMissing {
+	if !ok && p.allowSync(p.textSyncBytes(op, *text)) {
 		cached, ok = p.ctx.Text.textTextureCached(text.Text, col, face, bold, tint, textRasterSync)
 	}
 	if !ok {
+		p.Missing++
 		return
 	}
 	if p.transform.affine() {

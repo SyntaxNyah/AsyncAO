@@ -1,6 +1,9 @@
 package uikit
 
 import (
+	"time"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
@@ -10,8 +13,8 @@ import (
 const (
 	maxPendingTextRasters   = 4096
 	maxTextRequestsPerFrame = 32
-	maxTextUploadsPerFrame  = 16
-	maxTextUploadBytes      = 2 << 20
+	maxTextUploadsPerFrame  = 1
+	maxTextUploadBytes      = 256 << 10
 )
 
 type Text struct {
@@ -47,6 +50,7 @@ type Text struct {
 	scale            *Scale
 	worker           RasterWorker
 	pending          map[textKey]bool
+	results          uint64
 	rasterPool       *rasterPixelPool
 	rasterGeneration uint64
 	rasterStyles     map[*ttf.Font]int
@@ -55,6 +59,7 @@ type Text struct {
 	uploads          int
 	uploadBytes      int
 	requests         int
+	steps            *metrics.FrameSteps
 }
 
 func (tx *Text) drawSrcScratch() *sdl.Rect { return &tx.drawSrc }
@@ -66,4 +71,12 @@ func newText(ren *sdl.Renderer, dr *Draw, fo *Fonts, sc *Scale) *Text {
 		tx.rasterPool = &dr.effects.pool
 	}
 	return tx
+}
+
+func (tx *Text) pollTextResults() {
+	started := time.Now()
+	tx.takeTextResults()
+	if tx.steps != nil {
+		tx.steps.TextUpload += time.Since(started)
+	}
 }

@@ -6,23 +6,27 @@ import (
 )
 
 const (
-	frameTestSamples       = 4
-	frameTestMedian        = 2
-	frameTestNext          = 5
-	frameTestExtra         = 2
-	frameTestSubmitPhase   = 2
-	frameTestPresentPhase  = 3
-	frameTestCallsStep     = 10
-	frameTestIters         = 1000
-	frameTestPhaseDuration = time.Millisecond
-	frameTestMissedTotal   = 10
+	frameTestSamples         = 4
+	frameTestMedian          = 2
+	frameTestNext            = 5
+	frameTestExtra           = 2
+	frameTestSubmitPhase     = 2
+	frameTestPresentPhase    = 3
+	frameTestCallsStep       = 10
+	frameTestIters           = 1000
+	frameTestPhaseDuration   = time.Millisecond
+	frameTestMissedTotal     = 10
+	frameTestFallbackTotal   = 2
+	frameTestFallbackModulus = 2
+	frameTestWorkP50         = 9 * frameTestPhaseDuration
+	frameTestWorkP99         = 15 * frameTestPhaseDuration
 )
 
 func frameTestSample(i int) FrameSample {
 	d := time.Duration(i) * frameTestPhaseDuration
 	return FrameSample{InputUpdate: d, LayoutDraw: d + frameTestPhaseDuration,
 		Submit: d + frameTestSubmitPhase*frameTestPhaseDuration, PresentWait: d + frameTestPresentPhase*frameTestPhaseDuration,
-		MissedRefreshes: i, SDLCalls: uint64(i * frameTestCallsStep)}
+		MissedRefreshes: i, VSyncFallbacks: i % frameTestFallbackModulus, SDLCalls: uint64(i * frameTestCallsStep)}
 }
 
 func TestFrameStatsWindow(t *testing.T) {
@@ -44,6 +48,12 @@ func TestFrameStatsWindow(t *testing.T) {
 	if got.MissedRefreshes != frameTestMissedTotal {
 		t.Errorf("missed refreshes = %d, want %d", got.MissedRefreshes, frameTestMissedTotal)
 	}
+	if got.VSyncFallbacks != frameTestFallbackTotal {
+		t.Errorf("vsync fallbacks = %d, want %d", got.VSyncFallbacks, frameTestFallbackTotal)
+	}
+	if got.Work.P50 != frameTestWorkP50 || got.Work.P99 != frameTestWorkP99 {
+		t.Errorf("work p50/p99 = %s/%s, want %s/%s", got.Work.P50, got.Work.P99, frameTestWorkP50, frameTestWorkP99)
+	}
 
 	h.record(frameTestSample(frameTestNext))
 	next := h.stats(end, h.sequence())
@@ -52,6 +62,9 @@ func TestFrameStatsWindow(t *testing.T) {
 	}
 	if next.MissedRefreshes != frameTestNext {
 		t.Errorf("next window missed refreshes = %d, want %d", next.MissedRefreshes, frameTestNext)
+	}
+	if want := frameTestNext % frameTestFallbackModulus; next.VSyncFallbacks != want {
+		t.Errorf("next window vsync fallbacks = %d, want %d", next.VSyncFallbacks, want)
 	}
 }
 

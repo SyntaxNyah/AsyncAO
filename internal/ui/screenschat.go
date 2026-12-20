@@ -667,7 +667,7 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 	}
 	x += 96
 	if c.Widgets.Button(uikit.ID("App.drawICUtilityRowLegacy/About"), sdl.Rect{X: x, Y: y2, W: 80, H: btnH}, "About") {
-		a.navigation.Go(ScreenAbout)
+		a.openAbout()
 	}
 	x += 86
 	if c.Widgets.Button(uikit.ID("App.drawICUtilityRowLegacy/Disconnect"), sdl.Rect{X: x, Y: y2, W: 110, H: btnH}, "Disconnect") {
@@ -838,7 +838,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 	}
 	if r, ok := a.ctrlSlot(&x, y2, 80, 86, w, h, "ctrl.about"); ok {
 		if c.Widgets.Button(uikit.ID("App.drawICUtilityRowGrouped/About"), r, "About") {
-			a.navigation.Go(ScreenAbout)
+			a.openAbout()
 		}
 	}
 	// The login button shows the saved username (click: /account profile), else "Login..."; right-click always opens

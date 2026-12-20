@@ -16,6 +16,31 @@ type RasterWorker interface {
 	TakeText() (TextResult, bool)
 }
 
+// RasterStats reports cumulative received results and the current worker queues.
+type RasterStats struct {
+	TextResults   uint64
+	EffectResults uint64
+	TextQueue     int
+	EffectQueue   int
+}
+
+// RasterStats returns the render thread's raster counters without blocking workers.
+func (c *Ctx) RasterStats() RasterStats {
+	if c == nil {
+		return RasterStats{}
+	}
+	var stats RasterStats
+	if c.Text != nil {
+		stats.TextResults = c.Text.results
+		stats.TextQueue = len(c.Text.pending)
+	}
+	if c.Draw != nil && c.Draw.effects != nil {
+		stats.EffectResults = c.Draw.effects.results
+		stats.EffectQueue = len(c.Draw.effects.pending)
+	}
+	return stats
+}
+
 // SetRasterWorker connects the theme worker after Ctx construction; this is the renderer/worker cycle break.
 func (c *Ctx) SetRasterWorker(worker RasterWorker) {
 	if c == nil {

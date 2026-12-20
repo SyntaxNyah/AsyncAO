@@ -194,6 +194,8 @@ type Renderer struct {
 	clip         Rect
 	clipOn       bool
 	target       *Texture
+	// vblankResult stays non-nil after a timeout until the one outstanding native wait delivers its result.
+	vblankResult chan error
 }
 
 // Texture is a GPU image owned by one renderer. Its state changes through this binding, so the cached copy is

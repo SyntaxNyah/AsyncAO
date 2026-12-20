@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"math"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
@@ -10,8 +11,11 @@ const (
 	paintPreparePasses         = 2
 	paintCurrentPasses         = 1
 	maxTextPreparePerFrame     = 48
-	initialPrepareWait         = 50 * time.Millisecond
-	initialPreparePollInterval = time.Millisecond
+	prepareAheadPx             = 256
+	initialPrepareWait         = time.Millisecond
+	initialPreparePollInterval = 100 * time.Microsecond
+	maxSyncItemBytes           = 64 << 10
+	maxSyncFrameBytes          = 256 << 10
 )
 
 func (p *Painter) prepare(list *DrawList, textOps []int32) []int32 {
@@ -29,6 +33,10 @@ func (p *Painter) preparePasses(list *DrawList, textOps []int32, passes int) []i
 	textOps = textOps[:0]
 	p.prepareVisible = 0
 	p.setPaintWindow(list)
+	ahead := layout.Rect{
+		X: p.window.X - prepareAheadPx, Y: p.window.Y - prepareAheadPx,
+		W: p.window.W + 2*prepareAheadPx, H: p.window.H + 2*prepareAheadPx,
+	}
 	for pass := 0; pass < passes; pass++ {
 		p.transform = identityPaintTransform()
 		p.transformDepth, p.clipDepth = 0, 0
@@ -37,11 +45,16 @@ func (p *Painter) preparePasses(list *DrawList, textOps []int32, passes int) []i
 		for index := range list.Ops {
 			op := list.Ops[index]
 			applyPaintValues(list, &op)
+			bounds := transformedHitRect(op.Rect, p.transform)
 			visible := true
 			if p.cull && p.window.W > 0 && p.window.H > 0 && paintDrawable(op.Kind) {
-				visible = paintOpVisible(list, op, transformedHitRect(op.Rect, p.transform), cullRect)
+				visible = paintOpVisible(list, op, bounds, cullRect)
 			}
-			if pass == 0 && visible || pass == 1 && !visible {
+			selected := pass == 0 && visible
+			if pass == 1 && !visible && paintDrawable(op.Kind) {
+				selected = !p.cull || p.window.W <= 0 || p.window.H <= 0 || paintOpVisible(list, op, bounds, ahead)
+			}
+			if selected {
 				if op.Kind == DrawText {
 					textOps = append(textOps, int32(index))
 					if pass == 0 {
@@ -72,8 +85,8 @@ func (p *Painter) preparePasses(list *DrawList, textOps []int32, passes int) []i
 	return textOps
 }
 
-// waitForPrepare gives a small screen's first visible frame a bounded chance to finish queued work in parallel.
-// Anything still missing is rendered by the synchronous item fallback in Paint.
+// waitForPrepare gives the first visible frame a bounded chance to finish queued work in parallel.
+// Anything still missing uses the per-item synchronous budget in Paint.
 func (p *Painter) waitForPrepare(list *DrawList, ops []int32, start int) int {
 	if p.ctx.Text.worker == nil && p.ctx.Draw.effects.worker == nil {
 		return start
@@ -90,9 +103,25 @@ func (p *Painter) waitForPrepare(list *DrawList, ops []int32, start int) int {
 			return start
 		}
 		time.Sleep(initialPreparePollInterval)
-		// Each wait round is a new upload/request budget, still bounded by the deadline and the queue caps.
-		p.beginRasterFrame()
 	}
+}
+
+func (p *Painter) allowSync(bytes int64) bool {
+	if !p.syncMissing || bytes <= 0 || bytes > maxSyncItemBytes {
+		return false
+	}
+	if p.syncBytes > 0 && p.syncBytes+bytes > maxSyncFrameBytes {
+		return false
+	}
+	p.syncBytes += bytes
+	return true
+}
+
+func (p *Painter) textSyncBytes(op DrawOp, text PaintText) int64 {
+	scale := p.effectScale()
+	w := int64(math.Ceil(float64(op.Rect.W * scale)))
+	h := int64(math.Ceil(float64(max(op.Rect.H, text.Font.Size) * scale)))
+	return w * h * textRasterBytesPerPixel
 }
 
 func (p *Painter) prepareOp(op DrawOp) {
