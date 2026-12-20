@@ -752,6 +752,10 @@ func (c *context) offsetBox(index int32, dx, dy float32) {
 		return
 	}
 	b := &c.tree.Boxes[index]
+	// Positioning after rememberLayout makes the old frame stale. Keep the shifted geometry, but do not let a
+	// later dirty pass accept that old frame as clean.
+	b.scratch.layoutCache = [layoutCacheWays]layoutCacheEntry{}
+	b.scratch.lastFrameValid = false
 	b.Out.X += dx
 	b.Out.Y += dy
 	b.Content.X += dx

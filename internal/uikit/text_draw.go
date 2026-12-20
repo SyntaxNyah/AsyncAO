@@ -128,6 +128,10 @@ func (tx *Text) textTextureCached(text string, col sdl.Color, font *ttf.Font, bo
 	// Cached by the logical font, rasterized with its device sibling; cachedText.devPct records the scale.
 	// A textDevPct change purges the whole cache.
 	key := textKey{text: text, color: col, font: font, bold: bold, tint: tint}
+	if mode == textRasterSync {
+		// A synchronous fallback supersedes its queued copy; the worker's late result is released by pollTextResults.
+		delete(tx.pending, key)
+	}
 	if cached, ok := tx.textCache[key]; ok {
 		return cached, true
 	}

@@ -134,6 +134,10 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// frameDt is the time since the last drawn frame, dt only since the loop's last pass. Bounded, so what it drives
 	// does not jump after a long idle stretch.
 	frameDt := dt + min(a.undrawnTime, maxHousekeepingGap)
+	animationDt := frameDt
+	if a.d.FrameDelta != nil {
+		animationDt = a.d.FrameDelta()
+	}
 	if a.undrawnTime > maxHousekeepingGap {
 		a.silencePreviews() // they stood still for what is left out
 	}
@@ -274,7 +278,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.ctx.Input.RouteUndoChords()
 	}
 	// The two overlay editors keep claiming their chords via handleHotkeys.
-	a.advanceRoom(dt + stalled)
+	a.advanceRoom(animationDt + stalled)
 	a.pollDial()
 	a.pollConnectionReconnects() // connection-owned retry schedule: starts due off-thread dials
 	a.pumpTabRestore()           // restore-on-launch: one dial at a time, then idle
@@ -361,7 +365,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.d.Viewport.SetCrossfade(a.crossfadeDur())                                                           // speaker-swap blend (0 = off; zeroed under Reduce motion)
 		a.d.Viewport.SetPostFX(a.postFX())                                                                    // #10 retro overlays
 		a.d.Viewport.SetWeather(render.Weather(a.d.Prefs.WeatherType()), a.d.Prefs.Load().WeatherIntensity()) // #124 ambient weather
-		a.activeState().room.Apply(a.d.Viewport.Update(&a.activeState().room.Scene, dt))
+		a.activeState().room.Apply(a.d.Viewport.Update(&a.activeState().room.Scene, animationDt))
 		a.logSpeakerAnimDiag() // #110: log the speaker sprite's frame/delay stats once per base change
 		// This frame is the forced draw and the viewport is bound to the new overlay, so just sync (noteOverlayStart).
 		a.drawnOverlayGen = a.activeState().room.Scene.Overlay.Gen

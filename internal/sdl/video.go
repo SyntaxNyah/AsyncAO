@@ -152,6 +152,32 @@ func GetDisplayUsableBounds(index int) (Rect, error) {
 	return r, errorOr(C.SDL_GetDisplayUsableBounds(id, r.c()))
 }
 
+// DisplayMode is the current mode of one display.
+type DisplayMode struct {
+	W, H                   int32
+	RefreshRate            float32
+	RefreshRateNumerator   int32
+	RefreshRateDenominator int32
+}
+
+// GetCurrentDisplayMode returns the display's current mode, including its refresh rate when SDL knows it.
+func GetCurrentDisplayMode(index int) (DisplayMode, error) {
+	var mode DisplayMode
+	id, err := displayID(index)
+	if err != nil {
+		return mode, err
+	}
+	native := C.SDL_GetCurrentDisplayMode(id)
+	if native == nil {
+		return mode, errorOr(false)
+	}
+	mode.W, mode.H = int32(native.w), int32(native.h)
+	mode.RefreshRate = float32(native.refresh_rate)
+	mode.RefreshRateNumerator = int32(native.refresh_rate_numerator)
+	mode.RefreshRateDenominator = int32(native.refresh_rate_denominator)
+	return mode, nil
+}
+
 // GetDisplayDPI returns a display's DPI, derived from its content scale; the
 // diagonal, horizontal and vertical values are equal.
 func GetDisplayDPI(index int) (ddpi, hdpi, vdpi float32, err error) {

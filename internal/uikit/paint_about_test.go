@@ -225,3 +225,32 @@ func BenchmarkAboutHover(b *testing.B) {
 		fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
 	}
 }
+
+func TestAboutLinkLayoutMatchesFreshInstance(t *testing.T) {
+	const (
+		viewportW = 1920
+		viewportH = 1080
+		scrollY   = 1500
+	)
+	fixture := buildAboutPaintFixture(t)
+	viewport := layout.Rect{W: viewportW, H: viewportH}
+	ctx := NewBareCtx(nil, nil)
+	fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+	fresh := NewScreenInstance(fixture.instance.template, fixture.instance.bindings, nil, fixture.instance.measurer)
+	freshCtx := NewBareCtx(nil, nil)
+	fresh.BeginFrame(freshCtx, viewport, time.Unix(0, 0))
+	assertSameLinkRect := func() {
+		t.Helper()
+		got, gotOK := fixture.instance.RectForID("link-asyncao")
+		want, wantOK := fresh.RectForID("link-asyncao")
+		if !gotOK || !wantOK || got != want {
+			t.Fatalf("incremental link rect = %+v, %v; fresh = %+v, %v", got, gotOK, want, wantOK)
+		}
+	}
+	assertSameLinkRect()
+	fixture.instance.SetScroll("about-scroll", layout.Point{Y: scrollY})
+	fresh.SetScroll("about-scroll", layout.Point{Y: scrollY})
+	fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+	fresh.BeginFrame(freshCtx, viewport, time.Unix(0, 0))
+	assertSameLinkRect()
+}

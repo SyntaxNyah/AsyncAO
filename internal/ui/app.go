@@ -144,6 +144,10 @@ type Deps struct {
 	Toasts *toast.Notifier
 	// Profiler is the 1 Hz sampler the F3 perf HUD reads; nil in tests.
 	Profiler *metrics.Profiler
+	// FrameDelta replaces the raw loop delta for animation when the presentation clock supplies one.
+	FrameDelta func() time.Duration
+	// AnimationNow supplies the presented-frame timestamp to markup motion without moving scheduling deadlines.
+	AnimationNow func() time.Time
 	// MasterURL is the server-list endpoint.
 	MasterURL string
 	// RestoreTabs reopens the tabs saved at last shutdown even with restore-on-launch off (relaunch after GPU device
@@ -317,9 +321,13 @@ type App struct {
 	nameOpts    []string
 	nameOptsLen int
 	// F3 perf HUD: toggle plus the frame-time ring it graphs.
-	perfHUD    bool
-	frameDts   [perfHUDFrames]float32 // milliseconds
-	frameDtIdx int
+	perfHUD         bool
+	frameDts        [perfHUDFrames]float32 // milliseconds
+	frameDtIdx      int
+	presentedDts    [perfHUDFrames]float32
+	presentedDtIdx  int
+	presentedDtFill int
+	refreshRate     float32
 	// lastFrameDrawn is when Frame last rendered.
 	lastFrameDrawn time.Time
 	// undrawnTime is the time that passed without a frame since then.

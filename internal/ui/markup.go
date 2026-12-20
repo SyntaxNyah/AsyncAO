@@ -43,8 +43,10 @@ const (
 	markupPollFontCap        = 16
 	markupPollImageCap       = 2
 	markupRasterRequestCap   = 8192
+	markupRasterWorkerCount  = 2
 	markupEffectResultCap    = 64
 	markupTextResultCap      = 64
+	markupScreenCacheCap     = 8
 	markupDefaultFontSize    = 16
 	markupMaxFontSize        = 512
 	markupMaxDeviceFontSize  = 4096
@@ -83,6 +85,7 @@ type MarkupServices struct {
 	textResults    chan uikit.TextResult
 	done           chan struct{}
 	workerDone     chan struct{}
+	rasterWorkers  sync.WaitGroup
 	closeOnce      sync.Once
 	closed         bool
 
@@ -98,6 +101,9 @@ type MarkupServices struct {
 	fonts     map[style.FontKey]*markupFont
 	fontOrder []style.FontKey
 	devicePct int32
+
+	screenCache map[markupScreenKey]*uikit.ScreenTemplate
+	screenOrder []markupScreenKey
 
 	imageBytes   map[string]int64
 	imageTotal   int64
@@ -121,6 +127,11 @@ type markupScreenRequest struct {
 	name     string
 	bindings *uikit.Bindings
 	ready    func(*uikit.ScreenTemplate, []theme.Problem)
+}
+
+type markupScreenKey struct {
+	name     string
+	bindings *uikit.Bindings
 }
 
 type markupScreenResult struct {
@@ -180,6 +191,7 @@ func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.Tex
 		pending:        make(map[style.FontKey]bool, markupFontRequestCap),
 		fonts:          make(map[style.FontKey]*markupFont, markupFontCacheCap),
 		screens:        make(map[string]markupScreenRequest, markupScreenRequestCap),
+		screenCache:    make(map[markupScreenKey]*uikit.ScreenTemplate, markupScreenCacheCap),
 		devicePct:      markupPercent,
 		imageBytes:     make(map[string]int64, markupImageCap),
 		imageByteCap:   render.ThemeMediaByteCap(texBudgetMiB),
@@ -198,7 +210,29 @@ func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.Tex
 		ctx.SetRasterWorker(s)
 	}
 	go s.run()
+	for range markupRasterWorkerCount - 1 {
+		s.rasterWorkers.Add(1)
+		go s.runRasterWorker()
+	}
 	return s
+}
+
+// runRasterWorker owns one locked thread and its own font faces. SDL_ttf calls therefore stay on the thread that
+// opened each face, while the bounded pool prepares independent labels and effects in parallel.
+func (s *MarkupServices) runRasterWorker() {
+	defer s.rasterWorkers.Done()
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	rasterizer := uikit.NewTextRasterizer()
+	defer rasterizer.Close()
+	for {
+		select {
+		case <-s.done:
+			return
+		case request := <-s.rasterRequests:
+			s.raster(request, rasterizer)
+		}
+	}
 }
 
 func (s *MarkupServices) run() {
@@ -309,6 +343,8 @@ func (s *MarkupServices) reload(images *[]string) {
 	if err == nil {
 		s.workerPkg = pkg
 		s.workerGeneration++
+		clear(s.screenCache)
+		s.screenOrder = nil
 		result.generation = s.workerGeneration
 		result.pkg = pkg
 		if s.db != nil && s.dir != "" {
@@ -406,7 +442,20 @@ func (s *MarkupServices) compileScreen(request markupScreenRequest) {
 	if len(s.screens) < markupScreenRequestCap || s.screens[request.name].ready != nil {
 		s.screens[request.name] = request
 	}
-	template, problems := uikit.CompileScreen(s.workerPkg, request.name, request.bindings)
+	key := markupScreenKey{name: request.name, bindings: request.bindings}
+	template, cached := s.screenCache[key]
+	problems := []theme.Problem(nil)
+	if !cached {
+		template, problems = uikit.CompileScreen(s.workerPkg, request.name, request.bindings)
+		if template != nil && len(problems) == 0 {
+			if len(s.screenOrder) >= markupScreenCacheCap {
+				delete(s.screenCache, s.screenOrder[0])
+				s.screenOrder = s.screenOrder[1:]
+			}
+			s.screenCache[key] = template
+			s.screenOrder = append(s.screenOrder, key)
+		}
+	}
 	select {
 	case s.screenResults <- markupScreenResult{request: request, template: template, problems: problems, generation: s.workerGeneration}:
 		uikit.PushWake()
@@ -968,6 +1017,7 @@ func (s *MarkupServices) Close() {
 		}
 		close(s.done)
 		<-s.workerDone
+		s.rasterWorkers.Wait()
 		for {
 			select {
 			case <-s.fontResults:
@@ -1010,6 +1060,8 @@ func (s *MarkupServices) Close() {
 		}
 		clear(s.pending)
 		clear(s.imageBytes)
+		clear(s.screenCache)
+		s.screenOrder = nil
 		s.fontOrder = nil
 		s.imageTotal = 0
 	})

@@ -180,9 +180,38 @@ func (c *effectCache) effect(cache *effectTextureCache, key effectKey, gradient 
 	if entry := c.get(cache, key); entry != nil {
 		return entry
 	}
+	if c.worker == nil {
+		return c.effectSync(cache, key, gradient)
+	}
 	c.queue(key, gradient)
 	c.pollUploads()
 	return c.get(cache, key)
+}
+
+// effectSync renders one missing effect on the render thread. A queued copy becomes harmless: its result is dropped
+// because pending no longer contains the key.
+func (c *effectCache) effectSync(cache *effectTextureCache, key effectKey, gradient *style.Gradient) *effectEntry {
+	if entry := c.get(cache, key); entry != nil {
+		return entry
+	}
+	delete(c.pending, key)
+	request := EffectRequest{key: key, pool: &c.pool}
+	if gradient != nil {
+		clone := *gradient
+		clone.Stops = append([]style.GradientStop(nil), gradient.Stops...)
+		request.gradient = &clone
+	}
+	result := RasterEffect(request)
+	defer result.Release()
+	if !result.ok || len(result.pixels) == 0 {
+		return nil
+	}
+	entry := c.upload(cache, key, result.pixels, key.w, key.h)
+	if entry != nil {
+		c.counters.Rasters++
+		c.counters.RasterBytes += uint64(len(result.pixels))
+	}
+	return entry
 }
 
 func (c *effectCache) prepare(cache *effectTextureCache, key effectKey, gradient *style.Gradient) {
@@ -451,6 +480,9 @@ func (p *Painter) shadow(op DrawOp) {
 		if ok {
 			cache := &p.ctx.Draw.effects.shadows
 			entry := p.ctx.Draw.effects.effect(cache, key, nil)
+			if entry == nil && p.syncMissing {
+				entry = p.ctx.Draw.effects.effectSync(cache, key, nil)
+			}
 			if entry != nil {
 				p.drawShadowSlices(entry, key, dst, corner, &op.Color)
 			}
@@ -534,6 +566,9 @@ func (p *Painter) shadowFull(op DrawOp) {
 		return
 	}
 	entry := p.ctx.Draw.effects.effect(cache, key, nil)
+	if entry == nil && p.syncMissing {
+		entry = p.ctx.Draw.effects.effectSync(cache, key, nil)
+	}
 	p.drawFullShadow(entry, key, op, scale)
 }
 
@@ -596,7 +631,10 @@ func roundedCoverage(px, py, x, y, w, h, radius float32) float32 {
 	radius = max(0, min(radius, min(w, h)/2))
 	qx := math.Abs(float64(px-x-w/2)) - float64(w/2-radius)
 	qy := math.Abs(float64(py-y-h/2)) - float64(h/2-radius)
-	outside := math.Hypot(max(qx, 0), max(qy, 0))
+	outside := 0.0
+	if qx > 0 || qy > 0 {
+		outside = math.Hypot(max(qx, 0), max(qy, 0))
+	}
 	distance := outside + min(max(qx, qy), 0) - float64(radius)
 	return float32(max(0, min(1, effectPixelCentre-distance)))
 }
@@ -619,32 +657,45 @@ func blurAlpha(source []float32, w, h int32, sigma, outside float32) []float32 {
 	}
 	horizontal := make([]float32, len(source))
 	for y := int32(0); y < h; y++ {
+		row := y * w
 		for x := int32(0); x < w; x++ {
 			value := float32(0)
-			for offset := -radius; offset <= radius; offset++ {
-				sampleX := x + offset
-				sample := outside
-				if sampleX >= 0 && sampleX < w {
-					sample = source[int(y*w+sampleX)]
+			if x >= radius && x < w-radius {
+				for offset := -radius; offset <= radius; offset++ {
+					value += source[row+x+offset] * weights[offset+radius]
 				}
-				value += sample * weights[offset+radius]
+			} else {
+				for offset := -radius; offset <= radius; offset++ {
+					sampleX := x + offset
+					sample := outside
+					if sampleX >= 0 && sampleX < w {
+						sample = source[row+sampleX]
+					}
+					value += sample * weights[offset+radius]
+				}
 			}
-			horizontal[int(y*w+x)] = value
+			horizontal[row+x] = value
 		}
 	}
 	out := make([]float32, len(source))
 	for y := int32(0); y < h; y++ {
 		for x := int32(0); x < w; x++ {
 			value := float32(0)
-			for offset := -radius; offset <= radius; offset++ {
-				sampleY := y + offset
-				sample := outside
-				if sampleY >= 0 && sampleY < h {
-					sample = horizontal[int(sampleY*w+x)]
+			if y >= radius && y < h-radius {
+				for offset := -radius; offset <= radius; offset++ {
+					value += horizontal[(y+offset)*w+x] * weights[offset+radius]
 				}
-				value += sample * weights[offset+radius]
+			} else {
+				for offset := -radius; offset <= radius; offset++ {
+					sampleY := y + offset
+					sample := outside
+					if sampleY >= 0 && sampleY < h {
+						sample = horizontal[sampleY*w+x]
+					}
+					value += sample * weights[offset+radius]
+				}
 			}
-			out[int(y*w+x)] = value
+			out[y*w+x] = value
 		}
 	}
 	return out
@@ -664,6 +715,9 @@ func (p *Painter) gradient(op DrawOp) {
 		return
 	}
 	entry := p.ctx.Draw.effects.effect(cache, key, op.Gradient)
+	if entry == nil && p.syncMissing {
+		entry = p.ctx.Draw.effects.effectSync(cache, key, op.Gradient)
+	}
 	p.drawEffect(entry, op.Rect, nil)
 }
 
@@ -821,6 +875,21 @@ type gradientRaster struct {
 	gradient  *style.Gradient
 	stops     []gradientRasterStop
 	positions []float32
+
+	coordinateValid bool
+	coordinateW     float32
+	coordinateH     float32
+	coordinateScale float32
+	centerX         float32
+	centerY         float32
+	radiusX         float32
+	radiusY         float32
+	radialOK        bool
+	directionX      float32
+	directionY      float32
+	lineLength      float32
+	linearOK        bool
+	percentOnly     bool
 }
 
 func newGradientRaster(gradient *style.Gradient) *gradientRaster {
@@ -858,14 +927,78 @@ func newGradientRaster(gradient *style.Gradient) *gradientRaster {
 			raster.stops[auto].fraction = float32(auto-previous) / float32(index-previous)
 		}
 	}
+	raster.percentOnly = true
+	for index := range raster.stops {
+		if raster.stops[index].stop.HasPosition && !raster.stops[index].stop.Percent {
+			raster.percentOnly = false
+			break
+		}
+	}
 	return raster
+}
+
+func (r *gradientRaster) coordinate(x, y, w, h, scale float32) (float32, float32, bool) {
+	if !r.coordinateValid || r.coordinateW != w || r.coordinateH != h || r.coordinateScale != scale {
+		r.coordinateValid = true
+		r.coordinateW, r.coordinateH, r.coordinateScale = w, h, scale
+		if r.gradient.Kind == style.GradientRadial {
+			r.centerX = gradientLength(r.gradient.Position[0], w, scale)
+			r.centerY = gradientLength(r.gradient.Position[1], h, scale)
+			r.radiusX, r.radiusY, r.radialOK = radialRadii(r.gradient, r.centerX, r.centerY, w, h)
+			if r.gradient.Shape == style.GradientCircle {
+				r.radiusY = r.radiusX
+			}
+		} else {
+			dx, dy := r.gradient.Direction[0], r.gradient.Direction[1]
+			if r.gradient.Direction != [2]float32{} {
+				if r.gradient.Corner {
+					dx *= h
+					dy *= w
+				}
+			} else {
+				dx = float32(math.Sin(float64(r.gradient.Angle)))
+				dy = -float32(math.Cos(float64(r.gradient.Angle)))
+			}
+			length := float32(math.Hypot(float64(dx), float64(dy)))
+			r.linearOK = length > 0
+			if r.linearOK {
+				r.directionX, r.directionY = dx/length, dy/length
+				r.lineLength = float32(math.Abs(float64(w*r.directionX)) + math.Abs(float64(h*r.directionY)))
+				r.linearOK = r.lineLength > 0
+			}
+		}
+	}
+	if r.gradient.Kind == style.GradientRadial {
+		if !r.radialOK {
+			return 0, 0, false
+		}
+		dx, dy := x-r.centerX, y-r.centerY
+		t := float32(math.Sqrt(float64(dx/r.radiusX)*float64(dx/r.radiusX) + float64(dy/r.radiusY)*float64(dy/r.radiusY)))
+		if !(t >= 0) {
+			return 0, 0, false
+		}
+		if r.percentOnly {
+			return t, 1, true
+		}
+		distance := float32(math.Hypot(float64(dx), float64(dy)))
+		rayLength := max(r.radiusX, r.radiusY)
+		if t > 0 {
+			rayLength = distance / t
+		}
+		return t, rayLength, rayLength > 0
+	}
+	if !r.linearOK {
+		return 0, 0, false
+	}
+	t := ((x-w/2)*r.directionX + (y-h/2)*r.directionY) / r.lineLength
+	return t + effectPixelCentre, r.lineLength, true
 }
 
 func (r *gradientRaster) colorAt(x, y, w, h, scale float32) (style.Color, bool) {
 	if len(r.stops) < gradientMinStops {
 		return style.Color{}, false
 	}
-	t, rayLength, ok := gradientCoordinate(r.gradient, x, y, w, h, scale)
+	t, rayLength, ok := r.coordinate(x, y, w, h, scale)
 	if !ok || rayLength <= 0 {
 		return style.Color{}, false
 	}

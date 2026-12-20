@@ -5,6 +5,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -26,6 +27,10 @@ const (
 	perfHUDLineH          = 18
 	perfHUDFrameLineCount = 4
 	perfHUDBasePanelH     = 114
+	perfHUDPresentedLines = 1
+	perfHUDP50            = 50
+	perfHUDP99            = 99
+	perfHUDPercent        = 100
 )
 
 // frameMS converts a sampled duration to the milliseconds the HUD prints.
@@ -50,13 +55,44 @@ func (a *App) recordFrameDt(dtMs float32) {
 	a.frameDtIdx = (a.frameDtIdx + 1) % perfHUDFrames
 }
 
+// NotePresentedFrame records the time between completed presents, rather than the CPU time spent building a frame.
+func (a *App) NotePresentedFrame(interval time.Duration, refreshRate float64) {
+	a.refreshRate = float32(refreshRate)
+	if interval <= 0 {
+		return
+	}
+	a.presentedDts[a.presentedDtIdx] = float32(frameMS(interval))
+	a.presentedDtIdx = (a.presentedDtIdx + 1) % perfHUDFrames
+	a.presentedDtFill = min(a.presentedDtFill+1, perfHUDFrames)
+}
+
+func (a *App) presentedFrameStats() (p50, p99 float32) {
+	if a.presentedDtFill == 0 {
+		return 0, 0
+	}
+	values := make([]float32, a.presentedDtFill)
+	start := a.presentedDtIdx - a.presentedDtFill
+	if start < 0 {
+		start += perfHUDFrames
+	}
+	for index := range values {
+		values[index] = a.presentedDts[(start+index)%perfHUDFrames]
+	}
+	slices.Sort(values)
+	percentile := func(percent int) float32 {
+		index := (len(values)*percent+perfHUDPercent-1)/perfHUDPercent - 1
+		return values[index]
+	}
+	return percentile(perfHUDP50), percentile(perfHUDP99)
+}
+
 // drawPerfHUD renders the overlay (top-left, under the tab strip).
 func (a *App) drawPerfHUD(w, h int32) {
 	c := a.ctx
 	const x0, y0 = 8, 30
 	graphW := int32(perfHUDFrames * perfHUDBarW)
 	panel := sdl.Rect{X: x0 - 4, Y: y0 - 4, W: graphW + 8,
-		H: perfHUDGraphH + perfHUDBasePanelH + perfHUDFrameLineCount*perfHUDLineH}
+		H: perfHUDGraphH + perfHUDBasePanelH + (perfHUDFrameLineCount+perfHUDPresentedLines)*perfHUDLineH}
 	c.Draw.Fill(panel, sdl.Color{R: 0, G: 0, B: 0, A: 200})
 	c.Draw.Border(panel, uikit.ColPanelHi)
 
@@ -93,6 +129,13 @@ func (a *App) drawPerfHUD(w, h int32) {
 	c.Text.Label(x0, ty, fmt.Sprintf("frame %5.2fms avg (%4.0f fps)  worst %5.1fms", avg, fps, worst), uikit.ColText)
 	ty += perfHUDLineH
 	c.Text.Label(x0, ty, a.d.GraphicsName, uikit.ColText)
+	ty += perfHUDLineH
+	p50, p99 := a.presentedFrameStats()
+	if a.presentedDtFill > 0 {
+		c.Text.Label(x0, ty, fmt.Sprintf("presented ms p50/p99 %.2f/%.2f · refresh %.1f Hz", p50, p99, a.refreshRate), uikit.ColText)
+	} else {
+		c.Text.Label(x0, ty, "presented ms warming up…", uikit.ColTextDim)
+	}
 	ty += perfHUDLineH
 
 	// The 1 Hz sampler's numbers (nil before its first tick / in tests).

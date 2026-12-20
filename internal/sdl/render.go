@@ -336,6 +336,32 @@ func (r *Renderer) SetDefaultTextureScaleMode(mode ScaleMode) error {
 	return errorOr(C.SDL_SetDefaultTextureScaleMode(r.c(), C.SDL_ScaleMode(mode)))
 }
 
+// SetVSync enables or disables presentation synchronized to the display refresh.
+func (r *Renderer) SetVSync(enabled bool) error {
+	if r == nil {
+		return errUnknown
+	}
+	r.calls++
+	value := C.int(0)
+	if enabled {
+		value = 1
+	}
+	return errorOr(C.SDL_SetRenderVSync(r.c(), value))
+}
+
+// VSync reports whether the renderer currently synchronizes presentation.
+func (r *Renderer) VSync() (bool, error) {
+	if r == nil {
+		return false, errUnknown
+	}
+	r.calls++
+	var value C.int
+	if err := errorOr(C.SDL_GetRenderVSync(r.c(), &value)); err != nil {
+		return false, err
+	}
+	return value != 0, nil
+}
+
 func (r *Renderer) wrapTexture(raw *C.SDL_Texture) *Texture {
 	t := &Texture{raw: raw, owner: r}
 	t.readState()

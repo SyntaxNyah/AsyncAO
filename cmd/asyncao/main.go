@@ -36,8 +36,8 @@ const (
 	appID          = "io.github.SyntaxNyah.AsyncAO"
 	windowWidth    = 1152
 	windowHeight   = 864
-	frameCap       = 16667 * time.Microsecond // ~60 FPS when vsync is off
 	debugPprofAddr = "localhost:6060"
+	maxFrameEvents = 256
 	// minimizedNap paces the loop while nothing draws; the session still pumps.
 	minimizedNap = 50 * time.Millisecond
 	// maxFrameDelta clamps dt after a stall, so that animations don't jump; what is left out goes to NoteStall.
@@ -51,6 +51,24 @@ func recordingsDir() string {
 		return ""
 	}
 	return filepath.Join(filepath.Dir(exe), "recordings")
+}
+
+func displayFrameInterval(window *sdl.Window) time.Duration {
+	index, err := window.GetDisplayIndex()
+	if err != nil {
+		return defaultFrameInterval
+	}
+	mode, err := sdl.GetCurrentDisplayMode(index)
+	if err != nil {
+		return defaultFrameInterval
+	}
+	if mode.RefreshRateNumerator > 0 && mode.RefreshRateDenominator > 0 {
+		return time.Duration(float64(time.Second) * float64(mode.RefreshRateDenominator) / float64(mode.RefreshRateNumerator))
+	}
+	if mode.RefreshRate > 0 {
+		return time.Duration(float64(time.Second) / float64(mode.RefreshRate))
+	}
+	return defaultFrameInterval
 }
 
 func main() {
@@ -236,6 +254,12 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	}
 	ren := graphics.Renderer
 	defer func() { _ = ren.Destroy() }()
+	vsyncActive := false
+	if err := ren.SetVSync(vsync); err == nil {
+		vsyncActive, _ = ren.VSync()
+	}
+	refresh := displayFrameInterval(window)
+	pacer := newFramePacer(refresh, func() bool { return vsyncActive }, time.Now)
 	log.Printf("renderer: %s, display %s", graphics.Name, window.PixelFormatName())
 	if graphics.Software {
 		log.Printf("software renderer draws into %s", graphics.Format)
@@ -336,6 +360,8 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 
 	app, closeApp := ui.NewAppWithMarkup(uiCtx, ui.Deps{
 		Profiler:         profiler,
+		FrameDelta:       pacer.Delta,
+		AnimationNow:     pacer.Now,
 		Prefs:            prefs,
 		Media:            assetMedia,
 		Results:          results,
@@ -369,8 +395,8 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		ThemePackage:     startup.pkg,
 	}, ui.AppOptions{ThemeDir: startup.dir})
 	defer closeApp()
-	if !vsync {
-		app.Scheduler.MinGap = frameCap
+	if !vsyncActive {
+		app.Scheduler.MinGap = refresh
 	}
 	pump := render.NewPump(store, results, cached, folders, app.IsLiveBase)
 	app.SetPump(pump)
@@ -438,6 +464,8 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		submitEnd := time.Now()
 		presentErr := ren.Present()
 		presentEnd := time.Now()
+		pacer.Presented()
+		app.NotePresentedFrame(pacer.PresentedInterval(), pacer.RefreshRate())
 		recoverGPU(gpuWatcher.Observe(presentErr))
 		profiler.RecordFrame(metrics.FrameSample{
 			InputUpdate: inputEnd.Sub(inputStart),
@@ -473,9 +501,6 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		callsStart := ren.Calls()
 		dt := nextDelta(now)
 
-		// Frame.Begin resets the input snapshot Input.HandleEvent fills, so it must run first.
-		app.BeginToolFrames(dt)
-		uiCtx.Frame.Begin(dt)
 		sawEvent := false
 		sawInput := false // any non-motion event (click, key, wheel, window)
 		handleEv := func(ev sdl.Event) {
@@ -517,12 +542,28 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 				sawInput = true
 			}
 		}
+		// Collect first, then reset the input snapshot and dispatch immediately before update/layout. Events beyond the
+		// named cap stay in SDL's queue for the next refresh instead of growing an unbounded Go queue.
+		var events [maxFrameEvents]sdl.Event
+		eventCount := 0
 		if pendingEv != nil {
-			handleEv(pendingEv)
+			events[eventCount] = pendingEv
+			eventCount++
 			pendingEv = nil
 		}
-		for ev := sdl.PollEvent(); ev != nil; ev = sdl.PollEvent() {
-			handleEv(ev)
+		for eventCount < len(events) {
+			ev := sdl.PollEvent()
+			if ev == nil {
+				break
+			}
+			events[eventCount] = ev
+			eventCount++
+		}
+		// Frame.Begin resets the input snapshot Input.HandleEvent fills, so it must run before dispatch.
+		app.BeginToolFrames(pacer.Delta())
+		uiCtx.Frame.Begin(pacer.Delta())
+		for index := 0; index < eventCount; index++ {
+			handleEv(events[index])
 		}
 		// Real input restores full rate; bare motion only gets a short grace.
 		if sawInput {

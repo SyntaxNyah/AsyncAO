@@ -213,7 +213,7 @@ func (f *aboutFeature) init(a *App, openURL func(string) error) {
 	if a.d.ThemePackage != nil {
 		themeName = a.d.ThemePackage.Name
 	}
-	f.mascot = newMascotElement(a, images, themeName, a.now)
+	f.mascot = newMascotElement(a, images, themeName, a.animationNow)
 	var fonts uikit.FontSource
 	if a.d.Markup != nil {
 		fonts = a.d.Markup
@@ -239,6 +239,10 @@ func (f *aboutFeature) compiled(template *uikit.ScreenTemplate, problems []theme
 		return
 	}
 	if template == nil || f.measurer == nil {
+		return
+	}
+	if f.template == template && f.screen != nil {
+		f.ready = false
 		return
 	}
 	f.template = template
@@ -297,7 +301,7 @@ func (f *aboutFeature) petMayo() {
 	f.pets++
 	now := time.Now()
 	if f.app != nil {
-		now = f.app.now()
+		now = f.app.animationNow()
 	}
 	f.petAt = now
 	f.caption = mayoPetFlavor(f.pets)
@@ -379,7 +383,7 @@ func (f *aboutFeature) draw(w, h int32) {
 	}
 	top := f.app.topChromeH()
 	height := max(0, h-top)
-	f.begin(layout.Rect{Y: float32(top), W: float32(w), H: float32(height)}, f.app.now())
+	f.begin(layout.Rect{Y: float32(top), W: float32(w), H: float32(height)}, f.app.animationNow())
 	f.screen.Paint(f.painter)
 	if f.motionActive || f.mascot.ready || f.screen.Preparing(f.app.ctx) {
 		f.app.NoteAnimating()

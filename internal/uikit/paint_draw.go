@@ -54,6 +54,8 @@ type Painter struct {
 	opacity        float32
 	rasterFrame    bool
 	cull           bool
+	syncMissing    bool
+	prepareVisible int
 	window         layout.Rect
 	scroll         *layout.Scroll
 	scrollIDs      []WidgetID
@@ -289,7 +291,11 @@ func (p *Painter) text(list *DrawList, op DrawOp, visible bool) {
 	}
 	tint := op.Node >= 0 && int(op.Node) < len(list.values) && list.values[op.Node].Fields&PaintValueText != 0
 	col := paintSDLColor(op.Color)
-	cached, ok := p.ctx.Text.paintTextTexture(text.Text, col, face, text.Font.Weight >= boldFontWeight, tint)
+	bold := text.Font.Weight >= boldFontWeight
+	cached, ok := p.ctx.Text.paintTextTexture(text.Text, col, face, bold, tint)
+	if !ok && p.syncMissing {
+		cached, ok = p.ctx.Text.textTextureCached(text.Text, col, face, bold, tint, textRasterSync)
+	}
 	if !ok {
 		return
 	}

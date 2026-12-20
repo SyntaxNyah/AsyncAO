@@ -15,6 +15,8 @@ const (
 	defaultScreenFontSize = 16
 	trueClassValue        = "true"
 	falseClassValue       = "false"
+	maxPreparedStates     = 8
+	maxSyncPrepareOps     = 256
 )
 
 // ImageMeasurer returns an image's intrinsic size, or zero while it is unavailable.
@@ -61,6 +63,8 @@ type ScreenInstance struct {
 	layoutNeeded      bool
 	paintNeeded       bool
 	prepareNeeded     bool
+	prepareWait       bool
+	statePrepare      bool
 	prepareText       []int32
 	prepareTextIndex  int
 	boxesNeeded       bool
@@ -89,6 +93,7 @@ type instanceNode struct {
 	row               *rowContext
 	capture           WidgetID
 	state             style.State
+	preparedStates    []style.State
 	dirty             bool
 	childDirty        bool
 	layoutDirty       bool
@@ -182,7 +187,12 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 	}
 	s.imagesChanged()
 	s.tickMotion(now)
-	prepare := first || s.layoutNeeded
+	scrolled := s.scrollMoved
+	if scrolled && c != nil && c.Input != nil {
+		s.scrollMoved = false
+		s.updateHover(c)
+	}
+	prepare := first || s.layoutNeeded || s.statePrepare || scrolled
 	if s.layoutNeeded || s.paintNeeded {
 		s.resolveTree(c, now)
 		fullBoxes := s.boxesNeeded
@@ -207,12 +217,14 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		s.clearChangedBoxes()
 	}
 	s.advanceScroll(now)
+	prepare = prepare || s.scrollMoved
 	if s.scrollMoved && c != nil && c.Input != nil {
 		s.scrollMoved = false
 		s.updateHover(c)
 	}
 	if prepare {
 		s.prepareNeeded = true
+		s.prepareWait = s.prepareWait || first
 	}
 }
 
@@ -245,12 +257,29 @@ func (s *ScreenInstance) Paint(p *Painter) {
 	p.scroll = &s.scroll
 	p.scrollIDs = s.boxIDs
 	if s.prepareNeeded {
-		s.prepareText = p.prepare(&s.draw, s.prepareText)
+		if s.statePrepare {
+			s.prepareText = p.prepareCurrent(&s.draw, s.prepareText)
+			s.statePrepare = false
+		} else {
+			s.prepareText = p.prepare(&s.draw, s.prepareText)
+			s.rememberPreparedStates()
+		}
 		s.prepareTextIndex = 0
 		s.prepareNeeded = false
 	}
+	initial := s.prepareWait
+	s.prepareWait = false
+	// Synchronous raster is bounded to small screens. A large page stays on its worker queue rather than
+	// turning a presented frame into a render-thread raster backlog.
+	syncPrepare := len(s.draw.Ops) <= maxSyncPrepareOps
+	syncInitial := initial && syncPrepare
+	if syncInitial {
+		s.prepareTextIndex = p.waitForPrepare(&s.draw, s.prepareText, s.prepareTextIndex)
+	}
 	s.prepareTextIndex = p.prepareText(&s.draw, s.prepareText, s.prepareTextIndex)
+	p.syncMissing = syncPrepare
 	p.Paint(&s.draw)
+	p.syncMissing = false
 	s.armTooltip(p.ctx)
 }
 
@@ -574,6 +603,48 @@ func (s *ScreenInstance) markDirty(root *instanceNode) {
 	s.layoutNeeded = true
 	for _, child := range root.children {
 		s.markDirty(child)
+	}
+}
+
+func (s *ScreenInstance) markStateDirty(node *instanceNode, layout bool) {
+	if node == nil {
+		return
+	}
+	s.markStateDirtyState(node, layout, node.state)
+}
+
+func (s *ScreenInstance) markStateDirtyState(node *instanceNode, layout bool, state style.State) {
+	if node == nil {
+		return
+	}
+	s.markNodeDirty(node, layout)
+	if state == 0 {
+		return
+	}
+	if rememberPreparedState(node, state) {
+		s.statePrepare = true
+	}
+}
+
+// rememberPreparedState records a state variant and reports whether it needs preparation.
+func rememberPreparedState(node *instanceNode, state style.State) bool {
+	if state == 0 {
+		return false
+	}
+	for _, prepared := range node.preparedStates {
+		if prepared == state {
+			return false
+		}
+	}
+	if len(node.preparedStates) < maxPreparedStates {
+		node.preparedStates = append(node.preparedStates, state)
+	}
+	return true
+}
+
+func (s *ScreenInstance) rememberPreparedStates() {
+	for _, node := range s.nodes {
+		rememberPreparedState(node, node.info.State)
 	}
 }
 

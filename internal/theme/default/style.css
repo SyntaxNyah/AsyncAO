@@ -282,8 +282,8 @@
 
 .about-screen .licence-copy {
   color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-  line-height: var(--line-height-small);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .about-screen .link-groups,

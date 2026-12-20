@@ -10,6 +10,37 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
 
+func TestScreenInputChangesTheNextFrameDrawList(t *testing.T) {
+	const (
+		buttonWidth  = 100
+		buttonHeight = 20
+	)
+	h := newScreenHarness(t, `<screen name="about"><button id="one">One</button></screen>`,
+		`button { width: 100px; height: 20px; background: #000000; } button:hover { background: #ffffff; }`, nil, paintMeasurer{})
+	h.ctx.Frame.Begin(frameHarnessDt)
+	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: -1, Y: -1})
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	before := slices.Clone(h.instance.draw.Ops)
+	button := h.node("one")
+	rect := h.instance.nodeRect(button)
+	if rect.W != buttonWidth || rect.H != buttonHeight {
+		t.Fatalf("button rect = %+v, want %dx%d", rect, buttonWidth, buttonHeight)
+	}
+	h.ctx.Frame.Begin(frameHarnessDt)
+	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	if slices.Equal(before, h.instance.draw.Ops) {
+		t.Fatal("the event did not change the very next frame's draw list")
+	}
+	white := style.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}
+	for _, op := range h.instance.draw.Ops {
+		if op.Node == button.box && op.Kind == DrawFill && op.Color == white {
+			return
+		}
+	}
+	t.Fatal("the next frame did not contain the hover paint")
+}
+
 func TestHitIndexCapFallsBack(t *testing.T) {
 	const (
 		denseNodes  = 300

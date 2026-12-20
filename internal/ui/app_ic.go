@@ -511,6 +511,14 @@ func (a *App) now() time.Time {
 	return a.frameNow
 }
 
+// animationNow is the presented-frame clock for visual motion; scheduling and network deadlines stay on now.
+func (a *App) animationNow() time.Time {
+	if a.d.AnimationNow != nil {
+		return a.d.AnimationNow()
+	}
+	return a.now()
+}
+
 // themeElapsed is the animation clock for looping theme art: time since the theme applied.
 func (a *App) themeElapsed() time.Duration {
 	if a.themeAt.IsZero() {

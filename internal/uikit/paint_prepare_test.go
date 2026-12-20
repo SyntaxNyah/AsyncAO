@@ -40,6 +40,46 @@ func TestAsyncRasterWorkerPaintsLabel(t *testing.T) {
 	}
 }
 
+type waitingRasterWorker struct{}
+
+func (waitingRasterWorker) QueueEffect(EffectRequest) bool   { return true }
+func (waitingRasterWorker) TakeEffect() (EffectResult, bool) { return EffectResult{}, false }
+func (waitingRasterWorker) QueueText(TextRequest) bool       { return true }
+func (waitingRasterWorker) TakeText() (TextResult, bool)     { return TextResult{}, false }
+
+func TestScreenPaintDoesNotShowMissingTextBare(t *testing.T) {
+	c := drawnCtx(t)
+	c.SetRasterWorker(waitingRasterWorker{})
+	instance := &ScreenInstance{prepareNeeded: true}
+	instance.draw.Ops = []DrawOp{{Kind: DrawText, Node: -1, Text: 0, Rect: layout.Rect{W: 100, H: 20}, Color: style.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}}}
+	instance.draw.Texts = []PaintText{{Text: "ready on the first frame", Font: style.FontKey{Size: 16}}}
+	instance.draw.window = layout.Rect{W: 100, H: 20}
+	painter := NewPainter(c, nil, fontSourceFunc(func(_ style.FontKey, text string) *ttf.Font { return c.Fonts.ChromeFaceFor(text) }))
+	instance.Paint(painter)
+	if len(c.Text.textCache) == 0 {
+		t.Fatal("the screen presented a label without rasterizing its missing text")
+	}
+}
+
+func TestScreenPaintDoesNotShowMissingShadowBare(t *testing.T) {
+	const (
+		shadowSize   = 64
+		shadowRadius = 6
+		shadowBlur   = 8
+		shadowSpread = 1
+	)
+	c := drawnCtx(t)
+	c.SetRasterWorker(waitingRasterWorker{})
+	instance := &ScreenInstance{prepareNeeded: true}
+	instance.draw.Ops = []DrawOp{{Kind: DrawShadow, Node: -1, Rect: layout.Rect{W: shadowSize, H: shadowSize}, Radius: shadowRadius, Blur: shadowBlur, Spread: shadowSpread, Color: style.Color{A: alphaOpaque}}}
+	instance.draw.window = layout.Rect{W: 100, H: 100}
+	painter := NewPainter(c, nil, nil)
+	instance.Paint(painter)
+	if len(c.Draw.effects.shadows.entries) == 0 {
+		t.Fatal("the screen presented a box without rasterizing its missing shadow")
+	}
+}
+
 func TestPrepareTextDoesNotSkipRequestBudgetRemainder(t *testing.T) {
 	c := drawnCtx(t)
 	instance := &ScreenInstance{prepareText: make([]int32, prepareTestLabelCount)}

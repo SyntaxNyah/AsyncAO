@@ -15,6 +15,25 @@ const (
 	perfHUDTestPoll      = 10 * time.Millisecond
 )
 
+func TestPresentedFrameStats(t *testing.T) {
+	const (
+		sampleCount = 4
+		wantP50     = 2
+		refreshHz   = 144
+	)
+	var app App
+	for index := 1; index <= sampleCount; index++ {
+		app.NotePresentedFrame(time.Duration(index)*time.Millisecond, refreshHz)
+	}
+	p50, p99 := app.presentedFrameStats()
+	if p50 != wantP50 || p99 != sampleCount {
+		t.Fatalf("presented percentiles = %v/%v, want %d/%d", p50, p99, wantP50, sampleCount)
+	}
+	if app.refreshRate != refreshHz {
+		t.Fatalf("refresh rate = %v, want %d", app.refreshRate, refreshHz)
+	}
+}
+
 func TestPerfHUDFrameValuesAfterSamples(t *testing.T) {
 	p := metrics.NewProfiler(metrics.StatsSource{})
 	for i := 1; i <= perfHUDTestFrames; i++ {
