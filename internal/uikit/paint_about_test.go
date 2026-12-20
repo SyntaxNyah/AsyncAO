@@ -226,6 +226,61 @@ func BenchmarkAboutHover(b *testing.B) {
 	}
 }
 
+func TestAboutScrollbarStartsBelowHeader(t *testing.T) {
+	const (
+		smallW, smallH   = 1280, 720
+		mediumW, mediumH = 1920, 1080
+		largeW, largeH   = 2582, 1390
+		scrolledY        = 1500
+		topChrome        = 20
+		stableFrames     = 3
+	)
+	fixture := buildAboutPaintFixture(t)
+	ctx := NewBareCtx(nil, nil)
+	scrollBox := int32(-1)
+	for _, node := range fixture.instance.nodes {
+		if node.template.id == "about-scroll" {
+			scrollBox = node.box
+			break
+		}
+	}
+	if scrollBox < 0 {
+		t.Fatal("About scroll area missing")
+	}
+	for _, size := range []struct {
+		w, h float32
+	}{{smallW, smallH}, {mediumW, mediumH}, {largeW, largeH}} {
+		for _, offset := range []float32{0, scrolledY} {
+			viewport := layout.Rect{Y: topChrome, W: size.w, H: size.h - topChrome}
+			fixture.instance.SetScroll("about-scroll", layout.Point{Y: offset})
+			for range stableFrames {
+				fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+			}
+			header, ok := fixture.instance.RectForID("about-header")
+			if !ok {
+				t.Fatal("About header missing")
+			}
+			var track layout.Rect
+			found := false
+			for _, op := range fixture.instance.draw.Ops {
+				if op.Kind == DrawScrollbar && op.Node == scrollBox && op.ScrollVertical {
+					track, found = op.Rect, true
+				}
+			}
+			if !found {
+				box := fixture.instance.tree.Boxes[scrollBox]
+				t.Errorf("size %vx%v scroll %v: vertical scrollbar missing (box %d, track %+v, out %+v, content %+v, scroll size %+v, ops %d)",
+					size.w, size.h, offset, scrollBox, box.Scrollbar, box.Out, box.Content, box.ScrollSize, len(fixture.instance.draw.Ops))
+				continue
+			}
+			if headerBottom := float32(header.Y + header.H); track.Y < headerBottom {
+				t.Errorf("size %vx%v scroll %v: scrollbar track top = %v, header bottom = %v (track %+v, header %+v)",
+					size.w, size.h, offset, track.Y, headerBottom, track, header)
+			}
+		}
+	}
+}
+
 func TestAboutLinkLayoutMatchesFreshInstance(t *testing.T) {
 	const (
 		viewportW = 1920

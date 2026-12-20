@@ -769,6 +769,10 @@ func (c *context) offsetBox(index int32, dx, dy float32) {
 	b.Content.Y += dy
 	b.Clip.X += dx
 	b.Clip.Y += dy
+	b.Scrollbar.X += dx
+	b.Scrollbar.Y += dy
+	b.HorizontalScrollbar.X += dx
+	b.HorizontalScrollbar.Y += dy
 	b.TransformOrigin.X += dx
 	b.TransformOrigin.Y += dy
 	for lineIndex := range b.Lines {
