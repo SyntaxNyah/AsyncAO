@@ -38,8 +38,8 @@ const (
 	aboutTestTitleID          = "about-title"
 	aboutTestHeroID           = "about-hero"
 	aboutTestPageTop          = 32
-	aboutTestReadingMinW      = 200
 	aboutTestWideW            = 1200
+	aboutTestHugeW            = 1920
 	aboutTestNarrowW          = 300
 	aboutTestTinyW            = 180
 	aboutTestFontSize         = 12
@@ -254,20 +254,63 @@ func TestMayoPetFlavor(t *testing.T) {
 
 func TestAboutReadingColumnClamps(t *testing.T) {
 	fixture := newAboutTestFixture(t)
-	for _, width := range []float32{aboutTestWideW, aboutTestNarrowW, aboutTestTinyW} {
-		fixture.viewport.W = width
-		fixture.begin()
-		rect, ok := fixture.feature.screen.RectForID(aboutReadingID)
-		if !ok {
-			t.Fatal("reading column missing")
-		}
-		if rect.W < aboutTestReadingMinW || rect.W > readingColumnMaxWidth {
-			t.Errorf("column width at window %v = %d, want %d..%d", width, rect.W, aboutTestReadingMinW, readingColumnMaxWidth)
-		}
-		if rect.X < pad {
-			t.Errorf("column left margin at window %v = %d, want at least %d", width, rect.X, pad)
+	pkg := fixture.app.d.ThemePackage
+	contentCap := aboutThemePixels(t, pkg, "--content-max-width")
+	pagePadding := aboutThemePixels(t, pkg, "--page-padding-inline")
+	compactPadding := aboutThemePixels(t, pkg, "--space-2")
+	tests := []struct {
+		name    string
+		width   float32
+		padding int32
+	}{
+		{name: "wide", width: aboutTestWideW, padding: pagePadding},
+		{name: "huge", width: aboutTestHugeW, padding: pagePadding},
+		{name: "narrow", width: aboutTestNarrowW, padding: compactPadding},
+		{name: "tiny", width: aboutTestTinyW, padding: compactPadding},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture.viewport.W = tc.width
+			fixture.begin()
+			rect, ok := fixture.feature.screen.RectForID(aboutReadingID)
+			if !ok {
+				t.Fatal("reading column missing")
+			}
+			right := int32(tc.width) - rect.X - rect.W
+			if rect.W <= 0 || rect.W > contentCap {
+				t.Errorf("column width = %d, want 1..%d from --content-max-width", rect.W, contentCap)
+			}
+			if rect.X < tc.padding || right < tc.padding {
+				t.Errorf("column margins = %d/%d, want at least %d on both sides", rect.X, right, tc.padding)
+			}
+			if delta := rect.X - right; delta > 1 || delta < -1 {
+				t.Errorf("column margins = %d/%d, want centred within 1px", rect.X, right)
+			}
+		})
+	}
+}
+
+func aboutThemePixels(t testing.TB, pkg *theme.Package, property string) int32 {
+	t.Helper()
+	for _, sheet := range pkg.Sheets {
+		for _, rule := range sheet.Rules {
+			for _, decl := range rule.Decls {
+				if decl.Prop != property {
+					continue
+				}
+				if len(decl.Value) != 1 || decl.Value[0].Kind != theme.TokenNumber || !strings.HasSuffix(decl.Value[0].Text, "px") {
+					t.Fatalf("theme token %s = %v, want one px value", property, decl.Value)
+				}
+				value, err := strconv.Atoi(strings.TrimSuffix(decl.Value[0].Text, "px"))
+				if err != nil {
+					t.Fatalf("theme token %s: %v", property, err)
+				}
+				return int32(value)
+			}
 		}
 	}
+	t.Fatalf("theme token %s not found", property)
+	return 0
 }
 
 func TestAboutHeroHasPageTopSpacing(t *testing.T) {

@@ -46,11 +46,15 @@
   --page-padding-inline: 24px;
   --page-padding-top: 32px;
   --page-padding-bottom: 48px;
-  --reading-max-width: 760px;
-  --reading-min-width: 200px;
+  --content-max-width: 1400px;
+  --content-min-width: 200px;
+  --prose-max-width: 40em;
   --hero-copy-basis: 280px;
-  --portrait-size: 160px;
+  --hero-copy-max-width: 42em;
+  --portrait-size: clamp(160px, 14vw, 240px);
   --portrait-transform-origin: 50% 100%;
+  --credit-card-min-width: 360px;
+  --link-group-min-width: 440px;
   --link-card-min-width: 280px;
   --link-grid-columns: repeat(auto-fill, minmax(var(--link-card-min-width), 1fr));
   --link-card-min-height: 64px;
