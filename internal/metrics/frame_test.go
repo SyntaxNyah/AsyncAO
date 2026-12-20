@@ -15,13 +15,14 @@ const (
 	frameTestCallsStep     = 10
 	frameTestIters         = 1000
 	frameTestPhaseDuration = time.Millisecond
+	frameTestMissedTotal   = 10
 )
 
 func frameTestSample(i int) FrameSample {
 	d := time.Duration(i) * frameTestPhaseDuration
 	return FrameSample{InputUpdate: d, LayoutDraw: d + frameTestPhaseDuration,
-		Submit: d + frameTestSubmitPhase*frameTestPhaseDuration, Present: d + frameTestPresentPhase*frameTestPhaseDuration,
-		SDLCalls: uint64(i * frameTestCallsStep)}
+		Submit: d + frameTestSubmitPhase*frameTestPhaseDuration, PresentWait: d + frameTestPresentPhase*frameTestPhaseDuration,
+		MissedRefreshes: i, SDLCalls: uint64(i * frameTestCallsStep)}
 }
 
 func TestFrameStatsWindow(t *testing.T) {
@@ -40,11 +41,17 @@ func TestFrameStatsWindow(t *testing.T) {
 	if got.SDLCalls.P50 != frameTestMedian*frameTestCallsStep || got.SDLCalls.P99 != frameTestSamples*frameTestCallsStep {
 		t.Errorf("calls p50/p99 = %d/%d, want 20/40", got.SDLCalls.P50, got.SDLCalls.P99)
 	}
+	if got.MissedRefreshes != frameTestMissedTotal {
+		t.Errorf("missed refreshes = %d, want %d", got.MissedRefreshes, frameTestMissedTotal)
+	}
 
 	h.record(frameTestSample(frameTestNext))
 	next := h.stats(end, h.sequence())
 	if next.Frames != 1 || next.InputUpdate.P50 != frameTestNext*frameTestPhaseDuration {
 		t.Errorf("next window = %+v, want only the fifth frame", next)
+	}
+	if next.MissedRefreshes != frameTestNext {
+		t.Errorf("next window missed refreshes = %d, want %d", next.MissedRefreshes, frameTestNext)
 	}
 }
 

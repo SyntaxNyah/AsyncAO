@@ -93,6 +93,21 @@ func TestMinGapHoldsWithNoCap(t *testing.T) {
 	}
 }
 
+func TestPausedReportsTheFrameCapPause(t *testing.T) {
+	var s FrameScheduler
+	if s.Paused() {
+		t.Fatal("a new scheduler is paused")
+	}
+	s.SetLimit(0, true)
+	if !s.Paused() {
+		t.Fatal("the cap pause was not reported")
+	}
+	s.SetLimit(0, false)
+	if s.Paused() {
+		t.Fatal("the scheduler stayed paused after the cap resumed")
+	}
+}
+
 // An animation asks for the time of its next picture, so it runs at its own speed and the loop sleeps in between.
 func TestAnAnimationRunsAtItsOwnSpeed(t *testing.T) {
 	r := newFrameRig()

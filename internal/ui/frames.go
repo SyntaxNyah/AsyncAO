@@ -93,6 +93,15 @@ func (a *App) NoteMotion() {
 // NoteInteraction earns one more frame after input was drawn, as a change made while drawing only shows on the next.
 func (a *App) NoteInteraction() { a.Scheduler.Invalidate(reasonInput) }
 
+var activeFrameReasons = platform.FrameReasonsOf(
+	reasonInput, reasonNoLimit, reasonScreen, reasonInputGrace, reasonPointer, reasonScreenEffect,
+	reasonTool, reasonPerfHUD, reasonPinnedTab, reasonAnimChrome, reasonDamage, reasonUpload,
+	reasonMessage, reasonStage, reasonPick,
+)
+
+// HasActiveFrames reports whether pending frames are driven by input or animation rather than idle clocks.
+func (a *App) HasActiveFrames() bool { return a.Scheduler.Pending()&activeFrameReasons != 0 }
+
 // NoteAnimating marks that this draw rendered a self-driven UI animation, so frames continue at the active cap. Each
 // animating frame arms the next. For a one-off change invalidate reasonDamage instead.
 func (a *App) NoteAnimating() {

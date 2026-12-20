@@ -19,6 +19,19 @@ import (
 // notSoon is past every wait these tests expect.
 const notSoon = time.Hour
 
+func TestHasActiveFramesSeparatesAnimationFromIdleClocks(t *testing.T) {
+	var a App
+	now := time.Now()
+	a.Scheduler.Request(reasonIdle, now)
+	if a.HasActiveFrames() {
+		t.Fatal("an idle clock counted as active animation or input")
+	}
+	a.Scheduler.Request(reasonStage, now)
+	if !a.HasActiveFrames() {
+		t.Fatal("a stage animation did not count as active")
+	}
+}
+
 // drawn makes the app's last frame now.
 func drawn(a *App) {
 	a.lastFrameDrawn = time.Now()

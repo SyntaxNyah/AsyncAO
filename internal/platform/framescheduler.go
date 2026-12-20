@@ -88,6 +88,9 @@ func (s *FrameScheduler) Due(now time.Time) FrameReasons {
 // Pending returns every reason with a request, whatever its time.
 func (s *FrameScheduler) Pending() FrameReasons { return s.requestedBy(math.MaxInt64) }
 
+// Paused reports whether the frame cap currently forbids every frame.
+func (s *FrameScheduler) Paused() bool { return s.isPaused }
+
 func (s *FrameScheduler) requestedBy(limit int64) FrameReasons {
 	var set FrameReasons
 	for i := range s.at {

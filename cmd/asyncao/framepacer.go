@@ -78,3 +78,14 @@ func (p *framePacer) PresentedInterval() time.Duration {
 
 // RefreshRate is the display rate used by the fallback timer and the overlay.
 func (p *framePacer) RefreshRate() float64 { return float64(time.Second) / float64(p.refresh) }
+
+// ShouldSleep reports whether the precise timer is needed instead of a blocking vsync Present.
+func (p *framePacer) ShouldSleep(active bool) bool { return !active || !p.vsync() }
+
+// countMissedRefreshes counts whole display intervals Present waited beyond the first one.
+func countMissedRefreshes(wait, refresh time.Duration) int {
+	if refresh <= 0 || wait <= refresh {
+		return 0
+	}
+	return int((wait - 1) / refresh)
+}

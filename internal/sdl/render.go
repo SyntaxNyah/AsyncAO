@@ -4,6 +4,7 @@ package sdl
 #ifdef _WIN32
 #define COBJMACROS
 #include <d3d11.h>
+#include <dxgi1_2.h>
 #endif
 #include <SDL3/SDL.h>
 
@@ -24,6 +25,32 @@ static void asyncaoSubmit(SDL_Renderer *renderer) {
 
 static SDL_Renderer *asyncaoCreateRenderer(SDL_Window *window, bool software) {
 	return SDL_CreateRenderer(window, software ? SDL_SOFTWARE_RENDERER : NULL);
+}
+
+// Keep one frame in D3D11's flip-model queue so Present returns at the vblank that paces the next frame.
+static bool asyncaoSetMaximumFrameLatency(SDL_Renderer *renderer, unsigned int latency) {
+#ifdef _WIN32
+	static const GUID asyncaoDXGIDevice1 = {
+		0x77db970f, 0x6276, 0x48ba, { 0xba, 0x28, 0x07, 0x01, 0x43, 0xb4, 0x39, 0x2c }
+	};
+	IDXGISwapChain1 *swapChain = SDL_GetPointerProperty(SDL_GetRendererProperties(renderer),
+		SDL_PROP_RENDERER_D3D11_SWAPCHAIN_POINTER, NULL);
+	if (!swapChain) {
+		return true; // Another renderer has no DXGI queue to limit.
+	}
+	IDXGIDevice1 *device = NULL;
+	HRESULT hr = IDXGISwapChain1_GetDevice(swapChain, &asyncaoDXGIDevice1, (void **)&device);
+	if (FAILED(hr)) {
+		return false;
+	}
+	hr = IDXGIDevice1_SetMaximumFrameLatency(device, latency);
+	IDXGIDevice1_Release(device);
+	return SUCCEEDED(hr);
+#else
+	(void)renderer;
+	(void)latency;
+	return true;
+#endif
 }
 
 // SDL scales a viewport by the render scale in force, so a set viewport is rescaled to keep its origin in pixels.
@@ -360,6 +387,15 @@ func (r *Renderer) VSync() (bool, error) {
 		return false, err
 	}
 	return value != 0, nil
+}
+
+// SetMaximumFrameLatency limits D3D11's flip-model queue; other renderers ignore it.
+func (r *Renderer) SetMaximumFrameLatency(latency int) error {
+	if r == nil {
+		return errUnknown
+	}
+	r.calls++
+	return errorOr(C.asyncaoSetMaximumFrameLatency(r.c(), C.uint(latency)))
 }
 
 func (r *Renderer) wrapTexture(raw *C.SDL_Texture) *Texture {

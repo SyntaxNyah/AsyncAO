@@ -41,7 +41,10 @@ const (
 	// minimizedNap paces the loop while nothing draws; the session still pumps.
 	minimizedNap = 50 * time.Millisecond
 	// maxFrameDelta clamps dt after a stall, so that animations don't jump; what is left out goes to NoteStall.
-	maxFrameDelta = 100 * time.Millisecond
+	maxFrameDelta          = 100 * time.Millisecond
+	minimumFrameLatency    = 1
+	hitchRefreshMultiplier = 3
+	hitchRefreshDivisor    = 2
 )
 
 // recordingsDir is the default recordings folder beside the executable.
@@ -258,6 +261,11 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	if err := ren.SetVSync(vsync); err == nil {
 		vsyncActive, _ = ren.VSync()
 	}
+	if vsyncActive {
+		if err := ren.SetMaximumFrameLatency(minimumFrameLatency); err != nil {
+			log.Printf("renderer: could not limit frame latency: %v", err)
+		}
+	}
 	refresh := displayFrameInterval(window)
 	pacer := newFramePacer(refresh, func() bool { return vsyncActive }, time.Now)
 	log.Printf("renderer: %s, display %s", graphics.Name, window.PixelFormatName())
@@ -417,6 +425,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	scheduledNap := time.Duration(0)
 	// pendingEv is the event a wait dequeued; the next pass handles it first.
 	var pendingEv sdl.Event
+	presentPaced := false
 	running := true
 	// recoverGPU acts on a lost device: restart, or quit when even the CPU renderer lost it.
 	recoverGPU := func(recovery host.GPURecovery) {
@@ -431,6 +440,39 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		}
 	}
 	var lastRedrawLog time.Time
+	missedRefreshTotal := 0
+	finishPresent := func(sample metrics.FrameSample, callsStart uint64, drawn bool) {
+		presentStart := time.Now()
+		presentErr := ren.Present()
+		presentEnd := time.Now()
+		sample.PresentWait = presentEnd.Sub(presentStart)
+		sample.MissedRefreshes = countMissedRefreshes(sample.PresentWait, refresh)
+		missedRefreshTotal += sample.MissedRefreshes
+		sample.SDLCalls = ren.Calls() - callsStart
+		pacer.Presented()
+		app.NotePresentedFrame(pacer.PresentedInterval(), pacer.RefreshRate())
+		recoverGPU(gpuWatcher.Observe(presentErr))
+		profiler.RecordFrame(sample)
+		if drawn && afterFirstFrame != nil {
+			afterFirstFrame()
+			afterFirstFrame = nil
+		}
+		if drawn && debugMode && time.Since(lastRedrawLog) >= redrawLogEvery {
+			log.Printf("redraws: %s", app.RedrawSummary())
+			lastRedrawLog = time.Now()
+		}
+		total := sample.InputUpdate + sample.LayoutDraw + sample.Submit + sample.PresentWait
+		if debugMode && total > refresh*hitchRefreshMultiplier/hitchRefreshDivisor {
+			var presentP50, presentP99 time.Duration
+			if latest := profiler.Latest(); latest != nil {
+				presentP50, presentP99 = latest.Frame.PresentWait.P50, latest.Frame.PresentWait.P99
+			}
+			log.Printf("hitch: total=%s input+update=%s layout/draw=%s submit=%s present-wait=%s present-wait-p50=%s present-wait-p99=%s missed-refreshes=%d drawn=%t",
+				total, sample.InputUpdate, sample.LayoutDraw, sample.Submit, sample.PresentWait, presentP50, presentP99, missedRefreshTotal, drawn)
+		}
+		app.DrawToolWindows()
+		stalls.FrameDone()
+	}
 	drawFrame := func(dt time.Duration, sawEvent bool, inputStart, inputEnd time.Time, callsStart uint64) {
 		buildStart := time.Now()
 		// SDL's software renderer keeps the window's pixels, so a frame only the stage's animation or a playing message
@@ -462,28 +504,15 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		// Submit flushes the queued work Present would, so handing it to SDL is timed on its own.
 		ren.Submit()
 		submitEnd := time.Now()
-		presentErr := ren.Present()
-		presentEnd := time.Now()
-		pacer.Presented()
-		app.NotePresentedFrame(pacer.PresentedInterval(), pacer.RefreshRate())
-		recoverGPU(gpuWatcher.Observe(presentErr))
-		profiler.RecordFrame(metrics.FrameSample{
+		finishPresent(metrics.FrameSample{
 			InputUpdate: inputEnd.Sub(inputStart),
 			LayoutDraw:  buildEnd.Sub(buildStart),
 			Submit:      submitEnd.Sub(buildEnd),
-			Present:     presentEnd.Sub(submitEnd),
-			SDLCalls:    ren.Calls() - callsStart,
-		})
-		if afterFirstFrame != nil {
-			afterFirstFrame()
-			afterFirstFrame = nil
-		}
-		if debugMode && time.Since(lastRedrawLog) >= redrawLogEvery {
-			log.Printf("redraws: %s", app.RedrawSummary())
-			lastRedrawLog = time.Now()
-		}
-		app.DrawToolWindows()
-		stalls.FrameDone()
+		}, callsStart, true)
+	}
+	presentOnly := func(inputStart, inputEnd time.Time, callsStart uint64) {
+		stalls.FrameStart()
+		finishPresent(metrics.FrameSample{InputUpdate: inputEnd.Sub(inputStart)}, callsStart, false)
 	}
 	// nextDelta is the time since the last pass, clamped after a stall (window drag, driver freeze, sleep wake).
 	nextDelta := func(now time.Time) time.Duration {
@@ -573,6 +602,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		}
 
 		if window.GetFlags()&sdl.WINDOW_MINIMIZED != 0 {
+			presentPaced = false
 			app.Background(dt) // keep the session alive, draw nothing
 			app.DrawToolWindows()
 			nap := min(minimizedNap, app.MaxSleep())
@@ -587,21 +617,27 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		focused := window.GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0 || app.ToolWindowFocused()
 		// An event always draws, whatever the cap: its input is gone with the pass.
 		draws := sawEvent || app.Scheduler.Due(now) != 0
-		if draws {
-			inputEnd := time.Now()
+		inputEnd := time.Now()
+		switch {
+		case draws:
 			drawFrame(dt, sawEvent, now, inputEnd, callsStart)
 			// A click's state change only appears on the next frame, so ask for one.
 			if sawInput {
 				app.NoteInteraction()
 			}
-		} else {
+		case presentPaced:
+			// Present is the vblank wait; Background keeps this pass's clock and session work moving.
+			app.Background(dt)
+			presentOnly(now, inputEnd, callsStart)
+		default:
 			app.Background(dt)
 			app.DrawToolWindows() // they go on while the main one has nothing new
 		}
 		app.RequestFrames(now, focused)
+		presentPaced = vsyncActive && !graphics.Software && !app.Scheduler.Paused() && app.HasActiveFrames()
 
 		// The cap: no event is read, as it would have to draw at once. But a message goes on in time under any cap.
-		if draws {
+		if draws && !presentPaced {
 			for nap := app.Scheduler.UntilAllowed(time.Now()); nap > 0; nap = app.Scheduler.UntilAllowed(time.Now()) {
 				part := min(nap, app.UntilPhaseEnd())
 				scheduledNap += part
@@ -611,13 +647,15 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 				}
 			}
 		}
-		// Then until something is due; an event or a wake ends it.
+		// Then until something is due; an event or a wake ends it. Active vsync frames skip this wait.
 		wait := app.Scheduler.Sleep(time.Now(), app.MaxSleep())
-		scheduledNap += wait
-		if ms := int(wait / time.Millisecond); ms > 0 {
-			pendingEv = sdl.WaitEventTimeout(ms)
-		} else {
-			time.Sleep(wait) // too short for SDL, which waits whole milliseconds
+		if pacer.ShouldSleep(presentPaced) {
+			scheduledNap += wait
+			if ms := int(wait / time.Millisecond); ms > 0 {
+				pendingEv = sdl.WaitEventTimeout(ms)
+			} else {
+				time.Sleep(wait) // too short for SDL, which waits whole milliseconds
+			}
 		}
 		app.Scheduler.Woke()
 	}

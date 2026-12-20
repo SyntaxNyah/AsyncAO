@@ -38,7 +38,7 @@ func TestPerfHUDFrameValuesAfterSamples(t *testing.T) {
 	p := metrics.NewProfiler(metrics.StatsSource{})
 	for i := 1; i <= perfHUDTestFrames; i++ {
 		d := time.Duration(i) * time.Millisecond
-		p.RecordFrame(metrics.FrameSample{InputUpdate: d, LayoutDraw: d, Submit: d, Present: d,
+		p.RecordFrame(metrics.FrameSample{InputUpdate: d, LayoutDraw: d, Submit: d, PresentWait: d,
 			SDLCalls: uint64(i * perfHUDTestCallsStep)})
 	}
 	p.Start()
@@ -63,7 +63,7 @@ func TestPerfHUDFrameValuesAfterSamples(t *testing.T) {
 				}
 			}
 			text := strings.Join(lines[:], "\n")
-			for _, want := range []string{"input+update", "layout/draw", "SDL submit", "Present", "SDL calls/frame"} {
+			for _, want := range []string{"input+update", "layout/draw", "SDL submit", "present wait", "SDL calls/frame", "missed refreshes"} {
 				if !strings.Contains(text, want) {
 					t.Errorf("overlay %q does not contain %q", text, want)
 				}

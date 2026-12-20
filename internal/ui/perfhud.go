@@ -25,7 +25,7 @@ const (
 	// frameBudgetMs is the 60 fps line drawn across the graph.
 	frameBudgetMs         = 16.7
 	perfHUDLineH          = 18
-	perfHUDFrameLineCount = 4
+	perfHUDFrameLineCount = 5
 	perfHUDBasePanelH     = 114
 	perfHUDPresentedLines = 1
 	perfHUDP50            = 50
@@ -43,9 +43,10 @@ func frameTimingLines(s *metrics.Sample) [perfHUDFrameLineCount]string {
 		fmt.Sprintf("frame CPU ms (p50/p99), frames %d", f.Frames),
 		fmt.Sprintf("input+update %.2f/%.2f  layout/draw %.2f/%.2f",
 			frameMS(f.InputUpdate.P50), frameMS(f.InputUpdate.P99), frameMS(f.LayoutDraw.P50), frameMS(f.LayoutDraw.P99)),
-		fmt.Sprintf("SDL submit %.2f/%.2f  Present %.2f/%.2f",
-			frameMS(f.Submit.P50), frameMS(f.Submit.P99), frameMS(f.Present.P50), frameMS(f.Present.P99)),
+		fmt.Sprintf("SDL submit %.2f/%.2f  present wait %.2f/%.2f",
+			frameMS(f.Submit.P50), frameMS(f.Submit.P99), frameMS(f.PresentWait.P50), frameMS(f.PresentWait.P99)),
 		fmt.Sprintf("SDL calls/frame %d/%d", f.SDLCalls.P50, f.SDLCalls.P99),
+		fmt.Sprintf("missed refreshes %d", f.MissedRefreshes),
 	}
 }
 
