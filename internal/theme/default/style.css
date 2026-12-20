@@ -6,18 +6,21 @@
 
 .about-screen .header {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  justify-content: flex-end;
+  align-items: center;
   flex-shrink: 0;
-  min-height: var(--header-height);
-  margin-bottom: var(--gap);
-  padding: var(--unit);
-  border-bottom: var(--hairline) solid var(--panel-raised);
+  height: var(--header-height);
+  padding: 0 var(--page-padding-inline);
+  border-bottom: var(--border-width) solid var(--color-control-hover);
+  background-color: var(--color-surface);
 }
 
 .about-screen .back-button {
+  justify-content: center;
   width: var(--back-width);
   flex-shrink: 0;
+  background-color: var(--color-page);
+  text-align: center;
 }
 
 /* The mascot's box is the whole scroll area: the loose Mayos roam across it. */
@@ -28,7 +31,6 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  padding-bottom: var(--unit);
 }
 
 .about-screen .scroll-area,
@@ -40,35 +42,100 @@
   align-items: center;
   min-height: 0;
   overflow: auto;
-  background: var(--background);
-  padding: 0 var(--unit);
+  background-color: var(--color-page);
+  padding: 0 var(--page-padding-inline) var(--page-padding-bottom);
 }
 
 .about-screen .reading-column {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
+  gap: var(--space-6);
   width: 100%;
   min-width: var(--reading-min-width);
-  max-width: var(--column);
+  max-width: var(--reading-max-width);
   flex-shrink: 0;
-  padding: var(--column-padding-block) var(--column-padding-inline) var(--unit);
 }
 
-.about-screen .hero,
-.about-screen .section,
-.about-screen .link-group {
+.about-screen .hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--radius-hero);
+  background-color: var(--color-surface);
+}
+
+.about-screen .hero-copy {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
+  flex: 1 1 var(--hero-copy-basis);
+  gap: var(--space-1);
+  min-width: var(--space-0);
 }
 
-.about-screen .title { color: var(--accent); }
+.about-screen .title {
+  color: var(--color-text);
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-title);
+}
+
+.about-screen .version {
+  color: var(--color-accent);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-small);
+}
+
+.about-screen .tagline {
+  font-size: var(--font-size-tagline);
+  line-height: var(--line-height-tagline);
+}
+
+.about-screen .byline,
+.about-screen .graphics-note {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.about-screen .section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--reading-max-width);
+}
+
+.about-screen .section-title {
+  color: var(--color-text);
+  font-size: var(--font-size-section);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-section);
+}
+
+.about-screen .section-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.about-screen .callout {
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--color-accent);
+  color: var(--color-text-secondary);
+}
 
 .about-screen .bullet-list {
   display: flex;
   flex-direction: column;
-  gap: var(--bullet-list-gap);
+  gap: var(--space-2);
+}
+
+.about-screen .bullet-marker {
+  color: var(--color-accent);
+  flex-shrink: 0;
 }
 
 .about-screen .bullet > div { flex: 1; }
@@ -76,6 +143,7 @@
 .about-screen .portrait {
   display: grid;
   align-self: center;
+  flex-shrink: 0;
   width: var(--portrait-size);
   max-width: 100%;
   height: var(--portrait-size);
@@ -92,16 +160,58 @@
   max-height: var(--portrait-size);
   object-fit: contain;
   transform: rotate(var(--mayo-angle));
+  transform-origin: var(--portrait-transform-origin);
 }
 
 .about-screen .pet-caption {
   --caption-rise: var(--zero-length);
   --caption-opacity: var(--full-opacity);
-  align-self: start;
+  align-self: end;
   width: 100%;
-  color: var(--accent);
+  max-width: 100%;
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface-raised);
+  color: var(--color-accent);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
   text-align: center;
-  white-space: nowrap;
+  white-space: normal;
   opacity: var(--caption-opacity);
   transform: translateY(var(--caption-rise));
+}
+
+.about-screen .link-groups,
+.about-screen .link-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: var(--space-0);
+}
+
+.about-screen .link-groups { gap: var(--space-6); }
+.about-screen .link-group { gap: var(--space-3); }
+
+.about-screen .link-group > .card-title {
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
+}
+
+.about-screen .link-grid {
+  display: grid;
+  grid-template-columns: var(--link-grid-columns);
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.about-screen .link-grid > button {
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: var(--space-0);
+  min-height: var(--link-card-min-height);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  text-align: left;
+  white-space: normal;
 }

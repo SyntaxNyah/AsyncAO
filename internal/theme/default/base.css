@@ -1,46 +1,53 @@
 screen {
   display: block;
-  background: var(--background);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: var(--font-size);
-  line-height: var(--line-height);
+  background-color: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 button {
   display: flex;
   align-items: center;
-  height: var(--button-height);
-  padding: 0 var(--button-padding-inline);
-  border: var(--hairline) solid var(--panel-raised);
-  border-radius: var(--radius);
-  background: var(--panel);
-  color: var(--text);
-  white-space: nowrap;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--control-padding-inline);
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  white-space: normal;
   text-overflow: ellipsis;
   overflow: hidden;
+  transition-property: background-color, color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: ease;
 }
-button:hover { background: var(--panel-raised); }
-button:active { border-color: var(--accent); }
-
-.heading { font-size: var(--heading-size); line-height: var(--heading-line-height); }
-.accent { color: var(--accent); }
-.dim { color: var(--text-dim); }
-
-.card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--card-gap);
-  padding: var(--card-padding);
-  border: var(--hairline) solid var(--panel-raised);
-  border-radius: var(--radius);
-  background: var(--card);
+button:hover {
+  background-color: var(--color-control-hover);
 }
-.card > button { max-width: 100%; }
-.card-title { color: var(--accent); }
+button:focus {
+  background-color: var(--color-control-hover);
+  color: var(--color-accent);
+}
+button:active {
+  background-color: var(--color-accent);
+  color: var(--color-page);
+}
+
+.accent { color: var(--color-accent); }
+.dim { color: var(--color-text-secondary); }
+
+.card-title {
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-section);
+}
 
 .bullet {
   display: flex;
-  gap: var(--bullet-gap);
+  align-items: flex-start;
+  gap: var(--space-2);
 }

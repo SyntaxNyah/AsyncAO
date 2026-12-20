@@ -1,38 +1,53 @@
 :root {
-  --background: #18181c;
-  --panel: #24242a;
-  --panel-raised: #34343c;
-  --card: #1f1f24;
-  --accent: #78aaff;
-  --text: #ebebeb;
-  --text-dim: #969699;
+  --color-page: #101418;
+  --color-surface: #181f27;
+  --color-surface-raised: #222c37;
+  --color-control-hover: #334154;
+  --color-accent: #82aaff;
+  --color-text: #edf2f7;
+  --color-text-secondary: #a5b0bd;
 
-  --font: "Segoe UI";
-  --font-size: 12px;
-  --heading-size: 18px;
-  --line-height: 16px;
-  --heading-line-height: 24px;
+  --font-family: "Segoe UI";
+  --font-size-small: 12px;
+  --font-size-body: 14px;
+  --font-size-section: 20px;
+  --font-size-tagline: 18px;
+  --font-size-title: 36px;
+  --line-height-small: 18px;
+  --line-height-body: 22px;
+  --line-height-section: 28px;
+  --line-height-tagline: 26px;
+  --line-height-title: 44px;
+  --font-weight-bold: 700;
 
-  --unit: 8px;
-  --gap: 12px;
-  --radius: 4px;
-  --hairline: 1px;
-  --button-height: 22px;
-  --button-padding-inline: 12px;
-  --back-width: 90px;
-  --header-height: 52px;
-  --column: 760px;
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --border-width: 1px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-hero: 16px;
+  --control-height: 36px;
+  --control-padding-inline: 16px;
+  --back-width: 88px;
+  --header-height: 72px;
+  --page-padding-inline: 24px;
+  --page-padding-bottom: 48px;
+  --reading-max-width: 640px;
   --reading-min-width: 200px;
-  --column-padding-block: 10px;
-  --column-padding-inline: 16px;
-  --card-padding: 16px;
-  --card-gap: 6px;
-  --bullet-gap: 8px;
-  --bullet-list-gap: 2px;
-  --portrait-size: 200px;
+  --hero-copy-basis: 280px;
+  --portrait-size: 160px;
+  --portrait-transform-origin: 50% 100%;
+  --link-grid-columns: repeat(auto-fill, minmax(280px, 1fr));
+  --link-card-min-height: 64px;
+
   --zero-angle: 0deg;
   --zero-length: 0px;
   --full-opacity: 1;
-
-  --fast: 120ms;
+  --duration-fast: 120ms;
 }
