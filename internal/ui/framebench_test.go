@@ -20,10 +20,10 @@ func BenchmarkFrameIdle(b *testing.B) {
 	}
 }
 
-// settleFrameBenchmark finishes lazy font work and stops the test saver before allocation measurement.
+// settleFrameBenchmark waits for the font index and stops the test saver before allocation measurement.
 func settleFrameBenchmark(t testing.TB, a *App) {
 	t.Helper()
-	a.fontDatabase().Families() // Wait for the index on the setup goroutine, never on a measured frame.
+	a.d.FontDatabase.Families() // Wait for the index on the setup goroutine, never on a measured frame.
 	const quietFramesNeeded = 2
 	quiet := 0
 	for range frameHarnessApplyFrames {

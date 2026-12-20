@@ -4,7 +4,6 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -156,6 +155,14 @@ type Deps struct {
 	RendererStalled bool
 	// AutoMounts are the auto-discovered packages/ folders, appended after the user's manual mounts.
 	AutoMounts []string
+	// FontDatabase is the required shared asynchronous font index.
+	FontDatabase *uikit.FontDatabase
+	// ThemePackage is the selected v2 package, or the embedded default during the old-theme transition.
+	ThemePackage *theme.Package
+	// ThemeImages resolves resident theme and bound images for markup painters.
+	ThemeImages *uikit.TextureImages
+	// Markup resolves markup fonts and lands theme images; nil in tests that do not use markup screens.
+	Markup *MarkupServices
 }
 
 // sockets is the factory from Deps; tests that build an App without one get direct connections.
@@ -400,10 +407,8 @@ type App struct {
 	// CJK fonts are 13-35 MB, read only when a CJK rune is drawn; a separate flag so the broad load can't consume it.
 	cjkFontRes     *uikit.AsyncResult[[][]byte]
 	cjkLoadStarted bool
-	// FontDatabase is the one asynchronous family/style/coverage index. The render thread sends uncovered runes on
-	// discoveryReq and installs faces from discoveryRes; missingBuf is reused so the drain does not allocate.
-	fontDB           *uikit.FontDatabase
-	fontDBOnce       sync.Once
+	// The render thread sends uncovered runes on discoveryReq and installs faces from discoveryRes; missingBuf is
+	// reused so the drain does not allocate.
 	discoveryReq     chan rune
 	discoveryRes     chan []byte
 	discoveryStarted bool
@@ -1088,6 +1093,9 @@ func (a *App) asyncWake() { a.Scheduler.Invalidate(reasonDamage) }
 
 // NewApp builds the UI over deps.
 func NewApp(ctx *uikit.Ctx, d Deps) *App {
+	if d.FontDatabase == nil {
+		panic("ui: NewApp requires Deps.FontDatabase")
+	}
 	a := &App{
 		ctx:                 ctx,
 		flash:               ctx.Window.Flash,
@@ -1106,6 +1114,7 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 		themePages:          map[string]*render.TexturePage{},
 		hidden:              map[string]bool{},
 	}
+	a.initFontDatabase()
 	settings = newSettingsState(a.asyncWake)
 	demoBrowser = newDemoBrowserState(a.asyncWake)
 	a.lobbyResult = uikit.NewAsyncResult[lobbyFetch](a.asyncWake)

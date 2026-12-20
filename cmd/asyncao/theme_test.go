@@ -21,7 +21,7 @@ func TestBrokenThemeRefusedAtStartup(t *testing.T) {
 		root := t.TempDir()
 		writeStartupTheme(t, root, "broken", startupLayout(`<blink>broken</blink>`))
 		settings := &config.Settings{ThemeName: "broken"}
-		message := startupThemeProblem("", settings, []string{root})
+		message := loadStartupTheme("", settings, []string{root}).problem
 		for _, want := range []string{"layout.html", "blink", "-theme=default"} {
 			if !strings.Contains(message, want) {
 				t.Errorf("refusal %q does not contain %q", message, want)
@@ -33,7 +33,7 @@ func TestBrokenThemeRefusedAtStartup(t *testing.T) {
 		writeStartupTheme(t, root, "working", startupLayout(""))
 		writeStartupTheme(t, root, "broken", startupLayout(`<blink>broken</blink>`))
 		settings := &config.Settings{ThemeName: "working"}
-		if message := startupThemeProblem("broken", settings, []string{root}); !strings.Contains(message, "-theme=default") {
+		if message := loadStartupTheme("broken", settings, []string{root}).problem; !strings.Contains(message, "-theme=default") {
 			t.Fatalf("broken flag theme was not refused: %q", message)
 		}
 	})
@@ -41,7 +41,7 @@ func TestBrokenThemeRefusedAtStartup(t *testing.T) {
 		root := t.TempDir()
 		dir := writeStartupTheme(t, root, "broken", startupLayout(`<blink>broken</blink>`))
 		settings := &config.Settings{ThemeName: "broken", ThemeDir: `"` + dir + `"`}
-		if message := startupThemeProblem("", settings, nil); !strings.Contains(message, "-theme=default") {
+		if message := loadStartupTheme("", settings, nil).problem; !strings.Contains(message, "-theme=default") {
 			t.Fatalf("broken direct custom theme was not refused: %q", message)
 		}
 	})
@@ -51,7 +51,7 @@ func TestBrokenThemeRefusedAtStartup(t *testing.T) {
 		writeStartupTheme(t, custom, "picked", startupLayout(`<blink>custom is broken</blink>`))
 		writeStartupTheme(t, standard, "picked", startupLayout(""))
 		settings := &config.Settings{ThemeName: "picked", ThemeDir: filepath.Join(custom, theme.ThemesDirName)}
-		if message := startupThemeProblem("", settings, []string{standard}); !strings.Contains(message, "-theme=default") {
+		if message := loadStartupTheme("", settings, []string{standard}).problem; !strings.Contains(message, "-theme=default") {
 			t.Fatalf("standard theme hid the broken custom theme: %q", message)
 		}
 	})
@@ -65,7 +65,7 @@ func TestBrokenThemeRefusedAtStartup(t *testing.T) {
 			t.Fatal(err)
 		}
 		settings := &config.Settings{ThemeName: "old"}
-		if message := startupThemeProblem("", settings, []string{root}); message != "" {
+		if message := loadStartupTheme("", settings, []string{root}).problem; message != "" {
 			t.Fatalf("old theme was probed as v2: %q", message)
 		}
 	})
@@ -77,7 +77,7 @@ func TestThemeFlagDoesNotSaveSetting(t *testing.T) {
 		writeStartupTheme(t, root, theme.DefaultThemeName, startupLayout(`<blink>disk default is broken</blink>`))
 		settings := &config.Settings{ThemeName: "saved", ThemeDir: "custom-root"}
 		beforeName, beforeDir := settings.Theme()
-		if message := startupThemeProblem(theme.DefaultThemeName, settings, []string{root}); message != "" {
+		if message := loadStartupTheme(theme.DefaultThemeName, settings, []string{root}).problem; message != "" {
 			t.Fatalf("embedded default did not load clean: %q", message)
 		}
 		afterName, afterDir := settings.Theme()
@@ -90,7 +90,7 @@ func TestThemeFlagDoesNotSaveSetting(t *testing.T) {
 		writeStartupTheme(t, root, "saved", startupLayout(`<blink>saved is broken</blink>`))
 		writeStartupTheme(t, root, "flagged", startupLayout(""))
 		settings := &config.Settings{ThemeName: "saved"}
-		if message := startupThemeProblem("flagged", settings, []string{root}); message != "" {
+		if message := loadStartupTheme("flagged", settings, []string{root}).problem; message != "" {
 			t.Fatalf("valid flag theme was refused: %q", message)
 		}
 		if name, _ := settings.Theme(); name != "saved" {
@@ -110,6 +110,39 @@ func TestThemeFlagSurvivesRestart(t *testing.T) {
 	if *master != "https://servers.example/list" || *name != theme.DefaultThemeName {
 		t.Fatalf("restart args lost settings: %v", args)
 	}
+}
+
+func TestStartupThemeKeepsSelectedPackage(t *testing.T) {
+	t.Run("selected v2", func(t *testing.T) {
+		root := t.TempDir()
+		dir := writeStartupTheme(t, root, "picked", startupLayout(""))
+		result := loadStartupTheme("", &config.Settings{ThemeName: "picked"}, []string{root})
+		if result.problem != "" || result.pkg == nil || result.pkg.Name != "picked" || result.dir != dir {
+			t.Fatalf("selected package = %+v, want %q at %q", result, "picked", dir)
+		}
+	})
+	t.Run("empty pick uses embedded default", func(t *testing.T) {
+		root := t.TempDir()
+		writeStartupTheme(t, root, theme.DefaultThemeName, startupLayout(""))
+		result := loadStartupTheme("", &config.Settings{}, []string{root})
+		if result.problem != "" || result.pkg == nil || result.pkg.Name != theme.DefaultThemeName || result.dir != "" {
+			t.Fatalf("empty-pick package = %+v, want embedded default", result)
+		}
+	})
+	t.Run("old theme uses embedded default for markup", func(t *testing.T) {
+		root := t.TempDir()
+		dir := filepath.Join(root, theme.ThemesDirName, "old")
+		if err := os.MkdirAll(dir, startupTestDirMode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, theme.SidecarFileName), []byte("[theme]\n"), startupTestFileMode); err != nil {
+			t.Fatal(err)
+		}
+		result := loadStartupTheme("", &config.Settings{ThemeName: "old"}, []string{root})
+		if result.problem != "" || result.pkg == nil || result.pkg.Name != theme.DefaultThemeName || result.dir != "" {
+			t.Fatalf("transition package = %+v, want embedded default", result)
+		}
+	})
 }
 
 func startupLayout(body string) string {

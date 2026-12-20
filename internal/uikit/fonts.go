@@ -98,8 +98,10 @@ type Fonts struct {
 	emojiLoad func()
 	// sharedFontGen is one more than the Fonts.Generation of the Ctx whose faces Fonts.ShareFrom last took; 0 is none.
 	sharedFontGen int
-	scale         *Scale
-	text          *Text
+	// deviceFaces maps markup fonts to the device-sized faces their labels rasterize with.
+	deviceFaces map[*ttf.Font]*ttf.Font
+	scale       *Scale
+	text        *Text
 }
 
 func newFonts(sc *Scale) *Fonts { return &Fonts{scale: sc} }
@@ -1164,11 +1166,30 @@ func (fo *Fonts) deviceEmojiFace(font *ttf.Font) *ttf.Font {
 	return dev.emoji
 }
 
+// SetDeviceFace maps a markup logical face to its device-sized sibling. Render thread.
+func (fo *Fonts) SetDeviceFace(logical, device *ttf.Font) {
+	if logical == nil || device == nil || logical == device {
+		return
+	}
+	if fo.deviceFaces == nil {
+		fo.deviceFaces = make(map[*ttf.Font]*ttf.Font)
+	}
+	fo.deviceFaces[logical] = device
+}
+
+// ClearDeviceFace removes a markup logical face's device mapping. Render thread.
+func (fo *Fonts) ClearDeviceFace(logical *ttf.Font) {
+	delete(fo.deviceFaces, logical)
+}
+
 // deviceTextFont maps a logical face to its device sibling; at textDevPct==100 every mapping is the identity. Render
 // thread.
 func (fo *Fonts) deviceTextFont(font *ttf.Font) *ttf.Font {
 	if fo.scale.textDevPct == DefaultScalePct || fo.scale.textDevPct == 0 {
 		return font
+	}
+	if device, ok := fo.deviceFaces[font]; ok {
+		return device
 	}
 	switch font {
 	case fo.font:

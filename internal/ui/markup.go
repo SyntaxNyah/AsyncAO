@@ -1,0 +1,546 @@
+package ui
+
+import (
+	"maps"
+	"math"
+	"net/url"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/safepath"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
+)
+
+const (
+	markupFontRequestCap     = 256
+	markupFontResultCap      = 64
+	markupFontCacheCap       = 256
+	markupFontFaceSourceCap  = 16
+	markupImageResultCap     = 4
+	markupImageCap           = render.ThemeMediaCap
+	markupPollFontCap        = 16
+	markupPollImageCap       = 2
+	markupDefaultFontSize    = 16
+	markupMaxFontSize        = 512
+	markupMaxDeviceFontSize  = 4096
+	markupMaxTextLines       = 4096
+	markupMinFontPixels      = 1
+	markupMinWrapWidth       = 1
+	markupBoldWeight         = 700
+	markupPercent            = 100
+	markupFallbackLineHeight = 1.25
+)
+
+// MarkupServices resolves markup fonts and theme images on one worker and lands them on the render thread.
+type MarkupServices struct {
+	ctx      *uikit.Ctx
+	db       *uikit.FontDatabase
+	store    *render.TextureStore
+	images   *uikit.TextureImages
+	pkg      *theme.Package
+	dir      string
+	animated bool
+
+	requests     chan style.FontKey
+	fontResults  chan markupFontResult
+	imageResults chan markupImageResult
+	done         chan struct{}
+	workerDone   chan struct{}
+	closeOnce    sync.Once
+	closed       bool
+
+	pending   map[style.FontKey]bool
+	fonts     map[style.FontKey]*markupFont
+	fontOrder []style.FontKey
+	devicePct int32
+
+	imageBytes   map[string]int64
+	imageTotal   int64
+	imageByteCap int64
+	imageItemCap int64
+}
+
+type markupFontResult struct {
+	key  style.FontKey
+	data []byte
+}
+
+type markupImageResult struct {
+	path string
+	dec  *assets.Decoded
+}
+
+type markupFont struct {
+	data    []byte
+	logical *ttf.Font
+	device  *ttf.Font
+}
+
+var _ uikit.FontSource = (*MarkupServices)(nil)
+var _ layout.TextMeasurer = (*MarkupServices)(nil)
+
+// NewMarkupServices starts the single theme worker. Registration, font reads and image decodes never run on its caller.
+func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.TextureStore, images *uikit.TextureImages, pkg *theme.Package, dir string, texBudgetMiB int, animated bool) *MarkupServices {
+	s := &MarkupServices{
+		ctx: ctx, db: db, store: store, images: images, pkg: pkg, dir: dir, animated: animated,
+		requests:     make(chan style.FontKey, markupFontRequestCap),
+		fontResults:  make(chan markupFontResult, markupFontResultCap),
+		imageResults: make(chan markupImageResult, markupImageResultCap),
+		done:         make(chan struct{}),
+		workerDone:   make(chan struct{}),
+		pending:      make(map[style.FontKey]bool, markupFontRequestCap),
+		fonts:        make(map[style.FontKey]*markupFont, markupFontCacheCap),
+		devicePct:    markupPercent,
+		imageBytes:   make(map[string]int64, markupImageCap),
+		imageByteCap: render.ThemeMediaByteCap(texBudgetMiB),
+		imageItemCap: render.ThemeMediaItemByteCap(texBudgetMiB),
+	}
+	if ctx != nil && ctx.Scale != nil {
+		s.devicePct = ctx.Scale.TextDevPct()
+	}
+	go s.run()
+	return s
+}
+
+func (s *MarkupServices) run() {
+	defer close(s.workerDone)
+	if s.pkg != nil && s.dir != "" && s.db != nil {
+		s.registerThemeFonts()
+	}
+	images := s.themeImagePaths()
+	for {
+		select {
+		case key := <-s.requests:
+			s.resolveFont(key)
+		default:
+		}
+		if len(images) > 0 {
+			file := images[0]
+			images = images[1:]
+			s.decodeThemeImage(file)
+			continue
+		}
+		select {
+		case <-s.done:
+			return
+		case key := <-s.requests:
+			s.resolveFont(key)
+		}
+	}
+}
+
+func (s *MarkupServices) registerThemeFonts() {
+	s.db.AddFolder(s.dir)
+	for _, sheet := range s.pkg.Sheets {
+		for _, face := range sheet.FontFaces {
+			family := ""
+			sources := make([]string, 0, markupFontFaceSourceCap)
+			for _, decl := range face.Decls {
+				switch decl.Prop {
+				case "font-family":
+					if len(decl.Value) > 0 {
+						family = strings.Trim(strings.TrimSpace(decl.Value[len(decl.Value)-1].Text), `"'`)
+					}
+				case "src":
+					sources = markupFontSources(decl.Value, sources)
+				}
+			}
+			if family == "" {
+				continue
+			}
+			for _, file := range sources {
+				s.db.AddFont(family, filepath.Join(s.dir, filepath.FromSlash(file)))
+			}
+		}
+	}
+}
+
+func markupFontSources(tokens []theme.Token, out []string) []string {
+	for i := 0; i+1 < len(tokens) && len(out) < markupFontFaceSourceCap; i++ {
+		if tokens[i].Kind != theme.TokenFunction || !strings.EqualFold(tokens[i].Text, "url(") {
+			continue
+		}
+		if file, ok := markupPackagePath(tokens[i+1].Text); ok {
+			out = append(out, file)
+		}
+		i++
+	}
+	return out
+}
+
+func markupPackagePath(raw string) (string, bool) {
+	ref := strings.Trim(strings.TrimSpace(raw), `"'`)
+	if ref == "" || strings.Contains(ref, "{") {
+		return "", false
+	}
+	u, err := url.Parse(ref)
+	if err != nil || u.IsAbs() || u.Host != "" || strings.HasPrefix(u.Path, "/") {
+		return "", false
+	}
+	file := path.Clean(u.Path)
+	if file == "." || safepath.UnsafeRel(file) || safepath.TooDeep(file, safepath.MaxDepth) {
+		return "", false
+	}
+	return file, true
+}
+
+func (s *MarkupServices) themeImagePaths() []string {
+	if s.pkg == nil {
+		return nil
+	}
+	paths := make([]string, 0, min(len(s.pkg.Files), markupImageCap))
+	for _, file := range slices.Sorted(maps.Keys(s.pkg.Files)) {
+		data := s.pkg.Files[file]
+		if len(data) > themeMediaFileByteCap || !assets.Sniff(data).IsImage() {
+			continue
+		}
+		paths = append(paths, file)
+		if len(paths) >= markupImageCap {
+			break
+		}
+	}
+	return paths
+}
+
+func (s *MarkupServices) decodeThemeImage(file string) {
+	data := s.pkg.Files[file]
+	dec, err := assets.DecodeImage(data, s.animated)
+	if err != nil {
+		return
+	}
+	dec = downscaleThemeMedia(dec)
+	select {
+	case s.imageResults <- markupImageResult{path: file, dec: dec}:
+		uikit.PushWake()
+	case <-s.done:
+		dec.Release()
+	}
+}
+
+func (s *MarkupServices) resolveFont(key style.FontKey) {
+	result := markupFontResult{key: key}
+	if s.db != nil && strings.TrimSpace(key.Family) != "" {
+		var folders []string
+		if s.dir != "" {
+			folders = append(folders, s.dir)
+		}
+		if face, ok := s.db.Find(key.Family, "", folders...); ok {
+			result.data, _ = s.db.Load(face)
+		}
+	}
+	select {
+	case s.fontResults <- result:
+		uikit.PushWake()
+	case <-s.done:
+	}
+}
+
+// Face returns a ready face, or the kit's face while the worker resolves the requested family. Render thread.
+func (s *MarkupServices) Face(font style.FontKey, text string) *ttf.Font {
+	if s == nil {
+		return nil
+	}
+	if entry, ok := s.fonts[font]; ok {
+		if entry.logical != nil {
+			return entry.logical
+		}
+		return s.fallbackFace(text)
+	}
+	if !s.closed && !s.pending[font] && len(s.pending) < markupFontRequestCap {
+		select {
+		case s.requests <- font:
+			s.pending[font] = true
+		default:
+		}
+	}
+	return s.fallbackFace(text)
+}
+
+func (s *MarkupServices) fallbackFace(text string) *ttf.Font {
+	if s.ctx == nil || s.ctx.Fonts == nil {
+		return nil
+	}
+	return s.ctx.Fonts.ChromeFaceFor(text)
+}
+
+// Measure measures through the kit's memoized text pipeline. Render thread.
+func (s *MarkupServices) Measure(font style.FontKey, text string, wrapW float32) (float32, float32) {
+	face := s.Face(font, text)
+	lineHeight := s.LineHeight(font)
+	if face == nil || text == "" || s.ctx == nil || s.ctx.Text == nil {
+		return 0, lineHeight
+	}
+	bold := font.Weight >= markupBoldWeight
+	measure := func(value string) int32 {
+		width, _ := s.ctx.Text.FontWidth(face, value, bold)
+		return width
+	}
+	if wrapW < 0 {
+		return float32(measure(text)), lineHeight
+	}
+	maxWidth := int32(markupMinWrapWidth)
+	if wrapW >= float32(math.MaxInt32) {
+		maxWidth = math.MaxInt32
+	} else if wrapW > markupMinWrapWidth {
+		maxWidth = int32(wrapW)
+	}
+	lines := render.WrapMeasured(measure, text, maxWidth, markupMaxTextLines)
+	width := int32(0)
+	for _, line := range lines {
+		width = max(width, measure(line))
+	}
+	return float32(width), lineHeight * float32(len(lines))
+}
+
+// MinContent returns the widest word through the same measurement cache as Measure. Render thread.
+func (s *MarkupServices) MinContent(font style.FontKey, text string) float32 {
+	face := s.Face(font, text)
+	if face == nil || s.ctx == nil || s.ctx.Text == nil {
+		return 0
+	}
+	bold := font.Weight >= markupBoldWeight
+	widest := int32(0)
+	for _, word := range strings.Fields(text) {
+		width, _ := s.ctx.Text.FontWidth(face, word, bold)
+		widest = max(widest, width)
+	}
+	return float32(widest)
+}
+
+// LineHeight returns the ready face's height, or a size-based height while it loads. Render thread.
+func (s *MarkupServices) LineHeight(font style.FontKey) float32 {
+	if s != nil {
+		_ = s.Face(font, "")
+		if entry, ok := s.fonts[font]; ok && entry.logical != nil {
+			return float32(entry.logical.Height())
+		}
+	}
+	size := font.Size
+	if size <= 0 {
+		size = markupDefaultFontSize
+	}
+	return size * markupFallbackLineHeight
+}
+
+// Poll opens finished fonts and uploads finished images on the render thread.
+func (s *MarkupServices) Poll() {
+	if s == nil || s.closed {
+		return
+	}
+	s.rebuildDeviceFaces()
+	fonts := 0
+	for fonts < markupPollFontCap {
+		select {
+		case result := <-s.fontResults:
+			s.installFont(result)
+			fonts++
+		default:
+			goto fontsDone
+		}
+	}
+fontsDone:
+	if fonts == markupPollFontCap {
+		uikit.PushWake()
+	}
+	images := 0
+	for images < markupPollImageCap {
+		select {
+		case result := <-s.imageResults:
+			s.installImage(result)
+			images++
+		default:
+			return
+		}
+	}
+	if images == markupPollImageCap {
+		uikit.PushWake()
+	}
+}
+
+func (s *MarkupServices) installFont(result markupFontResult) {
+	delete(s.pending, result.key)
+	if _, exists := s.fonts[result.key]; exists {
+		return
+	}
+	if len(s.fonts) >= markupFontCacheCap && len(s.fontOrder) > 0 {
+		s.removeFont(s.fontOrder[0])
+		s.fontOrder = s.fontOrder[1:]
+	}
+	entry := &markupFont{data: result.data}
+	if len(result.data) > 0 {
+		logical, err := openMarkupFont(result.data, markupFontPixelSize(result.key.Size, markupPercent, markupMaxFontSize), result.key.Style != style.FontStyleNormal)
+		if err == nil {
+			entry.logical = logical
+		}
+	}
+	s.fonts[result.key] = entry
+	s.fontOrder = append(s.fontOrder, result.key)
+	if entry.logical == nil {
+		return
+	}
+	s.refreshDeviceFace(entry, result.key)
+	uikit.PushWake()
+}
+
+func (s *MarkupServices) installImage(result markupImageResult) {
+	if result.dec == nil {
+		return
+	}
+	dec := result.dec
+	if s.store == nil || s.pkg == nil {
+		dec.Release()
+		return
+	}
+	previous := s.imageBytes[result.path]
+	incoming := dec.PixelBytes()
+	overCount := previous == 0 && len(s.imageBytes) >= markupImageCap
+	if incoming > s.imageItemCap || overCount || s.imageTotal-previous+incoming > s.imageByteCap {
+		dec.Release()
+		return
+	}
+	key := uikit.ThemeImageKey(s.pkg.Name, result.path)
+	if err := s.store.UploadPinned(key, dec); err != nil {
+		return
+	}
+	s.imageTotal += incoming - previous
+	s.imageBytes[result.path] = incoming
+	if s.images != nil {
+		s.images.ImageArrived()
+	}
+}
+
+func openMarkupFont(data []byte, size int, italic bool) (*ttf.Font, error) {
+	rw, err := sdl.RWFromMem(data)
+	if err != nil {
+		return nil, err
+	}
+	face, err := ttf.OpenFontRW(rw, 1, size)
+	if err != nil {
+		return nil, err
+	}
+	if italic {
+		face.SetStyle(ttf.STYLE_ITALIC)
+	}
+	return face, nil
+}
+
+func markupFontPixelSize(size float32, pct int32, limit int) int {
+	if size <= 0 {
+		size = markupDefaultFontSize
+	}
+	if pct <= 0 {
+		pct = markupPercent
+	}
+	pixels := size * float32(pct) / markupPercent
+	if pixels <= markupMinFontPixels {
+		return markupMinFontPixels
+	}
+	if pixels >= float32(limit) {
+		return limit
+	}
+	return int(math.Round(float64(pixels)))
+}
+
+func (s *MarkupServices) rebuildDeviceFaces() {
+	if s.ctx == nil || s.ctx.Scale == nil || s.ctx.Fonts == nil || s.ctx.Text == nil {
+		return
+	}
+	pct := s.ctx.Scale.TextDevPct()
+	if pct == s.devicePct {
+		return
+	}
+	s.devicePct = pct
+	s.ctx.Text.PurgeCache()
+	for key, entry := range s.fonts {
+		s.refreshDeviceFace(entry, key)
+	}
+	uikit.PushWake()
+}
+
+func (s *MarkupServices) refreshDeviceFace(entry *markupFont, key style.FontKey) {
+	if s.ctx == nil || s.ctx.Fonts == nil || entry.logical == nil {
+		return
+	}
+	s.ctx.Fonts.ClearDeviceFace(entry.logical)
+	if entry.device != nil {
+		entry.device.Close()
+		entry.device = nil
+	}
+	if s.devicePct <= 0 || s.devicePct == markupPercent {
+		return
+	}
+	device, err := openMarkupFont(entry.data, markupFontPixelSize(key.Size, s.devicePct, markupMaxDeviceFontSize), key.Style != style.FontStyleNormal)
+	if err == nil {
+		entry.device = device
+		s.ctx.Fonts.SetDeviceFace(entry.logical, device)
+	}
+}
+
+func (s *MarkupServices) removeFont(key style.FontKey) {
+	entry := s.fonts[key]
+	if entry == nil {
+		return
+	}
+	if s.ctx != nil && s.ctx.Text != nil {
+		s.ctx.Text.PurgeCache()
+	}
+	if s.ctx != nil && s.ctx.Fonts != nil {
+		s.ctx.Fonts.ClearDeviceFace(entry.logical)
+	}
+	if entry.device != nil {
+		entry.device.Close()
+	}
+	if entry.logical != nil {
+		entry.logical.Close()
+	}
+	delete(s.fonts, key)
+	delete(s.pending, key)
+}
+
+// Close stops the worker, releases undelivered images and closes every cached face. Render thread.
+func (s *MarkupServices) Close() {
+	if s == nil {
+		return
+	}
+	s.closeOnce.Do(func() {
+		s.closed = true
+		close(s.done)
+		<-s.workerDone
+		for {
+			select {
+			case <-s.fontResults:
+			default:
+				goto fontsDrained
+			}
+		}
+	fontsDrained:
+		for {
+			select {
+			case result := <-s.imageResults:
+				if result.dec != nil {
+					result.dec.Release()
+				}
+			default:
+				goto imagesDrained
+			}
+		}
+	imagesDrained:
+		for key := range s.fonts {
+			s.removeFont(key)
+		}
+		clear(s.pending)
+		clear(s.imageBytes)
+		s.fontOrder = nil
+		s.imageTotal = 0
+	})
+}

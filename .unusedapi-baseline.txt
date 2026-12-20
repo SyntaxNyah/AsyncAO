@@ -1,6 +1,5 @@
 # Exported internal/ API with no production caller when tools/unusedapi was introduced.
 # This list only shrinks: delete the code or wire it in, then remove the line. Never add to it.
-internal/assets.Format.IsImage
 internal/assets.LocalFetcher.Mounts
 internal/assets.Web.Open
 internal/assets.Web.ReadRange

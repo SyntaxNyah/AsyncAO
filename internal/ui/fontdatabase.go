@@ -10,31 +10,25 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// fontDatabase returns the app's one index, with the user's folder before the OS folders. Initialization only queues
-// work; the index worker does the disk reads.
-func (a *App) fontDatabase() *uikit.FontDatabase {
-	a.fontDBOnce.Do(func() {
-		db := uikit.NewFontDatabase()
-		a.fontDB = db
-		if dir := config.UserFontsDir(); dir != "" {
-			db.AddFolder(dir)
-		}
-		fonts := platform.SystemFonts()
-		for _, dir := range fonts.ScanDirs {
-			db.AddFolder(dir)
-		}
-		for _, dir := range fonts.ThemeDirs {
-			db.AddFolder(dir)
-		}
-	})
-	return a.fontDB
+// initFontDatabase queues the user's folder before the OS folders; the index worker does the disk reads.
+func (a *App) initFontDatabase() {
+	db := a.d.FontDatabase
+	if dir := config.UserFontsDir(); dir != "" {
+		db.AddFolder(dir)
+	}
+	fonts := platform.SystemFonts()
+	for _, dir := range fonts.ScanDirs {
+		db.AddFolder(dir)
+	}
+	for _, dir := range fonts.ThemeDirs {
+		db.AddFolder(dir)
+	}
 }
 
 // CloseFontDatabase stops the index worker and releases its coverage files during app shutdown.
 func (a *App) CloseFontDatabase() {
-	a.fontDBOnce.Do(func() {})
-	if a.fontDB != nil {
-		a.fontDB.Close()
+	if a.d.FontDatabase != nil {
+		a.d.FontDatabase.Close()
 	}
 }
 
@@ -122,7 +116,7 @@ func (a *App) startFontDiscovery() {
 	a.discoveryRes = make(chan []byte, fontDiscoveryResultCap)
 	req, res := a.discoveryReq, a.discoveryRes
 	go func() {
-		db := a.fontDatabase()
+		db := a.d.FontDatabase
 		sent := make(map[string]bool, uikit.DiscoveredFaceCap)
 		delivered := 0
 		for r := range req {

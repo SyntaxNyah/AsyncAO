@@ -75,7 +75,7 @@ func (a *App) ensureEmojiFontLoad() {
 		return
 	}
 	a.emojiLoadStarted = true
-	db := a.fontDatabase()
+	db := a.d.FontDatabase
 	a.emojiFontRes.Start("emoji font load", func(context.Context) ([]byte, error) {
 		return bestEmojiFont(db), nil
 	})

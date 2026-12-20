@@ -243,8 +243,9 @@ func (tx *Text) labelRuns(font *ttf.Font, text string, device bool) []textRun {
 // renderStyled renders at a weight, restoring f's style so the shared face never leaks it.
 func renderStyled(f *ttf.Font, text string, col sdl.Color, bold bool) (*sdl.Surface, error) {
 	if bold {
-		f.SetStyle(ttf.STYLE_BOLD)
-		defer f.SetStyle(ttf.STYLE_NORMAL)
+		previous := f.GetStyle()
+		f.SetStyle(previous | ttf.STYLE_BOLD)
+		defer f.SetStyle(previous)
 	}
 	return f.RenderUTF8Blended(text, col)
 }
@@ -252,8 +253,9 @@ func renderStyled(f *ttf.Font, text string, col sdl.Color, bold bool) (*sdl.Surf
 // sizeStyled is renderStyled's measuring counterpart.
 func sizeStyled(f *ttf.Font, text string, bold bool) (int32, error) {
 	if bold {
-		f.SetStyle(ttf.STYLE_BOLD)
-		defer f.SetStyle(ttf.STYLE_NORMAL)
+		previous := f.GetStyle()
+		f.SetStyle(previous | ttf.STYLE_BOLD)
+		defer f.SetStyle(previous)
 	}
 	w, _, err := f.SizeUTF8(text)
 	return int32(w), err

@@ -38,7 +38,7 @@ type fontPicker struct {
 func (a *App) ensureFontNames() {
 	fp := &a.fontPick
 	if fp.names == nil && !fp.loading {
-		db := a.fontDatabase()
+		db := a.d.FontDatabase
 		fp.loading = fp.res.Start("font name list", func(context.Context) ([]string, error) {
 			names := db.Families()
 			if len(names) > fontPickCap {

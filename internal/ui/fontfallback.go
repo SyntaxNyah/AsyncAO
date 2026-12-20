@@ -19,7 +19,7 @@ func (a *App) ensureFallbackFontLoad() {
 	if len(families) == 0 {
 		return
 	}
-	db := a.fontDatabase()
+	db := a.d.FontDatabase
 	a.fallbackFontRes.Start("fallback font load", func(context.Context) ([][]byte, error) {
 		return loadFontFamilies(db, families), nil
 	})
@@ -85,7 +85,7 @@ func (a *App) ensureCJKFontLoad() {
 		return
 	}
 	a.cjkLoadStarted = true
-	db := a.fontDatabase()
+	db := a.d.FontDatabase
 	a.cjkFontRes.Start("CJK font load", func(context.Context) ([][]byte, error) {
 		return loadFontFamilies(db, cjkFontFamilies(db)), nil
 	})

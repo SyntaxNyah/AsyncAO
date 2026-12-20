@@ -19,29 +19,29 @@ const (
 	startupThemeHint      = "Start AsyncAO with -theme=default to use the embedded default theme."
 )
 
-// startupThemeProblem refuses a selected v2 theme that does not load. A folder
-// without layout.html belongs to the old loader and is not probed here.
-func startupThemeProblem(flagName string, settings *config.Settings, roots []string) string {
+// startupTheme is the selected markup package and the refusal a broken v2 theme produces.
+type startupTheme struct {
+	pkg     *theme.Package
+	dir     string
+	problem string
+}
+
+// loadStartupTheme keeps the selected v2 package. Older and missing themes use the embedded default for markup screens.
+func loadStartupTheme(flagName string, settings *config.Settings, roots []string) startupTheme {
 	name, customRoot := settings.Theme()
-	if flagName == theme.DefaultThemeName {
-		pkg, err := theme.LoadDefaultPackage()
-		return refusedThemeMessage(theme.DefaultThemeName, pkg, err)
+	if flagName != theme.DefaultThemeName {
+		if flagName != "" {
+			name = flagName
+		}
+		if name != "" && name != "." && !safepath.UnsafeRel(name) && !strings.ContainsAny(name, `/\`) {
+			if dir := findStartupThemeDir(name, customRoot, roots); dir != "" {
+				pkg, err := theme.LoadPackage(dir)
+				return startupTheme{pkg: pkg, dir: dir, problem: refusedThemeMessage(name, pkg, err)}
+			}
+		}
 	}
-	if flagName != "" {
-		name = flagName
-	}
-	if name == "" {
-		name = theme.DefaultThemeName
-	}
-	if name == "." || safepath.UnsafeRel(name) || strings.ContainsAny(name, `/\`) {
-		return ""
-	}
-	dir := findStartupThemeDir(name, customRoot, roots)
-	if dir == "" {
-		return ""
-	}
-	pkg, err := theme.LoadPackage(dir)
-	return refusedThemeMessage(name, pkg, err)
+	pkg, err := theme.LoadDefaultPackage()
+	return startupTheme{pkg: pkg, problem: refusedThemeMessage(theme.DefaultThemeName, pkg, err)}
 }
 
 func refusedThemeMessage(name string, pkg *theme.Package, err error) string {

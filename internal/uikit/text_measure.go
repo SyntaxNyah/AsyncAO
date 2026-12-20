@@ -142,8 +142,9 @@ func (tx *Text) devTextWidthWeight(f *ttf.Font, text string, bold bool) (int32, 
 	}
 	dev := tx.fonts.deviceTextFont(f)
 	if bold {
-		dev.SetStyle(ttf.STYLE_BOLD)
-		defer dev.SetStyle(ttf.STYLE_NORMAL) // never leave a weight on the shared device face
+		previous := dev.GetStyle()
+		dev.SetStyle(previous | ttf.STYLE_BOLD)
+		defer dev.SetStyle(previous) // never leave a weight on the shared device face
 	}
 	w, _, err := dev.SizeUTF8(text)
 	if err != nil {

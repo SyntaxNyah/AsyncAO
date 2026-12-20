@@ -86,7 +86,7 @@ func (a *App) applyThemeAsync() *themeApplyJob {
 	a.themeRes.retire()
 	job := newThemeApplyJob(a.asyncWake)
 	a.themeRes = job
-	fonts := a.fontDatabase()
+	fonts := a.d.FontDatabase
 	job.result.Start("theme apply", func(context.Context) (*themeApply, error) {
 		res := themeApply{
 			name:   name,

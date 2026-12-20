@@ -130,9 +130,9 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 
 	// The startup probe does its disk reads on the theme worker; the result channel holds one reply.
 	themeSettings := prefs.Load()
-	themeProblem := make(chan string, startupThemeResultCap)
+	themeResult := make(chan startupTheme, startupThemeResultCap)
 	go func() {
-		themeProblem <- startupThemeProblem(themeFlag, themeSettings, startupThemeRoots())
+		themeResult <- loadStartupTheme(themeFlag, themeSettings, startupThemeRoots())
 	}()
 
 	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
@@ -174,8 +174,9 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	if err != nil {
 		return err
 	}
-	if problem := <-themeProblem; problem != "" {
-		_ = sdl.ShowErrorBox(windowTitle, problem, window)
+	startup := <-themeResult
+	if startup.problem != "" {
+		_ = sdl.ShowErrorBox(windowTitle, startup.problem, window)
 		return nil
 	}
 	mainWindowID, idErr := window.GetID()
@@ -318,6 +319,10 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	toasts := toast.New(toast.App{ID: appID, Name: windowTitle, Icon: appIcon})
 	defer toasts.Close()
 
+	fontDatabase := uikit.NewFontDatabase()
+	themeImages := uikit.NewTextureImages(store, assetMedia)
+	markup := ui.NewMarkupServices(uiCtx, fontDatabase, store, themeImages, startup.pkg, startup.dir, prefs.Load().TexBudgetMiB(), prefs.Load().PreferAnimated)
+
 	app := ui.NewApp(uiCtx, ui.Deps{
 		Profiler:         profiler,
 		Prefs:            prefs,
@@ -350,9 +355,14 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		RendererStalled:  rendererStalled,
 		ConfigQuarantine: configQuarantine,
 		AutoMounts:       autoMounts,
+		FontDatabase:     fontDatabase,
+		ThemePackage:     startup.pkg,
+		ThemeImages:      themeImages,
+		Markup:           markup,
 	})
 	defer app.CloseToolWindows()
 	defer app.CloseFontDatabase()
+	defer markup.Close()
 	if !vsync {
 		app.Scheduler.MinGap = frameCap
 	}

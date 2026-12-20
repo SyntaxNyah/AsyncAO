@@ -527,6 +527,9 @@ func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 	if a == nil {
 		a = &App{}
 	}
+	if a.d.FontDatabase == nil {
+		a.d.FontDatabase = uikit.NewFontDatabase()
+	}
 	if a.d.RecordingsDir == "" {
 		a.d.RecordingsDir = filepath.Join(t.TempDir(), "recordings")
 	}

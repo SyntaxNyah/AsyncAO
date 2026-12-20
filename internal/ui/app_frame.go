@@ -261,6 +261,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.drainWarnings()
 	a.drainMusicFailures() // transient music-fetch failures → jukebox warn line (§1.1)
 	a.pollThemeApply()
+	if a.d.Markup != nil {
+		a.d.Markup.Poll()
+	}
 	a.pollThemesFolder()
 	a.pollThemeBundle() // lands a finished .aotheme inspect/extract (themeimport.go)
 	a.pollManifest()
