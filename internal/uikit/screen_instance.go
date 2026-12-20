@@ -65,42 +65,45 @@ type ScreenInstance struct {
 }
 
 type instanceNode struct {
-	template         *screenNode
-	parent           *instanceNode
-	paragraph        *instanceNode
-	children         []*instanceNode
-	info             style.NodeInfo
-	computed         style.Computed
-	motion           *motionState
-	motionDirty      bool
-	motionQueued     bool
-	vars             style.Vars
-	candidates       []style.RuleID
-	candidatesValid  bool
-	motionCandidates bool
-	box              int32
-	row              *rowContext
-	capture          WidgetID
-	state            style.State
-	dirty            bool
-	childDirty       bool
-	paragraphDirty   bool
-	layoutRevision   uint64
-	text             string
-	image            string
-	imageKey         string
-	imageWidth       float32
-	imageHeight      float32
-	imageType        assets.AssetType
-	element          GoElement
-	attrs            ElementAttrs
-	actionArgs       [][]Value
-	textScratch      []byte
-	textPrevious     string
-	imageScratch     []byte
-	imagePrevious    string
-	attrScratch      [][]byte
-	attrPrevious     []string
+	template          *screenNode
+	parent            *instanceNode
+	paragraph         *instanceNode
+	children          []*instanceNode
+	info              style.NodeInfo
+	computed          style.Computed
+	motion            *motionState
+	motionDirty       bool
+	motionQueued      bool
+	vars              style.Vars
+	candidates        []style.RuleID
+	candidatesValid   bool
+	motionCandidates  bool
+	box               int32
+	row               *rowContext
+	capture           WidgetID
+	state             style.State
+	dirty             bool
+	childDirty        bool
+	layoutDirty       bool
+	paragraphDirty    bool
+	layoutRevision    uint64
+	intrinsicRevision uint64
+	textStable        bool
+	text              string
+	image             string
+	imageKey          string
+	imageWidth        float32
+	imageHeight       float32
+	imageType         assets.AssetType
+	element           GoElement
+	attrs             ElementAttrs
+	actionArgs        [][]Value
+	textScratch       []byte
+	textPrevious      string
+	imageScratch      []byte
+	imagePrevious     string
+	attrScratch       [][]byte
+	attrPrevious      []string
 }
 
 type rowContext struct {
@@ -516,6 +519,7 @@ func (s *ScreenInstance) markDirty(root *instanceNode) {
 		return
 	}
 	root.dirty = true
+	root.layoutDirty = true
 	s.layoutNeeded = true
 	for _, child := range root.children {
 		s.markDirty(child)
@@ -529,6 +533,7 @@ func (s *ScreenInstance) markNodeDirty(node *instanceNode, layout bool) {
 	s.paintNeeded = true
 	if layout {
 		s.layoutNeeded = true
+		node.layoutDirty = true
 	}
 	node.dirty = true
 	for parent := node.parent; parent != nil; parent = parent.parent {
@@ -553,13 +558,40 @@ func (s *ScreenInstance) markStructureAncestorsDirty(node *instanceNode) {
 
 func (s *ScreenInstance) invalidateLayout(node *instanceNode) {
 	s.layoutNeeded = true
-	for current := node; current != nil; current = current.parent {
-		if current.layoutRevision == s.revision {
+	start := node
+	if start.box < 0 && start.paragraph != nil {
+		start = start.paragraph
+	}
+	stable := node.textStable
+	for current := start; current != nil; current = current.parent {
+		if current.layoutRevision != s.revision {
+			current.layoutRevision = s.revision
+			if current.box >= 0 && int(current.box) < len(s.tree.Boxes) {
+				s.tree.Boxes[current.box].Revision = s.revision
+			}
+		}
+		if current == start || !stable {
+			if current.intrinsicRevision != s.revision {
+				current.intrinsicRevision = s.revision
+				if current.box >= 0 && int(current.box) < len(s.tree.Boxes) {
+					s.tree.Boxes[current.box].IntrinsicRevision = s.revision
+				}
+			}
+		}
+		if current == start && stable {
+			s.tree.MarkLayoutDirty(current.box)
+			for ancestor := current.parent; ancestor != nil; ancestor = ancestor.parent {
+				if ancestor.computed.Position != style.PositionStatic {
+					s.tree.MarkPostLayoutDirty()
+					break
+				}
+			}
 			break
 		}
-		current.layoutRevision = s.revision
-		if current.box >= 0 && int(current.box) < len(s.tree.Boxes) {
-			s.tree.Boxes[current.box].Revision = s.revision
+		if current != start && s.tree.LayoutBoundary(current.box) {
+			s.tree.MarkLayoutDirty(current.box)
+			s.tree.MarkPostLayoutDirty()
+			break
 		}
 	}
 }
@@ -588,7 +620,11 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		node.childDirty = false
 		return
 	}
+	node.textStable = false
+	layoutRequested := node.layoutDirty
 	previousState := node.info.State
+	candidatesWereValid := node.candidatesValid
+	oldStyle := node.computed
 	s.markParagraphDirty(node)
 	template := node.template
 	node.info.Parent = nil
@@ -678,6 +714,9 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 			node.motionDirty = false
 		}
 	}
+	if node.textStable && (!candidatesWereValid || layoutStyleChanged(&oldStyle, &node.computed)) {
+		node.textStable = false
+	}
 	if node.computed.Display != oldDisplay || template.pseudo != "" && node.computed.Position != oldPosition {
 		s.boxesNeeded = true
 	}
@@ -687,13 +726,15 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 	if template.element != nil {
 		s.resolveElementAttrs(node)
 	}
-	if s.layoutNeeded {
+	if layoutRequested {
 		s.invalidateLayout(node)
 	}
 	node.dirty = false
 	node.childDirty = false
+	node.layoutDirty = false
 	for _, child := range node.children {
 		child.dirty = true
+		child.layoutDirty = child.layoutDirty || layoutRequested
 		s.resolveNode(child, node, c, now)
 	}
 }
@@ -745,7 +786,8 @@ func (s *ScreenInstance) updatePseudoContent(node *instanceNode) {
 
 func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 	template := node.template
-	oldText := node.text
+	previousText := node.text
+	previousImage := node.image
 	if template.pseudo == "" {
 		node.text = s.evalExpressionCached(template.text, node, &node.textScratch, node.text, &node.textPrevious)
 	}
@@ -778,10 +820,47 @@ func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 			s.markStructureAncestorsDirty(node)
 		}
 	}
-	if oldText != node.text {
+	if previousText != node.text {
 		node.candidatesValid = false
 		s.markStructureAncestorsDirty(node)
 	}
+	node.textStable = previousText != node.text && previousImage == node.image &&
+		len(template.boundAttrs) == 0 && len(template.inlineVars) == 0 &&
+		s.textSizeUnchanged(node, previousText, node.text)
+}
+
+func (s *ScreenInstance) textSizeUnchanged(node *instanceNode, before, after string) bool {
+	if before == "" || after == "" || len(node.children) != 0 {
+		return false
+	}
+	owner := node
+	if node.box < 0 {
+		owner = node.paragraph
+		if owner == nil || owner.box < 0 || int(owner.box) >= len(s.tree.Boxes) || !s.flattenedParagraph(owner) {
+			return false
+		}
+		box := &s.tree.Boxes[owner.box]
+		before = box.Text
+		s.flattenParagraph(owner, owner.box)
+		after = box.Text
+	}
+	if owner.box < 0 || int(owner.box) >= len(s.tree.Boxes) {
+		return false
+	}
+	return layout.TextSizeUnchanged(&s.tree, owner.box, before, after, s.measurer)
+}
+
+func layoutStyleChanged(before, after *style.Computed) bool {
+	return before.Display != after.Display || before.Position != after.Position ||
+		before.Width != after.Width || before.Height != after.Height ||
+		before.MinW != after.MinW || before.MinH != after.MinH || before.MaxW != after.MaxW || before.MaxH != after.MaxH ||
+		before.Margin != after.Margin || before.Padding != after.Padding || before.Border != after.Border ||
+		before.Flex != after.Flex || before.Grid.AutoRows != after.Grid.AutoRows ||
+		before.Grid.AutoColumns != after.Grid.AutoColumns || before.Grid.Gap != after.Grid.Gap ||
+		before.Inset != after.Inset || before.AspectRatio != after.AspectRatio ||
+		before.LineHeight != after.LineHeight || before.TextAlign != after.TextAlign ||
+		before.TextOverflow != after.TextOverflow || before.WhiteSpace != after.WhiteSpace ||
+		before.Font != after.Font || before.Overflow != after.Overflow || before.Contain != after.Contain
 }
 
 func (s *ScreenInstance) resolveElementAttrs(node *instanceNode) {
@@ -976,6 +1055,8 @@ func valueBool(value Value) bool {
 }
 
 func (s *ScreenInstance) rebuildBoxes() {
+	s.tree.ManageLayout()
+	s.tree.ClearLayoutDirty()
 	oldBoxes := s.tree.Boxes
 	oldBoxNodes := s.boxNodes
 	s.tree.Boxes = s.tree.Boxes[:0]
@@ -998,6 +1079,7 @@ func (s *ScreenInstance) updateChangedBoxes() {
 		}
 		box := &s.tree.Boxes[node.box]
 		box.Revision = node.layoutRevision
+		box.IntrinsicRevision = node.intrinsicRevision
 		if !s.flattenedParagraph(node) || node.template.tag == "" {
 			box.Text = node.text
 		}
@@ -1058,6 +1140,7 @@ func (s *ScreenInstance) appendBox(node *instanceNode, parent int32, oldBoxes []
 	}
 	box.Style = &node.computed
 	box.Revision = node.layoutRevision
+	box.IntrinsicRevision = node.intrinsicRevision
 	if !s.flattenedParagraph(node) || node.template.tag == "" {
 		box.Text = node.text
 	}

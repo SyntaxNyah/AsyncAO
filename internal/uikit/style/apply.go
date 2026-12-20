@@ -152,6 +152,8 @@ func applyProperty(decl *compiledDecl, values []Value, context *evalContext) {
 		}
 	case "overflow", "overflow-x", "overflow-y":
 		out.Overflow = overflowValue(values)
+	case "contain":
+		out.Contain = containValue(values)
 	case "opacity":
 		if number, ok := numberValue(values); ok {
 			out.Opacity = max(0, min(fullOpacity, number))
@@ -484,6 +486,35 @@ func overflowValue(values []Value) Overflow {
 	default:
 		return OverflowVisible
 	}
+}
+
+func containValue(values []Value) Contain {
+	if hasKeyword(values, "none") {
+		return 0
+	}
+	var out Contain
+	for _, value := range values {
+		if value.Kind != ValueKeyword {
+			continue
+		}
+		switch {
+		case strings.EqualFold(value.Text, "layout"):
+			out |= ContainLayout
+		case strings.EqualFold(value.Text, "paint"):
+			out |= ContainPaint
+		case strings.EqualFold(value.Text, "size"):
+			out |= ContainSize
+		case strings.EqualFold(value.Text, "inline-size"):
+			out |= ContainInlineSize
+		case strings.EqualFold(value.Text, "style"):
+			out |= ContainStyle
+		case strings.EqualFold(value.Text, "content"):
+			out |= ContainContent
+		case strings.EqualFold(value.Text, "strict"):
+			out |= ContainStrict
+		}
+	}
+	return out
 }
 
 func urlValue(values []Value) string {

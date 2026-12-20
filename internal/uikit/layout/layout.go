@@ -9,7 +9,7 @@ const (
 	unwrappedWidth      = -1
 	maxGridTracks       = 256
 	autoPaintLength     = -1
-	layoutCacheWays     = 2
+	layoutCacheWays     = 4
 )
 
 const (
@@ -93,14 +93,16 @@ type ResolvedBackground struct {
 // Box is one laid-out element. Text is paragraph content; paragraph children
 // are represented by Spans rather than laid out as separate boxes.
 type Box struct {
-	Style      *style.Computed
-	Revision   uint64
-	Text       string
-	Spans      []TextSpan
-	Kids       []int32
-	Out        Rect
-	Lines      []Line
-	ScrollSize Point
+	Style    *style.Computed
+	Revision uint64
+	// IntrinsicRevision changes only when the box's size contribution may change.
+	IntrinsicRevision uint64
+	Text              string
+	Spans             []TextSpan
+	Kids              []int32
+	Out               Rect
+	Lines             []Line
+	ScrollSize        Point
 	// Content and Clip are the content and padding boxes; Border holds logical edge widths.
 	Content Rect
 	Clip    Rect
@@ -125,12 +127,16 @@ type Box struct {
 
 // Tree is a flat box tree. Box zero is the screen or viewport root.
 type Tree struct {
-	Boxes     []Box
-	text      sharedTextCache
-	hasSticky bool
-	scroll    Scroll
-	viewport  Rect
-	rootFont  float32
+	Boxes       []Box
+	text        sharedTextCache
+	hasSticky   bool
+	hasAbsolute bool
+	scroll      Scroll
+	viewport    Rect
+	rootFont    float32
+	dirty       []int32
+	postDirty   bool
+	managed     bool
 }
 
 // InvalidateText drops measurements cached under the previous faces or device scale.
@@ -152,34 +158,48 @@ type layoutCacheEntry struct {
 }
 
 type boxScratch struct {
-	layoutGeneration      uint64
-	layoutCache           [layoutCacheWays]layoutCacheEntry
-	layoutCacheNext       int
-	items                 []flexItem
-	lines                 []flexLine
-	gridItems             []gridItem
-	columns               []gridTrack
-	rows                  []gridTrack
-	areas                 []gridArea
-	blockers              []int32
-	text                  textCache
-	insets                boxInsets
-	insetCache            boxInsets
-	insetCacheBase        float32
-	insetCacheGeneration  uint64
-	intrinsicGeneration   uint64
-	intrinsicRevision     uint64
-	intrinsicValues       [2][2]float32
-	intrinsicValid        [2][2]bool
-	measureFreeGeneration uint64
-	measureFreeRevision   uint64
-	measureFree           bool
-	paintKey              paintCacheKey
-	paintGeneration       uint64
-	paintOrigin           Point
-	paintContaining       Rect
-	staticPos             Point
-	heightDefinite        bool
+	layoutGeneration             uint64
+	layoutCache                  [layoutCacheWays]layoutCacheEntry
+	layoutCacheNext              int
+	items                        []flexItem
+	lines                        []flexLine
+	gridItems                    []gridItem
+	columns                      []gridTrack
+	rows                         []gridTrack
+	areas                        []gridArea
+	blockers                     []int32
+	text                         textCache
+	insets                       boxInsets
+	insetCache                   boxInsets
+	insetCacheBase               float32
+	insetCacheGeneration         uint64
+	intrinsicGeneration          uint64
+	intrinsicRevision            uint64
+	intrinsicViewport            Rect
+	intrinsicRootFont            float32
+	intrinsicDependent           bool
+	intrinsicDependentRevision   uint64
+	intrinsicDependentGeneration uint64
+	intrinsicDependentValid      bool
+	intrinsicValues              [2][2]float32
+	intrinsicValid               [2][2]bool
+	measureFreeGeneration        uint64
+	measureFreeRevision          uint64
+	measureFree                  bool
+	paintKey                     paintCacheKey
+	paintGeneration              uint64
+	paintOrigin                  Point
+	paintContaining              Rect
+	staticPos                    Point
+	widthDefinite                bool
+	heightDefinite               bool
+	lastFrame                    frame
+	lastFrameValid               bool
+	layoutDirty                  bool
+	positionRevision             uint64
+	positionValid                bool
+	subtreeSticky                bool
+	subtreeAbsolute              bool
 }
 
 type context struct {
@@ -220,42 +240,139 @@ type stackResult struct {
 	height float32
 }
 
-// Layout lays the whole tree out in viewport. It reuses all box and text
-// scratch space, so an unchanged warm relayout does not allocate.
+func sameScroll(a, b Scroll) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for index := range a {
+		if a[index] != b[index] {
+			return false
+		}
+	}
+	return true
+}
+
+func (t *Tree) cleanLayout(viewport Rect, sc Scroll) bool {
+	if t.viewport != viewport || !sameScroll(t.scroll, sc) {
+		return false
+	}
+	b := &t.Boxes[0]
+	if b.Revision == 0 {
+		return false
+	}
+	root := rootFrame(viewport)
+	scroll := Point{}
+	if len(sc) > 0 {
+		scroll = sc[0]
+	}
+	rootClean := false
+	for _, entry := range b.scratch.layoutCache {
+		if entry.valid && entry.revision == b.Revision && entry.frame == root && entry.scroll == scroll {
+			rootClean = true
+			break
+		}
+	}
+	if !rootClean {
+		return false
+	}
+	if t.managed {
+		return true
+	}
+	for index := 1; index < len(t.Boxes); index++ {
+		b := &t.Boxes[index]
+		if !b.scratch.lastFrameValid {
+			continue
+		}
+		if b.Revision == 0 {
+			t.invalidateLayoutCaches()
+			return false
+		}
+		found := false
+		for _, entry := range b.scratch.layoutCache {
+			if entry.valid && entry.revision == b.Revision {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.invalidateLayoutCaches()
+			return false
+		}
+	}
+	return true
+}
+
+// Layout lays out dirty boxes in viewport, reusing box and text scratch space.
 func Layout(t *Tree, viewport Rect, m TextMeasurer, sc Scroll) {
 	if t == nil || len(t.Boxes) == 0 {
+		return
+	}
+	if t.dirty == nil {
+		t.dirty = make([]int32, 0, len(t.Boxes))
+	}
+	hasDirty := len(t.dirty) != 0
+	sameViewport := t.viewport == viewport
+	sameScroll := sameScroll(t.scroll, sc)
+	if !hasDirty && !t.postDirty && sameViewport && sameScroll && t.cleanLayout(viewport, sc) {
 		return
 	}
 	rootFont := float32(defaultRootFontSize)
 	if root := t.Boxes[0].Style; root != nil && root.Font.Size > 0 {
 		rootFont = root.Font.Size
 	}
-	t.scroll, t.viewport, t.rootFont = sc, viewport, rootFont
+	t.viewport, t.rootFont = viewport, rootFont
+	t.scroll = append(t.scroll[:0], sc...)
+	postNeeded := !hasDirty || !sameViewport || !sameScroll || t.dirtyNeedsPost()
 	hadSticky := t.hasSticky
-	if hadSticky {
+	if hadSticky && postNeeded {
 		restoreNormal(t)
 	}
 	t.Boxes[0].scratch.layoutGeneration++
 	generation := t.Boxes[0].scratch.layoutGeneration
 	c := context{tree: t, measurer: m, viewport: viewport, rootFont: rootFont, scroll: sc, generation: generation}
-	root := frame{
-		x: viewport.X, y: viewport.Y,
-		containing: Rect{X: viewport.X, Y: viewport.Y, W: viewport.W, H: viewport.H},
-		definiteH:  true, forcedW: viewport.W, forcedH: viewport.H,
-		hasForcedW: true, hasForcedH: true, forcedHDefinite: true,
+	root := rootFrame(viewport)
+	incremental := hasDirty && sameViewport && sameScroll && c.cachedLayout(0, root)
+	if incremental {
+		incremental = c.layoutDirtyBoxes()
 	}
-	c.layoutBox(0, root)
-	c.placeAbsolutes(0, absoluteContext{})
-	if hadSticky {
-		t.hasSticky = false
-		c.snapshotNormal(0)
-	} else if t.hasSticky {
-		c.snapshotNormal(0)
+	if !incremental {
+		c.layoutBox(0, root)
+		postNeeded = true
 	}
-	if t.hasSticky {
-		c.placeSticky(0, Point{}, stickyContext{})
-	} else if hadSticky {
-		clearNormal(t)
+	if t.dirtyNeedsPost() {
+		postNeeded = true
+	}
+	if postNeeded {
+		c.placeAbsolutes(0, absoluteContext{})
+		if hadSticky {
+			t.hasSticky = false
+			c.snapshotNormal(0)
+		} else if t.hasSticky {
+			c.snapshotNormal(0)
+		}
+		if t.hasSticky {
+			c.placeSticky(0, Point{}, stickyContext{})
+		} else if hadSticky {
+			clearNormal(t)
+		}
+	}
+	t.ClearLayoutDirty()
+}
+
+func (c *context) notePosition(b *Box) {
+	if b.Style == nil {
+		return
+	}
+	if b.Revision != 0 && b.scratch.positionValid && b.scratch.positionRevision == b.Revision {
+		return
+	}
+	if b.Style.Position == style.PositionSticky {
+		c.tree.hasSticky = true
+		b.scratch.subtreeSticky = true
+	}
+	if b.Style.Position == style.PositionAbsolute {
+		c.tree.hasAbsolute = true
+		b.scratch.subtreeAbsolute = true
 	}
 }
 
@@ -265,17 +382,9 @@ func (c *context) layoutBox(index int32, f frame) {
 		c.hideBox(index)
 		return
 	}
-	if b.Style.Position == style.PositionSticky {
-		c.tree.hasSticky = true
-	}
-	scratch := &b.scratch
-	if b.Revision != 0 {
-		scroll := c.offset(index)
-		for _, entry := range scratch.layoutCache {
-			if entry.valid && entry.revision == b.Revision && entry.frame == f && entry.scroll == scroll {
-				return
-			}
-		}
+	c.notePosition(b)
+	if c.cachedLayout(index, f) {
+		return
 	}
 	insets := c.resolveInsets(index, b.Style, f.containing)
 	b.scratch.insets = insets
@@ -299,7 +408,7 @@ func (c *context) layoutBox(index int32, f frame) {
 		width = c.intrinsic(index, horizontal, false)
 	}
 	intrinsicHeight := float32(0)
-	if !heightDefinite && b.Measure != nil {
+	if !heightDefinite && b.Measure != nil && b.Style.Contain&style.ContainSize == 0 {
 		_, intrinsicHeight = b.Measure(Rect{W: width, H: height})
 	}
 	if !widthClamped {
@@ -316,12 +425,17 @@ func (c *context) layoutBox(index int32, f frame) {
 	}
 	autoHeight := !f.hasForcedH && !heightDefinite
 	b.Out = Rect{X: f.x, Y: f.y, W: width, H: height}
-	b.scratch.heightDefinite = heightDefinite
+	b.scratch.widthDefinite = widthDefinite || f.hasForcedW
+	b.scratch.heightDefinite = heightDefinite || f.hasForcedH
 	content := contentRect(b.Out, insets)
 	if b.Text != "" {
 		c.layoutParagraph(index, content, autoHeight, insets)
 		if autoHeight {
-			b.Out.H = c.clampDimension(b.Style, vertical, b.Out.H, f.containing, f.definiteH)
+			if b.Style.Contain&style.ContainSize != 0 {
+				b.Out.H = insets.vertical()
+			} else {
+				b.Out.H = c.clampDimension(b.Style, vertical, b.Out.H, f.containing, f.definiteH)
+			}
 		}
 		c.setPaintGeometry(index, contentRect(b.Out, insets), f.containing, insets)
 		c.rememberLayout(index, f)
@@ -337,15 +451,20 @@ func (c *context) layoutBox(index int32, f frame) {
 	default:
 		result = c.layoutStack(index, content, heightDefinite, true)
 	}
+	scrollResult := result
 	if autoHeight {
+		if b.Style.Contain&style.ContainSize != 0 {
+			result.height = 0
+			intrinsicHeight = 0
+		}
 		b.Out.H = max(result.height, intrinsicHeight) + insets.border[topSide] + insets.border[bottomSide] +
 			insets.padding[topSide] + insets.padding[bottomSide]
 		b.Out.H = c.clampDimension(b.Style, vertical, b.Out.H, f.containing, f.definiteH)
 		content = contentRect(b.Out, insets)
 	}
 	b.ScrollSize = Point{
-		X: max(content.W, result.width),
-		Y: max(content.H, result.height),
+		X: max(content.W, scrollResult.width),
+		Y: max(content.H, scrollResult.height),
 	}
 	c.setPaintGeometry(index, content, f.containing, insets)
 	c.rememberLayout(index, f)
@@ -353,6 +472,20 @@ func (c *context) layoutBox(index int32, f frame) {
 
 func (c *context) rememberLayout(index int32, f frame) {
 	b := &c.tree.Boxes[index]
+	b.scratch.lastFrame = f
+	b.scratch.lastFrameValid = true
+	if b.Revision == 0 || !b.scratch.positionValid || b.scratch.positionRevision != b.Revision {
+		for _, kid := range b.Kids {
+			if kid < 0 || int(kid) >= len(c.tree.Boxes) {
+				continue
+			}
+			child := &c.tree.Boxes[kid]
+			b.scratch.subtreeSticky = b.scratch.subtreeSticky || child.scratch.subtreeSticky
+			b.scratch.subtreeAbsolute = b.scratch.subtreeAbsolute || child.scratch.subtreeAbsolute
+		}
+		b.scratch.positionRevision = b.Revision
+		b.scratch.positionValid = true
+	}
 	if b.Revision == 0 {
 		return
 	}
@@ -574,7 +707,10 @@ func (c *context) hideBox(index int32) {
 	b.Transform = style.IdentityMatrix()
 	b.TransformOrigin = Point{}
 	b.scratch.layoutCache = [layoutCacheWays]layoutCacheEntry{}
+	b.scratch.widthDefinite = false
 	b.scratch.heightDefinite = false
+	b.scratch.lastFrameValid = false
+	b.scratch.positionValid = false
 	b.scratch.staticPos = Point{}
 	for _, kid := range b.Kids {
 		if kid >= 0 && int(kid) < len(c.tree.Boxes) {

@@ -781,7 +781,7 @@ func PropertyChangesLayout(property string) bool {
 		"padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
 		"border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
 		"inset", "top", "right", "bottom", "left", "line-height", "font-size", "flex-grow", "flex-shrink",
-		"outline-width", "outline-offset":
+		"outline-width", "outline-offset", "contain":
 		return true
 	default:
 		return false

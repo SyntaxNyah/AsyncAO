@@ -309,6 +309,57 @@ func TestGridPercentWidthDoesNotInflateFractionTrack(t *testing.T) {
 	}
 }
 
+func TestDescendantRevisionInvalidatesCleanRoot(t *testing.T) {
+	styles := []style.Computed{testComputed(), testComputed()}
+	tree := layout.Tree{Boxes: []layout.Box{
+		{Style: &styles[0], Kids: []int32{1}, Revision: 1},
+		{Style: &styles[1], Text: "a", Revision: 1},
+	}}
+	viewport := layout.Rect{W: testViewportWidth, H: testViewportHigh}
+	layout.Layout(&tree, viewport, testMeasurer{}, nil)
+	tree.Boxes[1].Text = "b"
+	tree.Boxes[1].Revision++
+	layout.Layout(&tree, viewport, testMeasurer{}, nil)
+	if got := tree.Boxes[1].Lines[0].Text; got != "b" {
+		t.Fatalf("descendant text = %q, want b", got)
+	}
+}
+
+func TestIntrinsicCacheTracksViewport(t *testing.T) {
+	const (
+		narrowViewport  = 400
+		wideViewport    = 2000
+		clampMinimum    = 50
+		clampMaximum    = 200
+		viewportPercent = 10
+	)
+	styles := []style.Computed{testComputed(), testComputed(), testComputed()}
+	styles[0].Display = style.DisplayFlex
+	styles[0].Flex.Direction = style.FlexRow
+	styles[0].Flex.Align = style.AlignStart
+	calc := style.Calc{
+		Op:    style.CalcClamp,
+		Left:  style.Length{Value: clampMinimum, Unit: style.Px},
+		Right: style.Length{Value: clampMaximum, Unit: style.Px},
+		Third: style.Length{Value: viewportPercent, Unit: style.Vw},
+	}
+	styles[2].Width = style.Length{Calc: &calc}
+	styles[2].Height = style.Length{Value: testChildHeight, Unit: style.Px}
+	tree := layout.Tree{Boxes: []layout.Box{
+		{Style: &styles[0], Kids: []int32{1}, Revision: 1},
+		{Style: &styles[1], Kids: []int32{2}, Revision: 1},
+		{Style: &styles[2], Revision: 1},
+	}}
+	layout.Layout(&tree, layout.Rect{W: narrowViewport, H: testViewportHigh}, testMeasurer{}, nil)
+	if got := tree.Boxes[1].Out.W; got != clampMinimum {
+		t.Fatalf("narrow intrinsic width = %v, want %v", got, clampMinimum)
+	}
+	layout.Layout(&tree, layout.Rect{W: wideViewport, H: testViewportHigh}, testMeasurer{}, nil)
+	if got := tree.Boxes[1].Out.W; got != clampMaximum {
+		t.Fatalf("wide intrinsic width = %v, want %v", got, clampMaximum)
+	}
+}
+
 func TestGridAutoPlacementAvoidsLaterExplicitItem(t *testing.T) {
 	styles := []style.Computed{testComputed(), testComputed(), testComputed()}
 	styles[0].Display = style.DisplayGrid

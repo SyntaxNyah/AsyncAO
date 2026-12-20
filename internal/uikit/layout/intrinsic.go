@@ -2,8 +2,16 @@ package layout
 
 import "github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 
+func sizeRevision(b *Box) uint64 {
+	if b.IntrinsicRevision != 0 {
+		return b.IntrinsicRevision
+	}
+	return b.Revision
+}
+
 func (c *context) intrinsic(index int32, along axis, minimum bool) float32 {
-	if !c.cacheableIntrinsic(index) {
+	revision := sizeRevision(&c.tree.Boxes[index])
+	if revision == 0 && !c.cacheableIntrinsic(index) {
 		return c.computeIntrinsic(index, along, minimum)
 	}
 	minimumIndex := 0
@@ -11,15 +19,16 @@ func (c *context) intrinsic(index int32, along axis, minimum bool) float32 {
 		minimumIndex = 1
 	}
 	scratch := &c.tree.Boxes[index].scratch
-	revision := c.tree.Boxes[index].Revision
-	if revision != 0 && scratch.intrinsicRevision == revision && scratch.intrinsicValid[along][minimumIndex] {
+	dependent := revision != 0 && c.viewportDependentIntrinsic(index)
+	if revision != 0 && scratch.intrinsicRevision == revision && (!dependent || scratch.intrinsicViewport == c.viewport) &&
+		scratch.intrinsicRootFont == c.rootFont && scratch.intrinsicValid[along][minimumIndex] {
 		return scratch.intrinsicValues[along][minimumIndex]
 	}
 	if revision == 0 && scratch.intrinsicGeneration == c.generation && scratch.intrinsicValid[along][minimumIndex] {
 		return scratch.intrinsicValues[along][minimumIndex]
 	}
 	value := c.computeIntrinsic(index, along, minimum)
-	if revision != 0 && scratch.intrinsicRevision != revision {
+	if revision != 0 && (scratch.intrinsicRevision != revision || dependent && scratch.intrinsicViewport != c.viewport || scratch.intrinsicRootFont != c.rootFont) {
 		scratch.intrinsicRevision = revision
 		scratch.intrinsicValid = [2][2]bool{}
 	}
@@ -27,6 +36,8 @@ func (c *context) intrinsic(index int32, along axis, minimum bool) float32 {
 		scratch.intrinsicGeneration = c.generation
 		scratch.intrinsicValid = [2][2]bool{}
 	}
+	scratch.intrinsicViewport = c.viewport
+	scratch.intrinsicRootFont = c.rootFont
 	scratch.intrinsicValues[along][minimumIndex] = value
 	scratch.intrinsicValid[along][minimumIndex] = true
 	return value
@@ -35,7 +46,7 @@ func (c *context) intrinsic(index int32, along axis, minimum bool) float32 {
 func (c *context) cacheableIntrinsic(index int32) bool {
 	b := &c.tree.Boxes[index]
 	scratch := &b.scratch
-	revision := b.Revision
+	revision := sizeRevision(b)
 	if revision != 0 && scratch.measureFreeRevision == revision {
 		return scratch.measureFree
 	}
@@ -63,6 +74,9 @@ func (c *context) computeIntrinsic(index int32, along axis, minimum bool) float3
 		return 0
 	}
 	insets := c.resolveInsets(index, b.Style, Rect{})
+	if b.Style.Contain&style.ContainSize != 0 || along == horizontal && b.Style.Contain&style.ContainInlineSize != 0 {
+		return insets.main(along)
+	}
 	if b.Text != "" {
 		return c.paragraphIntrinsic(b, along, minimum) + insets.main(along)
 	}

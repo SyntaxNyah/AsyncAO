@@ -13,6 +13,9 @@ type absoluteContext struct {
 
 func (c *context) placeAbsolutes(index int32, inherited absoluteContext) {
 	b := &c.tree.Boxes[index]
+	if !b.scratch.subtreeAbsolute {
+		return
+	}
 	if b.Style == nil || b.Style.Display == style.DisplayNone {
 		return
 	}

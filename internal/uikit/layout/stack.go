@@ -42,6 +42,7 @@ func (c *context) layoutStack(index int32, content Rect, definiteH bool, block b
 	scratch.lines = scratch.lines[:0]
 	for _, kid := range b.Kids {
 		kidBox := &c.tree.Boxes[kid]
+		c.notePosition(kidBox)
 		kidBox.scratch.staticPos = Point{X: origin.X, Y: origin.Y}
 		if !c.inFlow(kid) {
 			continue

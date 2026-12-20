@@ -115,6 +115,29 @@ func TestStickyPositionCascades(t *testing.T) {
 	}
 }
 
+func TestContainCascades(t *testing.T) {
+	tests := []struct {
+		source string
+		want   style.Contain
+	}{
+		{`.a { contain: none; }`, 0},
+		{`.a { contain: layout; }`, style.ContainLayout},
+		{`.a { contain: paint; }`, style.ContainPaint},
+		{`.a { contain: size; }`, style.ContainSize},
+		{`.a { contain: inline-size; }`, style.ContainInlineSize},
+		{`.a { contain: content; }`, style.ContainContent},
+		{`.a { contain: strict; }`, style.ContainStrict},
+		{`.a { contain: layout paint size inline-size; }`, style.ContainLayout | style.ContainPaint | style.ContainSize | style.ContainInlineSize},
+	}
+	for _, test := range tests {
+		sheet := mustCompile(t, test.source)
+		got := resolveTestNode(sheet, style.NodeInfo{Tag: "div", Classes: []string{"a"}}, nil, nil).Contain
+		if got != test.want {
+			t.Errorf("Contain(%q) = %v, want %v", test.source, got, test.want)
+		}
+	}
+}
+
 func TestRadialGradientKeywordPositions(t *testing.T) {
 	sheet := mustCompile(t, `
 		.top { background-image: radial-gradient(circle at top, red, blue); }

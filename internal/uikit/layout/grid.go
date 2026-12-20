@@ -59,6 +59,7 @@ func (c *context) layoutGrid(index int32, content Rect, definiteH bool) stackRes
 	scratch.blockers = scratch.blockers[:0]
 	for _, kid := range b.Kids {
 		kidBox := &c.tree.Boxes[kid]
+		c.notePosition(kidBox)
 		kidBox.scratch.staticPos = Point{X: origin.X, Y: origin.Y}
 		if !c.inFlow(kid) {
 			continue

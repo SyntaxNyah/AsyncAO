@@ -114,6 +114,22 @@ const (
 	OverflowAuto
 )
 
+// Contain is a set of CSS containment flags.
+type Contain uint8
+
+const (
+	ContainLayout Contain = 1 << iota
+	ContainPaint
+	ContainSize
+	ContainInlineSize
+	ContainStyle
+)
+
+const (
+	ContainContent = ContainLayout | ContainPaint | ContainStyle
+	ContainStrict  = ContainContent | ContainSize
+)
+
 // TextAlign is the inline alignment of text.
 type TextAlign uint8
 
@@ -502,6 +518,7 @@ type Computed struct {
 	Inset                   [boxSides]Length
 	ZIndex                  int32
 	Overflow                Overflow
+	Contain                 Contain
 	AspectRatio             float32
 	LineHeight              Length
 	TextAlign               TextAlign

@@ -16,6 +16,9 @@ func restoreNormal(t *Tree) {
 
 func (c *context) restoreNormalBox(index int32) {
 	b := &c.tree.Boxes[index]
+	if !b.scratch.subtreeSticky && b.applied == (Point{}) {
+		return
+	}
 	if b.normalValid && b.applied != (Point{}) {
 		delta := Point{X: -b.applied.X, Y: -b.applied.Y}
 		c.offsetBox(index, delta.X, delta.Y)
@@ -63,6 +66,9 @@ func (c *context) snapshotNormal(index int32) {
 
 func (c *context) placeSticky(index int32, parentDelta Point, inherited stickyContext) {
 	b := &c.tree.Boxes[index]
+	if !b.scratch.subtreeSticky && parentDelta == (Point{}) && b.applied == (Point{}) {
+		return
+	}
 	if b.Style == nil || b.Style.Display == style.DisplayNone {
 		return
 	}
