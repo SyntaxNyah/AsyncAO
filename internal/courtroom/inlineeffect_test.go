@@ -19,7 +19,10 @@ import (
 // effectTick is one lifecycle step for these tests: long enough that a message
 // WITH text would reveal a rune, short enough that a fired 250/350 ms effect
 // countdown is still visibly non-zero on the next assertion.
-const effectTick = 20 * time.Millisecond
+const (
+	effectTick              = 20 * time.Millisecond
+	testRealizationDuration = 250 * time.Millisecond
+)
 
 // stageIC feeds one IC message with the given text into a fresh rig with the
 // screen-effect gate OPEN, and returns the room.
@@ -43,7 +46,7 @@ func TestBareInlineEffectFiresWithoutText(t *testing.T) {
 		wantFlash time.Duration
 		wantShake time.Duration
 	}{
-		{name: `bare \f`, text: `\f`, wantFlash: scene.RealizationFlashDuration, wantShake: 0},
+		{name: `bare \f`, text: `\f`, wantFlash: testRealizationDuration, wantShake: 0},
 		{name: `bare \s`, text: `\s`, wantShake: scene.ScreenshakeDuration, wantFlash: 0},
 	}
 	for _, tc := range cases {
@@ -57,21 +60,25 @@ func TestBareInlineEffectFiresWithoutText(t *testing.T) {
 			}
 			// The marks sit at reveal position 0, so the first tick fires them.
 			room.Update(effectTick)
-			if room.Scene.FlashLeft != tc.wantFlash {
-				t.Errorf("FlashLeft = %v, want %v", room.Scene.FlashLeft, tc.wantFlash)
+			if tc.wantFlash > 0 && (room.Scene.Effect.Name != "realization" || !room.Scene.Effect.Visible) {
+				t.Errorf("realization effect = %+v, want visible realization", room.Scene.Effect)
+			}
+			if tc.wantFlash == 0 && room.Scene.Effect.Name == "realization" && room.Scene.Effect.Visible {
+				t.Errorf("unexpected realization effect: %+v", room.Scene.Effect)
 			}
 			if room.Scene.ShakeLeft != tc.wantShake {
 				t.Errorf("ShakeLeft = %v, want %v", room.Scene.ShakeLeft, tc.wantShake)
 			}
 			// Exactly once: clear the countdowns and keep ticking. A re-arm here
 			// would mean the mark fired again (a repeat-shake spam vector).
-			room.Scene.FlashLeft, room.Scene.ShakeLeft = 0, 0
+			room.Scene.ShakeLeft = 0
+			room.Scene.Effect = scene.SceneEffect{}
 			for i := 0; i < 100; i++ {
 				room.Update(effectTick)
 			}
-			if room.Scene.FlashLeft != 0 || room.Scene.ShakeLeft != 0 {
-				t.Errorf("effect re-fired: flash=%v shake=%v, want a single fire",
-					room.Scene.FlashLeft, room.Scene.ShakeLeft)
+			if room.Scene.Effect.Gen != 0 || room.Scene.ShakeLeft != 0 {
+				t.Errorf("effect re-fired: effect=%+v shake=%v, want a single fire",
+					room.Scene.Effect, room.Scene.ShakeLeft)
 			}
 			// And the lifecycle still settles — a bare effect must not park the
 			// room in the talking phase forever.
@@ -89,8 +96,8 @@ func TestBareInlineEffectFiresWithoutText(t *testing.T) {
 func TestBareInlineEffectsBothFireInOrder(t *testing.T) {
 	room := stageIC(t, `\s\f`)
 	room.Update(effectTick)
-	if room.Scene.ShakeLeft != scene.ScreenshakeDuration || room.Scene.FlashLeft != scene.RealizationFlashDuration {
-		t.Errorf(`bare "\s\f": shake=%v flash=%v, want both armed`, room.Scene.ShakeLeft, room.Scene.FlashLeft)
+	if room.Scene.ShakeLeft != scene.ScreenshakeDuration || room.Scene.Effect.Name != "realization" || !room.Scene.Effect.Visible {
+		t.Errorf(`bare "\s\f": shake=%v effect=%+v, want both armed`, room.Scene.ShakeLeft, room.Scene.Effect)
 	}
 
 	for _, tc := range []struct {
@@ -134,9 +141,9 @@ func TestRealBlankPostStaysBlankAndSilent(t *testing.T) {
 	}
 	for i := 0; i < 100; i++ {
 		room.Update(effectTick)
-		if room.Scene.FlashLeft != 0 || room.Scene.ShakeLeft != 0 {
-			t.Fatalf("a blankpost must fire no effect, got flash=%v shake=%v",
-				room.Scene.FlashLeft, room.Scene.ShakeLeft)
+		if room.Scene.Effect.Name != "" || room.Scene.ShakeLeft != 0 {
+			t.Fatalf("a blankpost must fire no effect, got effect=%+v shake=%v",
+				room.Scene.Effect, room.Scene.ShakeLeft)
 		}
 	}
 	if got := room.Phase(); got != PhaseIdle {
@@ -172,8 +179,8 @@ func TestBareInlineEffectRespectsEffectsGate(t *testing.T) {
 			room.HandleEvent(Event{Kind: EventMessage, Message: pairedMS(t, sess, `\s\f`)})
 			for i := 0; i < 100; i++ {
 				room.Update(effectTick)
-				if room.Scene.FlashLeft != 0 || room.Scene.ShakeLeft != 0 {
-					t.Fatalf("gated off, but flash=%v shake=%v", room.Scene.FlashLeft, room.Scene.ShakeLeft)
+				if room.Scene.Effect.Visible || room.Scene.ShakeLeft != 0 {
+					t.Fatalf("gated off, but effect=%+v shake=%v", room.Scene.Effect, room.Scene.ShakeLeft)
 				}
 			}
 			if got := room.Phase(); got != PhaseIdle {

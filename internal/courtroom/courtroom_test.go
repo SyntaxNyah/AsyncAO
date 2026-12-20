@@ -153,21 +153,21 @@ func TestSkipToIdle(t *testing.T) {
 // with it off, the visuals fire. Covers all three trigger paths (the 2.8 Effects
 // field, plain Realization, and the emote-mod screenshake).
 func TestReduceMotionGatesEffects(t *testing.T) {
-	room, _, _, audio := newCourtroomRig(t)
+	room, _, _, _ := newCourtroomRig(t)
 
 	// Reduce-motion ON: visuals gated, the audio cue still plays.
 	room.ReduceMotion = true
-	room.Scene.ShakeLeft, room.Scene.FlashLeft = 0, 0
+	room.Scene.ShakeLeft = 0
 	room.fireMessageEffects(&protocol.ChatMessage{Effects: "screenshake|boom"})
 	if room.Scene.ShakeLeft != 0 {
 		t.Errorf("reduce-motion must suppress the Effects screenshake, ShakeLeft=%v", room.Scene.ShakeLeft)
 	}
-	if len(audio.sfx) == 0 {
-		t.Error("reduce-motion must KEEP the effect sound — only the visual is gated")
+	if room.Scene.Effect.WireSound != "boom" || room.Scene.Effect.Visible {
+		t.Errorf("reduce-motion must keep the sound but gate the visual: %+v", room.Scene.Effect)
 	}
 	room.fireMessageEffects(&protocol.ChatMessage{Realization: true})
-	if room.Scene.FlashLeft != 0 {
-		t.Errorf("reduce-motion must suppress the realization flash, FlashLeft=%v", room.Scene.FlashLeft)
+	if room.Scene.Effect.Name != "realization" || room.Scene.Effect.Visible {
+		t.Errorf("reduce-motion must gate the realization visual: %+v", room.Scene.Effect)
 	}
 	room.fireMessageEffects(&protocol.ChatMessage{Screenshake: true, EmoteMod: protocol.EmoteModIdle})
 	if room.Scene.ShakeLeft != 0 {
@@ -176,14 +176,14 @@ func TestReduceMotionGatesEffects(t *testing.T) {
 
 	// Reduce-motion OFF: the effects fire.
 	room.ReduceMotion = false
-	room.Scene.ShakeLeft, room.Scene.FlashLeft = 0, 0
+	room.Scene.ShakeLeft = 0
 	room.fireMessageEffects(&protocol.ChatMessage{Effects: "screenshake"})
-	if room.Scene.ShakeLeft != scene.ScreenshakeDuration {
-		t.Errorf("screenshake must fire without reduce-motion, ShakeLeft=%v", room.Scene.ShakeLeft)
+	if !room.Scene.Effect.Visible {
+		t.Errorf("screenshake must be visible without reduce-motion: %+v", room.Scene.Effect)
 	}
 	room.fireMessageEffects(&protocol.ChatMessage{Realization: true})
-	if room.Scene.FlashLeft != scene.RealizationFlashDuration {
-		t.Errorf("flash must fire without reduce-motion, FlashLeft=%v", room.Scene.FlashLeft)
+	if !room.Scene.Effect.Visible || room.Scene.Effect.Name != "realization" {
+		t.Errorf("realization must fire without reduce-motion: %+v", room.Scene.Effect)
 	}
 	room.Scene.ShakeLeft = 0
 	room.fireMessageEffects(&protocol.ChatMessage{Screenshake: true, EmoteMod: protocol.EmoteModZoom})
@@ -607,36 +607,36 @@ func TestMuteHandling(t *testing.T) {
 // \s/\f codes are suppressed even when reduce-motion is off, while the effect
 // SOUND still plays; with it on, they fire.
 func TestScreenEffectsGatesEffects(t *testing.T) {
-	room, _, _, audio := newCourtroomRig(t)
+	room, _, _, _ := newCourtroomRig(t)
 	room.ReduceMotion = false // isolate the ScreenEffects gate from accessibility
 
 	// ScreenEffects OFF: field-based visual gated, the audio cue still plays.
 	room.ScreenEffects = false
-	room.Scene.ShakeLeft, room.Scene.FlashLeft = 0, 0
+	room.Scene.ShakeLeft = 0
 	room.fireMessageEffects(&protocol.ChatMessage{Effects: "screenshake|boom"})
 	if room.Scene.ShakeLeft != 0 {
 		t.Errorf("ScreenEffects off must suppress the screenshake, ShakeLeft=%v", room.Scene.ShakeLeft)
 	}
-	if len(audio.sfx) == 0 {
-		t.Error("ScreenEffects off must KEEP the effect sound — only the visual is gated")
+	if room.Scene.Effect.WireSound != "boom" || room.Scene.Effect.Visible {
+		t.Errorf("ScreenEffects off must keep the sound but gate the visual: %+v", room.Scene.Effect)
 	}
 	room.fireMessageEffects(&protocol.ChatMessage{Realization: true})
-	if room.Scene.FlashLeft != 0 {
-		t.Errorf("ScreenEffects off must suppress the realization flash, FlashLeft=%v", room.Scene.FlashLeft)
+	if room.Scene.Effect.Name != "realization" || room.Scene.Effect.Visible {
+		t.Errorf("ScreenEffects off must gate realization: %+v", room.Scene.Effect)
 	}
 	// Inline \s/\f share the same gate (effectsVisible), so they're suppressed too.
 	room.fireInlineEffect(EffectMark{Kind: EffectShake})
 	room.fireInlineEffect(EffectMark{Kind: EffectFlash})
-	if room.Scene.ShakeLeft != 0 || room.Scene.FlashLeft != 0 {
-		t.Errorf("ScreenEffects off must suppress inline \\s/\\f, shake=%v flash=%v", room.Scene.ShakeLeft, room.Scene.FlashLeft)
+	if room.Scene.ShakeLeft != 0 || room.Scene.Effect.Visible {
+		t.Errorf("ScreenEffects off must suppress inline \\s/\\f, shake=%v effect=%+v", room.Scene.ShakeLeft, room.Scene.Effect)
 	}
 
 	// ScreenEffects ON: the field path and the inline codes fire.
 	room.ScreenEffects = true
-	room.Scene.ShakeLeft, room.Scene.FlashLeft = 0, 0
-	room.fireMessageEffects(&protocol.ChatMessage{Effects: "flash"})
-	if room.Scene.FlashLeft != scene.RealizationFlashDuration {
-		t.Errorf("flash must fire with ScreenEffects on, FlashLeft=%v", room.Scene.FlashLeft)
+	room.Scene.ShakeLeft = 0
+	room.fireMessageEffects(&protocol.ChatMessage{Effects: "realization"})
+	if !room.Scene.Effect.Visible || room.Scene.Effect.Name != "realization" {
+		t.Errorf("realization must fire with ScreenEffects on: %+v", room.Scene.Effect)
 	}
 	room.fireInlineEffect(EffectMark{Kind: EffectShake})
 	if room.Scene.ShakeLeft != scene.ScreenshakeDuration {
@@ -679,47 +679,19 @@ func TestURLBuilderConventions(t *testing.T) {
 	}
 }
 
-// TestMiscChatboxCandidates pins the chatbox-skin spelling chain: lowercase
-// identity first in AO2's stem order (chat before chatbox,
-// courtroom.cpp:3328), then the authored casing for case-preserving mirrors —
-// and nothing more when the value is already lowercase. Nested values keep
-// their slashes as path separators; spaces escape per segment. The live
-// grounding: miku.pizza serves misc/yttd/chat.png for chat=YTTD (webAO-style
-// lowercase mirror), a raw content mirror serves misc/HallA/chat.png as
-// authored.
-func TestMiscChatboxCandidates(t *testing.T) {
+func TestChatboxDocumentURLs(t *testing.T) {
 	u := NewURLBuilder("http://cdn.example.com/base/")
-
-	got := u.MiscChatboxCandidates("YTTD")
-	want := []string{
-		"http://cdn.example.com/base/misc/yttd/chat",
-		"http://cdn.example.com/base/misc/yttd/chatbox",
-		"http://cdn.example.com/base/misc/YTTD/chat",
-		"http://cdn.example.com/base/misc/YTTD/chatbox",
+	if got, want := u.ChatboxDocument("VA-11 HallA/Jill", "chatbox.html"), "http://cdn.example.com/base/chatboxes/va-11%20halla/jill/chatbox.html"; got != want {
+		t.Errorf("new document URL = %q, want %q", got, want)
 	}
-	if len(got) != len(want) {
-		t.Fatalf("cased candidates = %v, want %v", got, want)
+	if got, want := u.MiscChatboxDocument("VA-11 HallA/Jill", "courtroom_fonts.ini"), "http://cdn.example.com/base/misc/va-11%20halla/jill/courtroom_fonts.ini"; got != want {
+		t.Errorf("legacy document URL = %q, want %q", got, want)
 	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("candidate[%d] = %q, want %q", i, got[i], want[i])
-		}
+	if got := u.ChatboxDocument(" ", "chatbox.html"); got != "" {
+		t.Errorf("blank skin name produced %q", got)
 	}
-
-	// Already-lowercase value: the authored pair would duplicate — omitted.
-	got = u.MiscChatboxCandidates("chatdr")
-	if len(got) != 2 || got[0] != "http://cdn.example.com/base/misc/chatdr/chat" ||
-		got[1] != "http://cdn.example.com/base/misc/chatdr/chatbox" {
-		t.Errorf("lowercase candidates = %v, want the two-stem pair only", got)
-	}
-
-	// Nested + spaced: slashes are separators, spaces escape, case chains.
-	got = u.MiscChatboxCandidates("VA-11 HallA/Jill")
-	if got[0] != "http://cdn.example.com/base/misc/va-11%20halla/jill/chat" {
-		t.Errorf("nested identity = %q, want the lowercase chat stem", got[0])
-	}
-	if len(got) != 4 || got[2] != "http://cdn.example.com/base/misc/VA-11%20HallA/Jill/chat" {
-		t.Errorf("nested authored alt = %v, want the authored chat stem third", got)
+	if got := u.MiscChatboxDocument("skin", " "); got != "" {
+		t.Errorf("blank file name produced %q", got)
 	}
 }
 

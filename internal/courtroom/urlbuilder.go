@@ -50,6 +50,9 @@ type URLBuilder struct {
 
 // NewURLBuilder normalizes the origin (exactly one trailing slash).
 func NewURLBuilder(origin string) URLBuilder {
+	if origin == "" {
+		return URLBuilder{}
+	}
 	return URLBuilder{origin: strings.TrimRight(origin, "/") + "/"}
 }
 
@@ -282,110 +285,70 @@ func (u URLBuilder) BlipAuthored(name string) string {
 	return u.origin + soundsBlips + segRaw(name)
 }
 
-// MiscChatboxCandidates returns a chat=<misc> skin's spellings, first = identity; spaces escape per segment.
-func (u URLBuilder) MiscChatboxCandidates(misc string) []string {
-	misc = strings.TrimSpace(misc)
-	lower := escapePreservingSlashes(strings.ToLower(misc))
-	cands := []string{
-		u.origin + "misc/" + lower + "/chat",
-		u.origin + "misc/" + lower + "/chatbox",
-	}
-	if authored := escapePreservingSlashes(misc); authored != lower {
-		cands = append(cands,
-			u.origin+"misc/"+authored+"/chat",
-			u.origin+"misc/"+authored+"/chatbox",
-		)
-	}
-	return cands
-}
-
-// miscDir holds every per-character misc asset (AO2 get_misc_path, path_functions.cpp:48-51).
-const miscDir = "misc/"
-
-// overlayEffectsManifest is the roster a misc pack ships beside its art (get_effects, text_file_functions.cpp:772).
-const overlayEffectsManifest = "effects.ini"
-
-// overlayIconsDir prefixes AO2's dropdown icon element (courtroom.cpp:5608).
-const overlayIconsDir = "icons/"
-
-// OverlayEffectMisc returns an overlay's origin candidates, the only network step; each segment escapes alone.
-func (u URLBuilder) OverlayEffectMisc(folder, name string) []string {
-	return u.overlayEffectCandidates(folder, name)
-}
-
-// OverlayEffectMiscIcon is OverlayEffectMisc for the dropdown icon
-// ("icons/<name>", courtroom.cpp:5608). // AssetType: Effect
-func (u URLBuilder) OverlayEffectMiscIcon(folder, name string) []string {
+// EffectDocument returns one exact file in a new-format effects/<name>/ folder.
+func (u URLBuilder) EffectDocument(name, file string) string {
 	name = strings.TrimSpace(name)
-	if name == "" {
-		return nil
-	}
-	return u.overlayEffectCandidates(folder, overlayIconsDir+name)
-}
-
-// OverlayEffectManifest is the exact effects.ini URL. Lowercase only, as a second casing only buys a second 404.
-func (u URLBuilder) OverlayEffectManifest(folder string) string {
-	folder = strings.TrimSpace(folder)
-	if folder == "" {
+	file = strings.TrimSpace(file)
+	if u.origin == "" || name == "" || file == "" {
 		return ""
 	}
-	return u.origin + segPath(miscDir+folder+"/"+overlayEffectsManifest)
+	return u.origin + "effects/" + segPath(strings.ToLower(name)) + "/" + segPathRaw(file)
 }
 
-// Fixed names of a chatbox's colour INIs: set_font reads them against get_chat(p_char).
-const (
-	chatboxFontsIni      = "courtroom_fonts.ini"
-	chatboxChatConfigIni = "chat_config.ini"
-)
-
-// ChatboxChatConfigIni returns the spellings of chat_config.ini; fetch with assets.Raw, never format-probe.
-func (u URLBuilder) ChatboxChatConfigIni(misc string) []string {
-	return u.chatboxIniCandidates(misc, chatboxChatConfigIni, "")
-}
-
-// ChatboxFontsIni returns the spellings of courtroom_fonts.ini; real packs also ship it capitalised.
-func (u URLBuilder) ChatboxFontsIni(misc string) []string {
-	return u.chatboxIniCandidates(misc, chatboxFontsIni, "Courtroom_Fonts.ini")
-}
-
-// chatboxIniCandidates builds up to 4 spellings: each file spelling times each folder spelling.
-func (u URLBuilder) chatboxIniCandidates(misc, file, authoredFile string) []string {
-	misc = strings.TrimSpace(misc)
-	if misc == "" {
-		return nil
-	}
-	files := []string{file}
-	if authoredFile != "" && authoredFile != file {
-		files = append(files, authoredFile)
-	}
-	lower := escapePreservingSlashes(strings.ToLower(misc))
-	authored := escapePreservingSlashes(misc)
-	out := make([]string, 0, len(files)*2)
-	for _, f := range files {
-		out = append(out, u.origin+"misc/"+lower+"/"+f)
-	}
-	if authored != lower {
-		for _, f := range files {
-			out = append(out, u.origin+"misc/"+authored+"/"+f)
-		}
-	}
-	return out
-}
-
-// overlayEffectCandidates builds up to 2 spellings of misc/<folder>/<element>.
-func (u URLBuilder) overlayEffectCandidates(folder, element string) []string {
+// LegacyEffectDocument returns an effect image or effects.ini in AO2's default-theme or misc folder.
+// An empty file selects the effect's image named by name.
+func (u URLBuilder) LegacyEffectDocument(folder, name, file string) string {
 	folder = strings.TrimSpace(folder)
-	element = strings.TrimSpace(element)
-	if folder == "" || element == "" {
-		return nil
+	name = strings.TrimSpace(name)
+	file = strings.TrimSpace(file)
+	if file == "" {
+		file = name
 	}
-	rel := miscDir + folder + "/" + element
-	lower := segPath(rel)
-	cands := []string{u.origin + lower}
-	if authored := segPathRaw(rel); authored != lower {
-		cands = append(cands, u.origin+authored)
+	if u.origin == "" || file == "" {
+		return ""
 	}
-	return cands
+	if folder == "" {
+		return u.origin + "themes/default/effects/" + segPathRaw(file)
+	}
+	return u.origin + "misc/" + segPath(strings.ToLower(folder)) + "/" + segPathRaw(file)
+}
+
+// EffectConfigDocument returns a shared library effects/<name>.json config.
+func (u URLBuilder) EffectConfigDocument(name string) string {
+	name = strings.TrimSpace(name)
+	if u.origin == "" || name == "" {
+		return ""
+	}
+	return u.origin + "effects/" + segPath(strings.ToLower(name)) + ".json"
+}
+
+// CharacterEffectConfig returns a character's own effects.json.
+func (u URLBuilder) CharacterEffectConfig(character string) string {
+	character = strings.TrimSpace(character)
+	if u.origin == "" || character == "" {
+		return ""
+	}
+	return u.CharFolder(character) + "effects.json"
+}
+
+// ChatboxDocument returns one exact file in a new-format chatboxes/<name>/ skin.
+func (u URLBuilder) ChatboxDocument(name, file string) string {
+	name = strings.TrimSpace(name)
+	file = strings.TrimSpace(file)
+	if u.origin == "" || name == "" || file == "" {
+		return ""
+	}
+	return u.origin + "chatboxes/" + segPath(strings.ToLower(name)) + "/" + segPathRaw(file)
+}
+
+// MiscChatboxDocument returns one exact file in an old misc/<name>/ skin.
+func (u URLBuilder) MiscChatboxDocument(name, file string) string {
+	name = strings.TrimSpace(name)
+	file = strings.TrimSpace(file)
+	if u.origin == "" || name == "" || file == "" {
+		return ""
+	}
+	return u.origin + "misc/" + segPath(strings.ToLower(name)) + "/" + segPathRaw(file)
 }
 
 // MusicURL returns the full URL; tracks carry the extension, and http(s):// tracks are direct (get_music_path).

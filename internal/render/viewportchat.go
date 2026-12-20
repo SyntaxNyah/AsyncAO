@@ -7,19 +7,18 @@ import (
 
 // ChatTextKey is everything a cached chat raster or animated text depends on; equal keys reuse the cached text.
 type ChatTextKey struct {
-	Raw        string
-	Text       string
-	Color      int
-	Scale      int
-	WrapW      int32
-	Skinned    bool
-	MsgR       uint8
-	MsgG       uint8
-	MsgB       uint8
-	MsgColorOn bool
-	DevPct     int32
-	EffSig     uint64
-	Centered   bool
+	Raw      string
+	Text     string
+	Color    int
+	Scale    int
+	WrapW    int32
+	Skinned  bool
+	DevPct   int32
+	EffSig   uint64
+	Centered bool
+	Font     *ttf.Font
+	Ink      sdl.Color
+	RowPitch int32
 }
 
 // ShownameKey is everything a cached showname raster depends on; equal keys reuse it.

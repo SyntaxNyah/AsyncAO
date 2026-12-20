@@ -29,16 +29,6 @@ func TestResolveScalingMode(t *testing.T) {
 	}
 }
 
-// TestSceneOverlayActive pins that a zero overlay is inactive and any base activates it.
-func TestSceneOverlayActive(t *testing.T) {
-	if (SceneOverlay{}).Active() {
-		t.Error("a zero overlay must be inactive")
-	}
-	if !(SceneOverlay{Base: "effects/flash"}).Active() {
-		t.Error("an overlay with a base must be active")
-	}
-}
-
 // TestSpriteStyleActive pins which style fields make a style travel: neutral percentages and a too-short path do
 // nothing, while any render-affecting choice does.
 func TestSpriteStyleActive(t *testing.T) {
@@ -132,22 +122,6 @@ func TestSpriteStyleAlphaMod(t *testing.T) {
 	// One point below the floor still clamps up, not down.
 	if got := (SpriteStyle{Opacity: MinVisibleOpacity - 1}).AlphaMod(); got != floor {
 		t.Errorf("opacity %d AlphaMod = %d, want floor %d", MinVisibleOpacity-1, got, floor)
-	}
-}
-
-// TestSceneOverlayLayerValues pins the overlay layer order shared with the renderer: zero is the chat layer, and
-// each later layer is distinct so an older/newer client's layer byte degrades rather than aliasing.
-func TestSceneOverlayLayerValues(t *testing.T) {
-	if OverlayLayerChat != 0 {
-		t.Errorf("OverlayLayerChat = %d, want the zero value", OverlayLayerChat)
-	}
-	layers := [...]uint8{OverlayLayerChat, OverlayLayerBehind, OverlayLayerCharacter, OverlayLayerOver}
-	for i := range layers {
-		for j := i + 1; j < len(layers); j++ {
-			if layers[i] == layers[j] {
-				t.Errorf("overlay layers %d and %d share value %d", i, j, layers[i])
-			}
-		}
 	}
 }
 

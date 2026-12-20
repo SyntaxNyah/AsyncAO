@@ -355,19 +355,26 @@ func layoutPass(t *Tree, viewport Rect, m TextMeasurer, sc Scroll, force bool) {
 	generation := t.Boxes[0].scratch.layoutGeneration
 	c := context{tree: t, measurer: m, viewport: viewport, rootFont: rootFont, scroll: sc, generation: generation}
 	root := rootFrame(viewport)
-	incremental := !force && hasDirty && sameViewport && sameScroll && c.cachedLayout(0, root)
+	absoluteRoot := t.Boxes[0].Style != nil && t.Boxes[0].Style.Position == style.PositionAbsolute
+	incremental := !force && !absoluteRoot && hasDirty && sameViewport && sameScroll && c.cachedLayout(0, root)
 	if incremental {
 		incremental = c.layoutDirtyBoxes()
 	}
 	if !incremental {
-		c.layoutBox(0, root)
+		if absoluteRoot {
+			c.layoutAbsolute(0, absoluteContext{rect: viewport, content: viewport, definite: true, valid: true, index: -1})
+		} else {
+			c.layoutBox(0, root)
+		}
 		postNeeded = true
 	}
 	if t.dirtyNeedsPost() {
 		postNeeded = true
 	}
 	if postNeeded {
-		c.placeAbsolutes(0, absoluteContext{})
+		if !absoluteRoot {
+			c.placeAbsolutes(0, absoluteContext{})
+		}
 		if hadSticky {
 			t.hasSticky = false
 			c.snapshotNormal(0)

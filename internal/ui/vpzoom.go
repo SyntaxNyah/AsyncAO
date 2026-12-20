@@ -49,12 +49,14 @@ func (a *App) renderViewportZoomed(id uikit.WidgetID, vp sdl.Rect) {
 		a.NoteAnimating()
 	}
 	if a.activeScreen().vpZoom <= 1 {
+		a.effects().sync(a.d.Viewport, vp, sc, a.activeState().room)
 		a.d.Viewport.Render(c.Ren, sc, vp)
 		a.drawStageEgg(vp, sc) // Scatterflower petals, behind the frame and the chatbox
 		a.drawStageFrame(vp)   // #56 decorative frame (Off by default → no-op)
 		return
 	}
 	prev := c.Draw.PushClip(vp)
+	a.effects().sync(a.d.Viewport, a.zoomDst(vp), sc, a.activeState().room)
 	a.d.Viewport.Render(c.Ren, sc, a.zoomDst(vp))
 	c.Draw.PopClip(prev)
 	// Petals ride the stage rect, not the zoomed scene rect: they are chrome over the stage, like the frame below.

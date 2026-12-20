@@ -18,8 +18,8 @@ import (
 type spriteProbe func(base string) bool
 
 func (f spriteProbe) EffectsFolderFor(string) string { return "" }
-func (f spriteProbe) OverlayFor(string, string) (courtroom.OverlayResolved, bool) {
-	return courtroom.OverlayResolved{}, false
+func (f spriteProbe) EffectFor(string, string) (courtroom.EffectResolved, bool) {
+	return courtroom.EffectResolved{}, false
 }
 func (f spriteProbe) SpriteReady(base string) bool { return f(base) }
 func (f spriteProbe) SceneryFile(string) string    { return "" }

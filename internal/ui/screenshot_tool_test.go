@@ -16,8 +16,10 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform/host"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
@@ -40,6 +42,7 @@ const (
 	screenshotPollGap       = time.Millisecond
 	screenshotFrameCap      = 4000
 	screenshotStableFrames  = 3
+	screenshotEffectLead    = 100 * time.Millisecond
 	screenshotDefaultOutDir = "../../_scratch/shots"
 	screenshotDefaultScreen = "about"
 	screenshotDefaultAt     = 500 * time.Millisecond
@@ -266,7 +269,20 @@ func runScreenshot(t *testing.T, options screenshotOptions) error {
 	if !ok {
 		return fmt.Errorf("unknown screen %q", options.screen)
 	}
+	if screen == ScreenCourtroom {
+		app.allocateTab()
+		state := app.activeState()
+		state.sess = courtroom.NewOfflineSession("Phoenix")
+		state.room = courtroom.NewCourtroom(state.urls, app.d.Media, nil, state.sess, courtroom.NopAudio{})
+		app.wireRoomCharMeta(state.room, nil)
+	}
 	app.navigation.Go(screen)
+	if screen == ScreenCourtroom && app.activeState().room != nil {
+		room := app.activeState().room
+		room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(0, "Witch", "The court is now in session")})
+		room.SkipToIdle()
+		room.Scene.Effect = scene.SceneEffect{Name: "realization", Origin: app.activeState().urls.Origin(), Visible: true, Gen: 1}
+	}
 	outDir, err := filepath.Abs(options.out)
 	if err != nil {
 		return err
@@ -296,6 +312,13 @@ func runScreenshot(t *testing.T, options screenshotOptions) error {
 		}
 		if !frozen {
 			captureTime = captureTime.Add(options.at)
+			if screen == ScreenCourtroom {
+				app.activeState().room.Scene.Effect.Gen++
+				if err := draw(size); err != nil {
+					return err
+				}
+				captureTime = captureTime.Add(screenshotEffectLead)
+			}
 			frozen = true
 		}
 		for _, scroll := range options.scrolls {
@@ -375,6 +398,18 @@ func screenshotReady(app *App, screen Screen) bool {
 		return false
 	}
 	if app.themeRes != nil && app.themeRes.result.Busy() {
+		return false
+	}
+	if screen == ScreenCourtroom && app.chatboxSkins != nil && len(app.chatboxSkins.loading) != 0 {
+		return false
+	}
+	if screen == ScreenCourtroom && app.effectsMgr != nil && (len(app.effectsMgr.loading) != 0 || len(app.effectsMgr.rosterLoading) != 0) {
+		return false
+	}
+	if screen == ScreenCourtroom && app.effectsMgr != nil && len(app.effectsMgr.running) == 0 {
+		return false
+	}
+	if screen == ScreenCourtroom && app.d.Viewport != nil && app.d.Viewport.RunningEffects() == 0 {
 		return false
 	}
 	if screen != ScreenAbout {

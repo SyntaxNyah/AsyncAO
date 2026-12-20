@@ -52,6 +52,8 @@ type TexturePage struct {
 	Frames   []*sdl.Texture
 	Delays   []time.Duration
 	Animated bool
+	// Frame selects the picture a document painter draws; zero is the first frame.
+	Frame int
 	// Partial marks a first frame the full set will replace: playOnce must not complete on it, and swaps keep holding.
 	Partial bool
 	// SourceFrames is the pre-decimation frame count, the space networked frame effects index; 0 means len(Frames).

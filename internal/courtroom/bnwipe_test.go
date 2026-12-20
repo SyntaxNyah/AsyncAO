@@ -135,7 +135,7 @@ func TestBackgroundWipeClearsTheStage(t *testing.T) {
 	if room.Scene.MessageRaw != "" || len(room.Scene.MessageStyles) != 0 || len(room.Scene.MessageEffects) != 0 {
 		t.Error("message markup survived the wipe")
 	}
-	if room.Scene.VisibleRunes != 0 || room.Scene.TextColor != 0 || room.Scene.ChatSkinBase != "" {
+	if room.Scene.VisibleRunes != 0 || room.Scene.TextColor != 0 || room.Scene.ChatSkinName != "" {
 		t.Error("message reveal/colour/skin state survived the wipe")
 	}
 	if room.Scene.Centered || room.Scene.IsBlankPost {
@@ -144,7 +144,7 @@ func TestBackgroundWipeClearsTheStage(t *testing.T) {
 	if room.Scene.ShoutBase != "" || room.Scene.ShoutFallbackBase != "" || room.Scene.ShoutCustom {
 		t.Error("the shout bubble survived the wipe")
 	}
-	if room.Scene.FlashLeft != 0 || room.Scene.ShakeLeft != 0 {
+	if room.Scene.Effect.Name != "" || room.Scene.ShakeLeft != 0 {
 		t.Error("screen effects survived the wipe")
 	}
 	if room.phase != PhaseIdle || room.current != nil || room.currentText != "" {
@@ -322,13 +322,13 @@ func stageBusyRoom(room *Courtroom) {
 	room.Scene.MessageEffects = append(room.Scene.MessageEffects[:0], scene.TextEffectSpan{})
 	room.Scene.VisibleRunes = 5
 	room.Scene.TextColor = 3
-	room.Scene.ChatSkinBase = "http://example.invalid/misc/witch/chat"
+	room.Scene.ChatSkinName = "witch"
+	room.Scene.ChatSkinOrigin = "http://example.invalid/"
 	room.Scene.Centered = true
 	room.Scene.IsBlankPost = true
 	room.Scene.ShoutBase = "http://example.invalid/characters/witch/objection"
 	room.Scene.ShoutFallbackBase = "http://example.invalid/objection"
 	room.Scene.ShoutCustom = true
-	room.Scene.FlashLeft = 500 * time.Millisecond
 	room.Scene.ShakeLeft = 500 * time.Millisecond
 	room.waitFor = room.current
 	room.waitLeft = time.Second

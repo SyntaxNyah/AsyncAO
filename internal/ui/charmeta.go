@@ -26,13 +26,6 @@ const (
 type charMeta struct {
 	blips string // [Options] blips / legacy gender ("" = none declared)
 	chat  string // [Options] chat — the misc chatbox-skin folder ("" = none)
-	// chatMsgRGB / chatNameRGB are the speaker's own default text colour (chat_config.ini c0) and showname colour
-	// (courtroom_fonts.ini showname_color), fetched after the char.ini when chat != "". Has flags false means absent
-	// or not yet fetched, and the theme's colours win.
-	chatMsgRGB  theme.RGB
-	chatMsgHas  bool
-	chatNameRGB theme.RGB
-	chatNameHas bool
 	// effects is [Options] effects, the misc screen-effect folder (misc/<effects>/effects.ini). It is also the
 	// fallback folder for the 1- and 2-part MS effect fields, which omit it (AO2 text_file_functions.cpp:836-839).
 	effects string
@@ -61,10 +54,6 @@ type charMetaFetch struct {
 	showname    string
 	idle        string
 	scaling     scene.ScalingMode
-	chatMsgRGB  theme.RGB
-	chatMsgHas  bool
-	chatNameRGB theme.RGB
-	chatNameHas bool
 }
 
 // charMetaFor answers from the cache and fires one async fetch on a miss; the zero meta until it lands. urls is the
@@ -102,7 +91,6 @@ func (a *App) charMetaFetchOne(url, char string) {
 	if mgr == nil {
 		return
 	}
-	ub := a.activeState().urls // captured too: the goroutine must not read a.activeState().urls after spawn
 	if len(a.charMetaCache) >= charMetaCap {
 		a.charMetaCache = make(map[string]charMeta, charMetaCap) // reset: it's a cache, refetch heals
 	}
@@ -122,30 +110,6 @@ func (a *App) charMetaFetchOne(url, char string) {
 				res.scaling = ini.ScalingMode()
 				res.showname = ini.ShownameOrFolder(char) // AO2 get_showname, the ONE copy
 				res.idle = ini.IdleAnim()                 // emote 1's anim — the ONE copy of "their resting pose"
-				// The speaker's own chatbox ink: default text colour (chat_config.ini c0) and showname colour
-				// (courtroom_fonts.ini showname_color), each tried down its casing chain.
-				if res.chat != "" {
-					for _, u := range ub.ChatboxChatConfigIni(res.chat) {
-						if data, err := assets.Raw(ctx, mgr, u); err == nil {
-							if rgb, ok := courtroom.ParseChatboxDefaultColor(data); ok {
-								res.chatMsgRGB, res.chatMsgHas = rgb, true
-							}
-							break
-						}
-					}
-					for _, u := range ub.ChatboxFontsIni(res.chat) {
-						if data, err := assets.Raw(ctx, mgr, u); err == nil {
-							showname, nameOK, message, msgOK := courtroom.ParseChatboxFontsIni(data)
-							if nameOK {
-								res.chatNameRGB, res.chatNameHas = showname, true
-							}
-							if msgOK && !res.chatMsgHas {
-								res.chatMsgRGB, res.chatMsgHas = message, true
-							}
-							break
-						}
-					}
-				}
 			}
 		}
 		return res, nil
@@ -170,8 +134,6 @@ func (a *App) pollCharMeta() {
 			blips: res.blips, chat: res.chat, effects: res.effects,
 			realization: res.realization, scaling: res.scaling,
 			showname: res.showname, idle: res.idle, done: true,
-			chatMsgRGB: res.chatMsgRGB, chatMsgHas: res.chatMsgHas,
-			chatNameRGB: res.chatNameRGB, chatNameHas: res.chatNameHas,
 		}
 		// Our own character's effects folder may have just arrived: drop the picker's per-frame memos.
 		a.overlayInvalidateMemos()
@@ -221,13 +183,6 @@ func (r roomCharResolver) ChatSkinFor(char string) string {
 	return r.meta(char).chat
 }
 
-// ChatInkFor is the speaker's chatbox message and showname colours, from the same char.ini fetch plus one follow-up
-// of the chatbox's courtroom_fonts.ini.
-func (r roomCharResolver) ChatInkFor(char string) (theme.RGB, bool, theme.RGB, bool) {
-	m := r.meta(char)
-	return m.chatMsgRGB, m.chatMsgHas, m.chatNameRGB, m.chatNameHas
-}
-
 // IniShownameFor is AO2's get_showname for a speaker. known is done, never showname != "": an empty answer is a
 // character with needs_showname=false that wants a blank plate, and reading it as not fetched would put the folder
 // name back.
@@ -236,23 +191,13 @@ func (r roomCharResolver) IniShownameFor(char string) (string, bool) {
 	return m.showname, m.done
 }
 
-// CustomRealizationFor is the char.ini realization as an SFX url, "" if none or no origin.
-func (r roomCharResolver) CustomRealizationFor(char string) string {
-	urls := r.state().urls
-	name := r.meta(char).realization
-	if name == "" || urls.Origin() == "" {
-		return ""
-	}
-	return urls.SFX(name) // AssetType: SFX (per-character realization)
-}
-
 // roomAssetResolver implements courtroom.AssetResolver from the render/audio stores and the char.ini cache: effects
 // folder, overlay resolve, residency probes and the per-character scaling filter.
 type roomAssetResolver struct{ roomState }
 
 func (r roomAssetResolver) EffectsFolderFor(char string) string { return r.meta(char).effects }
-func (r roomAssetResolver) OverlayFor(name, folder string) (courtroom.OverlayResolved, bool) {
-	return r.a.overlayResolve(r.state().urls, name, folder)
+func (r roomAssetResolver) EffectFor(name, folder string) (courtroom.EffectResolved, bool) {
+	return r.a.effects().lookup(r.state().urls, name, folder)
 }
 func (r roomAssetResolver) SpriteReady(base string) bool   { return r.a.d.Store.Contains(base) }
 func (r roomAssetResolver) SceneryFile(base string) string { return r.a.d.Store.FileOf(base) }

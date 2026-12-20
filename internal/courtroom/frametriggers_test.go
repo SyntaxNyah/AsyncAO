@@ -165,25 +165,26 @@ func TestNotifyFrameShownFires(t *testing.T) {
 
 	room.notifyFrameShown(0) // before the trigger — nothing fires
 	room.notifyFrameShown(1)
-	if room.Scene.ShakeLeft != 0 || room.Scene.FlashLeft != 0 || len(audio.sfx) != 0 {
-		t.Fatalf("effects fired before the trigger frame (shake=%v flash=%v sfx=%v)", room.Scene.ShakeLeft, room.Scene.FlashLeft, audio.sfx)
+	if room.Scene.ShakeLeft != 0 || room.Scene.Effect.Gen != 0 || len(audio.sfx) != 0 {
+		t.Fatalf("effects fired before the trigger frame (shake=%v effect=%+v sfx=%v)", room.Scene.ShakeLeft, room.Scene.Effect, audio.sfx)
 	}
 	room.notifyFrameShown(3) // crosses the trigger
 	if room.Scene.ShakeLeft != scene.ScreenshakeDuration {
 		t.Errorf("shake not fired at frame 3 (ShakeLeft=%v)", room.Scene.ShakeLeft)
 	}
-	if room.Scene.FlashLeft != scene.RealizationFlashDuration {
-		t.Errorf("flash not fired at frame 3 (FlashLeft=%v)", room.Scene.FlashLeft)
+	if room.Scene.Effect.Name != "realization" || !room.Scene.Effect.Visible {
+		t.Errorf("realization not fired at frame 3: %+v", room.Scene.Effect)
 	}
 	if len(audio.sfx) != 1 {
 		t.Fatalf("want exactly 1 frame sfx at frame 3, got %v", audio.sfx)
 	}
 	// Reset the visual latches; re-reporting must NOT re-fire (once per playback).
-	room.Scene.ShakeLeft, room.Scene.FlashLeft = 0, 0
+	room.Scene.ShakeLeft = 0
+	gen := room.Scene.Effect.Gen
 	room.notifyFrameShown(3)
 	room.notifyFrameShown(5)
-	if room.Scene.ShakeLeft != 0 || room.Scene.FlashLeft != 0 {
-		t.Errorf("trigger re-fired on a repeat report (shake=%v flash=%v)", room.Scene.ShakeLeft, room.Scene.FlashLeft)
+	if room.Scene.ShakeLeft != 0 || room.Scene.Effect.Gen != gen {
+		t.Errorf("trigger re-fired on a repeat report (shake=%v effect=%+v)", room.Scene.ShakeLeft, room.Scene.Effect)
 	}
 	if len(audio.sfx) != 1 {
 		t.Errorf("sfx re-fired on a repeat report, sfx=%v", audio.sfx)
@@ -252,8 +253,8 @@ func TestReduceMotionGatesFrameEffects(t *testing.T) {
 		FrameSFX:     "leap|1=whip^(b)normal^(a)normal",
 	})
 	room.notifyFrameShown(1)
-	if room.Scene.ShakeLeft != 0 || room.Scene.FlashLeft != 0 {
-		t.Errorf("reduce-motion must suppress shake/flash (shake=%v flash=%v)", room.Scene.ShakeLeft, room.Scene.FlashLeft)
+	if room.Scene.ShakeLeft != 0 || room.Scene.Effect.Visible {
+		t.Errorf("reduce-motion must suppress shake/realization (shake=%v effect=%+v)", room.Scene.ShakeLeft, room.Scene.Effect)
 	}
 	if len(audio.sfx) != 1 {
 		t.Errorf("reduce-motion must keep the frame sfx, got %v", audio.sfx)

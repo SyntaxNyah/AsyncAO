@@ -58,7 +58,7 @@ func (c *Courtroom) SetURLs(urls URLBuilder) {
 func (c *Courtroom) settleForHiding() {
 	c.queue = c.queue[:0]
 	c.SkipToIdle()
-	c.Scene.FlashLeft, c.Scene.ShakeLeft = 0, 0
+	c.Scene.ShakeLeft = 0
 	c.frameTriggers = frameTriggerTable{}
 	c.hidden = hiddenScene{}
 }

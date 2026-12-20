@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
 // waitMsg builds a synthetic no-preanim message for the wait-gate tests.
@@ -561,22 +562,6 @@ func TestSequentialWaitSceneryAndAudio(t *testing.T) {
 		}
 	})
 
-	t.Run("chatbox holds until ready", func(t *testing.T) {
-		room, ready := newRig(t)
-		room.Chars = charFake{skin: func(char string) string { return "YTTD" }}
-		readySpeaker(room, ready, "Phoenix", "normal")
-		room.HandleEvent(Event{Kind: EventMessage, Message: waitMsg("Phoenix", "normal", "hi")})
-		if room.QueueLen() != 1 {
-			t.Fatal("a cold custom chatbox must hold the message")
-		}
-		cands := room.urls.MiscChatboxCandidates("YTTD")
-		ready[cands[0]] = true
-		room.Update(16 * time.Millisecond)
-		if room.QueueLen() != 0 {
-			t.Fatal("the chatbox landing must release the hold")
-		}
-	})
-
 	t.Run("emote SFX holds until ready", func(t *testing.T) {
 		room, ready := newRig(t)
 		audio := map[string]bool{}
@@ -665,31 +650,36 @@ func TestShoutBypassQueue(t *testing.T) {
 	})
 }
 
-// TestSequentialWaitEffects pins the last strict-sequencing assets: the legacy
-// REALIZATION=1 sound holds the message until it decodes, then releases.
+// TestSequentialWaitEffects pins the realization document hold: a pending read holds the message, then releases.
 func TestSequentialWaitEffects(t *testing.T) {
 	room, _, _, _ := newCourtroomRig(t)
 	ready := map[string]bool{}
 	audio := map[string]bool{}
+	pending := true
 	room.SequentialWait = true
 	room.SpriteWaitTimeout = 50 * time.Millisecond
 	room.Assets = assetFake{
 		sprite: func(base string) bool { return ready[base] },
 		audio:  func(base string) bool { return audio[base] },
+		overlay: func(name, folder string) (EffectResolved, bool) {
+			if pending {
+				return EffectResolved{Pending: true}, true
+			}
+			return EffectResolved{Effect: &theme.Effect{Name: name}}, true
+		},
 	}
-	room.RealizationSFX = room.urls.SFX("realization") // the theme's realization sound
 
 	readySpeaker(room, ready, "Phoenix", "normal")
-	audio[room.urls.BlipRef(defaultBlipSet).Base] = true // pre-settle the blip so only the realization is cold
+	audio[room.urls.BlipRef(defaultBlipSet).Base] = true
 	m := waitMsg("Phoenix", "normal", "hi")
 	m.Realization = true
 	room.HandleEvent(Event{Kind: EventMessage, Message: m})
 	if room.QueueLen() != 1 {
-		t.Fatal("a cold realization SFX must hold the message")
+		t.Fatal("a pending realization document must hold the message")
 	}
-	audio[room.RealizationSFX] = true
+	pending = false
 	room.Update(16 * time.Millisecond)
 	if room.QueueLen() != 0 {
-		t.Fatal("the realization SFX landing must release the hold")
+		t.Fatal("the realization document landing must release the hold")
 	}
 }

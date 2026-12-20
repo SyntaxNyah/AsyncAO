@@ -20,6 +20,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
 
 // drawSpritePreviewFallback paints the preview box on passes where the emote grid did not (panel hidden, no
@@ -1117,16 +1118,11 @@ func (a *App) postSendOptions() tab.SendOptions {
 	}
 }
 
-// overlayClearsAfterSend is courtroom.cpp:2348-2354 without the global sticky switch: the pick clears only when one
-// is picked and the effect does not declare itself sticky.
+// overlayClearsAfterSend reports a picked effect; the app's sticky setting decides whether it survives sending.
 func (a *App) overlayClearsAfterSend() bool {
 	d := a.draftRef()
 	choices := a.overlayChoices()
-	if d.OverlayChoice <= 0 || d.OverlayChoice >= len(choices) {
-		return false
-	}
-	fx, ok := a.overlayRosterFXFor(a.myOverlayFolder(), choices[d.OverlayChoice])
-	return !ok || !fx.Sticky
+	return d.OverlayChoice > 0 && d.OverlayChoice < len(choices)
 }
 
 // noteOwnICEcho handles the server's echo of our own IC message (AO2 handle_chatmessage): consumes the evidence state
@@ -1242,10 +1238,46 @@ func (a *App) handleChatCommand(text string) bool {
 }
 
 // renderRaster rasterizes the current message; comicInk forces the default colour dark for the comic's white bubble.
-func renderRaster(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, comicInk bool) (*render.MessageRaster, error) {
+type chatTextStyle struct {
+	markup          *MarkupServices
+	fontKey         style.FontKey
+	font            *ttf.Font
+	color           sdl.Color
+	rowPitchDevice  int32
+	rowPitchLogical int32
+}
+
+func (s chatTextStyle) face(pct int, text string, fallback *ttf.Font) *ttf.Font {
+	if s.markup != nil {
+		key := s.fontKey
+		key.Size = key.Size * float32(pct) / uikit.DefaultScalePct
+		return s.markup.Face(key, text)
+	}
+	if s.font != nil {
+		return s.font
+	}
+	return fallback
+}
+
+func (s chatTextStyle) pitchDevice(pct int) int32 {
+	return s.rowPitchDevice * int32(pct) / uikit.DefaultScalePct
+}
+
+func (s chatTextStyle) pitchLogical(pct int) int32 {
+	return s.rowPitchLogical * int32(pct) / uikit.DefaultScalePct
+}
+
+func renderRaster(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, comicInk bool, override ...chatTextStyle) (*render.MessageRaster, error) {
 	col := chatBaseColor(a, sc, skinned, comicInk)
 	// The theme's "message" family when declared, else the first covering font; the export passes a frame-fitted size.
 	logFont := a.messageFontFor(pct, sc.MessageText)
+	rowPitch := a.themeRowPitchDevice(uikit.ElemMessage, pct)
+	if len(override) != 0 {
+		style := override[0]
+		col = style.color
+		logFont = style.face(pct, sc.MessageText, logFont)
+		rowPitch = style.pitchDevice(pct)
+	}
 	// Exports bracket textDevPct to 100, so UI scale cannot leak into the device face.
 	var spans []render.ColorSpan
 	if sceneNeedsStyled(sc.MessageStyles) {
@@ -1253,7 +1285,7 @@ func renderRaster(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, c
 	}
 	m, err := a.ctx.Text.Rasterize(logFont, pct, sc.MessageText, spans, col, wrapW)
 	// AO2's row advance for the theme's message face in device pixels; 0 with no family or no OS/2 value in the face.
-	return centerRaster(m, err, sc, wrapW, a.themeRowPitchDevice(uikit.ElemMessage, pct))
+	return centerRaster(m, err, sc, wrapW, rowPitch)
 }
 
 // centerRaster applies webAO "~~" centring (Scene.Centered) and the theme's row pitch to a freshly built raster.
@@ -1278,9 +1310,6 @@ func chatBaseColor(a *App, sc *scene.Scene, skinned, comicInk bool) sdl.Color {
 		// an explicit message colour always wins (reads on either background)
 	case comicInk:
 		col = comicBubbleInk
-	case skinned && sc.ChatSkinMsgHas:
-		// The speaker's own chatbox ink wins: AO2's get_design_element resolves the chatbox folder first (set_font).
-		col = sdl.Color{R: sc.ChatSkinMsgColor.R, G: sc.ChatSkinMsgColor.G, B: sc.ChatSkinMsgColor.B, A: 255}
 	case skinned && a.themeHasMsg:
 		col = a.themeMsgCol
 	}
@@ -1291,15 +1320,22 @@ func chatBaseColor(a *App, sc *scene.Scene, skinned, comicInk bool) sdl.Color {
 const glyphCacheCap = 512
 
 // renderAnimated builds the per-glyph layout for an effects message and returns it with the glyph cache's face.
-func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int) (*render.AnimatedText, *ttf.Font) {
+func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, override ...chatTextStyle) (*render.AnimatedText, *ttf.Font) {
 	col := chatBaseColor(a, sc, skinned, false)
 	// Logical face: pen positions and effect offsets are not scale-aware, so this path draws 1:1, soft above 100%.
 	font := a.messageFontFor(pct, sc.MessageText) // #39: the theme's "message" family, if it names one
+	rowPitch := a.themeRowPitchLogical(uikit.ElemMessage, pct)
+	if len(override) != 0 {
+		style := override[0]
+		col = style.color
+		font = style.face(pct, sc.MessageText, font)
+		rowPitch = style.pitchLogical(pct)
+	}
 	// Resolves each rune's face as a plain message does (CJK, emoji); built once per message so Draw stays zero-alloc.
 	resolve := a.ctx.Fonts.Resolver(font, pct, sc.MessageText)
 	at := render.RasterizeAnimated(font, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.Fonts.Generation())
 	// Same AO2 row advance as the plain raster, in the logical pixels this path lays out in.
-	at.UseRowPitch(a.themeRowPitchLogical(uikit.ElemMessage, pct))
+	at.UseRowPitch(rowPitch)
 	return at, font
 }
 

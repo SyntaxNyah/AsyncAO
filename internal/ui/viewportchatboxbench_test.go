@@ -1,30 +1,12 @@
 package ui
 
-import (
-	"image"
-	"testing"
-	"time"
+import "testing"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-)
-
-// chatSkinBenchBase is the texture key the benchmark's character chatbox art is resident under.
-const chatSkinBenchBase = "bench://misc/skin/chat"
-
-// BenchmarkViewportChatbox is a settled courtroom frame whose speaker has a char.ini chatbox skin.
+// BenchmarkViewportChatbox is a settled courtroom frame with the default chatbox document.
 func BenchmarkViewportChatbox(b *testing.B) {
 	a, cleanup := stageSettledCourtroom(b)
 	defer cleanup()
-	const skinSide = 8
-	dec := &assets.Decoded{
-		Frames: []*image.RGBA{image.NewRGBA(image.Rect(0, 0, skinSide, skinSide))},
-		Delays: []time.Duration{0},
-		Width:  skinSide, Height: skinSide,
-	}
-	if err := a.d.Store.Upload(chatSkinBenchBase, dec); err != nil {
-		b.Fatalf("upload skin: %v", err)
-	}
-	a.activeState().room.Scene.ChatSkinBase = chatSkinBenchBase
+	a.activeState().room.Scene.ChatSkinName = ""
 	const w, h = 1280, 720
 	const settleFrames = 8
 	for i := 0; i < settleFrames; i++ {

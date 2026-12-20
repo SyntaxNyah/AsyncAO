@@ -790,6 +790,7 @@ func (a *App) drawReplayOverlay(w, h int32) {
 	stage := sdl.Rect{X: (w - stageW) / 2, Y: 46, W: stageW, H: stageH}
 	c.Draw.Fill(stage, sdl.Color{R: 0, G: 0, B: 0, A: 255})
 	rp := a.replayDrawingPane()
+	a.effects().sync(rp.stage, stage, &a.replayRoom.Scene, a.replayRoom)
 	rp.stage.Render(c.Ren, &a.replayRoom.Scene, stage)
 	a.drawStageFrame(stage) // #56: the viewer stage wears the same frame as live
 	// The replay stage has its own pane, so drawing its chat text never touches the live tab's raster.

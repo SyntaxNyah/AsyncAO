@@ -18,11 +18,12 @@ const (
 
 // ScreenTemplate is an immutable expanded and binding-resolved screen.
 type ScreenTemplate struct {
-	pkg       *theme.Package
-	bindings  *Bindings
-	root      *screenNode
-	sheet     *style.Sheet
-	usedLists []int
+	pkg            *theme.Package
+	bindings       *Bindings
+	root           *screenNode
+	sheet          *style.Sheet
+	usedLists      []int
+	externalImages bool
 }
 
 type screenNode struct {
@@ -106,16 +107,20 @@ type screenCompiler struct {
 	usedLists    map[int]bool
 }
 
-// CompileScreen expands modules and templates, resolves bindings and compiles one screen on the theme worker.
-func CompileScreen(pkg *theme.Package, name string, bindings *Bindings) (*ScreenTemplate, []theme.Problem) {
+func newScreenCompiler(pkg *theme.Package, bindings *Bindings) *screenCompiler {
 	if bindings == nil {
 		bindings = &Bindings{byName: map[string]int{}}
 	}
-	compiler := &screenCompiler{
+	return &screenCompiler{
 		pkg: pkg, bindings: bindings, templates: make(map[string]templateDef),
 		scopesByNode: make(map[*theme.Node]style.ScopeID), inlineByNode: make(map[*theme.Node]style.ScopeID),
 		nextScope: 1, nextRow: 1, usedLists: make(map[int]bool),
 	}
+}
+
+// CompileScreen expands modules and templates, resolves bindings and compiles one screen on the theme worker.
+func CompileScreen(pkg *theme.Package, name string, bindings *Bindings) (*ScreenTemplate, []theme.Problem) {
+	compiler := newScreenCompiler(pkg, bindings)
 	if pkg == nil {
 		compiler.error(theme.Pos{}, "nil theme package")
 		return &ScreenTemplate{}, compiler.problems
@@ -143,6 +148,29 @@ func CompileScreen(pkg *theme.Package, name string, bindings *Bindings) (*Screen
 	}
 	for list := range compiler.usedLists {
 		template.usedLists = append(template.usedLists, list)
+	}
+	sheet, styleProblems := style.Compile(compiler.sheets, style.Scopes{Sheets: compiler.scopes})
+	template.sheet = sheet
+	compiler.addProblems(styleProblems)
+	if sheet.HasPseudoElements() {
+		compiler.addPseudoElements(template.root)
+	}
+	return template, compiler.problems
+}
+
+// CompileFragment compiles one self-contained document root, such as a chatbox skin or an effect.
+func CompileFragment(pkg *theme.Package, root *theme.Node, sheets []*theme.Sheet, bindings *Bindings) (*ScreenTemplate, []theme.Problem) {
+	compiler := newScreenCompiler(pkg, bindings)
+	if root == nil {
+		compiler.error(theme.Pos{}, "nil document root")
+		return &ScreenTemplate{}, compiler.problems
+	}
+	compiler.sheets = append(compiler.sheets, sheets...)
+	compiler.collectGlobalStyles(root)
+	expanded := compiler.expandNode(root, nil, nil, 0, 0, make(map[string]bool))
+	template := &ScreenTemplate{pkg: pkg, bindings: compiler.bindings, externalImages: true}
+	if expanded != nil {
+		template.root = compiler.compileNode(expanded, nil)
 	}
 	sheet, styleProblems := style.Compile(compiler.sheets, style.Scopes{Sheets: compiler.scopes})
 	template.sheet = sheet

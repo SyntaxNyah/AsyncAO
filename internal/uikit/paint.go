@@ -57,6 +57,7 @@ type DrawOp struct {
 	Node               int32
 	Rect               layout.Rect
 	Color              style.Color
+	Font               style.FontKey
 	Radius             float32
 	Image              int32
 	Slice              style.Insets
@@ -892,28 +893,30 @@ func (b *drawBuilder) content(index int32, box *layout.Box, node PaintNode) {
 		}
 		b.emitImage(DrawOp{Kind: DrawImage, Node: index, Rect: box.Content}, image)
 	}
-	for lineIndex := range box.Lines {
-		line := &box.Lines[lineIndex]
-		if len(line.Runs) == 0 {
-			if line.Text != "" {
-				b.emitText(DrawOp{Kind: DrawText, Node: index, Rect: line.Out, Color: box.Style.Color},
-					PaintText{Text: line.Text, Font: box.Style.Font})
+	if node.Element == nil && node.GoElement == nil {
+		for lineIndex := range box.Lines {
+			line := &box.Lines[lineIndex]
+			if len(line.Runs) == 0 {
+				if line.Text != "" {
+					b.emitText(DrawOp{Kind: DrawText, Node: index, Rect: line.Out, Color: box.Style.Color},
+						PaintText{Text: line.Text, Font: box.Style.Font})
+				}
+				continue
 			}
-			continue
-		}
-		for runIndex := range line.Runs {
-			run := &line.Runs[runIndex]
-			color := box.Style.Color
-			font := box.Style.Font
-			if run.Style != nil {
-				color = run.Style.Color
-				font = run.Style.Font
+			for runIndex := range line.Runs {
+				run := &line.Runs[runIndex]
+				color := box.Style.Color
+				font := box.Style.Font
+				if run.Style != nil {
+					color = run.Style.Color
+					font = run.Style.Font
+				}
+				b.emitText(DrawOp{Kind: DrawText, Node: index, Rect: run.Out, Color: color}, PaintText{Text: run.Text, Font: font})
 			}
-			b.emitText(DrawOp{Kind: DrawText, Node: index, Rect: run.Out, Color: color}, PaintText{Text: run.Text, Font: font})
 		}
 	}
 	if node.Element != nil || node.GoElement != nil {
-		b.emit(DrawOp{Kind: DrawWidget, Node: index, Rect: box.Content})
+		b.emit(DrawOp{Kind: DrawWidget, Node: index, Rect: box.Content, Color: box.Style.Color, Font: box.Style.Font})
 	}
 }
 
@@ -999,7 +1002,7 @@ func applyPaintValues(list *DrawList, op *DrawOp) {
 		if values.Fields&PaintValueBorder != 0 {
 			op.Color = values.Border
 		}
-	case DrawText:
+	case DrawText, DrawWidget:
 		if values.Fields&PaintValueText != 0 {
 			op.Color = values.Text
 		}

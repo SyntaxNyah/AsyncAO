@@ -15,7 +15,6 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
-	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // sendICOnce wires a recording session onto a headless App, types line, sends it
@@ -95,8 +94,8 @@ func TestBareInlineEffectFromAnotherClient(t *testing.T) {
 	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Edgeworth", `\f`)})
 	a.activeState().room.Update(20 * time.Millisecond)
 
-	if a.activeState().room.Scene.FlashLeft != scene.RealizationFlashDuration {
-		t.Errorf(`a foreign bare "\f" must flash, FlashLeft = %v`, a.activeState().room.Scene.FlashLeft)
+	if effect := a.activeState().room.Scene.Effect; effect.Name != "realization" || !effect.Visible {
+		t.Errorf(`a foreign bare "\f" must start realization, effect = %+v`, effect)
 	}
 	if a.activeState().room.Scene.ShakeLeft != 0 {
 		t.Errorf(`a bare "\f" must not shake, ShakeLeft = %v`, a.activeState().room.Scene.ShakeLeft)

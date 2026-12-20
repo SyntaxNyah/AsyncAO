@@ -63,8 +63,8 @@ func TestBlipAndSkinFallbacks(t *testing.T) {
 	if !strings.HasSuffix(room.blipRef.Base, "sounds/blips/deep") {
 		t.Errorf("empty wire blip must resolve via BlipNameFor: blip base = %q", room.blipRef.Base)
 	}
-	if !strings.Contains(room.Scene.ChatSkinBase, "misc/dorothybox/chat") {
-		t.Errorf("chat skin base = %q, want misc/dorothybox/chat", room.Scene.ChatSkinBase)
+	if room.Scene.ChatSkinName != "dorothybox" {
+		t.Errorf("chat skin name = %q, want dorothybox", room.Scene.ChatSkinName)
 	}
 
 	// A wire blip wins over the char.ini fallback.
@@ -77,17 +77,15 @@ func TestBlipAndSkinFallbacks(t *testing.T) {
 		t.Errorf("wire blip must win: blip base = %q", room.blipRef.Base)
 	}
 
-	// The identity spelling is LOWERCASE with slashes kept as path
-	// separators (chat=VA-11/Jill nests — PathEscape's %2F was a dead URL);
-	// spaces still escape per segment. The authored casing rides the chain
-	// as an alt (MiscChatboxCandidates), never the scene key.
+	// The scene keeps the authored folder name; the document URL builder lowercases
+	// it and escapes each segment while preserving nested slashes.
 	msgCase := icMsg("case test")
 	msgCase.CharName = "dorothy"
 	room.Chars = charFake{skin: func(string) string { return "VA-11 HallA/Jill Stingray" }}
 	room.HandleEvent(Event{Kind: EventMessage, Message: msgCase})
 	room.SkipToIdle()
-	if !strings.Contains(room.Scene.ChatSkinBase, "misc/va-11%20halla/jill%20stingray/chat") {
-		t.Errorf("nested chat skin base = %q, want misc/va-11%%20halla/jill%%20stingray/chat", room.Scene.ChatSkinBase)
+	if room.Scene.ChatSkinName != "VA-11 HallA/Jill Stingray" {
+		t.Errorf("nested chat skin name = %q, want the authored folder", room.Scene.ChatSkinName)
 	}
 
 	// A skinless speaker clears the scene's skin (no stale carry-over).
@@ -101,8 +99,8 @@ func TestBlipAndSkinFallbacks(t *testing.T) {
 	msg3.CharName = "phoenix"
 	room.HandleEvent(Event{Kind: EventMessage, Message: msg3})
 	room.SkipToIdle()
-	if room.Scene.ChatSkinBase != "" {
-		t.Errorf("skinless speaker must clear ChatSkinBase, got %q", room.Scene.ChatSkinBase)
+	if room.Scene.ChatSkinName != "" {
+		t.Errorf("skinless speaker must clear ChatSkinName, got %q", room.Scene.ChatSkinName)
 	}
 	if !strings.HasSuffix(room.blipRef.Base, "sounds/blips/male") {
 		t.Errorf("known-but-empty speaker with no wire blip must use the AO default: %q", room.blipRef.Base)

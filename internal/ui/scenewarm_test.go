@@ -85,7 +85,7 @@ func TestSceneWarmFutilityLatch(t *testing.T) {
 	a.activeState().room.Scene.BackgroundBase = "warm://never-lands"
 
 	// Latched past the churn cap: throttle open + missing base → no demand.
-	a.activeState().sceneWarmSet = [6]string{"warm://never-lands", "", "", "", "", ""}
+	a.activeState().sceneWarmSet = [5]string{"warm://never-lands", "", "", "", ""}
 	a.activeState().sceneWarmDemands = map[string]sceneHealState{"warm://never-lands": {churns: warmMaxHealChurns + 1}}
 	a.keepSceneAssetsWarm()
 

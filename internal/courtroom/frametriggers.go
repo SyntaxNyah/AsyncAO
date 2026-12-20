@@ -160,9 +160,11 @@ func (c *Courtroom) fireFrameTrigger(tr frameTrigger) {
 			c.Scene.ShakeLeft = scene.ScreenshakeDuration
 		}
 	case frameEffectRealize:
-		if c.effectsVisible() {
-			c.Scene.FlashLeft = scene.RealizationFlashDuration
+		char := ""
+		if c.current != nil {
+			char = c.current.CharName
 		}
+		c.fireEffect(OverlayRealizationEffect, c.realizationFolder(char), "", char, true)
 	case frameEffectSFX:
 		if tr.sfxURL != "" {
 			c.audio.PlaySFX(tr.sfxURL, 0) // AssetType: SFX (#17 frame-synced)

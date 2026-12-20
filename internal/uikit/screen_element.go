@@ -25,8 +25,15 @@ type PropSpec struct {
 
 // ElementAttrs is the resolved attribute and custom-property input for a Go-drawn element.
 type ElementAttrs struct {
-	Values []Value
-	Props  []style.Value
+	Values     []Value
+	Props      []style.Value
+	Color      style.Color
+	Font       style.FontKey
+	Opacity    float32
+	TextAlign  style.TextAlign
+	LineHeight style.Length
+	ViewportW  float32
+	ViewportH  float32
 }
 
 // ElementInput is one event routed to a Go-drawn element's own box. Point is in device pixels, like the rectangle

@@ -342,7 +342,10 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.tickContentJob()     // content report / package: drain probe results + poll the package goroutine (no-op when idle)
 	a.pollGifExport()      // M16: deliver the off-thread GIF encode result
 	a.pollCharMeta()       // land remote char.ini fetches (per-character blips + chatbox skins)
-	a.pollBgList()         // drain bg discovery even when the picker is closed (slideshow)
+	if a.chatboxSkins != nil {
+		a.chatboxSkins.poll()
+	}
+	a.pollBgList() // drain bg discovery even when the picker is closed (slideshow)
 	a.processOOCQueue()
 	a.iconAskBudget = charIconAskPerFrame // shared demand budget (icons, emote buttons)
 	switch {
@@ -367,8 +370,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.d.Viewport.SetWeather(render.Weather(a.d.Prefs.WeatherType()), a.d.Prefs.Load().WeatherIntensity()) // #124 ambient weather
 		a.activeState().room.Apply(a.d.Viewport.Update(&a.activeState().room.Scene, animationDt))
 		a.logSpeakerAnimDiag() // #110: log the speaker sprite's frame/delay stats once per base change
-		// This frame is the forced draw and the viewport is bound to the new overlay, so just sync (noteOverlayStart).
-		a.drawnOverlayGen = a.activeState().room.Scene.Overlay.Gen
+		// This frame is the forced draw and the viewport is bound to the new effect, so just sync (noteEffectStart).
+		a.drawnEffectGen = a.activeState().room.Scene.Effect.Gen
 		if a.splitActive() { // drive the pinned right-pane stage on its OWN viewport
 			a.splitRoom.Update(frameDt)
 			a.applySpriteOverridesTo(a.splitRoom) // Hide-desk / Missingno / offsets are user choices, not per-room ones

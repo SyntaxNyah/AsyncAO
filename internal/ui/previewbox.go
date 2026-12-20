@@ -122,17 +122,6 @@ func (p *previewBox) showHoverSource(src spriteSource, caption string) {
 	p.setSource(src, caption)
 }
 
-// showOverlaySource opens a pinned overlay preview, remembering its base for the dropdown close edge. The overlay
-// resolver already requested the effect art, so no new fetch is needed; the clock restarts on the new pick.
-func (p *previewBox) showOverlaySource(src spriteSource, caption string) {
-	p.pinPreview()
-	p.assignSource(src, caption)
-	p.overlayPreviewBase = src.base
-	p.view.show(p.env(), src, false)
-	p.view.restartAnimation()
-	p.openSpritePreview()
-}
-
 // previewedEmoteName returns the name previewEmote cached for the current previewBase, or "" after another setter.
 func (p *previewBox) previewedEmoteName() string {
 	if p.previewBase == "" || p.previewNameFor != p.previewBase {
@@ -332,6 +321,9 @@ func (p *previewBox) overlayPreviewCloseEdge() {
 	if p.previewBase == p.overlayPreviewBase {
 		// Through closeSpritePreview, never a raw previewBase = "": it also clears the pin and disarms the dwell id.
 		p.closeSpritePreview()
+	}
+	if a.effectsMgr != nil {
+		a.effectsMgr.closePreview()
 	}
 	p.overlayPreviewBase = ""
 }

@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"log"
 	"math"
 	"time"
 
@@ -8,7 +9,10 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
 
-const motionDiscreteFlip = 0.5
+const (
+	motionDiscreteFlip   = 0.5
+	maxRunningAnimations = 256
+)
 
 type motionState struct {
 	base             style.Computed
@@ -50,6 +54,7 @@ type animationState struct {
 	pausedMS   float32
 	pauseValid bool
 	active     bool
+	iterations uint64
 }
 
 type animationValueState struct {
@@ -58,6 +63,41 @@ type animationValueState struct {
 	last     []style.Value
 	scratch  []style.Value
 	changing bool
+}
+
+func (s *ScreenInstance) setMotionActive(active *bool, next bool) {
+	if *active == next {
+		return
+	}
+	if next {
+		if s.motionSlots >= maxRunningAnimations {
+			return
+		}
+		s.motionSlots++
+	} else if s.motionSlots > 0 {
+		s.motionSlots--
+	}
+	*active = next
+}
+
+func (s *ScreenInstance) clearNodeMotion(node *instanceNode) {
+	if node.motion == nil {
+		return
+	}
+	for index := range node.motion.transitions {
+		s.setMotionActive(&node.motion.transitions[index].active, false)
+	}
+	for index := range node.motion.animations {
+		s.setMotionActive(&node.motion.animations[index].active, false)
+	}
+}
+
+func (s *ScreenInstance) motionCapNotice() {
+	if s.motionCapNotified {
+		return
+	}
+	s.motionCapNotified = true
+	log.Printf("uikit: %d tweens are running; new tweens jump to their end values", maxRunningAnimations)
 }
 
 func (s *ScreenInstance) queueChangedNode(node *instanceNode) {
@@ -148,7 +188,7 @@ func (s *ScreenInstance) evaluateMotion(node *instanceNode, now time.Time) {
 	}
 	for index := range node.motion.animations {
 		state := &node.motion.animations[index]
-		if !state.start.IsZero() {
+		if !state.start.IsZero() && state.config.Name != "" && state.config.Name != "none" {
 			s.evaluateAnimation(node, state, now)
 		}
 	}
@@ -177,6 +217,9 @@ func (s *ScreenInstance) updateTransitions(node *instanceNode, now time.Time) {
 	}
 	motion.configScratch = configs
 	if len(configs) == 0 {
+		for index := range motion.transitions {
+			s.setMotionActive(&motion.transitions[index].active, false)
+		}
 		motion.transitions = motion.transitions[:0]
 		motion.baseValid = false
 		return
@@ -187,12 +230,12 @@ func (s *ScreenInstance) updateTransitions(node *instanceNode, now time.Time) {
 	for index := range motion.transitions {
 		state := &motion.transitions[index]
 		if index >= len(configs) {
-			state.active = false
+			s.setMotionActive(&state.active, false)
 			continue
 		}
 		config := configs[index]
 		if state.config.Property != config.Property {
-			resetTransition(state)
+			s.resetTransition(state)
 		}
 		state.config = config
 		previous := style.AppendPropertyValues(config.Property, &motion.previousBase, motion.previousValues[:0])
@@ -204,24 +247,30 @@ func (s *ScreenInstance) updateTransitions(node *instanceNode, now time.Time) {
 		}
 		current := style.AppendPropertyValues(config.Property, &node.computed, motion.currentValues[:0])
 		motion.currentValues = current
+		s.setMotionActive(&state.active, false)
 		state.from = style.CloneValues(state.from, current)
 		state.to = style.CloneValues(state.to, next)
 		state.last = style.CloneValues(state.last, state.from)
 		state.start = now
-		state.active = true
+		s.setMotionActive(&state.active, true)
+		if !state.active {
+			s.template.sheet.ApplyPropertyValue(config.Property, next, node.info, &node.vars, &node.computed)
+			s.motionChanged(node, config.Property)
+			s.motionCapNotice()
+		}
 	}
 	style.CloneComputed(&motion.previousBase, &node.motion.base)
 	motion.baseValid = true
 }
 
-func resetTransition(state *transitionState) {
+func (s *ScreenInstance) resetTransition(state *transitionState) {
+	s.setMotionActive(&state.active, false)
 	state.config = style.TransitionConfig{}
 	state.from = state.from[:0]
 	state.to = state.to[:0]
 	state.last = state.last[:0]
 	state.scratch = state.scratch[:0]
 	state.start = time.Time{}
-	state.active = false
 }
 
 func (s *ScreenInstance) evaluateTransition(node *instanceNode, state *transitionState, now time.Time) {
@@ -232,7 +281,7 @@ func (s *ScreenInstance) evaluateTransition(node *instanceNode, state *transitio
 		progress = 0
 	case state.config.Duration <= 0 || elapsed >= state.config.Duration:
 		progress = 1
-		state.active = false
+		s.setMotionActive(&state.active, false)
 	default:
 		progress = state.config.Timing.Apply(elapsed / state.config.Duration)
 	}
@@ -259,6 +308,9 @@ func discreteMotionValues(from, to []style.Value, progress float32, dst []style.
 func (s *ScreenInstance) updateAnimations(node *instanceNode, now time.Time) {
 	motion := node.motion
 	if len(node.motion.configs.Animations) == 0 {
+		for index := range motion.animations {
+			s.resetAnimation(&motion.animations[index])
+		}
 		motion.animations = motion.animations[:0]
 		return
 	}
@@ -268,41 +320,42 @@ func (s *ScreenInstance) updateAnimations(node *instanceNode, now time.Time) {
 	for index := range motion.animations {
 		state := &motion.animations[index]
 		if index >= len(node.motion.configs.Animations) {
-			state.active = false
+			s.resetAnimation(state)
 			continue
 		}
 		config := node.motion.configs.Animations[index]
 		if config.Name == "" || config.Name == "none" || config.Iterations <= 0 {
-			state.active = false
+			s.resetAnimation(state)
 			continue
 		}
 		if state.config.Name != config.Name {
-			resetAnimation(state)
+			s.resetAnimation(state)
 			state.start = now
 			state.config = config
-			s.buildAnimation(node, state)
+			s.buildAnimation(node, state, now)
 		} else {
 			state.config = config
 		}
 	}
 }
 
-func resetAnimation(state *animationState) {
+func (s *ScreenInstance) resetAnimation(state *animationState) {
+	s.setMotionActive(&state.active, false)
 	state.config = style.AnimationConfig{}
 	state.keyframes = state.keyframes[:0]
 	state.values = state.values[:0]
 	state.start = time.Time{}
 	state.pausedMS = 0
 	state.pauseValid = false
-	state.active = false
+	state.iterations = 0
 }
 
-func (s *ScreenInstance) buildAnimation(node *instanceNode, state *animationState) {
+func (s *ScreenInstance) buildAnimation(node *instanceNode, state *animationState, now time.Time) {
 	state.keyframes = s.template.sheet.KeyframeProperties(state.config.Name, node.info, &node.motion.base, &node.vars, state.keyframes[:0])
 	for len(state.values) < len(state.keyframes) {
 		state.values = append(state.values, animationValueState{})
 	}
-	state.active = false
+	needed := false
 	for index := range state.values {
 		value := &state.values[index]
 		if index >= len(state.keyframes) {
@@ -317,9 +370,22 @@ func (s *ScreenInstance) buildAnimation(node *instanceNode, state *animationStat
 		base := style.AppendPropertyValues(property.Name, &node.motion.base, node.motion.currentValues[:0])
 		node.motion.currentValues = base
 		if value.changing || !animationFramesEqualBase(property.Frames, base) {
-			state.active = true
+			needed = true
 		}
 	}
+	s.setMotionActive(&state.active, needed)
+	if needed && !state.active {
+		s.finishAnimationAtCap(node, state, now)
+	}
+}
+
+func (s *ScreenInstance) finishAnimationAtCap(node *instanceNode, state *animationState, now time.Time) {
+	if !math.IsInf(float64(state.config.Iterations), 1) {
+		length := state.config.Delay + state.config.Duration*state.config.Iterations
+		state.start = now.Add(-time.Duration(length * float32(time.Millisecond)))
+		s.evaluateAnimation(node, state, now)
+	}
+	s.motionCapNotice()
 }
 
 func animationValuesChange(frames []style.ValueFrame) bool {
@@ -342,7 +408,8 @@ func animationFramesEqualBase(frames []style.ValueFrame, base []style.Value) boo
 
 func (s *ScreenInstance) evaluateAnimation(node *instanceNode, state *animationState, now time.Time) {
 	elapsed := motionMilliseconds(now.Sub(state.start))
-	if state.config.PlayState == style.AnimationPaused {
+	hiddenInfinite := node.computed.Display == style.DisplayNone && math.IsInf(float64(state.config.Iterations), 1)
+	if state.config.PlayState == style.AnimationPaused || hiddenInfinite {
 		if !state.pauseValid {
 			state.pausedMS = elapsed
 			state.pauseValid = true
@@ -354,6 +421,12 @@ func (s *ScreenInstance) evaluateAnimation(node *instanceNode, state *animationS
 		elapsed = motionMilliseconds(now.Sub(state.start))
 	}
 	elapsed -= state.config.Delay
+	if state.config.Duration > 0 && elapsed >= 0 {
+		iteration := uint64(elapsed / state.config.Duration)
+		if iteration > state.iterations {
+			state.iterations = iteration
+		}
+	}
 	progress, apply, finished := animationProgress(state.config, elapsed)
 	if !apply {
 		return
@@ -366,7 +439,7 @@ func (s *ScreenInstance) evaluateAnimation(node *instanceNode, state *animationS
 		s.evaluateAnimationValue(node, state, value, progress)
 	}
 	if finished {
-		state.active = false
+		s.setMotionActive(&state.active, false)
 	}
 }
 
@@ -473,6 +546,48 @@ func motionMilliseconds(duration time.Duration) float32 {
 	return float32(duration) / float32(time.Millisecond)
 }
 
+// MotionStatus reports active, configured and infinite motion across the screen.
+func (s *ScreenInstance) MotionStatus() (active, configured, infinite bool) {
+	if s == nil {
+		return false, false, false
+	}
+	for _, node := range s.motionNodes {
+		if node.motion == nil {
+			continue
+		}
+		configured = configured || len(node.motion.configs.Transitions) != 0 || len(node.motion.configs.Animations) != 0
+		for index := range node.motion.transitions {
+			active = active || node.motion.transitions[index].active
+		}
+		for index := range node.motion.animations {
+			state := &node.motion.animations[index]
+			active = active || state.active
+			infinite = infinite || math.IsInf(float64(state.config.Iterations), 1)
+		}
+	}
+	return active, configured, infinite
+}
+
+// MotionRepeats counts completed iterations of infinite animations.
+func (s *ScreenInstance) MotionRepeats() uint64 {
+	var repeats uint64
+	if s == nil {
+		return 0
+	}
+	for _, node := range s.motionNodes {
+		if node.motion == nil {
+			continue
+		}
+		for index := range node.motion.animations {
+			state := &node.motion.animations[index]
+			if math.IsInf(float64(state.config.Iterations), 1) {
+				repeats += state.iterations
+			}
+		}
+	}
+	return repeats
+}
+
 func (s *ScreenInstance) motionNextDue(node *instanceNode, now time.Time) (time.Time, bool) {
 	if node.motion == nil {
 		return time.Time{}, false
@@ -498,6 +613,9 @@ func (s *ScreenInstance) motionNextDue(node *instanceNode, now time.Time) (time.
 	}
 	for index := range node.motion.animations {
 		state := &node.motion.animations[index]
+		if node.computed.Display == style.DisplayNone && math.IsInf(float64(state.config.Iterations), 1) {
+			continue
+		}
 		if !state.active || state.config.PlayState == style.AnimationPaused {
 			continue
 		}

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"unicode/utf8"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -15,17 +16,19 @@ import (
 )
 
 const (
-	testFontSize      = 16
-	testWindowWidth   = 1280
-	testWindowHeight  = 720
-	testCharAdvance   = 0.5
-	testLineHeight    = 1.25
-	testRectTolerance = 0.01
-	testExpectedCases = 13
-	testTabWindow     = "100x50"
-	testTabMarkup     = `<screen name="about"><div class="n">a	b</div><div class="w">a	b</div></screen>`
-	testTabCSS        = `.n { width: 16px; white-space: normal; } .w { width: 16px; white-space: nowrap; }`
-	testTabWant       = `.n lines: a | b
+	testFontSize                = 16
+	testWindowWidth             = 1280
+	testWindowHeight            = 720
+	testCharAdvance             = 0.5
+	testLineHeight              = 1.25
+	testRectTolerance           = 0.01
+	testExpectedCases           = 13
+	testExpectedSkinCases       = 7
+	testExpectedLegacySkinCases = 3
+	testTabWindow               = "100x50"
+	testTabMarkup               = `<screen name="about"><div class="n">a	b</div><div class="w">a	b</div></screen>`
+	testTabCSS                  = `.n { width: 16px; white-space: normal; } .w { width: 16px; white-space: nowrap; }`
+	testTabWant                 = `.n lines: a | b
 .w lines: a b`
 )
 
@@ -124,6 +127,34 @@ func TestAcceptLayout(t *testing.T) {
 	}
 }
 
+func TestAcceptSkin(t *testing.T) {
+	ran := 0
+	for _, c := range readAcceptCases(t) {
+		if c.meta["read"] != "skin" {
+			continue
+		}
+		ran++
+		t.Run(c.meta["name"], func(t *testing.T) { runAcceptCase(t, c) })
+	}
+	if ran != testExpectedSkinCases {
+		t.Fatalf("ran %d skin cases, want %d", ran, testExpectedSkinCases)
+	}
+}
+
+func TestAcceptLegacySkin(t *testing.T) {
+	ran := 0
+	for _, c := range readAcceptCases(t) {
+		if c.meta["read"] != "legacyskin" {
+			continue
+		}
+		ran++
+		t.Run(c.meta["name"], func(t *testing.T) { runAcceptCase(t, c) })
+	}
+	if ran != testExpectedLegacySkinCases {
+		t.Fatalf("ran %d legacy skin cases, want %d", ran, testExpectedLegacySkinCases)
+	}
+}
+
 func TestFlexFreezesAtMin(t *testing.T) { runAcceptFile(t, "flex-shrink-freezes-at-min.txt") }
 
 func TestPercentOfAutoHeightIsAuto(t *testing.T) { runAcceptFile(t, "percent-of-auto-height.txt") }
@@ -148,18 +179,31 @@ func runAcceptFile(t *testing.T, name string) {
 func runAcceptCase(t *testing.T, c acceptCase) {
 	t.Helper()
 	fixture := buildAcceptFixture(t, c)
-	width, height := float32(testWindowWidth), float32(testWindowHeight)
-	if window := c.meta["window"]; window != "" {
-		if _, err := fmt.Sscanf(window, "%fx%f", &width, &height); err != nil {
-			t.Fatalf("window %q: %v", window, err)
-		}
+	sizeKey := "window"
+	if c.meta["read"] == "skin" || c.meta["read"] == "legacyskin" {
+		sizeKey = "viewport"
 	}
+	width, height := acceptSize(t, c, sizeKey)
 	layout.Layout(&fixture.tree, layout.Rect{W: width, H: height}, testMeasurer{}, nil)
 	checkAcceptWant(t, &fixture, c.want)
 }
 
+func acceptSize(t *testing.T, c acceptCase, key string) (float32, float32) {
+	t.Helper()
+	width, height := float32(testWindowWidth), float32(testWindowHeight)
+	if size := c.meta[key]; size != "" {
+		if _, err := fmt.Sscanf(size, "%fx%f", &width, &height); err != nil {
+			t.Fatalf("%s %q: %v", key, size, err)
+		}
+	}
+	return width, height
+}
+
 func buildAcceptFixture(t *testing.T, c acceptCase) acceptFixture {
 	t.Helper()
+	if c.meta["read"] == "skin" || c.meta["read"] == "legacyskin" {
+		return buildSkinAcceptFixture(t, c)
+	}
 	markup, problems := theme.ReadMarkup("layout.html", []byte(c.files["layout.html"]))
 	checkNoProblems(t, problems)
 	screen := findAcceptScreen(markup)
@@ -181,17 +225,79 @@ func buildAcceptFixture(t *testing.T, c acceptCase) acceptFixture {
 	}
 	compiled, problems := style.Compile(sheets, style.Scopes{})
 	checkNoProblems(t, problems)
-	width, height := float32(testWindowWidth), float32(testWindowHeight)
-	if window := c.meta["window"]; window != "" {
-		if _, err := fmt.Sscanf(window, "%fx%f", &width, &height); err != nil {
-			t.Fatalf("window %q: %v", window, err)
-		}
-	}
+	width, height := acceptSize(t, c, "window")
 	fixture := acceptFixture{bySrc: make(map[*theme.Node]*acceptNode)}
 	root := fixture.addNode(screen, nil, nil, true, width, height)
 	fixture.resolve(root, nil, compiled)
 	fixture.buildBox(root, false)
 	return fixture
+}
+
+func buildSkinAcceptFixture(t *testing.T, c acceptCase) acceptFixture {
+	t.Helper()
+	files := make(fstest.MapFS, len(c.files))
+	for name, data := range c.files {
+		files[name] = &fstest.MapFile{Data: []byte(data)}
+	}
+	var skin *theme.Skin
+	var problems []theme.Problem
+	if c.meta["read"] == "legacyskin" {
+		skin, problems = theme.ReadLegacySkin(files)
+	} else {
+		skin, problems = theme.ReadSkin(files)
+	}
+	checkNoProblems(t, problems)
+	if skin.Root == nil {
+		t.Fatal("skin has no chatbox root")
+	}
+	setAcceptAttr(skin.Root, "side", c.meta["side"])
+	classes := strings.TrimSpace(skinAttributeForTest(skin.Root, "class") + " " + c.meta["classes"])
+	if c.meta["showname"] == "" {
+		classes = strings.TrimSpace(classes + " no-showname")
+	}
+	setAcceptAttr(skin.Root, "class", classes)
+	fillAcceptText(skin.Root, "showname", c.meta["showname"])
+	fillAcceptText(skin.Root, "message", c.meta["message"])
+	compiled, problems := style.Compile(skin.Sheets, style.Scopes{})
+	checkNoProblems(t, problems)
+	width, height := acceptSize(t, c, "viewport")
+	fixture := acceptFixture{bySrc: make(map[*theme.Node]*acceptNode)}
+	root := fixture.addNode(skin.Root, nil, nil, true, width, height)
+	fixture.resolve(root, nil, compiled)
+	fixture.buildBox(root, false)
+	return fixture
+}
+
+func skinAttributeForTest(node *theme.Node, name string) string {
+	for _, attr := range node.Attrs {
+		if attr.Name == name {
+			return attr.Value
+		}
+	}
+	return ""
+}
+
+func setAcceptAttr(node *theme.Node, name, value string) {
+	if value == "" {
+		return
+	}
+	for index := range node.Attrs {
+		if node.Attrs[index].Name == name {
+			node.Attrs[index].Value = value
+			return
+		}
+	}
+	node.Attrs = append(node.Attrs, theme.Attr{Name: name, Value: value, Pos: node.Pos})
+}
+
+func fillAcceptText(root *theme.Node, tag, text string) {
+	if root.Tag == tag {
+		root.Kids = []*theme.Node{{Text: text, Pos: root.Pos}}
+		return
+	}
+	for _, child := range root.Kids {
+		fillAcceptText(child, tag, text)
+	}
 }
 
 func checkNoProblems(t *testing.T, problems []theme.Problem) {
@@ -352,8 +458,8 @@ func checkAcceptWant(t *testing.T, f *acceptFixture, want string) {
 		}
 		fields := strings.Fields(line)
 		if len(fields) == 2 && fields[1] == "absent" {
-			n := f.matchOne(t, fields[0])
-			if n.box >= 0 && !n.hidden {
+			n := f.matchOptional(t, fields[0])
+			if n != nil && n.box >= 0 && !n.hidden {
 				t.Errorf("%s was laid out, want absent", fields[0])
 			}
 			continue
@@ -387,6 +493,15 @@ func (f *acceptFixture) boxForWant(t *testing.T, n *acceptNode, selector string)
 
 func (f *acceptFixture) matchOne(t *testing.T, selector string) *acceptNode {
 	t.Helper()
+	match := f.matchOptional(t, selector)
+	if match == nil {
+		t.Fatalf("selector %q matches no element", selector)
+	}
+	return match
+}
+
+func (f *acceptFixture) matchOptional(t *testing.T, selector string) *acceptNode {
+	t.Helper()
 	parsed, problems := theme.ReadCSS("want.css", []byte(selector+" { width: 1px; }"))
 	checkNoProblems(t, problems)
 	compiled, problems := style.Compile([]*theme.Sheet{parsed}, style.Scopes{})
@@ -400,9 +515,6 @@ func (f *acceptFixture) matchOne(t *testing.T, selector string) *acceptNode {
 			t.Fatalf("selector %q matches more than one element", selector)
 		}
 		match = n
-	}
-	if match == nil {
-		t.Fatalf("selector %q matches no element", selector)
 	}
 	return match
 }

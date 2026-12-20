@@ -29,7 +29,7 @@ func (h *screenHarness) hoverAt(now time.Time) {
 	h.beginAt(now)
 }
 
-func TestTransitionUsesFakeClockAndStops(t *testing.T) {
+func TestTransitionReachesTarget(t *testing.T) {
 	h := newScreenHarness(t, `<screen name="about"><div id="x">A</div></screen>`, `
 		#x { color: #000000; transition: color 100ms linear; }
 		#x:hover { color: #ff0000; }
@@ -162,7 +162,7 @@ func TestTransformMotionInterpolatesFromIdentity(t *testing.T) {
 	})
 }
 
-func TestAnimationDelayDirectionAndIterations(t *testing.T) {
+func TestAnimationDelayAndFillMode(t *testing.T) {
 	h := newScreenHarness(t, `<screen name="about"><div id="x">A</div></screen>`, `
 		@keyframes fade { 0% { opacity: 1; } 100% { opacity: 0; } }
 		#x { opacity: 1; animation: fade 100ms linear 50ms 2 alternate both; }

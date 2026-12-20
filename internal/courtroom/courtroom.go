@@ -99,20 +99,22 @@ type BlipResolver interface {
 type CharResolver interface {
 	// ChatSkinFor resolves the chatbox-skin misc folder (get_chat); "" = none.
 	ChatSkinFor(char string) string
-	// ChatInkFor resolves courtroom_fonts.ini colours; false flags let the theme win.
-	ChatInkFor(char string) (msg theme.RGB, msgOK bool, name theme.RGB, nameOK bool)
 	// IniShownameFor is get_showname; known=false means no char.ini yet, known and empty is a deliberate blank plate.
 	IniShownameFor(char string) (showname string, known bool)
-	// CustomRealizationFor resolves the character's realization sound to a URL; "" falls back to RealizationSFX.
-	CustomRealizationFor(char string) string
 }
 
-// AssetResolver covers effects folder, overlay, residency and scaling. nil = no overlay, no wait gating, auto scaling.
+// EffectResolved is one looked-up effect document. Pending means its read or compilation is still running.
+type EffectResolved struct {
+	Effect  *theme.Effect
+	Pending bool
+}
+
+// AssetResolver covers effects folder, effect documents, residency and scaling.
 type AssetResolver interface {
 	// EffectsFolderFor resolves [Options] effects; "" = the theme's effects only.
 	EffectsFolderFor(char string) string
-	// OverlayFor resolves an effect name and folder. Render-thread only; ok=true doesn't mean the art is resident.
-	OverlayFor(name, folder string) (OverlayResolved, bool)
+	// EffectFor resolves an effect name and folder on the game thread.
+	EffectFor(name, folder string) (EffectResolved, bool)
 	// SpriteReady reports texture residency; same thread, a plain map probe.
 	SpriteReady(base string) bool
 	// SceneryFile returns the file a resident page was decoded from, "" when not resident; same thread.
@@ -250,9 +252,6 @@ type Courtroom struct {
 	audible AudioSink
 	hidden  hiddenScene
 
-	// overlayPending is the one deferred screen-effect request, re-asked on Update until it lands or expires.
-	overlayPending overlayPendingFX
-
 	// frameTriggers holds this message's FRAME_* effects, fired by notifyFrameShown; usually empty.
 	frameTriggers frameTriggerTable
 
@@ -288,9 +287,6 @@ type Courtroom struct {
 	// ShoutUses tracks whether the per-character bubble resolved; else the renderer uses the default.
 	ShoutCharBase    string
 	ShoutDefaultBase string
-
-	// RealizationSFX is the theme's realization sound ("" = silent), for REALIZATION=1 without an Effects override.
-	RealizationSFX string
 }
 
 // ask asks the media system for base, then each alt while earlier names miss, as CharLayer::load_image does.
@@ -660,7 +656,8 @@ func (c *Courtroom) wipeStage() {
 	c.Scene.MessageEffects = c.Scene.MessageEffects[:0]
 	c.Scene.VisibleRunes = 0
 	c.Scene.TextColor = 0
-	c.Scene.ChatSkinBase = ""
+	c.Scene.ChatSkinName = ""
+	c.Scene.ChatSkinOrigin = ""
 	c.Scene.Centered = false
 	c.Scene.IsBlankPost = false
 
@@ -668,10 +665,9 @@ func (c *Courtroom) wipeStage() {
 	c.Scene.ShoutBase = ""
 	c.Scene.ShoutFallbackBase = ""
 	c.Scene.ShoutCustom = false
-	c.Scene.FlashLeft = 0
 	c.Scene.ShakeLeft = 0
 	// Clear site 2 of 3: set_background(bg, display=true) hides the effect layer (courtroom.cpp:1427-1435).
-	c.clearOverlay()
+	c.beginMessage()
 
 	// This loses no IC log line: we append at ingest, before the room sees the message.
 	c.queue = c.queue[:0]
@@ -883,23 +879,10 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 	c.blipSpeaker = speakerName
 	c.resolveBlip()
 
-	// Per-character chatbox skin (chat=<misc>, get_chat); candidates walk in order, the first being the identity.
-	c.Scene.ChatSkinBase = ""
+	// The document loader resolves char.ini chat= off the game thread; begin records only its name and origin.
+	c.Scene.ChatSkinName, c.Scene.ChatSkinOrigin = "", c.urls.Origin()
 	if c.Chars != nil {
-		if misc := c.Chars.ChatSkinFor(speakerName); misc != "" {
-			cands := c.urls.MiscChatboxCandidates(misc)
-			c.Scene.ChatSkinBase = cands[0]
-			c.ask(cands[0], cands[1:], assets.AssetTypeMisc) // AssetType: Misc (chatbox skin)
-		}
-	}
-	// The speaker's chatbox colours (misc/<chat>/courtroom_fonts.ini, get_chat), falling back to the theme.
-	c.Scene.ChatSkinMsgColor, c.Scene.ChatSkinMsgHas = theme.RGB{}, false
-	c.Scene.ChatSkinNameColor, c.Scene.ChatSkinNameHas = theme.RGB{}, false
-	if c.Chars != nil {
-		if msg, mOK, name, nOK := c.Chars.ChatInkFor(speakerName); mOK || nOK {
-			c.Scene.ChatSkinMsgColor, c.Scene.ChatSkinMsgHas = msg, mOK
-			c.Scene.ChatSkinNameColor, c.Scene.ChatSkinNameHas = name, nOK
-		}
+		c.Scene.ChatSkinName = c.Chars.ChatSkinFor(speakerName)
 	}
 
 	// Attenuate this speaker's blips; one int-set per message, so the render loop is untouched.
@@ -923,7 +906,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 	c.Scene.ShowDesk = DeskDrawn(msg.DeskMod, false, c.deskResolution()) && !zoomEmote(msg.EmoteMod)
 
 	// Clear site 1 of 3: display_character hides ui_vp_effect (courtroom.cpp:2755-2761); no clear at message end.
-	c.clearOverlay()
+	c.beginMessage()
 
 	c.Scene.Speaker = scene.SpriteLayer{
 		Name:        speakerName,
@@ -1241,27 +1224,14 @@ func (c *Courtroom) fireSFXDelay() {
 
 // fireMessageEffects follows start_chat_ticking (courtroom.cpp:4154): Effects suppresses realization (:4173-4177).
 func (c *Courtroom) fireMessageEffects(msg *protocol.ChatMessage) {
-	// Reduce-motion gates only the visuals; sounds still play.
 	if msg.Effects != "" {
 		fx, folder, snd := parseEffectsField(msg.Effects)
 		if folder == "" {
-			// 1- and 2-part fields omit it: use the sender's char.ini (text_file_functions.cpp:836-839).
 			folder = c.OverlayEffectsFolderFor(msg.CharName)
 		}
-		// One helper, so a resolve that had to wait settles the message identically.
-		c.applyEffectField(fx, folder, msg.Flip, msg.SelfOffsetX, msg.SelfOffsetY)
-		// The sound plays even if art is unresolved or visuals are off (courtroom.cpp:3196 precedes :3202).
-		if OverlaySoundPlayable(snd) {
-			c.audio.PlaySFX(c.urls.SFX(snd), 0) // AssetType: SFX (2.8 effect sound)
-		}
+		c.fireEffect(fx, folder, snd, msg.CharName, false)
 	} else if msg.Realization {
-		if c.effectsVisible() {
-			c.Scene.FlashLeft = scene.RealizationFlashDuration
-		}
-		// The sender's realization wins over the theme's (courtroom.cpp:4175, text_file_functions.cpp:896-903).
-		if sfx := c.realizationSFXFor(msg.CharName); sfx != "" {
-			c.audio.PlaySFX(sfx, 0) // AssetType: SFX (realization)
-		}
+		c.fireEffect(OverlayRealizationEffect, c.realizationFolder(msg.CharName), "", msg.CharName, true)
 	}
 	if c.effectsVisible() && msg.Screenshake && (msg.EmoteMod == protocol.EmoteModIdle || msg.EmoteMod == protocol.EmoteModZoom) {
 		c.Scene.ShakeLeft = scene.ScreenshakeDuration
@@ -1280,7 +1250,11 @@ func (c *Courtroom) fireInlineEffect(m EffectMark) {
 	case EffectShake:
 		c.Scene.ShakeLeft = scene.ScreenshakeDuration
 	case EffectFlash:
-		c.Scene.FlashLeft = scene.RealizationFlashDuration
+		char := ""
+		if c.current != nil {
+			char = c.current.CharName
+		}
+		c.fireEffect(OverlayRealizationEffect, c.realizationFolder(char), "", char, true)
 	}
 }
 
@@ -1457,7 +1431,8 @@ func (c *Courtroom) RestoreMessage(msg *protocol.ChatMessage) {
 	c.SkipToIdle()
 	c.audio, c.CatchUp, c.restoring = savedAudio, savedCatchUp, false
 	// Clear explicitly so no-replayed-effects doesn't rely on Update's countdown ordering.
-	c.Scene.FlashLeft, c.Scene.ShakeLeft = 0, 0
+	c.Scene.ShakeLeft = 0
+	c.Scene.Effect = scene.SceneEffect{Gen: c.Scene.Effect.Gen}
 	// The idle loop runs on the real audio sink, so an idle trigger would replay sound or flash on tab-back.
 	c.frameTriggers = frameTriggerTable{}
 }
@@ -1465,21 +1440,13 @@ func (c *Courtroom) RestoreMessage(msg *protocol.ChatMessage) {
 func (c *Courtroom) Update(dt time.Duration) {
 	c.readDesign()
 	c.followBackground()
-	// Effect countdowns run independent of the phase machine.
-	if c.Scene.FlashLeft > 0 {
-		c.Scene.FlashLeft -= dt
-		if c.Scene.FlashLeft < 0 {
-			c.Scene.FlashLeft = 0
-		}
-	}
+	// Screenshake counts down independent of the phase machine.
 	if c.Scene.ShakeLeft > 0 {
 		c.Scene.ShakeLeft -= dt
 		if c.Scene.ShakeLeft < 0 {
 			c.Scene.ShakeLeft = 0
 		}
 	}
-	// A screen effect whose roster was resolving re-asks here.
-	c.tickOverlayPending(dt)
 	// Independent of the phase machine, so a delay outlasting the preanim lands during talk, as sfx_delay_timer does.
 	if c.sfxArmed {
 		c.sfxLeft -= dt

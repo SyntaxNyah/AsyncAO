@@ -68,9 +68,8 @@ func TestViewportRebindClearsStageState(t *testing.T) {
 	}
 	s.speakerAnim, s.pairAnim, s.shoutAnim = old, old, old
 	s.bgAnim, s.deskAnim, s.speedlineAnim = old, old, old
-	s.slideAnim, s.slidePairAnim, s.overlayAnim, s.prevAnim = old, old, old, old
+	s.slideAnim, s.slidePairAnim, s.prevAnim = old, old, old
 	s.groupAnims = []animState{old, old}
-	s.overlayGen = 9
 	s.shownBases[0] = "old/bg"
 	s.punchLeft, s.prevShoutOn = time.Second, true
 	s.entranceLeft, s.prevSpeaker = time.Second, "Phoenix"
@@ -84,7 +83,7 @@ func TestViewportRebindClearsStageState(t *testing.T) {
 	layers := map[string]*animState{
 		"speaker": &s.speakerAnim, "pair": &s.pairAnim, "shout": &s.shoutAnim, "bg": &s.bgAnim,
 		"desk": &s.deskAnim, "speedline": &s.speedlineAnim, "slide": &s.slideAnim,
-		"slidePair": &s.slidePairAnim, "overlay": &s.overlayAnim, "preview": &s.prevAnim,
+		"slidePair": &s.slidePairAnim, "preview": &s.prevAnim,
 	}
 	for name, a := range layers {
 		if *a != (animState{}) {
@@ -94,8 +93,8 @@ func TestViewportRebindClearsStageState(t *testing.T) {
 	if s.groupAnims != nil {
 		t.Errorf("group animations survived Rebind (%d entries), want cleared slice", len(s.groupAnims))
 	}
-	if s.overlayGen != 0 || s.shownBases != [shownLayers]string{} {
-		t.Errorf("stage-wide animation state survived: overlayGen=%d shownBases=%v", s.overlayGen, s.shownBases)
+	if s.shownBases != [shownLayers]string{} {
+		t.Errorf("stage-wide animation state survived: shownBases=%v", s.shownBases)
 	}
 	if s.punchLeft != 0 || s.prevShoutOn || s.entranceLeft != 0 || s.prevSpeaker != "" {
 		t.Errorf("shout/entrance state survived: punch=%v prevShout=%v entrance=%v prevSpeaker=%q",

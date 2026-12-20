@@ -20,8 +20,8 @@ const (
 	testLimit = 2
 	addedOne  = connection.PlayerID(1)
 	addedTwo  = connection.PlayerID(2)
-	// flashTotal and advanceStep drive the room-advance test through the scene's flash countdown.
-	flashTotal  = 100 * time.Millisecond
+	// shakeTotal and advanceStep drive the room-advance test through the scene's screenshake countdown.
+	shakeTotal  = 100 * time.Millisecond
 	advanceStep = 20 * time.Millisecond
 )
 
@@ -243,7 +243,7 @@ func TestSetAdvanceStepsActiveAndPinnedRooms(t *testing.T) {
 	rooms := make([]*courtroom.Courtroom, len(all))
 	for i, tb := range all {
 		rooms[i] = &courtroom.Courtroom{}
-		rooms[i].Scene.FlashLeft = flashTotal
+		rooms[i].Scene.ShakeLeft = shakeTotal
 		tb.Room = rooms[i]
 	}
 	s := NewSet(MaxTabs, false)
@@ -255,14 +255,14 @@ func TestSetAdvanceStepsActiveAndPinnedRooms(t *testing.T) {
 	}
 	s.Advance(advanceStep)
 
-	if got := rooms[2].Scene.FlashLeft; got != flashTotal-advanceStep {
-		t.Errorf("active room flash = %v, want advanced", got)
+	if got := rooms[2].Scene.ShakeLeft; got != shakeTotal-advanceStep {
+		t.Errorf("active room screenshake = %v, want advanced", got)
 	}
-	if got := rooms[0].Scene.FlashLeft; got != flashTotal-advanceStep {
-		t.Errorf("pinned room flash = %v, want advanced", got)
+	if got := rooms[0].Scene.ShakeLeft; got != shakeTotal-advanceStep {
+		t.Errorf("pinned room screenshake = %v, want advanced", got)
 	}
-	if got := rooms[1].Scene.FlashLeft; got != flashTotal {
-		t.Errorf("background room flash = %v, want untouched", got)
+	if got := rooms[1].Scene.ShakeLeft; got != shakeTotal {
+		t.Errorf("background room screenshake = %v, want untouched", got)
 	}
 }
 

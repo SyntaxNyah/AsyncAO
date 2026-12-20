@@ -239,7 +239,11 @@ func (p *Painter) ops(list *DrawList) {
 			p.text(list, op, visible)
 		case DrawWidget:
 			if int(op.Node) < len(list.GoElements) && list.GoElements[op.Node] != nil {
-				list.GoElements[op.Node].Draw(p.ctx, p.projectFRect(op.Rect, p.transform), list.ElementAttrs[op.Node])
+				attrs := list.ElementAttrs[op.Node]
+				attrs.Color = op.Color
+				attrs.Font = op.Font
+				attrs.Opacity = p.opacity
+				list.GoElements[op.Node].Draw(p.ctx, p.projectFRect(op.Rect, p.transform), attrs)
 			} else if int(op.Node) < len(list.Elements) && list.Elements[op.Node] != nil {
 				list.Elements[op.Node](p.ctx, p.projectRect(op.Rect, p.transform))
 			}

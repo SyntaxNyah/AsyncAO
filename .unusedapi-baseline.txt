@@ -101,7 +101,6 @@ internal/theme.INIDoc.Lines
 internal/theme.INIDoc.Write
 internal/theme.NewSidecar
 internal/theme.OverlayFX.Raw
-internal/theme.OverlayFXSet.Len
 internal/theme.Pane.HostKeys
 internal/theme.Sidecar.EffectFor
 internal/theme.Sidecar.FindElement
@@ -114,9 +113,6 @@ internal/theme.Sidecar.RotationFor
 internal/theme.Sidecar.SoundFile
 internal/theme.Sidecar.UnretireElementSection
 internal/theme.Sidecar.Write
-internal/theme.Theme.FindOverlayArt
-internal/theme.Theme.FindOverlayIcon
-internal/theme.Theme.FindOverlayMisc
 internal/theme.Theme.HasFont
 internal/themepack.Manifest.HasSidecar
 internal/ui.App.Room

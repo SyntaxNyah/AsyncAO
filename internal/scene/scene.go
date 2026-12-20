@@ -1,18 +1,9 @@
 package scene
 
-import (
-	"time"
+import "time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/theme"
-)
-
-// How long the full-screen effects last; the scene counts them down.
-const (
-	// RealizationFlashDuration approximates do_flash's one-shot animation on stock themes.
-	RealizationFlashDuration = 250 * time.Millisecond
-	// ScreenshakeDuration approximates do_screenshake's elastic UI wobble.
-	ScreenshakeDuration = 350 * time.Millisecond
-)
+// ScreenshakeDuration approximates do_screenshake's elastic UI wobble.
+const ScreenshakeDuration = 350 * time.Millisecond
 
 // SlideScene is a pan across a panorama from the last position to the message's, with the last speaker and pair held
 // where they stood (courtroom.cpp:3007-3155); the stage eases from origin From to To over Total, and every character
@@ -92,13 +83,9 @@ type Scene struct {
 	MessageText  string // full text (markup stripped); VisibleRunes gates the reveal
 	VisibleRunes int
 	TextColor    int
-	// ChatSkinBase is the speaker's chatbox art (char.ini chat=<misc>), "" for the normal box.
-	ChatSkinBase string
-	// ChatSkinMsgColor and ChatSkinNameColor come from chat_config.ini c0 and courtroom_fonts.ini; false means theme.
-	ChatSkinMsgColor  theme.RGB
-	ChatSkinMsgHas    bool
-	ChatSkinNameColor theme.RGB
-	ChatSkinNameHas   bool
+	// ChatSkinName is char.ini chat= and ChatSkinOrigin is its server; the document loader resolves the folder.
+	ChatSkinName   string
+	ChatSkinOrigin string
 	// MessageStyles colors runs of MessageText. MessageRaw keys the raster cache: colors can differ over equal text.
 	MessageStyles []StyleRun
 	MessageRaw    string
@@ -109,10 +96,10 @@ type Scene struct {
 	// IsBlankPost marks empty or whitespace text; the UI hides the chatbox. Set in begin() so the box never flashes.
 	IsBlankPost bool
 
-	// Full-viewport effects: Update counts these down and the renderer reads the remainders.
-	FlashLeft time.Duration
+	// Screenshake counts down independently of document effects.
 	ShakeLeft time.Duration
 
-	// Overlay is the active effects.ini overlay; fireOverlay sets it, three sites clear it, not message end (canon).
-	Overlay SceneOverlay
+	// MessageGen changes for every message; Effect.Gen changes for every effect trigger.
+	MessageGen uint64
+	Effect     SceneEffect
 }

@@ -326,8 +326,7 @@ func (a *App) pollThemeApply() {
 	a.themeEmoteCell, a.themeEmoteGap = res.emoteCell, res.emoteGap
 	// A cached roster or icon page from the old theme would have the wrong names, properties and art paths.
 	a.overlayIconSize = res.effectsIcon
-	a.overlayTheme = res.themeObj
-	a.overlayRosters = nil
+	a.overlayInvalidateMemos()
 	a.overlayIconPagesReset()
 	// A themeless apply carries the zero value, Left,
 	// restoring AO2's default rather than the previous theme's alignment.
@@ -357,7 +356,6 @@ func (a *App) pollThemeApply() {
 	a.themePalette = res.palette // remember it so a chrome-preset change can re-overlay it (#M3)
 	uikit.ApplyThemePalette(res.palette)
 	a.ctx.Text.PurgeCache()
-	a.pushRealizationToRoom()
 	a.themeMsgCol, a.themeHasMsg = res.msgCol, res.hasMsg
 	a.themeNameCol, a.themeHasName = res.nameCol, res.hasName
 	a.stage().InvalidateChatText() // re-raster the current message with theme colors
@@ -544,19 +542,6 @@ func (a *App) themeFrame(page *render.TexturePage) *sdl.Texture {
 		a.NoteAnimating()
 	}
 	return page.Frames[idx]
-}
-
-// pushRealizationToRoom hands the courtroom the realization sound URL,
-// played at message display as in handle_ic_message.
-func (a *App) pushRealizationToRoom() {
-	if a.activeState().room == nil {
-		return
-	}
-	if name := a.themeSounds["realization"]; name != "" {
-		a.activeState().room.RealizationSFX = a.activeState().urls.SFX(name) // AssetType: SFX (realization)
-	} else {
-		a.activeState().room.RealizationSFX = ""
-	}
 }
 
 // healTheme re-runs the theme load when T1 evicted a theme texture still in use, once per themeHealPeriod at most.

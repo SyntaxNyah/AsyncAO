@@ -4,9 +4,12 @@ package render
 // full-fill path it used to share with the background.
 
 import (
+	"image"
 	"testing"
+	"time"
 	"unsafe"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -66,7 +69,12 @@ func TestSplashFitRectKeepsTheAspectAndCentres(t *testing.T) {
 		// 4:1 art — the shape a wide "OBJECTION!" banner actually is, and far enough
 		// past the stage's 4:3 that the overhang is readable on both sides.
 		const base = "live://misc/Phoenix/objection"
-		if err := store.Upload(base, opaqueDecoded(400, 100)); err != nil {
+		const wideW, wideH = 400, 100
+		dec := &assets.Decoded{Frames: []*image.RGBA{image.NewRGBA(image.Rect(0, 0, wideW, wideH))}, Delays: []time.Duration{0}, Width: wideW, Height: wideH}
+		for index := range dec.Frames[0].Pix {
+			dec.Frames[0].Pix[index] = 0xff
+		}
+		if err := store.Upload(base, dec); err != nil {
 			t.Fatalf("upload: %v", err)
 		}
 		page, ok := store.Get(base)

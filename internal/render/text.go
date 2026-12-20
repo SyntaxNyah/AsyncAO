@@ -402,12 +402,17 @@ func buildSpan(ren *sdl.Renderer, font *ttf.Font, runes []rune, st spanStyle, xO
 
 // Draw blits the first visibleRunes runes without allocating; prefer DrawScaled when the scale is known.
 func (m *MessageRaster) Draw(ren *sdl.Renderer, visibleRunes int, x, y int32) {
-	m.draw(ren, visibleRunes, x, y, false, nil) // scaled path never brackets the scale, so no clip to re-assert
+	m.draw(ren, visibleRunes, x, y, false, nil, 1) // scaled path never brackets the scale, so no clip to re-assert
 }
 
 // DrawScaled is Draw given the renderer's scale; a match goes device-exact, keeping glyphs stable during the crawl.
 func (m *MessageRaster) DrawScaled(ren *sdl.Renderer, visibleRunes int, x, y, renderPct int32, clip *sdl.Rect) {
-	m.draw(ren, visibleRunes, x, y, m.deviceExact(renderPct), clip)
+	m.draw(ren, visibleRunes, x, y, m.deviceExact(renderPct), clip, 1)
+}
+
+// DrawScaledOpacity is DrawScaled with every text texture's alpha multiplied by opacity.
+func (m *MessageRaster) DrawScaledOpacity(ren *sdl.Renderer, visibleRunes int, x, y, renderPct int32, clip *sdl.Rect, opacity float32) {
+	m.draw(ren, visibleRunes, x, y, m.deviceExact(renderPct), clip, opacity)
 }
 
 // deviceExact reports whether renderPct equals the raster's scale, needed for a 1:1 blit at the right size.
@@ -432,7 +437,7 @@ func (m *MessageRaster) linePitch(exact bool) int32 {
 }
 
 // draw is the shared body of Draw and DrawScaled; exact selects the device-exact projection.
-func (m *MessageRaster) draw(ren *sdl.Renderer, visibleRunes int, x, y int32, exact bool, clip *sdl.Rect) {
+func (m *MessageRaster) draw(ren *sdl.Renderer, visibleRunes int, x, y int32, exact bool, clip *sdl.Rect, opacity float32) {
 	if exact {
 		// The origin uses the same rule as RuneAt, so a click lands on the glyph it points at.
 		x, y = m.deviceFromLogical(x), m.deviceFromLogical(y)
@@ -447,9 +452,9 @@ func (m *MessageRaster) draw(ren *sdl.Renderer, visibleRunes int, x, y int32, ex
 		}
 	}
 	if m.styled != nil {
-		m.drawStyled(ren, visibleRunes, x, y, exact)
+		m.drawStyled(ren, visibleRunes, x, y, exact, opacity)
 	} else {
-		m.drawLines(ren, visibleRunes, x, y, exact)
+		m.drawLines(ren, visibleRunes, x, y, exact, opacity)
 	}
 	if exact {
 		// Recompute rather than GetScale through cgo: deviceExact means devScale equals renderPct.
@@ -463,7 +468,7 @@ func (m *MessageRaster) draw(ren *sdl.Renderer, visibleRunes int, x, y int32, ex
 	}
 }
 
-func (m *MessageRaster) drawLines(ren *sdl.Renderer, visibleRunes int, x, y int32, exact bool) {
+func (m *MessageRaster) drawLines(ren *sdl.Renderer, visibleRunes int, x, y int32, exact bool, opacity float32) {
 	remaining := visibleRunes
 	lineY := y
 	lineStep := m.linePitch(exact) // #77: the folded logical pitch, in the blit's units
@@ -482,7 +487,7 @@ func (m *MessageRaster) drawLines(ren *sdl.Renderer, visibleRunes int, x, y int3
 			m.srcGet = sdl.Rect{X: 0, Y: 0, W: width, H: line.h}
 			m.dstGet = sdl.Rect{X: x + m.proj(m.lineOffset(i), exact), Y: lineY,
 				W: m.proj(width, exact), H: m.proj(line.h, exact)}
-			_ = ren.Copy(line.tex, &m.srcGet, &m.dstGet)
+			_ = copyRasterTexture(ren, line.tex, &m.srcGet, &m.dstGet, opacity)
 		}
 		remaining -= line.runes
 		lineY += lineStep
@@ -490,7 +495,7 @@ func (m *MessageRaster) drawLines(ren *sdl.Renderer, visibleRunes int, x, y int3
 }
 
 // drawStyled walks lines, then spans, revealing by rune count.
-func (m *MessageRaster) drawStyled(ren *sdl.Renderer, visibleRunes int, x, y int32, exact bool) {
+func (m *MessageRaster) drawStyled(ren *sdl.Renderer, visibleRunes int, x, y int32, exact bool, opacity float32) {
 	remaining := visibleRunes
 	lineY := y
 	lineStep := m.linePitch(exact) // #77: the folded logical pitch, in the blit's units
@@ -515,12 +520,28 @@ func (m *MessageRaster) drawStyled(ren *sdl.Renderer, visibleRunes int, x, y int
 				m.srcGet = sdl.Rect{X: 0, Y: 0, W: width, H: sp.h}
 				m.dstGet = sdl.Rect{X: lineX + m.proj(sp.xOffset, exact), Y: lineY + m.proj(sp.yOff, exact),
 					W: m.proj(width, exact), H: m.proj(sp.h, exact)}
-				_ = ren.Copy(sp.tex, &m.srcGet, &m.dstGet)
+				_ = copyRasterTexture(ren, sp.tex, &m.srcGet, &m.dstGet, opacity)
 			}
 			remaining -= sp.runes
 		}
 		lineY += lineStep
 	}
+}
+
+func copyRasterTexture(ren *sdl.Renderer, tex *sdl.Texture, src, dst *sdl.Rect, opacity float32) error {
+	if opacity >= 1 {
+		return ren.Copy(tex, src, dst)
+	}
+	if opacity <= 0 {
+		return nil
+	}
+	var state sdl.TextureState
+	tex.State(&state)
+	_ = tex.SetAlphaMod(uint8(float32(state.A) * opacity))
+	err := ren.Copy(tex, src, dst)
+	_ = tex.SetColorMod(state.R, state.G, state.B)
+	_ = tex.SetAlphaMod(state.A)
+	return err
 }
 
 func (m *MessageRaster) Lines() int {

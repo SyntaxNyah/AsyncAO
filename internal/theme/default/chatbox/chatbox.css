@@ -1,0 +1,26 @@
+chatbox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: var(--chatbox-size, 25%);
+  max-height: 60%;
+  overflow: hidden;
+  background: var(--chatbox-fill, #101018);
+  border: 1px solid var(--chatbox-border, #8cb4ff);
+}
+showname {
+  height: 18px;
+  margin: 3px 7px 4px;
+  color: var(--chatbox-name-color, #8cb4ff);
+  font-family: var(--chatbox-name-family, "Arial");
+  font-size: var(--chatbox-name-size, 16px);
+  font-weight: var(--chatbox-name-weight, 700);
+}
+message {
+  margin: 0 7px 7px;
+  color: var(--chatbox-message-color, #ffffff);
+  font-family: var(--chatbox-message-family, "Arial");
+  font-size: var(--chatbox-message-size, 16px);
+  font-weight: var(--chatbox-message-weight, 400);
+}

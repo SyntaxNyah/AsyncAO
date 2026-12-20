@@ -71,16 +71,6 @@ func completeTestCharMeta(t testing.TB, a *App, url string, value charMetaFetch)
 	startTestAsyncResult(t, result, func(context.Context) (charMetaFetch, error) { return value, nil })
 }
 
-func completeTestOverlayRoster(t testing.TB, a *App, key string, value overlayRosterFetch) {
-	t.Helper()
-	if a.overlayRosterRes == nil {
-		a.overlayRosterRes = map[string]*uikit.AsyncResult[overlayRosterFetch]{}
-	}
-	result := uikit.NewAsyncResult[overlayRosterFetch](a.asyncWake)
-	a.overlayRosterRes[key] = result
-	startTestAsyncResult(t, result, func(context.Context) (overlayRosterFetch, error) { return value, nil })
-}
-
 func TestNoOldAsyncPatternLeft(t *testing.T) {
 	for _, tc := range []struct {
 		name string

@@ -309,7 +309,22 @@ func (at *AnimatedText) runeFont(ar *animRune, base *ttf.Font) *ttf.Font {
 }
 
 // Draw renders up to visibleRunes without allocating on a warm cache; reduceMotion is the photosensitivity floor.
-func (at *AnimatedText) Draw(ren *sdl.Renderer, gc *GlyphCache, font *ttf.Font, clock time.Duration, visibleRunes int, ox, oy int32, reduceMotion bool) {
+// An optional opacity multiplies every glyph's alpha and defaults to full opacity.
+func (at *AnimatedText) Draw(ren *sdl.Renderer, gc *GlyphCache, font *ttf.Font, clock time.Duration, visibleRunes int, ox, oy int32, reduceMotion bool, opacity ...float32) {
+	value := float32(1)
+	if len(opacity) != 0 {
+		value = opacity[0]
+	}
+	at.draw(ren, gc, font, clock, visibleRunes, ox, oy, reduceMotion, value)
+}
+
+func (at *AnimatedText) draw(ren *sdl.Renderer, gc *GlyphCache, font *ttf.Font, clock time.Duration, visibleRunes int, ox, oy int32, reduceMotion bool, opacity float32) {
+	if opacity <= 0 {
+		return
+	}
+	if opacity > 1 {
+		opacity = 1
+	}
 	t := clock.Seconds()
 	for i := 0; i < len(at.runes) && i < visibleRunes; i++ {
 		ar := &at.runes[i]
@@ -373,15 +388,30 @@ func (at *AnimatedText) Draw(ren *sdl.Renderer, gc *GlyphCache, font *ttf.Font, 
 				col = sparkleColor(ar.color, t, i)
 			}
 		}
+		var previous sdl.TextureState
+		if opacity < 1 {
+			cg.tex.State(&previous)
+		}
 		if ar.emoji {
 			// A neutral tint stops colour effects repainting an emoji; brightness goes to alpha instead.
 			_ = cg.tex.SetColorMod(math.MaxUint8, math.MaxUint8, math.MaxUint8) // neutral: draw the emoji's own colours
-			_ = cg.tex.SetAlphaMod(colorBrightnessAlpha(ar.color, col))
+			alpha := colorBrightnessAlpha(ar.color, col)
+			if opacity < 1 {
+				alpha = uint8(float32(alpha) * opacity)
+			}
+			_ = cg.tex.SetAlphaMod(alpha)
 		} else {
 			_ = cg.tex.SetColorMod(col.R, col.G, col.B)
+			if opacity < 1 {
+				_ = cg.tex.SetAlphaMod(uint8(float32(math.MaxUint8) * opacity))
+			}
 		}
 		at.dst = sdl.Rect{X: ox + ar.x + dx, Y: oy + ar.y + ar.yOff + dy, W: cg.w, H: cg.h}
 		_ = ren.Copy(cg.tex, nil, &at.dst)
+		if opacity < 1 {
+			_ = cg.tex.SetColorMod(previous.R, previous.G, previous.B)
+			_ = cg.tex.SetAlphaMod(previous.A)
+		}
 	}
 }
 

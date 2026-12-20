@@ -169,6 +169,11 @@ func (a *App) requestStage(ask func(platform.FrameReason, bool, time.Time), now 
 			}
 		}
 	}
+	if a.chatboxSkins != nil {
+		if due, ok := a.chatboxSkins.nextDue(now); ok && (a.stageChange.IsZero() || due.Before(a.stageChange)) {
+			a.stageChange = due
+		}
+	}
 	at := a.stageChange
 	// A transition changes with every frame, so only pictures wait.
 	if soonest := a.lastFrameDrawn.Add(render.MinAnimFrameDelay); at.After(now) && at.Before(soonest) {
@@ -355,7 +360,7 @@ func (a *App) fullRateReason() platform.FrameReason {
 		return reasonInputGrace // configurable post-input hold (default 1 frame); 0 would be the input's own frame only
 	case time.Since(a.lastMotionAt) < motionInputGrace:
 		return reasonPointer // a moving pointer renders live; the short grace ends with it
-	case a.activeState().room != nil && (a.activeState().room.Scene.ShakeLeft > 0 || a.activeState().room.Scene.FlashLeft > 0):
+	case a.activeState().room != nil && a.activeState().room.Scene.ShakeLeft > 0:
 		return reasonScreenEffect // sub-second effect countdowns, self-terminating
 	case a.replaying || a.makerOpen || a.gifExporting:
 		return reasonTool

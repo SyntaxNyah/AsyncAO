@@ -10,7 +10,7 @@ import (
 // defaults.
 type assetFake struct {
 	effects func(char string) string
-	overlay func(name, folder string) (OverlayResolved, bool)
+	overlay func(name, folder string) (EffectResolved, bool)
 	sprite  func(base string) bool
 	// playable defaults to sprite, as most tests don't separate resident from fully decoded.
 	playable func(base string) bool
@@ -39,11 +39,11 @@ func (f assetFake) EffectsFolderFor(char string) string {
 	return ""
 }
 
-func (f assetFake) OverlayFor(name, folder string) (OverlayResolved, bool) {
+func (f assetFake) EffectFor(name, folder string) (EffectResolved, bool) {
 	if f.overlay != nil {
 		return f.overlay(name, folder)
 	}
-	return OverlayResolved{}, false
+	return EffectResolved{}, false
 }
 
 func (f assetFake) SpriteReady(base string) bool {

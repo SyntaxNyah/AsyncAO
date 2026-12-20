@@ -173,7 +173,7 @@ func (a *App) chatMsgLines(wrapW int32, sc *scene.Scene) int {
 // resolved message scale, passed in because the themed chatbox folds the theme canvas scale into it (chatboxfit.go).
 // fitH > 0 is an export frame's height: plain text only, shrunk until it fits.
 // The viewport's chat key remembers what was built, so a change re-rasters exactly once.
-func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct int, fitH int32) {
+func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct int, fitH int32, override ...chatTextStyle) {
 	st := a.stage()
 	effSig := effectsSig(sc.MessageEffects)
 	// staleAnimChain: an effects line built before a lazily-loaded CJK/emoji font tier landed must re-raster against
@@ -181,19 +181,21 @@ func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct i
 	anim := st.Animated()
 	staleAnimChain := anim != nil && anim.ChainGen() != a.ctx.Fonts.Generation()
 	key := render.ChatTextKey{
-		Raw:        sc.MessageRaw,
-		Text:       sc.MessageText,
-		Color:      sc.TextColor,
-		Scale:      pct,
-		WrapW:      wrapW,
-		Skinned:    skinned,
-		MsgR:       sc.ChatSkinMsgColor.R,
-		MsgG:       sc.ChatSkinMsgColor.G,
-		MsgB:       sc.ChatSkinMsgColor.B,
-		MsgColorOn: sc.ChatSkinMsgHas,
-		DevPct:     a.ctx.Scale.TextDevPct(), // #77: a UI-scale change re-rasterizes at the new device size
-		EffSig:     effSig,
-		Centered:   sc.Centered,
+		Raw:      sc.MessageRaw,
+		Text:     sc.MessageText,
+		Color:    sc.TextColor,
+		Scale:    pct,
+		WrapW:    wrapW,
+		Skinned:  skinned,
+		DevPct:   a.ctx.Scale.TextDevPct(), // #77: a UI-scale change re-rasterizes at the new device size
+		EffSig:   effSig,
+		Centered: sc.Centered,
+	}
+	if len(override) != 0 {
+		style := override[0]
+		key.Font = style.face(pct, sc.MessageText, nil)
+		key.Ink = style.color
+		key.RowPitch = style.pitchDevice(pct)
 	}
 	if !staleAnimChain && st.ChatMatches(key) {
 		return
@@ -207,13 +209,13 @@ func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct i
 	// A message with effect spans takes the per-glyph animated path; every other message keeps the MessageRaster fast
 	// path.
 	if fitH > 0 {
-		if raster := a.fitChatRaster(sc, wrapW, fitH, pct, skinned, false); raster != nil {
+		if raster := a.fitChatRaster(sc, wrapW, fitH, pct, skinned, false, override...); raster != nil {
 			st.SetChatRaster(key, raster)
 		}
 		return
 	}
 	if len(sc.MessageEffects) == 0 {
-		raster, err := renderRaster(a, sc, wrapW, skinned, pct, false)
+		raster, err := renderRaster(a, sc, wrapW, skinned, pct, false, override...)
 		if err == nil {
 			st.SetChatRaster(key, raster)
 			return
@@ -222,7 +224,7 @@ func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct i
 		a.pushDebug("chatbox raster failed: " + err.Error() + " — drawing the message glyph by glyph")
 	}
 	glyphs := st.EnsureGlyphCache(glyphCacheCap)
-	anim, font := renderAnimated(a, sc, wrapW, skinned, pct)
+	anim, font := renderAnimated(a, sc, wrapW, skinned, pct, override...)
 	anim.Warm(a.ctx.Ren, glyphs, font) // render all glyphs up front → 0-alloc draws
 	st.SetChatAnimated(key, anim, font)
 }

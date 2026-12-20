@@ -3,7 +3,6 @@ package courtroom
 import (
 	"bytes"
 	"fmt"
-	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -315,54 +314,4 @@ func frameSectionTags(ini *theme.INI, key frameSectionKey, remaining *int, cache
 		*remaining--
 	}
 	return b.String()
-}
-
-// ParseChatboxDefaultColor returns c0 from a misc chatbox's chat_config.ini, the colour AO2 uses for uncoloured text.
-func ParseChatboxDefaultColor(data []byte) (theme.RGB, bool) {
-	ini, err := theme.ParseINI(bytes.NewReader(data))
-	if err != nil {
-		return theme.RGB{}, false
-	}
-	raw, ok := ini.GetSection("", "c0")
-	if !ok {
-		return theme.RGB{}, false
-	}
-	return parseRGBTuple(raw)
-}
-
-// ParseChatboxFontsIni returns courtroom_fonts.ini's showname_color and message_color; false keeps the theme's.
-func ParseChatboxFontsIni(data []byte) (showname theme.RGB, shownameSet bool, message theme.RGB, messageSet bool) {
-	ini, err := theme.ParseINI(bytes.NewReader(data))
-	if err != nil {
-		return theme.RGB{}, false, theme.RGB{}, false
-	}
-	if raw, ok := ini.GetSection("", "showname_color"); ok {
-		if rgb, ok := parseRGBTuple(raw); ok {
-			showname, shownameSet = rgb, true
-		}
-	}
-	if raw, ok := ini.GetSection("", "message_color"); ok {
-		if rgb, ok := parseRGBTuple(raw); ok {
-			message, messageSet = rgb, true
-		}
-	}
-	return
-}
-
-// parseRGBTuple parses AO2's "r, g, b" colour; ok=false on any malformed part.
-func parseRGBTuple(raw string) (theme.RGB, bool) {
-	const channels = 3
-	parts := strings.Split(raw, ",")
-	if len(parts) < channels {
-		return theme.RGB{}, false
-	}
-	var rgb [channels]uint8
-	for i := range channels {
-		c, ok := parse.Uint8(parts[i], 0, math.MaxUint8)
-		if !ok {
-			return theme.RGB{}, false
-		}
-		rgb[i] = c
-	}
-	return theme.RGB{R: rgb[0], G: rgb[1], B: rgb[2]}, true
 }

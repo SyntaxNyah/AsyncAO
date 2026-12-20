@@ -335,9 +335,7 @@ type Viewport struct {
 	// panorama and origin are this frame's panorama placement, set by placeStage.
 	panorama bool
 	origin   int
-	// overlayGen mirrors Scene.Overlay.Gen so the same effect fired twice restarts; reset only fires on a base change.
-	overlayAnim animState
-	overlayGen  uint32
+	effects  []EffectDocument
 
 	// shownBases is last frame's on-screen bases, so ReduceAnimatedExcept runs only when they change.
 	shownBases [shownLayers]string
@@ -381,7 +379,6 @@ type Viewport struct {
 	reflClip  sdl.Rect // #123 reflection clip rect (confine to the stage when not already clipped)
 	maskClip  sdl.Rect // viewport sprite mask: clip character sprites to the stage so an offset can't spill out
 	stageClip sdl.Rect // #80: clip the full-viewport fills (bg / speedlines / desk / flash) to the UN-shaken stage so a shake/punch can't spill them over the UI
-	ovRect    sdl.Rect // screen-effect overlay blit destination (kept off fillRect: both can draw in one frame)
 	ovClip    sdl.Rect // screen-effect containment clip (the in-viewport rungs are children of the stage)
 	// splashClip is separate from ovClip: both can run in a frame, and SDL keeps the pointer live during the call.
 	splashClip sdl.Rect
@@ -572,35 +569,7 @@ func (v *Viewport) Update(sc *scene.Scene, dt time.Duration) (fb scene.Feedback)
 			v.groupAnims[i].advance(page, dt, false)
 		}
 	}
-	// loop=true makes cull inert; loop=false holds its last frame unless culled (animationlayer.cpp:342-348, 660-666).
-	v.syncOverlay(&sc.Overlay)
-	if sc.Overlay.Active() {
-		if page, ok := v.overlayAnim.resolve(v.store); ok {
-			v.overlayAnim.advanceMax(page, dt, !sc.Overlay.Loop, sc.Overlay.MaxFrameDelay)
-		}
-	}
 	return fb
-}
-
-// syncOverlay rebinds the overlay and also watches Gen, so the same effect twice in a row restarts.
-func (v *Viewport) syncOverlay(o *scene.SceneOverlay) {
-	if v.overlayAnim.base == o.Base && v.overlayGen == o.Gen {
-		return
-	}
-	v.overlayGen = o.Gen
-	v.overlayAnim.reset(o.Base)
-}
-
-// overlayAnimating reports a live multi-frame overlay; a single frame must not hold the frame pacer up.
-func (v *Viewport) overlayAnimating(sc *scene.Scene) bool {
-	if !sc.Overlay.Active() {
-		return false
-	}
-	page := v.overlayAnim.page
-	if page == nil || len(page.Frames) <= 1 {
-		return false
-	}
-	return sc.Overlay.Loop || !v.overlayAnim.finished
 }
 
 // MinAnimFrameDelay is the least time to leave between frames drawn for NextAnimDue's pictures (~60 fps). Decoders keep
@@ -632,7 +601,7 @@ func (v *Viewport) NextAnimDue(sc *scene.Scene) (time.Duration, bool) {
 		// The pacer reads cached state, so clamp: a re-decode can swap in a shorter page between resolves.
 		delay := a.page.Delays[clampFrame(a.frame, len(a.page.Frames))]
 		if maxDelay > 0 && delay > maxDelay {
-			delay = maxDelay // the overlay's per-frame clamp shortens its own deadline too
+			delay = maxDelay // a per-frame clamp shortens this layer's own deadline too
 		}
 		if delay <= 0 {
 			return // advance() treats a non-positive delay as frozen — not animating
@@ -650,8 +619,10 @@ func (v *Viewport) NextAnimDue(sc *scene.Scene) (time.Duration, bool) {
 	consider(&v.shoutAnim, v.shoutAnim.base != "")
 	consider(&v.speakerAnim, sc.Speaker.Visible)
 	consider(&v.pairAnim, sc.PairActive)
-	// The overlay's next frame, so an idle-capped client wakes for it instead of sleeping through the clip.
-	considerMax(&v.overlayAnim, sc.Overlay.Active(), sc.Overlay.MaxFrameDelay)
+	// Effect documents name their next CSS or image frame.
+	if delay, ok := v.effectNextDelay(); ok && (due < 0 || delay < due) {
+		due = delay
+	}
 	if due < 0 {
 		return 0, false
 	}
@@ -689,8 +660,12 @@ func (v *Viewport) AmbientAnimating(sc *scene.Scene) bool {
 	if sc.PairActive && layerAnimates(&sc.Pair) {
 		return true
 	}
-	// A live overlay also keeps the chrome-anim tier awake through a looping wash under the idle cap.
-	return v.overlayAnimating(sc)
+	// A running effect document also keeps the chrome-anim tier awake.
+	if v.RunningEffects() == 0 {
+		return false
+	}
+	_, ok := v.effectNextDelay()
+	return ok
 }
 
 func (v *Viewport) syncAnim(a *animState, base string) {
@@ -761,13 +736,12 @@ func (v *Viewport) Rebind() {
 	v.speedlineAnim.clear()
 	v.slideAnim.clear()
 	v.slidePairAnim.clear()
-	v.overlayAnim.clear()
+	v.ClearEffects()
 	v.prevAnim.clear()
 	for i := range v.groupAnims {
 		v.groupAnims[i].clear()
 	}
 	v.groupAnims = nil
-	v.overlayGen = 0
 	v.shownBases = [shownLayers]string{}
 	v.punchLeft, v.prevShoutOn = 0, false
 	v.entranceLeft, v.prevSpeaker = 0, ""
@@ -851,7 +825,7 @@ func (v *Viewport) Render(ren *sdl.Renderer, sc *scene.Scene, vp sdl.Rect) {
 		spkVP.X += entranceSlide(v.entranceLeft, vp.W)
 	}
 	// layer = behind: stackUnder(ui_vp_player_char) (courtroom.cpp:3218-3222), under every sprite.
-	v.drawOverlayInStage(ren, sc, vp, stage, scene.OverlayLayerBehind)
+	v.drawEffects(ren, vp, EffectLayerBottom, EffectLayerCharacter)
 	// Clip sprites to the original stage, only when no clip is active, so the reflection's own clip isn't overwritten.
 	spriteClip := !ren.IsClipEnabled()
 	if spriteClip {
@@ -892,7 +866,7 @@ func (v *Viewport) Render(ren *sdl.Renderer, sc *scene.Scene, vp sdl.Rect) {
 		v.drawReflections(ren, sc, vp, spkVP)
 	}
 	// layer = character: stackUnder(ui_vp_desk) (courtroom.cpp:3223-3227), over the characters and under the desk.
-	v.drawOverlayInStage(ren, sc, vp, stage, scene.OverlayLayerCharacter)
+	v.drawEffects(ren, vp, EffectLayerCharacter, EffectLayerOver)
 	if sc.ShowDesk {
 		// Clip the desk to the unshaken stage, deferring to an active camera-zoom clip.
 		contain := !ren.IsClipEnabled()
@@ -906,29 +880,10 @@ func (v *Viewport) Render(ren *sdl.Renderer, sc *scene.Scene, vp sdl.Rect) {
 		}
 	}
 	// layer = over: raise() inside the viewport (courtroom.cpp:3228-3232), above the desk and below the shout.
-	v.drawOverlayInStage(ren, sc, vp, stage, scene.OverlayLayerOver)
+	v.drawEffects(ren, vp, EffectLayerOver, EffectLayerChat)
 	if shoutBase := effectiveShoutBase(sc, v.store); shoutBase != "" {
 		// Not drawFill: AO2's splash layer fits the bubble by height and centres it, never stretching.
 		v.drawSplash(ren, shoutBase, &v.shoutAnim, vp)
-	}
-
-	if sc.FlashLeft > 0 {
-		frac := float64(sc.FlashLeft) / float64(scene.RealizationFlashDuration)
-		if frac > 1 {
-			frac = 1
-		}
-		// Clip the flash to the unshaken stage, deferring to an active camera-zoom clip.
-		contain := !ren.IsClipEnabled()
-		if contain {
-			v.stageClip = stage
-			_ = ren.SetClipRect(&v.stageClip)
-		}
-		v.fillRect = vp
-		_ = ren.SetDrawColor(channelMax, channelMax, channelMax, uint8(channelMax*frac))
-		_ = ren.FillRect(&v.fillRect)
-		if contain {
-			_ = ren.SetClipRect(nil)
-		}
 	}
 
 	v.particles.draw(ren, stage) // #124 ambient weather over the stage (free when off), under the post-FX
@@ -995,85 +950,6 @@ func (v *Viewport) drawFill(ren *sdl.Renderer, base string, anim *animState, vp 
 	if dimPct < percentMax {
 		_ = tex.SetColorMod(channelMax, channelMax, channelMax) // restore the shared page
 	}
-}
-
-// drawOverlay blits the overlay for layer; the caller contains it, except chat, which AO2 reparents.
-func (v *Viewport) drawOverlay(ren *sdl.Renderer, sc *scene.Scene, vp sdl.Rect, layer uint8) {
-	o := &sc.Overlay
-	if o.Base == "" || o.Layer != layer {
-		return
-	}
-	page, ok := v.overlayAnim.resolve(v.store)
-	if !ok || len(page.Frames) == 0 {
-		// Cold art draws nothing, like AO2's clear; no blocking.
-		return
-	}
-	if v.overlayHidden(o) {
-		return
-	}
-	tex := page.Frames[clampFrame(v.overlayAnim.frame, len(page.Frames))]
-	dst := overlayDstRect(o, vp, page.W, page.H)
-	page.ApplyScaleMode(ren, v.overlayScaleMode(o, page.H, dst.H))
-	v.ovRect = dst
-	if o.Flip {
-		_ = v.copies.CopyFlip(ren, tex, nil, &v.ovRect, sdl.FLIP_HORIZONTAL)
-		return
-	}
-	_ = v.copies.Copy(ren, tex, nil, &v.ovRect)
-}
-
-// drawOverlayInStage clips to the stage, as Qt clips a child to ui_viewport (courtroom.cpp:3218-3232).
-func (v *Viewport) drawOverlayInStage(ren *sdl.Renderer, sc *scene.Scene, vp, stage sdl.Rect, layer uint8) {
-	defer v.flushLayer(ren)
-	o := &sc.Overlay
-	if o.Base == "" || o.Layer != layer || v.overlayHidden(o) {
-		return
-	}
-	clip := !ren.IsClipEnabled()
-	if clip {
-		v.ovClip = stage
-		_ = ren.SetClipRect(&v.ovClip)
-	}
-	v.drawOverlay(ren, sc, vp, layer)
-	if clip {
-		_ = ren.SetClipRect(nil)
-	}
-}
-
-// overlayHidden applies setHideWhenStopped(cull), for play-once clips only (animationlayer.cpp:660-666).
-func (v *Viewport) overlayHidden(o *scene.SceneOverlay) bool {
-	return o.Cull && v.overlayAnim.finished
-}
-
-// overlayDstRect computes the rect, which may pass the viewport as in AO2; drawOverlayInStage clips it.
-func overlayDstRect(o *scene.SceneOverlay, vp sdl.Rect, pageW, pageH int32) sdl.Rect {
-	dst := vp
-	if !o.Stretch && pageW > 0 && pageH > 0 {
-		dst.H = vp.H
-		dst.W = int32(int64(pageW) * int64(vp.H) / int64(pageH))
-		dst.X = vp.X + (vp.W-dst.W)/2
-	}
-	if o.OffsetX != 0 {
-		dst.X += vp.W * int32(o.OffsetX) / offsetPercentDivisor
-	}
-	if o.OffsetY != 0 {
-		dst.Y += vp.H * int32(o.OffsetY) / offsetPercentDivisor
-	}
-	return dst
-}
-
-// overlayScaleMode follows AO2's sprite precedence: user mode, effect's scaling key, point-sampled if enlarged.
-func (v *Viewport) overlayScaleMode(o *scene.SceneOverlay, nativeH, targetH int32) sdl.ScaleMode {
-	switch scene.ResolveScalingMode(v.fx.UserScaling, o.Scaling) {
-	case scene.ScalingPixel:
-		return sdl.ScaleModeNearest
-	case scene.ScalingSmooth:
-		return sdl.ScaleModeLinear
-	}
-	if !o.Stretch && nativeH > 0 && nativeH < targetH {
-		return sdl.ScaleModeNearest
-	}
-	return sdl.ScaleModeLinear
 }
 
 // resolveHeld probes the single parked frame for a scenery layer whose base was evicted; callers draw frame 0.

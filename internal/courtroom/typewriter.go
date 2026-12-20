@@ -216,6 +216,30 @@ const (
 	EffectFlash                   // \f — realization flash (AO2-Client do_flash parity)
 )
 
+// hasInlineEffect reports an unescaped inline effect code without building the typewriter.
+func hasInlineEffect(raw string, kind EffectKind) bool {
+	for index := 0; index < len(raw); index++ {
+		if raw[index] != '\\' {
+			continue
+		}
+		index++
+		if index >= len(raw) {
+			return false
+		}
+		escaped := raw[index]
+		if escaped == '\\' {
+			continue
+		}
+		if kind == EffectFlash && escaped == 'f' || kind == EffectShake && escaped == 's' {
+			return true
+		}
+		if isAO2Delim(rune(escaped)) {
+			continue
+		}
+	}
+	return false
+}
+
 // EffectMark is one \s or \f to fire when the reveal reaches At, a visible-rune index.
 type EffectMark struct {
 	At   int

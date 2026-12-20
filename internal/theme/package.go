@@ -25,6 +25,7 @@ type Package struct {
 	Sheets         []*Sheet
 	Modules        map[string]*Node
 	Files          map[string][]byte
+	Chatbox        *Skin
 	Problems       []Problem
 	defaultChatbox bool
 	versions       map[string]fileVersion
@@ -90,6 +91,7 @@ func loadPackage(fsys fs.FS, name string) (*Package, error) {
 	l.pkg.Layout = l.loadDocument(LayoutFileName, Pos{})
 	l.readLayoutHead()
 	l.readDocumentAssets()
+	l.loadChatbox()
 	for file, doc := range l.docs {
 		if file != LayoutFileName {
 			l.pkg.Modules[file] = doc

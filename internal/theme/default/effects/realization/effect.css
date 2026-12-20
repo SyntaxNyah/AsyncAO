@@ -1,0 +1,12 @@
+:root { z-index: var(--chat); }
+.effect {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  animation: realization 250ms linear both;
+}
+@keyframes realization {
+  from { opacity: 0; }
+  20% { opacity: 1; }
+  to { opacity: 0; }
+}

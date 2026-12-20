@@ -7,6 +7,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
@@ -71,8 +72,13 @@ type ScreenInstance struct {
 	scrollMoved       bool
 	revision          uint64
 	motionGeneration  uint64
+	motionSlots       int
+	motionCapNotified bool
 	fontGeneration    int
 	textScale         int32
+	pendingAttrs      []theme.Attr
+	pendingClasses    []string
+	pendingVariables  []DocumentVariable
 }
 
 type instanceNode struct {
@@ -337,6 +343,7 @@ func (s *ScreenInstance) buildInstanceTree() {
 	}
 	s.nodes = s.nodes[:0]
 	s.motionNodes = s.motionNodes[:0]
+	s.motionSlots = 0
 	for index := range s.bindingNodes {
 		s.bindingNodes[index] = s.bindingNodes[index][:0]
 	}
@@ -361,6 +368,7 @@ func (s *ScreenInstance) buildInstanceTree() {
 	s.layoutNeeded = true
 	s.boxesNeeded = true
 	s.markDirty(s.root)
+	s.applyPendingDocument()
 }
 
 func (s *ScreenInstance) buildNode(template *screenNode, parent *instanceNode, row *rowContext) []*instanceNode {
@@ -832,6 +840,7 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		}
 		if node.motion != nil && !s.hasMotionConfiguration(node) {
 			node.computed = node.motion.base
+			s.clearNodeMotion(node)
 			node.motion = nil
 			node.motionDirty = false
 		}
@@ -920,7 +929,9 @@ func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 	}
 	if node.image != "" && node.imageKey == "" {
 		node.imageKey = node.image
-		if !template.imageBound {
+		if s.template.externalImages {
+			node.imageKey = node.image
+		} else if !template.imageBound {
 			node.imageKey = ThemeImageKey(s.template.pkg.Name, node.image)
 		}
 	}
@@ -1006,6 +1017,13 @@ func (s *ScreenInstance) resolveElementAttrs(node *instanceNode) {
 			node.attrs.Props[index] = prop.Default
 		}
 	}
+	node.attrs.Color = node.computed.Color
+	node.attrs.Font = node.computed.Font
+	node.attrs.Opacity = node.computed.Opacity
+	node.attrs.TextAlign = node.computed.TextAlign
+	node.attrs.LineHeight = node.computed.LineHeight
+	node.attrs.ViewportW = node.info.WindowWidth
+	node.attrs.ViewportH = node.info.WindowHeight
 }
 
 func (s *ScreenInstance) evalExpressionCached(expression valueExpression, node *instanceNode, scratch *[]byte, current string, previous *string) string {
@@ -1248,7 +1266,7 @@ func (s *ScreenInstance) markParagraphDirty(node *instanceNode) {
 }
 
 func (s *ScreenInstance) paintNode(node *instanceNode) PaintNode {
-	return PaintNode{Image: node.imageKey, ImageBound: node.template.imageBound, GoElement: node.element, Attrs: node.attrs, ImageType: node.imageType}
+	return PaintNode{Image: node.imageKey, ImageBound: node.template.imageBound || s.template.externalImages, ImageExact: s.template.externalImages, GoElement: node.element, Attrs: node.attrs, ImageType: node.imageType}
 }
 
 func (s *ScreenInstance) appendBox(node *instanceNode, parent int32, oldBoxes []layout.Box, oldBoxNodes []*instanceNode) int32 {

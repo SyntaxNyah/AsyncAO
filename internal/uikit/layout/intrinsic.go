@@ -70,15 +70,12 @@ func (c *context) cacheableIntrinsic(index int32) bool {
 
 func (c *context) computeIntrinsic(index int32, along axis, minimum bool) float32 {
 	b := &c.tree.Boxes[index]
-	if b.Style == nil || b.Style.Display == style.DisplayNone || b.Style.Position == style.PositionAbsolute {
+	if b.Style == nil || b.Style.Display == style.DisplayNone {
 		return 0
 	}
 	insets := c.resolveInsets(index, b.Style, Rect{})
 	if b.Style.Contain&style.ContainSize != 0 || along == horizontal && b.Style.Contain&style.ContainInlineSize != 0 {
 		return insets.main(along)
-	}
-	if b.Text != "" {
-		return c.paragraphIntrinsic(b, along, minimum) + insets.main(along)
 	}
 	if b.Measure != nil {
 		w, h := b.Measure(Rect{W: b.Out.W, H: b.Out.H})
@@ -86,6 +83,9 @@ func (c *context) computeIntrinsic(index int32, along axis, minimum bool) float3
 			return w + insets.main(along)
 		}
 		return h + insets.main(along)
+	}
+	if b.Text != "" {
+		return c.paragraphIntrinsic(b, along, minimum) + insets.main(along)
 	}
 	mainAxis := vertical
 	gap := float32(0)

@@ -103,7 +103,7 @@ type sessionState struct {
 	// Warm-keeper heal history per base (warmMaxHealChurns/warmMaxHealAsks), reset when its warm set changes or a
 	// new ceremony begins. Bounded by the sets; lazily allocated.
 	sceneWarmDemands map[string]sceneHealState
-	sceneWarmSet     [6]string // the warm set sceneWarmDemands counts against
+	sceneWarmSet     [5]string // the warm set sceneWarmDemands counts against
 	// sceneWarmPhase is the room's message phase; an idle to ceremony transition resets the heal budget.
 	sceneWarmPhase    courtroom.MessagePhase
 	activeWarmDemands map[string]int
@@ -377,7 +377,7 @@ var themeImageExts = []string{".webp", ".apng", ".gif", ".png"}
 // filenames with the bare legacy spelling second.
 // The per-character misc chatbox is deliberately not wired here. AO2 reads `p_misc` from the speaking character's
 // char.ini on every message (courtroom.cpp:3299, :4243) and inserts `misc/<p_misc>/` before the theme rungs
-// (path_functions.cpp:181-189); theme.FindAssetMisc implements those rungs. This table is pinned, resolved once
+// (path_functions.cpp:181-189); the document skin manager implements those rungs. This table is pinned, resolved once
 // per theme apply and counted against the theme media budget, while a per-speaker chatbox needs its own cap and
 // lifetime so a large roster cannot pin that many skins.
 func themeImageStems() map[string][]string {
@@ -524,7 +524,6 @@ var themeSoundKeys = []struct {
 	{"guilty", []string{"guilty"}, "sfx-guilty"},
 	{"mod_call", []string{"mod_call"}, "sfx-gallery"},
 	{"case_call", []string{"case_call"}, "sfx-evidenceadd"},
-	{"realization", []string{"realization"}, "sfx-realization"},
 	{"word_call", []string{"word_call"}, "call"},
 }
 

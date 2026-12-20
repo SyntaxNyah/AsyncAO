@@ -1,52 +1,53 @@
 package ui
 
 import (
-	"image"
 	"testing"
-	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// TestExportChatboxMatchesLive lays out the same scene's chatbox live and in a GIF frame of the same size: both draw
-// the speaker's chat skin at the same place, with the name and message where the live chatbox puts them.
+// TestExportChatboxMatchesLive lays out the same scene live and in a GIF frame of the same size.
 func TestExportChatboxMatchesLive(t *testing.T) {
 	a, cleanup := stageSettledCourtroom(t)
 	defer cleanup()
-	const skinKey, side = "test://misc/skin/chat", 8
-	dec := &assets.Decoded{
-		Frames: []*image.RGBA{image.NewRGBA(image.Rect(0, 0, side, side))},
-		Delays: []time.Duration{0},
-		Width:  side, Height: side,
-	}
-	if err := a.d.Store.Upload(skinKey, dec); err != nil {
-		t.Fatalf("upload skin: %v", err)
-	}
 	sc := &a.activeState().room.Scene
-	sc.ChatSkinBase = skinKey
+	sc.ChatSkinName = ""
 	const w, h = 640, 480
 	vp := sdl.Rect{W: w, H: h}
 
 	a.drawChatbox(sc, chatboxSpec{vp: vp})
-	live := append([]render.ChatboxBox(nil), a.mainDrawingPane().chatbox.Boxes...)
+	livePane := a.mainDrawingPane()
+	live := append([]render.ChatboxBox(nil), livePane.chatbox.Boxes...)
+	liveDocument, liveIsDocument := livePane.chatbox.Document.(*chatboxDocument)
 
 	j := &gifExportJob{chatPct: a.messagePct()}
 	defer a.releaseExportGraph(j)
 	a.drawExportChatbox(j, sc, chatboxSpec{vp: vp})
-	export := a.exportGraphPane(j).chatbox.Boxes
-
-	if len(live) == 0 || live[0].Kind != render.ChatboxImage {
-		t.Fatalf("the live chatbox drew %+v, want the chat skin first", live)
+	exportPane := a.exportGraphPane(j)
+	export := exportPane.chatbox.Boxes
+	exportDocument, exportIsDocument := exportPane.chatbox.Document.(*chatboxDocument)
+	if liveIsDocument != exportIsDocument {
+		t.Fatalf("live document = %v, export document = %v", liveIsDocument, exportIsDocument)
+	}
+	if liveIsDocument {
+		liveRect, liveOK := liveDocument.rootRect()
+		exportRect, exportOK := exportDocument.rootRect()
+		if liveOK != exportOK || liveRect != exportRect {
+			t.Errorf("export root = %+v, %v; live %+v, %v", exportRect, exportOK, liveRect, liveOK)
+		}
+		return
+	}
+	if len(live) == 0 {
+		t.Fatal("the live chatbox drew no text boxes")
 	}
 	if len(export) != len(live) {
 		t.Fatalf("export drew %d boxes, live %d", len(export), len(live))
 	}
-	for i := range live {
-		lb, eb := live[i], export[i]
-		if lb.Kind != eb.Kind || lb.Rect != eb.Rect || lb.Image != eb.Image {
-			t.Errorf("box %d: export %+v, live %+v", i, eb, lb)
+	for index := range live {
+		lb, eb := live[index], export[index]
+		if lb.Kind != eb.Kind || lb.Rect != eb.Rect {
+			t.Errorf("box %d: export %+v, live %+v", index, eb, lb)
 		}
 	}
 }

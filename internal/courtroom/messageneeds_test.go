@@ -2,7 +2,6 @@ package courtroom
 
 import (
 	"context"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -106,51 +105,12 @@ func (s *recordingSource) Fetch(_ context.Context, url string) ([]byte, error) {
 	return nil, network.ErrAssetNotFound
 }
 
-func (s *recordingSource) askedFor(base string) bool {
-	found := false
-	s.urls.Range(func(k, _ any) bool {
-		found = strings.HasPrefix(k.(string), base)
-		return !found
-	})
-	return found
-}
-
 func recordingRoom(t *testing.T) (*Courtroom, *recordingSource, *assets.Results) {
 	t.Helper()
 	src := &recordingSource{}
 	p := assetstest.New(t, nil, src)
 	sess := NewSession((&sentRecorder{}).send, "test-hdid")
 	return NewCourtroom(NewURLBuilder("https://h.example/"), p.Media, p.Cache, sess, &audioRecorder{}), src, p.Results
-}
-
-// TestWaitGateRequestsANeedThatJoinsLater: the chat skin is known only once char.ini lands, often after the gate armed,
-// and nothing else asks for it until the message plays, so the gate must ask or it holds for the whole limit.
-func TestWaitGateRequestsANeedThatJoinsLater(t *testing.T) {
-	const tick = 16 * time.Millisecond
-	room, src, _ := recordingRoom(t)
-	room.SequentialWait = true
-	ready := map[string]bool{}
-	room.Assets = assetFake{sprite: func(base string) bool { return ready[base] }}
-	skin := ""
-	room.Chars = charFake{skin: func(string) string { return skin }}
-
-	room.HandleEvent(Event{Kind: EventMessage, Message: waitMsg("Phoenix", "normal", "hi")})
-	if room.QueueLen() != 1 {
-		t.Fatal("cold sprites should hold the message")
-	}
-	skin = "p3" // char.ini landed while the sprites loaded
-	readySpeaker(room, ready, "Phoenix", "normal")
-	room.Update(tick)
-
-	chat := room.urls.MiscChatboxCandidates(skin)[0]
-	const limit = 5 * time.Second
-	deadline := time.Now().Add(limit)
-	for !src.askedFor(chat) {
-		if time.Now().After(deadline) {
-			t.Fatal("the gate never asked for the chat skin that joined its needs")
-		}
-		time.Sleep(time.Millisecond)
-	}
 }
 
 func TestHeldNeedCoversTheHeldMessageOnly(t *testing.T) {

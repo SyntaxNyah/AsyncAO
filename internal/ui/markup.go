@@ -125,6 +125,8 @@ type markupImageResult struct {
 
 type markupScreenRequest struct {
 	name     string
+	root     *theme.Node
+	sheets   []*theme.Sheet
 	bindings *uikit.Bindings
 	ready    func(*uikit.ScreenTemplate, []theme.Problem)
 }
@@ -242,7 +244,7 @@ func (s *MarkupServices) run() {
 	rasterizer := uikit.NewTextRasterizer()
 	defer rasterizer.Close()
 	s.sendReload(markupReloadResult{report: s.makeReport(s.workerPkg, nil)})
-	if s.workerPkg != nil && s.dir != "" && s.db != nil {
+	if s.workerPkg != nil && s.db != nil {
 		s.registerThemeFonts()
 	}
 	images := markupThemeImagePaths(s.workerPkg)
@@ -438,22 +440,41 @@ func (s *MarkupServices) CompileScreen(name string, bindings *uikit.Bindings, re
 	}
 }
 
-func (s *MarkupServices) compileScreen(request markupScreenRequest) {
-	if len(s.screens) < markupScreenRequestCap || s.screens[request.name].ready != nil {
-		s.screens[request.name] = request
+// CompileFragment queues one self-contained document on the theme worker.
+func (s *MarkupServices) CompileFragment(root *theme.Node, sheets []*theme.Sheet, bindings *uikit.Bindings, ready func(*uikit.ScreenTemplate, []theme.Problem)) {
+	if s == nil || s.closed || ready == nil {
+		return
 	}
-	key := markupScreenKey{name: request.name, bindings: request.bindings}
-	template, cached := s.screenCache[key]
-	problems := []theme.Problem(nil)
-	if !cached {
-		template, problems = uikit.CompileScreen(s.workerPkg, request.name, request.bindings)
-		if template != nil && len(problems) == 0 {
-			if len(s.screenOrder) >= markupScreenCacheCap {
-				delete(s.screenCache, s.screenOrder[0])
-				s.screenOrder = s.screenOrder[1:]
+	request := markupScreenRequest{root: root, sheets: sheets, bindings: bindings, ready: ready}
+	select {
+	case s.screenRequests <- request:
+	default:
+		log.Printf("ui: markup document queue full")
+	}
+}
+
+func (s *MarkupServices) compileScreen(request markupScreenRequest) {
+	var template *uikit.ScreenTemplate
+	var problems []theme.Problem
+	if request.root != nil {
+		template, problems = uikit.CompileFragment(s.workerPkg, request.root, request.sheets, request.bindings)
+	} else {
+		if len(s.screens) < markupScreenRequestCap || s.screens[request.name].ready != nil {
+			s.screens[request.name] = request
+		}
+		key := markupScreenKey{name: request.name, bindings: request.bindings}
+		var cached bool
+		template, cached = s.screenCache[key]
+		if !cached {
+			template, problems = uikit.CompileScreen(s.workerPkg, request.name, request.bindings)
+			if template != nil && len(problems) == 0 {
+				if len(s.screenOrder) >= markupScreenCacheCap {
+					delete(s.screenCache, s.screenOrder[0])
+					s.screenOrder = s.screenOrder[1:]
+				}
+				s.screenCache[key] = template
+				s.screenOrder = append(s.screenOrder, key)
 			}
-			s.screenCache[key] = template
-			s.screenOrder = append(s.screenOrder, key)
 		}
 	}
 	select {
@@ -532,27 +553,38 @@ func (s *MarkupServices) raster(request markupRasterRequest, rasterizer *uikit.T
 }
 
 func (s *MarkupServices) registerThemeFonts() {
-	s.db.AddFolder(s.dir)
+	if s.dir != "" {
+		s.db.AddFolder(s.dir)
+	}
 	for _, sheet := range s.workerPkg.Sheets {
-		for _, face := range sheet.FontFaces {
-			family := ""
-			sources := make([]string, 0, markupFontFaceSourceCap)
-			for _, decl := range face.Decls {
-				switch decl.Prop {
-				case "font-family":
-					if len(decl.Value) > 0 {
-						family = strings.Trim(strings.TrimSpace(decl.Value[len(decl.Value)-1].Text), `"'`)
-					}
-				case "src":
-					sources = markupFontSources(decl.Value, sources)
+		s.registerFontSheet(sheet, "")
+	}
+	if s.workerPkg.Chatbox != nil {
+		for _, sheet := range s.workerPkg.Chatbox.Sheets {
+			s.registerFontSheet(sheet, "chatbox/")
+		}
+	}
+}
+
+func (s *MarkupServices) registerFontSheet(sheet *theme.Sheet, prefix string) {
+	for _, face := range sheet.FontFaces {
+		family := ""
+		sources := make([]string, 0, markupFontFaceSourceCap)
+		for _, decl := range face.Decls {
+			switch decl.Prop {
+			case "font-family":
+				if len(decl.Value) > 0 {
+					family = strings.Trim(strings.TrimSpace(decl.Value[len(decl.Value)-1].Text), `"'`)
 				}
+			case "src":
+				sources = markupFontSources(decl.Value, sources)
 			}
-			if family == "" {
-				continue
-			}
-			for _, file := range sources {
-				s.db.AddFont(family, filepath.Join(s.dir, filepath.FromSlash(file)))
-			}
+		}
+		if family == "" {
+			continue
+		}
+		for _, file := range sources {
+			s.db.AddFont(family, filepath.Join(s.dir, filepath.FromSlash(prefix+file)))
 		}
 	}
 }
@@ -667,14 +699,23 @@ func (s *MarkupServices) fallbackFace(text string) *ttf.Font {
 
 // Measure measures through the kit's memoized text pipeline. Render thread.
 func (s *MarkupServices) Measure(font style.FontKey, text string, wrapW float32) (float32, float32) {
-	face := s.Face(font, text)
-	lineHeight := s.LineHeight(font)
-	if face == nil || text == "" || s.ctx == nil || s.ctx.Text == nil {
+	return measureMarkupText(s, s.ctx, font, text, wrapW)
+}
+
+type markupTextSource interface {
+	uikit.FontSource
+	LineHeight(style.FontKey) float32
+}
+
+func measureMarkupText(source markupTextSource, ctx *uikit.Ctx, font style.FontKey, text string, wrapW float32) (float32, float32) {
+	face := source.Face(font, text)
+	lineHeight := source.LineHeight(font)
+	if face == nil || text == "" || ctx == nil || ctx.Text == nil {
 		return 0, lineHeight
 	}
 	bold := font.Weight >= markupBoldWeight
 	measure := func(value string) int32 {
-		return s.ctx.Text.DrawnWidth(face, value, bold)
+		return ctx.Text.DrawnWidth(face, value, bold)
 	}
 	if wrapW < 0 {
 		return float32(measure(text)), lineHeight
@@ -695,14 +736,18 @@ func (s *MarkupServices) Measure(font style.FontKey, text string, wrapW float32)
 
 // MinContent returns the widest word through the same measurement cache as Measure. Render thread.
 func (s *MarkupServices) MinContent(font style.FontKey, text string) float32 {
-	face := s.Face(font, text)
-	if face == nil || s.ctx == nil || s.ctx.Text == nil {
+	return minContentMarkupText(s, s.ctx, font, text)
+}
+
+func minContentMarkupText(source markupTextSource, ctx *uikit.Ctx, font style.FontKey, text string) float32 {
+	face := source.Face(font, text)
+	if face == nil || ctx == nil || ctx.Text == nil {
 		return 0
 	}
 	bold := font.Weight >= markupBoldWeight
 	widest := int32(0)
 	for _, word := range strings.Fields(text) {
-		width := s.ctx.Text.DrawnWidth(face, word, bold)
+		width := ctx.Text.DrawnWidth(face, word, bold)
 		widest = max(widest, width)
 	}
 	return float32(widest)

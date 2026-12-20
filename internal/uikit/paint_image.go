@@ -2,6 +2,7 @@ package uikit
 
 import (
 	"math"
+	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
@@ -43,6 +44,9 @@ func (s *TextureImages) Page(image PaintImage) *render.TexturePage {
 			return page
 		}
 	}
+	if strings.HasPrefix(image.Key, themeKeyPrefix) {
+		return nil
+	}
 	if s.media != nil && image.Bound && image.Key != "" {
 		key := assets.ChainKey(image.Key, image.Type)
 		if image.Exact {
@@ -60,7 +64,17 @@ func firstTexture(page *render.TexturePage) *sdl.Texture {
 	if page == nil || len(page.Frames) == 0 {
 		return nil
 	}
-	return page.Frames[0]
+	return page.Frames[clampDocumentFrame(page.Frame, len(page.Frames))]
+}
+
+func clampDocumentFrame(frame, count int) int {
+	if frame < 0 {
+		return 0
+	}
+	if frame >= count {
+		return count - 1
+	}
+	return frame
 }
 
 func (p *Painter) page(list *DrawList, op DrawOp) (*render.TexturePage, *PaintImage, *sdl.Texture) {

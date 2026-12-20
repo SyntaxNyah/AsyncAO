@@ -32,6 +32,12 @@ func NewAppWithMarkup(ctx *uikit.Ctx, d Deps, options AppOptions) (*App, func())
 	d.now = options.Now
 	app := NewApp(ctx, d)
 	return app, func() {
+		if app.chatboxSkins != nil {
+			app.chatboxSkins.close()
+		}
+		if app.effectsMgr != nil {
+			app.effectsMgr.close()
+		}
 		markup.Close()
 		app.CloseFontDatabase()
 		app.CloseToolWindows()

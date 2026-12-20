@@ -71,7 +71,6 @@ func (a *App) putRoomOnScreen() {
 	// Apply this server's volume profile before the music below is re-seeded.
 	a.applyAudioVolumes()
 	a.applyTimingTo(a.activeState().room)
-	a.pushRealizationToRoom()
 	a.activeState().room.SetView(courtroom.ViewAudible)
 	// The pane is reused across tabs and its scenery/animation state is sticky until the new assets are resident, so
 	// without this a switch keeps painting the previous tab's stage. A brief blank beats the wrong picture.
@@ -312,6 +311,7 @@ func (a *App) drawClientBody(r sdl.Rect) {
 		sceneH = maxH
 	}
 	stage := sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: sceneH}
+	a.effects().sync(a.splitPane.stage, stage, &a.splitRoom.Scene, a.splitRoom)
 	a.splitPane.stage.Render(c.Ren, &a.splitRoom.Scene, stage)
 	a.clientControlClick(stage) // click the stage → take control of this server
 	logTop := stage.Y + stage.H + 3

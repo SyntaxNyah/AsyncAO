@@ -17,7 +17,7 @@ const (
 	gateSprite
 	gateAudio
 	gateDesk
-	// gateOverlay is waited on but not requested: OverlayFor starts its own resolve.
+	// gateOverlay is waited on but not requested: EffectFor starts its own read.
 	gateOverlay
 )
 
@@ -77,12 +77,6 @@ func (c *Courtroom) messageNeeds(msg *protocol.ChatMessage) []messageNeed {
 		}
 		add(desk, nil, assets.AssetTypeDeskOverlay, deskGate)
 	}
-	if c.Chars != nil {
-		if misc := c.Chars.ChatSkinFor(msg.CharName); misc != "" {
-			cands := c.urls.MiscChatboxCandidates(misc)
-			add(cands[0], cands[1:], assets.AssetTypeMisc, gateSprite)
-		}
-	}
 	if zoomEmote(msg.EmoteMod) {
 		chain := c.urls.SpeedlinesCandidates(msg.CharName, msg.Side)
 		add(chain[0], chain[1:], assets.AssetTypeMisc, gateSprite)
@@ -110,11 +104,6 @@ func (c *Courtroom) messageNeeds(msg *protocol.ChatMessage) []messageNeed {
 			add(shoutSFX, nil, assets.AssetTypeSFX, gateAudio)
 		}
 	}
-	if msg.Realization {
-		if sfx := c.realizationSFXFor(msg.CharName); sfx != "" {
-			add(sfx, nil, assets.AssetTypeSFX, gateAudio)
-		}
-	}
 	if msg.Effects != "" {
 		fx, folder, sound := parseEffectsField(msg.Effects)
 		if folder == "" {
@@ -124,6 +113,10 @@ func (c *Courtroom) messageNeeds(msg *protocol.ChatMessage) []messageNeed {
 			add(c.urls.SFX(sound), nil, assets.AssetTypeSFX, gateAudio)
 		}
 		needs = append(needs, messageNeed{base: fx, gate: gateOverlay, overlayFolder: folder})
+	}
+	needRealization := msg.FrameRealize != "" || msg.Realization && msg.Effects == "" || hasInlineEffect(msg.Message, EffectFlash)
+	if needRealization {
+		needs = append(needs, messageNeed{base: OverlayRealizationEffect, gate: gateOverlay, overlayFolder: c.realizationFolder(msg.CharName)})
 	}
 	c.needs = needs
 	return needs
@@ -141,9 +134,11 @@ func (c *Courtroom) needSettled(n messageNeed) bool {
 	case gateDesk:
 		return c.deskResolutionOf(n.base) != DeskUnresolved
 	case gateOverlay:
-		// Best-effort: a pending resolve has no base to wait on, and the deferred overlay re-arms it.
-		res, ok := c.Assets.OverlayFor(n.base, n.overlayFolder)
-		return !ok || res.Pending || res.Base == "" || c.spriteSettled(res.Base)
+		if c.Assets == nil {
+			return true
+		}
+		res, ok := c.Assets.EffectFor(n.base, n.overlayFolder)
+		return !ok || !res.Pending
 	default:
 		return true
 	}

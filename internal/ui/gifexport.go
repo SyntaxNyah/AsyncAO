@@ -725,13 +725,13 @@ func (a *App) tickGifWarm(j *gifExportJob) {
 // fitChatRaster rasterizes the message at the export font scale (pct), shrinking the font if the message would overflow
 // the tallest the box can be (3/5 of the frame), so a full ~256-char line fits. Bounded iterations, floored at the min
 // chat scale. Render thread only.
-func (a *App) fitChatRaster(sc *scene.Scene, wrapW, vpH int32, pct int, skinned, comicInk bool) *render.MessageRaster {
+func (a *App) fitChatRaster(sc *scene.Scene, wrapW, vpH int32, pct int, skinned, comicInk bool, override ...chatTextStyle) *render.MessageRaster {
 	maxTextH := vpH*3/5 - chatBoxTopStrip - chatBoxBottomPad
 	if maxTextH < chatBoxTopStrip {
 		maxTextH = chatBoxTopStrip
 	}
 	for attempt := 0; attempt < 5; attempt++ {
-		r, err := renderRaster(a, sc, wrapW, skinned, pct, comicInk)
+		r, err := renderRaster(a, sc, wrapW, skinned, pct, comicInk, override...)
 		if err != nil {
 			return nil
 		}
@@ -749,7 +749,7 @@ func (a *App) fitChatRaster(sc *scene.Scene, wrapW, vpH int32, pct int, skinned,
 			pct = next
 		}
 	}
-	r, _ := renderRaster(a, sc, wrapW, skinned, config.MinChatScalePercent, comicInk) // safety: show text at the floor
+	r, _ := renderRaster(a, sc, wrapW, skinned, config.MinChatScalePercent, comicInk, override...) // safety: show text at the floor
 	return r
 }
 
@@ -770,6 +770,7 @@ func (a *App) drawExportScene(j *gifExportJob, sc *scene.Scene, dst sdl.Rect) {
 			return
 		}
 	}
+	a.effects().sync(a.exportGraphPane(j).stage, dst, sc, j.room)
 	a.exportGraphPane(j).stage.Render(a.ctx.Ren, sc, dst)
 	a.drawExportChatbox(j, sc, chatboxSpec{vp: dst})
 }
@@ -811,6 +812,7 @@ func (a *App) drawGifThemedFrame(j *gifExportJob, sc *scene.Scene, dst sdl.Rect,
 
 	vp, _ := lay.rect("viewport")
 	c.Draw.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
+	a.effects().sync(a.exportGraphPane(j).stage, vp, sc, j.room)
 	a.exportGraphPane(j).stage.Render(c.Ren, sc, vp)
 	if box, ok := lay.rect("ao2_chatbox"); ok {
 		a.drawExportChatbox(j, sc, chatboxSpec{vp: vp, lay: lay, box: box})

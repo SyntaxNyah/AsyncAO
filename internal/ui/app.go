@@ -274,9 +274,9 @@ type App struct {
 	drawnGen uint64
 	// drawnCaretOn is the caret blink state at the last drawn frame; a flip schedules a redraw.
 	drawnCaretOn bool
-	// drawnOverlayGen is Scene.Overlay.Gen at the last frame that drew the stage or saw the trigger from Background.
-	// A screen effect armed while the loop is parked has no draw site, so the Gen bump wakes it.
-	drawnOverlayGen uint32
+	// drawnEffectGen is Scene.Effect.Gen at the last frame that drew the stage or saw the trigger from Background.
+	// An effect armed while the loop is parked has no draw site, so the Gen bump wakes it.
+	drawnEffectGen uint64
 	// drawnScreen is the screen at the last Frame; noteScreenTransition compares against it to close hover-preview
 	// state on a screen switch. The same edge detects lobby entry for the master-list auto-refresh.
 	drawnScreen Screen
@@ -919,35 +919,21 @@ type App struct {
 	// Remote-speaker char.ini metadata: URL-keyed, bounded cache plus async results. Per-server by key structure.
 	charMetaCache map[string]charMeta
 	charMetaRes   map[string]*uikit.AsyncResult[charMetaFetch]
-	// AO2 screen-effect overlays: the per-(origin, misc folder) roster cache, async results, theme-tier art loads and
-	// the dropdown's icon pages. Bounded, and keyed so a server switch can't hand one origin's rosters to another.
-	overlayRosters map[string]*overlayRoster
-	// overlayRosterRes is kept separate from the settled cache: its cap reset must never drop an in-flight result.
-	overlayRosterRes map[string]*uikit.AsyncResult[overlayRosterFetch]
+	chatboxSkins  *chatboxSkinManager
+	effectsMgr    *effectManager
 	// bgDesigns holds each background's design.ini by URL, nil when it has none; bgDesignRes owns reads in flight.
 	bgDesigns   map[string]*theme.INI
 	bgDesignRes map[string]*uikit.AsyncResult[bgDesignRead]
 	// posList is posChoices' answer for posListBg, kept until the store generation or the design.ini changes.
-	posList          []string
-	posListBg        string
-	posListDesignURL string
-	posListDesign    *theme.INI
-	posListGen       uint64
-	overlayRosterGen uint64
-	// overlayTheme is the applied theme's snapshot, read off-thread by roster resolves instead of re-running
-	// theme.Load. *theme.Theme is read-only after Load, so sharing it with the fetch goroutine is race-free.
-	overlayTheme     *theme.Theme
-	overlayTexRes    map[string]*uikit.AsyncResult[overlayTexLoad]
-	overlayIconPages []*render.TexturePage
-	overlayIconGen   uint64
-	overlayIconAsk   []time.Time
-	overlayThumbFn   func(idx int, r sdl.Rect)
-	// Per-frame memos: drawICInputRow asks for the roster every frame and must not allocate, so the cache key, char.ini
-	// URL and choice slice are baked on a state change. pollOverlayRosters and pollCharMeta invalidate them.
-	overlayMemoOrigin    string
-	overlayMemoFolder    string
-	overlayMemoValid     bool
-	overlayMemoRoster    *overlayRoster
+	posList              []string
+	posListBg            string
+	posListDesignURL     string
+	posListDesign        *theme.INI
+	posListGen           uint64
+	overlayIconPages     []*render.TexturePage
+	overlayIconGen       uint64
+	overlayIconAsk       []time.Time
+	overlayThumbFn       func(idx int, r sdl.Rect)
 	overlayMyFolder      string
 	overlayMyFolderChar  string
 	overlayMyFolderValid bool
@@ -1465,7 +1451,7 @@ func (a *App) Background(dt time.Duration) {
 	if st.room != nil {
 		// Re-derive the duck here too, or a message finishing while minimized leaves music quiet until restore.
 		a.rederiveMessageDuckFor(st, scr)
-		a.noteOverlayStartFor(st)
+		a.noteEffectStartFor(st)
 	}
 	a.d.Pump.Frame()
 	// After the upload pump, so the touch wins recency over this tick's upload burst, as on a drawn frame.
@@ -1475,15 +1461,15 @@ func (a *App) Background(dt time.Duration) {
 	a.ctx.Ren.Submit() // no Present follows, which would free the graphics memory of what was dropped
 }
 
-// noteOverlayStart wakes the renderer the moment a screen effect is triggered while nothing is drawn.
+// noteEffectStart wakes the renderer the moment a screen effect is triggered while nothing is drawn.
 // Pacing is discovered at draw sites, so a parked event-driven loop would otherwise sleep out its idle period (forever
-// at idle=off). Scene.Overlay.Gen bumps on every trigger, including a repeat of the same effect, which Base would miss.
-func (a *App) noteOverlayStart() { a.noteOverlayStartFor(a.activeState()) }
+// at idle=off). Scene.Effect.Gen bumps on every trigger, including a repeat of the same effect, which Base would miss.
+func (a *App) noteEffectStart() { a.noteEffectStartFor(a.activeState()) }
 
-// noteOverlayStartFor is noteOverlayStart for a pass that already resolved its state.
-func (a *App) noteOverlayStartFor(st *sessionState) {
-	if gen := st.room.Scene.Overlay.Gen; gen != a.drawnOverlayGen {
-		a.drawnOverlayGen = gen
+// noteEffectStartFor is noteEffectStart for a pass that already resolved its state.
+func (a *App) noteEffectStartFor(st *sessionState) {
+	if gen := st.room.Scene.Effect.Gen; gen != a.drawnEffectGen {
+		a.drawnEffectGen = gen
 		a.Scheduler.Invalidate(reasonDamage)
 	}
 }
@@ -1642,8 +1628,8 @@ func (a *App) keepSceneAssetsWarmFor(st *sessionState) {
 	sc := a.renderSceneFor(st)
 	// Reset the counters when a new message or room swaps the warm set, and on a new message with an unchanged set:
 	// begin() skips its HIGH prefetch for resident bases, so if evicted a moment later they would have no loader.
-	warmSet := [6]string{sc.BackgroundBase, sc.DeskBase,
-		sc.Speaker.Active, sc.Speaker.IdleBase, sc.Pair.Active, sc.ChatSkinBase}
+	warmSet := [5]string{sc.BackgroundBase, sc.DeskBase,
+		sc.Speaker.Active, sc.Speaker.IdleBase, sc.Pair.Active}
 	if warmSet != st.sceneWarmSet {
 		st.sceneWarmSet = warmSet
 		clear(st.sceneWarmDemands)
@@ -1708,7 +1694,6 @@ func (a *App) keepSceneAssetsWarmFor(st *sessionState) {
 	if sc.PairActive {
 		warm(sc.Pair.Active, assets.AssetTypeCharSprite)
 	}
-	warm(sc.ChatSkinBase, assets.AssetTypeMisc)
 }
 
 // frameCrashLog writes an unrecovered frame panic and full stack to recordings\scene-maker-crash.log, then re-panics

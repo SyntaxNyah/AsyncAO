@@ -354,6 +354,7 @@ func (a *App) drawMakerPreviewPane(x, y, w, h int32) {
 		c.Text.Label(stage.X+10, stage.Y+10, "Set an Origin/CDN above to preview.", uikit.ColTextDim)
 		return
 	}
+	a.effects().sync(a.makerDrawingPane().stage, stage, &a.makerPreviewRoom.Scene, a.makerPreviewRoom)
 	a.makerDrawingPane().stage.Render(c.Ren, &a.makerPreviewRoom.Scene, stage)
 	sc := &a.makerPreviewRoom.Scene
 	if sc.ShownameText != "" || sc.MessageText != "" {

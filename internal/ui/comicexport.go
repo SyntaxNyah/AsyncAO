@@ -96,6 +96,7 @@ func (a *App) captureComicPanel(j *gifExportJob, ev recEvent) {
 	j.room.RevealMessageText()
 	if !j.room.Scene.IsBlankPost && j.room.Scene.MessageText != "" {
 		img, err := j.ct.Capture(a.ctx.Ren, func(dst sdl.Rect) {
+			a.effects().sync(a.exportGraphPane(j).stage, dst, &j.room.Scene, j.room)
 			a.exportGraphPane(j).stage.Render(a.ctx.Ren, &j.room.Scene, dst)
 			a.drawComicBubble(j, &j.room.Scene, dst) // a paper speech bubble, not the dark GIF box
 		})

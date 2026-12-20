@@ -16,11 +16,23 @@ func (f *Folders) playerFiles() {}
 // Raw reads a complete URL through the media system without decoding it, waiting for it, so call it off the render
 // thread. A file found nowhere is network.ErrAssetNotFound; it is asked quietly, as no one shows a missing raw file.
 func Raw(ctx context.Context, m *media.Manager, url string) ([]byte, error) {
+	found, err := RawFile(ctx, m, url)
+	return found.Data, err
+}
+
+// RawFile is Raw with the exact location that answered, which can be a player's folder instead of the requested URL.
+func RawFile(ctx context.Context, m *media.Manager, url string) (Found, error) {
 	a, err := m.Load(ctx, RawKey(url), media.Now, media.Quiet)
 	if err != nil {
-		return nil, err
+		return Found{}, err
 	}
-	return rawResult(a, url)
+	data, err := rawResult(a, url)
+	if err != nil {
+		return Found{}, err
+	}
+	hit := a.Hit()
+	_, pack := hit.Source.(playerFiles)
+	return Found{URL: string(hit.File), Data: data, FromPack: pack}, nil
 }
 
 // Found is where Resolve found a file: the URL that answered, its bytes, and whether the player's folders held it.

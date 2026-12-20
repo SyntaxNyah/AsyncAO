@@ -58,6 +58,9 @@ type ChatboxBox struct {
 	// Clip is where the message may paint; ScrollY lifts it to keep the revealing row in view.
 	Clip    sdl.Rect
 	ScrollY int32
+	// Opacity multiplies this part's alpha when OpacitySet is true.
+	Opacity    float32
+	OpacitySet bool
 }
 
 // ChatSelection is the highlighted rune range under the message.
@@ -67,9 +70,15 @@ type ChatSelection struct {
 	Color  sdl.Color
 }
 
+// ChatboxDocument paints a laid-out skin document inside the viewport's chatbox pass.
+type ChatboxDocument interface {
+	PaintChatbox()
+}
+
 // ChatboxBoxes is the whole chatbox for one viewport; an empty Boxes draws no chatbox.
 type ChatboxBoxes struct {
 	Boxes     []ChatboxBox
+	Document  ChatboxDocument
 	Selection ChatSelection
 	// ReduceMotion stills animated text.
 	ReduceMotion bool
@@ -77,41 +86,82 @@ type ChatboxBoxes struct {
 	ScalePct int32
 }
 
-// DrawChatbox draws cb in order, then the chat-layer overlay AO2 reparents over the chatbox (courtroom.cpp:3234-3237).
+// DrawChatbox draws cb in order, then chat-layer effects over the chatbox (courtroom.cpp:3234-3237).
 func (v *Viewport) DrawChatbox(ren *sdl.Renderer, sc *scene.Scene, cb *ChatboxBoxes, vp sdl.Rect) {
 	if sc == nil {
 		return
 	}
 	if cb != nil {
-		for i := range cb.Boxes {
-			v.drawChatboxBox(ren, sc, cb, &cb.Boxes[i])
+		if cb.Document != nil {
+			cb.Document.PaintChatbox()
+		} else {
+			for i := range cb.Boxes {
+				v.drawChatboxBox(ren, sc, cb, &cb.Boxes[i])
+			}
 		}
 	}
-	v.drawOverlay(ren, sc, vp, scene.OverlayLayerChat)
+	v.drawEffects(ren, vp, EffectLayerChat, EffectLayerTop)
+}
+
+// DrawChatboxPart draws one content element and restores the document painter's clip.
+func (v *Viewport) DrawChatboxPart(ren *sdl.Renderer, sc *scene.Scene, cb *ChatboxBoxes, b *ChatboxBox) {
+	previous := ren.GetClipRect()
+	v.drawChatboxBox(ren, sc, cb, b)
+	if previous == (sdl.Rect{}) {
+		_ = ren.SetClipRect(nil)
+	} else {
+		_ = ren.SetClipRect(&previous)
+	}
 }
 
 func (v *Viewport) drawChatboxBox(ren *sdl.Renderer, sc *scene.Scene, cb *ChatboxBoxes, b *ChatboxBox) {
+	opacity := chatboxPartOpacity(b)
 	switch b.Kind {
 	case ChatboxImage:
-		if b.Image == nil {
+		if b.Image == nil || opacity <= 0 {
 			return
+		}
+		var previous sdl.TextureState
+		if opacity < 1 {
+			b.Image.State(&previous)
+			_ = b.Image.SetAlphaMod(uint8(float32(previous.A) * opacity))
 		}
 		v.chatRect = b.Rect
 		if b.Angle == 0 {
 			_ = v.copies.Copy(ren, b.Image, nil, &v.chatRect)
-			return
+		} else {
+			_ = ren.CopyEx(b.Image, nil, &v.chatRect, b.Angle, nil, sdl.FLIP_NONE)
 		}
-		_ = ren.CopyEx(b.Image, nil, &v.chatRect, b.Angle, nil, sdl.FLIP_NONE)
+		if opacity < 1 {
+			_ = b.Image.SetColorMod(previous.R, previous.G, previous.B)
+			_ = b.Image.SetAlphaMod(previous.A)
+		}
 	case ChatboxFill:
-		v.fillChatRect(ren, b.Rect, b.Color)
-		_ = ren.SetDrawColor(b.Border.R, b.Border.G, b.Border.B, b.Border.A)
+		fill, border := b.Color, b.Border
+		fill.A = uint8(float32(fill.A) * opacity)
+		border.A = uint8(float32(border.A) * opacity)
+		v.fillChatRect(ren, b.Rect, fill)
+		_ = ren.SetDrawColor(border.R, border.G, border.B, border.A)
 		v.chatRect = b.Rect
 		_ = ren.DrawRect(&v.chatRect)
 	case ChatboxShowname:
-		v.drawShowname(ren, cb, b)
+		v.drawShowname(ren, cb, b, opacity)
 	case ChatboxMessage:
-		v.drawMessage(ren, sc, cb, b)
+		v.drawMessage(ren, sc, cb, b, opacity)
 	}
+}
+
+func chatboxPartOpacity(b *ChatboxBox) float32 {
+	if !b.OpacitySet {
+		return 1
+	}
+	if b.Opacity < 0 {
+		return 0
+	}
+	if b.Opacity > 1 {
+		return 1
+	}
+	return b.Opacity
 }
 
 // fillChatRect fills r; an opaque colour skips blending, which SDL's software renderer does per pixel even at full alpha.
@@ -128,7 +178,7 @@ func (v *Viewport) fillChatRect(ren *sdl.Renderer, r sdl.Rect, col sdl.Color) {
 }
 
 // drawShowname draws the name raster in b.Rect, placed by b.Align and b.VAlign and clipped to the box's width.
-func (v *Viewport) drawShowname(ren *sdl.Renderer, cb *ChatboxBoxes, b *ChatboxBox) {
+func (v *Viewport) drawShowname(ren *sdl.Renderer, cb *ChatboxBoxes, b *ChatboxBox, opacity float32) {
 	m := v.name
 	if m == nil {
 		return
@@ -138,7 +188,7 @@ func (v *Viewport) drawShowname(ren *sdl.Renderer, cb *ChatboxBoxes, b *ChatboxB
 	clip := sdl.Rect{X: x, Y: y, W: w, H: m.Height()}
 	v.chatRect = clip
 	_ = ren.SetClipRect(&v.chatRect)
-	m.DrawScaled(ren, m.TotalRunes(), x, y, cb.ScalePct, &clip)
+	m.DrawScaledOpacity(ren, m.TotalRunes(), x, y, cb.ScalePct, &clip, opacity)
 	_ = ren.SetClipRect(nil)
 }
 
@@ -167,7 +217,7 @@ func alignedSpan(box sdl.Rect, textW int32, al TextAlign) (x, maxW int32) {
 }
 
 // drawMessage draws the selection highlight, then the revealed message, inside b.Clip.
-func (v *Viewport) drawMessage(ren *sdl.Renderer, sc *scene.Scene, cb *ChatboxBoxes, b *ChatboxBox) {
+func (v *Viewport) drawMessage(ren *sdl.Renderer, sc *scene.Scene, cb *ChatboxBoxes, b *ChatboxBox, opacity float32) {
 	if v.raster == nil && v.anim == nil {
 		return
 	}
@@ -176,12 +226,14 @@ func (v *Viewport) drawMessage(ren *sdl.Renderer, sc *scene.Scene, cb *ChatboxBo
 	v.chatRect = clip
 	_ = ren.SetClipRect(&v.chatRect)
 	if cb.Selection.On {
-		v.drawChatSelection(ren, &cb.Selection, b.Rect.X, y, b.Rect.W, sc.VisibleRunes)
+		selection := cb.Selection
+		selection.Color.A = uint8(float32(selection.Color.A) * opacity)
+		v.drawChatSelection(ren, &selection, b.Rect.X, y, b.Rect.W, sc.VisibleRunes)
 	}
 	if v.anim != nil {
-		v.anim.Draw(ren, v.glyphs, v.animFont, v.AnimClock(), sc.VisibleRunes, b.Rect.X, y, cb.ReduceMotion)
+		v.anim.Draw(ren, v.glyphs, v.animFont, v.AnimClock(), sc.VisibleRunes, b.Rect.X, y, cb.ReduceMotion, opacity)
 	} else {
-		v.raster.DrawScaled(ren, sc.VisibleRunes, b.Rect.X, y, cb.ScalePct, &clip)
+		v.raster.DrawScaledOpacity(ren, sc.VisibleRunes, b.Rect.X, y, cb.ScalePct, &clip, opacity)
 	}
 	_ = ren.SetClipRect(nil)
 }

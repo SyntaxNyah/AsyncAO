@@ -74,8 +74,8 @@ func TestRestoreMessageSettled(t *testing.T) {
 	if sc.ShownameText != "Nick" {
 		t.Errorf("showname = %q", sc.ShownameText)
 	}
-	if sc.FlashLeft != 0 || sc.ShakeLeft != 0 {
-		t.Error("restore must not re-fire the message's flash/shake")
+	if sc.Effect.Name != "" || sc.ShakeLeft != 0 {
+		t.Error("restore must not re-fire the message's realization/screenshake")
 	}
 	if n := len(audio.shouts) + len(audio.sfx) + len(audio.blips) + len(audio.music); n != 0 {
 		t.Errorf("restore played %d sounds: %+v", n, audio)

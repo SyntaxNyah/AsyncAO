@@ -89,11 +89,6 @@ func (v *spriteView) show(env spriteEnv, src spriteSource, fetch bool) {
 	}
 }
 
-// restartAnimation makes the next draw start the source's loop from frame 0.
-func (v *spriteView) restartAnimation() {
-	v.animFor, v.animAt = "", time.Time{}
-}
-
 // pageForSource returns the current source's texture page through a generation-guarded one-entry cache.
 func (v *spriteView) pageForSource(env spriteEnv) (*render.TexturePage, bool) {
 	if env.store == nil || v.source.base == "" {
