@@ -123,7 +123,7 @@ func BenchmarkAboutRestyleRelayout(b *testing.B) {
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		fixture.instance.markDirty(fixture.instance.root)
-		fixture.instance.resolveTree(ctx)
+		fixture.instance.resolveTree(ctx, time.Unix(0, 0))
 		layout.Layout(&fixture.instance.tree, viewport, fixture.instance.measurer, fixture.instance.scroll)
 		fixture.instance.clearChangedBoxes()
 	}
@@ -136,7 +136,7 @@ func BenchmarkAboutRestyle(b *testing.B) {
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		fixture.instance.markDirty(fixture.instance.root)
-		fixture.instance.resolveTree(ctx)
+		fixture.instance.resolveTree(ctx, time.Unix(0, 0))
 		fixture.instance.clearChangedBoxes()
 	}
 }

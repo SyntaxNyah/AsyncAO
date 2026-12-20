@@ -46,25 +46,34 @@ const (
 	DrawPopOpacity
 	DrawPushTransform
 	DrawPopTransform
+	DrawShadow
+	DrawGradient
 )
 
 // DrawOp is one paint step. Rect is in logical units; Image and Text index the list's tables.
 type DrawOp struct {
-	Kind        DrawKind
-	Node        int32
-	Rect        layout.Rect
-	Color       style.Color
-	Radius      float32
-	Image       int32
-	Slice       style.Insets
-	Text        int32
-	Opacity     float32
-	Translate   layout.Point
-	Scale       [2]float32
-	Transform   style.Matrix
-	Origin      layout.Point
-	Border      style.Insets
-	BorderStyle style.BorderStyle
+	Kind               DrawKind
+	Node               int32
+	Rect               layout.Rect
+	Color              style.Color
+	Radius             float32
+	Image              int32
+	Slice              style.Insets
+	Text               int32
+	Opacity            float32
+	Translate          layout.Point
+	Scale              [2]float32
+	Transform          style.Matrix
+	Origin             layout.Point
+	Border             style.Insets
+	BorderStyle        style.BorderStyle
+	Gradient           *style.Gradient
+	ShadowOffset       layout.Point
+	BackgroundSize     layout.Point
+	BackgroundPosition [2]layout.Offset
+	Repeat             style.BackgroundRepeat
+	Blur, Spread       float32
+	Inset              bool
 }
 
 // ElementDraw paints a Go-drawn element inside its device-pixel box.
@@ -284,11 +293,13 @@ func (b *drawBuilder) box(index int32, depth int) {
 	if s.Opacity < 1 {
 		b.emit(DrawOp{Kind: DrawPushOpacity, Node: index, Opacity: s.Opacity})
 	}
+	b.shadows(index, box, false)
 	clipped := s.Overflow != style.OverflowVisible
 	if clipped {
 		b.emit(DrawOp{Kind: DrawPushClip, Node: index, Rect: box.Clip})
 	}
 	b.background(index, box, node)
+	b.shadows(index, box, true)
 	b.border(index, box, node)
 	b.content(index, box, node)
 	childStart := len(b.list.Ops)
@@ -600,6 +611,9 @@ func (l *DrawList) OffsetChildren(tree *layout.Tree, index int32, delta layout.P
 		return false
 	}
 	layout.OffsetChildren(tree, index, delta)
+	if tree.HasSticky() {
+		return false
+	}
 	for opIndex := block.opStart; opIndex < block.opEnd; opIndex++ {
 		op := &l.Ops[opIndex]
 		if op.Kind == DrawPopTransform || op.Kind == DrawPopClip || op.Kind == DrawPopOpacity {
@@ -646,19 +660,57 @@ func (b *drawBuilder) background(index int32, box *layout.Box, node PaintNode) {
 		}
 		b.emit(DrawOp{Kind: kind, Node: index, Rect: box.Out, Color: s.Background.Color, Radius: s.Radius})
 	}
-	if s.Background.Image == "" {
+	if len(box.Backgrounds) == 0 {
+		b.backgroundImage(index, box, node, s.Background.Image, s.Background.Repeat, box.BackgroundSize, box.BackgroundPosition)
+		return
+	}
+	for layerIndex := len(box.Backgrounds) - 1; layerIndex >= 0; layerIndex-- {
+		layer := &box.Backgrounds[layerIndex]
+		if layer.Gradient != nil {
+			b.emit(DrawOp{Kind: DrawGradient, Node: index, Rect: box.Out, Radius: s.Radius,
+				Gradient: layer.Gradient, BackgroundSize: layer.Size, BackgroundPosition: layer.Position, Repeat: layer.Repeat})
+			continue
+		}
+		b.backgroundImage(index, box, node, layer.Image, layer.Repeat, layer.Size, layer.Position)
+	}
+}
+
+func (b *drawBuilder) backgroundImage(index int32, box *layout.Box, node PaintNode, key string, repeat style.BackgroundRepeat, size layout.Point, position [2]layout.Offset) {
+	if key == "" {
 		return
 	}
 	image := PaintImage{
-		Key: s.Background.Image, Type: node.ImageType, Bound: node.ImageBound, Exact: node.ImageExact,
-		Fit: style.ObjectFitFill, Position: box.BackgroundPosition, Background: true, Repeat: s.Background.Repeat,
-		Size: box.BackgroundSize, Rendering: s.ImageRendering,
+		Key: key, Type: node.ImageType, Bound: node.ImageBound, Exact: node.ImageExact,
+		Fit: style.ObjectFitFill, Position: position, Background: true, Repeat: repeat,
+		Size: size, Rendering: box.Style.ImageRendering,
 	}
 	kind := DrawImage
-	if s.Background.Repeat != style.BackgroundRepeatNone {
+	if repeat != style.BackgroundRepeatNone {
 		kind = DrawTiled
 	}
 	b.emitImage(DrawOp{Kind: kind, Node: index, Rect: box.Out}, image)
+}
+
+func (b *drawBuilder) shadows(index int32, box *layout.Box, inset bool) {
+	for shadowIndex := len(box.Shadows) - 1; shadowIndex >= 0; shadowIndex-- {
+		shadow := &box.Shadows[shadowIndex]
+		if shadow.Inset != inset || shadow.Color.A == 0 {
+			continue
+		}
+		if inset {
+			radius := max(0, box.Style.Radius-max(box.Border.Top, box.Border.Right, box.Border.Bottom, box.Border.Left))
+			b.emit(DrawOp{Kind: DrawShadow, Node: index, Rect: box.Clip, Color: shadow.Color, Radius: radius,
+				ShadowOffset: layout.Point{X: shadow.OffsetX, Y: shadow.OffsetY}, Blur: shadow.Blur, Spread: shadow.Spread, Inset: true})
+			continue
+		}
+		r := box.Out
+		r.X += shadow.OffsetX - shadow.Spread
+		r.Y += shadow.OffsetY - shadow.Spread
+		r.W += 2 * shadow.Spread
+		r.H += 2 * shadow.Spread
+		b.emit(DrawOp{Kind: DrawShadow, Node: index, Rect: r, Color: shadow.Color,
+			Radius: max(0, box.Style.Radius+shadow.Spread), Blur: shadow.Blur})
+	}
 }
 
 func (b *drawBuilder) border(index int32, box *layout.Box, node PaintNode) {

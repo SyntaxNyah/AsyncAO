@@ -44,7 +44,7 @@ func (s *ScreenInstance) hitNode(point layout.Point) *instanceNode {
 	s.hitSkip = s.hitSkip[:0]
 	box, ok := s.draw.HitTest(point)
 	if ok && box >= 0 && int(box) < len(s.boxNodes) {
-		node := s.boxNodes[box]
+		node := inputNode(s.boxNodes[box])
 		if !inputPassThrough(node) {
 			return node
 		}
@@ -55,12 +55,19 @@ func (s *ScreenInstance) hitNode(point layout.Point) *instanceNode {
 		if !ok || box < 0 || int(box) >= len(s.boxNodes) {
 			return nil
 		}
-		node := s.boxNodes[box]
+		node := inputNode(s.boxNodes[box])
 		if !inputPassThrough(node) {
 			return node
 		}
 		s.hitSkip = append(s.hitSkip, box)
 	}
+}
+
+func inputNode(node *instanceNode) *instanceNode {
+	for node != nil && node.template.pseudo != "" {
+		node = node.parent
+	}
+	return node
 }
 
 // inputPassThrough reports a paint-only Go element. Such an element has no events to receive, so it must not

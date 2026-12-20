@@ -23,6 +23,7 @@ const (
 	quadBottomLeft       = 3
 	paintCullMargin      = 1
 	textCullMargin       = 2
+	shadowCullBlurMargin = 2
 )
 
 // ImageSource returns a resident image, or nil while it is loading. Implementations never block.
@@ -202,6 +203,10 @@ func (p *Painter) ops(list *DrawList) {
 			p.nineSlice(list, op)
 		case DrawTiled:
 			p.tiled(list, op)
+		case DrawShadow:
+			p.shadow(op)
+		case DrawGradient:
+			p.gradient(op)
 		case DrawText:
 			p.text(list, op, visible)
 		case DrawWidget:
@@ -216,7 +221,7 @@ func (p *Painter) ops(list *DrawList) {
 
 func paintDrawable(kind DrawKind) bool {
 	switch kind {
-	case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget:
+	case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget, DrawShadow, DrawGradient:
 		return true
 	default:
 		return false
@@ -230,6 +235,9 @@ func paintOpVisible(list *DrawList, op DrawOp, bounds, clip layout.Rect) bool {
 	margin := float32(paintCullMargin)
 	if op.Kind == DrawText && op.Text >= 0 && int(op.Text) < len(list.Texts) {
 		margin = max(margin, list.Texts[op.Text].Font.Size*textCullMargin)
+	}
+	if op.Kind == DrawShadow {
+		margin += shadowCullBlurMargin*op.Blur + op.Spread
 	}
 	bounds.X -= margin
 	bounds.Y -= margin

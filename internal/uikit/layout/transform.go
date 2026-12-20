@@ -61,8 +61,17 @@ func OffsetChildren(t *Tree, index int32, delta Point) {
 	if t == nil || index < 0 || int(index) >= len(t.Boxes) {
 		return
 	}
-	c := context{tree: t}
-	for _, kid := range t.Boxes[index].Kids {
-		c.offsetBox(kid, delta.X, delta.Y)
+	c := context{tree: t, scroll: t.scroll, viewport: t.viewport, rootFont: t.rootFont}
+	if !t.hasSticky {
+		for _, kid := range t.Boxes[index].Kids {
+			c.offsetBox(kid, delta.X, delta.Y)
+		}
+		return
 	}
+	for _, kid := range t.Boxes[index].Kids {
+		if kid >= 0 && int(kid) < len(t.Boxes) {
+			offsetNormal(t, kid, delta)
+		}
+	}
+	c.placeSticky(0, Point{}, stickyContext{})
 }

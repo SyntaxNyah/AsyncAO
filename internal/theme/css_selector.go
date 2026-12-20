@@ -22,6 +22,7 @@ const (
 	SelectorItemAttr
 	SelectorItemPseudo
 	SelectorItemAmp
+	SelectorItemPseudoElement
 )
 
 // SelectorItem is one tag, class, id, attribute, pseudo-class or nesting '&'.
@@ -150,6 +151,14 @@ func (p *cssParser) parseSelector(tokens []Token, allowAmp bool) (Selector, bool
 		p.report(tokens[index].Pos, "invalid selector near "+tokens[index].Text)
 		return Selector{}, false
 	}
+	for partIndex := range selector.Parts {
+		for _, item := range selector.Parts[partIndex].Items {
+			if item.Kind == SelectorItemPseudoElement && partIndex != len(selector.Parts)-1 {
+				p.notice(item.Pos, "pseudo-element is supported only at the end of a selector")
+				return Selector{}, false
+			}
+		}
+	}
 	return selector, true
 }
 
@@ -275,15 +284,9 @@ func (p *cssParser) parseSelectorAttr(tokens []Token, index *int) (SelectorItem,
 func (p *cssParser) parsePseudo(tokens []Token, index *int) (SelectorItem, bool) {
 	colon := tokens[*index]
 	*index++
-	if *index < len(tokens) && tokens[*index].Text == ":" {
+	double := *index < len(tokens) && tokens[*index].Text == ":"
+	if double {
 		*index++
-		if *index < len(tokens) {
-			p.report(colon.Pos, "pseudo-elements are not allowed: ::"+tokens[*index].Text)
-			*index++
-		} else {
-			p.report(colon.Pos, "pseudo-elements are not allowed")
-		}
-		return SelectorItem{}, false
 	}
 	if *index >= len(tokens) || tokens[*index].Kind != TokenIdent {
 		p.report(colon.Pos, "pseudo-class needs a name")
@@ -292,6 +295,12 @@ func (p *cssParser) parsePseudo(tokens []Token, index *int) (SelectorItem, bool)
 	name := tokens[*index]
 	*index++
 	lower := strings.ToLower(name.Text)
+	if double || lower == "before" || lower == "after" {
+		if lower != "before" && lower != "after" {
+			p.notice(name.Pos, "unsupported pseudo-element ::"+lower)
+		}
+		return SelectorItem{Kind: SelectorItemPseudoElement, Name: lower, Pos: colon.Pos}, true
+	}
 	if !knownPseudoClass(lower) {
 		p.report(name.Pos, "unknown pseudo-class :"+name.Text)
 		return SelectorItem{}, false

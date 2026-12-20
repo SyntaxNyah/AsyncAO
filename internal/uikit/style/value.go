@@ -36,6 +36,10 @@ const (
 	ValueTime
 	ValueAngle
 	ValueTransform
+	ValueGradient
+	ValueShadow
+	ValueAttr
+	ValueTiming
 )
 
 // Value is one value in a custom property. Text holds keywords, strings, URLs and time units.
@@ -46,6 +50,9 @@ type Value struct {
 	Number    float32
 	Text      string
 	Transform TransformFunction
+	Gradient  *Gradient
+	Shadow    *BoxShadow
+	Timing    TimingFunction
 }
 
 type exprKind uint8
@@ -136,6 +143,23 @@ func (c *valueCompiler) compileFunction(tokens []theme.Token) (int32, bool) {
 			return noExpr, false
 		}
 		return c.newExpr(exprNode{kind: exprLiteral, value: Value{Kind: ValueColor, Color: color}, pos: open.Pos}), true
+	case "linear-gradient":
+		return c.compileGradient(tokens, GradientLinear, false)
+	case "repeating-linear-gradient":
+		return c.compileGradient(tokens, GradientLinear, true)
+	case "radial-gradient":
+		return c.compileGradient(tokens, GradientRadial, false)
+	case "repeating-radial-gradient":
+		return c.compileGradient(tokens, GradientRadial, true)
+	case "attr":
+		return c.compileAttr(open, inside)
+	case "counter", "counters":
+		c.notice(open.Pos, name+"() in content is not supported")
+		return c.newExpr(exprNode{kind: exprLiteral, value: Value{Kind: ValueInvalid}, pos: open.Pos}), true
+	case "cubic-bezier":
+		return c.compileCubicBezier(open, inside)
+	case "steps":
+		return c.compileSteps(open, inside)
 	case "url":
 		if len(inside) != 1 || inside[0].Kind != theme.TokenString && inside[0].Kind != theme.TokenIdent {
 			c.error(open.Pos, "url() needs one string")

@@ -68,6 +68,23 @@ type TextRun struct {
 	Out   Rect
 }
 
+// ResolvedShadow is one box shadow in logical units.
+type ResolvedShadow struct {
+	OffsetX, OffsetY float32
+	Blur, Spread     float32
+	Color            style.Color
+	Inset            bool
+}
+
+// ResolvedBackground is one background layer in logical units.
+type ResolvedBackground struct {
+	Image    string
+	Gradient *style.Gradient
+	Repeat   style.BackgroundRepeat
+	Size     Point
+	Position [2]Offset
+}
+
 // Box is one laid-out element. Text is paragraph content; paragraph children
 // are represented by Spans rather than laid out as separate boxes.
 type Box struct {
@@ -93,13 +110,22 @@ type Box struct {
 	ObjectPosition     [2]Offset
 	BorderImageWidth   style.Insets
 	BorderImageOutset  style.Insets
+	Shadows            []ResolvedShadow
+	Backgrounds        []ResolvedBackground
+	normal             Rect
+	applied            Point
+	normalValid        bool
 	scratch            boxScratch
 }
 
 // Tree is a flat box tree. Box zero is the screen or viewport root.
 type Tree struct {
-	Boxes []Box
-	text  sharedTextCache
+	Boxes     []Box
+	text      sharedTextCache
+	hasSticky bool
+	scroll    Scroll
+	viewport  Rect
+	rootFont  float32
 }
 
 // InvalidateText drops measurements cached under the previous faces or device scale.
@@ -109,6 +135,9 @@ func (t *Tree) InvalidateText() {
 		t.Boxes[index].scratch.text.valid = false
 	}
 }
+
+// HasSticky reports whether scrolling needs sticky positioning rather than only a draw-offset.
+func (t *Tree) HasSticky() bool { return t != nil && t.hasSticky }
 
 type layoutCacheEntry struct {
 	revision uint64
@@ -143,6 +172,7 @@ type boxScratch struct {
 	paintKey              paintCacheKey
 	paintGeneration       uint64
 	paintOrigin           Point
+	paintContaining       Rect
 	staticPos             Point
 	heightDefinite        bool
 }
@@ -195,6 +225,11 @@ func Layout(t *Tree, viewport Rect, m TextMeasurer, sc Scroll) {
 	if root := t.Boxes[0].Style; root != nil && root.Font.Size > 0 {
 		rootFont = root.Font.Size
 	}
+	t.scroll, t.viewport, t.rootFont = sc, viewport, rootFont
+	hadSticky := t.hasSticky
+	if hadSticky {
+		restoreNormal(t)
+	}
 	t.Boxes[0].scratch.layoutGeneration++
 	generation := t.Boxes[0].scratch.layoutGeneration
 	c := context{tree: t, measurer: m, viewport: viewport, rootFont: rootFont, scroll: sc, generation: generation}
@@ -206,6 +241,17 @@ func Layout(t *Tree, viewport Rect, m TextMeasurer, sc Scroll) {
 	}
 	c.layoutBox(0, root)
 	c.placeAbsolutes(0, absoluteContext{})
+	if hadSticky {
+		t.hasSticky = false
+		c.snapshotNormal(0)
+	} else if t.hasSticky {
+		c.snapshotNormal(0)
+	}
+	if t.hasSticky {
+		c.placeSticky(0, Point{}, stickyContext{})
+	} else if hadSticky {
+		clearNormal(t)
+	}
 }
 
 func (c *context) layoutBox(index int32, f frame) {
@@ -213,6 +259,9 @@ func (c *context) layoutBox(index int32, f frame) {
 	if b.Style == nil || b.Style.Display == style.DisplayNone {
 		c.hideBox(index)
 		return
+	}
+	if b.Style.Position == style.PositionSticky {
+		c.tree.hasSticky = true
 	}
 	scratch := &b.scratch
 	if b.Revision != 0 {
@@ -368,6 +417,20 @@ func contentRect(out Rect, insets boxInsets) Rect {
 	return Rect{X: x, Y: y, W: w, H: h}
 }
 
+// RefreshPaint recomputes one box's paint geometry without laying out the tree.
+func RefreshPaint(t *Tree, index int32) {
+	if t == nil || index < 0 || int(index) >= len(t.Boxes) || len(t.Boxes) == 0 {
+		return
+	}
+	b := &t.Boxes[index]
+	if b.Style == nil || b.Style.Display == style.DisplayNone {
+		return
+	}
+	t.Boxes[0].scratch.layoutGeneration++
+	c := context{tree: t, viewport: t.viewport, rootFont: t.rootFont, scroll: t.scroll, generation: t.Boxes[0].scratch.layoutGeneration}
+	c.setPaintGeometry(index, b.Content, b.scratch.paintContaining, b.scratch.insets)
+}
+
 func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, insets boxInsets) {
 	b := &c.tree.Boxes[index]
 	b.Content = content
@@ -381,6 +444,7 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 		H: max(0, b.Out.H-insets.border[topSide]-insets.border[bottomSide]),
 	}
 	scratch := &b.scratch
+	scratch.paintContaining = containing
 	key := paintCacheKey{
 		outW: b.Out.W, outH: b.Out.H, contentW: content.W, contentH: content.H,
 		containingW: containing.W, containingH: containing.H, definiteH: scratch.heightDefinite,
@@ -406,6 +470,41 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 	b.ObjectPosition = [2]Offset{
 		c.paintOffset(s.ObjectPosition[0], content.W, containing, true, s.Font.Size),
 		c.paintOffset(s.ObjectPosition[1], content.H, containing, b.scratch.heightDefinite, s.Font.Size),
+	}
+	b.Shadows = b.Shadows[:0]
+	for _, shadow := range s.Shadows {
+		b.Shadows = append(b.Shadows, ResolvedShadow{
+			OffsetX: c.paintLength(shadow.OffsetX, b.Out.W, containing, true, s.Font.Size),
+			OffsetY: c.paintLength(shadow.OffsetY, b.Out.H, containing, b.scratch.heightDefinite, s.Font.Size),
+			Blur:    max(0, c.paintLength(shadow.Blur, b.Out.W, containing, true, s.Font.Size)),
+			Spread:  c.paintLength(shadow.Spread, b.Out.W, containing, true, s.Font.Size),
+			Color:   shadow.Color, Inset: shadow.Inset,
+		})
+	}
+	b.Backgrounds = b.Backgrounds[:0]
+	layerCount := s.Background.LayerCount
+	if layerCount <= 0 {
+		layerCount = len(s.Background.Layers)
+	}
+	for layerIndex := 0; layerIndex < layerCount && layerIndex < len(s.Background.Layers); layerIndex++ {
+		layer := &s.Background.Layers[layerIndex]
+		b.Backgrounds = append(b.Backgrounds, ResolvedBackground{
+			Image: layer.Image, Gradient: layer.Gradient, Repeat: layer.Repeat,
+			Size: Point{
+				X: c.paintSize(layer.Size[0], b.Out.W, containing, true, s.Font.Size),
+				Y: c.paintSize(layer.Size[1], b.Out.H, containing, b.scratch.heightDefinite, s.Font.Size),
+			},
+			Position: [2]Offset{
+				c.paintOffset(layer.Position[0], b.Out.W, containing, true, s.Font.Size),
+				c.paintOffset(layer.Position[1], b.Out.H, containing, b.scratch.heightDefinite, s.Font.Size),
+			},
+		})
+	}
+	if s.Background.Image != "" && (len(b.Backgrounds) == 0 || b.Backgrounds[0].Image == "" && b.Backgrounds[0].Gradient == nil) {
+		if len(b.Backgrounds) == 0 {
+			b.Backgrounds = append(b.Backgrounds, ResolvedBackground{})
+		}
+		b.Backgrounds[0] = ResolvedBackground{Image: s.Background.Image, Repeat: s.Background.Repeat, Size: b.BackgroundSize, Position: b.BackgroundPosition}
 	}
 	var widths, outsets [boxSides]float32
 	for side := 0; side < boxSides; side++ {

@@ -33,6 +33,7 @@ type Vars struct {
 	entries []varEntry
 	matched []RuleID
 	scratch []Value
+	parts   [][]Value
 	calcs   []*Calc
 }
 
@@ -78,6 +79,7 @@ func (v *Vars) reset() {
 	}
 	v.matched = v.matched[:0]
 	v.scratch = v.scratch[:0]
+	v.parts = v.parts[:0]
 	v.calcs = v.calcs[:0]
 }
 
@@ -125,6 +127,7 @@ type evalContext struct {
 	vars     *Vars
 	node     NodeInfo
 	computed *Computed
+	motion   *MotionStyle
 	fontSize float32
 }
 

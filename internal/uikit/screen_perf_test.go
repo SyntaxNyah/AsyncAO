@@ -228,7 +228,7 @@ func benchmarkEnginePerf(b *testing.B, size int, testCase enginePerfCase) {
 				node.candidatesValid = false
 			}
 			s.markDirty(s.root)
-			s.resolveTree(ctx)
+			s.resolveTree(ctx, time.Unix(0, 0))
 			s.updateChangedBoxes()
 			layout.Layout(&s.tree, viewport, s.measurer, s.scroll)
 			s.draw.Build(&s.tree, s.paintNodes)

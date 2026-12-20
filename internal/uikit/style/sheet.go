@@ -33,16 +33,28 @@ type compiledRule struct {
 	scope    ScopeID
 	scoped   bool
 	media    *mediaQuery
+	motion   bool
 }
 
 // Sheet is the compiled form of every rule that can apply in one screen.
 type Sheet struct {
-	rules         []compiledRule
-	decls         []compiledDecl
-	exprs         []exprNode
-	index         map[selectorKey][]RuleID
-	stateBranches bool
-	stateLayout   bool
+	rules          []compiledRule
+	decls          []compiledDecl
+	exprs          []exprNode
+	index          map[selectorKey][]RuleID
+	stateBranches  bool
+	stateLayout    bool
+	pseudoElements bool
+	keyframes      map[string]compiledKeyframes
+}
+
+type compiledKeyframes struct {
+	frames []compiledKeyframe
+}
+
+type compiledKeyframe struct {
+	offset           float32
+	declFrom, declTo int32
 }
 
 type selectorKey struct {
@@ -74,6 +86,7 @@ func Compile(sheets []*theme.Sheet, scopes Scopes) (*Sheet, []theme.Problem) {
 				sequence = compiled.appendRule(rule, &query, sheetIndex, sequence, scope, scoped, &problems)
 			}
 		}
+		compiled.appendKeyframes(source.Keyframes, &problems)
 	}
 	sort.SliceStable(compiled.rules, func(a, b int) bool {
 		left, right := compiled.rules[a], compiled.rules[b]
@@ -92,33 +105,103 @@ func Compile(sheets []*theme.Sheet, scopes Scopes) (*Sheet, []theme.Problem) {
 	return compiled, problems
 }
 
-func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, sequence int, scope ScopeID, scoped bool, problems *[]theme.Problem) int {
+func (s *Sheet) compileDeclarations(decls []theme.Decl, problems *[]theme.Problem) (int32, int32, bool) {
 	from := int32(len(s.decls))
 	valid := true
 	compiler := valueCompiler{sheet: s, probs: problems}
-	for _, decl := range rule.Decls {
+	for _, decl := range decls {
 		if decl.Prop == "transform" && !validTransformDeclaration(decl.Value) {
 			compiler.error(decl.Pos, "invalid transform declaration")
 			valid = false
 			continue
 		}
-		expr, ok := compiler.compile(decl.Value)
+		var expr int32
+		var ok bool
+		switch decl.Prop {
+		case "box-shadow":
+			expr, ok = compiler.compileBoxShadow(decl.Value)
+		case "content":
+			expr, ok = compiler.compileContent(decl.Value)
+		case "background", "background-image", "background-repeat", "background-size", "background-position":
+			if len(splitTopLevel(decl.Value, ",")) > maxBackgroundLayers {
+				compiler.notice(decl.Pos, "background supports at most maxBackgroundLayers layers")
+				expr, ok = compiler.invalidValue(decl.Pos), true
+			} else {
+				expr, ok = compiler.compile(decl.Value)
+			}
+		default:
+			expr, ok = compiler.compile(decl.Value)
+		}
 		if !ok {
 			valid = false
 			continue
 		}
 		s.decls = append(s.decls, compiledDecl{name: decl.Prop, expr: expr, pos: decl.Pos})
 	}
-	to := int32(len(s.decls))
+	return from, int32(len(s.decls)), valid
+}
+
+func (s *Sheet) appendKeyframes(sources []theme.Keyframes, problems *[]theme.Problem) {
+	if len(sources) == 0 {
+		return
+	}
+	if s.keyframes == nil {
+		s.keyframes = make(map[string]compiledKeyframes)
+	}
+	for _, source := range sources {
+		compiled := compiledKeyframes{}
+		for _, frame := range source.Frames {
+			from, to, valid := s.compileDeclarations(frame.Decls, problems)
+			if !valid || from == to {
+				continue
+			}
+			for _, selector := range frame.Selectors {
+				offset, ok := keyframeOffset(selector)
+				if !ok {
+					*problems = appendProblem(*problems, theme.Problem{Pos: frame.Pos, Msg: "invalid keyframe offset " + selector, Kind: theme.ProblemError})
+					continue
+				}
+				compiled.frames = append(compiled.frames, compiledKeyframe{offset: offset, declFrom: from, declTo: to})
+			}
+		}
+		sort.SliceStable(compiled.frames, func(a, b int) bool { return compiled.frames[a].offset < compiled.frames[b].offset })
+		if len(compiled.frames) > maxAnimationFrames {
+			*problems = appendProblem(*problems, theme.Problem{Pos: source.Pos, Msg: "animation exceeds maxAnimationFrames", Kind: theme.ProblemNotice})
+			compiled.frames = compiled.frames[:maxAnimationFrames]
+		}
+		s.keyframes[source.Name] = compiled
+	}
+}
+
+func keyframeOffset(selector string) (float32, bool) {
+	switch strings.ToLower(selector) {
+	case "from":
+		return 0, true
+	case "to":
+		return 1, true
+	}
+	value, ok := parse.Float32(strings.TrimSuffix(selector, "%"))
+	return value / percentBase, ok && value >= 0 && value <= percentBase
+}
+
+func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, sequence int, scope ScopeID, scoped bool, problems *[]theme.Problem) int {
+	from, to, valid := s.compileDeclarations(rule.Decls, problems)
 	sequence++
 	if !valid || from == to {
 		return sequence
+	}
+	ruleMotion := false
+	for index := from; index < to; index++ {
+		ruleMotion = ruleMotion || motionProperty(s.decls[index].name)
 	}
 	for _, selector := range rule.Selectors {
 		compiledSelector, ok := compileSelector(selector)
 		if !ok {
 			*problems = appendProblem(*problems, theme.Problem{Pos: selector.Pos, Msg: "unexpanded nesting selector", Kind: theme.ProblemError})
 			continue
+		}
+		if compiledSelector.pseudo == "before" || compiledSelector.pseudo == "after" {
+			s.pseudoElements = true
 		}
 		if hasDynamicState(compiledSelector) && !directPaintDeclarations(s.decls[from:to]) {
 			s.stateLayout = true
@@ -136,6 +219,7 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 			scope:  scope,
 			scoped: scoped,
 			media:  media,
+			motion: ruleMotion,
 		})
 	}
 	return sequence
@@ -166,9 +250,10 @@ func directPaintProperty(name string) bool {
 	case "border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
 		"border-style", "border-top-style", "border-right-style", "border-bottom-style", "border-left-style",
 		"border-radius", "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius",
-		"background", "background-color", "background-image", "background-repeat",
+		"background", "background-color", "background-image", "background-repeat", "background-size", "background-position", "box-shadow",
 		"border-image", "border-image-source", "border-image-slice", "border-image-repeat",
-		"opacity", "color", "caret-color", "accent-color", "object-fit", "image-rendering":
+		"opacity", "color", "caret-color", "accent-color", "object-fit", "object-position", "image-rendering",
+		"text-shadow", "translate", "scale", "transform", "transform-origin":
 		return true
 	}
 	return false
@@ -188,8 +273,40 @@ func hasAncestorState(selector compiledSelector) bool {
 // HasAncestorStateSelectors reports whether a selector reads dynamic state from an ancestor.
 func (s *Sheet) HasAncestorStateSelectors() bool { return s.stateBranches }
 
+// HasPseudoElements reports whether the sheet can generate before or after content.
+func (s *Sheet) HasPseudoElements() bool { return s.pseudoElements }
+
 // StateChangesLayout reports whether a dynamic-state rule can change layout or resolved box geometry.
 func (s *Sheet) StateChangesLayout() bool { return s.stateLayout }
+
+// CandidatesHaveMotion reports whether any candidate rule declares motion.
+func (s *Sheet) CandidatesHaveMotion(candidates []RuleID) bool {
+	for _, id := range candidates {
+		if id >= 0 && int(id) < len(s.rules) && s.rules[id].motion {
+			return true
+		}
+	}
+	return false
+}
+
+// ResolveMotion resolves only motion declarations after the normal cascade resolved vars.
+func (s *Sheet) ResolveMotion(node NodeInfo, computed *Computed, vars *Vars, out *MotionStyle) {
+	out.Transitions = out.Transitions[:0]
+	out.Animations = out.Animations[:0]
+	if vars == nil {
+		return
+	}
+	context := evalContext{sheet: s, vars: vars, node: node, computed: computed, motion: out, fontSize: computed.Font.Size}
+	for _, id := range vars.matched {
+		rule := &s.rules[id]
+		for index := rule.declFrom; index < rule.declTo; index++ {
+			decl := &s.decls[index]
+			if motionProperty(decl.name) {
+				s.applyDecl(decl, &context)
+			}
+		}
+	}
+}
 
 func sheetScope(source *theme.Sheet, scopes Scopes) (ScopeID, bool) {
 	for _, assignment := range scopes.Sheets {

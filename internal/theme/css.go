@@ -96,6 +96,10 @@ func (p *cssParser) report(pos Pos, msg string) {
 	p.probs.add(pos, kind, msg)
 }
 
+func (p *cssParser) notice(pos Pos, msg string) {
+	p.probs.add(pos, ProblemNotice, msg)
+}
+
 func (p *cssParser) peek() Token {
 	if p.index >= len(p.tokens) {
 		return Token{Kind: TokenInvalid, Pos: p.end}
@@ -318,7 +322,7 @@ func (p *cssParser) validDeclarationValue(prop string, value []Token) bool {
 		switch prop {
 		case "display":
 			switch strings.ToLower(tok.Text) {
-			case "block", "flex", "grid", "none":
+			case "block", "flex", "grid", "none", "inline":
 				return true
 			default:
 				p.report(tok.Pos, "unsupported display value "+tok.Text)

@@ -127,7 +127,7 @@ func (l *DrawList) rebuildHitIndex() {
 			}
 			opacityDepth--
 			opacity = opacities[opacityDepth]
-		case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget:
+		case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget, DrawGradient:
 			if op.Node >= 0 && int(op.Node) < len(l.nodeBounds) && op.Rect.W > 0 && op.Rect.H > 0 {
 				bounds := transformedHitRect(op.Rect, transform)
 				l.addNodeBounds(op.Node, bounds)
@@ -329,7 +329,7 @@ func (l *DrawList) hitTestFull(point layout.Point, skip []int32) (int32, bool) {
 			}
 			opacityDepth--
 			opacity = opacities[opacityDepth]
-		case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget:
+		case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget, DrawGradient:
 			if opacity <= 0 || hitNodeSkipped(op.Node, skip) || !pointInTransformedRect(point, op.Rect, transform) || !pointInClips(point, clips[:clipDepth]) {
 				continue
 			}
@@ -424,7 +424,7 @@ func (l *DrawList) nodeRectFull(node int32) (layout.Rect, bool) {
 			}
 			depth--
 			transform = stack[depth]
-		case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget:
+		case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget, DrawGradient:
 			if op.Node != node || op.Rect.W <= 0 || op.Rect.H <= 0 {
 				continue
 			}

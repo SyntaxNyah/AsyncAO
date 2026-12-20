@@ -104,7 +104,7 @@ func TestReadCSSRejectsWrongContexts(t *testing.T) {
 	}{
 		{"font descriptor in style", `.a { src: url("x.ttf"); }`, "src"},
 		{"style property in font face", `@font-face { color: red; }`, "color"},
-		{"layout animation", `@keyframes x { to { width: 1px; } }`, "width"},
+		{"image animation", `@keyframes x { to { background-image: linear-gradient(red, blue); } }`, "background-image"},
 		{"inline block", `.a { display: inline-block; }`, "display"},
 		{"content box", `.a { box-sizing: content-box; }`, "box-sizing"},
 		{"bad selector", `.a > { color: red; }`, "selector"},

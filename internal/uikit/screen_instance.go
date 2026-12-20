@@ -31,6 +31,7 @@ type ScreenInstance struct {
 	imageMeasurer     ImageMeasurer
 	root              *instanceNode
 	nodes             []*instanceNode
+	motionNodes       []*instanceNode
 	bindingNodes      [][]*instanceNode
 	values            []Value
 	nextValues        []Value
@@ -63,37 +64,41 @@ type ScreenInstance struct {
 }
 
 type instanceNode struct {
-	template        *screenNode
-	parent          *instanceNode
-	children        []*instanceNode
-	info            style.NodeInfo
-	computed        style.Computed
-	vars            style.Vars
-	candidates      []style.RuleID
-	candidatesValid bool
-	box             int32
-	row             *rowContext
-	capture         WidgetID
-	state           style.State
-	dirty           bool
-	childDirty      bool
-	paragraphDirty  bool
-	layoutRevision  uint64
-	text            string
-	image           string
-	imageKey        string
-	imageWidth      float32
-	imageHeight     float32
-	imageType       assets.AssetType
-	element         GoElement
-	attrs           ElementAttrs
-	actionArgs      [][]Value
-	textScratch     []byte
-	textPrevious    string
-	imageScratch    []byte
-	imagePrevious   string
-	attrScratch     [][]byte
-	attrPrevious    []string
+	template         *screenNode
+	parent           *instanceNode
+	children         []*instanceNode
+	info             style.NodeInfo
+	computed         style.Computed
+	motion           *motionState
+	motionDirty      bool
+	motionQueued     bool
+	vars             style.Vars
+	candidates       []style.RuleID
+	candidatesValid  bool
+	motionCandidates bool
+	box              int32
+	row              *rowContext
+	capture          WidgetID
+	state            style.State
+	dirty            bool
+	childDirty       bool
+	paragraphDirty   bool
+	layoutRevision   uint64
+	text             string
+	image            string
+	imageKey         string
+	imageWidth       float32
+	imageHeight      float32
+	imageType        assets.AssetType
+	element          GoElement
+	attrs            ElementAttrs
+	actionArgs       [][]Value
+	textScratch      []byte
+	textPrevious     string
+	imageScratch     []byte
+	imagePrevious    string
+	attrScratch      [][]byte
+	attrPrevious     []string
 }
 
 type rowContext struct {
@@ -134,7 +139,6 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 	if s == nil || s.template == nil || s.template.root == nil || s.template.sheet == nil {
 		return
 	}
-	_ = now
 	s.refreshFontMetrics(c)
 	if !s.initialized {
 		s.viewport = viewport
@@ -156,8 +160,9 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		}
 	}
 	s.imagesChanged()
+	s.tickMotion(now)
 	if s.layoutNeeded || s.paintNeeded {
-		s.resolveTree(c)
+		s.resolveTree(c, now)
 		fullBoxes := s.boxesNeeded
 		if fullBoxes {
 			s.rebuildBoxes()
@@ -212,7 +217,7 @@ func (s *ScreenInstance) RectForID(id string) (sdl.Rect, bool) {
 		return sdl.Rect{}, false
 	}
 	for _, node := range s.nodes {
-		if node.template.id == id {
+		if node.template.pseudo == "" && node.template.id == id {
 			return s.nodeRect(node), true
 		}
 	}
@@ -242,6 +247,7 @@ func (s *ScreenInstance) buildInstanceTree() {
 		}
 	}
 	s.nodes = s.nodes[:0]
+	s.motionNodes = s.motionNodes[:0]
 	for index := range s.bindingNodes {
 		s.bindingNodes[index] = s.bindingNodes[index][:0]
 	}
@@ -252,6 +258,7 @@ func (s *ScreenInstance) buildInstanceTree() {
 			s.root = roots[0]
 		}
 	}
+	s.refreshPseudoInfo()
 	s.registerBindingNodes()
 	s.rebuildBoxes()
 	s.scroll = s.scroll[:0]
@@ -300,11 +307,17 @@ func (s *ScreenInstance) buildNode(template *screenNode, parent *instanceNode, r
 	}
 	node := &instanceNode{template: template, parent: parent, row: row, box: noExpressionNode, capture: captureID(template.index, row)}
 	node.info = style.NodeInfo{
-		Tag: template.tag, ID: template.id, Classes: template.classes,
+		Tag: template.tag, Pseudo: template.pseudo, ID: template.id, Classes: template.classes,
 		Scope: template.scope, InlineScope: template.inlineScope, Root: parent == nil,
 		WindowWidth: s.viewport.W, WindowHeight: s.viewport.H, RootFontSize: defaultScreenFontSize,
 	}
 	node.info.Attrs = append(node.info.Attrs, template.attrs...)
+	if template.pseudo != "" && parent != nil {
+		node.info.Attrs = parent.info.Attrs
+		node.info.Prev = parent.info.Prev
+		node.info.Next = parent.info.Next
+		node.info.Root = parent.info.Root
+	}
 	if template.element != nil {
 		node.element = template.element.spec.New()
 		node.attrs.Values = make([]Value, len(template.element.spec.Attrs))
@@ -327,6 +340,18 @@ func (s *ScreenInstance) buildNode(template *screenNode, parent *instanceNode, r
 	return []*instanceNode{node}
 }
 
+func (s *ScreenInstance) refreshPseudoInfo() {
+	for _, node := range s.nodes {
+		if node.template.pseudo == "" || node.parent == nil {
+			continue
+		}
+		node.info.Attrs = node.parent.info.Attrs
+		node.info.Prev = node.parent.info.Prev
+		node.info.Next = node.parent.info.Next
+		node.info.Root = node.parent.info.Root
+	}
+}
+
 func captureID(index int32, row *rowContext) WidgetID {
 	var key strings.Builder
 	key.WriteString(strconv.FormatInt(int64(index), decimalBase))
@@ -344,6 +369,9 @@ func linkSiblingInfo(parent *instanceNode) {
 			continue
 		}
 		child.info.Parent = &parent.info
+		if child.template.pseudo != "" {
+			continue
+		}
 		child.info.Prev = nil
 		if previous != nil {
 			previous.info.Next = &child.info
@@ -502,13 +530,13 @@ func (s *ScreenInstance) invalidateLayout(node *instanceNode) {
 	}
 }
 
-func (s *ScreenInstance) resolveTree(c *Ctx) {
+func (s *ScreenInstance) resolveTree(c *Ctx, now time.Time) {
 	if s.root != nil {
-		s.resolveNode(s.root, nil, c)
+		s.resolveNode(s.root, nil, c, now)
 	}
 }
 
-func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c *Ctx) {
+func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c *Ctx, now time.Time) {
 	if node == nil {
 		return
 	}
@@ -517,12 +545,11 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 			return
 		}
 		for _, child := range node.children {
-			s.resolveNode(child, node, c)
+			s.resolveNode(child, node, c, now)
 		}
 		node.childDirty = false
 		return
 	}
-	s.changedNodes = append(s.changedNodes, node)
 	s.markParagraphDirty(node)
 	template := node.template
 	node.info.Parent = nil
@@ -530,6 +557,9 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		node.info.Parent = &parent.info
 	}
 	node.info.State = node.state
+	if template.pseudo != "" && parent != nil {
+		node.info.State = parent.info.State
+	}
 	if c != nil && c.Focus != nil && c.Focus.ID() == node.capture {
 		node.info.State |= style.StateFocus
 	}
@@ -553,9 +583,20 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		values := [...]style.Value{converted}
 		node.vars.SetResolved(variable.name, values[:])
 	}
+	if template.pseudo != "" {
+		node.candidatesValid = false
+	}
 	if !node.candidatesValid {
 		node.candidates = s.template.sheet.Candidates(node.info, node.candidates[:0])
+		node.motionCandidates = s.template.sheet.CandidatesHaveMotion(node.candidates)
 		node.candidatesValid = true
+	}
+	plain := node.motion == nil && !node.motionCandidates
+	if plain {
+		s.changedNodes = append(s.changedNodes, node)
+	} else {
+		node.motionQueued = false
+		s.queueChangedNode(node)
 	}
 	var parentComputed *style.Computed
 	if parent != nil {
@@ -566,12 +607,38 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		node.vars.Parent = &parent.vars
 	}
 	oldDisplay := node.computed.Display
-	s.template.sheet.Resolve(node.candidates, node.info, node.info.State, parentComputed, &node.vars, &node.computed)
-	if template.hasCondition && !s.evalCondition(template.condition, template.condition.root, node) {
-		node.computed.Display = style.DisplayNone
+	oldPosition := node.computed.Position
+	if plain {
+		s.template.sheet.Resolve(node.candidates, node.info, node.info.State, parentComputed, &node.vars, &node.computed)
+		if template.hasCondition && !s.evalCondition(template.condition, template.condition.root, node) {
+			node.computed.Display = style.DisplayNone
+		}
+	} else {
+		hadMotion := s.hasMotionConfiguration(node)
+		target := &node.computed
+		if hadMotion {
+			target = &node.motion.base
+		}
+		s.template.sheet.Resolve(node.candidates, node.info, node.info.State, parentComputed, &node.vars, target)
+		if template.hasCondition && !s.evalCondition(template.condition, template.condition.root, node) {
+			target.Display = style.DisplayNone
+		}
+		if hadMotion || node.motionCandidates {
+			s.resolveMotion(node, now)
+		} else {
+			node.motionDirty = false
+		}
+		if node.motion != nil && !s.hasMotionConfiguration(node) {
+			node.computed = node.motion.base
+			node.motion = nil
+			node.motionDirty = false
+		}
 	}
-	if node.computed.Display != oldDisplay {
+	if node.computed.Display != oldDisplay || template.pseudo != "" && node.computed.Position != oldPosition {
 		s.boxesNeeded = true
+	}
+	if template.pseudo != "" {
+		s.updatePseudoContent(node)
 	}
 	if template.element != nil {
 		s.resolveElementAttrs(node)
@@ -583,7 +650,7 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 	node.childDirty = false
 	for _, child := range node.children {
 		child.dirty = true
-		s.resolveNode(child, node, c)
+		s.resolveNode(child, node, c, now)
 	}
 }
 
@@ -604,9 +671,39 @@ func styleValue(value Value) style.Value {
 	}
 }
 
+func (s *ScreenInstance) updatePseudoContent(node *instanceNode) {
+	buffer := node.textScratch[:0]
+	for _, item := range node.computed.Content {
+		if !item.IsAttr {
+			buffer = append(buffer, item.Text...)
+			continue
+		}
+		for _, attr := range node.info.Attrs {
+			if attr.Name == item.Attr {
+				buffer = append(buffer, attr.Value...)
+				break
+			}
+		}
+	}
+	node.textScratch = buffer
+	if string(buffer) == node.text {
+		return
+	}
+	if string(buffer) == node.textPrevious {
+		node.text, node.textPrevious = node.textPrevious, node.text
+	} else {
+		node.textPrevious = node.text
+		node.text = string(buffer)
+	}
+	s.layoutNeeded = true
+	s.invalidateLayout(node)
+}
+
 func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 	template := node.template
-	node.text = s.evalExpressionCached(template.text, node, &node.textScratch, node.text, &node.textPrevious)
+	if template.pseudo == "" {
+		node.text = s.evalExpressionCached(template.text, node, &node.textScratch, node.text, &node.textPrevious)
+	}
 	image := s.evalExpressionCached(template.image, node, &node.imageScratch, node.image, &node.imagePrevious)
 	if image != node.image {
 		node.image = image
@@ -851,13 +948,13 @@ func (s *ScreenInstance) updateChangedBoxes() {
 		}
 		box := &s.tree.Boxes[node.box]
 		box.Revision = node.layoutRevision
-		if !node.template.paragraph || node.template.tag == "" {
+		if !s.flattenedParagraph(node) || node.template.tag == "" {
 			box.Text = node.text
 		}
 		s.paintNodes[node.box] = s.paintNode(node)
 	}
 	for _, node := range s.changedParagraphs {
-		if node.box >= 0 && int(node.box) < len(s.tree.Boxes) {
+		if node.box >= 0 && int(node.box) < len(s.tree.Boxes) && s.flattenedParagraph(node) {
 			s.flattenParagraph(node, node.box)
 		}
 	}
@@ -915,7 +1012,7 @@ func (s *ScreenInstance) appendBox(node *instanceNode, parent int32, oldBoxes []
 	}
 	box.Style = &node.computed
 	box.Revision = node.layoutRevision
-	if !node.template.paragraph || node.template.tag == "" {
+	if !s.flattenedParagraph(node) || node.template.tag == "" {
 		box.Text = node.text
 	}
 	paint := s.paintNode(node)
@@ -941,7 +1038,7 @@ func (s *ScreenInstance) appendBox(node *instanceNode, parent int32, oldBoxes []
 	if parent != noExpressionNode {
 		s.tree.Boxes[parent].Kids = append(s.tree.Boxes[parent].Kids, index)
 	}
-	if node.template.paragraph && node.template.tag != "" {
+	if s.flattenedParagraph(node) {
 		s.flattenParagraph(node, index)
 		return index
 	}
@@ -976,8 +1073,33 @@ func (s *ScreenInstance) flattenParagraph(root *instanceNode, boxIndex int32) {
 	box.Spans = spans
 }
 
+func generatedBox(node *instanceNode) bool {
+	if node.template.pseudo == "" || node.computed.Display == style.DisplayNone {
+		return false
+	}
+	return node.computed.Display != style.DisplayInline || node.computed.Position != style.PositionStatic
+}
+
+func (s *ScreenInstance) flattenedParagraph(node *instanceNode) bool {
+	if !node.template.paragraph || node.template.tag == "" {
+		return false
+	}
+	for _, child := range node.children {
+		if generatedBox(child) {
+			return false
+		}
+	}
+	return true
+}
+
 func appendParagraphText(node *instanceNode, owner *style.Computed, root *instanceNode, text *[]byte, spans *[]layout.TextSpan) {
-	if node.template.tag == "" {
+	if node.template.pseudo != "" && node.computed.Display == style.DisplayNone || generatedBox(node) {
+		return
+	}
+	if node.template.pseudo != "" {
+		owner = &node.computed
+	}
+	if node.template.tag == "" || node.template.pseudo != "" {
 		if node.text == "" {
 			return
 		}
@@ -1013,7 +1135,7 @@ func (s *ScreenInstance) clampScroll() {
 	}
 }
 
-// NextDue returns the earliest Go-drawn element wake time.
+// NextDue returns the earliest motion or Go-drawn element wake time.
 func (s *ScreenInstance) NextDue(now time.Time) (time.Time, bool) {
 	if s == nil {
 		return time.Time{}, false
@@ -1021,6 +1143,11 @@ func (s *ScreenInstance) NextDue(now time.Time) (time.Time, bool) {
 	var earliest time.Time
 	found := false
 	for _, node := range s.nodes {
+		if node.motion != nil {
+			if due, ok := s.motionNextDue(node, now); ok && (!found || due.Before(earliest)) {
+				earliest, found = due, true
+			}
+		}
 		if node.element == nil || node.box < 0 || node.computed.Display == style.DisplayNone {
 			continue
 		}

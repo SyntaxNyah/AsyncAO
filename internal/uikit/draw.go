@@ -35,6 +35,7 @@ type Draw struct {
 	shapeSrcScratch sdl.Rect // 9-slice source-rect scratch (never &local)
 	shapeDstScratch sdl.Rect // 9-slice dest-rect scratch (never &local)
 	textureState    sdl.TextureState
+	effects         *effectCache
 	device          bool
 	opacity         float32
 	ren             *sdl.Renderer
@@ -43,7 +44,7 @@ type Draw struct {
 func (dr *Draw) cgoScratch() *sdl.Rect { return &dr.cgoRect }
 
 func newDraw(ren *sdl.Renderer) *Draw {
-	return &Draw{ren: ren, copies: render.NewCopyCache(ren), opacity: 1}
+	return &Draw{ren: ren, copies: render.NewCopyCache(ren), effects: newEffectCache(ren), opacity: 1}
 }
 
 func (dr *Draw) fade(col sdl.Color) sdl.Color {

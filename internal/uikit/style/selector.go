@@ -29,6 +29,7 @@ type compiledPart struct {
 type compiledSelector struct {
 	parts       []compiledPart // right to left
 	specificity specificity
+	pseudo      string
 }
 
 func compileSelector(selector theme.Selector) (compiledSelector, bool) {
@@ -37,18 +38,26 @@ func compileSelector(selector theme.Selector) (compiledSelector, bool) {
 		part := selector.Parts[sourceIndex]
 		destination := len(selector.Parts) - 1 - sourceIndex
 		compiled.parts[destination].combinator = part.Combinator
-		compiled.parts[destination].items = make([]compiledItem, len(part.Items))
-		for itemIndex, item := range part.Items {
+		compiled.parts[destination].items = make([]compiledItem, 0, len(part.Items))
+		for _, item := range part.Items {
 			if item.Kind == theme.SelectorItemAmp {
 				return compiledSelector{}, false
+			}
+			if item.Kind == theme.SelectorItemPseudoElement {
+				compiled.pseudo = item.Name
+				if item.Name != "before" && item.Name != "after" {
+					compiled.pseudo = "unsupported-" + item.Name
+				}
+				compiled.specificity.tags++
+				continue
 			}
 			value := item.Value
 			if item.Kind == theme.SelectorItemAttr && item.HasValue {
 				value = unquoteCSS(value)
 			}
-			compiled.parts[destination].items[itemIndex] = compiledItem{
+			compiled.parts[destination].items = append(compiled.parts[destination].items, compiledItem{
 				kind: item.Kind, name: item.Name, value: value, hasValue: item.HasValue,
-			}
+			})
 			switch item.Kind {
 			case theme.SelectorItemID:
 				compiled.specificity.ids++
@@ -73,7 +82,7 @@ func lessSpecificity(a, b specificity) bool {
 }
 
 func matchSelector(selector *compiledSelector, n *NodeInfo, state State, staticOnly bool, scope ScopeID, scoped bool) bool {
-	if len(selector.parts) == 0 {
+	if len(selector.parts) == 0 || n == nil || n.Pseudo != selector.pseudo {
 		return false
 	}
 	return matchSelectorPart(selector, 0, n, state, staticOnly, scope, scoped)

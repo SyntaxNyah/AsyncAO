@@ -24,7 +24,17 @@ func (s *Sheet) Resolve(cands []RuleID, n NodeInfo, st State, parent *Computed, 
 	row := out.Grid.Row[:0]
 	column := out.Grid.Column[:0]
 	transforms := out.Transform[:0]
+	shadows := out.Shadows[:0]
+	backgroundLayers := out.Background.Layers[:0]
+	content := out.Content[:0]
 	*out = initialFor(n.Tag)
+	out.Shadows = shadows
+	out.Background.Layers = backgroundLayers
+	out.Background.LayerCount = 0
+	out.Content = content
+	if n.Pseudo != "" {
+		out.Display = DisplayInline
+	}
 	out.Grid.Columns = columns
 	out.Grid.Rows = rows
 	out.Grid.Areas = areas
@@ -72,6 +82,9 @@ func (s *Sheet) Resolve(cands []RuleID, n NodeInfo, st State, parent *Computed, 
 				s.applyDecl(decl, &context)
 			}
 		}
+	}
+	if n.Pseudo != "" && !out.contentSet {
+		out.Display = DisplayNone
 	}
 }
 

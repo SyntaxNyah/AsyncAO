@@ -13,6 +13,7 @@ const (
 	maxRepeatRowsLaidOut = 512
 	fragmentTag          = "#fragment"
 	inlineScopePrefix    = "--asyncao-inline-"
+	pseudoElementCount   = 2
 )
 
 // ScreenTemplate is an immutable expanded and binding-resolved screen.
@@ -27,6 +28,7 @@ type ScreenTemplate struct {
 type screenNode struct {
 	index        int32
 	tag          string
+	pseudo       string
 	pos          theme.Pos
 	attrs        []theme.Attr
 	id           string
@@ -145,7 +147,47 @@ func CompileScreen(pkg *theme.Package, name string, bindings *Bindings) (*Screen
 	sheet, styleProblems := style.Compile(compiler.sheets, style.Scopes{Sheets: compiler.scopes})
 	template.sheet = sheet
 	compiler.addProblems(styleProblems)
+	if sheet.HasPseudoElements() {
+		compiler.addPseudoElements(template.root)
+	}
 	return template, compiler.problems
+}
+
+func (c *screenCompiler) addPseudoElements(node *screenNode) {
+	if node == nil || node.pseudo != "" {
+		return
+	}
+	original := node.children
+	if node.tag != "" && node.tag != fragmentTag {
+		before := c.newPseudoNode(node, "before")
+		after := c.newPseudoNode(node, "after")
+		node.children = make([]*screenNode, 0, len(original)+pseudoElementCount)
+		if before != nil {
+			node.children = append(node.children, before)
+		}
+		node.children = append(node.children, original...)
+		if after != nil {
+			node.children = append(node.children, after)
+		}
+	}
+	for _, child := range original {
+		c.addPseudoElements(child)
+	}
+	node.paragraph = paragraphNode(node)
+}
+
+func (c *screenCompiler) newPseudoNode(origin *screenNode, pseudo string) *screenNode {
+	if c.nextNode >= maxNodes {
+		c.error(origin.pos, "screen with pseudo-elements exceeds maxNodes")
+		return nil
+	}
+	node := &screenNode{
+		index: c.nextNode, tag: origin.tag, pseudo: pseudo, pos: origin.pos,
+		id: origin.id, classes: origin.classes, scope: origin.scope, inlineScope: origin.inlineScope,
+		attrs: append([]theme.Attr(nil), origin.attrs...),
+	}
+	c.nextNode++
+	return node
 }
 
 func (c *screenCompiler) error(pos theme.Pos, message string) {
@@ -723,6 +765,9 @@ func paragraphNode(node *screenNode) bool {
 		return true
 	}
 	for _, child := range node.children {
+		if child.pseudo != "" {
+			continue
+		}
 		if child.tag != "" && child.tag != "span" && child.tag != fragmentTag {
 			return false
 		}

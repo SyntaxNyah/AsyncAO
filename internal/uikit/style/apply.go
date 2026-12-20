@@ -109,15 +109,22 @@ func applyProperty(decl *compiledDecl, values []Value, context *evalContext) {
 		out.BorderStyles[leftSide] = borderStyle(values)
 	case "border-radius", "border-top-left-radius", "border-top-right-radius", "border-bottom-left-radius", "border-bottom-right-radius":
 		out.Radius = lengthValue(values, context).Value
+	case "box-shadow":
+		applyBoxShadow(values, context, out)
 	case "aspect-ratio":
 		if ratio, ok := aspectRatio(values); ok {
 			out.AspectRatio = ratio
 		}
 	case "display":
 		out.Display = displayValue(values)
+		out.displaySet = true
+	case "content":
+		applyContent(values, out)
 	case "position":
 		if keyword(values, "absolute") {
 			out.Position = PositionAbsolute
+		} else if keyword(values, "sticky") {
+			out.Position = PositionSticky
 		} else if keyword(values, "static") {
 			out.Position = PositionStatic
 		}
@@ -149,16 +156,8 @@ func applyProperty(decl *compiledDecl, values []Value, context *evalContext) {
 		out.CaretColor = colorValue(values, out)
 	case "accent-color":
 		out.AccentColor = colorValue(values, out)
-	case "background", "background-color":
-		applyBackground(name, values, out)
-	case "background-image":
-		out.Background.Image = urlValue(values)
-	case "background-repeat":
-		out.Background.Repeat = backgroundRepeat(values)
-	case "background-size":
-		applyLengthPair(values, context, &out.Background.Size)
-	case "background-position":
-		applyLengthPair(values, context, &out.Background.Position)
+	case "background", "background-color", "background-image", "background-repeat", "background-size", "background-position":
+		applyBackgroundDeclaration(name, values, context, out)
 	case "border-image", "border-image-source":
 		out.BorderImage.Source = urlValue(values)
 		if name == "border-image" {
@@ -214,6 +213,10 @@ func applyProperty(decl *compiledDecl, values []Value, context *evalContext) {
 		out.Transform = appendTransforms(out.Transform[:0], values)
 	case "transform-origin":
 		applyTransformOrigin(values, context, out)
+	case "transition", "transition-property", "transition-duration", "transition-timing-function", "transition-delay",
+		"animation", "animation-name", "animation-duration", "animation-timing-function", "animation-delay",
+		"animation-iteration-count", "animation-direction", "animation-fill-mode", "animation-play-state":
+		applyMotionProperty(name, values, context)
 	case "flex-direction":
 		out.Flex.Direction = flexDirection(values)
 	case "flex-wrap":
@@ -457,6 +460,8 @@ func displayValue(values []Value) Display {
 		return DisplayFlex
 	case keyword(values, "grid"):
 		return DisplayGrid
+	case keyword(values, "inline"):
+		return DisplayInline
 	default:
 		return DisplayBlock
 	}
@@ -482,20 +487,6 @@ func urlValue(values []Value) string {
 		}
 	}
 	return ""
-}
-
-func applyBackground(name string, values []Value, out *Computed) {
-	for _, value := range values {
-		if color, ok := valueColor(value, out); ok {
-			out.Background.Color = color
-		}
-		if value.Kind == ValueURL {
-			out.Background.Image = value.Text
-		}
-	}
-	if name == "background" {
-		out.Background.Repeat = backgroundRepeat(values)
-	}
 }
 
 func backgroundRepeat(values []Value) BackgroundRepeat {

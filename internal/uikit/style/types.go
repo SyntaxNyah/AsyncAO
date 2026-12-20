@@ -72,6 +72,7 @@ const (
 	DisplayFlex
 	DisplayGrid
 	DisplayNone
+	DisplayInline
 )
 
 // BorderStyle is one border edge's line style.
@@ -91,6 +92,7 @@ type Position uint8
 const (
 	PositionStatic Position = iota
 	PositionAbsolute
+	PositionSticky
 )
 
 // Overflow is an element's overflow mode.
@@ -183,13 +185,92 @@ type FontKey struct {
 	Style  FontStyle
 }
 
-// Background is an element's resolved background.
-type Background struct {
-	Color    Color
+// GradientKind identifies a CSS gradient's geometry.
+type GradientKind uint8
+
+const (
+	GradientLinear GradientKind = iota
+	GradientRadial
+)
+
+// GradientShape is a radial gradient's ending shape.
+type GradientShape uint8
+
+const (
+	GradientEllipse GradientShape = iota
+	GradientCircle
+)
+
+// GradientSize selects the radial ending shape's extent.
+type GradientSize uint8
+
+const (
+	GradientFarthestCorner GradientSize = iota
+	GradientClosestSide
+	GradientClosestCorner
+	GradientFarthestSide
+)
+
+// GradientStop is one colour stop. Position is a fraction when Percent is true,
+// and logical pixels otherwise. HasPosition is false for an automatically placed stop.
+type GradientStop struct {
+	Color       Color
+	Position    float32
+	Percent     bool
+	HasPosition bool
+}
+
+// Gradient is a parsed gradient. Direction is used for to-side and to-corner
+// linear gradients; Angle is radians clockwise from upward for angle gradients.
+type Gradient struct {
+	Key       string
+	Kind      GradientKind
+	Repeating bool
+	Angle     float32
+	Direction [2]float32
+	Corner    bool
+	Shape     GradientShape
+	Size      GradientSize
+	Position  [2]Length
+	Stops     []GradientStop
+}
+
+// BackgroundLayer is one image in a background-image list. The first layer is on top.
+type BackgroundLayer struct {
 	Image    string
+	Gradient *Gradient
 	Repeat   BackgroundRepeat
 	Size     [2]Length
 	Position [2]Length
+}
+
+// Background is an element's resolved background.
+type Background struct {
+	Color      Color
+	Image      string
+	Repeat     BackgroundRepeat
+	Size       [2]Length
+	Position   [2]Length
+	Layers     []BackgroundLayer
+	LayerCount int
+}
+
+// BoxShadow is one parsed box shadow. Lengths are resolved during layout.
+type BoxShadow struct {
+	OffsetX      Length
+	OffsetY      Length
+	Blur         Length
+	Spread       Length
+	Color        Color
+	CurrentColor bool
+	Inset        bool
+}
+
+// ContentItem is one string or attr() in generated content.
+type ContentItem struct {
+	Text   string
+	Attr   string
+	IsAttr bool
 }
 
 // Insets is a set of four edge measurements in source-image pixels.
@@ -292,10 +373,90 @@ type GridStyle struct {
 	Gap         [2]Length
 }
 
-// TransitionList is an index range into a screen's shared transition table.
-type TransitionList struct {
-	Start int32
-	End   int32
+// TimingKind identifies a CSS timing function.
+type TimingKind uint8
+
+const (
+	TimingLinear TimingKind = iota
+	TimingEase
+	TimingEaseIn
+	TimingEaseOut
+	TimingEaseInOut
+	TimingCubicBezier
+	TimingSteps
+)
+
+// StepJump is the jump term of a steps() timing function.
+type StepJump uint8
+
+const (
+	StepJumpEnd StepJump = iota
+	StepJumpStart
+	StepJumpNone
+	StepJumpBoth
+)
+
+// TimingFunction is a resolved CSS timing function. Times are milliseconds.
+type TimingFunction struct {
+	Kind   TimingKind
+	X1, Y1 float32
+	X2, Y2 float32
+	Steps  int32
+	Jump   StepJump
+}
+
+// TransitionConfig is one resolved transition list item.
+type TransitionConfig struct {
+	Property string
+	Duration float32
+	Delay    float32
+	Timing   TimingFunction
+}
+
+// AnimationDirection is an animation-direction keyword.
+type AnimationDirection uint8
+
+const (
+	AnimationNormal AnimationDirection = iota
+	AnimationReverse
+	AnimationAlternate
+	AnimationAlternateReverse
+)
+
+// AnimationFillMode is an animation-fill-mode keyword.
+type AnimationFillMode uint8
+
+const (
+	AnimationFillNone AnimationFillMode = iota
+	AnimationFillForwards
+	AnimationFillBackwards
+	AnimationFillBoth
+)
+
+// AnimationPlayState is an animation-play-state keyword.
+type AnimationPlayState uint8
+
+const (
+	AnimationRunning AnimationPlayState = iota
+	AnimationPaused
+)
+
+// MotionStyle holds transition and animation lists only for nodes that declare them.
+type MotionStyle struct {
+	Transitions []TransitionConfig
+	Animations  []AnimationConfig
+}
+
+// AnimationConfig is one resolved animation list item.
+type AnimationConfig struct {
+	Name       string
+	Duration   float32
+	Delay      float32
+	Timing     TimingFunction
+	Iterations float32
+	Direction  AnimationDirection
+	Fill       AnimationFillMode
+	PlayState  AnimationPlayState
 }
 
 // TextShadow is the single supported text shadow.
@@ -318,6 +479,10 @@ type Computed struct {
 	BorderStyles            [boxSides]BorderStyle
 	Radius                  float32
 	Background              Background
+	Shadows                 []BoxShadow
+	Content                 []ContentItem
+	contentSet              bool
+	displaySet              bool
 	BorderImage             NineSlice
 	Opacity                 float32
 	Color                   Color
@@ -327,7 +492,6 @@ type Computed struct {
 	Inset                   [boxSides]Length
 	ZIndex                  int32
 	Overflow                Overflow
-	Transitions             TransitionList
 	AspectRatio             float32
 	LineHeight              Length
 	TextAlign               TextAlign
@@ -366,6 +530,7 @@ type Scopes struct {
 // State is used for ancestors; Resolve's state argument is used for n itself.
 type NodeInfo struct {
 	Tag          string
+	Pseudo       string
 	ID           string
 	Classes      []string
 	Attrs        []theme.Attr

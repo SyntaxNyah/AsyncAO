@@ -24,6 +24,9 @@ type Ctx struct {
 
 // Destroy frees cached textures and fonts.
 func (c *Ctx) Destroy() {
+	if c.Draw != nil && c.Draw.effects != nil {
+		c.Draw.effects.Purge()
+	}
 	for i, cur := range c.Window.cursors {
 		cur.Destroy()
 		c.Window.cursors[i] = nil
