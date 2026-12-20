@@ -49,10 +49,10 @@ type Value struct {
 	Color     Color
 	Number    float32
 	Text      string
-	Transform TransformFunction
+	Transform *TransformFunction
 	Gradient  *Gradient
 	Shadow    *BoxShadow
-	Timing    TimingFunction
+	Timing    *TimingFunction
 }
 
 type exprKind uint8
@@ -74,6 +74,7 @@ type exprNode struct {
 	name        string
 	op          CalcOp
 	first, next int32
+	variable    int32
 	pos         theme.Pos
 }
 
@@ -191,7 +192,7 @@ func (c *valueCompiler) compileVar(open theme.Token, inside []theme.Token) (int3
 		c.error(open.Pos, "var() needs a custom property and an optional fallback")
 		return noExpr, false
 	}
-	node := exprNode{kind: exprVar, name: name[0].Text, first: noExpr, pos: open.Pos}
+	node := exprNode{kind: exprVar, name: name[0].Text, variable: c.sheet.variableID(name[0].Text), first: noExpr, pos: open.Pos}
 	if hasFallback {
 		fallback, ok := c.compile(fallbackTokens)
 		if !ok {

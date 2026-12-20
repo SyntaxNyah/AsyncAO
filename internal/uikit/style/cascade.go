@@ -12,11 +12,18 @@ const (
 
 // Resolve runs the cascade for one node in one state. Vars and out are reused
 // by the caller; after their capacities have grown, Resolve does not allocate.
-func (s *Sheet) Resolve(cands []RuleID, n NodeInfo, st State, parent *Computed, vars *Vars, out *Computed) {
+// A generation reuses matched declarations while that style input is unchanged.
+func (s *Sheet) Resolve(cands []RuleID, n NodeInfo, st State, parent *Computed, vars *Vars, out *Computed, generations ...uint64) {
 	var local Vars
 	if vars == nil {
 		vars = &local
 	}
+	var generation uint64
+	hasGeneration := len(generations) != 0
+	if hasGeneration {
+		generation = generations[0]
+	}
+	cached := hasGeneration && vars.cacheValid && vars.cacheGeneration == generation
 	columns := out.Grid.Columns[:0]
 	rows := out.Grid.Rows[:0]
 	areas := out.Grid.Areas[:0]
@@ -27,7 +34,7 @@ func (s *Sheet) Resolve(cands []RuleID, n NodeInfo, st State, parent *Computed, 
 	shadows := out.Shadows[:0]
 	backgroundLayers := out.Background.Layers[:0]
 	content := out.Content[:0]
-	*out = initialFor(n.Tag)
+	initialFor(out)
 	out.Shadows = shadows
 	out.Background.Layers = backgroundLayers
 	out.Background.LayerCount = 0
@@ -43,98 +50,94 @@ func (s *Sheet) Resolve(cands []RuleID, n NodeInfo, st State, parent *Computed, 
 	out.Grid.Column = column
 	out.Transform = transforms
 	inherit(out, parent)
-	vars.reset()
+	if cached {
+		vars.resetValues()
+	} else {
+		vars.reset()
+	}
 
 	context := evalContext{sheet: s, vars: vars, node: n, computed: out, fontSize: out.Font.Size}
 	if parent != nil {
 		context.fontSize = parent.Font.Size
 	}
-	for _, id := range cands {
-		if id < 0 || int(id) >= len(s.rules) {
-			continue
-		}
-		rule := &s.rules[id]
-		if !rule.dynamicMatch(&n, st) {
-			continue
-		}
-		vars.matched = append(vars.matched, id)
-		for index := rule.declFrom; index < rule.declTo; index++ {
-			decl := &s.decls[index]
-			if isCustomProperty(decl.name) {
-				vars.set(decl.name, decl.expr)
+	if !cached {
+		for _, id := range cands {
+			if id < 0 || int(id) >= len(s.rules) {
+				continue
+			}
+			rule := &s.rules[id]
+			if !rule.dynamicMatch(&n, st) {
+				continue
+			}
+			for index := rule.declFrom; index < rule.declTo; index++ {
+				decl := &s.decls[index]
+				switch {
+				case decl.custom:
+					vars.set(decl.name, decl.variable, decl.expr)
+				case decl.motion:
+					vars.motionDecls = append(vars.motionDecls, index)
+				case decl.font:
+					vars.fontDecls = append(vars.fontDecls, index)
+				default:
+					vars.plainDecls = append(vars.plainDecls, index)
+				}
 			}
 		}
 	}
 	context.resolveVars()
+	if !cached && hasGeneration {
+		vars.cacheGeneration = generation
+		vars.cacheValid = true
+	}
 
-	for _, pass := range []bool{true, false} {
-		context.fontSize = out.Font.Size
-		if pass && parent != nil {
-			context.fontSize = parent.Font.Size
-		}
-		for _, id := range vars.matched {
-			rule := &s.rules[id]
-			for index := rule.declFrom; index < rule.declTo; index++ {
-				decl := &s.decls[index]
-				if isCustomProperty(decl.name) || isFontProperty(decl.name) != pass {
-					continue
-				}
-				s.applyDecl(decl, &context)
-			}
-		}
+	context.fontSize = out.Font.Size
+	if parent != nil {
+		context.fontSize = parent.Font.Size
+	}
+	for _, index := range vars.fontDecls {
+		s.applyDecl(&s.decls[index], &context)
+	}
+	context.fontSize = out.Font.Size
+	for _, index := range vars.plainDecls {
+		s.applyDecl(&s.decls[index], &context)
 	}
 	if n.Pseudo != "" && !out.contentSet {
 		out.Display = DisplayNone
 	}
 }
 
-func initialFor(_ string) Computed {
-	computed := Computed{
-		Display:     DisplayBlock,
-		Position:    PositionStatic,
-		Width:       Length{Unit: Auto},
-		Height:      Length{Unit: Auto},
-		MinW:        Length{Unit: Px},
-		MinH:        Length{Unit: Px},
-		MaxW:        Length{Unit: Auto},
-		MaxH:        Length{Unit: Auto},
-		Opacity:     fullOpacity,
-		Color:       Color{A: opaque},
-		Font:        FontKey{Family: "sans-serif", Size: defaultFontSize, Weight: defaultFontWeight},
-		BorderColor: Color{A: opaque},
-		Background:  Background{Size: [2]Length{{Unit: Auto}, {Unit: Auto}}},
-		Flex: FlexStyle{
-			Direction: FlexRow,
-			Shrink:    defaultFlexShrink,
-			Basis:     Length{Unit: Auto},
-			Justify:   JustifyStart,
-			Align:     AlignStretch,
-			AlignSelf: AlignAuto,
-		},
-		Overflow:        OverflowVisible,
-		LineHeight:      Length{Unit: Auto},
-		TextAlign:       TextAlignLeft,
-		WhiteSpace:      WhiteSpaceNormal,
-		CaretColor:      Color{A: opaque},
-		AccentColor:     Color{A: opaque},
-		ObjectFit:       ObjectFitFill,
-		ObjectPosition:  [2]Length{{Value: defaultObjectPositionPct, Unit: Percent}, {Value: defaultObjectPositionPct, Unit: Percent}},
-		ImageRendering:  ImageRenderingAuto,
-		Scale:           [2]float32{1, 1},
-		TransformOrigin: [2]Length{{Value: defaultObjectPositionPct, Unit: Percent}, {Value: defaultObjectPositionPct, Unit: Percent}},
+func initialFor(out *Computed) {
+	*out = Computed{}
+	out.Width = Length{Unit: Auto}
+	out.Height = Length{Unit: Auto}
+	out.MaxW = Length{Unit: Auto}
+	out.MaxH = Length{Unit: Auto}
+	out.Opacity = fullOpacity
+	out.Color = Color{A: opaque}
+	out.Font = FontKey{Family: "sans-serif", Size: defaultFontSize, Weight: defaultFontWeight}
+	out.BorderColor = Color{A: opaque}
+	out.Flex = FlexStyle{
+		Direction: FlexRow,
+		Shrink:    defaultFlexShrink,
+		Basis:     Length{Unit: Auto},
+		Justify:   JustifyStart,
+		Align:     AlignStretch,
+		AlignSelf: AlignAuto,
 	}
+	out.LineHeight = Length{Unit: Auto}
+	out.CaretColor = Color{A: opaque}
+	out.AccentColor = Color{A: opaque}
+	out.ObjectPosition = [2]Length{{Value: defaultObjectPositionPct, Unit: Percent}, {Value: defaultObjectPositionPct, Unit: Percent}}
+	out.Scale = [2]float32{1, 1}
+	out.TransformOrigin = [2]Length{{Value: defaultObjectPositionPct, Unit: Percent}, {Value: defaultObjectPositionPct, Unit: Percent}}
 	for side := 0; side < boxSides; side++ {
-		computed.Margin[side] = Length{Unit: Px}
-		computed.Padding[side] = Length{Unit: Px}
-		computed.Border[side] = Length{Unit: Px}
-		computed.BorderColors[side] = computed.BorderColor
-		computed.Inset[side] = Length{Unit: Auto}
-		computed.BorderImage.Width[side] = Length{Unit: Auto}
-		computed.BorderImage.Outset[side] = Length{Unit: Px}
+		out.BorderColors[side] = out.BorderColor
+		out.Inset[side] = Length{Unit: Auto}
+		out.BorderImage.Width[side] = Length{Unit: Auto}
+		out.BorderImage.Outset[side] = Length{Unit: Px}
 	}
-	computed.Grid.AutoRows = Length{Unit: Auto}
-	computed.Grid.AutoColumns = Length{Unit: Auto}
-	return computed
+	out.Grid.AutoRows = Length{Unit: Auto}
+	out.Grid.AutoColumns = Length{Unit: Auto}
 }
 
 func inherit(out *Computed, parent *Computed) {

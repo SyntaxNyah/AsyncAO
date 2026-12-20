@@ -194,6 +194,8 @@ func TestMotionWarmFramesDoNotAllocate(t *testing.T) {
 	tests := []struct{ name, css string }{
 		{"opacity", `@keyframes fade { from { opacity: 1; } to { opacity: 0; } } #x { animation: fade 100ms linear infinite alternate; }`},
 		{"shadow", `@keyframes shadow { from { box-shadow: 0 0 0 #000000; } to { box-shadow: 10px 0 0 #ffffff; } } #x { width: 20px; height: 20px; animation: shadow 100ms linear infinite alternate; }`},
+		{"mixed length", `@keyframes grow { from { width: 10px; } to { width: 50%; } } #x { animation: grow 100ms linear infinite alternate; }`},
+		{"matrix transform", `@keyframes morph { from { transform: translate(10px, 20px); } to { transform: scale(2, 3); } } #x { width: 200px; height: 100px; animation: morph 100ms linear infinite alternate; }`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

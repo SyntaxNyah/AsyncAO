@@ -8,27 +8,28 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
 
-const (
-	motionDiscreteFlip       = 0.5
-	identityTransformNumbers = 6
-	identityMatrixD          = 3
-)
+const motionDiscreteFlip = 0.5
 
 type motionState struct {
-	base           style.Computed
-	configs        style.MotionStyle
-	previousBase   style.Computed
-	baseValid      bool
-	initialized    bool
-	transitions    []transitionState
-	animations     []animationState
-	configScratch  []style.TransitionConfig
-	allProperties  []string
-	currentValues  []style.Value
-	previousValues []style.Value
-	toValues       []style.Value
-	transformFrom  []style.Value
-	transformTo    []style.Value
+	base             style.Computed
+	configs          style.MotionStyle
+	previousBase     style.Computed
+	baseValid        bool
+	initialized      bool
+	transitions      []transitionState
+	animations       []animationState
+	configScratch    []style.TransitionConfig
+	allProperties    []string
+	currentValues    []style.Value
+	previousValues   []style.Value
+	toValues         []style.Value
+	interpolation    style.ValueScratch
+	configGeneration uint64
+	configValid      bool
+	updateGeneration uint64
+	updateValid      bool
+	evaluatedAt      time.Time
+	evaluatedValid   bool
 }
 
 type transitionState struct {
@@ -52,13 +53,11 @@ type animationState struct {
 }
 
 type animationValueState struct {
-	name           string
-	frames         []style.ValueFrame
-	last           []style.Value
-	scratch        []style.Value
-	transformLeft  []style.Value
-	transformRight []style.Value
-	changing       bool
+	name     string
+	frames   []style.ValueFrame
+	last     []style.Value
+	scratch  []style.Value
+	changing bool
 }
 
 func (s *ScreenInstance) queueChangedNode(node *instanceNode) {
@@ -75,6 +74,9 @@ func (s *ScreenInstance) tickMotion(now time.Time) {
 			continue
 		}
 		node.motionQueued = false
+		if node.motion.evaluatedValid && now.Equal(node.motion.evaluatedAt) {
+			continue
+		}
 		s.evaluateMotion(node, now)
 	}
 }
@@ -106,10 +108,24 @@ func (s *ScreenInstance) resolveMotion(node *instanceNode, now time.Time) {
 		s.motionNodes = append(s.motionNodes, node)
 	}
 	node.motionDirty = true
-	s.template.sheet.ResolveMotion(node.info, &node.motion.base, &node.vars, &node.motion.configs)
+	if node.motion.updateValid && node.motion.updateGeneration == s.motionGeneration {
+		if node.motion.evaluatedValid && now.Equal(node.motion.evaluatedAt) {
+			node.motionDirty = false
+			return
+		}
+		s.evaluateMotion(node, now)
+		return
+	}
+	if !node.motion.configValid || node.motion.configGeneration != s.motionGeneration {
+		s.template.sheet.ResolveMotion(node.info, &node.motion.base, &node.vars, &node.motion.configs)
+		node.motion.configGeneration = s.motionGeneration
+		node.motion.configValid = true
+	}
 	s.updateTransitions(node, now)
 	s.updateAnimations(node, now)
 	s.evaluateMotion(node, now)
+	node.motion.updateGeneration = s.motionGeneration
+	node.motion.updateValid = true
 }
 
 func (s *ScreenInstance) evaluateMotion(node *instanceNode, now time.Time) {
@@ -119,6 +135,7 @@ func (s *ScreenInstance) evaluateMotion(node *instanceNode, now time.Time) {
 			node.motion.initialized = true
 		}
 		style.CloneComputed(&node.computed, &node.motion.base)
+		node.motion.interpolation.Reset()
 	} else {
 		node.computed = node.motion.base
 		node.motion.initialized = false
@@ -136,6 +153,8 @@ func (s *ScreenInstance) evaluateMotion(node *instanceNode, now time.Time) {
 		}
 	}
 	node.motionDirty = false
+	node.motion.evaluatedAt = now
+	node.motion.evaluatedValid = true
 }
 
 func (s *ScreenInstance) updateTransitions(node *instanceNode, now time.Time) {
@@ -185,10 +204,6 @@ func (s *ScreenInstance) updateTransitions(node *instanceNode, now time.Time) {
 		}
 		current := style.AppendPropertyValues(config.Property, &node.computed, motion.currentValues[:0])
 		motion.currentValues = current
-		if config.Property == "transform" {
-			current, next = matchTransformLists(current, next, motion.transformFrom[:0], motion.transformTo[:0])
-			motion.transformFrom, motion.transformTo = current, next
-		}
 		state.from = style.CloneValues(state.from, current)
 		state.to = style.CloneValues(state.to, next)
 		state.last = style.CloneValues(state.last, state.from)
@@ -221,7 +236,7 @@ func (s *ScreenInstance) evaluateTransition(node *instanceNode, state *transitio
 	default:
 		progress = state.config.Timing.Apply(elapsed / state.config.Duration)
 	}
-	values, ok := style.InterpolateProperty(state.config.Property, state.from, state.to, progress, state.scratch)
+	values, ok := style.InterpolateProperty(state.config.Property, state.from, state.to, progress, state.scratch, &node.motion.interpolation)
 	if !ok {
 		values = discreteMotionValues(state.from, state.to, progress, state.scratch)
 	}
@@ -232,46 +247,6 @@ func (s *ScreenInstance) evaluateTransition(node *instanceNode, state *transitio
 	if changed {
 		s.motionChanged(node, state.config.Property)
 	}
-}
-
-func matchTransformLists(from, to []style.Value, fromDst, toDst []style.Value) ([]style.Value, []style.Value) {
-	if len(from) == len(to) {
-		return from, to
-	}
-	fromDst = fromDst[:0]
-	toDst = toDst[:0]
-	count := max(len(from), len(to))
-	for index := 0; index < count; index++ {
-		var left, right style.Value
-		if index < len(from) {
-			left = from[index]
-		} else {
-			left = identityTransformLike(to[index])
-		}
-		if index < len(to) {
-			right = to[index]
-		} else {
-			right = identityTransformLike(from[index])
-		}
-		fromDst = append(fromDst, left)
-		toDst = append(toDst, right)
-	}
-	return fromDst, toDst
-}
-
-func identityTransformLike(value style.Value) style.Value {
-	transform := value.Transform
-	transform.Lengths = [2]style.Length{}
-	transform.Numbers = [identityTransformNumbers]float32{}
-	switch transform.Kind {
-	case style.TransformScale:
-		transform.Numbers[0], transform.Numbers[1] = 1, 1
-	case style.TransformScaleX, style.TransformScaleY:
-		transform.Numbers[0] = 1
-	case style.TransformMatrix:
-		transform.Numbers[0], transform.Numbers[identityMatrixD] = 1, 1
-	}
-	return style.Value{Kind: style.ValueTransform, Transform: transform}
 }
 
 func discreteMotionValues(from, to []style.Value, progress float32, dst []style.Value) []style.Value {
@@ -467,11 +442,7 @@ func (s *ScreenInstance) evaluateAnimationValue(node *instanceNode, state *anima
 		local = state.config.Timing.Apply(local)
 	}
 	leftValues, rightValues := left.Values, right.Values
-	if value.name == "transform" {
-		leftValues, rightValues = matchTransformLists(leftValues, rightValues, value.transformLeft[:0], value.transformRight[:0])
-		value.transformLeft, value.transformRight = leftValues, rightValues
-	}
-	values, ok := style.InterpolateProperty(value.name, leftValues, rightValues, local, value.scratch)
+	values, ok := style.InterpolateProperty(value.name, leftValues, rightValues, local, value.scratch, &node.motion.interpolation)
 	if !ok {
 		values = discreteMotionValues(leftValues, rightValues, local, value.scratch)
 	}

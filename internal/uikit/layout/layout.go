@@ -101,21 +101,19 @@ type Box struct {
 	Clip    Rect
 	Border  style.Insets
 	// Paint lengths are resolved here so painting never resolves style again.
-	Translate          Point
-	Transform          style.Matrix
-	TransformOrigin    Point
-	Measure            func(avail Rect) (w, h float32)
-	BackgroundSize     Point
-	BackgroundPosition [2]Offset
-	ObjectPosition     [2]Offset
-	BorderImageWidth   style.Insets
-	BorderImageOutset  style.Insets
-	Shadows            []ResolvedShadow
-	Backgrounds        []ResolvedBackground
-	normal             Rect
-	applied            Point
-	normalValid        bool
-	scratch            boxScratch
+	Translate         Point
+	Transform         style.Matrix
+	TransformOrigin   Point
+	Measure           func(avail Rect) (w, h float32)
+	ObjectPosition    [2]Offset
+	BorderImageWidth  style.Insets
+	BorderImageOutset style.Insets
+	Shadows           []ResolvedShadow
+	Backgrounds       []ResolvedBackground
+	normal            Rect
+	applied           Point
+	normalValid       bool
+	scratch           boxScratch
 }
 
 // Tree is a flat box tree. Box zero is the screen or viewport root.
@@ -276,17 +274,18 @@ func (c *context) layoutBox(index int32, f frame) {
 	b.scratch.insets = insets
 	width, widthDefinite := c.dimension(b.Style, b.Style.Width, f, horizontal)
 	height, heightDefinite := c.dimension(b.Style, b.Style.Height, f, vertical)
+	widthClamped, heightClamped := widthDefinite, heightDefinite
 	if f.hasForcedW {
-		width, widthDefinite = f.forcedW, true
+		width, widthDefinite, widthClamped = f.forcedW, true, false
 	}
 	if f.hasForcedH {
-		height, heightDefinite = f.forcedH, f.forcedHDefinite
+		height, heightDefinite, heightClamped = f.forcedH, f.forcedHDefinite, false
 	}
 	if b.Style.AspectRatio > 0 {
 		if widthDefinite && !f.hasForcedH && !heightDefinite {
-			height, heightDefinite = width/b.Style.AspectRatio, true
+			height, heightDefinite, heightClamped = width/b.Style.AspectRatio, true, false
 		} else if heightDefinite && !f.hasForcedW && !widthDefinite {
-			width, widthDefinite = height*b.Style.AspectRatio, true
+			width, widthDefinite, widthClamped = height*b.Style.AspectRatio, true, false
 		}
 	}
 	if !widthDefinite {
@@ -296,8 +295,12 @@ func (c *context) layoutBox(index int32, f frame) {
 	if !heightDefinite && b.Measure != nil {
 		_, intrinsicHeight = b.Measure(Rect{W: width, H: height})
 	}
-	width = c.clampDimension(b.Style, horizontal, width, f.containing, f.definiteH)
-	height = c.clampDimension(b.Style, vertical, height, f.containing, f.definiteH)
+	if !widthClamped {
+		width = c.clampDimension(b.Style, horizontal, width, f.containing, f.definiteH)
+	}
+	if !heightClamped {
+		height = c.clampDimension(b.Style, vertical, height, f.containing, f.definiteH)
+	}
 	if width < 0 {
 		width = 0
 	}
@@ -454,18 +457,19 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 		return
 	}
 	s := b.Style
-	b.Translate = Point{
-		X: c.paintLength(s.Translate[0], b.Out.W, containing, true, s.Font.Size),
-		Y: c.paintLength(s.Translate[1], b.Out.H, containing, true, s.Font.Size),
+	if s.Translate == ([2]style.Length{}) {
+		b.Translate = Point{}
+	} else {
+		b.Translate = Point{
+			X: c.paintLength(s.Translate[0], b.Out.W, containing, true, s.Font.Size),
+			Y: c.paintLength(s.Translate[1], b.Out.H, containing, true, s.Font.Size),
+		}
 	}
-	c.setTransform(b, containing)
-	b.BackgroundSize = Point{
-		X: c.paintSize(s.Background.Size[0], content.W, containing, true, s.Font.Size),
-		Y: c.paintSize(s.Background.Size[1], content.H, containing, b.scratch.heightDefinite, s.Font.Size),
-	}
-	b.BackgroundPosition = [2]Offset{
-		c.paintOffset(s.Background.Position[0], content.W, containing, true, s.Font.Size),
-		c.paintOffset(s.Background.Position[1], content.H, containing, b.scratch.heightDefinite, s.Font.Size),
+	if len(s.Transform) == 0 && b.Translate == (Point{}) && s.Scale == [2]float32{1, 1} {
+		b.Transform = style.IdentityMatrix()
+		b.TransformOrigin = Point{}
+	} else {
+		c.setTransform(b, containing)
 	}
 	b.ObjectPosition = [2]Offset{
 		c.paintOffset(s.ObjectPosition[0], content.W, containing, true, s.Font.Size),
@@ -500,23 +504,21 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 			},
 		})
 	}
-	if s.Background.Image != "" && (len(b.Backgrounds) == 0 || b.Backgrounds[0].Image == "" && b.Backgrounds[0].Gradient == nil) {
-		if len(b.Backgrounds) == 0 {
-			b.Backgrounds = append(b.Backgrounds, ResolvedBackground{})
+	b.BorderImageWidth = style.Insets{}
+	b.BorderImageOutset = style.Insets{}
+	if s.BorderImage.Source != "" {
+		var widths, outsets [boxSides]float32
+		for side := 0; side < boxSides; side++ {
+			base := b.Out.W
+			if side == topSide || side == bottomSide {
+				base = b.Out.H
+			}
+			widths[side] = c.paintSize(s.BorderImage.Width[side], base, containing, true, s.Font.Size)
+			outsets[side] = c.paintLength(s.BorderImage.Outset[side], base, containing, true, s.Font.Size)
 		}
-		b.Backgrounds[0] = ResolvedBackground{Image: s.Background.Image, Repeat: s.Background.Repeat, Size: b.BackgroundSize, Position: b.BackgroundPosition}
+		b.BorderImageWidth = style.Insets{Top: widths[topSide], Right: widths[rightSide], Bottom: widths[bottomSide], Left: widths[leftSide]}
+		b.BorderImageOutset = style.Insets{Top: outsets[topSide], Right: outsets[rightSide], Bottom: outsets[bottomSide], Left: outsets[leftSide]}
 	}
-	var widths, outsets [boxSides]float32
-	for side := 0; side < boxSides; side++ {
-		base := b.Out.W
-		if side == topSide || side == bottomSide {
-			base = b.Out.H
-		}
-		widths[side] = c.paintSize(s.BorderImage.Width[side], base, containing, true, s.Font.Size)
-		outsets[side] = c.paintLength(s.BorderImage.Outset[side], base, containing, true, s.Font.Size)
-	}
-	b.BorderImageWidth = style.Insets{Top: widths[topSide], Right: widths[rightSide], Bottom: widths[bottomSide], Left: widths[leftSide]}
-	b.BorderImageOutset = style.Insets{Top: outsets[topSide], Right: outsets[rightSide], Bottom: outsets[bottomSide], Left: outsets[leftSide]}
 	scratch.paintOrigin = Point{X: b.TransformOrigin.X - b.Out.X, Y: b.TransformOrigin.Y - b.Out.Y}
 	scratch.paintKey = key
 	scratch.paintGeneration = c.generation

@@ -81,15 +81,22 @@ func lessSpecificity(a, b specificity) bool {
 	return a.tags < b.tags
 }
 
-func matchSelector(selector *compiledSelector, n *NodeInfo, state State, staticOnly bool, scope ScopeID, scoped bool) bool {
+type selectorMatchMode uint8
+
+const (
+	matchStatic selectorMatchMode = iota
+	matchDynamic
+)
+
+func matchSelector(selector *compiledSelector, n *NodeInfo, state State, mode selectorMatchMode, scope ScopeID, scoped bool) bool {
 	if len(selector.parts) == 0 || n == nil || n.Pseudo != selector.pseudo {
 		return false
 	}
-	return matchSelectorPart(selector, 0, n, state, staticOnly, scope, scoped)
+	return matchSelectorPart(selector, 0, n, state, mode, scope, scoped)
 }
 
-func matchSelectorPart(selector *compiledSelector, index int, n *NodeInfo, state State, staticOnly bool, scope ScopeID, scoped bool) bool {
-	if n == nil || scoped && n.Scope != scope && n.InlineScope != scope || !matchCompound(selector.parts[index].items, *n, state, staticOnly) {
+func matchSelectorPart(selector *compiledSelector, index int, n *NodeInfo, state State, mode selectorMatchMode, scope ScopeID, scoped bool) bool {
+	if n == nil || scoped && n.Scope != scope && n.InlineScope != scope || !matchCompound(selector.parts[index].items, *n, state, mode) {
 		return false
 	}
 	if index == len(selector.parts)-1 {
@@ -103,10 +110,10 @@ func matchSelectorPart(selector *compiledSelector, index int, n *NodeInfo, state
 		if parent == nil {
 			return false
 		}
-		return matchSelectorPart(selector, next, parent, parent.State, staticOnly, scope, scoped)
+		return matchSelectorPart(selector, next, parent, parent.State, mode, scope, scoped)
 	case theme.CombinatorDescendant:
 		for ancestor := n.Parent; ancestor != nil; ancestor = ancestor.Parent {
-			if matchSelectorPart(selector, next, ancestor, ancestor.State, staticOnly, scope, scoped) {
+			if matchSelectorPart(selector, next, ancestor, ancestor.State, mode, scope, scoped) {
 				return true
 			}
 		}
@@ -114,16 +121,19 @@ func matchSelectorPart(selector *compiledSelector, index int, n *NodeInfo, state
 	return false
 }
 
-func matchCompound(items []compiledItem, n NodeInfo, state State, staticOnly bool) bool {
+func matchCompound(items []compiledItem, n NodeInfo, state State, mode selectorMatchMode) bool {
 	for _, item := range items {
-		if !matchItem(item, n, state, staticOnly) {
+		if !matchItem(item, n, state, mode) {
 			return false
 		}
 	}
 	return true
 }
 
-func matchItem(item compiledItem, n NodeInfo, state State, staticOnly bool) bool {
+func matchItem(item compiledItem, n NodeInfo, state State, mode selectorMatchMode) bool {
+	if mode == matchDynamic {
+		return matchDynamicItem(item, n, state)
+	}
 	switch item.kind {
 	case theme.SelectorItemUniversal:
 		return true
@@ -133,26 +143,41 @@ func matchItem(item compiledItem, n NodeInfo, state State, staticOnly bool) bool
 		return n.ID == item.name
 	case theme.SelectorItemClass:
 		_, dynamic := dynamicClass(n, item.name)
-		if staticOnly && dynamic {
-			return true
-		}
-		return hasClass(n, item.name) || dynamic && classBinding(n, item.name)
+		return dynamic || hasClass(n, item.name)
 	case theme.SelectorItemAttr:
-		dynamic := item.name == "server" || item.name == "area"
-		if staticOnly && dynamic {
+		if item.name == "server" || item.name == "area" {
 			return true
 		}
 		value, ok := attribute(n, item.name)
 		return ok && (!item.hasValue || value == item.value)
 	case theme.SelectorItemPseudo:
-		return matchPseudo(item.name, n, state, staticOnly)
+		return matchStaticPseudo(item.name, n)
 	}
 	return false
 }
 
-func matchPseudo(name string, n NodeInfo, state State, staticOnly bool) bool {
-	if flag, ok := pseudoState(name); ok {
-		return staticOnly || state&flag != 0
+func matchDynamicItem(item compiledItem, n NodeInfo, state State) bool {
+	switch item.kind {
+	case theme.SelectorItemClass:
+		_, dynamic := dynamicClass(n, item.name)
+		return !dynamic || classBinding(n, item.name)
+	case theme.SelectorItemAttr:
+		if item.name != "server" && item.name != "area" {
+			return true
+		}
+		value, ok := attribute(n, item.name)
+		return ok && (!item.hasValue || value == item.value)
+	case theme.SelectorItemPseudo:
+		flag, ok := pseudoState(item.name)
+		return !ok || state&flag != 0
+	default:
+		return true
+	}
+}
+
+func matchStaticPseudo(name string, n NodeInfo) bool {
+	if _, ok := pseudoState(name); ok {
+		return true
 	}
 	switch name {
 	case "first-child":

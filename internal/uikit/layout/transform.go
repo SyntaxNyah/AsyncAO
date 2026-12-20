@@ -51,9 +51,33 @@ func (c *context) transformFunction(function style.TransformFunction, out Rect, 
 		return style.Skewing(0, number(0))
 	case style.TransformMatrix:
 		return style.Matrix{A: number(0), B: number(1), C: number(matrixC), D: number(matrixD), E: number(matrixE), F: number(matrixF)}
+	case style.TransformMatrixMix:
+		if function.Mix == nil {
+			return style.IdentityMatrix()
+		}
+		from, fromOK := c.transformMixMatrix(function.Mix.From, function.Mix.SingleFrom, out, containing, fontSize)
+		to, toOK := c.transformMixMatrix(function.Mix.To, function.Mix.SingleTo, out, containing, fontSize)
+		if !fromOK || !toOK {
+			return style.IdentityMatrix()
+		}
+		return style.InterpolateMatrices(from, to, function.Progress)
 	default:
 		return style.IdentityMatrix()
 	}
+}
+
+func (c *context) transformMixMatrix(values []style.Value, single *style.TransformFunction, out Rect, containing Rect, fontSize float32) (style.Matrix, bool) {
+	if single != nil {
+		return c.transformFunction(*single, out, containing, fontSize), true
+	}
+	matrix := style.IdentityMatrix()
+	for _, value := range values {
+		if value.Kind != style.ValueTransform || value.Transform == nil {
+			return style.Matrix{}, false
+		}
+		matrix = matrix.Multiply(c.transformFunction(*value.Transform, out, containing, fontSize))
+	}
+	return matrix, true
 }
 
 // OffsetChildren moves a box's children without running layout again.

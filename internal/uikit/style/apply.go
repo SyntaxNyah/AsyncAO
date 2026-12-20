@@ -18,6 +18,10 @@ const (
 )
 
 func (s *Sheet) applyDecl(decl *compiledDecl, context *evalContext) {
+	if decl.static != nil {
+		applyProperty(decl, decl.static, context)
+		return
+	}
 	values := context.vars.scratch[:0]
 	ok := context.eval(decl.expr, &values)
 	context.vars.scratch = values

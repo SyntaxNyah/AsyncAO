@@ -187,20 +187,18 @@ type drawChildOps struct {
 }
 
 type drawBoxState struct {
-	Out                layout.Rect
-	Content            layout.Rect
-	Clip               layout.Rect
-	Border             style.Insets
-	Translate          layout.Point
-	Transform          style.Matrix
-	TransformOrigin    layout.Point
-	BackgroundSize     layout.Point
-	BackgroundPosition [2]layout.Offset
-	ObjectPosition     [2]layout.Offset
-	BorderImageWidth   style.Insets
-	BorderImageOutset  style.Insets
-	Lines              int
-	valid              bool
+	Out               layout.Rect
+	Content           layout.Rect
+	Clip              layout.Rect
+	Border            style.Insets
+	Translate         layout.Point
+	Transform         style.Matrix
+	TransformOrigin   layout.Point
+	ObjectPosition    [2]layout.Offset
+	BorderImageWidth  style.Insets
+	BorderImageOutset style.Insets
+	Lines             int
+	valid             bool
 }
 
 type drawBuilder struct {
@@ -336,7 +334,6 @@ func makeDrawBoxState(box *layout.Box) drawBoxState {
 	return drawBoxState{
 		Out: box.Out, Content: box.Content, Clip: box.Clip, Border: box.Border,
 		Translate: box.Translate, Transform: box.Transform, TransformOrigin: box.TransformOrigin,
-		BackgroundSize: box.BackgroundSize, BackgroundPosition: box.BackgroundPosition,
 		ObjectPosition: box.ObjectPosition, BorderImageWidth: box.BorderImageWidth,
 		BorderImageOutset: box.BorderImageOutset, Lines: len(box.Lines), valid: true,
 	}
@@ -661,7 +658,6 @@ func (b *drawBuilder) background(index int32, box *layout.Box, node PaintNode) {
 		b.emit(DrawOp{Kind: kind, Node: index, Rect: box.Out, Color: s.Background.Color, Radius: s.Radius})
 	}
 	if len(box.Backgrounds) == 0 {
-		b.backgroundImage(index, box, node, s.Background.Image, s.Background.Repeat, box.BackgroundSize, box.BackgroundPosition)
 		return
 	}
 	for layerIndex := len(box.Backgrounds) - 1; layerIndex >= 0; layerIndex-- {

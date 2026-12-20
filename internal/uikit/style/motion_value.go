@@ -8,6 +8,7 @@ import (
 const (
 	discreteFlip       = 0.5
 	maxAnimationFrames = 64
+	identityMatrixD    = 3
 )
 
 // ValueFrame is one property's values at a keyframe offset.
@@ -116,7 +117,7 @@ func AppendPropertyValues(property string, computed *Computed, dst []Value) []Va
 		return numberPair(dst, computed.Scale)
 	case "transform":
 		for index := range computed.Transform {
-			dst = append(dst, Value{Kind: ValueTransform, Transform: computed.Transform[index]})
+			dst = append(dst, Value{Kind: ValueTransform, Transform: &computed.Transform[index]})
 		}
 		return dst
 	case "transform-origin":
@@ -210,13 +211,13 @@ func propertyValueEqual(a, b Value) bool {
 	case ValueTime:
 		return a.Number == b.Number && a.Text == b.Text
 	case ValueTransform:
-		return a.Transform == b.Transform
+		return transformValueEqual(a.Transform, b.Transform)
 	case ValueGradient:
 		return a.Gradient == b.Gradient
 	case ValueShadow:
-		return a.Shadow == b.Shadow || a.Shadow != nil && b.Shadow != nil && *a.Shadow == *b.Shadow
+		return boxShadowValueEqual(a.Shadow, b.Shadow)
 	case ValueTiming:
-		return a.Timing == b.Timing
+		return a.Timing == b.Timing || a.Timing != nil && b.Timing != nil && *a.Timing == *b.Timing
 	default:
 		return true
 	}
@@ -229,20 +230,140 @@ func lengthEqual(a, b Length) bool {
 	if a.Calc == nil {
 		return true
 	}
-	return a.Calc.Op == b.Calc.Op && lengthEqual(a.Calc.Left, b.Calc.Left) && lengthEqual(a.Calc.Right, b.Calc.Right) && lengthEqual(a.Calc.Third, b.Calc.Third)
+	return a.Calc.Op == b.Calc.Op && a.Calc.Progress == b.Calc.Progress && lengthEqual(a.Calc.Left, b.Calc.Left) && lengthEqual(a.Calc.Right, b.Calc.Right) && lengthEqual(a.Calc.Third, b.Calc.Third)
 }
 
-// CloneValues copies values, reusing shadow storage in dst.
+// CloneValues copies values, reusing pointed-to storage in dst.
 func CloneValues(dst, source []Value) []Value {
 	dst = dst[:0]
 	for _, value := range source {
-		if value.Kind == ValueShadow && value.Shadow != nil {
-			dst = appendShadowValue(dst, *value.Shadow)
-			continue
+		if len(dst) < cap(dst) {
+			dst = dst[:len(dst)+1]
+		} else {
+			dst = append(dst, Value{})
 		}
-		dst = append(dst, value)
+		cloneValue(&dst[len(dst)-1], value)
 	}
 	return dst
+}
+
+func cloneValue(dst *Value, source Value) {
+	calc := dst.Length.Calc
+	transform := dst.Transform
+	timing := dst.Timing
+	shadow := dst.Shadow
+	*dst = source
+	switch source.Kind {
+	case ValueLength:
+		dst.Length.Calc = calc
+		cloneLength(&dst.Length, source.Length)
+	case ValueTransform:
+		if source.Transform != nil {
+			if transform == nil {
+				transform = new(TransformFunction)
+			}
+			dst.Transform = transform
+			cloneTransform(transform, *source.Transform)
+		}
+	case ValueTiming:
+		if source.Timing != nil {
+			if timing == nil {
+				timing = new(TimingFunction)
+			}
+			dst.Timing = timing
+			*timing = *source.Timing
+		}
+	case ValueShadow:
+		if source.Shadow != nil {
+			if shadow == nil {
+				shadow = new(BoxShadow)
+			}
+			dst.Shadow = shadow
+			cloneBoxShadow(shadow, *source.Shadow)
+		}
+	}
+}
+
+func cloneLength(dst *Length, source Length) {
+	calc := dst.Calc
+	*dst = source
+	if source.Calc == nil {
+		return
+	}
+	if calc == nil {
+		calc = new(Calc)
+	}
+	dst.Calc = calc
+	cloneCalc(calc, source.Calc)
+}
+
+func cloneCalc(dst, source *Calc) {
+	dst.Op = source.Op
+	dst.Progress = source.Progress
+	cloneLength(&dst.Left, source.Left)
+	cloneLength(&dst.Right, source.Right)
+	cloneLength(&dst.Third, source.Third)
+}
+
+func cloneBoxShadow(dst *BoxShadow, source BoxShadow) {
+	cloneLength(&dst.OffsetX, source.OffsetX)
+	cloneLength(&dst.OffsetY, source.OffsetY)
+	cloneLength(&dst.Blur, source.Blur)
+	cloneLength(&dst.Spread, source.Spread)
+	dst.Color = source.Color
+	dst.CurrentColor = source.CurrentColor
+	dst.Inset = source.Inset
+}
+
+func cloneTransform(dst *TransformFunction, source TransformFunction) {
+	mix := dst.Mix
+	*dst = source
+	if source.Mix == nil {
+		return
+	}
+	if mix == nil || mix == source.Mix {
+		mix = new(TransformMix)
+	}
+	dst.Mix = mix
+	*dst.Mix = *source.Mix
+}
+
+func boxShadowValueEqual(a, b *BoxShadow) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil || a.Color != b.Color || a.CurrentColor != b.CurrentColor || a.Inset != b.Inset {
+		return false
+	}
+	return lengthEqual(a.OffsetX, b.OffsetX) && lengthEqual(a.OffsetY, b.OffsetY) && lengthEqual(a.Blur, b.Blur) && lengthEqual(a.Spread, b.Spread)
+}
+
+func transformValueEqual(a, b *TransformFunction) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil || a.Kind != b.Kind || a.Progress != b.Progress || a.Numbers != b.Numbers {
+		return false
+	}
+	for index := range a.Lengths {
+		if !lengthEqual(a.Lengths[index], b.Lengths[index]) {
+			return false
+		}
+	}
+	if a.Kind != TransformMatrixMix {
+		return true
+	}
+	return transformMixEqual(a.Mix, b.Mix)
+}
+
+func transformMixEqual(a, b *TransformMix) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil || !PropertyValuesEqual(a.From, b.From) || !PropertyValuesEqual(a.To, b.To) {
+		return false
+	}
+	return transformValueEqual(a.SingleFrom, b.SingleFrom) && transformValueEqual(a.SingleTo, b.SingleTo)
 }
 
 func appendShadowValue(dst []Value, shadow BoxShadow) []Value {
@@ -260,23 +381,32 @@ func appendShadowValue(dst []Value, shadow BoxShadow) []Value {
 	return append(dst, Value{Kind: ValueShadow, Shadow: &copy})
 }
 
-// InterpolateProperty interpolates canonical values at progress.
-func InterpolateProperty(property string, from, to []Value, progress float32, dst []Value) ([]Value, bool) {
-	return interpolateProperty(property, from, to, progress, dst[:0])
+// InterpolateProperty interpolates canonical values at progress. Scratch is
+// reset once per node frame, not between properties.
+func InterpolateProperty(property string, from, to []Value, progress float32, dst []Value, scratch ...*ValueScratch) ([]Value, bool) {
+	var local ValueScratch
+	storage := &local
+	if len(scratch) != 0 && scratch[0] != nil {
+		storage = scratch[0]
+	}
+	return interpolateProperty(property, from, to, progress, dst[:0], storage)
 }
 
-func interpolateProperty(property string, from, to []Value, progress float32, dst []Value) ([]Value, bool) {
+func interpolateProperty(property string, from, to []Value, progress float32, dst []Value, storage *ValueScratch) ([]Value, bool) {
+	if property == "transform" {
+		return interpolateTransformList(from, to, progress, dst, storage)
+	}
 	if commaLists(from) || commaLists(to) {
-		return interpolateCommaLists(property, from, to, progress, dst)
+		return interpolateCommaLists(property, from, to, progress, dst, storage)
 	}
 	if property == "box-shadow" {
-		return interpolateShadows(from, to, progress, dst)
+		return interpolateShadows(from, to, progress, dst, storage)
 	}
 	if len(from) != len(to) {
 		return dst, false
 	}
 	for index := range from {
-		value, ok := interpolateValue(from[index], to[index], progress)
+		value, ok := interpolateValue(from[index], to[index], progress, storage)
 		if !ok {
 			return dst, false
 		}
@@ -294,7 +424,7 @@ func commaLists(values []Value) bool {
 	return false
 }
 
-func interpolateCommaLists(property string, from, to []Value, progress float32, dst []Value) ([]Value, bool) {
+func interpolateCommaLists(property string, from, to []Value, progress float32, dst []Value, storage *ValueScratch) ([]Value, bool) {
 	fromParts := splitValueLists(from)
 	toParts := splitValueLists(to)
 	if len(fromParts) != len(toParts) {
@@ -304,7 +434,7 @@ func interpolateCommaLists(property string, from, to []Value, progress float32, 
 		if index > 0 {
 			dst = append(dst, Value{Kind: ValueKeyword, Text: ","})
 		}
-		values, ok := interpolateProperty(property, fromParts[index], toParts[index], progress, dst)
+		values, ok := interpolateProperty(property, fromParts[index], toParts[index], progress, dst, storage)
 		if !ok {
 			return dst, false
 		}
@@ -325,7 +455,7 @@ func splitValueLists(values []Value) [][]Value {
 	return append(parts, values[start:])
 }
 
-func interpolateValue(from, to Value, progress float32) (Value, bool) {
+func interpolateValue(from, to Value, progress float32, storage *ValueScratch) (Value, bool) {
 	if from.Kind != to.Kind {
 		return Value{}, false
 	}
@@ -335,14 +465,9 @@ func interpolateValue(from, to Value, progress float32) (Value, bool) {
 	case ValueNumber, ValueAngle:
 		return Value{Kind: from.Kind, Number: lerp(from.Number, to.Number, progress), Text: from.Text}, true
 	case ValueLength:
-		if from.Length.Unit != to.Length.Unit || from.Length.Calc != nil || to.Length.Calc != nil {
-			return Value{}, false
-		}
-		length := from.Length
-		length.Value = lerp(length.Value, to.Length.Value, progress)
-		return Value{Kind: ValueLength, Length: length}, true
+		return interpolateLengthValue(from.Length, to.Length, progress, storage)
 	case ValueTransform:
-		return interpolateTransform(from.Transform, to.Transform, progress)
+		return interpolateTransform(from.Transform, to.Transform, progress, storage)
 	case ValueKeyword, ValueString, ValueURL, ValueAttr:
 		if progress < discreteFlip {
 			return from, true
@@ -350,6 +475,32 @@ func interpolateValue(from, to Value, progress float32) (Value, bool) {
 		return to, true
 	default:
 		return Value{}, false
+	}
+}
+
+func interpolateLengthValue(from, to Length, progress float32, storage *ValueScratch) (Value, bool) {
+	if !interpolableLength(from) || !interpolableLength(to) {
+		return Value{}, false
+	}
+	if from.Unit == to.Unit && from.Calc == nil && to.Calc == nil {
+		length := from
+		length.Value = lerp(length.Value, to.Value, progress)
+		return Value{Kind: ValueLength, Length: length}, true
+	}
+	calc := storage.newCalc()
+	*calc = Calc{Op: CalcInterpolate, Left: from, Right: to, Progress: progress}
+	return Value{Kind: ValueLength, Length: Length{Calc: calc}}, true
+}
+
+func interpolableLength(length Length) bool {
+	if length.Calc != nil {
+		return true
+	}
+	switch length.Unit {
+	case Px, Percent, Em, Rem, Vw, Vh, Cqw, Cqh:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -368,25 +519,197 @@ func interpolateColor(a, b Color, progress float32) Color {
 	return Color{R: channel(a.R, b.R), G: channel(a.G, b.G), B: channel(a.B, b.B), A: uint8(alpha*alphaMax + discreteFlip)}
 }
 
-func interpolateTransform(from, to TransformFunction, progress float32) (Value, bool) {
-	if from.Kind != to.Kind {
+func interpolateTransformList(from, to []Value, progress float32, dst []Value, storage *ValueScratch) ([]Value, bool) {
+	if !transformValues(from) || !transformValues(to) {
+		return dst, false
+	}
+	if transformPrefixMatch(from, to) {
+		count := max(len(from), len(to))
+		for index := 0; index < count; index++ {
+			left, right := transformAt(from, index), transformAt(to, index)
+			if left == nil {
+				identity := identityTransform(right)
+				left = &identity
+			}
+			if right == nil {
+				identity := identityTransform(left)
+				right = &identity
+			}
+			value, ok := interpolateTransform(left, right, progress, storage)
+			if !ok {
+				return dst, false
+			}
+			dst = append(dst, value)
+		}
+		return dst, true
+	}
+	value := matrixMixValue(from, to, nil, nil, progress, storage)
+	return append(dst, value), true
+}
+
+func transformValues(values []Value) bool {
+	for _, value := range values {
+		if value.Kind != ValueTransform || value.Transform == nil {
+			return false
+		}
+	}
+	return true
+}
+
+func transformAt(values []Value, index int) *TransformFunction {
+	if index >= len(values) {
+		return nil
+	}
+	return values[index].Transform
+}
+
+func transformPrefixMatch(from, to []Value) bool {
+	count := min(len(from), len(to))
+	for index := 0; index < count; index++ {
+		if !compatibleTransforms(from[index].Transform.Kind, to[index].Transform.Kind) {
+			return false
+		}
+	}
+	return true
+}
+
+func compatibleTransforms(from, to TransformKind) bool {
+	if from == to {
+		return true
+	}
+	return transformGroup(from) == transformGroup(to) && transformGroup(from) != transformGroupOther
+}
+
+type transformGroupID uint8
+
+const (
+	transformGroupOther transformGroupID = iota
+	transformGroupTranslate
+	transformGroupScale
+	transformGroupSkew
+)
+
+func transformGroup(kind TransformKind) transformGroupID {
+	switch kind {
+	case TransformTranslate, TransformTranslateX, TransformTranslateY:
+		return transformGroupTranslate
+	case TransformScale, TransformScaleX, TransformScaleY:
+		return transformGroupScale
+	case TransformSkew, TransformSkewX, TransformSkewY:
+		return transformGroupSkew
+	default:
+		return transformGroupOther
+	}
+}
+
+func identityTransform(function *TransformFunction) TransformFunction {
+	identity := TransformFunction{Kind: function.Kind}
+	switch function.Kind {
+	case TransformScale:
+		identity.Numbers[0], identity.Numbers[1] = 1, 1
+	case TransformScaleX, TransformScaleY:
+		identity.Numbers[0] = 1
+	case TransformMatrix:
+		identity.Numbers[0], identity.Numbers[identityMatrixD] = 1, 1
+	}
+	return identity
+}
+
+func matrixMixValue(from, to []Value, singleFrom, singleTo *TransformFunction, progress float32, storage *ValueScratch) Value {
+	mix := storage.newTransformMix()
+	*mix = TransformMix{From: from, To: to, SingleFrom: singleFrom, SingleTo: singleTo}
+	transform := storage.newTransform()
+	*transform = TransformFunction{Kind: TransformMatrixMix, Mix: mix, Progress: progress}
+	return Value{Kind: ValueTransform, Transform: transform}
+}
+
+func interpolateTransform(from, to *TransformFunction, progress float32, storage *ValueScratch) (Value, bool) {
+	if from == nil || to == nil {
 		return Value{}, false
 	}
-	out := from
+	if from.Kind == TransformMatrix || from.Kind == TransformMatrixMix || to.Kind == TransformMatrix || to.Kind == TransformMatrixMix {
+		if from.Kind != to.Kind {
+			return Value{}, false
+		}
+		return matrixMixValue(nil, nil, from, to, progress, storage), true
+	}
+	left, right := *from, *to
+	if from.Kind != to.Kind {
+		var ok bool
+		left, right, ok = canonicalTransformPair(*from, *to)
+		if !ok {
+			return Value{}, false
+		}
+	}
+	out := storage.newTransform()
+	*out = left
 	for index := range out.Lengths {
-		value, ok := interpolateValue(Value{Kind: ValueLength, Length: from.Lengths[index]}, Value{Kind: ValueLength, Length: to.Lengths[index]}, progress)
+		value, ok := interpolateLengthValue(left.Lengths[index], right.Lengths[index], progress, storage)
 		if !ok {
 			return Value{}, false
 		}
 		out.Lengths[index] = value.Length
 	}
 	for index := range out.Numbers {
-		out.Numbers[index] = lerp(from.Numbers[index], to.Numbers[index], progress)
+		out.Numbers[index] = lerp(left.Numbers[index], right.Numbers[index], progress)
 	}
 	return Value{Kind: ValueTransform, Transform: out}, true
 }
 
-func interpolateShadows(from, to []Value, progress float32, dst []Value) ([]Value, bool) {
+func canonicalTransformPair(from, to TransformFunction) (TransformFunction, TransformFunction, bool) {
+	switch transformGroup(from.Kind) {
+	case transformGroupTranslate:
+		return canonicalTranslate(from), canonicalTranslate(to), true
+	case transformGroupScale:
+		return canonicalScale(from), canonicalScale(to), true
+	case transformGroupSkew:
+		return canonicalSkew(from), canonicalSkew(to), true
+	default:
+		return TransformFunction{}, TransformFunction{}, false
+	}
+}
+
+func canonicalTranslate(function TransformFunction) TransformFunction {
+	out := TransformFunction{Kind: TransformTranslate}
+	switch function.Kind {
+	case TransformTranslate:
+		out.Lengths = function.Lengths
+	case TransformTranslateX:
+		out.Lengths[0] = function.Lengths[0]
+	case TransformTranslateY:
+		out.Lengths[1] = function.Lengths[0]
+	}
+	return out
+}
+
+func canonicalScale(function TransformFunction) TransformFunction {
+	out := TransformFunction{Kind: TransformScale}
+	out.Numbers[0], out.Numbers[1] = 1, 1
+	switch function.Kind {
+	case TransformScale:
+		out.Numbers[0], out.Numbers[1] = function.Numbers[0], function.Numbers[1]
+	case TransformScaleX:
+		out.Numbers[0] = function.Numbers[0]
+	case TransformScaleY:
+		out.Numbers[1] = function.Numbers[0]
+	}
+	return out
+}
+
+func canonicalSkew(function TransformFunction) TransformFunction {
+	out := TransformFunction{Kind: TransformSkew}
+	switch function.Kind {
+	case TransformSkew:
+		out.Numbers[0], out.Numbers[1] = function.Numbers[0], function.Numbers[1]
+	case TransformSkewX:
+		out.Numbers[0] = function.Numbers[0]
+	case TransformSkewY:
+		out.Numbers[1] = function.Numbers[0]
+	}
+	return out
+}
+
+func interpolateShadows(from, to []Value, progress float32, dst []Value, storage *ValueScratch) ([]Value, bool) {
 	count := max(len(from), len(to))
 	for index := 0; index < count; index++ {
 		left := zeroShadow()
@@ -402,16 +725,16 @@ func interpolateShadows(from, to []Value, progress float32, dst []Value) ([]Valu
 		}
 		shadow := left
 		var ok bool
-		if shadow.OffsetX, ok = interpolateLength(left.OffsetX, right.OffsetX, progress); !ok {
+		if shadow.OffsetX, ok = interpolateLength(left.OffsetX, right.OffsetX, progress, storage); !ok {
 			return dst, false
 		}
-		if shadow.OffsetY, ok = interpolateLength(left.OffsetY, right.OffsetY, progress); !ok {
+		if shadow.OffsetY, ok = interpolateLength(left.OffsetY, right.OffsetY, progress, storage); !ok {
 			return dst, false
 		}
-		if shadow.Blur, ok = interpolateLength(left.Blur, right.Blur, progress); !ok {
+		if shadow.Blur, ok = interpolateLength(left.Blur, right.Blur, progress, storage); !ok {
 			return dst, false
 		}
-		if shadow.Spread, ok = interpolateLength(left.Spread, right.Spread, progress); !ok {
+		if shadow.Spread, ok = interpolateLength(left.Spread, right.Spread, progress, storage); !ok {
 			return dst, false
 		}
 		shadow.Color = interpolateColor(left.Color, right.Color, progress)
@@ -425,8 +748,8 @@ func zeroShadow() BoxShadow {
 	return BoxShadow{Color: Color{}}
 }
 
-func interpolateLength(a, b Length, progress float32) (Length, bool) {
-	value, ok := interpolateValue(Value{Kind: ValueLength, Length: a}, Value{Kind: ValueLength, Length: b}, progress)
+func interpolateLength(a, b Length, progress float32, storage *ValueScratch) (Length, bool) {
+	value, ok := interpolateLengthValue(a, b, progress, storage)
 	return value.Length, ok
 }
 

@@ -13,9 +13,14 @@ import (
 const maxProblems = 200
 
 type compiledDecl struct {
-	name string
-	expr int32
-	pos  theme.Pos
+	name     string
+	expr     int32
+	variable int32
+	pos      theme.Pos
+	custom   bool
+	font     bool
+	motion   bool
+	static   []Value
 }
 
 type sourceOrder struct {
@@ -46,6 +51,19 @@ type Sheet struct {
 	stateLayout    bool
 	pseudoElements bool
 	keyframes      map[string]compiledKeyframes
+	varIDs         map[string]int32
+}
+
+func (s *Sheet) variableID(name string) int32 {
+	if id, ok := s.varIDs[name]; ok {
+		return id
+	}
+	if s.varIDs == nil {
+		s.varIDs = make(map[string]int32)
+	}
+	id := int32(len(s.varIDs) + 1)
+	s.varIDs[name] = id
+	return id
 }
 
 type compiledKeyframes struct {
@@ -105,7 +123,7 @@ func Compile(sheets []*theme.Sheet, scopes Scopes) (*Sheet, []theme.Problem) {
 	return compiled, problems
 }
 
-func (s *Sheet) compileDeclarations(decls []theme.Decl, problems *[]theme.Problem) (int32, int32, bool) {
+func (s *Sheet) compileDeclarations(decls []theme.Decl, problems *[]theme.Problem, keyframe bool) (int32, int32, bool) {
 	from := int32(len(s.decls))
 	valid := true
 	compiler := valueCompiler{sheet: s, probs: problems}
@@ -136,9 +154,102 @@ func (s *Sheet) compileDeclarations(decls []theme.Decl, problems *[]theme.Proble
 			valid = false
 			continue
 		}
-		s.decls = append(s.decls, compiledDecl{name: decl.Prop, expr: expr, pos: decl.Pos})
+		custom := isCustomProperty(decl.Prop)
+		var variable int32
+		if custom {
+			variable = s.variableID(decl.Prop)
+		}
+		static, staticOK := s.staticDeclarationValues(expr, nil)
+		if !staticOK {
+			static = nil
+		}
+		compiler.validateInterpolation(decl, static, keyframe)
+		s.decls = append(s.decls, compiledDecl{
+			name: decl.Prop, expr: expr, variable: variable, pos: decl.Pos,
+			custom: custom, font: isFontProperty(decl.Prop), motion: motionProperty(decl.Prop), static: static,
+		})
 	}
 	return from, int32(len(s.decls)), valid
+}
+
+func (s *Sheet) staticDeclarationValues(expr int32, dst []Value) ([]Value, bool) {
+	if expr == noExpr {
+		return dst, true
+	}
+	node := &s.exprs[expr]
+	switch node.kind {
+	case exprLiteral:
+		return append(dst, node.value), true
+	case exprSequence:
+		for child := node.first; child != noExpr; child = s.exprs[child].next {
+			var ok bool
+			dst, ok = s.staticDeclarationValues(child, dst)
+			if !ok {
+				return nil, false
+			}
+		}
+		return dst, true
+	default:
+		return nil, false
+	}
+}
+
+func (c *valueCompiler) validateInterpolation(decl theme.Decl, values []Value, keyframe bool) {
+	if keyframe {
+		c.validateMotionProperty(decl.Pos, decl.Prop)
+		for _, value := range values {
+			if value.Kind == ValueGradient {
+				c.notice(decl.Pos, "gradient interpolation is not supported")
+				break
+			}
+		}
+		return
+	}
+	if values == nil {
+		if decl.Prop == "transition" || decl.Prop == "transition-property" {
+			c.notice(decl.Pos, "transition var() cannot be validated for interpolation")
+		}
+		return
+	}
+	switch decl.Prop {
+	case "transition-property":
+		for _, part := range splitValueLists(values) {
+			if len(part) == 1 && part[0].Kind == ValueKeyword {
+				c.validateMotionProperty(decl.Pos, part[0].Text)
+			}
+		}
+	case "transition":
+		for _, part := range splitValueLists(values) {
+			c.validateMotionProperty(decl.Pos, parseTransition(part).Property)
+		}
+	}
+}
+
+func (c *valueCompiler) validateMotionProperty(pos theme.Pos, property string) {
+	property = strings.ToLower(property)
+	if property == "" || property == "none" {
+		return
+	}
+	if property == "all" {
+		c.notice(pos, "transition: all includes interpolation forms that are not supported")
+		return
+	}
+	if unsupportedInterpolation(canonicalProperty(property)) {
+		c.notice(pos, "interpolation for "+property+" is not supported")
+	}
+}
+
+func unsupportedInterpolation(property string) bool {
+	switch property {
+	case "aspect-ratio", "border", "border-top", "border-right", "border-bottom", "border-left",
+		"border-image", "border-image-slice", "border-image-width", "border-image-outset",
+		"border-top-left-radius", "border-top-right-radius", "border-bottom-left-radius", "border-bottom-right-radius",
+		"flex", "flex-basis", "gap", "grid-template-columns", "grid-template-rows", "grid-auto-rows", "grid-auto-columns",
+		"font", "font-weight", "z-index":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *Sheet) appendKeyframes(sources []theme.Keyframes, problems *[]theme.Problem) {
@@ -151,7 +262,7 @@ func (s *Sheet) appendKeyframes(sources []theme.Keyframes, problems *[]theme.Pro
 	for _, source := range sources {
 		compiled := compiledKeyframes{}
 		for _, frame := range source.Frames {
-			from, to, valid := s.compileDeclarations(frame.Decls, problems)
+			from, to, valid := s.compileDeclarations(frame.Decls, problems, true)
 			if !valid || from == to {
 				continue
 			}
@@ -185,14 +296,14 @@ func keyframeOffset(selector string) (float32, bool) {
 }
 
 func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, sequence int, scope ScopeID, scoped bool, problems *[]theme.Problem) int {
-	from, to, valid := s.compileDeclarations(rule.Decls, problems)
+	from, to, valid := s.compileDeclarations(rule.Decls, problems, false)
 	sequence++
 	if !valid || from == to {
 		return sequence
 	}
 	ruleMotion := false
 	for index := from; index < to; index++ {
-		ruleMotion = ruleMotion || motionProperty(s.decls[index].name)
+		ruleMotion = ruleMotion || s.decls[index].motion
 	}
 	for _, selector := range rule.Selectors {
 		compiledSelector, ok := compileSelector(selector)
@@ -297,14 +408,8 @@ func (s *Sheet) ResolveMotion(node NodeInfo, computed *Computed, vars *Vars, out
 		return
 	}
 	context := evalContext{sheet: s, vars: vars, node: node, computed: computed, motion: out, fontSize: computed.Font.Size}
-	for _, id := range vars.matched {
-		rule := &s.rules[id]
-		for index := rule.declFrom; index < rule.declTo; index++ {
-			decl := &s.decls[index]
-			if motionProperty(decl.name) {
-				s.applyDecl(decl, &context)
-			}
-		}
+	for _, index := range vars.motionDecls {
+		s.applyDecl(&s.decls[index], &context)
 	}
 }
 
@@ -379,7 +484,7 @@ func (s *Sheet) Candidates(n NodeInfo, dst []RuleID) []RuleID {
 		if !rule.media.matches(n) {
 			continue
 		}
-		if matchSelector(&rule.selector, &n, 0, true, rule.scope, rule.scoped) {
+		if matchSelector(&rule.selector, &n, 0, matchStatic, rule.scope, rule.scoped) {
 			dst = append(dst, id)
 		}
 	}
@@ -437,7 +542,7 @@ func selectorTagKey(name string) (selectorKey, bool) {
 }
 
 func (r *compiledRule) dynamicMatch(n *NodeInfo, state State) bool {
-	return r.media.matches(*n) && matchSelector(&r.selector, n, state, false, r.scope, r.scoped)
+	return r.media.matches(*n) && matchSelector(&r.selector, n, state, matchDynamic, r.scope, r.scoped)
 }
 
 func (m *mediaQuery) matches(n NodeInfo) bool {

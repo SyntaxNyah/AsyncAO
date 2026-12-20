@@ -30,14 +30,25 @@ const (
 	TransformSkewX
 	TransformSkewY
 	TransformMatrix
+	TransformMatrixMix
 )
 
 // TransformFunction is one parsed CSS transform function. Lengths holds translate
 // arguments and Numbers holds scale factors, angles in radians, or matrix values.
 type TransformFunction struct {
-	Kind    TransformKind
-	Lengths [2]Length
-	Numbers [transformMatrixValues]float32
+	Kind     TransformKind
+	Lengths  [2]Length
+	Numbers  [transformMatrixValues]float32
+	Mix      *TransformMix
+	Progress float32
+}
+
+// TransformMix holds the two transform lists in a deferred matrix interpolation.
+type TransformMix struct {
+	From       []Value
+	To         []Value
+	SingleFrom *TransformFunction
+	SingleTo   *TransformFunction
 }
 
 // Matrix is a 2D affine matrix in CSS matrix(a, b, c, d, e, f) order.
@@ -82,6 +93,49 @@ func (m Matrix) Invert() (Matrix, bool) {
 		E: (m.C*m.F - m.D*m.E) / determinant,
 		F: (m.B*m.E - m.A*m.F) / determinant,
 	}, true
+}
+
+type matrixParts struct {
+	x, y           float32
+	rotation       float32
+	scaleX, scaleY float32
+	skew           float32
+}
+
+func decomposeMatrix(matrix Matrix) (matrixParts, bool) {
+	scaleX := float32(math.Hypot(float64(matrix.A), float64(matrix.B)))
+	determinant := matrix.A*matrix.D - matrix.B*matrix.C
+	if scaleX == 0 || determinant == 0 {
+		return matrixParts{}, false
+	}
+	dot := matrix.A*matrix.C + matrix.B*matrix.D
+	return matrixParts{
+		x: matrix.E, y: matrix.F,
+		rotation: float32(math.Atan2(float64(matrix.B), float64(matrix.A))),
+		scaleX:   scaleX, scaleY: determinant / scaleX,
+		skew: float32(math.Atan2(float64(dot), float64(determinant))),
+	}, true
+}
+
+// InterpolateMatrices interpolates the translated, rotated, scaled and skewed
+// parts of two invertible 2D matrices. Non-invertible matrices flip discretely.
+func InterpolateMatrices(from, to Matrix, progress float32) Matrix {
+	left, leftOK := decomposeMatrix(from)
+	right, rightOK := decomposeMatrix(to)
+	if !leftOK || !rightOK {
+		if progress < discreteFlip {
+			return from
+		}
+		return to
+	}
+	parts := matrixParts{
+		x: lerp(left.x, right.x, progress), y: lerp(left.y, right.y, progress),
+		rotation: lerp(left.rotation, right.rotation, progress),
+		scaleX:   lerp(left.scaleX, right.scaleX, progress), scaleY: lerp(left.scaleY, right.scaleY, progress),
+		skew: lerp(left.skew, right.skew, progress),
+	}
+	return Translation(parts.x, parts.y).Multiply(Rotation(parts.rotation)).
+		Multiply(Skewing(parts.skew, 0)).Multiply(Scaling(parts.scaleX, parts.scaleY))
 }
 
 // Translation returns a matrix that moves points by x and y.
@@ -213,7 +267,8 @@ func (c *evalContext) evalTransform(index int32) (Value, bool) {
 	if !validTransformArgCount(kind, len(arguments)) {
 		return Value{}, false
 	}
-	function := TransformFunction{Kind: kind}
+	function := c.vars.storage.newTransform()
+	*function = TransformFunction{Kind: kind}
 	switch kind {
 	case TransformTranslate, TransformTranslateX, TransformTranslateY:
 		for index, argument := range arguments {
@@ -276,7 +331,7 @@ func (c *evalContext) evalTransformArgument(index int32) (Value, bool) {
 		}
 		return value, count == 1
 	case exprVar:
-		entry := c.vars.find(node.name)
+		entry := c.vars.find(node.name, node.variable)
 		if entry != nil {
 			values, ok := c.resolveEntry(entry)
 			if ok {
@@ -349,8 +404,8 @@ func ParseValue(text string) (Value, bool) {
 
 func appendTransforms(dst []TransformFunction, values []Value) []TransformFunction {
 	for _, value := range values {
-		if value.Kind == ValueTransform {
-			dst = append(dst, value.Transform)
+		if value.Kind == ValueTransform && value.Transform != nil {
+			dst = append(dst, *value.Transform)
 		}
 	}
 	return dst

@@ -19,6 +19,7 @@ const (
 type varEntry struct {
 	name     string
 	expr     int32
+	variable int32
 	values   []Value
 	state    varState
 	active   bool
@@ -29,28 +30,99 @@ type varEntry struct {
 // is the parent node's Vars, which provides inheritance without copying values.
 // Its slices are reused by Resolve; Lookup results are valid until the next Resolve.
 type Vars struct {
-	Parent  *Vars
-	entries []varEntry
-	matched []RuleID
-	scratch []Value
-	parts   [][]Value
-	calcs   []*Calc
+	Parent          *Vars
+	entries         []varEntry
+	fontDecls       []int32
+	plainDecls      []int32
+	motionDecls     []int32
+	scratch         []Value
+	parts           [][]Value
+	indices         []int32
+	external        bool
+	storage         ValueScratch
+	cacheGeneration uint64
+	cacheValid      bool
 }
 
-// SetResolved sets an external custom property, such as one supplied by a bound inline style.
-func (v *Vars) SetResolved(name string, values []Value) {
+// ValueScratch reuses rare value payloads during one style or motion pass.
+type ValueScratch struct {
+	calcs      []*Calc
+	transforms []*TransformFunction
+	mixes      []*TransformMix
+}
+
+// Reset releases this pass's values while retaining their storage.
+func (s *ValueScratch) Reset() {
+	s.calcs = s.calcs[:0]
+	s.transforms = s.transforms[:0]
+	s.mixes = s.mixes[:0]
+}
+
+func (s *ValueScratch) newCalc() *Calc {
+	if len(s.calcs) < cap(s.calcs) {
+		s.calcs = s.calcs[:len(s.calcs)+1]
+	} else {
+		s.calcs = append(s.calcs, new(Calc))
+	}
+	calc := s.calcs[len(s.calcs)-1]
+	if calc == nil {
+		calc = new(Calc)
+		s.calcs[len(s.calcs)-1] = calc
+	}
+	*calc = Calc{}
+	return calc
+}
+
+func (s *ValueScratch) newTransform() *TransformFunction {
+	if len(s.transforms) < cap(s.transforms) {
+		s.transforms = s.transforms[:len(s.transforms)+1]
+	} else {
+		s.transforms = append(s.transforms, new(TransformFunction))
+	}
+	transform := s.transforms[len(s.transforms)-1]
+	if transform == nil {
+		transform = new(TransformFunction)
+		s.transforms[len(s.transforms)-1] = transform
+	}
+	*transform = TransformFunction{}
+	return transform
+}
+
+func (s *ValueScratch) newTransformMix() *TransformMix {
+	if len(s.mixes) < cap(s.mixes) {
+		s.mixes = s.mixes[:len(s.mixes)+1]
+	} else {
+		s.mixes = append(s.mixes, new(TransformMix))
+	}
+	mix := s.mixes[len(s.mixes)-1]
+	if mix == nil {
+		mix = new(TransformMix)
+		s.mixes[len(s.mixes)-1] = mix
+	}
+	*mix = TransformMix{}
+	return mix
+}
+
+// SetResolved sets an external custom property and reports whether it changed.
+func (v *Vars) SetResolved(name string, values []Value) bool {
 	for index := range v.entries {
 		entry := &v.entries[index]
 		if entry.name != name {
 			continue
 		}
+		if entry.external && entry.active && entry.state == varResolved && PropertyValuesEqual(entry.values, values) {
+			return false
+		}
 		entry.values = append(entry.values[:0], values...)
 		entry.state = varResolved
 		entry.active = true
 		entry.external = true
-		return
+		v.external = true
+		return true
 	}
 	v.entries = append(v.entries, varEntry{name: name, values: append([]Value(nil), values...), state: varResolved, active: true, external: true})
+	v.external = true
+	return true
 }
 
 // Lookup returns a custom property's computed values after var() substitution.
@@ -69,55 +141,83 @@ func (v *Vars) Lookup(name string) ([]Value, bool) {
 }
 
 func (v *Vars) reset() {
+	v.resetValues()
+	for index := range v.entries {
+		if !v.entries[index].external {
+			v.entries[index].active = false
+		}
+	}
+	v.fontDecls = v.fontDecls[:0]
+	v.plainDecls = v.plainDecls[:0]
+	v.motionDecls = v.motionDecls[:0]
+	v.cacheValid = false
+}
+
+func (v *Vars) resetValues() {
 	for index := range v.entries {
 		if v.entries[index].external {
 			continue
 		}
-		v.entries[index].active = false
 		v.entries[index].state = varUnresolved
 		v.entries[index].values = v.entries[index].values[:0]
 	}
-	v.matched = v.matched[:0]
 	v.scratch = v.scratch[:0]
 	v.parts = v.parts[:0]
-	v.calcs = v.calcs[:0]
+	v.storage.Reset()
 }
 
-func (v *Vars) set(name string, expr int32) {
+func (v *Vars) set(name string, variable int32, expr int32) {
 	for index := range v.entries {
 		entry := &v.entries[index]
 		if entry.name != name {
 			continue
 		}
 		entry.expr = expr
+		entry.variable = variable
 		entry.state = varUnresolved
 		entry.active = true
 		entry.values = entry.values[:0]
+		v.index(variable, index)
 		return
 	}
-	v.entries = append(v.entries, varEntry{name: name, expr: expr, state: varUnresolved, active: true})
+	v.entries = append(v.entries, varEntry{name: name, expr: expr, variable: variable, state: varUnresolved, active: true})
+	v.index(variable, len(v.entries)-1)
 }
 
 func (v *Vars) newCalc() *Calc {
-	if len(v.calcs) < cap(v.calcs) {
-		v.calcs = v.calcs[:len(v.calcs)+1]
-	} else {
-		v.calcs = append(v.calcs, new(Calc))
-	}
-	calc := v.calcs[len(v.calcs)-1]
-	*calc = Calc{}
-	return calc
+	return v.storage.newCalc()
 }
 
-func (v *Vars) find(name string) *varEntry {
-	for index := range v.entries {
-		entry := &v.entries[index]
-		if entry.active && entry.name == name {
-			return entry
-		}
+func (v *Vars) index(variable int32, entry int) {
+	if variable == 0 {
+		return
 	}
-	if v.Parent != nil {
-		return v.Parent.find(name)
+	index := int(variable - 1)
+	for len(v.indices) <= index {
+		v.indices = append(v.indices, -1)
+	}
+	v.indices[index] = int32(entry)
+}
+
+func (v *Vars) find(name string, variable int32) *varEntry {
+	for current := v; current != nil; current = current.Parent {
+		if variable != 0 && int(variable) <= len(current.indices) {
+			index := current.indices[variable-1]
+			if index >= 0 {
+				entry := &current.entries[index]
+				if entry.active {
+					return entry
+				}
+			}
+		}
+		if current.external {
+			for index := range current.entries {
+				entry := &current.entries[index]
+				if entry.active && entry.variable == 0 && entry.name == name {
+					return entry
+				}
+			}
+		}
 	}
 	return nil
 }
@@ -148,7 +248,7 @@ func (c *evalContext) eval(index int32, dst *[]Value) bool {
 		}
 		return true
 	case exprVar:
-		entry := c.vars.find(node.name)
+		entry := c.vars.find(node.name, node.variable)
 		if entry != nil {
 			values, ok := c.resolveEntry(entry)
 			if ok {
@@ -183,7 +283,7 @@ func (c *evalContext) evalSingle(index int32) (Value, bool) {
 		}
 		return c.evalSingle(node.first)
 	case exprVar:
-		entry := c.vars.find(node.name)
+		entry := c.vars.find(node.name, node.variable)
 		if entry != nil {
 			values, ok := c.resolveEntry(entry)
 			if ok && len(values) == 1 {

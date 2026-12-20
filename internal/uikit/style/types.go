@@ -32,6 +32,7 @@ const (
 	CalcMin
 	CalcMax
 	CalcClamp
+	CalcInterpolate
 )
 
 // Calc is an unresolved calculation. Calculations that can be resolved without
@@ -39,6 +40,7 @@ const (
 type Calc struct {
 	Op                 CalcOp
 	Left, Right, Third Length
+	Progress           float32
 }
 
 // Length is a logical length. Calc is non-nil only when layout must resolve a
@@ -247,10 +249,6 @@ type BackgroundLayer struct {
 // Background is an element's resolved background.
 type Background struct {
 	Color      Color
-	Image      string
-	Repeat     BackgroundRepeat
-	Size       [2]Length
-	Position   [2]Length
 	Layers     []BackgroundLayer
 	LayerCount int
 }

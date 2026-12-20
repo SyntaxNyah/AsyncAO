@@ -95,6 +95,8 @@ func (c *context) resolveCalc(calc *style.Calc, base float32, containing Rect, d
 			return 0, false
 		}
 		return max(left, min(right, third)), true
+	case style.CalcInterpolate:
+		return left + (right-left)*calc.Progress, true
 	default:
 		return 0, false
 	}
@@ -106,6 +108,12 @@ func (c *context) resolveInsets(index int32, s *style.Computed, containing Rect)
 		return scratch.insetCache
 	}
 	var insets boxInsets
+	if s.Margin == ([boxSides]style.Length{}) && s.Padding == ([boxSides]style.Length{}) && s.Border == ([boxSides]style.Length{}) {
+		scratch.insetCache = insets
+		scratch.insetCacheBase = containing.W
+		scratch.insetCacheGeneration = c.generation
+		return insets
+	}
 	for side := 0; side < boxSides; side++ {
 		insets.padding[side] = c.resolveSide(s.Padding[side], containing, s.Font.Size)
 		insets.border[side] = c.resolveSide(s.Border[side], containing, s.Font.Size)

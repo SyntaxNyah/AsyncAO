@@ -82,8 +82,8 @@ func (f TimingFunction) applySteps(progress float32) float32 {
 }
 
 func timingKeyword(value Value) (TimingFunction, bool) {
-	if value.Kind == ValueTiming {
-		return value.Timing, true
+	if value.Kind == ValueTiming && value.Timing != nil {
+		return *value.Timing, true
 	}
 	if value.Kind != ValueKeyword {
 		return TimingFunction{}, false
@@ -138,7 +138,7 @@ func (c *valueCompiler) compileCubicBezier(open theme.Token, inside []theme.Toke
 		return noExpr, false
 	}
 	timing := TimingFunction{Kind: TimingCubicBezier, X1: numbers[0], Y1: numbers[1], X2: numbers[2], Y2: numbers[3]}
-	return c.newExpr(exprNode{kind: exprLiteral, value: Value{Kind: ValueTiming, Timing: timing}, pos: open.Pos}), true
+	return c.newExpr(exprNode{kind: exprLiteral, value: Value{Kind: ValueTiming, Timing: &timing}, pos: open.Pos}), true
 }
 
 func (c *valueCompiler) compileSteps(open theme.Token, inside []theme.Token) (int32, bool) {
@@ -177,5 +177,5 @@ func (c *valueCompiler) compileSteps(open theme.Token, inside []theme.Token) (in
 			return noExpr, false
 		}
 	}
-	return c.newExpr(exprNode{kind: exprLiteral, value: Value{Kind: ValueTiming, Timing: timing}, pos: open.Pos}), true
+	return c.newExpr(exprNode{kind: exprLiteral, value: Value{Kind: ValueTiming, Timing: &timing}, pos: open.Pos}), true
 }

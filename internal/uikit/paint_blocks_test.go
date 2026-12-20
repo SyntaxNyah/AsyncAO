@@ -39,6 +39,9 @@ func blockTestFixture(t *testing.T) (*layout.Tree, []PaintNode, *DrawList, *Draw
 		{Style: &styles[2], Out: leaf, Content: leaf, Lines: []layout.Line{{Text: "leaf", Out: leaf, Width: blockTestLeafW, Height: blockTestLeafH}}},
 		{Style: &styles[3], Out: sibling, Content: sibling},
 	}}
+	styles[1].Background.Layers = make([]style.BackgroundLayer, 1)
+	styles[1].Background.LayerCount = 1
+	tree.Boxes[blockTestParentNode].Backgrounds = make([]layout.ResolvedBackground, 1)
 	nodes := []PaintNode{{}, {}, {Image: "leaf.png"}, {Image: "sibling.png"}}
 	list := &DrawList{}
 	if !list.Build(tree, nodes) {
@@ -47,9 +50,14 @@ func blockTestFixture(t *testing.T) (*layout.Tree, []PaintNode, *DrawList, *Draw
 	return tree, nodes, list, &DrawList{}
 }
 
+func setBlockTestBackground(tree *layout.Tree, image string) {
+	tree.Boxes[blockTestParentNode].Style.Background.Layers[0].Image = image
+	tree.Boxes[blockTestParentNode].Backgrounds[0].Image = image
+}
+
 func TestUpdateBlocksMatchesFullSubtreeBuild(t *testing.T) {
 	tree, nodes, list, scratch := blockTestFixture(t)
-	tree.Boxes[blockTestParentNode].Style.Background.Image = "parent.png"
+	setBlockTestBackground(tree, "parent.png")
 	tree.Boxes[blockTestParentNode].Revision++
 	if !list.UpdateBlocks(tree, nodes, []int32{blockTestParentNode}, scratch) {
 		t.Fatal("incremental subtree update fell back to a full build")
@@ -76,7 +84,7 @@ func TestUpdateBlocksMatchesFullSubtreeBuild(t *testing.T) {
 	if gotRect != wantRect || gotOK != wantOK {
 		t.Fatalf("sibling NodeRect = %v, %v; want %v, %v", gotRect, gotOK, wantRect, wantOK)
 	}
-	tree.Boxes[blockTestParentNode].Style.Background.Image = ""
+	setBlockTestBackground(tree, "")
 	tree.Boxes[blockTestParentNode].Revision++
 	if !list.UpdateBlocks(tree, nodes, []int32{blockTestParentNode}, scratch) {
 		t.Fatal("incremental subtree removal fell back to a full build")
@@ -95,10 +103,10 @@ func TestUpdateSubtreeWarmAllocs(t *testing.T) {
 	tree, nodes, list, scratch := blockTestFixture(t)
 	allocs := testing.AllocsPerRun(blockTestAllocRuns, func() {
 		computed := tree.Boxes[blockTestParentNode].Style
-		if computed.Background.Image == "" {
-			computed.Background.Image = "parent.png"
+		if computed.Background.Layers[0].Image == "" {
+			setBlockTestBackground(tree, "parent.png")
 		} else {
-			computed.Background.Image = ""
+			setBlockTestBackground(tree, "")
 		}
 		tree.Boxes[blockTestParentNode].Revision++
 		if !list.UpdateBlocks(tree, nodes, []int32{blockTestParentNode}, scratch) {

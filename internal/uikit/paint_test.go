@@ -262,7 +262,8 @@ func TestPaintBackgroundImageDefaults(t *testing.T) {
 	c.Scale.SetUI(DefaultScalePct)
 	rootStyle := resolvedPaintStyle(t)
 	key := ThemeImageKey(theme.DefaultThemeName, "images/background.png")
-	rootStyle.Background.Image = key
+	rootStyle.Background.Layers = []style.BackgroundLayer{{Image: key, Size: [2]style.Length{{Unit: style.Auto}, {Unit: style.Auto}}}}
+	rootStyle.Background.LayerCount = 1
 	tree := layout.Tree{Boxes: []layout.Box{{Style: &rootStyle}}}
 	layout.Layout(&tree, layout.Rect{W: paintTestImageSize, H: paintTestImageSize}, paintMeasurer{}, nil)
 	var list DrawList
@@ -326,7 +327,8 @@ func TestPaintTiledBackground(t *testing.T) {
 	c.Scale.SetUI(DefaultScalePct)
 	rootStyle := resolvedPaintStyle(t)
 	key := ThemeImageKey(theme.DefaultThemeName, "images/tile.png")
-	rootStyle.Background.Image = key
+	rootStyle.Background.Layers = []style.BackgroundLayer{{Image: key, Size: [2]style.Length{{Unit: style.Auto}, {Unit: style.Auto}}}}
+	rootStyle.Background.LayerCount = 1
 	tree := layout.Tree{Boxes: []layout.Box{{Style: &rootStyle}}}
 	layout.Layout(&tree, layout.Rect{W: paintTestTileDestSize, H: paintTestTileDestSize}, paintMeasurer{}, nil)
 	var list DrawList

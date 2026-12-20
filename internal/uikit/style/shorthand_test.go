@@ -21,7 +21,7 @@ func TestShorthandsKeepIndependentComponents(t *testing.T) {
 	if got.Border[0].Value != 1 || got.BorderColor != (style.Color{R: 0xff, A: 0xff}) {
 		t.Errorf("border width/colour = %+v %+v", got.Border[0], got.BorderColor)
 	}
-	if got.Background.Image != "x.png" || got.Background.Repeat != style.BackgroundRepeatX || got.Background.Color != (style.Color{R: 0x11, G: 0x22, B: 0x33, A: 0xff}) {
+	if got.Background.Layers[0].Image != "x.png" || got.Background.Layers[0].Repeat != style.BackgroundRepeatX || got.Background.Color != (style.Color{R: 0x11, G: 0x22, B: 0x33, A: 0xff}) {
 		t.Errorf("background = %+v", got.Background)
 	}
 }

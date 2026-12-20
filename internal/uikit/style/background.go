@@ -19,19 +19,11 @@ func resizeBackgroundLayers(out *Computed, count int) {
 	out.Background.LayerCount = count
 }
 
-func syncBackgroundLegacy(out *Computed) {
-	if len(out.Background.Layers) == 0 {
-		out.Background.Image = ""
+func applyBackgroundDeclaration(name string, values []Value, context *evalContext, out *Computed) {
+	if name == "background-color" {
+		out.Background.Color = colorValue(values, out)
 		return
 	}
-	first := &out.Background.Layers[0]
-	out.Background.Image = first.Image
-	out.Background.Repeat = first.Repeat
-	out.Background.Size = first.Size
-	out.Background.Position = first.Position
-}
-
-func applyBackgroundDeclaration(name string, values []Value, context *evalContext, out *Computed) {
 	if len(out.Background.Layers) == 0 {
 		out.Background.Layers = append(out.Background.Layers, defaultBackgroundLayer())
 	}
@@ -64,7 +56,6 @@ func applyBackgroundDeclaration(name string, values []Value, context *evalContex
 			applyLengthPair(parts[index%len(parts)], context, &out.Background.Layers[index].Position)
 		}
 	}
-	syncBackgroundLegacy(out)
 }
 
 func applyBackgroundImages(values []Value, context *evalContext, out *Computed) {
