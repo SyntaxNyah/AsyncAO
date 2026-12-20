@@ -274,25 +274,34 @@ func (s *Sheet) indexRule(id RuleID) {
 	if len(rule.selector.parts) == 0 {
 		return
 	}
-	keyed := false
+	var classKey, tagKey selectorKey
+	hasClass, hasTag := false, false
 	for _, item := range rule.selector.parts[0].items {
 		switch item.kind {
-		case theme.SelectorItemTag:
-			key, ok := selectorTagKey(item.name)
-			if ok {
-				s.index[key] = append(s.index[key], id)
-				keyed = true
-			}
-		case theme.SelectorItemID, theme.SelectorItemClass:
+		case theme.SelectorItemID:
 			key := selectorKey{kind: item.kind, name: item.name}
 			s.index[key] = append(s.index[key], id)
-			keyed = true
+			return
+		case theme.SelectorItemClass:
+			if !hasClass {
+				classKey = selectorKey{kind: item.kind, name: item.name}
+				hasClass = true
+			}
+		case theme.SelectorItemTag:
+			key, ok := selectorTagKey(item.name)
+			if ok && !hasTag {
+				tagKey = key
+				hasTag = true
+			}
 		}
 	}
-	if !keyed {
-		key := selectorKey{kind: theme.SelectorItemUniversal}
-		s.index[key] = append(s.index[key], id)
+	key := selectorKey{kind: theme.SelectorItemUniversal}
+	if hasClass {
+		key = classKey
+	} else if hasTag {
+		key = tagKey
 	}
+	s.index[key] = append(s.index[key], id)
 }
 
 func selectorTagKey(name string) (selectorKey, bool) {

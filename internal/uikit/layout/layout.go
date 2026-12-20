@@ -99,6 +99,7 @@ type Box struct {
 // Tree is a flat box tree. Box zero is the screen or viewport root.
 type Tree struct {
 	Boxes []Box
+	text  sharedTextCache
 }
 
 type layoutCacheEntry struct {

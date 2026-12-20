@@ -7,8 +7,14 @@ import (
 )
 
 const (
-	defaultLineHeight = 1.25
-	wrapCacheSize     = 4
+	defaultLineHeight    = 1.25
+	wrapCacheSize        = 4
+	maxSharedTextEntries = 4096
+	maxSharedWrapEntries = 4096
+	maxSharedTextBytes   = 4096
+	minSharedTextBytes   = 16
+	maxSharedWrapLines   = 64
+	sharedTextCacheClock = 1
 )
 
 type textMetric struct {
@@ -47,6 +53,41 @@ type textCache struct {
 	minWidth   float32
 }
 
+type sharedTextKey struct {
+	text string
+	font style.FontKey
+}
+
+type sharedWrapKey struct {
+	text   string
+	metric textMetric
+	width  float32
+}
+
+type sharedTextEntry struct {
+	key      sharedTextKey
+	advances []float32
+	offsets  []float32
+	maxWidth float32
+	minWidth float32
+	used     uint64
+}
+
+type sharedWrapEntry struct {
+	key    sharedWrapKey
+	lines  []Line
+	height float32
+	used   uint64
+}
+
+type sharedTextCache struct {
+	texts  []sharedTextEntry
+	byText map[sharedTextKey]int
+	wraps  []sharedWrapEntry
+	byWrap map[sharedWrapKey]int
+	clock  uint64
+}
+
 func metricOf(s *style.Computed) textMetric {
 	if s == nil {
 		return textMetric{}
@@ -65,6 +106,123 @@ func resizeSlice[T any](values []T, size int) []T {
 		values = append(values, zero)
 	}
 	return values[:size]
+}
+
+func (c *context) nextTextClock() uint64 {
+	cache := &c.tree.text
+	cache.clock++
+	if cache.clock == 0 {
+		for index := range cache.texts {
+			cache.texts[index].used = 0
+		}
+		for index := range cache.wraps {
+			cache.wraps[index].used = 0
+		}
+		cache.clock = sharedTextCacheClock
+	}
+	return cache.clock
+}
+
+func sharedTextEligible(b *Box) bool {
+	return len(b.Text) >= minSharedTextBytes && len(b.Spans) == 0 && len(b.Text) <= maxSharedTextBytes
+}
+
+func (c *context) sharedText(b *Box) (*sharedTextEntry, bool) {
+	if !sharedTextEligible(b) {
+		return nil, false
+	}
+	cache := &c.tree.text
+	key := sharedTextKey{text: b.Text, font: b.Style.Font}
+	if index, ok := cache.byText[key]; ok {
+		entry := &cache.texts[index]
+		entry.used = c.nextTextClock()
+		return entry, true
+	}
+	index := len(cache.texts)
+	if index < maxSharedTextEntries {
+		cache.texts = append(cache.texts, sharedTextEntry{})
+	} else {
+		index = 0
+		for candidate := 1; candidate < len(cache.texts); candidate++ {
+			if cache.texts[candidate].used < cache.texts[index].used {
+				index = candidate
+			}
+		}
+		delete(cache.byText, cache.texts[index].key)
+	}
+	if cache.byText == nil {
+		cache.byText = make(map[sharedTextKey]int)
+	}
+	entry := &cache.texts[index]
+	entry.key = key
+	entry.advances = resizeSlice(entry.advances, len(b.Text))
+	entry.offsets = resizeSlice(entry.offsets, len(b.Text)+1)
+	entry.maxWidth = 0
+	entry.offsets[0] = 0
+	for pos := 0; pos < len(b.Text); {
+		_, size := utf8.DecodeRuneInString(b.Text[pos:])
+		advance := c.measureWidth(b.Style, b.Text[pos:pos+size])
+		entry.advances[pos] = advance
+		entry.maxWidth += advance
+		pos += size
+		entry.offsets[pos] = entry.maxWidth
+	}
+	entry.minWidth = minimumWordWidth(b.Text, entry.advances)
+	entry.used = c.nextTextClock()
+	cache.byText[key] = index
+	return entry, true
+}
+
+func (c *context) cachedSharedWrap(b *Box, width float32) (float32, bool) {
+	if !sharedTextEligible(b) {
+		return 0, false
+	}
+	cache := &c.tree.text
+	key := sharedWrapKey{text: b.Text, metric: metricOf(b.Style), width: width}
+	index, ok := cache.byWrap[key]
+	if !ok {
+		return 0, false
+	}
+	entry := &cache.wraps[index]
+	entry.used = c.nextTextClock()
+	b.Lines = cloneLines(b.Lines, entry.lines)
+	return entry.height, true
+}
+
+func (c *context) rememberSharedWrap(b *Box, width, height float32) {
+	if !sharedTextEligible(b) || len(b.Lines) > maxSharedWrapLines {
+		return
+	}
+	cache := &c.tree.text
+	key := sharedWrapKey{text: b.Text, metric: metricOf(b.Style), width: width}
+	if index, ok := cache.byWrap[key]; ok {
+		entry := &cache.wraps[index]
+		entry.lines = cloneLines(entry.lines, b.Lines)
+		entry.height = height
+		entry.used = c.nextTextClock()
+		return
+	}
+	index := len(cache.wraps)
+	if index < maxSharedWrapEntries {
+		cache.wraps = append(cache.wraps, sharedWrapEntry{})
+	} else {
+		index = 0
+		for candidate := 1; candidate < len(cache.wraps); candidate++ {
+			if cache.wraps[candidate].used < cache.wraps[index].used {
+				index = candidate
+			}
+		}
+		delete(cache.byWrap, cache.wraps[index].key)
+	}
+	if cache.byWrap == nil {
+		cache.byWrap = make(map[sharedWrapKey]int)
+	}
+	entry := &cache.wraps[index]
+	entry.key = key
+	entry.lines = cloneLines(entry.lines, b.Lines)
+	entry.height = height
+	entry.used = c.nextTextClock()
+	cache.byWrap[key] = index
 }
 
 func (c *context) ensureText(b *Box) *textCache {
@@ -86,6 +244,26 @@ func (c *context) ensureText(b *Box) *textCache {
 	}
 	if valid {
 		cache.generation = c.generation
+		return cache
+	}
+	if shared, ok := c.sharedText(b); ok {
+		cache.text = b.Text
+		cache.metric = metric
+		cache.spans = cache.spans[:0]
+		cache.metrics = cache.metrics[:0]
+		cache.valid = true
+		cache.generation = c.generation
+		for index := range cache.wraps {
+			cache.wraps[index].valid = false
+		}
+		cache.wrapClock = 0
+		cache.advances = resizeSlice(cache.advances, len(shared.advances))
+		copy(cache.advances, shared.advances)
+		cache.offsets = resizeSlice(cache.offsets, len(shared.offsets))
+		copy(cache.offsets, shared.offsets)
+		cache.runs = append(cache.runs[:0], textStyleRun{start: 0, end: int32(len(b.Text)), style: b.Style})
+		cache.maxWidth = shared.maxWidth
+		cache.minWidth = shared.minWidth
 		return cache
 	}
 	cache.text = b.Text
@@ -128,21 +306,21 @@ func (c *context) ensureText(b *Box) *textCache {
 		pos += size
 		cache.offsets[pos] = cache.maxWidth
 	}
-	cache.minWidth = minimumWordWidth(b, cache)
+	cache.minWidth = minimumWordWidth(b.Text, cache.advances)
 	return cache
 }
 
-func minimumWordWidth(b *Box, cache *textCache) float32 {
+func minimumWordWidth(text string, advances []float32) float32 {
 	widest := float32(0)
-	for pos := 0; pos < len(b.Text); {
-		for pos < len(b.Text) && isTextSpace(b.Text[pos]) {
-			_, size := utf8.DecodeRuneInString(b.Text[pos:])
+	for pos := 0; pos < len(text); {
+		for pos < len(text) && isTextSpace(text[pos]) {
+			_, size := utf8.DecodeRuneInString(text[pos:])
 			pos += size
 		}
 		width := float32(0)
-		for pos < len(b.Text) && !isTextSpace(b.Text[pos]) {
-			_, size := utf8.DecodeRuneInString(b.Text[pos:])
-			width += cache.advances[pos]
+		for pos < len(text) && !isTextSpace(text[pos]) {
+			_, size := utf8.DecodeRuneInString(text[pos:])
+			width += advances[pos]
 			pos += size
 		}
 		widest = max(widest, width)
@@ -274,6 +452,9 @@ func (c *context) positionRuns(b *Box, line *Line) {
 
 func (c *context) wrapParagraph(b *Box, width float32) float32 {
 	cache := c.ensureText(b)
+	if height, ok := c.cachedSharedWrap(b, width); ok {
+		return height
+	}
 	cache.wrapClock++
 	hit := -1
 	candidate := -1
@@ -295,6 +476,7 @@ func (c *context) wrapParagraph(b *Box, width float32) float32 {
 		entry := &cache.wraps[hit]
 		entry.used = cache.wrapClock
 		b.Lines = cloneLines(b.Lines, entry.lines)
+		c.rememberSharedWrap(b, width, entry.height)
 		return entry.height
 	}
 	if candidate < 0 {
@@ -320,6 +502,7 @@ func (c *context) wrapParagraph(b *Box, width float32) float32 {
 	entry.used = cache.wrapClock
 	entry.valid = true
 	entry.lines = cloneLines(entry.lines, b.Lines)
+	c.rememberSharedWrap(b, width, height)
 	return height
 }
 

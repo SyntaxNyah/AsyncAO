@@ -167,7 +167,7 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		}
 		s.layoutNeeded = false
 		s.paintNeeded = false
-		updated := !fullBoxes && s.draw.UpdateLeaves(&s.tree, s.paintNodes, s.changedBoxIndices(), &s.leafDraw)
+		updated := !fullBoxes && s.draw.UpdateBlocks(&s.tree, s.paintNodes, s.changedBoxIndices(), &s.leafDraw)
 		if !updated && !s.draw.Build(&s.tree, s.paintNodes) {
 			s.draw.Ops = s.draw.Ops[:0]
 		}

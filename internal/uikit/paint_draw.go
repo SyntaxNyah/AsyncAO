@@ -21,6 +21,8 @@ const (
 	quadTopRight         = 1
 	quadBottomRight      = 2
 	quadBottomLeft       = 3
+	paintCullMargin      = 1
+	textCullMargin       = 2
 )
 
 // ImageSource returns a resident image, or nil while it is loading. Implementations never block.
@@ -48,13 +50,15 @@ type Painter struct {
 	opacityStack   [maxPaintDepth]float32
 	opacityDepth   int
 	opacity        float32
+	cull           bool
+	window         layout.Rect
 	vertices       [geometryQuadVertices]sdl.Vertex
 	indices        [geometryQuadIndices]int32
 }
 
 // NewPainter builds a markup painter with its image and font pipelines injected.
 func NewPainter(c *Ctx, images ImageSource, fonts FontSource) *Painter {
-	return &Painter{ctx: c, images: images, fonts: fonts, transform: identityPaintTransform(), opacity: 1}
+	return &Painter{ctx: c, images: images, fonts: fonts, transform: identityPaintTransform(), opacity: 1, cull: true}
 }
 
 type paintTransform struct {
@@ -91,6 +95,15 @@ func (p *Painter) Paint(list *DrawList) {
 	if p.scale <= 0 {
 		p.scale = 1
 	}
+	p.window = list.window
+	if width, height, err := c.Ren.GetOutputSize(); err == nil {
+		output := layout.Rect{W: float32(width) / p.scale, H: float32(height) / p.scale}
+		if p.window.W > 0 && p.window.H > 0 {
+			p.window = intersectPaintRects(p.window, output)
+		} else {
+			p.window = output
+		}
+	}
 	previousDevice, previousOpacity := dr.device, dr.opacity
 	previousClip, previousClipOn := dr.clipRect, dr.clipOn
 	_ = c.Ren.SetScale(1, 1)
@@ -121,9 +134,23 @@ func (p *Painter) Paint(list *DrawList) {
 
 func (p *Painter) ops(list *DrawList) {
 	dr := p.ctx.Draw
+	cullRect := p.window
+	var cullStack [maxPaintDepth]layout.Rect
+	staticBounds := list.hitValid && !list.hasAnimatedValues()
 	for index := range list.Ops {
 		op := list.Ops[index]
 		applyPaintValues(list, &op)
+		visible := true
+		if p.cull && p.window.W > 0 && p.window.H > 0 && paintDrawable(op.Kind) {
+			bounds := transformedHitRect(op.Rect, p.transform)
+			if staticBounds && index < len(list.hitContexts) && list.hitContexts[index].valid {
+				bounds = list.hitContexts[index].bounds
+			}
+			visible = paintOpVisible(list, op, bounds, cullRect)
+			if !visible && op.Kind != DrawText {
+				continue
+			}
+		}
 		switch op.Kind {
 		case DrawPushTransform:
 			p.transformStack[p.transformDepth] = p.transform
@@ -142,11 +169,19 @@ func (p *Painter) ops(list *DrawList) {
 			p.opacity = p.opacityStack[p.opacityDepth]
 			dr.opacity = p.opacity
 		case DrawPushClip:
-			p.clipStack[p.clipDepth] = dr.PushClip(p.projectRect(op.Rect, p.transform))
+			clip := dr.PushClip(p.projectRect(op.Rect, p.transform))
+			if p.cull && p.window.W > 0 && p.window.H > 0 {
+				cullStack[p.clipDepth] = cullRect
+				cullRect = intersectPaintRects(cullRect, transformedHitRect(op.Rect, p.transform))
+			}
+			p.clipStack[p.clipDepth] = clip
 			p.clipDepth++
 		case DrawPopClip:
 			p.clipDepth--
 			dr.PopClip(p.clipStack[p.clipDepth])
+			if p.cull && p.window.W > 0 && p.window.H > 0 {
+				cullRect = cullStack[p.clipDepth]
+			}
 		case DrawFill:
 			if p.transform.affine() {
 				p.geometryQuad(nil, sdl.Rect{}, op.Rect, 0, 0, paintSDLColor(op.Color), p.opacity)
@@ -168,7 +203,7 @@ func (p *Painter) ops(list *DrawList) {
 		case DrawTiled:
 			p.tiled(list, op)
 		case DrawText:
-			p.text(list, op)
+			p.text(list, op, visible)
 		case DrawWidget:
 			if int(op.Node) < len(list.GoElements) && list.GoElements[op.Node] != nil {
 				list.GoElements[op.Node].Draw(p.ctx, p.projectFRect(op.Rect, p.transform), list.ElementAttrs[op.Node])
@@ -179,12 +214,45 @@ func (p *Painter) ops(list *DrawList) {
 	}
 }
 
-func (p *Painter) text(list *DrawList, op DrawOp) {
+func paintDrawable(kind DrawKind) bool {
+	switch kind {
+	case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget:
+		return true
+	default:
+		return false
+	}
+}
+
+func paintOpVisible(list *DrawList, op DrawOp, bounds, clip layout.Rect) bool {
+	if clip.W <= 0 || clip.H <= 0 || bounds.W <= 0 || bounds.H <= 0 || op.Rect.W <= 0 || op.Rect.H <= 0 {
+		return false
+	}
+	margin := float32(paintCullMargin)
+	if op.Kind == DrawText && op.Text >= 0 && int(op.Text) < len(list.Texts) {
+		margin = max(margin, list.Texts[op.Text].Font.Size*textCullMargin)
+	}
+	bounds.X -= margin
+	bounds.Y -= margin
+	bounds.W += margin * 2
+	bounds.H += margin * 2
+	return bounds.X < clip.X+clip.W && bounds.X+bounds.W > clip.X && bounds.Y < clip.Y+clip.H && bounds.Y+bounds.H > clip.Y
+}
+
+func intersectPaintRects(a, b layout.Rect) layout.Rect {
+	left, top := max(a.X, b.X), max(a.Y, b.Y)
+	right, bottom := min(a.X+a.W, b.X+b.W), min(a.Y+a.H, b.Y+b.H)
+	return layout.Rect{X: left, Y: top, W: max(0, right-left), H: max(0, bottom-top)}
+}
+
+func (p *Painter) text(list *DrawList, op DrawOp, visible bool) {
 	if p.fonts == nil || int(op.Text) >= len(list.Texts) {
 		return
 	}
 	text := &list.Texts[op.Text]
 	face := p.fonts.Face(text.Font, text.Text)
+	if !visible {
+		return
+	}
 	cached, ok := p.ctx.Text.textTextureBold(text.Text, paintSDLColor(op.Color), face, text.Font.Weight >= boldFontWeight)
 	if !ok {
 		return

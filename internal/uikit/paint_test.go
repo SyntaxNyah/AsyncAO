@@ -134,8 +134,7 @@ func TestOpacityMultipliesChildren(t *testing.T) {
 	second := readPaintPixel(t, c.Ren, paintTestSampleX, paintTestSecondY)
 	assertPaintChannel(t, "nested red", first[0], paintTestNestedChannel)
 	assertPaintChannel(t, "child green", second[1], paintTestChildChannel)
-	list.Values[1].Fields = PaintValueOpacity
-	list.Values[1].Opacity = 1
+	list.setValues(1, PaintValues{Fields: PaintValueOpacity, Opacity: 1})
 	_ = c.Ren.Clear()
 	NewPainter(c, nil, nil).Paint(&list)
 	animated := readPaintPixel(t, c.Ren, paintTestSampleX, paintTestSampleX)

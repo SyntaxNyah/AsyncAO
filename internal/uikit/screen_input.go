@@ -171,8 +171,9 @@ func (s *ScreenInstance) handleWheel(c *Ctx, event *sdl.MouseWheelEvent) bool {
 		return true
 	}
 	s.scroll[scroll.box] = next
-	layout.OffsetChildren(&s.tree, scroll.box, layout.Point{Y: -delta})
-	s.draw.Build(&s.tree, s.paintNodes)
+	if !s.draw.OffsetChildren(&s.tree, scroll.box, layout.Point{Y: -delta}) {
+		s.draw.Build(&s.tree, s.paintNodes)
+	}
 	return true
 }
 
