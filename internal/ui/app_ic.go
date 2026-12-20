@@ -668,7 +668,7 @@ func (a *App) drainMusicFailures() {
 		case f := <-a.d.Results.MusicFailures():
 			line := "Music didn't load (network) — " + shortMusicName(f.URL)
 			a.pushDebug(line + ": " + f.Err.Error())
-			a.jukeWarn(line)
+			a.toast.Show(clampLine(line), time.Now())
 		default:
 			return
 		}
@@ -681,10 +681,6 @@ func shortMusicName(url string) string {
 		return url[i+1:]
 	}
 	return url
-}
-
-func (a *App) warnActive() bool {
-	return a.warnLine != "" && time.Since(a.warnAt) < warnShowDuration
 }
 
 // spriteFX builds the sprite colour-FX struct from prefs, once per frame without allocating.
@@ -731,8 +727,7 @@ func (a *App) spriteFX() render.SpriteFX {
 func (a *App) cycleWeather() {
 	w := (a.d.Prefs.WeatherType() + 1) % int(render.WeatherCount)
 	a.d.Prefs.SetWeatherType(w)
-	a.warnLine = "Weather: " + render.WeatherName(render.Weather(w))
-	a.warnAt = time.Now()
+	a.toast.Show("Weather: "+render.WeatherName(render.Weather(w)), time.Now())
 }
 
 // postFX mirrors the post-processing toggles onto the viewport each frame.

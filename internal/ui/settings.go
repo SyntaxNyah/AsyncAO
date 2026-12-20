@@ -532,8 +532,8 @@ func (a *App) drawSettings(w, h int32) {
 	*scroll = c.Widgets.VScrollbar(uikit.ID("settscroll"), track, *scroll, contentH, viewH)
 	settings.scrollToSection = "" // one-shot: consumed by the matching section this frame, else dropped
 	// Fixed position outside the scrolled clip, so it cannot scroll away.
-	if a.warnActive() {
-		c.Text.LabelClipped(pad, h-24, w-2*pad, a.warnLine, uikit.ColDanger)
+	if warning := a.toast.Line(time.Now()); warning != "" {
+		c.Text.LabelClipped(pad, h-24, w-2*pad, warning, uikit.ColDanger)
 	}
 
 	// The content panel follows the browser, because a pick closes the browser and opens the panel in the same click.

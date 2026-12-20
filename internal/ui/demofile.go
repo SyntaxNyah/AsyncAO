@@ -303,15 +303,14 @@ func loadRecordingForExport(path, origin string) gifLoadResult {
 	return res
 }
 
-// emitLoadNotes replays a loader's notes on the render thread: pushDebug for the skipped/truncated lines, warnLine
+// emitLoadNotes replays a loader's notes on the render thread: pushDebug for the skipped/truncated lines, toast
 // for the empty-origin warning.
 func (a *App) emitLoadNotes(res gifLoadResult) {
 	for _, line := range res.debug {
 		a.pushDebug(line)
 	}
 	if res.warnMsg != "" {
-		a.warnLine = res.warnMsg
-		a.warnAt = time.Now()
+		a.toast.Show(res.warnMsg, time.Now())
 	}
 }
 
@@ -372,26 +371,22 @@ func (a *App) handleUnclaimedDrop(path string) {
 		if a.Screen() == ScreenSettings {
 			return // the Settings screen consumes this drop itself, this frame
 		}
-		a.warnLine = "Dropped a folder — open Settings → Theme and drop it there to use it as a theme."
-		a.warnAt = time.Now()
+		a.toast.Show("Dropped a folder — open Settings → Theme and drop it there to use it as a theme.", time.Now())
 		return
 	}
-	a.warnLine = "Dropped file isn't a recording (.aorec), an AO2 demo (.demo) or a theme bundle (" + themePackExt + ") — ignored."
-	a.warnAt = time.Now()
+	a.toast.Show("Dropped file isn't a recording (.aorec), an AO2 demo (.demo) or a theme bundle ("+themePackExt+") — ignored.", time.Now())
 }
 
 // makerExportDemo writes the maker's scene as recordings\<stem>.demo (makerSave's .demo sibling; never overwrites,
 // writes off-thread).
 func (a *App) makerExportDemo() {
 	if a.makerScene == nil || len(a.makerScene.Events) == 0 {
-		a.warnLine = "Nothing to export yet — add a line first."
-		a.warnAt = time.Now()
+		a.toast.Show("Nothing to export yet — add a line first.", time.Now())
 		return
 	}
 	data, err := recordingToDemo(a.makerScene)
 	if err != nil {
-		a.warnLine = "Demo export failed: " + err.Error()
-		a.warnAt = time.Now()
+		a.toast.Show("Demo export failed: "+err.Error(), time.Now())
 		return
 	}
 	name := sanitizeStem(a.makerName) + "-" + time.Now().Format("20060102-150405") + demoExt
@@ -405,6 +400,5 @@ func (a *App) makerExportDemo() {
 		}
 		_ = os.WriteFile(filepath.Join(dir, name), data, 0o644)
 	}()
-	a.warnLine = "AO2 demo saved: recordings\\" + name + " — plays in AO2's demo player too."
-	a.warnAt = time.Now()
+	a.toast.Show("AO2 demo saved: recordings\\"+name+" — plays in AO2's demo player too.", time.Now())
 }

@@ -22,6 +22,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
@@ -878,7 +879,7 @@ func TestTheNoticeBoxStaysClickableInAWindowSmallerThanItself(t *testing.T) {
 	cx := int32(pad) + serverNoticeBtnW/2
 	cy := mh - btnH - pad + btnH/2
 
-	a.warnLine = ""
+	a.toast.Clear()
 	a.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(a.ctx, cx, cy)
 	pressAt(a.ctx, cx, cy)
@@ -886,7 +887,7 @@ func TestTheNoticeBoxStaysClickableInAWindowSmallerThanItself(t *testing.T) {
 	a.ctx.Frame.BeginDraw()
 	a.drawServerNotice(tinyW, tinyH)
 
-	if a.warnLine == "" {
+	if a.toast.Line(time.Now()) == "" {
 		t.Errorf("a click at (%d,%d) — the middle of Copy in a %dx%d window — did nothing. The "+
 			"panel is off the left edge or its buttons are above their own heading, which is "+
 			"exactly the state where a whitelist code cannot be copied", cx, cy, tinyW, tinyH)

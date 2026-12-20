@@ -302,8 +302,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 		lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 		if !lo.equal(hi) {
 			_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
-			a.warnLine = "Copied selection to clipboard"
-			a.warnAt = time.Now()
+			a.toast.Show("Copied selection to clipboard", time.Now())
 		}
 		c.Input.TakeCopy()
 	}
@@ -330,8 +329,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 			lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 			if !lo.equal(hi) {
 				_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
-				a.warnLine = "Copied selection to clipboard"
-				a.warnAt = time.Now()
+				a.toast.Show("Copied selection to clipboard", time.Now())
 				c.Input.TakeRightClick()
 			}
 		}
@@ -339,8 +337,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 			li := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my).entry
 			if t := a.logLineText(which, li); t != "" {
 				_ = sdl.SetClipboardText(t)
-				a.warnLine = "Copied line to clipboard"
-				a.warnAt = time.Now()
+				a.toast.Show("Copied line to clipboard", time.Now())
 			}
 		}
 	}

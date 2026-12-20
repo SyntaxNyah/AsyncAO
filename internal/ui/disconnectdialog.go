@@ -326,8 +326,7 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	// link, invite or whitelist code. It sends the whole raw string, never the wrapped view.
 	if c.Widgets.Button(uikit.ID("App.drawDisconnectDialog/Copy"), sdl.Rect{X: m.X + (mw-discDlgCopyW)/2, Y: by, W: discDlgCopyW, H: btnH}, "Copy") {
 		_ = sdl.SetClipboardText(raw)
-		a.warnLine = clampLine("Copied the disconnect reason.")
-		a.warnAt = a.now()
+		a.toast.Show(clampLine("Copied the disconnect reason."), a.now())
 	}
 	if c.Widgets.Button(uikit.ID("App.drawDisconnectDialog/Back to lobby"), sdl.Rect{X: m.X + mw - pad - 150, Y: by, W: 150, H: btnH}, "Back to lobby") {
 		a.closeDisconnectDialogToLobby()

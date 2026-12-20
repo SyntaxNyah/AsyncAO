@@ -199,8 +199,7 @@ func (a *App) autoLoginOnReady() {
 	if a.activeState().serverName != "" {
 		line += " on " + a.activeState().serverName
 	}
-	a.warnLine = clampLine(line)
-	a.warnAt = time.Now()
+	a.toast.Show(clampLine(line), time.Now())
 	// Shares the OS-toast throttle so a multi-tab restore can't burst one popup per reconnecting server.
 	if time.Since(a.lastOSToast) >= osToastMinInterval {
 		a.lastOSToast = time.Now()

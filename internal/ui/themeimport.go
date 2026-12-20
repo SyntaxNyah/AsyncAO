@@ -255,10 +255,9 @@ func (a *App) applyImportedTheme(m *themepack.Manifest) {
 	a.warnBundle(themeBundleImportedLine(m))
 }
 
-// warnBundle posts one line on the shared warn channel and stamps it; a warnLine without its warnAt never disappears.
+// warnBundle posts one clamped line on the shared toast.
 func (a *App) warnBundle(line string) {
-	a.warnLine = clampLine(line)
-	a.warnAt = time.Now()
+	a.toast.Show(clampLine(line), time.Now())
 }
 
 // themeBundleConsentLine is the one-line consent summary: size both ways and the font licence question.

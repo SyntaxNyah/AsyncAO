@@ -74,8 +74,8 @@ func TestTimerFire(t *testing.T) {
 	if a.timerRunning() {
 		t.Error("no-repeat: must stop after firing")
 	}
-	if a.warnLine != "Timer finished!" {
-		t.Errorf("warn banner = %q, want \"Timer finished!\"", a.warnLine)
+	if a.toast.Line(time.Now()) != "Timer finished!" {
+		t.Errorf("warn banner = %q, want \"Timer finished!\"", a.toast.Line(time.Now()))
 	}
 
 	a.timerRepeat = true
@@ -89,9 +89,9 @@ func TestTimerFire(t *testing.T) {
 	}
 
 	a.resetTimer()
-	a.warnLine = ""
+	a.toast.Clear()
 	a.pollTimer()
-	if a.warnLine != "" {
+	if a.toast.Line(time.Now()) != "" {
 		t.Error("idle pollTimer must be a no-op (no fire)")
 	}
 }

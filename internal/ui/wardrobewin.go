@@ -428,8 +428,7 @@ func (a *App) pollWardrobe() {
 }
 
 func (a *App) wardWarn(line string) {
-	a.warnLine = clampLine(line)
-	a.warnAt = time.Now()
+	a.toast.Show(clampLine(line), time.Now())
 }
 
 // fetchWardrobeServerList fetches <origin>/iniswaps.ini once per server; a server without one shows no Server list.

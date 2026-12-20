@@ -119,8 +119,7 @@ func (a *App) replayJumpTo(idx int) {
 		a.replayRoom.SkipToIdle() // settle the previous speaker instantly (no crawl)
 	}
 	a.replayIdx = idx
-	a.warnLine = fmt.Sprintf("⏩ Jumped to event %d / %d", idx+1, len(rec.Events))
-	a.warnAt = time.Now()
+	a.toast.Show(fmt.Sprintf("⏩ Jumped to event %d / %d", idx+1, len(rec.Events)), time.Now())
 }
 
 // drawReplayChapters draws the Chapters toggle and the jump-list panel in the overlay player. Clicking a row jumps

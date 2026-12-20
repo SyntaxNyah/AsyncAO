@@ -595,19 +595,18 @@ func (a *App) toggleChromePanel(id, label string) {
 	if a.panelHidden(id) != hide {
 		return // refused by the guard, which has set its own explanatory toast
 	}
-	a.warnLine = label + " shown"
+	line := label + " shown"
 	if hide {
-		a.warnLine = label + " hidden"
+		line = label + " hidden"
 	}
-	a.warnAt = time.Now()
+	a.toast.Show(line, time.Now())
 }
 
 // setPanelHiddenGuarded refuses to hide the last mouse lifeline, with a toast. Wholesale hidden-set writes normalize
 // the same rule in seedHiddenFromPrefs.
 func (a *App) setPanelHiddenGuarded(id string, hide bool) {
 	if hide && a.lastMouseLifeline(id) {
-		a.warnLine = "Kept: that's the last mouse route back to the client's controls. (Ctrl+F reopens this panel.)"
-		a.warnAt = time.Now()
+		a.toast.Show("Kept: that's the last mouse route back to the client's controls. (Ctrl+F reopens this panel.)", time.Now())
 		return
 	}
 	a.setPanelHidden(id, hide)

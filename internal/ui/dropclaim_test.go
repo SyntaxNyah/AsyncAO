@@ -206,25 +206,19 @@ func TestEveryDropClaimHasASettingsAnswer(t *testing.T) {
 // would be read if it only stopped doing the wrong thing.
 func TestThemeBundleDropSaysWhereToPutIt(t *testing.T) {
 	a := newTestApp(t, bareTestApp, nil)
-	before := a.warnAt
 	a.handleThemeBundleDrop(filepath.FromSlash("C:/Users/x/Downloads/umineko-meta-world.aotheme"))
-	if a.warnLine == "" {
+	line := a.toast.Line(time.Now())
+	if line == "" {
 		t.Fatal("a dropped theme bundle produced no message at all")
-	}
-	if a.warnAt.Equal(before) || a.warnAt.IsZero() {
-		t.Errorf("warnAt was not stamped, so the line would never show or never expire")
-	}
-	if a.warnAt.After(time.Now().Add(time.Second)) {
-		t.Errorf("warnAt is in the future: %v", a.warnAt)
 	}
 	// It names the file, so a user who dropped several knows which one this is
 	// about, and it does not claim the import happened.
-	if !containsFold(a.warnLine, "umineko-meta-world.aotheme") {
-		t.Errorf("message %q does not name the dropped file", a.warnLine)
+	if !containsFold(line, "umineko-meta-world.aotheme") {
+		t.Errorf("message %q does not name the dropped file", line)
 	}
 	for _, lie := range []string{"imported", "installed", "added to your themes"} {
-		if containsFold(a.warnLine, lie) {
-			t.Errorf("message %q claims %q, but nothing was imported this wave", a.warnLine, lie)
+		if containsFold(line, lie) {
+			t.Errorf("message %q claims %q, but nothing was imported this wave", line, lie)
 		}
 	}
 }

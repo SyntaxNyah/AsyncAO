@@ -337,7 +337,7 @@ func (a *App) markBackgroundTabDead(t *courtTab, reason string) {
 		a.appendOOC(s, "SERVER: disconnected: "+reason, "", false)
 	}
 	if t == a.splitTab {
-		a.jukeWarn("Pinned server " + s.serverName + " disconnected: " + reason)
+		a.toast.Show(clampLine("Pinned server "+s.serverName+" disconnected: "+reason), time.Now())
 		a.clearSplit()
 	}
 }

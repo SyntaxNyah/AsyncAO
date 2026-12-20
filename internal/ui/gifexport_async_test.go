@@ -158,7 +158,7 @@ func TestWarmRoom(t *testing.T) {
 
 // TestTickGifLoadErrorTeardown pins the async-load error path: a load failure
 // tears the export down cleanly — a.gif nil, a.gifExporting false, the error on
-// the warnLine — with nothing to leak (the loading shell holds no capture target
+// the toast — with nothing to leak (the loading shell holds no capture target
 // or encoder yet, so a failed load can't strand the scale bracket or an encoder).
 func TestTickGifLoadErrorTeardown(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
@@ -175,8 +175,8 @@ func TestTickGifLoadErrorTeardown(t *testing.T) {
 	if a.gifExporting {
 		t.Error("failed load must clear a.gifExporting")
 	}
-	if a.warnLine == "" || !strings.Contains(a.warnLine, "bad file") {
-		t.Errorf("warnLine = %q, want the load error surfaced", a.warnLine)
+	if a.toast.Line(time.Now()) == "" || !strings.Contains(a.toast.Line(time.Now()), "bad file") {
+		t.Errorf("toast = %q, want the load error surfaced", a.toast.Line(time.Now()))
 	}
 	if a.exportSavedDevScale != 0 {
 		t.Errorf("scale bracket leaked (exportSavedDevScale=%d) — the loading shell never set it", a.exportSavedDevScale)
@@ -477,8 +477,8 @@ func TestTickGifWarmHardCapEndsNeverResidentScene(t *testing.T) {
 	if a.gif.warming {
 		t.Fatal("hard cap did not end the warm phase for a never-resident scene — it would hang forever")
 	}
-	if a.warnLine != "Rendering…" {
-		t.Errorf("warnLine = %q, want the render banner after the warm phase ends", a.warnLine)
+	if a.toast.Line(time.Now()) != "Rendering…" {
+		t.Errorf("toast = %q, want the render banner after the warm phase ends", a.toast.Line(time.Now()))
 	}
 }
 
@@ -554,8 +554,8 @@ func TestTickGifWarmConclusiveMissEndsWarmPromptly(t *testing.T) {
 	if len(a.gif.pendingWarm) != 0 {
 		t.Errorf("pendingWarm not drained (%d left) — the conclusive-miss release never reopened room", len(a.gif.pendingWarm))
 	}
-	if a.warnLine != "Rendering…" {
-		t.Errorf("warnLine = %q, want the render banner once the all-404 warm settles", a.warnLine)
+	if a.toast.Line(time.Now()) != "Rendering…" {
+		t.Errorf("toast = %q, want the render banner once the all-404 warm settles", a.toast.Line(time.Now()))
 	}
 	// It must end well before the hard cap would have (this fresh job is 20 s from it),
 	// so the exit was the miss-release path, not the ceiling.

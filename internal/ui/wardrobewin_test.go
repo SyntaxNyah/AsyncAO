@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
@@ -352,8 +353,8 @@ func TestWardrobeWearWithEveryCharacterTakenWearsNothing(t *testing.T) {
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	a.activeState().sess.Chars[0].Taken = true
 	a.activeState().room, a.screen = nil, ScreenCharSelect
-	if a.wardrobeWear("Godot") || a.ward.wearAfter != "" || a.warnLine == "" {
-		t.Fatalf("no free slot: wore anyway or said nothing (queued %q, warning %q)", a.ward.wearAfter, a.warnLine)
+	if a.wardrobeWear("Godot") || a.ward.wearAfter != "" || a.toast.Line(time.Now()) == "" {
+		t.Fatalf("no free slot: wore anyway or said nothing (queued %q, warning %q)", a.ward.wearAfter, a.toast.Line(time.Now()))
 	}
 }
 

@@ -132,28 +132,26 @@ func TestABundleIsDescribedBeforeAnythingIsWritten(t *testing.T) {
 				"nothing lands until the user agrees", len(entries))
 		}
 	}
+	line := a.toast.Line(time.Now())
 	for _, want := range []string{"Paper", "3 files", "font"} {
-		if !strings.Contains(a.warnLine, want) {
-			t.Errorf("the consent line does not mention %q:\n  %s", want, a.warnLine)
+		if !strings.Contains(line, want) {
+			t.Errorf("the consent line does not mention %q:\n  %s", want, line)
 		}
 	}
-	// THE CALL TO ACTION SURVIVES THE CLAMP. warnLine is one line and clampLine
+	// THE CALL TO ACTION SURVIVES THE CLAMP. The toast is one line and clampLine
 	// truncates it, so a consent prompt that puts "drop it again" last loses it on
 	// any bundle with two fonts — a prompt that never says how to consent.
-	if !strings.Contains(a.warnLine, "Drop it again") {
-		t.Errorf("the consent line does not say how to confirm:\n  %s", a.warnLine)
+	if !strings.Contains(line, "Drop it again") {
+		t.Errorf("the consent line does not say how to confirm:\n  %s", line)
 	}
-	if !strings.Contains(a.warnLine, "Court.ttf") {
+	if !strings.Contains(line, "Court.ttf") {
 		t.Errorf("a bundled font with no licence file beside it was not named:\n  %s\n"+
 			"OFL requires the licence to travel with the face, so the person re-sharing this "+
-			"bundle is the one breaking the terms", a.warnLine)
+			"bundle is the one breaking the terms", line)
 	}
-	if strings.Contains(a.warnLine, "0.0 MB") {
+	if strings.Contains(line, "0.0 MB") {
 		t.Errorf("a small bundle reads as empty:\n  %s\n"+
-			"\"0.0 MB packed / 0.0 MB on disk\" reads as a broken import rather than a small one", a.warnLine)
-	}
-	if a.warnAt.IsZero() {
-		t.Error("warnLine was set without warnAt — the line would never disappear")
+			"\"0.0 MB packed / 0.0 MB on disk\" reads as a broken import rather than a small one", line)
 	}
 }
 
@@ -176,8 +174,8 @@ func TestTheSecondDropImports(t *testing.T) {
 	if name != "paper" {
 		t.Errorf("the imported theme was not selected: pref says %q", name)
 	}
-	if !strings.Contains(a.warnLine, "Imported") {
-		t.Errorf("no receipt after the import:\n  %s", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "Imported") {
+		t.Errorf("no receipt after the import:\n  %s", a.toast.Line(time.Now()))
 	}
 	// LIVE, NOT NEXT LAUNCH: the import kicks an apply itself, which
 	// is the whole "two drops later you are looking at it" experience.
@@ -238,11 +236,11 @@ func TestARefusedBundleSaysWhyAndWritesNothing(t *testing.T) {
 	}
 	a.bundleDrop(bad, root)
 	awaitBundle(t, a)
-	if !strings.Contains(a.warnLine, "screenshot") {
-		t.Errorf("the refusal does not name the file:\n  %s", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "screenshot") {
+		t.Errorf("the refusal does not name the file:\n  %s", a.toast.Line(time.Now()))
 	}
-	if !strings.Contains(strings.ToLower(a.warnLine), "zip") {
-		t.Errorf("the refusal does not say what was wrong with it:\n  %s", a.warnLine)
+	if !strings.Contains(strings.ToLower(a.toast.Line(time.Now())), "zip") {
+		t.Errorf("the refusal does not say what was wrong with it:\n  %s", a.toast.Line(time.Now()))
 	}
 	if _, err := os.Stat(root); err == nil {
 		if entries, _ := os.ReadDir(root); len(entries) > 0 {
@@ -266,8 +264,8 @@ func TestOnlyOneBundleJobRunsAtATime(t *testing.T) {
 		t.Fatal("a second drop replaced the job in flight — the first goroutine's result would land " +
 			"on a job nobody is holding")
 	}
-	if !strings.Contains(a.warnLine, "already") {
-		t.Errorf("the refusal was silent:\n  %s", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "already") {
+		t.Errorf("the refusal was silent:\n  %s", a.toast.Line(time.Now()))
 	}
 	awaitBundle(t, a)
 }
@@ -308,7 +306,7 @@ func TestAnImportNeverRepointsTheThemeRoot(t *testing.T) {
 // loudly the format described it.
 //
 // It drives buildThemeReport and noteThemeReport, which is the shipped pair, and
-// then asserts on a.warnLine — the surface a human actually reads.
+// then asserts on the toast — the surface a human actually reads.
 func TestEveryDegradeReachesASurface(t *testing.T) {
 	// A sidecar carrying one of each input class: a metadata degrade (W8), and an
 	// element the reader skipped (the forward-compat path, W1).
@@ -339,11 +337,11 @@ func TestEveryDegradeReachesASurface(t *testing.T) {
 
 	a := newTestApp(t, bareTestApp, nil)
 	a.noteThemeReport("paper", report)
-	if a.warnLine == "" {
+	if a.toast.Line(time.Now()) == "" {
 		t.Fatal("the report reached no surface — this is the defect the file exists to close")
 	}
-	if !strings.Contains(a.warnLine, "paper") || !strings.Contains(a.warnLine, "note") {
-		t.Errorf("the line does not say which theme or how many notes:\n  %s", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "paper") || !strings.Contains(a.toast.Line(time.Now()), "note") {
+		t.Errorf("the line does not say which theme or how many notes:\n  %s", a.toast.Line(time.Now()))
 	}
 	if len(a.themeReport) != len(report) {
 		t.Errorf("the app kept %d of %d notes", len(a.themeReport), len(report))
@@ -352,18 +350,18 @@ func TestEveryDegradeReachesASurface(t *testing.T) {
 	// AND IT DOES NOT NAG. An apply is not a user action — healTheme re-kicks one
 	// on any T1 eviction of a theme texture — so the SAME report arriving again
 	// must not re-post the line.
-	a.warnLine = ""
+	a.toast.Clear()
 	a.noteThemeReport("paper", report)
-	if a.warnLine != "" {
-		t.Errorf("an eviction heal re-posted the same report: %q", a.warnLine)
+	if a.toast.Line(time.Now()) != "" {
+		t.Errorf("an eviction heal re-posted the same report: %q", a.toast.Line(time.Now()))
 	}
 
 	// A CLEAN THEME SAYS NOTHING. A report that fires on every install is one
 	// everybody learns to ignore, which is the same as not having one.
 	b := newTestApp(t, bareTestApp, nil)
 	b.noteThemeReport("clean", nil)
-	if b.warnLine != "" {
-		t.Errorf("a theme with nothing to report still posted %q", b.warnLine)
+	if b.toast.Line(time.Now()) != "" {
+		t.Errorf("a theme with nothing to report still posted %q", b.toast.Line(time.Now()))
 	}
 }
 

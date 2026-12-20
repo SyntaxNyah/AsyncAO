@@ -203,20 +203,17 @@ func (a *App) rosterMenuAct(kind rosterMenuKind) {
 		a.ctx.Focus.Request(uikit.ID("msgcompose"))
 	case rosterActPair:
 		a.queueOOCLines([]string{"/pair " + p.uid}) // we have the UID — no popup needed
-		a.warnLine = clampLine("Sent /pair " + p.uid + " — " + display)
-		a.warnAt = a.now()
+		a.toast.Show(clampLine("Sent /pair "+p.uid+" — "+display), a.now())
 	case rosterActPairManual:
 		a.openPairPopup(p.name)
 	case rosterActFollow:
 		a.toggleFollow(p.uid)
 	case rosterActCopyUID:
 		_ = sdl.SetClipboardText(p.uid)
-		a.warnLine = clampLine("Copied UID " + p.uid)
-		a.warnAt = a.now()
+		a.toast.Show(clampLine("Copied UID "+p.uid), a.now())
 	case rosterActCopyIPID:
 		_ = sdl.SetClipboardText(p.ipid)
-		a.warnLine = clampLine("Copied IPID for " + display)
-		a.warnAt = a.now()
+		a.toast.Show(clampLine("Copied IPID for "+display), a.now())
 	case rosterActIgnore:
 		a.toggleServerIgnore(fk)
 	}

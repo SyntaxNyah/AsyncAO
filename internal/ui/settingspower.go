@@ -49,8 +49,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		if a.powerNukeArm {
 			a.d.Prefs.ResetPowerUser()
 			a.applyTimingTo(a.activeState().room) // push the reset loading-mode and shout knobs to the live room
-			a.warnLine = "Power-user options reset to defaults."
-			a.warnAt = a.now()
+			a.toast.Show("Power-user options reset to defaults.", a.now())
 		}
 		a.powerNukeArm = !a.powerNukeArm
 	}

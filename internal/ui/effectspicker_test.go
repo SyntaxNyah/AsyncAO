@@ -878,8 +878,8 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	if !b.tabLayerOpen(sfxBrowserInputID) {
 		t.Error("auditioning closed the browser — that is what USING a sound does")
 	}
-	if b.warnLine != "" {
-		t.Errorf("the audition raised the pick toast %q", b.warnLine)
+	if b.toast.Line(time.Now()) != "" {
+		t.Errorf("the audition raised the pick toast %q", b.toast.Line(time.Now()))
 	}
 }
 

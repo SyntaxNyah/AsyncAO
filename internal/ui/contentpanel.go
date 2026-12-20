@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -104,7 +105,7 @@ type contentPanelState struct {
 	// title caches the modal title, rebuilt when the stem changes.
 	title    string
 	titleFor string
-	// sawJob records that a job existed; doneMsg snapshots its final warnLine when the job clears, because the engine
+	// sawJob records that a job existed; doneMsg snapshots its final toast when the job clears, because the engine
 	// exposes the bundle path only there and the toast fades.
 	sawJob  bool
 	doneMsg string
@@ -120,12 +121,11 @@ func (a *App) openContentPanel() {
 
 // openContentReportFor loads a recording, starts the single-flight probe and opens the panel; pkg requests packaging
 // once ready.
-// Render thread only. A bad load or refused start leaves the panel closed with warnLine explaining why.
+// Render thread only. A bad load or refused start leaves the panel closed with toast explaining why.
 func (a *App) openContentReportFor(path string, pkg bool) {
 	rec, err := a.loadRecordingAny(path) // .aorec, or an AO2 .demo converted on the fly
 	if err != nil {
-		a.warnLine = "Couldn't load recording: " + err.Error()
-		a.warnAt = a.now()
+		a.toast.Show("Couldn't load recording: "+err.Error(), a.now())
 		return
 	}
 	stem := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
@@ -143,7 +143,7 @@ func (a *App) openContentReportFor(path string, pkg bool) {
 	rec.Origin = s.chosenOrigin()
 
 	if !a.StartContentReport(rec, stem) {
-		return // StartContentReport set warnLine (busy / empty) and returned false
+		return // StartContentReport set toast (busy / empty) and returned false
 	}
 	// Fresh run: reset the cached report + rows so a prior panel's data can't flash.
 	a.openContentPanel()
@@ -432,8 +432,8 @@ func (a *App) drawContentPanel(w, h int32) {
 		s.report = r
 		s.sawJob = true
 	} else if s.sawJob && s.doneMsg == "" {
-		// The job just cleared: snapshot the summary, only exposed through warnLine, before the toast fades.
-		s.doneMsg = a.warnLine
+		// The job just cleared: snapshot the summary, only exposed through toast, before the toast fades.
+		s.doneMsg = a.toast.Line(time.Now())
 	}
 	// Fire the build the first frame the probe is ready.
 	if s.packageWhenReady && a.ContentReportReady() {
@@ -511,8 +511,7 @@ func (a *App) drawContentPanel(w, h int32) {
 			// SDL clipboard is render-thread only; FormatReport keeps the copied text equal to the bundle's
 			// MISSING-CONTENT.txt.
 			_ = sdl.SetClipboardText(strings.Join(FormatReport(rep), "\n"))
-			a.warnLine = "Copied the content report to the clipboard."
-			a.warnAt = a.now()
+			a.toast.Show("Copied the content report to the clipboard.", a.now())
 		}
 		// Shown only while a probed report is idle, so this packages directly; packageWhenReady stays for the browser's
 		// flow.

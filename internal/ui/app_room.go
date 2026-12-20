@@ -883,8 +883,7 @@ func (a *App) pollCharINI() {
 			if res.err != nil {
 				reason = res.err.Error()
 			}
-			a.warnLine = clampLine("char.ini for " + a.activeCharName() + ": " + reason + " — using a default emote")
-			a.warnAt = time.Now()
+			a.toast.Show(clampLine("char.ini for "+a.activeCharName()+": "+reason+" — using a default emote"), time.Now())
 			a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal", Anim: "normal", Preanim: "-"}}
 			a.draftRef().EmoteIdx, a.activeScreen().emoteRow = clampEmoteSel(a.draftRef().EmoteIdx, a.activeScreen().emoteRow, len(a.activeScreen().emotes))
 			// Clear it, or the previous character's default survives and pos_remove offers a /pos it never asked for.

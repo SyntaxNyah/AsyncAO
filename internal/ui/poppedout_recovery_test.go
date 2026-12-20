@@ -75,7 +75,7 @@ func TestPinnedPaneDeathSurfacesWarning(t *testing.T) {
 		t.Error("a parked pinned-tab death must NOT pop a modal over the active tab (unchanged)")
 	}
 	// The vanished pane's death is announced with the server name.
-	if !strings.Contains(a.warnLine, "PinnedServer") {
-		t.Errorf("the pinned-pane death must surface a warning naming the server, got warnLine=%q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "PinnedServer") {
+		t.Errorf("the pinned-pane death must surface a warning naming the server, got toast=%q", a.toast.Line(time.Now()))
 	}
 }

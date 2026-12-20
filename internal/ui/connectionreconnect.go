@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
@@ -37,7 +38,7 @@ func (a *App) watchPinnedConnectionDrop() {
 	if reason == "" {
 		reason = "connection lost"
 	}
-	a.jukeWarn("Pinned server " + t.state.serverName + " disconnected: " + reason)
+	a.toast.Show(clampLine("Pinned server "+t.state.serverName+" disconnected: "+reason), time.Now())
 	a.clearSplit()
 }
 

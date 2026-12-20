@@ -439,7 +439,7 @@ func (a *App) activateTab(i int) {
 	a.lobby.isForNewTab = false
 	// Bump the epoch so the shared log caches can't serve the parked tab's lines, even on a rapid A→B→A round trip.
 	a.logViewEpoch++
-	a.warnLine = "" // warnings are per-session context
+	a.toast.Clear() // warnings are per-session context
 	// Field undo histories are per tab: switch to this tab's own stacks instead of wiping them all.
 	a.ctx.Fields.SetHistoryScope(a.fieldScope())
 	if t.dead && a.activeState().sess != nil && t.inCourt {

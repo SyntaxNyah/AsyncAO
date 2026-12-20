@@ -90,8 +90,7 @@ func (a *App) areaMenuAct(k musicMenuKind) {
 		// The area table arrives on ARUP, which servers push on change, but a client that joined mid-session or missed
 		// a burst is stale. /getareas is the re-ask the mod dashboard already uses.
 		a.queueOOCLines([]string{areaRefreshCommand})
-		a.warnLine = clampLine("Re-asking the server for the area list (" + areaRefreshCommand + ")…")
-		a.warnAt = a.now()
+		a.toast.Show(clampLine("Re-asking the server for the area list ("+areaRefreshCommand+")…"), a.now())
 	case areaMenuPerAreaLog:
 		perAreaScroll := !a.d.Prefs.Load().PerAreaScroll
 		a.d.Prefs.Update(func(sn *config.Settings) {

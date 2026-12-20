@@ -52,19 +52,14 @@ func (a *App) canAddPlayer() bool {
 func (a *App) requestAddPlayer() {
 	switch {
 	case !a.canAddPlayer():
-		a.showWarning("This server does not take a second player on one connection — open it in a new tab instead.")
+		a.toast.Show("This server does not take a second player on one connection — open it in a new tab instead.", time.Now())
 	case a.tabsFull():
-		a.showWarning("No room for another tab — close one first.")
+		a.toast.Show("No room for another tab — close one first.", time.Now())
 	default:
 		if err := a.activeState().conn.AddPlayer(a.activeState().playerID); err != nil {
-			a.showWarning("Couldn't ask for another player: " + err.Error())
+			a.toast.Show("Couldn't ask for another player: "+err.Error(), time.Now())
 		}
 	}
-}
-
-func (a *App) showWarning(line string) {
-	a.warnLine = line
-	a.warnAt = time.Now()
 }
 
 // adoptAddedPlayers turns the connection's admitted players and AP refusals into pending tabs and warnings.
@@ -74,7 +69,7 @@ func (a *App) adoptAddedPlayers(c *connection.Connection) {
 			a.endReplayRefusedTab(c, ref.To, ref.Text)
 			continue
 		}
-		a.showWarning(ref.Text)
+		a.toast.Show(ref.Text, time.Now())
 	}
 	admitted := c.DrainAdmitted()
 	if len(admitted) == 0 {
@@ -109,7 +104,7 @@ func (a *App) openAddedPlayers() {
 	for _, player := range a.addedPlayers {
 		if a.tabsFull() { // tabs opened since the request
 			_ = player.conn.RemovePlayer(player.player.ID)
-			a.showWarning("No room for another tab — close one first.")
+			a.toast.Show("No room for another tab — close one first.", time.Now())
 			continue
 		}
 		a.parkActive()

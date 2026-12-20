@@ -98,8 +98,7 @@ func (a *App) pollTimer() {
 // fireTimer raises the alarm (ping, window flash, banner), then repeats if Repeat is on, else stops.
 // Nil guards allow a bare App.
 func (a *App) fireTimer() {
-	a.warnLine = "Timer finished!"
-	a.warnAt = time.Now()
+	a.toast.Show("Timer finished!", time.Now())
 	if a.ctx != nil {
 		a.flash()
 	}

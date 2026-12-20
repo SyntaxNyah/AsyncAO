@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
@@ -17,12 +18,12 @@ func TestCallwordAlertNamesServerAndCharacter(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.d.Audio = &render.Audio{} // disabled device
 	a.Alert(tabs.AlertCallword, "CourtServer", "Phoenix", "objection")
-	if !strings.Contains(a.warnLine, "CourtServer") || !strings.Contains(a.warnLine, "Phoenix") {
-		t.Errorf("callword alert does not name the server and character: %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "CourtServer") || !strings.Contains(a.toast.Line(time.Now()), "Phoenix") {
+		t.Errorf("callword alert does not name the server and character: %q", a.toast.Line(time.Now()))
 	}
 	a.Alert(tabs.AlertMention, "CourtServer", "Edgeworth", "Maya")
-	if !strings.Contains(a.warnLine, "CourtServer") || !strings.Contains(a.warnLine, "Edgeworth") {
-		t.Errorf("mention alert does not name the server and character: %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "CourtServer") || !strings.Contains(a.toast.Line(time.Now()), "Edgeworth") {
+		t.Errorf("mention alert does not name the server and character: %q", a.toast.Line(time.Now()))
 	}
 }
 

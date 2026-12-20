@@ -481,8 +481,7 @@ func (a *App) oocLinkActions(id uikit.WidgetID, linkRect sdl.Rect, url string) {
 		a.openBrowser(schemeForOpen(url)) // bare "www." link → https:// at open time (copy stays bare, as displayed)
 	} else if press.Hover && c.Input.RightClicked() {
 		_ = sdl.SetClipboardText(url)
-		a.warnLine = "Link copied to clipboard"
-		a.warnAt = time.Now()
+		a.toast.Show("Link copied to clipboard", time.Now())
 	}
 }
 

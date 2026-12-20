@@ -1002,8 +1002,8 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// can't give, so it draws post-courtroom in app.go.
 	a.drawCompactToolboxInPass()
 
-	if a.warnActive() {
-		c.Text.LabelClipped(pad, h-44, w-2*pad, a.warnLine, uikit.ColDanger)
+	if warning := a.toast.Line(time.Now()); warning != "" {
+		c.Text.LabelClipped(pad, h-44, w-2*pad, warning, uikit.ColDanger)
 	}
 
 	// Layout editor overlay: last, above everything it edits. The tab strip paints here while an editor is armed,
@@ -1182,9 +1182,8 @@ func (a *App) themedExtrasHint() {
 		return
 	}
 	a.themedHintShown = true
-	a.warnLine = clampLine("AO2 theme — the Jukebox & all AsyncAO extras are in the Extras menu (or press [" +
-		a.hotkeyFor(hotkeyExtras) + "])")
-	a.warnAt = time.Now()
+	a.toast.Show(clampLine("AO2 theme — the Jukebox & all AsyncAO extras are in the Extras menu (or press ["+
+		a.hotkeyFor(hotkeyExtras)+"])"), time.Now())
 }
 
 // AO2 declares music_slider / sfx_slider / blip_slider with a label beside each (courtroom.cpp:1163-1175). Inside a

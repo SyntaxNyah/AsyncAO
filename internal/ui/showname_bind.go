@@ -59,7 +59,6 @@ func (a *App) handleShownameKeys() bool {
 		return false
 	}
 	a.draftRef().Showname = sn // the in-courtroom override effectiveShowname reads
-	a.warnLine = clampLine("Showname → " + sn)
-	a.warnAt = a.now()
+	a.toast.Show(clampLine("Showname → "+sn), a.now())
 	return true
 }

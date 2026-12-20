@@ -780,8 +780,8 @@ func TestSecondJobRefused(t *testing.T) {
 	if a.StartContentReport(rec, "two") {
 		t.Error("second report must be refused while one is active")
 	}
-	if !strings.Contains(a.warnLine, "already running") {
-		t.Errorf("refusal should warn; got %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "already running") {
+		t.Errorf("refusal should warn; got %q", a.toast.Line(time.Now()))
 	}
 }
 
@@ -935,8 +935,8 @@ func TestStopRecordingAutoBundlesWithAssets(t *testing.T) {
 		t.Errorf("gap list not written into the bundle: %v", err)
 	}
 	// The single completion toast names the bundle folder.
-	if !strings.Contains(a.warnLine, "packaged with its assets") {
-		t.Errorf("expected the auto-bundle completion toast; got %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "packaged with its assets") {
+		t.Errorf("expected the auto-bundle completion toast; got %q", a.toast.Line(time.Now()))
 	}
 }
 
@@ -1003,8 +1003,8 @@ func TestStopRecordingEmptyOriginNoBundle(t *testing.T) {
 		_ = os.Remove(filepath.Join(dir, name))
 		_ = os.RemoveAll(filepath.Join(dir, stem+contentBundleSuffix))
 	})
-	if !strings.Contains(a.warnLine, "Recording saved") {
-		t.Errorf("the Recording-saved toast must survive (no origin, no stomp); got %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "Recording saved") {
+		t.Errorf("the Recording-saved toast must survive (no origin, no stomp); got %q", a.toast.Line(time.Now()))
 	}
 }
 

@@ -423,7 +423,7 @@ type contentJob struct {
 	// Auto-bundle: set when stopRecording's auto-build started this job, not a Studio panel. tickContentJob's
 	// phaseReport case then packages autoRec as soon as the probe settles (no panel drives that transition, so the
 	// job
-	// would wedge with contentBusy stuck), and the intermediate warnLine writes are suppressed so the completion
+	// would wedge with contentBusy stuck), and the intermediate toast writes are suppressed so the completion
 	// toast
 	// is the only one. autoRec carries the Events/StartBg the bundled .aorec needs.
 	auto    bool
@@ -456,17 +456,15 @@ type contentPackageResult struct {
 // Render-thread entry points.
 
 // StartContentReport begins the enumerate and probe pass over a loaded recording. Render thread only. Single
-// flight: a second request is refused via warnLine and returns false. rec.Origin was filled by demoDefaultOrigin.
+// flight: a second request is refused via toast and returns false. rec.Origin was filled by demoDefaultOrigin.
 // Enumeration is synchronous (pure, no I/O); an empty origin goes straight to phaseReport with OriginMissing.
 func (a *App) StartContentReport(rec *sceneRecording, stem string) bool {
 	if a.contentBusy {
-		a.warnLine = "A content report / package is already running — let it finish first."
-		a.warnAt = time.Now()
+		a.toast.Show("A content report / package is already running — let it finish first.", time.Now())
 		return false
 	}
 	if rec == nil || len(rec.Events) == 0 {
-		a.warnLine = "Nothing to check — the recording has no events."
-		a.warnAt = time.Now()
+		a.toast.Show("Nothing to check — the recording has no events.", time.Now())
 		return false
 	}
 	evs := make([]courtroom.Event, 0, len(rec.Events))
@@ -489,8 +487,7 @@ func (a *App) StartContentReport(rec *sceneRecording, stem string) bool {
 		j.phase = phaseReport
 		a.content = j
 		a.contentBusy = true
-		a.warnLine = "No server recorded — nothing to check. See the report."
-		a.warnAt = time.Now()
+		a.toast.Show("No server recorded — nothing to check. See the report.", time.Now())
 		return true
 	}
 
@@ -521,8 +518,7 @@ func (a *App) StartContentReport(rec *sceneRecording, stem string) bool {
 	if strings.HasPrefix(report.Origin, "http") && !a.originSeeded(report.Origin) {
 		a.markOriginSeeded(report.Origin)
 		a.startContentSeed(j)
-		a.warnLine = "Checking the server's format manifest…"
-		a.warnAt = time.Now()
+		a.toast.Show("Checking the server's format manifest…", time.Now())
 		return true
 	}
 	a.startProbePhase(j)
@@ -649,8 +645,7 @@ func (a *App) startProbePhase(j *contentJob) {
 	}
 
 	if !j.auto { // an auto-build stays silent until its single completion toast
-		a.warnLine = "Checking assets against the server…"
-		a.warnAt = time.Now()
+		a.toast.Show("Checking assets against the server…", time.Now())
 	}
 }
 
@@ -759,10 +754,10 @@ func (a *App) tickContentJob() {
 			rec := j.autoRec
 			j.autoRec = nil // one-shot: consume so a stalled package can't re-fire it
 			if !a.PackageContentBundle(rec) {
-				// PackageContentBundle refused (here only when there is no recordings dir). It set its own warnLine;
+				// PackageContentBundle refused (here only when there is no recordings dir). It set its own toast;
 				// clear the
 				// job so contentBusy can't stick and block every later job. The flat .aorec already landed.
-				a.pushDebug("recording auto-bundle: package could not start — " + a.warnLine)
+				a.pushDebug("recording auto-bundle: package could not start — " + a.toast.Line(time.Now()))
 				a.content = nil
 				a.contentBusy = false
 			}
@@ -846,8 +841,7 @@ func (a *App) finishContentProbe(j *contentJob, msg string) {
 	j.releaseProbe()
 	j.phase = phaseReport
 	if !j.auto { // an auto-build stays silent until its single completion toast
-		a.warnLine = msg
-		a.warnAt = time.Now()
+		a.toast.Show(msg, time.Now())
 	}
 }
 
@@ -890,19 +884,16 @@ func (a *App) CancelContentJob() {
 func (a *App) PackageContentBundle(rec *sceneRecording) bool {
 	j := a.content
 	if j == nil || j.phase != phaseReport {
-		a.warnLine = "Run the content report first, then package."
-		a.warnAt = time.Now()
+		a.toast.Show("Run the content report first, then package.", time.Now())
 		return false
 	}
 	if j.report.OriginMissing {
-		a.warnLine = "No server recorded — there are no assets to package."
-		a.warnAt = time.Now()
+		a.toast.Show("No server recorded — there are no assets to package.", time.Now())
 		return false
 	}
 	dir := recordingsDir()
 	if dir == "" {
-		a.warnLine = "No recordings folder — can't write a bundle."
-		a.warnAt = time.Now()
+		a.toast.Show("No recordings folder — can't write a bundle.", time.Now())
 		return false
 	}
 	// Never overwrite: <stem>-bundle, then -bundle-2, -bundle-3, and so on (nextBundleDir).
@@ -928,8 +919,7 @@ func (a *App) PackageContentBundle(rec *sceneRecording) bool {
 	}()
 
 	if !j.auto { // an auto-build stays silent until its single completion toast
-		a.warnLine = "Packaging the RP… writing found assets to a self-contained folder."
-		a.warnAt = time.Now()
+		a.toast.Show("Packaging the RP… writing found assets to a self-contained folder.", time.Now())
 	}
 	return true
 }
@@ -962,14 +952,13 @@ func (a *App) tickContentPackage(j *contentJob) {
 		// Studio job always keeps the engine's "Packaged N assets…" line.
 		if auto {
 			if res.dir != "" && !strings.Contains(res.msg, "size cap") {
-				a.warnLine = "Recording packaged with its assets — recordings\\" + filepath.Base(res.dir)
+				a.toast.Show("Recording packaged with its assets — recordings\\"+filepath.Base(res.dir), time.Now())
 			} else {
-				a.warnLine = res.msg
+				a.toast.Show(res.msg, time.Now())
 			}
 		} else {
-			a.warnLine = res.msg
+			a.toast.Show(res.msg, time.Now())
 		}
-		a.warnAt = time.Now()
 	default:
 	}
 }

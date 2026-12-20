@@ -35,7 +35,7 @@ func (a *App) pollJukebox() {
 	for {
 		select {
 		case line := <-a.jukeIORes:
-			a.jukeWarn(line)
+			a.toast.Show(clampLine(line), time.Now())
 		default:
 			return
 		}
@@ -128,26 +128,21 @@ func (a *App) refreshJukeCache() {
 // jukePlay streams a link to everyone; the server enforces DJ/CM.
 func (a *App) jukePlay(url string) {
 	if a.activeState().sess == nil {
-		a.jukeWarn("Connect to a server to play music (/play needs DJ/CM rights).")
+		a.toast.Show(clampLine("Connect to a server to play music (/play needs DJ/CM rights)."), time.Now())
 		return
 	}
 	a.queueOOCLines([]string{"/play " + url})
-	a.jukeWarn("Playing — /play " + url)
+	a.toast.Show(clampLine("Playing — /play "+url), time.Now())
 }
 
 // jukeShare posts the raw link to OOC as a plain line, through the same paced pipeline as jukePlay.
 func (a *App) jukeShare(url string) {
 	if a.activeState().sess == nil {
-		a.jukeWarn("Connect to a server first.")
+		a.toast.Show(clampLine("Connect to a server first."), time.Now())
 		return
 	}
 	a.queueOOCLines([]string{url})
-	a.jukeWarn("Shared in OOC: " + url)
-}
-
-func (a *App) jukeWarn(msg string) {
-	a.warnLine = clampLine(msg)
-	a.warnAt = time.Now()
+	a.toast.Show(clampLine("Shared in OOC: "+url), time.Now())
 }
 
 // jukePasteMerge merges an export from the clipboard; MergeJSON is in-memory and the flush async, so render-thread
@@ -158,15 +153,15 @@ func (a *App) jukePasteMerge() {
 	}
 	txt, err := sdl.GetClipboardText()
 	if err != nil || strings.TrimSpace(txt) == "" {
-		a.jukeWarn("Clipboard is empty — copy a jukebox export (JSON) first.")
+		a.toast.Show(clampLine("Clipboard is empty — copy a jukebox export (JSON) first."), time.Now())
 		return
 	}
 	n, err := a.juke.MergeJSON([]byte(txt))
 	if err != nil {
-		a.jukeWarn("Clipboard isn't a valid jukebox export.")
+		a.toast.Show(clampLine("Clipboard isn't a valid jukebox export."), time.Now())
 		return
 	}
-	a.jukeWarn(fmt.Sprintf("Merged %d new link(s) from the clipboard.", n))
+	a.toast.Show(clampLine(fmt.Sprintf("Merged %d new link(s) from the clipboard.", n)), time.Now())
 }
 
 // jukeboxCloseW is the Close button's width in the window's title row.
@@ -261,14 +256,14 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 		if a.juke.AddPlaylist(a.jukeNewName) {
 			a.jukeNewName = ""
 		} else {
-			a.jukeWarn("Name it first (or you're at the playlist cap).")
+			a.toast.Show(clampLine("Name it first (or you're at the playlist cap)."), time.Now())
 		}
 	}
 	if c.Widgets.Button(uikit.ID("App.drawJukeboxPlaylists/Shuffle all"), sdl.Rect{X: x + wide - 110, Y: y, W: 110, H: btnH}, "Shuffle all") {
 		if url, ok := a.juke.ShuffleAll(); ok {
 			a.jukePlay(url)
 		} else {
-			a.jukeWarn("No songs yet — open a playlist and add some links.")
+			a.toast.Show(clampLine("No songs yet — open a playlist and add some links."), time.Now())
 		}
 	}
 	y += fieldH + 8
@@ -337,7 +332,7 @@ func (a *App) drawJukePlaylistRow(id uikit.WidgetID, pl config.Playlist, idx int
 		if url, ok := a.juke.Shuffle(idx); ok {
 			a.jukePlay(url)
 		} else {
-			a.jukeWarn("That playlist is empty.")
+			a.toast.Show(clampLine("That playlist is empty."), time.Now())
 		}
 	}
 	bx -= 76
@@ -389,7 +384,7 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 		if url, ok := a.juke.Shuffle(a.jukeOpen); ok {
 			a.jukePlay(url)
 		} else {
-			a.jukeWarn("This playlist is empty — add a link below.")
+			a.toast.Show(clampLine("This playlist is empty — add a link below."), time.Now())
 		}
 	}
 	y += btnH + 8
@@ -400,7 +395,7 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 		if a.juke.AddEntry(a.jukeOpen, a.jukeAddTitle, a.jukeAddURL) {
 			a.jukeAddURL, a.jukeAddTitle = "", ""
 		} else {
-			a.jukeWarn("Paste a URL first (or you're at the link cap).")
+			a.toast.Show(clampLine("Paste a URL first (or you're at the link cap)."), time.Now())
 		}
 	}
 	y += fieldH + 8

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
@@ -498,11 +499,11 @@ func TestDemoImportUnderMountsWarnsPositively(t *testing.T) {
 		t.Errorf("a .demo under mounts must resolve against the local base, got Origin=%q", rec.Origin)
 	}
 	// The positive note, not the empty-origin warning.
-	if strings.Contains(a.warnLine, "won't stream") {
-		t.Errorf("the empty-origin warning must be SUPPRESSED when mounts cover the demo; got %q", a.warnLine)
+	if strings.Contains(a.toast.Line(time.Now()), "won't stream") {
+		t.Errorf("the empty-origin warning must be SUPPRESSED when mounts cover the demo; got %q", a.toast.Line(time.Now()))
 	}
-	if !strings.Contains(a.warnLine, "local assets") {
-		t.Errorf("expected the positive local-assets note, got %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "local assets") {
+		t.Errorf("expected the positive local-assets note, got %q", a.toast.Line(time.Now()))
 	}
 }
 
@@ -526,7 +527,7 @@ func TestDemoImportNoMountsNoSessionWarns(t *testing.T) {
 	if rec.Origin != "" {
 		t.Errorf("offline import with no mounts must have empty Origin, got %q", rec.Origin)
 	}
-	if !strings.Contains(a.warnLine, "won't stream") {
-		t.Errorf("offline no-mount import must fire the empty-origin warning; got %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "won't stream") {
+		t.Errorf("offline no-mount import must fire the empty-origin warning; got %q", a.toast.Line(time.Now()))
 	}
 }

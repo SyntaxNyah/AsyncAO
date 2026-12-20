@@ -700,8 +700,7 @@ func (a *App) reshowSprites() {
 		return
 	}
 	a.activeScreen().hiddenSprites = nil
-	a.warnLine = "Hidden sprites are showing again."
-	a.warnAt = time.Now()
+	a.toast.Show("Hidden sprites are showing again.", time.Now())
 }
 
 // chatBoxTopStrip is the showname strip above the message text and chatBoxBottomPad the air under the last line. These

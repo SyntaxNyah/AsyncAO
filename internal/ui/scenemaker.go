@@ -132,15 +132,13 @@ func (a *App) openSceneMaker(rec *sceneRecording, name string) {
 	// own draw), so catch and log a panic here instead of crashing without a log.
 	defer func() {
 		if r := recover(); r != nil {
-			a.warnLine = a.logMakerCrash(r)
-			a.warnAt = time.Now()
+			a.toast.Show(a.logMakerCrash(r), time.Now())
 			a.makerOpen = false
 			a.makerScene = nil
 		}
 	}()
 	if a.recActive {
-		a.warnLine = "Stop recording first, then open the Scene Maker."
-		a.warnAt = time.Now()
+		a.toast.Show("Stop recording first, then open the Scene Maker.", time.Now())
 		return
 	}
 	if a.replaying {
@@ -180,8 +178,7 @@ func (a *App) newScene() {
 func (a *App) editRecordingInMaker(path string) {
 	rec, err := a.loadRecordingAny(path) // .aorec, or an AO2 .demo converted on the fly
 	if err != nil {
-		a.warnLine = "Couldn't open recording: " + err.Error()
-		a.warnAt = time.Now()
+		a.toast.Show("Couldn't open recording: "+err.Error(), time.Now())
 		return
 	}
 	stem := strings.TrimSuffix(filepath.Base(path), recordingExt)
@@ -312,8 +309,7 @@ func (a *App) recoverMakerPreview() {
 // cover) into a debug line and a clean close.
 func (a *App) recoverMaker() {
 	if r := recover(); r != nil {
-		a.warnLine = a.logMakerCrash(r)
-		a.warnAt = time.Now()
+		a.toast.Show(a.logMakerCrash(r), time.Now())
 		a.closeSceneMaker()
 	}
 }
@@ -387,8 +383,7 @@ func (a *App) makerInsert(ev recEvent) {
 		return
 	}
 	if len(a.makerScene.Events) >= maxRecordedEvents {
-		a.warnLine = "Scene is at the event cap (" + fmt.Sprint(maxRecordedEvents) + ")."
-		a.warnAt = time.Now()
+		a.toast.Show("Scene is at the event cap ("+fmt.Sprint(maxRecordedEvents)+").", time.Now())
 		return
 	}
 	at := a.makerSel + 1
@@ -578,8 +573,7 @@ func (a *App) makerMoveEvent(src, dst int) {
 // makerPreview plays the scene through the replay engine on a copy; on Stop the maker reappears with the edit intact.
 func (a *App) makerPreview() {
 	if a.makerScene == nil || len(a.makerScene.Events) == 0 {
-		a.warnLine = "Nothing to preview yet — add a line first."
-		a.warnAt = time.Now()
+		a.toast.Show("Nothing to preview yet — add a line first.", time.Now())
 		return
 	}
 	name := a.makerName + " (preview)"
@@ -594,8 +588,7 @@ func (a *App) makerPreview() {
 // render thread (saveSceneRecording).
 func (a *App) makerSave() {
 	if a.makerScene == nil || len(a.makerScene.Events) == 0 {
-		a.warnLine = "Nothing to save yet — add a line first."
-		a.warnAt = time.Now()
+		a.toast.Show("Nothing to save yet — add a line first.", time.Now())
 		return
 	}
 	a.makerScene.Version = recordingVersion
@@ -605,12 +598,10 @@ func (a *App) makerSave() {
 	stem := sanitizeStem(a.makerName) + "-" + time.Now().Format("20060102-150405")
 	name, _, err := saveSceneRecording(a.makerScene, stem)
 	if err != nil {
-		a.warnLine = "Save failed: " + err.Error()
-		a.warnAt = time.Now()
+		a.toast.Show("Save failed: "+err.Error(), time.Now())
 		return
 	}
-	a.warnLine = "Scene saved: recordings\\" + name
-	a.warnAt = time.Now()
+	a.toast.Show("Scene saved: recordings\\"+name, time.Now())
 }
 
 // exportSceneArchive bundles the scene's assets into a self-contained folder so the .aorec keeps its visuals when
@@ -620,8 +611,7 @@ func (a *App) exportSceneArchive(scene *sceneRecording, name string) {
 		return
 	}
 	if scene == nil || len(scene.Events) == 0 || strings.TrimSpace(scene.Origin) == "" {
-		a.warnLine = "Set the Origin/CDN and add at least one line before exporting an archive."
-		a.warnAt = time.Now()
+		a.toast.Show("Set the Origin/CDN and add at least one line before exporting an archive.", time.Now())
 		return
 	}
 	// A bundle is handed to someone else, so bundling art that exists only in the user's own folders must be said
@@ -635,8 +625,7 @@ func (a *App) exportSceneArchive(scene *sceneRecording, name string) {
 		a.makerExportCh = make(chan makerExportOutcome, 1)
 	}
 	a.makerExporting = true
-	a.warnLine = "Exporting self-contained archive… downloading assets (this can take a moment)."
-	a.warnAt = time.Now()
+	a.toast.Show("Exporting self-contained archive… downloading assets (this can take a moment).", time.Now())
 	mgr, folders := a.d.Media, a.d.Folders
 	ch := a.makerExportCh
 	go func() {
@@ -697,11 +686,10 @@ func (a *App) pollMakerExport() {
 		a.makerExporting = false
 		if out.packFiles > 0 {
 			a.openExportPackConfirm(out.packFiles) // opens the "include your own files?" dialog
-			a.warnLine = ""
+			a.toast.Clear()
 			return
 		}
-		a.warnLine = out.msg
-		a.warnAt = time.Now()
+		a.toast.Show(out.msg, time.Now())
 	default:
 	}
 }

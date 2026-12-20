@@ -126,7 +126,7 @@ func (a *App) RequestFrames(now time.Time, windowFocused bool) {
 	for r := reasonInputGrace; r <= reasonPinnedTab; r++ {
 		ask(r, r == full, now)
 	}
-	ask(reasonWarning, a.warnActive(), steady)
+	ask(reasonWarning, a.toast.Line(time.Now()) != "", steady)
 	ask(reasonFonts, a.fontWorkPending(), steady)
 	// Reported from the draw sites, not from state such as previewBase: a preview left behind by a screen switch has
 	// nobody to close it, and its state would keep the client drawing forever.

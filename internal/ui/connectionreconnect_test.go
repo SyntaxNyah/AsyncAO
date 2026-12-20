@@ -428,8 +428,8 @@ func TestPinnedDropWhileReconnectingClosesPane(t *testing.T) {
 	if a.splitTab != nil {
 		t.Error("pinned pane stayed open after its server dropped")
 	}
-	if !strings.Contains(a.warnLine, "PinnedSrv") || !strings.Contains(a.warnLine, "lost link") {
-		t.Errorf("pinned drop warning = %q, want server and reason", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "PinnedSrv") || !strings.Contains(a.toast.Line(time.Now()), "lost link") {
+		t.Errorf("pinned drop warning = %q, want server and reason", a.toast.Line(time.Now()))
 	}
 }
 

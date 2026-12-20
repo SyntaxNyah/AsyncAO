@@ -90,8 +90,8 @@ func TestMountedPackSuppliesTheEmoteList(t *testing.T) {
 	if a.activeScreen().emotes[0].Anim != "grin" || a.activeScreen().emotes[1].Anim != "glare" {
 		t.Errorf("emotes = %q/%q, want grin/glare", a.activeScreen().emotes[0].Anim, a.activeScreen().emotes[1].Anim)
 	}
-	if a.warnLine != "" {
-		t.Errorf("warned %q about a char.ini it successfully read", a.warnLine)
+	if a.toast.Line(time.Now()) != "" {
+		t.Errorf("warned %q about a char.ini it successfully read", a.toast.Line(time.Now()))
 	}
 }
 

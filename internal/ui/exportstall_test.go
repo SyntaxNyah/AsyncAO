@@ -132,9 +132,9 @@ func describeExportStall(a *App, ticks int) string {
 		qlen = j.room.QueueLen()
 	}
 	return fmt.Sprintf(
-		"export never finished after %d ticks — loading=%v seeding=%v warming=%v idx=%d/%d captured=%d/%d roomPhase=%s queue=%d warnLine=%q",
+		"export never finished after %d ticks — loading=%v seeding=%v warming=%v idx=%d/%d captured=%d/%d roomPhase=%s queue=%d toast=%q",
 		ticks, j.loading, j.seeding, j.warming, j.idx, len(j.events),
-		j.captured, j.maxFrames, phase, qlen, a.warnLine)
+		j.captured, j.maxFrames, phase, qlen, a.toast.Line(time.Now()))
 }
 
 // TestExportAll404DrivesToCompletionGIF is the H3 armor: a GIF export of a scene

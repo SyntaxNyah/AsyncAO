@@ -88,8 +88,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 	if a.chatSelActive && sc.MessageText != "" {
 		if (c.Input.CopyRequested() && c.Focus.ID() == uikit.NoWidget) || (c.Input.RightClicked() && inText) {
 			_ = sdl.SetClipboardText(a.chatSelText(sc))
-			a.warnLine = "Copied selection to clipboard"
-			a.warnAt = time.Now()
+			a.toast.Show("Copied selection to clipboard", time.Now())
 			c.Input.TakeCopy()
 			if inText {
 				c.Input.TakeRightClick()
@@ -571,8 +570,8 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 			}
 		}
 	}
-	if a.warnActive() {
-		c.Text.LabelClipped(pad, oocY-20, w-2*pad, a.warnLine, uikit.ColDanger)
+	if warning := a.toast.Line(time.Now()); warning != "" {
+		c.Text.LabelClipped(pad, oocY-20, w-2*pad, warning, uikit.ColDanger)
 	}
 
 }

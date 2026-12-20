@@ -222,8 +222,7 @@ func (a *App) drawServerNotice(w, h int32) {
 	if c.Widgets.Button(uikit.ID("App.drawServerNotice/Copy"), sdl.Rect{X: m.X + pad, Y: by, W: serverNoticeBtnW, H: btnH}, "Copy") {
 		if d.body != "" {
 			_ = sdl.SetClipboardText(d.body)
-			a.warnLine = clampLine("Copied the server's message.")
-			a.warnAt = a.now()
+			a.toast.Show(clampLine("Copied the server's message."), a.now())
 		}
 	}
 	label := "Got it"

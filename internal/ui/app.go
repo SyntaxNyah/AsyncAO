@@ -69,9 +69,6 @@ const (
 	// charIconRetryInterval spaces re-requests for a visible icon: the pool never re-runs shed low-lane jobs.
 	charIconRetryInterval = 2 * time.Second
 
-	// warnShowDuration is how long a transient toast stays up.
-	warnShowDuration = 12 * time.Second
-
 	// smallFetchTimeout caps a one-off background download: a char.ini, the format manifest, a casing probe.
 	smallFetchTimeout = 15 * time.Second
 
@@ -359,9 +356,8 @@ type App struct {
 	// IC/OOC wrapped-log caches live on the drawing pane (pane.go), not on App: each visible stage owns its own
 	// wrapped rows so main, pinned and preview never replace each other's cache.
 
-	// warnLine is the last transient toast; missing assets go to the debug log instead.
-	warnLine string
-	warnAt   time.Time
+	// toast is the last transient message; missing assets go to the debug log instead.
+	toast uikit.Toast
 
 	// Debug overlay: deliberately client-global, unlike the per-tab transcripts. Most entries have no tab, and
 	// splitting it would hide a background tab's drop. Memory-only.
@@ -1205,24 +1201,20 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	a.applyChromePreset(d.Prefs.Load().ChromeTheme()) // #M3: apply the saved client chrome theme at launch
 	a.refreshPartColors()                             // per-part layout tints: parse the saved hexes once
 	// Config renamed a corrupt settings file aside so the saver can't overwrite the only copy; say so once via
-	// warnLine.
+	// the toast.
 	if q := d.ConfigQuarantine; q != nil {
 		msg := "Settings file was corrupt — reset to defaults."
 		if q.BackupPath != "" {
 			// Basename only: a full Windows path would pass clampLine's cap and truncate the important part.
 			msg += " Your old file was saved as " + filepath.Base(q.BackupPath) + " (beside it)."
 		}
-		a.warnLine = clampLine(msg)
-		a.warnAt = time.Now()
+		a.toast.Show(clampLine(msg), time.Now())
 	} else if d.RendererStalled {
-		a.warnLine = clampLine(rendererStalledNotice)
-		a.warnAt = time.Now()
+		a.toast.Show(clampLine(rendererStalledNotice), time.Now())
 	} else if line := mutedChannelsBootNotice(a.activeState().masterMuted, a.activeState().musicMuted, a.activeState().sfxMuted, a.activeState().blipMuted); line != "" {
 		// The mute flags are persisted but the volume strip showing them defaults hidden, so a user who quit muted
-		// would get silence with no visible reason. The corrupt-prefs notice is more consequential, so it wins
-		// warnLine.
-		a.warnLine = line
-		a.warnAt = time.Now()
+		// would get silence with no visible reason. The corrupt-prefs notice takes precedence.
+		a.toast.Show(line, time.Now())
 	}
 	// Warm the local-pack index now: starting on connect would race the character-icon prefetch and lose to the
 	// resident-texture short-circuit. Starts no goroutine when no mounts are configured.

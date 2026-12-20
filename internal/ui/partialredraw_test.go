@@ -42,7 +42,7 @@ func TestPartialRedraw(t *testing.T) {
 	}
 
 	driveFrames(a, 1)
-	a.warnLine = "" // the first themed frame's hint draws every frame while it shows
+	a.toast.Clear() // the first themed frame's hint draws every frame while it shows
 	driveFrames(a, 1)
 	if _, ok := ask(noEvent); ok {
 		t.Fatal("a still stage asked for a partial frame; it should skip")

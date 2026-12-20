@@ -45,8 +45,7 @@ func exportChatPct(vpH int32, textScale int) int {
 // spawns the loader. tickGifExport polls the result. The a.gifExporting guard refuses a second export.
 func (a *App) sceneExportFromPath(path string, kind exportKind) {
 	if a.gifExporting || a.replaying || a.recActive {
-		a.warnLine = "Finish the current replay / recording first."
-		a.warnAt = time.Now()
+		a.toast.Show("Finish the current replay / recording first.", time.Now())
 		return
 	}
 	// Resolve the origin an imported .demo streams from now, on the render thread: a.activeState().urls is render-thread only and the
@@ -63,8 +62,7 @@ func (a *App) sceneExportFromPath(path string, kind exportKind) {
 	}
 	a.gifExporting = true
 	// The loading overlay draws at the live UI scale; the export scale bracket is set later in startSceneExport.
-	a.warnLine = "Reading " + base + "…"
-	a.warnAt = time.Now()
+	a.toast.Show("Reading "+base+"…", time.Now())
 	go func() {
 		// One bounded goroutine (hard rule 4) doing only disk work and sending once. The channel buffer (cap 1) always
 		// accepts, so a Cancel that drops this job cannot leave the goroutine blocked on send.
@@ -79,7 +77,7 @@ func (a *App) finishLoadedExport(res gifLoadResult) {
 	path := a.gif.loadPath
 	// The shell job is replaced by startSceneExport's real job; clear the flags first so its `if a.gifExporting` guard
 	// sees a clean state. If startSceneExport refuses (empty scene, no WebP encoder), the flags stay cleared and its
-	// warnLine shows.
+	// toast shows.
 	a.gif = nil
 	a.gifExporting = false
 	a.emitLoadNotes(res)
@@ -347,12 +345,12 @@ type gifExportJob struct {
 }
 
 // gifLoadResult is the disk-load goroutine's handoff: the parsed recording plus notes to emit on the render thread
-// (pushDebug / warnLine cannot be touched off it).
+// (pushDebug / toast cannot be touched off it).
 type gifLoadResult struct {
 	rec     *sceneRecording
 	err     error
 	debug   []string // skipped/truncated import notes (emitted via pushDebug)
-	warnMsg string   // empty-origin honesty warning ("" = none), emitted via warnLine
+	warnMsg string   // empty-origin honesty warning ("" = none), emitted via toast
 }
 
 // startSceneExport starts the offscreen render of scene into an animated GIF (exportGIF), WebP (exportWebP) or comic
@@ -362,13 +360,11 @@ func (a *App) startSceneExport(sc *sceneRecording, name string, kind exportKind)
 		return
 	}
 	if sc == nil || len(sc.Events) == 0 {
-		a.warnLine = "Add at least one line before exporting."
-		a.warnAt = time.Now()
+		a.toast.Show("Add at least one line before exporting.", time.Now())
 		return
 	}
 	if kind == exportWebP && !webpenc.Available() {
-		a.warnLine = "Animated WebP isn't available in this build — use 🎞 GIF."
-		a.warnAt = time.Now()
+		a.toast.Show("Animated WebP isn't available in this build — use 🎞 GIF.", time.Now())
 		return
 	}
 	// Resolve the sticky export options into this job's size and cadence.
@@ -402,16 +398,14 @@ func (a *App) startSceneExport(sc *sceneRecording, name string, kind exportKind)
 
 	ct, err := render.NewCaptureTarget(a.ctx.Ren, w, h)
 	if err != nil {
-		a.warnLine = "Export unavailable: " + err.Error()
-		a.warnAt = time.Now()
+		a.toast.Show("Export unavailable: "+err.Error(), time.Now())
 		return
 	}
 	var enc *webpenc.Encoder
 	if kind == exportWebP {
 		if enc, err = webpenc.New(int(w), int(h), opts.Quality, frameMs, opts.Loop); err != nil {
 			ct.Close()
-			a.warnLine = "WebP export unavailable: " + err.Error()
-			a.warnAt = time.Now()
+			a.toast.Show("WebP export unavailable: "+err.Error(), time.Now())
 			return
 		}
 	}
@@ -486,11 +480,10 @@ func (a *App) startSceneExport(sc *sceneRecording, name string, kind exportKind)
 	if strings.HasPrefix(sc.Origin, "http") && !a.originSeeded(sc.Origin) {
 		a.markOriginSeeded(sc.Origin)
 		a.startExportSeed(a.gif, sc.Origin)
-		a.warnLine = "Checking the server's format manifest…"
+		a.toast.Show("Checking the server's format manifest…", now)
 	} else {
-		a.warnLine = "Loading scene assets…"
+		a.toast.Show("Loading scene assets…", now)
 	}
-	a.warnAt = now
 }
 
 // startExportSeed spawns the one bounded format-seed goroutine for an export job and enters the seeding phase, which
@@ -511,8 +504,7 @@ func (a *App) tickGifSeed(j *gifExportJob) {
 	select {
 	case <-j.seedDone:
 		j.seeding = false
-		a.warnLine = "Loading scene assets…"
-		a.warnAt = time.Now()
+		a.toast.Show("Loading scene assets…", time.Now())
 	default:
 		// Still seeding; the overlay's "Checking ... manifest" branch keeps drawing.
 	}
@@ -629,8 +621,7 @@ func (a *App) tickGifLoad(j *gifExportJob) {
 		if res.err != nil {
 			a.gif = nil
 			a.gifExporting = false
-			a.warnLine = "Couldn't load recording: " + res.err.Error()
-			a.warnAt = time.Now()
+			a.toast.Show("Couldn't load recording: "+res.err.Error(), time.Now())
 			return
 		}
 		a.finishLoadedExport(res)
@@ -736,8 +727,7 @@ func (a *App) tickGifWarm(j *gifExportJob) {
 	// warmSettled). Force the phase to end and render whatever loaded.
 	if !j.warmCreated.IsZero() && now.Sub(j.warmCreated) > gifWarmHardCap {
 		j.warming = false
-		a.warnLine = "Rendering…" // kind-neutral; the progress overlay names the format
-		a.warnAt = now
+		a.toast.Show("Rendering…", now) // kind-neutral; the progress overlay names the format
 		return
 	}
 	// The end conditions apply only once every ref has been submitted, or a warm-cache scene could quiesce before its
@@ -750,8 +740,7 @@ func (a *App) tickGifWarm(j *gifExportJob) {
 	timedOut := now.Sub(j.warmStarted) > gifWarmMax
 	if allReady || quiesced || timedOut || len(j.warmRefs) == 0 {
 		j.warming = false
-		a.warnLine = "Rendering…" // kind-neutral; the progress overlay names the format
-		a.warnAt = now
+		a.toast.Show("Rendering…", now) // kind-neutral; the progress overlay names the format
 	}
 }
 
@@ -944,14 +933,12 @@ func (a *App) finishGifExport() {
 		return
 	}
 	if len(j.frames) == 0 {
-		a.warnLine = "GIF export: nothing rendered (set an Origin/CDN and add a line)."
-		a.warnAt = time.Now()
+		a.toast.Show("GIF export: nothing rendered (set an Origin/CDN and add a line).", time.Now())
 		return
 	}
 	frames := j.frames
 	delayCs, loop := j.delayCs, j.loop
-	a.warnLine = fmt.Sprintf("Encoding GIF (%d frames)…", len(frames))
-	a.warnAt = time.Now()
+	a.toast.Show(fmt.Sprintf("Encoding GIF (%d frames)…", len(frames)), time.Now())
 	ch := a.gifResultCh
 	go func() { ch <- encodeAndWriteGIF(frames, stem, delayCs, loop) }()
 }
@@ -964,13 +951,11 @@ func (a *App) finishWebpExport(j *gifExportJob, stem string) {
 	}
 	if j.captured == 0 {
 		j.webp.Close()
-		a.warnLine = "WebP export: nothing rendered (set an Origin/CDN and add a line)."
-		a.warnAt = time.Now()
+		a.toast.Show("WebP export: nothing rendered (set an Origin/CDN and add a line).", time.Now())
 		return
 	}
 	enc := j.webp
-	a.warnLine = fmt.Sprintf("Encoding WebP (%d frames)…", j.captured)
-	a.warnAt = time.Now()
+	a.toast.Show(fmt.Sprintf("Encoding WebP (%d frames)…", j.captured), time.Now())
 	ch := a.gifResultCh
 	go func() {
 		data, err := enc.Assemble()
@@ -1029,13 +1014,13 @@ func (a *App) pollGifExport() {
 	}
 	select {
 	case res := <-a.gifResultCh:
-		a.warnLine = res.msg
+		line := res.msg
 		if res.path != "" && a.d.Prefs.Load().Export.CopyToClipboard {
 			if a.d.Desktop.CopyFileToClipboard(a.ctx.Window.Handle(), res.path) {
-				a.warnLine += "  📋 on the clipboard"
+				line += "  📋 on the clipboard"
 			}
 		}
-		a.warnAt = time.Now()
+		a.toast.Show(line, time.Now())
 	default:
 	}
 }

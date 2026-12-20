@@ -174,8 +174,8 @@ func TestASecondPlayerKeepsOtherServersApart(t *testing.T) {
 		t.Error("the other server offers nothing of the kind")
 	}
 	a.requestAddPlayer()
-	if a.warnLine == "" || len(a.tabs) != 2 {
-		t.Errorf("expected only a warning, got %q and %d tabs", a.warnLine, len(a.tabs))
+	if a.toast.Line(time.Now()) == "" || len(a.tabs) != 2 {
+		t.Errorf("expected only a warning, got %q and %d tabs", a.toast.Line(time.Now()), len(a.tabs))
 	}
 	a.activateTab(0)
 	a.requestAddPlayer()
@@ -203,7 +203,7 @@ func TestASecondPlayerNeedsRoomForATab(t *testing.T) {
 		a.tabs = append(a.tabs, &courtTab{state: &sessionState{}})
 	}
 	a.requestAddPlayer()
-	if a.warnLine == "" {
+	if a.toast.Line(time.Now()) == "" {
 		t.Error("expected a warning")
 	}
 }

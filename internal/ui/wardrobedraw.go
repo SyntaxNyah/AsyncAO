@@ -437,8 +437,8 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 	}
 	x := panel.X + pad + wardPanelPad
 	textY := midY - a.wardLineH()/2
-	if a.warnActive() {
-		c.Text.LabelClipped(x, textY, right-x, a.warnLine, wcYellow)
+	if warning := a.toast.Line(time.Now()); warning != "" {
+		c.Text.LabelClipped(x, textY, right-x, warning, wcYellow)
 		return false
 	}
 	name := a.activeState().serverName

@@ -29,8 +29,7 @@ func (a *App) applyStylePreset(p config.StylePreset) {
 			}
 		}
 	}
-	a.warnLine = clampLine("Style → " + p.Name)
-	a.warnAt = a.now()
+	a.toast.Show(clampLine("Style → "+p.Name), a.now())
 }
 
 // saveStylePreset snapshots the current style, text colour and selected emote's name into a named preset (overwriting

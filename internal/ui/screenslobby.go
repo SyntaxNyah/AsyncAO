@@ -103,6 +103,7 @@ func (a *App) drawCharSelect(w, h int32) {
 	}
 
 	scr := a.activeScreen()
+	warning := a.toast.Line(time.Now())
 	if !themedUI {
 		scr.charSearch, _ = c.Fields.TextField(uikit.ID("charsearch"), sdl.Rect{X: pad, Y: hdrY + 36, W: 230, H: fieldH}, scr.charSearch, "Search...")
 
@@ -111,14 +112,14 @@ func (a *App) drawCharSelect(w, h int32) {
 			a.spectate()
 			return
 		}
-		if a.warnActive() {
-			c.Text.LabelClipped(specX+200, hdrY+42, w-specX-200-pad, a.warnLine, uikit.ColDanger)
+		if warning != "" {
+			c.Text.LabelClipped(specX+200, hdrY+42, w-specX-200-pad, warning, uikit.ColDanger)
 		}
-	} else if a.warnActive() {
+	} else if warning != "" {
 		// No header row to hang it from, so along the canvas bottom, off clip rather than area: Crop can run the canvas
 		// off-window.
 		c.Text.LabelClipped(csLay.clip.X+pad, csLay.clip.Y+csLay.clip.H-charListRowH(a.fontLineH())-pad,
-			csLay.clip.W-2*pad, a.warnLine, uikit.ColDanger)
+			csLay.clip.W-2*pad, warning, uikit.ColDanger)
 	}
 
 	query := a.activeScreen().charQ.get(scr.charSearch)
@@ -276,13 +277,11 @@ func (a *App) randomChar() {
 		}
 	}
 	if chosen < 0 {
-		a.warnLine = clampLine("No free character to switch to.")
-		a.warnAt = time.Now()
+		a.toast.Show(clampLine("No free character to switch to."), time.Now())
 		return
 	}
 	a.pickCharacter(chosen)
-	a.warnLine = clampLine("Random character: " + a.activeState().sess.Chars[chosen].Name)
-	a.warnAt = time.Now()
+	a.toast.Show(clampLine("Random character: "+a.activeState().sess.Chars[chosen].Name), time.Now())
 }
 
 // previewGripRect is the resize grip's hit rect, shared by the draw and the input handler.

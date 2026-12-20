@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strings"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
@@ -285,9 +286,10 @@ func (a *App) drawServerFooter(r sdl.Rect, pad int32, isNarrow bool) {
 func (a *App) serverHint(isNarrow bool) (string, sdl.Color) {
 	list := &a.lobby
 	row := list.row(list.sel)
+	warning := a.toast.Line(time.Now())
 	switch {
-	case a.warnActive():
-		return a.warnLine, wcDangerSoft
+	case warning != "":
+		return warning, wcDangerSoft
 	case a.serverNoteIsOn():
 		return list.note, wcText
 	case a.dial != nil:

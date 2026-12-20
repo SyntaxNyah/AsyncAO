@@ -295,8 +295,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	uid := strings.TrimSpace(a.activeScreen().pairPopupUID)
 	if c.Widgets.Button(uikit.ID("App.drawPairPopup/Send /pair"), sdl.Rect{X: x + 200, Y: y, W: 120, H: btnH}, "Send /pair") && uid != "" {
 		a.queueOOCLines([]string{"/pair " + uid})
-		a.warnLine = clampLine("Sent /pair " + uid + " (pairs on servers that support it).")
-		a.warnAt = a.now()
+		a.toast.Show(clampLine("Sent /pair "+uid+" (pairs on servers that support it)."), a.now())
 		a.closeFloatPanel(floatPairPopup)
 		return
 	}
@@ -309,8 +308,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 		if c.Widgets.Button(uikit.ID("App.drawPairPopup").With(cmd), sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, cmd) {
 			a.activeScreen().pairAreaReset = true
 			a.queueOOCLines([]string{cmd})
-			a.warnLine = clampLine("Sent " + cmd + " — the roster fills from the reply.")
-			a.warnAt = a.now()
+			a.toast.Show(clampLine("Sent "+cmd+" — the roster fills from the reply."), a.now())
 		}
 		bx += bw + 6
 	}

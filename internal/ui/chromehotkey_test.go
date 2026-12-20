@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
@@ -120,15 +121,15 @@ func TestChromeToggleFlipsAndReports(t *testing.T) {
 	if !a.panelHidden(panelToolbox) {
 		t.Fatal("the toggle did not hide the toolbox")
 	}
-	if !strings.Contains(a.warnLine, "hidden") {
-		t.Errorf("no feedback after hiding: %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "hidden") {
+		t.Errorf("no feedback after hiding: %q", a.toast.Line(time.Now()))
 	}
 	a.toggleChromePanel(panelToolbox, "Toolbox")
 	if a.panelHidden(panelToolbox) {
 		t.Fatal("the toggle did not bring the toolbox back")
 	}
-	if !strings.Contains(a.warnLine, "shown") {
-		t.Errorf("no feedback after showing: %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "shown") {
+		t.Errorf("no feedback after showing: %q", a.toast.Line(time.Now()))
 	}
 }
 
@@ -201,16 +202,16 @@ func TestChromeToggleCannotStrandYou(t *testing.T) {
 	// Hide every lifeline but the last, the way a determined user would.
 	a.setPanelHiddenGuarded(ctrlSettingsSlot, true)
 	a.setPanelHiddenGuarded(panelToolbox, true)
-	a.warnLine = ""
+	a.toast.Clear()
 
 	a.toggleChromePanel(panelMenuBar, "Menu bar")
 	if a.panelHidden(panelMenuBar) {
 		t.Error("the hotkey hid the LAST mouse lifeline — there would be no way back to the controls")
 	}
-	if a.warnLine == "" {
+	if a.toast.Line(time.Now()) == "" {
 		t.Error("the refusal was silent; the user would think the key does nothing")
 	}
-	if strings.Contains(a.warnLine, "hidden") {
-		t.Errorf("the refusal reported success: %q", a.warnLine)
+	if strings.Contains(a.toast.Line(time.Now()), "hidden") {
+		t.Errorf("the refusal reported success: %q", a.toast.Line(time.Now()))
 	}
 }

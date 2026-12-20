@@ -910,6 +910,7 @@ func (a *App) drawResetConfirm(w, h int32) {
 
 // applyFactoryReset resets preferences, clears the disk cache on a full wipe, then refreshes UI state and the lobby.
 func (a *App) applyFactoryReset(wipeAll bool) {
+	var line string
 	if wipeAll {
 		a.d.Prefs.ResetAll()
 		_ = a.d.Disk.Clear()
@@ -925,15 +926,15 @@ func (a *App) applyFactoryReset(wipeAll bool) {
 			a.activeState().notebook.Clear() // empty + stop its flush before deleting the files
 		}
 		_ = config.WipeNotebooks() // per-server case notes live in their own dir
-		a.warnLine = "Everything wiped — fresh-install state."
+		line = "Everything wiped — fresh-install state."
 	} else {
 		a.d.Prefs.ResetSettings()
-		a.warnLine = "Settings reset to defaults."
+		line = "Settings reset to defaults."
 	}
 	a.applyPrefsToState()
 	a.RefreshServers() // favourites/master re-merge
 	a.closeResetConfirm()
-	a.warnAt = time.Now()
+	a.toast.Show(line, time.Now())
 }
 
 // applyPrefsToState re-pulls the App-cached values NewApp seeds so a reset or import applies without a restart.

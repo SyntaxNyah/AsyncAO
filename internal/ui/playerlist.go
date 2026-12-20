@@ -811,8 +811,7 @@ func (a *App) jumpToArea(area string) {
 	a.activeScreen().wtceName, a.activeScreen().evShowImg = "", ""
 	a.activeState().sess.Testimony = false // the wipe above drops the badge with the stage
 	a.activeState().sess.LastIC = nil      // ...so tabbing back can't re-stage the area we just left
-	a.warnLine = clampLine("Jumping to " + area + "…")
-	a.warnAt = a.now()
+	a.toast.Show(clampLine("Jumping to "+area+"…"), a.now())
 }
 
 // toggleServerIgnore adds or removes a name from this server's ignore list, matched by showname, else character.
@@ -835,11 +834,10 @@ func (a *App) toggleServerIgnore(name string) {
 	}
 	a.d.Prefs.SetServerIgnored(a.activeState().serverKey, out)
 	if removed {
-		a.warnLine = clampLine("Unignored " + name + " — their messages show again")
+		a.toast.Show(clampLine("Unignored "+name+" — their messages show again"), a.now())
 	} else {
-		a.warnLine = clampLine("Ignoring " + name + " — hiding their IC + OOC")
+		a.toast.Show(clampLine("Ignoring "+name+" — hiding their IC + OOC"), a.now())
 	}
-	a.warnAt = a.now()
 }
 
 // rosterName is the recognisable display name: showname, else OOC name, else character.

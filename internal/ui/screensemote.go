@@ -371,21 +371,18 @@ func (a *App) icFieldTailReserve(counterOn bool) int32 {
 func (a *App) randomShowname() {
 	presets := a.d.Prefs.Load().ShownameList()
 	if len(presets) == 0 {
-		a.warnLine = "No showname presets saved — add some in Settings → General"
-		a.warnAt = a.now()
+		a.toast.Show("No showname presets saved — add some in Settings → General", a.now())
 		return
 	}
 	a.draftRef().Showname = presets[rand.IntN(len(presets))]
-	a.warnLine = clampLine("Showname → " + a.draftRef().Showname)
-	a.warnAt = a.now()
+	a.toast.Show(clampLine("Showname → "+a.draftRef().Showname), a.now())
 }
 
 // cycleShowname sets the showname override to the next saved preset, wrapping (Ctrl+B).
 func (a *App) cycleShowname() {
 	presets := a.d.Prefs.Load().ShownameList()
 	if len(presets) == 0 {
-		a.warnLine = "No showname presets saved — add some in Settings → General"
-		a.warnAt = a.now()
+		a.toast.Show("No showname presets saved — add some in Settings → General", a.now())
 		return
 	}
 	cur := a.effectiveShowname()
@@ -397,8 +394,7 @@ func (a *App) cycleShowname() {
 		}
 	}
 	a.draftRef().Showname = presets[next]
-	a.warnLine = clampLine("Showname → " + a.draftRef().Showname)
-	a.warnAt = a.now()
+	a.toast.Show(clampLine("Showname → "+a.draftRef().Showname), a.now())
 }
 
 // cycleEmote steps the selection through the visible list by delta with wrap and scrolls it into view.

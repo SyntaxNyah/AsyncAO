@@ -2,6 +2,7 @@ package ui
 
 import (
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -115,12 +116,12 @@ func TestMenuBarIsAMouseLifeline(t *testing.T) {
 		t.Fatal("hiding two lifelines while a third survives must be allowed")
 	}
 	// The LAST one is refused, with a toast rather than a silent undo.
-	a.warnLine = ""
+	a.toast.Clear()
 	a.setPanelHiddenGuarded(panelMenuBar, true)
 	if a.panelHidden(panelMenuBar) {
 		t.Error("hiding the last mouse lifeline was allowed — a themed user would have no chrome left")
 	}
-	if a.warnLine == "" {
+	if a.toast.Line(time.Now()) == "" {
 		t.Error("the refusal must say why, not silently do nothing")
 	}
 	// Order must not matter: the menu bar is not privileged, it is just one of three.

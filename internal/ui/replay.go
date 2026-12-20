@@ -98,8 +98,7 @@ func (a *App) startRecording() {
 	}
 	a.recStart = time.Now()
 	a.recActive = true
-	a.warnLine = "● Recording scene — press the Record key again to stop & save"
-	a.warnAt = time.Now()
+	a.toast.Show("● Recording scene — press the Record key again to stop & save", time.Now())
 }
 
 // recEventFrom builds a recEvent from a live event, keeping the recording self-contained for sprite styles. The style
@@ -242,13 +241,11 @@ func buildClip(entries []replayBufEntry, cutoff time.Time, origin, sessBg string
 // defers the write off the render thread.
 func (a *App) clipInstantReplay() {
 	if !a.d.Prefs.Load().InstantReplay {
-		a.warnLine = "Instant Replay is off — enable “Pre-record recent conversation” in Settings → Studio first."
-		a.warnAt = time.Now()
+		a.toast.Show("Instant Replay is off — enable “Pre-record recent conversation” in Settings → Studio first.", time.Now())
 		return
 	}
 	if a.replayBufN == 0 {
-		a.warnLine = "Nothing captured yet — Instant Replay needs some conversation to clip."
-		a.warnAt = time.Now()
+		a.toast.Show("Nothing captured yet — Instant Replay needs some conversation to clip.", time.Now())
 		return
 	}
 	window := time.Duration(a.d.Prefs.Load().InstantReplaySecondsValue()) * time.Second
@@ -259,21 +256,18 @@ func (a *App) clipInstantReplay() {
 	now := time.Now()
 	clip := buildClip(a.linearizeReplayBuf(), now.Add(-window), a.replayBufOrigin, bg)
 	if clip == nil || len(clip.Events) == 0 {
-		a.warnLine = "Nothing in the last " + formatReplayWindow(window) + " to clip."
-		a.warnAt = time.Now()
+		a.toast.Show("Nothing in the last "+formatReplayWindow(window)+" to clip.", time.Now())
 		return
 	}
 	stem := "asyncao-clip-" + now.Format("20060102-150405")
 	name, _, err := saveSceneRecording(clip, stem)
 	if err != nil {
 		a.pushDebug("instant replay: " + err.Error())
-		a.warnLine = "Clip failed: " + err.Error()
-		a.warnAt = time.Now()
+		a.toast.Show("Clip failed: "+err.Error(), time.Now())
 		return
 	}
-	a.warnLine = fmt.Sprintf("📎 Clipped the last %s (%d events): recordings\\%s — open it in the Scene Maker to trim/export.",
-		formatReplayWindow(window), len(clip.Events), name)
-	a.warnAt = time.Now()
+	a.toast.Show(fmt.Sprintf("📎 Clipped the last %s (%d events): recordings\\%s — open it in the Scene Maker to trim/export.",
+		formatReplayWindow(window), len(clip.Events), name), time.Now())
 }
 
 // formatReplayWindow renders a capture window for a toast/readout: 45s, 1m, 1m30s.
@@ -299,8 +293,7 @@ func (a *App) stopRecording() <-chan struct{} {
 	rec := a.rec
 	a.rec = nil
 	if rec == nil || len(rec.Events) == 0 {
-		a.warnLine = "Recording discarded — no scene happened while recording."
-		a.warnAt = time.Now()
+		a.toast.Show("Recording discarded — no scene happened while recording.", time.Now())
 		return nil
 	}
 	stamp := time.Now().Format("20060102-150405")
@@ -310,8 +303,7 @@ func (a *App) stopRecording() <-chan struct{} {
 		a.pushDebug("recording: " + err.Error())
 		return nil
 	}
-	a.warnLine = "Recording saved (" + strconv.Itoa(len(rec.Events)) + " events): recordings\\" + name
-	a.warnAt = time.Now()
+	a.toast.Show("Recording saved ("+strconv.Itoa(len(rec.Events))+" events): recordings\\"+name, time.Now())
 
 	// "Recordings keep their assets" (default on): the scene was rendered live so its assets are warm in the cache;
 	// package them into a bundle folder beside the .aorec so the recording survives its CDN going dark. This hooks
@@ -451,22 +443,19 @@ func (a *App) openRecordingsFolder() {
 		return
 	}
 	a.openInFileManager(dir)
-	a.warnLine = "Opened recordings folder: " + dir
-	a.warnAt = time.Now()
+	a.toast.Show("Opened recordings folder: "+dir, time.Now())
 }
 
 // replayFromPath loads a specific .aorec and starts replaying it. The replay plays in an overlay over whatever screen
 // you're on (drawReplayOverlay).
 func (a *App) replayFromPath(path string) {
 	if a.recActive {
-		a.warnLine = "Stop recording first, then replay."
-		a.warnAt = time.Now()
+		a.toast.Show("Stop recording first, then replay.", time.Now())
 		return
 	}
 	rec, err := a.loadRecordingAny(path) // .aorec, or an AO2 .demo converted on the fly
 	if err != nil {
-		a.warnLine = "Couldn't load recording: " + err.Error()
-		a.warnAt = time.Now()
+		a.toast.Show("Couldn't load recording: "+err.Error(), time.Now())
 		return
 	}
 	a.playRecording(rec, path)
@@ -508,20 +497,17 @@ func (a *App) toggleReplay() {
 		return
 	}
 	if a.recActive {
-		a.warnLine = "Stop recording first, then replay."
-		a.warnAt = time.Now()
+		a.toast.Show("Stop recording first, then replay.", time.Now())
 		return
 	}
 	path := latestRecordingPath()
 	if path == "" {
-		a.warnLine = "No recordings yet — press the Record key to capture a scene first."
-		a.warnAt = time.Now()
+		a.toast.Show("No recordings yet — press the Record key to capture a scene first.", time.Now())
 		return
 	}
 	rec, err := a.loadRecordingAny(path) // .aorec, or an AO2 .demo converted on the fly
 	if err != nil {
-		a.warnLine = "Couldn't load recording: " + err.Error()
-		a.warnAt = time.Now()
+		a.toast.Show("Couldn't load recording: "+err.Error(), time.Now())
 		return
 	}
 	a.playRecording(rec, path)
@@ -581,8 +567,7 @@ func (a *App) startReplay(rec *sceneRecording, name string) {
 	if !a.replayBundled {
 		a.startReplayWarm(rec)
 	}
-	a.warnLine = "▶ Replaying " + name + " — press the Replay key to stop"
-	a.warnAt = time.Now()
+	a.toast.Show("▶ Replaying "+name+" — press the Replay key to stop", time.Now())
 }
 
 // replayNext skips the current message to idle and feeds the next event; works while paused. During the pre-warm it
@@ -670,8 +655,7 @@ func (a *App) stopReplay() {
 	a.replayRec = nil
 	a.replayChapters = nil
 	a.replayChaptersOpen = false
-	a.warnLine = "Replay ended."
-	a.warnAt = time.Now()
+	a.toast.Show("Replay ended.", time.Now())
 }
 
 // recoverReplay turns a panic in the replay drive/render into a clean stop and a debug line: a replay is optional and a
@@ -693,8 +677,7 @@ func (a *App) recoverReplay(where string) {
 	a.replayRec = nil
 	a.replayChapters = nil
 	a.replayChaptersOpen = false
-	a.warnLine = "Replay stopped (error) — open the debug overlay for details."
-	a.warnAt = time.Now()
+	a.toast.Show("Replay stopped (error) — open the debug overlay for details.", time.Now())
 }
 
 // driveReplay advances the replay one frame (feed-on-idle, courtroom Update,

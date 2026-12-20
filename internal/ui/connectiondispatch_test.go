@@ -83,8 +83,8 @@ func TestSharedConnModcallAlertsActiveAndLogsEveryTab(t *testing.T) {
 	if *flashes != 1 {
 		t.Errorf("active modcall flash count = %d, want 1 (background first must not silence the active alert)", *flashes)
 	}
-	if !strings.Contains(a.warnLine, "Modcall clip saved") {
-		t.Errorf("modcall clip did not warn: %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "Modcall clip saved") {
+		t.Errorf("modcall clip did not warn: %q", a.toast.Line(time.Now()))
 	}
 	if !strings.Contains(strings.Join(oocTexts(a.logs()), "\n"), "[MOD CALL] [101] Maya called a mod") {
 		t.Errorf("active tab log lacks the modcall: %v", oocTexts(a.logs()))
@@ -129,8 +129,8 @@ func TestSharedConnCallwordReachesActivePlayerMention(t *testing.T) {
 
 	a.handleConnectionPacket(conn, protocol.NewPacket("CT", "Mod", "Hello Edgeworth", "0"), []connection.PlayerID{0, 1})
 
-	if !strings.Contains(a.warnLine, "Mentioned by name: Edgeworth") {
-		t.Errorf("active added player's mention alert lost: warnLine=%q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "Mentioned by name: Edgeworth") {
+		t.Errorf("active added player's mention alert lost: toast=%q", a.toast.Line(time.Now()))
 	}
 	if *flashes != 1 {
 		t.Errorf("mention alert flash count = %d, want 1", *flashes)
@@ -156,8 +156,8 @@ func TestSharedConnCallwordMentionFiresOnce(t *testing.T) {
 	if *flashes != 1 {
 		t.Errorf("mention alert fired %d times, want once", *flashes)
 	}
-	if !strings.Contains(a.warnLine, "Phoenix") || strings.Contains(a.warnLine, "Edgeworth") {
-		t.Errorf("mention alert must be the first matching tab's once: %q", a.warnLine)
+	if !strings.Contains(a.toast.Line(time.Now()), "Phoenix") || strings.Contains(a.toast.Line(time.Now()), "Edgeworth") {
+		t.Errorf("mention alert must be the first matching tab's once: %q", a.toast.Line(time.Now()))
 	}
 	if len(a.logs().OOC()) == 0 || len(bg.logsRef().OOC()) == 0 {
 		t.Fatalf("OOC must still log on both tabs: active=%v bg=%v", oocTexts(a.logs()), oocTexts(bg.logsRef()))

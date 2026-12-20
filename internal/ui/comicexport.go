@@ -111,15 +111,13 @@ func (a *App) captureComicPanel(j *gifExportJob, ev recEvent) {
 // finishComicExport writes the page off-thread; a.gif is already nil, so this goroutine solely owns the panels.
 func (a *App) finishComicExport(j *gifExportJob) {
 	if len(j.panels) == 0 {
-		a.warnLine = "Comic export: nothing rendered (set an Origin/CDN and add a line)."
-		a.warnAt = time.Now()
+		a.toast.Show("Comic export: nothing rendered (set an Origin/CDN and add a line).", time.Now())
 		return
 	}
 	panels := j.panels
 	capped := j.captured >= maxComicPanels && j.idx < len(j.events) // hit the page cap with lines left
 	stem := j.name + "-comic-" + time.Now().Format("20060102-150405")
-	a.warnLine = fmt.Sprintf("Encoding comic (%d panels)…", len(panels))
-	a.warnAt = time.Now()
+	a.toast.Show(fmt.Sprintf("Encoding comic (%d panels)…", len(panels)), time.Now())
 	ch := a.gifResultCh
 	go func() { ch <- composeAndWriteComic(panels, stem, capped) }()
 }

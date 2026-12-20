@@ -149,11 +149,11 @@ func (a *App) hotkeyFor(action string) string {
 // toggleFXPref flips a bool viewer-FX pref via its setter and shows a brief on/off toast.
 func (a *App) toggleFXPref(cur bool, set func(bool), label string) {
 	set(!cur)
-	a.warnLine = label + " off"
+	line := label + " off"
 	if !cur {
-		a.warnLine = label + " on"
+		line = label + " on"
 	}
-	a.warnAt = time.Now()
+	a.toast.Show(line, time.Now())
 }
 
 // hotkeyConflictKeys returns keys bound to several actions; handleHotkeys matches only the first,
@@ -364,11 +364,10 @@ func (a *App) toggleFavEmoteBox() {
 	on := !a.floatPanelOpen(floatID{layer: floatFavEmotes})
 	a.toggleFloatPanel(floatFavEmotes)
 	if on {
-		a.warnLine = "Favourite-emotes box shown — ★ emotes in the grid to fill it"
+		a.toast.Show("Favourite-emotes box shown — ★ emotes in the grid to fill it", time.Now())
 	} else {
-		a.warnLine = "Favourite-emotes box hidden"
+		a.toast.Show("Favourite-emotes box hidden", time.Now())
 	}
-	a.warnAt = time.Now()
 }
 
 // toggleSFXMute flips the SFX mute and re-applies volumes; an overlay, not a volume write.
@@ -376,11 +375,11 @@ func (a *App) toggleFavEmoteBox() {
 func (a *App) toggleSFXMute() {
 	a.activeState().sfxMuted = !a.activeState().sfxMuted
 	a.applyAudioVolumes()
-	a.warnLine = "SFX unmuted"
+	line := "SFX unmuted"
 	if a.activeState().sfxMuted {
-		a.warnLine = "SFX muted (press the Mute SFX hotkey again to restore)"
+		line = "SFX muted (press the Mute SFX hotkey again to restore)"
 	}
-	a.warnAt = time.Now()
+	a.toast.Show(line, time.Now())
 }
 
 // mutedChannelsBootNotice names the persisted channel mutes just restored ("" for none);
@@ -532,8 +531,7 @@ func (a *App) nudgeMasterVolume(delta int) {
 	})
 
 	a.applyAudioVolumes()
-	a.warnLine = "Master volume: " + strconv.Itoa(v) + "%"
-	a.warnAt = a.now()
+	a.toast.Show("Master volume: "+strconv.Itoa(v)+"%", a.now())
 }
 
 const (
@@ -764,8 +762,7 @@ func (a *App) callwordAlert(osTitle, body string) {
 		a.d.Audio.PlayAlert()
 	}
 	if a.d.Prefs.Load().CallwordToast {
-		a.warnLine = clampLine(body)
-		a.warnAt = time.Now()
+		a.toast.Show(clampLine(body), time.Now())
 	}
 	if a.d.Prefs.Load().CallwordOSToast && !a.ctx.Window.Focused() && time.Since(a.lastOSToast) >= osToastMinInterval {
 		a.lastOSToast = time.Now()
@@ -896,8 +893,7 @@ func (a *App) captureScreenshot() {
 		}
 		_ = writeScreenshotPNG(filepath.Join(dir, "asyncao-"+stamp+".png"), pix, int(w), int(h), pitch)
 	}()
-	a.warnLine = "Screenshot saved: " + rel
-	a.warnAt = time.Now()
+	a.toast.Show("Screenshot saved: "+rel, time.Now())
 	a.pushDebug("screenshot saved: " + rel)
 }
 

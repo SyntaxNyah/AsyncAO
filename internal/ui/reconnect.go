@@ -24,18 +24,15 @@ func (a *App) fireAutoConnect() {
 // quickConnect dials the saved last server now (the quick-connect keybind).
 func (a *App) quickConnect() {
 	if a.activeState().sess != nil {
-		a.warnLine = "Already connected — Disconnect first."
-		a.warnAt = time.Now()
+		a.toast.Show("Already connected — Disconnect first.", time.Now())
 		return
 	}
 	name, url := a.d.Prefs.Load().LastServer()
 	if url == "" {
-		a.warnLine = "No saved server yet — connect to one first."
-		a.warnAt = time.Now()
+		a.toast.Show("No saved server yet — connect to one first.", time.Now())
 		return
 	}
-	a.warnLine = "Connecting to " + name + "…"
-	a.warnAt = time.Now()
+	a.toast.Show("Connecting to "+name+"…", time.Now())
 	a.Connect(name, url)
 }
 

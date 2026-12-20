@@ -17,8 +17,7 @@ func (a *App) pinNote(line string) {
 	}
 	a.activeState().notebook.Add(line)
 	a.pushDebug("notebook: pinned " + clampLine(line))
-	a.warnLine = "Pinned to notebook (Notes tab)"
-	a.warnAt = time.Now()
+	a.toast.Show("Pinned to notebook (Notes tab)", time.Now())
 }
 
 // pollNotebook lands a load on the session or parked tab whose key matches, so a tab switch cannot cross notebooks.
