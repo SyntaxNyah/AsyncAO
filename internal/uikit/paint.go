@@ -408,13 +408,7 @@ func (l *DrawList) UpdateBlocks(tree *layout.Tree, nodes []PaintNode, changed []
 		}
 	}
 	for _, index := range l.updateBoxes {
-		if l.updatePaintOnly[index] {
-			if !l.updateSingle(tree, nodes, index, scratch) {
-				return false
-			}
-			continue
-		}
-		if !l.updateLeaf(tree, nodes, index, scratch) {
+		if !l.updatePaintBox(tree, nodes, index, scratch) {
 			return false
 		}
 	}
@@ -424,6 +418,68 @@ func (l *DrawList) UpdateBlocks(tree *layout.Tree, nodes []PaintNode, changed []
 		l.boundsReady = false
 	}
 	return true
+}
+
+// UpdatePaintBlocks patches only the supplied boxes when the caller has not
+// run layout. Unlike UpdateBlocks, it does not walk or clear every box.
+func (l *DrawList) UpdatePaintBlocks(tree *layout.Tree, nodes []PaintNode, changed []int32, scratch *DrawList) bool {
+	if l == nil || tree == nil || scratch == nil || len(l.leafOps) != len(tree.Boxes) || len(l.subtreeOps) != len(tree.Boxes) ||
+		len(l.childOps) != len(tree.Boxes) || len(l.boxStates) != len(tree.Boxes) || len(l.boxRevisions) != len(tree.Boxes) || len(l.values) != len(tree.Boxes) ||
+		len(l.updateMarks) != len(tree.Boxes) || len(l.updatePaintOnly) != len(tree.Boxes) || len(l.blockMarks) != len(tree.Boxes) || l.animated != 0 {
+		return l.UpdateBlocks(tree, nodes, changed, scratch)
+	}
+	l.updateClock++
+	if l.updateClock == 0 {
+		clear(l.updateMarks)
+		l.updateClock = 1
+	}
+	l.updateBoxes = l.updateBoxes[:0]
+	l.updateHitChange = false
+	for _, index := range changed {
+		l.addUpdateBox(index)
+	}
+	for _, index := range l.updateBoxes {
+		if index < 0 || int(index) >= len(tree.Boxes) {
+			return false
+		}
+		box := &tree.Boxes[index]
+		state := l.boxStates[index]
+		oldRevision := l.boxRevisions[index]
+		l.boxRevisions[index] = box.Revision
+		l.setValues(index, PaintValues{})
+		if !state.valid {
+			return false
+		}
+		l.updatePaintOnly[index] = oldRevision == box.Revision && state.Out == box.Out
+		l.boxStates[index] = makeDrawBoxState(box)
+	}
+	if len(l.updateBoxes) == 1 {
+		index := l.updateBoxes[0]
+		if len(tree.Boxes[index].Kids) > 0 && !l.updatePaintOnly[index] {
+			return l.updateSubtree(tree, nodes, index, scratch)
+		}
+	}
+	for _, index := range l.updateBoxes {
+		if !l.updatePaintBox(tree, nodes, index, scratch) {
+			return false
+		}
+	}
+	if l.updateHitChange {
+		l.hitValid = false
+		l.hitAttempted = false
+		l.boundsReady = false
+	}
+	return true
+}
+
+func (l *DrawList) updatePaintBox(tree *layout.Tree, nodes []PaintNode, index int32, scratch *DrawList) bool {
+	if l.updatePaintOnly[index] && l.updateSingle(tree, nodes, index, scratch) {
+		return true
+	}
+	if !l.updatePaintOnly[index] && l.updateLeaf(tree, nodes, index, scratch) {
+		return true
+	}
+	return l.updateSubtree(tree, nodes, index, scratch)
 }
 
 func (l *DrawList) addUpdateBox(index int32) {

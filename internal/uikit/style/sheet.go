@@ -31,14 +31,16 @@ type sourceOrder struct {
 }
 
 type compiledRule struct {
-	selector compiledSelector
-	declFrom int32
-	declTo   int32
-	order    sourceOrder
-	scope    ScopeID
-	scoped   bool
-	media    *mediaQuery
-	motion   bool
+	selector      compiledSelector
+	declFrom      int32
+	declTo        int32
+	order         sourceOrder
+	scope         ScopeID
+	scoped        bool
+	media         *mediaQuery
+	motion        bool
+	states        State
+	complexStates State
 }
 
 // Sheet is the compiled form of every rule that can apply in one screen.
@@ -47,8 +49,10 @@ type Sheet struct {
 	decls             []compiledDecl
 	exprs             []exprNode
 	index             map[selectorKey][]RuleID
+	stateRules        map[State][]RuleID
 	stateBranches     bool
-	stateLayout       bool
+	stateLayoutMask   State
+	stateRelatives    State
 	relativeSelectors bool
 	textSelectors     bool
 	reducedMotion     bool
@@ -133,8 +137,15 @@ func Compile(sheets []*theme.Sheet, scopes Scopes) (*Sheet, []theme.Problem) {
 		return lessSourceOrder(left.order, right.order)
 	})
 	compiled.index = make(map[selectorKey][]RuleID)
+	compiled.stateRules = make(map[State][]RuleID)
 	for index := range compiled.rules {
-		compiled.indexRule(RuleID(index))
+		id := RuleID(index)
+		compiled.indexRule(id)
+		for state := State(1); state != 0; state <<= 1 {
+			if compiled.rules[index].states&state != 0 {
+				compiled.stateRules[state] = append(compiled.stateRules[state], id)
+			}
+		}
 	}
 	if pos, name, ok := variableCycle(compiled, compiled.decls); ok {
 		problems = appendProblem(problems, theme.Problem{Pos: pos, Msg: "custom property cycle involving " + name, Kind: theme.ProblemError})
@@ -333,11 +344,15 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 		if compiledSelector.pseudo == "before" || compiledSelector.pseudo == "after" {
 			s.pseudoElements = true
 		}
-		if hasDynamicState(compiledSelector) && !directPaintDeclarations(s.decls[from:to]) {
-			s.stateLayout = true
+		states, complexStates := selectorStateMasks(compiledSelector)
+		if states != 0 && !directPaintDeclarations(s.decls[from:to]) {
+			s.stateLayoutMask |= states
 		}
 		if hasAncestorState(compiledSelector) {
 			s.stateBranches = true
+		}
+		if hasAncestorState(compiledSelector) || complexStates != 0 {
+			s.stateRelatives |= states
 		}
 		if selectorHasRelative(compiledSelector) {
 			s.relativeSelectors = true
@@ -352,17 +367,15 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 			order: sourceOrder{
 				sheet: sheetIndex, line: rule.Pos.Line, column: rule.Pos.Col, sequence: sequence,
 			},
-			scope:  scope,
-			scoped: scoped,
-			media:  media,
-			motion: ruleMotion,
+			scope:         scope,
+			scoped:        scoped,
+			media:         media,
+			motion:        ruleMotion,
+			states:        states,
+			complexStates: complexStates,
 		})
 	}
 	return sequence
-}
-
-func hasDynamicState(selector compiledSelector) bool {
-	return selectorHasDynamicState(selector)
 }
 
 func directPaintDeclarations(decls []compiledDecl) bool {
@@ -421,8 +434,8 @@ func (s *Sheet) HasTextSelectors() bool { return s.textSelectors }
 // HasReducedMotionQueries reports whether candidates depend on the motion setting.
 func (s *Sheet) HasReducedMotionQueries() bool { return s.reducedMotion }
 
-// StateChangesLayout reports whether a dynamic-state rule can change layout or resolved box geometry.
-func (s *Sheet) StateChangesLayout() bool { return s.stateLayout }
+// StateChangesLayoutFor reports whether rules depending on state can change layout.
+func (s *Sheet) StateChangesLayoutFor(state State) bool { return s.stateLayoutMask&state != 0 }
 
 // CandidatesHaveMotion reports whether any candidate rule declares motion.
 func (s *Sheet) CandidatesHaveMotion(candidates []RuleID) bool {

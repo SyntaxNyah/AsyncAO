@@ -58,6 +58,9 @@ type ScreenInstance struct {
 	changedBoxes      []int32
 	hovered           []*instanceNode
 	hoverScratch      []*instanceNode
+	infoNodes         map[*style.NodeInfo]*instanceNode
+	stateLayout       bool
+	stateYield        func(*style.NodeInfo)
 	pressedID         WidgetID
 	viewport          layout.Rect
 	initialized       bool
@@ -103,6 +106,7 @@ type instanceNode struct {
 	dirty             bool
 	childDirty        bool
 	layoutDirty       bool
+	contentDirty      bool
 	paragraphDirty    bool
 	layoutRevision    uint64
 	intrinsicRevision uint64
@@ -144,6 +148,11 @@ func NewScreenInstance(template *ScreenTemplate, bindings *Bindings, navigate fu
 		bindings = &Bindings{byName: map[string]int{}}
 	}
 	instance := &ScreenInstance{template: template, bindings: bindings, navigate: navigate, measurer: measurer}
+	instance.stateYield = func(info *style.NodeInfo) {
+		if node := instance.infoNodes[info]; node != nil {
+			instance.markStateDirty(node, instance.stateLayout)
+		}
+	}
 	instance.hovered = make([]*instanceNode, 0, maxPaintDepth)
 	instance.hoverScratch = make([]*instanceNode, 0, maxPaintDepth)
 	instance.imageMeasurer, _ = measurer.(ImageMeasurer)
@@ -207,13 +216,23 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		} else {
 			s.updateChangedBoxes()
 		}
-		if s.layoutNeeded {
+		layoutPass := s.layoutNeeded
+		prepare = prepare || layoutPass
+		if layoutPass {
 			layout.Layout(&s.tree, viewport, s.measurer, s.scroll)
 			s.clampScroll()
 		}
 		s.layoutNeeded = false
 		s.paintNeeded = false
-		updated := !fullBoxes && s.draw.UpdateBlocks(&s.tree, s.paintNodes, s.changedBoxIndices(), &s.leafDraw)
+		changed := s.changedBoxIndices()
+		updated := false
+		if !fullBoxes {
+			if layoutPass {
+				updated = s.draw.UpdateBlocks(&s.tree, s.paintNodes, changed, &s.leafDraw)
+			} else {
+				updated = s.draw.UpdatePaintBlocks(&s.tree, s.paintNodes, changed, &s.leafDraw)
+			}
+		}
 		if !updated {
 			prepare = true
 			if !s.draw.Build(&s.tree, s.paintNodes) {
@@ -355,6 +374,10 @@ func (s *ScreenInstance) buildInstanceTree() {
 		}
 	}
 	s.refreshPseudoInfo()
+	s.infoNodes = make(map[*style.NodeInfo]*instanceNode, len(s.nodes))
+	for _, node := range s.nodes {
+		s.infoNodes[&node.info] = node
+	}
 	s.registerBindingNodes()
 	s.rebuildBoxes()
 	s.scroll = s.scroll[:0]
@@ -552,8 +575,9 @@ func (s *ScreenInstance) readBindings(mark bool) {
 		}
 		s.validValues[index] = true
 		if mark {
+			s.statePrepare = true
 			for _, node := range s.bindingNodes[index] {
-				s.markNodeDirty(node, true)
+				s.markNodeDirty(node, false)
 			}
 		}
 	}
@@ -621,6 +645,15 @@ func (s *ScreenInstance) markStateDirty(node *instanceNode, layout bool) {
 	s.markStateDirtyState(node, layout, node.state)
 }
 
+func (s *ScreenInstance) invalidateState(node *instanceNode, state style.State) {
+	if node == nil || state == 0 {
+		return
+	}
+	s.stateLayout = s.template.sheet.StateChangesLayoutFor(state)
+	s.markStateDirty(node, s.stateLayout)
+	s.template.sheet.InvalidateStateRelatives(&node.info, state, s.stateYield)
+}
+
 func (s *ScreenInstance) markStateDirtyState(node *instanceNode, layout bool, state style.State) {
 	if node == nil {
 		return
@@ -657,7 +690,7 @@ func (s *ScreenInstance) rememberPreparedStates() {
 }
 
 func (s *ScreenInstance) markNodeDirty(node *instanceNode, layout bool) {
-	if node == nil {
+	if node == nil || node.dirty && (!layout || node.layoutDirty) {
 		return
 	}
 	s.paintNeeded = true
@@ -737,23 +770,33 @@ func (s *ScreenInstance) resolveTree(c *Ctx, now time.Time) {
 }
 
 func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c *Ctx, now time.Time) {
+	s.resolveNodeBranch(node, parent, c, now, false)
+}
+
+func (s *ScreenInstance) resolveNodeBranch(node *instanceNode, parent *instanceNode, c *Ctx, now time.Time, branch bool) {
 	if node == nil {
 		return
+	}
+	if branch {
+		node.dirty = true
 	}
 	if !node.dirty {
 		if !node.childDirty {
 			return
 		}
 		for _, child := range node.children {
-			s.resolveNode(child, node, c, now)
+			if child.dirty || child.childDirty {
+				s.resolveNodeBranch(child, node, c, now, false)
+			}
 		}
 		node.childDirty = false
 		return
 	}
 	node.textStable = false
-	layoutRequested := node.layoutDirty
+	layoutRequested := node.layoutDirty || node.contentDirty
 	previousState := node.info.State
 	candidatesWereValid := node.candidatesValid
+	structureChanged := !candidatesWereValid
 	oldStyle := node.computed
 	s.markParagraphDirty(node)
 	template := node.template
@@ -771,7 +814,8 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 	if template.hasDisabled && s.evalCondition(template.disabled, template.disabled.root, node) {
 		node.info.State |= style.StateDisabled
 	}
-	if node.info.State != previousState {
+	stateChanged := node.info.State != previousState
+	if stateChanged {
 		s.motionGeneration++
 	}
 	for _, class := range template.dynamicClass {
@@ -786,15 +830,19 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		}
 	}
 	s.updateNodeValues(node)
+	layoutRequested = layoutRequested || node.contentDirty
 	node.info.HasText = s.nodeHasText(node)
+	variablesChanged := false
 	for _, variable := range template.inlineVars {
 		value := s.evalExpressionValue(variable.expression, node)
 		converted := styleValue(value)
 		values := [...]style.Value{converted}
 		if node.vars.SetResolved(variable.name, values[:]) {
+			variablesChanged = true
 			s.motionGeneration++
 		}
 	}
+	structureChanged = structureChanged || !node.candidatesValid
 	if !node.candidatesValid {
 		s.motionGeneration++
 		node.candidates = s.template.sheet.Candidates(node.info, node.candidates[:0])
@@ -845,6 +893,9 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 			node.motionDirty = false
 		}
 	}
+	if !layoutRequested && layoutStyleChanged(&oldStyle, &node.computed) {
+		layoutRequested = true
+	}
 	if node.textStable && (!candidatesWereValid || layoutStyleChanged(&oldStyle, &node.computed)) {
 		node.textStable = false
 	}
@@ -863,10 +914,19 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 	node.dirty = false
 	node.childDirty = false
 	node.layoutDirty = false
+	node.contentDirty = false
+	ancestorState := stateChanged && s.template.sheet.HasAncestorStateSelectors()
+	childrenNeedResolve := branch || ancestorState || layoutRequested || structureChanged || variablesChanged ||
+		inheritedStyleChanged(&oldStyle, &node.computed) || s.template.sheet.HasRelativeSelectors() || s.template.sheet.HasTextSelectors()
 	for _, child := range node.children {
-		child.dirty = true
-		child.layoutDirty = child.layoutDirty || layoutRequested
-		s.resolveNode(child, node, c, now)
+		childBranch := branch || ancestorState
+		if childrenNeedResolve {
+			child.dirty = true
+			child.layoutDirty = child.layoutDirty || layoutRequested
+		}
+		if child.dirty || child.childDirty || childBranch {
+			s.resolveNodeBranch(child, node, c, now, childBranch)
+		}
 	}
 }
 
@@ -926,6 +986,7 @@ func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 	if image != node.image {
 		node.image = image
 		node.imageKey = ""
+		node.contentDirty = true
 	}
 	if node.image != "" && node.imageKey == "" {
 		node.imageKey = node.image
@@ -950,11 +1011,13 @@ func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 		if *value != next {
 			*value = next
 			node.candidatesValid = false
+			node.contentDirty = true
 			s.markStructureAncestorsDirty(node)
 		}
 	}
 	if previousText != node.text {
 		node.candidatesValid = false
+		node.contentDirty = true
 		s.markStructureAncestorsDirty(node)
 	}
 	node.textStable = previousText != node.text && previousImage == node.image &&
@@ -981,6 +1044,11 @@ func (s *ScreenInstance) textSizeUnchanged(node *instanceNode, before, after str
 		return false
 	}
 	return layout.TextSizeUnchanged(&s.tree, owner.box, before, after, s.measurer)
+}
+
+func inheritedStyleChanged(before, after *style.Computed) bool {
+	return before.Color != after.Color || before.ScrollbarColor != after.ScrollbarColor ||
+		before.Font != after.Font || before.TextAlign != after.TextAlign || before.WhiteSpace != after.WhiteSpace
 }
 
 func layoutStyleChanged(before, after *style.Computed) bool {

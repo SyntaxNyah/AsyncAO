@@ -384,7 +384,7 @@ func (s *ScreenInstance) setActive(node *instanceNode, active bool) {
 		node.state &^= style.StateActive
 	}
 	if old != node.state {
-		s.markStateDirty(node, s.template.sheet.StateChangesLayout())
+		s.invalidateState(node, style.StateActive)
 	}
 }
 
@@ -403,9 +403,9 @@ func (s *ScreenInstance) setFocus(c *Ctx, node *instanceNode) {
 	old := s.nodeByID(c.Focus.ID())
 	c.Focus.Set(node.capture)
 	if old != nil {
-		s.markStateDirtyState(old, s.template.sheet.StateChangesLayout(), old.state&^style.StateFocus)
+		s.invalidateState(old, style.StateFocus)
 	}
-	s.markStateDirtyState(node, s.template.sheet.StateChangesLayout(), node.state|style.StateFocus)
+	s.invalidateState(node, style.StateFocus)
 }
 
 func (s *ScreenInstance) moveFocus(c *Ctx, back bool) {
@@ -480,28 +480,24 @@ func (s *ScreenInstance) setHover(hit *instanceNode) {
 	if sameNodeChain(s.hovered, next) {
 		return
 	}
-	branches := s.template.sheet.HasAncestorStateSelectors()
-	for _, node := range s.hovered {
+	common := commonNodeChainSuffix(s.hovered, next)
+	for _, node := range s.hovered[:len(s.hovered)-common] {
 		node.state &^= style.StateHover
-		if branches {
-			s.markStateDirty(node, s.template.sheet.StateChangesLayout())
-		}
+		s.invalidateState(node, style.StateHover)
 	}
-	for _, node := range next {
+	for _, node := range next[:len(next)-common] {
 		node.state |= style.StateHover
-		if branches {
-			s.markStateDirty(node, s.template.sheet.StateChangesLayout())
-		}
-	}
-	if !branches {
-		if len(s.hovered) > 0 {
-			s.markStateDirty(s.hovered[0], s.template.sheet.StateChangesLayout())
-		}
-		if len(next) > 0 {
-			s.markStateDirty(next[0], s.template.sheet.StateChangesLayout())
-		}
+		s.invalidateState(node, style.StateHover)
 	}
 	s.hovered, s.hoverScratch = next, s.hovered
+}
+
+func commonNodeChainSuffix(a, b []*instanceNode) int {
+	common := 0
+	for left, right := len(a)-1, len(b)-1; left >= 0 && right >= 0 && a[left] == b[right]; left, right = left-1, right-1 {
+		common++
+	}
+	return common
 }
 
 func sameNodeChain(a, b []*instanceNode) bool {
