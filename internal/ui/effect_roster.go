@@ -58,7 +58,7 @@ func (m *effectManager) roster(folder string) *overlayRoster {
 	if len(m.rosters) >= maxEffectRosters {
 		m.rosters = make(map[string]*overlayRoster, maxEffectRosters)
 	}
-	result := uikit.NewAsyncResult[effectRosterLoad](m.app.asyncWake)
+	result := uikit.NewAsyncResult[effectRosterLoad](m.app.async, m.app.asyncWake)
 	m.rosterLoading[key] = result
 	manager := m.app.d.Media
 	result.Start("effect config", func(ctx context.Context) (effectRosterLoad, error) {

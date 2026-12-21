@@ -78,6 +78,7 @@ func applyFixtureSidecar(a *App, sc *theme.Sidecar) error {
 	foldSidecarOverrides(a.themeRects, sc)
 	a.themeLay.valid = false
 	a.drawCourtroom(1280, 720)
+	settleAsync(a)
 	if !a.themeLay.valid || !a.toolboxThemeRectOn {
 		return errFixtureNotThemed
 	}

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
@@ -144,7 +145,7 @@ func newAboutScrollBenchmarkWithOptions(b testing.TB, options aboutBenchOptions)
 		return ctx.Fonts.ChromeFaceFor(text)
 	}))
 	ctx.Layers.SetWindowRect(sdl.Rect{W: int32(benchmark.viewport.W), H: int32(benchmark.viewport.H)})
-	benchmark.instance.BeginFrame(ctx, benchmark.viewport, benchmark.now)
+	benchmark.instance.BeginFrame(ctx, benchmark.viewport, render.PresentedTime(benchmark.now))
 	hasScrollbar := false
 	for _, op := range benchmark.instance.draw.Ops {
 		hasScrollbar = hasScrollbar || op.Kind == DrawScrollbar
@@ -232,7 +233,7 @@ func (b *aboutScrollBenchmark) frame(index int) {
 	if index >= 0 {
 		b.instance.HandleEvent(b.ctx, &b.wheels[index%len(b.wheels)])
 	}
-	b.instance.BeginFrame(b.ctx, b.viewport, b.now)
+	b.instance.BeginFrame(b.ctx, b.viewport, render.PresentedTime(b.now))
 	b.instance.Paint(b.painter)
 	b.times.build += time.Since(started)
 	b.times.submitTo(b.ctx.Ren)
@@ -245,7 +246,7 @@ func (b *aboutScrollBenchmark) hover(index int) {
 	b.ctx.Frame.Begin(frameHarnessDt)
 	b.now = b.now.Add(frameHarnessDt)
 	b.instance.HandleEvent(b.ctx, &b.motions[index%len(b.motions)])
-	b.instance.BeginFrame(b.ctx, b.viewport, b.now)
+	b.instance.BeginFrame(b.ctx, b.viewport, render.PresentedTime(b.now))
 	b.instance.Paint(b.painter)
 	b.times.build += time.Since(started)
 	b.times.submitTo(b.ctx.Ren)

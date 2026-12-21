@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
@@ -88,7 +89,7 @@ func newRepeatTestHarness(t *testing.T) (*screenHarness, *repeatTestList) {
 	}
 	h.instance = NewScreenInstance(template, registry, nil, paintMeasurer{})
 	h.ctx = NewBareCtx(nil, nil)
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	return h, rows
 }
 
@@ -120,9 +121,9 @@ func TestRepeatRowReuse(t *testing.T) {
 	nodes := append([]*instanceNode(nil), h.instance.nodes...)
 	allocs := testing.AllocsPerRun(repeatTestAllocRuns, func() {
 		h.instance.SetScroll("scroll", layout.Point{})
-		h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+		h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 		h.instance.SetScroll("scroll", offset)
-		h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+		h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	})
 	if allocs != 0 {
 		t.Fatalf("scrolling reused rows with %v allocations per run", allocs)

@@ -42,7 +42,7 @@ func (a *App) queueGroupInvite(gid uint32, name string, ownerUID int, ownerName 
 	if len(a.activeScreen().pendingInvites) == 1 {
 		a.openInviteToast()
 	}
-	a.toast.Show(clampLine(ownerName+" invited you to the group \""+name+"\""), a.now())
+	a.toast.Show(clampLine(ownerName+" invited you to the group \""+name+"\""), a.wallNow())
 	a.flash()
 }
 

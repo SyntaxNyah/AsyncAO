@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -21,7 +22,7 @@ const (
 
 func (h *screenHarness) beginAt(now time.Time) {
 	h.ctx.Frame.Begin(frameHarnessDt)
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), now)
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(now))
 }
 
 func (h *screenHarness) hoverAt(now time.Time) {

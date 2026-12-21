@@ -589,7 +589,7 @@ func (a *App) nudgeMasterVolume(delta int) {
 	})
 
 	a.applyAudioVolumes()
-	a.toast.Show("Master volume: "+strconv.Itoa(v)+"%", a.now())
+	a.toast.Show("Master volume: "+strconv.Itoa(v)+"%", a.wallNow())
 }
 
 const (
@@ -773,7 +773,7 @@ func (a *App) inLoginGraceFor(s *sessionState) bool {
 	if s == nil {
 		return false
 	}
-	return !s.loginAt.IsZero() && a.now().Sub(s.loginAt) < loginCallwordGrace
+	return !s.loginAt.IsZero() && a.wallNow().Sub(s.loginAt) < loginCallwordGrace
 }
 
 // playCallwordAlert fires the personal callword or mention alert: sound, toasts and window flash. The match path

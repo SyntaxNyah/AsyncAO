@@ -360,5 +360,5 @@ func (a *App) wheelHexEditor(y int32, fieldID uikit.WidgetID, hexBuf *string, cu
 func (a *App) refreshShapeMasks() {
 	shape := a.d.Prefs.ChromeShape()
 	a.chromeShaped = shape != uikit.ShapeSharp
-	a.ctx.Draw.SetShapeMasks(a.shapes.Masks(a.d.Store, shape, a.d.Prefs.ChromeShapeTier(), a.now()))
+	a.ctx.Draw.SetShapeMasks(a.shapes.Masks(a.d.Store, shape, a.d.Prefs.ChromeShapeTier(), a.wallNow()))
 }

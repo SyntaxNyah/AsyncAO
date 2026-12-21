@@ -31,14 +31,14 @@ func TestEffectImageReResolvesAfterEviction(t *testing.T) {
 	store := &storeImages{page: testAnimatedPage(testImageFrameDelay)}
 	source := &effectImageSource{base: store, animations: map[string]*effectImageAnimation{}, loop: true}
 	image := uikit.PaintImage{Key: "effect.webp"}
-	now := time.Now()
+	now := render.PresentedTime(time.Now())
 	source.now = now
 	if source.Page(image) == nil {
 		t.Fatal("resident animated page did not resolve")
 	}
 	old := store.page
 	store.page = nil
-	source.update(now.Add(testImageLongDelay))
+	source.update(render.PresentedTime(now.Time().Add(testImageLongDelay)))
 	if delay, ok := source.nextDelay(); ok {
 		t.Errorf("an evicted image reported due time %v", delay)
 	}
@@ -49,7 +49,7 @@ func TestEffectImageReResolvesAfterEviction(t *testing.T) {
 		t.Error("an evicted image advanced")
 	}
 	store.page = testAnimatedPage(testImageLongDelay)
-	source.update(now.Add(testImageLongDelay + testImageFrameDelay))
+	source.update(render.PresentedTime(now.Time().Add(testImageLongDelay + testImageFrameDelay)))
 	if delay, ok := source.nextDelay(); !ok || delay <= testImageFrameDelay {
 		t.Errorf("due after reload = %v, %v, want the reloaded page's delays rather than %p's", delay, ok, old)
 	}

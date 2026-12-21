@@ -21,7 +21,7 @@ const (
 
 func ensureTestAsyncResult[T any](a *App, target **uikit.AsyncResult[T]) *uikit.AsyncResult[T] {
 	if *target == nil {
-		*target = uikit.NewAsyncResult[T](a.asyncWake)
+		*target = uikit.NewAsyncResult[T](a.async, a.asyncWake)
 	}
 	return *target
 }
@@ -66,7 +66,7 @@ func completeTestCharMeta(t testing.TB, a *App, url string, value charMetaFetch)
 	if a.charMetaRes == nil {
 		a.charMetaRes = map[string]*uikit.AsyncResult[charMetaFetch]{}
 	}
-	result := uikit.NewAsyncResult[charMetaFetch](a.asyncWake)
+	result := uikit.NewAsyncResult[charMetaFetch](a.async, a.asyncWake)
 	a.charMetaRes[url] = result
 	startTestAsyncResult(t, result, func(context.Context) (charMetaFetch, error) { return value, nil })
 }
@@ -101,7 +101,7 @@ func testAsyncJukeboxResult(t *testing.T) {
 
 func testAsyncSettingsResults(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	settings = newSettingsState(a.asyncWake)
+	settings = newSettingsState(a.async, a.asyncWake)
 	settings.loaded = true
 	savePresetAsync(a.d, "async-test")
 	waitTestAsyncResult(t, settings.ioRes[settingsIOSavePreset])
@@ -134,7 +134,7 @@ func testAsyncSettingsResults(t *testing.T) {
 
 func testAsyncBrowseResults(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	demoBrowser = newDemoBrowserState(a.asyncWake)
+	demoBrowser = newDemoBrowserState(a.async, a.asyncWake)
 	a.ctx.Layers.Open(demoBrowserLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
 	keep := func(string) bool { return true }
 	dir := t.TempDir()
@@ -174,7 +174,7 @@ func testAsyncWardrobeResults(t *testing.T) {
 	}
 
 	const image = "folder.png"
-	result := uikit.NewAsyncResult[wardrobeImageLoad](a.asyncWake)
+	result := uikit.NewAsyncResult[wardrobeImageLoad](a.async, a.asyncWake)
 	a.ward.imageRes[image] = result
 	startTestAsyncResult(t, result, func(context.Context) (wardrobeImageLoad, error) {
 		return wardrobeImageLoad{name: image, err: errors.New("bad image")}, nil
@@ -194,7 +194,7 @@ func testAsyncWardrobeResults(t *testing.T) {
 
 func testAsyncProxyApplyResult(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.proxyApplyRes = uikit.NewAsyncResult[struct{}](a.wakeProxyApply)
+	a.proxyApplyRes = uikit.NewAsyncResult[struct{}](a.async, a.wakeProxyApply)
 	completeTestAsyncResult(t, a, &a.proxyApplyRes, struct{}{})
 	a.wakeProxyApply()
 	if _, _, ok := a.proxyApplyRes.Take(); ok {

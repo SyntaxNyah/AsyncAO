@@ -217,3 +217,41 @@ func TestMissingSkinIsRemembered(t *testing.T) {
 		t.Fatalf("missing skin error = %v", err)
 	}
 }
+
+func TestDefaultChatboxNextDueReturnsWithoutAnimation(t *testing.T) {
+	fixture := newChatboxRuntimeFixture(t)
+	defer fixture.cleanup()
+	app := fixture.app
+	sc := &app.activeState().room.Scene
+	app.drawChatbox(sc, chatboxSpec{vp: sdl.Rect{W: chatboxTestViewportW, H: chatboxTestViewportH}})
+	now := time.Now()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		app.chatboxSkins.nextDue(now)
+	}()
+	select {
+	case <-done:
+	case <-time.After(markupTestWait):
+		t.Fatal("chatbox nextDue did not return")
+	}
+}
+
+func TestChatboxDocumentActiveOnlyInItsFrame(t *testing.T) {
+	fixture := newChatboxRuntimeFixture(t)
+	defer fixture.cleanup()
+	app := fixture.app
+	sc := &app.activeState().room.Scene
+	app.lastFrameDrawn = time.Unix(1, 0)
+	if fixture.doc.isActive() {
+		t.Fatal("document is active before it was painted")
+	}
+	app.drawChatbox(sc, chatboxSpec{vp: sdl.Rect{W: chatboxTestViewportW, H: chatboxTestViewportH}})
+	if !fixture.doc.isActive() {
+		t.Error("document is not active in the frame that painted it")
+	}
+	app.lastFrameDrawn = time.Unix(2, 0)
+	if fixture.doc.isActive() {
+		t.Error("document stays active in a frame that did not paint it")
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
@@ -34,16 +35,16 @@ type mascotElement struct {
 	app       *App
 	images    uikit.ImageSource
 	themeName string
-	now       func() time.Time
+	now       func() render.PresentedTime
 	random    func() float64
 	roamers   []mayoRoamer
-	lastAt    time.Time
+	lastAt    render.PresentedTime
 	ready     bool // may request a frame; Draw clears it when the image or box is unavailable
 }
 
-func newMascotElement(app *App, images uikit.ImageSource, themeName string, now func() time.Time) *mascotElement {
+func newMascotElement(app *App, images uikit.ImageSource, themeName string, now func() render.PresentedTime) *mascotElement {
 	if now == nil {
-		now = time.Now
+		now = func() render.PresentedTime { return render.PresentedTime(time.Now()) }
 	}
 	return &mascotElement{
 		app: app, images: images, themeName: themeName, now: now, random: rand.Float64,
@@ -70,7 +71,7 @@ func (m *mascotElement) clear() {
 		return
 	}
 	m.roamers = m.roamers[:0]
-	m.lastAt = time.Time{}
+	m.lastAt = render.PresentedTime{}
 	m.ready = false
 }
 
@@ -121,7 +122,7 @@ func mascotRoamerSize(box layout.Rect) float64 {
 	return math.Min(roamerSize, math.Min(float64(box.W), float64(box.H)))
 }
 
-func (m *mascotElement) advance(r sdl.FRect, now time.Time, scale float64) {
+func (m *mascotElement) advance(r sdl.FRect, now render.PresentedTime, scale float64) {
 	box := mascotBox(r, scale)
 	dt := time.Duration(0)
 	if !m.lastAt.IsZero() {

@@ -262,7 +262,7 @@ func TestBackgroundGroupInviteStaysOnItsTab(t *testing.T) {
 func TestBackgroundAreaEchoIsSuppressed(t *testing.T) {
 	a, bg := behindTab(t)
 	scr := a.screenForTabState(bg.state, bg)
-	scr.suppressAreaEchoUntil = a.now().Add(time.Minute)
+	scr.suppressAreaEchoUntil = a.wallNow().Add(time.Minute)
 	a.handleTabEvent(bg.state, bg, courtroom.Event{Kind: courtroom.EventOOC, Name: "Mod",
 		Text: "Court (players online)"})
 	if n := len(bg.state.logsRef().OOC()); n != 0 {

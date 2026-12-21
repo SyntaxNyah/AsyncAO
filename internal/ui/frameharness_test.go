@@ -127,6 +127,18 @@ func stageFrameDrivenApp(t testing.TB) (*App, func()) {
 func driveFrame(a *App) {
 	a.ctx.Frame.Begin(frameHarnessDt)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	settleAsync(a)
+}
+
+// asyncSettleWait bounds settleAsync.
+const asyncSettleWait = 10 * time.Second
+
+// settleAsync waits for the loads a frame started to finish, so they cannot allocate inside a later count.
+func settleAsync(a *App) {
+	deadline := time.Now().Add(asyncSettleWait)
+	for a.async.Running() > 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // driveFrames runs n consecutive real frames.
@@ -533,6 +545,14 @@ func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 	if a.d.RecordingsDir == "" {
 		a.d.RecordingsDir = filepath.Join(t.TempDir(), "recordings")
 	}
+	if a.async == nil {
+		a.async = uikit.NewAsyncGroup()
+	}
+	t.Cleanup(func() {
+		if !a.async.Close() {
+			t.Errorf("%d background operations still running after the test", a.async.Running())
+		}
+	})
 	a.navigation = uikit.NewNavigation(ScreenLobby)
 	if a.appState == nil && len(a.tabs) == 0 {
 		a.appState = &sessionState{}

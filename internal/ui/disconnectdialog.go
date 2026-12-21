@@ -249,7 +249,7 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		return
 	}
-	if a.now().Before(a.activeScreen().disconnectDlg.hiddenUntil) {
+	if a.wallNow().Before(a.activeScreen().disconnectDlg.hiddenUntil) {
 		return // still within the grace window — a quick self-heal must stay invisible
 	}
 	if !a.beginTabLayer(disconnectDialogLayerID, sdl.Rect{W: w, H: h}) {
@@ -326,7 +326,7 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	// link, invite or whitelist code. It sends the whole raw string, never the wrapped view.
 	if c.Widgets.Button(uikit.ID("App.drawDisconnectDialog/Copy"), sdl.Rect{X: m.X + (mw-discDlgCopyW)/2, Y: by, W: discDlgCopyW, H: btnH}, "Copy") {
 		_ = sdl.SetClipboardText(raw)
-		a.toast.Show(clampLine("Copied the disconnect reason."), a.now())
+		a.toast.Show(clampLine("Copied the disconnect reason."), a.wallNow())
 	}
 	if c.Widgets.Button(uikit.ID("App.drawDisconnectDialog/Back to lobby"), sdl.Rect{X: m.X + mw - pad - 150, Y: by, W: 150, H: btnH}, "Back to lobby") {
 		a.closeDisconnectDialogToLobby()

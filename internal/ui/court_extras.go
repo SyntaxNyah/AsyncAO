@@ -266,7 +266,7 @@ func (a *App) showWTCEForTab(s *sessionState, behind *courtTab, onScreen bool, n
 	}
 	if onScreen {
 		scr := a.tabScreen(behind)
-		scr.wtceName, scr.wtceAt = stem, time.Now()
+		scr.wtceName, scr.wtceAt = stem, a.animationNow()
 		return
 	}
 	s.pendingWTCE = stem
@@ -279,13 +279,13 @@ func (a *App) revealPendingEffects(s *sessionState, scr *tabScreen) {
 		return
 	}
 	if s.pendingWTCE != "" {
-		scr.wtceName, scr.wtceAt = s.pendingWTCE, time.Now()
+		scr.wtceName, scr.wtceAt = s.pendingWTCE, a.animationNow()
 		s.pendingWTCE = ""
 	}
 	if s.pendingEvShowImg != "" {
 		img := s.pendingEvShowImg
 		s.pendingEvShowImg = ""
-		scr.evShowImg, scr.evShowAt = img, time.Now()
+		scr.evShowImg, scr.evShowAt = img, a.animationNow()
 		if a.d.Media != nil {
 			a.d.Media.Get(assets.ExactKey(a.evidURLFor(s, scr, img), assets.AssetTypeMisc), media.Now, 0) // AssetType: Misc
 		}
@@ -293,7 +293,7 @@ func (a *App) revealPendingEffects(s *sessionState, scr *tabScreen) {
 }
 
 func (a *App) startSplash(stem string) {
-	a.activeScreen().wtceName, a.activeScreen().wtceAt = stem, time.Now()
+	a.activeScreen().wtceName, a.activeScreen().wtceAt = stem, a.animationNow()
 }
 
 // pageFrameAt maps elapsed time onto a one-shot animation's frame index; done reports completion. Static pages
@@ -430,7 +430,7 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 			w := vp.W * badgeWidthPct / 100
 			h := w * page.H / page.W
 			dst := sdl.Rect{X: vp.X + 6, Y: by, W: w, H: h}
-			frame := page.Frames[pageFrameLoop(page, time.Since(a.activeScreen().wtceAt))]
+			frame := page.Frames[pageFrameLoop(page, a.animationNow().Sub(a.activeScreen().wtceAt))]
 			c.Draw.TextureRotated(frame, dst, badgeAngle(lay, "testimony"))
 		} else {
 			r := sdl.Rect{X: vp.X + 6, Y: by, W: c.Text.Width("● Testimony") + 12, H: 20}
@@ -441,7 +441,7 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 
 	// Presented-evidence popup (display_evidence_image): right side, gone after evidenceShowDuration.
 	if a.activeScreen().evShowImg != "" {
-		if time.Since(a.activeScreen().evShowAt) >= evidenceShowDuration {
+		if a.animationNow().Sub(a.activeScreen().evShowAt) >= evidenceShowDuration {
 			a.activeScreen().evShowImg = ""
 		} else if page, ok := a.d.Store.Get(a.evidURL(a.activeScreen().evShowImg)); ok && len(page.Frames) > 0 {
 			w := vp.W * evidPopupWidthPct / 100
@@ -457,7 +457,7 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 		// Splash in flight (animated page or timed fallback banner): both step and expire on the draw clock, so the
 		// static skip must not apply.
 		a.NoteAnimating()
-		elapsed := time.Since(a.activeScreen().wtceAt)
+		elapsed := a.animationNow().Sub(a.activeScreen().wtceAt)
 		if page, ok := a.themePage(a.activeScreen().wtceName); ok {
 			idx, done := pageFrameAt(page, elapsed)
 			if done {
@@ -859,7 +859,7 @@ func (a *App) noteEvidencePresentedFor(s *sessionState, behind *courtTab, onScre
 		return
 	}
 	scr := a.screenForTabState(s, behind)
-	scr.evShowImg, scr.evShowAt = img, time.Now()
+	scr.evShowImg, scr.evShowAt = img, a.animationNow()
 	if a.d.Media != nil {
 		a.d.Media.Get(assets.ExactKey(a.evidURLFor(s, scr, img), assets.AssetTypeMisc), media.Now, 0) // AssetType: Misc
 	}

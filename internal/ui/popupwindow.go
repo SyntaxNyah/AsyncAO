@@ -298,8 +298,8 @@ func (p *popupWindow) close() {
 }
 
 // popupIsDue reports whether the popup has something new to show.
-func (a *App) popupIsDue(p *popupWindow, k *popupKind, now time.Time) bool {
-	if p.isDue(now) {
+func (a *App) popupIsDue(p *popupWindow, k *popupKind, now time.Time, idle toolIdle) bool {
+	if p.isDue(now, idle) {
 		return true
 	}
 	moves := p.isAnimated || (k.followsStage && a.lastFrameDrawn.After(p.drawnAt))

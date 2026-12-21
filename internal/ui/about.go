@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
@@ -141,7 +142,7 @@ type aboutFeature struct {
 	graphics         string
 	hasGraphics      bool
 	pets             int
-	petAt            time.Time
+	petAt            render.PresentedTime
 	tooltip          string
 	mayoAngle        string
 	caption          string
@@ -163,7 +164,7 @@ type aboutFeature struct {
 	preparedViewport layout.Rect
 	prepareFrames    int
 	opening          bool
-	openedAt         time.Time
+	openedAt         render.PresentedTime
 	openURL          func(string) error
 }
 
@@ -332,7 +333,7 @@ func (f *aboutFeature) leave() {
 
 func (f *aboutFeature) petMayo() {
 	f.pets++
-	now := time.Now()
+	var now render.PresentedTime
 	if f.app != nil {
 		now = f.app.animationNow()
 	}
@@ -363,7 +364,7 @@ func aboutMotionIndex(elapsed time.Duration, length int) int {
 	return index
 }
 
-func (f *aboutFeature) updateMotion(now time.Time) {
+func (f *aboutFeature) updateMotion(now render.PresentedTime) {
 	f.motionActive = false
 	if f.petAt.IsZero() {
 		f.mayoAngle = mayoAngleZero
@@ -398,7 +399,7 @@ func (f *aboutFeature) updateMotion(now time.Time) {
 	}
 }
 
-func (f *aboutFeature) begin(viewport layout.Rect, now time.Time) {
+func (f *aboutFeature) begin(viewport layout.Rect, now render.PresentedTime) {
 	if f.screen == nil {
 		return
 	}
@@ -415,7 +416,7 @@ func (f *aboutFeature) viewport(w, h int32) layout.Rect {
 	return layout.Rect{Y: float32(top), W: float32(w), H: float32(max(0, h-top))}
 }
 
-func (f *aboutFeature) prepare(w, h int32, now time.Time) {
+func (f *aboutFeature) prepare(w, h int32, now render.PresentedTime) {
 	if f.app == nil {
 		return
 	}

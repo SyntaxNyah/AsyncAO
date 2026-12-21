@@ -575,7 +575,7 @@ func (a *App) startAutoBundle(rec *sceneRecording, stem string) {
 // startContentSeed reads <origin>/extensions.json into the media system off the render thread.
 func (a *App) startContentSeed(j *contentJob) {
 	j.phase = phaseSeeding
-	j.seedDone = uikit.NewAsyncResult[seedResult](a.asyncWake)
+	j.seedDone = uikit.NewAsyncResult[seedResult](a.async, a.asyncWake)
 	hosts := j.hosts
 	origin := j.report.Origin
 	j.probeLive.Add(1)
@@ -882,7 +882,7 @@ func (a *App) PackageContentBundle(rec *sceneRecording) bool {
 	mgr := a.d.Media
 
 	j.phase = phasePackaging
-	j.pkgDone = uikit.NewAsyncResult[contentPackageResult](a.asyncWake)
+	j.pkgDone = uikit.NewAsyncResult[contentPackageResult](a.async, a.asyncWake)
 	stem := j.stem
 	j.pkgDone.Start("content package", func(ctx context.Context) (contentPackageResult, error) {
 		return packageWriteBundle(mgr, destDir, stem, &recCopy, urls, reportLines, ctx), nil

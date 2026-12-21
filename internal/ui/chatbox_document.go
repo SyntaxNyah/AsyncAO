@@ -68,6 +68,7 @@ const (
 
 type chatboxDocument struct {
 	app            *App
+	paintedAt      time.Time // lastFrameDrawn of the frame that last painted it
 	key            string
 	label          string
 	status         chatboxDocumentStatus
@@ -223,7 +224,7 @@ func (d *chatboxDocument) begin(viewport *render.Viewport, sc *scene.Scene, spec
 		}
 	}
 	rect := layout.Rect{X: float32(spec.vp.X), Y: float32(spec.vp.Y), W: float32(spec.vp.W), H: float32(spec.vp.H)}
-	d.screen.BeginFrame(d.app.ctx, rect, d.app.now())
+	d.screen.BeginFrame(d.app.ctx, rect, d.app.animationNow())
 	prefs := d.app.d.Prefs.Load()
 	cb.ReduceMotion = prefs.ReduceMotionOn || prefs.DisableEffects
 	cb.Selection = render.ChatSelection{}
@@ -250,6 +251,7 @@ func (d *chatboxDocument) appendStateClasses(sc *scene.Scene) {
 }
 
 func (d *chatboxDocument) PaintChatbox() {
+	d.paintedAt = d.app.lastFrameDrawn
 	if d.status == chatboxDocumentReady {
 		d.screen.Paint(d.painter)
 	}
@@ -260,6 +262,11 @@ func (d *chatboxDocument) rootRect() (sdl.Rect, bool) {
 		return sdl.Rect{}, false
 	}
 	return d.screen.RootRect()
+}
+
+// isActive reports whether the last drawn frame painted the document; only an active document may wake frames.
+func (d *chatboxDocument) isActive() bool {
+	return !d.paintedAt.IsZero() && d.paintedAt.Equal(d.app.lastFrameDrawn)
 }
 
 func (d *chatboxDocument) nextDue(now time.Time) (time.Time, bool) {
@@ -394,10 +401,7 @@ func (e *chatboxContentElement) Input(*uikit.ElementInput, sdl.FRect, uikit.Elem
 	return false
 }
 
-func (e *chatboxContentElement) NextDue(now time.Time) (time.Time, bool) {
-	if e.kind == chatboxContentMessage {
-		return e.document.nextDue(now)
-	}
+func (e *chatboxContentElement) NextDue(time.Time) (time.Time, bool) {
 	return time.Time{}, false
 }
 

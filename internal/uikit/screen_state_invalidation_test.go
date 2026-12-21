@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
@@ -33,11 +34,11 @@ func newAboutStateBenchmarkFixture(b testing.TB) *aboutStateBenchmarkFixture {
 	fixture := buildBenchAboutPaintFixture(b)
 	ctx := NewBareCtx(nil, nil)
 	viewport := layout.Rect{W: float32(benchAboutScrollWindowW) / benchAboutScrollScale, H: float32(benchAboutScrollWindowH) / benchAboutScrollScale}
-	fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+	fixture.instance.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	if !fixture.instance.SetScroll(benchAboutScrollID, layout.Point{Y: benchAboutScrollHoverOffset}) {
 		b.Fatal("About scroll area missing")
 	}
-	fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+	fixture.instance.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	result := &aboutStateBenchmarkFixture{fixture: fixture, ctx: ctx, viewport: viewport}
 	var parents [aboutStateBenchmarkTargets]*instanceNode
 	count := 0
@@ -71,13 +72,13 @@ func BenchmarkAboutHoverRealSize(b *testing.B) {
 	fixture := newAboutStateBenchmarkFixture(b)
 	for index := 0; index < benchAboutScrollWarmSteps; index++ {
 		fixture.fixture.instance.HandleEvent(fixture.ctx, &fixture.events[index%len(fixture.events)])
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0))
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(0, 0)))
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		fixture.fixture.instance.HandleEvent(fixture.ctx, &fixture.events[index%len(fixture.events)])
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0))
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(0, 0)))
 	}
 }
 
@@ -85,13 +86,13 @@ func BenchmarkAboutFocusRealSize(b *testing.B) {
 	fixture := newAboutStateBenchmarkFixture(b)
 	for index := 0; index < benchAboutScrollWarmSteps; index++ {
 		fixture.fixture.instance.setFocus(fixture.ctx, fixture.nodes[index%len(fixture.nodes)])
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0))
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(0, 0)))
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		fixture.fixture.instance.setFocus(fixture.ctx, fixture.nodes[index%len(fixture.nodes)])
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0))
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(0, 0)))
 	}
 }
 
@@ -100,13 +101,13 @@ func BenchmarkAboutActiveRealSize(b *testing.B) {
 	node := fixture.nodes[0]
 	for index := 0; index < benchAboutScrollWarmSteps; index++ {
 		fixture.fixture.instance.setActive(node, index%stateAlternate == 0)
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0))
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(0, 0)))
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		fixture.fixture.instance.setActive(node, index%stateAlternate == 0)
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0))
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(0, 0)))
 	}
 }
 
@@ -134,7 +135,7 @@ func newStateClassHarness(b testing.TB, markup, css string) *screenHarness {
 	}
 	h.instance = NewScreenInstance(template, registry, nil, paintMeasurer{})
 	h.ctx = NewBareCtx(nil, nil)
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	return h
 }
 
@@ -143,16 +144,16 @@ func BenchmarkAboutBoundClassRealSize(b *testing.B) {
 		strings.Repeat(`<div class="card"></div>`, aboutClassBenchmarkNodes) + `</screen>`
 	h := newStateClassHarness(b, markup, `.card { width: 100px; height: 40px; background: #ffffff; } .card.active { background: #ff0000; }`)
 	viewport := layout.Rect{W: float32(benchAboutScrollWindowW) / benchAboutScrollScale, H: float32(benchAboutScrollWindowH) / benchAboutScrollScale}
-	h.instance.BeginFrame(h.ctx, viewport, time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	for index := 0; index < benchAboutScrollWarmSteps; index++ {
 		h.flag = index%stateAlternate == 0
-		h.instance.BeginFrame(h.ctx, viewport, time.Unix(0, 0))
+		h.instance.BeginFrame(h.ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		h.flag = index%stateAlternate == 0
-		h.instance.BeginFrame(h.ctx, viewport, time.Unix(0, 0))
+		h.instance.BeginFrame(h.ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	}
 }
 
@@ -282,7 +283,7 @@ func TestStateChangesWarmAllocs(t *testing.T) {
 	t.Run("hover", func(t *testing.T) {
 		run := func(index int) {
 			h.instance.HandleEvent(h.ctx, &events[index%len(events)])
-			h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+			h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 		}
 		for index := 0; index < stateWarmRuns; index++ {
 			run(index)
@@ -299,7 +300,7 @@ func TestStateChangesWarmAllocs(t *testing.T) {
 				node = two
 			}
 			h.instance.setFocus(h.ctx, node)
-			h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+			h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 		}
 		for index := 0; index < stateWarmRuns; index++ {
 			run(index)
@@ -312,7 +313,7 @@ func TestStateChangesWarmAllocs(t *testing.T) {
 	t.Run("active", func(t *testing.T) {
 		run := func(index int) {
 			h.instance.setActive(one, index%stateAlternate == 0)
-			h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+			h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 		}
 		for index := 0; index < stateWarmRuns; index++ {
 			run(index)
@@ -325,7 +326,7 @@ func TestStateChangesWarmAllocs(t *testing.T) {
 	t.Run("class", func(t *testing.T) {
 		run := func(index int) {
 			h.flag = index%stateAlternate == 0
-			h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+			h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 		}
 		for index := 0; index < stateWarmRuns; index++ {
 			run(index)

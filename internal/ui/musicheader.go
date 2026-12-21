@@ -502,7 +502,7 @@ func (a *App) musicMenuAct(k musicMenuKind) {
 		cmd := a.rosterDetailCmd()
 		a.activeScreen().pairAreaReset = true
 		a.queueOOCLines([]string{cmd})
-		a.toast.Show(clampLine("Fetching UIDs / IPIDs for this area ("+cmd+")…"), a.now())
+		a.toast.Show(clampLine("Fetching UIDs / IPIDs for this area ("+cmd+")…"), a.wallNow())
 	case musicMenuRosterLegacy:
 		a.setRosterLegacy(!scr.rosterLegacy) // drops the index-keyed icon cache, rebuilds live
 	case musicMenuPairStatus:

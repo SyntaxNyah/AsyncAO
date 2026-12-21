@@ -14,7 +14,7 @@ import (
 func TestRosterFieldsMatchNames(t *testing.T) {
 	a := charSelectApp(t)
 	const rowID = 7
-	now := a.now().Unix()
+	now := a.wallNow().Unix()
 	a.ward.sel, a.ward.worn = "Maya", "Maya"
 	a.ward.dropKind, a.ward.dropID, a.ward.dropOver = wardDragChar, "Maya", true
 	a.ward.markupRows = []wardrobeMarkupRow{{

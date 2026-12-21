@@ -25,14 +25,14 @@ func (a *App) updateSlideshow(phase courtroom.MessagePhase) {
 		return
 	}
 	interval := time.Duration(a.d.Prefs.Load().BgSlideshowSeconds()) * time.Second
-	if a.slideBG != "" && a.now().Sub(a.slideAt) < interval {
+	if a.slideBG != "" && a.wallNow().Sub(a.slideAt) < interval {
 		return // current background still has its time on screen
 	}
 	if a.slideIdx >= len(names) {
 		a.slideIdx = 0
 	}
 	a.slideBG = a.activeState().urls.Background(names[a.slideIdx], bgThumbPart)
-	a.slideAt = a.now()
+	a.slideAt = a.wallNow()
 	a.slideIdx = (a.slideIdx + 1) % len(names)
 	// Low priority so it never competes with live assets.
 	a.d.Media.Get(assets.ChainKey(a.slideBG, assets.AssetTypeBackground), media.Later, 0) // AssetType: Background (slideshow)

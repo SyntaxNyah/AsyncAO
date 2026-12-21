@@ -52,7 +52,7 @@ func stageThemeCanvas(a *App, w, h int) {
 // job retires the previous one, as the production pipeline does.
 func startThemeApply(a *App) *themeApplyJob {
 	a.themeRes.retire()
-	job := newThemeApplyJob(a.asyncWake)
+	job := newThemeApplyJob(a.async, a.asyncWake)
 	a.themeRes = job
 	return job
 }

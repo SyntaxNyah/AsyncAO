@@ -124,7 +124,7 @@ func (m *effectManager) asset(urls courtroom.URLBuilder, name, folder string) *e
 	}
 	asset := &effectAsset{doc: &chatboxDocument{app: m.app, label: "effect", bindings: bindings, compileOnly: true, status: chatboxDocumentLoading}}
 	m.assets[key] = asset
-	result := uikit.NewAsyncResult[effectLoad](m.app.asyncWake)
+	result := uikit.NewAsyncResult[effectLoad](m.app.async, m.app.asyncWake)
 	m.loading[key] = result
 	manager := m.app.d.Media
 	result.Start("effect document", func(ctx context.Context) (effectLoad, error) {
@@ -264,7 +264,7 @@ func (m *effectManager) sync(viewport *render.Viewport, vp sdl.Rect, sc *scene.S
 	if viewport == nil || sc == nil {
 		return
 	}
-	now := m.app.now()
+	now := m.app.animationNow()
 	if m.lastMessage[viewport] != sc.MessageGen {
 		m.lastMessage[viewport] = sc.MessageGen
 		m.stopMessage(viewport)
@@ -300,7 +300,7 @@ func (m *effectManager) start(viewport *render.Viewport, vp sdl.Rect, sc *scene.
 		doc.close()
 		return
 	}
-	sound, repeats, finished := doc.update(m.app.now(), vp, sc)
+	sound, repeats, finished := doc.update(m.app.animationNow(), vp, sc)
 	m.playSound(room, sound, repeats)
 	if finished {
 		doc.close()

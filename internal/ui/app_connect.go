@@ -81,10 +81,10 @@ func (a *App) startDialFor(name, wsURL string, timeout time.Duration, target *co
 		label = "Reconnecting to " + name + ". Press the button again or Escape to stop."
 	}
 	d := &pendingDial{
-		name: name, url: wsURL, label: label, startedAt: a.now(),
+		name: name, url: wsURL, label: label, startedAt: a.wallNow(),
 		cancel: cancel, target: target, addedPlayers: addedPlayers,
 	}
-	d.res = uikit.NewAsyncResult[dialResult](func() {
+	d.res = uikit.NewAsyncResult[dialResult](a.async, func() {
 		a.asyncWake()
 		if d.cancelled.Load() {
 			d.closeLateResult()
@@ -97,7 +97,7 @@ func (a *App) startDialFor(name, wsURL string, timeout time.Duration, target *co
 		defer cancel()
 		conn, err := connection.Dial(ctx, sockets, connection.Config{
 			Address: wsURL, Name: name, HDID: hdid(wsURL),
-			AutoReconnect: a.d.Prefs.Load().AutoReconnect, Now: a.now,
+			AutoReconnect: a.d.Prefs.Load().AutoReconnect, Now: a.wallNow,
 		})
 		return dialResult{conn: conn, err: err}, nil
 	})
@@ -696,7 +696,7 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *tab.Aler
 			a.sendCasingPrefs()
 			a.prewarmServer()
 			a.d.Prefs.RememberServerOrigin(a.activeState().serverKey, a.activeState().sess.AssetURL)
-			a.d.Prefs.RememberServerVisit(a.activeState().serverKey, a.activeState().serverName, a.now())
+			a.d.Prefs.RememberServerVisit(a.activeState().serverKey, a.activeState().serverName, a.wallNow())
 			a.autoLoginOnReady()
 		case courtroom.EventMusic:
 			// The tab half logs the change (tabevents.go); the stream itself is the music policy's job.

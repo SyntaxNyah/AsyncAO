@@ -36,7 +36,7 @@ func TestLobbyAutoRefreshDue(t *testing.T) {
 func TestLobbyEntryAutoRefresh(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	base := time.Date(2026, 7, 18, 12, 0, 0, 0, time.UTC)
-	a.frameNow = base // fake clock: a.now() reads the frame snapshot (reconnect.go idiom)
+	a.frameNow = base // fake clock: a.wallNow() reads the frame snapshot (reconnect.go idiom)
 	ensureTestAsyncResult(a, &a.lobbyResult)
 	a.d.MasterURL = "://no-network" // missing scheme: http.NewRequestWithContext errors before any I/O
 

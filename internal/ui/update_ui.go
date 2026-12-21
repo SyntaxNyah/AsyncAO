@@ -96,7 +96,7 @@ func (a *App) pollUpdate() {
 		if out.prerelease != a.d.Prefs.Load().UpdatePrerelease {
 			a.startUpdateCheck() // the pre-release choice changed mid-check: ask the one now chosen
 		} else {
-			a.updateCheckedAt = a.now()
+			a.updateCheckedAt = a.wallNow()
 			if out.err != nil {
 				a.updateCheckErr = out.err.Error() // the launch check stays silent; only the Updates tab shows it
 			} else {

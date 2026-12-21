@@ -284,7 +284,7 @@ func TestLoginGraceIsPerTab(t *testing.T) {
 	a.tabs = []*courtTab{first, second}
 	a.activeTab = 0
 
-	a.tabs[1].state.loginAt = a.now()
+	a.tabs[1].state.loginAt = a.wallNow()
 	a.activeTab = 0
 	if a.inLoginGrace() {
 		t.Error("tab B's login grace muted tab A's callwords")

@@ -21,7 +21,7 @@ func (a *App) RefreshServers() {
 	a.lobbyFetching = true
 	// Stamped here so every fetch start pushes out the on-open auto-refresh cap, or entering the lobby after a manual
 	// refresh fires a second request. Below the dedup check: a coalesced call started nothing.
-	a.lastLobbyRefreshAt = a.now()
+	a.lastLobbyRefreshAt = a.wallNow()
 	urls := a.masterListURLs()
 	sockets := a.sockets()
 	a.lobbyResult.Start("server list refresh", func(ctx context.Context) (lobbyFetch, error) {
@@ -121,6 +121,11 @@ func (a *App) HandleEvent(ev sdl.Event) bool {
 		a.ctx.Input.HandleEvent(ev)
 	}
 	return false
+}
+
+// aboutOpenTimedOut reports whether About has been opening for longer than aboutOpenWait on the presented clock.
+func (a *App) aboutOpenTimedOut() bool {
+	return a.animationNow().Sub(a.about.openedAt) >= aboutOpenWait
 }
 
 func (a *App) Frame(dt time.Duration, winW, winH int32) {
@@ -321,7 +326,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.about.prepare(winW, winH, a.animationNow())
 	}
 	if a.about.opening {
-		timedOut := a.frameNow.Sub(a.about.openedAt) >= aboutOpenWait
+		timedOut := a.aboutOpenTimedOut()
 		if a.about.prepared || timedOut {
 			a.about.opening = false
 			if timedOut && !a.about.prepared && a.about.screen != nil {

@@ -310,7 +310,7 @@ func (a *App) applyAreaJumpFollow(rows []rosterRow, viewH int32) {
 	if a.activeScreen().areaJumpFollow == "" {
 		return
 	}
-	if !a.now().Before(a.activeScreen().areaJumpFollowUntil) { // window elapsed (or a lost/rejected transfer) → stop pinning
+	if !a.wallNow().Before(a.activeScreen().areaJumpFollowUntil) { // window elapsed (or a lost/rejected transfer) → stop pinning
 		a.activeScreen().areaJumpFollow = ""
 		a.activeScreen().areaJumpFollowUntil = time.Time{}
 		return
@@ -343,7 +343,7 @@ func (a *App) drawPlayerRow(id uikit.WidgetID, idx int, row sdl.Rect, myUID, spe
 	// A brief, fading amber tint when this UID just appeared in the live roster.
 	if p.uid != "" {
 		if t, ok := a.activeScreen().joinFlash[p.uid]; ok && !t.IsZero() {
-			if el := a.now().Sub(t); el >= 0 && el < joinFlashWindow {
+			if el := a.wallNow().Sub(t); el >= 0 && el < joinFlashWindow {
 				fa := uint8(70 * int64(joinFlashWindow-el) / int64(joinFlashWindow))
 				c.Draw.Fill(row, sdl.Color{R: joinFlashColor.R, G: joinFlashColor.G, B: joinFlashColor.B, A: fa})
 				a.NoteAnimating() // the tint fades on the wall clock: keep frames coming so it eases out instead of freezing at idle=0
@@ -798,7 +798,7 @@ func (a *App) jumpToArea(area string) {
 	}
 	// Keep the header in view until expiry, so the Players tab follows the row after the server reorders the roster.
 	a.activeScreen().areaJumpFollow = area
-	a.activeScreen().areaJumpFollowUntil = a.now().Add(areaJumpFollowWindow)
+	a.activeScreen().areaJumpFollowUntil = a.wallNow().Add(areaJumpFollowWindow)
 	a.switchAreaScrollback(area)   // per-area IC log (opt-in) — before curArea moves (it keys the outgoing log on the OLD curArea)
 	a.activeState().curArea = area // optimistic local selection (Rich Presence, best-effort — myAreaName still prefers the server echo)
 	a.updatePresence()
@@ -811,7 +811,7 @@ func (a *App) jumpToArea(area string) {
 	a.activeScreen().wtceName, a.activeScreen().evShowImg = "", ""
 	a.activeState().sess.Testimony = false // the wipe above drops the badge with the stage
 	a.activeState().sess.LastIC = nil      // ...so tabbing back can't re-stage the area we just left
-	a.toast.Show(clampLine("Jumping to "+area+"…"), a.now())
+	a.toast.Show(clampLine("Jumping to "+area+"…"), a.wallNow())
 }
 
 // toggleServerIgnore adds or removes a name from this server's ignore list, matched by showname, else character.
@@ -834,9 +834,9 @@ func (a *App) toggleServerIgnore(name string) {
 	}
 	a.d.Prefs.SetServerIgnored(a.activeState().serverKey, out)
 	if removed {
-		a.toast.Show(clampLine("Unignored "+name+" — their messages show again"), a.now())
+		a.toast.Show(clampLine("Unignored "+name+" — their messages show again"), a.wallNow())
 	} else {
-		a.toast.Show(clampLine("Ignoring "+name+" — hiding their IC + OOC"), a.now())
+		a.toast.Show(clampLine("Ignoring "+name+" — hiding their IC + OOC"), a.wallNow())
 	}
 }
 

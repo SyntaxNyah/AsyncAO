@@ -36,7 +36,7 @@ type effectDocument struct {
 	sound        func(base string, repeats int)
 	soundPending bool
 	lastRepeats  uint64
-	now          time.Time
+	now          render.PresentedTime
 	sticky       bool
 	finished     bool
 }
@@ -69,7 +69,7 @@ func (d *effectDocument) initVariables() {
 	d.values[effectVariableSpeakerFlip][0] = style.Value{Kind: style.ValueNumber, Number: 1}
 }
 
-func (d *effectDocument) update(now time.Time, vp sdl.Rect, sc *scene.Scene) (string, int, bool) {
+func (d *effectDocument) update(now render.PresentedTime, vp sdl.Rect, sc *scene.Scene) (string, int, bool) {
 	if d.doc.status != chatboxDocumentReady || d.finished {
 		return "", 0, d.finished
 	}
@@ -112,7 +112,7 @@ func (d *effectDocument) update(now time.Time, vp sdl.Rect, sc *scene.Scene) (st
 	return sound, soundRepeats, d.finished
 }
 
-func (d *effectDocument) EffectUpdate(now time.Time, vp sdl.Rect, sc *scene.Scene) bool {
+func (d *effectDocument) EffectUpdate(now render.PresentedTime, vp sdl.Rect, sc *scene.Scene) bool {
 	sound, repeats, finished := d.update(now, vp, sc)
 	if d.sound != nil {
 		d.sound(sound, repeats)
@@ -146,8 +146,8 @@ func (d *effectDocument) EffectNextDelay() (time.Duration, bool) {
 			earliest, found = delay, true
 		}
 	}
-	if due, ok := d.doc.screen.NextDue(d.now); ok {
-		offer(due.Sub(d.now), true)
+	if due, ok := d.doc.screen.NextDue(d.now.Time()); ok {
+		offer(due.Sub(d.now.Time()), true)
 	}
 	offer(d.images.nextDelay())
 	return earliest, found
@@ -161,7 +161,7 @@ type effectImageAnimation struct {
 	image   uikit.PaintImage
 	frame   int
 	elapsed time.Duration
-	last    time.Time
+	last    render.PresentedTime
 	done    bool
 	repeats int
 }
@@ -172,7 +172,7 @@ type effectImageSource struct {
 	page       render.TexturePage
 	animations map[string]*effectImageAnimation
 	loop       bool
-	now        time.Time
+	now        render.PresentedTime
 }
 
 func (s *effectImageSource) Page(image uikit.PaintImage) *render.TexturePage {
@@ -202,7 +202,7 @@ func (s *effectImageSource) resolve(state *effectImageAnimation) *render.Texture
 	return s.base.Page(state.image)
 }
 
-func (s *effectImageSource) update(now time.Time) {
+func (s *effectImageSource) update(now render.PresentedTime) {
 	s.now = now
 	for _, state := range s.animations {
 		page := s.resolve(state)

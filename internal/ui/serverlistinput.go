@@ -89,12 +89,12 @@ type serverDrag struct {
 
 // sayServers shows a message at the bottom of the list.
 func (a *App) sayServers(text string) {
-	a.lobby.note, a.lobby.noteAt = text, a.now()
+	a.lobby.note, a.lobby.noteAt = text, a.wallNow()
 	a.Scheduler.Invalidate(reasonDamage)
 }
 
 func (a *App) serverNoteIsOn() bool {
-	return a.lobby.note != "" && a.now().Sub(a.lobby.noteAt) < serverNoteTime
+	return a.lobby.note != "" && a.wallNow().Sub(a.lobby.noteAt) < serverNoteTime
 }
 
 // nextServerListDue is when the list has to be drawn again by itself: a message ends.
@@ -440,7 +440,7 @@ func (a *App) joinServer(name, url string) {
 		return
 	}
 	if a.dial != nil && a.dial.url == url {
-		if a.now().Sub(a.dial.startedAt) >= serverStopDelay {
+		if a.wallNow().Sub(a.dial.startedAt) >= serverStopDelay {
 			a.cancelDial()
 			a.sayServers("Stopped connecting.")
 		}

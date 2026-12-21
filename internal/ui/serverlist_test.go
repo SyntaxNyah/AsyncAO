@@ -487,7 +487,7 @@ func TestServerListFailed(t *testing.T) {
 
 	a.masterEntries = nil
 	a.servers = a.mergedFavorites()
-	a.d.Prefs.RememberServerVisit("ws://seen.example:5", "Seen", a.now())
+	a.d.Prefs.RememberServerVisit("ws://seen.example:5", "Seen", a.wallNow())
 	wantServers(t, a, "Home", "Seen")
 	if !slices.ContainsFunc(a.lobby.rows, func(r serverRow) bool { return r.kind == serverRowFailed }) {
 		t.Error("the list does not say that it did not load")

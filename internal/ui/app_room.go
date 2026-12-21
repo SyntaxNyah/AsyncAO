@@ -656,7 +656,7 @@ func (a *App) applyMusicAcrossTabs(on bool) {
 
 	})
 
-	a.musicApply(a.musicPolicy().SetMusicAcrossTabs(on, a.musicPos(), a.now()))
+	a.musicApply(a.musicPolicy().SetMusicAcrossTabs(on, a.musicPos(), a.wallNow()))
 	a.applyAudioVolumes()
 }
 

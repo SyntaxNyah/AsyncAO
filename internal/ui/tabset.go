@@ -15,7 +15,7 @@ func (a *App) tabRefFor(t *courtTab) *tab.Tab {
 	}
 	if t.ref == nil {
 		a.nextTabID++
-		t.ref = tab.New(tab.Deps{Transcript: uiTabTranscript{a: a, tab: t}, Now: a.now})
+		t.ref = tab.New(tab.Deps{Transcript: uiTabTranscript{a: a, tab: t}, Now: a.wallNow})
 		t.ref.ID = a.nextTabID
 	}
 	ref := t.ref

@@ -39,7 +39,7 @@ func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
 	defer db.Close()
 	db.AddFolder("fonts")
 	woke := make(chan struct{}, 1)
-	result := uikit.NewAsyncResult[[][]byte](func() { uikit.PushWake(); woke <- struct{}{} })
+	result := uikit.NewAsyncResult[[][]byte](nil, func() { uikit.PushWake(); woke <- struct{}{} })
 	result.Start("test font load", func(context.Context) ([][]byte, error) {
 		return loadFontFamilies(db, []string{"OpenDyslexic", "Missing Family"}), nil
 	})
@@ -84,7 +84,7 @@ func TestPendingFontWorkGetsAFrame(t *testing.T) {
 	}
 
 	woke := make(chan struct{}, 1)
-	a.fallbackFontRes = uikit.NewAsyncResult[[][]byte](func() { a.asyncWake(); woke <- struct{}{} })
+	a.fallbackFontRes = uikit.NewAsyncResult[[][]byte](a.async, func() { a.asyncWake(); woke <- struct{}{} })
 	startTestAsyncResult(t, a.fallbackFontRes, func(context.Context) ([][]byte, error) {
 		return [][]byte{[]byte("font bytes")}, nil
 	})

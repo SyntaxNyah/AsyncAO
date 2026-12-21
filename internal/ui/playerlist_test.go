@@ -453,7 +453,7 @@ func TestScrollAreaIntoViewFlatRoster(t *testing.T) {
 // TestApplyAreaJumpFollowLifecycle pins the latch: while armed and before the
 // deadline it nudges the target header into view; once the deadline passes it
 // disarms (both fields cleared) and leaves the scroll alone; disarmed it's a
-// no-op. Uses frameNow to drive a.now() deterministically.
+// no-op. Uses frameNow to drive a.wallNow() deterministically.
 func TestApplyAreaJumpFollowLifecycle(t *testing.T) {
 	base := time.Unix(1_000, 0)
 

@@ -54,7 +54,7 @@ func TestPollMountPickAddsTheChosenFolders(t *testing.T) {
 // folder-or-pack dialog opens at a time.
 func TestPickedPacksJoinTheList(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	settings = newSettingsState(a.asyncWake)
+	settings = newSettingsState(a.async, a.asyncWake)
 	a.d.Prefs.SetLocalAssets(false, nil)
 	t.Cleanup(func() { settings.mountPickBusy = false })
 

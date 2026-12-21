@@ -181,7 +181,7 @@ func (a *App) drawDebugPackets(r sdl.Rect) {
 	defer c.Draw.PopClip(clipPrev)
 	rowW := listR.W - uikit.ScrollBarW - 12
 	rowY := listR.Y - a.activeScreen().debugPktScroll
-	now := a.now()
+	now := a.wallNow()
 	for i := range a.activeScreen().debugPktBuf {
 		if rowY > listR.Y+listR.H {
 			break

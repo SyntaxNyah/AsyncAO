@@ -143,7 +143,7 @@ func (r *wardrobeRoster) Value(row int, field uikit.Field) uikit.Value {
 	case charRosterFolder:
 		return uikit.String(entry.folder)
 	case charRosterLastWorn:
-		return uikit.String(entry.wornLabel(a.now().Unix()))
+		return uikit.String(entry.wornLabel(a.wallNow().Unix()))
 	case charRosterDropping:
 		return uikit.Bool(w.dropOver && w.dropKind == wardDragChar && w.dropID == it.Char)
 	default:
@@ -154,7 +154,7 @@ func (r *wardrobeRoster) Value(row int, field uikit.Field) uikit.Value {
 func (a *App) rebuildWardrobeMarkupRows() {
 	w := &a.ward
 	w.markupRows = w.markupRows[:0]
-	now := a.now().Unix()
+	now := a.wallNow().Unix()
 	for groupIndex, group := range w.groups {
 		if group.Titled {
 			w.markupRows = append(w.markupRows, wardrobeMarkupRow{id: -1, heading: w.groupHeads[groupIndex], headingRow: true, wornSecond: now})
@@ -465,7 +465,7 @@ func (f *charSelectMarkup) draw(r sdl.Rect) bool {
 	}
 	f.rect = r
 	viewport := layout.Rect{X: float32(r.X), Y: float32(r.Y), W: float32(r.W), H: float32(r.H)}
-	f.screen.BeginFrame(f.app.ctx, viewport, f.app.now())
+	f.screen.BeginFrame(f.app.ctx, viewport, f.app.animationNow())
 	if offset, ok := f.screen.ScrollForID(charSelectScrollID); ok {
 		f.scroll = int32(offset.Y)
 		w.scroll = f.scroll

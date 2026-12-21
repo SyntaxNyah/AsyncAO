@@ -42,7 +42,7 @@ func (a *App) musicApply(plan tabs.MusicPlan) {
 
 // musicActivate makes t the active tab in the music policy and applies its plan.
 func (a *App) musicActivate(t *courtTab) {
-	plan := a.musicPolicy().Activate(a.tabRefFor(t), a.musicPos(), a.now())
+	plan := a.musicPolicy().Activate(a.tabRefFor(t), a.musicPos(), a.wallNow())
 	a.musicApply(plan)
 }
 

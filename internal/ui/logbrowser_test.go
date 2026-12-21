@@ -44,7 +44,7 @@ func TestBuildModcallClip(t *testing.T) {
 func TestPollLogBrowserDropsCancelledResult(t *testing.T) {
 	a := newTestApp(t, bareTestApp, nil)
 	wake := make(chan struct{}, 1)
-	a.logBrowserRes = uikit.NewAsyncResult[logbrowser.Result](func() { wake <- struct{}{} })
+	a.logBrowserRes = uikit.NewAsyncResult[logbrowser.Result](a.async, func() { wake <- struct{}{} })
 	a.logBrowser.loading = true
 	release := make(chan struct{})
 	a.logBrowserRes.Start("stale scope", func(context.Context) (logbrowser.Result, error) {

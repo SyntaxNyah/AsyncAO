@@ -72,7 +72,7 @@ func (a *App) spriteEnv() spriteEnv {
 		media:         a.d.Media,
 		prefs:         a.d.Prefs,
 		urls:          urls,
-		now:           a.now(),
+		now:           a.wallNow(),
 		ren:           ren,
 		charMeta:      a.charMetaFor,
 		noteAnimating: a.NoteAnimating,

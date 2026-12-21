@@ -181,7 +181,7 @@ func (a *App) bundleDrop(path, root string) {
 // startThemeBundleJob runs one stage off the render thread.
 // The write root is resolved on the render thread: config reads preferences, which the goroutine must not lock.
 func (a *App) startThemeBundleJob(stage themeImportStage, path, root string) {
-	job := &themeBundleJob{stage: stage, path: path, done: uikit.NewAsyncResult[themeBundleResult](a.asyncWake)}
+	job := &themeBundleJob{stage: stage, path: path, done: uikit.NewAsyncResult[themeBundleResult](a.async, a.asyncWake)}
 	a.themeImp.job = job
 	job.done.Start("theme bundle transport", func(context.Context) (themeBundleResult, error) {
 		var m *themepack.Manifest

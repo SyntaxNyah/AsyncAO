@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
@@ -40,7 +41,7 @@ func TestMixedLengthTransitionsResolveAgainstCurrentBox(t *testing.T) {
 				t.Errorf("midpoint width = %v, want %v", got, test.mid)
 			}
 			h.ctx.Frame.Begin(frameHarnessDt)
-			h.instance.BeginFrame(h.ctx, layout.Rect{W: wideViewport, H: viewportHeight}, start.Add(motionTestHalf))
+			h.instance.BeginFrame(h.ctx, layout.Rect{W: wideViewport, H: viewportHeight}, render.PresentedTime(start.Add(motionTestHalf)))
 			if got := h.instance.tree.Boxes[origin.box].Out.W; got != test.wide {
 				t.Errorf("midpoint width after viewport change = %v, want %v", got, test.wide)
 			}

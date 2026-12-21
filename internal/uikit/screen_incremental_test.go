@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
@@ -19,7 +20,7 @@ func TestScreenInputChangesTheNextFrameDrawList(t *testing.T) {
 		`button { width: 100px; height: 20px; background: #000000; } button:hover { background: #ffffff; }`, nil, paintMeasurer{})
 	h.ctx.Frame.Begin(frameHarnessDt)
 	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: -1, Y: -1})
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	before := slices.Clone(h.instance.draw.Ops)
 	button := h.node("one")
 	rect := h.instance.nodeRect(button)
@@ -28,7 +29,7 @@ func TestScreenInputChangesTheNextFrameDrawList(t *testing.T) {
 	}
 	h.ctx.Frame.Begin(frameHarnessDt)
 	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	if slices.Equal(before, h.instance.draw.Ops) {
 		t.Fatal("the event did not change the very next frame's draw list")
 	}
@@ -156,8 +157,8 @@ func TestScreenScrollMatchesFreshLayoutAndHover(t *testing.T) {
 	fresh.ctx.Frame.Begin(frameHarnessDt)
 	scrolled.instance.HandleEvent(scrolled.ctx, &motion)
 	fresh.instance.HandleEvent(fresh.ctx, &motion)
-	scrolled.instance.BeginFrame(scrolled.ctx, screenTestViewport(), time.Unix(0, 0))
-	fresh.instance.BeginFrame(fresh.ctx, screenTestViewport(), time.Unix(0, 0))
+	scrolled.instance.BeginFrame(scrolled.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
+	fresh.instance.BeginFrame(fresh.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	if !slices.Equal(scrolled.instance.draw.Ops, fresh.instance.draw.Ops) {
 		for index := 0; index < min(len(scrolled.instance.draw.Ops), len(fresh.instance.draw.Ops)); index++ {
 			got := scrolled.instance.draw.Ops[index]

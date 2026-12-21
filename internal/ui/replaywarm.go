@@ -89,7 +89,7 @@ func (a *App) startReplayWarm(rec *sceneRecording) {
 		a.markOriginSeeded(rec.Origin)
 		w.seeding = true
 		w.seedOrigin = rec.Origin
-		w.seedDone = uikit.NewAsyncResult[seedResult](a.asyncWake)
+		w.seedDone = uikit.NewAsyncResult[seedResult](a.async, a.asyncWake)
 		hosts := a.d.Hosts
 		w.seedDone.Start("replay format seed", func(context.Context) (seedResult, error) {
 			return seedOriginFormats(hosts, rec.Origin), nil

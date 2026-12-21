@@ -94,7 +94,7 @@ func (a *App) charMetaFetchOne(url, char string) {
 	if len(a.charMetaCache) >= charMetaCap {
 		a.charMetaCache = make(map[string]charMeta, charMetaCap) // reset: it's a cache, refetch heals
 	}
-	result := uikit.NewAsyncResult[charMetaFetch](a.asyncWake)
+	result := uikit.NewAsyncResult[charMetaFetch](a.async, a.asyncWake)
 	a.charMetaRes[url] = result
 	result.Start("character metadata", func(ctx context.Context) (charMetaFetch, error) {
 		ctx, cancel := context.WithTimeout(ctx, smallFetchTimeout)

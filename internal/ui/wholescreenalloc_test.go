@@ -68,7 +68,7 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	a.oocPct = a.d.Prefs.Load().OOCScalePct
 	a.musicPct, a.playerPct, a.areaPct, a.modDashPct = a.logPct, a.logPct, a.logPct, a.logPct
 	// Pin a fixed frame clock so the append-time IC stamps (and anything else
-	// that reads a.now()) are deterministic across the measured frames.
+	// that reads a.wallNow()) are deterministic across the measured frames.
 	a.frameNow = time.Date(2026, 7, 12, 16, 11, 0, 0, time.UTC)
 
 	store, err := render.NewTextureStoreBudget(ren, 0)
@@ -134,6 +134,12 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	a.pushOOC("Judge: welcome to the courtroom", "Judge", false)
 	a.pushOOC("Witch: an ooc line for the raster", "Witch", false)
 
+	// The preferences saver writes the file 250 ms after the last change, which lands inside a later allocation count.
+	if err := a.d.Prefs.Close(); err != nil {
+		t.Fatalf("close test preferences: %v", err)
+	}
+
+	settleAsync(a)
 	return a, func() {
 		store.Purge()
 		cleanup()

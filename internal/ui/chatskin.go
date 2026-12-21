@@ -73,7 +73,7 @@ func (m *chatboxSkinManager) namedDocument(p *pane, origin, name string) *chatbo
 		doc.status = chatboxDocumentMissing
 		return doc
 	}
-	result := uikit.NewAsyncResult[chatboxSkinLoad](m.app.asyncWake)
+	result := uikit.NewAsyncResult[chatboxSkinLoad](m.app.async, m.app.asyncWake)
 	m.loading[key] = result
 	manager := m.app.d.Media
 	urls := courtroom.NewURLBuilder(origin)
@@ -118,7 +118,7 @@ func (m *chatboxSkinManager) defaultDocument(p *pane) *chatboxDocument {
 		doc.status = chatboxDocumentMissing
 		return doc
 	}
-	result := uikit.NewAsyncResult[chatboxSkinLoad](m.app.asyncWake)
+	result := uikit.NewAsyncResult[chatboxSkinLoad](m.app.async, m.app.asyncWake)
 	m.loading[key] = result
 	result.Start("default chatbox", func(context.Context) (chatboxSkinLoad, error) {
 		return readDefaultChatbox(pkg)
@@ -163,6 +163,9 @@ func (m *chatboxSkinManager) nextDue(now time.Time) (time.Time, bool) {
 	var earliest time.Time
 	found := false
 	for _, doc := range m.documents {
+		if !doc.isActive() {
+			continue
+		}
 		if due, ok := doc.nextDue(now); ok && (!found || due.Before(earliest)) {
 			earliest, found = due, true
 		}

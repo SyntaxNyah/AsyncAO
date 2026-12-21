@@ -71,7 +71,7 @@ type themeClock struct {
 	paused bool
 }
 
-// applyThemeClocks loads a theme's [clock.N] groups, called beside `a.themeAt = time.Now()` so a reload restarts every
+// applyThemeClocks loads a theme's [clock.N] groups, called beside `a.themeAt = a.animationNow()` so a reload restarts every
 // phase. A nil sidecar zeroes the pool. The effect pool is dropped too: its generation stamps are already stale, and
 // leaving it would refuse the incoming theme's one-shots (frozen at frame 0) until themeFXIdleFrames expires.
 func (a *App) applyThemeClocks(sc *theme.Sidecar) {

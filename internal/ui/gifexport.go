@@ -55,7 +55,7 @@ func (a *App) sceneExportFromPath(path string, kind exportKind) {
 	base := filepath.Base(path)
 	a.gif = &gifExportJob{
 		loading:  true,
-		loadRes:  uikit.NewAsyncResult[gifLoadResult](a.asyncWake),
+		loadRes:  uikit.NewAsyncResult[gifLoadResult](a.async, a.asyncWake),
 		loadName: base,
 		loadPath: path,
 		loadKind: kind,
@@ -473,7 +473,7 @@ func (a *App) startSceneExport(sc *sceneRecording, name string, kind exportKind)
 func (a *App) startExportSeed(j *gifExportJob, origin string) {
 	j.seeding = true
 	j.seedOriginTo = origin
-	j.seedDone = uikit.NewAsyncResult[seedResult](a.asyncWake)
+	j.seedDone = uikit.NewAsyncResult[seedResult](a.async, a.asyncWake)
 	hosts := a.d.Hosts
 	j.seedDone.Start("export format seed", func(context.Context) (seedResult, error) {
 		return seedOriginFormats(hosts, origin), nil

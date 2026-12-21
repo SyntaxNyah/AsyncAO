@@ -125,7 +125,7 @@ func (a *App) openContentPanel() {
 func (a *App) openContentReportFor(path string, pkg bool) {
 	rec, err := a.loadRecordingAny(path) // .aorec, or an AO2 .demo converted on the fly
 	if err != nil {
-		a.toast.Show("Couldn't load recording: "+err.Error(), a.now())
+		a.toast.Show("Couldn't load recording: "+err.Error(), a.wallNow())
 		return
 	}
 	stem := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
@@ -511,7 +511,7 @@ func (a *App) drawContentPanel(w, h int32) {
 			// SDL clipboard is render-thread only; FormatReport keeps the copied text equal to the bundle's
 			// MISSING-CONTENT.txt.
 			_ = sdl.SetClipboardText(strings.Join(FormatReport(rep), "\n"))
-			a.toast.Show("Copied the content report to the clipboard.", a.now())
+			a.toast.Show("Copied the content report to the clipboard.", a.wallNow())
 		}
 		// Shown only while a probed report is idle, so this packages directly; packageWhenReady stays for the browser's
 		// flow.

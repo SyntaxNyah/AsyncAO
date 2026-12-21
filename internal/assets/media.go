@@ -78,12 +78,9 @@ func NewMedia(p Parts) (*media.Manager, func()) {
 		cancel()
 		_ = p.Hosts.learned.Close() // before the media system stops, as the snapshot is taken on its goroutine
 		m.Close()
-		// A worker blocked delivering to a channel nobody drains at exit must not hold the process open.
-		go func() {
-			disk.Close()
-			network.Close()
-			compute.Close()
-		}()
+		disk.Close()
+		network.Close()
+		compute.Close()
 	})
 }
 

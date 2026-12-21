@@ -673,7 +673,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		a.closeFloatPanel(floatExtras)
 		if !a.extrasCloseHintShown { // tell them how to get it back — once per session
 			a.extrasCloseHintShown = true
-			a.toast.Show(clampLine("Extras hidden — press "+a.actionLabel(hotkeyExtras)+" or Extras → AsyncAO Extras box to reopen"), a.now())
+			a.toast.Show(clampLine("Extras hidden — press "+a.actionLabel(hotkeyExtras)+" or Extras → AsyncAO Extras box to reopen"), a.wallNow())
 		}
 		return
 	}

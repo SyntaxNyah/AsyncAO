@@ -177,28 +177,28 @@ const (
 	settingsIOCount
 )
 
-func newSettingsState(wake func()) settingsState {
+func newSettingsState(group *uikit.AsyncGroup, wake func()) settingsState {
 	s := settingsState{
-		themeRes:           uikit.NewAsyncResult[themeScan](wake),
-		folderRes:          uikit.NewAsyncResult[string](wake),
-		mountPickRes:       uikit.NewAsyncResult[dialogPick](wake),
-		errorSpritePickRes: uikit.NewAsyncResult[dialogPick](wake),
+		themeRes:           uikit.NewAsyncResult[themeScan](group, wake),
+		folderRes:          uikit.NewAsyncResult[string](group, wake),
+		mountPickRes:       uikit.NewAsyncResult[dialogPick](group, wake),
+		errorSpritePickRes: uikit.NewAsyncResult[dialogPick](group, wake),
 		folderScans:        map[string]baseScan{},
 		folderOpen:         map[string]bool{},
 		folderScanStale:    map[string]bool{},
-		folderScanRes:      uikit.NewAsyncResult[baseScan](wake),
-		mountDropRes:       uikit.NewAsyncResult[string](wake),
-		cacheSizeRes:       uikit.NewAsyncResult[cacheSizes](wake),
-		cachePickRes:       uikit.NewAsyncResult[dialogPick](wake),
-		cacheMoveRes:       uikit.NewAsyncResult[cacheMoveResult](wake),
+		folderScanRes:      uikit.NewAsyncResult[baseScan](group, wake),
+		mountDropRes:       uikit.NewAsyncResult[string](group, wake),
+		cacheSizeRes:       uikit.NewAsyncResult[cacheSizes](group, wake),
+		cachePickRes:       uikit.NewAsyncResult[dialogPick](group, wake),
+		cacheMoveRes:       uikit.NewAsyncResult[cacheMoveResult](group, wake),
 	}
 	for i := range s.ioRes {
-		s.ioRes[i] = uikit.NewAsyncResult[string](wake)
+		s.ioRes[i] = uikit.NewAsyncResult[string](group, wake)
 	}
 	return s
 }
 
-var settings = newSettingsState(uikit.PushWake)
+var settings = newSettingsState(nil, uikit.PushWake)
 
 var settingsTabNames = [numSettingsTabs]string{
 	"General", "Theme", "Assets", "Audio", "Chat", "Account", "Hotkeys", "Studio", "Data", "Power user", "Updates", "Reset",

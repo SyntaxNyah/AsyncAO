@@ -160,11 +160,11 @@ func TestIncrementalMediaLandDoesNotRestartTheThemeClock(t *testing.T) {
 	defer cleanup()
 
 	// A theme that has been on screen for a while, with a message already rastered.
-	// Anchored to a.now() rather than to time.Now(): themeElapsed reads the FRAME's
+	// Anchored to a.wallNow() rather than to time.Now(): themeElapsed reads the FRAME's
 	// clock snapshot, and a fixture that never drew a frame would otherwise measure
 	// the gap between the snapshot and the wall clock.
-	before := a.now().Add(-5 * time.Second)
-	a.themeAt = before
+	before := a.wallNow().Add(-5 * time.Second)
+	a.themeAt = render.PresentedTime(before)
 	a.stage().SetChatRaster(render.ChatTextKey{Text: "an already-rastered IC line"}, nil)
 	elapsedBefore := a.themeElapsed()
 	if elapsedBefore < 4*time.Second {
@@ -183,7 +183,7 @@ func TestIncrementalMediaLandDoesNotRestartTheThemeClock(t *testing.T) {
 		t.Fatalf("landThemeMediaPage: %v", err)
 	}
 
-	if !a.themeAt.Equal(before) {
+	if a.themeAt.Time() != before {
 		t.Errorf("the theme clock moved from %v to %v — every animated element on screen just jumped back "+
 			"to frame 0 because one image changed", before, a.themeAt)
 	}

@@ -37,6 +37,6 @@ func (a *App) handleShownameKeys() bool {
 	}
 	a.ctx.Input.TakeChord()
 	a.draftRef().Showname = sn // the in-courtroom override effectiveShowname reads
-	a.toast.Show(clampLine("Showname → "+sn), a.now())
+	a.toast.Show(clampLine("Showname → "+sn), a.wallNow())
 	return true
 }

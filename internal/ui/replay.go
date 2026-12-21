@@ -330,7 +330,7 @@ func (a *App) saveSceneRecording(rec *sceneRecording, stem string) (string, erro
 	}
 	name := stem + recordingExt
 	dir := a.d.RecordingsDir
-	a.recordingSaveRes = uikit.NewAsyncResult[struct{}](a.asyncWake)
+	a.recordingSaveRes = uikit.NewAsyncResult[struct{}](a.async, a.asyncWake)
 	a.recordingSaveRes.Start("scene recording write", func(context.Context) (struct{}, error) {
 		if dir == "" {
 			return struct{}{}, nil

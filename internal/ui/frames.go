@@ -149,11 +149,7 @@ func (a *App) RequestFrames(now time.Time, windowFocused bool) {
 	ask(reasonUpload, a.d.Store != nil && a.d.Store.Generation() != a.drawnGen, steady)
 	a.requestUIClocks(ask, now)
 
-	idleGap, isIdleOff := rateBudget(prefs.IdleFPS())
-	isIdleUnlimited := !isIdleOff && idleGap == 0
-	if isIdleUnlimited {
-		idleGap = backstopBudget(fullGap)
-	}
+	idleGap, isIdleOff, isIdleUnlimited := idleBudget(prefs, fullGap)
 	ask(reasonIdle, !isIdleOff, a.lastFrameDrawn.Add(idleGap))
 
 	messageGap := fullGap
@@ -164,6 +160,17 @@ func (a *App) RequestFrames(now time.Time, windowFocused bool) {
 	a.requestStage(ask, now)
 
 	a.nextFrameFor = a.Scheduler.Next()
+}
+
+// idleBudget is the time between frames of the idle setting, for the main window and every tool window alike. Unlimited
+// idle runs at the backstop rate.
+func idleBudget(prefs *config.Settings, fullGap time.Duration) (gap time.Duration, isOff, isUnlimited bool) {
+	gap, isOff = rateBudget(prefs.IdleFPS())
+	isUnlimited = !isOff && gap == 0
+	if isUnlimited {
+		gap = backstopBudget(fullGap)
+	}
+	return gap, isOff, isUnlimited
 }
 
 // requestStage asks for a frame at the stage's next change. A change that came in a pass without a frame stays due: the

@@ -61,7 +61,7 @@ func (a *App) queueOOCLines(lines []string) {
 	if a.activeState().sess == nil {
 		return
 	}
-	now := a.now()
+	now := a.wallNow()
 	for i, line := range lines {
 		if len(a.activeState().oocQueue) >= macroQueueCap {
 			a.pushDebug("automation queue full — dropping the rest")
@@ -81,7 +81,7 @@ func (a *App) processOOCQueue() {
 	if len(st.oocQueue) == 0 || st.sess == nil {
 		return
 	}
-	now := a.now()
+	now := a.wallNow()
 	// A zero stamp sends immediately: the floor is between sends, not before the first.
 	if !st.lastAutoOOC.IsZero() && now.Sub(st.lastAutoOOC) < oocSendMinGap {
 		return
@@ -157,7 +157,7 @@ func (a *App) loginNow() {
 		return
 	}
 	a.queueOOCLines(a.loginLines(info.LoginUser, info.LoginPass))
-	a.activeState().loginAt = a.now() // open the callword grace: login replies routinely echo your handle/name
+	a.activeState().loginAt = a.wallNow() // open the callword grace: login replies routinely echo your handle/name
 	a.pushDebug("login: flow queued as " + a.oocNameOrDefault())
 }
 

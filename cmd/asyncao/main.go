@@ -385,7 +385,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	app, closeApp := ui.NewAppWithMarkup(uiCtx, ui.Deps{
 		Profiler:         profiler,
 		FrameDelta:       pacer.Delta,
-		AnimationNow:     pacer.Now,
+		AnimationNow:     func() render.PresentedTime { return render.PresentedTime(pacer.Now()) },
 		Prefs:            prefs,
 		Media:            assetMedia,
 		Results:          results,
@@ -616,7 +616,11 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 			if id, ok := eventWindowID(ev); ok && app.HandleToolEvent(ev, id) {
 				return
 			}
+			mouseX, mouseY := uiCtx.Input.Mouse()
 			app.HandleEvent(ev)
+			if afterX, afterY := uiCtx.Input.Mouse(); isStationaryMotion(ev, mouseX == afterX && mouseY == afterY) {
+				return
+			}
 			switch e := ev.(type) {
 			case *sdl.RenderEvent:
 				if e.Type == sdl.RENDER_DEVICE_RESET || e.Type == sdl.RENDER_DEVICE_LOST {
@@ -742,6 +746,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	app.CloseTranscript()  // flush + close the detailed-log file (no-op when off/unopened)
 	app.CloseJukebox()     // flush the global music library (no-op until loaded)
 	app.CloseWardrobe()    // and the saved characters
+	app.CloseAsync()       // cancel background loads and give them a moment to return
 	_ = prefs.SaveNow()
 	if args, ok := app.RelaunchRequest(); ok {
 		rt.RelaunchAfterExit(args)

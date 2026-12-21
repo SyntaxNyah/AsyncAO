@@ -38,7 +38,7 @@ func (a *App) backgroundDesign(url string) (*theme.INI, bool) {
 		a.bgDesignRes = make(map[string]*uikit.AsyncResult[bgDesignRead], bgDesignReads)
 	}
 	mgr := a.d.Media
-	result := uikit.NewAsyncResult[bgDesignRead](a.asyncWake)
+	result := uikit.NewAsyncResult[bgDesignRead](a.async, a.asyncWake)
 	a.bgDesignRes[url] = result
 	result.Start("background design read", func(ctx context.Context) (bgDesignRead, error) {
 		ctx, cancel := context.WithTimeout(ctx, bgDesignTimeout)

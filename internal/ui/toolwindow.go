@@ -27,7 +27,6 @@ const (
 const (
 	toolAwakeTime = 400 * time.Millisecond // how long a window keeps drawing after input, for what it changed
 	toolAwakeRate = 16 * time.Millisecond
-	toolIdleRate  = 250 * time.Millisecond // what came from the server shows this late at most
 )
 
 type toolKind struct {
@@ -200,28 +199,52 @@ func (a *App) ToolWindowFocused() bool {
 	return false
 }
 
-// isDue reports whether the window has something new to show.
-func (t *toolWindow) isDue(now time.Time) bool {
-	return t.sawEvent || now.Before(t.awakeUntil) || now.Sub(t.drawnAt) >= toolIdleRate
+// isDue reports whether the window has something new to show. With idle off it follows the main window, which draws
+// when the session changed something.
+func (t *toolWindow) isDue(now time.Time, idle toolIdle) bool {
+	if t.sawEvent || now.Before(t.awakeUntil) {
+		return true
+	}
+	if idle.isOff {
+		return idle.mainDrawn.After(t.drawnAt)
+	}
+	return now.Sub(t.drawnAt) >= idle.gap
+}
+
+// toolIdle is the idle setting of the main window, which every tool window follows, and when the main window last drew.
+type toolIdle struct {
+	gap       time.Duration
+	isOff     bool
+	mainDrawn time.Time
+}
+
+func (a *App) toolIdle() toolIdle {
+	prefs := a.d.Prefs.Load()
+	gap, isOff, _ := idleBudget(prefs, paceBudget(prefs.FPSCap()))
+	return toolIdle{gap: gap, isOff: isOff, mainDrawn: a.lastFrameDrawn}
 }
 
 // toolWakeCap is how long the loop may sleep at most, 0 when no window is open.
 func (a *App) toolWakeCap() time.Duration {
 	wait := time.Duration(0)
 	now := time.Now()
+	idle := a.toolIdle()
 	for i := range otherWindowCount {
 		t := a.otherWindow(i)
 		if t.win == nil {
 			continue
 		}
-		next := toolIdleRate
+		next := idle.gap
+		if idle.isOff {
+			next = 0
+		}
 		if i >= toolCount && a.popups[i-toolCount].isAnimated {
 			next = popupAnimRate
 		}
 		if now.Before(t.awakeUntil) {
 			next = toolAwakeRate
 		}
-		if wait == 0 || next < wait {
+		if next > 0 && (wait == 0 || next < wait) {
 			wait = next
 		}
 	}
@@ -231,9 +254,10 @@ func (a *App) toolWakeCap() time.Duration {
 // DrawToolWindows draws and presents every window that has something new.
 func (a *App) DrawToolWindows() {
 	now := time.Now()
+	idle := a.toolIdle()
 	for i := range a.tools {
 		t := &a.tools[i]
-		if t.win == nil || !t.isDue(now) {
+		if t.win == nil || !t.isDue(now, idle) {
 			continue
 		}
 		if t.sawEvent {
@@ -245,7 +269,7 @@ func (a *App) DrawToolWindows() {
 		}
 	}
 	for i := range a.popups {
-		if p := &a.popups[i]; p.win != nil && a.popupIsDue(p, &popupKinds[i], now) {
+		if p := &a.popups[i]; p.win != nil && a.popupIsDue(p, &popupKinds[i], now, idle) {
 			a.drawPopup(i, now)
 		}
 	}

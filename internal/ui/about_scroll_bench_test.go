@@ -235,7 +235,7 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 	}
 	if options.layoutOnly {
 		top := app.topChromeH()
-		app.about.begin(layout.Rect{Y: float32(top), W: float32(fixture.logicalW), H: float32(max(0, fixture.logicalH-top))}, fixture.now)
+		app.about.begin(layout.Rect{Y: float32(top), W: float32(fixture.logicalW), H: float32(max(0, fixture.logicalH-top))}, render.PresentedTime(fixture.now))
 	} else {
 		fixture.frame(-1)
 		fixture.now = fixture.now.Add(time.Second)

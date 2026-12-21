@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
@@ -174,7 +175,8 @@ func NewScreenInstance(template *ScreenTemplate, bindings *Bindings, navigate fu
 }
 
 // BeginFrame reads bound values, restyles and re-lays out changed nodes, and rebuilds the DrawList when needed.
-func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time) {
+func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, presented render.PresentedTime) {
+	now := presented.Time()
 	if s == nil || s.template == nil || s.template.root == nil || s.template.sheet == nil {
 		return
 	}
@@ -322,7 +324,7 @@ func (s *ScreenInstance) Paint(p *Painter) {
 }
 
 // Prepare advances layout and raster work without drawing, and reports whether no work remains.
-func (s *ScreenInstance) Prepare(c *Ctx, p *Painter, viewport layout.Rect, now time.Time) bool {
+func (s *ScreenInstance) Prepare(c *Ctx, p *Painter, viewport layout.Rect, now render.PresentedTime) bool {
 	if s == nil {
 		return true
 	}

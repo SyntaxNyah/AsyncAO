@@ -25,7 +25,7 @@ type EffectDocument interface {
 	EffectStopOnMessage() bool
 	EffectNextDelay() (time.Duration, bool)
 	// EffectUpdate advances the document to now and reports whether it has finished.
-	EffectUpdate(now time.Time, vp sdl.Rect, sc *scene.Scene) bool
+	EffectUpdate(now PresentedTime, vp sdl.Rect, sc *scene.Scene) bool
 	// EffectClose frees what the document holds; the viewport calls it once the document leaves the running list.
 	EffectClose()
 }
@@ -70,7 +70,7 @@ func (v *Viewport) StopMessageEffects() {
 }
 
 // UpdateEffects advances every running document to now and stops the ones that finished.
-func (v *Viewport) UpdateEffects(now time.Time, vp sdl.Rect, sc *scene.Scene) {
+func (v *Viewport) UpdateEffects(now PresentedTime, vp sdl.Rect, sc *scene.Scene) {
 	v.keepEffects(func(doc EffectDocument) bool { return !doc.EffectUpdate(now, vp, sc) })
 }
 

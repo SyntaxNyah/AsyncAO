@@ -252,7 +252,7 @@ func (a *App) drawSfxRow(id uikit.WidgetID, r sdl.Rect, name string, fav bool, u
 	}
 	if !consumed && body.Clicked {
 		a.selectSFXOverride(name)
-		a.toast.Show(clampLine("SFX for your next message: "+name), a.now())
+		a.toast.Show(clampLine("SFX for your next message: "+name), a.wallNow())
 		a.closeSfxBrowser()
 	}
 }

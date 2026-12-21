@@ -121,7 +121,7 @@ func (a *App) handleTabEventWith(s *sessionState, behind *courtTab, ev courtroom
 			if front {
 				t = a.activeTabRef()
 			}
-			plan := a.musicPolicy().TrackChanged(a.tabRefFor(t), track, a.now())
+			plan := a.musicPolicy().TrackChanged(a.tabRefFor(t), track, a.wallNow())
 			if !front || a.activeState().room == nil {
 				// A hidden room plays nothing, and an active tab without a room (character select) has no room to play
 				// it either; otherwise the active room's own EventMusic handling starts the track.

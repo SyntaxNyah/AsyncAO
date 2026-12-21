@@ -209,11 +209,11 @@ type wardrobeWindow struct {
 // startWardrobeLoad reads wardrobe.json (or migrates the old lists) off the main thread; pollWardrobe lands it.
 func (a *App) startWardrobeLoad() {
 	w := &a.ward
-	w.storeRes = uikit.NewAsyncResult[*config.Wardrobe](a.asyncWake)
-	w.serverRes = uikit.NewAsyncResult[wardrobeListFetch](a.asyncWake)
+	w.storeRes = uikit.NewAsyncResult[*config.Wardrobe](a.async, a.asyncWake)
+	w.serverRes = uikit.NewAsyncResult[wardrobeListFetch](a.async, a.asyncWake)
 	w.imageRes = map[string]*uikit.AsyncResult[wardrobeImageLoad]{}
-	w.importRes = uikit.NewAsyncResult[wardrobeImageImport](a.asyncWake)
-	w.pickRes = uikit.NewAsyncResult[dialogPick](a.asyncWake)
+	w.importRes = uikit.NewAsyncResult[wardrobeImageImport](a.async, a.asyncWake)
+	w.pickRes = uikit.NewAsyncResult[dialogPick](a.async, a.asyncWake)
 	w.folder = wardrobe.AllFolders
 	old := a.d.Prefs.Load()
 	w.storeRes.Start("wardrobe load", func(context.Context) (*config.Wardrobe, error) {
@@ -873,7 +873,7 @@ func (a *App) wardrobeImagePage(name string) (*render.TexturePage, bool) {
 		return nil, false
 	}
 	w.images[name] = wardImageLoading
-	result := uikit.NewAsyncResult[wardrobeImageLoad](a.asyncWake)
+	result := uikit.NewAsyncResult[wardrobeImageLoad](a.async, a.asyncWake)
 	w.imageRes[name] = result
 	result.Start("wardrobe folder image", func(context.Context) (wardrobeImageLoad, error) {
 		res := wardrobeImageLoad{name: name}

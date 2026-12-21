@@ -339,7 +339,7 @@ func (a *App) noteScreenTransition() {
 		// Drain a parked fetch first: otherwise RefreshServers' in-flight check would silently no-op and show the stale
 		// list.
 		a.pollLobbyFetch()
-		if lobbyAutoRefreshDue(a.lastLobbyRefreshAt, a.now()) {
+		if lobbyAutoRefreshDue(a.lastLobbyRefreshAt, a.wallNow()) {
 			a.RefreshServers()
 		}
 	}

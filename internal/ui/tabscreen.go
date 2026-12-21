@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
@@ -80,11 +81,11 @@ type tabScreen struct {
 
 	// --- courtroom extras, camera, drag and timer view state ---
 	wtceName            string
-	wtceAt              time.Time
+	wtceAt              render.PresentedTime
 	hpPrev              [2]int
 	evidAsk             []time.Time
 	evShowImg           string
-	evShowAt            time.Time
+	evShowAt            render.PresentedTime
 	bgPick              bgPicker
 	hidePrompt          string
 	hiddenSprites       map[string]struct{}
@@ -369,9 +370,9 @@ func resetScreen(scr *tabScreen, a *App) *tabScreen {
 		hpPrev: [2]int{courtroom.HPBarMax, courtroom.HPBarMax},
 	}
 	if a != nil {
-		scr.charINIres = uikit.NewAsyncResult[charINIFetch](a.asyncWake)
-		scr.evidServerRes = uikit.NewAsyncResult[[]string](a.asyncWake)
-		scr.bgPick.res = uikit.NewAsyncResult[bgFetch](a.asyncWake)
+		scr.charINIres = uikit.NewAsyncResult[charINIFetch](a.async, a.asyncWake)
+		scr.evidServerRes = uikit.NewAsyncResult[[]string](a.async, a.asyncWake)
+		scr.bgPick.res = uikit.NewAsyncResult[bgFetch](a.async, a.asyncWake)
 	}
 	if a != nil && a.d.Prefs != nil {
 		p := a.d.Prefs.Load()

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
@@ -119,7 +120,7 @@ func newScreenHarness(t *testing.T, markup, css string, extra []Binding, measure
 	}
 	h.instance = NewScreenInstance(template, registry, func(name string) { h.navigated = name }, measurer)
 	h.ctx = NewBareCtx(nil, nil)
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	return h
 }
 
@@ -142,7 +143,7 @@ func screenTestViewport() layout.Rect {
 
 func (h *screenHarness) begin() {
 	h.ctx.Frame.Begin(frameHarnessDt)
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 }
 
 func (h *screenHarness) node(id string) *instanceNode {
@@ -176,7 +177,7 @@ func (h *screenHarness) wheel(y int32) {
 	h.begin()
 	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: screenTestPointer, Y: screenTestPointer})
 	h.instance.HandleEvent(h.ctx, &sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: y})
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, int64(SmoothScrollDuration)))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, int64(SmoothScrollDuration))))
 }
 
 func TestScreenMarkupKeepsASCIIHyphen(t *testing.T) {
@@ -333,13 +334,13 @@ func TestScreenUnchangedBindingsSkipLayout(t *testing.T) {
 	h := newScreenHarness(t, screenTestMarkup, screenTestCSS, nil, measurer)
 	measurer.calls = 0
 	for index := 0; index < screenTestIdleFrames; index++ {
-		h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+		h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	}
 	if measurer.calls != 0 {
 		t.Fatalf("unchanged frames measured text %d times", measurer.calls)
 	}
 	h.text = "changed"
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	if measurer.calls == 0 {
 		t.Fatal("changed binding did not relayout")
 	}
@@ -356,7 +357,7 @@ func TestScreenBindingChangeUpdatesOnlyChangedBoxes(t *testing.T) {
 	siblingOut := h.instance.tree.Boxes[sibling.box].Out
 	measurer.texts = nil
 	h.text = "tan"
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	if got := h.instance.tree.Boxes[bound.box].Text; got != "tan" {
 		t.Fatalf("bound text = %q, want tan", got)
 	}
@@ -454,7 +455,7 @@ func TestScreenHoverUpdatesOnlyHoveredButtons(t *testing.T) {
 		t.Helper()
 		rect := h.instance.nodeRect(node)
 		h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
-		h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+		h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	}
 	move(one)
 	if one.computed.Background.Color != white || two.computed.Background.Color != black {
@@ -498,7 +499,7 @@ func TestScreenStateLayoutChangesStillRelayout(t *testing.T) {
 				t.Fatal("button missing before hover")
 			}
 			h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: before.X + before.W/2, Y: before.Y + before.H/2})
-			h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+			h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 			after, ok := h.instance.RectForID("one")
 			if !ok || after.W != hoverWidth {
 				t.Fatalf("hovered button rect = %+v, present %v; want width %d", after, ok, hoverWidth)
@@ -528,7 +529,7 @@ func TestScreenResizeRecomputesCandidates(t *testing.T) {
 		`#box { width: 100px; height: 20px; background: #ffffff; } @media (max-width: 200px) { #box { width: 50px; } }`, nil, paintMeasurer{})
 	viewport := screenTestViewport()
 	viewport.W = narrowWidth
-	h.instance.BeginFrame(h.ctx, viewport, time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	got, ok := h.instance.RectForID("box")
 	if !ok || got.W != narrowBoxW {
 		t.Fatalf("resized box rect = %+v, present %v; want width %d", got, ok, narrowBoxW)
@@ -540,14 +541,14 @@ func TestScreenHoverAncestorSelectorUpdatesChild(t *testing.T) {
 		`#parent { width: 100px; height: 40px; } #child { color: #000000; } #parent:hover #child { color: #ff0000; }`, nil, paintMeasurer{})
 	rect := h.instance.nodeRect(h.node("parent"))
 	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	child := h.node("child")
 	red := style.Color{R: alphaOpaque, A: alphaOpaque}
 	if child.computed.Color != red {
 		t.Fatalf("ancestor hover colour = %v, want %v", child.computed.Color, red)
 	}
 	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: -1, Y: -1})
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	black := style.Color{A: alphaOpaque}
 	if child.computed.Color != black {
 		t.Fatalf("cleared hover colour = %v, want %v", child.computed.Color, black)
@@ -570,7 +571,7 @@ func TestScreenConditionChangeRebuildsBoxes(t *testing.T) {
 	after := h.node("after")
 	initialY := h.instance.tree.Boxes[after.box].Out.Y
 	h.flag = true
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	if conditional.box < 0 {
 		t.Fatal("shown condition has no box")
 	}
@@ -578,7 +579,7 @@ func TestScreenConditionChangeRebuildsBoxes(t *testing.T) {
 		t.Fatalf("shown condition sibling Y = %v, initial %v", shownY, initialY)
 	}
 	h.flag = false
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	if conditional.computed.Display != style.DisplayNone {
 		t.Fatal("hidden condition is still displayed")
 	}
@@ -595,11 +596,11 @@ func TestScreenConditionChangeRebuildsBoxes(t *testing.T) {
 func TestScreenWarmFrameAllocs(t *testing.T) {
 	h := newScreenHarness(t, screenTestMarkup, screenTestCSS, nil, paintMeasurer{})
 	h.ctx = drawnCtx(t)
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	painter := NewPainter(h.ctx, nil, nil)
 	h.instance.Paint(painter)
 	allocs := testing.AllocsPerRun(screenTestAllocRuns, func() {
-		h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+		h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 		h.instance.Paint(painter)
 	})
 	if allocs != 0 {
@@ -629,7 +630,7 @@ func TestScreenTemplatesModulesSlotsAndScopedStyles(t *testing.T) {
 	}
 	instance := NewScreenInstance(template, registry, nil, paintMeasurer{})
 	ctx := NewBareCtx(nil, nil)
-	instance.BeginFrame(ctx, screenTestViewport(), time.Unix(0, 0))
+	instance.BeginFrame(ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	var colors []style.Color
 	for _, node := range instance.nodes {
 		if node.template.tag == "span" && len(node.template.classes) == 1 && node.template.classes[0] == "title" {
@@ -651,7 +652,7 @@ func TestScreenInlineBoundCustomProperty(t *testing.T) {
 		t.Fatalf("initial inline colour = %v", node.computed.Color)
 	}
 	h.text = "#00ff00"
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	if node.computed.Color.G != alphaOpaque {
 		values, _ := node.vars.Lookup(node.template.inlineVars[0].name)
 		t.Fatalf("changed inline colour = %v, external = %v, bound = %v", node.computed.Color, values, h.instance.values)
@@ -705,11 +706,11 @@ func TestScreenTitleTooltip(t *testing.T) {
 	h := newScreenHarness(t, `<screen name="about"><div id="tip" title="{label}"></div></screen>`,
 		`#tip { width: 40px; height: 30px; background: #ffffff; }`, nil, paintMeasurer{})
 	h.ctx = drawnCtx(t)
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	rect := h.instance.nodeRect(h.node("tip"))
 	x, y := rect.X+rect.W/2, rect.Y+rect.H/2
 	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: x, Y: y})
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	h.instance.Paint(NewPainter(h.ctx, nil, nil))
 	if got := h.ctx.Input.tipTextValue(); got != h.text {
 		t.Fatalf("tooltip = %q, want %q", got, h.text)
@@ -727,7 +728,7 @@ func TestScreenGoElementHost(t *testing.T) {
 		`mascot { background: #ffffff; }`,
 		[]Binding{Element(spec), TextValue("mascot.source", &source)}, paintMeasurer{})
 	h.ctx = drawnCtx(t)
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(time.Unix(0, 0)))
 	h.instance.Paint(NewPainter(h.ctx, nil, nil))
 	if element.measures == 0 || len(element.attrs.Values) != 1 || element.attrs.Values[0] != String("ic") {
 		t.Fatalf("element measure/attrs = %d, %v", element.measures, element.attrs.Values)

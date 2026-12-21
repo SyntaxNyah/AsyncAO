@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"log"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -173,7 +174,7 @@ type Deps struct {
 	// FrameDelta replaces the raw loop delta for animation when the presentation clock supplies one.
 	FrameDelta func() time.Duration
 	// AnimationNow supplies the presented-frame timestamp to markup motion without moving scheduling deadlines.
-	AnimationNow func() time.Time
+	AnimationNow func() render.PresentedTime
 	// MasterURL is the server-list endpoint.
 	MasterURL string
 	// RestoreTabs reopens the tabs saved at last shutdown even with restore-on-launch off (relaunch after GPU device
@@ -245,6 +246,9 @@ type App struct {
 	// pendingSessionCarryKey is the dialled serverKey it came from; nil and "" together mean nothing pending.
 	pendingSessionCarry    *sessionCarry
 	pendingSessionCarryKey string
+
+	// async joins the background operations of every result below; Close cancels them.
+	async *uikit.AsyncGroup
 
 	// --- lobby state ---
 	masterEntries []network.ServerEntry // raw master list (no favorites)
@@ -882,7 +886,7 @@ type App struct {
 	// chromeShaped is the chrome shape preference, read once a frame: false is Sharp, the default.
 	chromeShaped bool
 	// themeAt anchors the looping clock for animated theme art.
-	themeAt time.Time
+	themeAt render.PresentedTime
 	// themeAppliedName is the last theme that landed, so per-server bindings only load when something changes.
 	themeAppliedName string
 
@@ -1096,6 +1100,13 @@ type App struct {
 // The room is deliberately not parked with sessionState: background tabs don't animate, and activation rebuilds it.
 
 // asyncWake schedules the poll that lands a finished background result.
+// CloseAsync cancels the background operations and waits briefly for them to return, logging any that did not.
+func (a *App) CloseAsync() {
+	if !a.async.Close() {
+		log.Printf("ui: %d background operations still running at quit", a.async.Running())
+	}
+}
+
 func (a *App) asyncWake() { a.Scheduler.Invalidate(reasonDamage) }
 
 // NewApp builds the UI over deps.
@@ -1107,6 +1118,7 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 		ctx:                 ctx,
 		flash:               ctx.Window.Flash,
 		d:                   d,
+		async:               uikit.NewAsyncGroup(),
 		navigation:          uikit.NewNavigation(ScreenLobby),
 		lastDPIDisplayIndex: -1, // #77 Part B: no DPI query yet (SeedDisplayDPIScale sets it)
 		proxyURLApplied:     d.Prefs.Load().ProxyURL,
@@ -1122,29 +1134,29 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 		hidden:              map[string]bool{},
 	}
 	a.initFontDatabase()
-	settings = newSettingsState(a.asyncWake)
-	demoBrowser = newDemoBrowserState(a.asyncWake)
-	a.lobbyResult = uikit.NewAsyncResult[lobbyFetch](a.asyncWake)
-	a.previewEmoteRes = uikit.NewAsyncResult[previewEmoteFetch](a.asyncWake)
-	a.fontRes = uikit.NewAsyncResult[fontLoad](a.asyncWake)
-	a.emojiFontRes = uikit.NewAsyncResult[[]byte](a.asyncWake)
-	a.fallbackFontRes = uikit.NewAsyncResult[[][]byte](a.asyncWake)
-	a.cjkFontRes = uikit.NewAsyncResult[[][]byte](a.asyncWake)
-	a.folderChangeRes = uikit.NewAsyncResult[[]string](a.asyncWake)
-	a.logBrowserRes = uikit.NewAsyncResult[logbrowser.Result](a.asyncWake)
-	a.errorSpriteRes = uikit.NewAsyncResult[errorSpriteLoad](a.asyncWake)
-	a.updateRes = uikit.NewAsyncResult[updateCheckResult](a.asyncWake)
-	a.updateApplyRes = uikit.NewAsyncResult[struct{}](a.asyncWake)
-	a.jukeRes = uikit.NewAsyncResult[*config.Jukebox](a.asyncWake)
-	a.jukeIORes = uikit.NewAsyncResult[string](a.asyncWake)
-	a.fontPick.res = uikit.NewAsyncResult[[]string](a.asyncWake)
-	a.proxyTestRes = uikit.NewAsyncResult[netproxy.CheckResult](a.asyncWake)
-	a.proxyApplyRes = uikit.NewAsyncResult[struct{}](a.wakeProxyApply)
-	a.themeCatRes = uikit.NewAsyncResult[*themeCatalog](a.asyncWake)
-	a.themesDirReady = uikit.NewAsyncResult[string](a.asyncWake)
-	a.makerExportRes = uikit.NewAsyncResult[makerExportOutcome](a.asyncWake)
-	a.gifResult = uikit.NewAsyncResult[exportResult](a.asyncWake)
-	a.recordingSaveRes = uikit.NewAsyncResult[struct{}](a.asyncWake)
+	settings = newSettingsState(a.async, a.asyncWake)
+	demoBrowser = newDemoBrowserState(a.async, a.asyncWake)
+	a.lobbyResult = uikit.NewAsyncResult[lobbyFetch](a.async, a.asyncWake)
+	a.previewEmoteRes = uikit.NewAsyncResult[previewEmoteFetch](a.async, a.asyncWake)
+	a.fontRes = uikit.NewAsyncResult[fontLoad](a.async, a.asyncWake)
+	a.emojiFontRes = uikit.NewAsyncResult[[]byte](a.async, a.asyncWake)
+	a.fallbackFontRes = uikit.NewAsyncResult[[][]byte](a.async, a.asyncWake)
+	a.cjkFontRes = uikit.NewAsyncResult[[][]byte](a.async, a.asyncWake)
+	a.folderChangeRes = uikit.NewAsyncResult[[]string](a.async, a.asyncWake)
+	a.logBrowserRes = uikit.NewAsyncResult[logbrowser.Result](a.async, a.asyncWake)
+	a.errorSpriteRes = uikit.NewAsyncResult[errorSpriteLoad](a.async, a.asyncWake)
+	a.updateRes = uikit.NewAsyncResult[updateCheckResult](a.async, a.asyncWake)
+	a.updateApplyRes = uikit.NewAsyncResult[struct{}](a.async, a.asyncWake)
+	a.jukeRes = uikit.NewAsyncResult[*config.Jukebox](a.async, a.asyncWake)
+	a.jukeIORes = uikit.NewAsyncResult[string](a.async, a.asyncWake)
+	a.fontPick.res = uikit.NewAsyncResult[[]string](a.async, a.asyncWake)
+	a.proxyTestRes = uikit.NewAsyncResult[netproxy.CheckResult](a.async, a.asyncWake)
+	a.proxyApplyRes = uikit.NewAsyncResult[struct{}](a.async, a.wakeProxyApply)
+	a.themeCatRes = uikit.NewAsyncResult[*themeCatalog](a.async, a.asyncWake)
+	a.themesDirReady = uikit.NewAsyncResult[string](a.async, a.asyncWake)
+	a.makerExportRes = uikit.NewAsyncResult[makerExportOutcome](a.async, a.asyncWake)
+	a.gifResult = uikit.NewAsyncResult[exportResult](a.async, a.asyncWake)
+	a.recordingSaveRes = uikit.NewAsyncResult[struct{}](a.async, a.asyncWake)
 	a.previewBox.owner = a
 	a.resetSessionState()
 	if d.Viewport != nil {
@@ -1452,7 +1464,7 @@ func (a *App) Background(dt time.Duration) {
 	if a.roomLive(st) {
 		st.room.Apply(a.d.Viewport.Update(&st.room.Scene, dt))
 	}
-	// Restamp the frame clock: Frame is the only other place it is set, so minimizing would freeze every a.now()
+	// Restamp the frame clock: Frame is the only other place it is set, so minimizing would freeze every a.wallNow()
 	// deadline, including reconnect backoff.
 	a.frameNow = time.Now()
 	a.advanceRoomFor(st, dt+a.takeStalled())

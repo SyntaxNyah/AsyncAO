@@ -36,9 +36,9 @@ type themeApplyJob struct {
 	release  sync.Once
 }
 
-func newThemeApplyJob(wake func()) *themeApplyJob {
+func newThemeApplyJob(group *uikit.AsyncGroup, wake func()) *themeApplyJob {
 	j := &themeApplyJob{}
-	j.result = uikit.NewAsyncResult[*themeApply](func() {
+	j.result = uikit.NewAsyncResult[*themeApply](group, func() {
 		j.done.Store(true)
 		if wake != nil {
 			wake()
@@ -84,7 +84,7 @@ func (a *App) applyThemeAsync() *themeApplyJob {
 	// The theme-media allowance derives from this (render.ThemeMediaByteCap).
 	texBudgetMiB := a.d.Prefs.Load().TexBudgetMiB()
 	a.themeRes.retire()
-	job := newThemeApplyJob(a.asyncWake)
+	job := newThemeApplyJob(a.async, a.asyncWake)
 	a.themeRes = job
 	fonts := a.d.FontDatabase
 	job.result.Start("theme apply", func(context.Context) (*themeApply, error) {
@@ -349,7 +349,7 @@ func (a *App) pollThemeApply() {
 	a.themeSidecarErr, a.themeSidecarTip = res.sidecarErr, res.sidecarTip
 	a.invalidateThemeCanvases()
 	a.themeSounds = res.sounds
-	a.themeAt = time.Now() // restart the theme-art animation clock
+	a.themeAt = a.animationNow() // restart the theme-art animation clock
 	// A theme reload restarts every element clock together; a nil sidecar zeroes the pool, back to the shared anchor.
 	a.applyThemeClocks(res.sidecar)
 	// Label textures are color-keyed, so the text cache is purged to re-rasterize in the new colors.
@@ -498,8 +498,8 @@ func (a *App) themePage(stem string) (*render.TexturePage, bool) {
 	return page, true
 }
 
-// now is the frame's clock snapshot, or real time outside a frame.
-func (a *App) now() time.Time {
+// wallNow is the frame's wall-clock snapshot, for network and scheduling deadlines;, or real time outside a frame.
+func (a *App) wallNow() time.Time {
 	if a.frameNow.IsZero() {
 		if a.d.now != nil {
 			return a.d.now()
@@ -509,12 +509,12 @@ func (a *App) now() time.Time {
 	return a.frameNow
 }
 
-// animationNow is the presented-frame clock for visual motion; scheduling and network deadlines stay on now.
-func (a *App) animationNow() time.Time {
+// animationNow is the presented-frame clock for visual motion; scheduling and network deadlines stay on wallNow.
+func (a *App) animationNow() render.PresentedTime {
 	if a.d.AnimationNow != nil {
 		return a.d.AnimationNow()
 	}
-	return a.now()
+	return render.PresentedTime(a.wallNow())
 }
 
 // themeElapsed is the animation clock for looping theme art: time since the theme applied.
@@ -522,7 +522,7 @@ func (a *App) themeElapsed() time.Duration {
 	if a.themeAt.IsZero() {
 		return 0
 	}
-	return a.now().Sub(a.themeAt)
+	return a.animationNow().Sub(a.themeAt)
 }
 
 // themeFrame picks the current frame for a theme page, sharing elementFrameIndex and themeFXFrozen with elementFrame.
@@ -855,7 +855,7 @@ func (a *App) healSpriteLayer(layer *scene.SpriteLayer, askBase *string, askAt *
 const icStampLayout = "15:04"
 
 // icStamp is the arrival time for a new line, formatted once on append so draws pay nothing.
-func (a *App) icStamp() string { return a.now().Format(icStampLayout) }
+func (a *App) icStamp() string { return a.wallNow().Format(icStampLayout) }
 
 // ignoreSpeaker reports whether an IC message is from a player ignored on serverKey, by showname or character: MS
 // carries no UID.
@@ -1053,7 +1053,7 @@ func (a *App) pushOOC(line, speaker string, fromServer bool) bool {
 	}
 	// A pull's own reply is parsed but kept out of the log;
 	// only a fetch we sent arms the window, so others' /getarea shows.
-	if isAreaList && a.now().Before(a.activeScreen().suppressAreaEchoUntil) {
+	if isAreaList && a.wallNow().Before(a.activeScreen().suppressAreaEchoUntil) {
 		return false // the entire /gas reply burst stays out of OOC, not just its first line
 	}
 	// A refusal is shown: every fetch is a button press, so the answer explains why it did nothing, and it cannot spam.

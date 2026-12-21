@@ -21,7 +21,7 @@ func (f *fakeEffect) DrawEffect(*sdl.Renderer, sdl.Rect)     {}
 func (f *fakeEffect) EffectLayer() int32                     { return EffectLayerOver }
 func (f *fakeEffect) EffectStopOnMessage() bool              { return f.sticky }
 func (f *fakeEffect) EffectNextDelay() (time.Duration, bool) { return f.delay, f.delay > 0 }
-func (f *fakeEffect) EffectUpdate(time.Time, sdl.Rect, *scene.Scene) bool {
+func (f *fakeEffect) EffectUpdate(PresentedTime, sdl.Rect, *scene.Scene) bool {
 	return f.finishes
 }
 func (f *fakeEffect) EffectClose() { f.closed++ }
@@ -65,7 +65,7 @@ func TestViewportStopsMessageAndFinishedEffects(t *testing.T) {
 	for _, doc := range []*fakeEffect{sticky, timed, done} {
 		v.StartEffect(doc)
 	}
-	v.UpdateEffects(time.Now(), sdl.Rect{}, &scene.Scene{})
+	v.UpdateEffects(PresentedTime(time.Now()), sdl.Rect{}, &scene.Scene{})
 	if done.closed != 1 || v.RunningEffects() != 2 {
 		t.Fatalf("finished closed %d times, running = %d, want 1 and 2", done.closed, v.RunningEffects())
 	}

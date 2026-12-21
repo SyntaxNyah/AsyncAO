@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
@@ -121,7 +122,7 @@ func buildAboutPaintFixtureWithPackage(t testing.TB, pkg *theme.Package) *aboutP
 	}
 	instance := NewScreenInstance(template, registry, nil, paintMeasurer{})
 	ctx := NewBareCtx(nil, nil)
-	instance.BeginFrame(ctx, layout.Rect{W: harnessW, H: harnessH}, time.Unix(0, 0))
+	instance.BeginFrame(ctx, layout.Rect{W: harnessW, H: harnessH}, render.PresentedTime(time.Unix(0, 0)))
 	return &aboutPaintFixture{tree: instance.tree, nodes: instance.paintNodes, pkg: pkg, instance: instance, version: &version}
 }
 
@@ -180,7 +181,7 @@ func BenchmarkAboutBindingChange(b *testing.B) {
 	index := 0
 	for b.Loop() {
 		*fixture.version = versions[index%len(versions)]
-		fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+		fixture.instance.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 		index++
 	}
 }
@@ -190,7 +191,7 @@ func BenchmarkAboutHover(b *testing.B) {
 	fixture := buildBenchAboutPaintFixture(b)
 	ctx := NewBareCtx(nil, nil)
 	viewport := layout.Rect{W: harnessW, H: aboutPaintHoverHeight}
-	fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+	fixture.instance.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	var points [aboutPaintHoverNodeCount]sdl.Point
 	var nodes [aboutPaintHoverNodeCount]*instanceNode
 	var events [aboutPaintHoverNodeCount]sdl.MouseMotionEvent
@@ -221,7 +222,7 @@ func BenchmarkAboutHover(b *testing.B) {
 	index := 0
 	for b.Loop() {
 		fixture.instance.HandleEvent(ctx, &events[index%len(events)])
-		fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+		fixture.instance.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 		index++
 	}
 }
@@ -254,7 +255,7 @@ func TestAboutScrollbarStartsBelowHeader(t *testing.T) {
 			viewport := layout.Rect{Y: topChrome, W: size.w, H: size.h - topChrome}
 			fixture.instance.SetScroll("about-scroll", layout.Point{Y: offset})
 			for range stableFrames {
-				fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+				fixture.instance.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 			}
 			header, ok := fixture.instance.RectForID("about-header")
 			if !ok {
@@ -290,10 +291,10 @@ func TestAboutLinkLayoutMatchesFreshInstance(t *testing.T) {
 	fixture := buildAboutPaintFixture(t)
 	viewport := layout.Rect{W: viewportW, H: viewportH}
 	ctx := NewBareCtx(nil, nil)
-	fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
+	fixture.instance.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	fresh := NewScreenInstance(fixture.instance.template, fixture.instance.bindings, nil, fixture.instance.measurer)
 	freshCtx := NewBareCtx(nil, nil)
-	fresh.BeginFrame(freshCtx, viewport, time.Unix(0, 0))
+	fresh.BeginFrame(freshCtx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	assertSameLinkRect := func() {
 		t.Helper()
 		got, gotOK := fixture.instance.RectForID("link-asyncao")
@@ -305,7 +306,7 @@ func TestAboutLinkLayoutMatchesFreshInstance(t *testing.T) {
 	assertSameLinkRect()
 	fixture.instance.SetScroll("about-scroll", layout.Point{Y: scrollY})
 	fresh.SetScroll("about-scroll", layout.Point{Y: scrollY})
-	fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))
-	fresh.BeginFrame(freshCtx, viewport, time.Unix(0, 0))
+	fixture.instance.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
+	fresh.BeginFrame(freshCtx, viewport, render.PresentedTime(time.Unix(0, 0)))
 	assertSameLinkRect()
 }

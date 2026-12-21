@@ -158,7 +158,7 @@ func (a *App) rebuildLiveRoster() {
 	}
 	a.activeScreen().liveRoster = next
 	a.drawingPane().clearPlayerIconPages() // re-resolve icons (same-length new roster reuses indices)
-	a.activeScreen().liveRosterAt = a.now()
+	a.activeScreen().liveRosterAt = a.wallNow()
 	a.updateJoinFlash(a.activeScreen().liveRosterAt) // new-joiner highlight (#107)
 }
 
@@ -215,7 +215,7 @@ func (a *App) fetchRoster() {
 		// A second queued /gas returns the same snapshot, and identical commands close together look like flooding.
 		return
 	}
-	a.activeScreen().suppressAreaEchoUntil = a.now().Add(areaEchoSuppressWindow) // its whole reply burst is parsed but kept out of OOC
+	a.activeScreen().suppressAreaEchoUntil = a.wallNow().Add(areaEchoSuppressWindow) // its whole reply burst is parsed but kept out of OOC
 	a.activeScreen().pairAreaReset = true
 	a.queueOOCLines([]string{rosterCmd})
 }

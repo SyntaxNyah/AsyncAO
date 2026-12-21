@@ -522,7 +522,7 @@ func (a *App) moveTab(from, to int) {
 func (a *App) closeActiveTab() {
 	a.dropRoom() // the room lives as long as its tab
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
-		a.musicApply(a.musicPolicy().Closed(a.tabRefFor(a.tabs[a.activeTab]), a.now()))
+		a.musicApply(a.musicPolicy().Closed(a.tabRefFor(a.tabs[a.activeTab]), a.wallNow()))
 		a.forgetTabHistory(a.tabs[a.activeTab])
 		a.ctx.Layers.CloseScope(a.tabs[a.activeTab].layerScope())
 		a.dropTabScreen(a.tabs[a.activeTab])
@@ -551,7 +551,7 @@ func (a *App) closeParkedTab(i int) {
 	if t.state.notebook != nil {
 		go func(nb *config.Notebook) { _ = nb.Flush() }(t.state.notebook)
 	}
-	a.musicApply(a.musicPolicy().Closed(a.tabRefFor(t), a.now()))
+	a.musicApply(a.musicPolicy().Closed(a.tabRefFor(t), a.wallNow()))
 	a.forgetTabHistory(t)
 	a.ctx.Layers.CloseScope(t.layerScope())
 	a.dropTabScreen(t)
@@ -1249,8 +1249,8 @@ func (a *App) resetSessionState() {
 	a.nextLogSession++
 	st := &sessionState{
 		logSession:  a.nextLogSession,
-		notebookRes: uikit.NewAsyncResult[*config.Notebook](a.asyncWake),
-		manifestRes: uikit.NewAsyncResult[manifestFetch](a.asyncWake),
+		notebookRes: uikit.NewAsyncResult[*config.Notebook](a.async, a.asyncWake),
+		manifestRes: uikit.NewAsyncResult[manifestFetch](a.async, a.asyncWake),
 		// OOC name is per-tab; fresh tabs start from the saved default. Pre defaults on; SelectEmote then follows
 		// each emote pick (AO2-Client ui_pre).
 		draft: &tab.Draft{OOCName: a.defaultOOCName(), ICPreanim: true},

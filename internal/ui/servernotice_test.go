@@ -155,7 +155,7 @@ func TestARemovalNoticeCannotBeBuriedByAnythingElse(t *testing.T) {
 
 	// The disconnect dialog is the other blocking modal: it dismisses a live INFO
 	// notice (moot the instant the session is gone) and must leave a removal alone.
-	a.openDisconnectDialog("S", "ws://s", "connection lost", a.now())
+	a.openDisconnectDialog("S", "ws://s", "connection lost", a.wallNow())
 	if !a.ctx.Layers.IsOpen(serverNoticeLayerID) || a.serverNoticeDlg.kind != serverNoticeRemoved {
 		t.Error("the disconnect dialog destroyed a removal notice")
 	}
@@ -163,7 +163,7 @@ func TestARemovalNoticeCannotBeBuriedByAnythingElse(t *testing.T) {
 	// And the info case really is dismissed, so the two never stack.
 	b := froomApp(t)
 	b.openServerNotice(serverNoticeInfo, serverNoticeInfoTitle, "S", "motd")
-	b.openDisconnectDialog("S", "ws://s", "connection lost", b.now())
+	b.openDisconnectDialog("S", "ws://s", "connection lost", b.wallNow())
 	if b.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Error("an info notice stayed up under the disconnect dialog — two blocking modals stacked")
 	}
@@ -670,7 +670,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 	// Arm the on-open auto-refresh's cap. lastLobbyRefreshAt is zero in a fresh fixture,
 	// which lobbyAutoRefreshDue reads as "maximally due", and a real master-list fetch
 	// would replace a.servers from a goroutine mid-test.
-	a.lastLobbyRefreshAt = a.now()
+	a.lastLobbyRefreshAt = a.wallNow()
 
 	a.openServerNotice(serverNoticeRemoved, "The server banned you.", "Refuser", noticeLockdownReason)
 	driveEnter(a)

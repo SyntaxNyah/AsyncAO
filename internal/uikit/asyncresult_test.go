@@ -5,6 +5,7 @@ import (
 	"context"
 	"log"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -25,7 +26,7 @@ func waitAsyncResultWake(t *testing.T, wake <-chan struct{}) {
 
 func TestAsyncResultTakeOnce(t *testing.T) {
 	wake := make(chan struct{}, 1)
-	result := NewAsyncResult[int](func() { wake <- struct{}{} })
+	result := NewAsyncResult[int](nil, func() { wake <- struct{}{} })
 	if !result.Start("answer", func(context.Context) (int, error) { return asyncResultTestAnswer, nil }) {
 		t.Fatal("first start refused")
 	}
@@ -44,7 +45,7 @@ func TestAsyncResultTakeOnce(t *testing.T) {
 
 func TestAsyncResultCancelDropsLateResult(t *testing.T) {
 	wake := make(chan struct{}, 1)
-	result := NewAsyncResult[int](func() { wake <- struct{}{} })
+	result := NewAsyncResult[int](nil, func() { wake <- struct{}{} })
 	result.Start("cancelled", func(ctx context.Context) (int, error) {
 		<-ctx.Done()
 		return asyncResultTestAnswer, nil
@@ -66,7 +67,7 @@ func TestAsyncResultPanicIsRecoveredAndReported(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(previous) })
 
 	wake := make(chan struct{}, 1)
-	result := NewAsyncResult[int](func() { wake <- struct{}{} })
+	result := NewAsyncResult[int](nil, func() { wake <- struct{}{} })
 	result.Start("test operation", func(context.Context) (int, error) { panic("broken") })
 	waitAsyncResultWake(t, wake)
 	if _, err, ok := result.Take(); !ok || err == nil || !strings.Contains(err.Error(), "broken") {
@@ -74,5 +75,25 @@ func TestAsyncResultPanicIsRecoveredAndReported(t *testing.T) {
 	}
 	if output := logs.String(); !strings.Contains(output, "test operation panic: broken") || !strings.Contains(output, "goroutine") {
 		t.Fatalf("panic was not reported with its stack: %q", output)
+	}
+}
+
+func TestAsyncGroupCloseCancelsAndJoinsRunningWork(t *testing.T) {
+	group := NewAsyncGroup()
+	started := make(chan struct{})
+	var returned atomic.Bool
+	result := NewAsyncResult[int](group, nil)
+	result.Start("blocked work", func(ctx context.Context) (int, error) {
+		close(started)
+		<-ctx.Done()
+		returned.Store(true)
+		return 0, ctx.Err()
+	})
+	<-started
+	if !group.Close() {
+		t.Fatal("Close gave up on work that stops when cancelled")
+	}
+	if !returned.Load() {
+		t.Error("Close returned before the work did")
 	}
 }

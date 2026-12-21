@@ -108,7 +108,7 @@ func newAboutTestFixture(t testing.TB) *aboutTestFixture {
 
 func (f *aboutTestFixture) begin() {
 	f.app.frameNow = f.now
-	f.feature.begin(f.viewport, f.now)
+	f.feature.begin(f.viewport, render.PresentedTime(f.now))
 }
 
 func (f *aboutTestFixture) click(id string) {
@@ -427,7 +427,7 @@ func TestAboutRoamersStayInsideAndAreCapped(t *testing.T) {
 	box := sdl.FRect{W: aboutTestRoamerW, H: aboutTestRoamerH}
 	mascot.roamers[0].x = -aboutTestRoamerX
 	mascot.roamers[0].y = -aboutTestRoamerY
-	mascot.advance(box, fixture.now.Add(time.Second), 1)
+	mascot.advance(box, render.PresentedTime(fixture.now.Add(time.Second)), 1)
 	size := mascotRoamerSize(mascotBox(box, 1))
 	for index, roamer := range mascot.roamers {
 		if roamer.x < 0 || roamer.y < 0 || roamer.x+size > aboutTestRoamerW || roamer.y+size > aboutTestRoamerH {

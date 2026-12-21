@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
@@ -65,7 +66,7 @@ func scrollTestKey(h *screenHarness, key sdl.Keycode) {
 }
 
 func scrollTestAdvance(h *screenHarness, now time.Time) {
-	h.instance.BeginFrame(h.ctx, screenTestViewport(), now)
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), render.PresentedTime(now))
 }
 
 func TestScrollbarOverflowModes(t *testing.T) {

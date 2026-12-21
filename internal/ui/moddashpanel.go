@@ -196,7 +196,7 @@ func (a *App) drawDurationChips(id uikit.WidgetID, x, y, maxW int32, manage bool
 				}
 				a.activeScreen().modDurInput = ""
 			} else {
-				a.toast.Show("Custom duration not understood — try 45m, 12h, 2 days, 1w or perma", a.now())
+				a.toast.Show("Custom duration not understood — try 45m, 12h, 2 days, 1w or perma", a.wallNow())
 			}
 		}
 		editLabel := "Edit"
@@ -238,7 +238,7 @@ func (a *App) copyModAudit() {
 		return
 	}
 	_ = sdl.SetClipboardText(a.formatModAudit())
-	a.toast.Show(clampLine("Copied "+strconv.Itoa(len(a.activeScreen().modAudit))+" audit entries to the clipboard."), a.now())
+	a.toast.Show(clampLine("Copied "+strconv.Itoa(len(a.activeScreen().modAudit))+" audit entries to the clipboard."), a.wallNow())
 }
 
 // modAuditCap bounds the audit log (hard rule 4); the oldest entries drop first.
@@ -257,7 +257,7 @@ func (a *App) recordModAudit(action, target, cmd string) {
 	if cmd == "" {
 		return
 	}
-	a.activeScreen().modAudit = append(a.activeScreen().modAudit, modAuditEntry{at: a.now(), action: action, target: target, cmd: cmd})
+	a.activeScreen().modAudit = append(a.activeScreen().modAudit, modAuditEntry{at: a.wallNow(), action: action, target: target, cmd: cmd})
 	if len(a.activeScreen().modAudit) > modAuditCap {
 		a.activeScreen().modAudit = a.activeScreen().modAudit[len(a.activeScreen().modAudit)-modAuditCap:] // keep the newest modAuditCap entries
 	}
@@ -276,7 +276,7 @@ func (a *App) toggleModSelected(uid string) {
 		return
 	}
 	if len(a.activeScreen().modDashSelected) >= modBulkCap {
-		a.toast.Show(clampLine("Bulk selection is capped at "+strconv.Itoa(modBulkCap)+" players."), a.now())
+		a.toast.Show(clampLine("Bulk selection is capped at "+strconv.Itoa(modBulkCap)+" players."), a.wallNow())
 		return
 	}
 	if a.activeScreen().modDashSelected == nil {
@@ -406,7 +406,7 @@ func (a *App) sendModCommand(cmd string) {
 		return
 	}
 	a.activeState().sess.SendOOC(a.oocNameOrDefault(), cmd)
-	a.toast.Show(clampLine("Sent: "+cmd), a.now())
+	a.toast.Show(clampLine("Sent: "+cmd), a.wallNow())
 }
 
 // openModDashBox opens the Ban (1) or Kick (2) box and freezes the target; only the IPID may fill in later.
@@ -432,9 +432,9 @@ func (a *App) fetchAreaForBan() {
 		return
 	}
 	a.activeScreen().pairAreaReset = true
-	a.activeScreen().suppressAreaEchoUntil = a.now().Add(areaEchoSuppressWindow)
+	a.activeScreen().suppressAreaEchoUntil = a.wallNow().Add(areaEchoSuppressWindow)
 	a.queueOOCLines([]string{"/getareas"})
-	a.toast.Show("Fetching area info (/getareas) — IPID fills in when the server replies.", a.now())
+	a.toast.Show("Fetching area info (/getareas) — IPID fills in when the server replies.", a.wallNow())
 }
 
 // modDashRect is the Mod dashboard's floating-window rect.
@@ -1071,6 +1071,6 @@ func (a *App) sendBulk(isBan bool) int {
 	a.queueOOCLines(cmds) // paced + capped (macroQueueCap)
 	a.clearModSelected()
 	a.activeScreen().bulkBoxUIDs = nil
-	a.toast.Show(clampLine("Queued "+strconv.Itoa(len(cmds))+" "+action+" command(s)."), a.now())
+	a.toast.Show(clampLine("Queued "+strconv.Itoa(len(cmds))+" "+action+" command(s)."), a.wallNow())
 	return len(cmds)
 }

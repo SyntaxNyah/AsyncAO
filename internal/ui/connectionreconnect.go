@@ -72,7 +72,7 @@ func (a *App) pollConnectionReconnects() {
 		return // nothing to retry: keep the idle/Background path free of tab-set syncing
 	}
 	set := a.syncTabSet()
-	set.Pump(a.now(), func(c *connection.Connection) {
+	set.Pump(a.wallNow(), func(c *connection.Connection) {
 		first, _ := a.findTab(c, connection.FirstPlayerID)
 		if first == nil || first.sess == nil || a.reconnectDialFor(c) != nil {
 			a.dialFinished(c) // nothing to restore, or a dial already in flight
@@ -121,7 +121,7 @@ func (a *App) reconnectDialFor(c *connection.Connection) *pendingReconnect {
 func (a *App) startReconnectDial(c *connection.Connection) {
 	ctx, cancel := context.WithTimeout(context.Background(), restoreDialTimeout)
 	p := &pendingReconnect{conn: c, cancel: cancel}
-	p.res = uikit.NewAsyncResult[reconnectDialResult](func() {
+	p.res = uikit.NewAsyncResult[reconnectDialResult](a.async, func() {
 		a.asyncWake()
 		if p.cancelled.Load() {
 			p.closeLateResult()
@@ -151,7 +151,7 @@ func (a *App) drainReconnectDials() {
 			p.cancel()
 			if r.err != nil || r.sock == nil {
 				if p.conn.Status().Phase == connection.Reconnecting {
-					p.conn.MarkReconnectFailed(a.now())
+					p.conn.MarkReconnectFailed(a.wallNow())
 					if r.err != nil {
 						a.pushDebug("reconnect failed: " + r.err.Error())
 					}

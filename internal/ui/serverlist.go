@@ -172,7 +172,7 @@ func (a *App) layOutServers(w int32, isNarrow bool) {
 	list := &a.lobby
 	prefs := a.d.Prefs.Load()
 	key := serverListKey{
-		prefs: prefs, count: len(a.servers), order: list.drag.moves, yearDay: a.now().YearDay(), w: w, face: a.ctx.Fonts.ChromeFace(),
+		prefs: prefs, count: len(a.servers), order: list.drag.moves, yearDay: a.wallNow().YearDay(), w: w, face: a.ctx.Fonts.ChromeFace(),
 		search: list.search, sel: list.sel, editURL: list.editURL, isOpen: list.isOpen, showOld: list.showOld,
 		isLoading: a.serverListIsLoading(), isFailed: a.serverListIsFailed(), isByAddress: list.isByAddress,
 		isListed: len(a.masterEntries) > 0, isNarrow: isNarrow, isDrag: list.drag.isOn,
@@ -561,5 +561,5 @@ func (a *App) serverVisit(row *serverRow) string {
 	if i < 0 {
 		return "Never visited"
 	}
-	return "Last visit: " + visitedWhen(a.now(), time.Unix(visits[i].At, 0))
+	return "Last visit: " + visitedWhen(a.wallNow(), time.Unix(visits[i].At, 0))
 }

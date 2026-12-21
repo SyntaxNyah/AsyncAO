@@ -2,6 +2,7 @@ package ui
 
 import (
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/platform/host"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -38,5 +39,23 @@ func TestToolWindow(t *testing.T) {
 	a.BeginToolFrames(frameHarnessDt)
 	if tool.win != nil || tool.isShown || a.toolWakeCap() != 0 {
 		t.Error("still open")
+	}
+}
+
+func TestToolWindowFollowsIdleSetting(t *testing.T) {
+	now := time.Now()
+	drawn := now.Add(-time.Hour)
+	tool := &toolWindow{drawnAt: drawn}
+	if tool.isDue(now, toolIdle{isOff: true, mainDrawn: drawn}) {
+		t.Error("idle off: a window drew with nothing new and no main frame")
+	}
+	if !tool.isDue(now, toolIdle{isOff: true, mainDrawn: now}) {
+		t.Error("idle off: a window missed a main frame")
+	}
+	if tool.isDue(now, toolIdle{gap: 2 * time.Hour}) {
+		t.Error("idle gap not elapsed: window drew")
+	}
+	if !tool.isDue(now, toolIdle{gap: time.Minute}) {
+		t.Error("idle gap elapsed: window did not draw")
 	}
 }

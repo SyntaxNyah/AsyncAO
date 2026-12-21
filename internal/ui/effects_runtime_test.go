@@ -56,7 +56,7 @@ func compileEffectAsset(t testing.TB, app *App, name, css string) *effectAsset {
 
 func startTestEffect(t testing.TB, app *App, manager *effectManager, doc *effectDocument, vp sdl.Rect, sc *scene.Scene, room *courtroom.Courtroom) {
 	t.Helper()
-	sound, repeats, finished := doc.update(app.now(), vp, sc)
+	sound, repeats, finished := doc.update(render.PresentedTime(app.wallNow()), vp, sc)
 	manager.playSound(room, sound, repeats)
 	if finished {
 		t.Fatal("effect finished during startup")
@@ -97,7 +97,7 @@ func TestStockRealizationStartsAndFinishes(t *testing.T) {
 		t.Fatalf("running effects = %d, want 1", app.d.Viewport.RunningEffects())
 	}
 	probe := newEffectDocument(app, asset, sc.Effect)
-	probe.update(app.now(), vp, sc)
+	probe.update(app.animationNow(), vp, sc)
 	if layer := probe.EffectLayer(); layer != render.EffectLayerChat {
 		t.Errorf("realization layer = %d, want chat", layer)
 	}
@@ -157,7 +157,7 @@ func TestEffectsStackAndCap(t *testing.T) {
 	manager.sync(app.d.Viewport, sdl.Rect{W: 640, H: 480}, &app.activeState().room.Scene, app.activeState().room)
 	for index, layer := range layers {
 		doc := newEffectDocument(app, manager.assets[effectKey{name: layer.name}], scene.SceneEffect{Name: layer.name, Visible: true, Gen: uint64(index + 1)})
-		doc.update(app.now(), sdl.Rect{W: 640, H: 480}, sc)
+		doc.update(app.animationNow(), sdl.Rect{W: 640, H: 480}, sc)
 		if doc.EffectLayer() != layer.want {
 			t.Errorf("%s layer = %d, want %d", layer.name, doc.EffectLayer(), layer.want)
 		}

@@ -42,7 +42,7 @@ func (a *App) tabForEvent(s *sessionState, behind *courtTab) *tab.Tab {
 		return ref
 	}
 	// Tab-less state (lobby/tests): a transient model sharing the session's own Logs, Draft and Prompts.
-	t := tab.New(tab.Deps{Rules: a.tabRulesFor(s), Now: a.now})
+	t := tab.New(tab.Deps{Rules: a.tabRulesFor(s), Now: a.wallNow})
 	t.Name = s.serverName
 	t.Address = s.serverKey
 	t.Conn = s.conn
@@ -100,7 +100,7 @@ func (a *App) tabForState(s *sessionState, behind *courtTab) (*tab.Tab, func()) 
 	t := tab.New(tab.Deps{
 		Transcript: uiTabTranscript{a: a, s: s},
 		Rules:      a.tabRulesFor(s),
-		Now:        a.now,
+		Now:        a.wallNow,
 	})
 	t.Name = s.serverName
 	t.Address = s.serverKey

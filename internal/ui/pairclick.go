@@ -111,7 +111,7 @@ func (a *App) addAreaPlayer(name, uid string) {
 		a.activeScreen().areaPlayers = a.activeScreen().areaPlayers[:0]
 		a.drawingPane().clearPlayerIconPages() // re-resolve icons: a same-length new roster reuses indices
 		a.activeScreen().pairAreaReset = false
-		a.activeScreen().areaListAt = a.now()
+		a.activeScreen().areaListAt = a.wallNow()
 	}
 	if a.activeScreen().areaUIDs == nil {
 		a.activeScreen().areaUIDs = map[string]string{}
@@ -295,7 +295,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	uid := strings.TrimSpace(a.activeScreen().pairPopupUID)
 	if c.Widgets.Button(uikit.ID("App.drawPairPopup/Send /pair"), sdl.Rect{X: x + 200, Y: y, W: 120, H: btnH}, "Send /pair") && uid != "" {
 		a.queueOOCLines([]string{"/pair " + uid})
-		a.toast.Show(clampLine("Sent /pair "+uid+" (pairs on servers that support it)."), a.now())
+		a.toast.Show(clampLine("Sent /pair "+uid+" (pairs on servers that support it)."), a.wallNow())
 		a.closeFloatPanel(floatPairPopup)
 		return
 	}
@@ -308,7 +308,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 		if c.Widgets.Button(uikit.ID("App.drawPairPopup").With(cmd), sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, cmd) {
 			a.activeScreen().pairAreaReset = true
 			a.queueOOCLines([]string{cmd})
-			a.toast.Show(clampLine("Sent "+cmd+" — the roster fills from the reply."), a.now())
+			a.toast.Show(clampLine("Sent "+cmd+" — the roster fills from the reply."), a.wallNow())
 		}
 		bx += bw + 6
 	}

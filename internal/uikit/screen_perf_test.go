@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
@@ -165,7 +166,7 @@ func newEnginePerfFixture(b testing.TB, size int, renderer bool) *enginePerfFixt
 	} else {
 		fixture.ctx = NewBareCtx(nil, nil)
 	}
-	fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0))
+	fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(0, 0)))
 	fixture.findPoints()
 	return fixture
 }
@@ -241,16 +242,16 @@ func benchmarkEnginePerf(b *testing.B, size int, testCase enginePerfCase) {
 			if index%enginePerfAlternate == 1 {
 				viewport.W = enginePerfResizeW
 			}
-			s.BeginFrame(ctx, viewport, time.Unix(0, 0))
+			s.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 		case enginePerfBinding:
 			fixture.label = enginePerfLabelA
 			if index%enginePerfAlternate == 1 {
 				fixture.label = enginePerfLabelB
 			}
-			s.BeginFrame(ctx, viewport, time.Unix(0, 0))
+			s.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 		case enginePerfHover:
 			s.HandleEvent(ctx, &fixture.events[index%len(fixture.events)])
-			s.BeginFrame(ctx, viewport, time.Unix(0, 0))
+			s.BeginFrame(ctx, viewport, render.PresentedTime(time.Unix(0, 0)))
 		case enginePerfScroll:
 			ctx.Frame.Begin(frameHarnessDt)
 			s.HandleEvent(ctx, &wheelEvents[index%len(wheelEvents)])
@@ -295,7 +296,7 @@ func TestEnginePerfScrollMoves(t *testing.T) {
 			wheel = enginePerfWheelUp
 		}
 		s.HandleEvent(fixture.ctx, &sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: wheel})
-		s.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(int64(index+1), 0))
+		s.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(int64(index+1), 0)))
 		after := s.scroll[scroll.box].Y
 		if after == before {
 			t.Fatalf("step %d did not scroll: before %v, after %v, content %v, viewport %v, wheel %d", index, before, after, s.tree.Boxes[scroll.box].ScrollSize, s.tree.Boxes[scroll.box].Content, wheel)

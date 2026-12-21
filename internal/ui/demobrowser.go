@@ -81,11 +81,11 @@ type browseResult struct {
 	err     string
 }
 
-func newDemoBrowserState(wake func()) demoBrowserState {
-	return demoBrowserState{res: uikit.NewAsyncResult[browseResult](wake)}
+func newDemoBrowserState(group *uikit.AsyncGroup, wake func()) demoBrowserState {
+	return demoBrowserState{res: uikit.NewAsyncResult[browseResult](group, wake)}
 }
 
-var demoBrowser = newDemoBrowserState(uikit.PushWake)
+var demoBrowser = newDemoBrowserState(nil, uikit.PushWake)
 
 var demoBrowserLayerID = uikit.ID("App.drawDemoBrowser/layer")
 

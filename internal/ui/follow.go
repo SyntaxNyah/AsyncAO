@@ -29,11 +29,11 @@ func followTarget(theirArea, myArea int, areas []string) (string, bool) {
 func (a *App) toggleFollow(uid string) {
 	if a.activeScreen().followUID == uid {
 		a.activeScreen().followUID = ""
-		a.toast.Show("Stopped following", a.now())
+		a.toast.Show("Stopped following", a.wallNow())
 		return
 	}
 	a.activeScreen().followUID = uid
-	a.toast.Show(clampLine("Following UID "+uid), a.now())
+	a.toast.Show(clampLine("Following UID "+uid), a.wallNow())
 	a.maybeFollowJump()
 }
 
@@ -62,10 +62,10 @@ func (a *App) maybeFollowJump() {
 	if !ok {
 		return
 	}
-	if a.now().Sub(a.activeScreen().lastFollowJump) < followJumpDebounce {
+	if a.wallNow().Sub(a.activeScreen().lastFollowJump) < followJumpDebounce {
 		return
 	}
-	a.activeScreen().lastFollowJump = a.now()
+	a.activeScreen().lastFollowJump = a.wallNow()
 	a.jumpToArea(name)
-	a.toast.Show(clampLine("Following → "+name), a.now())
+	a.toast.Show(clampLine("Following → "+name), a.wallNow())
 }

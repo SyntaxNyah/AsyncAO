@@ -181,7 +181,7 @@ func randGroupID() uint32 {
 func (a *App) createGroup(name string) {
 	// Check connection, not the UID: some servers assign player-id 0, so myUID()==0 is a valid connected state.
 	if a.activeState().sess == nil || a.activeState().room == nil {
-		a.toast.Show(clampLine("Group chat needs you connected to a server first."), a.now())
+		a.toast.Show(clampLine("Group chat needs you connected to a server first."), a.wallNow())
 		return
 	}
 	g := a.ensureGroup(randGroupID())

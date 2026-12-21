@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
@@ -48,7 +49,7 @@ func newAboutDrawBenchmark(b *testing.B, now time.Time) *aboutDrawBenchmark {
 	}
 	b.Cleanup(ctx.Destroy)
 	viewport := layout.Rect{W: harnessW, H: harnessH}
-	fixture.instance.BeginFrame(ctx, viewport, now)
+	fixture.instance.BeginFrame(ctx, viewport, render.PresentedTime(now))
 	fonts := fontSourceFunc(func(_ style.FontKey, text string) *ttf.Font { return ctx.Fonts.ChromeFaceFor(text) })
 	return &aboutDrawBenchmark{fixture: fixture, ctx: ctx, painter: NewPainter(ctx, nil, fonts), viewport: viewport}
 }
@@ -64,12 +65,12 @@ func (f *aboutDrawBenchmark) draw() {
 func BenchmarkAboutDrawFrame(b *testing.B) {
 	fixture := newAboutDrawBenchmark(b, time.Unix(0, 0).Add(aboutDrawSettledAfter))
 	for range aboutDrawWarmupFrames {
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0).Add(aboutDrawSettledAfter))
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(0, 0).Add(aboutDrawSettledAfter)))
 		fixture.draw()
 	}
 	timesBefore := fixture.times
 	for b.Loop() {
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(0, 0).Add(aboutDrawSettledAfter))
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(time.Unix(0, 0).Add(aboutDrawSettledAfter)))
 		fixture.draw()
 	}
 	reportAboutBenchTimes(b, fixture.times.since(timesBefore), 1)
@@ -102,14 +103,14 @@ func BenchmarkAboutDrawHoverFrame(b *testing.B) {
 	}
 	for index := range aboutDrawWarmupFrames {
 		fixture.fixture.instance.HandleEvent(fixture.ctx, &events[index%len(events)])
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, start)
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(start))
 		fixture.draw()
 	}
 	index := 0
 	timesBefore := fixture.times
 	for b.Loop() {
 		fixture.fixture.instance.HandleEvent(fixture.ctx, &events[index%len(events)])
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, start)
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(start))
 		fixture.draw()
 		index++
 	}
@@ -121,14 +122,14 @@ func BenchmarkAboutDrawEntranceFrame(b *testing.B) {
 	fixture := newAboutDrawBenchmark(b, start.Add(aboutDrawEntranceMid))
 	for index := range aboutDrawWarmupFrames {
 		now := start.Add(aboutDrawEntranceMid + time.Duration(index%aboutDrawAlternate)*aboutDrawEntranceStep)
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, now)
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(now))
 		fixture.draw()
 	}
 	index := 0
 	timesBefore := fixture.times
 	for b.Loop() {
 		now := start.Add(aboutDrawEntranceMid + time.Duration(index%aboutDrawAlternate)*aboutDrawEntranceStep)
-		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, now)
+		fixture.fixture.instance.BeginFrame(fixture.ctx, fixture.viewport, render.PresentedTime(now))
 		fixture.draw()
 		index++
 	}

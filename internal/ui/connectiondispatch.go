@@ -327,7 +327,7 @@ func (a *App) markBackgroundTabDead(t *courtTab, reason string) {
 		reason = "connection closed"
 	}
 	s := t.state
-	a.musicApply(a.musicPolicy().Disconnected(a.tabRefFor(t), a.now()))
+	a.musicApply(a.musicPolicy().Disconnected(a.tabRefFor(t), a.wallNow()))
 	s.conn = nil
 	if !t.dead {
 		t.dead = true

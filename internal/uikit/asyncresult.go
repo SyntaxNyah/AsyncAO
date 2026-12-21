@@ -6,10 +6,58 @@ import (
 	"log"
 	"runtime/debug"
 	"sync"
+	"sync/atomic"
+	"time"
 )
+
+// asyncJoinWait bounds how long AsyncGroup.Close waits, so work stuck in a system call cannot hold quitting.
+const asyncJoinWait = 2 * time.Second
+
+// AsyncGroup is the set of operations that belong together, cancelled and joined as one. A nil group joins nothing.
+type AsyncGroup struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+	active atomic.Int64
+}
+
+// NewAsyncGroup returns an empty group.
+func NewAsyncGroup() *AsyncGroup {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &AsyncGroup{ctx: ctx, cancel: cancel}
+}
+
+// Running is how many operations of the group have not returned.
+func (g *AsyncGroup) Running() int {
+	if g == nil {
+		return 0
+	}
+	return int(g.active.Load())
+}
+
+// Close cancels every running operation of the group and waits for them to return, up to asyncJoinWait; it reports
+// whether they all did.
+func (g *AsyncGroup) Close() bool {
+	if g == nil {
+		return true
+	}
+	g.cancel()
+	joined := make(chan struct{})
+	go func() {
+		g.wg.Wait()
+		close(joined)
+	}()
+	select {
+	case <-joined:
+		return true
+	case <-time.After(asyncJoinWait):
+		return false
+	}
+}
 
 // AsyncResult owns one cancellable background operation and its single result.
 type AsyncResult[T any] struct {
+	group  *AsyncGroup
 	mu     sync.Mutex
 	wake   func()
 	cancel context.CancelFunc
@@ -20,9 +68,9 @@ type AsyncResult[T any] struct {
 	err    error
 }
 
-// NewAsyncResult returns an empty result that calls wake when its work finishes.
-func NewAsyncResult[T any](wake func()) *AsyncResult[T] {
-	return &AsyncResult[T]{wake: wake}
+// NewAsyncResult returns an empty result that calls wake when its work finishes; its work belongs to group.
+func NewAsyncResult[T any](group *AsyncGroup, wake func()) *AsyncResult[T] {
+	return &AsyncResult[T]{group: group, wake: wake}
 }
 
 // Start runs fn in one goroutine, or returns false while this result is busy.
@@ -35,7 +83,13 @@ func (p *AsyncResult[T]) Start(what string, fn func(context.Context) (T, error))
 		p.mu.Unlock()
 		return false
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	parent := context.Background()
+	if p.group != nil {
+		parent = p.group.ctx
+		p.group.wg.Add(1)
+		p.group.active.Add(1)
+	}
+	ctx, cancel := context.WithCancel(parent)
 	p.gen++
 	gen := p.gen
 	p.cancel = cancel
@@ -54,6 +108,10 @@ func (p *AsyncResult[T]) run(what string, gen uint64, ctx context.Context, fn fu
 	var value T
 	var err error
 	defer func() {
+		if p.group != nil {
+			defer p.group.wg.Done()
+			defer p.group.active.Add(-1)
+		}
 		if r := recover(); r != nil {
 			err = fmt.Errorf("%s panic: %v", what, r)
 			log.Printf("%s panic: %v\n%s", what, r, debug.Stack())

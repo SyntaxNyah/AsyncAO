@@ -127,7 +127,7 @@ func (a *App) logFiltered() []int {
 func (a *App) exportLogView(idx []int) {
 	lb := &a.logBrowser
 	if len(idx) == 0 {
-		a.toast.Show("Log export: nothing to export.", a.now())
+		a.toast.Show("Log export: nothing to export.", a.wallNow())
 		return
 	}
 	lines := make([]string, 0, len(idx))
@@ -136,7 +136,7 @@ func (a *App) exportLogView(idx []int) {
 		lines = append(lines, "["+ln.Server+" · "+ln.Session+"] "+ln.Text)
 	}
 	stamp := time.Now().Format("2006-01-02_15-04-05")
-	a.toast.Show(clampLine("Exported "+strconv.Itoa(len(lines))+" lines -> logs/exports/search-"+stamp+".txt"), a.now())
+	a.toast.Show(clampLine("Exported "+strconv.Itoa(len(lines))+" lines -> logs/exports/search-"+stamp+".txt"), a.wallNow())
 	root := logbrowser.RootDir()
 	go func() {
 		if root == "" {
@@ -200,7 +200,7 @@ func (a *App) autoClipModcall(server string, clip []string, notice string) {
 	lines := buildModcallClip(server, notice, clip, modcallClipLines, now)
 	folder := sanitizeLogFolder(server)
 	stamp := now.Format("2006-01-02_15-04-05")
-	a.toast.Show(clampLine("Modcall clip saved -> logs/"+folder+"/modcalls/"+stamp+"-modcall.txt"), a.now())
+	a.toast.Show(clampLine("Modcall clip saved -> logs/"+folder+"/modcalls/"+stamp+"-modcall.txt"), a.wallNow())
 	writeModcallClip(root, folder, stamp, lines)
 }
 
@@ -457,10 +457,10 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 						lb.query, lb.charFilter, lb.useRegex = "", "", false
 						lb.filterKey = logFilterUnset
 						lb.scroll = int32(li)*rowH - r.H/2 // Widgets.VScrollbar clamps next frame
-						a.toast.Show(clampLine("Jumped to context"), a.now())
+						a.toast.Show(clampLine("Jumped to context"), a.wallNow())
 					} else {
 						_ = sdl.SetClipboardText(ln.Text)
-						a.toast.Show(clampLine("Copied: "+ln.Text), a.now())
+						a.toast.Show(clampLine("Copied: "+ln.Text), a.wallNow())
 					}
 				}
 			}

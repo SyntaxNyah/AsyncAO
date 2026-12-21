@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
@@ -39,7 +40,7 @@ func fxTermsAt(t *testing.T, a *App, lay *themeLayoutCache, e bakedElement, elap
 	t.Helper()
 	var seen []bakedElement
 	restore := captureElementPaintValues(t, &seen)
-	a.themeAt = time.Now().Add(-elapsed)
+	a.themeAt = render.PresentedTime(time.Now().Add(-elapsed))
 	a.beginThemeFXPass()
 	a.drawElement(lay, &e, 0)
 	restore()
@@ -213,7 +214,7 @@ func TestReduceMotionPaintsTheAuthoredFormNotTheFrozenPeak(t *testing.T) {
 	wash.wash = true
 	var seen []bakedElement
 	restore := captureElementPaintValues(t, &seen)
-	a.themeAt = time.Now()
+	a.themeAt = render.PresentedTime(time.Now())
 	a.beginThemeFXPass()
 	a.drawElement(lay, &wash, 0)
 	restore()
