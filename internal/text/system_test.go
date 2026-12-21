@@ -29,9 +29,17 @@ func fontBytes(leading int) []byte {
 	return data
 }
 
+// becomeMainThread makes the test goroutine the System's main thread until the test ends; call it before newSystem.
+func becomeMainThread(tb testing.TB) {
+	tb.Helper()
+	runtime.LockOSThread()
+	tb.Cleanup(runtime.UnlockOSThread)
+}
+
 func newFake(t *testing.T) (*System, *fakeBinding) {
 	t.Helper()
 	b := &fakeBinding{}
+	becomeMainThread(t)
 	s, err := newSystem(threadChecked{b})
 	if err != nil {
 		t.Fatal(err)
@@ -53,6 +61,7 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 
 func TestMeasureUsesOpeningThread(t *testing.T) {
 	b := &fakeBinding{}
+	becomeMainThread(t)
 	s, err := newSystem(threadChecked{b})
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +100,7 @@ func TestMeasureUsesOpeningThread(t *testing.T) {
 func TestThreadCheckRejectsOtherThreads(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	f, err := threadChecked{&fakeBinding{}}.open(fontBytes(0), testSize)
+	f, err := threadChecked{&fakeBinding{}}.open(faceSpec{data: fontBytes(0), size: testSize})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +146,12 @@ func TestFontBytesOutliveOpenFaces(t *testing.T) {
 	b.closeGate = make(chan struct{})
 	data := fontBytes(0)
 	ref := s.AddFont(data)
-	s.Measure("", Style{Font: ref, Size: testSize})
+	offMain := make(chan struct{})
+	go func() {
+		defer close(offMain)
+		s.Measure("", Style{Font: ref, Size: testSize})
+	}()
+	<-offMain
 	s.ReleaseFont(ref)
 	if s.FontData(ref) != nil {
 		t.Fatal("a released reference still hands out bytes")
@@ -296,6 +310,7 @@ func TestMeasureLineMetricsDoNotAllocate(t *testing.T) {
 
 func TestTextSystemShutdown(t *testing.T) {
 	for range shutdownCycles {
+		becomeMainThread(t)
 		s, err := newSystem(threadChecked{ttfBinding{}})
 		if err != nil {
 			t.Skipf("SDL_ttf unavailable: %v", err)
@@ -310,5 +325,17 @@ func TestTextSystemShutdown(t *testing.T) {
 		if open := ttf.OpenFonts(); open != 0 {
 			t.Fatalf("%d faces still open after Close", open)
 		}
+	}
+}
+
+func TestMainThreadClosesReleasedFacesOnItsNextCall(t *testing.T) {
+	s, b := newFake(t)
+	ref := s.AddFont(fontBytes(0))
+	s.Measure("", Style{Font: ref, Size: testSize})
+	s.ReleaseFont(ref)
+	other := s.AddFont(fontBytes(testLeading))
+	s.Measure("", Style{Font: other, Size: testSize})
+	if _, open, _ := b.counts(); open != 1 {
+		t.Fatalf("%d faces open after the main thread's next call, want 1", open)
 	}
 }

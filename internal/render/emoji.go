@@ -5,8 +5,7 @@ package render
 import (
 	"unicode/utf8"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 )
 
 const (
@@ -201,130 +200,49 @@ func assignEmoji(runes []rune) []bool {
 // AssignEmoji exposes assignEmoji so the animated path routes emoji the same way as RasterizeFallback.
 func AssignEmoji(runes []rune) []bool { return assignEmoji(runes) }
 
-// RasterizeFallback renders text and emoji as baseline-aligned spans; a nil emoji face uses the primary font.
-func RasterizeFallback(ren *sdl.Renderer, textFonts []*ttf.Font, emoji *ttf.Font, spacing LineSpacing, text string, spans []ColorSpan, wrapW int32, devScale int32) (*MessageRaster, error) {
+// mixFaces gives each rune its text face, or the emoji face where it routes to emoji; a zero emoji face keeps the text face.
+func mixFaces(textFaces []text.Style, emoji text.Style, runes []rune) []text.Style {
+	mask := assignEmoji(runes)
+	faces := make([]text.Style, len(runes))
+	for i := range runes {
+		if mask[i] && emoji.Font != (text.FontRef{}) {
+			faces[i] = emoji
+		} else {
+			faces[i] = textFaces[i]
+		}
+	}
+	return faces
+}
+
+// RasterizeFallback lays out text and emoji as baseline-aligned spans; a zero emoji face uses the text faces.
+func RasterizeFallback(sys *text.System, textFaces []text.Style, emoji text.Style, str string, spans []ColorSpan, wrapW int32, devScale int32) (*MessageRaster, error) {
 	if devScale <= 0 {
 		devScale = DefaultDevScale
 	}
-	wrapW = wrapW * devScale / DefaultDevScale // measure the wrap against the DEVICE glyphs (see text.Rasterize)
-	runes := []rune(text)
-	m := &MessageRaster{text: text, styled: [][]rasterSpan{}, devScale: devScale}
+	runes := []rune(str)
 	if len(runes) == 0 {
-		return m, nil
+		return &MessageRaster{sys: sys, text: str, styled: [][]rasterSpan{}, devScale: devScale}, nil
 	}
-	mask := assignEmoji(runes)
-	styles := perRuneStyles(runes, spans)
-	// textFonts is per-rune, so a mixed-script run no single face covers still renders.
-	fonts := make([]*ttf.Font, len(runes))
-	for i := range runes {
-		if mask[i] && emoji != nil {
-			fonts[i] = emoji
-		} else {
-			fonts[i] = textFonts[i]
-		}
-	}
-	// Height and ascent over the faces used, as a CJK or emoji face is taller than the embedded one.
-	var lineH, ascent int32
-	for _, f := range fonts {
-		if f == nil {
-			continue
-		}
-		if h := spacing(f); h > lineH {
-			lineH = h
-		}
-		if a := int32(f.Ascent()); a > ascent {
-			ascent = a
-		}
-	}
-	m.lineH = lineH
-	for _, lr := range wrapMultiFont(fonts, styles, runes, wrapW) {
-		line, err := rasterizeFallbackLine(ren, runes[lr.start:lr.end], fonts[lr.start:lr.end], styles[lr.start:lr.end], ascent)
-		if err != nil {
-			m.Destroy()
-			return nil, err
-		}
-		m.styled = append(m.styled, line)
-		m.lineRanges = append(m.lineRanges, lr)
-	}
-	return m, nil
-}
-
-// rasterizeFallbackLine builds a line's spans, starting a new one when font or style changes.
-func rasterizeFallbackLine(ren *sdl.Renderer, runes []rune, fonts []*ttf.Font, styles []spanStyle, ascent int32) ([]rasterSpan, error) {
-	var spans []rasterSpan
-	var x int32
-	for i := 0; i < len(runes); {
-		j := i + 1
-		for j < len(runes) && fonts[j] == fonts[i] && styles[j] == styles[i] {
-			j++
-		}
-		yOff := ascent - int32(fonts[i].Ascent())
-		sp, err := buildSpan(ren, fonts[i], runes[i:j], styles[i], x, yOff)
-		if err != nil {
-			for k := range spans {
-				if spans[k].tex != nil {
-					_ = spans[k].tex.Destroy()
-				}
-			}
-			return nil, err
-		}
-		spans = append(spans, sp)
-		x += sp.w
-		i = j
-	}
-	return spans, nil
-}
-
-// measureRuns sums SizeUTF8 per same-font sub-run; a nil face adds nothing, so a headless caller can't panic.
-func measureRuns(fonts []*ttf.Font, runes []rune, lo, hi int) int32 {
-	var w int32
-	for i := lo; i < hi; {
-		j := i + 1
-		for j < hi && fonts[j] == fonts[i] {
-			j++
-		}
-		if fonts[i] != nil {
-			ww, _, _ := fonts[i].SizeUTF8(string(runes[i:j]))
-			w += int32(ww)
-		}
-		i = j
-	}
-	return w
+	// textFaces is per-rune, so a mixed-script run no single face covers still lays out.
+	return rasterizeRuns(sys, str, runes, mixFaces(textFaces, emoji, runes), spans, wrapW, devScale)
 }
 
 // MeasureFallbackWidth is the width RasterizeFallback would give, so callers wrap against real widths.
-func MeasureFallbackWidth(textFonts []*ttf.Font, emoji *ttf.Font, runes []rune) int32 {
-	if len(runes) == 0 || len(textFonts) < len(runes) {
+func MeasureFallbackWidth(sys *text.System, textFaces []text.Style, emoji text.Style, runes []rune) int32 {
+	if len(runes) == 0 || len(textFaces) < len(runes) {
 		return 0
 	}
-	mask := assignEmoji(runes)
-	fonts := make([]*ttf.Font, len(runes))
-	for i := range runes {
-		if mask[i] && emoji != nil {
-			fonts[i] = emoji
-		} else {
-			fonts[i] = textFonts[i]
-		}
-	}
-	return measureRuns(fonts, runes, 0, len(runes))
+	return measureRunes(sys, mixFaces(textFaces, emoji, runes), runes).width(0, len(runes))
 }
 
-// WrapEmojiAware measures emoji with the emoji font, as the primary sizes them narrow and they overflow; 0 = uncapped.
-func WrapEmojiAware(primary, emoji *ttf.Font, text string, maxW int32, maxLines int) []string {
-	runes := []rune(text)
-	if len(runes) == 0 || primary == nil {
+// WrapEmojiAware measures emoji with the emoji face, as the primary sizes them narrow and they overflow; 0 = uncapped.
+func WrapEmojiAware(sys *text.System, primary, emoji text.Style, str string, maxW int32, maxLines int) []string {
+	runes := []rune(str)
+	if len(runes) == 0 || primary.Font == (text.FontRef{}) {
 		return nil
 	}
-	fonts := make([]*ttf.Font, len(runes))
-	mask := assignEmoji(runes)
-	for i := range runes {
-		if mask[i] && emoji != nil {
-			fonts[i] = emoji
-		} else {
-			fonts[i] = primary
-		}
-	}
-	ranges := wrapMultiFont(fonts, nil, runes, maxW)
+	faces := mixFaces(sameFace(primary, len(runes)), emoji, runes)
+	ranges := wrapMeasured(measureRunes(sys, faces, runes).width, runes, maxW)
 	if maxLines > 0 && len(ranges) > maxLines {
 		ranges = ranges[:maxLines]
 	}
@@ -336,8 +254,8 @@ func WrapEmojiAware(primary, emoji *ttf.Font, text string, maxW int32, maxLines 
 }
 
 // WrapMeasured wraps using the caller's measure of each line, for per-row face chains; maxLines 0 = uncapped.
-func WrapMeasured(measure func(string) int32, text string, maxW int32, maxLines int) []string {
-	runes := []rune(text)
+func WrapMeasured(measure func(string) int32, str string, maxW int32, maxLines int) []string {
+	runes := []rune(str)
 	if len(runes) == 0 || measure == nil {
 		return nil
 	}
@@ -350,39 +268,6 @@ func WrapMeasured(measure func(string) int32, text string, maxW int32, maxLines 
 		out = append(out, string(runes[lr.start:lr.end]))
 	}
 	return out
-}
-
-// wrapMultiFont word-wraps runes to maxW under per-rune fonts and styles (nil styles: all regular); build-time.
-func wrapMultiFont(fonts []*ttf.Font, styles []spanStyle, runes []rune, maxW int32) []lineRange {
-	return wrapMeasured(func(lo, hi int) int32 { return measureStyled(fonts, styles, runes, lo, hi) }, runes, maxW)
-}
-
-// measureStyled sums SizeUTF8 per run of one font and one weight, measuring bold and italic runs in their own style:
-// a bold run is wider, and measuring it regular let a line run past its column.
-func measureStyled(fonts []*ttf.Font, styles []spanStyle, runes []rune, lo, hi int) int32 {
-	if styles == nil {
-		return measureRuns(fonts, runes, lo, hi)
-	}
-	var w int32
-	for i := lo; i < hi; {
-		j := i + 1
-		for j < hi && fonts[j] == fonts[i] && styles[j].bold == styles[i].bold && styles[j].italic == styles[i].italic {
-			j++
-		}
-		if f := fonts[i]; f != nil {
-			style := styles[i].ttfStyle()
-			if style != ttf.STYLE_NORMAL {
-				f.SetStyle(style)
-			}
-			ww, _, _ := f.SizeUTF8(string(runes[i:j]))
-			if style != ttf.STYLE_NORMAL {
-				f.SetStyle(ttf.STYLE_NORMAL)
-			}
-			w += int32(ww)
-		}
-		i = j
-	}
-	return w
 }
 
 // wrapMeasured is the shared greedy line breaker; measure(lo, hi) reports the width of runes[lo:hi].

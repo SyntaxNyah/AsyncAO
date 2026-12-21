@@ -21,6 +21,8 @@ type fakeBinding struct {
 	closeGate chan struct{}
 	sizeGate  chan struct{}
 	failOpen  bool
+	shaped    int
+	images    int
 }
 
 var _ binding = (*fakeBinding)(nil)
@@ -40,7 +42,7 @@ func (b *fakeBinding) stop() {
 
 func (b *fakeBinding) thread() uint64 { return ttf.CurrentThread() }
 
-func (b *fakeBinding) open(data []byte, size int) (face, error) {
+func (b *fakeBinding) open(spec faceSpec) (face, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.failOpen {
@@ -49,7 +51,7 @@ func (b *fakeBinding) open(data []byte, size int) (face, error) {
 	b.opened++
 	b.openNow++
 	b.mostOpen = max(b.mostOpen, b.openNow)
-	return &fakeFace{b: b, px: size, leading: int(data[0])}, nil
+	return &fakeFace{b: b, px: spec.size, leading: int(spec.data[0])}, nil
 }
 
 func (b *fakeBinding) counts() (opened, openNow, mostOpen int) {
@@ -68,7 +70,7 @@ func (f *fakeFace) height() int   { return f.px }
 func (f *fakeFace) ascent() int   { return f.px - 1 }
 func (f *fakeFace) lineSkip() int { return f.px + f.leading }
 
-func (f *fakeFace) size(text string) (w, h int, err error) {
+func (f *fakeFace) wait() {
 	f.b.mu.Lock()
 	f.b.inSize++
 	f.b.mostSize = max(f.b.mostSize, f.b.inSize)
@@ -80,6 +82,10 @@ func (f *fakeFace) size(text string) (w, h int, err error) {
 	f.b.mu.Lock()
 	f.b.inSize--
 	f.b.mu.Unlock()
+}
+
+func (f *fakeFace) size(text string) (w, h int, err error) {
+	f.wait()
 	return len(text) * f.px, f.px, nil
 }
 
@@ -90,4 +96,35 @@ func (f *fakeFace) close() {
 	f.b.mu.Lock()
 	defer f.b.mu.Unlock()
 	f.b.openNow--
+}
+
+func (f *fakeFace) shape(text string, out []glyphOp) ([]glyphOp, error) {
+	f.b.mu.Lock()
+	f.b.shaped++
+	f.b.mu.Unlock()
+	f.wait()
+	for offset := range text {
+		out = append(out, glyphOp{offset: int32(offset), glyph: uint32(text[offset]), x: int32(offset * f.px), w: int32(f.px), h: int32(f.px)})
+	}
+	return out, nil
+}
+
+func (f *fakeFace) prefixWidths(text string, ends, out []int32) error {
+	f.wait()
+	for i, end := range ends {
+		out[i] = end * int32(f.px)
+	}
+	return nil
+}
+
+func (f *fakeFace) glyphImage(index uint32) (glyphImage, error) {
+	f.b.mu.Lock()
+	f.b.images++
+	f.b.mu.Unlock()
+	px := int32(f.px)
+	pixels := make([]byte, int(px*px)*bytesPerPixel)
+	for i := range pixels {
+		pixels[i] = channelMax
+	}
+	return glyphImage{w: px, h: px, pixels: pixels}, nil
 }

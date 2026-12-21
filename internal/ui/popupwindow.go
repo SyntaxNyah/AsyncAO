@@ -285,6 +285,9 @@ func (p *popupWindow) close() {
 	if p.picture != nil {
 		_ = p.picture.Destroy()
 	}
+	if p.ctx != nil && p.ren != nil {
+		p.ctx.Fonts.System().ReleaseRenderer(p.ren)
+	}
 	if p.ctx != nil {
 		p.ctx.Destroy()
 	}

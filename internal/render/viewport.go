@@ -8,7 +8,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
 const (
@@ -309,8 +308,6 @@ type Viewport struct {
 	// The chat message's cached text; a viewport lives on a pane, never on a tab's session state.
 	raster   *MessageRaster
 	anim     *AnimatedText
-	animFont *ttf.Font
-	glyphs   *GlyphCache
 	key      ChatTextKey
 	name     *MessageRaster
 	nameKey  ShownameKey

@@ -146,7 +146,7 @@ func (tx *Text) buildEmojiRaster(text string, col sdl.Color, primary, emoji *ttf
 		}
 	}
 	spans := []render.ColorSpan{{Len: len(runes), Color: col, Bold: bold}}
-	m, err := render.RasterizeFallback(tx.ren, devFonts, devEmoji, tx.fonts.LineSpacing, text, spans, emojiNoWrap, dev)
+	m, err := render.RasterizeFallback(tx.fonts.sys, tx.fonts.StylesOf(devFonts), tx.fonts.StyleOf(devEmoji), text, spans, emojiNoWrap, dev)
 	if err != nil {
 		return nil
 	}
@@ -165,16 +165,11 @@ func (tx *Text) cacheEmojiRaster(key emojiKey, m *render.MessageRaster) *render.
 	return m
 }
 
-// purgeEmojiCache destroys every cached raster's textures and empties the cache. Render thread only. Called from
+// purgeEmojiCache empties the cache. Render thread only. Called from
 // Text.PurgeCache (a primary-font rebuild leaves the keys' pointers dead) and Fonts.SetEmoji (an emoji-face swap leaves
 // the glyphs stale).
 func (tx *Text) purgeEmojiCache() {
-	for k, m := range tx.emojiCache {
-		if m != nil {
-			m.Destroy()
-		}
-		delete(tx.emojiCache, k)
-	}
+	clear(tx.emojiCache)
 }
 
 // Text.LabelEmoji draws text that may contain colour emoji, clipped to maxW. Plain text takes the Text.LabelClippedFont fast path
@@ -269,13 +264,9 @@ func (tx *Text) LabelRaster(primary, emoji *ttf.Font, text string, col sdl.Color
 			return m
 		}
 	}
-	dev := tx.fonts.deviceTextFont(primary)
-	surf, above, err := tx.renderLabelBox(primary, dev, text, col, bold)
-	if err != nil {
-		return nil
-	}
-	defer surf.Free()
-	m, err := render.LabelRaster(tx.ren, surf, text, tx.scale.TextDevPct(), above, int32(dev.Height()))
+	face := tx.fonts.StyleOf(tx.fonts.deviceTextFont(primary))
+	face.Bold = bold
+	m, err := render.LabelRaster(tx.fonts.sys, face, text, col, tx.scale.TextDevPct())
 	if err != nil {
 		return nil
 	}
@@ -293,10 +284,10 @@ func (tx *Text) Rasterize(font *ttf.Font, pct int, text string, spans []render.C
 		if spans == nil {
 			spans = []render.ColorSpan{{Len: utf8.RuneCountInString(text), Color: col}}
 		}
-		return render.RasterizeFallback(tx.ren, tx.fonts.deviceCoverRunes(font, []rune(text)), tx.fonts.emojiDeviceFont(pct), tx.fonts.LineSpacing, text, spans, wrapW, tx.scale.textDevPct)
+		return render.RasterizeFallback(tx.fonts.sys, tx.fonts.StylesOf(tx.fonts.deviceCoverRunes(font, []rune(text))), tx.fonts.StyleOf(tx.fonts.emojiDeviceFont(pct)), text, spans, wrapW, tx.scale.textDevPct)
 	}
 	if spans != nil {
-		return render.RasterizeStyled(tx.ren, tx.fonts.deviceTextFont(font), tx.fonts.LineSpacing, text, spans, wrapW, tx.scale.textDevPct)
+		return render.RasterizeStyled(tx.fonts.sys, tx.fonts.StyleOf(tx.fonts.deviceTextFont(font)), text, spans, wrapW, tx.scale.textDevPct)
 	}
-	return render.Rasterize(tx.ren, tx.fonts.deviceTextFont(font), tx.fonts.LineSpacing, text, wrapW, col, tx.scale.textDevPct)
+	return render.Rasterize(tx.fonts.sys, tx.fonts.StyleOf(tx.fonts.deviceTextFont(font)), text, wrapW, col, tx.scale.textDevPct)
 }

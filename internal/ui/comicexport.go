@@ -301,10 +301,7 @@ func (a *App) drawComicBubble(j *gifExportJob, sc *scene.Scene, vp sdl.Rect) {
 	c := a.ctx
 	innerW := vp.W - 2*comicBubbleMargin - 2*comicBubblePad
 	if j.chatRaster == nil || j.chatText != sc.MessageText {
-		if j.chatRaster != nil {
-			j.chatRaster.Destroy()
-			j.chatRaster = nil
-		}
+		j.chatRaster = nil
 		if sc.MessageText != "" {
 			j.chatRaster = a.fitChatRaster(sc, innerW, vp.H, j.chatPct, false, true) // skinned=false: comicInk → dark text
 		}

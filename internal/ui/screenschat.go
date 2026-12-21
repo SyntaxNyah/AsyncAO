@@ -193,7 +193,7 @@ func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct i
 	}
 	if len(override) != 0 {
 		style := override[0]
-		key.Font = style.face(pct, sc.MessageText, nil)
+		key.Font = a.ctx.Fonts.StyleOf(style.face(pct, sc.MessageText, nil))
 		key.Ink = style.color
 		key.RowPitch = style.pitchDevice(pct)
 	}
@@ -223,10 +223,7 @@ func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct i
 		// The per-glyph painter needs no line texture, so it still shows a message whose raster SDL refused.
 		a.pushDebug("chatbox raster failed: " + err.Error() + " — drawing the message glyph by glyph")
 	}
-	glyphs := st.EnsureGlyphCache(glyphCacheCap)
-	anim, font := renderAnimated(a, sc, wrapW, skinned, pct, override...)
-	anim.Warm(a.ctx.Ren, glyphs, font) // render all glyphs up front → 0-alloc draws
-	st.SetChatAnimated(key, anim, font)
+	st.SetChatAnimated(key, renderAnimated(a, sc, wrapW, skinned, pct, override...))
 }
 
 // chatZoomWheel: Ctrl+wheel over the chatbox zooms the chat text, shared by both chatbox flavors.

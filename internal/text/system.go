@@ -2,23 +2,36 @@ package text
 
 import (
 	"sync"
+	"sync/atomic"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
 // System owns every font file and face of the client; the composition root builds one and passes it down.
 type System struct {
 	bind  binding
 	fonts *fontTable
-	// measure owns the faces measurement uses; its thread is the only one that touches them.
-	measure *worker
-	quit    chan struct{}
-	done    sync.WaitGroup
-	closing sync.Once
+	// main shapes for the thread that built the System, with faces only that thread touches; measure serves every
+	// other thread.
+	main       *shaper
+	mainThread uint64
+	mainSweep  atomic.Bool
+	measure    *worker
+	quit       chan struct{}
+	done       sync.WaitGroup
+	closing    sync.Once
 
-	cacheMu sync.RWMutex
-	metrics map[Style]Metrics
+	cacheMu  sync.RWMutex
+	metrics  map[Style]Metrics
+	runs     map[shapeKey]*Run
+	runBytes int
+
+	atlasMu sync.Mutex
+	atlases map[*sdl.Renderer]*atlas
 }
 
-// New starts the font library and the thread that measures text.
+// New starts the font library and the thread that measures text for threads other than the caller's, which must be the
+// main thread: it shapes and measures on its own faces and calls Close.
 func New() (*System, error) { return newSystem(ttfBinding{}) }
 
 func newSystem(b binding) (*System, error) {
@@ -30,14 +43,18 @@ func newSystem(b binding) (*System, error) {
 		fonts:   newFontTable(),
 		quit:    make(chan struct{}),
 		metrics: make(map[Style]Metrics, metricsCacheCap),
+		runs:    make(map[shapeKey]*Run, shapeCacheEntries),
+		atlases: map[*sdl.Renderer]*atlas{},
 	}
+	s.mainThread = b.thread()
+	s.main = newShaper(s)
 	s.measure = newWorker(s)
 	s.done.Add(1)
 	go s.measure.run(&s.done)
 	return s, nil
 }
 
-// Close stops the worker, which closes its faces on its own thread, then frees the font bytes and stops the
+// Close, on the main thread, closes its faces and stops the worker, which closes its faces on its own thread, then frees the font bytes and stops the
 // library. It is safe to call twice and on nil.
 func (s *System) Close() {
 	if s == nil {
@@ -46,6 +63,7 @@ func (s *System) Close() {
 	s.closing.Do(func() {
 		close(s.quit)
 		s.done.Wait()
+		s.main.faces.closeAll()
 		s.fonts.clear()
 		s.bind.stop()
 	})
@@ -76,5 +94,6 @@ func (s *System) ReleaseFont(ref FontRef) {
 		return
 	}
 	s.forget(ref)
+	s.mainSweep.Store(true)
 	s.measure.wake()
 }

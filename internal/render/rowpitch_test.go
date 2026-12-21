@@ -57,35 +57,20 @@ func TestUseRowPitchMovesTheDrawnStepAndTheGeometryTogether(t *testing.T) {
 	}
 }
 
-// TestAnimatedUseRowPitchRestridesTheRows pins the difference between the two
-// shapes: AnimatedText bakes a per-glyph y at layout time, so raising the field
-// alone would leave every row past the first on the old step.
-func TestAnimatedUseRowPitchRestridesTheRows(t *testing.T) {
-	const old = 10
-	at := &AnimatedText{lineH: old, total: 4, runes: []animRune{
-		{y: 0 * old}, {y: 1 * old}, {y: 2 * old}, {y: 3 * old},
-	}}
+// TestAnimatedUseRowPitchRaisesTheAdvance pins that the animated rows follow the override: the drawn row is line×advance and
+// Height is derived from it, so raising the advance moves both, and a smaller one never tightens it.
+func TestAnimatedUseRowPitchRaisesTheAdvance(t *testing.T) {
+	at := &AnimatedText{lineH: 10, total: 4, lines: 4}
 	at.UseRowPitch(16)
-	if got := at.lineH; got != 16 {
-		t.Fatalf("RowPitch = %d, want 16", got)
+	if at.lineH != 16 {
+		t.Fatalf("RowPitch = %d, want 16", at.lineH)
 	}
-	for i := range at.runes {
-		if want := int32(i * 16); at.runes[i].y != want {
-			t.Errorf("row %d sits at y=%d, want %d — the re-stride missed it", i, at.runes[i].y, want)
-		}
-	}
-	// Height is derived from the laid-out rows plus one advance, so it has to
-	// follow without a second correction.
-	if got, want := at.Height(), int32(3*16+16); got != want {
+	if got, want := at.Height(), int32(4*16); got != want {
 		t.Errorf("Height = %d, want %d", got, want)
 	}
-	// And the same never-tighten rule.
 	at.UseRowPitch(4)
-	if got := at.lineH; got != 16 {
-		t.Errorf("UseRowPitch(4) tightened the animated advance to %d", got)
-	}
-	if at.runes[3].y != 48 {
-		t.Errorf("a refused override still moved the rows: y=%d, want 48", at.runes[3].y)
+	if at.lineH != 16 {
+		t.Errorf("UseRowPitch(4) tightened the animated advance to %d", at.lineH)
 	}
 }
 

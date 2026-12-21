@@ -31,7 +31,11 @@ unchecked; the maintainer or a separate review pass ticks them.
 2. A face belongs to the OS thread that opened it. Each shaping or rasterising
    thread has its own face set opened from shared immutable bytes. Requests and
    results carry font-data IDs and generations, never face pointers. No face or
-   `internal/ttf` type appears in another package's API.
+   `internal/ttf` type appears in another package's API. The main thread
+   shapes, measures and rasterises first-seen text itself on its own face set,
+   in the same frame, with no round trip; only other threads send requests to
+   the worker thread. `Close` runs on the main thread and closes its faces
+   before `TTF_Quit`.
 3. `Measure` and `Shape` return metrics and glyph runs: glyph IDs, positions,
    line breaks, fallback face ID per glyph and line metrics. The shape cache key
    is the text plus the complete style, including font generation, size, weight,

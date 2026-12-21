@@ -10,7 +10,8 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"golang.org/x/image/font/gofont/gobold"
 	"golang.org/x/image/font/gofont/gomono"
 	"golang.org/x/image/font/gofont/goregular"
@@ -134,29 +135,19 @@ func TestDrawChatboxPaintsBoxesInOrder(t *testing.T) {
 // TestChatboxShownameCentred builds name rasters from three faces at 100%, 150% and 200% and checks that a centred
 // showname puts the font's glyph box (ascent to descent) in the middle of its box, within one device pixel.
 func TestChatboxShownameCentred(t *testing.T) {
-	ren, cleanup := newHeadlessRenderer(t)
-	defer cleanup()
-	if err := ttf.Init(); err != nil {
-		t.Skipf("ttf init: %v", err)
-	}
-	defer ttf.Quit()
+	sys := texttest.New(t)
 	const pointSize = 16
 	faces := map[string][]byte{"regular": goregular.TTF, "mono": gomono.TTF, "bold": gobold.TTF}
 	box := sdl.Rect{X: 20, Y: 40, W: 200, H: 37}
 	for name, data := range faces {
 		for _, scale := range []int32{100, 150, 200} {
-			f := openFontBytes(t, data, int(pointSize*scale/DefaultDevScale))
-			surf, err := f.RenderUTF8Blended("Phoenix Wright", sdl.Color{A: channelMax})
-			if err != nil {
-				t.Fatalf("%s: render: %v", name, err)
-			}
-			m, err := LabelRaster(ren, surf, "Phoenix Wright", scale, 0, int32(f.Height()))
-			surf.Free()
+			f := text.Style{Font: sys.AddFont(data), Size: int(pointSize * scale / DefaultDevScale)}
+			m, err := LabelRaster(sys, f, "Phoenix Wright", sdl.Color{A: channelMax}, scale)
 			if err != nil {
 				t.Fatalf("%s: raster: %v", name, err)
 			}
 			y := shownameY(box, m, VAlignCenter)
-			glyphMidDev := y*scale/DefaultDevScale + int32(f.Height())/2
+			glyphMidDev := y*scale/DefaultDevScale + int32(sys.Measure("", f).Height)/2
 			boxMidDev := (box.Y*2 + box.H) * scale / DefaultDevScale / 2
 			if d := glyphMidDev - boxMidDev; d < -1 || d > 1 {
 				t.Errorf("%s at %d%%: glyph box centre %d, box centre %d (device px)", name, scale, glyphMidDev, boxMidDev)
@@ -164,8 +155,6 @@ func TestChatboxShownameCentred(t *testing.T) {
 			if top := shownameY(box, m, VAlignTop); top != box.Y {
 				t.Errorf("%s at %d%%: top alignment put the name at %d, want the box top %d", name, scale, top, box.Y)
 			}
-			m.Destroy()
-			f.Close()
 		}
 	}
 }

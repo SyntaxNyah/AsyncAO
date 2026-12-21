@@ -167,11 +167,11 @@ func TestAnimFontResolverEmoji(t *testing.T) {
 		t.Fatal("emoji text got a nil resolver — the emoji rune would lay out as base-font tofu")
 	}
 	runes := []rune(text)
-	if f, em := resolve(0, runes[0]); f != base || em {
-		t.Errorf("rune 0 (ASCII) resolved to %p emoji=%v, want base face, no emoji flag", f, em)
+	if f, em := resolve(0, runes[0]); f != c.Fonts.StyleOf(base) || em {
+		t.Errorf("rune 0 (ASCII) resolved to %v emoji=%v, want base face, not substituted", f, em)
 	}
-	if f, em := resolve(1, runes[1]); f != emojiFace || !em {
-		t.Errorf("rune 1 (emoji) resolved to %p emoji=%v, want the colour-emoji face flagged", f, em)
+	if f, em := resolve(1, runes[1]); f != c.Fonts.StyleOf(emojiFace) || !em {
+		t.Errorf("rune 1 (emoji) resolved to %v emoji=%v, want the colour-emoji face substituted", f, em)
 	}
 
 	// Plain ASCII → no resolver (single-font fast path preserved).

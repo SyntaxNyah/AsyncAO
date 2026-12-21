@@ -180,32 +180,6 @@ func BenchmarkRenderFrame(b *testing.B) {
 }
 
 // TestRenderFrameZeroAllocs enforces the alloc gate in plain go test.
-// TestPerRuneStyles pins the span→per-rune-style flattening the styled raster
-// builds on (pure; no SDL), including bold/italic. A short partition repeats
-// the last span's style.
-func TestPerRuneStyles(t *testing.T) {
-	white := sdl.Color{R: 255, G: 255, B: 255, A: 255}
-	red := sdl.Color{R: 200, G: 0, B: 0, A: 255}
-	got := perRuneStyles([]rune("abcdef"), []ColorSpan{
-		{Len: 2, Color: white},
-		{Len: 4, Color: red, Bold: true},
-	})
-	for i, s := range got {
-		want := spanStyle{color: white}
-		if i >= 2 {
-			want = spanStyle{color: red, bold: true}
-		}
-		if s != want {
-			t.Errorf("rune %d style = %v, want %v", i, s, want)
-		}
-	}
-	// Partition shorter than the text: the tail repeats the last span's style.
-	short := perRuneStyles([]rune("abcdef"), []ColorSpan{{Len: 2, Color: white, Italic: true}})
-	if (short[5] != spanStyle{color: white, italic: true}) {
-		t.Errorf("tail style = %v, want last span", short[5])
-	}
-}
-
 func TestRenderFrameZeroAllocs(t *testing.T) {
 	ren, cleanup := newHeadlessRenderer(t)
 	defer cleanup()
@@ -457,5 +431,29 @@ func TestViewportStickyScenery(t *testing.T) {
 	vp.Update(sc, time.Millisecond)
 	if vp.bgAnim.base != "" {
 		t.Fatalf("bound %q, want cleared", vp.bgAnim.base)
+	}
+}
+
+// TestPerRuneColors pins the span→per-rune flattening the styled raster builds on (pure; no SDL), including bold/italic.
+// A short partition repeats the last span's style.
+func TestPerRuneColors(t *testing.T) {
+	white := sdl.Color{R: 255, G: 255, B: 255, A: 255}
+	red := sdl.Color{R: 200, G: 0, B: 0, A: 255}
+	got := perRuneColors([]rune("abcdef"), []ColorSpan{
+		{Len: 2, Color: white},
+		{Len: 4, Color: red, Bold: true},
+	})
+	for i, s := range got {
+		want := ColorSpan{Len: 1, Color: white}
+		if i >= 2 {
+			want = ColorSpan{Len: 1, Color: red, Bold: true}
+		}
+		if s != want {
+			t.Errorf("rune %d style = %v, want %v", i, s, want)
+		}
+	}
+	short := perRuneColors([]rune("abcdef"), []ColorSpan{{Len: 2, Color: white, Italic: true}})
+	if (short[5] != ColorSpan{Len: 1, Color: white, Italic: true}) {
+		t.Errorf("tail style = %v, want last span", short[5])
 	}
 }

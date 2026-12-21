@@ -1,13 +1,14 @@
 package ui
 
 import (
-	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"os"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"golang.org/x/image/font/gofont/goregular"
@@ -62,8 +63,8 @@ func TestGifChatboxCompositesAndReveals(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	font := openTestFont(t, goregular.TTF, uikit.UIFontSize)
-	defer font.Close()
+	sys := texttest.New(t)
+	font := text.Style{Font: sys.AddFont(goregular.TTF), Size: uikit.UIFontSize}
 
 	ct, err := render.NewCaptureTarget(ren, 240, 64)
 	if err != nil {
@@ -71,11 +72,10 @@ func TestGifChatboxCompositesAndReveals(t *testing.T) {
 	}
 	defer ct.Close()
 
-	raster, err := render.Rasterize(ren, font, texttest.FaceLineSpacing, "The witness saw everything that night.", 224, sdl.Color{R: 240, G: 240, B: 240, A: 255}, render.DefaultDevScale)
+	raster, err := render.Rasterize(sys, font, "The witness saw everything that night.", 224, sdl.Color{R: 240, G: 240, B: 240, A: 255}, render.DefaultDevScale)
 	if err != nil {
 		t.Fatalf("rasterize: %v", err)
 	}
-	defer raster.Destroy()
 	total := raster.TotalRunes()
 	if total < 10 {
 		t.Fatalf("message rasterized to %d runes, want the whole line", total)

@@ -539,7 +539,7 @@ func (a *App) startReplay(rec *sceneRecording, name string) {
 	a.dropReplayRoom()
 	rp := a.replayDrawingPane()
 	rp.stage.Rebind()
-	rp.stage.PurgeChat()
+	rp.stage.ReleaseChat()
 	a.replayRoom = a.newRoom(courtroom.NewURLBuilder(rec.Origin), nil, a.d.Audio, nil)
 	a.replayRoom.Typewriter.Interval, a.replayRoom.TextStay = a.replayTiming() // slower than live + slider-driven
 	a.replayRoom.CatchUp = false                                               // play every recorded line in full; the driver feeds one at a time
@@ -632,7 +632,7 @@ func (a *App) advanceReplay(dt time.Duration) {
 
 func (a *App) dropReplayRoom() {
 	if a.replayPane != nil {
-		a.replayPane.stage.PurgeChat()
+		a.replayPane.stage.ReleaseChat()
 	}
 	if a.replayRoom != nil {
 		a.replayRoom.Silence()

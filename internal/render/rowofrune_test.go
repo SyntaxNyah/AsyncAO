@@ -12,18 +12,19 @@ import "testing"
 // sixLineWrapped models a six-row wrapped message, each row 4 source runes wide
 // with the wrap separator dropped between rows (so the ranges step by 5) — the
 // shape a long IC post actually produces.
-func sixLineWrapped() *MessageRaster {
+func sixLineWrapped(t testing.TB) *MessageRaster {
+	runs, _ := monoRuns(t, "abcd")
 	m := &MessageRaster{lineH: 20}
 	for i := 0; i < 6; i++ {
 		start := i * 5
 		m.lineRanges = append(m.lineRanges, lineRange{start, start + 4})
-		m.lines = append(m.lines, rasterLine{runes: 4, advances: []int32{0, 8, 16, 24, 32}})
+		m.lines = append(m.lines, rasterLine{run: runs[0], runes: 4})
 	}
 	return m
 }
 
 func TestRowOfRuneWalksTheWrappedRows(t *testing.T) {
-	m := sixLineWrapped()
+	m := sixLineWrapped(t)
 	for _, tc := range []struct {
 		n, want int
 		why     string
@@ -58,7 +59,7 @@ func TestRowOfRuneIsTotalOnDegenerateRasters(t *testing.T) {
 // exported accessor the selection highlight uses. Two readings of one table that
 // disagree is how a scroll ends up one row away from the glyphs it is following.
 func TestRowOfRuneAgreesWithLineRange(t *testing.T) {
-	m := sixLineWrapped()
+	m := sixLineWrapped(t)
 	for n := 0; n < 30; n++ {
 		row := m.RowOfRune(n)
 		start, _ := m.LineRange(row)

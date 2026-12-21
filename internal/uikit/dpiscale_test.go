@@ -199,20 +199,18 @@ func TestMessageRasterLogicalHeightAcrossScale(t *testing.T) {
 	white := render.TextColor(0)
 
 	c.Scale.SetTextDev(100)
-	m1, err := render.Rasterize(ren, c.Fonts.font, c.Fonts.LineSpacing, msg, 200, white, 100)
+	m1, err := render.Rasterize(c.Fonts.System(), c.Fonts.StyleOf(c.Fonts.font), msg, 200, white, 100)
 	if err != nil {
 		t.Fatalf("rasterize 100%%: %v", err)
 	}
-	defer m1.Destroy()
 	h1 := m1.Height()
 
 	c.Scale.SetTextDev(200)
 	dev := c.Fonts.deviceTextFont(c.Fonts.font)
-	m2, err := render.Rasterize(ren, dev, c.Fonts.LineSpacing, msg, 200, white, 200)
+	m2, err := render.Rasterize(c.Fonts.System(), c.Fonts.StyleOf(dev), msg, 200, white, 200)
 	if err != nil {
 		t.Fatalf("rasterize 200%%: %v", err)
 	}
-	defer m2.Destroy()
 	h2 := m2.Height()
 
 	if h1 <= 0 || h2 <= 0 {

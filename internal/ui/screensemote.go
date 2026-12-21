@@ -1316,11 +1316,8 @@ func chatBaseColor(a *App, sc *scene.Scene, skinned, comicInk bool) sdl.Color {
 	return col
 }
 
-// glyphCacheCap bounds the shared white-glyph cache, enough for a 256-char message's glyphs across a couple of sizes.
-const glyphCacheCap = 512
-
-// renderAnimated builds the per-glyph layout for an effects message and returns it with the glyph cache's face.
-func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, override ...chatTextStyle) (*render.AnimatedText, *ttf.Font) {
+// renderAnimated builds the per-glyph layout for an effects message.
+func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, override ...chatTextStyle) *render.AnimatedText {
 	col := chatBaseColor(a, sc, skinned, false)
 	// Logical face: pen positions and effect offsets are not scale-aware, so this path draws 1:1, soft above 100%.
 	font := a.messageFontFor(pct, sc.MessageText) // #39: the theme's "message" family, if it names one
@@ -1333,10 +1330,10 @@ func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int,
 	}
 	// Resolves each rune's face as a plain message does (CJK, emoji); built once per message so Draw stays zero-alloc.
 	resolve := a.ctx.Fonts.Resolver(font, pct, sc.MessageText)
-	at := render.RasterizeAnimated(font, a.ctx.Fonts.LineSpacing, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.Fonts.Generation())
+	at := render.RasterizeAnimated(a.ctx.Fonts.System(), a.ctx.Fonts.StyleOf(font), sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.Fonts.Generation())
 	// Same AO2 row advance as the plain raster, in the logical pixels this path lays out in.
 	at.UseRowPitch(rowPitch)
-	return at, font
+	return at
 }
 
 // animColors flattens inline-colour runs into a per-rune slice; an unstyled message returns one element that

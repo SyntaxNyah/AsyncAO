@@ -1,7 +1,6 @@
 package render
 
 import (
-	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"image"
 	"testing"
 
@@ -101,27 +100,26 @@ func TestCrawlPrefixIsPixelStable(t *testing.T) {
 	defer cleanup()
 
 	const (
-		uiPct   int32 = 200 // a 4K desktop at double scale — where the artifact shows
-		ptSize        = 14
-		capW    int32 = 512
-		capH    int32 = 64
-		originX       = 4 // logical draw origin, constant for the whole crawl
-		originY       = 4
+		uiPct         int32 = 200 // a 4K desktop at double scale — where the artifact shows
+		ptSize              = 14
+		capW          int32 = 512
+		capH          int32 = 64
+		originX             = 4 // logical draw origin, constant for the whole crawl
+		originY             = 4
+		glyphOverhang       = 2 // device px a new glyph may reach left of its pen position (the j in "Objection")
 	)
 	// The raster's fonts are opened at pt×(devScale/100) — the #77 crisp-scaling
 	// model — so the device face here is what the live client would build at 200%.
-	font, closeFont := newAnimTestFont(t, ptSize*int(uiPct)/int(DefaultDevScale))
-	defer closeFont()
+	sys, font := newAnimTestFace(t, ptSize*int(uiPct)/int(DefaultDevScale))
 
 	// Mixed letter widths and a space, so consecutive reveals land on both odd and
 	// even device widths (a fixed-advance string could miss the parity flip).
 	const msg = "Objection! That is hearsay."
 	white := sdl.Color{R: 255, G: 255, B: 255, A: 255}
-	m, err := Rasterize(ren, font, texttest.FaceLineSpacing, msg, 4000 /* wide: keep it one line */, white, uiPct)
+	m, err := Rasterize(sys, font, msg, 4000 /* wide: keep it one line */, white, uiPct)
 	if err != nil {
 		t.Fatalf("Rasterize: %v", err)
 	}
-	defer m.Destroy()
 	if m.Lines() != 1 {
 		t.Fatalf("fixture wrapped to %d lines, want 1 (widen wrapW)", m.Lines())
 	}
@@ -163,7 +161,7 @@ func TestCrawlPrefixIsPixelStable(t *testing.T) {
 		// Everything left of the PREVIOUS reveal edge was already on screen and must
 		// be untouched by the new glyph. Compare in device px: the edge is a device
 		// advance and the capture target is unscaled.
-		edge := int(m.prefixWidthDev(n-1)) + originX*int(uiPct/DefaultDevScale)
+		edge := int(m.linePrefixW(0, n-1)) + originX*int(uiPct/DefaultDevScale) - glyphOverhang
 		if edge > int(capW) {
 			break // the message ran past the capture target; earlier reveals proved the point
 		}
@@ -198,15 +196,13 @@ func TestDrawScaledAllocatesNothing(t *testing.T) {
 	ren, cleanup := newHeadlessRenderer(t)
 	defer cleanup()
 	const uiPct int32 = 200
-	font, closeFont := newAnimTestFont(t, 14*int(uiPct)/int(DefaultDevScale))
-	defer closeFont()
+	sys, font := newAnimTestFace(t, 14*int(uiPct)/int(DefaultDevScale))
 
-	m, err := Rasterize(ren, font, texttest.FaceLineSpacing, "Objection! That is hearsay.", 4000,
+	m, err := Rasterize(sys, font, "Objection! That is hearsay.", 4000,
 		sdl.Color{R: 255, G: 255, B: 255, A: 255}, uiPct)
 	if err != nil {
 		t.Fatalf("Rasterize: %v", err)
 	}
-	defer m.Destroy()
 
 	for _, tc := range []struct {
 		name      string

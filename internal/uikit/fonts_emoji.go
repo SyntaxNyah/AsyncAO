@@ -2,6 +2,7 @@ package uikit
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
@@ -37,11 +38,11 @@ func (fo *Fonts) ICFields(text string) (primary, emoji *ttf.Font) {
 
 // Resolver builds one animated message's per-rune resolver: emoji face, then covering face, else base. It returns nil
 // when base covers the text and there is no emoji. Call once per message, at layout; emoji kick the off-thread load.
-func (fo *Fonts) Resolver(base *ttf.Font, pct int, text string) render.FontResolver {
-	needEmoji := render.NeedsEmojiFallback(text)
-	runes := []rune(text)
+func (fo *Fonts) Resolver(base *ttf.Font, pct int, str string) render.FontResolver {
+	needEmoji := render.NeedsEmojiFallback(str)
+	runes := []rune(str)
 	// Plain single-script text: Fonts.CoverRunes would return base for every rune.
-	if !needEmoji && fo.CoversFace(base, text) {
+	if !needEmoji && fo.CoversFace(base, str) {
 		return nil
 	}
 	if needEmoji {
@@ -52,13 +53,13 @@ func (fo *Fonts) Resolver(base *ttf.Font, pct int, text string) render.FontResol
 	textFonts := fo.CoverRunes(base, runes)
 	mask := render.AssignEmoji(runes)
 	emojiFont := fo.Emoji(pct)
-	return func(gi int, _ rune) (*ttf.Font, bool) {
+	return func(gi int, _ rune) (text.Style, bool) {
 		if gi < 0 || gi >= len(runes) {
-			return base, false // out of range (shouldn't happen: gi indexes []rune(text)) — safe base
+			return fo.StyleOf(base), false // out of range (shouldn't happen: gi indexes []rune(text)) — safe base
 		}
 		if mask[gi] && emojiFont != nil {
-			return emojiFont, true // colour-emoji glyph: drawn tint-free (render.Draw skips the recolour)
+			return fo.StyleOf(emojiFont), true // colour emoji keep their own colours
 		}
-		return textFonts[gi], false // covering text face (base when nothing else covers it)
+		return fo.StyleOf(textFonts[gi]), textFonts[gi] != base // covering text face (base when nothing else covers it)
 	}
 }

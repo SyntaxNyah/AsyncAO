@@ -145,7 +145,7 @@ func (a *App) clearSplit() {
 	a.closeFloatWindow(floatID{layer: floatClient})
 	if a.splitPane != nil {
 		a.splitPane.stage.Rebind()
-		a.splitPane.stage.PurgeChat()
+		a.splitPane.stage.ReleaseChat()
 		a.splitPane.clearAllPageCaches()
 	}
 	if a.splitRoom != nil {

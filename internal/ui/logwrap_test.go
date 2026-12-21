@@ -7,6 +7,8 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"golang.org/x/image/font/gofont/goregular"
@@ -181,12 +183,15 @@ func TestWrapEmojiAwareBreaksEmojiNames(t *testing.T) {
 	defer primary.Close()
 	emoji := openTestFont(t, goregular.TTF, 56) // a much wider face stands in for a colour-emoji font
 	defer emoji.Close()
+	sys := texttest.New(t)
+	primaryFace := text.Style{Font: sys.AddFont(goregular.TTF), Size: 14}
+	emojiFace := text.Style{Font: sys.AddFont(goregular.TTF), Size: 56}
 
 	const width, maxLines = 200, 12
-	text := "💖💙🤍💜🩷 Bwuhpi: hello there, this is a fairly long message to wrap"
+	msg := "💖💙🤍💜🩷 Bwuhpi: hello there, this is a fairly long message to wrap"
 
-	plain := wrapToWidth(constFont(primary), text, width, maxLines)       // emoji sized as narrow tofu
-	aware := render.WrapEmojiAware(primary, emoji, text, width, maxLines) // emoji sized at the wide face
+	plain := wrapToWidth(constFont(primary), msg, width, maxLines)                    // emoji sized as narrow tofu
+	aware := render.WrapEmojiAware(sys, primaryFace, emojiFace, msg, width, maxLines) // emoji sized at the wide face
 	if len(aware) == 0 {
 		t.Fatal("emoji-aware wrap returned no lines")
 	}
@@ -195,11 +200,11 @@ func TestWrapEmojiAwareBreaksEmojiNames(t *testing.T) {
 	}
 
 	// A nil emoji face degrades to a plain single-font wrap (no panic, still wraps).
-	if got := render.WrapEmojiAware(primary, nil, text, width, maxLines); len(got) == 0 {
+	if got := render.WrapEmojiAware(sys, primaryFace, text.Style{}, msg, width, maxLines); len(got) == 0 {
 		t.Error("emoji=nil wrap returned no lines")
 	}
 	// maxLines caps the output.
-	if got := render.WrapEmojiAware(primary, emoji, text, width, 2); len(got) > 2 {
+	if got := render.WrapEmojiAware(sys, primaryFace, emojiFace, msg, width, 2); len(got) > 2 {
 		t.Errorf("maxLines=2 produced %d lines", len(got))
 	}
 }

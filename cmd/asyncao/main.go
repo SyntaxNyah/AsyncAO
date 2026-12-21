@@ -373,7 +373,8 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	if err != nil {
 		return fmt.Errorf("sdl_ttf: %w", err)
 	}
-	defer textSystem.Close() // after every Ctx, which closes its faces first
+	defer textSystem.Close()              // after every Ctx, which closes its faces first
+	defer textSystem.ReleaseRenderer(ren) // before the renderer goes, so the glyph pages go with it
 	uiCtx, err := uikit.NewCtx(ren, ui.ChatTabRank, textSystem)
 	if err != nil {
 		return err

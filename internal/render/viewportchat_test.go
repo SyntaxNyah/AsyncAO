@@ -9,7 +9,7 @@ import (
 
 // TestViewportChatCache pins the chat-text cache key lifecycle the viewport owns for a pane: a matching key keeps
 // the built raster, invalidation forces a rebuild, and
-// releasing the chat drops the raster while keeping the bounded glyph cache.
+// releasing the chat drops the raster and its key.
 func TestViewportChatCache(t *testing.T) {
 	s := NewViewport(nil, false)
 	if s.ChatReady() || s.ChatMatches(ChatTextKey{}) {
@@ -37,22 +37,14 @@ func TestViewportChatCache(t *testing.T) {
 		t.Fatal("BeginChatRebuild must drop the raster")
 	}
 
-	glyphs := s.EnsureGlyphCache(16)
-	if glyphs == nil || s.glyphs != glyphs || s.EnsureGlyphCache(64) != glyphs {
-		t.Fatal("EnsureGlyphCache must create once and reuse the cache")
-	}
 	anim := &AnimatedText{}
-	s.SetChatAnimated(key, anim, nil)
+	s.SetChatAnimated(key, anim)
 	if !s.ChatReady() || s.Animated() != anim || s.Raster() != nil {
 		t.Fatal("SetChatAnimated must install the animated text without a raster")
 	}
 	s.ReleaseChat()
-	if s.ChatReady() || s.Animated() != nil || s.glyphs != glyphs {
-		t.Fatal("ReleaseChat must drop text but keep the glyph cache")
-	}
-	s.PurgeChat()
-	if s.glyphs != nil || s.ChatKey() != (ChatTextKey{}) {
-		t.Fatal("PurgeChat must drop the glyph cache and clear the key")
+	if s.ChatReady() || s.Animated() != nil || s.ChatKey() != (ChatTextKey{}) {
+		t.Fatal("ReleaseChat must drop the text and clear the key")
 	}
 }
 
@@ -76,7 +68,6 @@ func TestViewportRebindClearsStageState(t *testing.T) {
 	s.prevLayer = scene.SpriteLayer{Name: "Phoenix", Active: "old/sprite"}
 	s.prevClockMark, s.fxClock, s.rainbowPhase = time.Second, time.Second, time.Second
 	s.SetChatRaster(ChatTextKey{Raw: "old", Text: "old message"}, &MessageRaster{})
-	glyphs := s.EnsureGlyphCache(16)
 
 	s.Rebind()
 
@@ -106,8 +97,5 @@ func TestViewportRebindClearsStageState(t *testing.T) {
 	}
 	if s.ChatReady() || s.ChatKey() != (ChatTextKey{}) {
 		t.Errorf("chat text survived Rebind: ready=%v key=%+v", s.ChatReady(), s.ChatKey())
-	}
-	if s.glyphs != glyphs {
-		t.Error("Rebind dropped the bounded white-glyph cache; it is content-addressed and belongs to the pane")
 	}
 }

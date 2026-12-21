@@ -155,7 +155,7 @@ func (a *App) releaseExportGraph(j *gifExportJob) {
 		return
 	}
 	j.pane.stage.Rebind()
-	j.pane.stage.PurgeChat()
+	j.pane.stage.ReleaseChat()
 	j.pane.clearAllPageCaches()
 	j.pane = nil
 }

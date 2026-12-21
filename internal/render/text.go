@@ -1,11 +1,12 @@
 package render
 
 import (
+	"errors"
 	"math"
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 )
 
 // AO chat text colors (TEXT_COLOR field), AO2-Client palette.
@@ -121,26 +122,43 @@ func NearestTextColorIndex(r, g, b uint8) int {
 	return best
 }
 
-// rasterLine is one wrapped line: a texture plus per-rune advances, so the reveal is just a src-rect width.
+// rasterLine is one wrapped line: its glyph run, drawn in one colour. The run's advances give the reveal and the caret.
 type rasterLine struct {
-	tex      *sdl.Texture
-	w, h     int32
-	runes    int
-	advances []int32 // advances[i] = pixel width of the first i runes
+	run   *text.Run
+	color sdl.Color
+	w     int32
+	runes int
 }
 
-// rasterSpan is one same-color run within a line: its texture, advances and x offset.
+// advance is the width of the line's first n runes.
+func (l *rasterLine) advance(n int) int32 {
+	if l.run == nil {
+		return 0
+	}
+	return l.run.Advance(n)
+}
+
+// rasterSpan is one same-colour, same-face stretch of a line: its run and x offset.
 type rasterSpan struct {
-	tex      *sdl.Texture
-	w, h     int32
-	runes    int
-	xOffset  int32
-	yOff     int32 // baseline offset within the line (0 for same-font color spans; >0 aligns a shorter-ascent font in the emoji fallback)
-	advances []int32
+	run     *text.Run
+	color   sdl.Color
+	w       int32
+	runes   int
+	xOffset int32
+	yOff    int32 // baseline offset within the line (0 for same-font color spans; >0 aligns a shorter-ascent font in the emoji fallback)
 }
 
-// MessageRaster rasterizes a message once; Draw reveals by rune count without allocating. One of lines or styled.
+func (s *rasterSpan) advance(n int) int32 {
+	if s.run == nil {
+		return 0
+	}
+	return s.run.Advance(n)
+}
+
+// MessageRaster is a message laid out once as glyph runs; Draw reveals by rune count without allocating. One of lines
+// or styled.
 type MessageRaster struct {
+	sys    *text.System
 	lines  []rasterLine
 	styled [][]rasterSpan // nil unless this is a multi-color message
 	lineH  int32
@@ -149,12 +167,10 @@ type MessageRaster struct {
 	lineRanges []lineRange
 	// centerOff[i] centres line i (webAO's "~~" prefix); nil = left-aligned. Set once, by Center.
 	centerOff []int32
-	// devScale is the device font scale; textures are device-sized, while selection metrics use logical px.
+	// devScale is the device font scale; runs are device-sized, while selection metrics use logical px.
 	devScale int32
 	// glyphTop and glyphH are the first line's glyph box (ascent to descent) in device rows; glyphH 0 is the whole line.
 	glyphTop, glyphH int32
-	srcGet           sdl.Rect // scratch
-	dstGet           sdl.Rect // scratch
 	cgoClip          sdl.Rect // scratch for the device-exact clip re-assert (&local would escape through cgo)
 }
 
@@ -193,21 +209,76 @@ func (m *MessageRaster) lineOffset(i int) int32 {
 	return 0
 }
 
-// Rasterize renders text wrapped to wrapW logical px with a font opened at devScale; render thread, once per message.
-func Rasterize(ren *sdl.Renderer, font *ttf.Font, spacing LineSpacing, text string, wrapW int32, color sdl.Color, devScale int32) (*MessageRaster, error) {
+// lineSpacing is face's row advance in device pixels; 0 for a face the text system does not know.
+func lineSpacing(sys *text.System, face text.Style) int32 {
+	return int32(sys.Measure("", face).LineSpacing)
+}
+
+// faceAscent is face's ascent in device pixels.
+func faceAscent(sys *text.System, face text.Style) int32 {
+	return int32(sys.Measure("", face).Ascent)
+}
+
+var errNoRun = errors.New("render: text did not shape")
+
+// segment is a maximal stretch of runes shaped in one face.
+type segment struct {
+	start, end int
+	run        *text.Run
+}
+
+// measurer is the widths of a whole text under per-rune faces, for wrapping.
+type measurer struct{ segs []segment }
+
+// measureRunes shapes each same-face stretch of runes once; a stretch whose face is unknown measures nothing.
+func measureRunes(sys *text.System, faces []text.Style, runes []rune) *measurer {
+	m := &measurer{}
+	for i := 0; i < len(runes); {
+		j := i + 1
+		for j < len(runes) && faces[j] == faces[i] {
+			j++
+		}
+		m.segs = append(m.segs, segment{start: i, end: j, run: sys.Shape(string(runes[i:j]), faces[i])})
+		i = j
+	}
+	return m
+}
+
+// width is the width of runes[lo:hi]: each face's stretch measured in its own face, as a bold run is wider.
+func (m *measurer) width(lo, hi int) int32 {
+	var w int32
+	for _, s := range m.segs {
+		from, to := max(lo, s.start), min(hi, s.end)
+		if to > from && s.run != nil {
+			w += s.run.Advance(to-s.start) - s.run.Advance(from-s.start)
+		}
+	}
+	return w
+}
+
+// sameFace is face repeated n times, for the per-rune wrap.
+func sameFace(face text.Style, n int) []text.Style {
+	faces := make([]text.Style, n)
+	for i := range faces {
+		faces[i] = face
+	}
+	return faces
+}
+
+// Rasterize lays text out wrapped to wrapW logical px in a face opened at devScale; once per message.
+func Rasterize(sys *text.System, face text.Style, str string, wrapW int32, color sdl.Color, devScale int32) (*MessageRaster, error) {
 	if devScale <= 0 {
 		devScale = DefaultDevScale
 	}
 	wrapW = wrapW * devScale / DefaultDevScale // measure the wrap against the DEVICE glyphs
-	m := &MessageRaster{text: text, lineH: spacing(font), devScale: devScale}
-	if strings.TrimSpace(text) == "" {
+	m := &MessageRaster{sys: sys, text: str, lineH: lineSpacing(sys, face), devScale: devScale}
+	if strings.TrimSpace(str) == "" {
 		return m, nil
 	}
-	runes := []rune(text)
-	for _, lr := range wrapMultiFont(sameFont(font, len(runes)), nil, runes, wrapW) {
-		rl, err := rasterizeLine(ren, font, string(runes[lr.start:lr.end]), color)
+	runes := []rune(str)
+	for _, lr := range wrapMeasured(measureRunes(sys, sameFace(face, len(runes)), runes).width, runes, wrapW) {
+		rl, err := rasterizeLine(sys, face, string(runes[lr.start:lr.end]), color)
 		if err != nil {
-			m.Destroy()
 			return nil, err
 		}
 		m.lines = append(m.lines, rl)
@@ -216,49 +287,31 @@ func Rasterize(ren *sdl.Renderer, font *ttf.Font, spacing LineSpacing, text stri
 	return m, nil
 }
 
-// LabelRaster wraps an already rendered one-line label, drawn whole: it counts as one rune, so a reveal shows all or
-// nothing. glyphTop and glyphH are the font's glyph box (ascent to descent) in surf's rows. The raster owns the
-// texture it makes; the caller still frees surf.
-func LabelRaster(ren *sdl.Renderer, surf *sdl.Surface, text string, devScale, glyphTop, glyphH int32) (*MessageRaster, error) {
+// LabelRaster lays out a one-line label in face, drawn whole. Its glyph box is the face's height from the top row.
+func LabelRaster(sys *text.System, face text.Style, str string, color sdl.Color, devScale int32) (*MessageRaster, error) {
 	if devScale <= 0 {
 		devScale = DefaultDevScale
 	}
-	tex, err := ren.CreateTextureFromSurface(surf)
+	rl, err := rasterizeLine(sys, face, str, color)
 	if err != nil {
 		return nil, err
 	}
-	m := &MessageRaster{text: text, lineH: surf.H, devScale: devScale, glyphTop: glyphTop, glyphH: glyphH}
-	m.lines = []rasterLine{{tex: tex, w: surf.W, h: surf.H, runes: 1, advances: []int32{0, surf.W}}}
-	m.lineRanges = []lineRange{{start: 0, end: 1}}
+	height := int32(sys.Measure("", face).Height)
+	m := &MessageRaster{sys: sys, text: str, lineH: height, devScale: devScale, glyphH: height}
+	m.lines = []rasterLine{rl}
+	m.lineRanges = []lineRange{{start: 0, end: rl.runes}}
 	return m, nil
 }
 
-func rasterizeLine(ren *sdl.Renderer, font *ttf.Font, line string, color sdl.Color) (rasterLine, error) {
-	runes := []rune(line)
-	rl := rasterLine{runes: len(runes), advances: make([]int32, len(runes)+1)}
-	for i := 1; i <= len(runes); i++ {
-		w, _, err := font.SizeUTF8(string(runes[:i]))
-		if err != nil {
-			return rl, err
-		}
-		rl.advances[i] = int32(w)
-	}
+func rasterizeLine(sys *text.System, face text.Style, line string, color sdl.Color) (rasterLine, error) {
 	if line == "" {
-		return rl, nil
+		return rasterLine{color: color}, nil
 	}
-	surf, err := font.RenderUTF8Blended(line, color)
-	if err != nil {
-		return rl, err
+	run := sys.Shape(line, face)
+	if run == nil {
+		return rasterLine{}, errNoRun
 	}
-	defer surf.Free()
-	tex, err := ren.CreateTextureFromSurface(surf)
-	if err != nil {
-		return rl, err
-	}
-	rl.tex = tex
-	rl.w = surf.W
-	rl.h = surf.H
-	return rl, nil
+	return rasterLine{run: run, color: color, w: int32(run.Metrics().Width), runes: run.Runes()}, nil
 }
 
 // ColorSpan styles Len consecutive runes with resolved colours; spans partition the text in order.
@@ -269,41 +322,70 @@ type ColorSpan struct {
 	Italic bool
 }
 
-// spanStyle is the per-rune style runes are grouped by; comparable, so grouping is ==.
-type spanStyle struct {
-	color  sdl.Color
-	bold   bool
-	italic bool
+// perRuneColors flattens spans to one colour, weight and slant per rune, repeating the last for a short partition.
+func perRuneColors(runes []rune, spans []ColorSpan) []ColorSpan {
+	out := make([]ColorSpan, len(runes))
+	i := 0
+	for _, sp := range spans {
+		for k := 0; k < sp.Len && i < len(runes); k++ {
+			out[i] = ColorSpan{Len: 1, Color: sp.Color, Bold: sp.Bold, Italic: sp.Italic}
+			i++
+		}
+	}
+	tail := ColorSpan{Len: 1, Color: glyphWhite}
+	if len(spans) > 0 {
+		s := spans[len(spans)-1]
+		tail = ColorSpan{Len: 1, Color: s.Color, Bold: s.Bold, Italic: s.Italic}
+	}
+	for ; i < len(runes); i++ {
+		out[i] = tail
+	}
+	return out
 }
 
-// ttfStyle is the SDL_ttf style a run is drawn and measured in.
-func (st spanStyle) ttfStyle() int {
-	style := ttf.STYLE_NORMAL
-	if st.bold {
-		style |= ttf.STYLE_BOLD
+// styledFaces applies each rune's weight and slant to its face.
+func styledFaces(faces []text.Style, styles []ColorSpan) []text.Style {
+	out := make([]text.Style, len(faces))
+	for i, f := range faces {
+		f.Bold, f.Italic = styles[i].Bold, styles[i].Italic
+		out[i] = f
 	}
-	if st.italic {
-		style |= ttf.STYLE_ITALIC
-	}
-	return style
+	return out
 }
 
-// RasterizeStyled renders a multi-color message with one texture per same-color span; render thread, once per message.
-func RasterizeStyled(ren *sdl.Renderer, font *ttf.Font, spacing LineSpacing, text string, spans []ColorSpan, wrapW int32, devScale int32) (*MessageRaster, error) {
+type lineRange struct{ start, end int }
+
+// RasterizeStyled lays out a multi-colour message in one face, one run per same-colour stretch; once per message.
+func RasterizeStyled(sys *text.System, face text.Style, str string, spans []ColorSpan, wrapW int32, devScale int32) (*MessageRaster, error) {
 	if devScale <= 0 {
 		devScale = DefaultDevScale
 	}
-	wrapW = wrapW * devScale / DefaultDevScale // measure the wrap against the DEVICE glyphs (see Rasterize)
-	m := &MessageRaster{text: text, lineH: spacing(font), styled: [][]rasterSpan{}, devScale: devScale}
-	runes := []rune(text)
+	runes := []rune(str)
 	if len(runes) == 0 {
-		return m, nil
+		return &MessageRaster{sys: sys, text: str, lineH: lineSpacing(sys, face), styled: [][]rasterSpan{}, devScale: devScale}, nil
 	}
-	styles := perRuneStyles(runes, spans)
-	for _, lr := range wrapMultiFont(sameFont(font, len(runes)), styles, runes, wrapW) {
-		line, err := rasterizeStyledLine(ren, font, runes[lr.start:lr.end], styles[lr.start:lr.end])
+	return rasterizeRuns(sys, str, runes, sameFace(face, len(runes)), spans, wrapW, devScale)
+}
+
+// rasterizeRuns is the shared builder of the styled and the mixed-face messages: wrapped lines of spans, a new span at
+// each change of face or colour. faces has one entry per rune.
+func rasterizeRuns(sys *text.System, str string, runes []rune, faces []text.Style, spans []ColorSpan, wrapW, devScale int32) (*MessageRaster, error) {
+	wrapW = wrapW * devScale / DefaultDevScale // measure the wrap against the DEVICE glyphs (see Rasterize)
+	styles := perRuneColors(runes, spans)
+	faces = styledFaces(faces, styles)
+	// Height and ascent over the faces used, as a CJK or emoji face is taller than the embedded one.
+	var lineH, ascent int32
+	for i, f := range faces {
+		if i > 0 && f == faces[i-1] {
+			continue
+		}
+		lineH = max(lineH, lineSpacing(sys, f))
+		ascent = max(ascent, faceAscent(sys, f))
+	}
+	m := &MessageRaster{sys: sys, text: str, lineH: lineH, styled: [][]rasterSpan{}, devScale: devScale}
+	for _, lr := range wrapMeasured(measureRunes(sys, faces, runes).width, runes, wrapW) {
+		line, err := rasterizeSpans(sys, runes[lr.start:lr.end], faces[lr.start:lr.end], styles[lr.start:lr.end], ascent)
 		if err != nil {
-			m.Destroy()
 			return nil, err
 		}
 		m.styled = append(m.styled, line)
@@ -312,57 +394,21 @@ func RasterizeStyled(ren *sdl.Renderer, font *ttf.Font, spacing LineSpacing, tex
 	return m, nil
 }
 
-// perRuneStyles flattens spans to one style per rune, repeating the last for a short partition.
-func perRuneStyles(runes []rune, spans []ColorSpan) []spanStyle {
-	out := make([]spanStyle, len(runes))
-	i := 0
-	for _, sp := range spans {
-		st := spanStyle{color: sp.Color, bold: sp.Bold, italic: sp.Italic}
-		for k := 0; k < sp.Len && i < len(runes); k++ {
-			out[i] = st
-			i++
-		}
-	}
-	tail := spanStyle{color: sdl.Color{R: math.MaxUint8, G: math.MaxUint8, B: math.MaxUint8, A: math.MaxUint8}}
-	if len(spans) > 0 {
-		s := spans[len(spans)-1]
-		tail = spanStyle{color: s.Color, bold: s.Bold, italic: s.Italic}
-	}
-	for ; i < len(runes); i++ {
-		out[i] = tail
-	}
-	return out
-}
-
-type lineRange struct{ start, end int }
-
-// sameFont is font repeated n times, for the per-rune wrap.
-func sameFont(font *ttf.Font, n int) []*ttf.Font {
-	fonts := make([]*ttf.Font, n)
-	for i := range fonts {
-		fonts[i] = font
-	}
-	return fonts
-}
-
-// rasterizeStyledLine builds one line's spans, with a new span at each style change.
-func rasterizeStyledLine(ren *sdl.Renderer, font *ttf.Font, runes []rune, styles []spanStyle) ([]rasterSpan, error) {
+// rasterizeSpans builds a line's spans, starting a new one when the face or the colour changes; each is dropped to the
+// line's shared baseline.
+func rasterizeSpans(sys *text.System, runes []rune, faces []text.Style, styles []ColorSpan, ascent int32) ([]rasterSpan, error) {
 	var spans []rasterSpan
 	var x int32
 	for i := 0; i < len(runes); {
 		j := i + 1
-		for j < len(runes) && styles[j] == styles[i] {
+		for j < len(runes) && faces[j] == faces[i] && styles[j].Color == styles[i].Color {
 			j++
 		}
-		sp, err := buildSpan(ren, font, runes[i:j], styles[i], x, 0) // same font across the line → no baseline offset
-		if err != nil {
-			for k := range spans {
-				if spans[k].tex != nil {
-					_ = spans[k].tex.Destroy()
-				}
-			}
-			return nil, err
+		run := sys.Shape(string(runes[i:j]), faces[i])
+		if run == nil {
+			return nil, errNoRun
 		}
+		sp := rasterSpan{run: run, color: styles[i].Color, runes: j - i, xOffset: x, yOff: ascent - faceAscent(sys, faces[i]), w: int32(run.Metrics().Width)}
 		spans = append(spans, sp)
 		x += sp.w
 		i = j
@@ -370,34 +416,12 @@ func rasterizeStyledLine(ren *sdl.Renderer, font *ttf.Font, runes []rune, styles
 	return spans, nil
 }
 
-// buildSpan rasterizes one same-style run; font styles are restored so the shared font doesn't leak them.
-func buildSpan(ren *sdl.Renderer, font *ttf.Font, runes []rune, st spanStyle, xOffset, yOff int32) (rasterSpan, error) {
-	style := st.ttfStyle()
-	if style != ttf.STYLE_NORMAL {
-		font.SetStyle(style)
-		defer font.SetStyle(ttf.STYLE_NORMAL) // always reset, even on error/panic
+// glyphScale is the factor from the runs' device pixels to the blit's: 1 when exact, else logical.
+func (m *MessageRaster) glyphScale(exact bool) float32 {
+	if exact || m.devScale == DefaultDevScale {
+		return 1
 	}
-	sp := rasterSpan{runes: len(runes), xOffset: xOffset, yOff: yOff, advances: make([]int32, len(runes)+1)}
-	for i := 1; i <= len(runes); i++ {
-		w, _, err := font.SizeUTF8(string(runes[:i]))
-		if err != nil {
-			return sp, err
-		}
-		sp.advances[i] = int32(w)
-	}
-	surf, err := font.RenderUTF8Blended(string(runes), st.color)
-	if err != nil {
-		return sp, err
-	}
-	defer surf.Free()
-	tex, err := ren.CreateTextureFromSurface(surf)
-	if err != nil {
-		return sp, err
-	}
-	sp.tex = tex
-	sp.w = surf.W
-	sp.h = surf.H
-	return sp, nil
+	return float32(DefaultDevScale) / float32(m.devScale)
 }
 
 // Draw blits the first visibleRunes runes without allocating; prefer DrawScaled when the scale is known.
@@ -410,7 +434,7 @@ func (m *MessageRaster) DrawScaled(ren *sdl.Renderer, visibleRunes int, x, y, re
 	m.draw(ren, visibleRunes, x, y, m.deviceExact(renderPct), clip, 1)
 }
 
-// DrawScaledOpacity is DrawScaled with every text texture's alpha multiplied by opacity.
+// DrawScaledOpacity is DrawScaled with every glyph's alpha multiplied by opacity.
 func (m *MessageRaster) DrawScaledOpacity(ren *sdl.Renderer, visibleRunes int, x, y, renderPct int32, clip *sdl.Rect, opacity float32) {
 	m.draw(ren, visibleRunes, x, y, m.deviceExact(renderPct), clip, opacity)
 }
@@ -472,26 +496,27 @@ func (m *MessageRaster) drawLines(ren *sdl.Renderer, visibleRunes int, x, y int3
 	remaining := visibleRunes
 	lineY := y
 	lineStep := m.linePitch(exact) // #77: the folded logical pitch, in the blit's units
+	scale := m.glyphScale(exact)
 	for i := range m.lines {
 		line := &m.lines[i]
 		if remaining <= 0 {
 			return
 		}
-		show := line.runes
-		if remaining < show {
-			show = remaining
-		}
-		if line.tex != nil && show > 0 {
-			// src stays in device px; dst is the same rect when exact, else logical for SetScale.
-			width := line.advances[show]
-			m.srcGet = sdl.Rect{X: 0, Y: 0, W: width, H: line.h}
-			m.dstGet = sdl.Rect{X: x + m.proj(m.lineOffset(i), exact), Y: lineY,
-				W: m.proj(width, exact), H: m.proj(line.h, exact)}
-			_ = copyRasterTexture(ren, line.tex, &m.srcGet, &m.dstGet, opacity)
+		if line.run != nil && line.runes > 0 {
+			m.sys.Draw(ren, line.run, x+m.proj(m.lineOffset(i), exact), lineY, paintFor(line.color, opacity, scale, min(remaining, line.runes), line.runes))
 		}
 		remaining -= line.runes
 		lineY += lineStep
 	}
+}
+
+// paintFor is the paint of the first show of runes runes.
+func paintFor(color sdl.Color, opacity, scale float32, show, runes int) text.Paint {
+	paint := text.Paint{Color: color, Alpha: opacity, Scale: scale}
+	if show < runes {
+		paint.Limit = show
+	}
+	return paint
 }
 
 // drawStyled walks lines, then spans, revealing by rune count.
@@ -499,6 +524,7 @@ func (m *MessageRaster) drawStyled(ren *sdl.Renderer, visibleRunes int, x, y int
 	remaining := visibleRunes
 	lineY := y
 	lineStep := m.linePitch(exact) // #77: the folded logical pitch, in the blit's units
+	scale := m.glyphScale(exact)
 	for li := range m.styled {
 		spans := m.styled[li]
 		if remaining <= 0 {
@@ -510,38 +536,14 @@ func (m *MessageRaster) drawStyled(ren *sdl.Renderer, visibleRunes int, x, y int
 			if remaining <= 0 {
 				break
 			}
-			show := sp.runes
-			if remaining < show {
-				show = remaining
-			}
-			if sp.tex != nil && show > 0 {
+			if sp.run != nil && sp.runes > 0 {
 				// xOffset/yOff are device-px, so they project too; yOff baseline-aligns the emoji fallback.
-				width := sp.advances[show]
-				m.srcGet = sdl.Rect{X: 0, Y: 0, W: width, H: sp.h}
-				m.dstGet = sdl.Rect{X: lineX + m.proj(sp.xOffset, exact), Y: lineY + m.proj(sp.yOff, exact),
-					W: m.proj(width, exact), H: m.proj(sp.h, exact)}
-				_ = copyRasterTexture(ren, sp.tex, &m.srcGet, &m.dstGet, opacity)
+				m.sys.Draw(ren, sp.run, lineX+m.proj(sp.xOffset, exact), lineY+m.proj(sp.yOff, exact), paintFor(sp.color, opacity, scale, min(remaining, sp.runes), sp.runes))
 			}
 			remaining -= sp.runes
 		}
 		lineY += lineStep
 	}
-}
-
-func copyRasterTexture(ren *sdl.Renderer, tex *sdl.Texture, src, dst *sdl.Rect, opacity float32) error {
-	if opacity >= 1 {
-		return ren.Copy(tex, src, dst)
-	}
-	if opacity <= 0 {
-		return nil
-	}
-	var state sdl.TextureState
-	tex.State(&state)
-	_ = tex.SetAlphaMod(uint8(float32(state.A) * opacity))
-	err := ren.Copy(tex, src, dst)
-	_ = tex.SetColorMod(state.R, state.G, state.B)
-	_ = tex.SetAlphaMod(state.A)
-	return err
 }
 
 func (m *MessageRaster) Lines() int {
@@ -552,8 +554,8 @@ func (m *MessageRaster) Lines() int {
 }
 
 func (m *MessageRaster) TotalRunes() int {
+	total := 0
 	if m.styled != nil {
-		total := 0
 		for _, spans := range m.styled {
 			for i := range spans {
 				total += spans[i].runes
@@ -561,7 +563,6 @@ func (m *MessageRaster) TotalRunes() int {
 		}
 		return total
 	}
-	total := 0
 	for _, l := range m.lines {
 		total += l.runes
 	}
@@ -570,58 +571,12 @@ func (m *MessageRaster) TotalRunes() int {
 
 // PrefixWidth returns the width of the first n runes on the first line, the text-field caret metric.
 func (m *MessageRaster) PrefixWidth(n int) int32 {
-	return logicalFromDevice(m.prefixWidthDev(n), m.devScale) // #77: device advances → logical caret metric
-}
-
-func (m *MessageRaster) prefixWidthDev(n int) int32 {
-	if n <= 0 {
-		return 0
-	}
-	if m.styled != nil { // multi-font/multi-color: walk the first line's spans
-		if len(m.styled) == 0 {
-			return 0
-		}
-		w := int32(0)
-		remaining := n
-		for i := range m.styled[0] {
-			sp := &m.styled[0][i]
-			show := sp.runes
-			if remaining < show {
-				show = remaining
-			}
-			if show > 0 && show < len(sp.advances) {
-				w = sp.xOffset + sp.advances[show] // same x math as drawStyled's dst
-			}
-			remaining -= sp.runes
-			if remaining <= 0 {
-				break
-			}
-		}
-		return w
-	}
-	if len(m.lines) == 0 {
-		return 0
-	}
-	line := &m.lines[0]
-	if n > line.runes {
-		n = line.runes
-	}
-	if n >= len(line.advances) { // defensive: advances is runes+1 entries
-		if l := len(line.advances); l > 0 {
-			return line.advances[l-1]
-		}
-		return 0
-	}
-	return line.advances[n]
+	return logicalFromDevice(m.linePrefixW(0, n), m.devScale) // #77: device advances → logical caret metric
 }
 
 // Height returns the logical height; it must match Draw's logical step, as device px is too tall above 100%.
 func (m *MessageRaster) Height() int32 {
-	n := len(m.lines)
-	if m.styled != nil {
-		n = len(m.styled)
-	}
-	return int32(n) * logicalFromDevice(m.lineH, m.devScale)
+	return int32(m.Lines()) * logicalFromDevice(m.lineH, m.devScale)
 }
 
 func (m *MessageRaster) Text() string { return m.text }
@@ -661,7 +616,7 @@ func (m *MessageRaster) RowOfRune(n int) int {
 	return 0
 }
 
-// linePrefixW is the width of line li's first off drawn runes, for both raster shapes.
+// linePrefixW is the right edge, in device px from the line's left, of line li's first off drawn runes.
 func (m *MessageRaster) linePrefixW(li, off int) int32 {
 	if off <= 0 {
 		return 0
@@ -674,12 +629,9 @@ func (m *MessageRaster) linePrefixW(li, off int) int32 {
 		remaining := off
 		for i := range m.styled[li] {
 			sp := &m.styled[li][i]
-			show := sp.runes
-			if remaining < show {
-				show = remaining
-			}
-			if show > 0 && show < len(sp.advances) {
-				w = sp.xOffset + sp.advances[show] // same x math as drawStyled's dst
+			show := min(remaining, sp.runes)
+			if show > 0 {
+				w = sp.xOffset + sp.advance(show) // same x math as drawStyled's dst
 			}
 			remaining -= sp.runes
 			if remaining <= 0 {
@@ -692,16 +644,7 @@ func (m *MessageRaster) linePrefixW(li, off int) int32 {
 		return 0
 	}
 	line := &m.lines[li]
-	if off > line.runes {
-		off = line.runes
-	}
-	if off >= len(line.advances) { // defensive: advances is runes+1 entries
-		if l := len(line.advances); l > 0 {
-			return line.advances[l-1]
-		}
-		return 0
-	}
-	return line.advances[off]
+	return line.advance(min(off, line.runes))
 }
 
 // RuneAt maps a point relative to the Draw origin to the nearest rune boundary, clamped to the block.
@@ -768,22 +711,5 @@ func (m *MessageRaster) LineSpanX(i, lo, hi int) (int32, int32, bool) {
 	return x0, x1, true
 }
 
-// Destroy frees all textures; render thread only.
-func (m *MessageRaster) Destroy() {
-	for i := range m.lines {
-		if m.lines[i].tex != nil {
-			_ = m.lines[i].tex.Destroy()
-			m.lines[i].tex = nil
-		}
-	}
-	m.lines = nil
-	for _, spans := range m.styled {
-		for i := range spans {
-			if spans[i].tex != nil {
-				_ = spans[i].tex.Destroy()
-				spans[i].tex = nil
-			}
-		}
-	}
-	m.styled = nil
-}
+// glyphWhite is the default message colour.
+var glyphWhite = sdl.Color{R: math.MaxUint8, G: math.MaxUint8, B: math.MaxUint8, A: math.MaxUint8}

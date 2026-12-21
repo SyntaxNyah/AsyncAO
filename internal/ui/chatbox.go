@@ -115,7 +115,7 @@ func (a *App) ensureShowname(st *render.Viewport, primary, emoji *ttf.Font, text
 		bold = style.fontKey.Weight >= markupBoldWeight
 	}
 	c := a.ctx
-	key := render.ShownameKey{Text: text, Color: col, Font: primary, Emoji: emoji, Bold: bold, DevPct: c.Scale.TextDevPct(), Gen: c.Fonts.Generation()}
+	key := render.ShownameKey{Text: text, Color: col, Font: c.Fonts.StyleOf(primary), Emoji: c.Fonts.StyleOf(emoji), Bold: bold, DevPct: c.Scale.TextDevPct(), Gen: c.Fonts.Generation()}
 	if st.ShownameMatches(key) {
 		return
 	}

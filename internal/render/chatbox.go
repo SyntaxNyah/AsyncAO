@@ -231,7 +231,7 @@ func (v *Viewport) drawMessage(ren *sdl.Renderer, sc *scene.Scene, cb *ChatboxBo
 		v.drawChatSelection(ren, &selection, b.Rect.X, y, b.Rect.W, sc.VisibleRunes)
 	}
 	if v.anim != nil {
-		v.anim.Draw(ren, v.glyphs, v.animFont, v.AnimClock(), sc.VisibleRunes, b.Rect.X, y, cb.ReduceMotion, opacity)
+		v.anim.Draw(ren, v.AnimClock(), sc.VisibleRunes, b.Rect.X, y, cb.ReduceMotion, opacity)
 	} else {
 		v.raster.DrawScaledOpacity(ren, sc.VisibleRunes, b.Rect.X, y, cb.ScalePct, &clip, opacity)
 	}

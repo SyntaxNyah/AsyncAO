@@ -5,10 +5,13 @@ import "sync"
 // metricsCacheCap bounds the cached line metrics; a full cache starts over.
 const metricsCacheCap = 1024
 
-// Style is everything a measurement depends on. Size is in device pixels.
+// Style is everything shaping and measuring depend on. Size is in device pixels. Fallback, when set, supplies the
+// glyphs Font lacks; it is drawn on Font's baseline.
 type Style struct {
-	Font FontRef
-	Size int
+	Font         FontRef
+	Size         int
+	Bold, Italic bool
+	Fallback     FontRef
 }
 
 // Metrics is what a style measures. Width is zero for empty text.
@@ -20,21 +23,34 @@ type Metrics struct {
 	LineSpacing float32
 }
 
+type kind uint8
+
+const (
+	kindMeasure kind = iota
+	kindShape
+	kindRaster
+)
+
 type reply struct {
-	m  Metrics
-	ok bool
+	m      Metrics
+	ok     bool
+	run    *Run
+	images []rasterised
 }
 
 type request struct {
+	kind  kind
 	style Style
 	text  string
+	keys  []glyphKey
 	reply chan reply
 }
 
 var requests = sync.Pool{New: func() any { return &request{reply: make(chan reply, 1)} }}
 
 // Measure returns the metrics of text in style, or the zero value when the font is stale or the System closed.
-// Any thread may call it; the measuring happens on the System's own thread, and line metrics (empty text) are cached.
+// Any thread may call it. Line metrics (empty text) and shaped text are cached, so a repeated call does not wait for the
+// worker thread.
 func (s *System) Measure(text string, style Style) Metrics {
 	if s == nil {
 		return Metrics{}
@@ -46,31 +62,55 @@ func (s *System) Measure(text string, style Style) Metrics {
 		if ok {
 			return m
 		}
+		req := requests.Get().(*request)
+		req.kind, req.style, req.text = kindMeasure, style, ""
+		r := s.ask(req)
+		if r.ok {
+			s.remember(style, r.m)
+		}
+		return r.m
 	}
-	r := s.ask(text, style)
-	if r.ok && text == "" {
-		s.remember(style, r.m)
+	if run := s.Shape(text, style); run != nil {
+		return run.Metrics()
 	}
-	return r.m
+	return Metrics{}
 }
 
-func (s *System) ask(text string, style Style) reply {
-	req := requests.Get().(*request)
-	req.style, req.text = style, text
+// ask answers req on the calling thread when it is the main one, and otherwise sends it to the worker and waits for the
+// answer; req goes back to the pool.
+func (s *System) ask(req *request) reply {
+	if s.bind.thread() == s.mainThread {
+		select {
+		case <-s.quit:
+			recycle(req)
+			return reply{}
+		default:
+		}
+		if s.mainSweep.Swap(false) {
+			s.main.faces.dropStale()
+		}
+		r := s.main.serve(req)
+		recycle(req)
+		return r
+	}
 	select {
 	case s.measure.queue <- req:
 	case <-s.quit:
-		requests.Put(req)
+		recycle(req)
 		return reply{}
 	}
 	select {
 	case r := <-req.reply:
-		req.text = ""
-		requests.Put(req)
+		recycle(req)
 		return r
 	case <-s.quit:
 		return reply{}
 	}
+}
+
+func recycle(req *request) {
+	req.text, req.keys = "", nil
+	requests.Put(req)
 }
 
 func (s *System) remember(style Style, m Metrics) {
@@ -82,13 +122,19 @@ func (s *System) remember(style Style, m Metrics) {
 	s.metrics[style] = m
 }
 
-// forget drops the cached metrics of a released font.
+// forget drops the cached metrics and runs of a released font.
 func (s *System) forget(ref FontRef) {
 	s.cacheMu.Lock()
 	defer s.cacheMu.Unlock()
 	for style := range s.metrics {
-		if style.Font == ref {
+		if style.Font == ref || style.Fallback == ref {
 			delete(s.metrics, style)
+		}
+	}
+	for key, run := range s.runs {
+		if key.style.Font == ref || key.style.Fallback == ref {
+			s.runBytes -= run.bytes()
+			delete(s.runs, key)
 		}
 	}
 }

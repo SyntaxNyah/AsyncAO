@@ -415,7 +415,7 @@ func (a *App) disconnectActive(returnToPrevious bool) {
 	// belong to the pane/App and are released below or on the next bind.
 	st := a.stage()
 	st.Rebind()
-	st.PurgeChat() // the #M5 white-glyph textures
+	st.ReleaseChat()
 	if a.d.Viewport != nil {
 		a.d.Viewport.PurgePostFX() // #10: free the cached retro-overlay textures
 	}

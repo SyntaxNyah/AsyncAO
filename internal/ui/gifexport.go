@@ -745,7 +745,6 @@ func (a *App) fitChatRaster(sc *scene.Scene, wrapW, vpH int32, pct int, skinned,
 			if next < config.MinChatScalePercent {
 				next = config.MinChatScalePercent
 			}
-			r.Destroy()
 			pct = next
 		}
 	}
@@ -893,10 +892,7 @@ func (a *App) finishGifExport() {
 	if j.ct != nil {
 		j.ct.Close()
 	}
-	if j.chatRaster != nil {
-		j.chatRaster.Destroy()
-		j.chatRaster = nil
-	}
+	j.chatRaster = nil
 	a.releaseExportGraph(j) // free the export's own stage graphics/textures
 	a.endBundledReplay()    // drop the archive source if the export was from a bundled archive
 	a.makerPreviewIdx = -1  // the export drove the shared viewport — force the preview pane to rebuild

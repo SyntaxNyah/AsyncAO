@@ -1364,7 +1364,7 @@ func (a *App) logDrawnWidthNamed(el uikit.ThemeFontElem, userPct int, s, speaker
 		return fontWidth(primary, s)
 	}
 	runes := []rune(s)
-	return render.MeasureFallbackWidth(c.Fonts.CoverRunes(primary, runes), ef, runes)
+	return render.MeasureFallbackWidth(c.Fonts.System(), c.Fonts.StylesOf(c.Fonts.CoverRunes(primary, runes)), c.Fonts.StyleOf(ef), runes)
 }
 
 func wrapToWidth(pick func(string) *ttf.Font, text string, maxW int32, maxLines int) []string {

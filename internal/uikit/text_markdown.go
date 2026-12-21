@@ -280,12 +280,7 @@ func (tx *Text) drawMarkdownText(x, y, wrapW int32, line string, col sdl.Color) 
 	return m.Height()
 }
 
-// purgeMarkdownCache destroys every cached block raster; render thread only.
+// purgeMarkdownCache empties the block raster cache; render thread only.
 func (tx *Text) purgeMarkdownCache() {
-	for k, m := range tx.markdownCache {
-		if m != nil {
-			m.Destroy()
-		}
-		delete(tx.markdownCache, k)
-	}
+	clear(tx.markdownCache)
 }

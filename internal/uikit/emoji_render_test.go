@@ -1,11 +1,12 @@
 package uikit
 
 import (
-	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
@@ -20,16 +21,12 @@ func TestRasterizeFallbackBuildsSpans(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	textFont, err := loadEmbeddedFont(UIFontSize)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
-		t.Skipf("embedded font unavailable: %v", err)
+		t.Fatalf("NewCtx: %v", err)
 	}
-	defer textFont.Close()
-	emojiFace, err := loadEmbeddedFont(UIFontSize)
-	if err != nil {
-		t.Skipf("embedded font unavailable: %v", err)
-	}
-	defer emojiFace.Close()
+	defer c.Destroy()
+	textFont, emojiFace := c.Fonts.font, c.Fonts.fontBig // two registered faces: the emoji rune must split onto the second
 
 	const msg = "hi 😀!" // 5 runes; only 😀 routes to the emoji face → 3 runs
 	want := len([]rune(msg))
@@ -40,46 +37,37 @@ func TestRasterizeFallbackBuildsSpans(t *testing.T) {
 		textFonts[i] = textFont
 	}
 
-	raster, err := render.RasterizeFallback(ren, textFonts, emojiFace, texttest.FaceLineSpacing, msg, spans, 400, render.DefaultDevScale)
+	raster, err := render.RasterizeFallback(c.Fonts.System(), c.Fonts.StylesOf(textFonts), c.Fonts.StyleOf(emojiFace), msg, spans, 400, render.DefaultDevScale)
 	if err != nil {
 		t.Fatalf("RasterizeFallback: %v", err)
 	}
-	defer raster.Destroy()
 	if got := raster.TotalRunes(); got != want {
 		t.Errorf("TotalRunes = %d, want %d (the reveal walk needs every rune)", got, want)
 	}
 
 	// A nil emoji face (not yet loaded) must not crash — it degrades to the text font.
-	r2, err := render.RasterizeFallback(ren, textFonts, nil, texttest.FaceLineSpacing, msg, spans, 400, render.DefaultDevScale)
+	r2, err := render.RasterizeFallback(c.Fonts.System(), c.Fonts.StylesOf(textFonts), text.Style{}, msg, spans, 400, render.DefaultDevScale)
 	if err != nil {
 		t.Fatalf("RasterizeFallback(nil emoji): %v", err)
 	}
 	if got := r2.TotalRunes(); got != want {
 		t.Errorf("nil-face TotalRunes = %d, want %d", got, want)
 	}
-	r2.Destroy()
 }
 
 // TestEmojiRasterCacheGate pins Text.LabelEmoji's routing + cache (the showname / IC-log
 // colour-emoji fix): a plain label never needs the fallback, an emoji label builds
 // a raster and CACHES it (a second call returns the same pointer, not a rebuild), a
-// nil emoji face degrades to nil (the single-font tofu path), and purge frees the
-// textures + empties the map. Uses two embedded-font instances as the two faces.
+// nil emoji face degrades to nil (the single-font tofu path), and purge + empties the map. Uses two embedded-font instances as the two faces.
 func TestEmojiRasterCacheGate(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	textFont, err := loadEmbeddedFont(UIFontSize)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
-		t.Skipf("embedded font unavailable: %v", err)
+		t.Fatalf("NewCtx: %v", err)
 	}
-	defer textFont.Close()
-	emojiFace, err := loadEmbeddedFont(UIFontSize)
-	if err != nil {
-		t.Skipf("embedded font unavailable: %v", err)
-	}
-	defer emojiFace.Close()
-
-	c := NewBareCtx(ren, nil)
+	defer c.Destroy()
+	textFont, emojiFace := c.Fonts.font, c.Fonts.fontBig
 	col := sdl.Color{R: 240, G: 240, B: 240, A: 255}
 
 	// The gate: a plain showname stays on the fast path; one with emoji does not.

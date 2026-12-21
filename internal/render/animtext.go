@@ -5,10 +5,10 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 )
 
-// Animated chat text: white cached glyphs moved and tinted per frame, deterministic in the clock so replays match.
+// Animated chat text: glyph runs moved and tinted per rune each frame, deterministic in the clock so replays match.
 
 // Text effects; the wire codec and the renderer share these values.
 const (
@@ -44,30 +44,37 @@ func EffectAnimates(e uint8, reduceMotion bool) bool {
 	return e != EffectNone && e != EffectGradient
 }
 
-// FontResolver returns the face for rune r at clean index gi and whether it is a colour emoji; nil = base font.
-type FontResolver func(gi int, r rune) (font *ttf.Font, emoji bool)
+// FontResolver returns the face for rune r at clean index gi; ok is false when the base face draws it.
+type FontResolver func(gi int, r rune) (face text.Style, ok bool)
 
-// animRune is one laid-out glyph; yOff aligns face ascents to a shared baseline, and emoji draw untinted.
-type animRune struct {
-	r      rune
-	x, y   int32
-	yOff   int32 // ascent - font.Ascent(): drop shorter faces to the shared baseline
-	effect uint8
-	color  sdl.Color
-	font   *ttf.Font // per-rune resolved face (nil → the base font passed to Draw/Warm)
-	emoji  bool      // colour-emoji glyph: SetColorMod stays neutral so effects can't discolour it
+// animSegment is one same-face stretch of one line: its run, where it starts in the line and on the shared baseline.
+type animSegment struct {
+	run   *text.Run
+	x     int32
+	yOff  int32 // ascent - face ascent: drop shorter faces to the shared baseline
+	line  int32
+	first int // global index of the segment's first rune
 }
 
-// AnimatedText is the per-glyph layout of a message with at least one effect; Draw doesn't allocate.
+// AnimatedText is the per-rune layout of a message with at least one effect; Draw doesn't allocate.
 type AnimatedText struct {
-	runes []animRune
-	lineH int32
-	total int
+	sys      *text.System
+	segments []animSegment
+	effects  []uint8     // per rune
+	colors   []sdl.Color // per rune
+	lineH    int32
+	lines    int32
+	total    int
 	// timeAnimated is precomputed so Animates is a field read per frame.
 	timeAnimated bool
-	dst          sdl.Rect // per-glyph scratch, reused so Draw never allocates
 	// chainGen is the font-chain generation at layout; tiers load lazily, so older lines must re-raster.
 	chainGen int
+	// paintRune is Draw's per-rune paint, made once so a draw makes no closure; clock, reduceMotion and first are what it
+	// reads for the segment being drawn.
+	paintRune    func(local int) text.GlyphPaint
+	clock        float64
+	reduceMotion bool
+	first        int
 }
 
 // ChainGen reports the font-chain generation, so the chatbox can rebuild a message once a lazily loaded tier lands.
@@ -120,142 +127,57 @@ const (
 	sparkleSharp     = 6.0  // higher = briefer, sharper flashes
 )
 
-// RasterizeAnimated lays out text into animRunes, all indexed by global rune index; render thread, once per message.
-func RasterizeAnimated(font *ttf.Font, spacing LineSpacing, text string, spans []EffectSpan, colors []sdl.Color, wrapW int32, resolve FontResolver, chainGen int) *AnimatedText {
-	at := &AnimatedText{lineH: spacing(font), chainGen: chainGen}
-	runes := []rune(text)
+// RasterizeAnimated lays text out as one run per same-face stretch of each line, indexed by global rune index; once per
+// message.
+func RasterizeAnimated(sys *text.System, base text.Style, str string, spans []EffectSpan, colors []sdl.Color, wrapW int32, resolve FontResolver, chainGen int) *AnimatedText {
+	at := &AnimatedText{sys: sys, lineH: lineSpacing(sys, base), chainGen: chainGen}
+	at.paintRune = at.paint
+	runes := []rune(str)
 	// Resolve each rune's face once, so wrap, pen and baseline follow the faces that cover it, as in emoji.go.
-	fonts := make([]*ttf.Font, len(runes))
-	isEmoji := make([]bool, len(runes))
+	faces := make([]text.Style, len(runes))
 	for gi, r := range runes {
-		f := font
+		faces[gi] = base
 		if resolve != nil {
-			if rf, em := resolve(gi, r); rf != nil {
-				f, isEmoji[gi] = rf, em
+			if face, ok := resolve(gi, r); ok {
+				faces[gi] = face
 			}
 		}
-		fonts[gi] = f
 	}
 	// A CJK or emoji face is taller, so one font's height would clip it; yOff drops each to the shared baseline.
 	var ascent int32
-	for _, f := range fonts {
-		if f == nil {
+	for i, f := range faces {
+		if i > 0 && f == faces[i-1] {
 			continue
 		}
-		if h := spacing(f); h > at.lineH {
-			at.lineH = h
-		}
-		if a := int32(f.Ascent()); a > ascent {
-			ascent = a
+		at.lineH = max(at.lineH, lineSpacing(sys, f))
+		ascent = max(ascent, faceAscent(sys, f))
+	}
+	at.effects = make([]uint8, len(runes))
+	at.colors = make([]sdl.Color, len(runes))
+	for gi := range runes {
+		at.effects[gi] = effectAt(gi, spans)
+		at.colors[gi] = colorAt(gi, colors)
+		if EffectAnimates(at.effects[gi], false) {
+			at.timeAnimated = true // rune-accurate: a span past the visible text can't hold frames
 		}
 	}
-	for li, lr := range wrapAnimated(fonts, runes, wrapW) {
-		baseY := int32(li) * at.lineH
-		// Measure cumulatively within a same-font run to keep kerning; a font change advances runBase.
+	for li, lr := range wrapMeasured(measureRunes(sys, faces, runes).width, runes, wrapW) {
 		var runBase int32
 		for gi := lr.start; gi < lr.end; {
-			f := fonts[gi]
 			rj := gi + 1
-			for rj < lr.end && fonts[rj] == f { // maximal same-font run
+			for rj < lr.end && faces[rj] == faces[gi] { // maximal same-face run
 				rj++
 			}
-			for k := gi; k < rj; k++ {
-				eff := effectAt(k, spans)
-				if EffectAnimates(eff, false) {
-					at.timeAnimated = true // rune-accurate: a span past the visible text can't hold frames
-				}
-				yOff := int32(0)
-				if f != nil {
-					yOff = ascent - int32(f.Ascent())
-				}
-				x := runBase
-				if k > gi { // kerned pen position WITHIN this run
-					x += runPrefixWidth(f, runes[gi:k])
-				}
-				at.runes = append(at.runes, animRune{
-					r:      runes[k],
-					x:      x,
-					y:      baseY,
-					yOff:   yOff,
-					effect: eff,
-					color:  colorAt(k, colors),
-					font:   f,
-					emoji:  isEmoji[k],
-				})
+			if run := sys.Shape(string(runes[gi:rj]), faces[gi]); run != nil {
+				at.segments = append(at.segments, animSegment{run: run, x: runBase, yOff: ascent - faceAscent(sys, faces[gi]), line: int32(li), first: gi})
+				runBase += int32(run.Metrics().Width) // advance past the whole run
+				at.lines = int32(li) + 1
 			}
-			runBase += runPrefixWidth(f, runes[gi:rj]) // advance past the whole run
 			gi = rj
 		}
 	}
-	at.total = len(at.runes)
+	at.total = len(runes)
 	return at
-}
-
-// runPrefixWidth is the kerned width of a same-font rune slice; 0 for a nil font or on error.
-func runPrefixWidth(f *ttf.Font, runes []rune) int32 {
-	if f == nil || len(runes) == 0 {
-		return 0
-	}
-	if w, _, err := f.SizeUTF8(string(runes)); err == nil {
-		return int32(w)
-	}
-	return 0
-}
-
-// runeAdvance is one rune's advance under its own font, so CJK doesn't collapse to .notdef widths.
-func runeAdvance(f *ttf.Font, r rune) int32 {
-	if f == nil {
-		return 0
-	}
-	if w, _, err := f.SizeUTF8(string(r)); err == nil {
-		return int32(w)
-	}
-	return 0
-}
-
-// wrapAnimated measures each rune with its own font, keeping indices exact so spans and colours stay aligned.
-func wrapAnimated(fonts []*ttf.Font, runes []rune, wrapW int32) []lineRange {
-	n := len(runes)
-	if wrapW <= 0 || n == 0 {
-		return []lineRange{{0, n}}
-	}
-	var out []lineRange
-	lineStart, lastSpace := 0, -1
-	// i advances manually so a wrap break can re-evaluate the overflowing rune on the new line.
-	for i := 0; i < n; {
-		if runes[i] == '\n' {
-			out = append(out, lineRange{lineStart, i})
-			i++
-			lineStart, lastSpace = i, -1
-			continue
-		}
-		if runes[i] == ' ' {
-			lastSpace = i
-		}
-		if measureAnimated(fonts, runes, lineStart, i+1) > wrapW && i > lineStart {
-			if lastSpace > lineStart {
-				out = append(out, lineRange{lineStart, lastSpace})
-				lineStart = lastSpace + 1 // drop the breaking space
-			} else {
-				out = append(out, lineRange{lineStart, i})
-				lineStart = i
-			}
-			lastSpace = -1
-			continue // re-evaluate runes[i] on the new line
-		}
-		i++
-	}
-	out = append(out, lineRange{lineStart, n})
-	return out
-}
-
-// measureAnimated is the width of runes[lo:hi] under per-rune fonts.
-func measureAnimated(fonts []*ttf.Font, runes []rune, lo, hi int) int32 {
-	var w int32
-	for i := lo; i < hi; i++ {
-		w += runeAdvance(fonts[i], runes[i])
-	}
-	return w
 }
 
 func effectAt(gi int, spans []EffectSpan) uint8 {
@@ -284,161 +206,104 @@ func (at *AnimatedText) Height() int32 {
 	if at.total == 0 {
 		return 0
 	}
-	maxY := int32(0)
-	for i := range at.runes {
-		if at.runes[i].y > maxY {
-			maxY = at.runes[i].y
-		}
-	}
-	return maxY + at.lineH
+	return at.lines * at.lineH
 }
 
-// Warm pre-renders every glyph so Draws don't allocate; render thread, once after RasterizeAnimated.
-func (at *AnimatedText) Warm(ren *sdl.Renderer, gc *GlyphCache, font *ttf.Font) {
-	for i := range at.runes {
-		gc.glyph(ren, at.runeFont(&at.runes[i], font), at.runes[i].r)
-	}
-}
-
-// runeFont returns ar's resolved face, or base when nil.
-func (at *AnimatedText) runeFont(ar *animRune, base *ttf.Font) *ttf.Font {
-	if ar.font != nil {
-		return ar.font
-	}
-	return base
-}
-
-// Draw renders up to visibleRunes without allocating on a warm cache; reduceMotion is the photosensitivity floor.
-// An optional opacity multiplies every glyph's alpha and defaults to full opacity.
-func (at *AnimatedText) Draw(ren *sdl.Renderer, gc *GlyphCache, font *ttf.Font, clock time.Duration, visibleRunes int, ox, oy int32, reduceMotion bool, opacity ...float32) {
+// Draw paints up to visibleRunes without allocating on a warm atlas; reduceMotion is the photosensitivity floor. An
+// optional opacity multiplies every glyph's alpha and defaults to full opacity.
+func (at *AnimatedText) Draw(ren *sdl.Renderer, clock time.Duration, visibleRunes int, ox, oy int32, reduceMotion bool, opacity ...float32) {
 	value := float32(1)
 	if len(opacity) != 0 {
 		value = opacity[0]
 	}
-	at.draw(ren, gc, font, clock, visibleRunes, ox, oy, reduceMotion, value)
+	at.draw(ren, clock, visibleRunes, ox, oy, reduceMotion, value)
 }
 
-func (at *AnimatedText) draw(ren *sdl.Renderer, gc *GlyphCache, font *ttf.Font, clock time.Duration, visibleRunes int, ox, oy int32, reduceMotion bool, opacity float32) {
+func (at *AnimatedText) draw(ren *sdl.Renderer, clock time.Duration, visibleRunes int, ox, oy int32, reduceMotion bool, opacity float32) {
 	if opacity <= 0 {
 		return
 	}
 	if opacity > 1 {
 		opacity = 1
 	}
-	t := clock.Seconds()
-	for i := 0; i < len(at.runes) && i < visibleRunes; i++ {
-		ar := &at.runes[i]
-		cg := gc.glyph(ren, at.runeFont(ar, font), ar.r)
-		if cg.tex == nil {
-			continue // space / unrenderable
+	at.clock, at.reduceMotion = clock.Seconds(), reduceMotion
+	paint := text.Paint{Alpha: opacity, PerRune: at.paintRune}
+	for i := range at.segments {
+		seg := &at.segments[i]
+		if seg.first >= visibleRunes {
+			break
 		}
-		dx, dy := int32(0), int32(0)
-		col := ar.color
-		switch ar.effect {
-		case EffectShake:
-			if !reduceMotion {
-				dx, dy = shakeOffset(t, i)
-			}
-		case EffectWave:
-			if !reduceMotion {
-				dy = waveOffset(t, i)
-			}
-		case EffectRainbow:
-			if reduceMotion {
-				col = hsvToRGB(math.Mod(float64(i)*rainbowDegRune, degreesPerTurn), rainbowSat, 1) // static band, no flashing
-			} else {
-				col = rainbowColor(t, i)
-			}
-		case EffectBounce:
-			if !reduceMotion {
-				dy = bounceOffset(t, i)
-			}
-		case EffectSway:
-			if !reduceMotion {
-				dx = swayOffset(t, i)
-			}
-		case EffectShiver:
-			if !reduceMotion {
-				dx = shiverOffset(t, i)
-			}
-		case EffectWobble:
-			if !reduceMotion {
-				dx, dy = wobbleGlyphOffset(t, i)
-			}
-		case EffectTremble:
-			if !reduceMotion {
-				dy = trembleOffset(t, i)
-			}
-		case EffectFloat:
-			if !reduceMotion {
-				dy = floatOffset(t)
-			}
-		case EffectPulse:
-			if !reduceMotion {
-				col = pulseColor(ar.color, t, i)
-			}
-		case EffectGradient:
-			col = gradientColor(i) // static band — identical under reduceMotion
-		case EffectBlink:
-			if !reduceMotion {
-				col = scaleColor(ar.color, blinkFactor(t))
-			}
-		case EffectSparkle:
-			if !reduceMotion {
-				col = sparkleColor(ar.color, t, i)
-			}
+		at.first = seg.first
+		paint.Limit = 0
+		if show := visibleRunes - seg.first; show < seg.run.Runes() {
+			paint.Limit = show
 		}
-		var previous sdl.TextureState
-		if opacity < 1 {
-			cg.tex.State(&previous)
-		}
-		if ar.emoji {
-			// A neutral tint stops colour effects repainting an emoji; brightness goes to alpha instead.
-			_ = cg.tex.SetColorMod(math.MaxUint8, math.MaxUint8, math.MaxUint8) // neutral: draw the emoji's own colours
-			alpha := colorBrightnessAlpha(ar.color, col)
-			if opacity < 1 {
-				alpha = uint8(float32(alpha) * opacity)
-			}
-			_ = cg.tex.SetAlphaMod(alpha)
-		} else {
-			_ = cg.tex.SetColorMod(col.R, col.G, col.B)
-			if opacity < 1 {
-				_ = cg.tex.SetAlphaMod(uint8(float32(math.MaxUint8) * opacity))
-			}
-		}
-		at.dst = sdl.Rect{X: ox + ar.x + dx, Y: oy + ar.y + ar.yOff + dy, W: cg.w, H: cg.h}
-		_ = ren.Copy(cg.tex, nil, &at.dst)
-		if opacity < 1 {
-			_ = cg.tex.SetColorMod(previous.R, previous.G, previous.B)
-			_ = cg.tex.SetAlphaMod(previous.A)
-		}
+		at.sys.Draw(ren, seg.run, ox+seg.x, oy+seg.line*at.lineH+seg.yOff, paint)
 	}
 }
 
-// colorBrightnessAlpha maps a colour effect's dimming to opacity, as a colour emoji can't be recoloured.
-func colorBrightnessAlpha(base, eff sdl.Color) uint8 {
-	// The brightest base channel is the reference, so a pure-red base still yields a ratio.
-	ref := base.R
-	if base.G > ref {
-		ref = base.G
+// paint is the offset and colour of the rune with segment-local index local, from its effect and the clock.
+func (at *AnimatedText) paint(local int) text.GlyphPaint {
+	i := at.first + local
+	t, reduceMotion := at.clock, at.reduceMotion
+	base := at.colors[i]
+	dx, dy := int32(0), int32(0)
+	col := base
+	switch at.effects[i] {
+	case EffectShake:
+		if !reduceMotion {
+			dx, dy = shakeOffset(t, i)
+		}
+	case EffectWave:
+		if !reduceMotion {
+			dy = waveOffset(t, i)
+		}
+	case EffectRainbow:
+		if reduceMotion {
+			col = hsvToRGB(math.Mod(float64(i)*rainbowDegRune, degreesPerTurn), rainbowSat, 1) // static band, no flashing
+		} else {
+			col = rainbowColor(t, i)
+		}
+	case EffectBounce:
+		if !reduceMotion {
+			dy = bounceOffset(t, i)
+		}
+	case EffectSway:
+		if !reduceMotion {
+			dx = swayOffset(t, i)
+		}
+	case EffectShiver:
+		if !reduceMotion {
+			dx = shiverOffset(t, i)
+		}
+	case EffectWobble:
+		if !reduceMotion {
+			dx, dy = wobbleGlyphOffset(t, i)
+		}
+	case EffectTremble:
+		if !reduceMotion {
+			dy = trembleOffset(t, i)
+		}
+	case EffectFloat:
+		if !reduceMotion {
+			dy = floatOffset(t)
+		}
+	case EffectPulse:
+		if !reduceMotion {
+			col = pulseColor(base, t, i)
+		}
+	case EffectGradient:
+		col = gradientColor(i) // static band — identical under reduceMotion
+	case EffectBlink:
+		if !reduceMotion {
+			col = scaleColor(base, blinkFactor(t))
+		}
+	case EffectSparkle:
+		if !reduceMotion {
+			col = sparkleColor(base, t, i)
+		}
 	}
-	if base.B > ref {
-		ref = base.B
-	}
-	if ref == 0 {
-		return math.MaxUint8 // black base has no brightness to scale — keep the emoji opaque
-	}
-	e := eff.R
-	if eff.G > e {
-		e = eff.G
-	}
-	if eff.B > e {
-		e = eff.B
-	}
-	if e >= ref {
-		return math.MaxUint8 // brightened / unchanged (rainbow, sparkle peak) — full opacity
-	}
-	return uint8(uint32(e) * math.MaxUint8 / uint32(ref))
+	return text.GlyphPaint{DX: dx, DY: dy, Color: col, Base: base, Alpha: 1}
 }
 
 // shakeOffset is a deterministic jitter; incommensurate x and y frequencies read as a rattle, not a sway.

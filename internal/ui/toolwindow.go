@@ -97,6 +97,7 @@ func (t *toolWindow) close() {
 	if t.win == nil {
 		return
 	}
+	t.ctx.Fonts.System().ReleaseRenderer(t.ren)
 	t.ctx.Destroy()
 	_ = t.ren.Destroy()
 	_ = t.win.Destroy()

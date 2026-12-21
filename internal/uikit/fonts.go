@@ -1308,3 +1308,25 @@ func (fo *Fonts) deviceFontForAnyPct(font *ttf.Font) *ttf.Font {
 	}
 	return font
 }
+
+// System is the text system faces measure and draw through.
+func (fo *Fonts) System() *text.System { return fo.sys }
+
+// StyleOf is the text-system style of face: the font bytes and pixel size it was opened with. A face OpenFont did not
+// open, and nil, give the zero style, which shapes nothing.
+func (fo *Fonts) StyleOf(face *ttf.Font) text.Style {
+	ff, ok := fo.faceFonts[face]
+	if !ok {
+		return text.Style{}
+	}
+	return text.Style{Font: ff.ref, Size: ff.size}
+}
+
+// StylesOf is StyleOf for each face.
+func (fo *Fonts) StylesOf(faces []*ttf.Font) []text.Style {
+	out := make([]text.Style, len(faces))
+	for i, f := range faces {
+		out[i] = fo.StyleOf(f)
+	}
+	return out
+}
