@@ -74,24 +74,24 @@ func TestMenuKeepAspectRatioReusesTheFitSetter(t *testing.T) {
 	if !keep.checked(a, 0) {
 		t.Fatalf("the shipped default (%d) keeps the aspect ratio, so the row must start checked", config.DefaultThemeFit)
 	}
-	a.themeLay.valid = true
+	a.themeLay.Valid = true
 	a.fireMenuItem(keep)
 	if got := a.d.Prefs.Load().ThemeFit; got != config.ThemeFitStretch {
 		t.Errorf("unticking must select Stretch, got mode %d", got)
 	}
-	if a.themeLay.valid {
+	if a.themeLay.Valid {
 		t.Error("a fit mutation must invalidate the theme layout cache")
 	}
 	if keep.checked(a, 0) {
 		t.Error("Stretch is the mode that does NOT keep the aspect ratio")
 	}
 
-	a.themeLay.valid = true
+	a.themeLay.Valid = true
 	a.fireMenuItem(keep)
 	if got := a.d.Prefs.Load().ThemeFit; got != config.DefaultThemeFit {
 		t.Errorf("re-ticking must return to the shipped default %d, got %d", config.DefaultThemeFit, got)
 	}
-	if a.themeLay.valid {
+	if a.themeLay.Valid {
 		t.Error("a fit mutation must invalidate the theme layout cache")
 	}
 

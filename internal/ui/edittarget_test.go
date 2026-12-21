@@ -340,12 +340,12 @@ func stageDesignResize(t *testing.T) (*App, *uikit.Ctx, *themeLayoutCache, sdl.R
 	a, ctx, cleanup := stripEditFixture(t)
 	applyThemeGeometryForTest(a, designResizeLayout())
 	lay := a.themeWindowLayout(stripEditW, stripEditH)
-	if lay.scaleX != 1 || lay.scaleY != 1 {
+	if lay.ScaleX != 1 || lay.ScaleY != 1 {
 		cleanup()
 		t.Fatalf("fixture: the canvas scale is %.4fx%.4f, want 1 — the deltas below assume it",
-			lay.scaleX, lay.scaleY)
+			lay.ScaleX, lay.ScaleY)
 	}
-	box, ok := lay.rect("emotes")
+	box, ok := lay.Rect("emotes")
 	if !ok {
 		cleanup()
 		t.Fatal("fixture: the editor must be handed a box for the widget under test")

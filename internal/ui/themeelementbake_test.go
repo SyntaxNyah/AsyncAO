@@ -76,10 +76,10 @@ func applyFixtureSidecar(a *App, sc *theme.Sidecar) error {
 	a.themeSidecar = sc
 	foldSidecarOverrides(a.themeRectsOrig, sc)
 	foldSidecarOverrides(a.themeRects, sc)
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	a.drawCourtroom(1280, 720)
 	settleAsync(a)
-	if !a.themeLay.valid || !a.toolboxThemeRectOn {
+	if !a.themeLay.Valid || !a.toolboxThemeRectOn {
 		return errFixtureNotThemed
 	}
 	return nil
@@ -143,7 +143,7 @@ func TestSidecarSwapClearsThePreviousThemesElements(t *testing.T) {
 	}
 
 	a.themeSidecar = nil
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	a.drawCourtroom(1280, 720)
 	if lay.elN != 0 {
 		t.Fatalf("after swapping to a theme with no sidecar, elN is %d — the previous theme's elements survived", lay.elN)
@@ -177,7 +177,7 @@ func TestElementsAreNotInThemeLayoutKeys(t *testing.T) {
 		if id == "" {
 			t.Fatalf("element %d has no id — the fixture is malformed", i)
 		}
-		if _, present := lay.r[id]; present {
+		if _, present := lay.Raw(id); present {
 			t.Errorf("element id %q reached the SCALED rect cache — elements must never enter the slot-key namespace", id)
 		}
 		if _, present := a.themeRects[id]; present {
@@ -224,7 +224,7 @@ func TestAnchoredRectIsASignedDelta(t *testing.T) {
 	_, lay, cleanup := stageThemedWithSidecar(t, "w3_render.ini")
 	defer cleanup()
 
-	box, ok := lay.rect("ao2_chatbox")
+	box, ok := lay.Rect("ao2_chatbox")
 	if !ok {
 		t.Fatal("the fixture layout has no ao2_chatbox — nothing to anchor to")
 	}
@@ -233,15 +233,15 @@ func TestAnchoredRectIsASignedDelta(t *testing.T) {
 	if frame == nil {
 		t.Fatal("the chatframe element did not bake")
 	}
-	dx := int32(-6 * lay.scaleX)
-	dy := int32(-6 * lay.scaleY)
-	dw := int32(12 * lay.scaleX)
-	dh := int32(12 * lay.scaleY)
+	dx := int32(-6 * lay.ScaleX)
+	dy := int32(-6 * lay.ScaleY)
+	dw := int32(12 * lay.ScaleX)
+	dh := int32(12 * lay.ScaleY)
 	want := sdl.Rect{X: box.X + dx, Y: box.Y + dy, W: box.W + dw, H: box.H + dh}
 	if frame.r != want {
 		t.Fatalf("anchored rect = %+v, want %+v (anchor %+v, delta -6,-6,12,12 at scale %.3f/%.3f) — "+
 			"an anchored rect is a SIGNED DELTA on the anchor's box, not an absolute rect",
-			frame.r, want, box, lay.scaleX, lay.scaleY)
+			frame.r, want, box, lay.ScaleX, lay.ScaleY)
 	}
 }
 
@@ -276,10 +276,10 @@ func TestFullCanvasElementSnapsToTheCanvas(t *testing.T) {
 	if wall == nil {
 		t.Fatal("the wallpaper element did not bake")
 	}
-	if wall.r != lay.area {
+	if wall.r != lay.Area {
 		t.Fatalf("the full-canvas backdrop baked at %+v, canvas is %+v — a >= %d%% covering element "+
 			"is snapped flush post-fit, or a seam of client colour shows down one edge",
-			wall.r, lay.area, elemFullCanvasPct)
+			wall.r, lay.Area, elemFullCanvasPct)
 	}
 }
 
@@ -299,7 +299,7 @@ func TestWindowSpaceIsNotTransformedByTheCanvas(t *testing.T) {
 	if tape.r != want {
 		t.Fatalf("window-space rect baked at %+v, want %+v verbatim (canvas scale %.3f/%.3f, origin %+v) — "+
 			"window space takes no scale and no canvas offset",
-			tape.r, want, lay.scaleX, lay.scaleY, lay.area)
+			tape.r, want, lay.ScaleX, lay.ScaleY, lay.Area)
 	}
 }
 
@@ -348,12 +348,13 @@ func TestPaneReparentsExactlyOnce(t *testing.T) {
 		{key: "ic_chatlog", ovX: 0, ovY: 0},
 		{key: "ms_chatlog", ovX: 0, ovY: 100},
 	} {
-		got, present := lay.r[tc.key]
+		gotRaw, present := lay.Raw(tc.key)
+		got := sdl.Rect(gotRaw)
 		if !present {
 			t.Fatalf("%s vanished from the layout — a reparent must MOVE a host, never drop it", tc.key)
 		}
-		wantX := pane.X + int32(float64(tc.ovX)*lay.scaleX)
-		wantY := pane.Y + int32(float64(tc.ovY)*lay.scaleY)
+		wantX := pane.X + int32(float64(tc.ovX)*lay.ScaleX)
+		wantY := pane.Y + int32(float64(tc.ovY)*lay.ScaleY)
 		if got.X != wantX || got.Y != wantY {
 			t.Errorf("%s reparented to (%d,%d), want (%d,%d) — pane origin %+v plus its PANE-RELATIVE "+
 				"override. Twice the pane origin means the reparent ran twice.",
@@ -366,10 +367,10 @@ func TestPaneReparentsExactlyOnce(t *testing.T) {
 
 	// Idempotence over rebuilds: the same theme, re-baked, must land in the same
 	// place. This is the cumulative-drift failure stated directly.
-	before := lay.r["ic_chatlog"]
-	a.themeLay.valid = false
+	before := lay.At("ic_chatlog")
+	a.themeLay.Valid = false
 	a.drawCourtroom(1280, 720)
-	if after := lay.r["ic_chatlog"]; after != before {
+	if after := lay.At("ic_chatlog"); after != before {
 		t.Fatalf("a second bake moved the host from %+v to %+v — the reparent is compounding", before, after)
 	}
 }
@@ -414,16 +415,16 @@ func TestPaneDoesNotRehomeAParentRelativeChild(t *testing.T) {
 		NHosts: 1,
 	}}
 	a.themeSidecar = sc
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	a.drawCourtroom(1280, 720)
 
 	// showname's design rect is chatbox-relative and small; if it had been
 	// re-homed it would now carry the pane's absolute origin.
-	got, ok := a.themeLay.r["showname"]
+	got, ok := a.themeLay.Raw("showname")
 	if !ok {
 		t.Skip("this fixture layout does not place showname")
 	}
-	if got.X >= a.themeLay.area.X+int32(300*a.themeLay.scaleX) {
+	if got.X >= a.themeLay.Area.X+int32(300*a.themeLay.ScaleX) {
 		t.Fatalf("showname baked at %+v — a chatbox child was re-homed into a pane, so its draw site "+
 			"will add the chatbox origin on top of the pane's", got)
 	}
@@ -569,7 +570,7 @@ func TestVisibleWhenSurvivesARebake(t *testing.T) {
 		t.Fatalf("pos:def did not resolve to an interned index (condN=%d)", lay.condN)
 	}
 
-	a.themeLay.valid = false // a window resize, a fit change, a theme apply
+	a.themeLay.Valid = false // a window resize, a fit change, a theme apply
 	a.drawCourtroom(1280, 720)
 	if lay.condGen == genBefore {
 		t.Fatal("a rebuild did not bump the intern generation — the memo cannot know its indices are stale")

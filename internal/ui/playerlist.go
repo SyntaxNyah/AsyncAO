@@ -126,13 +126,13 @@ func playerSortLabel(mode int) string {
 // It re-derives the answer from a.themeLay because drawPlayerList has three callers, two outside this panel.
 // Not based on logTab: the canvas music list is the row's target whichever view is up.
 func (a *App) rosterMenuThemed() bool {
-	if !a.themeLay.valid || !a.d.Prefs.Load().ThemeLayoutOn {
+	if !a.themeLay.Valid || !a.d.Prefs.Load().ThemeLayoutOn {
 		return false // classic geometry: this panel is chrome, and so is any torn panel
 	}
 	if a.panelHidden(panelLog) {
 		return false // the themed panel that hosts the music list is not on screen
 	}
-	_, ok := a.themeLay.rect("music_list")
+	_, ok := a.themeLay.Rect("music_list")
 	return ok
 }
 

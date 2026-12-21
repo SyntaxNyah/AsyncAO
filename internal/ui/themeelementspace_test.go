@@ -46,11 +46,11 @@ func TestAnchorOnAChatboxRelativeKeyIsRebasedOntoItsParent(t *testing.T) {
 	_, lay, cleanup := stageThemedWithSidecar(t, "w3_render.ini")
 	defer cleanup()
 
-	chat, ok := lay.rect("ao2_chatbox")
+	chat, ok := lay.Rect("ao2_chatbox")
 	if !ok {
 		t.Fatal("the fixture layout has no ao2_chatbox — the re-basing has no parent to measure against")
 	}
-	stored, ok := lay.rect("showname")
+	stored, ok := lay.Rect("showname")
 	if !ok {
 		t.Fatal("the fixture layout has no showname — nothing to anchor to")
 	}
@@ -74,10 +74,10 @@ func TestAnchorOnAChatboxRelativeKeyIsRebasedOntoItsParent(t *testing.T) {
 	// rect = -4, -2, 8, 4 design px on the anchor's ABSOLUTE box.
 	base := sdl.Rect{X: chat.X + stored.X, Y: chat.Y + stored.Y, W: stored.W, H: stored.H}
 	want := sdl.Rect{
-		X: base.X + int32(-4*lay.scaleX),
-		Y: base.Y + int32(-2*lay.scaleY),
-		W: base.W + int32(8*lay.scaleX),
-		H: base.H + int32(4*lay.scaleY),
+		X: base.X + int32(-4*lay.ScaleX),
+		Y: base.Y + int32(-2*lay.ScaleY),
+		W: base.W + int32(8*lay.ScaleX),
+		H: base.H + int32(4*lay.ScaleY),
 	}
 	if pin.r != want {
 		t.Fatalf("a showname-anchored badge baked at %+v, want %+v — showname is stored relative to "+
@@ -98,7 +98,7 @@ func TestUnanchoredElementResolvesAgainstItsSpaceOrigin(t *testing.T) {
 	_, lay, cleanup := stageThemedWithSidecar(t, "w3_render.ini")
 	defer cleanup()
 
-	chat, ok := lay.rect("ao2_chatbox")
+	chat, ok := lay.Rect("ao2_chatbox")
 	if !ok {
 		t.Fatal("the fixture layout has no ao2_chatbox")
 	}
@@ -111,10 +111,10 @@ func TestUnanchoredElementResolvesAgainstItsSpaceOrigin(t *testing.T) {
 	// rect = 4, 4, 40, 12: an ABSOLUTE rect inside the space, so the SIZE is the
 	// authored size (scaled) and only the ORIGIN comes from the space.
 	want := sdl.Rect{
-		X: chat.X + int32(4*lay.scaleX),
-		Y: chat.Y + int32(4*lay.scaleY),
-		W: int32(40 * lay.scaleX),
-		H: int32(12 * lay.scaleY),
+		X: chat.X + int32(4*lay.ScaleX),
+		Y: chat.Y + int32(4*lay.ScaleY),
+		W: int32(40 * lay.ScaleX),
+		H: int32(12 * lay.ScaleY),
 	}
 	if backing.r != want {
 		t.Fatalf("an unanchored chatbox-space element baked at %+v, want %+v (chatbox %+v) — with no "+

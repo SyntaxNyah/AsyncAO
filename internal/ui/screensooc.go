@@ -733,7 +733,7 @@ func (a *App) themedListSearchDrew() bool {
 	if a.panelHidden(panelLog) {
 		return false
 	}
-	_, ok := a.themeLay.rect("music_search")
+	_, ok := a.themeLay.Rect("music_search")
 	return ok
 }
 

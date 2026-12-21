@@ -13,6 +13,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 const (
@@ -85,7 +86,7 @@ type charGridPlan struct {
 	haloPx int32
 
 	// The design lattice: each cell is `canvas.<origin> + scaleToCanvas(design coordinate)`.
-	// canvas is lay.area, the rectangle SDL blits the backdrop into.
+	// canvas is lay.Area, the rectangle SDL blits the backdrop into.
 	canvas sdl.Rect
 	// designW/designH are the canvas in design pixels (char_select's w/h).
 	designW, designH int32
@@ -153,21 +154,23 @@ func (g charGridPlan) rows(n int32) int32 {
 
 // charSelectGridPlan resolves AO2's grid inside a usable theme canvas, or a plan that isn't themed when there is none.
 // Any header widgets draw first, so the viewport advances to the first whole lattice row at or below gridTop.
-func (a *App) charSelectGridPlan(w, gridTop int32, lay *charSelectLayoutCache) charGridPlan {
-	if !lay.valid {
+func (a *App) charSelectGridPlan(w, gridTop int32, lay *layout.Canvas) charGridPlan {
+	if !lay.Valid {
 		return charGridPlan{}
 	}
 	// The scaled rect is only the check: rect() enforces the 11037 hide convention and the size floor.
-	if _, ok := lay.rect(charSelectButtonsKey); !ok {
+	if _, ok := lay.Rect(charSelectButtonsKey); !ok {
 		return charGridPlan{}
 	}
 	// One uniform factor, as AO2 uses one themeScalingFactor(): a per-axis cell stops being square and loses a column.
-	cs := lay.cellScale()
+	cs := canvasCellScale(lay)
 	cell := int32(float64(charSelectButtonPx) * cs)
 	if cell < charCellMinPx {
 		return charGridPlan{}
 	}
-	pitchX, pitchY := cell+lay.spacingX, cell+lay.spacingY
+	spacingDesignX, spacingDesignY := int32(a.charSelDesign.spacing[0]), int32(a.charSelDesign.spacing[1])
+	pitchX := cell + int32(float64(spacingDesignX)*cs)
+	pitchY := cell + int32(float64(spacingDesignY)*cs)
 	if pitchX < charGridMinPitchPx {
 		pitchX = charGridMinPitchPx
 	}
@@ -175,14 +178,14 @@ func (a *App) charSelectGridPlan(w, gridTop int32, lay *charSelectLayoutCache) c
 		pitchY = charGridMinPitchPx
 	}
 	// AO2's design pitch, unscaled: cells and counts use it; the device pitch above is only the wheel/page step.
-	dPitchX, dPitchY := int32(charSelectButtonPx)+lay.spacingDesignX, int32(charSelectButtonPx)+lay.spacingDesignY
+	dPitchX, dPitchY := int32(charSelectButtonPx)+spacingDesignX, int32(charSelectButtonPx)+spacingDesignY
 	if dPitchX < charGridMinPitchPx {
 		dPitchX = charGridMinPitchPx
 	}
 	if dPitchY < charGridMinPitchPx {
 		dPitchY = charGridMinPitchPx
 	}
-	bd := lay.buttonsDesign
+	bd, _ := lay.Design(charSelectButtonsKey)
 	// charselect.cpp:160, verbatim, in design pixels. A cell wider than char_buttons makes the numerator negative; Go
 	// truncates to zero, giving 1 as in C++.
 	cols := ((bd.W - charSelectButtonPx) / dPitchX) + 1
@@ -193,12 +196,12 @@ func (a *App) charSelectGridPlan(w, gridTop int32, lay *charSelectLayoutCache) c
 	// overhang). Derived from the design rect, so the viewport's edges are on the cells' lattice and don't clip the
 	// first column.
 	grid := sdl.Rect{
-		X: lay.area.X + scaleToCanvas(bd.X, lay.area.W, lay.designW),
-		Y: lay.area.Y + scaleToCanvas(bd.Y, lay.area.H, lay.designH),
-		W: scaleToCanvas(bd.X+bd.W, lay.area.W, lay.designW) - scaleToCanvas(bd.X, lay.area.W, lay.designW),
-		H: scaleToCanvas(bd.Y+bd.H, lay.area.H, lay.designH) - scaleToCanvas(bd.Y, lay.area.H, lay.designH),
+		X: lay.Area.X + scaleToCanvas(bd.X, lay.Area.W, lay.DesignW),
+		Y: lay.Area.Y + scaleToCanvas(bd.Y, lay.Area.H, lay.DesignH),
+		W: scaleToCanvas(bd.X+bd.W, lay.Area.W, lay.DesignW) - scaleToCanvas(bd.X, lay.Area.W, lay.DesignW),
+		H: scaleToCanvas(bd.Y+bd.H, lay.Area.H, lay.DesignH) - scaleToCanvas(bd.Y, lay.Area.H, lay.DesignH),
 	}
-	view := intersectRect(grid, lay.clip)
+	view := intersectRect(grid, lay.Clip)
 	// Down to the first whole row clear of the header, in design pixels, rounding the shortfall up so the row is at or
 	// below firstUsableY. firstUsableY is never above the grid's top, so the advance is never negative and the height
 	// only shrinks.
@@ -207,13 +210,13 @@ func (a *App) charSelectGridPlan(w, gridTop int32, lay *charSelectLayoutCache) c
 		firstUsableY = gridTop
 	}
 	designY := bd.Y
-	if firstUsableY > grid.Y && lay.area.H > 0 {
-		need := ceilDivInt32(int64(firstUsableY-lay.area.Y)*int64(lay.designH), int64(lay.area.H))
+	if firstUsableY > grid.Y && lay.Area.H > 0 {
+		need := ceilDivInt32(int64(firstUsableY-lay.Area.Y)*int64(lay.DesignH), int64(lay.Area.H))
 		if extra := need - bd.Y; extra > 0 {
 			designY = bd.Y + ((extra+dPitchY-1)/dPitchY)*dPitchY
 		}
 	}
-	originY := lay.area.Y + scaleToCanvas(designY, lay.area.H, lay.designH)
+	originY := lay.Area.Y + scaleToCanvas(designY, lay.Area.H, lay.DesignH)
 	view.H -= originY - view.Y
 	view.Y = originY
 	if view.W < cell || view.H < cell {
@@ -221,7 +224,7 @@ func (a *App) charSelectGridPlan(w, gridTop int32, lay *charSelectLayoutCache) c
 	}
 	// Scrollbar lane: in the letterbox bar right of the canvas if there is one, else the right gutter, never left of
 	// the grid's edge.
-	trackX := lay.area.X + lay.area.W + scrollBarGap
+	trackX := lay.Area.X + lay.Area.W + scrollBarGap
 	if maxX := w - pad - uikit.ScrollBarW; trackX > maxX {
 		trackX = maxX
 	}
@@ -244,9 +247,9 @@ func (a *App) charSelectGridPlan(w, gridTop int32, lay *charSelectLayoutCache) c
 		trackX:       trackX,
 		themed:       true,
 		haloPx:       halo,
-		canvas:       lay.area,
-		designW:      lay.designW,
-		designH:      lay.designH,
+		canvas:       lay.Area,
+		designW:      lay.DesignW,
+		designH:      lay.DesignH,
 		designX:      bd.X,
 		designY:      designY,
 		designPitchX: dPitchX,

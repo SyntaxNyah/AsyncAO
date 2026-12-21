@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 // The character grid on AO2's arithmetic (#20). These tests pin the numbers that
@@ -28,18 +29,18 @@ func charSelectGridTop(a *App) int32 { return a.topChromeH() + pad + charSelectH
 // themedStockPlan stages the stock table at 1:1 in a window tall enough that the
 // canvas centres clear of the client header, which is the case that must reproduce
 // AO2 exactly.
-func themedStockPlan(t *testing.T) (*App, *charSelectLayoutCache, charGridPlan) {
+func themedStockPlan(t *testing.T) (*App, *layout.Canvas, charGridPlan) {
 	t.Helper()
 	const w, h int32 = 1920, 1080
 	a := stageCharSelect(t, stockCharSelectDesign())
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-	a.charSelLay.valid = false
+	a.charSelLay.Valid = false
 	lay := a.charSelectLayout(w, h)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("canvas did not build")
 	}
-	if lay.scaleX != 1 || lay.scaleY != 1 {
-		t.Fatalf("fixture must be 1:1, got (%v,%v)", lay.scaleX, lay.scaleY)
+	if lay.ScaleX != 1 || lay.ScaleY != 1 {
+		t.Fatalf("fixture must be 1:1, got (%v,%v)", lay.ScaleX, lay.ScaleY)
 	}
 	return a, lay, a.charSelectGridPlan(w, charSelectGridTop(a), lay)
 }
@@ -65,14 +66,14 @@ func TestCharGridReproducesAO2ColumnMaths(t *testing.T) {
 	}
 	// put_button_in_place: column c starts at char_buttons.X + (size+spacing)*c.
 	first := g.cellAt(0, 0)
-	if want := lay.area.X + 226; first.X != want {
+	if want := lay.Area.X + 226; first.X != want {
 		t.Errorf("column 0 at x=%d, want the design origin %d", first.X, want)
 	}
-	if want := lay.area.Y + 36; first.Y != want {
+	if want := lay.Area.Y + 36; first.Y != want {
 		t.Errorf("row 0 at y=%d, want the design origin %d", first.Y, want)
 	}
 	last := g.cellAt(wantCols-1, 0)
-	if want := lay.area.X + 628; last.X != want {
+	if want := lay.Area.X + 628; last.X != want {
 		t.Errorf("column 6 at x=%d, want the art's %d", last.X, want)
 	}
 	if last.W != charSelectButtonPx || last.H != charSelectButtonPx {
@@ -136,10 +137,10 @@ func TestCharGridRidesTheCanvasTransformAtEveryScale(t *testing.T) {
 		a.tabs = []*courtTab{{state: a.activeState()}}
 		a.activeTab = 0
 		a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-		a.charSelLay.valid = false
+		a.charSelLay.Valid = false
 		band := a.topChromeH()
 		lay := a.charSelectLayout(win.w, win.h)
-		if !lay.valid {
+		if !lay.Valid {
 			t.Fatalf("%dx%d: canvas did not build", win.w, win.h)
 		}
 		g := a.charSelectGridPlan(win.w, band, lay)
@@ -155,28 +156,28 @@ func TestCharGridRidesTheCanvasTransformAtEveryScale(t *testing.T) {
 		// canvas SCALE produces, then an accumulated integer pitch (int32(60*cs) +
 		// int32(7*cs)) multiplied by the column index. Its column count came from the
 		// same three truncated scaled integers.
-		legacyX0 := lay.area.X + int32(float64(designBX)*lay.scaleX)
-		legacyY0 := lay.area.Y + int32(float64(designBY)*lay.scaleY)
-		legacyCols := ((int32(518*lay.scaleX) - g.cell) / g.pitchX) + 1
+		legacyX0 := lay.Area.X + int32(float64(designBX)*lay.ScaleX)
+		legacyY0 := lay.Area.Y + int32(float64(designBY)*lay.ScaleY)
+		legacyCols := ((int32(518*lay.ScaleX) - g.cell) / g.pitchX) + 1
 		worstX, worstY, oldX, oldY := 0.0, 0.0, 0.0, 0.0
 		for row := int32(0); row < artRows; row++ {
 			for col := int32(0); col < g.cols; col++ {
 				cell := g.cellAt(row*g.cols+col, 0)
 				worstX = math.Max(worstX, math.Abs(float64(cell.X)-
-					artPos(lay.area.X, lay.area.W, designBX+col*designPitch, designW)))
+					artPos(lay.Area.X, lay.Area.W, designBX+col*designPitch, designW)))
 				worstY = math.Max(worstY, math.Abs(float64(cell.Y)-
-					artPos(lay.area.Y, lay.area.H, designBY+row*designPitch, designH)))
+					artPos(lay.Area.Y, lay.Area.H, designBY+row*designPitch, designH)))
 			}
 		}
 		// Measured over the LEGACY column count, which is the honest comparison: the
 		// extra column it invented is where its drift was worst.
 		for col := int32(0); col < legacyCols; col++ {
 			oldX = math.Max(oldX, math.Abs(float64(legacyX0+col*g.pitchX)-
-				artPos(lay.area.X, lay.area.W, designBX+col*designPitch, designW)))
+				artPos(lay.Area.X, lay.Area.W, designBX+col*designPitch, designW)))
 		}
 		for row := int32(0); row < artRows; row++ {
 			oldY = math.Max(oldY, math.Abs(float64(legacyY0+row*g.pitchY)-
-				artPos(lay.area.Y, lay.area.H, designBY+row*designPitch, designH)))
+				artPos(lay.Area.Y, lay.Area.H, designBY+row*designPitch, designH)))
 		}
 		t.Logf("%4dx%-4d band=%d cell=%2d  drift X/Y: was %5.2f/%5.2f px, now %4.2f/%4.2f px   cols: was %d, now %d (art %d)",
 			win.w, win.h, band, g.cell, oldX, oldY, worstX, worstY, legacyCols, g.cols, artCols)
@@ -208,7 +209,7 @@ func TestCharGridColumnCountIsScaleInvariant(t *testing.T) {
 				a.activeTab = 0
 			}
 			a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-			a.charSelLay.valid = false
+			a.charSelLay.Valid = false
 			top := a.topChromeH()
 			lay := a.charSelectLayout(win.w, win.h)
 			g := a.charSelectGridPlan(win.w, top, lay)
@@ -246,22 +247,22 @@ func TestCharGridViewportHoldsAO2sRowCount(t *testing.T) {
 // VIEWPORT stops at the canvas edge.
 func TestCharGridOverhangIsClippedNotShifted(t *testing.T) {
 	_, lay, g := themedStockPlan(t)
-	if want := lay.area.X + 226; g.originX != want {
+	if want := lay.Area.X + 226; g.originX != want {
 		t.Errorf("grid origin x=%d, want the un-shifted design origin %d", g.originX, want)
 	}
-	buttons, ok := lay.rect(charSelectButtonsKey)
+	buttons, ok := lay.Rect(charSelectButtonsKey)
 	if !ok {
 		t.Fatal("char_buttons vanished")
 	}
-	if buttons.X+buttons.W <= lay.area.X+lay.area.W {
+	if buttons.X+buttons.W <= lay.Area.X+lay.Area.W {
 		t.Fatal("char_buttons no longer overhangs the canvas — this test's premise is gone")
 	}
-	if right := g.view.X + g.view.W; right != lay.area.X+lay.area.W {
-		t.Errorf("viewport right edge %d, want the canvas edge %d", right, lay.area.X+lay.area.W)
+	if right := g.view.X + g.view.W; right != lay.Area.X+lay.Area.W {
+		t.Errorf("viewport right edge %d, want the canvas edge %d", right, lay.Area.X+lay.Area.W)
 	}
 	// The last column still starts inside the canvas — clipping the paint must not
 	// have cost us the seventh column AO2 draws.
-	if last := g.cellAt(g.cols-1, 0); last.X+last.W > lay.area.X+lay.area.W {
+	if last := g.cellAt(g.cols-1, 0); last.X+last.W > lay.Area.X+lay.Area.W {
 		t.Errorf("column %d runs past the canvas edge at x=%d", g.cols-1, last.X+last.W)
 	}
 }
@@ -294,7 +295,7 @@ func TestCharGridSurvivesHostileSpacing(t *testing.T) {
 		d.spacing = sp
 		a := stageCharSelect(t, d)
 		a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-		a.charSelLay.valid = false
+		a.charSelLay.Valid = false
 		lay := a.charSelectLayout(1920, 1080)
 		g := a.charSelectGridPlan(1920, charSelectGridTop(a), lay) // must not panic
 		if g.pitchX < charGridMinPitchPx || g.pitchY < charGridMinPitchPx {
@@ -332,20 +333,20 @@ func TestCharGridStartsOnAWholeLatticeRow(t *testing.T) {
 		const w int32 = 1280
 		a := stageCharSelect(t, stockCharSelectDesign())
 		a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-		a.charSelLay.valid = false
+		a.charSelLay.Valid = false
 		lay := a.charSelectLayout(w, h)
 		gridTop := charSelectGridTop(a)
 		g := a.charSelectGridPlan(w, gridTop, lay)
 		if !g.themed {
 			continue // too cramped for a themed grid at all: the classic fallback
 		}
-		if _, ok := lay.rect(charSelectButtonsKey); !ok {
+		if _, ok := lay.Rect(charSelectButtonsKey); !ok {
 			t.Fatalf("h=%d: char_buttons vanished", h)
 		}
 		if g.originY < gridTop {
 			t.Errorf("h=%d: grid starts at y=%d, under the header row ending at %d", h, g.originY, gridTop)
 		}
-		if off := g.designY - lay.buttonsDesign.Y; off < 0 || off%g.designPitchY != 0 {
+		if off := g.designY - charButtonsDesign(lay).Y; off < 0 || off%g.designPitchY != 0 {
 			t.Errorf("h=%d: grid origin is %d design px below char_buttons, not a whole %d px row",
 				h, off, g.designPitchY)
 		}
@@ -383,13 +384,13 @@ func TestCharGridScrolledCellsStayOnTheArtworkLattice(t *testing.T) {
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-	a.charSelLay.valid = false
+	a.charSelLay.Valid = false
 	lay := a.charSelectLayout(w, h)
 	g := a.charSelectGridPlan(w, a.topChromeH(), lay)
 	if !g.themed {
 		t.Fatal("fixture did not produce a themed grid")
 	}
-	if g.pitchY == int32(float64(designPitch)*lay.cellScale()) && lay.cellScale() == 1 {
+	if g.pitchY == int32(float64(designPitch)*canvasCellScale(lay)) && canvasCellScale(lay) == 1 {
 		t.Fatal("fixture is 1:1 — a fractional lattice is the whole point here")
 	}
 	worst := 0.0
@@ -403,14 +404,14 @@ func TestCharGridScrolledCellsStayOnTheArtworkLattice(t *testing.T) {
 		for r := m; r < m+artRows; r++ {
 			cell := g.cellAt(r*g.cols, scroll)
 			// Where the artwork paints the frame this cell has scrolled onto.
-			art := artPos(lay.area.Y, lay.area.H, designBY+(r-m)*designPitch, designH)
+			art := artPos(lay.Area.Y, lay.Area.H, designBY+(r-m)*designPitch, designH)
 			if d := math.Abs(float64(cell.Y) - art); d > worst {
 				worst = d
 			}
 		}
 	}
 	t.Logf("scrolled lattice at %dx%d (cell %d, row pitch %.2f px): worst drift %.2f px",
-		w, h, g.cell, float64(designPitch)*float64(lay.area.H)/float64(designH), worst)
+		w, h, g.cell, float64(designPitch)*float64(lay.Area.H)/float64(designH), worst)
 	// Two truncations of the canvas mapping meet in a scrolled cell (the row's own and
 	// the scroll offset's), so the bound is one pixel looser than the resting one — and
 	// it is a CONSTANT, not something that grows with how far you have scrolled, which
@@ -470,12 +471,12 @@ func TestCharGridCellScalesWithTheCanvas(t *testing.T) {
 	const w, h int32 = 357, 1080
 	a := stageCharSelect(t, stockCharSelectDesign())
 	a.d.Prefs.SetThemeFit(config.ThemeFitLetterbox)
-	a.charSelLay.valid = false
+	a.charSelLay.Valid = false
 	lay := a.charSelectLayout(w, h)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("canvas did not build")
 	}
-	cs := lay.cellScale()
+	cs := canvasCellScale(lay)
 	if cs >= 1 {
 		t.Fatalf("fixture failed to downscale: cellScale = %v", cs)
 	}
@@ -486,7 +487,7 @@ func TestCharGridCellScalesWithTheCanvas(t *testing.T) {
 	if want := int32(float64(charSelectButtonPx) * cs); g.cell != want {
 		t.Errorf("cell = %d, want button_width scaled to %d", g.cell, want)
 	}
-	if want := g.cell + lay.spacingX; g.pitchX != want {
+	if want := g.cell + int32(float64(a.charSelDesign.spacing[0])*canvasCellScale(lay)); g.pitchX != want {
 		t.Errorf("pitch x = %d, want the scaled cell + scaled gutter %d", g.pitchX, want)
 	}
 }
@@ -509,7 +510,7 @@ func TestCharGridFallsBackWhenTheThemeHasNoUsableGrid(t *testing.T) {
 	for name, d := range map[string]charSelectDesign{"hidden": hidden, "tiny-cell": tiny, "under-header": high} {
 		a := stageCharSelect(t, d)
 		a.d.Prefs.SetThemeFit(config.ThemeFitLetterbox)
-		a.charSelLay.valid = false
+		a.charSelLay.Valid = false
 		lay := a.charSelectLayout(w, h)
 		g := a.charSelectGridPlan(w, charSelectGridTop(a), lay)
 		if g.themed {

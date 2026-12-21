@@ -225,7 +225,7 @@ func stageCharSelect(t *testing.T, d charSelectDesign) *App {
 		"viewport":  {X: 0, Y: 0, W: 256, H: 192},
 	}
 	a.charSelDesign = d
-	a.charSelLay.valid = false
+	a.charSelLay.Valid = false
 	return a
 }
 
@@ -242,7 +242,7 @@ func stockCharSelectDesign() charSelectDesign {
 func TestCharSelectStaysClassicWithoutATheme(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.charSelDesign = stockCharSelectDesign() // design present, but no themed courtroom
-	if lay := a.charSelectLayout(1152, 864); lay.valid {
+	if lay := a.charSelectLayout(1152, 864); lay.Valid {
 		t.Error("char select claimed a theme canvas with no themed courtroom geometry")
 	}
 	// Themed geometry, but the user turned the theme layout off: same answer, because
@@ -250,20 +250,20 @@ func TestCharSelectStaysClassicWithoutATheme(t *testing.T) {
 	// Deliberately WITHOUT a manual invalidation — the toggle changes no window, band,
 	// fit or theme, so if it is not in the cache key the screen stays letterboxed.
 	a = stageCharSelect(t, stockCharSelectDesign())
-	if !a.charSelectLayout(1152, 864).valid {
+	if !a.charSelectLayout(1152, 864).Valid {
 		t.Fatal("fixture did not build a canvas to begin with")
 	}
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false })
-	if lay := a.charSelectLayout(1152, 864); lay.valid {
+	if lay := a.charSelectLayout(1152, 864); lay.Valid {
 		t.Error("char select kept the theme canvas after the theme layout was switched off")
 	}
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = true })
-	if lay := a.charSelectLayout(1152, 864); !lay.valid {
+	if lay := a.charSelectLayout(1152, 864); !lay.Valid {
 		t.Error("switching the theme layout back on did not restore the canvas")
 	}
 	// And with no design table at all (a theme whose INI never loaded).
 	a = stageCharSelect(t, charSelectDesign{})
-	if lay := a.charSelectLayout(1152, 864); lay.valid {
+	if lay := a.charSelectLayout(1152, 864); lay.Valid {
 		t.Error("char select claimed a canvas with no resolved design table")
 	}
 }
@@ -300,17 +300,17 @@ func TestCharSelectCanvasHonoursThemeFit(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a.d.Prefs.SetThemeFit(tc.mode)
-			a.charSelLay.valid = false
+			a.charSelLay.Valid = false
 			lay := a.charSelectLayout(w, h)
-			if !lay.valid {
+			if !lay.Valid {
 				t.Fatal("canvas did not build")
 			}
 			wantX, wantY := tc.want(a.topChromeH())
-			if lay.scaleX != wantX || lay.scaleY != wantY {
-				t.Errorf("scale = (%v,%v), want (%v,%v)", lay.scaleX, lay.scaleY, wantX, wantY)
+			if lay.ScaleX != wantX || lay.ScaleY != wantY {
+				t.Errorf("scale = (%v,%v), want (%v,%v)", lay.ScaleX, lay.ScaleY, wantX, wantY)
 			}
-			if lay.area.W != int32(714*wantX) || lay.area.H != int32(668*wantY) {
-				t.Errorf("canvas = %dx%d, want %dx%d", lay.area.W, lay.area.H, int32(714*wantX), int32(668*wantY))
+			if lay.Area.W != int32(714*wantX) || lay.Area.H != int32(668*wantY) {
+				t.Errorf("canvas = %dx%d, want %dx%d", lay.Area.W, lay.Area.H, int32(714*wantX), int32(668*wantY))
 			}
 		})
 	}
@@ -349,40 +349,40 @@ func TestCharSelectCanvasNeverPaintsIntoTheChromeBand(t *testing.T) {
 				a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeFitZoom = 160 }) // zoom past the window, then pan up
 				a.d.Prefs.SetThemeFitPan(-20, -30)
 			}
-			a.charSelLay.valid = false
+			a.charSelLay.Valid = false
 			band := a.topChromeH()
 			if band <= 0 {
 				t.Fatal("fixture produced no chrome band — the test would prove nothing")
 			}
 			lay := a.charSelectLayout(win.w, win.h)
-			if !lay.valid {
+			if !lay.Valid {
 				t.Fatalf("%s @ %dx%d: canvas did not build", m.name, win.w, win.h)
 			}
-			if lay.clip.Y < band {
+			if lay.Clip.Y < band {
 				t.Errorf("%s @ %dx%d: paint region starts at y=%d, inside the %d px chrome band",
-					m.name, win.w, win.h, lay.clip.Y, band)
+					m.name, win.w, win.h, lay.Clip.Y, band)
 			}
-			if lay.clip.H < 0 || lay.clip.W < 0 {
-				t.Errorf("%s @ %dx%d: inverted paint region %+v", m.name, win.w, win.h, lay.clip)
+			if lay.Clip.H < 0 || lay.Clip.W < 0 {
+				t.Errorf("%s @ %dx%d: inverted paint region %+v", m.name, win.w, win.h, lay.Clip)
 			}
 			// And never past the window's other three edges either — Crop and Custom
 			// both overflow them by design.
-			if lay.clip.X < 0 || lay.clip.X+lay.clip.W > win.w || lay.clip.Y+lay.clip.H > win.h {
-				t.Errorf("%s @ %dx%d: paint region %+v escapes the window", m.name, win.w, win.h, lay.clip)
+			if lay.Clip.X < 0 || lay.Clip.X+lay.Clip.W > win.w || lay.Clip.Y+lay.Clip.H > win.h {
+				t.Errorf("%s @ %dx%d: paint region %+v escapes the window", m.name, win.w, win.h, lay.Clip)
 			}
 			// In the three modes that cannot overflow, the WHOLE canvas is below the
 			// band and inside the window — the property the courtroom band pins too.
 			if m.mode == config.ThemeFitNative || m.mode == config.ThemeFitLetterbox || m.mode == config.ThemeFitStretch {
-				if lay.area.Y < band {
+				if lay.Area.Y < band {
 					t.Errorf("%s @ %dx%d: canvas top y=%d is above the %d px band",
-						m.name, win.w, win.h, lay.area.Y, band)
+						m.name, win.w, win.h, lay.Area.Y, band)
 				}
-				if lay.area.X < 0 || lay.area.X+lay.area.W > win.w || lay.area.Y+lay.area.H > win.h {
-					t.Errorf("%s @ %dx%d: canvas %+v escapes the window", m.name, win.w, win.h, lay.area)
+				if lay.Area.X < 0 || lay.Area.X+lay.Area.W > win.w || lay.Area.Y+lay.Area.H > win.h {
+					t.Errorf("%s @ %dx%d: canvas %+v escapes the window", m.name, win.w, win.h, lay.Area)
 				}
-				if lay.clip != lay.area {
+				if lay.Clip != lay.Area {
 					t.Errorf("%s @ %dx%d: clip %+v should equal the canvas %+v when nothing overflows",
-						m.name, win.w, win.h, lay.clip, lay.area)
+						m.name, win.w, win.h, lay.Clip, lay.Area)
 				}
 			}
 		}
@@ -398,28 +398,28 @@ func TestCharSelectRectsRideTheCanvasTransform(t *testing.T) {
 	for _, mode := range []int{config.ThemeFitNative, config.ThemeFitLetterbox, config.ThemeFitStretch, config.ThemeFitCrop} {
 		a := stageCharSelect(t, stockCharSelectDesign())
 		a.d.Prefs.SetThemeFit(mode)
-		a.charSelLay.valid = false
+		a.charSelLay.Valid = false
 		lay := a.charSelectLayout(w, h)
-		if !lay.valid {
+		if !lay.Valid {
 			t.Fatalf("mode %d: canvas did not build", mode)
 		}
 		for key, design := range charSelectDefaultRects {
 			if key == charSelectCanvasKey {
-				if _, ok := lay.rect(key); ok {
+				if _, ok := lay.Rect(key); ok {
 					t.Errorf("mode %d: the canvas key leaked into the widget map", mode)
 				}
 				continue
 			}
-			got, ok := lay.rect(key)
+			got, ok := lay.Rect(key)
 			if !ok {
 				t.Errorf("mode %d: %s vanished from the layout", mode, key)
 				continue
 			}
 			want := sdl.Rect{
-				X: lay.area.X + int32(float64(design.X)*lay.scaleX),
-				Y: lay.area.Y + int32(float64(design.Y)*lay.scaleY),
-				W: int32(float64(design.W) * lay.scaleX),
-				H: int32(float64(design.H) * lay.scaleY),
+				X: lay.Area.X + int32(float64(design.X)*lay.ScaleX),
+				Y: lay.Area.Y + int32(float64(design.Y)*lay.ScaleY),
+				W: int32(float64(design.W) * lay.ScaleX),
+				H: int32(float64(design.H) * lay.ScaleY),
 			}
 			if got != want {
 				t.Errorf("mode %d: %s = %+v, want the canvas transform's %+v", mode, key, got, want)
@@ -429,7 +429,7 @@ func TestCharSelectRectsRideTheCanvasTransform(t *testing.T) {
 }
 
 // TestCharSelectOverhangingRectIsNotShifted pins the deliberate divergence from the
-// courtroom. clampRectInto SHIFTS an overhanging widget back inside the canvas;
+// courtroom. the courtroom canvas SHIFTS an overhanging widget back inside the canvas;
 // applied here it would move char_buttons 30 px left of the slot frames painted
 // behind it — issue #20's exact symptom, recreated by the cure. spectator is the
 // companion case: the courtroom design space DROPS it (Y=640 > courtroom.H=579),
@@ -437,31 +437,31 @@ func TestCharSelectRectsRideTheCanvasTransform(t *testing.T) {
 func TestCharSelectOverhangingRectIsNotShifted(t *testing.T) {
 	a := stageCharSelect(t, stockCharSelectDesign())
 	lay := a.charSelectLayout(1152, 864) // Native: scale 1, so design px == window px
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("canvas did not build")
 	}
-	if lay.scaleX != 1 || lay.scaleY != 1 {
-		t.Fatalf("fixture must be 1:1 for this comparison, got (%v,%v)", lay.scaleX, lay.scaleY)
+	if lay.ScaleX != 1 || lay.ScaleY != 1 {
+		t.Fatalf("fixture must be 1:1 for this comparison, got (%v,%v)", lay.ScaleX, lay.ScaleY)
 	}
-	buttons, ok := lay.rect(charSelectButtonsKey)
+	buttons, ok := lay.Rect(charSelectButtonsKey)
 	if !ok {
 		t.Fatal("char_buttons vanished")
 	}
-	if want := lay.area.X + 226; buttons.X != want {
+	if want := lay.Area.X + 226; buttons.X != want {
 		t.Errorf("char_buttons X = %d, want the design origin %d — a shift here desyncs the grid from the art",
 			buttons.X, want)
 	}
 	if buttons.W != 518 {
 		t.Errorf("char_buttons W = %d, want the design 518 (AO2 clips the paint, it does not resize)", buttons.W)
 	}
-	if buttons.X+buttons.W <= lay.area.X+lay.area.W {
+	if buttons.X+buttons.W <= lay.Area.X+lay.Area.W {
 		t.Error("char_buttons no longer overhangs the canvas — this test's premise is gone")
 	}
-	spec, ok := lay.rect(charSelectSpectatorKey)
+	spec, ok := lay.Rect(charSelectSpectatorKey)
 	if !ok {
 		t.Fatal("spectator vanished — the courtroom design space drops it, its own canvas must not")
 	}
-	if want := lay.area.Y + 640; spec.Y != want {
+	if want := lay.Area.Y + 640; spec.Y != want {
 		t.Errorf("spectator Y = %d, want %d", spec.Y, want)
 	}
 }
@@ -474,13 +474,13 @@ func TestCharSelectHiddenKeysAreDropped(t *testing.T) {
 	d.r[charSelectSpectatorKey] = theme.Rect{X: 317, Y: 11037, W: 80, H: 23}
 	a := stageCharSelect(t, d)
 	lay := a.charSelectLayout(1152, 864)
-	if _, ok := lay.rect(charSelectListKey); ok {
+	if _, ok := lay.Rect(charSelectListKey); ok {
 		t.Error("an X-hidden char_list survived")
 	}
-	if _, ok := lay.rect(charSelectSpectatorKey); ok {
+	if _, ok := lay.Rect(charSelectSpectatorKey); ok {
 		t.Error("a Y-hidden spectator survived")
 	}
-	if _, ok := lay.rect(charSelectButtonsKey); !ok {
+	if _, ok := lay.Rect(charSelectButtonsKey); !ok {
 		t.Error("hiding two keys took char_buttons with them")
 	}
 }
@@ -491,18 +491,19 @@ func TestCharSelectHiddenKeysAreDropped(t *testing.T) {
 func TestCharSelectSpacingScalesWithTheCell(t *testing.T) {
 	a := stageCharSelect(t, stockCharSelectDesign())
 	a.d.Prefs.SetThemeFit(config.ThemeFitStretch) // the only mode where the axes disagree
-	a.charSelLay.valid = false
+	a.charSelLay.Valid = false
 	lay := a.charSelectLayout(1428, 668) // exactly 2x wide, 1x tall
-	if lay.scaleX == lay.scaleY {
-		t.Fatalf("fixture failed to make the axes disagree: (%v,%v)", lay.scaleX, lay.scaleY)
+	if lay.ScaleX == lay.ScaleY {
+		t.Fatalf("fixture failed to make the axes disagree: (%v,%v)", lay.ScaleX, lay.ScaleY)
 	}
-	cs := lay.cellScale()
-	if cs != lay.scaleY || cs > lay.scaleX {
-		t.Errorf("cellScale = %v, want min(%v, %v)", cs, lay.scaleX, lay.scaleY)
+	cs := canvasCellScale(lay)
+	if cs != lay.ScaleY || cs > lay.ScaleX {
+		t.Errorf("cellScale = %v, want min(%v, %v)", cs, lay.ScaleX, lay.ScaleY)
 	}
-	if want := int32(7 * cs); lay.spacingX != want || lay.spacingY != want {
+	g := a.charSelectGridPlan(1428, 0, lay)
+	if want := int32(7 * cs); g.pitchX-g.cell != want || g.pitchY-g.cell != want {
 		t.Errorf("spacing = (%d,%d), want (%d,%d) — the uniform cell factor, not the per-axis scale",
-			lay.spacingX, lay.spacingY, want, want)
+			g.pitchX-g.cell, g.pitchY-g.cell, want, want)
 	}
 }
 
@@ -512,26 +513,26 @@ func TestCharSelectSpacingScalesWithTheCell(t *testing.T) {
 func TestCharSelectLayoutCacheKeys(t *testing.T) {
 	a := stageCharSelect(t, stockCharSelectDesign())
 	base := *a.charSelectLayout(1152, 864)
-	if !base.valid {
+	if !base.Valid {
 		t.Fatal("canvas did not build")
 	}
-	if got := a.charSelectLayout(1152, 864); got.area != base.area {
+	if got := a.charSelectLayout(1152, 864); got.Area != base.Area {
 		t.Error("a repeat call at the same size rebuilt differently")
 	}
-	if got := a.charSelectLayout(1000, 864); got.area == base.area {
+	if got := a.charSelectLayout(1000, 864); got.Area == base.Area {
 		t.Error("a window resize did not rebuild the canvas")
 	}
 	a.charSelectLayout(1152, 864)
 	// The band: opening a tab docks the strip and steals 22 px of height.
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
-	if got := a.charSelectLayout(1152, 864); got.area == base.area {
+	if got := a.charSelectLayout(1152, 864); got.Area == base.Area {
 		t.Error("the chrome band appearing did not rebuild the canvas")
 	}
 	a.tabs = nil
 	a.charSelectLayout(1152, 864)
 	a.d.Prefs.SetThemeFit(config.ThemeFitStretch)
-	if got := a.charSelectLayout(1152, 864); got.area == base.area {
+	if got := a.charSelectLayout(1152, 864); got.Area == base.Area {
 		t.Error("a fit-mode change did not rebuild the canvas")
 	}
 	// A theme swap invalidates by hand (pollThemeApply), because the design table is
@@ -540,24 +541,16 @@ func TestCharSelectLayoutCacheKeys(t *testing.T) {
 	d := stockCharSelectDesign()
 	d.r[charSelectCanvasKey] = theme.Rect{W: 944, H: 600}
 	a.charSelDesign = d
-	a.charSelLay.valid = false
-	if got := a.charSelectLayout(1152, 864); got.area.W != 944 || got.area.H != 600 {
-		t.Errorf("after a theme swap the canvas is %dx%d, want 944x600", got.area.W, got.area.H)
+	a.charSelLay.Valid = false
+	if got := a.charSelectLayout(1152, 864); got.Area.W != 944 || got.Area.H != 600 {
+		t.Errorf("after a theme swap the canvas is %dx%d, want 944x600", got.Area.W, got.Area.H)
 	}
 }
 
-// TestCharSelectCanvasFollowsCustomZoomAndPan is the regression test for the one input
-// that moves this canvas from OUTSIDE its cache key.
-//
-// charSelectLayoutCache keys on (window, chrome band, fit mode, themed). ThemeZoom and
-// ThemePan are in none of those — they are read inside fitDesignCanvas, and only under
-// ThemeFitCustom — so the five sites that move them (the three Settings sliders and the
-// fit preview's wheel-zoom and drag-pan) have to invalidate by hand. All five cleared
-// the COURTROOM cache alone, so under Custom the courtroom re-fitted while char select
-// kept the old canvas, the old widget rects and the old grid until an unrelated rebuild
-// happened along: Settings → drag the pan → re-pick a character showed the two screens
-// at different zooms. They go through invalidateThemeCanvases now, and the sweep below
-// pins that nothing can clear one cache without the other again.
+// TestCharSelectCanvasFollowsCustomZoomAndPan pins that the canvas follows the Custom zoom and pan on its own:
+// both are part of the frame the canvas is built for, so char select re-fits with no invalidation call, and its widgets
+// and grid ride the canvas. Under Custom, Settings → drag the pan → re-pick a character must show the same placement
+// as the courtroom.
 func TestCharSelectCanvasFollowsCustomZoomAndPan(t *testing.T) {
 	const w, h int32 = 1152, 864
 	a := stageCharSelect(t, stockCharSelectDesign())
@@ -566,53 +559,41 @@ func TestCharSelectCanvasFollowsCustomZoomAndPan(t *testing.T) {
 	a.d.Prefs.SetThemeFitPan(0, 0)
 	a.invalidateThemeCanvases()
 	base := *a.charSelectLayout(w, h)
-	if !base.valid {
+	if !base.Valid {
 		t.Fatal("the Custom canvas did not build")
 	}
-	baseButtons, ok := base.rect(charSelectButtonsKey)
+	baseButtons, ok := base.Rect(charSelectButtonsKey)
 	if !ok {
 		t.Fatal("char_buttons vanished on the Custom canvas")
 	}
 
-	// PREMISE: zoom/pan really are outside the key, which is why the invalidator has to
-	// exist at all. If this ever stops holding, the test above it can be simplified —
-	// but silently leaving it here would stop proving anything.
 	a.d.Prefs.SetThemeFitPan(25, -15)
-	if stale := a.charSelectLayout(w, h); stale.area != base.area {
-		t.Fatal("zoom/pan are in the char-select cache key now — re-check invalidateThemeCanvases' rationale")
-	}
-
-	// The pan, invalidated the way every mutation site now does it. COPIED, not aliased:
-	// charSelectLayout hands back a pointer INTO App and rebuilds in place, so two
-	// "different" results would compare equal and this test would pass on a stale cache.
-	a.invalidateThemeCanvases()
 	panned := *a.charSelectLayout(w, h)
-	if panned.area == base.area {
-		t.Errorf("a pan left the canvas at %+v — char select is still drawing the old placement", panned.area)
+	if panned.Area == base.Area {
+		t.Errorf("a pan left the canvas at %+v — char select is still drawing the old placement", panned.Area)
 	}
 	// The widgets ride the canvas, so they must have moved by the same delta: a canvas
 	// that moved while its rects did not would be a worse bug than a stale one.
-	pannedButtons, ok := panned.rect(charSelectButtonsKey)
+	pannedButtons, ok := panned.Rect(charSelectButtonsKey)
 	if !ok {
 		t.Fatal("char_buttons vanished after the pan")
 	}
-	if dx, dy := pannedButtons.X-baseButtons.X, pannedButtons.Y-baseButtons.Y; dx != panned.area.X-base.area.X || dy != panned.area.Y-base.area.Y {
+	if dx, dy := pannedButtons.X-baseButtons.X, pannedButtons.Y-baseButtons.Y; dx != panned.Area.X-base.Area.X || dy != panned.Area.Y-base.Area.Y {
 		t.Errorf("char_buttons moved by (%d,%d) but the canvas moved by (%d,%d)",
-			dx, dy, panned.area.X-base.area.X, panned.area.Y-base.area.Y)
+			dx, dy, panned.Area.X-base.Area.X, panned.Area.Y-base.Area.Y)
 	}
 
 	// The zoom, same route.
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeFitZoom = 160 })
-	a.invalidateThemeCanvases()
 	zoomed := *a.charSelectLayout(w, h)
-	if zoomed.area.W <= panned.area.W || zoomed.area.H <= panned.area.H {
+	if zoomed.Area.W <= panned.Area.W || zoomed.Area.H <= panned.Area.H {
 		t.Errorf("zooming to 160%% gave a %dx%d canvas, no bigger than the %dx%d one before it",
-			zoomed.area.W, zoomed.area.H, panned.area.W, panned.area.H)
+			zoomed.Area.W, zoomed.Area.H, panned.Area.W, panned.Area.H)
 	}
 	// And the grid follows, which is the half the user actually sees.
 	g := a.charSelectGridPlan(w, a.topChromeH(), &zoomed)
-	if g.themed && g.canvas != zoomed.area {
-		t.Errorf("the grid is laid out on canvas %+v, not the current %+v", g.canvas, zoomed.area)
+	if g.themed && g.canvas != zoomed.Area {
+		t.Errorf("the grid is laid out on canvas %+v, not the current %+v", g.canvas, zoomed.Area)
 	}
 }
 
@@ -622,7 +603,7 @@ func TestCharSelectCanvasFollowsCustomZoomAndPan(t *testing.T) {
 func TestCharSelectLayoutSteadyStateIsAllocFree(t *testing.T) {
 	a := stageCharSelect(t, stockCharSelectDesign())
 	const w, h int32 = 1152, 864
-	if !a.charSelectLayout(w, h).valid {
+	if !a.charSelectLayout(w, h).Valid {
 		t.Fatal("canvas did not build")
 	}
 	if n := testing.AllocsPerRun(200, func() { a.charSelectLayout(w, h) }); n != 0 {
@@ -631,7 +612,7 @@ func TestCharSelectLayoutSteadyStateIsAllocFree(t *testing.T) {
 	// The classic (no canvas) path runs every frame for themeless users and takes the
 	// early return — it must not allocate either.
 	b := newTestApp(t, fullTestApp, nil)
-	if b.charSelectLayout(w, h).valid {
+	if b.charSelectLayout(w, h).Valid {
 		t.Fatal("themeless fixture built a canvas")
 	}
 	if n := testing.AllocsPerRun(200, func() { b.charSelectLayout(w, h) }); n != 0 {
@@ -662,7 +643,7 @@ func TestCharSelectKeysStayOutOfTheCourtroomLayout(t *testing.T) {
 		"viewport":  {X: 0, Y: 0, W: 256, H: 192},
 		"spectator": charSelectDefaultRects[charSelectSpectatorKey],
 	}
-	if _, ok := a.themeLayout(1152, 864).rect(charSelectSpectatorKey); ok {
+	if _, ok := a.themeLayout(1152, 864).Rect(charSelectSpectatorKey); ok {
 		t.Error("the courtroom design space kept spectator — the separation rationale changed, re-check it")
 	}
 }
@@ -678,22 +659,22 @@ func TestCharSelectSharesTheCourtroomFitMaths(t *testing.T) {
 		d.r[charSelectCanvasKey] = theme.Rect{W: 944, H: 600} // same size as the courtroom below
 		a := stageCharSelect(t, d)
 		a.d.Prefs.SetThemeFit(mode)
-		a.themeLay.valid, a.charSelLay.valid = false, false
+		a.themeLay.Valid, a.charSelLay.Valid = false, false
 		court := a.themeWindowLayout(w, h)
-		if !court.valid {
+		if !court.Valid {
 			t.Fatalf("mode %d: courtroom layout did not build", mode)
 		}
 		cs := a.charSelectLayout(w, h)
-		if !cs.valid {
+		if !cs.Valid {
 			t.Fatalf("mode %d: char-select canvas did not build", mode)
 		}
-		if cs.area != court.area {
+		if cs.Area != court.Area {
 			t.Errorf("mode %d: char-select canvas %+v != courtroom canvas %+v for the same design size",
-				mode, cs.area, court.area)
+				mode, cs.Area, court.Area)
 		}
-		if cs.scaleX != court.scaleX || cs.scaleY != court.scaleY {
+		if cs.ScaleX != court.ScaleX || cs.ScaleY != court.ScaleY {
 			t.Errorf("mode %d: scale (%v,%v) != courtroom (%v,%v)",
-				mode, cs.scaleX, cs.scaleY, court.scaleX, court.scaleY)
+				mode, cs.ScaleX, cs.ScaleY, court.ScaleX, court.ScaleY)
 		}
 	}
 }

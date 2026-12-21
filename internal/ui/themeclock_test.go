@@ -610,7 +610,7 @@ func TestIdleElementsDoNotPinTheFrameRate(t *testing.T) {
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
 	draw()
-	if !a.themeLay.valid || !a.toolboxThemeRectOn {
+	if !a.themeLay.Valid || !a.toolboxThemeRectOn {
 		t.Fatal("the fixture did not reach the themed branch")
 	}
 	// The baseline: this fixture's own chrome must already be settled, or the
@@ -667,7 +667,7 @@ func TestElementEffectsAreAllocFreeAtCap(t *testing.T) {
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
 	draw() // themeLayoutIn rebuilds on its cold path; seed AFTER it
-	if !a.themeLay.valid || !a.toolboxThemeRectOn {
+	if !a.themeLay.Valid || !a.toolboxThemeRectOn {
 		t.Fatal("the fixture did not reach the themed branch")
 	}
 	lay := &a.themeLay
@@ -982,7 +982,7 @@ func absDuration(d time.Duration) time.Duration {
 func TestEffectBindNeverBuriesItsWidget(t *testing.T) {
 	a, lay, _, restore := fxDrawRig(t)
 	defer restore()
-	lay.r = map[string]sdl.Rect{"viewport": {X: 0, Y: 0, W: 640, H: 360}}
+	lay.Canvas = layoutOf(map[string]sdl.Rect{"viewport": {X: 0, Y: 0, W: 640, H: 360}}).Canvas
 
 	// The shipped shape, verbatim: opaque colour, full amplitude, a fade.
 	bind := &theme.EffectBind{

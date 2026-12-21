@@ -250,7 +250,7 @@ func TestTheFrameHarnessReallyDrivesAFrame(t *testing.T) {
 		t.Fatal("the menu bar's phase-1 state was never taken — menuBarFrame runs above the screen " +
 			"dispatch, so nothing that calls drawCourtroom can reach it")
 	}
-	if !a.themeLay.valid {
+	if !a.themeLay.Valid {
 		t.Fatal("the themed layout never validated — the frame took the classic branch and every " +
 			"element/theme gate below would be measuring nothing")
 	}

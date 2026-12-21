@@ -9,11 +9,12 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 // charSelectPlanned is how character select is laid out this frame.
 type charSelectPlanned struct {
-	lay *charSelectLayoutCache
+	lay *layout.Canvas
 	// grid is the theme's grid; when it isn't themed, the Wardrobe is the character select.
 	grid charGridPlan
 	// controls says the theme also places the controls, so AsyncAO's header row is left out.
@@ -117,8 +118,8 @@ func (a *App) drawCharSelect(w, h int32) {
 	} else if warning != "" {
 		// No header row to hang it from, so along the canvas bottom, off clip rather than area: Crop can run the canvas
 		// off-window.
-		c.Text.LabelClipped(csLay.clip.X+pad, csLay.clip.Y+csLay.clip.H-charListRowH(a.fontLineH())-pad,
-			csLay.clip.W-2*pad, warning, uikit.ColDanger)
+		c.Text.LabelClipped(csLay.Clip.X+pad, csLay.Clip.Y+csLay.Clip.H-charListRowH(a.fontLineH())-pad,
+			csLay.Clip.W-2*pad, warning, uikit.ColDanger)
 	}
 
 	query := a.activeScreen().charQ.get(scr.charSearch)

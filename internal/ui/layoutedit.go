@@ -38,8 +38,8 @@ func snapDesign(v int) int {
 // the design grid.
 // snapDesign's floor is right here: the painted value is never negative, and zero is the window's top edge.
 func snapTabStripScreen(r theme.Rect, lay *themeLayoutCache) theme.Rect {
-	r.X = snapDesign(r.X+int(lay.offX)) - int(lay.offX)
-	r.Y = snapDesign(r.Y+int(lay.offY)) - int(lay.offY)
+	r.X = snapDesign(r.X+int(lay.Area.X)) - int(lay.Area.X)
+	r.Y = snapDesign(r.Y+int(lay.Area.Y)) - int(lay.Area.Y)
 	return r
 }
 
@@ -241,7 +241,7 @@ func (a *App) stopLayoutEdit() {
 
 // openLayoutEditor opens from a menu: the theme's design rects on a themed courtroom, otherwise the classic box editor.
 func (a *App) openLayoutEditor() {
-	if a.themeLay.valid && a.d.Prefs.Load().ThemeLayoutOn {
+	if a.themeLay.Valid && a.d.Prefs.Load().ThemeLayoutOn {
 		a.startLayoutEdit()
 		return
 	}
@@ -270,7 +270,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	defer c.Layers.End()
 	mx, my := c.Input.PressPos()
 	themeName, _ := a.d.Prefs.Load().Theme()
-	if themeName == "" || lay.scaleX <= 0 || lay.scaleY <= 0 {
+	if themeName == "" || lay.ScaleX <= 0 || lay.ScaleY <= 0 {
 		a.stopLayoutEdit()
 		return
 	}
@@ -349,8 +349,8 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	}
 
 	// Editable keys (skip the design canvas + chatbox children).
-	keys := make([]string, 0, len(lay.r))
-	for k := range lay.r {
+	keys := make([]string, 0, lay.Len())
+	for k := range lay.Boxes() {
 		if themeKeyEditable(k) {
 			keys = append(keys, k)
 		}
@@ -359,12 +359,12 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// Boxes under the cursor, smallest first; Tab cycles them, so a big box under a small one is reachable.
 	var stack []string
 	for _, k := range keys {
-		if c.Input.Hovering(lay.r[k]) {
+		if c.Input.Hovering(lay.At(k)) {
 			stack = append(stack, k)
 		}
 	}
 	sort.SliceStable(stack, func(i, j int) bool {
-		ri, rj := lay.r[stack[i]], lay.r[stack[j]]
+		ri, rj := lay.At(stack[i]), lay.At(stack[j])
 		return int64(ri.W)*int64(ri.H) < int64(rj.W)*int64(rj.H)
 	})
 	// The selected design key; an element target is invisible to this overlay.
@@ -406,7 +406,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		resizeKey, resizeEdges := "", uint8(0)
 		var gripArea int64 = -1
 		for _, k := range keys {
-			r := lay.r[k]
+			r := lay.At(k)
 			e := handleGripAt(r, resizeEdgesFor(designTarget(k)), mx, my)
 			if e == 0 {
 				continue
@@ -452,8 +452,8 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 			dx, dy = 0, 0
 		}
 		if !screenDrag {
-			dx = int(float64(dragDX) / lay.scaleX)
-			dy = int(float64(dragDY) / lay.scaleY)
+			dx = int(float64(dragDX) / lay.ScaleX)
+			dy = int(float64(dragDY) / lay.ScaleY)
 		}
 		r := a.editBase
 		if a.editDrag == 1 {
@@ -484,7 +484,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 			switch court, ok := a.themeRectsOrig["courtroom"]; {
 			case screenDrag:
 				a.themeAlignScratch = a.themeAlignScratch[:0]
-				for k, sr := range lay.r {
+				for k, sr := range lay.Boxes() {
 					if k == editKey || !themeKeyEditable(k) {
 						continue
 					}
@@ -492,9 +492,9 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 				}
 				// The painted size, never r.W/r.H, which are inert for this key, or the magnet would snap the wrong
 				// edge.
-				dr := sdl.Rect{X: int32(r.X) + lay.offX, Y: int32(r.Y) + lay.offY, W: lay.tabStripW, H: tabBarH}
+				dr := sdl.Rect{X: int32(r.X) + lay.Area.X, Y: int32(r.Y) + lay.Area.Y, W: lay.At(themeTabBarKey).W, H: tabBarH}
 				dr, a.alignGuides = alignRect(dr, a.themeAlignScratch, w, h, true, 0, a.alignGuides)
-				r.X, r.Y = int(dr.X-lay.offX), int(dr.Y-lay.offY)
+				r.X, r.Y = int(dr.X-lay.Area.X), int(dr.Y-lay.Area.Y)
 			case ok:
 				a.themeAlignScratch = a.themeAlignScratch[:0]
 				for k, tr := range a.themeRects {
@@ -552,7 +552,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// Overlay: every editable rect outlined and named. All handles only on the active box, one grip on the rest, so a
 	// forty-widget theme doesn't become hundreds of bright squares.
 	for _, k := range keys {
-		r := lay.r[k]
+		r := lay.At(k)
 		col := uikit.ColAccent
 		active := false
 		switch k {
@@ -582,13 +582,13 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		screenGuides := editKey == themeTabBarKey
 		for _, g := range a.alignGuides {
 			if g.vertical {
-				x := lay.offX + int32(float64(g.pos)*lay.scaleX)
+				x := lay.Area.X + int32(float64(g.pos)*lay.ScaleX)
 				if screenGuides {
 					x = g.pos
 				}
 				c.Draw.Fill(sdl.Rect{X: x, Y: 0, W: 1, H: h}, uikit.ColTierGreen)
 			} else {
-				y := lay.offY + int32(float64(g.pos)*lay.scaleY)
+				y := lay.Area.Y + int32(float64(g.pos)*lay.ScaleY)
 				if screenGuides {
 					y = g.pos
 				}
@@ -628,7 +628,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 
 // editBaseFor is the rect a drag starts from, in the space that key's drag is tracked in: the stored design rect for a
 // theme's widgets.
-// The tab strip's entry in lay.r is the live painted rect, not the transform of its stored seed, so starting from the
+// The tab strip's entry in lay.Rect is the live painted rect, not the transform of its stored seed, so starting from the
 // seed would teleport it on the first pixel. Its base is the painted box in canvas-relative client px,
 // tabStripCacheRect's exact inverse with no scale or rounding. Y is negative while docked, because the chrome band is
 // above the canvas.
@@ -636,13 +636,13 @@ func (a *App) editBaseFor(key string, lay *themeLayoutCache) theme.Rect {
 	if key != themeTabBarKey {
 		return a.themeRects[key]
 	}
-	box, ok := lay.rect(key)
+	box, ok := lay.Rect(key)
 	if !ok {
 		return a.themeRects[key]
 	}
 	return theme.Rect{
-		X: int(box.X - lay.offX),
-		Y: int(box.Y - lay.offY),
+		X: int(box.X - lay.Area.X),
+		Y: int(box.Y - lay.Area.Y),
 		W: int(box.W),
 		H: int(box.H),
 	}
@@ -652,12 +652,12 @@ func (a *App) editBaseFor(key string, lay *themeLayoutCache) theme.Rect {
 // whose stored entry may be the unpainted seed, so it uses the painted rect mapped back to design units.
 func (a *App) magnetSiblingRect(key string, stored theme.Rect, lay *themeLayoutCache) sdl.Rect {
 	if key == themeTabBarKey {
-		if box, ok := lay.rect(key); ok && lay.scaleX > 0 && lay.scaleY > 0 {
+		if box, ok := lay.Rect(key); ok && lay.ScaleX > 0 && lay.ScaleY > 0 {
 			return sdl.Rect{
-				X: int32(float64(box.X-lay.offX) / lay.scaleX),
-				Y: int32(float64(box.Y-lay.offY) / lay.scaleY),
-				W: int32(float64(box.W) / lay.scaleX),
-				H: int32(float64(box.H) / lay.scaleY),
+				X: int32(float64(box.X-lay.Area.X) / lay.ScaleX),
+				Y: int32(float64(box.Y-lay.Area.Y) / lay.ScaleY),
+				W: int32(float64(box.W) / lay.ScaleX),
+				H: int32(float64(box.H) / lay.ScaleY),
 			}
 		}
 	}
@@ -679,8 +679,8 @@ func clampTabStripScreen(r theme.Rect, lay *themeLayoutCache, w, h int32) theme.
 		}
 		return v
 	}
-	r.X = clamp(r.X, int(-lay.offX), int(w-lay.tabStripW-lay.offX))
-	r.Y = clamp(r.Y, int(-lay.offY), int(h-tabBarH-lay.offY))
+	r.X = clamp(r.X, int(-lay.Area.X), int(w-lay.At(themeTabBarKey).W-lay.Area.X))
+	r.Y = clamp(r.Y, int(-lay.Area.Y), int(h-tabBarH-lay.Area.Y))
 	return r
 }
 

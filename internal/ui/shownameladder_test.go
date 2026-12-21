@@ -404,7 +404,7 @@ func TestThemeLayoutBakesShownameExtra(t *testing.T) {
 	a := stageNativeFit(t, designW, designH)
 	a.themeShownameExtra = 24
 	lay := a.themeLayout(1152, 864)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("themeLayout did not validate")
 	}
 	if got := lay.shownameExtraPx(); got != 24 {
@@ -505,7 +505,7 @@ func TestChatboxSkinLadderRidesResidency(t *testing.T) {
 	defer cleanup()
 
 	const name = "Furiously Long Showname"
-	lay := &themeLayoutCache{valid: true, r: map[string]sdl.Rect{}}
+	lay := layoutOf(nil)
 	snFont, snEmoji := a.themedChatFace(uikit.ElemShowname, uikit.DefaultScalePct, lay, name)
 	textW := a.ctx.Text.LabelEmojiWidth(snFont, snEmoji, name, uikit.ColAccent)
 	if textW <= 0 {
@@ -582,7 +582,8 @@ func TestChatboxSkinLadderProbesNothingPerMessage(t *testing.T) {
 	defer cleanup()
 
 	const name = "Furiously Long Showname"
-	lay := &themeLayoutCache{valid: true, shownameExtra: 24, r: map[string]sdl.Rect{}}
+	lay := layoutOf(nil)
+	lay.shownameExtra = 24
 	snFont, snEmoji := a.themedChatFace(uikit.ElemShowname, uikit.DefaultScalePct, lay, name)
 	base := pinFlatThemeArt(t, a, themeStemChatbox)
 	box := sdl.Rect{X: 0, Y: 0, W: 4, H: 15} // guaranteed overflow
@@ -625,7 +626,7 @@ func TestDrawCourtroomThemedLadderZeroAlloc(t *testing.T) {
 	}
 	a.themeShownameExtra = 24 // the stock AO2 theme's own value
 	a.themeShownameAlign = shownameAlignCenter
-	a.themeLay.valid = false // rebake the rung height into the layout cache
+	a.themeLay.Valid = false // rebake the rung height into the layout cache
 
 	// The fixture's speaker has a five-letter showname, which fits the stock
 	// theme's 46 px name box with room to spare — the ladder would never run. Give
@@ -639,7 +640,7 @@ func TestDrawCourtroomThemedLadderZeroAlloc(t *testing.T) {
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
 	draw()
-	if !a.themeLay.valid || !a.toolboxThemeRectOn {
+	if !a.themeLay.Valid || !a.toolboxThemeRectOn {
 		t.Fatal("the fixture did not reach the themed branch")
 	}
 	// Prove the ladder actually fires on this frame, or the gate passes vacuously.
@@ -666,7 +667,7 @@ func TestDrawCourtroomThemedLadderZeroAlloc(t *testing.T) {
 
 func mustRect(t *testing.T, lay *themeLayoutCache, key string) sdl.Rect {
 	t.Helper()
-	r, ok := lay.rect(key)
+	r, ok := lay.Rect(key)
 	if !ok {
 		t.Fatalf("the fixture layout has no %q rect", key)
 	}

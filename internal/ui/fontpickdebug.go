@@ -49,7 +49,7 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 	c := a.ctx
 	showStamps := a.d.Prefs != nil && a.d.Prefs.Load().ICTimestamps
 	// True only inside a theme's design canvas, the one case elemInkOr honours the theme's ic_chatlog_color.
-	icInk := a.elemInkOr(uikit.ElemICChatlog, a.themeLay.valid, uikit.ColText)
+	icInk := a.elemInkOr(uikit.ElemICChatlog, a.themeLay.Valid, uikit.ColText)
 	ghost := a.ghostLogSpan(nil) // the rows argument is unused (ghosttext.go) — nil is what a real caller passes too
 	lo := 0
 	if len(ic) > debugFontRowCap {

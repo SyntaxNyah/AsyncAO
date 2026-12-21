@@ -196,7 +196,7 @@ func TestDrawCourtroomThemeFontsZeroAlloc(t *testing.T) {
 // stageThemedCourtroom is stageSettledCourtroom plus the theme geometry that
 // makes screens.go dispatch to drawCourtroomThemed instead of the classic path.
 // The classic gates never reach that function: their fixture leaves themeRects
-// empty, so themeLayout() returns lay.valid=false and drawCourtroom takes the
+// empty, so themeLayout() returns lay.Valid=false and drawCourtroom takes the
 // classic branch — which is exactly how the themed composite shipped ungated.
 //
 // asyncao_toolbox is added on TOP of the stock table (AsyncAO's own optional key,
@@ -226,7 +226,7 @@ func stageThemedCourtroom(t testing.TB) (*App, func()) {
 	// map would silently make Reset a no-op for anyone who extends this fixture.
 	a.themeRectsOrig = cloneRects(a.themeRects)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = true }) // default-ON today; pinned here so a default flip can't silently un-gate this
-	a.themeLay.valid = false                                                // force the first frame to build the cache from the rects above
+	a.themeLay.Valid = false                                                // force the first frame to build the cache from the rects above
 	return a, cleanup
 }
 
@@ -247,7 +247,7 @@ func TestDrawCourtroomThemedZeroAlloc(t *testing.T) {
 	// a silently-classic frame would make this a duplicate of the gate above and
 	// leave the themed path uncovered again.
 	draw()
-	if !a.themeLay.valid {
+	if !a.themeLay.Valid {
 		t.Fatal("themeLayout did not validate — the fixture's rects never reached the themed branch")
 	}
 	if !a.toolboxThemeRectOn {
@@ -287,7 +287,7 @@ func TestDrawCourtroomThemedDivergentZoomZeroAlloc(t *testing.T) {
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
 	draw()
-	if !a.themeLay.valid || !a.toolboxThemeRectOn {
+	if !a.themeLay.Valid || !a.toolboxThemeRectOn {
 		t.Fatal("the fixture did not reach the themed branch")
 	}
 
@@ -319,7 +319,7 @@ func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
 	draw()
-	if !a.themeLay.valid || !a.toolboxThemeRectOn {
+	if !a.themeLay.Valid || !a.toolboxThemeRectOn {
 		t.Fatal("the fixture did not reach the themed branch")
 	}
 	name := a.activeState().room.Scene.ShownameText

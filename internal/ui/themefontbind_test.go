@@ -154,7 +154,7 @@ func TestElementFontAndSizeAreCarriedNotDrawn(t *testing.T) {
 		Color: theme.RGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0xFF},
 	}}
 	a.themeSidecar = sc
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	a.drawCourtroom(1280, 720)
 	if a.themeLay.elN != 1 {
 		t.Fatalf("the fixture baked %d elements, want 1", a.themeLay.elN)

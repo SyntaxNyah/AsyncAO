@@ -13,11 +13,11 @@ import (
 
 // rosterLayout is a themed layout declaring exactly the named rects.
 func rosterLayout(keys ...string) *themeLayoutCache {
-	l := &themeLayoutCache{valid: true, r: make(map[string]sdl.Rect, len(keys))}
+	rects := make(map[string]sdl.Rect, len(keys))
 	for _, k := range keys {
-		l.r[k] = sdl.Rect{X: 0, Y: 0, W: 220, H: 240}
+		rects[k] = sdl.Rect{X: 0, Y: 0, W: 220, H: 240}
 	}
-	return l
+	return layoutOf(rects)
 }
 
 // chipTabs is the tab list a strip carries, for readable failure messages.

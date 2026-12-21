@@ -764,8 +764,8 @@ func (a *App) fitChatRaster(sc *scene.Scene, wrapW, vpH int32, pct int, skinned,
 // chrometop.go). So drawCourtroomThemed, the only other builder of this cache, does not run for the job, and all
 // captures within a tick pass the same dst. The cost is two cold rebuilds per job, like a resize.
 func (a *App) drawExportScene(j *gifExportJob, sc *scene.Scene, dst sdl.Rect) {
-	if lay := a.themeLayout(dst.W, dst.H); lay.valid && a.d.Prefs.Load().ThemeLayoutOn {
-		if _, ok := lay.rect("viewport"); ok {
+	if lay := a.themeLayout(dst.W, dst.H); lay.Valid && a.d.Prefs.Load().ThemeLayoutOn {
+		if _, ok := lay.Rect("viewport"); ok {
 			a.drawGifThemedFrame(j, sc, dst, lay)
 			return
 		}
@@ -795,9 +795,9 @@ func (a *App) drawExportChatbox(j *gifExportJob, sc *scene.Scene, s chatboxSpec)
 func (a *App) drawGifThemedFrame(j *gifExportJob, sc *scene.Scene, dst sdl.Rect, lay *themeLayoutCache) {
 	c := a.ctx
 	// Stage frame: the theme's window art over the centered design area (the capture's own clear gives the black
-	// letterbox bars), as drawCourtroomThemed does. lay.area is the cached canvas, the same rect that function paints
+	// letterbox bars), as drawCourtroomThemed does. lay.Area is the cached canvas, the same rect that function paints
 	// into.
-	court := lay.area
+	court := lay.Area
 	if page, ok := a.themePage("courtroombackground"); ok {
 		c.Draw.Texture(a.themeFrame(page), court)
 	} else {
@@ -810,11 +810,11 @@ func (a *App) drawGifThemedFrame(j *gifExportJob, sc *scene.Scene, dst sdl.Rect,
 	// Band 1 of 3: over the courtroom backdrop, under everything the export draws.
 	a.drawElementBands(lay, theme.BandBackdrop)
 
-	vp, _ := lay.rect("viewport")
+	vp, _ := lay.Rect("viewport")
 	c.Draw.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
 	a.effects().sync(a.exportGraphPane(j).stage, vp, sc, j.room)
 	a.exportGraphPane(j).stage.Render(c.Ren, sc, vp)
-	if box, ok := lay.rect("ao2_chatbox"); ok {
+	if box, ok := lay.Rect("ao2_chatbox"); ok {
 		a.drawExportChatbox(j, sc, chatboxSpec{vp: vp, lay: lay, box: box})
 	} else {
 		a.drawExportChatbox(j, sc, chatboxSpec{vp: vp}) // theme has no chatbox rect: bottom overlay over the stage

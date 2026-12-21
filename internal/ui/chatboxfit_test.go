@@ -31,11 +31,7 @@ var stockChatboxRects = map[string]sdl.Rect{
 // child-rect map. Nothing else in the cache is consulted, which is itself part of
 // the contract — the resolution is pure geometry.
 func layWith(rects map[string]sdl.Rect) *themeLayoutCache {
-	l := &themeLayoutCache{valid: true, r: make(map[string]sdl.Rect, len(rects))}
-	for k, r := range rects {
-		l.r[k] = r
-	}
-	return l
+	return layoutOf(rects)
 }
 
 // ---------------------------------------------------------------------------
@@ -515,10 +511,10 @@ func TestThemeLayoutBakesTheCanvasTextScale(t *testing.T) {
 	// at a normal size, so textPct is meaningfully != 100.
 	a := stageNativeFit(t, 3240, 2014)
 	lay := a.themeLayout(1152, 864)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("themeLayout did not validate")
 	}
-	if want := canvasTextScalePct(lay.scaleX, lay.scaleY); lay.textScalePct() != want {
+	if want := canvasTextScalePct(lay.ScaleX, lay.ScaleY); lay.textScalePct() != want {
 		t.Fatalf("baked textPct = %d, want %d (emoteCellScale of the built canvas)", lay.textScalePct(), want)
 	}
 	if lay.textScalePct() >= uikit.DefaultScalePct {

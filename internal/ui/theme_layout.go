@@ -14,6 +14,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 // AO2 themes hide elements by placing them past the design bounds (11037 by convention, on either axis).
@@ -29,32 +30,6 @@ const (
 	// 10 px.
 	ao2MusicNameMarginPx = 10
 )
-
-// clampRectInto shifts r inside bounds, shrinking only when r is larger; ok=false when r never intersected (hidden).
-func clampRectInto(r, bounds sdl.Rect) (sdl.Rect, bool) {
-	if _, hits := r.Intersect(&bounds); !hits {
-		return sdl.Rect{}, false
-	}
-	if r.W > bounds.W {
-		r.W = bounds.W
-	}
-	if r.H > bounds.H {
-		r.H = bounds.H
-	}
-	if r.X < bounds.X {
-		r.X = bounds.X
-	}
-	if r.Y < bounds.Y {
-		r.Y = bounds.Y
-	}
-	if r.X+r.W > bounds.X+bounds.W {
-		r.X = bounds.X + bounds.W - r.W
-	}
-	if r.Y+r.H > bounds.Y+bounds.H {
-		r.Y = bounds.Y + bounds.H - r.H
-	}
-	return r, true
-}
 
 // rectOverlapFrac reports how much of the smaller rect lies inside the other (0..1).
 func rectOverlapFrac(a, b sdl.Rect) float64 {
@@ -76,10 +51,10 @@ func rectOverlapFrac(a, b sdl.Rect) float64 {
 
 // themeLayoutCache holds the window-scaled design rects, recomputed only when the window size or theme changes.
 type themeLayoutCache struct {
-	valid          bool
-	winW, winH     int32
-	designW        int32
-	scaleX, scaleY float64 // per-axis: equal for Native/Letterbox/Crop/Custom, independent for Stretch
+	// Canvas lays the theme's design rects out: window boxes, the canvas area and the per-axis scale (equal for
+	// Native/Letterbox/Crop/Custom, independent for Stretch). Boxes are absolute except showname/message
+	// (chatbox-relative).
+	layout.Canvas
 	// textPct is the chatbox text's canvas scale in integer percent, baked so a font size cannot wobble between frames.
 	// 0 means no canvas, and textScalePct reads that as 100.
 	textPct int
@@ -87,22 +62,6 @@ type themeLayoutCache struct {
 	// scale factor is 1; ours is not, and an unscaled extra would widen the box by a different fraction of the art at
 	// each size.
 	shownameExtra int32
-	offX, offY    int32
-	// topOff is the app-chrome band above the canvas; in the key because live and export frames share this cache.
-	topOff int32
-	// tabStripW is the strip's intrinsic width at build time; in the key because the strip is sized by its chips, so a
-	// tab change resizes it with no window, band, fit or theme change, and the themed editor's box must stay on the
-	// widget.
-	tabStripW int32
-	// tabStripParked is tabStripThemeParked() at build time; in the key because it selects the strip's placement
-	// (docked band or theme canvas) and can flip with no other key change, as when a zero-delta drag is discarded at
-	// release.
-	tabStripParked bool
-	// area is the canvas: the scaled "courtroom" design rect at (offX, offY). Stored because the bars are not
-	// symmetric.
-	area sdl.Rect
-	fit  int                 // ThemeFit mode it was built for (rebuild on change)
-	r    map[string]sdl.Rect // scaled; absolute except showname/message (chatbox-relative)
 	// ang holds each rotatable key's rotation angle byte, baked so the draw path never reads prefs; absent means angle
 	// 0.
 	ang map[string]uint8
@@ -135,101 +94,54 @@ func (a *App) themeWindowLayout(w, h int32) *themeLayoutCache {
 	return a.themeLayoutIn(w, h, a.topChromeH())
 }
 
-// invalidateThemeCanvases drops both scaled-geometry caches, the courtroom's and character select's.
-// ThemeZoom and ThemePan are in neither key, so sites moving them must clear both; a rebuild is lazy, so this is free.
+// invalidateThemeCanvases drops both canvases, the courtroom's and character select's, for a change the frame does not
+// carry (theme rects, overrides, rotation); a rebuild is lazy, so this is free.
 func (a *App) invalidateThemeCanvases() {
-	a.themeLay.valid = false
-	a.charSelLay.valid = false
+	a.themeLay.Invalidate()
+	a.charSelLay.Invalidate()
 }
 
 // themeLayoutIn returns the cache for a (w, h) box with `top` px reserved, rebuilding when its key or the theme
 // changes.
 func (a *App) themeLayoutIn(w, h, top int32) *themeLayoutCache {
 	lay := &a.themeLay
-	fit := a.d.Prefs.Load().ThemeFit
-	// Measured before the validity test because they are part of the key; neither can recurse into this rebuild.
-	stripW := a.tabStripIntrinsicW()
-	stripParked := a.tabStripThemeParked()
-	if lay.valid && lay.winW == w && lay.winH == h && lay.topOff == top && lay.fit == fit &&
-		lay.tabStripW == stripW && lay.tabStripParked == stripParked {
+	frame := a.canvasFrame(w, h, top)
+	// Refresh asks the measured boxes (the tab strip) again; a changed box rebuilds what was baked from it.
+	if lay.Current(frame) && !lay.Refresh() {
 		return lay
 	}
-	*lay = themeLayoutCache{winW: w, winH: h, topOff: top, fit: fit, tabStripW: stripW, tabStripParked: stripParked}
-	court, okCourt := a.themeRects["courtroom"]
-	_, okVP := a.themeRects["viewport"]
-	if !okCourt || !okVP || court.W <= 0 || court.H <= 0 {
+	*lay = themeLayoutCache{}
+	lay.Frame = frame
+	spec, ok := a.courtroomCanvasSpec()
+	if !ok {
 		return lay
 	}
-	lay.designW = int32(court.W)
-	// Shared with char select's canvas, which honours the same ThemeFit and must never round differently.
-	f := a.fitDesignCanvas(int32(court.W), int32(court.H), w, h, top, fit)
-	lay.scaleX, lay.scaleY = f.scaleX, f.scaleY
+	lay.Build(spec, frame)
 	// Rounded here so the chatbox's font resolution is integer arithmetic on every later frame.
-	lay.textPct = canvasTextScalePct(f.scaleX, f.scaleY)
-	// Scaled by scaleX because it is added to a width scaled by scaleX.
+	lay.textPct = canvasTextScalePct(lay.ScaleX, lay.ScaleY)
+	// Scaled by ScaleX because it is added to a width scaled by ScaleX.
 	// Floored at one pixel: rounding to zero would drop the skin swap and revert to the narrow art mid-message.
 	if a.themeShownameExtra > 0 {
-		lay.shownameExtra = int32(float64(a.themeShownameExtra) * f.scaleX)
-		if lay.shownameExtra < 1 {
-			lay.shownameExtra = 1
-		}
+		lay.shownameExtra = max(int32(float64(a.themeShownameExtra)*lay.ScaleX), 1)
 	}
-	lay.offX, lay.offY = f.area.X, f.area.Y
-	lay.area = f.area
-	// Widget bounds are the canvas minus any part above the band: Crop and Custom can raise the canvas past it, and a
-	// widget clamped there is painted over and unclickable. Clamping offY instead would forbid Custom's upward pan.
-	bounds := lay.area
-	if bounds.Y < top {
-		bounds.H -= top - bounds.Y
-		bounds.Y = top
-	}
-	lay.r = make(map[string]sdl.Rect, len(a.themeRects))
-	for key, r := range a.themeRects {
-		if r.X > court.W || r.Y > court.H {
-			continue // off-design = hidden (the 11037 convention, both axes)
-		}
-		sr := sdl.Rect{
-			X: int32(float64(r.X) * lay.scaleX),
-			Y: int32(float64(r.Y) * lay.scaleY),
-			W: int32(float64(r.W) * lay.scaleX),
-			H: int32(float64(r.H) * lay.scaleY),
-		}
-		// AO2 declares four coordinate systems in courtroom_design.ini. Only courtroom-relative rects become
-		// window-absolute and clamp here; chatbox-, viewport- and music_display-relative rects are re-based by the
-		// widget owning their parent.
-		if themeSlotRel(key) == relCourtroom {
-			sr.X += lay.offX
-			sr.Y += lay.offY
-			clamped, ok := clampRectInto(sr, bounds)
-			if !ok {
-				continue // never touched the stage: hidden
-			}
-			sr = clamped
-			if sr.W < minThemedElementPx || sr.H < minThemedElementPx {
-				continue // sloppy theme data, not a usable widget
-			}
-		}
-		lay.r[key] = sr
-	}
-	// The tab strip is client chrome sized by its chips, so tabStripCacheRect overwrites the transform with the painted
-	// rect, which the themed editor's drag, stacking, grip and reset all read. A degenerate strip drops the key:
-	// nothing paints there.
+	// The tab strip is client chrome sized by its chips; the themed editor's drag, stacking, grip and reset all read its
+	// laid-out box. A degenerate strip has no box: nothing paints there.
+	var window []layout.WindowBox
 	if _, present := a.themeRects[themeTabBarKey]; present {
-		if strip, ok := a.tabStripCacheRect(lay, w, h, stripW, stripParked); ok {
-			lay.r[themeTabBarKey] = strip
-		} else {
-			delete(lay.r, themeTabBarKey)
-		}
+		window = append(window, a.tabStripWindowBox(lay, w, h))
 	}
+	if a.themeSidecar != nil {
+		window = a.appendPaneBoxes(window, lay, a.themeSidecar)
+	}
+	lay.LayoutWindow(window)
 	// Read once on the cold rebuild; the R key invalidates, so rotation reaches the draw path without a per-frame prefs
 	// read.
 	if themeName, _ := a.d.Prefs.Load().Theme(); themeName != "" {
 		lay.ang = a.d.Prefs.Load().ThemeRectRotationSnapshot(themeName)
 	}
 	a.bakeToggleLabels(lay)
-	// Last in the rebuild: it reads the finished lay.r and rewrites it for every pane host.
+	// Last in the rebuild: it reads the finished boxes and rewrites them for every pane host.
 	a.bakeThemeElements(lay)
-	lay.valid = true
 	return lay
 }
 
@@ -277,15 +189,15 @@ func (a *App) bakeToggleLabels(lay *themeLayoutCache) {
 // themedToggleRect resolves a toggle's rect: the asyncao_* override, then the AO2 key, then AO2's second spelling.
 func themedToggleRect(lay *themeLayoutCache, key, alt, override string) (sdl.Rect, bool) {
 	if override != "" {
-		if r, ok := lay.rect(override); ok {
+		if r, ok := lay.Rect(override); ok {
 			return r, true
 		}
 	}
-	if r, ok := lay.rect(key); ok {
+	if r, ok := lay.Rect(key); ok {
 		return r, true
 	}
 	if alt != "" {
-		if r, ok := lay.rect(alt); ok {
+		if r, ok := lay.Rect(alt); ok {
 			return r, true
 		}
 	}
@@ -298,57 +210,6 @@ func (lay *themeLayoutCache) themedToggleLabel(key, full string) string {
 		return s
 	}
 	return full
-}
-
-// themeCanvasFit is where one design canvas lands in a window box: per-axis scale and the scaled, centred rect.
-type themeCanvasFit struct {
-	scaleX, scaleY float64
-	area           sdl.Rect
-}
-
-// fitDesignCanvas places a design canvas in the (w, h) box with `top` px reserved, under ThemeFit mode `fit`.
-// Shared by the courtroom and char select (setFixedSize(f_charselect.width, f_charselect.height), charselect.cpp:83).
-func (a *App) fitDesignCanvas(designW, designH, w, h, top int32, fit int) themeCanvasFit {
-	// A band taller than the window would invert the box, so floor the height; minThemedElementPx then hides the
-	// widgets.
-	availH := h - top
-	if availH < 1 {
-		availH = 1
-	}
-	var f themeCanvasFit
-	// Native only shrinks; Stretch fills each axis; Crop scales up and overflows; Letterbox scales down with bars.
-	sx, sy := float64(w)/float64(designW), float64(availH)/float64(designH)
-	switch fit {
-	case config.ThemeFitNative:
-		// Stock AO2 never scales: setFixedSize makes the window the canvas (charselect.cpp:83, set_courtroom_size()).
-		// Our window is resizable, so scale is 1.0 and only shrinks, because MinWindowW/H is below several themes'
-		// design sizes.
-		s := math.Min(1, math.Min(sx, sy))
-		f.scaleX, f.scaleY = s, s
-	case config.ThemeFitStretch:
-		f.scaleX, f.scaleY = sx, sy
-	case config.ThemeFitCrop:
-		s := math.Max(sx, sy)
-		f.scaleX, f.scaleY = s, s
-	case config.ThemeFitCustom:
-		s := math.Min(sx, sy) * float64(a.d.Prefs.Load().ThemeZoom()) / 100 // manual zoom over the fit
-		f.scaleX, f.scaleY = s, s
-	default: // ThemeFitLetterbox
-		s := math.Min(sx, sy)
-		f.scaleX, f.scaleY = s, s
-	}
-	f.area.W = int32(float64(designW) * f.scaleX)
-	f.area.H = int32(float64(designH) * f.scaleY)
-	f.area.X = (w - f.area.W) / 2
-	// Centred under the band. Crop and Custom overflow on purpose; each caller's clamp keeps its widgets out of the
-	// band.
-	f.area.Y = top + (availH-f.area.H)/2
-	if fit == config.ThemeFitCustom { // pan to crop where you like
-		px, py := a.d.Prefs.Load().ThemePan()
-		f.area.X += int32(px) * w / 100
-		f.area.Y += int32(py) * availH / 100
-	}
-	return f
 }
 
 // angle returns a key's baked rotation angle in degrees (0 = unrotated, the plain Copy path).
@@ -374,15 +235,6 @@ func (l *themeLayoutCache) textScalePct() int {
 
 // shownameExtraPx is `showname_extra_width` in window pixels; zero means the theme declared none, or no canvas.
 func (l *themeLayoutCache) shownameExtraPx() int32 { return l.shownameExtra }
-
-// rect fetches a usable scaled rect; absent when the theme hides or omits it.
-func (l *themeLayoutCache) rect(key string) (sdl.Rect, bool) {
-	r, ok := l.r[key]
-	if !ok || r.W <= 0 || r.H <= 0 {
-		return sdl.Rect{}, false
-	}
-	return r, true
-}
 
 // drawScreenBackdrop paints a theme screen background stretched to the window, or the flat client color.
 func (a *App) drawScreenBackdrop(w, h int32, stem string) {
@@ -472,7 +324,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	a.layoutEditFence(w, h)
 	// A theme's optional "asyncao_toolbox" rect anchors the compact toolbox for the whole pass.
 	// The toolbox draws post-court, so the flag must outlive this function and is cleared in app.go.
-	if tr, ok := lay.rect("asyncao_toolbox"); ok {
+	if tr, ok := lay.Rect("asyncao_toolbox"); ok {
 		a.toolboxThemeRect, a.toolboxThemeRectOn = tr, true
 	} else {
 		a.toolboxThemeRectOn = false
@@ -484,7 +336,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 
 	// Letterbox fill, then the theme's window art over the design area.
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
-	court := lay.area
+	court := lay.Area
 	if page, ok := a.themePage("courtroombackground"); ok {
 		c.Draw.TextureRotated(a.themeFrame(page), court, a.themedRotationDeg("courtroombackground"))
 	} else {
@@ -496,11 +348,11 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// Band 1 of 3: above the courtroom backdrop, below every widget.
 	a.drawElementBands(lay, theme.BandBackdrop)
 
-	vp, _ := lay.rect("viewport")
+	vp, _ := lay.Rect("viewport")
 	c.Draw.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
 	a.renderViewportZoomed(uikit.ID("App.drawCourtroomThemed/renderViewportZoomed"), vp)
 	inChat := false
-	if box, ok := lay.rect("ao2_chatbox"); ok {
+	if box, ok := lay.Rect("ao2_chatbox"); ok {
 		inChat = c.Input.Hovering(box)
 	}
 	a.handleViewportZoom(vp, inChat)
@@ -512,7 +364,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 
 	// Chatbox at its design rect; the overlay when the theme has none.
 	sc := a.renderScene()
-	if box, ok := lay.rect("ao2_chatbox"); ok {
+	if box, ok := lay.Rect("ao2_chatbox"); ok {
 		a.drawChatbox(sc, chatboxSpec{vp: vp, lay: lay, box: box})
 	} else {
 		a.drawChatbox(sc, chatboxSpec{vp: vp})
@@ -533,8 +385,8 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// tabbed. ms_chatlog is not a server_chatlog alias: AO2 places the debug log there (courtroom.cpp:831), and a theme
 	// declaring only it gets no server chatlog, because set_size_and_pos hides a widget whose rect is missing
 	// (courtroom.cpp:1334-1338).
-	icRect, okIC := lay.rect("ic_chatlog")
-	oocRect, okOOC := lay.rect("server_chatlog")
+	icRect, okIC := lay.Rect("ic_chatlog")
+	oocRect, okOOC := lay.Rect("server_chatlog")
 	merged := okIC && okOOC && rectOverlapFrac(icRect, oocRect) >= logMergeOverlapFrac
 	if merged && !a.panelHidden(panelLog) {
 		// One inset for the whole panel, so chips and list share the theme's margin and the gap is exactly
@@ -562,7 +414,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 	// ooc_toggle swaps server chat for the debug log (on_ooc_toggle_clicked, courtroom.cpp:5197), which draws at
 	// ms_chatlog. A theme declaring only one of the two rects gets only that panel.
-	dbgRect, okDbg := lay.rect("ms_chatlog")
+	dbgRect, okDbg := lay.Rect("ms_chatlog")
 	showDebug := scr.debugOOC && okDbg
 	if okOOC && !merged && !showDebug && !a.panelHidden(panelOOC) {
 		a.drawOOCLogList(insetThemedBody(oocRect), true)
@@ -570,7 +422,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	if showDebug && !a.panelHidden(panelOOC) {
 		a.drawThemedDebugLog(insetThemedBody(dbgRect))
 	}
-	if tr, ok := lay.rect("ooc_toggle"); ok && !a.panelHidden(panelOOC) {
+	if tr, ok := lay.Rect("ooc_toggle"); ok && !a.panelHidden(panelOOC) {
 		// The label names the panel on screen, not what the click does (AO2 writes "Server" under server chat,
 		// courtroom.cpp:1014). Inert without an ms_chatlog rect: toggling would just blank the panel.
 		if c.Widgets.Button(uikit.ID("App.drawCourtroomThemed/#579"), tr, scr.oocToggleLabel()) && okDbg {
@@ -580,7 +432,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 	// OOC inputs draw wherever the theme put them: merged tabs still need a send box.
 	if !a.panelHidden(panelOOC) {
-		if in, ok := lay.rect("ooc_chat_message"); ok {
+		if in, ok := lay.Rect("ooc_chat_message"); ok {
 			var send bool
 			a.draftRef().OOC, send = c.Fields.TextField(oocFieldID, in, a.draftRef().OOC, "OOC chat...")
 			if send {
@@ -589,7 +441,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			a.recallOOC() // Up/Down recall recently-sent OOC lines when the themed field is focused
 			a.noteOOCField(oocFieldID, in)
 		}
-		if nameR, ok := lay.rect("ooc_chat_name"); ok {
+		if nameR, ok := lay.Rect("ooc_chat_name"); ok {
 			a.ensureNameOpts()
 			dd := int32(0)
 			if len(a.nameOpts) > 1 && nameR.W > 60 { // tiny ▾ picker, fitted inside the theme's box
@@ -608,7 +460,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 
 	// music_search is its own rect in AO2, a frameless QLineEdit outside the track list (courtroom.cpp:219-222).
 	searchExternal := false
-	if r, ok := lay.rect("music_search"); ok && !a.panelHidden(panelLog) {
+	if r, ok := lay.Rect("music_search"); ok && !a.panelHidden(panelLog) {
 		searchExternal = true
 		scr.musicSearch, _ = c.Fields.TextField(uikit.ID("musicsearch"), r, scr.musicSearch, "Search")
 	}
@@ -620,7 +472,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// switch_area_music is AO2's "A/M" button (courtroom.cpp:1060-1061); ui_area_list shares the music_list rect
 	// (:864). When placed, the chip strip drops its Music and Areas chips as duplicates (themedListStrip); the roster
 	// chip stays unless the theme declares player_list, because it is otherwise the only way to reach the roster.
-	if r, ok := lay.rect("switch_area_music"); ok && !a.panelHidden(panelLog) {
+	if r, ok := lay.Rect("switch_area_music"); ok && !a.panelHidden(panelLog) {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/switch_area_music"), "switch_area_music", "A/M", r) {
 			scr.logTab = themedSwitchAreaMusic(scr.logTab)
 		}
@@ -630,13 +482,13 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// rect that ui_music_list (:867) and ui_area_list (:864) share; otherwise it shares music_list, as AO2's area list
 	// does.
 	rosterOwnRect := false
-	if r, ok := lay.rect("player_list"); ok && !a.panelHidden(panelLog) {
+	if r, ok := lay.Rect("player_list"); ok && !a.panelHidden(panelLog) {
 		a.drawPlayerList(uikit.ID("App.drawCourtroomThemed/drawPlayerList"), insetThemedBody(r))
 		rosterOwnRect = true
 	}
 
 	// Music / Areas (and the roster, unless it drew at its own rect) share music_list: AO2 toggles them; we chip.
-	if r, ok := lay.rect("music_list"); ok && !a.panelHidden(panelLog) {
+	if r, ok := lay.Rect("music_list"); ok && !a.panelHidden(panelLog) {
 		// One inset for chips and body, as in the log panel above, so logs and lists match.
 		panelBody := insetThemedBody(r)
 		// The strip carries only what AO2's buttons cannot reach: the roster alone when switch_area_music drew, else
@@ -665,7 +517,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// ao2_ic_chat_message is a bar of its own in every AO2 theme, with each IC control at its own rect on the rows
 	// below. Each resolves through themedToggleRect; a theme declaring none draws nothing, as AO2 does
 	// (courtroom.cpp:1334).
-	if in, ok := lay.rect("ao2_ic_chat_message"); ok {
+	if in, ok := lay.Rect("ao2_ic_chat_message"); ok {
 		var send bool
 		icPrimary, icEmoji := a.ctx.Fonts.ICFields(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
 		// AO2's own placeholder (courtroom.cpp ui_ic_chat_message). The counter band is declared before the field so
@@ -802,10 +654,10 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 
 	// Text FX has no AO2 design key, so it lives in Extras unless a theme declares the asyncao_ic_fx rect.
-	if r, ok := lay.rect("asyncao_ic_fx"); ok {
+	if r, ok := lay.Rect("asyncao_ic_fx"); ok {
 		a.fxButton(uikit.ID("App.drawCourtroomThemed/fxButton"), r)
 	}
-	if nameR, ok := lay.rect("ao2_ic_chat_name"); ok {
+	if nameR, ok := lay.Rect("ao2_ic_chat_name"); ok {
 		// Session override box, as in the classic layout: blank shows and falls back to the persisted showname.
 		namePlaceholder := a.d.Prefs.Load().Showname
 		if namePlaceholder == "" {
@@ -842,7 +694,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		// drawArmedOverlay stands in for canon's "*_selected" sprite swap, which a streaming client has no stem tier
 		// for.
 		for _, s := range shouts {
-			if r, ok := lay.rect(s.key); ok {
+			if r, ok := lay.Rect(s.key); ok {
 				if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton").With(s.key), s.key, s.label, r) {
 					a.toggleShout(s.mod)
 				}
@@ -850,7 +702,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			}
 		}
 		if a.activeState().sess.Features.Has(protocol.FeatureCustomObjections) && a.hasCustomShout() {
-			if r, ok := lay.rect("custom_objection"); ok {
+			if r, ok := lay.Rect("custom_objection"); ok {
 				if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/custom_objection"), "custom_objection", a.customShoutLabel(), r) {
 					a.toggleShout(protocol.ShoutCustom)
 				}
@@ -884,7 +736,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			{"prosecution_plus", "P+", func() { a.activeState().sess.SendHP(2, a.activeState().sess.HPPro+1) }},
 		}
 		for _, j := range judge {
-			if r, ok := lay.rect(j.key); ok {
+			if r, ok := lay.Rect(j.key); ok {
 				if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton").With(j.key), j.key, j.label, r) {
 					j.run()
 				}
@@ -893,7 +745,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 
 	// Pos / pair / modcall / evidence at their design homes.
-	if r, ok := lay.rect("pos_dropdown"); ok {
+	if r, ok := lay.Rect("pos_dropdown"); ok {
 		// Dropdown at the theme's pos_dropdown rect.
 		choices := a.posChoices()
 		cur := 0
@@ -909,7 +761,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		// pos_remove reverts to the character's own side, offered only while the side differs
 		// (courtroom.cpp:5285-5292). defaultSide() reads "wit" while a char.ini is in flight (get_char_side's
 		// fallback), which keeps this hidden.
-		if rr, ok := lay.rect("pos_remove"); ok && posRemoveVisible(a.mySide(), a.defaultSide()) {
+		if rr, ok := lay.Rect("pos_remove"); ok && posRemoveVisible(a.mySide(), a.defaultSide()) {
 			if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/pos_remove"), "pos_remove", "X", rr) {
 				a.applySide(a.defaultSide())
 			}
@@ -917,7 +769,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 	// emote_dropdown: the emote list as a dropdown (courtroom.cpp:925-926; emotes.cpp:314-317). AO2 wires `activated`,
 	// not `currentIndexChanged` (emotes.cpp:30): a user pick only, which is what `changed` reports.
-	if r, ok := lay.rect("emote_dropdown"); ok {
+	if r, ok := lay.Rect("emote_dropdown"); ok {
 		a.ensureEmoteChoices()
 		if next, changed := c.Dropdowns.Show(uikit.ID("emotedd"), r, a.activeScreen().emoteChoices, a.draftRef().EmoteIdx); changed {
 			a.selectEmote(next)
@@ -925,7 +777,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 	// iniswap_dropdown + iniswap_remove (courtroom.cpp:937-939, :945-950). Index 0 is always the player's own folder,
 	// so "remove" is offered only while something else is worn; AO2 resets the box to 0 on remove (:5436-5452).
-	if r, ok := lay.rect("iniswap_dropdown"); ok {
+	if r, ok := lay.Rect("iniswap_dropdown"); ok {
 		a.ensureIniswapChoices()
 		cur := iniswapCurrentIndex(a.activeScreen().iniswapChoices, a.activeCharName())
 		if next, changed := c.Dropdowns.Show(uikit.ID("inidd"), r, a.activeScreen().iniswapChoices, cur); changed {
@@ -937,37 +789,37 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			// AO2 refocuses IC on every iniswap change, not only on remove (courtroom.cpp:5361-5363).
 			c.Focus.Request(icFieldID)
 		}
-		if rr, ok := lay.rect("iniswap_remove"); ok && cur != 0 && cur < len(a.activeScreen().iniswapChoices) {
+		if rr, ok := lay.Rect("iniswap_remove"); ok && cur != 0 && cur < len(a.activeScreen().iniswapChoices) {
 			if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/iniswap_remove"), "iniswap_remove", "X", rr) {
 				a.setIniswap("")
 				c.Focus.Request(icFieldID)
 			}
 		}
 	}
-	if r, ok := lay.rect("pair_button"); ok {
+	if r, ok := lay.Rect("pair_button"); ok {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/pair_button"), "pair_button", "Pair", r) {
 			a.toggleFloatPanel(floatPair)
 		}
 	}
-	if r, ok := lay.rect("call_mod"); ok {
+	if r, ok := lay.Rect("call_mod"); ok {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/call_mod"), "call_mod", "Call Mod", r) {
 			a.openFloatPanel(floatModcall)
 		}
 	}
 	// AO2's three utility buttons beside Call Mod; labels match AO2's setText (courtroom.cpp:1036-1056).
-	if r, ok := lay.rect("change_character"); ok {
+	if r, ok := lay.Rect("change_character"); ok {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/change_character"), "change_character", "Change character", r) {
 			a.openCharSelect() // hotkeyCharMenu (qol.go)
 		}
 	}
-	if r, ok := lay.rect("reload_theme"); ok {
+	if r, ok := lay.Rect("reload_theme"); ok {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/reload_theme"), "reload_theme", "Reload theme", r) {
 			// pollThemeApply refreshes the rects and invalidates the canvases, so re-deriving anything here would race
 			// its result.
 			a.applyThemeAsync()
 		}
 	}
-	if r, ok := lay.rect("settings"); ok {
+	if r, ok := lay.Rect("settings"); ok {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/settings"), "settings", "Settings", r) {
 			a.navigation.Go(ScreenSettings)
 		}
@@ -976,14 +828,14 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	if a.draftRef().EvidencePresent {
 		evLabel = "Evidence ●"
 	}
-	if r, ok := lay.rect("evidence_button"); ok {
+	if r, ok := lay.Rect("evidence_button"); ok {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/evidence_button"), "evidence_button", evLabel, r) {
 			a.toggleEvidence()
 		}
 	}
 
 	// Emote grid at the theme's metrics, with page arrows.
-	if r, ok := lay.rect("emotes"); ok && !a.panelHidden(panelEmotes) {
+	if r, ok := lay.Rect("emotes"); ok && !a.panelHidden(panelEmotes) {
 		a.drawEmoteGridThemed(r, lay, vp)
 	}
 	// A themed layout with no reachable emote grid never hits the grid's preview site, and effects-row previews still
@@ -1088,7 +940,7 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 	a.refreshEmoteView() // favourite set + visible-index list (#77)
 	vis := a.activeScreen().emoteVisible
 	// r stays per-axis scaled because the grid reflows into it; only the cell scales uniformly.
-	grid := emoteGridLayout(r, a.themeEmoteCell, a.themeEmoteGap, emoteCellScale(lay.scaleX, lay.scaleY))
+	grid := emoteGridLayout(r, a.themeEmoteCell, a.themeEmoteGap, emoteCellScale(lay.ScaleX, lay.ScaleY))
 	a.setEmoteGridMetrics(int(grid.cols), int(grid.rows), len(vis))
 	perPage := a.activeScreen().emotePerPage
 	if d := c.Input.WheelIn(r); d != 0 {
@@ -1154,12 +1006,12 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 	// AO2's emote_left / emote_right step pages (courtroom.cpp on_emote_left_clicked) and are hidden where they can't
 	// (emotes.cpp:110-147).
 	if a.emoteGridScrolls() {
-		if lr, ok := lay.rect("emote_left"); ok && a.emoteCanScrollUp() {
+		if lr, ok := lay.Rect("emote_left"); ok && a.emoteCanScrollUp() {
 			if a.drawThemeButton(uikit.ID("App.drawEmoteGridThemed/drawThemeButton/emote_left"), "emote_left", "<", lr) {
 				a.scrollEmotePages(-1)
 			}
 		}
-		if rr, ok := lay.rect("emote_right"); ok && a.emoteCanScrollDown() {
+		if rr, ok := lay.Rect("emote_right"); ok && a.emoteCanScrollDown() {
 			if a.drawThemeButton(uikit.ID("App.drawEmoteGridThemed/drawThemeButton/emote_right"), "emote_right", ">", rr) {
 				a.scrollEmotePages(1)
 			}
@@ -1213,24 +1065,24 @@ func (a *App) drawThemedVolumeSliders(lay *themeLayoutCache) {
 		{"sfx_label", "Sfx"},
 		{"blip_label", "Blip"},
 	} {
-		if r, ok := lay.rect(l.key); ok {
+		if r, ok := lay.Rect(l.key); ok {
 			c.Text.LabelClipped(r.X, r.Y, r.W, l.text, uikit.ColText)
 		}
 	}
 
 	// AO2's SFX handler also drives ambience and the objection player, but we have no separate ambience stream.
 	// Do not route sfx into music.
-	if r, ok := lay.rect("music_slider"); ok {
+	if r, ok := lay.Rect("music_slider"); ok {
 		if v := int(c.Widgets.Slider(themedMusicSliderID, r, int32(music), themedVolumeMax)); v != music {
 			music, changed = v, true
 		}
 	}
-	if r, ok := lay.rect("sfx_slider"); ok {
+	if r, ok := lay.Rect("sfx_slider"); ok {
 		if v := int(c.Widgets.Slider(themedSFXSliderID, r, int32(sfx), themedVolumeMax)); v != sfx {
 			sfx, changed = v, true
 		}
 	}
-	if r, ok := lay.rect("blip_slider"); ok {
+	if r, ok := lay.Rect("blip_slider"); ok {
 		if v := int(c.Widgets.Slider(themedBlipSliderID, r, int32(blip), themedVolumeMax)); v != blip {
 			blip, changed = v, true
 		}
@@ -1245,7 +1097,7 @@ func (a *App) drawThemedVolumeSliders(lay *themeLayoutCache) {
 // whether the name drew, not the art: on false the panel's "Now playing" row takes the name back.
 func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	c := a.ctx
-	md, ok := lay.rect("music_display")
+	md, ok := lay.Rect("music_display")
 	if !ok {
 		return false // rule (e): no rect, no plate — and no rebase target for music_name
 	}
@@ -1256,7 +1108,7 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	c.Draw.Texture(a.themeFrame(page), md)
 
 	// music_name is a child rect, offset by the plate's origin.
-	mn, ok := lay.rect("music_name")
+	mn, ok := lay.Rect("music_name")
 	if !ok {
 		// The plate alone is a legitimate theme choice, but the panel's "Now playing" row must then show the name.
 		return false
@@ -1273,7 +1125,7 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	dst := sdl.Rect{X: md.X + mn.X, Y: md.Y + mn.Y, W: mn.W, H: mn.H}
 	// ScrollText insets by leftMargin on both sides and reserves both in its fit test (scrolltext.cpp:47): see
 	// ao2MusicNameMarginPx.
-	inset := int32(float64(ao2MusicNameMarginPx) * lay.scaleX)
+	inset := int32(float64(ao2MusicNameMarginPx) * lay.ScaleX)
 	avail := dst.W - 2*inset
 	if avail <= 0 {
 		// Narrower than its own two margins: nothing legible fits, so report false and let the panel's row show the

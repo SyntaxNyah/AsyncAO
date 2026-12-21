@@ -285,9 +285,9 @@ func TestTabStripNudgeMovesOneScreenPixelAtEveryScale(t *testing.T) {
 			tc.apply(a)
 			a.startLayoutEdit()
 			a.editTgt = designTarget(themeTabBarKey)
-			a.themeLay.valid = false
+			a.themeLay.Valid = false
 
-			before, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
+			before, ok := a.themeWindowLayout(tc.w, tc.h).Rect(themeTabBarKey)
 			if !ok {
 				t.Fatal("the themed editor must be handed a box for the strip")
 			}
@@ -297,14 +297,14 @@ func TestTabStripNudgeMovesOneScreenPixelAtEveryScale(t *testing.T) {
 			if !pressNudge(t, a, sdl.K_RIGHT, false, tc.w, tc.h) {
 				t.Fatal("an armed editor must claim the arrow key")
 			}
-			after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
+			after, ok := a.themeWindowLayout(tc.w, tc.h).Rect(themeTabBarKey)
 			if !ok {
 				t.Fatal("the strip lost its box during the nudge")
 			}
 			want := sdl.Rect{X: before.X + 1, Y: before.Y, W: before.W, H: before.H}
 			if after != want {
 				t.Fatalf("scale %.4f: one arrow press moved the strip's box %+v → %+v, want %+v (one SCREEN px, no resize)",
-					a.themeWindowLayout(tc.w, tc.h).scaleX, before, after, want)
+					a.themeWindowLayout(tc.w, tc.h).ScaleX, before, after, want)
 			}
 			if !a.tabStripThemeParked() {
 				t.Error("a nudged strip must be marked placed, exactly as a dragged one is — otherwise it snaps back into the chrome band")
@@ -338,7 +338,7 @@ func TestTabStripNudgeFollowsAClickSelection(t *testing.T) {
 	if !pressNudge(t, a, sdl.K_DOWN, false, stripEditW, stripEditH) {
 		t.Fatal("an armed editor must claim the arrow key")
 	}
-	moved, ok := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
+	moved, ok := a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip lost its box during the nudge")
 	}
@@ -603,20 +603,21 @@ func TestNudgeIgnoresADegenerateBox(t *testing.T) {
 	a.activeState().sess = &courtroom.Session{}
 	a.startLayoutEdit()
 	a.editTgt = designTarget(themeTabBarKey)
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	lay := a.themeWindowLayout(stripEditW, stripEditH)
-	if _, ok := lay.rect(themeTabBarKey); !ok {
+	if _, ok := lay.Rect(themeTabBarKey); !ok {
 		t.Fatal("fixture: the strip must start with a real box, or the collapse below proves nothing")
 	}
 	if a.tabStripThemeParked() {
 		t.Fatal("fixture: the strip starts parked, so the phantom-placement half is untestable")
 	}
 
-	// Collapse the cached box the way a hidden/omitted/clamped-out element leaves it: the
-	// key is still PRESENT in the map, which is precisely what a bare probe cannot tell.
-	box := lay.r[themeTabBarKey]
-	box.W = 0
-	lay.r[themeTabBarKey] = box
+	// Collapse the strip the way a hidden/omitted/clamped-out element leaves it: the key is
+	// still PRESENT in the theme rects, which is precisely what a bare probe cannot tell.
+	a.tabs = nil
+	if _, ok := a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey); ok {
+		t.Fatal("fixture: a strip with no chips must have no box")
+	}
 
 	if !pressNudge(t, a, sdl.K_RIGHT, false, stripEditW, stripEditH) {
 		t.Fatal("the editor must still CONSUME the key it refuses to act on")
@@ -874,7 +875,7 @@ func TestElementNudgeMatchesTheSlotNudge(t *testing.T) {
 // layout so the next frame re-bakes the element's absolute rect from it.
 func TestElementNudgeIsOnePixelAndReBakes(t *testing.T) {
 	a := stageElementNudge(t, nil)
-	a.themeLay.valid = true // whatever a previous frame left behind
+	a.themeLay.Valid = true // whatever a previous frame left behind
 	if !pressNudge(t, a, sdl.K_RIGHT, false, stripEditW, stripEditH) {
 		t.Fatal("an armed editor must claim the arrow key")
 	}
@@ -883,7 +884,7 @@ func TestElementNudgeIsOnePixelAndReBakes(t *testing.T) {
 	if got := a.themeSidecar.Elements[0].Rect; got != want {
 		t.Fatalf("one arrow press moved the element %+v → %+v, want %+v", elemNudgeRect, got, want)
 	}
-	if a.themeLay.valid {
+	if a.themeLay.Valid {
 		t.Error("a moved element left the layout cache valid — the bake resolves its absolute rect, so nothing would redraw")
 	}
 }

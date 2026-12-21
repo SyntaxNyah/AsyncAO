@@ -52,7 +52,7 @@ const (
 func dragStrip(t *testing.T, a *App, ctx *uikit.Ctx, dx, dy int32) (before, after sdl.Rect) {
 	t.Helper()
 	lay := a.themeWindowLayout(stripEditW, stripEditH)
-	before, ok := lay.rect(themeTabBarKey)
+	before, ok := lay.Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the themed editor must be handed a box for the strip")
 	}
@@ -68,7 +68,7 @@ func dragStrip(t *testing.T, a *App, ctx *uikit.Ctx, dx, dy int32) (before, afte
 	release(ctx)
 	ctx.Input.TakeClick()
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
-	after, ok = a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
+	after, ok = a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip lost its box during the drag")
 	}
@@ -130,7 +130,7 @@ func TestThemedEditorBoxIsAlwaysThePaintedTabStrip(t *testing.T) {
 
 	check := func(stage string) sdl.Rect {
 		t.Helper()
-		box, ok := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
+		box, ok := a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey)
 		if !ok {
 			t.Fatalf("%s: the strip has no editor box", stage)
 		}
@@ -180,16 +180,16 @@ func TestThemedEditorBoxFollowsAClassicSlotOverride(t *testing.T) {
 	a, _, cleanup := stripEditFixture(t)
 	defer cleanup()
 
-	docked, ok := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
+	docked, ok := a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip has no editor box")
 	}
 	// Persisted and reloaded the way the classic editor's drag-end does it.
 	a.d.Prefs.SetClassicSlot(slotTabBar, [4]float64{0.6, 0.7, 0.2, 0.05})
 	a.classicOvLoaded = false
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 
-	box, ok := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
+	box, ok := a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip lost its box under a classic override")
 	}
@@ -217,10 +217,10 @@ func TestThemedEditorHonoursADragOntoThePristineSeedPosition(t *testing.T) {
 
 	// Where a (40, 300) drag from the docked box lands, in design space.
 	lay := a.themeWindowLayout(stripEditW, stripEditH)
-	box, _ := lay.rect(themeTabBarKey)
+	box, _ := lay.Rect(themeTabBarKey)
 	landing := theme.Rect{
-		X: int(box.X+40) - int(lay.offX),
-		Y: int(box.Y+300) - int(lay.offY),
+		X: int(box.X+40) - int(lay.Area.X),
+		Y: int(box.Y+300) - int(lay.Area.Y),
 		W: int(box.W), H: int(box.H),
 	}
 	a.themeRectsOrig[themeTabBarKey] = landing
@@ -252,7 +252,7 @@ func TestThemedEditorRefusesToResizeTheTabStrip(t *testing.T) {
 	defer cleanup()
 
 	lay := a.themeWindowLayout(stripEditW, stripEditH)
-	box, ok := lay.rect(themeTabBarKey)
+	box, ok := lay.Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the themed editor must be handed a box for the strip")
 	}
@@ -273,7 +273,7 @@ func TestThemedEditorRefusesToResizeTheTabStrip(t *testing.T) {
 	release(ctx)
 	ctx.Input.TakeClick()
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
-	after, _ := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
+	after, _ := a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey)
 	if after.W != box.W || after.H != box.H {
 		t.Fatalf("a drag from the grip resized the strip %dx%d → %dx%d", box.W, box.H, after.W, after.H)
 	}
@@ -292,7 +292,7 @@ func TestTabStripResetPathsUnparkTheStrip(t *testing.T) {
 		reset func(*App, *uikit.Ctx)
 	}{
 		{"right-click reset", func(a *App, ctx *uikit.Ctx) {
-			box, _ := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
+			box, _ := a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey)
 			pointAt(ctx, box.X+box.W/2, box.Y+box.H/2)
 			rightClick(ctx)
 			drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
@@ -317,7 +317,7 @@ func TestTabStripResetPathsUnparkTheStrip(t *testing.T) {
 			if a.tabStripThemeParked() {
 				t.Fatal("the reset left the strip parked — its override is its placement flag")
 			}
-			back, ok := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
+			back, ok := a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey)
 			if !ok {
 				t.Fatal("the strip lost its box after the reset")
 			}
@@ -341,10 +341,10 @@ func TestTabStripPlacementSurvivesAnUnrelatedUndo(t *testing.T) {
 	defer cleanup()
 
 	lay := a.themeWindowLayout(stripEditW, stripEditH)
-	box, _ := lay.rect(themeTabBarKey)
+	box, _ := lay.Rect(themeTabBarKey)
 	a.themeRectsOrig[themeTabBarKey] = theme.Rect{
-		X: int(box.X+40) - int(lay.offX),
-		Y: int(box.Y+300) - int(lay.offY),
+		X: int(box.X+40) - int(lay.Area.X),
+		Y: int(box.Y+300) - int(lay.Area.Y),
 		W: int(box.W), H: int(box.H),
 	}
 	dragStrip(t, a, ctx, 40, 300) // lands exactly on the (rewritten) pristine seed
@@ -405,7 +405,7 @@ func TestTabStripUndoOfTheFirstDragSendsItHome(t *testing.T) {
 	if a.tabStripThemeParked() {
 		t.Error("undoing the first drag left the strip parked — the undo re-placed it instead of sending it home")
 	}
-	back, ok := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
+	back, ok := a.themeWindowLayout(stripEditW, stripEditH).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip lost its box through the undo")
 	}

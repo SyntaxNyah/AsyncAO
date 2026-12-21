@@ -81,9 +81,9 @@ func stageW4MediaTheme(t *testing.T) (*App, *theme.Sidecar, themeMediaPlan, func
 	a, cleanup := stageThemedCourtroom(t)
 	a.themeSidecar = sc
 	a.landThemeMedia(&res)
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	a.drawCourtroom(1280, 720)
-	if !a.themeLay.valid {
+	if !a.themeLay.Valid {
 		cleanup()
 		t.Fatal("the media fixture never reached the themed branch — nothing was baked")
 	}
@@ -230,7 +230,7 @@ func TestHandAuthoredMediaSidecarRendersEndToEnd(t *testing.T) {
 	// --- the draw: every element is dispatched, and the frame is clean ------
 	var seen []*bakedElement
 	restore := captureElementPaints(t, &seen)
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	a.drawCourtroom(1280, 720)
 	restore()
 	if len(seen) != len(sc.Elements) {
@@ -404,9 +404,9 @@ func TestExportBorrowsTheThemeLayoutCacheWithoutThrashing(t *testing.T) {
 	j := &gifExportJob{room: newRoomForTest(t), chatPct: uikit.DefaultScalePct}
 	dst := sdl.Rect{X: 0, Y: 0, W: w, H: h}
 	a.drawExportScene(j, &j.room.Scene, dst) // the one cold rebuild per job
-	if !a.themeLay.valid || a.themeLay.topOff != 0 {
+	if !a.themeLay.Valid || a.themeLay.Frame.Top != 0 {
 		t.Fatalf("the export's layout is valid=%v topOff=%d — an export frame reserves no chrome band",
-			a.themeLay.valid, a.themeLay.topOff)
+			a.themeLay.Valid, a.themeLay.Frame.Top)
 	}
 	// Every capture after the first is a cache HIT: gifFramesPerTick captures a tick,
 	// all at the same dst.

@@ -58,7 +58,7 @@ func TestClassicDispatchFence(t *testing.T) {
 
 	// themeWindowLayout returns &a.themeLay, so this IS the value the dispatch
 	// branched on one call earlier.
-	if a.themeLay.valid {
+	if a.themeLay.Valid {
 		t.Error("a themeless frame validated the themed layout cache — drawCourtroom would dispatch to drawCourtroomThemed")
 	}
 	if a.toolboxThemeRectOn {

@@ -157,21 +157,21 @@ func TestThemedCanvasSitsUnderTheChromeBand(t *testing.T) {
 	const w, h = 1152, 864
 	band := a.topChromeH()
 	lay := a.themeWindowLayout(w, h)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("themeWindowLayout did not validate")
 	}
-	if lay.topOff != band {
-		t.Errorf("cache topOff = %d, want the live band %d", lay.topOff, band)
+	if lay.Frame.Top != band {
+		t.Errorf("cache topOff = %d, want the live band %d", lay.Frame.Top, band)
 	}
-	if lay.area.Y < band {
-		t.Errorf("canvas top = %d, want it at or below the band %d", lay.area.Y, band)
+	if lay.Area.Y < band {
+		t.Errorf("canvas top = %d, want it at or below the band %d", lay.Area.Y, band)
 	}
-	if lay.area.Y+lay.area.H > h {
-		t.Errorf("canvas bottom = %d, escapes the %d-tall window", lay.area.Y+lay.area.H, h)
+	if lay.Area.Y+lay.Area.H > h {
+		t.Errorf("canvas bottom = %d, escapes the %d-tall window", lay.Area.Y+lay.Area.H, h)
 	}
 	// Every widget the theme places is inside the canvas, so none of them can be
 	// under the strips either.
-	for key, r := range lay.r {
+	for key, r := range lay.Boxes() {
 		if key == "showname" || key == "message" {
 			continue // chatbox-relative by design (theme_layout.go)
 		}
@@ -195,24 +195,24 @@ func TestExportFrameCarriesNoChromeBand(t *testing.T) {
 		"viewport":  {X: 0, Y: 0, W: 256, H: 192},
 	}
 	const w, h = 1152, 864
-	if band := a.topChromeH(); a.themeWindowLayout(w, h).area.Y < band {
+	if band := a.topChromeH(); a.themeWindowLayout(w, h).Area.Y < band {
 		t.Fatalf("the window layout did not reserve the band (%d)", band)
 	}
 	// SAME dimensions, no band: if the cache key ignored topOff this would hand back
 	// the window's entry and the assertion below would fail.
 	lay := a.themeLayout(w, h)
-	if lay.topOff != 0 {
-		t.Fatalf("export layout topOff = %d, want 0", lay.topOff)
+	if lay.Frame.Top != 0 {
+		t.Fatalf("export layout topOff = %d, want 0", lay.Frame.Top)
 	}
-	if want := int32(h-579) / 2; lay.area.Y != want {
-		t.Errorf("export canvas Y = %d, want the plain centring %d — client chrome leaked into the frame", lay.area.Y, want)
+	if want := int32(h-579) / 2; lay.Area.Y != want {
+		t.Errorf("export canvas Y = %d, want the plain centring %d — client chrome leaked into the frame", lay.Area.Y, want)
 	}
 }
 
 // TestThemedWidgetsStayClearOfTheBandInEveryFitMode is the all-modes half of the rule
 // above. offY is only >= the band while the canvas FITS the room under it: Crop scales
 // UP by design and Custom's pan can push the canvas anywhere, so in those two the
-// centring term goes negative and the canvas top rises past the band. lay.area is the
+// centring term goes negative and the canvas top rises past the band. lay.Area is the
 // clamp target for every themed widget, so without a floor a themed button lands under
 // an opaque strip — painted over AND fenced out of every hit test.
 func TestThemedWidgetsStayClearOfTheBandInEveryFitMode(t *testing.T) {
@@ -244,10 +244,10 @@ func TestThemedWidgetsStayClearOfTheBandInEveryFitMode(t *testing.T) {
 			const w, h = 1152, 864
 			band := a.topChromeH()
 			lay := a.themeWindowLayout(w, h)
-			if !lay.valid {
+			if !lay.Valid {
 				t.Fatal("themeWindowLayout did not validate")
 			}
-			for key, r := range lay.r {
+			for key, r := range lay.Boxes() {
 				if key == "showname" || key == "message" {
 					continue // chatbox-relative by design (theme_layout.go)
 				}
@@ -266,9 +266,9 @@ func TestThemedWidgetsStayClearOfTheBandInEveryFitMode(t *testing.T) {
 		"viewport":  {X: 0, Y: 0, W: 714, H: 382},
 	}
 	a.d.Prefs.SetThemeFit(config.ThemeFitCrop)
-	if lay := a.themeWindowLayout(1152, 864); lay.area.Y >= a.topChromeH() {
+	if lay := a.themeWindowLayout(1152, 864); lay.Area.Y >= a.topChromeH() {
 		t.Fatalf("fixture: Crop must push the canvas top (%d) above the band (%d), or nothing is being tested",
-			lay.area.Y, a.topChromeH())
+			lay.Area.Y, a.topChromeH())
 	}
 }
 
@@ -326,7 +326,7 @@ func applyThemeGeometryWithSidecarForTest(a *App, layout map[string]theme.Rect, 
 		rects[k] = v
 	}
 	a.themeRects = a.applyRectOverrides(rects)
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 }
 
 // TestThemeAuthorCanPlaceTheTabStripFromTheSidecar is L48: an
@@ -425,12 +425,12 @@ func TestTabStripIsEditableUnderAThemeThatNeverDeclaredIt(t *testing.T) {
 
 	const w, h = 714, 700
 	lay := a.themeWindowLayout(w, h)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("themeWindowLayout did not validate")
 	}
 	// The editable key set, exactly as drawLayoutEditor builds it.
 	editable := false
-	for k := range lay.r {
+	for k := range lay.Boxes() {
 		if k == themeTabBarKey && themeKeyEditable(k) {
 			editable = true
 		}
@@ -438,7 +438,7 @@ func TestTabStripIsEditableUnderAThemeThatNeverDeclaredIt(t *testing.T) {
 	if !editable {
 		t.Fatal("the themed editor still offers no drag box for the server-tab strip")
 	}
-	box, ok := lay.rect(themeTabBarKey)
+	box, ok := lay.Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip's box must be a usable rect")
 	}
@@ -466,12 +466,12 @@ func TestTabStripIsEditableUnderAThemeThatNeverDeclaredIt(t *testing.T) {
 	moved := theme.Rect{X: 280, Y: 267, W: 240, H: int(tabBarH)}
 	a.themeRects[themeTabBarKey] = moved
 	a.d.Prefs.SetThemeRectOverride(themeName, themeTabBarKey, [4]int{moved.X, moved.Y, moved.W, moved.H})
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	if !a.tabStripThemeParked() {
 		t.Fatal("a moved strip must count as parked, or the drag has nowhere to take effect")
 	}
 	lay = a.themeWindowLayout(w, h)
-	placed, ok := lay.rect(themeTabBarKey)
+	placed, ok := lay.Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the moved rect must survive the layout transform")
 	}
@@ -517,7 +517,7 @@ func TestThemedEditorDragMovesAndPersistsTheTabStrip(t *testing.T) {
 
 	const w, h = int32(714), int32(760)
 	lay := a.themeWindowLayout(w, h)
-	box, ok := lay.rect(themeTabBarKey)
+	box, ok := lay.Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the themed editor must be handed a box for the strip")
 	}
@@ -543,7 +543,7 @@ func TestThemedEditorDragMovesAndPersistsTheTabStrip(t *testing.T) {
 	a.stopLayoutEdit()
 
 	// The box travelled exactly as far as the cursor did, and did not resize.
-	moved, ok := a.themeWindowLayout(w, h).rect(themeTabBarKey)
+	moved, ok := a.themeWindowLayout(w, h).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the dragged rect must survive the layout transform")
 	}
@@ -575,7 +575,7 @@ func TestThemedEditorDragMovesAndPersistsTheTabStrip(t *testing.T) {
 	if got := a.themeRects[themeTabBarKey]; got != want {
 		t.Errorf("the drag was lost on a theme reload: %+v, want %+v", got, want)
 	}
-	if got, ok := a.themeWindowLayout(w, h).rect(themeTabBarKey); !ok || got != moved {
+	if got, ok := a.themeWindowLayout(w, h).Rect(themeTabBarKey); !ok || got != moved {
 		t.Errorf("after the reload the box is %+v (present=%v), want the dragged %+v", got, ok, moved)
 	}
 }
@@ -622,7 +622,7 @@ func TestTabStripIgnoresExportSpaceGeometry(t *testing.T) {
 func parkTabStripForTest(a *App, themeName string, r theme.Rect) {
 	a.themeRects[themeTabBarKey] = r
 	a.d.Prefs.SetThemeRectOverride(themeName, themeTabBarKey, [4]int{r.X, r.Y, r.W, r.H})
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 }
 
 // TestTabStripFollowsTheThemeRect pins the consumption side: with the themed
@@ -642,10 +642,10 @@ func TestTabStripFollowsTheThemeRect(t *testing.T) {
 	}
 	const w, h = 714, 700
 	lay := a.themeWindowLayout(w, h)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("themeWindowLayout did not validate")
 	}
-	want, ok := lay.rect(themeTabBarKey)
+	want, ok := lay.Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the theme's asyncao_tabbar rect did not survive the layout transform")
 	}

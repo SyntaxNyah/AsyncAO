@@ -45,7 +45,7 @@ func stageNativeFit(t *testing.T, designW, designH int32) *App {
 		"viewport":  {X: 0, Y: 0, W: int(designW) / 4, H: int(designH) / 4},
 	}
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	return a
 }
 
@@ -125,11 +125,11 @@ func TestThemeFitNativeFloorAndCeiling(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := stageNativeFit(t, tc.designW, tc.designH)
 			lay := a.themeLayout(tc.winW, tc.winH)
-			if !lay.valid {
+			if !lay.Valid {
 				t.Fatal("themeLayout did not validate — the fixture's rects never built a cache")
 			}
-			if lay.scaleX != lay.scaleY {
-				t.Fatalf("Native must be uniform: scaleX=%v scaleY=%v", lay.scaleX, lay.scaleY)
+			if lay.ScaleX != lay.ScaleY {
+				t.Fatalf("Native must be uniform: scaleX=%v scaleY=%v", lay.ScaleX, lay.ScaleY)
 			}
 			want := 1.0
 			switch tc.wantAxis {
@@ -138,11 +138,11 @@ func TestThemeFitNativeFloorAndCeiling(t *testing.T) {
 			case fitAxisHeight:
 				want = float64(tc.winH) / float64(tc.designH)
 			}
-			if lay.scaleX != want {
-				t.Errorf("scale = %v, want %v (axis %d)", lay.scaleX, want, tc.wantAxis)
+			if lay.ScaleX != want {
+				t.Errorf("scale = %v, want %v (axis %d)", lay.ScaleX, want, tc.wantAxis)
 			}
-			if lay.scaleX > 1 {
-				t.Errorf("Native must never upscale: scale = %v", lay.scaleX)
+			if lay.ScaleX > 1 {
+				t.Errorf("Native must never upscale: scale = %v", lay.ScaleX)
 			}
 			if tc.wantAxis == fitAxisNone {
 				// The bars are the whole leftover, split evenly — that is what "centred
@@ -150,17 +150,17 @@ func TestThemeFitNativeFloorAndCeiling(t *testing.T) {
 				// of a big window instead of pinned to a corner.
 				wantOffX := (tc.winW - tc.designW) / 2
 				wantOffY := (tc.winH - tc.designH) / 2
-				if lay.offX != wantOffX || lay.offY != wantOffY {
-					t.Errorf("centring = (%d,%d), want (%d,%d)", lay.offX, lay.offY, wantOffX, wantOffY)
+				if lay.Area.X != wantOffX || lay.Area.Y != wantOffY {
+					t.Errorf("centring = (%d,%d), want (%d,%d)", lay.Area.X, lay.Area.Y, wantOffX, wantOffY)
 				}
 			}
 			// Nothing is ever clipped: the scaled canvas fits inside the window with
 			// non-negative bars on both axes. This is the property the min(1, …) clamp
 			// exists for, so assert it directly rather than trusting the scale alone.
-			cw := int32(float64(tc.designW) * lay.scaleX)
-			ch := int32(float64(tc.designH) * lay.scaleY)
-			if lay.offX < 0 || lay.offY < 0 || lay.offX+cw > tc.winW || lay.offY+ch > tc.winH {
-				t.Errorf("canvas %dx%d at (%d,%d) escapes the %dx%d window", cw, ch, lay.offX, lay.offY, tc.winW, tc.winH)
+			cw := int32(float64(tc.designW) * lay.ScaleX)
+			ch := int32(float64(tc.designH) * lay.ScaleY)
+			if lay.Area.X < 0 || lay.Area.Y < 0 || lay.Area.X+cw > tc.winW || lay.Area.Y+ch > tc.winH {
+				t.Errorf("canvas %dx%d at (%d,%d) escapes the %dx%d window", cw, ch, lay.Area.X, lay.Area.Y, tc.winW, tc.winH)
 			}
 		})
 	}
@@ -180,15 +180,15 @@ func TestThemeFitNativeIsTheDefault(t *testing.T) {
 		"viewport":  {X: 0, Y: 0, W: 256, H: 192},
 	}
 	lay := a.themeLayout(1280, 720)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("themeLayout did not validate")
 	}
-	if lay.scaleX != 1 || lay.scaleY != 1 {
-		t.Errorf("a stock install must draw a 714x579 theme 1:1 in a 1280x720 window, got scale (%v,%v)", lay.scaleX, lay.scaleY)
+	if lay.ScaleX != 1 || lay.ScaleY != 1 {
+		t.Errorf("a stock install must draw a 714x579 theme 1:1 in a 1280x720 window, got scale (%v,%v)", lay.ScaleX, lay.ScaleY)
 	}
 	// The design rect must survive the transform at its authored size — that IS
 	// what 1:1 means, and it is the whole point of the default move.
-	vp, ok := lay.rect("viewport")
+	vp, ok := lay.Rect("viewport")
 	if !ok {
 		t.Fatal("viewport rect vanished from the Native layout")
 	}
@@ -253,16 +253,16 @@ func TestThemeFitChangeInvalidatesLayout(t *testing.T) {
 	// the same RUNTIME float64 division the implementation performs, not folded by
 	// the compiler at arbitrary precision.
 	var w, h int32 = 1280, 720
-	if s := a.themeLayout(w, h).scaleX; s != 1 {
+	if s := a.themeLayout(w, h).ScaleX; s != 1 {
 		t.Fatalf("Native scale = %v, want 1", s)
 	}
 	a.d.Prefs.SetThemeFit(config.ThemeFitStretch)
 	lay := a.themeLayout(w, h)
-	if lay.scaleX != float64(w)/714 || lay.scaleY != float64(h)/579 {
-		t.Errorf("after the mode change scale = (%v,%v), want the Stretch per-axis fill", lay.scaleX, lay.scaleY)
+	if lay.ScaleX != float64(w)/714 || lay.ScaleY != float64(h)/579 {
+		t.Errorf("after the mode change scale = (%v,%v), want the Stretch per-axis fill", lay.ScaleX, lay.ScaleY)
 	}
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-	if s := a.themeLayout(w, h).scaleX; s != 1 {
+	if s := a.themeLayout(w, h).ScaleX; s != 1 {
 		t.Errorf("switching back to Native left scale at %v, want 1", s)
 	}
 }

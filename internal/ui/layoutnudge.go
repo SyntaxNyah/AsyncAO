@@ -145,20 +145,20 @@ func (a *App) nudgeThemedRect(tgt editTarget, dx, dy int, coarse bool, w, h int3
 		return // the editor disarms itself with no theme; nothing to persist against
 	}
 	lay := &a.themeLay
-	if !lay.valid {
+	if !lay.Valid {
 		return
 	}
-	// lay.rect, not a bare lay.r probe: it rejects a degenerate entry, which editBaseFor would replace with the inert
+	// lay.rect, not a bare lay.Rect probe: it rejects a degenerate entry, which editBaseFor would replace with the inert
 	// seed, so the nudge would persist a placement at a coordinate nothing painted.
-	if _, drawn := lay.rect(key); !drawn {
+	if _, drawn := lay.Rect(key); !drawn {
 		return // hidden, omitted or clamped out of the canvas this frame: no box to move
 	}
 	// editBaseFor, not a.themeRects[key]: for the tab strip only this is the preimage of the visible box.
 	base := a.editBaseFor(key, lay)
 	r := base
 	if key == themeTabBarKey {
-		r.X = nudgeCoord(r.X, dx, coarse, int(lay.offX), layoutGridDesign)
-		r.Y = nudgeCoord(r.Y, dy, coarse, int(lay.offY), layoutGridDesign)
+		r.X = nudgeCoord(r.X, dx, coarse, int(lay.Area.X), layoutGridDesign)
+		r.Y = nudgeCoord(r.Y, dy, coarse, int(lay.Area.Y), layoutGridDesign)
 		r = clampTabStripScreen(r, lay, w, h)
 	} else {
 		r.X = nudgeCoord(r.X, dx, coarse, 0, layoutGridDesign)

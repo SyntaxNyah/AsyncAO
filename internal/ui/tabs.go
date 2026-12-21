@@ -18,12 +18,12 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/text"
-	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 const (
@@ -782,33 +782,38 @@ func (a *App) tabStripIntrinsicW() int32 {
 	return a.tabStripTotalW()
 }
 
-// tabStripCacheRect is the strip's entry in the themed layout cache: the live painted rect, parked or not, so the
-// editor's box matches the widget.
+// tabStripWindowBox is the strip as a window box: its size is measured from the chips and its origin is the live
+// painted one, parked or not, so the editor's box matches the widget.
 // Parked X/Y are canvas-relative client px: a scaled map over integers has gaps above scale 1, so a one-pixel drag
 // couldn't be expressed, and the strip's size is already unscaled.
-// It runs inside themeLayoutIn before lay.valid, so it takes the half-built cache and must not recurse into the
-// rebuild.
-func (a *App) tabStripCacheRect(lay *themeLayoutCache, w, h, total int32, parked bool) (sdl.Rect, bool) {
-	if total < minThemedElementPx {
-		return sdl.Rect{}, false // no chips (or a degenerate strip): nothing to place
+// The layout asks both again on every refresh, so a tab change or a park moves the box with no rebuild key.
+func (a *App) tabStripWindowBox(lay *themeLayoutCache, w, h int32) layout.WindowBox {
+	return layout.WindowBox{
+		Key: themeTabBarKey,
+		Measure: func() (int32, int32) {
+			total := a.tabStripIntrinsicW()
+			if total < minThemedElementPx {
+				return 0, 0 // no chips (or a degenerate strip): nothing to place
+			}
+			return total, tabBarH
+		},
+		Origin: func(total, _ int32) (int32, int32, bool) {
+			if total <= 0 {
+				return 0, 0, false
+			}
+			def := a.tabStripDockedRect(total, w)
+			if !a.tabStripThemeParked() {
+				// Only the origin survives: the persisted W/H are window fractions and the strip is move-only.
+				a.ensureClassicOv()
+				r := a.slotRect(slotTabBar, def, w, h)
+				return r.X, r.Y, false
+			}
+			// Its exact inverse is editBaseFor and its clamp twin is clampTabStripScreen; all three must keep the same
+			// form and order of operations or the grab point drifts.
+			d := a.themeRects[themeTabBarKey]
+			return lay.Area.X + int32(d.X), lay.Area.Y + int32(d.Y), true
+		},
 	}
-	def := a.tabStripDockedRect(total, w)
-	if !parked {
-		// Unparked: same as tabStripOrigin's fallback. Only the origin survives: the persisted W/H are window fractions
-		// and the strip is move-only.
-		// the strip is move-only, so its size is always the chips'.
-		a.ensureClassicOv()
-		r := a.slotRect(slotTabBar, def, w, h)
-		r.W, r.H = def.W, def.H
-		return r, true
-	}
-	// Its exact inverse is editBaseFor and its clamp twin is clampTabStripScreen; all three must keep the same form and
-	// order of operations or the grab point drifts.
-	r := def
-	d := a.themeRects[themeTabBarKey]
-	r.X = value.Clamp(lay.offX+int32(d.X), 0, max(w-r.W, 0))
-	r.Y = value.Clamp(lay.offY+int32(d.Y), 0, max(h-r.H, 0))
-	return r, true
 }
 
 // tabStripOrigin resolves the strip's top-left: theme rect first, then a layout-editor override, else the docked
@@ -831,14 +836,14 @@ func (a *App) tabStripThemeRect() (sdl.Rect, bool) {
 	if a.Screen() != ScreenCourtroom || a.activeState().room == nil || a.screenDispatchPreempted() {
 		return sdl.Rect{}, false
 	}
-	if !a.themeLay.valid || !a.d.Prefs.Load().ThemeLayoutOn {
+	if !a.themeLay.Valid || !a.d.Prefs.Load().ThemeLayoutOn {
 		return sdl.Rect{}, false
 	}
 	if !a.tabStripThemeParked() {
 		// The key exists but nobody placed it: hand the decision back to the classic override or docked default.
 		return sdl.Rect{}, false
 	}
-	return a.themeLay.rect(themeTabBarKey)
+	return a.themeLay.Rect(themeTabBarKey)
 }
 
 // clipTabChipPart clips one label part to the chip's maximum part length.

@@ -18,6 +18,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 const (
@@ -91,20 +92,20 @@ func (a *App) fontLineH() int32 {
 // Requires a themed grid, and char_search, spectator and back_to_lobby all resolved and on screen. Resolving only
 // checks the size floor (charSelectLayoutIn drops rects under minThemedElementPx); char-select rects are not
 // clamped, so under ThemeFitCrop a rect can resolve at a good size off screen. Each essential rect must keep
-// minThemedElementPx of itself inside lay.clip.
+// minThemedElementPx of itself inside lay.Clip.
 //
 // char_list is not required: CCWidescreen declares it 0x0 and Mobile parks it at x=99999, both meaning no
 // column, and AAI-style themes give the whole canvas to char_buttons.
-func (a *App) charSelectWidgetsThemed(lay *charSelectLayoutCache, g charGridPlan) bool {
-	if !lay.valid || !g.themed {
+func (a *App) charSelectWidgetsThemed(lay *layout.Canvas, g charGridPlan) bool {
+	if !lay.Valid || !g.themed {
 		return false
 	}
 	for _, key := range charSelectEssentialKeys {
-		r, ok := lay.rect(key)
+		r, ok := lay.Rect(key)
 		if !ok {
 			return false
 		}
-		if vis := intersectRect(r, lay.clip); vis.W < minThemedElementPx || vis.H < minThemedElementPx {
+		if vis := intersectRect(r, lay.Clip); vis.W < minThemedElementPx || vis.H < minThemedElementPx {
 			return false
 		}
 	}
@@ -119,11 +120,11 @@ var charSelectEssentialKeys = [...]string{charSelectSearchKey, charSelectSpectat
 // char_taken is not an essential key, so the themed row can be taken on a frame where the box does not resolve
 // (theme hid the key via AO2's 11037 convention, or it scaled under minThemedElementPx); the filter must not
 // keep hiding taken characters with no control to undo it. It reads the same rect the draw uses.
-func (a *App) charSelectShowTaken(themedUI bool, lay *charSelectLayoutCache) bool {
+func (a *App) charSelectShowTaken(themedUI bool, lay *layout.Canvas) bool {
 	if !themedUI {
 		return true
 	}
-	if _, ok := lay.rect(charSelectTakenKey); !ok {
+	if _, ok := lay.Rect(charSelectTakenKey); !ok {
 		return true
 	}
 	return a.activeScreen().charShowTaken
@@ -133,20 +134,20 @@ func (a *App) charSelectShowTaken(themedUI bool, lay *charSelectLayoutCache) boo
 //
 // No room when: the theme hides or zeroes the key; the column cannot hold one name beside its scrollbar; or it overlaps char_buttons (AAI, alter ego (mobi)). Stock AO2 draws both overlapped, which is a
 // stacking artefact not worth reproducing.
-func (a *App) charSelectNameListRect(lay *charSelectLayoutCache) (sdl.Rect, bool) {
-	r, ok := lay.rect(charSelectListKey)
+func (a *App) charSelectNameListRect(lay *layout.Canvas) (sdl.Rect, bool) {
+	r, ok := lay.Rect(charSelectListKey)
 	if !ok {
 		return sdl.Rect{}, false
 	}
 	// Under Crop or a Custom pan the column can extend past the window; trim the rect (not a clip, which would
 	// leave a half row clickable) to the canvas region under the app-chrome band.
-	r = intersectRect(r, lay.clip)
+	r = intersectRect(r, lay.Clip)
 	rowH := charListRowH(a.fontLineH())
 	// One name, and one line height of text beside the scrollbar.
 	if r.H < rowH || r.W-uikit.ScrollBarW-scrollBarGap-charListTextInsetPx < rowH {
 		return sdl.Rect{}, false
 	}
-	if buttons, ok := lay.rect(charSelectButtonsKey); ok {
+	if buttons, ok := lay.Rect(charSelectButtonsKey); ok {
 		if ov := intersectRect(r, buttons); ov.W > 0 && ov.H > 0 {
 			return sdl.Rect{}, false
 		}
@@ -159,24 +160,24 @@ func (a *App) charSelectNameListRect(lay *charSelectLayoutCache) (sdl.Rect, bool
 //
 // Each is an existing control moved to a theme rect (same search field id, Spectate action, disconnect
 // confirmation and Back rule as AsyncAO's header row).
-func (a *App) drawCharSelectControls(lay *charSelectLayoutCache, g charGridPlan) bool {
+func (a *App) drawCharSelectControls(lay *layout.Canvas, g charGridPlan) bool {
 	c := a.ctx
 	// The canvas region under the app-chrome band: under Crop and Custom the canvas runs off the window edges, and
 	// this keeps controls out of the menu bar and server-tab strip.
-	prev := c.Draw.PushClip(lay.clip)
+	prev := c.Draw.PushClip(lay.Clip)
 	done := a.drawCharSelectControlsIn(lay, g)
 	c.Draw.PopClip(prev)
 	return done
 }
 
 // drawCharSelectControlsIn is the body of drawCharSelectControls; the canvas clip is released on every exit.
-func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPlan) bool {
+func (a *App) drawCharSelectControlsIn(lay *layout.Canvas, g charGridPlan) bool {
 	c, scr := a.ctx, a.activeScreen()
-	if r, ok := lay.rect(charSelectSearchKey); ok {
+	if r, ok := lay.Rect(charSelectSearchKey); ok {
 		scr.charSearch, _ = c.Fields.TextField(uikit.ID("charsearch"), r, scr.charSearch, "Search...")
 	}
 	// char_taken: AO2's filter checkbox, default checked (charselect.cpp:99); the theme sizes the slot, not the box.
-	if r, ok := lay.rect(charSelectTakenKey); ok {
+	if r, ok := lay.Rect(charSelectTakenKey); ok {
 		// Centred in the slot but never above it: a slot shorter than the 16 px tick box would push it out of its rect.
 		y := r.Y
 		if gap := (r.H - uikit.CheckboxBoxPx) / 2; gap > 0 {
@@ -192,7 +193,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 			"Show characters other players are already using")
 	}
 	// Spectate needs a session; this row draws before the handshake completes, so the button is absent until then.
-	if r, ok := lay.rect(charSelectSpectatorKey); ok && a.activeState().sess != nil {
+	if r, ok := lay.Rect(charSelectSpectatorKey); ok && a.activeState().sess != nil {
 		if c.Widgets.Button(uikit.ID("App.drawCharSelectControlsIn/Spectate"), r, "Spectate") {
 			a.spectate()
 			return true
@@ -200,7 +201,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 	}
 	// back_to_lobby is AO2's leave-the-server button. While a courtroom is live behind this screen the safe action
 	// is Back, and Disconnect stays in the menu bar.
-	if r, ok := lay.rect(charSelectBackKey); ok {
+	if r, ok := lay.Rect(charSelectBackKey); ok {
 		if a.activeState().room != nil {
 			if c.Widgets.Button(uikit.ID("App.drawCharSelectControlsIn/Back"), r, "Back") {
 				a.navigation.Go(ScreenCourtroom)
@@ -214,7 +215,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 	a.drawCharSelectPageArrows(lay, g)
 	// AO2 themes have no Wardrobe button, so it sits in the canvas's top-right corner.
 	if a.charSelectReady() {
-		a.charSelectWardrobeButton(uikit.ID("App.drawCharSelectControlsIn/charSelectWardrobeButton"), sdl.Rect{X: lay.clip.X + lay.clip.W - pad - charSelectWardrobeW, Y: lay.clip.Y + pad, W: charSelectWardrobeW, H: btnH})
+		a.charSelectWardrobeButton(uikit.ID("App.drawCharSelectControlsIn/charSelectWardrobeButton"), sdl.Rect{X: lay.Clip.X + lay.Clip.W - pad - charSelectWardrobeW, Y: lay.Clip.Y + pad, W: charSelectWardrobeW, H: btnH})
 	}
 	return false
 }
@@ -241,7 +242,7 @@ func (a *App) charSelectWardrobeButton(id uikit.WidgetID, r sdl.Rect) {
 // drawCharSelectPageArrows wires char_select_left / char_select_right.
 //
 // AO2 pages its grid; AsyncAO scrolls in whole rows, so a page is as many whole rows as the viewport holds.
-func (a *App) drawCharSelectPageArrows(lay *charSelectLayoutCache, g charGridPlan) {
+func (a *App) drawCharSelectPageArrows(lay *layout.Canvas, g charGridPlan) {
 	c, scr := a.ctx, a.activeScreen()
 	scroll := &scr.charScroll
 	// rowOffset, not rows*pitchY: on the themed lattice a page must be whole artwork rows or the snap lands elsewhere.
@@ -250,13 +251,13 @@ func (a *App) drawCharSelectPageArrows(lay *charSelectLayoutCache, g charGridPla
 		rows = fit
 	}
 	page := g.rowOffset(rows)
-	if r, ok := lay.rect(charSelectLeftKey); ok {
+	if r, ok := lay.Rect(charSelectLeftKey); ok {
 		if c.Widgets.Button(uikit.ID("App.drawCharSelectPageArrows/<"), r, "<") {
 			*scroll -= page
 		}
 		c.Tips.Tooltip(r, "Previous page")
 	}
-	if r, ok := lay.rect(charSelectRightKey); ok {
+	if r, ok := lay.Rect(charSelectRightKey); ok {
 		if c.Widgets.Button(uikit.ID("App.drawCharSelectPageArrows/>"), r, ">") {
 			*scroll += page
 		}
@@ -269,7 +270,7 @@ func (a *App) drawCharSelectPageArrows(lay *charSelectLayoutCache, g charGridPla
 // Clicking a name selects it, outlines its cell and scrolls the grid to it; a double click picks it
 // (itemDoubleClicked). The column draws before the grid so both see the same charListSel.
 // Categories are absent: they need one char.ini fetch per character (docs/ROADMAP.md).
-func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, query string, showTaken bool, g charGridPlan) {
+func (a *App) drawCharNameList(lay *layout.Canvas, rows charListRows, query string, showTaken bool, g charGridPlan) {
 	c, scr := a.ctx, a.activeScreen()
 	body, ok := a.charSelectNameListRect(lay)
 	if !ok {

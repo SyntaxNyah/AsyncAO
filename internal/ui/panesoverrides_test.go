@@ -15,7 +15,7 @@ package ui
 //     the theme author, inverting the documented precedence (rung 4 beats rung
 //     3, themeoverrides.go).
 //
-// The fix deletes the second reading outright: lay.r already carries the tier's
+// The fix deletes the second reading outright: lay.Rect already carries the tier's
 // answer, so the pane re-bases what it is given and never learns that
 // [overrides] exists. Both gates below fail the moment that raw read comes back.
 
@@ -54,7 +54,7 @@ func paneHostFixture(t *testing.T, host, rowKey string, row theme.Rect, seed map
 	if !ok {
 		t.Fatal("the pane did not resolve — its space is missing from the fixture layout")
 	}
-	got, present := lay.r[host]
+	got, present := lay.Raw(host)
 	if !present {
 		t.Fatalf("host %q vanished from the layout — a reparent must MOVE a host, never drop it", host)
 	}
@@ -84,14 +84,14 @@ func TestPaneRefusesTheOverrideTheLayoutTierRefused(t *testing.T) {
 
 	// The tier refused the row, so the host keeps its DESIGN rect, re-based onto
 	// the pane's origin. That is what a reparent is.
-	wantX := pane.X + int32(float64(design.X)*lay.scaleX)
-	wantY := pane.Y + int32(float64(design.Y)*lay.scaleY)
+	wantX := pane.X + int32(float64(design.X)*lay.ScaleX)
+	wantY := pane.Y + int32(float64(design.Y)*lay.ScaleY)
 	if got.X != wantX || got.Y != wantY {
 		t.Errorf("%s baked at (%d,%d), want (%d,%d) — the pane applied an [overrides] row the layout tier "+
 			"refuses (themeKeyEditable says this key is inert). One row, two answers.",
 			host, got.X, got.Y, wantX, wantY)
 	}
-	if got.W == int32(float64(row.W)*lay.scaleX) && got.H == int32(float64(row.H)*lay.scaleY) {
+	if got.W == int32(float64(row.W)*lay.ScaleX) && got.H == int32(float64(row.H)*lay.ScaleY) {
 		t.Errorf("%s took the refused row's SIZE (%dx%d) — the raw sidecar read is back", host, got.W, got.H)
 	}
 }
@@ -113,8 +113,8 @@ func TestPaneHonoursAO2sOtherSpellingForAPaneHost(t *testing.T) {
 	a, pane, got := paneHostFixture(t, host, "immediate", row, nil)
 	lay := &a.themeLay
 
-	wantX := pane.X + int32(float64(row.X)*lay.scaleX)
-	wantY := pane.Y + int32(float64(row.Y)*lay.scaleY)
+	wantX := pane.X + int32(float64(row.X)*lay.ScaleX)
+	wantY := pane.Y + int32(float64(row.Y)*lay.ScaleY)
 	if got.X != wantX || got.Y != wantY {
 		t.Errorf("%s baked at (%d,%d), want (%d,%d) — a row spelled `immediate` addresses this widget in "+
 			"every other tier (sidecarOverrideTarget, absSlotRect) and must here too",

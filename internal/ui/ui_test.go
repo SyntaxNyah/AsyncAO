@@ -165,32 +165,6 @@ func TestNormalizeThemeRootBareFolder(t *testing.T) {
 	}
 }
 
-// TestClampRectInto pins the Qt-edge emulation: overhanging widgets shift
-// inside the stage, oversized ones shrink, and fully-off ones are hidden.
-func TestClampRectInto(t *testing.T) {
-	bounds := sdl.Rect{X: 10, Y: 10, W: 100, H: 100}
-
-	// Hanging off the right edge: shifted left, size preserved.
-	r, ok := clampRectInto(sdl.Rect{X: 90, Y: 20, W: 40, H: 20}, bounds)
-	if !ok || r.X != 70 || r.Y != 20 || r.W != 40 {
-		t.Errorf("right overhang → %+v ok=%v", r, ok)
-	}
-	// Bigger than the stage: shrunk to fit.
-	r, ok = clampRectInto(sdl.Rect{X: 0, Y: 0, W: 300, H: 50}, bounds)
-	if !ok || r.W != 100 || r.X != 10 {
-		t.Errorf("oversized → %+v ok=%v", r, ok)
-	}
-	// Fully outside: hidden.
-	if _, ok = clampRectInto(sdl.Rect{X: 500, Y: 500, W: 40, H: 20}, bounds); ok {
-		t.Error("fully-off rect not hidden")
-	}
-	// Fully inside: untouched.
-	in := sdl.Rect{X: 20, Y: 20, W: 30, H: 30}
-	if r, ok = clampRectInto(in, bounds); !ok || r != in {
-		t.Errorf("inside rect changed: %+v", r)
-	}
-}
-
 // TestRectOverlapFrac pins the log-merge detector.
 func TestRectOverlapFrac(t *testing.T) {
 	a := sdl.Rect{X: 0, Y: 0, W: 100, H: 100}

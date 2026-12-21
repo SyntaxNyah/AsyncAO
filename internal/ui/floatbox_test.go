@@ -55,8 +55,8 @@ func TestFloatingPanelBlocksTheScreenBeneath(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
 	lay := a.themeWindowLayout(frameHarnessW, frameHarnessH)
-	in, ok := lay.rect("ao2_ic_chat_message")
-	if !lay.valid || !ok {
+	in, ok := lay.Rect("ao2_ic_chat_message")
+	if !lay.Valid || !ok {
 		t.Fatal("the staged courtroom has no themed IC input")
 	}
 	const closeW = int32(80)
@@ -462,8 +462,8 @@ func TestPaletteKeepsTheCourtroomBeneathItDead(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
 	lay := a.themeWindowLayout(frameHarnessW, frameHarnessH)
-	in, ok := lay.rect("ao2_ic_chat_message")
-	if !lay.valid || !ok {
+	in, ok := lay.Rect("ao2_ic_chat_message")
+	if !lay.Valid || !ok {
 		t.Fatal("the staged courtroom has no themed IC input")
 	}
 	x, y := in.X+in.W/2, in.Y+in.H/2

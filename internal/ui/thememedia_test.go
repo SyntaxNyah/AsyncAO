@@ -121,7 +121,7 @@ func TestOverBudgetElementIsCreatedNotDropped(t *testing.T) {
 	defer cleanup()
 	a.themeSidecar = sc
 	a.themeMediaPlan = plan
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	var seen []*bakedElement
 	restore := captureElementPaints(t, &seen)
 	a.drawCourtroom(1280, 720)

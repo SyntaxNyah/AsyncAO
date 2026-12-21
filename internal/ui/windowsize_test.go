@@ -45,7 +45,7 @@ func stageThemeCanvas(a *App, w, h int) {
 	rects := designCanvas(w, h)
 	a.themeRectsOrig = rects
 	a.themeRects = rects
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 }
 
 // startThemeApply allocates a job the way applyThemeAsync does, without running the off-thread load. Starting the next
@@ -131,18 +131,18 @@ func TestThemeDesignResizeDeliversOneToOne(t *testing.T) {
 		t.Fatalf("live chrome band = %d, want %d — the fixture is not in the state the snap targets", band, themeDesignWindowInset)
 	}
 	lay := a.themeWindowLayout(int32(w), int32(h))
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("themeWindowLayout did not validate")
 	}
-	if lay.scaleX != 1 || lay.scaleY != 1 {
-		t.Errorf("scale = (%v,%v), want 1:1 after snapping to the design size", lay.scaleX, lay.scaleY)
+	if lay.ScaleX != 1 || lay.ScaleY != 1 {
+		t.Errorf("scale = (%v,%v), want 1:1 after snapping to the design size", lay.ScaleX, lay.ScaleY)
 	}
-	if lay.offX != 0 || lay.offY != themeDesignWindowInset {
+	if lay.Area.X != 0 || lay.Area.Y != themeDesignWindowInset {
 		t.Errorf("canvas origin = (%d,%d), want (0,%d) — flush under the chrome band, no bars",
-			lay.offX, lay.offY, themeDesignWindowInset)
+			lay.Area.X, lay.Area.Y, themeDesignWindowInset)
 	}
-	if want := (sdl.Rect{X: 0, Y: themeDesignWindowInset, W: 714, H: 579}); lay.area != want {
-		t.Errorf("canvas = %+v, want %+v", lay.area, want)
+	if want := (sdl.Rect{X: 0, Y: themeDesignWindowInset, W: 714, H: 579}); lay.Area != want {
+		t.Errorf("canvas = %+v, want %+v", lay.Area, want)
 	}
 }
 
@@ -531,8 +531,8 @@ func TestThemeDesignSizeNeedsAViewportToo(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	courtOnly := map[string]theme.Rect{"courtroom": {X: 0, Y: 0, W: 714, H: 579}}
 	a.themeRectsOrig, a.themeRects = courtOnly, courtOnly
-	a.themeLay.valid = false
-	if lay := a.themeLayout(714, 579); lay.valid {
+	a.themeLay.Valid = false
+	if lay := a.themeLayout(714, 579); lay.Valid {
 		t.Fatal("fixture is wrong: themeLayout validated a theme with no viewport")
 	}
 	if _, _, ok := a.themeDesignWindowSize(); ok {

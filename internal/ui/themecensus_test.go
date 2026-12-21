@@ -59,7 +59,7 @@ import (
 
 // The census canvas: the fixture's own `courtroom` rect. Driving themeLayout at
 // exactly this size pins ThemeFitNative's scale at 1.0 with no letterbox bars, so
-// lay.r[key] == the design rect and every number in a failure message can be
+// lay.Rect[key] == the design rect and every number in a failure message can be
 // grepped straight out of courtroom_design.ini.
 const (
 	censusW = 944
@@ -190,9 +190,9 @@ const (
 func buildAceCensus(t *testing.T) ([]censusBox, *themeLayoutCache) {
 	t.Helper()
 	boxes, lay := buildAceCensusAt(t, censusW, censusH)
-	if lay.scaleX != 1 || lay.scaleY != 1 || lay.area != (sdl.Rect{X: 0, Y: 0, W: censusW, H: censusH}) {
+	if lay.ScaleX != 1 || lay.ScaleY != 1 || lay.Area != (sdl.Rect{X: 0, Y: 0, W: censusW, H: censusH}) {
 		t.Fatalf("census must run at 1:1 (scale %v,%v area %+v) or the numbers stop matching the design INI",
-			lay.scaleX, lay.scaleY, lay.area)
+			lay.ScaleX, lay.ScaleY, lay.Area)
 	}
 	return boxes, lay
 }
@@ -218,9 +218,9 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 	a := newTestApp(t, fullTestApp, nil)
 	a.themeRects = layout
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-	a.themeLay.valid = false
+	a.themeLay.Valid = false
 	lay := a.themeLayout(winW, winH)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("the fixture produced no canvas — the census has nothing to measure")
 	}
 
@@ -236,7 +236,7 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 	}
 	// key adds a box drawn straight at a design rect. Absent = not drawn (rule (e)).
 	key := func(k, parent, group, gate string, container bool) (sdl.Rect, bool) {
-		r, ok := lay.rect(k)
+		r, ok := lay.Rect(k)
 		if !ok {
 			return sdl.Rect{}, false
 		}
@@ -245,7 +245,7 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 	}
 
 	// ---- the canvas and the stage -------------------------------------------
-	add(censusBox{name: "courtroom", rect: lay.area, container: true, origin: src("courtroom"), gate: "always"})
+	add(censusBox{name: "courtroom", rect: lay.Area, container: true, origin: src("courtroom"), gate: "always"})
 	vp, _ := key("viewport", "courtroom", "", "always", true)
 	box, hasChatbox := key("ao2_chatbox", "courtroom", "", "while a message is up", true)
 	if hasChatbox {
@@ -253,7 +253,7 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 		// (courtroom.cpp:3302-3303), so the cache stores them RAW and the draw site
 		// re-bases. Rebase here the same way.
 		for _, k := range []string{"showname", "message"} {
-			if r, ok := lay.rect(k); ok {
+			if r, ok := lay.Rect(k); ok {
 				add(censusBox{
 					name: k, rect: sdl.Rect{X: box.X + r.X, Y: box.Y + r.Y, W: r.W, H: r.H},
 					parent: "ao2_chatbox", origin: src(k), gate: "while a message is up",
@@ -302,7 +302,7 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 	// ooc_chat_name loses room to the saved-name picker whenever more than one name
 	// is saved — a rect the theme sized at 143 becomes 121 plus a 20 px chip nobody
 	// declared.
-	if r, ok := lay.rect("ooc_chat_name"); ok {
+	if r, ok := lay.Rect("ooc_chat_name"); ok {
 		field, pick, split := censusNamePicker(r)
 		add(censusBox{name: "ooc_chat_name", rect: field, parent: "courtroom", origin: src("ooc_chat_name"), gate: "always"})
 		if split {
@@ -315,7 +315,7 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 	key("switch_area_music", "courtroom", "", "always", false)
 	if md, ok := key("music_display", "courtroom", "", "while the plate art is resident", true); ok {
 		// music_name is relMusicDisplay: a CHILD of the plate (courtroom.cpp:171).
-		if mn, ok := lay.rect("music_name"); ok {
+		if mn, ok := lay.Rect("music_name"); ok {
 			add(censusBox{
 				name: "music_name", rect: sdl.Rect{X: md.X + mn.X, Y: md.Y + mn.Y, W: mn.W, H: mn.H},
 				parent: "music_display", origin: src("music_name"), gate: "with the plate",
@@ -345,7 +345,7 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 	key("ao2_ic_chat_message", "courtroom", "", "always", false)
 	// text_color is split: AsyncAO's free-hex wheel anchors on a swatch, so the
 	// theme's one rect becomes two boxes.
-	if r, ok := lay.rect("text_color"); ok {
+	if r, ok := lay.Rect("text_color"); ok {
 		add(censusBox{
 			name: "text_color:swatch", rect: sdl.Rect{X: r.X, Y: r.Y, W: themedSwatchW, H: r.H},
 			parent: "courtroom", origin: originComputed, gate: "always",
@@ -371,7 +371,7 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 	key("realization", "courtroom", "", "always", false)
 	key("screenshake", "courtroom", "", "always", false)
 	key("sfx_dropdown", "courtroom", "", "always", false)
-	if r, ok := lay.rect("ao2_ic_chat_name"); ok {
+	if r, ok := lay.Rect("ao2_ic_chat_name"); ok {
 		field, pick, split := censusNamePicker(r)
 		add(censusBox{name: "ao2_ic_chat_name", rect: field, parent: "courtroom", origin: src("ao2_ic_chat_name"), gate: "always"})
 		if split {
@@ -413,8 +413,8 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 	key("evidence_button", "courtroom", "", "always", false)
 
 	// ---- the emote grid ------------------------------------------------------
-	if r, ok := lay.rect("emotes"); ok {
-		g := emoteGridLayout(r, [2]int{40, 40}, [2]int{1, 1}, emoteCellScale(lay.scaleX, lay.scaleY))
+	if r, ok := lay.Rect("emotes"); ok {
+		g := emoteGridLayout(r, [2]int{40, 40}, [2]int{1, 1}, emoteCellScale(lay.ScaleX, lay.ScaleY))
 		add(censusBox{
 			name: "emotes", parent: "courtroom", origin: src("emotes"), gate: "always",
 			// The TILED extent, not the declared rect: that is what the buttons occupy.
@@ -578,7 +578,7 @@ func TestAceAttorney2xCensusFitSweep(t *testing.T) {
 				continue
 			}
 			t.Errorf("OVERLAP appears only at %dx%d (canvas scale %.3f): %s\n    %s",
-				win.w, win.h, lay.scaleX, f.pair, f.detail)
+				win.w, win.h, lay.ScaleX, f.pair, f.detail)
 		}
 	}
 }
@@ -673,7 +673,7 @@ func TestAceAttorney2xCensusHandComputedRects(t *testing.T) {
 // keeps meaning something when the labels or the inset change.
 func TestAceAttorney2xCensusChipStripFits(t *testing.T) {
 	_, lay := buildAceCensus(t)
-	r, ok := lay.rect("music_list")
+	r, ok := lay.Rect("music_list")
 	if !ok {
 		t.Fatal("the fixture must declare music_list")
 	}
@@ -700,7 +700,7 @@ func TestAceAttorney2xCensusChipStripFits(t *testing.T) {
 		}
 	}
 	// The log panel's own strip shares the metrics and the fitter, so pin it too.
-	if ic, ok := lay.rect("ic_chatlog"); ok {
+	if ic, ok := lay.Rect("ic_chatlog"); ok {
 		icBody := insetThemedBody(ic)
 		chips, n := fitThemedChips(icBody, themedLogViews[:], themedLogViews[:], logTabLog)
 		if n == 0 {
@@ -723,8 +723,8 @@ func TestAceAttorney2xCensusChipStripFits(t *testing.T) {
 // test exists so the answer is a decision instead of an accident.
 func TestAceAttorney2xCensusNotesTabIsReachable(t *testing.T) {
 	_, lay := buildAceCensus(t)
-	ic, okIC := lay.rect("ic_chatlog")
-	ooc, okOOC := lay.rect("server_chatlog")
+	ic, okIC := lay.Rect("ic_chatlog")
+	ooc, okOOC := lay.Rect("server_chatlog")
 	if !okIC || !okOOC {
 		t.Fatal("the fixture must declare both log rects")
 	}

@@ -156,7 +156,7 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 			if sameRegion(noEditor, passRegion(t, a, w, h, banner)) {
 				t.Error("the editor's banner never drew: the modal took the pass and the editor is stranded behind its own input fence")
 			}
-			if !a.themeLay.valid {
+			if !a.themeLay.Valid {
 				t.Fatal("fixture: the courtroom did not take the THEMED branch")
 			}
 			// The strip stands down for the editor, so the editor's own pass has to be
@@ -326,10 +326,10 @@ func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 				a.startLayoutEdit()
 				a.layoutSnap = false
 				tc.apply(a)
-				a.themeLay.valid = false
+				a.themeLay.Valid = false
 
 				lay := a.themeWindowLayout(tc.w, tc.h)
-				before, ok := lay.rect(themeTabBarKey)
+				before, ok := lay.Rect(themeTabBarKey)
 				if !ok {
 					t.Fatal("the themed editor must be handed a box for the strip")
 				}
@@ -346,14 +346,14 @@ func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 				ctx.Input.TakeClick()
 				drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
-				after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
+				after, ok := a.themeWindowLayout(tc.w, tc.h).Rect(themeTabBarKey)
 				if !ok {
 					t.Fatal("the strip lost its box during the drag")
 				}
 				want := sdl.Rect{X: before.X + d, Y: before.Y + d, W: before.W, H: before.H}
 				if after != want {
 					t.Fatalf("scale %.4f: a (%+d,%+d) drag moved the box %+v → %+v, want %+v",
-						lay.scaleX, d, d, before, after, want)
+						lay.ScaleX, d, d, before, after, want)
 				}
 				// MAJOR 2: the box must be ON the widget after the release, and stay
 				// there. A release that flips parked-ness used to leave the parked box
@@ -404,10 +404,10 @@ func TestTabStripBoxSurvivesADiscardedDrag(t *testing.T) {
 				a.startLayoutEdit()
 				a.layoutSnap = false
 				tc.apply(a)
-				a.themeLay.valid = false
+				a.themeLay.Valid = false
 
 				lay := a.themeWindowLayout(tc.w, tc.h)
-				before, ok := lay.rect(themeTabBarKey)
+				before, ok := lay.Rect(themeTabBarKey)
 				if !ok {
 					t.Fatal("the themed editor must be handed a box for the strip")
 				}
@@ -428,7 +428,7 @@ func TestTabStripBoxSurvivesADiscardedDrag(t *testing.T) {
 					t.Fatal("a discarded gesture must leave the strip un-parked — nothing was persisted")
 				}
 				assertStripBoxIsOnTheStrip(t, a, tc.w, tc.h, "immediately after the discarded release")
-				after, _ := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
+				after, _ := a.themeWindowLayout(tc.w, tc.h).Rect(themeTabBarKey)
 				if after != before {
 					t.Errorf("a discarded gesture moved the box %+v → %+v", before, after)
 				}
@@ -453,18 +453,18 @@ func TestTabStripBoxSurvivesADiscardedDrag(t *testing.T) {
 func TestTabStripParkedNessIsPartOfTheLayoutCacheKey(t *testing.T) {
 	a := stageTabbarlessCourtroom(t, stripEditTheme)
 	const w, h = int32(1000), int32(900)
-	docked, ok := a.themeWindowLayout(w, h).rect(themeTabBarKey)
+	docked, ok := a.themeWindowLayout(w, h).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip has no box while docked")
 	}
 
 	// Park it by writing ONLY what parked-ness is made of, and deliberately NOT
-	// touching themeLay.valid — the whole point is that the cache notices by itself.
+	// touching themeLay.Valid — the whole point is that the cache notices by itself.
 	placed := stripDesignRect(int(docked.X)-100, int(docked.Y)+220)
 	a.themeRects[themeTabBarKey] = placed
 	a.d.Prefs.SetThemeRectOverride(stripEditTheme, themeTabBarKey,
 		[4]int{placed.X, placed.Y, placed.W, placed.H})
-	parked, ok := a.themeWindowLayout(w, h).rect(themeTabBarKey)
+	parked, ok := a.themeWindowLayout(w, h).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip lost its box when it was parked")
 	}
@@ -475,7 +475,7 @@ func TestTabStripParkedNessIsPartOfTheLayoutCacheKey(t *testing.T) {
 
 	// And back the other way: un-parking is the direction the drag release takes.
 	a.d.Prefs.ClearThemeRectOverride(stripEditTheme, themeTabBarKey)
-	back, ok := a.themeWindowLayout(w, h).rect(themeTabBarKey)
+	back, ok := a.themeWindowLayout(w, h).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip lost its box when it was un-parked")
 	}
@@ -497,7 +497,7 @@ func TestTabStripParkedNessIsPartOfTheLayoutCacheKey(t *testing.T) {
 func TestThemeLayoutCacheHitIsAllocFreeWithASeededTabStrip(t *testing.T) {
 	a := stageTabbarlessCourtroom(t, stripEditTheme)
 	const w, h = int32(1000), int32(900)
-	box, ok := a.themeWindowLayout(w, h).rect(themeTabBarKey)
+	box, ok := a.themeWindowLayout(w, h).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("fixture: the strip has no box, so the parked branch is not reachable")
 	}
@@ -521,7 +521,7 @@ func TestTabStripDragReleaseInvalidatesTheLayoutCache(t *testing.T) {
 	defer cleanup()
 
 	lay := a.themeWindowLayout(stripEditW, stripEditH)
-	box, ok := lay.rect(themeTabBarKey)
+	box, ok := lay.Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the themed editor must be handed a box for the strip")
 	}
@@ -535,11 +535,11 @@ func TestTabStripDragReleaseInvalidatesTheLayoutCache(t *testing.T) {
 	release(ctx)
 	ctx.Input.TakeClick()
 	a.themeWindowLayout(stripEditW, stripEditH) // the frame's rebuild, before the release is seen
-	if !a.themeLay.valid {
+	if !a.themeLay.Valid {
 		t.Fatal("fixture: the cache must be valid going into the release, or nothing is being tested")
 	}
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, &a.themeLay)
-	if a.themeLay.valid {
+	if a.themeLay.Valid {
 		t.Error("the drag release left the layout cache valid: the strip's box heals only when something else in the key moves")
 	}
 }
@@ -575,7 +575,7 @@ func stripDesignRect(x, y int) theme.Rect {
 // PAINTED chips rather than against any arithmetic.
 func assertStripBoxIsOnTheStrip(t *testing.T, a *App, w, h int32, stage string) {
 	t.Helper()
-	box, ok := a.themeWindowLayout(w, h).rect(themeTabBarKey)
+	box, ok := a.themeWindowLayout(w, h).Rect(themeTabBarKey)
 	if !ok {
 		t.Fatalf("%s: the strip has no editor box", stage)
 	}
@@ -600,7 +600,7 @@ func TestMagnetSeesTheLiveTabStripNotTheInertSeed(t *testing.T) {
 	a := stageTabbarlessCourtroom(t, stripEditTheme)
 	const w, h = int32(1000), int32(900)
 	lay := a.themeWindowLayout(w, h)
-	painted, ok := lay.rect(themeTabBarKey)
+	painted, ok := lay.Rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip has no live rect")
 	}
@@ -613,10 +613,10 @@ func TestMagnetSeesTheLiveTabStripNotTheInertSeed(t *testing.T) {
 	}
 	// It is the live rect, expressed in the design units the sibling list uses.
 	want := sdl.Rect{
-		X: int32(float64(painted.X-lay.offX) / lay.scaleX),
-		Y: int32(float64(painted.Y-lay.offY) / lay.scaleY),
-		W: int32(float64(painted.W) / lay.scaleX),
-		H: int32(float64(painted.H) / lay.scaleY),
+		X: int32(float64(painted.X-lay.Area.X) / lay.ScaleX),
+		Y: int32(float64(painted.Y-lay.Area.Y) / lay.ScaleY),
+		W: int32(float64(painted.W) / lay.ScaleX),
+		H: int32(float64(painted.H) / lay.ScaleY),
 	}
 	if got != want {
 		t.Errorf("the magnet sees %+v, want the painted strip in design units %+v", got, want)
@@ -648,10 +648,10 @@ func TestSnappedTabStripDragStaysOnTheStrip(t *testing.T) {
 			a.startLayoutEdit()
 			a.layoutSnap = true
 			tc.apply(a)
-			a.themeLay.valid = false
+			a.themeLay.Valid = false
 
 			lay := a.themeWindowLayout(tc.w, tc.h)
-			before, ok := lay.rect(themeTabBarKey)
+			before, ok := lay.Rect(themeTabBarKey)
 			if !ok {
 				t.Fatal("the themed editor must be handed a box for the strip")
 			}
@@ -665,7 +665,7 @@ func TestSnappedTabStripDragStaysOnTheStrip(t *testing.T) {
 			ctx.Input.TakeClick()
 			drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
-			after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
+			after, ok := a.themeWindowLayout(tc.w, tc.h).Rect(themeTabBarKey)
 			if !ok {
 				t.Fatal("the strip lost its box during the snapped drag")
 			}
@@ -727,10 +727,10 @@ func TestSnappedTabStripLandsOnTheWindowGrid(t *testing.T) {
 			a.startLayoutEdit()
 			a.layoutSnap = true
 			tc.apply(a)
-			a.themeLay.valid = false
+			a.themeLay.Valid = false
 
 			lay := a.themeWindowLayout(tc.w, tc.h)
-			before, ok := lay.rect(themeTabBarKey)
+			before, ok := lay.Rect(themeTabBarKey)
 			if !ok {
 				t.Fatal("the themed editor must be handed a box for the strip")
 			}
@@ -744,7 +744,7 @@ func TestSnappedTabStripLandsOnTheWindowGrid(t *testing.T) {
 			ctx.Input.TakeClick()
 			drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
-			after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
+			after, ok := a.themeWindowLayout(tc.w, tc.h).Rect(themeTabBarKey)
 			if !ok {
 				t.Fatal("the strip lost its box during the snapped drag")
 			}
@@ -756,7 +756,7 @@ func TestSnappedTabStripLandsOnTheWindowGrid(t *testing.T) {
 			gridDecided++
 			if after.Y%layoutGridDesign != 0 {
 				t.Errorf("the grid put the strip at screen Y=%d, which is not on the window's %d px grid — it was rounded against the canvas origin (offY=%d)",
-					after.Y, layoutGridDesign, a.themeWindowLayout(tc.w, tc.h).offY)
+					after.Y, layoutGridDesign, a.themeWindowLayout(tc.w, tc.h).Area.Y)
 			}
 		})
 	}
@@ -775,27 +775,27 @@ func TestTabStripRoundTripIsStableAcrossScales(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := stageTabbarlessCourtroom(t, stripEditTheme)
 			tc.apply(a)
-			a.themeLay.valid = false
+			a.themeLay.Valid = false
 			lay := a.themeWindowLayout(tc.w, tc.h)
-			if !lay.valid {
+			if !lay.Valid {
 				t.Fatal("themeWindowLayout did not validate")
 			}
 			// Walk a band of screen positions through preimage → forward and demand
 			// the identity.
 			for _, sx := range []int32{0, 1, 2, 3, 5, 17, 100, 331, 460, 461, 462} {
 				for _, sy := range []int32{0, 1, 22, 23, 24, 67, 200} {
-					if sx > tc.w-lay.tabStripW || sy > tc.h-tabBarH {
+					if sx > tc.w-lay.At(themeTabBarKey).W || sy > tc.h-tabBarH {
 						continue // outside the window: the paint clamps, by design
 					}
-					stored := stripDesignRect(int(sx-lay.offX), int(sy-lay.offY))
+					stored := stripDesignRect(int(sx-lay.Area.X), int(sy-lay.Area.Y))
 					parkTabStripForTest(a, stripEditTheme, stored)
-					got, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
+					got, ok := a.themeWindowLayout(tc.w, tc.h).Rect(themeTabBarKey)
 					if !ok {
 						t.Fatalf("(%d,%d): the strip lost its box", sx, sy)
 					}
 					if got.X != sx || got.Y != sy {
 						t.Fatalf("scale %.4f: screen (%d,%d) stored as %+v painted back at (%d,%d) — the map is not invertible",
-							lay.scaleX, sx, sy, stored, got.X, got.Y)
+							lay.ScaleX, sx, sy, stored, got.X, got.Y)
 					}
 				}
 			}

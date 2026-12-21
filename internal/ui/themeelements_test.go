@@ -131,8 +131,8 @@ func seedBakedElements(a *App, lay *themeLayoutCache, n int, art *render.Texture
 	for i := 0; i < n; i++ {
 		col := int32(i % seedElemCols)
 		row := int32(i / seedElemCols)
-		x := lay.area.X + col*(seedElemW+seedElemGap)
-		y := lay.area.Y + row*(seedElemH+seedElemGap)
+		x := lay.Area.X + col*(seedElemW+seedElemGap)
+		y := lay.Area.Y + row*(seedElemH+seedElemGap)
 		axis, cond := theme.CondAlways, condAlwaysVisible
 		if i%seedGatedEvery == 0 {
 			axis, cond = theme.CondPos, livePos
@@ -265,7 +265,7 @@ func TestDrawElementBandsZeroAllocWithNoElements(t *testing.T) {
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
 	draw()
-	if !a.themeLay.valid || !a.toolboxThemeRectOn {
+	if !a.themeLay.Valid || !a.toolboxThemeRectOn {
 		t.Fatal("the fixture did not reach the themed branch — the element bands never ran")
 	}
 	if a.themeLay.elN != 0 {
@@ -313,7 +313,7 @@ func TestDrawElementBandsZeroAllocWith96Elements(t *testing.T) {
 	// One frame FIRST: themeLayoutIn rebuilds the whole cache (`*lay = themeLayoutCache{…}`)
 	// on its cold path, which would wipe anything seeded before it.
 	draw()
-	if !a.themeLay.valid || !a.toolboxThemeRectOn {
+	if !a.themeLay.Valid || !a.toolboxThemeRectOn {
 		t.Fatal("the fixture did not reach the themed branch — the element bands never ran")
 	}
 	lay := &a.themeLay
@@ -383,7 +383,7 @@ func BenchmarkThemedFrameNoElements(b *testing.B) {
 	// Prove the themed branch really ran: a silently-classic frame would measure a
 	// screen the element model never touches.
 	draw()
-	if !a.themeLay.valid || !a.toolboxThemeRectOn {
+	if !a.themeLay.Valid || !a.toolboxThemeRectOn {
 		b.Fatal("the fixture did not reach the themed branch — the benchmark would measure the classic path")
 	}
 	if a.themeLay.elN != 0 {

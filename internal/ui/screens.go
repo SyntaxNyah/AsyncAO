@@ -83,7 +83,7 @@ func (a *App) drawCourtroom(w, h int32) {
 
 	// When the theme ships courtroom_design.ini and the toggle is on, the courtroom is the theme's layout.
 	// themeWindowLayout fits the canvas under the app-chrome band.
-	if lay := a.themeWindowLayout(w, h); lay.valid && a.d.Prefs.Load().ThemeLayoutOn {
+	if lay := a.themeWindowLayout(w, h); lay.Valid && a.d.Prefs.Load().ThemeLayoutOn {
 		if a.classicEdit {
 			a.stopClassicEdit() // a themed layout took over; classic edit is default-only
 		}

@@ -173,7 +173,7 @@ func TestEveryHandDrawnKeyHasAPainter(t *testing.T) {
 		}
 		// Probe for the key as a QUOTED LITERAL anywhere in the painter sources,
 		// not for a particular call shape. Real draw sites take three forms and a
-		// shape-matching probe only sees the first: a direct lay.rect("key"), a
+		// shape-matching probe only sees the first: a direct lay.Rect("key"), a
 		// TABLE of keys walked by a loop (the shouts at theme_layout.go:1116, the
 		// HP buttons at :1156), and the OVERRIDE argument of themedToggleRect (the
 		// asyncao_* tier, e.g. :928). All three mention the key verbatim, so the

@@ -11,12 +11,14 @@ package ui
 // arrays, one pass per element, an insertion sort over at most theme.ElementCap entries, no map growth, no disk.
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 // elemShapeNames maps the format's `shape =` wire names onto the draw path's ids. Wire names are the format:
@@ -83,7 +85,7 @@ type bakeElement struct {
 }
 
 // bakeThemeElements fills lay.el / lay.elN / lay.band / lay.condVal from the active theme's sidecar, after reparenting
-// every pane host into lay.r.
+// every pane host into lay.Rect.
 //
 // Order is load-bearing: panes rewrite the slot rects, and an anchored element resolves against the reparented (final)
 // rect.
@@ -100,7 +102,6 @@ func (a *App) bakeThemeElements(lay *themeLayoutCache) {
 	if sc == nil {
 		return
 	}
-	a.bakePanes(lay, sc)
 	if len(sc.Elements) == 0 && len(sc.Effects) == 0 {
 		return
 	}
@@ -235,7 +236,7 @@ const elemBindZ = int16(32767)
 // bakeEffectBind turns one [effect.<widget key>] section into a baked element.
 //
 // A bind is additive paint like every element ("Elements are additive paint only", docs/THEME-FORMAT-v1.md): a plate over
-// the widget's rect driven by the bind's effect, not a transform on the widget. lay.r is the geometry the widget draws
+// the widget's rect driven by the bind's effect, not a transform on the widget. lay.Rect is the geometry the widget draws
 // and hit-tests at, so an effect that offset or scaled it would slide a button's pixels away from its click target.
 //
 // `amp_pct` is the wash's peak opacity, folded into the plate's alpha: shipped `[effect.*]` colours are bare opaque
@@ -370,7 +371,7 @@ func (a *App) resolveElementRect(lay *themeLayoutCache, sc *theme.Sidecar, src *
 			}
 			r = sdl.Rect{X: base.X + r.X, Y: base.Y + r.Y, W: base.W + r.W, H: base.H + r.H}
 		}
-		win := sdl.Rect{X: 0, Y: 0, W: lay.winW, H: lay.winH}
+		win := sdl.Rect{X: 0, Y: 0, W: lay.Frame.W, H: lay.Frame.H}
 		if _, hits := r.Intersect(&win); !hits {
 			return sdl.Rect{}, false // entirely off the window: hidden, not clamped
 		}
@@ -379,10 +380,10 @@ func (a *App) resolveElementRect(lay *themeLayoutCache, sc *theme.Sidecar, src *
 
 	// Everything else is design space; the delta (or absolute rect) scales with the canvas as a widget's does.
 	d := sdl.Rect{
-		X: int32(float64(src.Rect.X) * lay.scaleX),
-		Y: int32(float64(src.Rect.Y) * lay.scaleY),
-		W: int32(float64(src.Rect.W) * lay.scaleX),
-		H: int32(float64(src.Rect.H) * lay.scaleY),
+		X: int32(float64(src.Rect.X) * lay.ScaleX),
+		Y: int32(float64(src.Rect.Y) * lay.ScaleY),
+		W: int32(float64(src.Rect.W) * lay.ScaleX),
+		H: int32(float64(src.Rect.H) * lay.ScaleY),
 	}
 	if src.Anchor != "" {
 		base, ok := a.elementAnchorRect(lay, sc, src)
@@ -397,7 +398,7 @@ func (a *App) resolveElementRect(lay *themeLayoutCache, sc *theme.Sidecar, src *
 	}
 	r := sdl.Rect{X: origin.X + d.X, Y: origin.Y + d.Y, W: d.W, H: d.H}
 	if src.Space == theme.SpaceCourtroom {
-		r = snapFullCanvas(r, lay.area)
+		r = snapFullCanvas(r, lay.Area)
 	}
 	return r, true
 }
@@ -420,16 +421,16 @@ func (a *App) elementAnchorRect(lay *themeLayoutCache, sc *theme.Sidecar, src *t
 func (a *App) elementSpaceRect(lay *themeLayoutCache, space theme.Space) (sdl.Rect, bool) {
 	switch space {
 	case theme.SpaceCourtroom:
-		if lay.area.W <= 0 || lay.area.H <= 0 {
+		if lay.Area.W <= 0 || lay.Area.H <= 0 {
 			return sdl.Rect{}, false
 		}
-		return lay.area, true
+		return lay.Area, true
 	case theme.SpaceChatbox:
-		return lay.rect("ao2_chatbox")
+		return lay.Rect("ao2_chatbox")
 	case theme.SpaceViewport:
-		return lay.rect("viewport")
+		return lay.Rect("viewport")
 	case theme.SpaceMusicDisplay:
-		return lay.rect("music_display")
+		return lay.Rect("music_display")
 	case theme.SpacePane:
 		// `space = pane` with no anchor names no pane: inert, not defaulted.
 		return sdl.Rect{}, false
@@ -437,12 +438,12 @@ func (a *App) elementSpaceRect(lay *themeLayoutCache, space theme.Space) (sdl.Re
 	return sdl.Rect{}, false
 }
 
-// absSlotRect is a themeSlots key's absolute window box. lay.r holds absolutes only for courtroom-relative keys:
+// absSlotRect is a themeSlots key's absolute window box. lay.Rect holds absolutes only for courtroom-relative keys:
 // showname and message stay chatbox-relative, music_name plate-relative and the evidence icons viewport-relative,
 // because their owners re-base at draw. An anchored element must re-base too, or a badge on the showname would land
 // top-left.
 func absSlotRect(lay *themeLayoutCache, key string) (sdl.Rect, bool) {
-	r, ok := lay.rect(key)
+	r, ok := lay.Rect(key)
 	if !ok {
 		// AO2's second spelling, the same fold the [overrides] applier does (sidecarOverrideTarget): one widget has two
 		// design names, so anchoring to `immediate` on a layout filled as `pre_no_interrupt` would otherwise go inert
@@ -451,7 +452,7 @@ func absSlotRect(lay *themeLayoutCache, key string) (sdl.Rect, bool) {
 		if !hasAlt {
 			return sdl.Rect{}, false
 		}
-		if r, ok = lay.rect(alt); !ok {
+		if r, ok = lay.Rect(alt); !ok {
 			return sdl.Rect{}, false
 		}
 	}
@@ -466,7 +467,7 @@ func absSlotRect(lay *themeLayoutCache, key string) (sdl.Rect, bool) {
 	case relMusicDisplay:
 		parent = "music_display"
 	}
-	p, ok := lay.rect(parent)
+	p, ok := lay.Rect(parent)
 	if !ok {
 		return sdl.Rect{}, false
 	}
@@ -491,58 +492,47 @@ func snapFullCanvas(r, canvas sdl.Rect) sdl.Rect {
 	return r
 }
 
-// bakePanes reparents every pane host: the host's entry in lay.r is rewritten to a box inside the pane, and the
-// widget's own draw site, unchanged and called once, paints there. It can't call the draw site twice with two rects:
-// the kit has one drag owner (c.Dragging()) and a single wheel consumer (c.Input.WheelIn), and Input.Hovering() would register twice.
+// appendPaneBoxes adds a frame box for every pane and a child box for each of its hosts: the host's design box is
+// re-homed into the pane, and the widget's own draw site, unchanged and called once, paints there. It can't call the
+// draw site twice with two rects: the kit has one drag owner (c.Dragging()) and a single wheel consumer
+// (c.Input.WheelIn), and Input.Hovering() would register twice.
 //
-// Exactly once per host per rebuild: host sets are disjoint (the reader drops a duplicate claim), so no key is
-// rewritten twice; a second reparent would compose the pane offset onto an already-reparented rect and walk the widget
-// off screen.
-func (a *App) bakePanes(lay *themeLayoutCache, sc *theme.Sidecar) {
-	if len(sc.Panes) == 0 {
-		return
-	}
+// Each host is placed once: host sets are disjoint (the reader drops a duplicate claim), and a second re-homing would
+// compose the pane offset onto an already re-homed box and walk the widget off screen. Order is load-bearing: panes
+// move the slot boxes, and an anchored element resolves against the re-homed (final) box.
+func (a *App) appendPaneBoxes(boxes []layout.WindowBox, lay *themeLayoutCache, sc *theme.Sidecar) []layout.WindowBox {
 	for i := range sc.Panes {
 		p := &sc.Panes[i]
 		pane, ok := a.paneRect(lay, p)
 		if !ok {
 			continue // a pane whose space is absent re-homes nothing
 		}
+		frame := "pane:" + strconv.Itoa(i)
+		boxes = append(boxes, layout.WindowBox{Key: frame, Internal: true, Rect: layout.PixelRect{X: pane.X, Y: pane.Y, W: pane.W, H: pane.H}})
 		for h := 0; h < p.NHosts && h < len(p.Hosts); h++ {
 			key := p.Hosts[h]
-			if key == "" {
-				continue
-			}
 			// Courtroom-relative widgets only: showname and message ride the chatbox, music_name the plate, the
-			// evidence icons the stage. Their lay.r entries are parent-relative and re-based at draw, so re-homing one
-			// would add the pane offset on top of that re-basing. A child moves with its parent.
-			if themeSlotRel(key) != relCourtroom {
+			// evidence icons the stage. Their boxes are parent-relative and re-based at draw, so re-homing one would
+			// add the pane offset on top of that re-basing. A child moves with its parent. The tab strip is client
+			// chrome, never a host.
+			if key == "" || key == themeTabBarKey || themeSlotRel(key) != relCourtroom {
 				continue
 			}
-			cur, present := lay.r[key]
+			// A host keeps its [overrides] box read pane-relative, else its design box re-based onto the pane's origin
+			// (so a toggle pair can share a sub-rect by overriding both). It is read from the laid-out box, never
+			// sc.Overrides: that already carries foldSidecarOverrides, the player's drags (applyRectOverrides) and the
+			// design scaling, and asking the sidecar again was a second copy of the policy that disagreed.
+			cur, present := lay.Raw(key)
 			if !present {
 				continue // the theme does not place this widget; there is nothing to re-home
 			}
-			// A host keeps its [overrides] rect read pane-relative, else its design rect re-based onto the pane's
-			// origin (so a toggle pair can share a sub-rect by overriding both).
-			//
-			// Read from lay.r, never sc.Overrides: lay.r already carries foldSidecarOverrides, the player's drags
-			// (applyRectOverrides) and themeLayoutIn's scaling. Asking the sidecar again was a second copy of the
-			// policy that disagreed (inert rows like `player_list`, AO2's alias fold for `immediate`, the theme author
-			// overruling a player's drag against themeoverrides.go:28-34).
-			//
-			// lay.r holds window-absolute rects for courtroom-relative keys; subtract the design offset before
-			// re-basing onto the pane.
-			rel := cur
-			rel.X -= lay.area.X
-			rel.Y -= lay.area.Y
-			r := sdl.Rect{X: pane.X + rel.X, Y: pane.Y + rel.Y, W: rel.W, H: rel.H}
-			if clamped, fits := clampRectInto(r, pane); fits {
-				r = clamped
-			}
-			lay.r[key] = r
+			boxes = append(boxes, layout.WindowBox{
+				Key: key, Parent: frame, Clamp: layout.ClampFit,
+				Rect: layout.PixelRect{X: cur.X - lay.Area.X, Y: cur.Y - lay.Area.Y, W: cur.W, H: cur.H},
+			})
 		}
 	}
+	return boxes
 }
 
 // paneRect is a pane's absolute box: its rect in a space, as an element declares one, minus the anchor (panes don't
@@ -560,10 +550,10 @@ func (a *App) paneRect(lay *themeLayoutCache, p *theme.Pane) (sdl.Rect, bool) {
 		return sdl.Rect{}, false
 	}
 	r := sdl.Rect{
-		X: origin.X + int32(float64(p.Rect.X)*lay.scaleX),
-		Y: origin.Y + int32(float64(p.Rect.Y)*lay.scaleY),
-		W: int32(float64(p.Rect.W) * lay.scaleX),
-		H: int32(float64(p.Rect.H) * lay.scaleY),
+		X: origin.X + int32(float64(p.Rect.X)*lay.ScaleX),
+		Y: origin.Y + int32(float64(p.Rect.Y)*lay.ScaleY),
+		W: int32(float64(p.Rect.W) * lay.ScaleX),
+		H: int32(float64(p.Rect.H) * lay.ScaleY),
 	}
 	if r.W <= 0 || r.H <= 0 {
 		return sdl.Rect{}, false

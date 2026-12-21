@@ -121,8 +121,8 @@ var themedMusicOnlyStrip = themedListViews[:2]
 // themedListStrip is which views the music panel's strip carries, dropping any the theme already gives a control:
 // switch_area_music drops Music and Areas, player_list drops the roster; with both, the list gets the whole body.
 func themedListStrip(lay *themeLayoutCache) []themedChipSpec {
-	_, ownRoster := lay.rect("player_list")
-	_, hasSwitch := lay.rect("switch_area_music")
+	_, ownRoster := lay.Rect("player_list")
+	_, hasSwitch := lay.Rect("switch_area_music")
 	switch {
 	case hasSwitch && ownRoster:
 		return nil

@@ -25,7 +25,7 @@ func TestShoutAdjacentIconsDrawThemeArt(t *testing.T) {
 	a.themeTex = map[string]bool{}
 	a.themePages = map[string]*render.TexturePage{}
 	lay := a.themeWindowLayout(shoutArtWindowW, shoutArtWindowH)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("the staged theme did not produce a canvas")
 	}
 	ct, err := render.NewCaptureTarget(a.ctx.Ren, shoutArtWindowW, shoutArtWindowH)
@@ -65,7 +65,7 @@ func TestShoutAdjacentIconsDrawThemeArt(t *testing.T) {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
 	}
 	for _, tc := range tests {
-		r, ok := lay.rect(tc.key)
+		r, ok := lay.Rect(tc.key)
 		if !ok {
 			t.Errorf("%q has no themed rect", tc.key)
 			continue

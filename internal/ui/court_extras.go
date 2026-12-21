@@ -383,8 +383,8 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 		defR, okDef := sdl.Rect{}, false
 		proR, okPro := sdl.Rect{}, false
 		if lay != nil {
-			defR, okDef = lay.rect("defense_bar")
-			proR, okPro = lay.rect("prosecution_bar")
+			defR, okDef = lay.Rect("defense_bar")
+			proR, okPro = lay.Rect("prosecution_bar")
 		}
 		if okDef {
 			// Themed HP bars resolve their angle from the baked layout cache (lay is non-nil here); an unrotated bar

@@ -24,14 +24,13 @@ import (
 func fixtureLayout(t *testing.T) *themeLayoutCache {
 	t.Helper()
 	th := loadAceAttorney2x(t)
-	lay := &themeLayoutCache{r: map[string]sdl.Rect{}}
+	rects := map[string]sdl.Rect{}
 	for _, key := range themeLayoutKeys {
 		if r, ok := th.ElementRect(key); ok {
-			lay.r[key] = sdl.Rect{X: int32(r.X), Y: int32(r.Y), W: int32(r.W), H: int32(r.H)}
+			rects[key] = sdl.Rect{X: int32(r.X), Y: int32(r.Y), W: int32(r.W), H: int32(r.H)}
 		}
 	}
-	lay.valid = true
-	return lay
+	return layoutOf(rects)
 }
 
 // TestThemedICControlsHaveTheirOwnRows pins the theme's INTENT: every control the
@@ -44,7 +43,7 @@ func fixtureLayout(t *testing.T) *themeLayoutCache {
 func TestThemedICControlsHaveTheirOwnRows(t *testing.T) {
 	lay := fixtureLayout(t)
 
-	in, ok := lay.rect("ao2_ic_chat_message")
+	in, ok := lay.Rect("ao2_ic_chat_message")
 	if !ok {
 		t.Fatal("the fixture must declare ao2_ic_chat_message")
 	}
@@ -52,7 +51,7 @@ func TestThemedICControlsHaveTheirOwnRows(t *testing.T) {
 		t.Fatalf("ao2_ic_chat_message = %+v, want %+v", in, want)
 	}
 	for _, key := range []string{"text_color", "sfx_dropdown", "pre", "pre_no_interrupt", "flip"} {
-		r, ok := lay.rect(key)
+		r, ok := lay.Rect(key)
 		if !ok {
 			t.Errorf("the fixture declares %q but the layout did not ingest it", key)
 			continue
@@ -83,10 +82,10 @@ func TestThemedICInputAcceptsAClickWhereTheCramUsedToBe(t *testing.T) {
 
 	const w, h = 1280, 720
 	lay := a.themeWindowLayout(w, h)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("the staged theme did not produce a canvas")
 	}
-	in, ok := lay.rect("ao2_ic_chat_message")
+	in, ok := lay.Rect("ao2_ic_chat_message")
 	if !ok {
 		t.Fatal("the staged theme declares no ao2_ic_chat_message")
 	}
@@ -140,7 +139,7 @@ func TestThemedToggleRectPrecedence(t *testing.T) {
 		// does not fall back to AsyncAO's own arrangement.
 		{"none declared draws nothing", map[string]sdl.Rect{}, 0, false},
 	} {
-		lay := &themeLayoutCache{valid: true, r: tc.declare}
+		lay := layoutOf(tc.declare)
 		got, ok := themedToggleRect(lay, "immediate", "pre_no_interrupt", "asyncao_ic_immediate")
 		if ok != tc.wantOK {
 			t.Errorf("%s: ok=%v, want %v", tc.name, ok, tc.wantOK)
@@ -236,7 +235,7 @@ func readSourceFile(t *testing.T, name string) string {
 // key means "it fits", so a theme with roomy rects takes the byte-identical path
 // through the plain constant and allocates nothing.
 func TestThemedToggleLabelFallsBackToTheConstant(t *testing.T) {
-	lay := &themeLayoutCache{valid: true, r: map[string]sdl.Rect{}}
+	lay := layoutOf(nil)
 	if got := lay.themedToggleLabel("flip", "Flip"); got != "Flip" {
 		t.Errorf("empty memo → %q, want the constant %q", got, "Flip")
 	}
@@ -254,7 +253,7 @@ func TestThemedToggleLabelFallsBackToTheConstant(t *testing.T) {
 // exercised by the fixture and the truncation path needs another witness.
 func TestThemedFlipRectIsTightEnoughToTruncate(t *testing.T) {
 	lay := fixtureLayout(t)
-	r, ok := lay.rect("flip")
+	r, ok := lay.Rect("flip")
 	if !ok {
 		t.Fatal("fixture must declare flip")
 	}

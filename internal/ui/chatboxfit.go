@@ -75,7 +75,7 @@ func chatboxTextRects(box sdl.Rect, lay *themeLayoutCache, fallbackMsgY int32) (
 		W: box.W - 2*chatOverlayPadX,
 		H: chatBoxTopStrip - chatOverlayNameY,
 	}
-	if r, ok := lay.rect("showname"); ok {
+	if r, ok := lay.Rect("showname"); ok {
 		name = sdl.Rect{X: box.X + r.X, Y: box.Y + r.Y, W: r.W, H: r.H}
 	}
 	msg = sdl.Rect{
@@ -84,7 +84,7 @@ func chatboxTextRects(box sdl.Rect, lay *themeLayoutCache, fallbackMsgY int32) (
 		W: box.W - 2*chatOverlayPadX,
 		H: box.Y + box.H - fallbackMsgY,
 	}
-	if r, ok := lay.rect("message"); ok {
+	if r, ok := lay.Rect("message"); ok {
 		msg = sdl.Rect{X: box.X + r.X, Y: box.Y + r.Y, W: r.W, H: r.H}
 	}
 	// Fallbacks get the insets too: they stand in for widgets AO2 would still draw through Qt.

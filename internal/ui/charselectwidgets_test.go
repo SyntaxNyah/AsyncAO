@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 // Char select's widgets and its name column (#20, C1/C2/C3). These tests pin the
@@ -21,11 +22,11 @@ import (
 
 // nativeCharSelect stages a design table at Native fit and returns the canvas plus the
 // grid plan for a window, with no app-chrome band in the way.
-func nativeCharSelect(t *testing.T, d charSelectDesign, w, h int32) (*App, *charSelectLayoutCache, charGridPlan) {
+func nativeCharSelect(t *testing.T, d charSelectDesign, w, h int32) (*App, *layout.Canvas, charGridPlan) {
 	t.Helper()
 	a := stageCharSelect(t, d)
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-	a.charSelLay.valid = false
+	a.charSelLay.Valid = false
 	lay := a.charSelectLayoutIn(w, h, 0)
 	return a, lay, a.charSelectGridPlan(w, 0, lay)
 }
@@ -48,16 +49,16 @@ func TestCharNameColumnCoversTheOrphanSlotFrames(t *testing.T) {
 	}
 	// The stock table's char_list is 25,36,190,596 — design x 25..215 — which is
 	// where those themes paint their first three columns (they end at 218).
-	if want := lay.area.X + 25; col.X != want {
+	if want := lay.Area.X + 25; col.X != want {
 		t.Errorf("column x=%d, want the design origin %d", col.X, want)
 	}
-	if want := lay.area.Y + 36; col.Y != want {
+	if want := lay.Area.Y + 36; col.Y != want {
 		t.Errorf("column y=%d, want the design origin %d", col.Y, want)
 	}
 	if col.W != 190 || col.H != 596 {
 		t.Errorf("column %dx%d, want the design 190x596 at 1:1", col.W, col.H)
 	}
-	buttons, ok := lay.rect(charSelectButtonsKey)
+	buttons, ok := lay.Rect(charSelectButtonsKey)
 	if !ok {
 		t.Fatal("char_buttons vanished")
 	}
@@ -152,7 +153,7 @@ func TestCharSelectThemedRowNeedsItsThreeEssentials(t *testing.T) {
 // stock table scales by 2.69 and the canvas becomes {0,-336,1920,1796}, putting
 // char_search at y=-318, back_to_lobby at y=-323 and spectator at y=1385 on a 1080 px
 // window. All three resolved, so the themed row was taken and the client's own header
-// was suppressed: no search, no Spectate, no way out. The draw pushes lay.clip, so
+// was suppressed: no search, no Spectate, no way out. The draw pushes lay.Clip, so
 // they were painted nowhere and Input.Hovering() rejected them.
 func TestCharSelectThemedRowNeedsItsEssentialsONSCREEN(t *testing.T) {
 	const w, h int32 = 1920, 1080
@@ -160,21 +161,21 @@ func TestCharSelectThemedRowNeedsItsEssentialsONSCREEN(t *testing.T) {
 	a.tabs = []*courtTab{{state: a.activeState()}} // the shipped chrome band
 	a.activeTab = 0
 	a.d.Prefs.SetThemeFit(config.ThemeFitCrop)
-	a.charSelLay.valid = false
+	a.charSelLay.Valid = false
 	lay := a.charSelectLayout(w, h)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("crop canvas did not build")
 	}
-	if lay.area.Y >= 0 && lay.area.Y+lay.area.H <= h {
-		t.Fatalf("fixture failed to overflow the window: canvas %+v in %dx%d", lay.area, w, h)
+	if lay.Area.Y >= 0 && lay.Area.Y+lay.Area.H <= h {
+		t.Fatalf("fixture failed to overflow the window: canvas %+v in %dx%d", lay.Area, w, h)
 	}
 	offScreen := 0
 	for _, key := range charSelectEssentialKeys {
-		r, ok := lay.rect(key)
+		r, ok := lay.Rect(key)
 		if !ok {
 			t.Fatalf("%s did not even resolve — this test's premise is gone", key)
 		}
-		if vis := intersectRect(r, lay.clip); vis.W < minThemedElementPx || vis.H < minThemedElementPx {
+		if vis := intersectRect(r, lay.Clip); vis.W < minThemedElementPx || vis.H < minThemedElementPx {
 			offScreen++
 		}
 	}
@@ -188,7 +189,7 @@ func TestCharSelectThemedRowNeedsItsEssentialsONSCREEN(t *testing.T) {
 	}
 	// Native, the shipped default, keeps everything on screen and keeps the themed row.
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
-	a.charSelLay.valid = false
+	a.charSelLay.Valid = false
 	nat := a.charSelectLayout(w, h)
 	if !a.charSelectWidgetsThemed(nat, a.charSelectGridPlan(w, a.topChromeH(), nat)) {
 		t.Error("the on-screen test cost Native its themed control row")
@@ -209,15 +210,15 @@ func TestCharSelectTinyCellFallsBackToTheClassicScreen(t *testing.T) {
 	big := stockCharSelectDesign()
 	big.r[charSelectCanvasKey] = theme.Rect{W: 2592, H: 1719} // microsoft surface 4k webao
 	_, lay, g := nativeCharSelect(t, big, w, h)
-	if !lay.valid {
+	if !lay.Valid {
 		t.Fatal("the 4K canvas did not build")
 	}
-	if cell := int32(float64(charSelectButtonPx) * lay.cellScale()); cell >= charCellMinPx {
+	if cell := int32(float64(charSelectButtonPx) * canvasCellScale(lay)); cell >= charCellMinPx {
 		t.Fatalf("fixture cell is %d px, at or above the %d px floor — it proves nothing", cell, charCellMinPx)
 	}
 	if g.themed {
 		t.Errorf("a %d px cell kept the themed grid; the Wardrobe draws %d px icons with names",
-			int32(float64(charSelectButtonPx)*lay.cellScale()), iconCell)
+			int32(float64(charSelectButtonPx)*canvasCellScale(lay)), iconCell)
 	}
 	// The floor has to be a size a face is actually recognisable at, which is why it
 	// is pinned to the kit's own smallest character-icon draw site rather than to a
@@ -230,7 +231,7 @@ func TestCharSelectTinyCellFallsBackToTheClassicScreen(t *testing.T) {
 	// still comfortably above it.
 	_, stockLay, stockG := nativeCharSelect(t, stockCharSelectDesign(), w, h)
 	if !stockG.themed {
-		t.Errorf("the stock table lost its themed grid at the window floor (cell scale %v)", stockLay.cellScale())
+		t.Errorf("the stock table lost its themed grid at the window floor (cell scale %v)", canvasCellScale(stockLay))
 	}
 }
 
@@ -262,17 +263,17 @@ func TestCharSelectControlsAtTheWindowFloor(t *testing.T) {
 		charSelectButtonsKey:   {X: 124, Y: 32, W: 260, H: 336},
 	}}
 	a, lay, g := nativeCharSelect(t, small, w, h)
-	if lay.scaleX != 1 || lay.scaleY != 1 {
-		t.Fatalf("a canvas smaller than the window must be 1:1, got (%v,%v)", lay.scaleX, lay.scaleY)
+	if lay.ScaleX != 1 || lay.ScaleY != 1 {
+		t.Fatalf("a canvas smaller than the window must be 1:1, got (%v,%v)", lay.ScaleX, lay.ScaleY)
 	}
-	if lay.area.X <= 0 && lay.area.Y <= 0 {
+	if lay.Area.X <= 0 && lay.Area.Y <= 0 {
 		t.Error("a letterboxed canvas is not centred: there are no bars around it")
 	}
 	if !a.charSelectWidgetsThemed(lay, g) {
 		t.Fatal("a letterboxed small theme lost its controls at the window floor")
 	}
 	for _, key := range charSelectEssentialKeys {
-		r, ok := lay.rect(key)
+		r, ok := lay.Rect(key)
 		if !ok {
 			t.Fatalf("%s vanished on a 1:1 canvas", key)
 		}
@@ -289,8 +290,8 @@ func TestCharSelectControlsAtTheWindowFloor(t *testing.T) {
 	big := stockCharSelectDesign()
 	big.r[charSelectCanvasKey] = theme.Rect{W: 2592, H: 1719} // microsoft surface 4k webao
 	a4k, lay4k, g4k := nativeCharSelect(t, big, w, h)
-	if lay4k.scaleX >= 1 {
-		t.Fatalf("the 4K fixture failed to downscale: scale %v", lay4k.scaleX)
+	if lay4k.ScaleX >= 1 {
+		t.Fatalf("the 4K fixture failed to downscale: scale %v", lay4k.ScaleX)
 	}
 	if a4k.charSelectWidgetsThemed(lay4k, g4k) {
 		t.Error("a 4K theme at the 640x480 floor kept a themed control row of 5 px slivers")
@@ -449,7 +450,7 @@ func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 
 // drawableCharSelect stages a real Ctx (dummy video driver) over the stock table so
 // the widget draws can actually run.
-func drawableCharSelect(t *testing.T, w, h int32) (*App, *charSelectLayoutCache, charGridPlan) {
+func drawableCharSelect(t *testing.T, w, h int32) (*App, *layout.Canvas, charGridPlan) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
@@ -519,7 +520,7 @@ func TestCharNameListClickSelectsAndRevealsIsTheSharedSelection(t *testing.T) {
 func TestCharTakenCheckboxIsTheFilter(t *testing.T) {
 	const w, h int32 = 1920, 1080
 	a, lay, g := drawableCharSelect(t, w, h)
-	r, ok := lay.rect(charSelectTakenKey)
+	r, ok := lay.Rect(charSelectTakenKey)
 	if !ok {
 		t.Fatal("char_taken did not resolve on the stock table")
 	}
@@ -551,7 +552,7 @@ func TestCharTakenCheckboxIsTheFilter(t *testing.T) {
 func TestCharSelectPageArrowsStepWholePages(t *testing.T) {
 	const w, h int32 = 1920, 1080
 	a, lay, g := drawableCharSelect(t, w, h)
-	right, ok := lay.rect(charSelectRightKey)
+	right, ok := lay.Rect(charSelectRightKey)
 	if !ok {
 		t.Fatal("char_select_right did not resolve")
 	}
@@ -567,7 +568,7 @@ func TestCharSelectPageArrowsStepWholePages(t *testing.T) {
 	if a.activeScreen().charScroll%g.pitchY != 0 {
 		t.Errorf("a page step of %d is not a whole number of %d px rows", a.activeScreen().charScroll, g.pitchY)
 	}
-	left, ok := lay.rect(charSelectLeftKey)
+	left, ok := lay.Rect(charSelectLeftKey)
 	if !ok {
 		t.Fatal("char_select_left did not resolve")
 	}
@@ -589,7 +590,7 @@ func TestCharSelectPageArrowsStepWholePages(t *testing.T) {
 func TestCharSelectTakenFilterOnlyAppliesWhereItsCheckboxIs(t *testing.T) {
 	const w, h int32 = 1920, 1080
 	a, lay, _ := nativeCharSelect(t, stockCharSelectDesign(), w, h)
-	if _, ok := lay.rect(charSelectTakenKey); !ok {
+	if _, ok := lay.Rect(charSelectTakenKey); !ok {
 		t.Fatal("the stock table did not resolve char_taken — this test's premise is gone")
 	}
 	a.activeScreen().charShowTaken = false
@@ -611,7 +612,7 @@ func TestCharSelectTakenFilterOnlyAppliesWhereItsCheckboxIs(t *testing.T) {
 	hidden := stockCharSelectDesign()
 	hidden.r[charSelectTakenKey] = theme.Rect{X: 11037, Y: 7, W: 80, H: 22}
 	b, hLay, hG := nativeCharSelect(t, hidden, w, h)
-	if _, ok := hLay.rect(charSelectTakenKey); ok {
+	if _, ok := hLay.Rect(charSelectTakenKey); ok {
 		t.Fatal("fixture failed to hide char_taken")
 	}
 	if !b.charSelectWidgetsThemed(hLay, hG) {

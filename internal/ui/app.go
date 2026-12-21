@@ -30,6 +30,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
 )
 
@@ -762,7 +763,7 @@ type App struct {
 	// Char select's separate design table and window-scaled cache, not folded into themeRects/themeLay: those keys live
 	// in a different design space, and everything in themeRects becomes an editable box in the courtroom layout editor.
 	charSelDesign charSelectDesign
-	charSelLay    charSelectLayoutCache
+	charSelLay    layout.Canvas
 	// tabBarSeeded records that seedTabBarDesignRect synthesized "asyncao_tabbar". tabStripThemeParked needs it: a
 	// theme author's placement must move the strip, a synthesized default must leave it in the client chrome band.
 	tabBarSeeded bool
