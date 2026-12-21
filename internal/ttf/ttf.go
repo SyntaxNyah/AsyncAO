@@ -17,11 +17,17 @@ import "C"
 
 import (
 	"log"
+	"sync"
 	"sync/atomic"
 	"unsafe"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
+
+// FreeType: opening and closing faces needs external serialising when they share one FT_Library, as SDL_ttf
+// makes them do; per-face work does not. Fallback lists link two fonts, and closing a font edits the lists of
+// the fonts it is linked to, so they go under the same lock.
+var faceLifetime sync.Mutex
 
 // SDL_ttf owns process-wide library state, so its init and open-font counts do too.
 var initCalls atomic.Int64
@@ -42,6 +48,8 @@ func CurrentThread() uint64 { return uint64(C.SDL_GetCurrentThreadID()) }
 
 // Init starts SDL_ttf. Calls nest: each Init needs a matching Quit.
 func Init() error {
+	faceLifetime.Lock()
+	defer faceLifetime.Unlock()
 	if !C.TTF_Init() {
 		return sdl.GetError()
 	}
@@ -51,6 +59,8 @@ func Init() error {
 
 // Quit undoes one Init. The last Quit leaves SDL_ttf running if fonts are still open.
 func Quit() {
+	faceLifetime.Lock()
+	defer faceLifetime.Unlock()
 	remaining := initCalls.Add(-1)
 	if remaining < 0 {
 		initCalls.Store(0)
@@ -73,6 +83,8 @@ func OpenFonts() int { return int(openFonts.Load()) }
 // OpenFontRW opens a font from a stream at size points. A non-zero freesrc
 // closes the stream with the font; the stream's memory must outlive the font.
 func OpenFontRW(src *sdl.RWops, freesrc, size int) (*Font, error) {
+	faceLifetime.Lock()
+	defer faceLifetime.Unlock()
 	f := C.TTF_OpenFontIO((*C.SDL_IOStream)(unsafe.Pointer(src)), freesrc != 0, C.float(size))
 	if f == nil {
 		return nil, sdl.GetError()
@@ -86,6 +98,8 @@ func (f *Font) Close() {
 	if f == nil || f.f == nil {
 		return
 	}
+	faceLifetime.Lock()
+	defer faceLifetime.Unlock()
 	C.TTF_CloseFont(f.f)
 	f.f = nil
 	openFonts.Add(-1)
@@ -95,6 +109,8 @@ func (f *Font) Close() {
 // added, for both rendering and measuring. fb must be the same size as f and stay
 // open while it is attached. Both fonts belong to the calling thread.
 func (f *Font) AddFallbackFont(fb *Font) error {
+	faceLifetime.Lock()
+	defer faceLifetime.Unlock()
 	if !C.TTF_AddFallbackFont(f.f, fb.f) {
 		return sdl.GetError()
 	}
@@ -102,7 +118,11 @@ func (f *Font) AddFallbackFont(fb *Font) error {
 }
 
 // ClearFallbackFonts detaches every fallback added to f.
-func (f *Font) ClearFallbackFonts() { C.TTF_ClearFallbackFonts(f.f) }
+func (f *Font) ClearFallbackFonts() {
+	faceLifetime.Lock()
+	defer faceLifetime.Unlock()
+	C.TTF_ClearFallbackFonts(f.f)
+}
 
 // Height is the font's maximum glyph height in pixels.
 func (f *Font) Height() int { return int(C.TTF_GetFontHeight(f.f)) }
