@@ -57,7 +57,6 @@ type effectManager struct {
 	loading          map[effectKey]*uikit.AsyncResult[effectLoad]
 	rosters          map[string]*overlayRoster
 	rosterLoading    map[string]*uikit.AsyncResult[effectRosterLoad]
-	running          map[*effectDocument]*render.Viewport
 	pending          map[*render.Viewport][]scene.SceneEffect
 	lastMessage      map[*render.Viewport]uint64
 	lastTrigger      map[*render.Viewport]uint64
@@ -80,8 +79,8 @@ func (a *App) effects() *effectManager {
 			loading:       make(map[effectKey]*uikit.AsyncResult[effectLoad], maxEffectLoads),
 			rosters:       make(map[string]*overlayRoster, maxEffectRosters),
 			rosterLoading: make(map[string]*uikit.AsyncResult[effectRosterLoad], maxEffectRosterLoads),
-			running:       make(map[*effectDocument]*render.Viewport), pending: make(map[*render.Viewport][]scene.SceneEffect),
-			lastMessage: make(map[*render.Viewport]uint64), lastTrigger: make(map[*render.Viewport]uint64),
+			pending:       make(map[*render.Viewport][]scene.SceneEffect),
+			lastMessage:   make(map[*render.Viewport]uint64), lastTrigger: make(map[*render.Viewport]uint64),
 			capNotified: make(map[*render.Viewport]bool),
 			missing:     make(map[effectKey]bool), missingNoticed: make(map[effectKey]bool),
 		}
@@ -280,16 +279,7 @@ func (m *effectManager) sync(viewport *render.Viewport, vp sdl.Rect, sc *scene.S
 		}
 	}
 	m.startPending(viewport, vp, sc, room)
-	for doc, owner := range m.running {
-		if owner != viewport {
-			continue
-		}
-		sound, repeats, finished := doc.update(now, vp, sc)
-		m.playSound(room, sound, repeats)
-		if finished {
-			m.stop(doc)
-		}
-	}
+	viewport.UpdateEffects(now, vp, sc)
 }
 
 func (m *effectManager) start(viewport *render.Viewport, vp sdl.Rect, sc *scene.Scene, trigger scene.SceneEffect, room *courtroom.Courtroom) {
@@ -302,6 +292,7 @@ func (m *effectManager) start(viewport *render.Viewport, vp sdl.Rect, sc *scene.
 	doc := newEffectDocument(m.app, asset, trigger)
 	doc.viewport = viewport
 	doc.soundBase = m.effectSound(asset, trigger, urls)
+	doc.sound = func(base string, repeats int) { m.playSound(room, base, repeats) }
 	if !trigger.Visible {
 		if room != nil && doc.soundBase != "" {
 			room.PlayEffectSound(doc.soundBase)
@@ -321,9 +312,7 @@ func (m *effectManager) start(viewport *render.Viewport, vp sdl.Rect, sc *scene.
 			log.Printf("ui: %d effects are running; the new effect was not started", render.MaxRunningEffects)
 		}
 		doc.close()
-		return
 	}
-	m.running[doc] = viewport
 }
 
 func (m *effectManager) deferTrigger(viewport *render.Viewport, trigger scene.SceneEffect) {
@@ -383,15 +372,6 @@ func (m *effectManager) effectSound(asset *effectAsset, trigger scene.SceneEffec
 
 func (m *effectManager) stopMessage(viewport *render.Viewport) {
 	viewport.StopMessageEffects()
-	for doc, owner := range m.running {
-		if owner == viewport && doc.EffectStopOnMessage() {
-			delete(m.running, doc)
-			doc.close()
-			if m.previewDoc == doc {
-				m.previewDoc = nil
-			}
-		}
-	}
 }
 
 func (m *effectManager) playSound(room *courtroom.Courtroom, base string, repeats int) {
@@ -403,17 +383,6 @@ func (m *effectManager) playSound(room *courtroom.Courtroom, base string, repeat
 	}
 }
 
-func (m *effectManager) stop(doc *effectDocument) {
-	if owner := m.running[doc]; owner != nil {
-		owner.StopEffect(doc)
-	}
-	delete(m.running, doc)
-	doc.close()
-	if m.previewDoc == doc {
-		m.previewDoc = nil
-	}
-}
-
 func (m *effectManager) startPreview(viewport *render.Viewport, asset *effectAsset, trigger scene.SceneEffect) {
 	m.closePreview()
 	doc := newEffectDocument(m.app, asset, trigger)
@@ -422,13 +391,13 @@ func (m *effectManager) startPreview(viewport *render.Viewport, asset *effectAss
 		doc.close()
 		return
 	}
-	m.running[doc] = viewport
 	m.previewDoc = doc
 }
 
 func (m *effectManager) closePreview() {
 	if m.previewDoc != nil {
-		m.stop(m.previewDoc)
+		m.previewDoc.viewport.StopEffect(m.previewDoc)
+		m.previewDoc = nil
 	}
 }
 
@@ -439,10 +408,10 @@ func (m *effectManager) close() {
 	for _, result := range m.rosterLoading {
 		result.Cancel()
 	}
-	for doc, owner := range m.running {
-		owner.ClearEffects()
-		doc.close()
+	for viewport := range m.lastMessage {
+		viewport.ClearEffects()
 	}
+	m.closePreview()
 	for _, asset := range m.assets {
 		asset.doc.close()
 	}

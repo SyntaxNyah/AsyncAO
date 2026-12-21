@@ -416,9 +416,6 @@ func screenshotReady(app *App, screen Screen) bool {
 	if screen == ScreenCourtroom && app.effectsMgr != nil && (len(app.effectsMgr.loading) != 0 || len(app.effectsMgr.rosterLoading) != 0) {
 		return false
 	}
-	if screen == ScreenCourtroom && app.effectsMgr != nil && len(app.effectsMgr.running) == 0 {
-		return false
-	}
 	if screen == ScreenCourtroom && app.d.Viewport != nil && app.d.Viewport.RunningEffects() == 0 {
 		return false
 	}

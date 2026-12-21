@@ -61,10 +61,10 @@ func startTestEffect(t testing.TB, app *App, manager *effectManager, doc *effect
 	if finished {
 		t.Fatal("effect finished during startup")
 	}
+	doc.sound = func(base string, repeats int) { manager.playSound(room, base, repeats) }
 	if !app.d.Viewport.StartEffect(doc) {
 		t.Fatal("start effect")
 	}
-	manager.running[doc] = app.d.Viewport
 }
 
 func TestStockRealizationStartsAndFinishes(t *testing.T) {
@@ -93,17 +93,18 @@ func TestStockRealizationStartsAndFinishes(t *testing.T) {
 	manager.lastMessage[app.d.Viewport] = sc.MessageGen
 	manager.start(app.d.Viewport, vp, sc, sc.Effect, app.activeState().room)
 	manager.lastTrigger[app.d.Viewport] = sc.Effect.Gen
-	if len(manager.running) != 1 {
-		t.Fatalf("running effects = %d, want 1", len(manager.running))
+	if app.d.Viewport.RunningEffects() != 1 {
+		t.Fatalf("running effects = %d, want 1", app.d.Viewport.RunningEffects())
 	}
-	for doc := range manager.running {
-		if doc.EffectLayer() != render.EffectLayerChat {
-			t.Errorf("realization layer = %d, want chat", doc.EffectLayer())
-		}
+	probe := newEffectDocument(app, asset, sc.Effect)
+	probe.update(app.now(), vp, sc)
+	if layer := probe.EffectLayer(); layer != render.EffectLayerChat {
+		t.Errorf("realization layer = %d, want chat", layer)
 	}
+	probe.close()
 	app.frameNow = app.frameNow.Add(50 * time.Millisecond)
 	manager.sync(app.d.Viewport, vp, sc, app.activeState().room)
-	for range manager.running {
+	if app.d.Viewport.RunningEffects() == 1 {
 		_ = app.ctx.Ren.SetDrawColor(0, 0, 0, 255)
 		_ = app.ctx.Ren.Clear()
 		app.d.Viewport.DrawChatbox(app.ctx.Ren, sc, nil, vp)
@@ -114,8 +115,8 @@ func TestStockRealizationStartsAndFinishes(t *testing.T) {
 	}
 	app.frameNow = app.frameNow.Add(300 * time.Millisecond)
 	manager.sync(app.d.Viewport, vp, sc, app.activeState().room)
-	if len(manager.running) != 0 {
-		t.Errorf("finished realization still running: %d", len(manager.running))
+	if app.d.Viewport.RunningEffects() != 0 {
+		t.Errorf("finished realization still running: %d", app.d.Viewport.RunningEffects())
 	}
 }
 
@@ -154,15 +155,11 @@ func TestEffectsStackAndCap(t *testing.T) {
 	}
 	manager.lastTrigger[app.d.Viewport] = sc.Effect.Gen
 	manager.sync(app.d.Viewport, sdl.Rect{W: 640, H: 480}, &app.activeState().room.Scene, app.activeState().room)
-	for doc := range manager.running {
-		want := layers[0].want
-		for _, layer := range layers {
-			if doc.trigger.Name == layer.name {
-				want = layer.want
-			}
-		}
-		if doc.EffectLayer() != want {
-			t.Errorf("%s layer = %d, want %d", doc.trigger.Name, doc.EffectLayer(), want)
+	for index, layer := range layers {
+		doc := newEffectDocument(app, manager.assets[effectKey{name: layer.name}], scene.SceneEffect{Name: layer.name, Visible: true, Gen: uint64(index + 1)})
+		doc.update(app.now(), sdl.Rect{W: 640, H: 480}, sc)
+		if doc.EffectLayer() != layer.want {
+			t.Errorf("%s layer = %d, want %d", layer.name, doc.EffectLayer(), layer.want)
 		}
 	}
 	for index := len(layers); index < render.MaxRunningEffects+1; index++ {
@@ -170,8 +167,8 @@ func TestEffectsStackAndCap(t *testing.T) {
 		manager.assets[effectKey{name: "fill"}] = asset
 		manager.start(app.d.Viewport, vp, sc, scene.SceneEffect{Name: "fill", Visible: true, Gen: uint64(index + 1)}, app.activeState().room)
 	}
-	if len(manager.running) != render.MaxRunningEffects {
-		t.Errorf("running = %d, want cap %d", len(manager.running), render.MaxRunningEffects)
+	if app.d.Viewport.RunningEffects() != render.MaxRunningEffects {
+		t.Errorf("running = %d, want cap %d", app.d.Viewport.RunningEffects(), render.MaxRunningEffects)
 	}
 	if !manager.capNotified[app.d.Viewport] {
 		t.Error("the running-effect cap did not report a notice")
@@ -191,13 +188,11 @@ func TestNewMessageStopsLoopingOnly(t *testing.T) {
 	sc := &app.activeState().room.Scene
 	sc.MessageGen++
 	manager.sync(app.d.Viewport, sdl.Rect{W: 640, H: 480}, sc, app.activeState().room)
-	if len(manager.running) != 1 {
-		t.Fatalf("running after new message = %d, want only the finite effect", len(manager.running))
+	if app.d.Viewport.RunningEffects() != 1 {
+		t.Fatalf("running after new message = %d, want only the finite effect", app.d.Viewport.RunningEffects())
 	}
-	for doc := range manager.running {
-		if doc != finite {
-			t.Errorf("wrong effect survived: %p, want finite %p", doc, finite)
-		}
+	if static.doc.fonts != nil || finite.doc.fonts == nil {
+		t.Errorf("wrong effect survived: static closed = %v, finite closed = %v", static.doc.fonts == nil, finite.doc.fonts == nil)
 	}
 }
 
@@ -213,8 +208,8 @@ func TestThreeEffectsSteadyAllocs(t *testing.T) {
 		doc := newEffectDocument(app, asset, scene.SceneEffect{Name: "stack", Visible: true, Gen: uint64(index + 1)})
 		startTestEffect(t, app, manager, doc, vp, sc, app.activeState().room)
 	}
-	if len(manager.running) != threeEffectCount {
-		t.Fatalf("running effects = %d, want %d", len(manager.running), threeEffectCount)
+	if app.d.Viewport.RunningEffects() != threeEffectCount {
+		t.Fatalf("running effects = %d, want %d", app.d.Viewport.RunningEffects(), threeEffectCount)
 	}
 	draw := func() {
 		manager.sync(app.d.Viewport, vp, sc, app.activeState().room)
@@ -230,8 +225,8 @@ func TestThreeEffectsSteadyAllocs(t *testing.T) {
 	if after := app.d.Store.Generation(); after != generation {
 		t.Errorf("three-effect frame changed texture generation from %d to %d", generation, after)
 	}
-	if len(manager.running) != threeEffectCount {
-		t.Errorf("running effects after allocation run = %d, want %d", len(manager.running), threeEffectCount)
+	if app.d.Viewport.RunningEffects() != threeEffectCount {
+		t.Errorf("running effects after allocation run = %d, want %d", app.d.Viewport.RunningEffects(), threeEffectCount)
 	}
 }
 
@@ -247,12 +242,12 @@ func TestStaticEffectStaysUntilNextMessage(t *testing.T) {
 	startTestEffect(t, app, manager, doc, vp, sc, app.activeState().room)
 	app.frameNow = app.frameNow.Add(time.Hour)
 	manager.sync(app.d.Viewport, vp, sc, app.activeState().room)
-	if len(manager.running) != 1 {
+	if app.d.Viewport.RunningEffects() != 1 {
 		t.Fatal("static effect ended without a new message")
 	}
 	sc.MessageGen++
 	manager.sync(app.d.Viewport, vp, sc, app.activeState().room)
-	if len(manager.running) != 0 {
+	if app.d.Viewport.RunningEffects() != 0 {
 		t.Error("static effect survived the next message")
 	}
 }

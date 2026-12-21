@@ -33,6 +33,7 @@ type effectDocument struct {
 	variables    [effectVariableCount]uikit.DocumentVariable
 	values       [effectVariableCount][]style.Value
 	soundBase    string
+	sound        func(base string, repeats int)
 	soundPending bool
 	lastRepeats  uint64
 	now          time.Time
@@ -111,6 +112,14 @@ func (d *effectDocument) update(now time.Time, vp sdl.Rect, sc *scene.Scene) (st
 	return sound, soundRepeats, d.finished
 }
 
+func (d *effectDocument) EffectUpdate(now time.Time, vp sdl.Rect, sc *scene.Scene) bool {
+	sound, repeats, finished := d.update(now, vp, sc)
+	if d.sound != nil {
+		d.sound(sound, repeats)
+	}
+	return finished
+}
+
 func (d *effectDocument) DrawEffect(_ *sdl.Renderer, _ sdl.Rect) {
 	if d.doc.status == chatboxDocumentReady {
 		d.doc.screen.Paint(d.doc.painter)
@@ -146,8 +155,10 @@ func (d *effectDocument) EffectNextDelay() (time.Duration, bool) {
 
 func (d *effectDocument) close() { d.doc.close() }
 
+func (d *effectDocument) EffectClose() { d.close() }
+
 type effectImageAnimation struct {
-	page    *render.TexturePage
+	image   uikit.PaintImage
 	frame   int
 	elapsed time.Duration
 	last    time.Time
@@ -177,20 +188,25 @@ func (s *effectImageSource) Page(image uikit.PaintImage) *render.TexturePage {
 		state = &effectImageAnimation{last: s.now}
 		s.animations[image.Key] = state
 	}
-	state.page = page
+	state.image = image
 	s.page = *page
 	s.page.Frame = state.frame
 	return &s.page
 }
 
+// resolve returns the animation's current page from the store, or nil while it is evicted or not yet loaded.
+func (s *effectImageSource) resolve(state *effectImageAnimation) *render.TexturePage {
+	if s.base == nil || state.image.Key == "" {
+		return nil
+	}
+	return s.base.Page(state.image)
+}
+
 func (s *effectImageSource) update(now time.Time) {
 	s.now = now
 	for _, state := range s.animations {
-		if state.page == nil || state.done {
-			state.last = now
-			continue
-		}
-		if state.last.IsZero() {
+		page := s.resolve(state)
+		if page == nil || state.done || state.last.IsZero() {
 			state.last = now
 			continue
 		}
@@ -198,8 +214,8 @@ func (s *effectImageSource) update(now time.Time) {
 		state.last = now
 		state.repeats = 0
 		for {
-			delays := state.page.Delays
-			if len(delays) == 0 || len(state.page.Frames) <= 1 {
+			delays := page.Delays
+			if len(delays) == 0 || len(page.Frames) <= 1 {
 				state.done = true
 				break
 			}
@@ -212,13 +228,13 @@ func (s *effectImageSource) update(now time.Time) {
 				break
 			}
 			state.elapsed -= delay
-			if state.frame+1 >= len(state.page.Frames) {
+			if state.frame+1 >= len(page.Frames) {
 				if s.loop {
 					state.frame = 0
 					state.repeats++
 					continue
 				}
-				state.frame = len(state.page.Frames) - 1
+				state.frame = len(page.Frames) - 1
 				state.done = true
 				break
 			}
@@ -258,10 +274,14 @@ func (s *effectImageSource) nextDelay() (time.Duration, bool) {
 	var earliest time.Duration
 	found := false
 	for _, state := range s.animations {
-		if state.done || state.page == nil || len(state.page.Delays) == 0 {
+		if state.done {
 			continue
 		}
-		delay := state.page.Delays[clampEffectFrame(state.frame, len(state.page.Delays))]
+		page := s.resolve(state)
+		if page == nil || len(page.Delays) == 0 {
+			continue
+		}
+		delay := page.Delays[clampEffectFrame(state.frame, len(page.Delays))]
 		if delay <= 0 {
 			continue
 		}

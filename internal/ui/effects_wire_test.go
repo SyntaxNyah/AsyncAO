@@ -92,7 +92,7 @@ func TestMissingEffectMessagePlays(t *testing.T) {
 	manager.assets[key] = &effectAsset{doc: &chatboxDocument{status: chatboxDocumentMissing}}
 	manager.start(app.d.Viewport, sdl.Rect{W: 640, H: 480}, &app.activeState().room.Scene, scene.SceneEffect{Name: "missing", Visible: true, Gen: 1}, app.activeState().room)
 	manager.startPending(app.d.Viewport, sdl.Rect{W: 640, H: 480}, &app.activeState().room.Scene, app.activeState().room)
-	if len(manager.running) != 0 {
+	if app.d.Viewport.RunningEffects() != 0 {
 		t.Error("a missing effect started running")
 	}
 }

@@ -17,10 +17,12 @@ type paceEffect struct {
 	sticky bool
 }
 
-func (e *paceEffect) DrawEffect(*sdl.Renderer, sdl.Rect)     {}
-func (e *paceEffect) EffectLayer() int32                     { return render.EffectLayerOver }
-func (e *paceEffect) EffectStopOnMessage() bool              { return e.sticky }
-func (e *paceEffect) EffectNextDelay() (time.Duration, bool) { return e.delay, e.delay > 0 }
+func (e *paceEffect) DrawEffect(*sdl.Renderer, sdl.Rect)                  {}
+func (e *paceEffect) EffectLayer() int32                                  { return render.EffectLayerOver }
+func (e *paceEffect) EffectStopOnMessage() bool                           { return e.sticky }
+func (e *paceEffect) EffectNextDelay() (time.Duration, bool)              { return e.delay, e.delay > 0 }
+func (e *paceEffect) EffectUpdate(time.Time, sdl.Rect, *scene.Scene) bool { return false }
+func (e *paceEffect) EffectClose()                                        {}
 
 func overlayPace(a *App, delay time.Duration, sticky bool) *paceEffect {
 	a.d.Viewport.ClearEffects()

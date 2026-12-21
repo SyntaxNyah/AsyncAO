@@ -23,7 +23,7 @@ func BenchmarkEffectOpen(b *testing.B) {
 		asset := compileEffectAsset(b, app, "open", `.effect { animation: wait 1000000ms linear both; } @keyframes wait { from { opacity: 0; } to { opacity: 1; } }`)
 		doc := newEffectDocument(app, asset, scene.SceneEffect{Name: "open", Visible: true, Gen: 1})
 		startTestEffect(b, app, manager, doc, vp, sc, app.activeState().room)
-		manager.stop(doc)
+		app.d.Viewport.StopEffect(doc)
 	}
 }
 
@@ -40,8 +40,8 @@ func BenchmarkEffectSteady(b *testing.B) {
 				doc := newEffectDocument(app, asset, scene.SceneEffect{Name: "steady", Visible: true, Gen: uint64(index + 1)})
 				startTestEffect(b, app, manager, doc, size, sc, app.activeState().room)
 			}
-			if len(manager.running) != threeEffectCount {
-				b.Fatalf("running effects = %d, want %d", len(manager.running), threeEffectCount)
+			if app.d.Viewport.RunningEffects() != threeEffectCount {
+				b.Fatalf("running effects = %d, want %d", app.d.Viewport.RunningEffects(), threeEffectCount)
 			}
 			draw := func() {
 				manager.sync(app.d.Viewport, size, sc, app.activeState().room)
@@ -75,8 +75,8 @@ func BenchmarkEffectInteraction(b *testing.B) {
 		doc := newEffectDocument(app, asset, scene.SceneEffect{Name: "interaction", Visible: true, Gen: uint64(index + 1)})
 		startTestEffect(b, app, manager, doc, vp, sc, app.activeState().room)
 	}
-	if len(manager.running) != threeEffectCount {
-		b.Fatalf("running effects = %d, want %d", len(manager.running), threeEffectCount)
+	if app.d.Viewport.RunningEffects() != threeEffectCount {
+		b.Fatalf("running effects = %d, want %d", app.d.Viewport.RunningEffects(), threeEffectCount)
 	}
 	draw := func() {
 		manager.sync(app.d.Viewport, vp, sc, app.activeState().room)
@@ -91,7 +91,7 @@ func BenchmarkEffectInteraction(b *testing.B) {
 		app.frameNow = app.frameNow.Add(effectBenchFrameStep)
 		draw()
 	}
-	if len(manager.running) != threeEffectCount {
-		b.Fatalf("running effects after interaction = %d, want %d", len(manager.running), threeEffectCount)
+	if app.d.Viewport.RunningEffects() != threeEffectCount {
+		b.Fatalf("running effects after interaction = %d, want %d", app.d.Viewport.RunningEffects(), threeEffectCount)
 	}
 }
