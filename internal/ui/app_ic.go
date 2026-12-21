@@ -87,6 +87,7 @@ func (a *App) applyThemeAsync() *themeApplyJob {
 	job := newThemeApplyJob(a.async, a.asyncWake)
 	a.themeRes = job
 	fonts := a.d.FontDatabase
+	markup := a.d.Markup
 	job.result.Start("theme apply", func(context.Context) (*themeApply, error) {
 		res := themeApply{
 			name:   name,
@@ -94,6 +95,10 @@ func (a *App) applyThemeAsync() *themeApplyJob {
 			sounds: map[string]string{},
 		}
 		job.loaded = &res
+		// The one package load of this reload: both formats land together in pollThemeApply.
+		if markup != nil {
+			res.pkg, res.pkgReport = markup.LoadPackage()
+		}
 		// Users persist every shape of path (root, themes folder, one theme, quoted), so every apply normalizes it.
 		root, _ := normalizeThemeRoot(dir)
 		// Must walk the same root strings as the picker and the catalog scan,
@@ -300,6 +305,8 @@ func (a *App) pollThemeApply() {
 	}
 	job.consumed.Store(true)
 	a.themeAppliedGen++
+	// First, so every reader after this line sees the package and the INI tables of one generation.
+	a.d.Markup.Install(res.pkg, res.pkgReport)
 	// Pinned so theme chrome never loses an eviction fight against streaming sprites;
 	// stems the new theme lacks are dropped.
 	for stem, d := range res.images {

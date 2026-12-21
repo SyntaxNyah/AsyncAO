@@ -93,9 +93,9 @@ func runMarkupAppHelper() {
 	markup := NewMarkupServices(ctx, db, nil, images, pkg, "", 0, false, nil)
 	app := NewApp(ctx, Deps{
 		Prefs: prefs, MasterURL: markupAppInvalidMaster, FontDatabase: db,
-		ThemePackage: pkg, ThemeImages: images, Markup: markup,
+		ThemeImages: images, Markup: markup,
 	})
-	if app.d.ThemePackage != pkg || app.d.ThemeImages != images || app.d.Markup != markup || app.d.FontDatabase != db {
+	if app.d.ThemeImages != images || app.d.Markup != markup || app.d.FontDatabase != db {
 		markupAppHelperFail("NewApp did not retain the markup package and services")
 	}
 	fmt.Fprintln(os.Stdout, markupAppHelperSuccess)

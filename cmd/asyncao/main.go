@@ -416,8 +416,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		RendererStalled:  rendererStalled,
 		ConfigQuarantine: configQuarantine,
 		AutoMounts:       autoMounts,
-		ThemePackage:     startup.pkg,
-	}, ui.AppOptions{ThemeDir: startup.dir})
+	}, ui.AppOptions{ThemeDir: startup.dir, ThemePackage: startup.pkg})
 	defer closeApp()
 	updateSchedulerGap := func() {
 		if presentation.vsyncActive() {

@@ -312,6 +312,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	a.drainWarnings()
 	a.drainMusicFailures() // transient music-fetch failures → jukebox warn line (§1.1)
+	if a.d.Markup.TakeChanged() {
+		a.applyThemeAsync()
+	}
 	a.pollThemeApply()
 	if a.d.Markup != nil {
 		a.d.Markup.Poll()

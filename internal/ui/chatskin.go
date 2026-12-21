@@ -104,7 +104,7 @@ func readNamedChatbox(ctx context.Context, manager *media.Manager, urls courtroo
 }
 
 func (m *chatboxSkinManager) defaultDocument(p *pane) *chatboxDocument {
-	pkg := m.app.d.ThemePackage
+	pkg := m.app.d.Markup.Package()
 	key := chatboxDocumentKey{name: "default", pane: p, pkg: pkg}
 	if doc, ok := m.documents[key]; ok {
 		return doc

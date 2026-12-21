@@ -45,7 +45,7 @@ func compileEffectAsset(t testing.TB, app *App, name, css string) *effectAsset {
 	if err != nil {
 		t.Fatal(err)
 	}
-	template, problems := uikit.CompileFragment(app.d.ThemePackage, skin.Root, skin.Sheets, bindings)
+	template, problems := uikit.CompileFragment(app.d.Markup.Package(), skin.Root, skin.Sheets, bindings)
 	if len(problems) != 0 {
 		t.Fatalf("CompileFragment(%s): %v", name, problems)
 	}
@@ -277,7 +277,7 @@ func TestEffectSoundPlaysEachRepeat(t *testing.T) {
 	asset.effect.Root.Kids = []*theme.Node{{Tag: "img", Attrs: []theme.Attr{{Name: "class", Value: "effect"}, {Name: "src", Value: "anim.png"}}}}
 	skin, _ := prepareEffectSkin(asset.effect, asset.resolve)
 	asset.doc.skin = skin
-	template, problems := uikit.CompileFragment(app.d.ThemePackage, skin.Root, skin.Sheets, asset.doc.bindings)
+	template, problems := uikit.CompileFragment(app.d.Markup.Package(), skin.Root, skin.Sheets, asset.doc.bindings)
 	if len(problems) != 0 {
 		t.Fatal(problems)
 	}

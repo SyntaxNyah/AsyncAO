@@ -51,7 +51,7 @@ func TestReloadKeepsLastGoodTree(t *testing.T) {
 	}
 
 	writeMarkupReloadLayout(t, dir, markupReloadLayout("about", "<blink>broken</blink>"))
-	services.Reload()
+	services.Install(services.LoadPackage())
 	waitMarkupReload(t, services, func() bool { return markupReportContains(services.TakeReport(), "unknown element") })
 	compile()
 	if template == nil || len(problems) != 0 {
@@ -59,7 +59,7 @@ func TestReloadKeepsLastGoodTree(t *testing.T) {
 	}
 
 	writeMarkupReloadLayout(t, dir, markupReloadLayout("settings", ""))
-	services.Reload()
+	services.Install(services.LoadPackage())
 	waitMarkupReload(t, services, func() bool { return markupReportContains(services.TakeReport(), "screen is not in the theme: about") })
 	compile()
 	if !markupProblemsContain(problems, "screen not found: about") {
@@ -110,4 +110,33 @@ func markupProblemsContain(problems []theme.Problem, text string) bool {
 		}
 	}
 	return false
+}
+
+func TestOneReloadIsOneGenerationForBothFormats(t *testing.T) {
+	fixture := newChatboxRuntimeFixture(t)
+	defer fixture.cleanup()
+	app, services := fixture.app, fixture.services
+	pkgBefore, appliedBefore, generationBefore := services.Package(), app.themeAppliedGen, services.generation
+	app.applyThemeAsync()
+	deadline := time.Now().Add(markupReloadTestWait)
+	for app.themeAppliedGen == appliedBefore {
+		if time.Now().After(deadline) {
+			t.Fatal("the reload never landed")
+		}
+		app.pollThemeApply()
+		time.Sleep(markupReloadTestGap)
+	}
+	if app.themeAppliedGen != appliedBefore+1 || services.generation != generationBefore+1 {
+		t.Fatalf("one reload gave INI generation %d and package generation %d, want one each", app.themeAppliedGen-appliedBefore, services.generation-generationBefore)
+	}
+	if services.Package() == pkgBefore || app.d.Markup.Package() != services.Package() {
+		t.Fatal("the package did not change in the same frame as the INI tables")
+	}
+	if app.skins().defaultDocument(fixture.pane) == fixture.doc {
+		t.Fatal("the chatbox kept the old generation's document after the reload")
+	}
+	app.pollThemeApply()
+	if app.themeAppliedGen != appliedBefore+1 || services.generation != generationBefore+1 {
+		t.Fatal("a second poll landed another generation")
+	}
 }

@@ -76,9 +76,6 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 		}
 		if c.Widgets.Button(uikit.ID("App.drawPanelFontSettings/Reload theme"), sdl.Rect{X: pad + w - 96, Y: y, W: 92, H: btnH}, "Reload theme") {
 			a.applyThemeAsync()
-			if a.d.Markup != nil {
-				a.d.Markup.Reload()
-			}
 		}
 		c.Tips.Tooltip(sdl.Rect{X: pad + w - 96, Y: y, W: 92, H: btnH},
 			"Read the theme again — use this after adding font files, so you don't have to restart.")

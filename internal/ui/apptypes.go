@@ -213,13 +213,15 @@ type manifestFetch struct {
 // themeApply is one off-thread theme load: resident theme textures, courtroom/penalty sound names, message and
 // showname font colours, and the diagnostics for the status line and debug overlay.
 type themeApply struct {
-	name    string                     // theme that was loaded
-	images  map[string]*assets.Decoded // stem → decoded (themeImageStems keys)
-	sounds  map[string]string          // sound key → streamed sfx name
-	msgCol  sdl.Color
-	hasMsg  bool
-	nameCol sdl.Color
-	hasName bool
+	pkg       *theme.Package             // the v2 package of this generation; nil when it failed to load
+	pkgReport []theme.Problem            // its problems, shown by the theme report
+	name      string                     // theme that was loaded
+	images    map[string]*assets.Decoded // stem → decoded (themeImageStems keys)
+	sounds    map[string]string          // sound key → streamed sfx name
+	msgCol    sdl.Color
+	hasMsg    bool
+	nameCol   sdl.Color
+	hasName   bool
 
 	// layout is the courtroom_design.ini geometry (themeLayoutKeys the theme defines, in design-space pixels);
 	// showname/message stay chatbox-relative as in AO2.

@@ -42,7 +42,6 @@ func newChatboxRuntimeFixture(t testing.TB) *chatboxRuntimeFixture {
 	}
 	images := uikit.NewTextureImages(app.d.Store, app.d.Media)
 	services, _ := newMarkupTestServices(t, app.ctx, pkg, "", app.d.Store, images)
-	app.d.ThemePackage = pkg
 	app.d.ThemeImages = images
 	app.d.Markup = services
 	pane := app.drawingPane()

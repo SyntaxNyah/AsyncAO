@@ -286,7 +286,7 @@ func (f *charSelectMarkup) init(a *App) {
 		return
 	}
 	f.bindings = registry
-	if a.d.ThemePackage == nil || a.d.Markup == nil {
+	if a.d.Markup.Package() == nil {
 		return
 	}
 	a.d.Markup.CompileScreen("charselect", registry, f.compiled)

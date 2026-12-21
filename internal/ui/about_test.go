@@ -75,7 +75,7 @@ func newAboutTestFixture(t testing.TB) *aboutTestFixture {
 	images := uikit.NewTextureImages(store, nil)
 	services, db := newMarkupTestServices(t, ctx, pkg, "", store, images)
 	app := newTestApp(t, bareTestApp, &App{ctx: ctx, d: Deps{
-		GraphicsName: "test", FontDatabase: db, ThemePackage: pkg, ThemeImages: images, Markup: services,
+		GraphicsName: "test", FontDatabase: db, ThemeImages: images, Markup: services,
 	}})
 	app.navigation.Go(ScreenAbout)
 	fixture := &aboutTestFixture{
@@ -249,7 +249,7 @@ func TestMayoPetFlavor(t *testing.T) {
 
 func TestAboutReadingColumnClamps(t *testing.T) {
 	fixture := newAboutTestFixture(t)
-	pkg := fixture.app.d.ThemePackage
+	pkg := fixture.app.d.Markup.Package()
 	contentCap := aboutThemePixels(t, pkg, "--content-max-width")
 	pagePadding := aboutThemePixels(t, pkg, "--page-padding-inline")
 	compactPadding := aboutThemePixels(t, pkg, "--space-2")

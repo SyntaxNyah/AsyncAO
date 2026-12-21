@@ -232,8 +232,8 @@ func (f *aboutFeature) init(a *App, openURL func(string) error) {
 		images = a.d.ThemeImages
 	}
 	themeName := ""
-	if a.d.ThemePackage != nil {
-		themeName = a.d.ThemePackage.Name
+	if pkg := a.d.Markup.Package(); pkg != nil {
+		themeName = pkg.Name
 	}
 	f.mascot = newMascotElement(a, images, themeName, a.animationNow)
 	var fonts uikit.FontSource
@@ -248,7 +248,7 @@ func (f *aboutFeature) init(a *App, openURL func(string) error) {
 		return
 	}
 	f.bindings = registry
-	if a.d.ThemePackage == nil || a.d.Markup == nil {
+	if a.d.Markup.Package() == nil {
 		return
 	}
 	a.d.Markup.CompileScreen("about", registry, f.compiled)

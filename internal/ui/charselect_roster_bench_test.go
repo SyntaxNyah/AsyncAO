@@ -34,7 +34,7 @@ func newCharSelectRosterApp(t testing.TB, rowCount int) *App {
 	}
 	images := uikit.NewTextureImages(a.d.Store, a.d.Media)
 	services, _ := newMarkupTestServices(t, a.ctx, pkg, "", a.d.Store, images)
-	a.d.ThemePackage, a.d.ThemeImages, a.d.Markup = pkg, images, services
+	a.d.ThemeImages, a.d.Markup = images, services
 	ensureTestAsyncResult(a, &a.activeScreen().charINIres)
 	a.d.Prefs.Update(func(settings *config.Settings) { settings.ThemeLayoutOn = false })
 	names := make([]string, rowCount)

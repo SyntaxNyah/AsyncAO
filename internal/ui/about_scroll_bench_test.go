@@ -170,7 +170,7 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 	images := uikit.NewTextureImages(store, nil)
 	services, database := newMarkupTestServices(b, ctx, pkg, "", store, images)
 	app := newTestApp(b, fullTestApp, &App{ctx: ctx, d: Deps{
-		GraphicsName: "test", FontDatabase: database, ThemePackage: pkg, ThemeImages: images, Markup: services,
+		GraphicsName: "test", FontDatabase: database, ThemeImages: images, Markup: services,
 		Store: store, Viewport: render.NewViewport(store, false),
 	}})
 	addAssets(b, app, assets.NewLocalFetcher([]string{b.TempDir()}), b.TempDir())

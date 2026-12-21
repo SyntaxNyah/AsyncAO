@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
@@ -78,7 +79,7 @@ type MarkupServices struct {
 	imageResults   chan markupImageResult
 	screenRequests chan markupScreenRequest
 	screenResults  chan markupScreenResult
-	reloadRequests chan struct{}
+	installs       chan markupInstall
 	reloadResults  chan markupReloadResult
 	rasterRequests chan markupRasterRequest
 	effectResults  chan uikit.EffectResult
@@ -88,6 +89,7 @@ type MarkupServices struct {
 	rasterWorkers  sync.WaitGroup
 	closeOnce      sync.Once
 	closed         bool
+	changed        atomic.Bool
 
 	screens          map[string]markupScreenRequest // worker only.
 	workerGeneration uint64
@@ -144,10 +146,14 @@ type markupScreenResult struct {
 }
 
 type markupReloadResult struct {
-	serial     uint64
-	generation uint64
+	serial uint64
+	report []theme.Problem
+}
+
+// markupInstall hands the worker the package the render thread just installed.
+type markupInstall struct {
 	pkg        *theme.Package
-	report     []theme.Problem
+	generation uint64
 }
 
 type markupRasterKind uint8
@@ -183,7 +189,7 @@ func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.Tex
 		imageResults:   make(chan markupImageResult, markupImageResultCap),
 		screenRequests: make(chan markupScreenRequest, markupScreenRequestCap),
 		screenResults:  make(chan markupScreenResult, markupScreenResultCap),
-		reloadRequests: make(chan struct{}, markupReloadRequestCap),
+		installs:       make(chan markupInstall, markupReloadRequestCap),
 		reloadResults:  make(chan markupReloadResult, markupReloadResultCap),
 		rasterRequests: make(chan markupRasterRequest, markupRasterRequestCap),
 		effectResults:  make(chan uikit.EffectResult, markupEffectResultCap),
@@ -251,12 +257,12 @@ func (s *MarkupServices) run() {
 	for {
 		select {
 		case <-s.watchTicks:
-			s.pollWatch(&images)
+			s.pollWatch()
 		default:
 		}
 		select {
-		case <-s.reloadRequests:
-			s.reload(&images)
+		case install := <-s.installs:
+			s.install(install, &images)
 			continue
 		default:
 		}
@@ -289,9 +295,9 @@ func (s *MarkupServices) run() {
 		case <-s.done:
 			return
 		case <-s.watchTicks:
-			s.pollWatch(&images)
-		case <-s.reloadRequests:
-			s.reload(&images)
+			s.pollWatch()
+		case install := <-s.installs:
+			s.install(install, &images)
 		case request := <-s.screenRequests:
 			s.compileScreen(request)
 		case key := <-s.requests:
@@ -302,35 +308,9 @@ func (s *MarkupServices) run() {
 	}
 }
 
-// Reload asks the theme worker to load the current folder again without blocking the render thread.
-func (s *MarkupServices) Reload() {
-	if s == nil || s.closed {
-		return
-	}
-	select {
-	case s.reloadRequests <- struct{}{}:
-	default:
-	}
-}
-
-func (s *MarkupServices) pollWatch(images *[]string) {
-	if s.watcher == nil {
-		return
-	}
-	changed, err := s.watcher.Poll(time.Now())
-	if err != nil {
-		s.reloadSerial++
-		s.sendReload(markupReloadResult{serial: s.reloadSerial, generation: s.workerGeneration, report: s.makeReport(s.workerPkg, err)})
-		return
-	}
-	if changed {
-		s.reload(images)
-	}
-}
-
-func (s *MarkupServices) reload(images *[]string) {
-	s.reloadSerial++
-	serial := s.reloadSerial
+// LoadPackage reads the theme folder and its problem report; safe from any goroutine, and the only package loader.
+// A failed load returns a nil package, so the last good one stays installed.
+func (s *MarkupServices) LoadPackage() (*theme.Package, []theme.Problem) {
 	var pkg *theme.Package
 	var err error
 	if s.dir == "" {
@@ -341,24 +321,71 @@ func (s *MarkupServices) reload(images *[]string) {
 	if err == nil && pkg == nil {
 		err = fmt.Errorf("theme: loader returned an empty package")
 	}
-	result := markupReloadResult{serial: serial, generation: s.workerGeneration, report: s.makeReport(pkg, err)}
-	if err == nil {
-		s.workerPkg = pkg
-		s.workerGeneration++
-		clear(s.screenCache)
-		s.screenOrder = nil
-		result.generation = s.workerGeneration
-		result.pkg = pkg
-		if s.db != nil && s.dir != "" {
-			s.registerThemeFonts()
-		}
-		*images = markupThemeImagePaths(s.workerPkg)
+	report := s.makeReport(pkg, err)
+	if err != nil {
+		pkg = nil
 	}
-	s.sendReload(result)
-	if result.pkg != nil {
-		for _, request := range s.screens {
-			s.compileScreen(request)
+	return pkg, report
+}
+
+// Install lands a loaded generation on the render thread: the package is visible to every reader at once, and the
+// worker follows. A nil package only replaces the report.
+func (s *MarkupServices) Install(pkg *theme.Package, report []theme.Problem) {
+	if s == nil || s.closed {
+		return
+	}
+	s.setReport(report)
+	s.reportDirty = true
+	if pkg == nil {
+		return
+	}
+	s.installPackage(pkg, s.generation+1)
+	install := markupInstall{pkg: pkg, generation: s.generation}
+	for {
+		select {
+		case s.installs <- install:
+			return
+		default:
 		}
+		select {
+		case <-s.installs:
+		default:
+		}
+	}
+}
+
+// TakeChanged reports, once, that the watcher saw the theme folder change; the caller then reloads.
+func (s *MarkupServices) TakeChanged() bool {
+	return s != nil && s.changed.Swap(false)
+}
+
+func (s *MarkupServices) pollWatch() {
+	if s.watcher == nil {
+		return
+	}
+	changed, err := s.watcher.Poll(time.Now())
+	if err != nil {
+		s.reloadSerial++
+		s.sendReload(markupReloadResult{serial: s.reloadSerial, report: s.makeReport(s.workerPkg, err)})
+		return
+	}
+	if changed {
+		s.changed.Store(true)
+		uikit.PushWake()
+	}
+}
+
+func (s *MarkupServices) install(install markupInstall, images *[]string) {
+	s.workerPkg = install.pkg
+	s.workerGeneration = install.generation
+	clear(s.screenCache)
+	s.screenOrder = nil
+	if s.db != nil && s.dir != "" {
+		s.registerThemeFonts()
+	}
+	*images = markupThemeImagePaths(s.workerPkg)
+	for _, request := range s.screens {
+		s.compileScreen(request)
 	}
 }
 
@@ -839,14 +866,19 @@ func (s *MarkupServices) pollReload() {
 			if result.serial != 0 {
 				s.reportDirty = true
 			}
-			if result.pkg != nil && result.generation > s.generation {
-				s.installPackage(result.pkg, result.generation)
-			}
 		default:
 			return
 		}
 	}
 	uikit.PushWake()
+}
+
+// Package is the generation every consumer reads; render thread only, and nil on a nil service.
+func (s *MarkupServices) Package() *theme.Package {
+	if s == nil {
+		return nil
+	}
+	return s.pkg
 }
 
 func (s *MarkupServices) installPackage(pkg *theme.Package, generation uint64) {

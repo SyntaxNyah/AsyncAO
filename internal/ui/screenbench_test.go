@@ -201,8 +201,8 @@ func runScreenBenchmark() (screenBenchmarkResult, error) {
 		Prefs: prefs, Media: mediaManager, Results: results, Cache: cached, Memory: memory, Disk: disk,
 		Decoder: decoder, Folders: folders, RecordingsDir: filepath.Join(dir, "recordings"), Web: web, Hosts: hosts,
 		Store: store, Viewport: render.NewViewport(store, false), Audio: audio, GraphicsName: "dummy",
-		Desktop: host.Desktop{}, MasterURL: os.Getenv(screenBenchmarkMasterEnv), ThemePackage: pkg,
-	}, AppOptions{})
+		Desktop: host.Desktop{}, MasterURL: os.Getenv(screenBenchmarkMasterEnv),
+	}, AppOptions{ThemePackage: pkg})
 	defer closeApp()
 	app.SetPump(render.NewPump(store, results, cached, folders, app.IsLiveBase))
 	app.updateChecked = true

@@ -188,8 +188,6 @@ type Deps struct {
 	AutoMounts []string
 	// FontDatabase is the required shared asynchronous font index.
 	FontDatabase *uikit.FontDatabase
-	// ThemePackage is the selected v2 package, or the embedded default during the old-theme transition.
-	ThemePackage *theme.Package
 	// ThemeImages resolves resident theme and bound images for markup painters.
 	ThemeImages *uikit.TextureImages
 	// Markup resolves markup fonts and lands theme images; nil in tests that do not use markup screens.

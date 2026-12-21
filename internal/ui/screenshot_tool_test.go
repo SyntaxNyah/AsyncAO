@@ -256,8 +256,8 @@ func runScreenshot(t *testing.T, options screenshotOptions) error {
 		Prefs: prefs, Media: mediaManager, Results: results, Cache: cached, Memory: memory, Disk: disk,
 		Decoder: decoder, Folders: folders, RecordingsDir: filepath.Join(dataDir, "recordings"), Web: web, Hosts: hosts,
 		Store: store, Viewport: render.NewViewport(store, false), Audio: audio, GraphicsName: "software",
-		Desktop: host.Desktop{}, ThemePackage: pkg,
-	}, AppOptions{ThemeDir: themeDir, Offline: true, Now: func() time.Time { return captureTime }})
+		Desktop: host.Desktop{},
+	}, AppOptions{ThemeDir: themeDir, ThemePackage: pkg, Offline: true, Now: func() time.Time { return captureTime }})
 	defer closeApp()
 	defer app.CloseWardrobe()
 	defer app.CloseJukebox()
