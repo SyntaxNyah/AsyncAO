@@ -5,6 +5,7 @@ package ui
 // multiplies every frame by 1.05. The text must be rasterized at that scale, not stretched to it.
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -27,7 +28,7 @@ func scaleTestApp(t *testing.T) *App {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	c, err := uikit.NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

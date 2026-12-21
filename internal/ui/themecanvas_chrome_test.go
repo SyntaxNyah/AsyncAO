@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
@@ -21,7 +22,7 @@ func chromeScenarios(t *testing.T) map[string]string {
 	for _, parked := range []bool{false, true} {
 		for _, tabs := range []int{1, 3} {
 			ren, cleanup := newCaptureHarness(t)
-			ctx, err := uikit.NewCtx(ren, nil)
+			ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 			if err != nil {
 				cleanup()
 				t.Skipf("Ctx unavailable: %v", err)

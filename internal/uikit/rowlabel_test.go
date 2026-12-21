@@ -1,6 +1,10 @@
 package uikit
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
+)
 
 // TestRowLabelLimitIsInertWhenUnarmed is the open–closed evidence: every checkbox
 // outside the settings card — the courtroom's, the mod dashboard's, the pickers' —
@@ -9,7 +13,7 @@ import "testing"
 func TestRowLabelLimitIsInertWhenUnarmed(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -45,7 +49,7 @@ func TestRowLabelLimitIsInertWhenUnarmed(t *testing.T) {
 func TestCheckboxHonoursTheRowLabelLimit(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -89,7 +93,7 @@ func TestCheckboxHonoursTheRowLabelLimit(t *testing.T) {
 func TestLabelAndLabelClippedHonourTheRowLabelLimit(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

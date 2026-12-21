@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"slices"
 	"strings"
 	"testing"
@@ -19,7 +20,7 @@ const testListW, testListH int32 = 1280, 720
 func stageServerList(t *testing.T, saved ...string) (*App, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)

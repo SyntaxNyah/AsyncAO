@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -139,7 +140,7 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 func TestCompactToolboxDrawsFromExactlyOneSite(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

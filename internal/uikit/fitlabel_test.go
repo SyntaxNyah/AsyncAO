@@ -1,6 +1,10 @@
 package uikit
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
+)
 
 // TestFitLabelToFontFitsAtTheDrawnWeight pins the third member of the weighted
 // trio from the OUTSIDE: whatever Text.FitLabelToFont returns for bold must actually
@@ -11,7 +15,7 @@ import "testing"
 func TestFitLabelToFontFitsAtTheDrawnWeight(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

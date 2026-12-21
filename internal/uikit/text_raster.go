@@ -121,7 +121,7 @@ func (tx *Text) newTextRequest(key textKey, bold bool) (TextRequest, bool) {
 }
 
 func (tx *Text) rasterFont(face *ttf.Font) (textRasterFont, bool) {
-	data, ok := tx.fonts.rasterDataFor(face)
+	data, size, ok := tx.fonts.fontOf(face)
 	if !ok {
 		return textRasterFont{}, false
 	}
@@ -135,7 +135,7 @@ func (tx *Text) rasterFont(face *ttf.Font) (textRasterFont, bool) {
 			tx.rasterStyles[face] = style
 		}
 	}
-	return textRasterFont{data: data.data, size: data.size, style: style}, true
+	return textRasterFont{data: data, size: size, style: style}, true
 }
 
 func (tx *Text) setWorker(worker RasterWorker) {

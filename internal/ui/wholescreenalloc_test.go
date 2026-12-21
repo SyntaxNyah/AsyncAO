@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"image"
 	"testing"
 	"time"
@@ -41,7 +42,7 @@ import (
 func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
@@ -350,7 +351,7 @@ const divergentZoomStepPct = 20
 func TestDrawLobbyZeroAlloc(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

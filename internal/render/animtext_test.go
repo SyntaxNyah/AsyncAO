@@ -1,6 +1,7 @@
 package render
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 	"time"
 
@@ -66,7 +67,7 @@ func TestAnimatedTextDrawZeroAllocs(t *testing.T) {
 		{2 * third, n - 2*third, EffectRainbow},
 	}
 	white := sdl.Color{R: 255, G: 255, B: 255, A: 255}
-	at := RasterizeAnimated(font, text, spans, []sdl.Color{white}, 1000, nil, 0)
+	at := RasterizeAnimated(font, texttest.FaceLineSpacing, text, spans, []sdl.Color{white}, 1000, nil, 0)
 	at.Draw(ren, gc, font, 0, at.total, 10, 10, false) // warm the glyph cache
 
 	if allocs := testing.AllocsPerRun(200, func() {
@@ -91,7 +92,7 @@ func BenchmarkAnimatedTextDraw(b *testing.B) {
 	gc := NewGlyphCache(512)
 	defer gc.Purge()
 	text := "The quick brown fox jumps over the lazy dog!"
-	at := RasterizeAnimated(font, text, []EffectSpan{{0, len([]rune(text)), EffectRainbow}}, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, nil, 0)
+	at := RasterizeAnimated(font, texttest.FaceLineSpacing, text, []EffectSpan{{0, len([]rune(text)), EffectRainbow}}, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, nil, 0)
 	at.Draw(ren, gc, font, 0, at.total, 10, 10, false) // warm
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -110,24 +111,24 @@ func TestAnimatedTextAnimates(t *testing.T) {
 	defer fcleanup()
 	white := []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}
 
-	rainbow := RasterizeAnimated(font, "abcdef", []EffectSpan{{0, 6, EffectRainbow}}, white, 1000, nil, 0)
+	rainbow := RasterizeAnimated(font, texttest.FaceLineSpacing, "abcdef", []EffectSpan{{0, 6, EffectRainbow}}, white, 1000, nil, 0)
 	if !rainbow.Animates(false) {
 		t.Error("rainbow must animate (it froze between idle=0 redraws)")
 	}
 	if rainbow.Animates(true) {
 		t.Error("reduce-motion renders rainbow static — it must not hold frames")
 	}
-	if shake := RasterizeAnimated(font, "abcdef", []EffectSpan{{2, 2, EffectShake}}, white, 1000, nil, 0); !shake.Animates(false) {
+	if shake := RasterizeAnimated(font, texttest.FaceLineSpacing, "abcdef", []EffectSpan{{2, 2, EffectShake}}, white, 1000, nil, 0); !shake.Animates(false) {
 		t.Error("a partial shake span must animate")
 	}
-	if gradient := RasterizeAnimated(font, "abcdef", []EffectSpan{{0, 6, EffectGradient}}, white, 1000, nil, 0); gradient.Animates(false) {
+	if gradient := RasterizeAnimated(font, texttest.FaceLineSpacing, "abcdef", []EffectSpan{{0, 6, EffectGradient}}, white, 1000, nil, 0); gradient.Animates(false) {
 		t.Error("gradient is a static band — it must not hold frames")
 	}
-	if plain := RasterizeAnimated(font, "abcdef", nil, white, 1000, nil, 0); plain.Animates(false) {
+	if plain := RasterizeAnimated(font, texttest.FaceLineSpacing, "abcdef", nil, white, 1000, nil, 0); plain.Animates(false) {
 		t.Error("an effect-free layout must not hold frames")
 	}
 	// A span entirely past the visible text tags no rune → static (rune-accurate census).
-	if past := RasterizeAnimated(font, "ab", []EffectSpan{{10, 3, EffectShake}}, white, 1000, nil, 0); past.Animates(false) {
+	if past := RasterizeAnimated(font, texttest.FaceLineSpacing, "ab", []EffectSpan{{10, 3, EffectShake}}, white, 1000, nil, 0); past.Animates(false) {
 		t.Error("a span past the text must not hold frames")
 	}
 	for e := EffectShake; e <= EffectSparkle; e++ {
@@ -149,7 +150,7 @@ func TestAnimatedTextAnimates(t *testing.T) {
 func TestRasterizeAnimatedLayout(t *testing.T) {
 	font, fcleanup := newAnimTestFont(t, 18)
 	defer fcleanup()
-	at := RasterizeAnimated(font, "abcdef", []EffectSpan{{2, 2, EffectWave}}, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, nil, 0)
+	at := RasterizeAnimated(font, texttest.FaceLineSpacing, "abcdef", []EffectSpan{{2, 2, EffectWave}}, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, nil, 0)
 	if at.TotalRunes() != 6 {
 		t.Fatalf("TotalRunes = %d, want 6", at.TotalRunes())
 	}
@@ -177,21 +178,21 @@ func TestRasterizeAnimatedColors(t *testing.T) {
 	blu := sdl.Color{B: 255, A: 255}
 
 	cols := []sdl.Color{red, red, grn, grn, blu, blu}
-	at := RasterizeAnimated(font, "abcdef", nil, cols, 1000, nil, 0)
+	at := RasterizeAnimated(font, texttest.FaceLineSpacing, "abcdef", nil, cols, 1000, nil, 0)
 	for i, want := range cols {
 		if at.runes[i].color != want {
 			t.Errorf("rune %d colour = %v, want %v", i, at.runes[i].color, want)
 		}
 	}
 
-	at = RasterizeAnimated(font, "abc", nil, []sdl.Color{grn}, 1000, nil, 0) // single → uniform
+	at = RasterizeAnimated(font, texttest.FaceLineSpacing, "abc", nil, []sdl.Color{grn}, 1000, nil, 0) // single → uniform
 	for i := range at.runes {
 		if at.runes[i].color != grn {
 			t.Errorf("uniform rune %d colour = %v, want green", i, at.runes[i].color)
 		}
 	}
 
-	at = RasterizeAnimated(font, "abcde", nil, []sdl.Color{red, grn}, 1000, nil, 0) // short → tail clamps
+	at = RasterizeAnimated(font, texttest.FaceLineSpacing, "abcde", nil, []sdl.Color{red, grn}, 1000, nil, 0) // short → tail clamps
 	if at.runes[4].color != grn {
 		t.Errorf("clamped tail colour = %v, want green", at.runes[4].color)
 	}
@@ -221,7 +222,7 @@ func TestRasterizeAnimatedPerRuneFonts(t *testing.T) {
 		}
 		return base, false
 	}
-	at := RasterizeAnimated(base, text, nil, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, resolve, 7)
+	at := RasterizeAnimated(base, texttest.FaceLineSpacing, text, nil, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, resolve, 7)
 
 	if at.ChainGen() != 7 {
 		t.Errorf("ChainGen = %d, want 7 (font-chain stamp for lazy-tier re-raster)", at.ChainGen())
@@ -251,7 +252,7 @@ func TestRasterizeAnimatedPerRuneFonts(t *testing.T) {
 	}
 
 	// nil resolver → every rune keeps the base font (pre-fallback behaviour, single-font path).
-	plain := RasterizeAnimated(base, text, nil, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, nil, 0)
+	plain := RasterizeAnimated(base, texttest.FaceLineSpacing, text, nil, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, nil, 0)
 	for i := range plain.runes {
 		if plain.runes[i].font != nil && plain.runes[i].font != base {
 			t.Errorf("nil-resolver rune %d resolved to %p, want base/nil", i, plain.runes[i].font)
@@ -278,7 +279,7 @@ func TestRasterizeAnimatedNonUniformAdvance(t *testing.T) {
 		}
 		return base, false
 	}
-	at := RasterizeAnimated(base, text, nil, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, resolve, 0)
+	at := RasterizeAnimated(base, texttest.FaceLineSpacing, text, nil, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, resolve, 0)
 	if at.TotalRunes() != 5 {
 		t.Fatalf("TotalRunes = %d, want 5", at.TotalRunes())
 	}
@@ -321,7 +322,7 @@ func TestRasterizeAnimatedBaseline(t *testing.T) {
 		}
 		return base, false
 	}
-	at := RasterizeAnimated(base, text, nil, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, resolve, 0)
+	at := RasterizeAnimated(base, texttest.FaceLineSpacing, text, nil, []sdl.Color{{R: 255, G: 255, B: 255, A: 255}}, 1000, resolve, 0)
 	// Baseline of rune i = y + yOff + face.Ascent(). All same-line runes must share it.
 	faceOf := func(i int) *ttf.Font {
 		if i%2 == 1 {

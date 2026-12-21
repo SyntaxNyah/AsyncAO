@@ -9,6 +9,7 @@ package ui
 // separate surfaces each correctly standing down for a fifth that never drew.
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -313,7 +314,7 @@ func TestTabStripPaintDecisionIsClearOffTheCourtroom(t *testing.T) {
 func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -385,7 +386,7 @@ func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 func TestTabStripBoxSurvivesADiscardedDrag(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -636,7 +637,7 @@ func TestMagnetSeesTheLiveTabStripNotTheInertSeed(t *testing.T) {
 func TestSnappedTabStripDragStaysOnTheStrip(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -714,7 +715,7 @@ const stripGridDragDY = int32(143)
 func TestSnappedTabStripLandsOnTheWindowGrid(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

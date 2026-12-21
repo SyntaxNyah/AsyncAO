@@ -28,6 +28,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
@@ -150,6 +151,8 @@ type Deps struct {
 	Hosts    *assets.Hosts
 	Store    *render.TextureStore
 	Viewport *render.Viewport
+	// Text holds the font bytes and measures text; main closes it after the App and every window Ctx.
+	Text *text.System
 	// FlushLayers makes every viewport the App creates run SDL's queued draws after each layer (-debug).
 	FlushLayers bool
 	Pump        *render.Pump

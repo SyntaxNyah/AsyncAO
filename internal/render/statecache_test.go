@@ -2,6 +2,7 @@ package render_test
 
 import (
 	"bytes"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"image"
 	"testing"
 	"unsafe"
@@ -155,7 +156,7 @@ func TestStateCachePreservesPixels(t *testing.T) {
 		t.Skipf("ttf init: %v", err)
 	}
 	defer ttf.Quit()
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

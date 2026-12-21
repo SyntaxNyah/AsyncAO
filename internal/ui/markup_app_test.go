@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -79,7 +80,12 @@ func runMarkupAppHelper() {
 	if err != nil {
 		markupAppHelperFail("renderer: %v", err)
 	}
-	ctx, err := uikit.NewCtx(renderer, nil)
+	textSystem, err := text.New()
+	if err != nil {
+		markupAppHelperFail("text: %v", err)
+	}
+	defer textSystem.Close()
+	ctx, err := uikit.NewCtx(renderer, nil, textSystem)
 	if err != nil {
 		markupAppHelperFail("kit: %v", err)
 	}

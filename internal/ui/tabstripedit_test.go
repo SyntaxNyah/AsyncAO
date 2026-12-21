@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -24,7 +25,7 @@ import (
 func stripEditFixture(t *testing.T) (*App, *uikit.Ctx, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)

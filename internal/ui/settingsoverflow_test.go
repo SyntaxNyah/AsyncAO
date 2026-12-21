@@ -22,6 +22,7 @@ package ui
 // first fix.
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
@@ -67,7 +68,7 @@ const settingsHelpLineRunes = 150
 func TestNoSettingsRowLabelEscapesTheCard(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := uikit.NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

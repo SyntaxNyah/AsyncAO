@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 	"time"
 
@@ -43,7 +44,7 @@ func newAboutDrawBenchmark(b *testing.B, now time.Time) *aboutDrawBenchmark {
 	fixture := buildAboutPaintFixture(b)
 	ren, cleanup := newCaptureHarness(b)
 	b.Cleanup(cleanup)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := NewCtx(ren, nil, texttest.New(b))
 	if err != nil {
 		b.Fatalf("NewCtx: %v", err)
 	}
@@ -139,7 +140,7 @@ func BenchmarkAboutDrawEntranceFrame(b *testing.B) {
 func benchmarkShadowSizes(b *testing.B, fullReference bool) {
 	ren, cleanup := newCaptureHarness(b)
 	b.Cleanup(cleanup)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := NewCtx(ren, nil, texttest.New(b))
 	if err != nil {
 		b.Fatalf("NewCtx: %v", err)
 	}

@@ -9,6 +9,7 @@ package ui
 // deletable with the whole package still green.
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 	"time"
 
@@ -203,7 +204,7 @@ func TestMarqueeSlotSteadyStateAllocatesNothing(t *testing.T) {
 func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := uikit.NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

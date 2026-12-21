@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -217,7 +218,7 @@ func liveApp(t *testing.T) *App {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	a := newTestApp(t, fullTestApp, nil)
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)

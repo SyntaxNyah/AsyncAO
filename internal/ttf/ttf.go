@@ -8,6 +8,7 @@ package ttf
 #cgo nocallback TTF_GetStringSize
 #cgo noescape TTF_RenderText_Blended
 #cgo nocallback TTF_RenderText_Blended
+#include <SDL3/SDL_thread.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
 static const char *asyncaoEmptyText(void) { return ""; }
@@ -35,6 +36,9 @@ const (
 	STYLE_BOLD   = C.TTF_STYLE_BOLD
 	STYLE_ITALIC = C.TTF_STYLE_ITALIC
 )
+
+// CurrentThread is SDL's id of the calling OS thread, for checking that a font stays on the thread that opened it.
+func CurrentThread() uint64 { return uint64(C.SDL_GetCurrentThreadID()) }
 
 // Init starts SDL_ttf. Calls nest: each Init needs a matching Quit.
 func Init() error {

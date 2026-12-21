@@ -10,6 +10,7 @@ package uikit
 // "yes" and the fallback rungs were unreachable. These pin both halves.
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"strings"
 	"testing"
 )
@@ -114,7 +115,7 @@ func TestEllipsisLadderPrefersAO2sMarker(t *testing.T) {
 func TestEllipsisForAsksTheDrawingFace(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 	"time"
 
@@ -62,7 +63,7 @@ func BenchmarkAboutColdOpen(b *testing.B) {
 		b.Fatalf("About open renderer: %v", err)
 	}
 	defer renderer.Destroy()
-	ctx, err := NewCtx(renderer, nil)
+	ctx, err := NewCtx(renderer, nil, texttest.New(b))
 	if err != nil {
 		b.Fatalf("About open context: %v", err)
 	}

@@ -25,6 +25,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/presence"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/themepack"
 	"github.com/SyntaxNyah/AsyncAO/internal/ui"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
@@ -368,7 +369,12 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		go logSamples(profiler)
 	}
 
-	uiCtx, err := uikit.NewCtx(ren, ui.ChatTabRank)
+	textSystem, err := text.New()
+	if err != nil {
+		return fmt.Errorf("sdl_ttf: %w", err)
+	}
+	defer textSystem.Close() // after every Ctx, which closes its faces first
+	uiCtx, err := uikit.NewCtx(ren, ui.ChatTabRank, textSystem)
 	if err != nil {
 		return err
 	}
@@ -400,6 +406,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		Hosts:            hosts,
 		Store:            store,
 		Viewport:         viewport,
+		Text:             textSystem,
 		FlushLayers:      debugMode,
 		Pump:             nil, // set below (needs app for liveness)
 		Audio:            audio,

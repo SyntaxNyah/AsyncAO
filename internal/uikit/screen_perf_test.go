@@ -2,6 +2,7 @@ package uikit
 
 import (
 	"fmt"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"slices"
 	"strings"
 	"testing"
@@ -158,7 +159,7 @@ func newEnginePerfFixture(b testing.TB, size int, renderer bool) *enginePerfFixt
 	if renderer {
 		ren, cleanup := newCaptureHarness(b)
 		b.Cleanup(cleanup)
-		fixture.ctx, err = NewCtx(ren, nil)
+		fixture.ctx, err = NewCtx(ren, nil, texttest.New(b))
 		if err != nil {
 			b.Fatalf("NewCtx: %v", err)
 		}

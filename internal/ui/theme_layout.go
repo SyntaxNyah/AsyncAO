@@ -1133,7 +1133,7 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 		return false
 	}
 	// Vertically centred in music_name's own height, like ScrollText (:78/:100).
-	ty := dst.Y + (dst.H-fontLineH(font))/2
+	ty := dst.Y + (dst.H-a.ctx.Fonts.FaceHeight(font))/2
 	// Qt clips ui_music_name to its parent ui_music_display.
 	clipPrev := c.Draw.PushClip(md)
 	bold := a.elemBold(uikit.ElemMusicName)

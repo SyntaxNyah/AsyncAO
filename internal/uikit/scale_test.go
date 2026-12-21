@@ -2,6 +2,7 @@ package uikit
 
 import (
 	"bytes"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 	"unsafe"
 
@@ -16,7 +17,7 @@ import (
 func TestBoldLabelIsOneRasterNotTwoDraws(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -74,7 +75,7 @@ func TestBoldLabelIsOneRasterNotTwoDraws(t *testing.T) {
 func TestWeightedLabelMatchesPlainWhenNotBold(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -329,7 +330,7 @@ func TestLabelAllocFreeAtFractionalScale(t *testing.T) {
 func BenchmarkLabelAtFractionalScale(b *testing.B) {
 	ren, cleanup := newCaptureHarness(b)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(b))
 	if err != nil {
 		b.Fatalf("NewCtx: %v", err)
 	}
@@ -351,7 +352,7 @@ func BenchmarkLabelAtFractionalScale(b *testing.B) {
 func BenchmarkLabelAtIdentityScale(b *testing.B) {
 	ren, cleanup := newCaptureHarness(b)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(b))
 	if err != nil {
 		b.Fatalf("NewCtx: %v", err)
 	}
@@ -371,7 +372,7 @@ func TestTextDevScaleRerastersLabels(t *testing.T) {
 	const stepped = 105
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

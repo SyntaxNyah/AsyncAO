@@ -1,6 +1,7 @@
 package render
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"image"
 	"testing"
 
@@ -116,7 +117,7 @@ func TestCrawlPrefixIsPixelStable(t *testing.T) {
 	// even device widths (a fixed-advance string could miss the parity flip).
 	const msg = "Objection! That is hearsay."
 	white := sdl.Color{R: 255, G: 255, B: 255, A: 255}
-	m, err := Rasterize(ren, font, msg, 4000 /* wide: keep it one line */, white, uiPct)
+	m, err := Rasterize(ren, font, texttest.FaceLineSpacing, msg, 4000 /* wide: keep it one line */, white, uiPct)
 	if err != nil {
 		t.Fatalf("Rasterize: %v", err)
 	}
@@ -200,7 +201,7 @@ func TestDrawScaledAllocatesNothing(t *testing.T) {
 	font, closeFont := newAnimTestFont(t, 14*int(uiPct)/int(DefaultDevScale))
 	defer closeFont()
 
-	m, err := Rasterize(ren, font, "Objection! That is hearsay.", 4000,
+	m, err := Rasterize(ren, font, texttest.FaceLineSpacing, "Objection! That is hearsay.", 4000,
 		sdl.Color{R: 255, G: 255, B: 255, A: 255}, uiPct)
 	if err != nil {
 		t.Fatalf("Rasterize: %v", err)

@@ -3,6 +3,7 @@ package uikit
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"golang.org/x/image/font/gofont/goregular"
@@ -100,10 +101,12 @@ type Fonts struct {
 	sharedFontGen int
 	// deviceFaces maps markup fonts to the device-sized faces their labels rasterize with.
 	deviceFaces map[*ttf.Font]*ttf.Font
-	rasterData  map[*ttf.Font]fontRasterData
-	rasterBytes int
-	scale       *Scale
-	text        *Text
+	// faceFonts names the registered font and size of each open face, so measuring and the raster workers can reopen it.
+	faceFonts map[*ttf.Font]faceFont
+	// sys holds the font bytes and measures; NewCtx sets it, and it stays nil on a headless Ctx, whose faces then measure nothing.
+	sys   *text.System
+	scale *Scale
+	text  *Text
 }
 
 func newFonts(sc *Scale) *Fonts { return &Fonts{scale: sc} }
@@ -124,13 +127,11 @@ const pickMemoInit = 256
 
 const emojiFontsInit = 4
 
-const (
-	maxFontRasterData      = 512
-	maxFontRasterDataBytes = 512 << 20
-)
+// maxFontRasterData bounds the faces recorded in faceFonts and the raster styles the text keeps.
+const maxFontRasterData = 512
 
-type fontRasterData struct {
-	data []byte
+type faceFont struct {
+	ref  text.FontRef
 	size int
 }
 
@@ -142,13 +143,13 @@ func loadEmbeddedFont(size int) (*ttf.Font, error) {
 	return ttf.OpenFontRW(rw, 1, size)
 }
 
-// OpenFont opens a face and retains its immutable bytes for an independent worker-thread raster face.
+// OpenFont opens a face and registers its immutable bytes with the text system for measuring and worker-thread raster faces.
 func (fo *Fonts) OpenFont(data []byte, size int) (*ttf.Font, error) {
 	face, err := memFont(data, size)
 	if err != nil {
 		return nil, err
 	}
-	fo.rememberRasterData(face, data, size)
+	fo.registerFace(face, data, size)
 	return face, nil
 }
 
@@ -156,42 +157,69 @@ func (fo *Fonts) openEmbeddedFont(size int) (*ttf.Font, error) {
 	return fo.OpenFont(goregular.TTF, size)
 }
 
-func (fo *Fonts) rememberEmbeddedRasterData(face *ttf.Font, size int) {
-	fo.rememberRasterData(face, goregular.TTF, size)
+func (fo *Fonts) registerEmbeddedFace(face *ttf.Font, size int) {
+	fo.registerFace(face, goregular.TTF, size)
 }
 
-func (fo *Fonts) rememberRasterData(face *ttf.Font, data []byte, size int) {
-	if face == nil || len(data) == 0 || len(data) > maxFontRasterDataBytes || len(fo.rasterData) >= maxFontRasterData || fo.rasterBytes+len(data) > maxFontRasterDataBytes {
+func (fo *Fonts) registerFace(face *ttf.Font, data []byte, size int) {
+	if face == nil || len(fo.faceFonts) >= maxFontRasterData {
 		return
 	}
-	if fo.rasterData == nil {
-		fo.rasterData = make(map[*ttf.Font]fontRasterData, maxFontRasterData)
+	ref := fo.sys.AddFont(data)
+	if ref == (text.FontRef{}) {
+		return
 	}
-	fo.rasterData[face] = fontRasterData{data: data, size: size}
-	fo.rasterBytes += len(data)
+	if fo.faceFonts == nil {
+		fo.faceFonts = make(map[*ttf.Font]faceFont, maxFontRasterData)
+	}
+	fo.faceFonts[face] = faceFont{ref: ref, size: size}
 }
 
-// ClearFontData releases the worker raster source before a face is closed.
-func (fo *Fonts) ClearFontData(face *ttf.Font) {
-	data, ok := fo.rasterData[face]
+// ForgetFace gives the text system back the font bytes of a face about to close.
+func (fo *Fonts) ForgetFace(face *ttf.Font) {
+	ff, ok := fo.faceFonts[face]
 	if !ok {
 		return
 	}
-	delete(fo.rasterData, face)
-	fo.rasterBytes -= len(data.data)
+	delete(fo.faceFonts, face)
+	fo.sys.ReleaseFont(ff.ref)
 }
 
 func (fo *Fonts) closeFont(face *ttf.Font) {
 	if face == nil {
 		return
 	}
-	fo.ClearFontData(face)
+	fo.ForgetFace(face)
 	face.Close()
 }
 
-func (fo *Fonts) rasterDataFor(face *ttf.Font) (fontRasterData, bool) {
-	data, ok := fo.rasterData[face]
-	return data, ok
+// fontOf is the bytes and size a worker thread reopens face from.
+func (fo *Fonts) fontOf(face *ttf.Font) (data []byte, size int, ok bool) {
+	ff, ok := fo.faceFonts[face]
+	if !ok {
+		return nil, 0, false
+	}
+	data = fo.sys.FontData(ff.ref)
+	return data, ff.size, data != nil
+}
+
+// FaceHeight is face's glyph box height in device pixels, without the leading; 0 for a face OpenFont did not open.
+func (fo *Fonts) FaceHeight(face *ttf.Font) int32 {
+	ff, ok := fo.faceFonts[face]
+	if !ok {
+		return 0
+	}
+	return int32(fo.sys.Measure("", text.Style{Font: ff.ref, Size: ff.size}).Height)
+}
+
+// LineSpacing is face's row advance in device pixels, which every message raster steps by; 0 when the face was not
+// opened through OpenFont.
+func (fo *Fonts) LineSpacing(face *ttf.Font) int32 {
+	ff, ok := fo.faceFonts[face]
+	if !ok {
+		return 0
+	}
+	return int32(fo.sys.Measure("", text.Style{Font: ff.ref, Size: ff.size}).LineSpacing)
 }
 
 // Base returns the chrome font regardless of which panel is mid-draw.

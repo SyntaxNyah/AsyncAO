@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -153,7 +154,12 @@ func runScreenBenchmark() (screenBenchmarkResult, error) {
 		return screenBenchmarkResult{}, err
 	}
 	defer renderer.Destroy()
-	ctx, err := uikit.NewCtx(renderer, ChatTabRank)
+	textSystem, err := text.New()
+	if err != nil {
+		return screenBenchmarkResult{}, err
+	}
+	defer textSystem.Close()
+	ctx, err := uikit.NewCtx(renderer, ChatTabRank, textSystem)
 	if err != nil {
 		return screenBenchmarkResult{}, err
 	}

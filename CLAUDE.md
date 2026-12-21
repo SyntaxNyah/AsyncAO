@@ -31,7 +31,7 @@ add TCP framing back.
    on those terms. A call SDL documents as main-thread-only stays on the locked
    main thread. SDL is reached through our own binding packages, `internal/sdl`,
    `internal/ttf` and `internal/mix`, the only cgo code that includes SDL headers.
-   Only `internal/platform/host`, `internal/render`, `internal/uikit`,
+   Only `internal/platform/host`, `internal/render`, `internal/text`, `internal/uikit`,
    `internal/ui` and `cmd/asyncao` may import the binding.
    `internal/assets`' decoder outputs plain `image.RGBA`.
 2. **No synchronous disk I/O** on render/decode/resolver paths. Preferences
@@ -169,6 +169,7 @@ heap corruption.
 | `internal/metrics` | 1 Hz sampler (heap, GC p99, hit rates), cold-load report | no |
 | `internal/sdl`, `ttf`, `mix` | our cgo binding to SDL3, SDL3_ttf and SDL3_mixer (Go-style names, Rect/event/display conversion at the boundary); `mix.Decoder` reads a Go reader, for music decoded off the main thread | **yes** |
 | `internal/audio` | plays sounds and music apart from the frame loop: `SoundChannel` (short sounds, now or at planned times) and `MusicChannel` (songs while they download, loops, crossfades) | **yes** (mixer) |
+| `internal/text` | the text system: font bytes, the faces opened from them (each on its own locked thread) and measurement; `texttest` builds one for tests | **yes** (ttf) |
 | `internal/render` | TextureStore (T1), viewport compositor, message raster, upload pump, `Audio` (the sound files, and the channels that play them) | **yes** |
 | `internal/uikit` | the immediate-mode kit: `Ctx`, widgets, text and font fallback, overlays, input; `style` and `layout` hold the SDL-free cascade and layout engine | **yes** |
 | `internal/ui` | the screens (server list, char select, courtroom, settings, about), drawn with `internal/uikit` | **yes** |

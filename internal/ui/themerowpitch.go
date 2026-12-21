@@ -4,7 +4,6 @@ package ui
 // at.
 
 import (
-	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
@@ -37,7 +36,7 @@ func (a *App) themeRowPitchLogical(el uikit.ThemeFontElem, pct int) int32 {
 // messageRowPitchLogical is a chatbox message's row advance in logical pixels: SDL_ttf line spacing raised to AO2's Qt
 // pitch. It matches render.UseRowPitch's max(), so the geometry around the raster cannot under-grow the panel.
 func (a *App) messageRowPitchLogical(pct int, f *ttf.Font) int32 {
-	h := render.FontLineSpacing(f)
+	h := a.ctx.Fonts.LineSpacing(f)
 	if q := a.themeRowPitchLogical(uikit.ElemMessage, pct); q > h {
 		return q
 	}

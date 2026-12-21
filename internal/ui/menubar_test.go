@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -902,7 +903,7 @@ func TestMenuBarThemeFitSubmenuMirrorsSettings(t *testing.T) {
 func stageMenuBarDrawApp(t *testing.T) (*App, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)

@@ -6,6 +6,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/mainwait"
 	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/text"
 )
 
 // Ctx holds the kit's parts and renderer.
@@ -76,13 +77,14 @@ func (c *Ctx) Destroy() {
 		c.Fonts.closeFont(face)
 	}
 	clear(c.Fonts.emojiFonts)
-	clear(c.Fonts.rasterData)
-	c.Fonts.rasterBytes = 0
+	for face := range c.Fonts.faceFonts {
+		c.Fonts.ForgetFace(face)
+	}
 }
 
 // NewCtx loads the embedded Go font and prepares the kit. tabRank orders the fields Tab cycles through; nil keeps
-// draw order.
-func NewCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) (*Ctx, error) {
+// draw order. sys holds the font bytes and measures; the caller closes it after the Ctx.
+func NewCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int, sys *text.System) (*Ctx, error) {
 	font, err := loadEmbeddedFont(UIFontSize)
 	if err != nil {
 		return nil, err
@@ -93,8 +95,9 @@ func NewCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) (*Ctx, error) {
 		return nil, err
 	}
 	c := NewBareCtx(ren, tabRank)
-	c.Fonts.rememberEmbeddedRasterData(font, UIFontSize)
-	c.Fonts.rememberEmbeddedRasterData(fontBig, UIFontSizeBig)
+	c.Fonts.sys = sys
+	c.Fonts.registerEmbeddedFace(font, UIFontSize)
+	c.Fonts.registerEmbeddedFace(fontBig, UIFontSizeBig)
 	c.Fonts.font, c.Fonts.fontBig = font, fontBig
 	// At 100% the device faces share the logical ones; Scale.SetTextDev rebuilds them when the UI scale changes.
 	c.Fonts.fontDev, c.Fonts.fontBigDev = font, fontBig

@@ -8,6 +8,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -21,7 +22,7 @@ func testOffsetApp(t *testing.T) *App {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

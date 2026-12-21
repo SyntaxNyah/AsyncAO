@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -195,7 +196,7 @@ func drawnCtx(t *testing.T, tabRank func(id uikit.WidgetID) int) *uikit.Ctx {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	c, err := uikit.NewCtx(ren, tabRank)
+	c, err := uikit.NewCtx(ren, tabRank, texttest.New(t))
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

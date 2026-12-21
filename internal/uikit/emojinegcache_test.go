@@ -1,6 +1,10 @@
 package uikit
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
+)
 
 // TestEmojiRasterNilResultCached pins the negative-cache contract: while the
 // colour-emoji face hasn't loaded, emojiRaster degrades to nil — and that nil
@@ -11,7 +15,7 @@ import "testing"
 func TestEmojiRasterNilResultCached(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

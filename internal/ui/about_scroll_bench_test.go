@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"path/filepath"
 	"runtime"
 	runtimeMetrics "runtime/metrics"
@@ -143,7 +144,7 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 		session.quit()
 		b.Fatalf("About App renderer: %v", err)
 	}
-	ctx, err := uikit.NewCtx(renderer, nil)
+	ctx, err := uikit.NewCtx(renderer, nil, texttest.New(b))
 	if err != nil {
 		renderer.Destroy()
 		window.Destroy()

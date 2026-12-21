@@ -6,7 +6,6 @@ package ui
 import (
 	"testing"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
@@ -131,7 +130,7 @@ func TestFaceEmPxMatchesCanonFontPct(t *testing.T) {
 func TestMessageRowPitchNeverTightensTheFaceMetric(t *testing.T) {
 	c := drawnCtx(t, nil)
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
-	face := render.FontLineSpacing(c.Fonts.Base())
+	face := c.Fonts.LineSpacing(c.Fonts.Base())
 	if face <= 0 {
 		t.Skip("the embedded face reported no line spacing")
 	}

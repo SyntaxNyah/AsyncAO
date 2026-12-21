@@ -146,7 +146,7 @@ func (tx *Text) buildEmojiRaster(text string, col sdl.Color, primary, emoji *ttf
 		}
 	}
 	spans := []render.ColorSpan{{Len: len(runes), Color: col, Bold: bold}}
-	m, err := render.RasterizeFallback(tx.ren, devFonts, devEmoji, text, spans, emojiNoWrap, dev)
+	m, err := render.RasterizeFallback(tx.ren, devFonts, devEmoji, tx.fonts.LineSpacing, text, spans, emojiNoWrap, dev)
 	if err != nil {
 		return nil
 	}
@@ -293,10 +293,10 @@ func (tx *Text) Rasterize(font *ttf.Font, pct int, text string, spans []render.C
 		if spans == nil {
 			spans = []render.ColorSpan{{Len: utf8.RuneCountInString(text), Color: col}}
 		}
-		return render.RasterizeFallback(tx.ren, tx.fonts.deviceCoverRunes(font, []rune(text)), tx.fonts.emojiDeviceFont(pct), text, spans, wrapW, tx.scale.textDevPct)
+		return render.RasterizeFallback(tx.ren, tx.fonts.deviceCoverRunes(font, []rune(text)), tx.fonts.emojiDeviceFont(pct), tx.fonts.LineSpacing, text, spans, wrapW, tx.scale.textDevPct)
 	}
 	if spans != nil {
-		return render.RasterizeStyled(tx.ren, tx.fonts.deviceTextFont(font), text, spans, wrapW, tx.scale.textDevPct)
+		return render.RasterizeStyled(tx.ren, tx.fonts.deviceTextFont(font), tx.fonts.LineSpacing, text, spans, wrapW, tx.scale.textDevPct)
 	}
-	return render.Rasterize(tx.ren, tx.fonts.deviceTextFont(font), text, wrapW, col, tx.scale.textDevPct)
+	return render.Rasterize(tx.ren, tx.fonts.deviceTextFont(font), tx.fonts.LineSpacing, text, wrapW, col, tx.scale.textDevPct)
 }

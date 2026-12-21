@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -508,7 +509,7 @@ func TestContentPanelDrawNoPanic(t *testing.T) {
 	resetContentPanel(t)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

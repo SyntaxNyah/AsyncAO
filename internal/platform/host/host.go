@@ -13,7 +13,6 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
 // crashLogName is the file that catches crashes no recover site saw; debugLogName holds a -debug run's whole log.
@@ -145,11 +144,6 @@ func mainWith(app App, probe platform.Probe, relaunch func([]string) error, clie
 		return fmt.Errorf("sdl: %w", err)
 	}
 	defer sdl.Quit()
-	if err := ttf.Init(); err != nil {
-		return fmt.Errorf("sdl_ttf: %w", err)
-	}
-	defer ttf.Quit()
-
 	defer rt.closeWindows()
 	return client(rt)
 }

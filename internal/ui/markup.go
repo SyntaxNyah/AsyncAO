@@ -1004,7 +1004,7 @@ func (s *MarkupServices) closeFont(face *ttf.Font) {
 		return
 	}
 	if s.ctx != nil && s.ctx.Fonts != nil {
-		s.ctx.Fonts.ClearFontData(face)
+		s.ctx.Fonts.ForgetFace(face)
 	}
 	face.Close()
 }

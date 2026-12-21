@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +22,7 @@ func TestTextAreaScrollBelongsToOneArea(t *testing.T) {
 	)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

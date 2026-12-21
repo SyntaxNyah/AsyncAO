@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
@@ -50,7 +51,7 @@ func TestTextWidthScaleInvariant(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -78,7 +79,7 @@ func TestTextDevScaleNoOpUnchanged(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -105,7 +106,7 @@ func TestDevTextWidthIdentityAt100(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -127,7 +128,7 @@ func TestDevWidthCachePurgeContract(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -159,7 +160,7 @@ func TestDevTextWidthDivergesAtFractionalScale(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -188,7 +189,7 @@ func TestMessageRasterLogicalHeightAcrossScale(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -198,7 +199,7 @@ func TestMessageRasterLogicalHeightAcrossScale(t *testing.T) {
 	white := render.TextColor(0)
 
 	c.Scale.SetTextDev(100)
-	m1, err := render.Rasterize(ren, c.Fonts.font, msg, 200, white, 100)
+	m1, err := render.Rasterize(ren, c.Fonts.font, c.Fonts.LineSpacing, msg, 200, white, 100)
 	if err != nil {
 		t.Fatalf("rasterize 100%%: %v", err)
 	}
@@ -207,7 +208,7 @@ func TestMessageRasterLogicalHeightAcrossScale(t *testing.T) {
 
 	c.Scale.SetTextDev(200)
 	dev := c.Fonts.deviceTextFont(c.Fonts.font)
-	m2, err := render.Rasterize(ren, dev, msg, 200, white, 200)
+	m2, err := render.Rasterize(ren, dev, c.Fonts.LineSpacing, msg, 200, white, 200)
 	if err != nil {
 		t.Fatalf("rasterize 200%%: %v", err)
 	}

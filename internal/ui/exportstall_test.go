@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -49,7 +50,7 @@ func newExportStallHarness(t *testing.T) (*App, string) {
 	// A fully-initialized Ctx (embedded font, device faces at 100%) so the capture
 	// phase can rasterize the chatbox text into the offscreen target — the bare
 	// &Ctx{} from newTestApp has no font and the export chatbox would fault on it.
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

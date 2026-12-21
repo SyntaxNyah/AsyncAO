@@ -194,12 +194,12 @@ func (m *MessageRaster) lineOffset(i int) int32 {
 }
 
 // Rasterize renders text wrapped to wrapW logical px with a font opened at devScale; render thread, once per message.
-func Rasterize(ren *sdl.Renderer, font *ttf.Font, text string, wrapW int32, color sdl.Color, devScale int32) (*MessageRaster, error) {
+func Rasterize(ren *sdl.Renderer, font *ttf.Font, spacing LineSpacing, text string, wrapW int32, color sdl.Color, devScale int32) (*MessageRaster, error) {
 	if devScale <= 0 {
 		devScale = DefaultDevScale
 	}
 	wrapW = wrapW * devScale / DefaultDevScale // measure the wrap against the DEVICE glyphs
-	m := &MessageRaster{text: text, lineH: FontLineSpacing(font), devScale: devScale}
+	m := &MessageRaster{text: text, lineH: spacing(font), devScale: devScale}
 	if strings.TrimSpace(text) == "" {
 		return m, nil
 	}
@@ -289,12 +289,12 @@ func (st spanStyle) ttfStyle() int {
 }
 
 // RasterizeStyled renders a multi-color message with one texture per same-color span; render thread, once per message.
-func RasterizeStyled(ren *sdl.Renderer, font *ttf.Font, text string, spans []ColorSpan, wrapW int32, devScale int32) (*MessageRaster, error) {
+func RasterizeStyled(ren *sdl.Renderer, font *ttf.Font, spacing LineSpacing, text string, spans []ColorSpan, wrapW int32, devScale int32) (*MessageRaster, error) {
 	if devScale <= 0 {
 		devScale = DefaultDevScale
 	}
 	wrapW = wrapW * devScale / DefaultDevScale // measure the wrap against the DEVICE glyphs (see Rasterize)
-	m := &MessageRaster{text: text, lineH: FontLineSpacing(font), styled: [][]rasterSpan{}, devScale: devScale}
+	m := &MessageRaster{text: text, lineH: spacing(font), styled: [][]rasterSpan{}, devScale: devScale}
 	runes := []rune(text)
 	if len(runes) == 0 {
 		return m, nil

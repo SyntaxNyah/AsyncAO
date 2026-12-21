@@ -1333,7 +1333,7 @@ func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int,
 	}
 	// Resolves each rune's face as a plain message does (CJK, emoji); built once per message so Draw stays zero-alloc.
 	resolve := a.ctx.Fonts.Resolver(font, pct, sc.MessageText)
-	at := render.RasterizeAnimated(font, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.Fonts.Generation())
+	at := render.RasterizeAnimated(font, a.ctx.Fonts.LineSpacing, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.Fonts.Generation())
 	// Same AO2 row advance as the plain raster, in the logical pixels this path lays out in.
 	at.UseRowPitch(rowPitch)
 	return at, font

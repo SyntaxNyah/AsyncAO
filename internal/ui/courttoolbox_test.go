@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"strings"
 	"testing"
 
@@ -55,7 +56,7 @@ func TestToolboxIDsUnique(t *testing.T) {
 func TestToolIconAllocFree(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := uikit.NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -145,7 +146,7 @@ func TestEditLayoutHotkey(t *testing.T) {
 func TestToolboxPiecesPanelClickable(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := uikit.NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -199,7 +200,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 func TestToolboxPiecesPanelEditorLayer(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := uikit.NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

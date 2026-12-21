@@ -71,7 +71,7 @@ func (a *App) openTool(kind int) {
 		t.isShown = false
 		return
 	}
-	ctx, err := uikit.NewCtx(ren, ChatTabRank)
+	ctx, err := uikit.NewCtx(ren, ChatTabRank, a.d.Text)
 	id, idErr := win.GetID()
 	if err != nil || idErr != nil {
 		log.Printf("%s: %v %v", k.title, err, idErr)

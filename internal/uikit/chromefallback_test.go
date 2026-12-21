@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -20,7 +21,7 @@ import (
 func TestChromeLabelFallsBackForNonLatin(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -66,7 +67,7 @@ func TestChromeLabelFallsBackForNonLatin(t *testing.T) {
 func TestChromeFallbackLeavesPanelFacesAlone(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -90,7 +91,7 @@ func TestChromeFallbackLeavesPanelFacesAlone(t *testing.T) {
 func TestUncoveredChromeLabelAsksTheFontDatabase(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -129,7 +130,7 @@ func TestUncoveredChromeLabelAsksTheFontDatabase(t *testing.T) {
 func TestChromeFallbackIsFreeForASCII(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

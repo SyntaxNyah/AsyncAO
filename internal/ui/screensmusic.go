@@ -277,7 +277,7 @@ func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExterna
 		if now != "" {
 			nameInk = a.elemInkOr(uikit.ElemMusicName, themed, uikit.ColAccent)
 		}
-		ty := br.Y + (br.H-fontLineH(nameFont))/2
+		ty := br.Y + (br.H-a.ctx.Fonts.FaceHeight(nameFont))/2
 		c.Text.LabelClippedFont(nameFont, br.X, ty, br.W, nowLabel, nameInk, a.elemBold(uikit.ElemMusicName))
 	}
 	// searchExternal means the theme drew the field in its own rect, outside music_list (courtroom.cpp:219-222); the

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"strconv"
 	"strings"
 	"testing"
@@ -59,7 +60,7 @@ func newAboutTestFixture(t testing.TB) *aboutTestFixture {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

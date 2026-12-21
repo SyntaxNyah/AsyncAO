@@ -121,8 +121,8 @@ const (
 )
 
 // RasterizeAnimated lays out text into animRunes, all indexed by global rune index; render thread, once per message.
-func RasterizeAnimated(font *ttf.Font, text string, spans []EffectSpan, colors []sdl.Color, wrapW int32, resolve FontResolver, chainGen int) *AnimatedText {
-	at := &AnimatedText{lineH: FontLineSpacing(font), chainGen: chainGen}
+func RasterizeAnimated(font *ttf.Font, spacing LineSpacing, text string, spans []EffectSpan, colors []sdl.Color, wrapW int32, resolve FontResolver, chainGen int) *AnimatedText {
+	at := &AnimatedText{lineH: spacing(font), chainGen: chainGen}
 	runes := []rune(text)
 	// Resolve each rune's face once, so wrap, pen and baseline follow the faces that cover it, as in emoji.go.
 	fonts := make([]*ttf.Font, len(runes))
@@ -142,7 +142,7 @@ func RasterizeAnimated(font *ttf.Font, text string, spans []EffectSpan, colors [
 		if f == nil {
 			continue
 		}
-		if h := FontLineSpacing(f); h > at.lineH {
+		if h := spacing(f); h > at.lineH {
 			at.lineH = h
 		}
 		if a := int32(f.Ascent()); a > ascent {

@@ -202,7 +202,7 @@ func assignEmoji(runes []rune) []bool {
 func AssignEmoji(runes []rune) []bool { return assignEmoji(runes) }
 
 // RasterizeFallback renders text and emoji as baseline-aligned spans; a nil emoji face uses the primary font.
-func RasterizeFallback(ren *sdl.Renderer, textFonts []*ttf.Font, emoji *ttf.Font, text string, spans []ColorSpan, wrapW int32, devScale int32) (*MessageRaster, error) {
+func RasterizeFallback(ren *sdl.Renderer, textFonts []*ttf.Font, emoji *ttf.Font, spacing LineSpacing, text string, spans []ColorSpan, wrapW int32, devScale int32) (*MessageRaster, error) {
 	if devScale <= 0 {
 		devScale = DefaultDevScale
 	}
@@ -229,7 +229,7 @@ func RasterizeFallback(ren *sdl.Renderer, textFonts []*ttf.Font, emoji *ttf.Font
 		if f == nil {
 			continue
 		}
-		if h := FontLineSpacing(f); h > lineH {
+		if h := spacing(f); h > lineH {
 			lineH = h
 		}
 		if a := int32(f.Ascent()); a > ascent {

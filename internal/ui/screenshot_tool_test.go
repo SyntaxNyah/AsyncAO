@@ -5,6 +5,7 @@ package ui
 import (
 	"flag"
 	"fmt"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -196,7 +197,7 @@ func runScreenshot(t *testing.T, options screenshotOptions) error {
 		return fmt.Errorf("software renderer: %w", err)
 	}
 	defer renderer.Destroy()
-	ctx, err := uikit.NewCtx(renderer, ChatTabRank)
+	ctx, err := uikit.NewCtx(renderer, ChatTabRank, texttest.New(t))
 	if err != nil {
 		return fmt.Errorf("UI context: %w", err)
 	}

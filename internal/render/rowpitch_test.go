@@ -15,7 +15,7 @@ import "testing"
 // theme font's OS/2 table); if it could lower the advance, a face whose Qt pitch
 // is the smaller of the two — Arial is, by 2 px at 40 px — would start drawing
 // its rows TIGHTER than the glyph box SDL_ttf measured, which is the exact defect
-// FontLineSpacing's floor exists to prevent.
+// text.Measure's LineSpacing floor exists to prevent.
 func TestUseRowPitchOnlyEverRaises(t *testing.T) {
 	m := &MessageRaster{lineH: 24, devScale: DefaultDevScale}
 	m.UseRowPitch(35)

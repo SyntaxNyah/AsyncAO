@@ -13,7 +13,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
@@ -45,14 +44,6 @@ const (
 	// musicDropReadout: pure information, no action lost.
 	musicDropReadout
 )
-
-// fontLineH is a face's line height, or 0 with no face: a *ttf.Font in this package can be nil, as on a headless Ctx.
-func fontLineH(f *ttf.Font) int32 {
-	if f == nil {
-		return 0
-	}
-	return int32(f.Height())
-}
 
 // Header control ids. Ids rather than closures keep a plan a plain value with no allocation.
 const (

@@ -1,6 +1,10 @@
 package uikit
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
+)
 
 // TestInvisibleRunesNeverQueueAFontLookup pins that formatting characters are not treated as missing fonts. They are
 // supposed to render as nothing, they are rarely in any cmap, and chasing them would spend the bounded queue on
@@ -62,7 +66,7 @@ func TestMissingRuneQueueIsBoundedAndDedupes(t *testing.T) {
 func TestScaledChatboxStillAsksTheFontDatabase(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

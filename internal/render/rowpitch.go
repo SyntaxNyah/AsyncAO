@@ -1,6 +1,11 @@
 package render
 
+import "github.com/SyntaxNyah/AsyncAO/internal/ttf"
+
 // Raising a built message's row advance to the pitch Qt would use; 0 means the face has none, a no-op.
+
+// LineSpacing is a face's row advance in device pixels, as the text system measures it; 0 for a face it does not know.
+type LineSpacing func(face *ttf.Font) int32
 
 // UseRowPitch raises this raster's row advance to px, in device pixels.
 func (m *MessageRaster) UseRowPitch(px int32) {

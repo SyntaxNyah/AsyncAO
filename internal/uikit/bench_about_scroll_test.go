@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"testing"
 	"time"
 
@@ -106,7 +107,7 @@ func newAboutScrollBenchmarkWithOptions(b testing.TB, options aboutBenchOptions)
 		sdl.Quit()
 		b.Fatalf("About benchmark renderer: %v", err)
 	}
-	ctx, err := NewCtx(renderer, nil)
+	ctx, err := NewCtx(renderer, nil, texttest.New(b))
 	if err != nil {
 		renderer.Destroy()
 		window.Destroy()

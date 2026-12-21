@@ -9,6 +9,7 @@ package uikit
 // have them, while ♥ and ✨ stop being boxes on the machines whose fonts do not.
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"strings"
 	"testing"
 
@@ -60,7 +61,7 @@ const symbolCensusUnroutable = rune(0x0F0000)
 func TestUncoveredSymbolsRouteToTheEmojiFace(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -192,7 +193,7 @@ func TestTheColourFaceDrawsEverySymbolWePromoteToIt(t *testing.T) {
 func TestSymbolCensusCoversTheSymbolBlocks(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

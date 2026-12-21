@@ -10,6 +10,7 @@ package ui
 
 import (
 	"bytes"
+	"github.com/SyntaxNyah/AsyncAO/internal/text/texttest"
 	"image"
 	"testing"
 	"time"
@@ -75,7 +76,7 @@ func allBlackPix(img *image.RGBA) bool {
 func arupPixelFixture(t *testing.T, w, h int32) (*App, *render.CaptureTarget, sdl.Rect, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := uikit.NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil, texttest.New(t))
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
