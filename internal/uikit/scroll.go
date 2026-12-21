@@ -141,3 +141,19 @@ func (m *scrollMotion) at(now time.Time) (layout.Point, bool) {
 		Y: m.from.Y + (m.target.Y-m.from.Y)*ease,
 	}, true
 }
+
+// thumbDragOffset is how far the content scrolls when a scrollbar thumb is dragged movement pixels along its track.
+func thumbDragOffset(geometry scrollbarGeometry, movement float32) float32 {
+	if geometry.span <= 0 {
+		return 0
+	}
+	return movement * geometry.maxOffset / geometry.span
+}
+
+// scrollPageToward is the signed page distance a press at position on the bare track scrolls: toward it from the thumb.
+func scrollPageToward(position, thumbStart float32, page int32) int32 {
+	if position < thumbStart {
+		return -page
+	}
+	return page
+}

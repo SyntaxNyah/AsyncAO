@@ -304,7 +304,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	if c.Input.CopyRequested() && c.Focus.ID() == uikit.NoWidget && a.logSelActive && a.logSelWhich == which {
 		lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 		if !lo.equal(hi) {
-			_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
+			c.Fields.CopyText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
 			a.toast.Show("Copied selection to clipboard", time.Now())
 		}
 		c.Input.TakeCopy()
@@ -332,7 +332,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 		if a.logSelActive && a.logSelWhich == which {
 			lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 			if !lo.equal(hi) {
-				_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
+				c.Fields.CopyText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
 				a.toast.Show("Copied selection to clipboard", time.Now())
 				c.Input.TakeRightClick()
 			}
@@ -340,7 +340,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 		if c.Input.RightClicked() { // no selection consumed it: copy the hovered line
 			li := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my).entry
 			if t := a.logLineText(which, li); t != "" {
-				_ = sdl.SetClipboardText(t)
+				c.Fields.CopyText(t)
 				a.toast.Show("Copied line to clipboard", time.Now())
 			}
 		}

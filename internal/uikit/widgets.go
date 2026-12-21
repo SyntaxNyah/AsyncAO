@@ -244,22 +244,40 @@ func (wg *Widgets) dragThumb(id WidgetID, grab sdl.Rect, value, maxVal int32, d 
 	return hvalue.Clamp(wg.dragFrom+move*maxVal/d.span, 0, maxVal)
 }
 
-// Widgets.VScrollbar draws a proportional vertical scrollbar and returns the scroll offset, updated by thumb drags: pressing
-// the track centres the thumb there. content and visible are pixel heights; the result is clamped to [0,
-// content-visible]. Draws nothing when everything fits.
+// Widgets.VScrollbar draws a proportional vertical scrollbar and returns the offset to draw the content at. scroll is
+// where the caller wants it (scrolling moves it); the offset eases there through Scrolls and is clamped to [0,
+// content-visible]. Dragging the thumb moves it directly; pressing the bare track scrolls a page toward the press. Draws
+// nothing when everything fits.
 func (wg *Widgets) VScrollbar(id WidgetID, track sdl.Rect, scroll, content, visible int32) int32 {
 	logicalTrack := layout.Rect{X: float32(track.X), Y: float32(track.Y), W: float32(track.W), H: float32(track.H)}
 	geometry := makeScrollbarGeometry(logicalTrack, float32(scroll), float32(content), float32(visible), false, true)
 	if !geometry.visible {
+		wg.scrolls.Jump(id, 0)
 		return 0
 	}
 	maxScroll := int32(geometry.maxOffset)
 	scroll = hvalue.Clamp(scroll, 0, maxScroll)
-	thumbH := int32(geometry.thumb.H)
-	span := int32(geometry.span)
-
 	grab := sdl.Rect{X: track.X - scrollGrabSlopPx, Y: track.Y, W: track.W + 2*scrollGrabSlopPx, H: track.H}
-	scroll = wg.dragThumb(id, grab, scroll, maxScroll, thumbDrag{track: track.Y, thumb: thumbH, span: span, vertical: true})
+	entry := wg.scrolls.entry(id)
+	if !wg.input.MouseDown() {
+		entry.dragging = false
+	}
+	if wg.input.MouseDown() && geometry.span > 0 {
+		took := wg.input.takePress(id, grab)
+		_, y, _, dy, ok := wg.input.Drag(id)
+		if ok && took {
+			entry.dragStart = float32(scroll)
+			entry.dragging = scrollbarPointIn(layout.Point{X: float32(track.X), Y: float32(y - dy)}, geometry.thumb)
+			if !entry.dragging {
+				scroll = hvalue.Clamp(scroll+scrollPageToward(float32(y-dy), geometry.thumb.Y, visible), 0, maxScroll)
+			}
+		}
+		if ok && entry.dragging {
+			scroll = hvalue.Clamp(int32(entry.dragStart+thumbDragOffset(geometry, float32(dy))), 0, maxScroll)
+		}
+	}
+	scroll = wg.scrolls.follow(id, scroll, wg.scrolls.smooth() && !entry.dragging)
+	scroll = hvalue.Clamp(scroll, 0, maxScroll)
 
 	if !wg.draw.bareBox {
 		wg.draw.Fill(track, ColPanel)
@@ -345,7 +363,8 @@ func (wg *Widgets) ResizeGrip(grip sdl.Rect) {
 type Widgets struct {
 	// onRow, when non-nil, receives every Checkbox's label and y for the settings search; nil in normal play.
 	onRow    func(label string, y int32)
-	dragFrom int32 // a slider's or scrollbar's value when its drag began
+	dragFrom int32 // a slider's value when its drag began
+	scrolls  *Scrolls
 	draw     *Draw
 	fonts    *Fonts
 	input    *Input
@@ -354,6 +373,6 @@ type Widgets struct {
 	window   *Window
 }
 
-func newWidgets(dr *Draw, fo *Fonts, in *Input, tx *Text, tp *Tips, wn *Window) *Widgets {
-	return &Widgets{draw: dr, fonts: fo, input: in, text: tx, tips: tp, window: wn}
+func newWidgets(dr *Draw, fo *Fonts, in *Input, tx *Text, tp *Tips, wn *Window, sc *Scrolls) *Widgets {
+	return &Widgets{draw: dr, fonts: fo, input: in, text: tx, tips: tp, window: wn, scrolls: sc}
 }

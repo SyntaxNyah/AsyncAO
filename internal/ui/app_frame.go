@@ -130,6 +130,11 @@ func (a *App) aboutOpenTimedOut() bool {
 
 func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	defer a.frameCrashLog() // last-resort: capture the stack of any unrecovered panic before it kills the app
+	defer func() {
+		if a.ctx.Scrolls.Animating() {
+			a.NoteAnimating() // a scrollbar or text area is still easing: draw the next frame
+		}
+	}()
 	a.ctx.FrameSteps = metrics.FrameSteps{}
 	if a.Screen() != ScreenSettings {
 		resetTabLabelDrag()

@@ -66,3 +66,13 @@ func chatCrawlClip(box sdl.Rect, textTop int32, anim *render.AnimatedText) sdl.R
 	}
 	return box
 }
+
+// chatCrawlFollow is the offset the message is drawn with: the crawl target eased through the shared scrolling state, so
+// it moves like every other scroller. A cleared message jumps back, as AO2's does.
+func (a *App) chatCrawlFollow(target int32) int32 {
+	if target <= 0 {
+		a.ctx.Scrolls.Jump(uikit.ID("chatcrawl"), 0)
+		return 0
+	}
+	return a.ctx.Scrolls.Follow(uikit.ID("chatcrawl"), target)
+}

@@ -58,7 +58,7 @@ func (in *Input) fieldOwnsNavigationKey(code sdl.Keycode) bool {
 	case sdl.K_LEFT, sdl.K_RIGHT, sdl.K_HOME, sdl.K_END, sdl.K_DELETE:
 		return true
 	case sdl.K_UP, sdl.K_DOWN:
-		return in.focus.fields != nil && in.focus.fields.taCaretField == in.focus.focusID
+		return in.focus.fields != nil && in.focus.fields.areaField == in.focus.focusID
 	default:
 		return false
 	}

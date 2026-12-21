@@ -90,7 +90,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 	}
 	if a.chatSelActive && sc.MessageText != "" {
 		if (c.Input.CopyRequested() && c.Focus.ID() == uikit.NoWidget) || (c.Input.RightClicked() && inText) {
-			_ = sdl.SetClipboardText(a.chatSelText(sc))
+			c.Fields.CopyText(a.chatSelText(sc))
 			a.toast.Show("Copied selection to clipboard", time.Now())
 			c.Input.TakeCopy()
 			if inText {

@@ -1,6 +1,8 @@
 package uikit
 
 import (
+	"time"
+
 	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
@@ -21,6 +23,7 @@ type Ctx struct {
 	Fields        *Fields
 	Dropdowns     *Dropdowns
 	Widgets       *Widgets
+	Scrolls       *Scrolls
 	FrameSteps    metrics.FrameSteps
 	ReducedMotion bool
 }
@@ -109,7 +112,9 @@ func NewBareCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) *Ctx {
 	ly := newLayers(in, ren, sc)
 	dd := newDropdowns(ren, dr, fo, in, ly, sc, tx)
 	tp := newTips(dr, in, tx)
-	wg := newWidgets(dr, fo, in, tx, tp, wn)
+	var ctx *Ctx
+	scrolls := newScrolls(time.Now, func() bool { return ctx.ReducedMotion })
+	wg := newWidgets(dr, fo, in, tx, tp, wn, scrolls)
 	fl := newFields(ren, dr, fc, fo, in, sc, tx, wg, wn)
 	fr := newFrame(dd, fl, fc, fo, in, ly, tp, wn)
 	sc.fonts = fo     // cycle break
@@ -124,5 +129,6 @@ func NewBareCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) *Ctx {
 	in.frame = fr     // cycle break: the parts read the one draw-pass lifetime from Frame
 	ly.frame = fr     // cycle break
 	dd.frame = fr     // cycle break
-	return &Ctx{Ren: ren, Frame: fr, Scale: sc, Window: wn, Fonts: fo, Draw: dr, Text: tx, Input: in, Layers: ly, Focus: fc, Tips: tp, Fields: fl, Dropdowns: dd, Widgets: wg}
+	ctx = &Ctx{Ren: ren, Frame: fr, Scale: sc, Window: wn, Fonts: fo, Draw: dr, Text: tx, Input: in, Layers: ly, Focus: fc, Tips: tp, Fields: fl, Dropdowns: dd, Widgets: wg, Scrolls: scrolls}
+	return ctx
 }

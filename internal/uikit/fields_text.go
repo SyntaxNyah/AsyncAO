@@ -6,7 +6,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -249,20 +248,7 @@ func (fl *Fields) textField(id WidgetID, r sdl.Rect, value string, placeholder s
 		// The caret defaults to the end on a focus change and is clamped every frame: the value can shrink while
 		// focused (click-to-pair, macros).
 		rc := utf8.RuneCountInString(value)
-		if fl.caretField != id {
-			fl.caret = rc
-			fl.caretField = id
-			fl.selAnchor = -1 // fresh focus: no selection
-		}
-		fl.caret = hvalue.Clamp(fl.caret, 0, rc)
-		if fl.selAnchor > rc {
-			fl.selAnchor = rc // value shrank under a live selection
-		}
-		// Ctrl+A becomes a real whole-value selection.
-		if fl.input.selectAll {
-			fl.selAnchor, fl.caret = 0, rc
-			fl.input.clearSelectAll()
-		}
+		fl.focusCaret(id, rc)
 		// Mouse: press places the caret and anchors a selection, holding drags the caret end, shift+press extends from
 		// the caret. Measured through fieldRaster, the raster the field draws with, so non-Latin text maps clicks to
 		// the right rune.
@@ -300,108 +286,7 @@ func (fl *Fields) textField(id WidgetID, r sdl.Rect, value string, placeholder s
 		if fl.input.TripleClicked() && hover {
 			fl.selAnchor, fl.caret = 0, rc
 		}
-		// Ctrl+Z / Ctrl+Y (routed to undoReq/redoReq pre-screen) step this field's history, consumed even when the
-		// stack is empty so the chord never reaches a z/y hotkey.
-		if fl.input.undoReq || fl.input.redoReq {
-			if snap, ok := hist.step(value, fl.caret, fl.input.redoReq); ok {
-				value = snap.value
-				rc = utf8.RuneCountInString(value)
-				fl.caret = snap.caret
-				if fl.caret > rc {
-					fl.caret = rc
-				}
-				fl.selAnchor = -1
-			}
-			fl.input.clearUndoRedo()
-		}
-		selLo, selHi := fl.fieldSel(rc)
-		if fl.input.copyReq && !mask {
-			if selLo < selHi { // copy the selection when one exists, else the whole value
-				_ = sdl.SetClipboardText(string([]rune(value)[selLo:selHi]))
-			} else if value != "" {
-				_ = sdl.SetClipboardText(value)
-			}
-		}
-		prevVal, prevCaret := value, fl.caret // undo snapshot base for this frame's edits
-		switch {
-		case fl.holdOn && fl.holdAcc >= fl.holdThreshold && !fl.holdFired && value != "":
-			// Hold-to-clear: the bound key (default Backspace) held past the threshold wipes the field.
-			fl.holdFired = true
-			value, fl.caret = "", 0
-			fl.selAnchor = -1
-		case fl.input.cutReq:
-			if selLo < selHi { // native cut: copy + remove the SELECTION when one exists
-				if !mask {
-					_ = sdl.SetClipboardText(string([]rune(value)[selLo:selHi]))
-				}
-				value, fl.caret = editStep(value, fl.caret, editInput{op: editDelete, selStart: selLo, selEnd: selHi})
-			} else {
-				if value != "" && !mask {
-					_ = sdl.SetClipboardText(value)
-				}
-				value, fl.caret = "", 0
-			}
-			fl.selAnchor = -1
-			fl.input.clearSelectAll()
-		default:
-			// wordBack is gated on the WordDelete pref here, at consumption: with the pref off a focused Ctrl+Backspace
-			// is a consumed no-op and cannot reach a Ctrl+Backspace hotkey.
-			in := editInput{
-				typed:    fl.input.typed + fl.input.pasted,
-				back:     fl.input.backspace,
-				wordBack: fl.input.wordBack && fl.wordDeleteOn,
-				wordFwd:  fl.input.wordFwdDel && fl.wordDeleteOn,
-			}
-			switch fl.input.keyPressed {
-			case sdl.K_LEFT:
-				in.op = editLeft
-			case sdl.K_RIGHT:
-				in.op = editRight
-			case sdl.K_HOME:
-				in.op = editHome
-			case sdl.K_END:
-				in.op = editEnd
-			case sdl.K_DELETE:
-				in.op = editDelete
-			}
-			// Ctrl+arrow jumps arrive on their own flags because a Ctrl chord never reaches keyPressed (Input.HandleEvent's
-			// ctrl branch returns). A plain arrow this frame wins.
-			if in.op == editNone {
-				switch {
-				case fl.input.wordLeft:
-					in.op = editWordLeft
-				case fl.input.wordRight:
-					in.op = editWordRight
-				}
-			}
-			if in.typed != "" || in.back || in.wordBack || in.wordFwd || in.op != editNone {
-				nav := in.op == editLeft || in.op == editRight || in.op == editHome || in.op == editEnd ||
-					in.op == editWordLeft || in.op == editWordRight
-				extend := nav && in.typed == "" && !in.back && !in.wordBack && !in.wordFwd && fl.input.shiftHeld
-				if extend {
-					// Shift+arrow/Home/End fixes the anchor and moves only the caret.
-					if fl.selAnchor < 0 {
-						fl.selAnchor = fl.caret
-					}
-				} else {
-					in.selStart, in.selEnd = selLo, selHi // edits replace / plain nav collapses
-				}
-				value, fl.caret = editStep(value, fl.caret, in)
-				if !extend {
-					fl.selAnchor = -1
-				}
-				switch fl.input.keyPressed { // consume nav keys so char keybinds don't also fire
-				case sdl.K_LEFT, sdl.K_RIGHT, sdl.K_HOME, sdl.K_END, sdl.K_DELETE:
-					fl.input.TakeKey()
-				}
-			}
-		}
-		if value != prevVal {
-			hist.record(prevVal, prevCaret, value, time.Now()) // the field's own edits feed the history too
-		}
-		if fl.input.enter {
-			enter = true
-		}
+		value, enter = fl.editValue(hist, value, editOpts{mask: mask})
 	}
 	// Track the drawn value for the out-of-band detector in both branches; lastCaret is only a restore position.
 	hist.lastKnown = value

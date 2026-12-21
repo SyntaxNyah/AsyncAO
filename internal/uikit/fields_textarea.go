@@ -56,16 +56,9 @@ func (fl *Fields) TextArea(id WidgetID, r sdl.Rect, value string, placeholder st
 	press := fl.pressField(id, hit)
 	barID := id.With(textAreaBarID)
 	focused := fl.focus.focusID == id
-	// The kit keeps one scroll offset, for the area the focus, the wheel or its scrollbar last touched; others draw from
-	// the top.
+	// Every area keeps its own offset in Scrolls, under its scrollbar id.
 	wheel := fl.input.WheelIn(r)
-	if (focused || wheel != 0 || fl.input.capture == barID) && fl.taScrollField != id {
-		fl.taScrollField, fl.taScroll = id, 0
-	}
-	scroll := int32(0)
-	if fl.taScrollField == id {
-		scroll = fl.taScroll
-	}
+	scroll := fl.widgets.scrolls.entry(barID).returned
 
 	if !fl.draw.bareBox {
 		fl.draw.Fill(r, ColPanel)
@@ -77,24 +70,17 @@ func (fl *Fields) TextArea(id WidgetID, r sdl.Rect, value string, placeholder st
 	}
 
 	rc := utf8.RuneCountInString(value)
+	hist := fl.fieldTrack(id, value)
 	if focused {
-		// Fresh focus puts the caret at the end; clamp against a value that shrank; Ctrl+A arms a whole-value
-		// selection.
-		if fl.taCaretField != id {
-			fl.taCaretField = id
-			fl.taCaret = rc
-			fl.taSelAnchor = -1
+		fl.focusCaret(id, rc)
+		fl.areaField = id
+	} else {
+		if fl.caretField == id {
+			fl.caretField = NoWidget // dropped focus → a future re-focus resets the caret to the end
 		}
-		fl.taCaret = hvalue.Clamp(fl.taCaret, 0, rc)
-		if fl.taSelAnchor > rc {
-			fl.taSelAnchor = rc
+		if fl.areaField == id {
+			fl.areaField = NoWidget
 		}
-		if fl.input.selectAll {
-			fl.taSelAnchor, fl.taCaret = 0, rc
-			fl.input.clearSelectAll()
-		}
-	} else if fl.taCaretField == id {
-		fl.taCaretField = NoWidget // dropped focus → a future re-focus resets the caret to the end
 	}
 
 	// Mouse: press places the caret and anchors a selection; holding drags the caret end; shift+press extends from
@@ -105,95 +91,22 @@ func (fl *Fields) TextArea(id WidgetID, r sdl.Rect, value string, placeholder st
 		idx := fl.taIndexAt(lines, ly, fl.input.mouseX-(r.X+padX))
 		if press {
 			if fl.input.shiftHeld {
-				if fl.taSelAnchor < 0 {
-					fl.taSelAnchor = fl.taCaret
+				if fl.selAnchor < 0 {
+					fl.selAnchor = fl.caret
 				}
 			} else {
-				fl.taSelAnchor = idx
+				fl.selAnchor = idx
 			}
 		}
-		fl.taCaret = idx
+		fl.caret = idx
 	}
 
 	if focused {
-		selLo, selHi := fl.taSelRange(rc)
-		if fl.input.copyReq {
-			if selLo < selHi {
-				_ = sdl.SetClipboardText(string([]rune(value)[selLo:selHi]))
-			} else if value != "" {
-				_ = sdl.SetClipboardText(value)
-			}
-		}
-		if fl.input.cutReq {
-			if selLo < selHi {
-				_ = sdl.SetClipboardText(string([]rune(value)[selLo:selHi]))
-				value, fl.taCaret = editStep(value, fl.taCaret, editInput{op: editDelete, selStart: selLo, selEnd: selHi})
-			} else {
-				_ = sdl.SetClipboardText(value)
-				value, fl.taCaret = "", 0
-			}
-			fl.taSelAnchor = -1
-			fl.input.clearSelectAll()
-		} else {
-			in := editInput{
-				typed:    fl.input.typed + fl.input.pastedRaw, // raw paste keeps the newlines a multiline field is for
-				back:     fl.input.backspace,
-				wordBack: fl.input.wordBack && fl.wordDeleteOn,
-				wordFwd:  fl.input.wordFwdDel && fl.wordDeleteOn,
-			}
-			switch fl.input.keyPressed {
-			case sdl.K_LEFT:
-				in.op = editLeft
-			case sdl.K_RIGHT:
-				in.op = editRight
-			case sdl.K_HOME:
-				in.op = editHome
-			case sdl.K_END:
-				in.op = editEnd
-			case sdl.K_DELETE:
-				in.op = editDelete
-			case sdl.K_UP:
-				in.op = editAreaUp
-			case sdl.K_DOWN:
-				in.op = editAreaDown
-			}
-			if in.op == editNone {
-				switch {
-				case fl.input.wordLeft:
-					in.op = editWordLeft
-				case fl.input.wordRight:
-					in.op = editWordRight
-				}
-			}
-			// Enter is a line break, not submit.
-			if fl.input.enter && in.typed == "" && in.op == editNone && !in.back && !in.wordBack && !in.wordFwd {
-				in.typed = "\n"
-			}
-			if in.typed != "" || in.back || in.wordBack || in.wordFwd || in.op != editNone {
-				nav := in.op == editLeft || in.op == editRight || in.op == editHome || in.op == editEnd ||
-					in.op == editWordLeft || in.op == editWordRight
-				extend := nav && in.typed == "" && !in.back && !in.wordBack && !in.wordFwd && fl.input.shiftHeld
-				if extend {
-					if fl.taSelAnchor < 0 {
-						fl.taSelAnchor = fl.taCaret
-					}
-				} else {
-					in.selStart, in.selEnd = selLo, selHi
-				}
-				if in.op == editAreaUp || in.op == editAreaDown {
-					value = fl.taMoveVertical(value, lines, in.op)
-				} else {
-					value, fl.taCaret = editStep(value, fl.taCaret, in)
-				}
-				if !extend {
-					fl.taSelAnchor = -1
-				}
-				switch fl.input.keyPressed { // consume nav keys so char keybinds don't also fire
-				case sdl.K_LEFT, sdl.K_RIGHT, sdl.K_HOME, sdl.K_END, sdl.K_DELETE, sdl.K_UP, sdl.K_DOWN:
-					fl.input.TakeKey()
-				}
-			}
-		}
+		value, _ = fl.editValue(hist, value, editOpts{multiline: true, lines: lines})
+	}
+	hist.lastKnown = value
+	if focused {
+		hist.lastCaret = fl.caret
 	}
 
 	// Re-layout after edits so the caret line and scroll track the new text.
@@ -203,7 +116,7 @@ func (fl *Fields) TextArea(id WidgetID, r sdl.Rect, value string, placeholder st
 	scroll -= wheel * ScrollStepPx
 	contentH := int32(len(lines)) * lineH
 	if focused {
-		cl := fl.taCaretLine(lines, fl.taCaret)
+		cl := fl.taCaretLine(lines, fl.caret)
 		top := int32(cl)*lineH - scroll
 		if top < 0 {
 			scroll += top
@@ -222,11 +135,15 @@ func (fl *Fields) TextArea(id WidgetID, r sdl.Rect, value string, placeholder st
 		scroll = 0
 	}
 
+	// The scrollbar on the right eases the offset the text and caret are drawn with.
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
+	scroll = fl.widgets.VScrollbar(barID, track, scroll, contentH, innerH)
+
 	// Draw: selection highlight under the text, then text, then the caret.
 	clipPrev := fl.draw.PushClip(sdl.Rect{X: r.X + padX, Y: r.Y + padY, W: innerW, H: innerH})
 	selLo, selHi := -1, -1
 	if focused {
-		selLo, selHi = fl.taSelRange(rc)
+		selLo, selHi = fl.fieldSel(rc)
 	}
 	if value == "" && !focused {
 		fl.text.Label(r.X+padX, r.Y+padY, placeholder, ColTextDim)
@@ -251,7 +168,7 @@ func (fl *Fields) TextArea(id WidgetID, r sdl.Rect, value string, placeholder st
 		}
 	}
 	if focused && fl.focus.caretOn && len(lines) > 0 {
-		cl := fl.taCaretLine(lines, fl.taCaret)
+		cl := fl.taCaretLine(lines, fl.caret)
 		if cl < 0 {
 			cl = 0
 		}
@@ -259,59 +176,27 @@ func (fl *Fields) TextArea(id WidgetID, r sdl.Rect, value string, placeholder st
 			cl = len(lines) - 1
 		}
 		n := utf8.RuneCountInString(lines[cl].text)
-		col := hvalue.Clamp(fl.taCaret-lines[cl].start, 0, n)
+		col := hvalue.Clamp(fl.caret-lines[cl].start, 0, n)
 		cx := r.X + padX + fl.text.Width(string([]rune(lines[cl].text)[:col]))
 		fl.draw.Fill(sdl.Rect{X: cx, Y: r.Y + padY + int32(cl)*lineH - scroll, W: 2, H: lineH}, ColText)
 	}
 	fl.draw.PopClip(clipPrev)
 
-	// Draggable scrollbar on the right.
-	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
-	scroll = fl.widgets.VScrollbar(barID, track, scroll, contentH, innerH)
-	if fl.taScrollField == id || fl.input.capture == barID {
-		fl.taScrollField, fl.taScroll = id, scroll
-	}
-
 	return value
 }
 
-// taSelRange returns the ordered (lo, hi) rune selection, or (0,0) when none.
-func (fl *Fields) taSelRange(rc int) (int, int) {
-	a, b := fl.taSelAnchor, fl.taCaret
-	if a < 0 {
-		return 0, 0
-	}
-	if a > b {
-		a, b = b, a
-	}
-	if a < 0 {
-		a = 0
-	}
-	if b > rc {
-		b = rc
-	}
-	return a, b
-}
-
-// taMoveVertical moves the caret one visual line up or down, clamping the column to the target line's length. It
-// returns the unchanged value and sets the caret.
-func (fl *Fields) taMoveVertical(value string, lines []TextAreaLine, op editOp) string {
-	caret := fl.taCaret
-	li := fl.taCaretLine(lines, caret)
-	col := caret - lines[li].start
+// moveVertical moves the caret one visual line up or down, clamping the column to the target line's length.
+func (fl *Fields) moveVertical(lines []TextAreaLine, op editOp) {
+	li := fl.taCaretLine(lines, fl.caret)
+	col := fl.caret - lines[li].start
 	ni := li + 1
 	if op == editAreaUp {
 		ni = li - 1
 	}
 	if ni < 0 || ni >= len(lines) {
-		return value
+		return
 	}
-	nr := utf8.RuneCountInString(lines[ni].text)
-	if col > nr {
-		col = nr
-	}
-	fl.taCaret = lines[ni].start + col
-	return value
+	fl.caret = lines[ni].start + min(col, utf8.RuneCountInString(lines[ni].text))
 }
 
 // taCaretLine maps a caret rune index to its visual line. A caret at a hard-break boundary belongs to the next

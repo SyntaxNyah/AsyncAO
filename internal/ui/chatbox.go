@@ -93,7 +93,7 @@ func (a *App) drawChatboxTextOnly(p *pane, sc *scene.Scene, s chatboxSpec, cb *r
 	cb.ReduceMotion = prefs.ReduceMotionOn || prefs.DisableEffects
 	cb.ScalePct = a.ctx.Scale.RenderPct()
 	if s.exportPct == 0 {
-		scroll := chatCrawlOffset(p.stage.Raster(), sc.VisibleRunes, message.H)
+		scroll := a.chatCrawlFollow(chatCrawlOffset(p.stage.Raster(), sc.VisibleRunes, message.H))
 		cb.Boxes[1].ScrollY = scroll
 		a.handleChatSelect(message, scroll, sc)
 		cb.Selection = render.ChatSelection{On: a.chatSelActive, Lo: a.chatSelA, Hi: a.chatSelB, Color: a.highlightFill()}

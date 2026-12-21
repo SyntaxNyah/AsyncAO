@@ -10,13 +10,12 @@ import (
 )
 
 type scrollDragState struct {
-	id          WidgetID
-	node        *instanceNode
-	geometry    scrollbarGeometry
-	startOffset float32
-	vertical    bool
-	thumb       bool
-	active      bool
+	id       WidgetID
+	node     *instanceNode
+	geometry scrollbarGeometry
+	vertical bool
+	thumb    bool
+	active   bool
 }
 
 type scrollbarHit struct {
@@ -24,16 +23,6 @@ type scrollbarHit struct {
 	geometry scrollbarGeometry
 	vertical bool
 	thumb    bool
-}
-
-func (s *ScreenInstance) syncScrollAnimations() {
-	if len(s.scrollAnimations) == len(s.scroll) {
-		return
-	}
-	s.scrollAnimations = s.scrollAnimations[:0]
-	for range s.scroll {
-		s.scrollAnimations = append(s.scrollAnimations, scrollMotion{})
-	}
 }
 
 func (s *ScreenInstance) clampScrollPoint(node *instanceNode, next layout.Point) layout.Point {
@@ -50,62 +39,44 @@ func (s *ScreenInstance) scrollTarget(node *instanceNode) layout.Point {
 	if node == nil || node.box < 0 || int(node.box) >= len(s.scroll) {
 		return layout.Point{}
 	}
-	if int(node.box) < len(s.scrollAnimations) && s.scrollAnimations[node.box].active {
-		return s.scrollAnimations[node.box].target
-	}
-	return s.scroll[node.box]
+	return s.scrolls.target(node.capture, s.scroll[node.box])
 }
 
 // scrollTo moves one box immediately or starts the shared ease-out. The caller chooses smooth for user input;
-// SetScroll chooses it from scroll-behavior for programmatic scrolls.
+// SetScroll chooses it from scroll-behavior for programmatic scrolls. Reduced motion is always immediate.
 func (s *ScreenInstance) scrollTo(node *instanceNode, next layout.Point, smooth bool) {
 	if node == nil || node.box < 0 || int(node.box) >= len(s.scroll) || node.computed.Overflow == style.OverflowClip {
 		return
 	}
-	s.syncScrollAnimations()
 	next = s.clampScrollPoint(node, next)
-	current := s.scroll[node.box]
-	motion := &s.scrollAnimations[node.box]
-	if smooth && current != next {
-		if motion.active && motion.target == next {
-			return
-		}
-		motion.set(current, next, s.scrollFrameNow, true)
-		return
+	smooth = smooth && !s.reducedMotion
+	s.scrolls.retarget(node.capture, s.scroll[node.box], next, s.scrollFrameNow, smooth)
+	if !smooth || s.scroll[node.box] == next {
+		s.setScroll(node, next)
 	}
-	motion.set(current, next, s.scrollFrameNow, false)
-	s.setScroll(node, next)
 }
 
 func (s *ScreenInstance) advanceScroll(now time.Time) {
-	for index := range s.scrollAnimations {
-		motion := &s.scrollAnimations[index]
-		if !motion.active {
+	for id, entry := range s.scrolls.entries {
+		if !entry.motion.active {
 			continue
 		}
-		if index >= len(s.boxNodes) || index >= len(s.scroll) || s.boxNodes[index] == nil {
-			motion.active = false
+		node := s.nodeByID(id)
+		if node == nil || node.box < 0 || int(node.box) >= len(s.scroll) {
+			entry.motion.active = false
 			continue
 		}
-		point, active := motion.at(now)
-		motion.active = active
+		point, active := entry.motion.at(now)
+		entry.motion.active = active
 		if !active {
-			motion.target = point
+			entry.motion.target = point
 		}
-		s.setScroll(s.boxNodes[index], point)
+		s.setScroll(node, point)
 	}
 }
 
 func (s *ScreenInstance) scrollAnimating() bool {
-	if s == nil {
-		return false
-	}
-	for index := range s.scrollAnimations {
-		if s.scrollAnimations[index].active {
-			return true
-		}
-	}
-	return false
+	return s != nil && s.scrolls.Animating()
 }
 
 // scrollableNode finds the innermost box that can consume wheel or keyboard scrolling. Auto boxes without
@@ -176,10 +147,10 @@ func (s *ScreenInstance) beginScrollbarPress(c *Ctx, point layout.Point) bool {
 	if !hit.vertical {
 		offset = s.scroll[hit.node.box].X
 	}
-	s.scrollDrag = scrollDragState{id: id, node: hit.node, geometry: hit.geometry, startOffset: offset, vertical: hit.vertical, thumb: hit.thumb, active: true}
+	s.scrollDrag = scrollDragState{id: id, node: hit.node, geometry: hit.geometry, vertical: hit.vertical, thumb: hit.thumb, active: true}
 	if hit.thumb {
-		s.syncScrollAnimations()
-		s.scrollAnimations[hit.node.box] = scrollMotion{target: s.scroll[hit.node.box]}
+		s.scrolls.entry(hit.node.capture).dragStart = offset
+		s.scrolls.freeze(hit.node.capture, s.scroll[hit.node.box])
 		return true
 	}
 	page := s.tree.Boxes[hit.node.box].Content.H
@@ -226,16 +197,14 @@ func (s *ScreenInstance) dragScrollbar(c *Ctx) bool {
 		movement = float32(dy)
 	}
 	next := s.scroll[drag.node.box]
-	offset := drag.startOffset + movement*drag.geometry.maxOffset/drag.geometry.span
+	offset := s.scrolls.entry(drag.node.capture).dragStart + thumbDragOffset(drag.geometry, movement)
 	if drag.vertical {
 		next.Y = offset
 	} else {
 		next.X = offset
 	}
 	next = s.clampScrollPoint(drag.node, next)
-	if drag.node.box >= 0 && int(drag.node.box) < len(s.scrollAnimations) {
-		s.scrollAnimations[drag.node.box] = scrollMotion{target: next}
-	}
+	s.scrolls.freeze(drag.node.capture, next)
 	s.setScroll(drag.node, next)
 	return true
 }

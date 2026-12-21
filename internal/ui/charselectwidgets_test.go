@@ -420,6 +420,7 @@ func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 	const w, h int32 = 1920, 1080
 	a, lay, g := nativeCharSelect(t, stockCharSelectDesign(), w, h)
 	a.ctx = ctx
+	ctx.ReducedMotion = true // these assertions are about who takes the wheel, not about easing
 	if !g.themed {
 		t.Fatal("fixture did not produce a themed grid")
 	}
@@ -469,6 +470,7 @@ func drawableCharSelect(t *testing.T, w, h int32) (*App, *charSelectLayoutCache,
 func TestCharNameListClickSelectsAndRevealsIsTheSharedSelection(t *testing.T) {
 	const w, h int32 = 1920, 1080
 	a, lay, g := drawableCharSelect(t, w, h)
+	a.ctx.ReducedMotion = true // the test places the scroll offset directly
 	col, ok := a.charSelectNameListRect(lay)
 	if !ok {
 		t.Fatal("no name column")

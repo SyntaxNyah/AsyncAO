@@ -459,7 +459,7 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 						lb.scroll = int32(li)*rowH - r.H/2 // Widgets.VScrollbar clamps next frame
 						a.toast.Show(clampLine("Jumped to context"), a.wallNow())
 					} else {
-						_ = sdl.SetClipboardText(ln.Text)
+						c.Fields.CopyText(ln.Text)
 						a.toast.Show(clampLine("Copied: "+ln.Text), a.wallNow())
 					}
 				}

@@ -34,23 +34,17 @@ type Fields struct {
 	// widget painted inside its box. A single value, as a map would allocate on the draw path; cleared each Frame.Begin.
 	tailReserveID WidgetID
 	tailReserveW  int32
-	// Multiline Fields.TextArea state: taCaret/taSelAnchor are rune indices, taScroll is in pixels, taCaretField owns the
-	// caret. Focus is shared with Fields.TextField, but the caret lives here so the single-line math stays independent.
-	taCaret      int
-	taSelAnchor  int
-	taCaretField WidgetID
-	taScroll     int32
-	// taScrollField is the text area taScroll belongs to.
-	taScrollField WidgetID
-	ren           *sdl.Renderer
-	draw          *Draw
-	focus         *Focus
-	fonts         *Fonts
-	input         *Input
-	scale         *Scale
-	text          *Text
-	widgets       *Widgets
-	window        *Window
+	// areaField is the focused multiline field (it owns Up/Down); the caret and selection above are shared by every field.
+	areaField WidgetID
+	ren       *sdl.Renderer
+	draw      *Draw
+	focus     *Focus
+	fonts     *Fonts
+	input     *Input
+	scale     *Scale
+	text      *Text
+	widgets   *Widgets
+	window    *Window
 }
 
 func newFields(ren *sdl.Renderer, dr *Draw, fc *Focus, fo *Fonts, in *Input, sc *Scale, tx *Text, wg *Widgets, wn *Window) *Fields {

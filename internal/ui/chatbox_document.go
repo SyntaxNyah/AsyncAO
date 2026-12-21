@@ -431,6 +431,9 @@ func (d *chatboxDocument) drawText(c *uikit.Ctx, r sdl.FRect, attrs uikit.Elemen
 		box.Kind = render.ChatboxMessage
 		box.ScrollY = chatCrawlOffset(d.viewport.Raster(), d.sc.VisibleRunes, rect.H)
 		if d.spec.exportPct == 0 {
+			box.ScrollY = d.app.chatCrawlFollow(box.ScrollY)
+		}
+		if d.spec.exportPct == 0 {
 			d.app.chatZoomWheel(rect)
 			d.app.handleChatSelect(rect, box.ScrollY, d.sc)
 			d.cb.Selection = render.ChatSelection{On: d.app.chatSelActive, Lo: d.app.chatSelA, Hi: d.app.chatSelB, Color: d.app.highlightFill()}

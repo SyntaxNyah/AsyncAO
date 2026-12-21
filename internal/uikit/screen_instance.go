@@ -45,7 +45,8 @@ type ScreenInstance struct {
 	draw              DrawList
 	leafDraw          DrawList
 	scroll            layout.Scroll
-	scrollAnimations  []scrollMotion
+	scrolls           Scrolls
+	reducedMotion     bool
 	scrollFrameNow    time.Time
 	scrollDrag        scrollDragState
 	boxIDs            []WidgetID
@@ -181,6 +182,7 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, presented rend
 		return
 	}
 	s.scrollFrameNow = now
+	s.reducedMotion = c != nil && c.ReducedMotion
 	first := !s.initialized
 	s.revision++
 	s.refreshFontMetrics(c)
@@ -203,7 +205,6 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, presented rend
 			s.markDirty(s.root)
 		}
 	}
-	s.syncScrollAnimations()
 	s.updateRepeatScrolls()
 	s.refreshRepeatRows()
 	if s.template.sheet.HasReducedMotionQueries() {
@@ -462,7 +463,6 @@ func (s *ScreenInstance) buildInstanceTree() {
 	s.registerBindingNodes()
 	s.rebuildBoxes()
 	s.scroll = s.scroll[:0]
-	s.scrollAnimations = s.scrollAnimations[:0]
 	for range s.tree.Boxes {
 		s.scroll = append(s.scroll, layout.Point{})
 	}
