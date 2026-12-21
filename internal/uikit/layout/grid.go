@@ -199,6 +199,12 @@ func placeGridItem(s *style.Computed, item *gridItem, areas []gridArea) {
 	if len(s.Grid.Column) > 0 {
 		item.col, item.colSpan, item.colAuto = gridLineValues(s.Grid.Column)
 	}
+	if s.Grid.ColumnSpanAll {
+		item.col = 0
+		item.colSpan = maxGridTracks
+		item.colAuto = false
+		item.rowAuto = true
+	}
 }
 
 func gridLineValues(values []style.Value) (int32, int32, bool) {
@@ -275,7 +281,7 @@ func autoPlaceGridItems(scratch *boxScratch, columnCount int32) {
 		cursor = pos
 		cursor.col += item.colSpan
 		if cursor.col >= columnCount {
-			cursor.row++
+			cursor.row = pos.row + item.rowSpan
 			cursor.col = 0
 		}
 	}

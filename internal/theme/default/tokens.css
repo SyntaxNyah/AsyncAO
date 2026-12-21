@@ -6,6 +6,10 @@
   --color-accent: #82aaff;
   --color-text: #edf2f7;
   --color-text-secondary: #a5b0bd;
+  --color-danger: #eb5050;
+  --color-danger-soft: #f08c8c;
+  --color-accent-ink: #10141c;
+  --roster-group-height: 34px;
 
   --font-family: "Segoe UI";
   --font-size-small: 12px;

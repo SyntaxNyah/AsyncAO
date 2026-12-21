@@ -39,8 +39,6 @@ const (
 	wardOutlineBothSides int32 = 2 * wardOutline
 	wardToolbarH         int32 = 50
 	wardBarH             int32 = 52
-	wardCardTextH        int32 = 18
-	wardGroupHeadH       int32 = 34
 	wardIconPx           int32 = 16
 	wardToolBtn          int32 = 24
 	wardSegH             int32 = 26
@@ -65,7 +63,6 @@ const (
 	wardDotPx      int32 = 8
 	wardPanelPad   int32 = 8
 	wardFolderColW int32 = 160
-	wardWornColW   int32 = 96
 	wardMenuRowH   int32 = 28
 	wardMenuW      int32 = 220
 	wardAddW       int32 = 580
@@ -92,11 +89,8 @@ const (
 	wardSelectedMix = 22
 	// wardMadeHereTint mixes the check disc's green into the drawer, in percent.
 	wardMadeHereTint = 16
-	// wardDimAlpha covers a card while it is dragged.
+	// wardDimAlpha covers a drawer row while it is dragged.
 	wardDimAlpha uint8 = 150
-	// wardTakenAlpha greys out a taken character's icon; the word over it runs up the icon's diagonal.
-	wardTakenAlpha uint8   = 190
-	wardTakenAngle float64 = -45
 	// Seconds in the last-worn steps.
 	secondsPerMinute = 60
 	secondsPerHour   = 60 * secondsPerMinute
@@ -126,7 +120,6 @@ var (
 	wcGreen      = sdl.Color{R: 111, G: 217, B: 138, A: 255}
 	wcYellow     = sdl.Color{R: 230, G: 195, B: 92, A: 255}
 	wcYellowInk  = sdl.Color{R: 28, G: 24, B: 16, A: 255}
-	wcTaken      = sdl.Color{R: 70, G: 70, B: 76, A: wardTakenAlpha}
 	wcOverlay    = sdl.Color{R: 12, G: 12, B: 15, A: 184}
 )
 
@@ -1078,7 +1071,10 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 	c.Draw.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
 	c.Draw.Icon(uikit.IconSearch, sdl.Rect{X: box.X + wardPanelPad + wardRowGap, Y: box.Y + (box.H-wardCheckIcon-wardOutline*2)/2, W: wardCheckIcon + wardOutline*2, H: wardCheckIcon + wardOutline*2}, wcDim)
 	fieldX := box.X + wardPanelPad*3 + wardOutline
-	ward.search, _ = c.Fields.TextFieldBare(uikit.ID("wardsearch"), sdl.Rect{X: fieldX, Y: box.Y + (box.H-fieldH)/2, W: box.X + box.W - fieldX - wardPanelPad/2, H: fieldH}, ward.search, "Search characters")
+	nextSearch, _ := c.Fields.TextFieldBare(uikit.ID("wardsearch"), sdl.Rect{X: fieldX, Y: box.Y + (box.H-fieldH)/2, W: box.X + box.W - fieldX - wardPanelPad/2, H: fieldH}, ward.search, "Search characters")
+	if nextSearch != ward.search {
+		ward.search, ward.scroll = nextSearch, 0
+	}
 	x += searchW + wardPanelPad + wardRowGap
 	addR := sdl.Rect{X: x, Y: y, W: addW, H: wardBtnH}
 	if countW > 0 {
@@ -1193,10 +1189,6 @@ func (a *App) wardMinCardW() int32 {
 	return a.ward.iconPx + max(wardMinCardPads*a.ward.padPx, wardOutlineBothSides)
 }
 
-// wardEdgeInset is the space a card or row keeps at its sides: the padding, but never less than the outline on both
-// sides.
-func wardEdgeInset(pad int32) int32 { return max(pad, wardOutlineBothSides) }
-
 // wardListRowH is a list row's height including the gap below it. A row is never lower than its icon and that gap,
 // so with almost no padding the icon still fits inside the row.
 func (a *App) wardListRowH() int32 {
@@ -1207,33 +1199,11 @@ func (a *App) wardListRowH() int32 {
 // has.
 func wardNameGap(pad int32) int32 { return max(pad-wardRowGap, 0) }
 
-// wardGridIconY is the top of a grid card's icon: below the padding, or, with the name above, at the bottom of the
-// card.
-func wardGridIconY(cardY, cardH, iconPx, pad int32, nameAbove bool) int32 {
-	if nameAbove {
-		return cardY + cardH - pad - wardOutline - iconPx
-	}
-	return cardY + pad + wardOutline
-}
-
-// wardGridTextY is the top of a grid card's name: under the icon, or, with the name above, high enough that its lines
-// end above the icon. The second line only counts when there is one.
-func wardGridTextY(iconY, iconPx, pad, lineH int32, nameAbove, hasSecondLine bool) int32 {
-	if !nameAbove {
-		return iconY + iconPx + wardNameGap(pad)
-	}
-	y := iconY - wardNameGap(pad) - lineH
-	if hasSecondLine {
-		y -= lineH - wardRowGap
-	}
-	return y
-}
-
-// drawWardrobeItems lays the groups out as cards or rows inside r, scrolling.
+// drawWardrobeItems draws the roster from markup; empty and connecting states stay in Go.
 func (a *App) drawWardrobeItems(r sdl.Rect) {
 	c := a.ctx
 	ward := &a.ward
-	connecting := a.activeState().room == nil && !a.charSelectReady() // nothing can be picked yet, saved characters included
+	connecting := a.activeState().room == nil && !a.charSelectReady()
 	if connecting || len(ward.flat) == 0 {
 		msg := "No characters match."
 		switch {
@@ -1258,243 +1228,8 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 		c.Text.LabelClipped(r.X+(r.W-mw)/2, r.Y+wardBannerH/2, r.W, msg, wcDim)
 		return
 	}
-	trackR := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
-	inner := sdl.Rect{X: r.X, Y: r.Y, W: r.W - uikit.ScrollBarW - scrollBarGap, H: r.H}
-	cardH := a.wardCardH()
-	minCardW, listRowH := a.wardMinCardW(), a.wardListRowH()
-	gap := int32(a.d.Prefs.Load().WardrobeGapPx)
-	cols := max((inner.W+gap)/(minCardW+gap), 1)
-	cardW := (inner.W - (cols-1)*gap) / cols // cards stretch to fill the row, as the mockup's grid does
-	rowH := cardH + gap
-	contentH := int32(0)
-	for _, g := range ward.groups {
-		if g.Titled {
-			contentH += wardGroupHeadH
-		}
-		n := int32(len(g.Items))
-		if ward.listView {
-			contentH += n * listRowH
-		} else {
-			contentH += (n + cols - 1) / cols * rowH
-		}
-	}
-	ward.scroll -= c.Input.WheelIn(r) * uikit.ScrollStepPx
-	ward.scroll = c.Widgets.VScrollbar(uikit.ID("wardscroll"), trackR, ward.scroll, contentH, r.H)
-	prev := c.Draw.PushClip(r)
-	y := r.Y + wardRowGap - ward.scroll
-	idx := 0
-	for gi, g := range ward.groups {
-		if g.Titled {
-			a.drawWardrobeGroupHead(g, ward.groupHeads[gi], sdl.Rect{X: inner.X, Y: y, W: inner.W, H: wardGroupHeadH})
-			y += wardGroupHeadH
-		}
-		for i, it := range g.Items {
-			var cell sdl.Rect
-			if ward.listView {
-				cell = sdl.Rect{X: inner.X, Y: y + int32(i)*listRowH, W: inner.W, H: listRowH - wardRowGap}
-			} else {
-				col, row := int32(i)%cols, int32(i)/cols
-				cell = sdl.Rect{X: inner.X + col*(cardW+gap), Y: y + row*rowH, W: cardW, H: cardH}
-			}
-			if cell.Y+cell.H > r.Y && cell.Y < r.Y+r.H {
-				itemID := uikit.ID("App.drawWardrobeItem/input").At(int(ward.source)).At(len(g.Folder)).With(g.Folder).At(len(it.Char)).With(it.Char)
-				a.drawWardrobeItem(idx, itemID, it, cell)
-			}
-			idx++
-		}
-		n := int32(len(g.Items))
-		if ward.listView {
-			y += n * listRowH
-		} else {
-			y += (n + cols - 1) / cols * rowH
-		}
-	}
-	c.Draw.PopClip(prev)
-}
-
-func (a *App) drawWardrobeGroupHead(g wardrobe.Group, title string, r sdl.Rect) {
-	c := a.ctx
-	col := wcDim
-	if i := a.wardrobeFolderIndex(g.Folder); i >= 0 {
-		col = wardrobeColorOf(a.ward.folders[i].Color)
-	}
-	mid := r.Y + r.H/2
-	c.Draw.FillRound(sdl.Rect{X: r.X, Y: mid - wardDotPx/2, W: wardDotPx, H: wardDotPx}, wardDotPx, col)
-	x := r.X + wardDotPx + wardPanelPad
-	c.Text.Label(x, mid-a.wardLineH()/2, title, wcSoft)
-	x += c.Text.Width(title) + wardPanelPad
-	c.Draw.Fill(sdl.Rect{X: x, Y: mid, W: r.X + r.W - x, H: 1}, wcLine)
-}
-
-// drawWardrobeItem draws one card or row; idx indexes the icon cache.
-func (a *App) drawWardrobeItem(idx int, id uikit.WidgetID, it wardrobe.Item, r sdl.Rect) {
-	c := a.ctx
-	ward := &a.ward
-	selected := ward.sel == it.Char
-	hover := c.Input.Hovering(r) && !ward.dragging
-	dropping := a.wardrobeReorderable() && ward.dragKind == wardDragChar && ward.dragID != it.Char && a.offerWardrobeDrop(r, wardDragChar, it.Char)
-	if dropping {
-		c.Draw.FillRound(sdl.Rect{X: r.X - wardOutline*2, Y: r.Y - wardOutline*2, W: r.W + 4*wardOutline, H: r.H + 4*wardOutline}, a.wardRad(wardRadCard)+wardOutline, a.ward.accent)
-		c.Draw.FillRound(sdl.Rect{X: r.X - wardOutline, Y: r.Y - wardOutline, W: r.W + 2*wardOutline, H: r.H + 2*wardOutline}, a.wardRad(wardRadCard), wcPanel)
-	}
-	var icon sdl.Rect
-	lh, pad := a.wardLineH(), ward.padPx
-	if ward.listView {
-		switch {
-		case selected:
-			c.Draw.RoundRect(r, a.wardRad(wardRadRow), 1, a.ward.selected, a.ward.accent)
-		case hover:
-			c.Draw.FillRound(r, a.wardRad(wardRadRow), wcHover)
-		}
-		icon = sdl.Rect{X: r.X + pad + wardOutline, Y: r.Y + (r.H-ward.iconPx)/2, W: ward.iconPx, H: ward.iconPx}
-	} else {
-		fill, edge := wcCard, wcLine
-		switch {
-		case selected:
-			fill, edge = a.ward.selected, a.ward.accent
-		case hover:
-			fill = wcHover
-		}
-		c.Draw.RoundRect(r, a.wardRad(wardRadCard), wardOutline, fill, edge)
-		iconY := wardGridIconY(r.Y, r.H, ward.iconPx, pad, ward.nameAbove)
-		icon = sdl.Rect{X: r.X + (r.W-ward.iconPx)/2, Y: iconY, W: ward.iconPx, H: ward.iconPx}
-	}
-	a.drawWardrobeCharIcon(&ward.pages, &ward.pagesGen, &ward.ask, len(ward.flat), idx, it.Char, icon)
-	a.drawWardrobeIconMarks(it, icon)
-	card := &ward.cards[idx]
-	fromServer := ward.source != wardrobe.SourceUser
-	star := sdl.Rect{X: r.X + r.W - charCellStarPx - wardOutline - wardRowGap, Y: r.Y + wardOutline + wardRowGap, W: charCellStarPx, H: charCellStarPx}
-	if ward.listView {
-		sideInset := wardEdgeInset(2 * pad)
-		star.X, star.Y = r.X+r.W-charCellStarPx-sideInset, r.Y+(r.H-charCellStarPx)/2
-		textX := icon.X + icon.W + pad + pad/2
-		textW := r.X + r.W - wardFolderColW - wardWornColW - 2*sideInset - textX
-		textY := r.Y + (r.H-lh)/2
-		if it.HasNickname {
-			textY = r.Y + r.H/2 - lh + wardRowGap
-			c.Text.Label(textX, textY+lh-wardRowGap, card.char.fit(c, it.Char, textW, 1)[0], wcDim)
-		}
-		c.Text.Label(textX, textY, card.name.fit(c, it.Name, textW, 1)[0], wcText)
-		c.Text.LabelClipped(r.X+r.W-wardWornColW-wardFolderColW-sideInset, r.Y+(r.H-lh)/2, wardFolderColW, ward.folderLabels[it.Char], wcDim)
-		if !fromServer {
-			worn := wardrobeWornLabel(it.LastWorn, a.now().Unix())
-			c.Text.Label(r.X+r.W-sideInset-c.Text.Width(worn), r.Y+(r.H-lh)/2, worn, wcDim)
-		}
-	} else {
-		textW := r.W - wardEdgeInset(pad)
-		lines, second := card.name.lines, wcText
-		if it.HasNickname { // one line each for the nickname and the real name
-			lines = [...]string{card.name.fit(c, it.Name, textW, 1)[0], card.char.fit(c, it.Char, textW, 1)[0]}
-			second = wcDim
-		} else {
-			lines = card.name.fit(c, it.Name, textW, wardNameLines)
-		}
-		textY := wardGridTextY(icon.Y, ward.iconPx, pad, lh, ward.nameAbove, lines[1] != "")
-		c.Text.Label(r.X+(r.W-c.Text.Width(lines[0]))/2, textY, lines[0], wcText)
-		c.Text.Label(r.X+(r.W-c.Text.Width(lines[1]))/2, textY+lh-wardRowGap, lines[1], second)
-	}
-	if ward.dragging && ward.dragKind == wardDragChar && ward.dragID == it.Char {
-		rad := a.wardRad(wardRadCard)
-		if ward.listView {
-			rad = a.wardRad(wardRadRow)
-		}
-		c.Draw.FillRound(r, rad, sdl.Color{R: wcPanel.R, G: wcPanel.G, B: wcPanel.B, A: wardDimAlpha})
-	}
-	starHit := fromServer && ward.store != nil && a.drawSaveStar(id.With("star"), it.Char, it.Saved, star)
-	if card.hoverID == "" {
-		card.hoverID = wardHoverIDPrefix + it.Char
-	}
-	if !starHit && c.Tips.HoverPreview(id.With("preview").With(card.hoverID), r) && !ward.dragging {
-		// AssetType: CharSprite (preview)
-		a.ensurePreviewEmotes(it.Char)
-		a.beginHoverPreview()
-		a.setCharPortraitPreview(it.Char)
-	}
-	a.wardrobeItemInput(it, r, id)
-}
-
-// drawWardrobeIconMarks draws what an icon says about its character: taken, ours, worn, or an iniswap.
-func (a *App) drawWardrobeIconMarks(it wardrobe.Item, r sdl.Rect) {
-	c := a.ctx
-	ward := &a.ward
-	badge := ""
-	switch {
-	case ward.worn != "" && strings.EqualFold(it.Char, ward.worn):
-		badge = "Wearing"
-	case a.wardrobeMine(it):
-		badge = "You"
-	case a.wardrobeTaken(it):
-		c.Draw.FillRound(r, a.wardRad(wardRadBadge), wcTaken)
-		c.Text.LabelRotated(r.X+r.W/2, r.Y+r.H/2, "Taken", wcText, wardTakenAngle)
-		return
-	}
-	if badge != "" {
-		h := a.wardLineH()
-		strip := sdl.Rect{X: r.X, Y: r.Y + r.H - h, W: r.W, H: h}
-		c.Draw.FillRound(strip, a.wardRad(wardRadBadge), ward.accent)
-		c.Text.LabelClipped(strip.X+(strip.W-min(c.Text.Width(badge), strip.W))/2, strip.Y, strip.W, badge, wcAccentInk)
-		return
-	}
-	if !it.Iniswap {
-		return
-	}
-	tag := sdl.Rect{X: r.X + r.W - wardTagPx + wardOutline + 1, Y: r.Y + r.H - wardTagPx + wardOutline + 1, W: wardTagPx, H: wardTagPx}
-	c.Draw.FillRound(tag, wardOutline+1, wcYellow)
-	c.Draw.Icon(uikit.IconSwap, sdl.Rect{X: tag.X + (tag.W-wardTagIcon)/2, Y: tag.Y + (tag.H-wardTagIcon)/2, W: wardTagIcon, H: wardTagIcon}, wcYellowInk)
-}
-
-// wardrobeItemInput selects on click, uses on double-click (or on click with single click on), and arms a drag on press.
-// Among the server's characters one click takes a free one. ids carries the group-qualified identity when a character
-// appears in more than one folder group.
-func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect, ids ...uikit.WidgetID) {
-	c := a.ctx
-	ward := &a.ward
-	id := uikit.ID("App.wardrobeItemInput/r").With(it.Char)
-	if len(ids) > 0 {
-		id = ids[0]
-	}
-	press := c.Input.Pressable(id, r, uikit.PressOpts{})
-	if !press.Hover {
-		return
-	}
-	a.warmCharINI(it.Char) // using it is then a memory hit
-	takes := ward.source == wardrobe.SourceCharacters && a.wardrobeFree(it)
-	tip := it.Char
-	switch {
-	case it.Iniswap:
-		tip += " — iniswap: worn without taking a server slot"
-	case a.wardrobeTaken(it):
-		tip += " — taken: double-click wears it as an iniswap"
-	}
-	switch {
-	case ward.store == nil:
-	case a.wardrobeReorderable():
-		tip += " · drag to reorder or onto a folder"
-	default:
-		tip += " · drag onto a folder to file it"
-	}
-	c.Tips.Tooltip(r, tip)
-	if ward.dragging {
-		return
-	}
-	if press.Pressed && c.Input.Pressed() && ward.store != nil {
-		a.startWardrobeDrag(wardDragChar, it.Char)
-	}
-	single := a.d.Prefs.Load().WardrobeSingleClick
-	switch {
-	case c.Input.DoubleClicked() && !single && !takes:
-		c.Input.TakeDoubleClick()
-		a.wardrobeUse(it)
-	case press.Clicked:
-		if ward.sel != it.Char {
-			ward.sel, ward.confirmRemove, ward.nickOpen = it.Char, false, false
-			a.closeWardrobeMoveLayer()
-		}
-		// Only a streak's first click uses it: the second of a double-click would use it again, or wear it.
-		if (single || takes) && c.Input.ClickCount() == 1 {
-			a.wardrobeUse(it)
-		}
-		c.Input.TakeDoubleClick()
+	if !a.charMarkup.draw(r) {
+		c.Text.LabelClipped(r.X, r.Y+wardBannerH/2, r.W, "Loading…", wcDim)
 	}
 }
 

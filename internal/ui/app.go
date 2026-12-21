@@ -219,6 +219,7 @@ type App struct {
 
 	navigation uikit.Navigation[Screen]
 	about      aboutFeature
+	charMarkup charSelectMarkup
 
 	// Connection lifecycle: these must stay on App, not sessionState. They outlive a session, and auto-reconnect
 	// retries across the resetSessionState that Disconnect runs, which would wipe them.
@@ -1220,6 +1221,7 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	// resident-texture short-circuit. Starts no goroutine when no mounts are configured.
 	a.applyFolders()
 	a.about.init(a, d.Desktop.OpenURL)
+	a.charMarkup.init(a)
 	return a
 }
 

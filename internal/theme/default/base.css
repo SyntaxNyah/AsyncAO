@@ -51,3 +51,42 @@ button:active {
   align-items: flex-start;
   gap: var(--space-2);
 }
+
+button.primary,
+.primary {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+button.danger,
+.danger {
+  background-color: var(--color-danger);
+  color: var(--color-text);
+}
+
+button.quiet,
+.quiet {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+button.selected,
+.selected {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+button.small,
+.small {
+  min-height: var(--space-6);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+button.icon,
+.icon {
+  justify-content: center;
+  padding: var(--space-1);
+  text-align: center;
+}

@@ -424,6 +424,8 @@ type GridStyle struct {
 	AutoRows    Length
 	AutoColumns Length
 	Gap         [2]Length
+	// ColumnSpanAll is set by visible-row layout for its spacer boxes.
+	ColumnSpanAll bool
 }
 
 // TimingKind identifies a CSS timing function.

@@ -448,18 +448,6 @@ func (tx *Text) blitLabel(t cachedText, x, y, wLog int32) {
 	tx.blitLabelScaled(t, x, y, wLog)
 }
 
-// Text.LabelRotated draws text in bold, centred on (cx, cy) and turned clockwise by angle degrees.
-func (tx *Text) LabelRotated(cx, cy int32, text string, col sdl.Color, angle float64) {
-	t, ok := tx.textTextureBold(text, col, tx.fonts.ChromeFaceFor(text), true)
-	if !ok {
-		return
-	}
-	w, h := t.logicalW(), uiLogicalFromDevice(t.h, t.devPct)
-	tx.drawSrc = sdl.Rect{X: t.src.X, Y: t.src.Y, W: t.w, H: t.h}
-	tx.drawDst = sdl.Rect{X: cx - w/2, Y: cy - h/2, W: w, H: h}
-	_ = tx.ren.CopyEx(t.tex, &tx.drawSrc, &tx.drawDst, angle, nil, sdl.FLIP_NONE)
-}
-
 // blitLabelScaled keeps src in device px and dst in logical px, for SetScale to map back; exact only when that
 // round-trips. A separate function so a test can drive it for pixel comparison.
 func (tx *Text) blitLabelScaled(t cachedText, x, y, wLog int32) {

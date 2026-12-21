@@ -136,9 +136,6 @@ func matchCompound(items []compiledItem, n NodeInfo, state State, mode selectorM
 }
 
 func matchItem(item compiledItem, n NodeInfo, state State, mode selectorMatchMode, scope ScopeID, scoped bool) bool {
-	if mode == matchDynamic {
-		return matchDynamicItem(item, n, state, scope, scoped)
-	}
 	switch item.kind {
 	case theme.SelectorItemUniversal:
 		return true
@@ -148,38 +145,16 @@ func matchItem(item compiledItem, n NodeInfo, state State, mode selectorMatchMod
 		return n.ID == item.name
 	case theme.SelectorItemClass:
 		_, dynamic := dynamicClass(n, item.name)
-		if mode == matchFull {
-			return hasClass(n, item.name) || dynamic && classBinding(n, item.name)
+		if mode == matchStatic {
+			return dynamic || hasClass(n, item.name)
 		}
-		return dynamic || hasClass(n, item.name)
+		return hasClass(n, item.name) || dynamic && classBinding(n, item.name)
 	case theme.SelectorItemAttr:
 		return matchAttribute(item, n, mode == matchStatic)
 	case theme.SelectorItemPseudo:
 		return matchPseudoItem(item, n, state, mode, scope, scoped)
 	}
 	return false
-}
-
-func matchDynamicItem(item compiledItem, n NodeInfo, state State, scope ScopeID, scoped bool) bool {
-	switch item.kind {
-	case theme.SelectorItemClass:
-		_, dynamic := dynamicClass(n, item.name)
-		return !dynamic || classBinding(n, item.name)
-	case theme.SelectorItemAttr:
-		if item.name != "server" && item.name != "area" {
-			return true
-		}
-		return matchAttribute(item, n, false)
-	case theme.SelectorItemPseudo:
-		if item.nth == nil && len(item.arguments) == 0 {
-			if _, ok := pseudoState(item.name); !ok {
-				return true
-			}
-		}
-		return matchPseudoItem(item, n, state, matchDynamic, scope, scoped)
-	default:
-		return true
-	}
 }
 
 func matchPseudo(name string, n NodeInfo, state State, mode selectorMatchMode) bool {

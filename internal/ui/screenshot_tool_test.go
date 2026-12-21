@@ -276,6 +276,16 @@ func runScreenshot(t *testing.T, options screenshotOptions) error {
 		state.room = courtroom.NewCourtroom(state.urls, app.d.Media, nil, state.sess, courtroom.NopAudio{})
 		app.wireRoomCharMeta(state.room, nil)
 	}
+	if screen == ScreenCharSelect {
+		const takenSlot = 1
+		joinGivingServer(app, "Phoenix", "Maya", "Godot")
+		ensureTestAsyncResult(app, &app.activeScreen().charINIres)
+		app.activeState().sess.Chars[takenSlot].Taken = true
+		app.activeState().room = nil
+		app.activeScreen().charShowTaken = true
+		app.resetWardrobeForSession()
+		app.refreshWardrobeView()
+	}
 	app.navigation.Go(screen)
 	if screen == ScreenCourtroom && app.activeState().room != nil {
 		room := app.activeState().room
@@ -412,6 +422,12 @@ func screenshotReady(app *App, screen Screen) bool {
 	if screen == ScreenCourtroom && app.d.Viewport != nil && app.d.Viewport.RunningEffects() == 0 {
 		return false
 	}
+	if screen == ScreenCharSelect {
+		if !app.charMarkup.ready || app.charMarkup.screen == nil || app.charMarkup.template == nil {
+			return false
+		}
+		return !app.charMarkup.screen.Preparing(app.ctx)
+	}
 	if screen != ScreenAbout {
 		return true
 	}
@@ -427,6 +443,12 @@ func screenshotReady(app *App, screen Screen) bool {
 }
 
 func setScreenshotScroll(app *App, screen Screen, scroll int32) error {
+	if screen == ScreenCharSelect {
+		if app.charMarkup.screen == nil || !app.charMarkup.screen.SetScroll(charSelectScrollID, layout.Point{Y: float32(scroll)}) {
+			return fmt.Errorf("scroll element %q is unavailable", charSelectScrollID)
+		}
+		return nil
+	}
 	if screen != ScreenAbout {
 		if scroll != 0 {
 			return fmt.Errorf("scroll is supported only on markup screens; %v is hand-drawn", screen)
@@ -440,10 +462,19 @@ func setScreenshotScroll(app *App, screen Screen, scroll int32) error {
 }
 
 func hoverScreenshotElement(app *App, screen Screen, id string) error {
-	if screen != ScreenAbout || app.about.screen == nil {
+	var instance *uikit.ScreenInstance
+	switch screen {
+	case ScreenAbout:
+		instance = app.about.screen
+	case ScreenCharSelect:
+		instance = app.charMarkup.screen
+	default:
 		return fmt.Errorf("hover by element id is supported only on markup screens")
 	}
-	rect, ok := app.about.screen.RectForID(id)
+	if instance == nil {
+		return fmt.Errorf("hover by element id is supported only on markup screens")
+	}
+	rect, ok := instance.RectForID(id)
 	if !ok {
 		return fmt.Errorf("hover element %q is unavailable", id)
 	}

@@ -554,6 +554,15 @@ func TestScreenHoverAncestorSelectorUpdatesChild(t *testing.T) {
 	}
 }
 
+func TestScreenParagraphOmitsHiddenSpans(t *testing.T) {
+	h := newScreenHarness(t, `<screen name="about"><div id="name"><span>Visible</span><span if="flag">Hidden</span></div></screen>`,
+		`#name { display: flex; } #name span { display: block; }`, nil, paintMeasurer{})
+	box := h.instance.tree.Boxes[h.node("name").box]
+	if box.Text != "Visible" {
+		t.Fatalf("paragraph text = %q, want %q", box.Text, "Visible")
+	}
+}
+
 func TestScreenConditionChangeRebuildsBoxes(t *testing.T) {
 	h := newScreenHarness(t, `<screen name="about"><div id="conditional" if="flag">Shown</div><div id="after">After</div></screen>`,
 		`#conditional, #after { display: block; height: 20px; }`, nil, paintMeasurer{})

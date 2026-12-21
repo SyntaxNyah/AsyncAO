@@ -104,12 +104,13 @@ type wardrobeWindow struct {
 	search   string
 	listView bool
 
-	key     wardrobeViewKey
-	groups  []wardrobe.Group
-	cards   []wardrobeCard  // per flat item
-	flat    []wardrobe.Item // every shown item in draw order: the icon cache's index space
-	entries []config.WardrobeEntry
-	folders []config.WardrobeFolder
+	key         wardrobeViewKey
+	groups      []wardrobe.Group
+	flat        []wardrobe.Item // every shown item in draw order
+	markupRows  []wardrobeMarkupRow
+	viewVersion uint64
+	entries     []config.WardrobeEntry
+	folders     []config.WardrobeFolder
 
 	iconPx int32 // the size of the character icons, from Settings
 	// padPx is the padding inside each card and list row, from Settings.
@@ -120,9 +121,6 @@ type wardrobeWindow struct {
 	accent   sdl.Color
 	selected sdl.Color
 
-	pages        []*render.TexturePage
-	pagesGen     uint64
-	ask          []time.Time
 	scroll       int32
 	drawerScroll int32
 	// Built with the list, so painting allocates nothing: the drawer's rows, the toolbar's count, and each saved
@@ -544,7 +542,6 @@ func (a *App) refreshWardrobeView() {
 		w.flat = append(w.flat, g.Items...)
 		w.groupHeads = append(w.groupHeads, strings.ToUpper(a.wardrobeFolderName(g.Folder))+"  "+strconv.Itoa(len(g.Items)))
 	}
-	w.cards = make([]wardrobeCard, len(w.flat))
 	w.countLabel = strconv.Itoa(len(w.flat)) + " characters"
 	if len(w.flat) == 1 {
 		w.countLabel = "1 character"
@@ -564,20 +561,9 @@ func (a *App) refreshWardrobeView() {
 		}
 		w.folderLabels[e.Char] = label
 	}
+	a.rebuildWardrobeMarkupRows()
 	w.choices = a.wardrobeFolderChoices()
-	// cachedPage keys pages by index without re-checking the URL, so a reorder must drop them.
-	w.pages, w.ask = nil, nil
 }
-
-// wardrobeCard is the text a card shows that takes work to build, kept until the list changes.
-type wardrobeCard struct {
-	hoverID string // the sprite preview's id
-	name    cutName
-	char    cutName // the real name under a nickname
-}
-
-// wardHoverIDPrefix keeps the cards' sprite preview ids apart from other widgets'.
-const wardHoverIDPrefix = "ward:"
 
 // wardNameLines is how many lines a name may take before it is cut short.
 const wardNameLines = 2

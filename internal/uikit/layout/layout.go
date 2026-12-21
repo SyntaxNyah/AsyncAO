@@ -294,7 +294,7 @@ func (t *Tree) cleanLayout(viewport Rect, sc Scroll) bool {
 			continue
 		}
 		if b.Revision == 0 {
-			t.invalidateLayoutCaches()
+			t.InvalidateLayoutCaches()
 			return false
 		}
 		found := false
@@ -305,7 +305,7 @@ func (t *Tree) cleanLayout(viewport Rect, sc Scroll) bool {
 			}
 		}
 		if !found {
-			t.invalidateLayoutCaches()
+			t.InvalidateLayoutCaches()
 			return false
 		}
 	}
@@ -322,7 +322,7 @@ func Layout(t *Tree, viewport Rect, m TextMeasurer, sc Scroll) {
 		if !t.updateScrollbarReservations() {
 			return
 		}
-		t.invalidateLayoutCaches()
+		t.InvalidateLayoutCaches()
 		layoutPass(t, viewport, m, sc, true)
 	}
 }

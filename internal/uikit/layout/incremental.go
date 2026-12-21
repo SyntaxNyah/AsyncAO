@@ -88,7 +88,8 @@ func (t *Tree) dirtyNeedsPost() bool {
 	return false
 }
 
-func (t *Tree) invalidateLayoutCaches() {
+// InvalidateLayoutCaches forces the next layout to recompute every box.
+func (t *Tree) InvalidateLayoutCaches() {
 	for index := range t.Boxes {
 		t.Boxes[index].scratch.layoutCache = [layoutCacheWays]layoutCacheEntry{}
 	}

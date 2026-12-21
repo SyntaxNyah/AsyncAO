@@ -64,6 +64,22 @@ func TestDynamicClassBinding(t *testing.T) {
 	}
 }
 
+func TestDynamicClassBindingOnAncestor(t *testing.T) {
+	sheet := mustCompile(t, `.roster { display: grid; } .list-view .roster { display: flex; }`)
+	parent := style.NodeInfo{Tag: "div", Attrs: []theme.Attr{{Name: "class.list-view", Value: "false"}}}
+	root := style.NodeInfo{Tag: "screen"}
+	parent.Parent = &root
+	node := style.NodeInfo{Tag: "div", Classes: []string{"roster"}, Parent: &parent}
+	var vars style.Vars
+	if got := resolveTestNode(sheet, node, nil, &vars).Display; got != style.DisplayGrid {
+		t.Fatalf("false ancestor class binding matched: display %v", got)
+	}
+	parent.Attrs[0].Value = "true"
+	if got := resolveTestNode(sheet, node, nil, &vars).Display; got != style.DisplayFlex {
+		t.Fatalf("true ancestor class binding did not match: display %v", got)
+	}
+}
+
 func TestTagCaseFoldWithSelectorIndex(t *testing.T) {
 	asciiRule := mustCompile(t, `k { color: red; }`)
 	nonASCIIRule := mustCompile(t, `K { color: blue; }`)

@@ -114,6 +114,9 @@ func (a *App) HandleEvent(ev sdl.Event) bool {
 		}
 		return consumed
 	}
+	if a.charMarkupInputActive() {
+		return a.charMarkup.screen.HandleEvent(a.ctx, ev)
+	}
 	if a.ctx != nil && a.ctx.Input != nil {
 		a.ctx.Input.HandleEvent(ev)
 	}

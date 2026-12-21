@@ -256,54 +256,6 @@ func TestWardrobePaddingSizesCardsAndRows(t *testing.T) {
 	}
 }
 
-// At every padding, the icon and the name of a card sit inside the card and do not overlap, with the name below the
-// icon or above it.
-func TestWardrobeCardKeepsIconAndNameApart(t *testing.T) {
-	a := charSelectApp(t)
-	a.ward.iconPx = int32(a.d.Prefs.Load().WardrobeIconPx())
-	lh := a.wardLineH()
-	const cardY = 100
-	for _, nameAbove := range []bool{false, true} {
-		for _, pad := range []int{0, 1, config.WardrobePadDefaultPx, config.WardrobePadMaxPx} {
-			cardH, _ := layoutWithPadding(a, pad)
-			p := int32(pad)
-			iconY := wardGridIconY(cardY, cardH, a.ward.iconPx, p, nameAbove)
-			textY := wardGridTextY(iconY, a.ward.iconPx, p, lh, nameAbove, true)
-			textH := lh + (lh - wardRowGap) // the second line is drawn wardRowGap closer than a full line
-			iconEnd, textEnd := iconY+a.ward.iconPx, textY+textH
-			if iconY < cardY || iconEnd > cardY+cardH || textY < cardY || textEnd > cardY+cardH {
-				t.Errorf("name above %v, padding %d: icon %d to %d and name %d to %d do not fit the card %d to %d",
-					nameAbove, pad, iconY, iconEnd, textY, textEnd, cardY, cardY+cardH)
-			}
-			overlap := textY < iconEnd && iconY < textEnd
-			if overlap {
-				t.Errorf("name above %v, padding %d: the name %d to %d covers the icon %d to %d", nameAbove, pad, textY, textEnd, iconY, iconEnd)
-			}
-		}
-	}
-}
-
-// At the usual padding the name and icon are where they were before the padding could be changed.
-func TestWardrobeCardKeepsItsUsualLayout(t *testing.T) {
-	const cardY, cardH, iconPx, lineH = 100, 120, 64, 18
-	if got, want := wardGridIconY(cardY, cardH, iconPx, wardPanelPad, false), int32(cardY+wardPanelPad+wardOutline); got != want {
-		t.Errorf("icon top with the name below is %d, want %d", got, want)
-	}
-	if got, want := wardGridIconY(cardY, cardH, iconPx, wardPanelPad, true), int32(cardY+cardH-wardPanelPad-wardOutline-iconPx); got != want {
-		t.Errorf("icon top with the name above is %d, want %d", got, want)
-	}
-	const iconY = 150
-	if got, want := wardGridTextY(iconY, iconPx, wardPanelPad, lineH, false, true), int32(iconY+iconPx+wardPanelPad-wardRowGap); got != want {
-		t.Errorf("name top below the icon is %d, want %d", got, want)
-	}
-	if got, want := wardGridTextY(iconY, iconPx, wardPanelPad, lineH, true, false), int32(iconY-wardPanelPad+wardRowGap-lineH); got != want {
-		t.Errorf("one-line name top above the icon is %d, want %d", got, want)
-	}
-	if got, want := wardGridTextY(iconY, iconPx, wardPanelPad, lineH, true, true), int32(iconY-wardPanelPad+wardRowGap-lineH-(lineH-wardRowGap)); got != want {
-		t.Errorf("two-line name top above the icon is %d, want %d", got, want)
-	}
-}
-
 // The Wardrobe draws in both views at every padding the setting allows, and lays out with the padding that was chosen.
 func TestWardrobeDrawsWithEveryPadding(t *testing.T) {
 	const w, h = 1280, 720
@@ -375,7 +327,7 @@ func wardrobeClickOn(a *App, card sdl.Rect, nth int) {
 		pressAt(a.ctx, x, y)
 		releaseAt(a.ctx, x, y)
 	}
-	a.wardrobeItemInput(wardrobe.Item{Char: "Maya", Slot: 1}, card)
+	a.wardrobeMarkupClick(wardrobe.Item{Char: "Maya", Slot: 1})
 	a.ctx.Input.TakeClick()
 	a.ctx.Input.TakeDoubleClick()
 }
@@ -519,7 +471,7 @@ func TestCharactersCanBePickedBeforeTheWardrobeFileLoads(t *testing.T) {
 	const side = 100
 	card := sdl.Rect{X: side, Y: side, W: side, H: side}
 	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
-	a.wardrobeItemInput(a.ward.flat[godot], card)
+	a.wardrobeMarkupClick(a.ward.flat[godot])
 	if a.activeState().sess.MyCharID != godot || a.Screen() != ScreenCourtroom {
 		t.Errorf("one click on a free character left slot %d on screen %v", a.activeState().sess.MyCharID, a.Screen())
 	}
@@ -531,7 +483,7 @@ func TestATakenCharacterIsOnlySelectedByAClick(t *testing.T) {
 	const side = 100
 	card := sdl.Rect{X: side, Y: side, W: side, H: side}
 	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
-	a.wardrobeItemInput(a.ward.flat[maya], card)
+	a.wardrobeMarkupClick(a.ward.flat[maya])
 	if a.activeState().sess.MyCharID >= 0 || a.Screen() != ScreenCharSelect || a.ward.sel != "Maya" {
 		t.Errorf("a click on a taken character gave slot %d, screen %v, selection %q", a.activeState().sess.MyCharID, a.Screen(), a.ward.sel)
 	}

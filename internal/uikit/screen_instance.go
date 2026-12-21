@@ -82,6 +82,8 @@ type ScreenInstance struct {
 	pendingAttrs      []theme.Attr
 	pendingClasses    []string
 	pendingVariables  []DocumentVariable
+	repeats           []*repeatState
+	repeatHints       map[int32]repeatHint
 }
 
 type instanceNode struct {
@@ -120,6 +122,9 @@ type instanceNode struct {
 	element           GoElement
 	attrs             ElementAttrs
 	actionArgs        [][]Value
+	baseCapture       WidgetID
+	repeatHidden      bool
+	repeatSpacer      *repeatSpacer
 	textScratch       []byte
 	textPrevious      string
 	imageScratch      []byte
@@ -197,6 +202,8 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		}
 	}
 	s.syncScrollAnimations()
+	s.updateRepeatScrolls()
+	s.refreshRepeatRows()
 	if s.template.sheet.HasReducedMotionQueries() {
 		s.syncReducedMotion(c)
 	}
@@ -227,6 +234,22 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 			layout.Layout(&s.tree, viewport, s.measurer, s.scroll)
 			s.clampScroll()
 		}
+		for pass := 0; pass < maxRepeatLayoutPasses && s.layoutNeeded; pass++ {
+			if !s.updateRepeatsAfterLayout() {
+				break
+			}
+			s.clearChangedBoxes()
+			s.resolveTree(c, now)
+			if s.boxesNeeded {
+				fullBoxes = true
+				s.rebuildBoxes()
+			} else {
+				s.updateChangedBoxes()
+			}
+			layout.Layout(&s.tree, viewport, s.measurer, s.scroll)
+			s.clampScroll()
+		}
+		s.refreshRepeatRows()
 		if c != nil {
 			c.FrameSteps.Layout += time.Since(started)
 		}
@@ -405,6 +428,11 @@ func (s *ScreenInstance) buildInstanceTreeTimed(c *Ctx) {
 
 func (s *ScreenInstance) buildInstanceTree() {
 	s.clearChangedBoxes()
+	s.repeatHints = make(map[int32]repeatHint, len(s.repeats))
+	for _, repeat := range s.repeats {
+		s.repeatHints[repeat.template.index] = repeat.hint()
+	}
+	s.repeats = s.repeats[:0]
 	oldScroll := make(map[WidgetID]layout.Point)
 	for _, node := range s.nodes {
 		if node.box >= 0 && int(node.box) < len(s.scroll) {
@@ -457,27 +485,9 @@ func (s *ScreenInstance) buildNode(template *screenNode, parent *instanceNode, r
 		return nodes
 	}
 	if template.repeat != nil {
-		if template.repeat.list < 0 || template.repeat.list >= len(s.bindings.list) {
-			return nil
-		}
-		binding := &s.bindings.list[template.repeat.list]
-		if binding.rows == nil {
-			return nil
-		}
-		count := binding.rows.Len()
-		if count > maxRepeatRowsLaidOut {
-			count = maxRepeatRowsLaidOut
-		}
-		var nodes []*instanceNode
-		for rowIndex := 0; rowIndex < count; rowIndex++ {
-			rowScope := &rowContext{parent: row, alias: template.repeat.row, source: binding.rows, row: rowIndex}
-			for _, child := range template.children {
-				nodes = append(nodes, s.buildNode(child, parent, rowScope)...)
-			}
-		}
-		return nodes
+		return s.buildRepeat(template, parent, row)
 	}
-	node := &instanceNode{template: template, parent: parent, row: row, box: noExpressionNode, capture: captureID(template.index, row)}
+	node := &instanceNode{template: template, parent: parent, row: row, box: noExpressionNode, capture: captureID(template.index, row), baseCapture: captureID(template.index, nil)}
 	if parent != nil {
 		node.paragraph = parent.paragraph
 	}
@@ -657,7 +667,7 @@ func (s *ScreenInstance) imagesChanged() {
 		return
 	}
 	for _, node := range s.nodes {
-		if node.imageKey == "" {
+		if node.imageKey == "" || node.template.imageBound && node.computed.Width.Unit == style.Percent && node.computed.Height.Unit == style.Percent {
 			continue
 		}
 		width, height := s.imageMeasurer.MeasureImage(node.imageKey)
@@ -777,6 +787,7 @@ func (s *ScreenInstance) invalidateLayout(node *instanceNode) {
 		start = start.paragraph
 	}
 	stable := node.textStable
+	s.tree.MarkLayoutDirty(start.box)
 	for current := start; current != nil; current = current.parent {
 		if current.layoutRevision != s.revision {
 			current.layoutRevision = s.revision
@@ -869,6 +880,8 @@ func (s *ScreenInstance) resolveNodeBranch(node *instanceNode, parent *instanceN
 	if stateChanged {
 		s.motionGeneration++
 	}
+	// A class on an ancestor can change a descendant's selector match.
+	dynamicClassChanged := false
 	for _, class := range template.dynamicClass {
 		value := falseClassValue
 		if s.evalCondition(class.condition, class.condition.root, node) {
@@ -877,6 +890,7 @@ func (s *ScreenInstance) resolveNodeBranch(node *instanceNode, parent *instanceN
 		if node.info.Attrs[class.attr].Value != value {
 			node.info.Attrs[class.attr].Value = value
 			node.candidatesValid = false
+			dynamicClassChanged = true
 			s.markStructureAncestorsDirty(node)
 		}
 	}
@@ -950,6 +964,7 @@ func (s *ScreenInstance) resolveNodeBranch(node *instanceNode, parent *instanceN
 	if node.textStable && (!candidatesWereValid || layoutStyleChanged(&oldStyle, &node.computed)) {
 		node.textStable = false
 	}
+	s.resolveRepeatStyle(node)
 	if node.computed.Display != oldDisplay || template.pseudo != "" && node.computed.Position != oldPosition {
 		s.boxesNeeded = true
 	}
@@ -967,10 +982,10 @@ func (s *ScreenInstance) resolveNodeBranch(node *instanceNode, parent *instanceN
 	node.layoutDirty = false
 	node.contentDirty = false
 	ancestorState := stateChanged && s.template.sheet.HasAncestorStateSelectors()
-	childrenNeedResolve := branch || ancestorState || layoutRequested || structureChanged || variablesChanged ||
+	childrenNeedResolve := branch || ancestorState || dynamicClassChanged || layoutRequested || structureChanged || variablesChanged ||
 		inheritedStyleChanged(&oldStyle, &node.computed) || s.template.sheet.HasRelativeSelectors() || s.template.sheet.HasTextSelectors()
 	for _, child := range node.children {
-		childBranch := branch || ancestorState
+		childBranch := branch || ancestorState || dynamicClassChanged
 		if childrenNeedResolve {
 			child.dirty = true
 			child.layoutDirty = child.layoutDirty || layoutRequested
@@ -1328,6 +1343,8 @@ func (s *ScreenInstance) rebuildBoxes() {
 	if s.root != nil {
 		s.appendBox(s.root, noExpressionNode, oldBoxes, oldBoxNodes)
 	}
+	// Rebuilding clears the old dirty indices, so cached geometry must not survive it.
+	s.tree.InvalidateLayoutCaches()
 	s.boxesNeeded = false
 }
 
@@ -1481,7 +1498,7 @@ func (s *ScreenInstance) flattenedParagraph(node *instanceNode) bool {
 }
 
 func appendParagraphText(node *instanceNode, owner *style.Computed, root *instanceNode, text *[]byte, spans *[]layout.TextSpan) {
-	if node.template.pseudo != "" && node.computed.Display == style.DisplayNone || generatedBox(node) {
+	if node.computed.Display == style.DisplayNone || generatedBox(node) {
 		return
 	}
 	if node.template.pseudo != "" {

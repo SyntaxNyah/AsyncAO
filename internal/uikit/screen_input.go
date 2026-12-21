@@ -195,6 +195,73 @@ func (s *ScreenInstance) handleWheel(c *Ctx, event *sdl.MouseWheelEvent) bool {
 	return true
 }
 
+// ScrollForID returns the logical scroll offset of the element with id.
+func (s *ScreenInstance) ScrollForID(id string) (layout.Point, bool) {
+	if s == nil {
+		return layout.Point{}, false
+	}
+	for _, node := range s.nodes {
+		if node.template.pseudo == "" && node.template.id == id && node.box >= 0 && int(node.box) < len(s.scroll) {
+			return s.scroll[node.box], true
+		}
+	}
+	return layout.Point{}, false
+}
+
+// HoveredRowRect returns the hovered repeat row and its logical rectangle.
+func (s *ScreenInstance) HoveredRowRect() (RowSource, int, sdl.Rect, bool) {
+	if s == nil || len(s.hovered) == 0 {
+		return nil, -1, sdl.Rect{}, false
+	}
+	return s.rowRect(s.hovered[0])
+}
+
+// PressedRowRect returns the pressed repeat row whose click action has name, and its logical rectangle.
+func (s *ScreenInstance) PressedRowRect(name string) (RowSource, int, sdl.Rect, bool) {
+	if s == nil || s.pressedID == NoWidget {
+		return nil, -1, sdl.Rect{}, false
+	}
+	node := s.nodeByID(s.pressedID)
+	if node == nil || !s.hasActionNamed(node, "click", name) {
+		return nil, -1, sdl.Rect{}, false
+	}
+	return s.rowRect(node)
+}
+
+func (s *ScreenInstance) hasActionNamed(node *instanceNode, event, name string) bool {
+	for _, registered := range node.template.actions {
+		if registered.event != event || registered.action == nil || registered.action.builtin != actionFeature ||
+			registered.action.binding < 0 || registered.action.binding >= len(s.bindings.list) {
+			continue
+		}
+		if s.bindings.list[registered.action.binding].name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *ScreenInstance) rowRect(node *instanceNode) (RowSource, int, sdl.Rect, bool) {
+	var row *instanceNode
+	for current := node; current != nil; current = current.parent {
+		if current.row == nil {
+			continue
+		}
+		if current.repeatHidden || current.box < 0 {
+			return nil, -1, sdl.Rect{}, false
+		}
+		row = current
+	}
+	if row == nil {
+		return nil, -1, sdl.Rect{}, false
+	}
+	rect := s.nodeRect(row)
+	if rect.W <= 0 || rect.H <= 0 {
+		return nil, -1, sdl.Rect{}, false
+	}
+	return row.row.source, row.row.row, rect, true
+}
+
 // SetScroll sets the logical scroll offset of the element with id and reports whether that element exists.
 func (s *ScreenInstance) SetScroll(id string, offset layout.Point) bool {
 	if s == nil {
@@ -220,6 +287,14 @@ func (s *ScreenInstance) setScroll(node *instanceNode, next layout.Point) {
 	}
 	s.scroll[node.box] = next
 	s.scrollMoved = true
+	if s.virtualRepeatScrolls(node) {
+		// Visible-row spacers change with the offset, so lay the subtree out from its unshifted boxes once.
+		s.layoutNeeded = true
+		s.paintNeeded = true
+		s.boxesNeeded = true
+		s.tree.InvalidateLayoutCaches()
+		return
+	}
 	if !s.draw.OffsetChildren(&s.tree, node.box, layout.Point{X: -delta.X, Y: -delta.Y}) {
 		s.draw.Build(&s.tree, s.paintNodes)
 	}
