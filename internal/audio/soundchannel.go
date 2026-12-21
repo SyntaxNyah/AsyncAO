@@ -43,6 +43,8 @@ type SoundChannel struct {
 	// playing are the sounds that began and were not freed yet, oldest first.
 	playing  []*Playing
 	isClosed bool
+	// releasing counts the sounds whose track and stream are still to be destroyed once their goroutine is done.
+	releasing sync.WaitGroup
 }
 
 func NewSoundChannel(mixer *mix.Mixer, options SoundOptions) *SoundChannel {
@@ -81,6 +83,7 @@ func (c *SoundChannel) Close() {
 	}
 	c.playing = nil
 	c.isClosed = true
+	c.releasing.Wait()
 }
 
 // makeRoom frees the sounds that have ended, and reports whether one more may play.
@@ -111,8 +114,10 @@ type Playing struct {
 
 	// The channel's mutex guards the rest, except for what supply uses.
 	isStopped bool
+	// isFreed is set when the sound is over; its track and stream are destroyed when its goroutine has ended.
+	isFreed bool
 	// track is its own: one that played before would let the rest of what it had prepared be heard first. It is nil before
-	// the sound begins and once it is freed.
+	// the sound begins.
 	track    *mix.Track
 	schedule schedule
 	last     int64 // the frame the last play starts at
@@ -127,7 +132,7 @@ func (p *Playing) Stop() {
 	p.channel.mu.Lock()
 	defer p.channel.mu.Unlock()
 	p.isStopped = true
-	if p.track == nil {
+	if p.track == nil || p.isFreed {
 		return
 	}
 	if played := (p.put.Load() - int64(p.stream.Queued())) / int64(p.schedule.channels); played >= p.last {
@@ -234,22 +239,36 @@ func (p *Playing) supply(buf []float32) {
 	}
 }
 
-// endSupply ends the goroutine, which has at most one fill to finish.
+// endSupply tells the goroutine to end; it has at most one fill to finish.
 func (p *Playing) endSupply() {
 	select {
 	case <-p.stop:
 	default:
 		close(p.stop)
 	}
-	<-p.done
 }
 
-// free ends the sound now.
+// free ends the sound now. The track and stream are destroyed once the goroutine is done with them, which is later when
+// it is in the middle of a fill: the caller may be the main thread and does not wait for it.
 func (p *Playing) free() {
+	p.isFreed = true
 	p.endSupply()
 	p.track.Stop(0)
+	select {
+	case <-p.done:
+		p.release()
+	default:
+		p.channel.releasing.Add(1)
+		go func() {
+			defer p.channel.releasing.Done()
+			<-p.done
+			p.release()
+		}()
+	}
+}
+
+func (p *Playing) release() {
 	_ = p.track.SetStream(nil)
 	p.track.Destroy()
 	p.stream.Destroy()
-	p.track, p.stream = nil, nil
 }

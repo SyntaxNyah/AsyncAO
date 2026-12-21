@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strconv"
@@ -919,7 +920,6 @@ func (a *App) applyFactoryReset(wipeAll bool) {
 	var line string
 	if wipeAll {
 		a.d.Prefs.ResetAll()
-		_ = a.d.Disk.Clear()
 		a.d.Hosts.ForgetLearned()
 		if a.juke != nil {
 			a.juke.Clear() // the jukebox library lives in its own file — wipe it too
@@ -927,11 +927,16 @@ func (a *App) applyFactoryReset(wipeAll bool) {
 		if a.ward.store != nil {
 			a.ward.store.Clear() // so does the Wardrobe
 		}
-		_ = config.WipeWardrobeImages()
 		if a.activeState().notebook != nil {
 			a.activeState().notebook.Clear() // empty + stop its flush before deleting the files
 		}
-		_ = config.WipeNotebooks() // per-server case notes live in their own dir
+		disk := a.d.Disk
+		a.factoryWipeRes.Start("factory reset wipe", func(context.Context) (struct{}, error) {
+			_ = disk.Clear()
+			_ = config.WipeWardrobeImages()
+			_ = config.WipeNotebooks() // per-server case notes live in their own dir
+			return struct{}{}, nil
+		})
 		line = "Everything wiped — fresh-install state."
 	} else {
 		a.d.Prefs.ResetSettings()

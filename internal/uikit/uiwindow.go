@@ -3,28 +3,31 @@ package uikit
 import (
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/mainwait"
 	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
 // Ctx holds the kit's parts and renderer.
 type Ctx struct {
-	Ren           *sdl.Renderer
-	Frame         *Frame
-	Scale         *Scale
-	Window        *Window
-	Fonts         *Fonts
-	Draw          *Draw
-	Text          *Text
-	Input         *Input
-	Layers        *Layers
-	Focus         *Focus
-	Tips          *Tips
-	Fields        *Fields
-	Dropdowns     *Dropdowns
-	Widgets       *Widgets
-	Scrolls       *Scrolls
-	FrameSteps    metrics.FrameSteps
+	Ren        *sdl.Renderer
+	Frame      *Frame
+	Scale      *Scale
+	Window     *Window
+	Fonts      *Fonts
+	Draw       *Draw
+	Text       *Text
+	Input      *Input
+	Layers     *Layers
+	Focus      *Focus
+	Tips       *Tips
+	Fields     *Fields
+	Dropdowns  *Dropdowns
+	Widgets    *Widgets
+	Scrolls    *Scrolls
+	FrameSteps metrics.FrameSteps
+	// Waits records the main thread's waits on other goroutines that overran their bound.
+	Waits         *mainwait.Meter
 	ReducedMotion bool
 }
 
@@ -129,6 +132,6 @@ func NewBareCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) *Ctx {
 	in.frame = fr     // cycle break: the parts read the one draw-pass lifetime from Frame
 	ly.frame = fr     // cycle break
 	dd.frame = fr     // cycle break
-	ctx = &Ctx{Ren: ren, Frame: fr, Scale: sc, Window: wn, Fonts: fo, Draw: dr, Text: tx, Input: in, Layers: ly, Focus: fc, Tips: tp, Fields: fl, Dropdowns: dd, Widgets: wg, Scrolls: scrolls}
+	ctx = &Ctx{Ren: ren, Frame: fr, Scale: sc, Window: wn, Fonts: fo, Draw: dr, Text: tx, Input: in, Layers: ly, Focus: fc, Tips: tp, Fields: fl, Dropdowns: dd, Widgets: wg, Scrolls: scrolls, Waits: mainwait.New()}
 	return ctx
 }

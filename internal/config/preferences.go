@@ -1038,23 +1038,22 @@ func (p *AssetPreferences) resetLocked(keep map[string]bool) {
 	p.markDirty()
 }
 
-// ResetSettings reverts tunable settings but keeps content and the disk cache; persisted at once.
+// ResetSettings reverts tunable settings but keeps content and the disk cache; the saver persists it.
 func (p *AssetPreferences) ResetSettings() {
 	p.mu.Lock()
 	p.resetLocked(resetContentFields)
 	p.mu.Unlock()
-	_ = p.SaveNow()
 }
 
-// ResetAll restores a fresh-install state, content included; the caller clears the disk cache. Persisted at once.
+// ResetAll restores a fresh-install state, content included; the caller clears the disk cache. The saver persists it.
 func (p *AssetPreferences) ResetAll() {
 	p.mu.Lock()
 	p.resetLocked(nil)
 	p.mu.Unlock()
-	_ = p.SaveNow()
 }
 
-// SaveNow synchronously replaces the file, for shutdown and Settings-Apply; routine mutations use the saver.
+// SaveNow synchronously replaces the file, for shutdown and for work already off the render thread; the render thread
+// relies on the saver.
 func (p *AssetPreferences) SaveNow() error {
 	p.saveMu.Lock()
 	defer p.saveMu.Unlock()

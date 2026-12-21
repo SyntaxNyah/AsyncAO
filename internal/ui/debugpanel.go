@@ -236,6 +236,14 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 	c.Text.LabelClipped(r.X, y, r.W, fmt.Sprintf("Goroutines: %d", runtime.NumGoroutine()), uikit.ColTextDim)
 	y += debugLineH
 
+	waitCount, worstWait := c.Waits.Totals()
+	waitCol := uikit.ColTextDim
+	if waitCount > 0 {
+		waitCol = uikit.ColTierYellow
+	}
+	c.Text.LabelClipped(r.X, y, r.W, fmt.Sprintf("Main-thread waits over bound: %d · worst %s %s", waitCount, worstWait.Site, worstWait.Waited.Round(time.Microsecond)), waitCol)
+	y += debugLineH
+
 	c.Text.LabelClipped(r.X, y, r.W, a.RedrawSummary(), uikit.ColTextDim)
 	y += debugLineH
 

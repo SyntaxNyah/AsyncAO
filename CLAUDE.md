@@ -101,6 +101,11 @@ add TCP framing back.
     slower": it leaves the acceptance tests green and the gates passing
     (`go test -race`, lint, `tools/unusedapi`). See the "Who may tick a box"
     rules at the top of `docs/RESTRUCTURING_PLAN.md`.
+16. **The main thread never waits on another goroutine.** Code a frame can reach only tries a send or receive
+    (`select` with `default`) and comes back next frame; shared mutexes are held for a short copy-in/copy-out,
+    never across work. A wait that is meant, such as the bounded first-frame prepare, runs through
+    `internal/mainwait`, which records an overrun for the slow-frame log and F3, and
+    a test fails on any wait the frame path makes.
 
 ## Build & test commands (Windows dev box)
 
@@ -150,6 +155,7 @@ heap corruption.
 |---|---|---|
 | `internal/safepath` | the ONE copy of the zip-slip / symlink / `..` / depth guards (shared by mounts and theme bundles) | no |
 | `internal/netproxy` | the socket factory: opens every outbound connection (direct or through an HTTP proxy) by the one configuration | no |
+| `internal/mainwait` | records the main thread's waits that overrun their bound (slow-frame log, F3) | no |
 | `internal/saver` | the one background file writer: a change schedules one whole-file replace (temp file + rename) | no |
 | `internal/config` | preferences + debounced atomic saver; favorites; local mounts; the Wardrobe's `wardrobe.json` | no |
 | `internal/cache` | ByteBudgetLRU (T1/T2) + async disk tier (T3, xxhash full-URL keys; downloads arrive in `partial/` and are adopted when complete) | no |

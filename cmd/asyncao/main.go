@@ -501,6 +501,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		if latest := profiler.Latest(); latest != nil {
 			presentP50, presentP99 = latest.Frame.PresentWait.P50, latest.Frame.PresentWait.P99
 		}
+		mainWaits, worstWait := uiCtx.Waits.EndFrame()
 		hitchLog.record(hitchFrame{
 			total: presentEnd.Sub(inputStart), inputUpdate: sample.InputUpdate,
 			layoutDraw: sample.LayoutDraw, submit: sample.Submit, present: sample.PresentWait,
@@ -510,7 +511,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 			texturesCreated: textureEnd.Created - textureStart.Created, texturesUpdated: textureEnd.Updated - textureStart.Updated,
 			uploadedBytes: textureEnd.UploadedBytes - textureStart.UploadedBytes,
 			rasterResults: textResults + effectResults, textRasterResults: textResults, effectRasterResults: effectResults,
-			effectQueue: rasterEnd.EffectQueue, textQueue: rasterEnd.TextQueue, screen: app.Screen().String(),
+			effectQueue: rasterEnd.EffectQueue, textQueue: rasterEnd.TextQueue, mainWaits: mainWaits, worstWait: worstWait, screen: app.Screen().String(),
 		})
 		if drawn && afterFirstFrame != nil {
 			afterFirstFrame()

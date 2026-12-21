@@ -205,7 +205,8 @@ func (s *download) Path() string {
 	return ""
 }
 
-// Close stops the download if it is still running and deletes the partial file; a complete one is already adopted.
+// Close stops the download if it is still running and deletes the partial file; a complete one is already adopted. It
+// returns at once: closing the body and the file and removing it happen on a goroutine of their own.
 func (s *download) Close() error {
 	s.mu.Lock()
 	if s.closed {
@@ -215,11 +216,13 @@ func (s *download) Close() error {
 	s.closed = true
 	s.cond.Broadcast()
 	s.mu.Unlock()
-	s.body.Close()
-	name := s.file.Name()
-	err := s.file.Close()
-	_ = os.Remove(name)
-	return err
+	go func() {
+		s.body.Close()
+		name := s.file.Name()
+		_ = s.file.Close()
+		_ = os.Remove(name)
+	}()
+	return nil
 }
 
 // openDownload starts a download of f, waiting for a free slot first.

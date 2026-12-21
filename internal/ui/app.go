@@ -678,6 +678,8 @@ type App struct {
 	proxyTestHave bool
 	// themesDirReady is a themes folder created off-thread and waiting to be opened.
 	themesDirReady *uikit.AsyncResult[string]
+	// factoryWipeRes deletes the cache and saved-character files of a full reset off the render thread.
+	factoryWipeRes *uikit.AsyncResult[struct{}]
 	// themeCatFocusStat records a window focus-gain for Settings to rescan on; render and event thread only, so a plain
 	// bool.
 	themeCatFocusStat bool
@@ -1153,6 +1155,7 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	a.proxyApplyRes = uikit.NewAsyncResult[struct{}](a.async, a.wakeProxyApply)
 	a.themeCatRes = uikit.NewAsyncResult[*themeCatalog](a.async, a.asyncWake)
 	a.themesDirReady = uikit.NewAsyncResult[string](a.async, a.asyncWake)
+	a.factoryWipeRes = uikit.NewAsyncResult[struct{}](a.async, nil)
 	a.makerExportRes = uikit.NewAsyncResult[makerExportOutcome](a.async, a.asyncWake)
 	a.gifResult = uikit.NewAsyncResult[exportResult](a.async, a.asyncWake)
 	a.recordingSaveRes = uikit.NewAsyncResult[struct{}](a.async, a.asyncWake)

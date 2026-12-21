@@ -102,7 +102,7 @@ func (p *Painter) waitForPrepare(list *DrawList, ops []int32, start int) int {
 		if !time.Now().Before(deadline) {
 			return start
 		}
-		time.Sleep(initialPreparePollInterval)
+		p.ctx.Waits.Wait("first-frame prepare", initialPrepareWait, func() { time.Sleep(initialPreparePollInterval) })
 	}
 }
 

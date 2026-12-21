@@ -462,7 +462,6 @@ func (a *App) drawSettings(w, h int32) {
 	}
 	if c.Widgets.Button(uikit.ID("App.drawSettings/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.d.Prefs.SetTheme(settings.themeName, strings.TrimSpace(settings.themeDir))
-		_ = a.d.Prefs.SaveNow() // Settings-Apply synchronous flush
 		a.navigation.Back()
 		return
 	}

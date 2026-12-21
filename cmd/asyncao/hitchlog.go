@@ -6,6 +6,7 @@ import (
 	runtimeMetrics "runtime/metrics"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/mainwait"
 	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 )
 
@@ -53,6 +54,8 @@ type hitchFrame struct {
 	effectRasterResults uint64
 	effectQueue         int
 	textQueue           int
+	mainWaits           int
+	worstWait           mainwait.Record
 	screen              string
 }
 
@@ -91,13 +94,13 @@ func (l *hitchLogger) record(frame hitchFrame) {
 	}
 	l.windowWrites++
 	step, _ := frame.steps.Worst()
-	l.write(fmt.Sprintf("hitch: total=%s input+update=%s layout/draw=%s submit=%s present=%s present-p50=%s present-p99=%s missed-refreshes=%d vsync-fallbacks=%d drawn=%t step=%s screen-compile=%s screen-build=%s restyle=%s layout=%s draw-list=%s prepare=%s paint=%s image-paint=%s text-upload=%s effect-upload=%s asset-upload=%s sdl-calls=%d textures-created=%d textures-updated=%d uploaded-bytes=%d raster-results=%d text-raster-results=%d effect-raster-results=%d effect-queue=%d text-queue=%d gc-pauses=%d gc-pause-total=%s screen=%s",
+	l.write(fmt.Sprintf("hitch: total=%s input+update=%s layout/draw=%s submit=%s present=%s present-p50=%s present-p99=%s missed-refreshes=%d vsync-fallbacks=%d drawn=%t step=%s screen-compile=%s screen-build=%s restyle=%s layout=%s draw-list=%s prepare=%s paint=%s image-paint=%s text-upload=%s effect-upload=%s asset-upload=%s sdl-calls=%d textures-created=%d textures-updated=%d uploaded-bytes=%d raster-results=%d text-raster-results=%d effect-raster-results=%d effect-queue=%d text-queue=%d gc-pauses=%d gc-pause-total=%s main-waits=%d worst-wait=%s/%s screen=%s",
 		frame.total, frame.inputUpdate, frame.layoutDraw, frame.submit, frame.present, frame.presentP50, frame.presentP99,
 		frame.missedRefreshes, frame.vsyncFallbacks, frame.drawn, step, frame.steps.ScreenCompile, frame.steps.ScreenBuild, frame.steps.Restyle,
 		frame.steps.Layout, frame.steps.DrawList, frame.steps.Prepare, frame.steps.Paint, frame.steps.ImagePaint, frame.steps.TextUpload,
 		frame.steps.EffectUpload, frame.steps.AssetUpload, frame.sdlCalls, frame.texturesCreated, frame.texturesUpdated,
 		frame.uploadedBytes, frame.rasterResults, frame.textRasterResults, frame.effectRasterResults, frame.effectQueue,
-		frame.textQueue, gc.count, gc.duration, frame.screen))
+		frame.textQueue, gc.count, gc.duration, frame.mainWaits, frame.worstWait.Site, frame.worstWait.Waited, frame.screen))
 }
 
 // runtimeGCMeter reuses its metric samples so reading GC pauses does not allocate per frame.

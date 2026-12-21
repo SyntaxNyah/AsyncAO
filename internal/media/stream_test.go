@@ -175,8 +175,16 @@ func TestClosingStopsADownloadAndDeletesIt(t *testing.T) {
 	if _, err := st.ReadAt(make([]byte, 1), 0); !errors.Is(err, ErrStreamClosed) {
 		t.Fatalf("read after close: %v", err)
 	}
-	if left, _ := os.ReadDir(d.dir); len(left) != 0 {
-		t.Fatalf("partial files left: %v", left)
+	deadline := time.Now().Add(streamTestWait)
+	for {
+		left, _ := os.ReadDir(d.dir)
+		if len(left) == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("partial files left: %v", left)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
