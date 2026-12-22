@@ -1,0 +1,31 @@
+qt_add_library(ao_ui STATIC
+    boxmesh.cpp boxmesh.h
+    elementitem.cpp elementitem.h
+    layout.cpp layout.h
+    loaderror.h
+    markup.cpp markup.h
+    motion.cpp motion.h
+    screen.cpp screen.h
+    style.cpp style.h
+    stylesheet.cpp stylesheet.h
+    theme.cpp theme.h
+    values.cpp values.h)
+target_include_directories(ao_ui PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(ao_ui
+    PUBLIC Qt6::Quick
+    PRIVATE asyncao_options)
+
+# The About screen of the Go client's benchmark, unchanged, to compare both clients with.
+set(about_theme "${PROJECT_SOURCE_DIR}/../internal/uikit/testdata/bench/about")
+qt_add_resources(ao_ui about_theme
+    PREFIX /themes/about
+    BASE "${about_theme}"
+    FILES
+        "${about_theme}/base.css"
+        "${about_theme}/images/mayo.png"
+        "${about_theme}/layout.html"
+        "${about_theme}/modules/about.html"
+        "${about_theme}/style.css"
+        "${about_theme}/tokens.css")
+
+asyncao_clazy(ao_ui)

@@ -1,6 +1,7 @@
 #include "app/buildconfig.h"
 #include "app/logfile.h"
 #include "app/loghandler.h"
+#include "app/mainwindow.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -9,7 +10,6 @@
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QLoggingCategory>
-#include <QQuickWindow>
 #include <QStandardPaths>
 #include <QString>
 
@@ -21,9 +21,6 @@ using namespace Qt::StringLiterals;
 namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcApp, "ao.app", QtInfoMsg)
-
-constexpr int defaultWindowWidth = 1280;
-constexpr int defaultWindowHeight = 720;
 
 // Separate from the Go client's "config" and "AsyncAO" folders until the port replaces it.
 constexpr QLatin1StringView portableFolderName{"config-qt"};
@@ -102,14 +99,11 @@ int main(int argc, char **argv)
     qCInfo(lcApp).noquote() << QGuiApplication::applicationName() << QGuiApplication::applicationVersion()
                             << "data folder" << dataFolder;
 
-    QQuickWindow window;
-    window.setTitle(QGuiApplication::applicationName());
-    window.resize(defaultWindowWidth, defaultWindowHeight);
-
+    ao::app::MainWindow window;
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);
     }
 
-    window.show();
+    window.openWithTheme(u":/themes/about"_s);
     return QGuiApplication::exec();
 }

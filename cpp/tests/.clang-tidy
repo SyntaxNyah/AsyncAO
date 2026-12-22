@@ -1,3 +1,3 @@
-# QFETCH declares its variables without const.
+# QFETCH declares its variables without const, expected values stand in data tables, and QVERIFY checks optionals.
 InheritParentConfig: true
-Checks: -misc-const-correctness
+Checks: -misc-const-correctness,-readability-magic-numbers,-bugprone-unchecked-optional-access

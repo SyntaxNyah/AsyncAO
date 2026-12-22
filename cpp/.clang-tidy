@@ -15,6 +15,7 @@ Checks: >
   misc-uniqueptr-reset-release,
   readability-uniqueptr-delete-release,
   clang-analyzer-*,
+  -clang-analyzer-optin.performance.Padding,
   cppcoreguidelines-special-member-functions,
   cppcoreguidelines-slicing,
   cppcoreguidelines-virtual-class-destructor,

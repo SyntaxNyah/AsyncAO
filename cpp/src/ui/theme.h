@@ -1,0 +1,44 @@
+#pragma once
+
+#include "ui/loaderror.h"
+#include "ui/markup.h"
+#include "ui/stylesheet.h"
+
+#include <QHash>
+#include <QImage>
+#include <QList>
+#include <QString>
+
+#include <expected>
+#include <memory>
+
+namespace ao::ui {
+
+// A theme as it was loaded. It never changes afterwards, so threads can share it.
+struct Theme
+{
+    std::unique_ptr<Element> layout;
+    StyleSheet styles;
+    QHash<QString, QImage> images;
+
+    [[nodiscard]] const Element *screen(const QString &name) const;
+};
+
+using LoadedTheme = std::expected<std::shared_ptr<const Theme>, LoadError>;
+
+// Reads layout.html and everything it names. It reads files, so it runs on the thread pool.
+[[nodiscard]] LoadedTheme loadTheme(const QString &folder);
+
+// The values a theme can show: "{about.version}" is the text of that name, and <repeat> goes through a list.
+struct Model
+{
+    using Entry = QHash<QString, QString>;
+
+    Entry texts;
+    QHash<QString, QList<Entry>> lists;
+};
+
+// A copy of the markup with its values filled in, its lists repeated, and its if= conditions applied.
+[[nodiscard]] std::unique_ptr<Element> fillIn(const Element &element, const Model &model);
+
+} // namespace ao::ui

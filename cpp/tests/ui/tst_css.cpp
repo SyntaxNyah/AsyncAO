@@ -1,0 +1,292 @@
+#include "ui/motion.h"
+#include "ui/style.h"
+#include "ui/stylesheet.h"
+#include "ui/values.h"
+
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+using namespace ao::ui;
+
+namespace {
+
+constexpr Units units{.fontSize = 10, .rootFontSize = 16, .viewport = {1000, 500}};
+
+ComputedStyle styleFrom(const QString &css, const ComputedStyle &parent = {})
+{
+    QStringList problems;
+    ComputedStyle style = computeStyle(parseDeclarations(css), parent, units, problems);
+    if (!problems.isEmpty()) {
+        qWarning() << problems;
+    }
+    return style;
+}
+
+QPointF moved(const ComputedStyle &style)
+{
+    return toMatrix(style.transform, {100, 100}).map(QPointF(0, 0));
+}
+
+} // namespace
+
+class CssTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void lengths_data();
+    void lengths();
+    void colors_data();
+    void colors();
+    void transforms_data();
+    void transforms();
+    void variablesCanNameEachOther();
+    void circularVariablesAreEmpty();
+    void unreadableValuesAreReported();
+    void loadErrorsNameTheLine_data();
+    void loadErrorsNameTheLine();
+    void theMoreSpecificRuleWins();
+    void hoveredElementsKeepTheirOtherRules();
+    void transitionsRunEachWithTheirOwnTiming();
+    void aTransitionTurnsAroundWhereItIs();
+    void animationsFollowTheirKeyframes_data();
+    void animationsFollowTheirKeyframes();
+};
+
+void CssTest::lengths_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<double>("pixels");
+
+    // Percentages are of 200 pixels here.
+    QTest::newRow("px") << u"12.5px"_s << 12.5;
+    QTest::newRow("em") << u"2em"_s << 20.0;
+    QTest::newRow("rem") << u"2rem"_s << 32.0;
+    QTest::newRow("vw") << u"10vw"_s << 100.0;
+    QTest::newRow("vmin") << u"10vmin"_s << 50.0;
+    QTest::newRow("percent") << u"25%"_s << 50.0;
+    QTest::newRow("calc with percent") << u"calc(100% - 2 * 8px)"_s << 184.0;
+    QTest::newRow("nested calc") << u"calc((10px + 1em) / 2)"_s << 10.0;
+    QTest::newRow("clamp") << u"clamp(160px, 14vw, 240px)"_s << 160.0;
+    QTest::newRow("max") << u"max(1px, 3px, 2px)"_s << 3.0;
+}
+
+void CssTest::lengths()
+{
+    QFETCH(QString, text);
+    QFETCH(double, pixels);
+    constexpr double whole = 200;
+
+    const auto length = readLength(text, units);
+
+    QVERIFY(length.has_value());
+    QCOMPARE(length->resolveOrZero(whole), pixels);
+}
+
+void CssTest::colors_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QColor>("color");
+
+    QTest::newRow("short") << u"#f80"_s << QColor(0xff, 0x88, 0x00);
+    QTest::newRow("alpha last") << u"#11223344"_s << QColor(0x11, 0x22, 0x33, 0x44);
+    QTest::newRow("name") << u"rebeccapurple"_s << QColor(0x66, 0x33, 0x99);
+    QTest::newRow("rgb") << u"rgb(255, 0, 0)"_s << QColor(0xff, 0, 0);
+    QTest::newRow("rgb with alpha") << u"rgb(0 255 0 / 100%)"_s << QColor(0, 0xff, 0);
+    QTest::newRow("hsl") << u"hsl(240, 100%, 50%)"_s << QColor(0, 0, 0xff);
+}
+
+void CssTest::colors()
+{
+    QFETCH(QString, text);
+    QFETCH(QColor, color);
+
+    const auto read = readColor(text);
+
+    QVERIFY(read.has_value());
+    QCOMPARE(read->rgba(), color.rgba());
+}
+
+void CssTest::transforms_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QPointF>("expected");
+
+    // Where the point (10, 0) of a box of 100 by 100 pixels ends up.
+    QTest::newRow("translate") << u"translate(5px, 50%)"_s << QPointF(15, 50);
+    QTest::newRow("rotate") << u"rotate(90deg)"_s << QPointF(0, 10);
+    QTest::newRow("turn") << u"rotate(0.5turn)"_s << QPointF(-10, 0);
+    QTest::newRow("scale") << u"scale(2, 3)"_s << QPointF(20, 0);
+    QTest::newRow("skew") << u"skewY(45deg)"_s << QPointF(10, 10);
+    QTest::newRow("matrix") << u"matrix(1, 1, 0, 1, 7, 8)"_s << QPointF(17, 18);
+    QTest::newRow("right to left") << u"translateX(5px) scale(2)"_s << QPointF(25, 0);
+    QTest::newRow("3d") << u"rotateY(180deg)"_s << QPointF(-10, 0);
+    QTest::newRow("none") << u"none"_s << QPointF(10, 0);
+}
+
+void CssTest::transforms()
+{
+    QFETCH(QString, text);
+    QFETCH(QPointF, expected);
+
+    const auto transform = readTransform(text, units);
+
+    QVERIFY(transform.has_value());
+    const QPointF actual = toMatrix(*transform, {100, 100}).map(QPointF(10, 0));
+    QVERIFY2((actual - expected).manhattanLength() < 0.001, QTest::toString(actual));
+}
+
+void CssTest::variablesCanNameEachOther()
+{
+    const ComputedStyle parent = styleFrom(u"--space: 4px; --double: calc(2 * var(--space))"_s);
+
+    const ComputedStyle style = styleFrom(u"padding: var(--double) var(--missing, 3px)"_s, parent);
+
+    QCOMPARE(style.padding.top.pixels, 8.0);
+    QCOMPARE(style.padding.left.pixels, 3.0);
+}
+
+void CssTest::circularVariablesAreEmpty()
+{
+    QStringList problems;
+
+    (void)computeStyle(parseDeclarations(u"--a: var(--b); --b: var(--a); width: var(--a)"_s), {}, units, problems);
+
+    QCOMPARE(problems, QStringList{u"width: "_s});
+}
+
+void CssTest::unreadableValuesAreReported()
+{
+    QStringList problems;
+
+    (void)computeStyle(parseDeclarations(u"width: 12parsecs; height: 5px"_s), {}, units, problems);
+
+    QCOMPARE(problems, QStringList{u"width: 12parsecs"_s});
+}
+
+void CssTest::loadErrorsNameTheLine_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<int>("line");
+
+    QTest::newRow("unknown property") << u"a {\n  color: red;\n  colour: red;\n}"_s << 3;
+    QTest::newRow("unknown selector") << u"a { }\n\nb:has(c) { }"_s << 3;
+    QTest::newRow("missing brace") << u"a {\n color: red;"_s << 1;
+    QTest::newRow("unknown at-rule") << u"@media print { }"_s << 1;
+}
+
+void CssTest::loadErrorsNameTheLine()
+{
+    QFETCH(QString, css);
+    QFETCH(int, line);
+    StyleSheet sheet;
+
+    const auto loaded = sheet.add(u"theme.css"_s, css);
+
+    QVERIFY(!loaded.has_value());
+    QCOMPARE(loaded.error().file, u"theme.css"_s);
+    QCOMPARE(loaded.error().line, line);
+}
+
+void CssTest::theMoreSpecificRuleWins()
+{
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, u"#one { color: red } .box { color: green } div { color: blue } .box { width: 1px }"_s));
+    sheet.sortBySpecificity();
+    Element element;
+    element.tag = u"div"_s;
+    element.classes = {u"box"_s};
+
+    QCOMPARE(sheet.declarationsFor(element, {}, 0).value(u"color"_s), u"green"_s);
+    element.id = u"one"_s;
+    QCOMPARE(sheet.declarationsFor(element, {}, 0).value(u"color"_s), u"red"_s);
+}
+
+void CssTest::hoveredElementsKeepTheirOtherRules()
+{
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, u"div { width: 1px } div:hover { height: 2px }"_s));
+    Element element;
+    element.tag = u"div"_s;
+
+    QCOMPARE(sheet.declarationsFor(element, {}, 0).size(), 1);
+    QCOMPARE(sheet.declarationsFor(element, State::Hover, 0).size(), 2);
+}
+
+void CssTest::transitionsRunEachWithTheirOwnTiming()
+{
+    const QString timing = u"transition: opacity 100ms linear, width 200ms linear 100ms;"_s;
+    Motion motion;
+    motion.setTarget(styleFrom(timing + u"opacity: 0; width: 0px; height: 0px"_s), ScreenTime(0));
+
+    motion.setTarget(styleFrom(timing + u"opacity: 1; width: 100px; height: 100px"_s), ScreenTime(1000));
+
+    const ComputedStyle early = motion.styleAt(ScreenTime(1050));
+    QCOMPARE(early.opacity, 0.5);
+    QCOMPARE(early.width.pixels, 0.0);
+    // Without a transition of its own, a property changes at once.
+    QCOMPARE(early.height.pixels, 100.0);
+    QCOMPARE(motion.styleAt(ScreenTime(1200)).width.pixels, 50.0);
+    QVERIFY(motion.removeEnded(ScreenTime(1299)));
+    QVERIFY(!motion.removeEnded(ScreenTime(1300)));
+}
+
+void CssTest::aTransitionTurnsAroundWhereItIs()
+{
+    const QString timing = u"transition: all 100ms linear;"_s;
+    Motion motion;
+    motion.setTarget(styleFrom(timing + u"opacity: 0"_s), ScreenTime(0));
+    motion.setTarget(styleFrom(timing + u"opacity: 1"_s), ScreenTime(0));
+
+    motion.setTarget(styleFrom(timing + u"opacity: 0"_s), ScreenTime(50));
+
+    QCOMPARE(motion.styleAt(ScreenTime(50)).opacity, 0.5);
+    QCOMPARE(motion.styleAt(ScreenTime(100)).opacity, 0.25);
+}
+
+void CssTest::animationsFollowTheirKeyframes_data()
+{
+    QTest::addColumn<QString>("animation");
+    QTest::addColumn<double>("time");
+    QTest::addColumn<double>("expected");
+
+    // The keyframes go to 100 pixels at 40 % and to 0 at the end; without any effect it is 7.
+    QTest::newRow("first part") << u"move 1000ms linear"_s << 200.0 << 50.0;
+    QTest::newRow("second part") << u"move 1000ms linear"_s << 700.0 << 50.0;
+    QTest::newRow("ended") << u"move 1000ms linear"_s << 1500.0 << 7.0;
+    QTest::newRow("stays at the end") << u"move 400ms linear 0s 1 reverse forwards"_s << 1500.0 << 0.0;
+    QTest::newRow("waits") << u"move 1000ms linear 500ms"_s << 100.0 << 7.0;
+    QTest::newRow("fills while waiting") << u"move 1000ms linear 500ms both"_s << 100.0 << 0.0;
+    QTest::newRow("repeats") << u"move 1000ms linear infinite"_s << 5400.0 << 100.0;
+    QTest::newRow("turns back") << u"move 1000ms linear 2 alternate"_s << 1600.0 << 100.0;
+    QTest::newRow("paused") << u"move 1000ms linear -200ms paused"_s << 900.0 << 50.0;
+    QTest::newRow("in steps") << u"move 1000ms steps(2)"_s << 300.0 << 50.0;
+}
+
+void CssTest::animationsFollowTheirKeyframes()
+{
+    QFETCH(QString, animation);
+    QFETCH(double, time);
+    QFETCH(double, expected);
+    StyleSheet sheet;
+    QVERIFY(sheet.add({},
+                      u"@keyframes move { from, to { transform: translateX(0px) }"
+                      "40% { transform: translateX(100px) } }"_s));
+    const ComputedStyle style = styleFrom(u"transform: translateX(7px); animation: "_s + animation);
+    QList<StyledKeyframe> keyframes;
+    const auto frames = sheet.keyframes(u"move"_s);
+    for (const Keyframe &keyframe : frames) {
+        keyframes.append(
+            {.position = keyframe.position,
+             .properties = keyframe.declarations.keys(),
+             .style = computeStyle(keyframe.declarations, style, units, *std::make_unique<QStringList>())});
+    }
+    Motion motion;
+    motion.setTarget(style, ScreenTime(0));
+    motion.addAnimation(style.animations.constFirst(), keyframes, ScreenTime(0));
+
+    QCOMPARE(moved(motion.styleAt(ScreenTime(time))).x(), expected);
+}
+
+QTEST_MAIN(CssTest)
+#include "tst_css.moc"

@@ -1,13 +1,16 @@
 # ao_app is everything but main.cpp, so tests can link it without the executable.
 
 qt_add_library(ao_app STATIC
+    aboutmodel.cpp aboutmodel.h
     logfile.cpp logfile.h
-    loghandler.cpp loghandler.h)
+    loghandler.cpp loghandler.h
+    mainwindow.cpp mainwindow.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
-    PUBLIC Qt6::Core
-    PRIVATE asyncao_options)
-asyncao_clazy(ao_app)
+    PUBLIC ao_ui Qt6::Core Qt6::Quick
+    PRIVATE asyncao_options Qt6::Concurrent)
+# A window is not made with a parent.
+asyncao_clazy(ao_app DISABLE ctor-missing-parent-argument)
 
 qt_add_executable(asyncao main.cpp)
 

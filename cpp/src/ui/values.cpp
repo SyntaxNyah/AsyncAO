@@ -1,0 +1,856 @@
+#include "ui/values.h"
+
+#include <QRegularExpression>
+#include <QtMath>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <utility>
+
+namespace ao::ui {
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+constexpr double wholePercent = 100;
+constexpr double fullTurn = 360;
+
+// Works out sums such as "calc(100% - 2 * 8px)". A plain number is a length without a unit.
+class LengthReader
+{
+public:
+    LengthReader(QString text, const Units &units) : m_text(std::move(text)), m_units(units) { }
+
+    std::optional<Length> read()
+    {
+        const Length length = readSum();
+        skipSpace();
+        if (m_isBroken || m_position != m_text.size()) {
+            return std::nullopt;
+        }
+        return length;
+    }
+
+private:
+    void skipSpace()
+    {
+        while (m_position < m_text.size() && m_text.at(m_position).isSpace()) {
+            ++m_position;
+        }
+    }
+
+    bool take(QChar c)
+    {
+        skipSpace();
+        if (m_position >= m_text.size() || m_text.at(m_position) != c) {
+            return false;
+        }
+        ++m_position;
+        return true;
+    }
+
+    Length readSum()
+    {
+        Length sum = readProduct();
+        while (!m_isBroken) {
+            double sign = 0;
+            if (take(u'+')) {
+                sign = 1;
+            } else if (take(u'-')) {
+                sign = -1;
+            } else {
+                break;
+            }
+            const Length term = readProduct();
+            sum.pixels += sign * term.pixels;
+            sum.percent += sign * term.percent;
+        }
+        return sum;
+    }
+
+    Length readProduct()
+    {
+        Length product = readValue();
+        while (!m_isBroken) {
+            if (take(u'*')) {
+                const Length factor = readValue();
+                // Either side can be the plain number.
+                product.percent = (product.percent * factor.pixels) + (product.pixels * factor.percent);
+                product.pixels *= factor.pixels;
+            } else if (take(u'/')) {
+                const double divisor = readValue().pixels;
+                product.pixels /= divisor;
+                product.percent /= divisor;
+            } else {
+                break;
+            }
+        }
+        return product;
+    }
+
+    Length readValue()
+    {
+        skipSpace();
+        const QStringView number
+            = takeWhile([](QChar c) { return c.isDigit() || c == u'.' || c == u'-' || c == u'+'; });
+        const QStringView word = takeWhile([](QChar c) { return c.isLetter() || c == u'%'; });
+        if (!number.isEmpty()) {
+            bool isNumber = false;
+            const double value = number.toDouble(&isNumber);
+            return isNumber ? withUnit(value, word) : broken();
+        }
+        return take(u'(') ? callFunction(word) : broken();
+    }
+
+    template<typename Condition> QStringView takeWhile(Condition belongs)
+    {
+        const auto start = m_position;
+        while (m_position < m_text.size() && belongs(m_text.at(m_position))) {
+            ++m_position;
+        }
+        return QStringView(m_text).sliced(start, m_position - start);
+    }
+
+    Length broken()
+    {
+        m_isBroken = true;
+        return {.isAuto = false};
+    }
+
+    Length callFunction(QStringView name)
+    {
+        QList<Length> values;
+        do {
+            values.append(readSum());
+        } while (take(u','));
+        if (!take(u')')) {
+            return broken();
+        }
+        if (name.isEmpty() || name == u"calc") {
+            return values.first();
+        }
+
+        // Pixels and percentages can only be compared once the size is known, which these do not wait for.
+        const bool onlyPixels = std::ranges::all_of(values, [](const Length &value) { return value.percent == 0; });
+        const bool onlyPercent = std::ranges::all_of(values, [](const Length &value) { return value.pixels == 0; });
+        if (!onlyPixels && !onlyPercent) {
+            return broken();
+        }
+        const auto smaller
+            = [](const Length &a, const Length &b) { return a.pixels + a.percent < b.pixels + b.percent; };
+        if (name == u"min") {
+            return std::ranges::min(values, smaller);
+        }
+        if (name == u"max") {
+            return std::ranges::max(values, smaller);
+        }
+        constexpr qsizetype clampArguments = 3;
+        if (name == u"clamp" && values.size() == clampArguments) {
+            return std::ranges::max(values.at(0), std::ranges::min(values.at(1), values.at(2), smaller), smaller);
+        }
+        return broken();
+    }
+
+    Length withUnit(double value, QStringView unit)
+    {
+        const QSizeF &viewport = m_units.viewport;
+        if (unit == u"%") {
+            return {.isAuto = false, .percent = value};
+        }
+        double scale = 0;
+        if (unit.isEmpty() || unit == u"px") {
+            scale = 1;
+        } else if (unit == u"em") {
+            scale = m_units.fontSize;
+        } else if (unit == u"rem") {
+            scale = m_units.rootFontSize;
+        } else if (unit == u"vw") {
+            scale = viewport.width() / wholePercent;
+        } else if (unit == u"vh") {
+            scale = viewport.height() / wholePercent;
+        } else if (unit == u"vmin") {
+            scale = std::min(viewport.width(), viewport.height()) / wholePercent;
+        } else if (unit == u"vmax") {
+            scale = std::max(viewport.width(), viewport.height()) / wholePercent;
+        } else {
+            return broken();
+        }
+        return {.isAuto = false, .pixels = value * scale};
+    }
+
+    QString m_text;
+    Units m_units;
+    qsizetype m_position = 0;
+    bool m_isBroken = false;
+};
+
+std::optional<QColor> readColorFunction(const FunctionCall &call)
+{
+    // Both "rgb(1, 2, 3)" and "rgb(1 2 3 / 50%)" are allowed.
+    const QString joined = QString(call.arguments.join(u' ')).replace(u'/', u' ');
+    const QStringList parts = joined.split(u' ', Qt::SkipEmptyParts);
+    constexpr qsizetype withAlpha = 4;
+    if (parts.size() != withAlpha && parts.size() != withAlpha - 1) {
+        return std::nullopt;
+    }
+    const auto share = [](const QString &text, double whole) {
+        const bool isPercent = text.endsWith(u'%');
+        const double value = (isPercent ? text.chopped(1) : text).toDouble();
+        return static_cast<float>(std::clamp(value / (isPercent ? wholePercent : whole), 0.0, 1.0));
+    };
+    const float alpha = parts.size() == withAlpha ? share(parts.last(), 1) : 1;
+    constexpr double maximumChannel = 255;
+    if (call.name.startsWith(u"rgb")) {
+        return QColor::fromRgbF(share(parts.at(0), maximumChannel), share(parts.at(1), maximumChannel),
+                                share(parts.at(2), maximumChannel), alpha);
+    }
+    if (call.name.startsWith(u"hsl")) {
+        const double hue = std::fmod(QString(parts.at(0)).remove(u"deg"_s).toDouble() + fullTurn, fullTurn);
+        return QColor::fromHslF(static_cast<float>(hue / fullTurn), share(parts.at(1), wholePercent),
+                                share(parts.at(2), wholePercent), alpha);
+    }
+    return std::nullopt;
+}
+
+std::optional<double> readNumber(const QString &text)
+{
+    bool isNumber = false;
+    const double value = text.toDouble(&isNumber);
+    return isNumber ? std::optional(value) : std::nullopt;
+}
+
+std::optional<QList<double>> readNumbers(const QStringList &texts)
+{
+    QList<double> numbers;
+    for (const QString &text : texts) {
+        const auto number = readNumber(text);
+        if (!number) {
+            return std::nullopt;
+        }
+        numbers.append(*number);
+    }
+    return numbers;
+}
+
+std::optional<QPointF> readDirectionWords(const QString &text)
+{
+    QPointF point(0.5, 0.5);
+    const auto words = text.split(u' ', Qt::SkipEmptyParts);
+    for (const QString &word : words) {
+        if (word == u"left") {
+            point.setX(0);
+        } else if (word == u"right") {
+            point.setX(1);
+        } else if (word == u"top") {
+            point.setY(0);
+        } else if (word == u"bottom") {
+            point.setY(1);
+        } else if (word != u"center") {
+            return std::nullopt;
+        }
+    }
+    return point;
+}
+
+bool readGradientShape(const QString &text, Gradient &gradient)
+{
+    if (gradient.isRadial) {
+        const QString position = text.section(u"at "_s, 1);
+        const auto center = readDirectionWords(position);
+        gradient.center = center.value_or(gradient.center);
+        return text.startsWith(u"circle") && center.has_value();
+    }
+    if (text.startsWith(u"to ")) {
+        const auto end = readDirectionWords(text.sliced(QStringView(u"to ").size()));
+        if (end) {
+            const QPointF direction = *end - QPointF(0.5, 0.5);
+            gradient.angle = qRadiansToDegrees(std::atan2(direction.x(), -direction.y()));
+            if (direction.x() != 0 && direction.y() != 0) {
+                gradient.corner = direction;
+            }
+        }
+        return end.has_value();
+    }
+    const auto angle = readAngle(text);
+    gradient.angle = angle.value_or(gradient.angle);
+    return angle.has_value();
+}
+
+bool readStops(const QStringList &texts, Gradient &gradient)
+{
+    for (qsizetype i = 0; i < texts.size(); ++i) {
+        const QStringList parts = splitValue(texts.at(i), u' ');
+        const auto color = readColor(parts.first());
+        // Stops without a position are spread evenly.
+        double position = texts.size() > 1 ? static_cast<double>(i) / static_cast<double>(texts.size() - 1) : 0;
+        if (parts.size() > 1) {
+            const auto percent = readNumber(QString(parts.at(1)).remove(u'%'));
+            if (!parts.at(1).endsWith(u'%') || !percent) {
+                return false;
+            }
+            position = *percent / wholePercent;
+        }
+        if (!color) {
+            return false;
+        }
+        gradient.stops.append({.color = *color, .position = position});
+    }
+    return !gradient.stops.isEmpty();
+}
+
+std::optional<TransformStep> readTranslate(const FunctionCall &call, const Units &units)
+{
+    QList<Length> lengths;
+    for (const QString &argument : call.arguments) {
+        const auto length = readLength(argument, units);
+        if (!length) {
+            return std::nullopt;
+        }
+        lengths.append(*length);
+    }
+    const Length zero{.isAuto = false};
+    TransformStep step{.kind = TransformStep::Kind::Translate, .numbers = {0}};
+    if (call.name == u"translateY") {
+        step.y = lengths.first();
+    } else if (call.name == u"translateZ") {
+        step.numbers.first() = lengths.first().pixels;
+    } else {
+        step.x = lengths.first();
+        step.y = lengths.value(1, zero);
+        step.numbers.first() = lengths.value(2, zero).pixels;
+    }
+    return step;
+}
+
+std::optional<TransformStep> readScale(const FunctionCall &call)
+{
+    const auto numbers = readNumbers(call.arguments);
+    if (!numbers) {
+        return std::nullopt;
+    }
+    const double first = numbers->first();
+    TransformStep step{.kind = TransformStep::Kind::Scale, .numbers = {}};
+    if (call.name == u"scaleX") {
+        step.numbers = {first, 1, 1};
+    } else if (call.name == u"scaleY") {
+        step.numbers = {1, first, 1};
+    } else if (call.name == u"scaleZ") {
+        step.numbers = {1, 1, first};
+    } else {
+        step.numbers = {first, numbers->value(1, first), numbers->value(2, 1)};
+    }
+    return step;
+}
+
+std::optional<TransformStep> readRotate(const FunctionCall &call)
+{
+    const auto angle = readAngle(call.arguments.last());
+    if (!angle) {
+        return std::nullopt;
+    }
+    QList<double> axis{0, 0, 1};
+    if (call.name == u"rotateX") {
+        axis = {1, 0, 0};
+    } else if (call.name == u"rotateY") {
+        axis = {0, 1, 0};
+    } else if (call.name == u"rotate3d") {
+        const auto numbers = readNumbers(call.arguments.first(call.arguments.size() - 1));
+        if (!numbers || numbers->size() != axis.size()) {
+            return std::nullopt;
+        }
+        axis = *numbers;
+    }
+    axis.append(*angle);
+    return TransformStep{.kind = TransformStep::Kind::Rotate, .numbers = axis};
+}
+
+std::optional<TransformStep> readSkew(const FunctionCall &call)
+{
+    const auto first = readAngle(call.arguments.first());
+    const auto second = readAngle(call.arguments.value(1, u"0deg"_s));
+    if (!first || !second) {
+        return std::nullopt;
+    }
+    const bool onlyY = call.name == u"skewY";
+    return TransformStep{.kind = TransformStep::Kind::Skew, .numbers = {onlyY ? 0 : *first, onlyY ? *first : *second}};
+}
+
+QList<double> identityNumbers()
+{
+    return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+}
+
+std::optional<TransformStep> readMatrix(const FunctionCall &call)
+{
+    const auto numbers = readNumbers(call.arguments);
+    constexpr qsizetype flatSize = 6;
+    constexpr qsizetype fullSize = 16;
+    if (!numbers || (numbers->size() != flatSize && numbers->size() != fullSize)) {
+        return std::nullopt;
+    }
+    TransformStep step{.kind = TransformStep::Kind::Matrix, .numbers = *numbers};
+    if (numbers->size() == flatSize) {
+        // matrix(a, b, c, d, x, y) names six places of the full matrix, counted column by column.
+        constexpr std::array<qsizetype, flatSize> places{0, 1, 4, 5, 12, 13};
+        step.numbers = identityNumbers();
+        for (std::size_t i = 0; i < places.size(); ++i) {
+            step.numbers[places.at(i)] = numbers->at(static_cast<qsizetype>(i));
+        }
+    }
+    return step;
+}
+
+std::optional<TransformStep> readTransformStep(const FunctionCall &call, const Units &units)
+{
+    if (call.arguments.isEmpty()) {
+        return std::nullopt;
+    }
+    if (call.name.startsWith(u"translate")) {
+        return readTranslate(call, units);
+    }
+    if (call.name.startsWith(u"scale")) {
+        return readScale(call);
+    }
+    if (call.name.startsWith(u"rotate")) {
+        return readRotate(call);
+    }
+    if (call.name.startsWith(u"skew")) {
+        return readSkew(call);
+    }
+    if (call.name.startsWith(u"matrix")) {
+        return readMatrix(call);
+    }
+    if (call.name == u"perspective") {
+        const auto distance = readLength(call.arguments.first(), units);
+        return distance
+            ? std::optional(TransformStep{.kind = TransformStep::Kind::Perspective, .numbers = {distance->pixels}})
+            : std::nullopt;
+    }
+    return std::nullopt;
+}
+
+void applyStep(const TransformStep &step, QSizeF size, QMatrix4x4 &matrix)
+{
+    const auto number = [&step](qsizetype index) { return static_cast<float>(step.numbers.at(index)); };
+    switch (step.kind) {
+    case TransformStep::Kind::Translate:
+        matrix.translate(static_cast<float>(step.x.resolveOrZero(size.width())),
+                         static_cast<float>(step.y.resolveOrZero(size.height())), number(0));
+        break;
+    case TransformStep::Kind::Scale:
+        matrix.scale(number(0), number(1), number(2));
+        break;
+    case TransformStep::Kind::Rotate:
+        matrix.rotate(number(step.numbers.size() - 1), number(0), number(1), number(2));
+        break;
+    case TransformStep::Kind::Skew: {
+        QMatrix4x4 skew;
+        skew(0, 1) = static_cast<float>(std::tan(qDegreesToRadians(step.numbers.at(0))));
+        skew(1, 0) = static_cast<float>(std::tan(qDegreesToRadians(step.numbers.at(1))));
+        matrix *= skew;
+        break;
+    }
+    case TransformStep::Kind::Perspective: {
+        QMatrix4x4 perspective;
+        constexpr int lastRow = 3;
+        perspective(lastRow, 2) = -1 / number(0);
+        matrix *= perspective;
+        break;
+    }
+    case TransformStep::Kind::Matrix: {
+        QMatrix4x4 full;
+        constexpr int side = 4;
+        for (int i = 0; i < step.numbers.size(); ++i) {
+            full(i % side, i / side) = number(i);
+        }
+        matrix *= full;
+        break;
+    }
+    }
+}
+
+// The step that changes nothing, to animate from or to when the other side has more steps.
+TransformStep neutral(const TransformStep &step)
+{
+    TransformStep result = step;
+    result.x = {.isAuto = false};
+    result.y = {.isAuto = false};
+    switch (step.kind) {
+    case TransformStep::Kind::Scale:
+        result.numbers.fill(1);
+        break;
+    case TransformStep::Kind::Rotate:
+        result.numbers.last() = 0;
+        break;
+    case TransformStep::Kind::Matrix:
+        result.numbers = identityNumbers();
+        break;
+    case TransformStep::Kind::Translate:
+    case TransformStep::Kind::Skew:
+        result.numbers.fill(0);
+        break;
+    case TransformStep::Kind::Perspective:
+        break;
+    }
+    return result;
+}
+
+} // namespace
+
+std::optional<double> Length::resolve(std::optional<double> whole) const
+{
+    if (isAuto || (percent != 0 && !whole)) {
+        return std::nullopt;
+    }
+    return pixels + (percent * whole.value_or(0) / wholePercent);
+}
+
+double Gradient::positionAt(QPointF point, QSizeF size) const
+{
+    if (isRadial) {
+        const QPointF middle(center.x() * size.width(), center.y() * size.height());
+        const QPointF farthest(std::max(middle.x(), size.width() - middle.x()),
+                               std::max(middle.y(), size.height() - middle.y()));
+        const QPointF distance = point - middle;
+        return std::hypot(distance.x(), distance.y()) / std::hypot(farthest.x(), farthest.y());
+    }
+
+    const double radians = qDegreesToRadians(angle);
+    QPointF direction(std::sin(radians), -std::cos(radians));
+    if (corner) {
+        // Turned so that the other two corners both get the colour in the middle.
+        direction = {corner->x() * size.height(), corner->y() * size.width()};
+        direction /= std::hypot(direction.x(), direction.y());
+    }
+    // The line runs through the middle and is just long enough for the corners to get the outer colours.
+    const double length = std::abs(size.width() * direction.x()) + std::abs(size.height() * direction.y());
+    const QPointF distance = point - QPointF(size.width() / 2, size.height() / 2);
+    return 0.5 + (QPointF::dotProduct(distance, direction) / length);
+}
+
+QColor Gradient::colorAt(double position) const
+{
+    const auto next = std::ranges::find_if(stops, [position](const Stop &stop) { return stop.position > position; });
+    if (next == stops.begin()) {
+        return stops.first().color;
+    }
+    if (next == stops.end()) {
+        return stops.last().color;
+    }
+    const Stop &before = *std::prev(next);
+    return between(before.color, next->color, (position - before.position) / (next->position - before.position));
+}
+
+QMatrix4x4 toMatrix(const Transform &transform, QSizeF size)
+{
+    QMatrix4x4 matrix;
+    for (const TransformStep &step : transform) {
+        applyStep(step, size, matrix);
+    }
+    return matrix;
+}
+
+std::optional<Length> readLength(const QString &text, const Units &units)
+{
+    if (text == u"auto" || text == u"none") {
+        return Length{};
+    }
+    return LengthReader(text, units).read();
+}
+
+std::optional<QColor> readColor(const QString &text)
+{
+    if (const auto call = readFunction(text)) {
+        return readColorFunction(*call);
+    }
+    QString name = text;
+    constexpr qsizetype shortWithAlpha = 5;
+    constexpr qsizetype longWithAlpha = 9;
+    if (text.startsWith(u'#') && (text.size() == shortWithAlpha || text.size() == longWithAlpha)) {
+        // CSS puts the alpha digits last, Qt puts them first.
+        const qsizetype digits = text.size() == shortWithAlpha ? 1 : 2;
+        QString alpha = text.last(digits);
+        QString color = text.sliced(1, text.size() - 1 - digits);
+        if (digits == 1) {
+            alpha += alpha;
+            QString full;
+            for (const QChar c : std::as_const(color)) {
+                full += QString(2, c);
+            }
+            color = full;
+        }
+        name = u"#"_s + alpha + color;
+    }
+    if (name == u"rebeccapurple") {
+        // The one CSS colour name Qt does not know.
+        name = u"#663399"_s;
+    }
+    const QColor color = QColor::fromString(name);
+    return color.isValid() ? std::optional(color) : std::nullopt;
+}
+
+std::optional<double> readAngle(const QString &text)
+{
+    if (text == u"0") {
+        return 0;
+    }
+    static const QRegularExpression angle(u"^([-+]?[0-9]*\\.?[0-9]+)(deg|rad|turn|grad)$"_s);
+    const QRegularExpressionMatch match = angle.match(text);
+    if (!match.hasMatch()) {
+        return std::nullopt;
+    }
+    const double value = match.captured(1).toDouble();
+    const QString unit = match.captured(2);
+    constexpr double gradiansPerTurn = 400;
+    return unit == u"rad" ? qRadiansToDegrees(value)
+        : unit == u"turn" ? value * fullTurn
+        : unit == u"grad" ? value * fullTurn / gradiansPerTurn
+                          : value;
+}
+
+std::optional<std::chrono::milliseconds> readTime(const QString &text)
+{
+    static const QRegularExpression time(u"^(-?[0-9]*\\.?[0-9]+)(m?s)$"_s);
+    const QRegularExpressionMatch match = time.match(text);
+    if (!match.hasMatch()) {
+        return std::nullopt;
+    }
+    const double value = match.captured(1).toDouble();
+    const std::chrono::duration<double, std::milli> milliseconds(match.captured(2) == u"s" ? value * 1000 : value);
+    return std::chrono::round<std::chrono::milliseconds>(milliseconds);
+}
+
+double Timing::at(double progress) const
+{
+    if (stepCount == 0) {
+        return curve.valueForProgress(progress);
+    }
+    const double step = std::floor(progress * stepCount) + (jumpsAtStart ? 1 : 0);
+    return std::min(step / stepCount, 1.0);
+}
+
+std::optional<Timing> readTiming(const QString &text)
+{
+    struct NamedCurve
+    {
+        QStringView name;
+        QPointF first;
+        QPointF second;
+    };
+    static constexpr std::array<NamedCurve, 4> namedCurves{{
+        {.name = u"ease", .first = {0.25, 0.1}, .second = {0.25, 1}},
+        {.name = u"ease-in", .first = {0.42, 0}, .second = {1, 1}},
+        {.name = u"ease-out", .first = {0, 0}, .second = {0.58, 1}},
+        {.name = u"ease-in-out", .first = {0.42, 0}, .second = {0.58, 1}},
+    }};
+    const auto bezier = [](QPointF first, QPointF second) {
+        Timing timing{.curve = QEasingCurve(QEasingCurve::BezierSpline)};
+        timing.curve.addCubicBezierSegment(first, second, {1, 1});
+        return timing;
+    };
+    if (text == u"linear") {
+        return Timing{};
+    }
+    if (const auto *curve = std::ranges::find(namedCurves, QStringView(text), &NamedCurve::name);
+        curve != namedCurves.end()) {
+        return bezier(curve->first, curve->second);
+    }
+
+    const auto call = readFunction(text);
+    if (!call) {
+        return std::nullopt;
+    }
+    if (call->name == u"steps") {
+        const int count = call->arguments.first().toInt();
+        const QString jump = call->arguments.value(1);
+        const bool atStart = jump == u"start" || jump == u"jump-start";
+        return count > 0 ? std::optional(Timing{.stepCount = count, .jumpsAtStart = atStart}) : std::nullopt;
+    }
+    const auto numbers = readNumbers(call->arguments);
+    constexpr qsizetype bezierNumbers = 4;
+    if (call->name == u"cubic-bezier" && numbers && numbers->size() == bezierNumbers) {
+        return bezier({numbers->at(0), numbers->at(1)}, {numbers->at(2), numbers->last()});
+    }
+    return std::nullopt;
+}
+
+std::optional<QList<Shadow>> readShadows(const QString &text, const Units &units)
+{
+    QList<Shadow> shadows;
+    if (text == u"none") {
+        return shadows;
+    }
+    const auto parts = splitValue(text, u',');
+    for (const QString &part : parts) {
+        QList<double> lengths;
+        Shadow shadow{.offset = {}, .color = Qt::black};
+        const auto words = splitValue(part, u' ');
+        for (const QString &word : words) {
+            if (const auto length = readLength(word, units); length && !length->isAuto) {
+                lengths.append(length->pixels);
+            } else if (const auto color = readColor(word)) {
+                shadow.color = *color;
+            } else {
+                return std::nullopt;
+            }
+        }
+        if (lengths.size() < 2) {
+            return std::nullopt;
+        }
+        shadow.offset = {lengths.at(0), lengths.at(1)};
+        shadow.blur = lengths.value(2);
+        constexpr qsizetype spreadIndex = 3;
+        shadow.spread = lengths.value(spreadIndex);
+        shadows.append(shadow);
+    }
+    return shadows;
+}
+
+std::optional<Gradient> readGradient(const QString &text)
+{
+    const auto call = readFunction(text);
+    if (!call || (call->name != u"linear-gradient" && call->name != u"radial-gradient")) {
+        return std::nullopt;
+    }
+    Gradient gradient;
+    gradient.isRadial = call->name == u"radial-gradient";
+    QStringList stops = call->arguments;
+    const QStringList firstWords = splitValue(stops.first(), u' ');
+    const bool startsWithStop = readColor(firstWords.first()).has_value();
+    if (!startsWithStop && !readGradientShape(stops.takeFirst(), gradient)) {
+        return std::nullopt;
+    }
+    return readStops(stops, gradient) ? std::optional(gradient) : std::nullopt;
+}
+
+std::optional<Transform> readTransform(const QString &text, const Units &units)
+{
+    Transform transform;
+    if (text == u"none") {
+        return transform;
+    }
+    const auto parts = splitValue(text, u' ');
+    for (const QString &part : parts) {
+        const auto call = readFunction(part);
+        const auto step = call ? readTransformStep(*call, units) : std::nullopt;
+        if (!step) {
+            return std::nullopt;
+        }
+        transform.append(*step);
+    }
+    return transform;
+}
+
+std::optional<FunctionCall> readFunction(const QString &text)
+{
+    const auto open = text.indexOf(u'(');
+    if (open <= 0 || !text.endsWith(u')')) {
+        return std::nullopt;
+    }
+    const QString arguments = text.sliced(open + 1, text.size() - open - 2);
+    return FunctionCall{.name = text.first(open), .arguments = splitValue(arguments, u',')};
+}
+
+QStringList splitValue(const QString &value, QChar separator)
+{
+    QStringList parts;
+    QString part;
+    int depth = 0;
+    const auto finishPart = [&parts, &part] {
+        if (const QString text = part.trimmed(); !text.isEmpty()) {
+            parts.append(text);
+        }
+        part.clear();
+    };
+    for (const QChar c : value) {
+        if (c == u'(') {
+            ++depth;
+        } else if (c == u')') {
+            --depth;
+        }
+        if (c == separator && depth == 0) {
+            finishPart();
+        } else {
+            part.append(c);
+        }
+    }
+    finishPart();
+    if (parts.isEmpty()) {
+        parts.append(QString());
+    }
+    return parts;
+}
+
+double between(double from, double to, double progress)
+{
+    return from + ((to - from) * progress);
+}
+
+QPointF between(QPointF from, QPointF to, double progress)
+{
+    return {between(from.x(), to.x(), progress), between(from.y(), to.y(), progress)};
+}
+
+QColor between(const QColor &from, const QColor &to, double progress)
+{
+    const auto alpha = static_cast<float>(std::clamp(between(from.alphaF(), to.alphaF(), progress), 0.0, 1.0));
+    if (alpha == 0) {
+        return Qt::transparent;
+    }
+    // CSS mixes colours by how visible each is, so fading from transparent does not pass through black.
+    const auto channel = [&from, &to, progress, alpha](float a, float b) {
+        const double mixed = between(a * from.alphaF(), b * to.alphaF(), progress) / alpha;
+        return static_cast<float>(std::clamp(mixed, 0.0, 1.0));
+    };
+    return QColor::fromRgbF(channel(from.redF(), to.redF()), channel(from.greenF(), to.greenF()),
+                            channel(from.blueF(), to.blueF()), alpha);
+}
+
+Length between(const Length &from, const Length &to, double progress)
+{
+    if (from.isAuto || to.isAuto) {
+        return progress < 0.5 ? from : to;
+    }
+    return {.isAuto = false,
+            .pixels = between(from.pixels, to.pixels, progress),
+            .percent = between(from.percent, to.percent, progress)};
+}
+
+QList<Shadow> between(const QList<Shadow> &from, const QList<Shadow> &to, double progress)
+{
+    QList<Shadow> result;
+    for (qsizetype i = 0; i < std::max(from.size(), to.size()); ++i) {
+        const Shadow nothing{.offset = {}, .color = Qt::transparent};
+        const Shadow a = from.value(i, nothing);
+        const Shadow b = to.value(i, nothing);
+        result.append(Shadow{.offset = between(a.offset, b.offset, progress),
+                             .blur = between(a.blur, b.blur, progress),
+                             .spread = between(a.spread, b.spread, progress),
+                             .color = between(a.color, b.color, progress)});
+    }
+    return result;
+}
+
+Transform between(const Transform &from, const Transform &to, double progress)
+{
+    Transform result;
+    for (qsizetype i = 0; i < std::max(from.size(), to.size()); ++i) {
+        const TransformStep a = i < from.size() ? from.at(i) : neutral(to.at(i));
+        const TransformStep b = i < to.size() ? to.at(i) : neutral(from.at(i));
+        const bool canMix = a.kind == b.kind && a.numbers.size() == b.numbers.size();
+        if (!canMix) {
+            return progress < 0.5 ? from : to;
+        }
+        TransformStep step{
+            .kind = a.kind, .x = between(a.x, b.x, progress), .y = between(a.y, b.y, progress), .numbers = {}};
+        for (qsizetype n = 0; n < a.numbers.size(); ++n) {
+            step.numbers.append(between(a.numbers.at(n), b.numbers.at(n), progress));
+        }
+        result.append(step);
+    }
+    return result;
+}
+
+} // namespace ao::ui

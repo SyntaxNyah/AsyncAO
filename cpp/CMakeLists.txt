@@ -121,6 +121,7 @@ function(asyncao_clazy target)
     endforeach()
     list(JOIN checks "," checks)
     get_target_property(sources ${target} SOURCES)
+    list(FILTER sources EXCLUDE REGEX "qrc_")  # files that Qt generates
     list(TRANSFORM sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
     add_custom_target(clazy_${target}
         COMMAND "${CLAZY_PROGRAM}" ${clazy_arguments} --checks=${checks} ${sources}
@@ -156,5 +157,6 @@ enable_testing()
 
 add_subdirectory(src/protocol)
 add_subdirectory(src/network)
+add_subdirectory(src/ui)
 add_subdirectory(src/app)
 add_subdirectory(tests)

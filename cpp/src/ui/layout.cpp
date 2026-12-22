@@ -1,0 +1,700 @@
+#include "ui/layout.h"
+
+#include <QFontMetricsF>
+#include <QMarginsF>
+#include <QTextLine>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <span>
+
+namespace ao::ui {
+
+namespace {
+
+constexpr double unlimited = std::numeric_limits<double>::max();
+// Sums of fractions may miss their target by this much.
+constexpr double tolerance = 0.01;
+
+void place(Box &box, double width, std::optional<double> height);
+
+double horizontal(const QMarginsF &margins)
+{
+    return margins.left() + margins.right();
+}
+
+double vertical(const QMarginsF &margins)
+{
+    return margins.top() + margins.bottom();
+}
+
+// Percentages of margins and padding count from the container's width, for all four sides.
+QMarginsF resolved(const Sides<Length> &sides, double containerWidth)
+{
+    return {sides.left.resolveOrZero(containerWidth), sides.top.resolveOrZero(containerWidth),
+            sides.right.resolveOrZero(containerWidth), sides.bottom.resolveOrZero(containerWidth)};
+}
+
+QMarginsF marginOf(const Box &box, double containerWidth)
+{
+    return resolved(box.style.margin, containerWidth);
+}
+
+QMarginsF edgesOf(const Box &box, double containerWidth)
+{
+    const Sides<double> &border = box.style.borderWidth;
+    return resolved(box.style.padding, containerWidth)
+        + QMarginsF(border.left, border.top, border.right, border.bottom);
+}
+
+double limited(double value, const Length &minimum, const Length &maximum, std::optional<double> whole)
+{
+    value = std::min(value, maximum.resolve(whole).value_or(unlimited));
+    return std::max(value, minimum.resolve(whole).value_or(0));
+}
+
+double limitedWidth(const Box &box, double width, std::optional<double> whole)
+{
+    return limited(width, box.style.minimumWidth, box.style.maximumWidth, whole);
+}
+
+double limitedHeight(const Box &box, double height, std::optional<double> whole)
+{
+    return limited(height, box.style.minimumHeight, box.style.maximumHeight, whole);
+}
+
+bool isInFlow(const Box &box)
+{
+    return box.style.position != Position::Absolute && box.style.display != Display::None;
+}
+
+std::vector<Box *> itemsOf(const Box &container)
+{
+    std::vector<Box *> items;
+    items.reserve(container.children.size());
+    for (const auto &child : container.children) {
+        if (isInFlow(*child)) {
+            items.push_back(child.get());
+        }
+    }
+    std::ranges::stable_sort(items, {}, [](const Box *box) { return box->style.order; });
+    const Direction direction = container.style.direction;
+    const bool isReversed = direction == Direction::RowReverse || direction == Direction::ColumnReverse;
+    if (container.style.display == Display::Flex && isReversed) {
+        std::ranges::reverse(items);
+    }
+    return items;
+}
+
+Align alignmentOf(const Box &item, const Box &container)
+{
+    if (container.style.display == Display::Block) {
+        return Align::Stretch;
+    }
+    return item.style.alignSelf == Align::Auto ? container.style.alignItems : item.style.alignSelf;
+}
+
+double offsetFor(Align align, double freeSpace)
+{
+    if (align == Align::Center) {
+        return freeSpace / 2;
+    }
+    return align == Align::End ? freeSpace : 0;
+}
+
+struct Spacing
+{
+    double before = 0;
+    double between = 0;
+};
+
+Spacing justify(Align align, double freeSpace, std::size_t count)
+{
+    const auto items = static_cast<double>(count);
+    if (freeSpace > 0 && align == Align::SpaceBetween) {
+        return {.between = count > 1 ? freeSpace / (items - 1) : 0};
+    }
+    if (freeSpace > 0 && align == Align::SpaceAround) {
+        return {.before = freeSpace / items / 2, .between = freeSpace / items};
+    }
+    if (freeSpace > 0 && align == Align::SpaceEvenly) {
+        return {.before = freeSpace / (items + 1), .between = freeSpace / (items + 1)};
+    }
+    return {.before = offsetFor(align, freeSpace)};
+}
+
+double placeText(Box &box, double width)
+{
+    const ComputedStyle &style = box.parent->style;
+    const QFontMetricsF metrics(style.font);
+    // Whole pixels, as browsers do, so that a theme's text sits where its author saw it.
+    const double ascent = std::round(metrics.ascent());
+    const double glyphHeight = ascent + std::round(metrics.descent());
+    const double lineHeight = style.lineHeight > 0 ? style.lineHeight : metrics.lineSpacing();
+    if (style.endsInDots && !style.wrapsText) {
+        box.text->setText(metrics.elidedText(box.fullText, Qt::ElideRight, width));
+    }
+    double top = 0;
+    box.text->beginLayout();
+    for (QTextLine line = box.text->createLine(); line.isValid(); line = box.text->createLine()) {
+        line.setLineWidth(width);
+        const double baseline = top + std::floor((lineHeight - glyphHeight) / 2) + ascent;
+        line.setPosition({0, baseline - line.ascent()});
+        top += lineHeight;
+    }
+    box.text->endLayout();
+    return top;
+}
+
+// Widths are kept in steps small enough not to show, and never too small for the text itself.
+double roundedUp(double width)
+{
+    constexpr double stepsPerPixel = 64;
+    return std::ceil(width * stepsPerPixel) / stepsPerPixel;
+}
+
+double textWidth(const Box &box, bool narrowest)
+{
+    const ComputedStyle &style = box.parent->style;
+    const QFontMetricsF metrics(style.font);
+    if (!narrowest || !style.wrapsText) {
+        return roundedUp(metrics.horizontalAdvance(box.fullText));
+    }
+    double widest = 0;
+    const QStringList words = box.fullText.split(u' ');
+    for (const QString &word : words) {
+        widest = std::max(widest, metrics.horizontalAdvance(word));
+    }
+    return roundedUp(widest);
+}
+
+double measureNaturalWidth(Box &box, bool narrowest);
+
+// The width a box takes when nothing limits it, or the least it needs with every line broken early.
+double naturalWidth(Box &box, bool narrowest)
+{
+    auto &remembered = narrowest ? box.remembered.smallestWidth : box.remembered.preferredWidth;
+    if (!remembered) {
+        remembered = measureNaturalWidth(box, narrowest);
+    }
+    return *remembered;
+}
+
+double measureNaturalWidth(Box &box, bool narrowest)
+{
+    if (box.text) {
+        return textWidth(box, narrowest);
+    }
+    if (const auto fixed = box.style.width.resolve(std::nullopt)) {
+        return limitedWidth(box, *fixed, std::nullopt);
+    }
+    double width = 0;
+    const bool isRow = box.style.display == Display::Flex && !box.style.isColumn();
+    const bool isSideBySide = isRow && !(narrowest && box.style.wraps);
+    const std::vector<Box *> items = itemsOf(box);
+    for (Box *item : items) {
+        const double itemWidth = naturalWidth(*item, narrowest) + horizontal(marginOf(*item, 0));
+        width = isSideBySide ? width + itemWidth : std::max(width, itemWidth);
+    }
+    if (isSideBySide && !items.empty()) {
+        width += box.style.columnGap.resolveOrZero(0) * static_cast<double>(items.size() - 1);
+    }
+    return limitedWidth(box, width + horizontal(edgesOf(box, 0)), std::nullopt);
+}
+
+// One flex item along the direction in which the items follow each other, margins included.
+struct FlexItem
+{
+    Box *box = nullptr;
+    double base = 0;
+    double size = 0;
+    double minimum = 0;
+    double maximum = unlimited;
+    bool isSettled = false;
+};
+
+double totalSize(std::span<const FlexItem> items, double gap)
+{
+    double total = items.empty() ? 0 : gap * static_cast<double>(items.size() - 1);
+    for (const FlexItem &item : items) {
+        total += item.size;
+    }
+    return total;
+}
+
+// Shares free space out by flex-grow, or takes missing space away by flex-shrink, within each item's limits.
+void resolveFlexSizes(std::span<FlexItem> items, double available, double gap)
+{
+    while (true) {
+        const double freeSpace = available - totalSize(items, gap);
+        const bool grows = freeSpace > 0;
+        const auto weightOf = [grows](const FlexItem &item) {
+            const double weight = grows ? item.box->style.grow : item.box->style.shrink * item.base;
+            return item.isSettled ? 0 : weight;
+        };
+        double totalWeight = 0;
+        for (const FlexItem &item : items) {
+            totalWeight += weightOf(item);
+        }
+        if (std::abs(freeSpace) < tolerance || totalWeight <= 0) {
+            return;
+        }
+
+        bool reachedLimit = false;
+        for (FlexItem &item : items) {
+            const double weight = weightOf(item);
+            if (weight <= 0) {
+                continue;
+            }
+            const double wanted = item.size + (freeSpace * weight / totalWeight);
+            item.size = std::clamp(wanted, item.minimum, std::max(item.minimum, item.maximum));
+            item.isSettled = std::abs(item.size - wanted) > tolerance;
+            reachedLimit = reachedLimit || item.isSettled;
+        }
+        if (!reachedLimit) {
+            return;
+        }
+    }
+}
+
+FlexItem makeRowItem(Box &box, double available)
+{
+    const ComputedStyle &style = box.style;
+    const auto width = style.width.resolve(available);
+    const auto basis = style.basis.resolve(available);
+    const double margins = horizontal(marginOf(box, available));
+    const bool canBeAnySize = style.overflow != Overflow::Visible;
+    const double automaticMinimum = canBeAnySize ? 0 : std::min(naturalWidth(box, true), width.value_or(unlimited));
+
+    FlexItem item{.box = &box};
+    item.minimum = style.minimumWidth.resolve(available).value_or(automaticMinimum) + margins;
+    item.maximum = style.maximumWidth.resolve(available).value_or(unlimited);
+    item.base = (basis ? *basis : width ? *width : naturalWidth(box, false)) + margins;
+    item.size = std::max(item.minimum, std::min(item.base, item.maximum));
+    return item;
+}
+
+double placeRowLine(Box &row, std::span<FlexItem> items, const QRectF &area, std::optional<double> height)
+{
+    const double gap = row.style.columnGap.resolveOrZero(area.width());
+    resolveFlexSizes(items, area.width(), gap);
+    double lineHeight = height.value_or(0);
+    for (const FlexItem &item : items) {
+        const QMarginsF margin = marginOf(*item.box, area.width());
+        const auto ownHeight = item.box->style.height.resolve(height);
+        place(*item.box, item.size - horizontal(margin), ownHeight);
+        if (!height) {
+            lineHeight = std::max(lineHeight, item.box->rect.height() + vertical(margin));
+        }
+    }
+
+    const Spacing spacing = justify(row.style.justifyContent, area.width() - totalSize(items, gap), items.size());
+    double left = area.left() + spacing.before;
+    for (const FlexItem &item : items) {
+        Box &box = *item.box;
+        const QMarginsF margin = marginOf(box, area.width());
+        const Align align = alignmentOf(box, row);
+        const double freeHeight = lineHeight - vertical(margin);
+        if (align == Align::Stretch && box.style.height.isAuto && !box.text) {
+            place(box, box.rect.width(), limitedHeight(box, freeHeight, height));
+        }
+        const double top = area.top() + margin.top() + offsetFor(align, freeHeight - box.rect.height());
+        box.rect.moveTopLeft({left + margin.left(), top});
+        left += item.size + gap + spacing.between;
+    }
+    return lineHeight;
+}
+
+double placeRow(Box &row, const QRectF &area, std::optional<double> height)
+{
+    std::vector<FlexItem> items;
+    for (Box *box : itemsOf(row)) {
+        items.push_back(makeRowItem(*box, area.width()));
+    }
+    const double columnGap = row.style.columnGap.resolveOrZero(area.width());
+    const double rowGap = row.style.rowGap.resolveOrZero(height.value_or(0));
+
+    double used = 0;
+    std::span<FlexItem> rest(items);
+    while (!rest.empty()) {
+        std::size_t count = row.style.wraps ? 1 : rest.size();
+        while (count < rest.size() && totalSize(rest.first(count + 1), columnGap) <= area.width() + tolerance) {
+            ++count;
+        }
+        const bool isOnlyLine = count == items.size();
+        const QRectF line = area.translated(0, used);
+        used += placeRowLine(row, rest.first(count), line, isOnlyLine ? height : std::nullopt);
+        rest = rest.subspan(count);
+        used += rest.empty() ? 0 : rowGap;
+    }
+    return used;
+}
+
+FlexItem makeColumnItem(Box &box, const Box &column, double width, std::optional<double> height)
+{
+    const QMarginsF margin = marginOf(box, width);
+    const double available = width - horizontal(margin);
+    const bool stretches = alignmentOf(box, column) == Align::Stretch;
+    const double automatic = stretches ? available : std::min(available, naturalWidth(box, false));
+    const double ownWidth = box.style.width.resolve(width).value_or(automatic);
+    place(box, limitedWidth(box, ownWidth, width), box.style.height.resolve(height));
+
+    const double natural = box.rect.height();
+    const auto basis = height ? box.style.basis.resolve(height) : std::nullopt;
+    const bool canBeAnySize = box.style.overflow != Overflow::Visible;
+    FlexItem item{.box = &box};
+    item.minimum = box.style.minimumHeight.resolve(height).value_or(canBeAnySize ? 0 : natural) + vertical(margin);
+    item.maximum = box.style.maximumHeight.resolve(height).value_or(unlimited);
+    item.base = basis.value_or(natural) + vertical(margin);
+    item.size = std::max(item.minimum, item.base);
+    return item;
+}
+
+// A block is a column too: its children fill the width and never grow.
+double placeColumn(Box &column, const QRectF &area, std::optional<double> height)
+{
+    std::vector<FlexItem> items;
+    for (Box *box : itemsOf(column)) {
+        items.push_back(makeColumnItem(*box, column, area.width(), height));
+    }
+    const bool isFlex = column.style.display == Display::Flex;
+    const double gap = isFlex ? column.style.rowGap.resolveOrZero(height.value_or(0)) : 0;
+    if (isFlex && height) {
+        resolveFlexSizes(items, *height, gap);
+    }
+
+    const double used = totalSize(items, gap);
+    const Spacing spacing = justify(column.style.justifyContent, height.value_or(used) - used, items.size());
+    double top = area.top() + spacing.before;
+    for (const FlexItem &item : items) {
+        Box &box = *item.box;
+        const QMarginsF margin = marginOf(box, area.width());
+        const double boxHeight = item.size - vertical(margin);
+        if (std::abs(boxHeight - box.rect.height()) > tolerance) {
+            place(box, box.rect.width(), boxHeight);
+        }
+        double left = area.left() + margin.left();
+        const double freeWidth = area.width() - box.rect.width() - horizontal(margin);
+        const bool centersItself = box.style.margin.left.isAuto && box.style.margin.right.isAuto;
+        left += offsetFor(centersItself ? Align::Center : alignmentOf(box, column), freeWidth);
+        box.rect.moveTopLeft({left, top + margin.top()});
+        top += item.size + gap + spacing.between;
+    }
+    return used;
+}
+
+struct GridItem
+{
+    Box *box = nullptr;
+    std::size_t row = 0;
+    std::size_t column = 0;
+    std::size_t rowSpan = 1;
+    std::size_t columnSpan = 1;
+};
+
+QList<Track> expandTracks(const TrackList &list, double available, double gap, std::size_t itemCount)
+{
+    if (!list.fills || list.tracks.isEmpty()) {
+        return list.tracks;
+    }
+    double groupSize = 0;
+    for (const Track &track : list.tracks) {
+        groupSize += track.length.resolveOrZero(available) + gap;
+    }
+    auto count = static_cast<std::size_t>(std::max(1.0, std::floor((available + gap) / groupSize)));
+    if (list.dropsEmpty) {
+        count = std::clamp<std::size_t>(itemCount, 1, count);
+    }
+    QList<Track> tracks;
+    for (std::size_t i = 0; i < count; ++i) {
+        tracks += list.tracks;
+    }
+    return tracks;
+}
+
+bool isFree(std::span<const GridItem> placed, const GridItem &item)
+{
+    return std::ranges::none_of(placed, [&item](const GridItem &other) {
+        return item.row < other.row + other.rowSpan && other.row < item.row + item.rowSpan
+            && item.column < other.column + other.columnSpan && other.column < item.column + item.columnSpan;
+    });
+}
+
+std::vector<GridItem> arrangeInCells(std::span<Box *const> boxes, std::size_t columnCount)
+{
+    std::vector<GridItem> placed;
+    GridItem next;
+    for (Box *box : boxes) {
+        GridItem item{.box = box};
+        item.rowSpan = static_cast<std::size_t>(box->style.row.span);
+        item.columnSpan = std::min(static_cast<std::size_t>(box->style.column.span), columnCount);
+        const bool hasRow = box->style.row.start > 0;
+        const bool hasColumn = box->style.column.start > 0;
+        item.row = hasRow ? static_cast<std::size_t>(box->style.row.start - 1) : next.row;
+        item.column = hasColumn ? static_cast<std::size_t>(box->style.column.start - 1) : hasRow ? 0 : next.column;
+        while (!(hasRow && hasColumn) && (item.column + item.columnSpan > columnCount || !isFree(placed, item))) {
+            if (!hasColumn && item.column + item.columnSpan < columnCount) {
+                ++item.column;
+            } else {
+                ++item.row;
+                item.column = hasColumn ? item.column : 0;
+            }
+        }
+        placed.push_back(item);
+        if (!hasRow && !hasColumn) {
+            next.row = item.row;
+            next.column = item.column + item.columnSpan;
+        }
+    }
+    return placed;
+}
+
+// The content sizes are what the items in each track need.
+std::vector<double> sizeTracks(const QList<Track> &tracks, std::span<const double> contentSizes,
+                               std::optional<double> available, double gap)
+{
+    std::vector<double> sizes;
+    double totalFraction = 0;
+    double fixedSize = gap * static_cast<double>(tracks.size() - 1);
+    for (qsizetype i = 0; i < tracks.size(); ++i) {
+        const Track &track = tracks.at(i);
+        const double content = contentSizes[static_cast<std::size_t>(i)];
+        const bool hasMinimum = !track.length.isAuto;
+        double size = track.length.resolve(available).value_or(content);
+        if (track.kind == Track::Kind::Content && hasMinimum) {
+            size = std::max(size, content);
+        }
+        if (track.kind == Track::Kind::Fraction && available) {
+            totalFraction += track.fraction;
+        } else {
+            size = track.kind == Track::Kind::Fraction ? std::max(size, content) : size;
+            fixedSize += size;
+        }
+        sizes.push_back(size);
+    }
+
+    // A track that needs more than its share gets what it needs, and the others share the rest.
+    std::vector<bool> isSettled(sizes.size(), false);
+    bool changed = available.has_value() && totalFraction > 0;
+    while (changed) {
+        changed = false;
+        const double share = std::max(0.0, *available - fixedSize) / std::max(1.0, totalFraction);
+        for (std::size_t i = 0; i < sizes.size(); ++i) {
+            const Track &track = tracks.at(static_cast<qsizetype>(i));
+            if (track.kind == Track::Kind::Fraction && !isSettled.at(i) && sizes.at(i) > share * track.fraction) {
+                isSettled.at(i) = true;
+                fixedSize += sizes.at(i);
+                totalFraction -= track.fraction;
+                changed = totalFraction > 0;
+                break;
+            }
+        }
+        if (!changed) {
+            for (std::size_t i = 0; i < sizes.size(); ++i) {
+                const Track &track = tracks.at(static_cast<qsizetype>(i));
+                if (track.kind == Track::Kind::Fraction && !isSettled.at(i)) {
+                    sizes.at(i) = share * track.fraction;
+                }
+            }
+        }
+    }
+    return sizes;
+}
+
+double sumOf(std::span<const double> sizes, double gap)
+{
+    double total = sizes.empty() ? 0 : gap * static_cast<double>(sizes.size() - 1);
+    for (const double size : sizes) {
+        total += size;
+    }
+    return total;
+}
+
+double startOf(std::span<const double> sizes, std::size_t index, double gap)
+{
+    return sumOf(sizes.first(index), gap) + (index > 0 ? gap : 0);
+}
+
+double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
+{
+    const std::vector<Box *> boxes = itemsOf(grid);
+    if (boxes.empty()) {
+        return 0;
+    }
+    const double columnGap = grid.style.columnGap.resolveOrZero(area.width());
+    const double rowGap = grid.style.rowGap.resolveOrZero(height.value_or(0));
+
+    QList<Track> columns = expandTracks(grid.style.columns, area.width(), columnGap, boxes.size());
+    if (columns.isEmpty()) {
+        columns.append(Track{.kind = Track::Kind::Fraction, .length = {}, .fraction = 1});
+    }
+    const std::vector<GridItem> items = arrangeInCells(boxes, static_cast<std::size_t>(columns.size()));
+
+    std::vector<double> neededWidths(static_cast<std::size_t>(columns.size()));
+    for (const GridItem &item : items) {
+        const bool wantsContent = columns.at(static_cast<qsizetype>(item.column)).kind == Track::Kind::Content;
+        if (item.columnSpan == 1) {
+            const double margins = horizontal(marginOf(*item.box, 0));
+            double &needed = neededWidths.at(item.column);
+            needed = std::max(needed, naturalWidth(*item.box, !wantsContent) + margins);
+        }
+    }
+    const std::vector<double> widths = sizeTracks(columns, neededWidths, area.width(), columnGap);
+
+    std::size_t rowCount = 0;
+    for (const GridItem &item : items) {
+        rowCount = std::max(rowCount, item.row + item.rowSpan);
+    }
+    std::vector<double> neededHeights(rowCount);
+    for (const GridItem &item : items) {
+        const double cellWidth = sumOf(std::span(widths).subspan(item.column, item.columnSpan), columnGap);
+        const QMarginsF margin = marginOf(*item.box, cellWidth);
+        const double ownWidth = item.box->style.width.resolve(cellWidth).value_or(cellWidth - horizontal(margin));
+        place(*item.box, limitedWidth(*item.box, ownWidth, cellWidth), std::nullopt);
+        if (item.rowSpan == 1) {
+            double &needed = neededHeights.at(item.row);
+            needed = std::max(needed, item.box->rect.height() + vertical(margin));
+        }
+    }
+    QList<Track> rows = expandTracks(grid.style.rows, height.value_or(0), rowGap, boxes.size());
+    rows.resize(static_cast<qsizetype>(rowCount));
+    const std::vector<double> heights = sizeTracks(rows, neededHeights, height, rowGap);
+
+    for (const GridItem &item : items) {
+        Box &box = *item.box;
+        const double cellWidth = sumOf(std::span(widths).subspan(item.column, item.columnSpan), columnGap);
+        const double cellHeight = sumOf(std::span(heights).subspan(item.row, item.rowSpan), rowGap);
+        const QMarginsF margin = marginOf(box, cellWidth);
+        const double freeHeight = cellHeight - vertical(margin);
+        const Align align = alignmentOf(box, grid);
+        if (align == Align::Stretch && box.style.height.isAuto) {
+            place(box, box.rect.width(), freeHeight);
+        }
+        const double left = area.left() + startOf(widths, item.column, columnGap) + margin.left();
+        const double top = area.top() + startOf(heights, item.row, rowGap) + margin.top();
+        box.rect.moveTopLeft({left, top + offsetFor(align, freeHeight - box.rect.height())});
+    }
+    return sumOf(heights, rowGap);
+}
+
+void placeAbsoluteChildren(Box &container)
+{
+    const QSizeF whole = container.rect.size();
+    for (const auto &child : container.children) {
+        if (isInFlow(*child) || child->style.display == Display::None) {
+            continue;
+        }
+        const Sides<Length> &inset = child->style.inset;
+        const auto left = inset.left.resolve(whole.width());
+        const auto right = inset.right.resolve(whole.width());
+        const auto top = inset.top.resolve(whole.height());
+        const auto bottom = inset.bottom.resolve(whole.height());
+
+        double automaticWidth = std::min(naturalWidth(*child, false), whole.width());
+        if (left && right) {
+            automaticWidth = whole.width() - *left - *right;
+        }
+        auto height = child->style.height.resolve(whole.height());
+        if (!height && top && bottom) {
+            height = whole.height() - *top - *bottom;
+        }
+        const double width = child->style.width.resolve(whole.width()).value_or(automaticWidth);
+        place(*child, limitedWidth(*child, width, whole.width()), height);
+        const double x = left ? *left : right ? whole.width() - *right - child->rect.width() : 0;
+        const double y = top ? *top : bottom ? whole.height() - *bottom - child->rect.height() : 0;
+        child->rect.moveTopLeft({x, y});
+    }
+}
+
+// Returns how tall the box would be to show everything.
+double placeChildren(Box &box, double width, std::optional<double> height)
+{
+    const QMarginsF around = edgesOf(box, width);
+    const QRectF area(around.left(), around.top(), std::max(0.0, width - horizontal(around)), 0);
+    const auto innerHeight
+        = height.transform([&around](double outer) { return std::max(0.0, outer - vertical(around)); });
+    double used = 0;
+    if (box.style.display == Display::Grid) {
+        used = placeGrid(box, area, innerHeight);
+    } else if (box.style.isColumn()) {
+        used = placeColumn(box, area, innerHeight);
+    } else {
+        used = placeRow(box, area, innerHeight);
+    }
+    return used + vertical(around);
+}
+
+void placeInside(Box &box, double width, std::optional<double> height)
+{
+    if (box.text) {
+        box.contentHeight = placeText(box, width);
+        box.rect.setSize({width, box.contentHeight});
+        return;
+    }
+    if (!height) {
+        height = box.style.height.resolve(std::nullopt);
+    }
+    box.contentHeight = placeChildren(box, width, height);
+    if (!height) {
+        height = limitedHeight(box, box.contentHeight, std::nullopt);
+        if (std::abs(*height - box.contentHeight) > tolerance) {
+            box.contentHeight = placeChildren(box, width, height);
+        }
+    }
+    box.rect.setSize({width, *height});
+    placeAbsoluteChildren(box);
+}
+
+// Without a height, the box is as tall as its style or its content asks for.
+// Containers measure their children more than once, so a size that is known already is only looked up.
+void place(Box &box, double width, std::optional<double> height)
+{
+    Box::Remembered &remembered = box.remembered;
+    if (remembered.placedWidth != width) {
+        remembered.placedWidth = width;
+        remembered.placedHeight.reset();
+        remembered.naturalHeight.reset();
+    }
+    const auto wanted = height ? height : remembered.naturalHeight;
+    const bool isKnown = wanted && (!height || remembered.placedHeight == height);
+    if (isKnown) {
+        box.rect.setSize({width, *wanted});
+        return;
+    }
+    placeInside(box, width, height);
+    remembered.placedHeight = box.rect.height();
+    if (!height) {
+        remembered.naturalHeight = box.rect.height();
+    }
+}
+
+// A box that was only looked up last can still have its insides placed for another height.
+void placeRest(Box &box)
+{
+    if (!box.text && box.remembered.placedHeight != box.rect.height()) {
+        placeInside(box, box.rect.width(), box.rect.height());
+        box.remembered.placedHeight = box.rect.height();
+    }
+    for (const auto &child : box.children) {
+        placeRest(*child);
+    }
+}
+
+} // namespace
+
+Box &Box::append(std::unique_ptr<Box> child)
+{
+    child->parent = this;
+    children.push_back(std::move(child));
+    return *children.back();
+}
+
+void layoutBox(Box &box, QSizeF size)
+{
+    box.rect.moveTopLeft({0, 0});
+    place(box, size.width(), size.height());
+    placeRest(box);
+}
+
+} // namespace ao::ui

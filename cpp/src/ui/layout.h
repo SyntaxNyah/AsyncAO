@@ -1,0 +1,54 @@
+#pragma once
+
+#include "ui/style.h"
+#include "ui/stylesheet.h"
+
+#include <QRectF>
+#include <QString>
+#include <QTextLayout>
+
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace ao::ui {
+
+// What an element looks like on screen, or one paragraph of text inside it.
+struct Box
+{
+    // The element this box was made for; a paragraph has the element around it.
+    const Element *element = nullptr;
+    // "before" or "after" when a style rule made this box.
+    QString generatedBox;
+    States states;
+    ComputedStyle style;
+    // Set for a paragraph only. The layout can hold a shortened text.
+    std::unique_ptr<QTextLayout> text;
+    QString fullText;
+
+    Box *parent = nullptr;
+    std::vector<std::unique_ptr<Box>> children;
+
+    // Relative to the parent box, borders included.
+    QRectF rect;
+    // How tall the content is, which can be more than the box when it scrolls.
+    double contentHeight = 0;
+    // What was worked out before, to use again until a style or a text changes.
+    struct Remembered
+    {
+        std::optional<double> preferredWidth;
+        std::optional<double> smallestWidth;
+        std::optional<double> placedWidth;
+        std::optional<double> placedHeight;
+        // The height it takes at the placed width when it can choose.
+        std::optional<double> naturalHeight;
+    };
+    Remembered remembered;
+
+    Box &append(std::unique_ptr<Box> child);
+};
+
+// Places everything inside the box, which gets exactly this size.
+void layoutBox(Box &box, QSizeF size);
+
+} // namespace ao::ui

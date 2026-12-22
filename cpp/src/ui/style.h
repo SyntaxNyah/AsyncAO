@@ -1,0 +1,215 @@
+#pragma once
+
+#include "ui/values.h"
+
+#include <QColor>
+#include <QFont>
+#include <QHash>
+#include <QList>
+#include <QSizeF>
+#include <QString>
+
+#include <chrono>
+#include <optional>
+
+namespace ao::ui {
+
+// Property names and values as written; shorthands are already split into their parts.
+using Declarations = QHash<QString, QString>;
+
+enum class Display {
+    None,
+    Block,
+    Flex,
+    Grid,
+};
+
+enum class Direction {
+    Row,
+    RowReverse,
+    Column,
+    ColumnReverse,
+};
+
+enum class Align {
+    Auto,
+    Stretch,
+    Start,
+    Center,
+    End,
+    SpaceBetween,
+    SpaceAround,
+    SpaceEvenly,
+};
+
+enum class Overflow {
+    Visible,
+    Hidden,
+    Scroll,
+};
+
+// How a picture fills its element.
+enum class Fit {
+    Fill,
+    Contain,
+    Cover,
+};
+
+enum class Position {
+    Static,
+    Absolute,
+    Sticky,
+};
+
+// The width of a grid column or the height of a row.
+struct Track
+{
+    enum class Kind {
+        Length,
+        Fraction,
+        Content,
+    };
+
+    Kind kind = Kind::Content;
+    // Set for a length, and the lower limit for the others.
+    Length length;
+    double fraction = 0;
+    bool operator==(const Track &) const = default;
+};
+
+struct TrackList
+{
+    QList<Track> tracks;
+    // The tracks repeat as often as they fit.
+    bool fills = false;
+    // Tracks that stay empty are left out when repeating.
+    bool dropsEmpty = false;
+    bool operator==(const TrackList &) const = default;
+};
+
+// Where a grid item goes; lines count from 1, and 0 lets the grid choose.
+struct GridLines
+{
+    int start = 0;
+    int span = 1;
+    bool operator==(const GridLines &) const = default;
+};
+
+struct Transition
+{
+    QString property;
+    std::chrono::milliseconds duration{0};
+    std::chrono::milliseconds delay{0};
+    Timing timing;
+};
+
+struct Animation
+{
+    QString name;
+    std::chrono::milliseconds duration{0};
+    std::chrono::milliseconds delay{0};
+    Timing timing;
+    double iterations = 1;
+    bool startsReversed = false;
+    bool alternates = false;
+    bool fillsBefore = false;
+    bool fillsAfter = false;
+    bool isPaused = false;
+};
+
+struct ComputedStyle
+{
+    QHash<QString, QString> variables;
+
+    Display display = Display::Block;
+    Direction direction = Direction::Row;
+    bool wraps = false;
+    Align justifyContent = Align::Start;
+    Align alignItems = Align::Stretch;
+    Align alignSelf = Align::Auto;
+    Length rowGap{.isAuto = false};
+    Length columnGap{.isAuto = false};
+    double grow = 0;
+    double shrink = 1;
+    Length basis;
+    int order = 0;
+    TrackList columns;
+    TrackList rows;
+    GridLines column;
+    GridLines row;
+
+    Position position = Position::Static;
+    Sides<Length> inset;
+    int zIndex = 0;
+
+    Length width;
+    Length height;
+    Length minimumWidth;
+    Length minimumHeight;
+    Length maximumWidth;
+    Length maximumHeight;
+    Sides<Length> margin{
+        .top{.isAuto = false}, .right{.isAuto = false}, .bottom{.isAuto = false}, .left{.isAuto = false}};
+    Sides<Length> padding = margin;
+    Sides<double> borderWidth{};
+    Overflow overflow = Overflow::Visible;
+
+    QColor background = Qt::transparent;
+    QList<Gradient> backgroundImages;
+    Sides<QColor> borderColor{.top = Qt::black, .right = Qt::black, .bottom = Qt::black, .left = Qt::black};
+    Corners<Length> radius{.topLeft{.isAuto = false},
+                           .topRight{.isAuto = false},
+                           .bottomRight{.isAuto = false},
+                           .bottomLeft{.isAuto = false}};
+    QList<Shadow> shadows;
+    double opacity = 1;
+    bool isVisible = true;
+
+    // translate, rotate and scale are properties of their own, applied in this order before the transform.
+    Transform translate;
+    Transform rotate;
+    Transform scale;
+    Transform transform;
+    Transform transformOrigin;
+
+    QFont font;
+    QColor color = Qt::black;
+    double lineHeight = 0;
+    Qt::Alignment textAlignment = Qt::AlignLeft;
+    bool wrapsText = true;
+    // Text that does not fit on its only line ends in dots.
+    bool endsInDots = false;
+    Fit fit = Fit::Fill;
+    // Text for a ::before or ::after box; without it there is no such box.
+    std::optional<QString> content;
+
+    QList<Transition> transitions;
+    QList<Animation> animations;
+
+    [[nodiscard]] bool isColumn() const
+    {
+        return display == Display::Block || direction == Direction::Column || direction == Direction::ColumnReverse;
+    }
+};
+
+// Every value that cannot be read is added to the problems as "property: value".
+[[nodiscard]] ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle &parent,
+                                         const Units &units, QStringList &problems);
+
+[[nodiscard]] bool isKnownProperty(const QString &name);
+
+// A property whose value can move smoothly from one style to another.
+struct AnimatableProperty
+{
+    QString name;
+    bool changesLayout = false;
+    bool (*isEqual)(const ComputedStyle &a, const ComputedStyle &b) = nullptr;
+    void (*mix)(const ComputedStyle &from, const ComputedStyle &to, double progress, ComputedStyle &result) = nullptr;
+};
+
+[[nodiscard]] const QList<AnimatableProperty> &animatableProperties();
+
+// True when a box with the new style can keep its place and size.
+[[nodiscard]] bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b);
+
+} // namespace ao::ui

@@ -1,0 +1,199 @@
+#include "ui/markup.h"
+
+#include <QSet>
+
+#include <utility>
+
+namespace ao::ui {
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+bool isVoidTag(const QString &tag)
+{
+    static const QSet<QString> tags{u"img"_s, u"link"_s, u"meta"_s};
+    return tags.contains(tag);
+}
+
+QString withoutEntities(QString text)
+{
+    text.replace(u"&lt;"_s, u"<"_s);
+    text.replace(u"&gt;"_s, u">"_s);
+    text.replace(u"&quot;"_s, u"\""_s);
+    text.replace(u"&amp;"_s, u"&"_s);
+    return text;
+}
+
+class Parser
+{
+public:
+    Parser(QString file, QString source) : m_file(std::move(file)), m_source(std::move(source)) { }
+
+    std::expected<std::unique_ptr<Element>, LoadError> parse()
+    {
+        auto root = std::make_unique<Element>();
+        m_current = root.get();
+        while (m_position < m_source.size()) {
+            const bool read = m_source.at(m_position) == u'<' ? readTag() : readText();
+            if (!read) {
+                return std::unexpected(LoadError{.file = m_file, .line = line(), .message = m_error});
+            }
+        }
+        if (m_current != root.get()) {
+            const QString message = u"<%1> is never closed"_s.arg(m_current->tag);
+            return std::unexpected(LoadError{.file = m_file, .line = line(), .message = message});
+        }
+        return root;
+    }
+
+private:
+    [[nodiscard]] int line() const
+    {
+        return 1 + static_cast<int>(QStringView(m_source).first(m_position).count(u'\n'));
+    }
+
+    bool fail(const QString &message)
+    {
+        m_error = message;
+        return false;
+    }
+
+    [[nodiscard]] bool isAt(QStringView text) const
+    {
+        return QStringView(m_source).sliced(m_position).startsWith(text);
+    }
+
+    bool skipPast(const QString &end)
+    {
+        const auto found = m_source.indexOf(end, m_position);
+        if (found < 0) {
+            return fail(u"missing %1"_s.arg(end));
+        }
+        m_position = found + end.size();
+        return true;
+    }
+
+    void skipSpace()
+    {
+        while (m_position < m_source.size() && m_source.at(m_position).isSpace()) {
+            ++m_position;
+        }
+    }
+
+    QString readName()
+    {
+        const auto start = m_position;
+        while (m_position < m_source.size()) {
+            const QChar c = m_source.at(m_position);
+            if (!c.isLetterOrNumber() && c != u'-' && c != u'_') {
+                break;
+            }
+            ++m_position;
+        }
+        return m_source.sliced(start, m_position - start);
+    }
+
+    bool readText()
+    {
+        const auto end = m_source.indexOf(u'<', m_position);
+        const auto stop = end < 0 ? m_source.size() : end;
+        const QString text = m_source.sliced(m_position, stop - m_position).simplified();
+        m_position = stop;
+        if (!text.isEmpty()) {
+            auto element = std::make_unique<Element>();
+            element->text = withoutEntities(text);
+            m_current->append(std::move(element));
+        }
+        return true;
+    }
+
+    bool readTag()
+    {
+        if (isAt(u"<!--")) {
+            return skipPast(u"-->"_s);
+        }
+        if (isAt(u"<!")) {
+            return skipPast(u">"_s);
+        }
+        if (isAt(u"</")) {
+            return readClosingTag();
+        }
+
+        ++m_position;
+        auto element = std::make_unique<Element>();
+        element->tag = readName();
+        if (element->tag.isEmpty()) {
+            return fail(u"a tag has no name"_s);
+        }
+        if (!readAttributes(*element)) {
+            return false;
+        }
+        Element &added = m_current->append(std::move(element));
+        if (!isVoidTag(added.tag)) {
+            m_current = &added;
+        }
+        return true;
+    }
+
+    bool readClosingTag()
+    {
+        m_position += QStringView(u"</").size();
+        const QString tag = readName();
+        if (m_current->parent == nullptr || tag != m_current->tag) {
+            return fail(u"</%1> closes nothing"_s.arg(tag));
+        }
+        m_current = m_current->parent;
+        return skipPast(u">"_s);
+    }
+
+    bool readAttributes(Element &element)
+    {
+        while (true) {
+            skipSpace();
+            if (isAt(u">")) {
+                ++m_position;
+                return true;
+            }
+            const QString name = readName();
+            if (name.isEmpty() || !isAt(u"=\"")) {
+                return fail(u"<%1> has an attribute that cannot be read"_s.arg(element.tag));
+            }
+            m_position += QStringView(u"=\"").size();
+            const auto start = m_position;
+            if (!skipPast(u"\""_s)) {
+                return false;
+            }
+            const QString value = withoutEntities(m_source.sliced(start, m_position - start - 1));
+            if (name == u"id") {
+                element.id = value;
+            } else if (name == u"class") {
+                element.classes = value.split(u' ', Qt::SkipEmptyParts);
+            } else {
+                element.attributes.insert(name, value);
+            }
+        }
+    }
+
+    QString m_file;
+    QString m_source;
+    qsizetype m_position = 0;
+    Element *m_current = nullptr;
+    QString m_error;
+};
+
+} // namespace
+
+Element &Element::append(std::unique_ptr<Element> child)
+{
+    child->parent = this;
+    children.push_back(std::move(child));
+    return *children.back();
+}
+
+std::expected<std::unique_ptr<Element>, LoadError> parseMarkup(const QString &file, const QString &source)
+{
+    return Parser(file, source).parse();
+}
+
+} // namespace ao::ui

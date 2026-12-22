@@ -1,0 +1,274 @@
+#include "app/aboutmodel.h"
+#include "ui/screen.h"
+
+#include <QElapsedTimer>
+#include <QQuickWindow>
+#include <QSignalSpy>
+#include <QTest>
+
+#include <algorithm>
+#include <atomic>
+#include <functional>
+#include <memory>
+
+using ao::ui::ElementItem;
+using ao::ui::Screen;
+
+namespace {
+
+constexpr QSize windowSize(1280, 720);
+// Longer than every animation, transition and scroll on the screen.
+constexpr int settleMilliseconds = 700;
+
+double median(const QList<double> &values)
+{
+    QList<double> sorted = values;
+    std::ranges::sort(sorted);
+    return sorted.at(sorted.size() / 2);
+}
+
+} // namespace
+
+// The About screen of the Go client's benchmark, drawn from the same theme files.
+class AboutScreenTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase();
+    void init();
+    void cleanup();
+
+    void elementsAreWhereABrowserPutsThem_data();
+    void elementsAreWhereABrowserPutsThem();
+    void aNarrowWindowUsesItsOwnRules();
+    void scrollingMovesTheContent();
+    void stickyTitlesStayInView();
+    void hoveringLiftsACard();
+    void clickingALinkAsksForIt();
+    void nothingIsDrawnWhileNothingMoves();
+    void speed();
+
+private:
+    void nextFrame();
+    void settle();
+
+    ao::ui::LoadedTheme m_theme;
+    std::unique_ptr<QQuickWindow> m_window;
+    Screen *m_screen = nullptr;
+};
+
+void AboutScreenTest::initTestCase()
+{
+    m_theme = ao::ui::loadTheme(QStringLiteral(":/themes/about"));
+    QVERIFY(m_theme.has_value());
+}
+
+void AboutScreenTest::init()
+{
+    m_window = std::make_unique<QQuickWindow>();
+    m_window->resize(windowSize);
+    m_screen = new Screen(*m_theme, QStringLiteral("about"), ao::app::aboutModel(), m_window->contentItem());
+    m_screen->setSize(windowSize);
+    settle();
+}
+
+void AboutScreenTest::cleanup()
+{
+    m_window.reset();
+}
+
+// The window stays hidden, so the test runs its frames itself.
+void AboutScreenTest::nextFrame()
+{
+    Q_EMIT m_window->afterAnimating();
+    m_screen->ensurePolished();
+}
+
+void AboutScreenTest::settle()
+{
+    nextFrame();
+    QTest::qWait(settleMilliseconds);
+    nextFrame();
+}
+
+void AboutScreenTest::elementsAreWhereABrowserPutsThem_data()
+{
+    QTest::addColumn<QString>("id");
+    QTest::addColumn<QRectF>("expected");
+
+    // Measured with getBoundingClientRect() in Edge 143, in a window of the same size.
+    QTest::newRow("back button") << QStringLiteral("back") << QRectF(1168, 16.5, 88, 38);
+    QTest::newRow("hero") << QStringLiteral("about-hero") << QRectF(24, 104, 1232, 229.2);
+    QTest::newRow("portrait") << QStringLiteral("mayo") << QRectF(49, 129, 179.2, 179.2);
+    QTest::newRow("whole page") << QStringLiteral("reading-column") << QRectF(24, 104, 1232, 2992.19);
+}
+
+void AboutScreenTest::elementsAreWhereABrowserPutsThem()
+{
+    QFETCH(QString, id);
+    QFETCH(QRectF, expected);
+    constexpr double tolerance = 0.05;
+
+    const ElementItem *item = m_screen->item(id);
+    QVERIFY(item != nullptr);
+
+    const QRectF actual(item->mapToScene({0, 0}), item->size());
+    const QMarginsF difference(actual.left() - expected.left(), actual.top() - expected.top(),
+                               actual.right() - expected.right(), actual.bottom() - expected.bottom());
+    for (const double side : {difference.left(), difference.top(), difference.right(), difference.bottom()}) {
+        QVERIFY2(std::abs(side) <= tolerance, QTest::toString(actual));
+    }
+}
+
+void AboutScreenTest::aNarrowWindowUsesItsOwnRules()
+{
+    constexpr QSizeF narrow(600, 720);
+    constexpr double narrowPortrait = 120;
+
+    m_screen->setSize(narrow);
+    nextFrame();
+
+    QCOMPARE(m_screen->item(QStringLiteral("mayo"))->width(), narrowPortrait);
+}
+
+void AboutScreenTest::scrollingMovesTheContent()
+{
+    const ElementItem *content = m_screen->item(QStringLiteral("reading-column"));
+    const double before = content->mapToScene({0, 0}).y();
+    constexpr double distance = 900;
+
+    m_screen->scrollBy(distance);
+    settle();
+    QCOMPARE(content->mapToScene({0, 0}).y(), before - distance);
+
+    constexpr double farUp = -100'000;
+    m_screen->scrollBy(farUp);
+    settle();
+    QCOMPARE(content->mapToScene({0, 0}).y(), before);
+}
+
+void AboutScreenTest::stickyTitlesStayInView()
+{
+    constexpr double distance = 2600;
+    const double listTop = m_screen->item(QStringLiteral("back"))->parentItem()->height();
+
+    m_screen->scrollBy(distance);
+    settle();
+
+    const auto isTitleAtTop = [listTop](const QQuickItem *item) {
+        return item->objectName() == u"span|card-title|" && qFuzzyCompare(item->mapToScene({0, 0}).y(), listTop);
+    };
+    const std::function<bool(const QQuickItem *)> anyIn = [&](const QQuickItem *item) {
+        const auto children = item->childItems();
+        return isTitleAtTop(item) || std::ranges::any_of(children, anyIn);
+    };
+    QVERIFY(anyIn(m_screen));
+}
+
+void AboutScreenTest::hoveringLiftsACard()
+{
+    ElementItem *back = m_screen->item(QStringLiteral("link-asyncao"));
+    const double before = back->mapToScene({0, 0}).y();
+    constexpr double lift = 2;
+
+    QHoverEvent enter(QEvent::HoverEnter, {1, 1}, {1, 1}, {-1, -1});
+    QCoreApplication::sendEvent(back, &enter);
+    nextFrame();
+    QVERIFY(back->mapToScene({0, 0}).y() > before - lift);
+    settle();
+    QCOMPARE(back->mapToScene({0, 0}).y(), before - lift);
+}
+
+void AboutScreenTest::clickingALinkAsksForIt()
+{
+    const QSignalSpy actions(m_screen, &Screen::actionRequested);
+    ElementItem *link = m_screen->item(QStringLiteral("link-asyncao"));
+
+    Q_EMIT link->clicked();
+
+    QCOMPARE(actions.count(), 1);
+    QCOMPARE(actions.constFirst().constFirst().toString(),
+             QStringLiteral("about.open(https://github.com/SyntaxNyah/AsyncAO)"));
+}
+
+void AboutScreenTest::nothingIsDrawnWhileNothingMoves()
+{
+    std::atomic<int> frames = 0;
+    connect(m_window.get(), &QQuickWindow::frameSwapped, this, [&frames] { ++frames; }, Qt::DirectConnection);
+    m_window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+    QTest::qWait(settleMilliseconds);
+
+    frames = 0;
+    constexpr double distance = 300;
+    m_screen->scrollBy(distance);
+    QTest::qWait(settleMilliseconds);
+    if (frames == 0) {
+        QSKIP("this desktop shows no frames, for example because it is locked");
+    }
+    frames = 0;
+    QTest::qWait(settleMilliseconds);
+
+    QCOMPARE(frames.load(), 0);
+}
+
+// Prints the GUI thread's time for what the plan sets targets for.
+void AboutScreenTest::speed()
+{
+    constexpr int rounds = 101;
+    constexpr double nanosecondsPerMillisecond = 1'000'000;
+    const auto measure = [](const std::function<void()> &work) {
+        QList<double> times;
+        for (int i = 0; i < rounds; ++i) {
+            QElapsedTimer timer;
+            timer.start();
+            work();
+            times.append(static_cast<double>(timer.nsecsElapsed()) / nanosecondsPerMillisecond);
+        }
+        return median(times);
+    };
+
+    const double load = measure([this] { m_theme = ao::ui::loadTheme(QStringLiteral(":/themes/about")); });
+    const double open = measure([this] {
+        Screen screen(*m_theme, QStringLiteral("about"), ao::app::aboutModel(), m_window->contentItem());
+        screen.setSize(windowSize);
+        screen.ensurePolished();
+    });
+    double width = windowSize.width();
+    const double resize = measure([this, &width] {
+        m_screen->setSize({++width, static_cast<double>(windowSize.height())});
+        m_screen->ensurePolished();
+    });
+    m_screen->setSize(windowSize);
+    settle();
+    // Far enough into the movement that every step really moves something.
+    constexpr int stepMilliseconds = 10;
+    QList<double> steps;
+    double direction = 1;
+    for (int i = 0; i < rounds; ++i) {
+        constexpr double distance = 500;
+        m_screen->scrollBy(direction * distance);
+        direction = -direction;
+        QTest::qWait(stepMilliseconds);
+        QElapsedTimer timer;
+        timer.start();
+        Q_EMIT m_window->afterAnimating();
+        steps.append(static_cast<double>(timer.nsecsElapsed()) / nanosecondsPerMillisecond);
+    }
+    const double scroll = median(steps);
+    ElementItem *link = m_screen->item(QStringLiteral("link-asyncao"));
+    bool isInside = false;
+    const double hover = measure([&] {
+        isInside = !isInside;
+        QHoverEvent event(isInside ? QEvent::HoverEnter : QEvent::HoverLeave, {1, 1}, {1, 1}, {-1, -1});
+        QCoreApplication::sendEvent(link, &event);
+        Q_EMIT m_window->afterAnimating();
+    });
+
+    qInfo().nospace() << "load theme " << load << " ms, open screen " << open << " ms, resize " << resize
+                      << " ms, scroll step " << scroll << " ms, hover step " << hover << " ms";
+}
+
+QTEST_MAIN(AboutScreenTest)
+#include "tst_aboutscreen.moc"

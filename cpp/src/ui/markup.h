@@ -1,0 +1,34 @@
+#pragma once
+
+#include "ui/loaderror.h"
+
+#include <QHash>
+#include <QString>
+#include <QStringList>
+
+#include <expected>
+#include <memory>
+#include <vector>
+
+namespace ao::ui {
+
+// One element of a theme's markup, or a piece of text when the tag is empty.
+struct Element
+{
+    QString tag;
+    QString id;
+    QStringList classes;
+    QHash<QString, QString> attributes;
+    QString text;
+    Element *parent = nullptr;
+    std::vector<std::unique_ptr<Element>> children;
+
+    [[nodiscard]] bool isText() const { return tag.isEmpty(); }
+    Element &append(std::unique_ptr<Element> child);
+};
+
+// The result is an element without a tag name that holds everything in the file.
+[[nodiscard]] std::expected<std::unique_ptr<Element>, LoadError> parseMarkup(const QString &file,
+                                                                             const QString &source);
+
+} // namespace ao::ui

@@ -1,0 +1,755 @@
+#include "ui/style.h"
+
+#include <algorithm>
+#include <functional>
+#include <limits>
+
+namespace ao::ui {
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+// Turns the text of one property into its part of the style; false when the text is not valid.
+using Reader = std::function<bool(const QString &text, const Units &units, ComputedStyle &style)>;
+
+template<typename T> using Names = QHash<QString, T>;
+
+// Picks a nested member: member<&ComputedStyle::padding, &Sides<Length>::top>(style) is style.padding.top.
+template<auto First, auto... Rest> auto &member(auto &object)
+{
+    if constexpr (sizeof...(Rest) == 0) {
+        return object.*First;
+    } else {
+        return member<Rest...>(object.*First);
+    }
+}
+
+template<auto... Path> Reader lengthReader()
+{
+    return [](const QString &text, const Units &units, ComputedStyle &style) {
+        const auto length = readLength(text, units);
+        if (length) {
+            member<Path...>(style) = *length;
+        }
+        return length.has_value();
+    };
+}
+
+// For properties that take a length without a percentage.
+template<auto... Path> Reader pixelReader()
+{
+    return [](const QString &text, const Units &units, ComputedStyle &style) {
+        const auto length = readLength(text, units);
+        if (!length || length->isAuto || length->percent != 0) {
+            return false;
+        }
+        member<Path...>(style) = length->pixels;
+        return true;
+    };
+}
+
+template<auto... Path> Reader colorReader()
+{
+    return [](const QString &text, const Units &, ComputedStyle &style) {
+        const auto color = text == u"currentcolor" ? style.color : readColor(text);
+        if (color) {
+            member<Path...>(style) = *color;
+        }
+        return color.has_value();
+    };
+}
+
+template<auto Member> Reader numberReader()
+{
+    return [](const QString &text, const Units &, ComputedStyle &style) {
+        using Number = std::remove_reference_t<decltype(style.*Member)>;
+        bool isNumber = false;
+        const double number = text.toDouble(&isNumber);
+        if (isNumber) {
+            style.*Member = static_cast<Number>(number);
+        }
+        return isNumber;
+    };
+}
+
+template<auto Member, typename T> Reader nameReader(const Names<T> &names)
+{
+    return [names](const QString &text, const Units &, ComputedStyle &style) {
+        const auto found = names.constFind(text);
+        if (found == names.cend()) {
+            return false;
+        }
+        style.*Member = *found;
+        return true;
+    };
+}
+
+const Names<Align> &alignNames()
+{
+    static const Names<Align> names{
+        {u"auto"_s, Align::Auto},
+        {u"normal"_s, Align::Stretch},
+        {u"stretch"_s, Align::Stretch},
+        {u"start"_s, Align::Start},
+        {u"flex-start"_s, Align::Start},
+        {u"center"_s, Align::Center},
+        {u"end"_s, Align::End},
+        {u"flex-end"_s, Align::End},
+        {u"space-between"_s, Align::SpaceBetween},
+        {u"space-around"_s, Align::SpaceAround},
+        {u"space-evenly"_s, Align::SpaceEvenly},
+    };
+    return names;
+}
+
+std::optional<Track> readTrack(const QString &text, const Units &units)
+{
+    if (text.endsWith(u"fr")) {
+        bool isNumber = false;
+        const double fraction = text.chopped(2).toDouble(&isNumber);
+        return isNumber ? std::optional(Track{.kind = Track::Kind::Fraction, .length = {}, .fraction = fraction})
+                        : std::nullopt;
+    }
+    if (text == u"auto" || text == u"min-content" || text == u"max-content") {
+        return Track{};
+    }
+    if (const auto call = readFunction(text); call && call->name == u"minmax" && call->arguments.size() == 2) {
+        const auto minimum = readTrack(call->arguments.first(), units);
+        const auto maximum = readTrack(call->arguments.last(), units);
+        if (!minimum || !maximum) {
+            return std::nullopt;
+        }
+        Track track = *maximum;
+        if (track.kind != Track::Kind::Length) {
+            track.length = minimum->length;
+        }
+        return track;
+    }
+    const auto length = readLength(text, units);
+    return length ? std::optional(Track{.kind = Track::Kind::Length, .length = *length}) : std::nullopt;
+}
+
+std::optional<TrackList> readTracks(const QString &text, const Units &units)
+{
+    TrackList list;
+    if (text == u"none") {
+        return list;
+    }
+    const auto parts = splitValue(text, u' ');
+    for (const QString &part : parts) {
+        const FunctionCall call = readFunction(part).value_or(FunctionCall{});
+        const bool repeats = call.name == u"repeat" && call.arguments.size() == 2;
+        const QStringList texts = repeats ? splitValue(call.arguments.last(), u' ') : QStringList{part};
+        QList<Track> tracks;
+        for (const QString &trackText : texts) {
+            const auto track = readTrack(trackText, units);
+            if (!track) {
+                return std::nullopt;
+            }
+            tracks.append(*track);
+        }
+        int count = 1;
+        if (repeats) {
+            const QString times = call.arguments.first();
+            list.fills = times == u"auto-fill" || times == u"auto-fit";
+            list.dropsEmpty = times == u"auto-fit";
+            count = list.fills ? 1 : times.toInt();
+        }
+        for (int i = 0; i < count; ++i) {
+            list.tracks += tracks;
+        }
+    }
+    return list;
+}
+
+template<auto Member> Reader trackReader()
+{
+    return [](const QString &text, const Units &units, ComputedStyle &style) {
+        const auto tracks = readTracks(text, units);
+        if (tracks) {
+            style.*Member = *tracks;
+        }
+        return tracks.has_value();
+    };
+}
+
+template<auto Lines> bool readGridStart(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    GridLines &lines = style.*Lines;
+    if (text.startsWith(u"span ")) {
+        lines.span = std::max(1, text.section(u' ', 1).toInt());
+        return true;
+    }
+    lines.start = std::max(0, text.toInt());
+    return true;
+}
+
+template<auto Lines> bool readGridEnd(const QString &text, const Units &units, ComputedStyle &style)
+{
+    GridLines &lines = style.*Lines;
+    if (text.startsWith(u"span ")) {
+        return readGridStart<Lines>(text, units, style);
+    }
+    const int end = text.toInt();
+    if (end > lines.start) {
+        lines.span = end - std::max(1, lines.start);
+    }
+    return true;
+}
+
+bool readFontFamily(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    QStringList families;
+    const auto familyNames = splitValue(text, u',');
+    for (const QString &family : familyNames) {
+        families.append(QString(family).remove(u'"').remove(u'\''));
+    }
+    style.font.setFamilies(families);
+    return true;
+}
+
+bool readFontSize(const QString &text, const Units &units, ComputedStyle &style)
+{
+    const auto size = readLength(text, units);
+    if (!size || size->isAuto) {
+        return false;
+    }
+    style.font.setPixelSize(std::max(1, qRound(size->resolveOrZero(units.fontSize))));
+    return true;
+}
+
+bool readFontWeight(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    bool isNumber = false;
+    const int weight = text == u"bold" ? QFont::Bold : text == u"normal" ? QFont::Normal : text.toInt(&isNumber);
+    style.font.setWeight(static_cast<QFont::Weight>(std::clamp(weight, 1, static_cast<int>(QFont::Black))));
+    return isNumber || text == u"bold" || text == u"normal";
+}
+
+bool readFontStyle(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    style.font.setItalic(text == u"italic" || text == u"oblique");
+    return true;
+}
+
+bool readTextDecoration(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    style.font.setUnderline(text.contains(u"underline"));
+    style.font.setStrikeOut(text.contains(u"line-through"));
+    return true;
+}
+
+bool readLetterSpacing(const QString &text, const Units &units, ComputedStyle &style)
+{
+    const auto spacing = readLength(text == u"normal" ? u"0"_s : text, units);
+    if (spacing) {
+        style.font.setLetterSpacing(QFont::AbsoluteSpacing, spacing->pixels);
+    }
+    return spacing.has_value();
+}
+
+bool readLineHeight(const QString &text, const Units &units, ComputedStyle &style)
+{
+    bool isFactor = false;
+    const double factor = text.toDouble(&isFactor);
+    if (isFactor) {
+        style.lineHeight = factor * units.fontSize;
+        return true;
+    }
+    const auto length = readLength(text, units);
+    if (length) {
+        style.lineHeight = length->resolveOrZero(units.fontSize);
+    }
+    return length.has_value();
+}
+
+bool readBackgroundImage(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    style.backgroundImages.clear();
+    if (text == u"none") {
+        return true;
+    }
+    const auto parts = splitValue(text, u',');
+    for (const QString &part : parts) {
+        const auto gradient = readGradient(part);
+        if (!gradient) {
+            return false;
+        }
+        style.backgroundImages.append(*gradient);
+    }
+    return true;
+}
+
+bool readShadowList(const QString &text, const Units &units, ComputedStyle &style)
+{
+    const auto shadows = readShadows(text, units);
+    style.shadows = shadows.value_or(QList<Shadow>());
+    return shadows.has_value();
+}
+
+// The translate, rotate and scale properties are transform functions without the brackets.
+template<auto Member> Reader singleTransformReader(const QString &function, QChar separator)
+{
+    return [function, separator](const QString &text, const Units &units, ComputedStyle &style) {
+        const QString arguments = splitValue(text, separator).join(u", "_s);
+        const QString call = text == u"none" ? text : u"%1(%2)"_s.arg(function, arguments);
+        const auto transform = readTransform(call, units);
+        if (transform) {
+            style.*Member = *transform;
+        }
+        return transform.has_value();
+    };
+}
+
+bool readTransformList(const QString &text, const Units &units, ComputedStyle &style)
+{
+    const auto transform = readTransform(text, units);
+    style.transform = transform.value_or(Transform());
+    return transform.has_value();
+}
+
+bool readTransformOrigin(const QString &text, const Units &units, ComputedStyle &style)
+{
+    static const Names<QString> positions{
+        {u"left"_s, u"0%"_s},    {u"top"_s, u"0%"_s},      {u"center"_s, u"50%"_s},
+        {u"right"_s, u"100%"_s}, {u"bottom"_s, u"100%"_s},
+    };
+    QStringList parts = splitValue(text, u' ');
+    if (parts.size() == 1) {
+        parts.append(u"center"_s);
+    }
+    if (parts.first() == u"top" || parts.first() == u"bottom") {
+        std::swap(parts[0], parts[1]);
+    }
+    for (QString &part : parts) {
+        part = positions.value(part, part);
+    }
+    const auto origin = readTransform(u"translate(%1)"_s.arg(parts.join(u", "_s)), units);
+    if (origin) {
+        style.transformOrigin = *origin;
+    }
+    return origin.has_value();
+}
+
+bool readContent(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    const bool isText = text.size() >= 2 && (text.startsWith(u'"') || text.startsWith(u'\''));
+    if (isText) {
+        style.content = text.sliced(1, text.size() - 2);
+    } else {
+        style.content.reset();
+    }
+    return isText || text == u"none" || text == u"normal";
+}
+
+// Transitions and animations are lists: the first value of each property belongs to the first entry, and so on.
+template<auto List>
+Reader
+listReader(std::function<
+               bool(const QString &text,
+                    typename std::remove_reference_t<decltype(std::declval<ComputedStyle>().*List)>::value_type &entry)>
+               readEntry,
+           bool setsCount)
+{
+    return [readEntry = std::move(readEntry), setsCount](const QString &text, const Units &, ComputedStyle &style) {
+        auto &list = style.*List;
+        const QStringList parts = splitValue(text, u',');
+        if (setsCount) {
+            list.resize(text == u"none" ? 0 : parts.size());
+        }
+        for (qsizetype i = 0; i < list.size(); ++i) {
+            if (!readEntry(parts.at(i % parts.size()), list[i])) {
+                return false;
+            }
+        }
+        return true;
+    };
+}
+
+template<auto Member, typename Entry> bool readEntryTime(const QString &text, Entry &entry)
+{
+    const auto time = readTime(text);
+    if (time) {
+        entry.*Member = *time;
+    }
+    return time.has_value();
+}
+
+template<typename Entry> bool readEntryTiming(const QString &text, Entry &entry)
+{
+    const auto timing = readTiming(text);
+    if (timing) {
+        entry.timing = *timing;
+    }
+    return timing.has_value();
+}
+
+bool readIterations(const QString &text, Animation &animation)
+{
+    bool isNumber = false;
+    const double count = text.toDouble(&isNumber);
+    animation.iterations = text == u"infinite" ? std::numeric_limits<double>::infinity() : count;
+    return isNumber || text == u"infinite";
+}
+
+bool readAnimationDirection(const QString &text, Animation &animation)
+{
+    animation.startsReversed = text.endsWith(u"reverse");
+    animation.alternates = text.startsWith(u"alternate");
+    return animation.startsReversed || animation.alternates || text == u"normal";
+}
+
+bool readFillMode(const QString &text, Animation &animation)
+{
+    animation.fillsBefore = text == u"both" || text == u"backwards";
+    animation.fillsAfter = text == u"both" || text == u"forwards";
+    return animation.fillsBefore || animation.fillsAfter || text == u"none";
+}
+
+void addTextReaders(QHash<QString, Reader> &readers)
+{
+    using S = ComputedStyle;
+    readers.insert(u"font-family"_s, readFontFamily);
+    readers.insert(u"font-size"_s, readFontSize);
+    readers.insert(u"font-weight"_s, readFontWeight);
+    readers.insert(u"font-style"_s, readFontStyle);
+    readers.insert(u"text-decoration"_s, readTextDecoration);
+    readers.insert(u"letter-spacing"_s, readLetterSpacing);
+    readers.insert(u"line-height"_s, readLineHeight);
+    readers.insert(u"color"_s, colorReader<&S::color>());
+    readers.insert(u"content"_s, readContent);
+    readers.insert(u"text-align"_s,
+                   nameReader<&S::textAlignment>(Names<Qt::Alignment>{{u"left"_s, Qt::AlignLeft},
+                                                                      {u"start"_s, Qt::AlignLeft},
+                                                                      {u"center"_s, Qt::AlignHCenter},
+                                                                      {u"right"_s, Qt::AlignRight},
+                                                                      {u"end"_s, Qt::AlignRight},
+                                                                      {u"justify"_s, Qt::AlignJustify}}));
+    readers.insert(u"white-space"_s, nameReader<&S::wrapsText>(Names<bool>{{u"normal"_s, true}, {u"nowrap"_s, false}}));
+}
+
+void addArrangementReaders(QHash<QString, Reader> &readers)
+{
+    using S = ComputedStyle;
+    readers.insert(u"display"_s,
+                   nameReader<&S::display>(Names<Display>{{u"none"_s, Display::None},
+                                                          {u"block"_s, Display::Block},
+                                                          {u"flex"_s, Display::Flex},
+                                                          {u"grid"_s, Display::Grid}}));
+    readers.insert(u"flex-direction"_s,
+                   nameReader<&S::direction>(Names<Direction>{{u"row"_s, Direction::Row},
+                                                              {u"row-reverse"_s, Direction::RowReverse},
+                                                              {u"column"_s, Direction::Column},
+                                                              {u"column-reverse"_s, Direction::ColumnReverse}}));
+    readers.insert(u"flex-wrap"_s, nameReader<&S::wraps>(Names<bool>{{u"nowrap"_s, false}, {u"wrap"_s, true}}));
+    readers.insert(u"flex-grow"_s, numberReader<&S::grow>());
+    readers.insert(u"flex-shrink"_s, numberReader<&S::shrink>());
+    readers.insert(u"flex-basis"_s, lengthReader<&S::basis>());
+    readers.insert(u"order"_s, numberReader<&S::order>());
+    readers.insert(u"justify-content"_s, nameReader<&S::justifyContent>(alignNames()));
+    readers.insert(u"align-items"_s, nameReader<&S::alignItems>(alignNames()));
+    readers.insert(u"align-self"_s, nameReader<&S::alignSelf>(alignNames()));
+    readers.insert(u"row-gap"_s, lengthReader<&S::rowGap>());
+    readers.insert(u"column-gap"_s, lengthReader<&S::columnGap>());
+    readers.insert(u"grid-template-columns"_s, trackReader<&S::columns>());
+    readers.insert(u"grid-template-rows"_s, trackReader<&S::rows>());
+    readers.insert(u"grid-column-start"_s, readGridStart<&S::column>);
+    readers.insert(u"grid-column-end"_s, readGridEnd<&S::column>);
+    readers.insert(u"grid-row-start"_s, readGridStart<&S::row>);
+    readers.insert(u"grid-row-end"_s, readGridEnd<&S::row>);
+    readers.insert(u"position"_s,
+                   nameReader<&S::position>(Names<Position>{{u"static"_s, Position::Static},
+                                                            {u"absolute"_s, Position::Absolute},
+                                                            {u"sticky"_s, Position::Sticky}}));
+    readers.insert(u"z-index"_s, numberReader<&S::zIndex>());
+}
+
+void addSizeReaders(QHash<QString, Reader> &readers)
+{
+    using S = ComputedStyle;
+    using L = Sides<Length>;
+    readers.insert(u"width"_s, lengthReader<&S::width>());
+    readers.insert(u"height"_s, lengthReader<&S::height>());
+    readers.insert(u"min-width"_s, lengthReader<&S::minimumWidth>());
+    readers.insert(u"min-height"_s, lengthReader<&S::minimumHeight>());
+    readers.insert(u"max-width"_s, lengthReader<&S::maximumWidth>());
+    readers.insert(u"max-height"_s, lengthReader<&S::maximumHeight>());
+    readers.insert(u"top"_s, lengthReader<&S::inset, &L::top>());
+    readers.insert(u"right"_s, lengthReader<&S::inset, &L::right>());
+    readers.insert(u"bottom"_s, lengthReader<&S::inset, &L::bottom>());
+    readers.insert(u"left"_s, lengthReader<&S::inset, &L::left>());
+    readers.insert(u"margin-top"_s, lengthReader<&S::margin, &L::top>());
+    readers.insert(u"margin-right"_s, lengthReader<&S::margin, &L::right>());
+    readers.insert(u"margin-bottom"_s, lengthReader<&S::margin, &L::bottom>());
+    readers.insert(u"margin-left"_s, lengthReader<&S::margin, &L::left>());
+    readers.insert(u"padding-top"_s, lengthReader<&S::padding, &L::top>());
+    readers.insert(u"padding-right"_s, lengthReader<&S::padding, &L::right>());
+    readers.insert(u"padding-bottom"_s, lengthReader<&S::padding, &L::bottom>());
+    readers.insert(u"padding-left"_s, lengthReader<&S::padding, &L::left>());
+    readers.insert(u"overflow"_s,
+                   nameReader<&S::overflow>(Names<Overflow>{{u"visible"_s, Overflow::Visible},
+                                                            {u"hidden"_s, Overflow::Hidden},
+                                                            {u"auto"_s, Overflow::Scroll},
+                                                            {u"scroll"_s, Overflow::Scroll}}));
+}
+
+void addPaintReaders(QHash<QString, Reader> &readers)
+{
+    using S = ComputedStyle;
+    using W = Sides<double>;
+    using C = Sides<QColor>;
+    using R = Corners<Length>;
+    readers.insert(u"background-color"_s, colorReader<&S::background>());
+    readers.insert(u"background-image"_s, readBackgroundImage);
+    readers.insert(u"border-top-width"_s, pixelReader<&S::borderWidth, &W::top>());
+    readers.insert(u"border-right-width"_s, pixelReader<&S::borderWidth, &W::right>());
+    readers.insert(u"border-bottom-width"_s, pixelReader<&S::borderWidth, &W::bottom>());
+    readers.insert(u"border-left-width"_s, pixelReader<&S::borderWidth, &W::left>());
+    readers.insert(u"border-top-color"_s, colorReader<&S::borderColor, &C::top>());
+    readers.insert(u"border-right-color"_s, colorReader<&S::borderColor, &C::right>());
+    readers.insert(u"border-bottom-color"_s, colorReader<&S::borderColor, &C::bottom>());
+    readers.insert(u"border-left-color"_s, colorReader<&S::borderColor, &C::left>());
+    readers.insert(u"border-top-left-radius"_s, lengthReader<&S::radius, &R::topLeft>());
+    readers.insert(u"border-top-right-radius"_s, lengthReader<&S::radius, &R::topRight>());
+    readers.insert(u"border-bottom-right-radius"_s, lengthReader<&S::radius, &R::bottomRight>());
+    readers.insert(u"border-bottom-left-radius"_s, lengthReader<&S::radius, &R::bottomLeft>());
+    readers.insert(u"box-shadow"_s, readShadowList);
+    readers.insert(u"text-overflow"_s,
+                   nameReader<&S::endsInDots>(Names<bool>{{u"clip"_s, false}, {u"ellipsis"_s, true}}));
+    readers.insert(u"object-fit"_s,
+                   nameReader<&S::fit>(
+                       Names<Fit>{{u"fill"_s, Fit::Fill}, {u"contain"_s, Fit::Contain}, {u"cover"_s, Fit::Cover}}));
+    readers.insert(u"opacity"_s, numberReader<&S::opacity>());
+    readers.insert(u"visibility"_s, nameReader<&S::isVisible>(Names<bool>{{u"visible"_s, true}, {u"hidden"_s, false}}));
+}
+
+void addMotionReaders(QHash<QString, Reader> &readers)
+{
+    using S = ComputedStyle;
+    readers.insert(u"translate"_s, singleTransformReader<&S::translate>(u"translate"_s, u' '));
+    readers.insert(u"rotate"_s, singleTransformReader<&S::rotate>(u"rotate"_s, u' '));
+    readers.insert(u"scale"_s, singleTransformReader<&S::scale>(u"scale"_s, u' '));
+    readers.insert(u"transform"_s, readTransformList);
+    readers.insert(u"transform-origin"_s, readTransformOrigin);
+
+    const auto readProperty = [](const QString &text, Transition &transition) {
+        transition.property = text;
+        return true;
+    };
+    readers.insert(u"transition-property"_s, listReader<&S::transitions>(readProperty, true));
+    readers.insert(u"transition-duration"_s,
+                   listReader<&S::transitions>(readEntryTime<&Transition::duration, Transition>, false));
+    readers.insert(u"transition-delay"_s,
+                   listReader<&S::transitions>(readEntryTime<&Transition::delay, Transition>, false));
+    readers.insert(u"transition-timing-function"_s, listReader<&S::transitions>(readEntryTiming<Transition>, false));
+
+    const auto readName = [](const QString &text, Animation &animation) {
+        animation.name = text;
+        return true;
+    };
+    const auto readPlayState = [](const QString &text, Animation &animation) {
+        animation.isPaused = text == u"paused";
+        return animation.isPaused || text == u"running";
+    };
+    readers.insert(u"animation-name"_s, listReader<&S::animations>(readName, true));
+    readers.insert(u"animation-duration"_s,
+                   listReader<&S::animations>(readEntryTime<&Animation::duration, Animation>, false));
+    readers.insert(u"animation-delay"_s,
+                   listReader<&S::animations>(readEntryTime<&Animation::delay, Animation>, false));
+    readers.insert(u"animation-timing-function"_s, listReader<&S::animations>(readEntryTiming<Animation>, false));
+    readers.insert(u"animation-iteration-count"_s, listReader<&S::animations>(readIterations, false));
+    readers.insert(u"animation-direction"_s, listReader<&S::animations>(readAnimationDirection, false));
+    readers.insert(u"animation-fill-mode"_s, listReader<&S::animations>(readFillMode, false));
+    readers.insert(u"animation-play-state"_s, listReader<&S::animations>(readPlayState, false));
+}
+
+const QHash<QString, Reader> &allReaders()
+{
+    static const QHash<QString, Reader> readers = [] {
+        QHash<QString, Reader> result;
+        addTextReaders(result);
+        addArrangementReaders(result);
+        addSizeReaders(result);
+        addPaintReaders(result);
+        addMotionReaders(result);
+        return result;
+    }();
+    return readers;
+}
+
+// These set what others depend on: em lengths, currentcolor, and how many transitions and animations there are.
+const QStringList &firstProperties()
+{
+    static const QStringList names{u"font-size"_s,           u"color"_s,
+                                   u"transition-property"_s, u"animation-name"_s,
+                                   u"grid-column-start"_s,   u"grid-row-start"_s};
+    return names;
+}
+
+// Replaces every var(--name) and var(--name, fallback), innermost first.
+QString withVariables(QString value, const QHash<QString, QString> &variables)
+{
+    constexpr QStringView use = u"var(";
+    // A variable can name another one; more replacements than this only happen when they go in a circle.
+    qsizetype replacementsLeft = variables.size() + value.size();
+    for (auto start = value.lastIndexOf(use); start >= 0; start = value.lastIndexOf(use)) {
+        const auto end = value.indexOf(u')', start);
+        if (end < 0 || replacementsLeft == 0) {
+            return {};
+        }
+        const auto nameStart = start + use.size();
+        const QString inside = value.sliced(nameStart, end - nameStart);
+        const auto comma = inside.indexOf(u',');
+        const QString name = (comma < 0 ? inside : inside.first(comma)).trimmed();
+        const QString fallback = comma < 0 ? QString() : inside.sliced(comma + 1).trimmed();
+        value.replace(start, end + 1 - start, variables.value(name, fallback));
+        --replacementsLeft;
+    }
+    return value;
+}
+
+template<auto... Path> AnimatableProperty animatable(const QString &name, bool changesLayout)
+{
+    return {.name = name,
+            .changesLayout = changesLayout,
+            .isEqual
+            = [](const ComputedStyle &a, const ComputedStyle &b) { return member<Path...>(a) == member<Path...>(b); },
+            .mix =
+                [](const ComputedStyle &from, const ComputedStyle &to, double progress, ComputedStyle &result) {
+                    auto &target = member<Path...>(result);
+                    using Value = std::remove_reference_t<decltype(target)>;
+                    const auto mixed = between(member<Path...>(from), member<Path...>(to), progress);
+                    target = static_cast<Value>(mixed);
+                }};
+}
+
+void mixFontSize(const ComputedStyle &from, const ComputedStyle &to, double progress, ComputedStyle &result)
+{
+    result.font.setPixelSize(qRound(between(from.font.pixelSize(), to.font.pixelSize(), progress)));
+}
+
+bool hasEqualFontSize(const ComputedStyle &a, const ComputedStyle &b)
+{
+    return a.font.pixelSize() == b.font.pixelSize();
+}
+
+} // namespace
+
+ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle &parent, const Units &units,
+                           QStringList &problems)
+{
+    ComputedStyle style;
+    style.variables = parent.variables;
+    style.font = parent.font;
+    style.color = parent.color;
+    style.lineHeight = parent.lineHeight;
+    style.textAlignment = parent.textAlignment;
+    style.wrapsText = parent.wrapsText;
+    style.isVisible = parent.isVisible;
+    for (const auto &[name, text] : declarations.asKeyValueRange()) {
+        if (name.startsWith(u"--")) {
+            style.variables.insert(name, text);
+        }
+    }
+
+    Units ownUnits = units;
+    ownUnits.fontSize = parent.font.pixelSize();
+    const auto read = [&declarations, &problems, &style, &ownUnits](const QString &name) {
+        const QString text = withVariables(declarations.value(name), style.variables);
+        const auto reader = allReaders().constFind(name);
+        if (reader == allReaders().cend() || !(*reader)(text, ownUnits, style)) {
+            problems.append(u"%1: %2"_s.arg(name, text));
+        }
+    };
+    for (const QString &name : firstProperties()) {
+        if (declarations.contains(name)) {
+            read(name);
+        }
+        ownUnits.fontSize = style.font.pixelSize();
+    }
+    for (const auto &[name, text] : declarations.asKeyValueRange()) {
+        if (!name.startsWith(u"--") && !firstProperties().contains(name)) {
+            read(name);
+        }
+    }
+    return style;
+}
+
+bool isKnownProperty(const QString &name)
+{
+    return name.startsWith(u"--") || allReaders().contains(name);
+}
+
+const QList<AnimatableProperty> &animatableProperties()
+{
+    using S = ComputedStyle;
+    using L = Sides<Length>;
+    using W = Sides<double>;
+    using C = Sides<QColor>;
+    using R = Corners<Length>;
+    static const QList<AnimatableProperty> properties{
+        animatable<&S::color>(u"color"_s, false),
+        animatable<&S::background>(u"background-color"_s, false),
+        animatable<&S::borderColor, &C::top>(u"border-top-color"_s, false),
+        animatable<&S::borderColor, &C::right>(u"border-right-color"_s, false),
+        animatable<&S::borderColor, &C::bottom>(u"border-bottom-color"_s, false),
+        animatable<&S::borderColor, &C::left>(u"border-left-color"_s, false),
+        animatable<&S::radius, &R::topLeft>(u"border-top-left-radius"_s, false),
+        animatable<&S::radius, &R::topRight>(u"border-top-right-radius"_s, false),
+        animatable<&S::radius, &R::bottomRight>(u"border-bottom-right-radius"_s, false),
+        animatable<&S::radius, &R::bottomLeft>(u"border-bottom-left-radius"_s, false),
+        animatable<&S::shadows>(u"box-shadow"_s, false),
+        animatable<&S::opacity>(u"opacity"_s, false),
+        animatable<&S::translate>(u"translate"_s, false),
+        animatable<&S::rotate>(u"rotate"_s, false),
+        animatable<&S::scale>(u"scale"_s, false),
+        animatable<&S::transform>(u"transform"_s, false),
+        animatable<&S::transformOrigin>(u"transform-origin"_s, false),
+        animatable<&S::width>(u"width"_s, true),
+        animatable<&S::height>(u"height"_s, true),
+        animatable<&S::minimumWidth>(u"min-width"_s, true),
+        animatable<&S::minimumHeight>(u"min-height"_s, true),
+        animatable<&S::maximumWidth>(u"max-width"_s, true),
+        animatable<&S::maximumHeight>(u"max-height"_s, true),
+        animatable<&S::inset, &L::top>(u"top"_s, true),
+        animatable<&S::inset, &L::right>(u"right"_s, true),
+        animatable<&S::inset, &L::bottom>(u"bottom"_s, true),
+        animatable<&S::inset, &L::left>(u"left"_s, true),
+        animatable<&S::margin, &L::top>(u"margin-top"_s, true),
+        animatable<&S::margin, &L::right>(u"margin-right"_s, true),
+        animatable<&S::margin, &L::bottom>(u"margin-bottom"_s, true),
+        animatable<&S::margin, &L::left>(u"margin-left"_s, true),
+        animatable<&S::padding, &L::top>(u"padding-top"_s, true),
+        animatable<&S::padding, &L::right>(u"padding-right"_s, true),
+        animatable<&S::padding, &L::bottom>(u"padding-bottom"_s, true),
+        animatable<&S::padding, &L::left>(u"padding-left"_s, true),
+        animatable<&S::borderWidth, &W::top>(u"border-top-width"_s, true),
+        animatable<&S::borderWidth, &W::right>(u"border-right-width"_s, true),
+        animatable<&S::borderWidth, &W::bottom>(u"border-bottom-width"_s, true),
+        animatable<&S::borderWidth, &W::left>(u"border-left-width"_s, true),
+        animatable<&S::rowGap>(u"row-gap"_s, true),
+        animatable<&S::columnGap>(u"column-gap"_s, true),
+        animatable<&S::grow>(u"flex-grow"_s, true),
+        animatable<&S::shrink>(u"flex-shrink"_s, true),
+        animatable<&S::basis>(u"flex-basis"_s, true),
+        animatable<&S::lineHeight>(u"line-height"_s, true),
+        AnimatableProperty{
+            .name = u"font-size"_s, .changesLayout = true, .isEqual = hasEqualFontSize, .mix = mixFontSize},
+    };
+    return properties;
+}
+
+bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
+{
+    const bool sameSizes = std::ranges::all_of(animatableProperties(), [&a, &b](const AnimatableProperty &property) {
+        return !property.changesLayout || property.isEqual(a, b);
+    });
+    return sameSizes && a.font == b.font && a.display == b.display && a.direction == b.direction && a.wraps == b.wraps
+        && a.justifyContent == b.justifyContent && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf
+        && a.order == b.order && a.columns == b.columns && a.rows == b.rows && a.column == b.column && a.row == b.row
+        && a.position == b.position && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText
+        && a.content == b.content;
+}
+
+} // namespace ao::ui
