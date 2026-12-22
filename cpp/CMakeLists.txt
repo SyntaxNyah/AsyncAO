@@ -53,6 +53,16 @@ target_compile_definitions(asyncao_options INTERFACE
     QT_NO_CAST_FROM_ASCII
     QT_NO_KEYWORDS)
 
+# QT_USE_QSTRINGBUILDER: a + b + c on strings allocates once instead of once per +.
+#   Its trap: "auto s = a + b;" keeps the unfinished builder, so name the type: "QString s = a + b;".
+# QT_MESSAGELOGCONTEXT: release builds keep file, line and function in qWarning/qCritical messages.
+# QT_STRICT_QLIST_ITERATORS: on by default everywhere but Windows; a raw pointer no longer converts
+#   to a QList iterator, so Windows rejects the same code Linux and macOS do.
+target_compile_definitions(asyncao_options INTERFACE
+    QT_USE_QSTRINGBUILDER
+    QT_MESSAGELOGCONTEXT
+    QT_STRICT_QLIST_ITERATORS)
+
 if(ASYNCAO_SANITIZERS)
     list(JOIN ASYNCAO_SANITIZERS "," sanitizers)
     target_compile_options(asyncao_options INTERFACE -fsanitize=${sanitizers} -fno-omit-frame-pointer)
