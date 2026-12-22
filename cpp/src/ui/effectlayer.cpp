@@ -1,6 +1,6 @@
 #include "ui/effectlayer.h"
 
-#include "ui/boxmesh.h"
+#include "ui/boxnode.h"
 #include "ui/colortransform.h"
 
 // Qt has no public way to draw an item into a texture from C++; this class behind ShaderEffectSource is stable.
@@ -256,10 +256,7 @@ const QQuickItem *EffectLayer::captureBackdrop(const std::vector<Underlay> &unde
     // The items in it are placed around the element's origin; the capture below looks at the element's area of it.
     // Nothing is captured from an item without a size.
     m_backdropRoot->setSize(m_area.size());
-    QMatrix4x4 turned = matrix();
-    // A flat matrix has no inverse until it keeps its depth.
-    turned(2, 2) = 1;
-    m_upright->setMatrix(turned.inverted());
+    m_upright->setMatrix(matrix().inverted());
     const QRectF seen = matrix().mapRect(m_area).toAlignedRect();
     double order = 0;
     for (const Underlay &underlay : underlays) {

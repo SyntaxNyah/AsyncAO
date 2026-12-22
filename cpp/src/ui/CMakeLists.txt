@@ -1,5 +1,5 @@
 qt_add_library(ao_ui STATIC
-    boxmesh.cpp boxmesh.h
+    boxnode.cpp boxnode.h
     colortransform.cpp colortransform.h
     effectlayer.cpp effectlayer.h
     elementitem.cpp elementitem.h
@@ -23,9 +23,12 @@ target_link_libraries(ao_ui
 
 qt_add_shaders(ao_ui shaders
     BATCHABLE
+    ZORDER_LOC 9  # the first vertex input that box.vert leaves free
     PREFIX /
     FILES
         shaders/blur.frag
+        shaders/box.frag
+        shaders/box.vert
         shaders/composite.frag
         shaders/dropshadow.frag
         shaders/gradient.frag

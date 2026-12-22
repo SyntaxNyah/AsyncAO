@@ -3,6 +3,7 @@
 #include "ui/elementitem.h"
 #include "ui/layout.h"
 #include "ui/motion.h"
+#include "ui/sharedstyles.h"
 
 #include <memory>
 #include <unordered_map>
@@ -22,6 +23,7 @@ struct Node
     EffectLayer *layer = nullptr;
     // Whether it is drawn into a picture first, for itself or for an element around it.
     bool isCaptured = false;
+    std::shared_ptr<const SharedStyle> style;
     Motion motion;
     bool isMoving = false;
 };

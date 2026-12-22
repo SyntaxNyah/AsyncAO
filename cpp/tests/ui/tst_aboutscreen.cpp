@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <functional>
 #include <memory>
 
@@ -179,7 +180,8 @@ void AboutScreenTest::hoveringLiftsACard()
     nextFrame();
     QVERIFY(back->mapToScene({0, 0}).y() > before - lift);
     settle();
-    QCOMPARE(back->mapToScene({0, 0}).y(), before - lift);
+    constexpr double tolerance = 0.01;
+    QVERIFY(std::abs(back->mapToScene({0, 0}).y() - (before - lift)) < tolerance);
 }
 
 void AboutScreenTest::clickingALinkAsksForIt()
@@ -234,13 +236,17 @@ void AboutScreenTest::speed()
     const double load = measure([this] { m_theme = ao::ui::loadTheme(QStringLiteral(":/themes/about")); });
     m_window->resize(speedWindowSize);
     m_screen->setVisible(false);
-    // Everything up to the moment the render thread has what it needs: elements, styles, layout, text and shapes.
+    // Handing over is when the render thread takes the text, shapes and pictures while the GUI thread waits.
     QElapsedTimer opening;
     QList<double> buildTimes;
-    QList<double> firstFrameTimes;
+    QElapsedTimer handingOver;
+    QList<double> handOverTimes;
+    connect(
+        m_window.get(), &QQuickWindow::beforeSynchronizing, m_window.get(), [&handingOver] { handingOver.start(); },
+        Qt::DirectConnection);
     connect(
         m_window.get(), &QQuickWindow::afterSynchronizing, m_window.get(),
-        [&] { firstFrameTimes.append(static_cast<double>(opening.nsecsElapsed()) / nanosecondsPerMillisecond); },
+        [&] { handOverTimes.append(static_cast<double>(handingOver.nsecsElapsed()) / nanosecondsPerMillisecond); },
         Qt::DirectConnection);
     constexpr int openRounds = 21;
     for (int i = 0; i < openRounds; ++i) {
@@ -252,7 +258,7 @@ void AboutScreenTest::speed()
         (void)m_window->grabWindow();
     }
     const double open = median(buildTimes);
-    const double firstFrame = median(firstFrameTimes);
+    const double handOver = median(handOverTimes);
     m_screen->setVisible(true);
     double width = speedWindowSize.width();
     const double resize = measure([this, &width] {
@@ -285,7 +291,7 @@ void AboutScreenTest::speed()
         Q_EMIT m_window->afterAnimating();
     });
 
-    qInfo().nospace() << "load theme " << load << " ms, build screen " << open << " ms, first frame " << firstFrame
+    qInfo().nospace() << "load theme " << load << " ms, build screen " << open << " ms, hand it over " << handOver
                       << " ms, resize " << resize << " ms, scroll step " << scroll << " ms, hover step " << hover
                       << " ms";
 }

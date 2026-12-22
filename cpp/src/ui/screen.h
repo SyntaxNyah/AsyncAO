@@ -43,7 +43,7 @@ private:
     void styleNode(Node &node);
     void styleBelow(const Box &box);
     void onStatesChanged(Node &node, States states);
-    [[nodiscard]] Declarations declarationsOf(const Node &node) const;
+    [[nodiscard]] SharedStyles::Pointer sharedStyleOf(const Node &node);
     [[nodiscard]] Units units() const;
     void startAnimations(Node &node, const Declarations &declarations);
     void followFrames(QQuickWindow *window);
@@ -56,6 +56,7 @@ private:
     std::shared_ptr<const Theme> m_theme;
     std::unique_ptr<Element> m_content;
     ComputedStyle m_initialStyle;
+    SharedStyles m_sharedStyles;
     std::unique_ptr<Box> m_rootBox;
     NodeList m_nodes;
     // The first element that scrolls; more than one is not supported yet.

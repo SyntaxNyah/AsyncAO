@@ -3,21 +3,12 @@
 #include "ui/style.h"
 
 #include <QRectF>
-#include <QSGGeometry>
+#include <QSGGeometryNode>
 #include <QSizeF>
-
-#include <vector>
 
 namespace ao::ui {
 
-// Triangles with a colour at every corner.
-struct Mesh
-{
-    std::vector<QSGGeometry::ColoredPoint2D> vertices;
-    std::vector<quint16> indices;
-};
-
-// An element without its border, which is what backgrounds fill.
+// An element without its border, which is what background pictures fill.
 struct PaddingBox
 {
     QRectF rect;
@@ -28,7 +19,14 @@ struct PaddingBox
 // The radii in pixels; no corner takes more than half of the shorter side.
 [[nodiscard]] Corners<double> resolvedRadii(const Corners<Length> &radius, QSizeF size);
 
-// The shadows, border and background colour of an element.
-[[nodiscard]] Mesh makeBoxMesh(const ComputedStyle &style, QSizeF size);
+// Draws the shadows, background colour and border of an element. All of these nodes share one material that has no
+// settings of its own, so the scene graph draws many of them in one go.
+class BoxNode : public QSGGeometryNode
+{
+public:
+    BoxNode();
+
+    void setBox(const ComputedStyle &style, QSizeF size);
+};
 
 } // namespace ao::ui

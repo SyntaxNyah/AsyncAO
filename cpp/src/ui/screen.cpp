@@ -159,32 +159,47 @@ void Screen::addNodes(Node &node)
     addGeneratedBox(node, u"after"_s);
 }
 
-Declarations Screen::declarationsOf(const Node &node) const
+SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
 {
     const Box &box = *node.box;
-    Declarations declarations = m_theme->styles.declarationsFor(*node.element, box.states, width(), box.generatedBox);
+    const Node *parent = m_nodes.find(box.parent);
+    const StyleSheet &sheet = m_theme->styles;
+    SharedStyles::Key key{.rules = sheet.matchingRules(*node.element, box.states, width(), box.generatedBox),
+                          .ownStyle = {},
+                          .parent = parent != nullptr ? parent->style.get() : nullptr};
     if (box.generatedBox.isEmpty()) {
-        declarations.insert(parseDeclarations(node.element->attributes.value(u"style"_s)));
+        key.ownStyle = node.element->attributes.value(u"style"_s);
     }
-    return declarations;
-}
+    if (SharedStyles::Pointer known = m_sharedStyles.find(key)) {
+        return known;
+    }
 
-void Screen::styleNode(Node &node)
-{
-    const Node *parentNode = m_nodes.find(node.box->parent);
-    const ComputedStyle &parentStyle = parentNode != nullptr ? parentNode->motion.target() : m_initialStyle;
-
-    const Declarations declarations = declarationsOf(node);
-    const ComputedStyle style = computeStyle(declarations, parentStyle, units(), m_problems);
+    auto style = std::make_shared<SharedStyle>();
+    style->declarations = sheet.declarationsOf(key.rules);
+    if (!key.ownStyle.isEmpty()) {
+        style->declarations.insert(parseDeclarations(key.ownStyle));
+    }
+    const ComputedStyle &parentStyle = parent != nullptr ? parent->motion.target() : m_initialStyle;
+    style->computed = computeStyle(style->declarations, parentStyle, units(), m_problems);
     if (!m_problems.isEmpty()) {
         qCWarning(lcUi).noquote() << "cannot use" << m_problems.join(u", "_s) << "of" << node.element->tag
                                   << node.element->classes.join(u' ');
         m_problems.clear();
     }
+    m_sharedStyles.insert(key, style);
+    return style;
+}
 
-    m_needsLayout = m_needsLayout || !haveSameLayout(node.motion.target(), style);
-    node.motion.setTarget(style, now());
-    startAnimations(node, declarations);
+void Screen::styleNode(Node &node)
+{
+    SharedStyles::Pointer style = sharedStyleOf(node);
+    if (style == node.style) {
+        return;
+    }
+    m_needsLayout = m_needsLayout || !haveSameLayout(node.motion.target(), style->computed);
+    node.style = std::move(style);
+    node.motion.setTarget(node.style->computed, now());
+    startAnimations(node, node.style->declarations);
     node.isMoving = true;
     node.box->style = node.motion.styleAt(now());
 }
@@ -263,6 +278,7 @@ void Screen::updatePolish()
     }
     if (m_needsStyle) {
         m_needsStyle = false;
+        m_sharedStyles.clear();
         for (const auto &node : m_nodes) {
             styleNode(*node);
         }

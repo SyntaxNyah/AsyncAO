@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QRectF>
 #include <QSGGeometryNode>
+#include <QSGMaterialShader>
 #include <QSGTextureProvider>
 #include <QVector4D>
 
@@ -13,6 +14,9 @@
 #include <vector>
 
 namespace ao::ui {
+
+// Writes the matrix and the opacity that every uniform block of ours starts with; false when nothing changed.
+bool writeMatrixAndOpacity(QSGMaterialShader::RenderState &state);
 
 enum class Shader {
     Gradient,

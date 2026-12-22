@@ -67,9 +67,15 @@ public:
     [[nodiscard]] std::expected<void, LoadError> add(const QString &file, const QString &source);
     void sortBySpecificity();
 
-    // The winning declarations for an element, or for its generated "before" or "after" box.
+    // The rules that apply to an element, or to its generated "before" or "after" box, weakest first.
+    [[nodiscard]] QList<qsizetype> matchingRules(const Element &element, States states, double viewportWidth,
+                                                 const QString &generatedBox = {}) const;
+    [[nodiscard]] Declarations declarationsOf(const QList<qsizetype> &rules) const;
     [[nodiscard]] Declarations declarationsFor(const Element &element, States states, double viewportWidth,
-                                               const QString &generatedBox = {}) const;
+                                               const QString &generatedBox = {}) const
+    {
+        return declarationsOf(matchingRules(element, states, viewportWidth, generatedBox));
+    }
     [[nodiscard]] bool hasStateRules(const Element &element) const;
     [[nodiscard]] QList<Keyframe> keyframes(const QString &name) const { return m_keyframes.value(name); }
 

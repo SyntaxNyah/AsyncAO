@@ -34,6 +34,8 @@ class EffectsTest : public QObject
 private Q_SLOTS:
     void pixels_data();
     void pixels();
+    void turnedAndCapturedTextIsVisible_data();
+    void turnedAndCapturedTextIsVisible();
     void colorFiltersJoinInOrder();
 
 private:
@@ -115,6 +117,33 @@ void EffectsTest::pixels()
     QVERIFY(!picture.isNull());
     const QColor actual = picture.pixelColor(place);
     QVERIFY2(isClose(actual, expected), qPrintable(actual.name()));
+}
+
+void EffectsTest::turnedAndCapturedTextIsVisible_data()
+{
+    QTest::addColumn<QString>("style");
+
+    QTest::newRow("upright") << u"color: #ffffff"_s;
+    QTest::newRow("turned") << u"color: #ffffff; transform: rotate(20deg)"_s;
+    QTest::newRow("in 3D") << u"color: #ffffff; transform: perspective(300px) rotateY(30deg)"_s;
+    QTest::newRow("captured") << u"color: #ffffff; filter: brightness(1)"_s;
+}
+
+void EffectsTest::turnedAndCapturedTextIsVisible()
+{
+    QFETCH(QString, style);
+
+    const QImage picture = draw(u".tested { font-size: 40px; line-height: 90px; %1 }"_s.arg(style),
+                                u"<div class=\"box tested\">MMM</div>"_s);
+
+    int whitePixels = 0;
+    for (int y = 0; y < picture.height(); ++y) {
+        for (int x = 0; x < picture.width(); ++x) {
+            whitePixels += isClose(picture.pixelColor(x, y), Qt::white) ? 1 : 0;
+        }
+    }
+    constexpr int fewestForThreeLetters = 200;
+    QVERIFY2(whitePixels > fewestForThreeLetters, qPrintable(QString::number(whitePixels)));
 }
 
 void EffectsTest::colorFiltersJoinInOrder()

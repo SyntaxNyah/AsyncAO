@@ -80,17 +80,8 @@ public:
 
     bool updateUniformData(RenderState &state, QSGMaterial *newMaterial, QSGMaterial * /*oldMaterial*/) override
     {
+        writeMatrixAndOpacity(state);
         QByteArray &buffer = *state.uniformData();
-        if (state.isMatrixDirty()) {
-            const QMatrix4x4 matrix = state.combinedMatrix();
-            constexpr int columnCount = 4;
-            for (int column = 0; column < columnCount; ++column) {
-                write(buffer, column * static_cast<qsizetype>(sizeof(QVector4D)), matrix.column(column));
-            }
-        }
-        if (state.isOpacityDirty()) {
-            write(buffer, opacityOffset, state.opacity());
-        }
         const auto &values = static_cast<const Material *>(newMaterial)->values;
         qsizetype offset = valuesOffset;
         for (const QVector4D &value : values) {
@@ -189,6 +180,22 @@ QList<double> stopPositions(const QList<Gradient::Stop> &stops, double lineLengt
 }
 
 } // namespace
+
+bool writeMatrixAndOpacity(QSGMaterialShader::RenderState &state)
+{
+    QByteArray &buffer = *state.uniformData();
+    if (state.isMatrixDirty()) {
+        const QMatrix4x4 matrix = state.combinedMatrix();
+        constexpr int columnCount = 4;
+        for (int column = 0; column < columnCount; ++column) {
+            write(buffer, column * static_cast<qsizetype>(sizeof(QVector4D)), matrix.column(column));
+        }
+    }
+    if (state.isOpacityDirty()) {
+        write(buffer, opacityOffset, state.opacity());
+    }
+    return state.isMatrixDirty() || state.isOpacityDirty();
+}
 
 ShaderNode::ShaderNode(Shader shader) : m_geometry(QSGGeometry::defaultAttributes_TexturedPoint2D(), cornerCount)
 {

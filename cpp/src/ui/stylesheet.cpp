@@ -520,17 +520,27 @@ void StyleSheet::sortBySpecificity()
     std::ranges::stable_sort(m_rules, {}, &Rule::specificity);
 }
 
-Declarations StyleSheet::declarationsFor(const Element &element, States states, double viewportWidth,
-                                         const QString &generatedBox) const
+QList<qsizetype> StyleSheet::matchingRules(const Element &element, States states, double viewportWidth,
+                                           const QString &generatedBox) const
 {
-    Declarations result;
-    for (const Rule &rule : m_rules) {
+    QList<qsizetype> matching;
+    for (qsizetype i = 0; i < m_rules.size(); ++i) {
+        const Rule &rule = m_rules.at(i);
         const bool applies = rule.generatedBox == generatedBox
             && (!rule.maximumViewportWidth || viewportWidth <= *rule.maximumViewportWidth)
             && matches(rule.selector, rule.selector.size() - 1, element, states);
         if (applies) {
-            result.insert(rule.declarations);
+            matching.append(i);
         }
+    }
+    return matching;
+}
+
+Declarations StyleSheet::declarationsOf(const QList<qsizetype> &rules) const
+{
+    Declarations result;
+    for (const qsizetype rule : rules) {
+        result.insert(m_rules.at(rule).declarations);
     }
     return result;
 }

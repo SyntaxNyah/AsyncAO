@@ -18,18 +18,20 @@ QMatrix4x4 matrixOf(const ComputedStyle &style, QSizeF size)
                                          .y{.isAuto = false, .percent = half},
                                          .numbers = {0}}};
     const QMatrix4x4 origin = toMatrix(style.transformOrigin.isEmpty() ? middle : style.transformOrigin, size);
-    // Items are flat: depth from a 3D transform must not move them out of the screen's plane.
-    QMatrix4x4 flatten;
-    flatten(2, 2) = 0;
-    return flatten * origin * toMatrix(steps, size) * origin.inverted();
+    QMatrix4x4 matrix = origin * toMatrix(steps, size) * origin.inverted();
+    // Items are flat: whatever a 3D transform moves towards the viewer stays in the screen's plane.
+    constexpr int depth = 2;
+    const QVector4D onlyDepth(0, 0, 1, 0);
+    matrix.setRow(depth, onlyDepth);
+    matrix.setColumn(depth, onlyDepth);
+    return matrix;
 }
 
-bool isOnlyMoved(QMatrix4x4 matrix)
+bool isOnlyMoved(const QMatrix4x4 &matrix)
 {
     QMatrix4x4 moved;
     constexpr int moveColumn = 3;
     moved.setColumn(moveColumn, matrix.column(moveColumn));
-    moved(2, 2) = matrix(2, 2);
     return qFuzzyCompare(matrix, moved);
 }
 

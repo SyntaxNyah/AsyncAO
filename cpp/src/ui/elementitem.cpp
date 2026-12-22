@@ -1,13 +1,12 @@
 #include "ui/elementitem.h"
 
-#include "ui/boxmesh.h"
+#include "ui/boxnode.h"
 #include "ui/shadernode.h"
 
 #include <QQuickWindow>
-#include <QSGGeometryNode>
 #include <QSGImageNode>
+#include <QSGSimpleRectNode>
 #include <QSGTextNode>
-#include <QSGVertexColorMaterial>
 
 #include <algorithm>
 #include <utility>
@@ -30,56 +29,79 @@ QRectF centered(QSizeF size, const QRectF &space)
     return rect;
 }
 
+// Nothing but one opaque colour. Qt draws such rectangles first and skips whatever they hide.
+bool isPlain(const ComputedStyle &style)
+{
+    return style.background.alphaF() == 1 && style.radius == ComputedStyle().radius
+        && style.borderWidth == Sides<double>{} && style.shadows.isEmpty();
+}
+
+bool hasBox(const ComputedStyle &style)
+{
+    return style.background.alpha() > 0 || style.borderWidth != Sides<double>{} || !style.shadows.isEmpty();
+}
+
 // What the scene graph draws for one element. It deletes child nodes together with their parent.
 class ElementNode : public QSGNode
 {
 public:
-    void setMesh(const Mesh &mesh)
+    void showBox(const ComputedStyle &style, QSizeF size)
     {
-        if (mesh.indices.empty()) {
+        const bool plain = isPlain(style);
+        if (plain || !hasBox(style)) {
             delete std::exchange(m_box, nullptr);
-            return;
         }
-        if (m_box == nullptr) {
-            m_box = new QSGGeometryNode;
-            m_box->setMaterial(new QSGVertexColorMaterial);
-            m_box->material()->setFlag(QSGMaterial::Blending);
-            m_box->setFlags(QSGNode::OwnsMaterial | QSGNode::OwnsGeometry);
-            prependChildNode(m_box);
+        if (!plain) {
+            delete std::exchange(m_rectangle, nullptr);
         }
-        auto *geometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(),
-                                         static_cast<int>(mesh.vertices.size()), static_cast<int>(mesh.indices.size()));
-        geometry->setDrawingMode(QSGGeometry::DrawTriangles);
-        std::ranges::copy(mesh.vertices, geometry->vertexDataAsColoredPoint2D());
-        std::ranges::copy(mesh.indices, geometry->indexDataAsUShort());
-        m_box->setGeometry(geometry);
-    }
 
-    // The first one in the list lies on top.
-    void setGradients(const ComputedStyle &style, QSizeF size)
-    {
-        for (const ShaderNode *gradient : std::as_const(m_gradients)) {
-            delete gradient;
-        }
-        m_gradients.clear();
-        const PaddingBox inside = paddingBoxOf(style, size);
-        for (const Gradient &gradient : style.backgroundImages) {
-            auto *node = new ShaderNode(Shader::Gradient);
-            node->setRect(inside.rect);
-            node->setValues(gradientValues(gradient, inside.rect.size(), inside.radii));
-            if (m_box != nullptr) {
-                insertChildNodeAfter(node, m_box);
-            } else {
-                prependChildNode(node);
+        if (plain) {
+            if (m_rectangle == nullptr) {
+                m_rectangle = new QSGSimpleRectNode;
+                prependChildNode(m_rectangle);
             }
-            m_gradients.push_back(node);
+            m_rectangle->setRect(QRectF({0, 0}, size));
+            m_rectangle->setColor(style.background);
+        } else if (hasBox(style)) {
+            if (m_box == nullptr) {
+                m_box = new BoxNode;
+                prependChildNode(m_box);
+            }
+            m_box->setBox(style, size);
         }
+        showGradients(style, size);
     }
 
     void setImage(QSGImageNode *image) { replace(m_image, image); }
     void setText(QSGTextNode *text) { replace(m_text, text); }
 
 private:
+    void showGradients(const ComputedStyle &style, QSizeF size)
+    {
+        const auto count = static_cast<std::size_t>(style.backgroundImages.size());
+        while (m_gradients.size() > count) {
+            delete m_gradients.back();
+            m_gradients.pop_back();
+        }
+        while (m_gradients.size() < count) {
+            auto *node = new ShaderNode(Shader::Gradient);
+            QSGNode *under = m_box != nullptr ? static_cast<QSGNode *>(m_box) : m_rectangle;
+            if (under != nullptr) {
+                insertChildNodeAfter(node, under);
+            } else {
+                prependChildNode(node);
+            }
+            m_gradients.push_back(node);
+        }
+        // Later nodes were put below earlier ones, and the first gradient in the list lies on top.
+        const PaddingBox inside = paddingBoxOf(style, size);
+        for (std::size_t i = 0; i < count; ++i) {
+            const Gradient &gradient = style.backgroundImages.at(static_cast<qsizetype>(i));
+            m_gradients.at(i)->setRect(inside.rect);
+            m_gradients.at(i)->setValues(gradientValues(gradient, inside.rect.size(), inside.radii));
+        }
+    }
+
     template<typename Node> void replace(Node *&current, Node *next)
     {
         delete std::exchange(current, next);
@@ -88,7 +110,8 @@ private:
         }
     }
 
-    QSGGeometryNode *m_box = nullptr;
+    QSGSimpleRectNode *m_rectangle = nullptr;
+    BoxNode *m_box = nullptr;
     std::vector<ShaderNode *> m_gradients;
     QSGImageNode *m_image = nullptr;
     QSGTextNode *m_text = nullptr;
@@ -97,10 +120,13 @@ private:
 QSGImageNode *makeImageNode(QQuickWindow &window, const QImage &image, Fit fit, QSizeF size)
 {
     QSGImageNode *node = window.createImageNode();
-    node->setTexture(window.createTextureFromImage(image, QQuickWindow::TextureHasMipmaps));
+    // Pictures share one large texture where they can. Much smaller ones need their own, with smaller copies.
+    const bool isShrunk = image.width() > 2 * size.width() || image.height() > 2 * size.height();
+    const auto option = isShrunk ? QQuickWindow::TextureHasMipmaps : QQuickWindow::TextureCanUseAtlas;
+    node->setTexture(window.createTextureFromImage(image, option));
     node->setOwnsTexture(true);
     node->setFiltering(QSGTexture::Linear);
-    node->setMipmapFiltering(QSGTexture::Linear);
+    node->setMipmapFiltering(isShrunk ? QSGTexture::Linear : QSGTexture::None);
 
     const QSizeF picture = image.size();
     const QRectF space({0, 0}, size);
@@ -131,10 +157,7 @@ QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLett
 
 } // namespace
 
-ElementItem::ElementItem(QQuickItem *parent) : StyledItem(parent)
-{
-    setFlag(ItemHasContents);
-}
+ElementItem::ElementItem(QQuickItem *parent) : StyledItem(parent) { }
 
 void ElementItem::show(const Box &box, QPointF position)
 {
@@ -164,6 +187,10 @@ void ElementItem::updateLook(const Box &box)
     m_drawnSize = box.rect.size();
     m_usesOwnLetters = usesOwnLetters;
     if (m_boxChanged || m_textChanged || m_imageChanged) {
+        const bool hasText
+            = std::ranges::any_of(box.children, [](const auto &child) { return child->text != nullptr; });
+        // Many elements only arrange others; they need no node at all.
+        setFlag(ItemHasContents, hasText || hasBox(style) || !style.backgroundImages.isEmpty() || !m_image.isNull());
         update();
     }
 }
@@ -205,8 +232,7 @@ QSGNode *ElementItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*
         m_imageChanged = !m_image.isNull();
     }
     if (std::exchange(m_boxChanged, false)) {
-        node->setMesh(makeBoxMesh(m_drawnStyle, size()));
-        node->setGradients(m_drawnStyle, size());
+        node->showBox(m_drawnStyle, size());
     }
     if (std::exchange(m_imageChanged, false)) {
         node->setImage(makeImageNode(*window(), m_image, m_drawnStyle.fit, size()));
