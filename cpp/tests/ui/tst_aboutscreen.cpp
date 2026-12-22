@@ -47,6 +47,8 @@ private Q_SLOTS:
     void aNarrowWindowUsesItsOwnRules();
     void resizingLeavesNothingBehind();
     void scrollingMovesTheContent();
+    void scrollingShowsEverythingInView_data();
+    void scrollingShowsEverythingInView();
     void stickyTitlesStayInView();
     void hoveringLiftsACard();
     void clickingALinkAsksForIt();
@@ -175,6 +177,61 @@ void AboutScreenTest::scrollingMovesTheContent()
     m_screen->scrollBy(farUp);
     settle();
     QCOMPARE(content->mapToScene({0, 0}).y(), before);
+}
+
+void AboutScreenTest::scrollingShowsEverythingInView_data()
+{
+    QTest::addColumn<QList<double>>("steps");
+    QTest::newRow("a little") << QList<double>{150};
+    QTest::newRow("far at once") << QList<double>{900};
+    QTest::newRow("there and back") << QList<double>{2000, -1400};
+}
+
+// Elements out of view are skipped. A window high enough for the whole page skips none, so both must look the same.
+void AboutScreenTest::scrollingShowsEverythingInView()
+{
+    QFETCH(QList<double>, steps);
+    constexpr int wholePage = 3400;
+    constexpr int thumbWidth = 8;
+    const int top = static_cast<int>(m_screen->item(QStringLiteral("back"))->parentItem()->height()) + 1;
+
+    QQuickWindow tall;
+    tall.resize(windowSize.width(), wholePage);
+    Screen whole(*m_theme, QStringLiteral("about"), ao::app::aboutModel(), tall.contentItem());
+    whole.setSize(tall.size());
+    whole.ensurePolished();
+    double position = 0;
+    for (const double step : steps) {
+        m_screen->scrollBy(step);
+        settle();
+        position += step;
+    }
+    Q_EMIT tall.afterAnimating();
+
+    const QImage scrolled = m_window->grabWindow();
+    const QImage expected = tall.grabWindow();
+    const double ratio = scrolled.devicePixelRatio();
+    const auto part = [ratio](int y) {
+        const QRectF area(0, y, windowSize.width() - thumbWidth, windowSize.height() - y);
+        return QRectF(area.topLeft() * ratio, area.size() * ratio).toRect();
+    };
+    const QRect shown = part(top);
+    const QRect same = shown.translated(0, qRound(position * ratio));
+    // Edges of rounded corners can round differently at another place; anything missing is far more pixels than this.
+    constexpr int rounding = 2;
+    constexpr int fewPixels = 40;
+    int different = 0;
+    for (int y = 0; y < shown.height(); ++y) {
+        for (int x = 0; x < shown.width(); ++x) {
+            const QColor actual = scrolled.pixelColor(shown.topLeft() + QPoint(x, y));
+            const QColor wanted = expected.pixelColor(same.topLeft() + QPoint(x, y));
+            const bool isSame = std::abs(actual.red() - wanted.red()) <= rounding
+                && std::abs(actual.green() - wanted.green()) <= rounding
+                && std::abs(actual.blue() - wanted.blue()) <= rounding;
+            different += isSame ? 0 : 1;
+        }
+    }
+    QVERIFY2(different <= fewPixels, qPrintable(QStringLiteral("%1 pixels differ").arg(different)));
 }
 
 void AboutScreenTest::stickyTitlesStayInView()

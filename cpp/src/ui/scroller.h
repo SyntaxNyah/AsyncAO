@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/culling.h"
 #include "ui/nodelist.h"
 
 #include <QQuickItem>
@@ -27,6 +28,8 @@ public:
     void followLayout(const NodeList &nodes);
     // Puts everything where the current position asks for.
     void place();
+    // Skips what is out of view. Without new places inside, that is only worked out again after scrolling far enough.
+    void cull(const NodeList &nodes, bool hasNewPlaces);
 
 private:
     struct Sticky
@@ -41,6 +44,7 @@ private:
     void placeThumb();
 
     const Box *m_area = nullptr;
+    Culling m_culling;
     // Both belong to the element's item.
     QQuickItem *m_content = nullptr;
     ElementItem *m_thumb = nullptr;

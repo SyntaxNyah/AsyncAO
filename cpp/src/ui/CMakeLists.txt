@@ -1,6 +1,7 @@
 qt_add_library(ao_ui STATIC
     boxnode.cpp boxnode.h
     colortransform.cpp colortransform.h
+    culling.cpp culling.h
     effectlayer.cpp effectlayer.h
     elementitem.cpp elementitem.h
     layout.cpp layout.h
@@ -21,7 +22,16 @@ target_link_libraries(ao_ui
     PUBLIC Qt6::Quick
     PRIVATE asyncao_options Qt6::QuickPrivate)
 
+# Without fxc from the Windows SDK, Direct3D compiles the shaders on the first start, which takes a moment.
+find_program(FXC fxc)
+if(FXC)
+    set(precompile PRECOMPILE)
+elseif(WIN32)
+    message(STATUS "fxc not found in PATH: Direct3D shaders are compiled on the first start")
+endif()
+
 qt_add_shaders(ao_ui shaders
+    ${precompile}
     BATCHABLE
     ZORDER_LOC 9  # the first vertex input that box.vert leaves free
     PREFIX /

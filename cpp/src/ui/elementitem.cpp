@@ -9,6 +9,7 @@
 #include <QSGTextNode>
 
 #include <algorithm>
+#include <private/qquickitem_p.h>
 #include <utility>
 #include <vector>
 
@@ -214,6 +215,18 @@ void ElementItem::setCaptured(bool isCaptured)
     }
 }
 
+void ElementItem::setCulled(bool isCulled)
+{
+    if (isCulled == m_isCulled) {
+        return;
+    }
+    m_isCulled = isCulled;
+    QQuickItemPrivate::get(this)->setCulled(isCulled);
+    if (!isCulled) {
+        update();
+    }
+}
+
 void ElementItem::setInteractive(bool reactsToState, bool isClickable)
 {
     setAcceptHoverEvents(reactsToState);
@@ -225,6 +238,9 @@ void ElementItem::setInteractive(bool reactsToState, bool isClickable)
 
 QSGNode *ElementItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*data*/)
 {
+    if (m_isCulled) {
+        return oldNode;
+    }
     // Only this function makes nodes for this item, so the old one is always an ElementNode.
     auto *node = static_cast<ElementNode *>(oldNode);
     if (node == nullptr) {

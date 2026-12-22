@@ -12,6 +12,19 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
+bool isOpaque(const QImage &image)
+{
+    QImage opaque(image.size(), QImage::Format_Alpha8);
+    opaque.fill(Qt::black);
+    return !image.hasAlphaChannel() || image.convertToFormat(QImage::Format_Alpha8) == opaque;
+}
+
+// Without see-through pixels it needs no blending, and these formats are what the graphics card takes unchanged.
+QImage readyToDraw(const QImage &image)
+{
+    return image.convertToFormat(isOpaque(image) ? QImage::Format_RGB32 : QImage::Format_ARGB32_Premultiplied);
+}
+
 // What elements look like before any theme says something.
 constexpr QStringView baseStyles = u"mascot { display: none; }";
 
@@ -88,7 +101,7 @@ private:
         if (image.isNull()) {
             return std::unexpected(LoadError{.file = path, .line = 0, .message = u"the image cannot be read"_s});
         }
-        theme.images.insert(source, image);
+        theme.images.insert(source, readyToDraw(image));
         return {};
     }
 

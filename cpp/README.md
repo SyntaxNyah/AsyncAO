@@ -5,6 +5,8 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 ## Requirements
 
 - Qt 6.12 with Qt Quick, Qt Multimedia, Qt Shader Tools and Qt WebSockets
+- For release builds on Windows: `fxc` from the Windows SDK in `PATH`. Without it, Direct3D compiles the shaders on
+  the first start, which delays the first frame by about 130 ms.
 - A C++23 compiler; the reference toolchain is llvm-mingw 22 (Qt's `llvm-mingw_64` kit)
 - CMake 3.30 or newer
 

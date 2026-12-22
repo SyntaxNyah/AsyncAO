@@ -15,7 +15,7 @@ constexpr double thumbOpacity = 0.25;
 } // namespace
 
 Scroller::Scroller(const Node &area)
-    : m_area(area.box), m_content(new QQuickItem(area.item)), m_thumb(new ElementItem(area.item))
+    : m_area(area.box), m_culling(area), m_content(new QQuickItem(area.item)), m_thumb(new ElementItem(area.item))
 {
     const Length radius{.isAuto = false, .pixels = thumbWidth / 2};
     m_thumbBox.style.radius = {.topLeft = radius, .topRight = radius, .bottomRight = radius, .bottomLeft = radius};
@@ -77,6 +77,15 @@ void Scroller::place()
         sticky.item->setPosition(sticky.box->rect.topLeft() + QPointF(0, offset));
     }
     placeThumb();
+}
+
+void Scroller::cull(const NodeList &nodes, bool hasNewPlaces)
+{
+    if (hasNewPlaces) {
+        m_culling.update(nodes, m_position);
+    } else {
+        m_culling.follow(nodes, m_position);
+    }
 }
 
 void Scroller::placeThumb()

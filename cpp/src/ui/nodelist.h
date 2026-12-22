@@ -6,6 +6,7 @@
 #include "ui/sharedstyles.h"
 
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -32,6 +33,11 @@ struct Node
     std::size_t shownText = 0;
     // Set while restyling, for the elements inside.
     bool changedForChildren = false;
+
+    // For culling: what it and everything inside it paints, and the part of it that is in view if there are limits.
+    QRectF painted;
+    std::optional<QRectF> visiblePart;
+    bool isAlwaysDrawn = false;
 
     [[nodiscard]] bool hasNewText() const { return shownText != textStampOf(*box); }
 };

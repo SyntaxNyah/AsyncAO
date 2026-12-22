@@ -339,6 +339,9 @@ void Screen::showNodes()
         m_scroller->followLayout(m_nodes);
     }
     updateEffects(m_nodes);
+    if (m_scroller) {
+        m_scroller->cull(m_nodes, true);
+    }
 }
 
 void Screen::showNode(Node &node)
@@ -370,9 +373,11 @@ void Screen::advance()
     const ScreenTime time = now();
     bool hasMoved = false;
     bool isMoving = false;
+    bool hasNewPlaces = false;
     for (const auto &node : m_nodes) {
         if (node->isMoving) {
             hasMoved = true;
+            hasNewPlaces = true;
             advanceNode(*node, time);
             isMoving = isMoving || node->isMoving;
         }
@@ -389,6 +394,9 @@ void Screen::advance()
         polish();
     } else if (hasMoved) {
         updateEffects(m_nodes);
+        if (m_scroller) {
+            m_scroller->cull(m_nodes, hasNewPlaces);
+        }
     }
     if (isMoving) {
         requestFrame();

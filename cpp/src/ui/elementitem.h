@@ -21,6 +21,8 @@ public:
     void setImage(const QImage &image);
     // The system's letters have edges for one background, so captured text is drawn without them.
     void setCaptured(bool isCaptured);
+    // Out of view, neither it nor anything inside it is drawn, and its changes wait until it is back.
+    void setCulled(bool isCulled);
     void setInteractive(bool reactsToState, bool isClickable);
 
 Q_SIGNALS:
@@ -49,6 +51,7 @@ private:
     bool m_textChanged = true;
     bool m_imageChanged = false;
     bool m_isCaptured = false;
+    bool m_isCulled = false;
     bool m_usesOwnLetters = false;
 };
 
