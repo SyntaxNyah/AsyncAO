@@ -1,5 +1,7 @@
 #include "ui/screen.h"
 
+#include "ui/layers.h"
+
 #include <QKeyEvent>
 #include <QLoggingCategory>
 #include <QQuickWindow>
@@ -340,14 +342,16 @@ void Screen::showNodes()
     }
     updateEffects(m_nodes);
     if (m_scroller) {
-        m_scroller->cull(m_nodes, true);
+        m_scroller->cull(m_nodes);
     }
+    updateLayers(m_nodes);
 }
 
 void Screen::showNode(Node &node)
 {
     node.item->show(*node.box, node.box->rect.topLeft());
     node.isOutdated = false;
+    ++node.revision;
     node.shownRect = node.box->rect;
     node.shownText = textStampOf(*node.box);
 }
@@ -371,31 +375,36 @@ void Screen::requestFrame()
 void Screen::advance()
 {
     const ScreenTime time = now();
-    bool hasMoved = false;
+    bool hasNewLooks = false;
+    bool hasScrolled = false;
     bool isMoving = false;
-    bool hasNewPlaces = false;
     for (const auto &node : m_nodes) {
         if (node->isMoving) {
-            hasMoved = true;
-            hasNewPlaces = true;
+            hasNewLooks = true;
             advanceNode(*node, time);
             isMoving = isMoving || node->isMoving;
         }
     }
     if (m_scroller && m_scroller->isMoving()) {
-        hasMoved = true;
+        hasScrolled = true;
         isMoving = m_scroller->advance(time) || isMoving;
-    } else if (m_scroller && hasMoved) {
+    } else if (m_scroller && hasNewLooks) {
         m_scroller->place();
     }
 
     if (m_needsLayout) {
         // The new layout shows everything itself.
         polish();
-    } else if (hasMoved) {
+    } else if (hasNewLooks) {
         updateEffects(m_nodes);
         if (m_scroller) {
-            m_scroller->cull(m_nodes, hasNewPlaces);
+            m_scroller->cull(m_nodes);
+        }
+        updateLayers(m_nodes);
+    } else if (hasScrolled) {
+        updateEffects(m_nodes);
+        if (m_scroller->cullAfterScrolling(m_nodes)) {
+            updateLayers(m_nodes);
         }
     }
     if (isMoving) {

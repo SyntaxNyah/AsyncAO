@@ -35,13 +35,22 @@ bool isAnywhere(const Node &node)
     return node.isCaptured || node.box->style.position == Position::Sticky || !node.item->matrix().isAffine();
 }
 
+void cull(Node &node, bool isCulled)
+{
+    if (node.isCulled != isCulled) {
+        node.isCulled = isCulled;
+        node.item->setCulled(isCulled);
+    }
+}
+
 } // namespace
 
 void Culling::update(const NodeList &nodes, double position)
 {
     m_position = position;
     for (const auto &node : nodes) {
-        node->painted = paintedBy(*node->box);
+        node->paintedByItself = paintedBy(*node->box);
+        node->painted = node->paintedByItself;
         node->visiblePart.reset();
         node->isAlwaysDrawn = isAnywhere(*node);
     }
@@ -62,13 +71,13 @@ void Culling::update(const NodeList &nodes, double position)
             continue;
         }
         if (parent == nullptr || !parent->visiblePart) {
-            node->item->setCulled(false);
+            cull(*node, false);
             continue;
         }
         const QPointF place = node->box->rect.topLeft();
         const QMatrix4x4 &matrix = node->item->matrix();
         const bool isOutside = !matrix.mapRect(node->painted).translated(place).intersects(*parent->visiblePart);
-        node->item->setCulled(isOutside && !node->isAlwaysDrawn);
+        cull(*node, isOutside && !node->isAlwaysDrawn);
         bool isInvertible = false;
         const QMatrix4x4 inverse = matrix.inverted(&isInvertible);
         if (isInvertible && matrix.isAffine()) {
@@ -77,11 +86,13 @@ void Culling::update(const NodeList &nodes, double position)
     }
 }
 
-void Culling::follow(const NodeList &nodes, double position)
+bool Culling::follow(const NodeList &nodes, double position)
 {
-    if (std::abs(position - m_position) > m_area->rect.height() * longestStep) {
-        update(nodes, position);
+    if (std::abs(position - m_position) <= m_area->rect.height() * longestStep) {
+        return false;
     }
+    update(nodes, position);
+    return true;
 }
 
 } // namespace ao::ui

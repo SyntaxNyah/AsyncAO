@@ -10,6 +10,7 @@ namespace ao::ui {
 namespace {
 
 // Goes outwards from the element, up to the ancestor that is drawn as a picture of its own.
+// Also marks the elements it finds, because each of them is captured on its own.
 std::vector<Underlay> underlaysOf(const Node &node, const NodeList &nodes)
 {
     std::vector<Underlay> underlays;
@@ -26,7 +27,7 @@ std::vector<Underlay> underlaysOf(const Node &node, const NodeList &nodes)
         std::vector<Underlay> siblings;
         bool isBefore = true;
         for (const auto &child : parent->box->children) {
-            const Node *sibling = nodes.find(child.get());
+            Node *sibling = nodes.find(child.get());
             if (sibling == inner) {
                 isBefore = false;
                 continue;
@@ -34,6 +35,7 @@ std::vector<Underlay> underlaysOf(const Node &node, const NodeList &nodes)
             const bool isUnder = sibling != nullptr
                 && (sibling->item->z() < inner->item->z() || (isBefore && sibling->item->z() == inner->item->z()));
             if (isUnder && sibling->item->isVisible()) {
+                sibling->isSeenThrough = true;
                 QQuickItem *drawn
                     = sibling->layer != nullptr ? static_cast<QQuickItem *>(sibling->layer) : sibling->item;
                 siblings.push_back({.item = drawn, .opacity = sibling->item->opacity(), .offset = offsetOf(*sibling)});
@@ -78,12 +80,14 @@ Node *NodeList::findId(const QString &id) const
 
 void updateEffects(const NodeList &nodes)
 {
+    for (const auto &node : nodes) {
+        node->isSeenThrough = false;
+    }
     // Parents come before their children, so whether a parent is captured is known already.
     for (const auto &node : nodes) {
         const bool isNeeded = EffectLayer::isNeededFor(*node->box);
         const Node *parent = nodes.find(node->box->parent);
         node->isCaptured = isNeeded || (parent != nullptr && parent->isCaptured);
-        node->item->setCaptured(node->isCaptured);
         if (!isNeeded) {
             delete std::exchange(node->layer, nullptr);
             continue;

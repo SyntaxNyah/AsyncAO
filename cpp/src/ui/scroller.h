@@ -13,7 +13,7 @@ namespace ao::ui {
 class Scroller
 {
 public:
-    explicit Scroller(const Node &area);
+    explicit Scroller(Node &area);
 
     // The parent for the items that scroll.
     [[nodiscard]] QQuickItem *content() const { return m_content; }
@@ -28,8 +28,10 @@ public:
     void followLayout(const NodeList &nodes);
     // Puts everything where the current position asks for.
     void place();
-    // Skips what is out of view. Without new places inside, that is only worked out again after scrolling far enough.
-    void cull(const NodeList &nodes, bool hasNewPlaces);
+    // Works out what is out of view, to be called when something inside changed its place.
+    void cull(const NodeList &nodes);
+    // Only does so again after scrolling far enough, and returns whether it did.
+    [[nodiscard]] bool cullAfterScrolling(const NodeList &nodes);
 
 private:
     struct Sticky
@@ -46,7 +48,7 @@ private:
     const Box *m_area = nullptr;
     Culling m_culling;
     // Both belong to the element's item.
-    QQuickItem *m_content = nullptr;
+    ElementItem *m_content = nullptr;
     ElementItem *m_thumb = nullptr;
     Box m_thumbBox;
     std::vector<Sticky> m_stickies;

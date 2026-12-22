@@ -32,11 +32,11 @@ public:
 
     // From the element's own coordinates to where its transform puts them.
     [[nodiscard]] const QMatrix4x4 &matrix() const { return m_matrix; }
+    // Whether the element is turned, stretched or slanted, not only moved.
+    [[nodiscard]] bool isDistorted() const { return m_isDistorted; }
 
 protected:
     void place(const Box &box, QPointF position);
-    // Whether the element is turned, stretched or slanted, not only moved.
-    [[nodiscard]] bool isDistorted() const { return m_isDistorted; }
 
 private:
     MatrixTransform *m_transform = nullptr;

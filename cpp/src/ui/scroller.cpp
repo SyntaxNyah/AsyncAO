@@ -14,9 +14,10 @@ constexpr double thumbOpacity = 0.25;
 
 } // namespace
 
-Scroller::Scroller(const Node &area)
-    : m_area(area.box), m_culling(area), m_content(new QQuickItem(area.item)), m_thumb(new ElementItem(area.item))
+Scroller::Scroller(Node &area)
+    : m_area(area.box), m_culling(area), m_content(new ElementItem(area.item)), m_thumb(new ElementItem(area.item))
 {
+    area.scrolledContent = m_content;
     const Length radius{.isAuto = false, .pixels = thumbWidth / 2};
     m_thumbBox.style.radius = {.topLeft = radius, .topRight = radius, .bottomRight = radius, .bottomLeft = radius};
 }
@@ -79,13 +80,14 @@ void Scroller::place()
     placeThumb();
 }
 
-void Scroller::cull(const NodeList &nodes, bool hasNewPlaces)
+void Scroller::cull(const NodeList &nodes)
 {
-    if (hasNewPlaces) {
-        m_culling.update(nodes, m_position);
-    } else {
-        m_culling.follow(nodes, m_position);
-    }
+    m_culling.update(nodes, m_position);
+}
+
+bool Scroller::cullAfterScrolling(const NodeList &nodes)
+{
+    return m_culling.follow(nodes, m_position);
 }
 
 void Scroller::placeThumb()
@@ -97,7 +99,8 @@ void Scroller::placeThumb()
     m_thumbBox.rect = {area.width() - thumbWidth, share * (area.height() - height), thumbWidth, height};
     m_thumbBox.style.background = m_area->style.color;
     m_thumbBox.style.opacity = farthest() > 0 ? thumbOpacity : 0;
-    m_thumb->show(m_thumbBox, m_thumbBox.rect.topLeft());
+    m_thumb->showOwnBox(m_thumbBox, m_thumbBox.rect.topLeft());
+    m_thumb->setOpacity(m_thumbBox.style.opacity);
 }
 
 } // namespace ao::ui

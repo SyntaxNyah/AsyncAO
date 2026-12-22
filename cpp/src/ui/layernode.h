@@ -1,0 +1,54 @@
+#pragma once
+
+#include "ui/layout.h"
+
+#include <QImage>
+#include <QPointF>
+#include <QQuickWindow>
+#include <QSGNode>
+
+#include <memory>
+#include <unordered_map>
+#include <vector>
+
+namespace ao::ui {
+
+class BoxNode;
+
+// An element that a layer draws, and where.
+struct Painted
+{
+    const Box *box = nullptr;
+    // Belongs to the element's item; nothing for an element without a picture.
+    const QImage *image = nullptr;
+    QPointF place;
+    // Another number means that the element looks different.
+    int revision = 0;
+    bool operator==(const Painted &) const = default;
+};
+
+// Draws many elements. It puts everything of one kind together as far as overlaps allow, because the scene graph can
+// only draw neighbours in one go: first all boxes, then all pictures, then all text of one font and colour, and so on.
+class LayerNode : public QSGNode
+{
+public:
+    LayerNode();
+    ~LayerNode() override;
+    Q_DISABLE_COPY_MOVE(LayerNode)
+
+    // The elements go from the farthest to the nearest. The system's letters need an upright and opaque background.
+    void show(QQuickWindow &window, const std::vector<Painted> &elements, bool usesOwnLetters);
+
+private:
+    struct Pieces;
+
+    void arrange(const std::vector<QSGNode *> &order);
+
+    // The nodes of each element, apart from its box.
+    std::unordered_map<const Box *, std::unique_ptr<Pieces>> m_pieces;
+    // One for each level of boxes that lie on something other than boxes.
+    std::vector<std::unique_ptr<BoxNode>> m_boxes;
+    std::vector<QSGNode *> m_order;
+};
+
+} // namespace ao::ui

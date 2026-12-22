@@ -88,6 +88,12 @@ vec4 borderColor(vec2 point, vec2 halfSize)
 
 void main()
 {
+    // Most pixels are in the middle of a box, which has -2 as its first border width.
+    if (widths.x < -1.5) {
+        fragColor = background * qt_Opacity;
+        return;
+    }
+
     vec2 point = shape.xy;
     vec2 halfSize = shape.zw;
     float radius = cornerRadius(point, radii);

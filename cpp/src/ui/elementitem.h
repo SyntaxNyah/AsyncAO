@@ -1,12 +1,16 @@
 #pragma once
 
+#include "ui/layernode.h"
 #include "ui/styleditem.h"
 
 #include <QImage>
 
+#include <vector>
+
 namespace ao::ui {
 
-// Draws one element: its box, its picture and its text. Child elements are items of their own.
+// Gives one element its place on screen and its input. It draws nothing until it is told what, which can be many
+// elements inside it at once.
 class ElementItem : public StyledItem
 {
     Q_OBJECT
@@ -14,14 +18,15 @@ class ElementItem : public StyledItem
 public:
     explicit ElementItem(QQuickItem *parent = nullptr);
 
-    // Takes over place, size and look; draws again only what looks different.
     void show(const Box &box, QPointF position);
-    // Draws the element's box and text as they are without its transform and opacity.
+    // Draws only this one element, without its transform and opacity.
     void showOwnBox(const Box &box, QPointF position);
-    void setImage(const QImage &image);
-    // The system's letters have edges for one background, so captured text is drawn without them.
-    void setCaptured(bool isCaptured);
-    // Out of view, neither it nor anything inside it is drawn, and its changes wait until it is back.
+
+    // What to draw, from the farthest to the nearest.
+    void setPainted(std::vector<Painted> elements, bool usesOwnLetters);
+    void setImage(const QImage &image) { m_image = image; }
+    [[nodiscard]] const QImage &image() const { return m_image; }
+    // Out of view, neither it nor anything inside it is drawn.
     void setCulled(bool isCulled);
     void setInteractive(bool reactsToState, bool isClickable);
 
@@ -38,20 +43,13 @@ protected:
     void mouseUngrabEvent() override;
 
 private:
-    void updateLook(const Box &box);
     void setState(State state, bool isOn);
 
-    const Box *m_box = nullptr;
-    ComputedStyle m_drawnStyle;
-    QSizeF m_drawnSize;
-    std::size_t m_drawnText = 0;
+    std::vector<Painted> m_painted;
+    int m_ownRevision = 0;
     QImage m_image;
     States m_states;
-    bool m_boxChanged = true;
-    bool m_textChanged = true;
-    bool m_imageChanged = false;
-    bool m_isCaptured = false;
-    bool m_isCulled = false;
+    // The system's letters have edges for one background, so captured or turned text is drawn without them.
     bool m_usesOwnLetters = false;
 };
 

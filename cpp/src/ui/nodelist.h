@@ -34,10 +34,22 @@ struct Node
     // Set while restyling, for the elements inside.
     bool changedForChildren = false;
 
-    // For culling: what it and everything inside it paints, and the part of it that is in view if there are limits.
+    // Whether an element that shows what lies under it lies on this one, which then has to be captured on its own.
+    bool isSeenThrough = false;
+
+    // What it paints itself, and what everything inside it paints as well, in its own coordinates.
+    QRectF paintedByItself;
     QRectF painted;
+    // For culling: the part of it that is in view, if there are limits.
     std::optional<QRectF> visiblePart;
     bool isAlwaysDrawn = false;
+    bool isCulled = false;
+
+    // For layers: whether its item draws elements, and how often its look has changed.
+    bool isLayer = false;
+    int revision = 0;
+    // The item that everything inside a scroll area belongs to.
+    ElementItem *scrolledContent = nullptr;
 
     [[nodiscard]] bool hasNewText() const { return shownText != textStampOf(*box); }
 };
@@ -52,7 +64,7 @@ public:
     [[nodiscard]] Node *find(const Box *box) const;
     [[nodiscard]] Node *findId(const QString &id) const;
     [[nodiscard]] bool isEmpty() const { return m_nodes.empty(); }
-    [[nodiscard]] const Node &root() const { return *m_nodes.front(); }
+    [[nodiscard]] Node &root() const { return *m_nodes.front(); }
 
     [[nodiscard]] auto begin() const { return m_nodes.begin(); }
     [[nodiscard]] auto end() const { return m_nodes.end(); }

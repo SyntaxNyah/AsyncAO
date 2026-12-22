@@ -12,8 +12,8 @@ public:
 
     // To be called when something inside the area changed its place or size.
     void update(const NodeList &nodes, double position);
-    // Does nothing until the position is far enough from where it was last time.
-    void follow(const NodeList &nodes, double position);
+    // Does nothing, and returns false, until the position is far enough from where it was last time.
+    [[nodiscard]] bool follow(const NodeList &nodes, double position);
 
 private:
     const Box *m_area = nullptr;
