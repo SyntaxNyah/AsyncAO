@@ -1,0 +1,29 @@
+#pragma once
+
+#include <QNetworkProxy>
+#include <QString>
+#include <QUrl>
+
+#include <expected>
+
+namespace ao::network {
+
+enum class ProxyMode {
+    System,
+    Direct,
+    Manual,
+};
+
+struct ProxySettings
+{
+    ProxyMode mode = ProxyMode::System;
+    // Both are used in manual mode only.
+    QString address;
+    QString bypass;
+};
+
+// The proxy for one connection, or why the settings do not allow it. It can block while the system runs a proxy
+// script, so it is called on the thread pool.
+[[nodiscard]] std::expected<QNetworkProxy, QString> proxyFor(const QUrl &url, const ProxySettings &settings);
+
+} // namespace ao::network

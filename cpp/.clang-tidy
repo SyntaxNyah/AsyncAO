@@ -3,6 +3,7 @@ Checks: >
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   performance-*,
+  -performance-enum-size,
   modernize-*,
   -modernize-use-trailing-return-type,
   readability-magic-numbers,
@@ -34,6 +35,7 @@ Checks: >
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*/cpp/src/.*'
 CheckOptions:
+  bugprone-suspicious-include.IgnoredRegex: 'moc_.*\.cpp'
   bugprone-dangling-handle.HandleClasses: 'std::basic_string_view;std::experimental::basic_string_view;std::span;QStringView;QByteArrayView;QLatin1StringView;QUtf8StringView;QAnyStringView'
   readability-magic-numbers.IgnoredIntegerValues: '0;1;2;-1'
   readability-magic-numbers.IgnorePowersOf2IntegerValues: false

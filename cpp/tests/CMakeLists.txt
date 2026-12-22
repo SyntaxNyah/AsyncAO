@@ -6,10 +6,11 @@ function(asyncao_add_test name)
     cmake_parse_arguments(PARSE_ARGV 1 test "" "" "LIBRARIES")
     qt_add_executable(tst_${name} tst_${name}.cpp)
     target_link_libraries(tst_${name} PRIVATE asyncao_options Qt6::Test ${test_LIBRARIES})
-    # QTest creates the test class itself, without a parent.
-    asyncao_clazy(tst_${name} DISABLE ctor-missing-parent-argument)
+    # QTest creates the test class itself, without a parent, and a test outlives the lambdas it connects.
+    asyncao_clazy(tst_${name} DISABLE ctor-missing-parent-argument lambda-in-connect)
     add_test(NAME ${name} COMMAND tst_${name})
 endfunction()
 
 add_subdirectory(app)
+add_subdirectory(network)
 add_subdirectory(protocol)
