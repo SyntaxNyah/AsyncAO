@@ -8,6 +8,13 @@ set_target_properties(asyncao PROPERTIES
 
 target_compile_definitions(asyncao PRIVATE ASYNCAO_VERSION="${PROJECT_VERSION}")
 target_link_libraries(asyncao PRIVATE asyncao_options Qt6::Gui Qt6::Quick)
+asyncao_clazy(asyncao)
+
+# On Windows Qt renames main to qMain (QT_NEEDS_QMAIN), which then has no prototype.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    set_source_files_properties(main.cpp PROPERTIES
+        COMPILE_OPTIONS "-Wno-missing-prototypes;-Wno-missing-declarations")
+endif()
 
 
 # Installing copies the executable and, through Qt's deploy script, the Qt libraries and plugins it needs.

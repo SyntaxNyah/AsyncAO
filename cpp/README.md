@@ -21,6 +21,9 @@ Options, set in the build settings' CMake variables or with `-D` on the command 
 | `ASYNCAO_CLANG_TIDY` | `ON` runs clang-tidy on every file as it compiles |
 | `CMAKE_COMPILE_WARNING_AS_ERROR` | `ON` turns warnings into errors |
 
+Building the `clazy` target runs clazy, Qt's static analyzer, on every source file. It is found next to the
+compiler or in Qt Creator. The rules the checks enforce are in [RULES.md](RULES.md).
+
 ThreadSanitizer does not exist for Windows targets; it runs in the Linux build.
 
 `asyncao --exit-after-first-frame` prints the time from process start to the first frame on screen and quits.

@@ -37,7 +37,23 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         -Wshadow                # a name hides another one in an outer scope
         -Wnon-virtual-dtor      # a class with virtual functions has a non-virtual destructor
         -Wold-style-cast        # (int)x instead of static_cast<int>(x)
-        -Wimplicit-fallthrough) # a switch case runs into the next one without [[fallthrough]]
+        -Wimplicit-fallthrough  # a switch case runs into the next one without [[fallthrough]]
+        -Wconversion            # a number silently loses bits or precision
+        -Wsign-conversion       # a signed number silently becomes unsigned, or back
+        -Wcast-qual             # a cast drops const
+        -Wmissing-declarations  # a function used in one file is not in an anonymous namespace
+        -Wextra-semi            # stray semicolons
+        -Wformat=2              # printf-style format strings that cannot be checked
+        -Wundef)                # #if on a macro that is not defined
+endif()
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(asyncao_options INTERFACE
+        -Wunsafe-buffer-usage   # arithmetic or [] on raw pointers and C arrays; use std::span and std::array
+        -Wshorten-64-to-32      # a 64-bit number such as qsizetype goes into an int
+        -Wdeprecated            # a class with its own destructor relies on a compiler-made copy
+        -Wmissing-prototypes    # as -Wmissing-declarations, for clang
+        -Wcomma                 # the comma operator where a semicolon was meant
+        -Wunreachable-code-aggressive)
 elseif(MSVC)
     target_compile_options(asyncao_options INTERFACE /W4 /permissive-)
 endif()
@@ -62,6 +78,47 @@ if(ASYNCAO_CLANG_TIDY)
     find_program(CLANG_TIDY_PROGRAM clang-tidy HINTS "${compiler_folder}" REQUIRED)
     set(CMAKE_CXX_CLANG_TIDY "${CLANG_TIDY_PROGRAM}")
 endif()
+
+
+# clazy, Qt's own static analyzer, ships with Qt Creator (Analyze > Clang-Tidy and Clazy).
+# Building the "clazy" target runs it on every AsyncAO source file with the checks below.
+cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH compiler_folder)
+find_program(CLAZY_PROGRAM clazy-standalone
+    HINTS "${compiler_folder}" "${QT6_INSTALL_PREFIX}/../../Tools/QtCreator/bin/clang/bin")
+if(CLAZY_PROGRAM)
+    set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+    set(clazy_checks
+        level1
+        ctor-missing-parent-argument copyable-polymorphic rule-of-three missing-qobject-macro
+        function-args-by-ref virtual-call-ctor
+        heap-allocated-small-trivial-type use-arrow-operator-instead-of-data qbytearray-conversion-to-c-style)
+    list(JOIN clazy_checks "," clazy_checks)
+    set(clazy_arguments -p "${CMAKE_BINARY_DIR}" --checks=${clazy_checks}
+        "--header-filter=.*/cpp/src/.*" "--ignore-dirs=${QT6_INSTALL_PREFIX}" --extra-arg=-Werror)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        # clazy finds the standard library next to itself; point it at the compiler's own.
+        cmake_path(GET compiler_folder PARENT_PATH compiler_root)
+        execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -dumpmachine
+            OUTPUT_VARIABLE compiler_target OUTPUT_STRIP_TRAILING_WHITESPACE)
+        list(APPEND clazy_arguments --extra-arg-before=--target=${compiler_target}
+            --extra-arg=--sysroot=${compiler_root})
+    endif()
+    add_custom_target(clazy)
+endif()
+
+# Adds a target's source files to the "clazy" target.
+function(asyncao_clazy target)
+    if(NOT CLAZY_PROGRAM)
+        return()
+    endif()
+    get_target_property(sources ${target} SOURCES)
+    list(TRANSFORM sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
+    add_custom_target(clazy_${target}
+        COMMAND "${CLAZY_PROGRAM}" ${clazy_arguments} ${sources}
+        COMMENT "clazy: ${target}"
+        VERBATIM)
+    add_dependencies(clazy clazy_${target})
+endfunction()
 
 
 # Tests run through CTest; Qt Creator lists them in its test panel and runs them with the kit's environment.
