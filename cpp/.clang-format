@@ -1,0 +1,23 @@
+# Qt's own coding style (qtbase's _clang-format), with AsyncAO's 120-column limit.
+BasedOnStyle: WebKit
+ColumnLimit: 120
+Standard: Latest
+PointerAlignment: Right
+AlignAfterOpenBracket: true
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterFunction: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterEnum: false
+  AfterNamespace: false
+  AfterControlStatement: Never
+  BeforeElse: false
+BreakConstructorInitializers: BeforeColon
+AllowShortFunctionsOnASingleLine: Inline
+FixNamespaceComments: true
+IncludeBlocks: Regroup
+SortIncludes: CaseSensitive
+SpaceAfterTemplateKeyword: false
+QualifierAlignment: Left

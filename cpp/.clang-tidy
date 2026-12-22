@@ -1,0 +1,16 @@
+Checks: >
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  performance-*,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  readability-magic-numbers,
+  readability-container-size-empty,
+  readability-redundant-*,
+  misc-unused-*
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/cpp/src/.*'
+CheckOptions:
+  readability-magic-numbers.IgnoredIntegerValues: '0;1;2;-1'
+  readability-magic-numbers.IgnorePowersOf2IntegerValues: false
+  readability-magic-numbers.IgnoredFloatingPointValues: '0.0;1.0;2.0;-1.0;0.5'
