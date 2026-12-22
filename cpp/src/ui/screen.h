@@ -13,6 +13,8 @@
 namespace ao::ui {
 
 // One screen of a theme, filled with values: it styles, lays out, animates and scrolls its elements.
+class ClickCatcher;
+
 class Screen : public QQuickItem
 {
     Q_OBJECT
@@ -23,11 +25,15 @@ public:
     Q_DISABLE_COPY_MOVE(Screen)
 
     [[nodiscard]] ElementItem *item(const QString &id) const;
+    // Shows a value in every control bound to it. A checkbox is "true" or empty.
+    void setValue(const QString &name, const QString &value);
     void scrollBy(double distance);
 
 Q_SIGNALS:
     // The text of an element's on-click, such as "about.open(https://…)".
     void actionRequested(const QString &action);
+    // The player changed what a control is bound to.
+    void valueEdited(const QString &name, const QString &value);
 
 protected:
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
@@ -38,13 +44,25 @@ protected:
 private:
     // The element itself already has its node; this adds what is inside it.
     void addNodes(Node &node);
+    void addControl(Node &node);
+    void addTextField(Node &node, bool isPassword);
+    void showValue(Node &node);
+    void edit(const Node &node, const QString &value);
+    void updateControlSize(Node &node);
+    void showLabel(Node &select);
+    void toggleList(Node &select);
+    void closeList();
+    void pickNext(const Node &select, int step);
+    void placeOverlays();
+    void scrollTo(const ElementItem &item);
     void addGeneratedBox(Node &node, const QString &name);
-    Node &addNode(const Element &element, Box &box, QQuickItem *parentItem);
+    Node &addNode(Element &element, Box &box, QQuickItem *parentItem);
     void build();
     void restyle();
     void styleNode(Node &node);
     void updateText(Node &node);
-    void styleBelow(const Box &box);
+    // Everything inside the box, but not the box itself.
+    void styleInside(const Box &box);
     void onStatesChanged(Node &node, States states);
     [[nodiscard]] SharedStyles::Pointer sharedStyleOf(const Node &node);
     [[nodiscard]] Units units() const;
@@ -67,6 +85,9 @@ private:
     NodeList m_nodes;
     // The first element that scrolls; more than one is not supported yet.
     std::optional<Scroller> m_scroller;
+    // The one whose list is open.
+    Node *m_openSelect = nullptr;
+    ClickCatcher *m_catcher = nullptr;
     QElapsedTimer m_clock;
     QMetaObject::Connection m_frames;
     QStringList m_problems;

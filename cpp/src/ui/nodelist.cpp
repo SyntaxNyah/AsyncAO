@@ -56,7 +56,7 @@ std::vector<Underlay> underlaysOf(const Node &node, const NodeList &nodes)
 
 } // namespace
 
-Node &NodeList::add(const Element &element, Box &box, ElementItem &item)
+Node &NodeList::add(Element &element, Box &box, ElementItem &item)
 {
     Node &node = *m_nodes.emplace_back(std::make_unique<Node>());
     node.element = &element;

@@ -214,7 +214,7 @@ double measureNaturalWidth(Box &box, bool narrowest)
     if (const auto fixed = box.style.width.resolve(std::nullopt)) {
         return limitedWidth(box, *fixed, std::nullopt);
     }
-    double width = 0;
+    double width = box.controlSize.isValid() ? box.controlSize.width() : 0;
     const bool isRow = box.style.display == Display::Flex && !box.style.isColumn();
     const bool isSideBySide = isRow && !(narrowest && box.style.wraps);
     const std::vector<Box *> items = itemsOf(box);
@@ -680,6 +680,7 @@ double placeChildren(Box &box, double width, std::optional<double> height)
     } else {
         used = placeRow(box, area, innerHeight);
     }
+    used = std::max(used, box.controlSize.isValid() ? box.controlSize.height() : 0);
     return used + vertical(around);
 }
 
@@ -746,6 +747,13 @@ Box &Box::append(std::unique_ptr<Box> child)
     child->parent = this;
     children.push_back(std::move(child));
     return *children.back();
+}
+
+QRectF contentAreaOf(const Box &box)
+{
+    // Percentages count from the width of the container.
+    const double containerWidth = box.parent != nullptr ? box.parent->rect.width() : box.rect.width();
+    return QRectF({0, 0}, box.rect.size()).marginsRemoved(edgesOf(box, containerWidth));
 }
 
 std::size_t textStampOf(const Box &box)

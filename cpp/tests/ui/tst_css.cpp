@@ -49,6 +49,9 @@ private Q_SLOTS:
     void loadErrorsNameTheLine();
     void theMoreSpecificRuleWins();
     void hoveredElementsKeepTheirOtherRules();
+    void selectorsSeeAttributes_data();
+    void selectorsSeeAttributes();
+    void selectorsSeeTheStateOfOtherElements();
     void transitionsRunEachWithTheirOwnTiming();
     void aTransitionTurnsAroundWhereItIs();
     void animationsFollowTheirKeyframes_data();
@@ -234,9 +237,9 @@ void CssTest::theMoreSpecificRuleWins()
     element.tag = u"div"_s;
     element.classes = {u"box"_s};
 
-    QCOMPARE(sheet.declarationsFor(element, {}, 0).value(u"color"_s), u"green"_s);
+    QCOMPARE(sheet.declarationsFor(element, 0).value(u"color"_s), u"green"_s);
     element.id = u"one"_s;
-    QCOMPARE(sheet.declarationsFor(element, {}, 0).value(u"color"_s), u"red"_s);
+    QCOMPARE(sheet.declarationsFor(element, 0).value(u"color"_s), u"red"_s);
 }
 
 void CssTest::hoveredElementsKeepTheirOtherRules()
@@ -246,8 +249,52 @@ void CssTest::hoveredElementsKeepTheirOtherRules()
     Element element;
     element.tag = u"div"_s;
 
-    QCOMPARE(sheet.declarationsFor(element, {}, 0).size(), 1);
-    QCOMPARE(sheet.declarationsFor(element, State::Hover, 0).size(), 2);
+    QCOMPARE(sheet.declarationsFor(element, 0).size(), 1);
+    element.states = State::Hover;
+    QCOMPARE(sheet.declarationsFor(element, 0).size(), 2);
+}
+
+void CssTest::selectorsSeeAttributes_data()
+{
+    QTest::addColumn<QString>("selector");
+    QTest::addColumn<bool>("matches");
+
+    QTest::newRow("there") << u"[type]"_s << true;
+    QTest::newRow("not there") << u"[size]"_s << false;
+    QTest::newRow("value") << u"input[type=checkbox]"_s << true;
+    QTest::newRow("quoted value") << u"[type=\"checkbox\"].big"_s << true;
+    QTest::newRow("other value") << u"[type=text]"_s << false;
+    QTest::newRow("empty value") << u"[type=\"\"]"_s << false;
+}
+
+void CssTest::selectorsSeeAttributes()
+{
+    QFETCH(QString, selector);
+    QFETCH(bool, matches);
+    Element element;
+    element.tag = u"input"_s;
+    element.classes = QStringList{u"big"_s};
+    element.attributes.insert(u"type"_s, u"checkbox"_s);
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, selector + u" { color: red; }").has_value());
+
+    QCOMPARE(sheet.declarationsFor(element, 0).size(), matches ? 1 : 0);
+}
+
+void CssTest::selectorsSeeTheStateOfOtherElements()
+{
+    Element select;
+    select.tag = u"select"_s;
+    Element &option = select.append(std::make_unique<Element>());
+    option.tag = u"option"_s;
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, u"select:open option { color: red; }"_s).has_value());
+
+    QVERIFY(sheet.hasStateRulesForOthers(select));
+    QVERIFY(!sheet.hasStateRules(option));
+    QCOMPARE(sheet.declarationsFor(option, 0).size(), 0);
+    select.states = State::Open;
+    QCOMPARE(sheet.declarationsFor(option, 0).size(), 1);
 }
 
 void CssTest::transitionsRunEachWithTheirOwnTiming()

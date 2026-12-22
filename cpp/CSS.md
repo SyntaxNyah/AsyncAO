@@ -5,7 +5,7 @@ is a load error with file and line, or a warning in the log for a value it canno
 
 | Area | Works | Missing |
 |---|---|---|
-| Selectors | tag, class, `#id`, `*`, descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:root`, `:first-child`, `:last-child`, `::before`, `::after` | attributes, `:not()`, `:is()`, `:where()`, `:has()`, `:nth-*()`, `:disabled`, `:focus-visible`, the state of another element (`.card:hover .title`), nesting |
+| Selectors | tag, class, `#id`, `*`, `[attr]`, `[attr=value]`, descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:checked`, `:disabled`, `:open`, also of other elements (`.card:hover .title`), `:root`, `:first-child`, `:last-child`, `::before`, `::after` | `~=` and the other attribute tests, `:not()`, `:is()`, `:where()`, `:has()`, `:nth-*()`, `:focus-visible`, nesting |
 | At-rules | `@media (max-width)`, `@keyframes` | other media queries, `@supports`, `@font-face`, `@container`, `@layer` |
 | Cascade | specificity, order, inheritance, variables with fallback | `!important`, `inherit`, `initial`, `unset` |
 | Lengths | `px`, `%`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()`, `clamp()` | `ch`, `ex`, `cqw`, `cqh`; `min()`, `max()` and `clamp()` that mix pixels and percentages |
@@ -21,6 +21,7 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Transition | every property on its own timing, delay, `all`, shorthands, reversing halfway | `transition-behavior` |
 | Animation | any keyframes, several at once, delay, repeat, direction, fill, pause, `cubic-bezier()`, `steps()` | timing per keyframe, `linear()` with points, scroll-driven animations |
 | Effects | `opacity` for the element as a whole, `visibility`, `filter` and `backdrop-filter` with every function, `mix-blend-mode` with every mode, `clip-path` with `circle`, `ellipse`, `inset` and `polygon`, `mask-image` with gradients | `path()` and `url()` shapes, image masks and their size and position, `isolation`, clicks outside a clipped shape |
+| Controls | `<input>` for text, passwords and checkboxes, `<select>` with `<option>`; `bind=`, `disabled=`, `on-submit=`, `--selection-bg`; the list of a `<select>` is the element `options` | `range` and `color`, `<textarea>`, `placeholder=`, `caret-color`, `accent-color`, lists longer than the window |
 | Pictures | `object-fit` fill, contain, cover | `object-position` |
 
 An element with an effect is drawn into a picture first and then through our shaders. They give the same picture on

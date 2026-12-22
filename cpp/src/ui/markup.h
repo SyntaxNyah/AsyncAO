@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/loaderror.h"
+#include "ui/state.h"
 
 #include <QHash>
 #include <QString>
@@ -21,6 +22,8 @@ struct Element
     QHash<QString, QString> attributes;
     QString text;
     int line = 0;
+    // Changes while the element is on screen.
+    States states;
     Element *parent = nullptr;
     std::vector<std::unique_ptr<Element>> children;
 

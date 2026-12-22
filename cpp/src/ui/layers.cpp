@@ -81,6 +81,10 @@ private:
 
     void paintChild(Node &node, Layer &layer, QPointF parentPlace)
     {
+        if (node.isOverlay) {
+            paintAsLayer(node, false);
+            return;
+        }
         const QPointF position = parentPlace + node.item->position();
         const QRectF own = node.item->matrix().mapRect(node.paintedByItself).translated(position);
         const bool liesOnLayer
@@ -94,6 +98,10 @@ private:
             node.item->setPainted({}, false);
         }
         paintWithChildren(node, layer, position + node.item->matrix().map(QPointF()));
+        if (node.field != nullptr) {
+            // Its text is an item of its own above this layer.
+            layer.covered.push_back(own);
+        }
     }
 
     static void finish(Layer layer) { layer.item->setPainted(std::move(layer.elements), layer.usesOwnLetters); }

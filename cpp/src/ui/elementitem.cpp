@@ -41,6 +41,7 @@ void ElementItem::setInteractive(bool reactsToState, bool isClickable)
 {
     setAcceptHoverEvents(reactsToState);
     setAcceptedMouseButtons(isClickable ? Qt::LeftButton : Qt::NoButton);
+    setActiveFocusOnTab(isClickable);
     if (isClickable) {
         setCursor(Qt::PointingHandCursor);
     }
@@ -81,6 +82,7 @@ void ElementItem::hoverLeaveEvent(QHoverEvent * /*event*/)
 
 void ElementItem::mousePressEvent(QMouseEvent * /*event*/)
 {
+    forceActiveFocus(Qt::MouseFocusReason);
     setState(State::Active, true);
 }
 
@@ -90,6 +92,26 @@ void ElementItem::mouseReleaseEvent(QMouseEvent *event)
     if (contains(event->position())) {
         Q_EMIT clicked();
     }
+}
+
+// What a mouse can click, the keyboard can as well.
+void ElementItem::keyPressEvent(QKeyEvent *event)
+{
+    const bool isClick
+        = event->key() == Qt::Key_Space || event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter;
+    if (!isClick || !activeFocusOnTab()) {
+        event->ignore();
+    } else if (!event->isAutoRepeat()) {
+        Q_EMIT clicked();
+    }
+}
+
+void ElementItem::itemChange(ItemChange change, const ItemChangeData &value)
+{
+    if (change == ItemActiveFocusHasChanged && activeFocusOnTab()) {
+        setState(State::Focus, hasActiveFocus());
+    }
+    StyledItem::itemChange(change, value);
 }
 
 void ElementItem::mouseUngrabEvent()

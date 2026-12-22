@@ -29,6 +29,7 @@ public:
     // Out of view, neither it nor anything inside it is drawn.
     void setCulled(bool isCulled);
     void setInteractive(bool reactsToState, bool isClickable);
+    void setState(State state, bool isOn);
 
 Q_SIGNALS:
     void statesChanged(ao::ui::States states);
@@ -41,10 +42,10 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseUngrabEvent() override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void itemChange(ItemChange change, const ItemChangeData &value) override;
 
 private:
-    void setState(State state, bool isOn);
-
     std::vector<Painted> m_painted;
     int m_ownRevision = 0;
     QImage m_image;

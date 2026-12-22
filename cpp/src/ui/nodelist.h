@@ -13,13 +13,18 @@
 namespace ao::ui {
 
 class EffectLayer;
+class TextField;
 
 // Everything that belongs to one element on screen.
 struct Node
 {
-    const Element *element = nullptr;
+    Element *element = nullptr;
     Box *box = nullptr;
     ElementItem *item = nullptr;
+    // Only for an <input> with text. It belongs to the item.
+    TextField *field = nullptr;
+    // The list of a <select> lies above everything else, wherever its element is.
+    bool isOverlay = false;
     // Draws the element in its place when its style needs that.
     EffectLayer *layer = nullptr;
     // Whether it is drawn into a picture first, for itself or for an element around it.
@@ -58,7 +63,7 @@ struct Node
 class NodeList
 {
 public:
-    Node &add(const Element &element, Box &box, ElementItem &item);
+    Node &add(Element &element, Box &box, ElementItem &item);
 
     // Nothing for a paragraph, which has no node of its own.
     [[nodiscard]] Node *find(const Box *box) const;

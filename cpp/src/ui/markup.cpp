@@ -12,7 +12,7 @@ namespace {
 
 bool isVoidTag(const QString &tag)
 {
-    static const QSet<QString> tags{u"img"_s, u"link"_s, u"meta"_s};
+    static const QSet<QString> tags{u"img"_s, u"input"_s, u"link"_s, u"meta"_s};
     return tags.contains(tag);
 }
 

@@ -15,7 +15,6 @@ constexpr int idSpecificity = 10'000;
 constexpr int classSpecificity = 100;
 constexpr int tagSpecificity = 1;
 constexpr qsizetype fourthValue = 3;
-constexpr States everyState = States(State::Hover) | State::Active | State::Focus;
 
 const QStringList &sides()
 {
@@ -213,7 +212,19 @@ bool isAtEdge(const Element &element, bool first)
     return (first ? siblings.front() : siblings.back()).get() == &element;
 }
 
-bool matchesPart(const SelectorPart &part, const Element &element, States states)
+bool hasAttribute(const Element &element, const AttributeTest &test)
+{
+    const auto attribute = element.attributes.constFind(test.name);
+    return attribute != element.attributes.cend() && (!test.value || *attribute == *test.value);
+}
+
+// Whether the states count, or only what stays the same as long as the element is there.
+enum class Compare {
+    Everything,
+    AllButStates,
+};
+
+bool matchesPart(const SelectorPart &part, const Element &element, Compare compare)
 {
     if (part.isRoot && element.tag != u"screen") {
         return false;
@@ -227,9 +238,10 @@ bool matchesPart(const SelectorPart &part, const Element &element, States states
     if ((part.isFirstChild && !isAtEdge(element, true)) || (part.isLastChild && !isAtEdge(element, false))) {
         return false;
     }
-    const bool isInStates = (part.states & ~states) == States();
+    const bool isInStates = compare == Compare::AllButStates || (part.states & ~element.states) == States();
     const auto hasClass = [&element](const QString &name) { return element.classes.contains(name); };
-    return isInStates && std::ranges::all_of(part.classes, hasClass);
+    const auto passes = [&element](const AttributeTest &test) { return hasAttribute(element, test); };
+    return isInStates && std::ranges::all_of(part.classes, hasClass) && std::ranges::all_of(part.attributes, passes);
 }
 
 const Element *previousSibling(const Element &element)
@@ -257,11 +269,10 @@ enum class Match {
     Nowhere,
 };
 
-// Only the element itself can be in a state; states of other elements in the selector do not match yet.
-Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &element, States states)
+Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &element, Compare compare)
 {
     const SelectorPart &part = selector.at(last);
-    if (!matchesPart(part, element, states)) {
+    if (!matchesPart(part, element, compare)) {
         return Match::NotHere;
     }
     if (last == 0) {
@@ -271,7 +282,7 @@ Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &
     const bool onlyNearest = part.combinator == Combinator::Child || part.combinator == Combinator::NextSibling;
     const auto next = [isSibling](const Element &from) { return isSibling ? previousSibling(from) : from.parent; };
     for (const Element *other = next(element); other != nullptr; other = next(*other)) {
-        const Match result = match(selector, last - 1, *other, {});
+        const Match result = match(selector, last - 1, *other, compare);
         if (result == Match::Yes || result == Match::Nowhere || (isSibling && result == Match::NoSibling)) {
             return result;
         }
@@ -282,9 +293,9 @@ Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &
     return isSibling ? Match::NoSibling : Match::Nowhere;
 }
 
-bool matches(const QList<SelectorPart> &selector, const Element &element, States states)
+bool matches(const Rule &rule, const Element &element, Compare compare = Compare::Everything)
 {
-    return match(selector, selector.size() - 1, element, states) == Match::Yes;
+    return match(rule.selector, rule.selector.size() - 1, element, compare) == Match::Yes;
 }
 
 } // namespace
@@ -499,14 +510,20 @@ private:
 
     bool readPart(const QString &text, SelectorPart &part, int &specificity)
     {
-        static const QRegularExpression piece(u"([.#:]?)([A-Za-z_][A-Za-z0-9_-]*)"_s);
+        static const QRegularExpression piece(u"([.#:]?)([A-Za-z_][A-Za-z0-9_-]*)"
+                                              "|\\[([a-z-]+)(?:=(?:\"([^\"\\]]*)\"|([^\"\\]]+)))?\\]"_s);
         qsizetype read = text.startsWith(u'*') ? 1 : 0;
         const auto matchs = piece.globalMatch(text);
         for (const QRegularExpressionMatch &match : matchs) {
             const QString kind = match.captured(1);
             const QString name = match.captured(2);
             read += match.capturedLength();
-            if (kind == u"#") {
+            if (name.isEmpty()) {
+                specificity += classSpecificity;
+                if (!readAttributeTest(match, part)) {
+                    return false;
+                }
+            } else if (kind == u"#") {
                 part.id = name;
                 specificity += idSpecificity;
             } else if (kind == u".") {
@@ -525,14 +542,32 @@ private:
         return read == text.size() || fail(u"the selector %1 is not supported"_s.arg(text));
     }
 
+    bool readAttributeTest(const QRegularExpressionMatch &match, SelectorPart &part)
+    {
+        constexpr int nameGroup = 3;
+        constexpr int quotedGroup = 4;
+        constexpr int plainGroup = 5;
+        AttributeTest test{.name = match.captured(nameGroup), .value = {}};
+        if (test.name == u"id" || test.name == u"class") {
+            return fail(u"[%1] is not supported; write #name or .name"_s.arg(test.name));
+        }
+        if (match.hasCaptured(quotedGroup)) {
+            test.value = match.captured(quotedGroup);
+        } else if (match.hasCaptured(plainGroup)) {
+            test.value = match.captured(plainGroup);
+        }
+        part.attributes.append(test);
+        return true;
+    }
+
     bool readPseudoClass(const QString &name, SelectorPart &part)
     {
-        if (name == u"hover") {
-            part.states |= State::Hover;
-        } else if (name == u"active") {
-            part.states |= State::Active;
-        } else if (name == u"focus") {
-            part.states |= State::Focus;
+        static const QHash<QString, State> states{
+            {u"hover"_s, State::Hover},     {u"active"_s, State::Active},     {u"focus"_s, State::Focus},
+            {u"checked"_s, State::Checked}, {u"disabled"_s, State::Disabled}, {u"open"_s, State::Open},
+        };
+        if (const auto state = states.constFind(name); state != states.cend()) {
+            part.states |= *state;
         } else if (name == u"root") {
             part.isRoot = true;
         } else if (name == u"first-child") {
@@ -584,15 +619,14 @@ void StyleSheet::sortBySpecificity()
     std::ranges::stable_sort(m_rules, {}, &Rule::specificity);
 }
 
-QList<qsizetype> StyleSheet::matchingRules(const Element &element, States states, double viewportWidth,
+QList<qsizetype> StyleSheet::matchingRules(const Element &element, double viewportWidth,
                                            const QString &generatedBox) const
 {
     QList<qsizetype> matching;
     for (qsizetype i = 0; i < m_rules.size(); ++i) {
         const Rule &rule = m_rules.at(i);
         const bool applies = rule.generatedBox == generatedBox
-            && (!rule.maximumViewportWidth || viewportWidth <= *rule.maximumViewportWidth)
-            && matches(rule.selector, element, states);
+            && (!rule.maximumViewportWidth || viewportWidth <= *rule.maximumViewportWidth) && matches(rule, element);
         if (applies) {
             matching.append(i);
         }
@@ -619,15 +653,28 @@ bool StyleSheet::changesBetween(double oldWidth, double newWidth) const
 
 bool StyleSheet::hasStateRules(const Element &element) const
 {
-    return std::ranges::any_of(m_rules, [&element](const Rule &rule) {
-        return rule.selector.last().states != States() && matches(rule.selector, element, everyState);
+    return std::ranges::any_of(m_rules,
+                               [&element](const Rule &rule) {
+                                   const SelectorPart &last = rule.selector.last();
+                                   return last.states != States() && matchesPart(last, element, Compare::AllButStates);
+                               })
+        || hasStateRulesForOthers(element);
+}
+
+bool StyleSheet::hasStateRulesForOthers(const Element &element) const
+{
+    const auto needsState = [&element](const SelectorPart &part) {
+        return part.states != States() && matchesPart(part, element, Compare::AllButStates);
+    };
+    return std::ranges::any_of(m_rules, [&needsState](const Rule &rule) {
+        return std::any_of(rule.selector.cbegin(), rule.selector.cend() - 1, needsState);
     });
 }
 
 bool StyleSheet::hasGeneratedBox(const Element &element, const QString &name) const
 {
     return std::ranges::any_of(m_rules, [&element, &name](const Rule &rule) {
-        return rule.generatedBox == name && matches(rule.selector, element, everyState);
+        return rule.generatedBox == name && matches(rule, element, Compare::AllButStates);
     });
 }
 

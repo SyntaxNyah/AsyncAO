@@ -20,7 +20,6 @@ struct Box
     const Element *element = nullptr;
     // "before" or "after" when a style rule made this box.
     QString generatedBox;
-    States states;
     ComputedStyle style;
     // Set for a paragraph only. The layout can hold a shortened text.
     std::unique_ptr<QTextLayout> text;
@@ -28,6 +27,9 @@ struct Box
 
     Box *parent = nullptr;
     std::vector<std::unique_ptr<Box>> children;
+
+    // What a control needs for itself, without its padding and border.
+    QSizeF controlSize;
 
     // Relative to the parent box, borders included.
     QRectF rect;
@@ -47,6 +49,9 @@ struct Box
 
     Box &append(std::unique_ptr<Box> child);
 };
+
+// The box without its border and padding, in its own coordinates.
+[[nodiscard]] QRectF contentAreaOf(const Box &box);
 
 // Changes when the lines of a box's own text break differently or move.
 [[nodiscard]] std::size_t textStampOf(const Box &box);

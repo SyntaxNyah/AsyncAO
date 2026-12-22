@@ -4,7 +4,6 @@
 #include "ui/markup.h"
 #include "ui/style.h"
 
-#include <QFlags>
 #include <QHash>
 #include <QList>
 #include <QString>
@@ -15,13 +14,6 @@
 
 namespace ao::ui {
 
-enum class State {
-    Hover = 1,
-    Active = 2,
-    Focus = 4,
-};
-Q_DECLARE_FLAGS(States, State)
-
 // How a selector part relates to the one before it.
 enum class Combinator {
     Descendant,
@@ -30,12 +22,21 @@ enum class Combinator {
     LaterSibling,
 };
 
+// "[type]" or "[type=checkbox]".
+struct AttributeTest
+{
+    QString name;
+    // Without one, any value will do.
+    std::optional<QString> value;
+};
+
 // One part of a selector, such as "button.primary:hover".
 struct SelectorPart
 {
     QString tag;
     QString id;
     QStringList classes;
+    QList<AttributeTest> attributes;
     States states;
     bool isRoot = false;
     bool isLastChild = false;
@@ -68,17 +69,20 @@ public:
     void sortBySpecificity();
 
     // The rules that apply to an element, or to its generated "before" or "after" box, weakest first.
-    [[nodiscard]] QList<qsizetype> matchingRules(const Element &element, States states, double viewportWidth,
+    [[nodiscard]] QList<qsizetype> matchingRules(const Element &element, double viewportWidth,
                                                  const QString &generatedBox = {}) const;
     [[nodiscard]] Declarations declarationsOf(const QList<qsizetype> &rules) const;
-    [[nodiscard]] Declarations declarationsFor(const Element &element, States states, double viewportWidth,
+    [[nodiscard]] Declarations declarationsFor(const Element &element, double viewportWidth,
                                                const QString &generatedBox = {}) const
     {
-        return declarationsOf(matchingRules(element, states, viewportWidth, generatedBox));
+        return declarationsOf(matchingRules(element, viewportWidth, generatedBox));
     }
     // Whether other @media rules apply at the new width.
     [[nodiscard]] bool changesBetween(double oldWidth, double newWidth) const;
+    // Whether a state of the element can change how it or another one looks.
     [[nodiscard]] bool hasStateRules(const Element &element) const;
+    // Whether it can change how elements inside or after it look, as in ".card:hover .title".
+    [[nodiscard]] bool hasStateRulesForOthers(const Element &element) const;
     // Whether the element can have this generated box, in some state or at some width.
     [[nodiscard]] bool hasGeneratedBox(const Element &element, const QString &name) const;
     [[nodiscard]] QList<Keyframe> keyframes(const QString &name) const { return m_keyframes.value(name); }
@@ -94,5 +98,3 @@ private:
 [[nodiscard]] std::expected<Declarations, QString> parseDeclarations(const QString &source);
 
 } // namespace ao::ui
-
-Q_DECLARE_OPERATORS_FOR_FLAGS(ao::ui::States)

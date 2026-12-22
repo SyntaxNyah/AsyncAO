@@ -56,7 +56,7 @@ void Culling::update(const NodeList &nodes, double position)
     }
     // Children come after their parents, so going backwards collects what is inside each element.
     for (const auto &node : std::views::reverse(nodes)) {
-        if (Node *parent = nodes.find(node->box->parent)) {
+        if (Node *parent = nodes.find(node->box->parent); parent != nullptr && !node->isOverlay) {
             const QRectF inParent = node->item->matrix().mapRect(node->painted).translated(node->box->rect.topLeft());
             parent->painted |= inParent;
             parent->isAlwaysDrawn = parent->isAlwaysDrawn || node->isAlwaysDrawn;
@@ -70,7 +70,7 @@ void Culling::update(const NodeList &nodes, double position)
             node->visiblePart = QRectF({0, position}, size).adjusted(-extra, -extra, extra, extra);
             continue;
         }
-        if (parent == nullptr || !parent->visiblePart) {
+        if (parent == nullptr || node->isOverlay || !parent->visiblePart) {
             cull(*node, false);
             continue;
         }

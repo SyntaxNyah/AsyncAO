@@ -1,0 +1,19 @@
+#pragma once
+
+#include <QFlags>
+
+namespace ao::ui {
+
+// What a player does with an element, as selectors name it.
+enum class State {
+    Hover = 1,
+    Active = 2,
+    Focus = 4,
+    Checked = 8,
+    Disabled = 16,
+    Open = 32,
+};
+Q_DECLARE_FLAGS(States, State)
+Q_DECLARE_OPERATORS_FOR_FLAGS(States)
+
+} // namespace ao::ui

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 namespace ao::ui {
 
@@ -29,7 +30,15 @@ QImage readyToDraw(const QImage &image)
 }
 
 // What elements look like before any theme says something.
-constexpr QStringView baseStyles = u"mascot { display: none; }";
+constexpr QStringView baseStyles = u"mascot { display: none; }"
+                                   "input, select { border: 1px solid currentcolor; padding: 2px 6px; }"
+                                   "input[type=checkbox] { width: 1em; height: 1em; padding: 0; }"
+                                   "input[type=checkbox]:checked { background-color: currentcolor; }"
+                                   "options { display: none; position: absolute; z-index: 1000; min-width: 100%;"
+                                   "  border: 1px solid gray; background-color: white; color: black; }"
+                                   "select:open options { display: block; }"
+                                   "option { padding: 2px 6px; }"
+                                   "option:hover, option:checked { background-color: #d0d0d0; }";
 
 // The text of a file, or what is wrong with it.
 std::expected<QString, QString> readFile(const QString &path)
@@ -106,6 +115,11 @@ private:
         };
         if (depth > deepestElement) {
             return errorAt(element, u"elements are nested more than %1 deep"_s.arg(deepestElement));
+        }
+        static const QStringList inputTypes{u"text"_s, u"password"_s, u"checkbox"_s};
+        if (const QString type = element.attributes.value(u"type"_s, u"text"_s);
+            element.tag == u"input" && !inputTypes.contains(type)) {
+            return errorAt(element, u"<input type=%1> is not supported"_s.arg(type));
         }
         if (const auto problem = problemIn(element.attributes.value(u"style"_s))) {
             return errorAt(element, *problem);
@@ -276,6 +290,15 @@ std::unique_ptr<Element> fillIn(const Element &element, const Model &model)
         copy->attributes.insert(name, withValues(value, model));
     }
     fillInChildren(element, model, *copy);
+    if (copy->tag == u"select") {
+        // They only show in a list of their own, which themes can style as "options".
+        auto options = std::make_unique<Element>();
+        options->tag = u"options"_s;
+        for (auto &option : std::exchange(copy->children, {})) {
+            options->append(std::move(option));
+        }
+        copy->append(std::move(options));
+    }
     return copy;
 }
 

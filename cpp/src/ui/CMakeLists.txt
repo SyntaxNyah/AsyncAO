@@ -1,6 +1,7 @@
 qt_add_library(ao_ui STATIC
     boxnode.cpp boxnode.h
     colortransform.cpp colortransform.h
+    controls.cpp controls.h
     culling.cpp culling.h
     effectlayer.cpp effectlayer.h
     elementitem.cpp elementitem.h
@@ -14,6 +15,7 @@ qt_add_library(ao_ui STATIC
     screen.cpp screen.h
     scroller.cpp scroller.h
     shadernode.cpp shadernode.h
+    state.h
     style.cpp style.h
     styleditem.cpp styleditem.h
     stylesheet.cpp stylesheet.h
