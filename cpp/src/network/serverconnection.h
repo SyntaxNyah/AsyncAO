@@ -3,21 +3,22 @@
 #include "network/proxy.h"
 #include "protocol/serverprotocol.h"
 
+#include <QFutureWatcher>
 #include <QObject>
+#include <QTimer>
 #include <QUrl>
+#include <QWebSocket>
 
 #include <chrono>
-#include <concepts>
+#include <expected>
 #include <memory>
-
-class QThread;
 
 namespace ao::network {
 
-class ServerSocket;
+using OutgoingPacket = std::shared_ptr<const aolib::Outgoing>;
 
 // One WebSocket connection to an AO2 server, used once: reconnecting takes a new object.
-// It is used on the thread that made it; the socket and all packet parsing are on the network thread.
+// It is moved to the network thread; other threads use it only through queued signals and slots.
 class ServerConnection : public QObject
 {
     Q_OBJECT
@@ -25,21 +26,17 @@ class ServerConnection : public QObject
 public:
     static constexpr std::chrono::seconds defaultHandshakeTimeout{10};
 
-    // The network thread must be running, and must keep running until this is destroyed.
-    ServerConnection(const QUrl &url, const ProxySettings &proxySettings, QThread &networkThread,
-                     QObject *parent = nullptr);
+    ServerConnection(QUrl url, ProxySettings proxySettings,
+                     std::chrono::milliseconds handshakeTimeout = defaultHandshakeTimeout);
     Q_DISABLE_COPY_MOVE(ServerConnection)
     ~ServerConnection() override;
 
-    void open(std::chrono::milliseconds handshakeTimeout = defaultHandshakeTimeout);
+public Q_SLOTS:
+    void open();
+    // A packet sent while there is no connection is logged and dropped.
+    void send(const ao::network::OutgoingPacket &packet);
     // Packets sent before this still go out.
     void close();
-
-    // A packet sent while there is no connection is logged and dropped.
-    template<std::derived_from<aolib::Outgoing> Packet> void send(Packet packet)
-    {
-        post(std::make_shared<const Packet>(std::move(packet)));
-    }
 
 Q_SIGNALS:
     void opened();
@@ -47,15 +44,26 @@ Q_SIGNALS:
     // Emitted once per connection; the error is empty when close() ended it.
     void closed(const QString &error);
 
+private Q_SLOTS:
+    void openThroughProxy();
+    void onConnected();
+    void onDisconnected();
+    void onSocketError();
+    void onHandshakeTimeout();
+    void readFrame(const QString &frame);
+
 private:
-    struct DeleteOnItsThread
-    {
-        void operator()(ServerSocket *socket) const;
-    };
+    void finish(const QString &error);
+    [[nodiscard]] QString closeError() const;
 
-    void post(std::shared_ptr<const aolib::Outgoing> packet);
-
-    std::unique_ptr<ServerSocket, DeleteOnItsThread> m_socket;
+    QUrl m_url;
+    ProxySettings m_proxySettings;
+    protocol::ServerProtocol m_protocol;
+    QFutureWatcher<std::expected<QNetworkProxy, QString>> m_proxyWatcher{this};
+    QWebSocket m_socket{QString(), QWebSocketProtocol::VersionLatest, this};
+    QTimer m_handshakeTimer{this};
+    bool m_closeRequested = false;
+    bool m_finished = false;
 };
 
 } // namespace ao::network

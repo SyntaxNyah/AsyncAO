@@ -43,7 +43,7 @@
 - Network traffic runs on the network thread, packet parsing included.
 - Media fetching runs on a thread pool through QtConcurrent; the GUI thread never waits for it.
 - Each piece of data has one owning thread. A QObject is used only on its own thread; others reach it
-  through queued signals or `QMetaObject::invokeMethod`.
+  through signals connected to its slots with `Qt::QueuedConnection`, never through `QMetaObject::invokeMethod`.
 - Data shared between threads is constant after creation, atomic, or behind one named mutex.
 
 ## Errors and interfaces

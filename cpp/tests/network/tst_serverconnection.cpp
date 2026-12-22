@@ -102,6 +102,43 @@ ProxySettings settingsFor(const TunnelProxy &proxy, const QString &login = {})
 
 } // namespace
 
+// The user of a connection on another thread: it talks to the connection through queued signals only.
+class Client : public QObject
+{
+    Q_OBJECT
+
+public:
+    Client(const QUrl &url, const ProxySettings &proxySettings, QThread &networkThread,
+           std::chrono::milliseconds handshakeTimeout = ServerConnection::defaultHandshakeTimeout)
+        : m_connection(new ServerConnection(url, proxySettings, handshakeTimeout))
+    {
+        m_connection->moveToThread(&networkThread);
+        connect(this, &Client::openRequested, m_connection, &ServerConnection::open, Qt::QueuedConnection);
+        connect(this, &Client::sendRequested, m_connection, &ServerConnection::send, Qt::QueuedConnection);
+        connect(this, &Client::closeRequested, m_connection, &ServerConnection::close, Qt::QueuedConnection);
+        connect(m_connection, &ServerConnection::opened, this, &Client::opened, Qt::QueuedConnection);
+        connect(m_connection, &ServerConnection::packetReceived, this, &Client::packetReceived, Qt::QueuedConnection);
+        connect(m_connection, &ServerConnection::closed, this, &Client::closed, Qt::QueuedConnection);
+    }
+    Q_DISABLE_COPY_MOVE(Client)
+    ~Client() override { m_connection->deleteLater(); }
+
+    void open() { Q_EMIT openRequested(); }
+    void send(const aolib::CTToServer &packet) { Q_EMIT sendRequested(std::make_shared<aolib::CTToServer>(packet)); }
+    void close() { Q_EMIT closeRequested(); }
+
+Q_SIGNALS:
+    void openRequested();
+    void sendRequested(const ao::network::OutgoingPacket &packet);
+    void closeRequested();
+    void opened();
+    void packetReceived(const ao::protocol::ServerPacket &packet);
+    void closed(const QString &error);
+
+private:
+    ServerConnection *m_connection;
+};
+
 class ServerConnectionTest : public QObject
 {
     Q_OBJECT
@@ -141,7 +178,7 @@ private:
     QThread m_networkThread;
     std::unique_ptr<QWebSocketServer> m_server;
     std::unique_ptr<QWebSocket> m_serverSide;
-    std::unique_ptr<ServerConnection> m_connection;
+    std::unique_ptr<Client> m_connection;
 };
 
 void ServerConnectionTest::initTestCase()
@@ -159,7 +196,7 @@ void ServerConnectionTest::init()
 {
     m_server = std::make_unique<QWebSocketServer>(QStringLiteral("test"), QWebSocketServer::NonSecureMode);
     QVERIFY(m_server->listen(QHostAddress::LocalHost));
-    m_connection = std::make_unique<ServerConnection>(m_server->serverUrl(), ProxySettings{}, m_networkThread);
+    m_connection = std::make_unique<Client>(m_server->serverUrl(), ProxySettings{}, m_networkThread);
 }
 
 void ServerConnectionTest::cleanup()
@@ -171,7 +208,7 @@ void ServerConnectionTest::cleanup()
 
 void ServerConnectionTest::connectToServer()
 {
-    const QSignalSpy opened(m_connection.get(), &ServerConnection::opened);
+    const QSignalSpy opened(m_connection.get(), &Client::opened);
     m_connection->open();
     QTRY_COMPARE(opened.count(), 1);
     QTRY_VERIFY(m_server->hasPendingConnections());
@@ -182,7 +219,7 @@ void ServerConnectionTest::packetsArriveInOrder()
 {
     connectToServer();
     std::vector<std::string> messages;
-    connect(m_connection.get(), &ServerConnection::packetReceived, this, [&messages](const ServerPacket &packet) {
+    connect(m_connection.get(), &Client::packetReceived, this, [&messages](const ServerPacket &packet) {
         messages.push_back(std::get<aolib::CTToClient>(packet).message);
     });
 
@@ -197,7 +234,7 @@ void ServerConnectionTest::packetsArriveInOrder()
 void ServerConnectionTest::badAndBinaryFramesAreSkipped()
 {
     connectToServer();
-    const QSignalSpy packets(m_connection.get(), &ServerConnection::packetReceived);
+    const QSignalSpy packets(m_connection.get(), &Client::packetReceived);
 
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("ignored packet.*NOTAPACKET")));
     m_serverSide->sendTextMessage(QStringLiteral("NOTAPACKET#1#%"));
@@ -221,7 +258,7 @@ void ServerConnectionTest::sentPacketsReachTheServer()
 void ServerConnectionTest::aJsonServerGetsJsonBack()
 {
     connectToServer();
-    const QSignalSpy packets(m_connection.get(), &ServerConnection::packetReceived);
+    const QSignalSpy packets(m_connection.get(), &Client::packetReceived);
     const QSignalSpy frames(m_serverSide.get(), &QWebSocket::textMessageReceived);
 
     m_serverSide->sendTextMessage(QStringLiteral("decryptor#JSON#%"));
@@ -250,7 +287,7 @@ void ServerConnectionTest::packetsSentBeforeCloseStillArrive()
 void ServerConnectionTest::closingReportsNoError()
 {
     connectToServer();
-    const QSignalSpy closed(m_connection.get(), &ServerConnection::closed);
+    const QSignalSpy closed(m_connection.get(), &Client::closed);
 
     m_connection->close();
 
@@ -262,10 +299,10 @@ void ServerConnectionTest::aKickArrivesBeforeTheEnd()
 {
     connectToServer();
     QStringList events;
-    connect(m_connection.get(), &ServerConnection::packetReceived, this, [&events](const ServerPacket &packet) {
+    connect(m_connection.get(), &Client::packetReceived, this, [&events](const ServerPacket &packet) {
         events += QString::fromStdString(std::get<aolib::KK>(packet).header());
     });
-    connect(m_connection.get(), &ServerConnection::closed, this, [&events](const QString &error) { events += error; });
+    connect(m_connection.get(), &Client::closed, this, [&events](const QString &error) { events += error; });
 
     m_serverSide->sendTextMessage(QStringLiteral("KK#Spamming#%"));
     m_serverSide->close(QWebSocketProtocol::CloseCodeNormal, QStringLiteral("kicked"));
@@ -278,7 +315,7 @@ void ServerConnectionTest::aKickArrivesBeforeTheEnd()
 void ServerConnectionTest::aDroppedConnectionReportsAnError()
 {
     connectToServer();
-    const QSignalSpy closed(m_connection.get(), &ServerConnection::closed);
+    const QSignalSpy closed(m_connection.get(), &Client::closed);
 
     m_serverSide->abort();
 
@@ -303,7 +340,7 @@ void ServerConnectionTest::packetsWithoutAConnectionAreDropped()
 void ServerConnectionTest::anUnreachableServerReportsAnError()
 {
     m_server->close();
-    const QSignalSpy closed(m_connection.get(), &ServerConnection::closed);
+    const QSignalSpy closed(m_connection.get(), &Client::closed);
 
     m_connection->open();
 
@@ -322,8 +359,8 @@ void ServerConnectionTest::aRefusedHandshakeReportsTheStatus()
             socket->disconnectFromHost();
         });
     });
-    ServerConnection connection(addressOf(server), ProxySettings{}, m_networkThread);
-    const QSignalSpy closed(&connection, &ServerConnection::closed);
+    Client connection(addressOf(server), ProxySettings{}, m_networkThread);
+    const QSignalSpy closed(&connection, &Client::closed);
 
     connection.open();
 
@@ -336,11 +373,11 @@ void ServerConnectionTest::aSilentServerTimesOut()
 {
     QTcpServer server;
     QVERIFY(server.listen(QHostAddress::LocalHost));
-    ServerConnection connection(addressOf(server), ProxySettings{}, m_networkThread);
-    const QSignalSpy closed(&connection, &ServerConnection::closed);
     constexpr std::chrono::milliseconds shortTimeout{50};
+    Client connection(addressOf(server), ProxySettings{}, m_networkThread, shortTimeout);
+    const QSignalSpy closed(&connection, &Client::closed);
 
-    connection.open(shortTimeout);
+    connection.open();
 
     QTRY_COMPARE(closed.count(), 1);
     QVERIFY(closed.first().first().toString().contains(QStringLiteral("in time")));
@@ -350,8 +387,8 @@ void ServerConnectionTest::closingDuringTheHandshakeReportsNoError()
 {
     QTcpServer server;
     QVERIFY(server.listen(QHostAddress::LocalHost));
-    ServerConnection connection(addressOf(server), ProxySettings{}, m_networkThread);
-    const QSignalSpy closed(&connection, &ServerConnection::closed);
+    Client connection(addressOf(server), ProxySettings{}, m_networkThread);
+    const QSignalSpy closed(&connection, &Client::closed);
 
     connection.open();
     QTRY_VERIFY(server.hasPendingConnections());
@@ -364,8 +401,8 @@ void ServerConnectionTest::closingDuringTheHandshakeReportsNoError()
 void ServerConnectionTest::anOversizedMessageEndsTheConnection()
 {
     connectToServer();
-    const QSignalSpy packets(m_connection.get(), &ServerConnection::packetReceived);
-    const QSignalSpy closed(m_connection.get(), &ServerConnection::closed);
+    const QSignalSpy packets(m_connection.get(), &Client::packetReceived);
+    const QSignalSpy closed(m_connection.get(), &Client::closed);
     constexpr int tooManyCharacters = 9 * 1024 * 1024;
 
     m_serverSide->sendTextMessage(QStringLiteral("CT#Judge#%1#%").arg(QString(tooManyCharacters, u'x')));
@@ -378,7 +415,7 @@ void ServerConnectionTest::anOversizedMessageEndsTheConnection()
 void ServerConnectionTest::destroyingAnOpenConnectionEmitsNothing()
 {
     connectToServer();
-    const QSignalSpy closed(m_connection.get(), &ServerConnection::closed);
+    const QSignalSpy closed(m_connection.get(), &Client::closed);
     const QSignalSpy serverSideClosed(m_serverSide.get(), &QWebSocket::disconnected);
 
     m_connection.reset();
@@ -402,7 +439,6 @@ void ServerConnectionTest::theHandshakeNamesTheClientAndSendsNoOrigin()
 void ServerConnectionTest::aBusyMainThreadDoesNotStopTheConnection()
 {
     QThread serverThread;
-    serverThread.start();
     auto *server = new QWebSocketServer(QStringLiteral("test"), QWebSocketServer::NonSecureMode);
     server->moveToThread(&serverThread);
     connect(&serverThread, &QThread::finished, server, &QObject::deleteLater);
@@ -413,11 +449,16 @@ void ServerConnectionTest::aBusyMainThreadDoesNotStopTheConnection()
         socket->sendTextMessage(QStringLiteral("CT#Judge#hello#%"));
         socket->ping();
     });
-    QMetaObject::invokeMethod(
-        server, [server] { server->listen(QHostAddress::LocalHost); }, Qt::BlockingQueuedConnection);
+    QSemaphore listening;
+    connect(&serverThread, &QThread::started, server, [server, &listening] {
+        server->listen(QHostAddress::LocalHost);
+        listening.release();
+    });
+    serverThread.start();
+    listening.acquire();
 
-    ServerConnection connection(server->serverUrl(), ProxySettings{}, m_networkThread);
-    const QSignalSpy packets(&connection, &ServerConnection::packetReceived);
+    Client connection(server->serverUrl(), ProxySettings{}, m_networkThread);
+    const QSignalSpy packets(&connection, &Client::packetReceived);
     connection.open();
     // Waiting here runs no events on this thread, so only the network thread can answer.
     constexpr std::chrono::seconds pongTimeout{5};
@@ -436,10 +477,10 @@ void ServerConnectionTest::aProxyTunnelsTheConnection()
 {
     TunnelProxy proxy(m_server->serverPort());
     QVERIFY(proxy.listen());
-    m_connection = std::make_unique<ServerConnection>(hostOnlyTheProxyKnows(), settingsFor(proxy), m_networkThread);
+    m_connection = std::make_unique<Client>(hostOnlyTheProxyKnows(), settingsFor(proxy), m_networkThread);
 
     connectToServer();
-    const QSignalSpy packets(m_connection.get(), &ServerConnection::packetReceived);
+    const QSignalSpy packets(m_connection.get(), &Client::packetReceived);
     m_serverSide->sendTextMessage(QStringLiteral("CT#Judge#hello#%"));
 
     QTRY_COMPARE(packets.count(), 1);
@@ -451,8 +492,8 @@ void ServerConnectionTest::aProxyLoginIsSent()
     TunnelProxy proxy(m_server->serverPort());
     proxy.requireLogin("me:secret");
     QVERIFY(proxy.listen());
-    m_connection = std::make_unique<ServerConnection>(
-        hostOnlyTheProxyKnows(), settingsFor(proxy, QStringLiteral("me:secret@")), m_networkThread);
+    m_connection = std::make_unique<Client>(hostOnlyTheProxyKnows(), settingsFor(proxy, QStringLiteral("me:secret@")),
+                                            m_networkThread);
 
     connectToServer();
 }
@@ -462,8 +503,8 @@ void ServerConnectionTest::aRefusingProxyIsNamedInTheError()
     TunnelProxy proxy(m_server->serverPort());
     proxy.refuse();
     QVERIFY(proxy.listen());
-    ServerConnection connection(hostOnlyTheProxyKnows(), settingsFor(proxy), m_networkThread);
-    const QSignalSpy closed(&connection, &ServerConnection::closed);
+    Client connection(hostOnlyTheProxyKnows(), settingsFor(proxy), m_networkThread);
+    const QSignalSpy closed(&connection, &Client::closed);
 
     connection.open();
 
@@ -478,8 +519,8 @@ void ServerConnectionTest::anUnreachableProxyIsNamedInTheError()
     QVERIFY(proxy.listen());
     const ProxySettings settings = settingsFor(proxy);
     proxy.stop();
-    ServerConnection connection(hostOnlyTheProxyKnows(), settings, m_networkThread);
-    const QSignalSpy closed(&connection, &ServerConnection::closed);
+    Client connection(hostOnlyTheProxyKnows(), settings, m_networkThread);
+    const QSignalSpy closed(&connection, &Client::closed);
 
     connection.open();
 
@@ -491,8 +532,8 @@ void ServerConnectionTest::anUnreachableProxyIsNamedInTheError()
 void ServerConnectionTest::anUnreadableProxyAddressIsReported()
 {
     const ProxySettings settings{.mode = ProxyMode::Manual, .address = QStringLiteral("ftp://nope"), .bypass = {}};
-    ServerConnection connection(hostOnlyTheProxyKnows(), settings, m_networkThread);
-    const QSignalSpy closed(&connection, &ServerConnection::closed);
+    Client connection(hostOnlyTheProxyKnows(), settings, m_networkThread);
+    const QSignalSpy closed(&connection, &Client::closed);
 
     connection.open();
 

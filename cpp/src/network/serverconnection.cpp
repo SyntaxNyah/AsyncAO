@@ -1,45 +1,155 @@
 #include "network/serverconnection.h"
 
-#include "network/serversocket.h"
-
-#include <QThread>
+#include <QCoreApplication>
+#include <QLoggingCategory>
+#include <QNetworkRequest>
+#include <QtConcurrentRun>
 
 #include <utility>
 
 namespace ao::network {
 
-ServerConnection::ServerConnection(const QUrl &url, const ProxySettings &proxySettings, QThread &networkThread,
-                                   QObject *parent)
-    : QObject(parent), m_socket(new ServerSocket(url, proxySettings))
+namespace {
+
+Q_STATIC_LOGGING_CATEGORY(lcNetwork, "ao.network", QtInfoMsg)
+
+// Far above the largest real packet, a full music or character list.
+constexpr quint64 maximumMessageBytes = 8ULL * 1024 * 1024;
+
+QNetworkRequest handshakeRequest(const QUrl &url)
 {
-    m_socket->moveToThread(&networkThread);
-    connect(m_socket.get(), &ServerSocket::opened, this, &ServerConnection::opened);
-    connect(m_socket.get(), &ServerSocket::packetReceived, this, &ServerConnection::packetReceived);
-    connect(m_socket.get(), &ServerSocket::closed, this, &ServerConnection::closed);
+    const QString userAgent = QStringLiteral("%1/%2 (Desktop)")
+                                  .arg(QCoreApplication::applicationName(), QCoreApplication::applicationVersion());
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader, userAgent);
+    return request;
 }
 
-ServerConnection::~ServerConnection() = default;
+} // namespace
 
-void ServerConnection::open(std::chrono::milliseconds handshakeTimeout)
+ServerConnection::ServerConnection(QUrl url, ProxySettings proxySettings, std::chrono::milliseconds handshakeTimeout)
+    : m_url(std::move(url)), m_proxySettings(std::move(proxySettings))
 {
-    ServerSocket *socket = m_socket.get();
-    QMetaObject::invokeMethod(socket, [socket, handshakeTimeout] { socket->open(handshakeTimeout); });
+    m_socket.setMaxAllowedIncomingFrameSize(maximumMessageBytes);
+    m_socket.setMaxAllowedIncomingMessageSize(maximumMessageBytes);
+    m_handshakeTimer.setSingleShot(true);
+    m_handshakeTimer.setInterval(handshakeTimeout);
+
+    connect(&m_proxyWatcher, &QFutureWatcherBase::finished, this, &ServerConnection::openThroughProxy);
+    connect(&m_socket, &QWebSocket::connected, this, &ServerConnection::onConnected);
+    connect(&m_socket, &QWebSocket::disconnected, this, &ServerConnection::onDisconnected);
+    connect(&m_socket, &QWebSocket::errorOccurred, this, &ServerConnection::onSocketError);
+    connect(&m_socket, &QWebSocket::textMessageReceived, this, &ServerConnection::readFrame);
+    connect(&m_handshakeTimer, &QTimer::timeout, this, &ServerConnection::onHandshakeTimeout);
+}
+
+ServerConnection::~ServerConnection()
+{
+    // The socket reports its own end while it is destroyed, when this object is already half gone.
+    m_socket.disconnect(this);
+}
+
+void ServerConnection::open()
+{
+    m_handshakeTimer.start();
+    m_proxyWatcher.setFuture(QtConcurrent::run(proxyFor, m_url, m_proxySettings));
+}
+
+void ServerConnection::openThroughProxy()
+{
+    if (m_finished) {
+        return;
+    }
+    const auto proxy = m_proxyWatcher.result();
+    if (!proxy) {
+        finish(proxy.error());
+        return;
+    }
+    m_socket.setProxy(*proxy);
+    m_socket.open(handshakeRequest(m_url));
+}
+
+void ServerConnection::onConnected()
+{
+    m_handshakeTimer.stop();
+    Q_EMIT opened();
+}
+
+void ServerConnection::onDisconnected()
+{
+    // During the handshake the error with the real reason still follows.
+    const bool handshaking = m_handshakeTimer.isActive();
+    if (!handshaking) {
+        finish(closeError());
+    }
+}
+
+void ServerConnection::onSocketError()
+{
+    finish(m_socket.errorString());
+}
+
+void ServerConnection::onHandshakeTimeout()
+{
+    finish(tr("The server did not answer in time."));
+    m_socket.abort();
 }
 
 void ServerConnection::close()
 {
-    QMetaObject::invokeMethod(m_socket.get(), &ServerSocket::close);
+    m_closeRequested = true;
+    if (m_socket.state() == QAbstractSocket::ConnectedState) {
+        m_socket.close(QWebSocketProtocol::CloseCodeGoingAway);
+        return;
+    }
+    finish({});
+    m_socket.abort();
 }
 
-void ServerConnection::post(std::shared_ptr<const aolib::Outgoing> packet)
+void ServerConnection::send(const OutgoingPacket &packet)
 {
-    ServerSocket *socket = m_socket.get();
-    QMetaObject::invokeMethod(socket, [socket, packet = std::move(packet)] { socket->send(*packet); });
+    if (m_socket.state() != QAbstractSocket::ConnectedState) {
+        qCWarning(lcNetwork) << "not connected, dropped packet" << QString::fromStdString(packet->header());
+        return;
+    }
+    const auto frame = m_protocol.encode(*packet);
+    if (!frame) {
+        qCWarning(lcNetwork) << "cannot send packet" << QString::fromStdString(packet->header()) << ':'
+                             << QString::fromStdString(frame.error().reason);
+        return;
+    }
+    m_socket.sendTextMessage(QString::fromStdString(*frame));
 }
 
-void ServerConnection::DeleteOnItsThread::operator()(ServerSocket *socket) const
+void ServerConnection::readFrame(const QString &frame)
 {
-    socket->deleteLater();
+    const auto packet = m_protocol.receive(frame.toStdString());
+    if (!packet) {
+        const protocol::ProtocolError &error = packet.error();
+        qCWarning(lcNetwork) << "ignored packet" << QString::fromStdString(error.header) << ':'
+                             << QString::fromStdString(error.reason);
+        return;
+    }
+    Q_EMIT packetReceived(*packet);
+}
+
+void ServerConnection::finish(const QString &error)
+{
+    if (m_finished) {
+        return;
+    }
+    m_finished = true;
+    m_handshakeTimer.stop();
+    Q_EMIT closed(m_closeRequested ? QString() : error);
+}
+
+QString ServerConnection::closeError() const
+{
+    const QString reason = m_socket.closeReason();
+    if (reason.isEmpty()) {
+        return tr("The server closed the connection.");
+    }
+    return tr("The server closed the connection: %1").arg(reason);
 }
 
 } // namespace ao::network
