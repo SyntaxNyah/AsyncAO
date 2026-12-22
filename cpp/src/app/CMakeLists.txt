@@ -31,4 +31,4 @@ add_test(NAME asyncao.shows_first_frame COMMAND asyncao --exit-after-first-frame
 set(start_test_timeout_seconds 30)
 set_tests_properties(asyncao.shows_first_frame PROPERTIES
     TIMEOUT ${start_test_timeout_seconds}
-    ENVIRONMENT_MODIFICATION "${ASYNCAO_TEST_ENVIRONMENT};QT_QPA_PLATFORM=set:offscreen")
+    ENVIRONMENT QT_QPA_PLATFORM=offscreen)
