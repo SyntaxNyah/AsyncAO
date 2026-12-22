@@ -1,0 +1,3 @@
+# QFETCH declares its variables without const.
+InheritParentConfig: true
+Checks: -misc-const-correctness

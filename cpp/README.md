@@ -13,6 +13,7 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 | Folder | Contents |
 |---|---|
 | `src/<module>` | One static library per module, `ao_<module>`, in namespace `ao::<module>` |
+| `src/protocol` | `ao_protocol`: server frames to aolib's typed packets and back; plain C++, no Qt |
 | `src/app` | The application's own code as `ao_app`, and `main.cpp`, which builds and connects everything |
 | `tests/<module>` | One QTest file per unit, `tst_<name>.cpp`; a test links its library, never the app |
 
@@ -25,6 +26,9 @@ current run is `asyncao.log` there, the one before it `asyncao.previous.log`.
 
 Open `cpp/CMakeLists.txt` in Qt Creator with the Qt 6.12 `llvm-mingw_64` kit; the kit supplies Qt, the
 compiler and Ninja. Tests run from Qt Creator's test panel or with `ctest` in the build folder.
+
+The first configure downloads [aolib](https://github.com/AO-Underground/aolib), the AO2 protocol library, at a
+pinned version checked by its hash. To build offline, set `FETCHCONTENT_SOURCE_DIR_AOLIB` to a local aolib checkout.
 
 Options, set in the build settings' CMake variables or with `-D` on the command line:
 

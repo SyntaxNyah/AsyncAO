@@ -71,10 +71,11 @@ target_compile_definitions(asyncao_options INTERFACE
     QT_MESSAGELOGCONTEXT
     QT_STRICT_QLIST_ITERATORS)
 
+# Sanitizers apply to every target, aolib included: checked code next to unchecked code gives false reports.
 if(ASYNCAO_SANITIZERS)
     list(JOIN ASYNCAO_SANITIZERS "," sanitizers)
-    target_compile_options(asyncao_options INTERFACE -fsanitize=${sanitizers} -fno-omit-frame-pointer)
-    target_link_options(asyncao_options INTERFACE -fsanitize=${sanitizers})
+    add_compile_options(-fsanitize=${sanitizers} -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=${sanitizers})
 endif()
 
 if(ASYNCAO_CLANG_TIDY)
@@ -129,9 +130,30 @@ function(asyncao_clazy target)
 endfunction()
 
 
+# aolib, the AO2 wire protocol, is downloaded on the first configure; FETCHCONTENT_SOURCE_DIR_AOLIB points
+# at a local copy instead, for offline builds.
+
+include(FetchContent)
+FetchContent_Declare(aolib
+    URL https://github.com/AO-Underground/aolib/archive/refs/tags/v2.6.9.tar.gz
+    URL_HASH SHA256=8e994579b898a05709a34ff36314a3e430aa3a5c7c4303bee6cedb0379a0dc08
+    SOURCE_SUBDIR cpp
+    EXCLUDE_FROM_ALL
+    SYSTEM)
+
+# aolib is built without our checks and without its own tests; the block keeps these settings to it.
+block(SCOPE_FOR VARIABLES PROPAGATE aolib_SOURCE_DIR)
+    set(BUILD_TESTING OFF)
+    set(CMAKE_CXX_CLANG_TIDY "")
+    set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
+    FetchContent_MakeAvailable(aolib)
+endblock()
+
+
 # On a Windows command line, run tests from Qt's bin\qtenv2.bat environment so the Qt DLLs are found.
 enable_testing()
 
 
+add_subdirectory(src/protocol)
 add_subdirectory(src/app)
 add_subdirectory(tests)

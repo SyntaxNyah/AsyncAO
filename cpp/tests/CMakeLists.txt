@@ -12,3 +12,4 @@ function(asyncao_add_test name)
 endfunction()
 
 add_subdirectory(app)
+add_subdirectory(protocol)
