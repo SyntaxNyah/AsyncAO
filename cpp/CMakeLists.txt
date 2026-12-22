@@ -42,23 +42,10 @@ elseif(MSVC)
     target_compile_options(asyncao_options INTERFACE /W4 /permissive-)
 endif()
 
-# Qt's strict mode for 6.12: removes APIs deprecated up to 6.12 and Qt's error-prone conveniences
-# (implicit text conversions, foreach, connect() without a receiver object, ...).
-# Two more that strict mode leaves out:
-# QT_NO_CAST_FROM_ASCII makes every char* to QString conversion name its encoding;
-# QT_NO_KEYWORDS removes the signals/slots/emit macros, so Q_SIGNALS/Q_SLOTS/Q_EMIT are used
-# and no library's own "signals" or "emit" names can clash with Qt's.
 target_compile_definitions(asyncao_options INTERFACE
     QT_ENABLE_STRICT_MODE_UP_TO=0x060C00
     QT_NO_CAST_FROM_ASCII
-    QT_NO_KEYWORDS)
-
-# QT_USE_QSTRINGBUILDER: a + b + c on strings allocates once instead of once per +.
-#   Its trap: "auto s = a + b;" keeps the unfinished builder, so name the type: "QString s = a + b;".
-# QT_MESSAGELOGCONTEXT: release builds keep file, line and function in qWarning/qCritical messages.
-# QT_STRICT_QLIST_ITERATORS: on by default everywhere but Windows; a raw pointer no longer converts
-#   to a QList iterator, so Windows rejects the same code Linux and macOS do.
-target_compile_definitions(asyncao_options INTERFACE
+    QT_NO_KEYWORDS
     QT_USE_QSTRINGBUILDER
     QT_MESSAGELOGCONTEXT
     QT_STRICT_QLIST_ITERATORS)
