@@ -2,7 +2,6 @@
 # The library exists so tests can link this code without the executable's main.
 
 qt_add_library(ao_app STATIC
-    datafolder.cpp datafolder.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
@@ -17,7 +16,14 @@ set_target_properties(asyncao PROPERTIES
     WIN32_EXECUTABLE ON   # a Windows GUI program: no console window opens with it
     MACOSX_BUNDLE ON)     # an .app bundle on macOS
 
-target_compile_definitions(asyncao PRIVATE ASYNCAO_VERSION="${PROJECT_VERSION}")
+# Build options reach the code as constants in a generated header.
+if(ASYNCAO_PORTABLE)
+    set(ASYNCAO_PORTABLE_VALUE true)
+else()
+    set(ASYNCAO_PORTABLE_VALUE false)
+endif()
+configure_file(buildconfig.h.in "${CMAKE_CURRENT_BINARY_DIR}/include/app/buildconfig.h" @ONLY)
+target_include_directories(asyncao PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")
 target_link_libraries(asyncao PRIVATE asyncao_options ao_app Qt6::Gui Qt6::Quick)
 asyncao_clazy(asyncao)
 

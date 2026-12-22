@@ -22,6 +22,7 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 # Build options. Set them in Qt Creator's CMake settings or with -D on the command line.
 
+option(ASYNCAO_PORTABLE "Keep data next to the program; OFF uses the user's data folder, for read-only packages" ON)
 option(ASYNCAO_CLANG_TIDY "Run clang-tidy on every file while compiling" OFF)
 set(ASYNCAO_SANITIZERS "" CACHE STRING "Sanitizers to build with, for example address;undefined")
 

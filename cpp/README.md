@@ -16,10 +16,10 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 | `src/app` | The application's own code as `ao_app`, and `main.cpp`, which builds and connects everything |
 | `tests/<module>` | One QTest file per unit, `tst_<name>.cpp`; a test links its library, never the app |
 
-The client keeps its data in a `config-qt` folder next to the program when that folder exists or can be
-created there, otherwise in the system's data folder under `AsyncAO-Qt`. The log of the current run is
-`asyncao.log` in that folder, the one before it `asyncao.previous.log`. `QT_LOGGING_RULES="ao.*.debug=true"`
-turns on debug messages.
+A portable build (the default) keeps its data in `config-qt` next to the program; with
+`ASYNCAO_PORTABLE=OFF`, for read-only packages, it uses `AsyncAO-Qt` in the user's data folder. The log of the
+current run is `asyncao.log` there, the one before it `asyncao.previous.log`.
+`QT_LOGGING_RULES="ao.*.debug=true"` turns on debug messages.
 
 ## Build and test
 
@@ -30,6 +30,7 @@ Options, set in the build settings' CMake variables or with `-D` on the command 
 
 | Variable | Effect |
 |---|---|
+| `ASYNCAO_PORTABLE` | `ON` (default): data next to the program. `OFF`: in the user's data folder |
 | `ASYNCAO_SANITIZERS` | Sanitizers to build with, e.g. `address;undefined` (Debug builds) |
 | `ASYNCAO_CLANG_TIDY` | `ON` runs clang-tidy on every file as it compiles |
 | `CMAKE_COMPILE_WARNING_AS_ERROR` | `ON` turns warnings into errors |

@@ -1,4 +1,4 @@
-#include "app/datafolder.h"
+#include "app/buildconfig.h"
 #include "app/logfile.h"
 #include "app/loghandler.h"
 
@@ -25,6 +25,10 @@ Q_STATIC_LOGGING_CATEGORY(lcApp, "ao.app", QtInfoMsg)
 constexpr int defaultWindowWidth = 1280;
 constexpr int defaultWindowHeight = 720;
 
+// Separate from the Go client's "config" and "AsyncAO" folders until the port replaces it.
+constexpr QLatin1StringView portableFolderName {"config-qt"};
+constexpr QLatin1StringView systemFolderName {"AsyncAO-Qt"};
+
 constexpr QLatin1StringView logFileName {"asyncao.log"};
 constexpr QLatin1StringView previousLogFileName {"asyncao.previous.log"};
 
@@ -37,7 +41,7 @@ int main(int argc, char **argv)
 
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(u"AsyncAO"_s);
-    QGuiApplication::setApplicationVersion(QStringLiteral(ASYNCAO_VERSION));
+    QGuiApplication::setApplicationVersion(ao::app::build::version);
 
     QCommandLineParser parser;
     parser.setApplicationDescription(u"Attorney Online 2 client"_s);
@@ -48,17 +52,18 @@ int main(int argc, char **argv)
     parser.addOption(exitAfterFirstFrame);
     parser.process(app);
 
-    const auto dataFolder = ao::app::resolveDataFolder(
-        QCoreApplication::applicationDirPath(), QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
-    if (!dataFolder) {
-        qCCritical(lcApp).noquote() << dataFolder.error();
+    const QString dataFolder = ao::app::build::portable
+        ? QDir(QCoreApplication::applicationDirPath()).filePath(portableFolderName)
+        : QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(systemFolderName);
+    if (!QDir().mkpath(dataFolder)) {
+        qCCritical(lcApp) << "the data folder" << dataFolder << "cannot be created";
         return EXIT_FAILURE;
     }
-    const QDir folder(dataFolder->path);
+    const QDir folder(dataFolder);
     ao::app::LogFile logFile(folder.filePath(logFileName), folder.filePath(previousLogFileName));
     const ao::app::LogHandler logHandler(logFile);
     qCInfo(lcApp).noquote() << QGuiApplication::applicationName() << QGuiApplication::applicationVersion()
-                            << "data folder" << dataFolder->path << (dataFolder->portable ? "(portable)" : "");
+                            << "data folder" << dataFolder;
 
     QQuickWindow window;
     window.setTitle(QGuiApplication::applicationName());
