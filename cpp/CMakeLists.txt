@@ -156,6 +156,7 @@ enable_testing()
 
 
 add_subdirectory(src/protocol)
+add_subdirectory(src/courtroom)
 add_subdirectory(src/network)
 add_subdirectory(src/ui)
 add_subdirectory(src/app)

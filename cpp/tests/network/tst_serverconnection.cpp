@@ -130,7 +130,7 @@ public:
 
 Q_SIGNALS:
     void openRequested();
-    void sendRequested(const ao::network::OutgoingPacket &packet);
+    void sendRequested(const ao::protocol::OutgoingPacket &packet);
     void closeRequested();
     void opened();
     void packetReceived(const ao::protocol::ServerPacket &packet);

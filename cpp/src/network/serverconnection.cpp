@@ -106,7 +106,7 @@ void ServerConnection::close()
     m_socket.abort();
 }
 
-void ServerConnection::send(const OutgoingPacket &packet)
+void ServerConnection::send(const protocol::OutgoingPacket &packet)
 {
     if (m_socket.state() != QAbstractSocket::ConnectedState) {
         qCWarning(lcNetwork) << "not connected, dropped packet" << QString::fromStdString(packet->header());

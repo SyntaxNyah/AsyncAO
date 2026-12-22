@@ -15,8 +15,6 @@
 
 namespace ao::network {
 
-using OutgoingPacket = std::shared_ptr<const aolib::Outgoing>;
-
 // One WebSocket connection to an AO2 server, used once: reconnecting takes a new object.
 // It is moved to the network thread; other threads use it only through queued signals and slots.
 class ServerConnection : public QObject
@@ -34,7 +32,7 @@ public:
 public Q_SLOTS:
     void open();
     // A packet sent while there is no connection is logged and dropped.
-    void send(const ao::network::OutgoingPacket &packet);
+    void send(const ao::protocol::OutgoingPacket &packet);
     // Packets sent before this still go out.
     void close();
 

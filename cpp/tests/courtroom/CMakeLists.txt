@@ -1,0 +1,1 @@
+asyncao_add_test(session LIBRARIES ao_courtroom)

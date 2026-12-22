@@ -4,6 +4,7 @@
 #include <aolib/session.hpp>
 #include <expected>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <variant>
@@ -18,6 +19,9 @@ using ServerPacket
                    aolib::KK, aolib::LE, aolib::MCToClient, aolib::MSToClient, aolib::PN, aolib::PR, aolib::PU,
                    aolib::PV, aolib::RMC, aolib::RTToClient, aolib::SC, aolib::SI, aolib::SM, aolib::SP, aolib::ST,
                    aolib::TI, aolib::ZZToClient, aolib::decryptor>;
+
+// A packet of the client, as it is handed from thread to thread.
+using OutgoingPacket = std::shared_ptr<const aolib::Outgoing>;
 
 struct ProtocolError
 {
