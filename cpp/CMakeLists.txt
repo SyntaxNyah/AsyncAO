@@ -45,6 +45,14 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         -Wextra-semi            # stray semicolons
         -Wformat=2              # printf-style format strings that cannot be checked
         -Wundef)                # #if on a macro that is not defined
+    target_compile_options(asyncao_options INTERFACE
+        -ftrivial-auto-var-init=zero  # uninitialised locals start at zero, not at leftover memory
+        -fstack-protector-strong)     # a function whose stack was overwritten stops instead of returning
+    target_link_options(asyncao_options INTERFACE -fstack-protector-strong)
+    # Bounds checks in the standard library: the first for libc++, the second for libstdc++.
+    target_compile_definitions(asyncao_options INTERFACE
+        _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+        _GLIBCXX_ASSERTIONS)
 endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     target_compile_options(asyncao_options INTERFACE
@@ -55,7 +63,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         -Wcomma                 # the comma operator where a semicolon was meant
         -Wunreachable-code-aggressive)
 elseif(MSVC)
-    target_compile_options(asyncao_options INTERFACE /W4 /permissive-)
+    target_compile_options(asyncao_options INTERFACE /W4 /permissive- /GS)
+    target_compile_definitions(asyncao_options INTERFACE _MSVC_STL_HARDENING=1)
 endif()
 
 target_compile_definitions(asyncao_options INTERFACE

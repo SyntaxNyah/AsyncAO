@@ -9,9 +9,49 @@
 - No `QScopedPointer`, `QSharedPointer` or `QWeakPointer`: `std::unique_ptr`, `std::shared_ptr` and
   `std::weak_ptr` do the same. A `const std::unique_ptr` cannot be moved, like `QScopedPointer`.
 - An object that lives on another thread is deleted with `deleteLater()`.
-- Buffers are `std::span`, `std::array` or a container, never a pointer and a length.
+- A class that holds a resource states its copy and move operations (`= delete` or `= default`).
+
+## Lifetimes
+
+- Views (`QStringView`, `QByteArrayView`, `QLatin1StringView`, `std::string_view`, `std::span`) are
+  function parameters only, never members or return values.
+- A lambda that is stored, connected or run later captures by value or through `QPointer` /
+  `std::weak_ptr`; never `[&]`, never a bare `[=]` that captures `this`.
+- Queued signals carry values, never raw pointers or references.
+- No reference or iterator into a container is kept across a change to it; with Qt containers a
+  write after a copy reallocates.
+- No `QByteArray::fromRawData` and no `QImage` over a buffer we do not own, unless that buffer
+  outlives the object.
+
+## Bounds and numbers
+
+- Buffers are `std::span`, `std::array` or a container, never a pointer and a length; no C arrays,
+  no pointer arithmetic, no C string or memory functions, no C varargs, no unions (`std::variant`).
+- A size or offset read from the network or a file is checked with `qAddOverflow` / `qMulOverflow`
+  before it is used.
+- A QObject is downcast with `qobject_cast`, never `static_cast`.
+
+## Input from outside
+
+- Every download and received message has a size limit taken from the protocol or the asset type.
+- Image decoding has an allocation limit (`QImageReader::setAllocationLimit`) taken from what can be shown.
+- A recursive parser has a depth limit taken from its thread's stack size.
+- Every parser of outside data has a fuzz test.
+
+## Threads
+
+- Each piece of data has one owning thread. A QObject is used only on its own thread; others reach it
+  through queued signals or `QMetaObject::invokeMethod`.
+- Data shared between threads is constant after creation, atomic, or behind one named mutex.
+
+## Errors and interfaces
+
+- No exception crosses a Qt signal, slot or event handler; errors are returned as `std::expected`.
+- A function that returns an error or hands over ownership is `[[nodiscard]]`.
+- A constructor that takes one argument is `explicit`.
 
 ## Checks
 
 The compiler warnings, clang-tidy (`ASYNCAO_CLANG_TIDY=ON`) and clazy (the `clazy` target, or
 Analyze > Clang-Tidy and Clazy in Qt Creator) enforce what they can of these; review covers the rest.
+Tests also run in a Debug build with `ASYNCAO_SANITIZERS=address;undefined`, where Qt's own asserts are on.

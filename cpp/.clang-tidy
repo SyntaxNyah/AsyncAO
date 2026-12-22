@@ -22,10 +22,17 @@ Checks: >
   cppcoreguidelines-no-malloc,
   cppcoreguidelines-rvalue-reference-param-not-moved,
   cppcoreguidelines-missing-std-forward,
-  cppcoreguidelines-avoid-const-or-ref-data-members
+  cppcoreguidelines-avoid-const-or-ref-data-members,
+  cppcoreguidelines-misleading-capture-default-by-value,
+  cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  cppcoreguidelines-pro-type-vararg,
+  cppcoreguidelines-pro-type-union-access,
+  google-explicit-constructor,
+  modernize-use-nodiscard
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*/cpp/src/.*'
 CheckOptions:
+  bugprone-dangling-handle.HandleClasses: 'std::basic_string_view;std::experimental::basic_string_view;std::span;QStringView;QByteArrayView;QLatin1StringView;QUtf8StringView;QAnyStringView'
   readability-magic-numbers.IgnoredIntegerValues: '0;1;2;-1'
   readability-magic-numbers.IgnorePowersOf2IntegerValues: false
   readability-magic-numbers.IgnoredFloatingPointValues: '0.0;1.0;2.0;-1.0;0.5'
