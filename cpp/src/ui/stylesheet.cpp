@@ -545,6 +545,14 @@ Declarations StyleSheet::declarationsOf(const QList<qsizetype> &rules) const
     return result;
 }
 
+bool StyleSheet::changesBetween(double oldWidth, double newWidth) const
+{
+    return std::ranges::any_of(m_rules, [oldWidth, newWidth](const Rule &rule) {
+        const auto &maximum = rule.maximumViewportWidth;
+        return maximum && (oldWidth <= *maximum) != (newWidth <= *maximum);
+    });
+}
+
 bool StyleSheet::hasStateRules(const Element &element) const
 {
     const States everyState = State::Hover | State::Active | State::Focus;

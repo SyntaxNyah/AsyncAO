@@ -13,12 +13,13 @@ namespace ao::ui {
 // A computed style together with what it was made from.
 struct SharedStyle
 {
+    // Two styles with the same number pass the same on to the elements inside. Never used again for anything else.
+    quint64 inheritedId = 0;
     Declarations declarations;
     ComputedStyle computed;
 };
 
-// Elements with the same rules inside parents with the same style look the same, so their style is worked out once.
-// The styles are only right for one size of the window.
+// Elements with the same rules that inherit the same look the same, so their style is worked out once.
 class SharedStyles
 {
 public:
@@ -28,21 +29,27 @@ public:
     {
         QList<qsizetype> rules;
         QString ownStyle;
-        const SharedStyle *parent = nullptr;
+        quint64 inheritedId = 0;
         bool operator==(const Key &) const = default;
     };
 
-    void clear() { m_styles.clear(); }
+    [[nodiscard]] quint64 nextId() { return ++m_lastId; }
+    // Drops what was worked out from the size of the window.
+    void forgetViewport()
+    {
+        m_styles.removeIf([](const auto &entry) { return entry.value()->computed.dependsOnViewport; });
+    }
     [[nodiscard]] Pointer find(const Key &key) const { return m_styles.value(key); }
     void insert(const Key &key, const Pointer &style) { m_styles.insert(key, style); }
 
 private:
     QHash<Key, Pointer> m_styles;
+    quint64 m_lastId = 0;
 };
 
 inline size_t qHash(const SharedStyles::Key &key, size_t seed = 0) noexcept
 {
-    return qHashMulti(seed, key.rules, key.ownStyle, key.parent);
+    return qHashMulti(seed, key.rules, key.ownStyle, key.inheritedId);
 }
 
 } // namespace ao::ui

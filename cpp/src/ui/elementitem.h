@@ -42,6 +42,7 @@ private:
     const Box *m_box = nullptr;
     ComputedStyle m_drawnStyle;
     QSizeF m_drawnSize;
+    std::size_t m_drawnText = 0;
     QImage m_image;
     States m_states;
     bool m_boxChanged = true;

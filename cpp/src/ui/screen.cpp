@@ -27,30 +27,22 @@ QTextOption textOption(const ComputedStyle &style)
     return option;
 }
 
-// Text is only shaped again when its font or alignment changed, which is what takes long.
-void forgetLayout(Box &box)
+std::unique_ptr<Box> makeTextBox(const QString &text, const ComputedStyle &style)
 {
-    box.remembered = {};
-    const QTextOption option = textOption(box.style);
-    for (const auto &child : box.children) {
-        if (!child->text) {
-            continue;
-        }
-        const QTextOption current = child->text->textOption();
-        const bool isSame = child->text->font() == box.style.font && current.alignment() == option.alignment()
-            && current.wrapMode() == option.wrapMode();
-        if (!isSame) {
-            child->text->setFont(box.style.font);
-            child->text->setTextOption(option);
-            child->remembered = {};
-        }
-    }
+    auto box = std::make_unique<Box>();
+    box->fullText = text;
+    box->text = std::make_unique<QTextLayout>(text, style.font);
+    box->text->setTextOption(textOption(style));
+    // Without this, Qt shapes the letters again for drawing.
+    box->text->setCacheEnabled(true);
+    return box;
 }
 
 } // namespace
 
-Screen::Screen(std::shared_ptr<const Theme> theme, const QString &name, const Model &model, QQuickItem *parent)
-    : QQuickItem(parent), m_theme(std::move(theme)), m_rootBox(std::make_unique<Box>())
+Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQuickItem *parent)
+    : QQuickItem(parent), m_theme(std::move(theme)), m_rootBox(std::make_unique<Box>()), m_name(std::move(name)),
+      m_model(std::move(model))
 {
     m_clock.start();
     // The parent can already have a window, and then nothing announces it.
@@ -58,13 +50,6 @@ Screen::Screen(std::shared_ptr<const Theme> theme, const QString &name, const Mo
     connect(this, &QQuickItem::windowChanged, this, &Screen::followFrames);
     m_initialStyle.font.setPixelSize(rootFontSize);
     m_initialStyle.font.setHintingPreference(QFont::PreferNoHinting);
-    const Element *screen = m_theme->screen(name);
-    if (screen == nullptr) {
-        qCWarning(lcUi) << "the theme has no screen" << name;
-        return;
-    }
-    m_content = fillIn(*screen, model);
-    addNodes(addNode(*m_content, *m_rootBox, this));
     setActiveFocusOnTab(true);
     setFocus(true);
 }
@@ -73,6 +58,18 @@ Screen::~Screen()
 {
     // Leaving the window is announced while this object is already half gone.
     disconnect(this, &QQuickItem::windowChanged, this, nullptr);
+}
+
+// Waits for the first real size, because styles depend on it.
+void Screen::build()
+{
+    const Element *screen = m_theme->screen(m_name);
+    if (screen == nullptr) {
+        qCWarning(lcUi) << "the theme has no screen" << m_name;
+        return;
+    }
+    m_content = fillIn(*screen, m_model);
+    addNodes(addNode(*m_content, *m_rootBox, this));
 }
 
 ScreenTime Screen::now() const
@@ -124,11 +121,7 @@ void Screen::addGeneratedBox(Node &node, const QString &name)
     Box &added = node.box->append(std::move(box));
     addNode(*node.element, added, node.item);
     if (!style.content->isEmpty()) {
-        auto text = std::make_unique<Box>();
-        text->fullText = *style.content;
-        text->text = std::make_unique<QTextLayout>(text->fullText, style.font);
-        text->text->setTextOption(textOption(style));
-        added.append(std::move(text));
+        added.append(makeTextBox(*style.content, style));
     }
 }
 
@@ -144,14 +137,11 @@ void Screen::addNodes(Node &node)
 
     addGeneratedBox(node, u"before"_s);
     for (const auto &child : element.children) {
-        auto childBox = std::make_unique<Box>();
         if (child->isText()) {
-            childBox->fullText = child->text;
-            childBox->text = std::make_unique<QTextLayout>(child->text, box.style.font);
-            childBox->text->setTextOption(textOption(box.style));
-            box.append(std::move(childBox));
+            box.append(makeTextBox(child->text, box.style));
             continue;
         }
+        auto childBox = std::make_unique<Box>();
         childBox->parent = &box;
         Box &added = box.append(std::move(childBox));
         addNodes(addNode(*child, added, parentItem));
@@ -166,7 +156,7 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     const StyleSheet &sheet = m_theme->styles;
     SharedStyles::Key key{.rules = sheet.matchingRules(*node.element, box.states, width(), box.generatedBox),
                           .ownStyle = {},
-                          .parent = parent != nullptr ? parent->style.get() : nullptr};
+                          .inheritedId = parent != nullptr ? parent->style->inheritedId : 0};
     if (box.generatedBox.isEmpty()) {
         key.ownStyle = node.element->attributes.value(u"style"_s);
     }
@@ -181,6 +171,13 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     }
     const ComputedStyle &parentStyle = parent != nullptr ? parent->motion.target() : m_initialStyle;
     style->computed = computeStyle(style->declarations, parentStyle, units(), m_problems);
+    if (node.style != nullptr && passOnTheSame(style->computed, node.style->computed)) {
+        style->inheritedId = node.style->inheritedId;
+    } else if (parent != nullptr && passOnTheSame(style->computed, parentStyle)) {
+        style->inheritedId = parent->style->inheritedId;
+    } else {
+        style->inheritedId = m_sharedStyles.nextId();
+    }
     if (!m_problems.isEmpty()) {
         qCWarning(lcUi).noquote() << "cannot use" << m_problems.join(u", "_s) << "of" << node.element->tag
                                   << node.element->classes.join(u' ');
@@ -196,12 +193,42 @@ void Screen::styleNode(Node &node)
     if (style == node.style) {
         return;
     }
-    m_needsLayout = m_needsLayout || !haveSameLayout(node.motion.target(), style->computed);
+    const ComputedStyle &before = node.motion.target();
+    const ComputedStyle &after = style->computed;
+    const bool isNew = node.style == nullptr;
+    const bool changesLayout = isNew || !haveSameLayout(before, after);
+    const bool changesLetters = isNew || !haveSameLetters(before, after);
+    node.changedForChildren = isNew || !passOnTheSame(before, after);
+
+    node.motion.setTarget(after, now());
     node.style = std::move(style);
-    node.motion.setTarget(node.style->computed, now());
     startAnimations(node, node.style->declarations);
     node.isMoving = true;
+    node.isOutdated = true;
     node.box->style = node.motion.styleAt(now());
+    if (changesLayout) {
+        m_needsLayout = true;
+        if (changesLetters) {
+            updateText(node);
+        }
+        forgetLayout(*node.box);
+    }
+}
+
+// Text is only shaped again when it has to be, because that is what takes long.
+void Screen::updateText(Node &node)
+{
+    const ComputedStyle &style = node.box->style;
+    const QTextOption option = textOption(style);
+    for (const auto &child : node.box->children) {
+        if (child->text) {
+            child->remembered = {};
+            if (child->text->font() != style.font) {
+                child->text->setFont(style.font);
+            }
+            child->text->setTextOption(option);
+        }
+    }
 }
 
 void Screen::startAnimations(Node &node, const Declarations &declarations)
@@ -226,13 +253,10 @@ void Screen::startAnimations(Node &node, const Declarations &declarations)
 
 void Screen::onStatesChanged(Node &node, States states)
 {
-    const ComputedStyle before = node.motion.target();
     node.box->states = states;
+    node.changedForChildren = false;
     styleNode(node);
-    const ComputedStyle &after = node.motion.target();
-    // Only these are inherited, so the elements inside keep their style when none of them changed.
-    if (before.color != after.color || before.font != after.font || before.lineHeight != after.lineHeight
-        || before.variables != after.variables) {
+    if (node.changedForChildren) {
         styleBelow(*node.box);
     }
     if (m_needsLayout) {
@@ -257,7 +281,6 @@ void Screen::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry
 {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
     if (newGeometry.size() != oldGeometry.size()) {
-        m_needsStyle = true;
         m_needsLayout = true;
         polish();
     }
@@ -273,35 +296,57 @@ void Screen::followFrames(QQuickWindow *window)
 // Qt calls this once before a frame, however often something asked for it.
 void Screen::updatePolish()
 {
-    if (m_nodes.isEmpty() || size().isEmpty()) {
+    if (size().isEmpty()) {
         return;
     }
-    if (m_needsStyle) {
-        m_needsStyle = false;
-        m_sharedStyles.clear();
-        for (const auto &node : m_nodes) {
-            styleNode(*node);
-        }
+    if (m_nodes.isEmpty()) {
+        build();
+    } else if (m_styledSize != size()) {
+        restyle();
     }
-    if (m_needsLayout) {
+    m_styledSize = size();
+    if (m_needsLayout && !m_nodes.isEmpty()) {
         m_needsLayout = false;
-        for (const auto &node : m_nodes) {
-            forgetLayout(*node->box);
-        }
         layoutBox(*m_rootBox, size());
         showNodes();
+    }
+}
+
+// For a new size of the window. Most elements do not care about it.
+void Screen::restyle()
+{
+    m_sharedStyles.forgetViewport();
+    const bool changesRules = m_theme->styles.changesBetween(m_styledSize.width(), width());
+    // Parents come first, so what an element inherits is up to date when its turn comes.
+    for (const auto &node : m_nodes) {
+        const Node *parent = m_nodes.find(node->box->parent);
+        const bool inheritsNewValues = parent != nullptr && parent->changedForChildren;
+        node->changedForChildren = false;
+        if (changesRules || inheritsNewValues || node->style->computed.dependsOnViewport) {
+            styleNode(*node);
+        }
     }
 }
 
 void Screen::showNodes()
 {
     for (const auto &node : m_nodes) {
-        node->item->show(*node->box, node->box->rect.topLeft());
+        if (node->isOutdated || node->shownRect != node->box->rect || node->hasNewText()) {
+            showNode(*node);
+        }
     }
     if (m_scroller) {
         m_scroller->followLayout(m_nodes);
     }
     updateEffects(m_nodes);
+}
+
+void Screen::showNode(Node &node)
+{
+    node.item->show(*node.box, node.box->rect.topLeft());
+    node.isOutdated = false;
+    node.shownRect = node.box->rect;
+    node.shownText = textStampOf(*node.box);
 }
 
 void Screen::scrollBy(double distance)
@@ -352,11 +397,16 @@ void Screen::advance()
 
 void Screen::advanceNode(Node &node, ScreenTime time)
 {
-    m_needsLayout = m_needsLayout || node.motion.changesLayout();
+    const bool movesBoxes = node.motion.changesLayout();
     node.isMoving = node.motion.removeEnded(time);
     node.box->style = node.motion.styleAt(time);
-    if (!m_needsLayout) {
-        node.item->show(*node.box, node.box->rect.topLeft());
+    node.isOutdated = true;
+    if (movesBoxes) {
+        m_needsLayout = true;
+        updateText(node);
+        forgetLayout(*node.box);
+    } else if (!m_needsLayout) {
+        showNode(node);
     }
 }
 

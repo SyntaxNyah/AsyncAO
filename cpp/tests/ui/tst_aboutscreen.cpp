@@ -45,6 +45,7 @@ private Q_SLOTS:
     void elementsAreWhereABrowserPutsThem_data();
     void elementsAreWhereABrowserPutsThem();
     void aNarrowWindowUsesItsOwnRules();
+    void resizingLeavesNothingBehind();
     void scrollingMovesTheContent();
     void stickyTitlesStayInView();
     void hoveringLiftsACard();
@@ -133,6 +134,31 @@ void AboutScreenTest::aNarrowWindowUsesItsOwnRules()
     nextFrame();
 
     QCOMPARE(m_screen->item(QStringLiteral("mayo"))->width(), narrowPortrait);
+}
+
+// What is kept from other sizes must not show: every element ends up where a new screen puts it.
+void AboutScreenTest::resizingLeavesNothingBehind()
+{
+    constexpr double height = 720;
+    for (const double width : {600.0, 1280.0, 420.0, 705.0, 695.0, 1000.0}) {
+        m_screen->setSize({width, height});
+        nextFrame();
+    }
+    settle();
+    Screen fresh(*m_theme, QStringLiteral("about"), ao::app::aboutModel(), m_window->contentItem());
+    fresh.setSize(m_screen->size());
+    fresh.ensurePolished();
+    QTest::qWait(settleMilliseconds);
+    Q_EMIT m_window->afterAnimating();
+
+    const QList<ElementItem *> resized = m_screen->findChildren<ElementItem *>();
+    const QList<ElementItem *> expected = fresh.findChildren<ElementItem *>();
+    QCOMPARE(resized.size(), expected.size());
+    QVERIFY(!resized.isEmpty());
+    for (qsizetype i = 0; i < resized.size(); ++i) {
+        QCOMPARE(resized.at(i)->mapToScene({0, 0}), expected.at(i)->mapToScene({0, 0}));
+        QCOMPARE(resized.at(i)->size(), expected.at(i)->size());
+    }
 }
 
 void AboutScreenTest::scrollingMovesTheContent()
@@ -267,6 +293,15 @@ void AboutScreenTest::speed()
         m_screen->setSize({++width, static_cast<double>(speedWindowSize.height())});
         m_screen->ensurePolished();
     });
+    // The theme's @media rules switch at 700 pixels, so everything gets new styles and most text new lines.
+    bool isNarrow = false;
+    const double switchRules = measure([this, &isNarrow] {
+        isNarrow = !isNarrow;
+        constexpr double narrow = 690;
+        constexpr double wide = 710;
+        m_screen->setSize({isNarrow ? narrow : wide, static_cast<double>(speedWindowSize.height())});
+        m_screen->ensurePolished();
+    });
     m_screen->setSize(speedWindowSize);
     settle();
     // Far enough into the movement that every step really moves something.
@@ -294,8 +329,8 @@ void AboutScreenTest::speed()
     });
 
     qInfo().nospace() << "load theme " << load << " ms, build screen " << open << " ms, hand it over " << handOver
-                      << " ms, resize " << resize << " ms, scroll step " << scroll << " ms, hover step " << hover
-                      << " ms";
+                      << " ms, resize " << resize << " ms, switch rules " << switchRules << " ms, scroll step "
+                      << scroll << " ms, hover step " << hover << " ms";
 }
 
 QTEST_MAIN(AboutScreenTest)

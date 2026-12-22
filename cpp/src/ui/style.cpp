@@ -643,6 +643,11 @@ QString withVariables(QString value, const QHash<QString, QString> &variables)
     return value;
 }
 
+bool usesViewport(QStringView text)
+{
+    return text.contains(u"vw") || text.contains(u"vh") || text.contains(u"vmin") || text.contains(u"vmax");
+}
+
 template<auto... Path> AnimatableProperty animatable(const QString &name, bool changesLayout)
 {
     return {.name = name,
@@ -691,6 +696,7 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     ownUnits.fontSize = parent.font.pixelSize();
     const auto read = [&declarations, &problems, &style, &ownUnits](const QString &name) {
         const QString text = withVariables(declarations.value(name), style.variables);
+        style.dependsOnViewport = style.dependsOnViewport || usesViewport(text);
         const auto reader = allReaders().constFind(name);
         if (reader == allReaders().cend() || !(*reader)(text, ownUnits, style)) {
             problems.append(u"%1: %2"_s.arg(name, text));
@@ -777,6 +783,18 @@ const QList<AnimatableProperty> &animatableProperties()
     return properties;
 }
 
+bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
+{
+    return a.font == b.font && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment
+        && a.wrapsText == b.wrapsText && a.endsInDots == b.endsInDots;
+}
+
+bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
+{
+    return a.font == b.font && a.color == b.color && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment
+        && a.wrapsText == b.wrapsText && a.isVisible == b.isVisible && a.variables == b.variables;
+}
+
 bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
 {
     const bool sameSizes = std::ranges::all_of(animatableProperties(), [&a, &b](const AnimatableProperty &property) {
@@ -786,7 +804,7 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
         && a.justifyContent == b.justifyContent && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf
         && a.order == b.order && a.columns == b.columns && a.rows == b.rows && a.column == b.column && a.row == b.row
         && a.position == b.position && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText
-        && a.content == b.content;
+        && a.endsInDots == b.endsInDots && a.content == b.content;
 }
 
 } // namespace ao::ui

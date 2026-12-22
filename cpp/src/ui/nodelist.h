@@ -26,6 +26,14 @@ struct Node
     std::shared_ptr<const SharedStyle> style;
     Motion motion;
     bool isMoving = false;
+    // What its item shows is older than its box.
+    bool isOutdated = true;
+    QRectF shownRect;
+    std::size_t shownText = 0;
+    // Set while restyling, for the elements inside.
+    bool changedForChildren = false;
+
+    [[nodiscard]] bool hasNewText() const { return shownText != textStampOf(*box); }
 };
 
 // The nodes of a screen, parents before their children.

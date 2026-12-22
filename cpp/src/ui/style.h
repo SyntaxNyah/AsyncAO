@@ -119,6 +119,9 @@ struct Animation
 
 struct ComputedStyle
 {
+    // Whether a value was given in vw, vh, vmin or vmax.
+    bool dependsOnViewport = false;
+
     QHash<QString, QString> variables;
 
     Display display = Display::Block;
@@ -215,6 +218,12 @@ struct AnimatableProperty
 };
 
 [[nodiscard]] const QList<AnimatableProperty> &animatableProperties();
+
+// True when text takes the same space in both.
+[[nodiscard]] bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b);
+
+// True when the elements inside inherit the same from both.
+[[nodiscard]] bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b);
 
 // True when a box with the new style can keep its place and size.
 [[nodiscard]] bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b);

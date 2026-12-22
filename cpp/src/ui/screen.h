@@ -18,7 +18,7 @@ class Screen : public QQuickItem
     Q_OBJECT
 
 public:
-    Screen(std::shared_ptr<const Theme> theme, const QString &name, const Model &model, QQuickItem *parent = nullptr);
+    Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQuickItem *parent = nullptr);
     ~Screen() override;
     Q_DISABLE_COPY_MOVE(Screen)
 
@@ -40,7 +40,10 @@ private:
     void addNodes(Node &node);
     void addGeneratedBox(Node &node, const QString &name);
     Node &addNode(const Element &element, Box &box, QQuickItem *parentItem);
+    void build();
+    void restyle();
     void styleNode(Node &node);
+    void updateText(Node &node);
     void styleBelow(const Box &box);
     void onStatesChanged(Node &node, States states);
     [[nodiscard]] SharedStyles::Pointer sharedStyleOf(const Node &node);
@@ -51,6 +54,7 @@ private:
     void advanceNode(Node &node, ScreenTime time);
     void requestFrame();
     void showNodes();
+    void showNode(Node &node);
     [[nodiscard]] ScreenTime now() const;
 
     std::shared_ptr<const Theme> m_theme;
@@ -63,7 +67,10 @@ private:
     std::optional<Scroller> m_scroller;
     QElapsedTimer m_clock;
     QStringList m_problems;
-    bool m_needsStyle = true;
+    QString m_name;
+    Model m_model;
+    // The size the current styles were made for; empty before the first time.
+    QSizeF m_styledSize;
     bool m_needsLayout = true;
 };
 

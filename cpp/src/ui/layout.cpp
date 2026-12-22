@@ -1,6 +1,7 @@
 #include "ui/layout.h"
 
 #include <QFontMetricsF>
+#include <QHashFunctions>
 #include <QMarginsF>
 #include <QTextLine>
 
@@ -135,15 +136,24 @@ double placeText(Box &box, double width)
     if (style.endsInDots && !style.wrapsText) {
         box.text->setText(metrics.elidedText(box.fullText, Qt::ElideRight, width));
     }
+    // Breaking lines means shaping all letters again, so a text that still fits on its one line keeps it.
+    if (box.text->lineCount() == 1 && box.text->maximumWidth() <= width) {
+        box.text->lineAt(0).setLineWidth(width);
+    } else {
+        box.text->beginLayout();
+        for (QTextLine line = box.text->createLine(); line.isValid(); line = box.text->createLine()) {
+            line.setLineWidth(width);
+        }
+        box.text->endLayout();
+    }
+
     double top = 0;
-    box.text->beginLayout();
-    for (QTextLine line = box.text->createLine(); line.isValid(); line = box.text->createLine()) {
-        line.setLineWidth(width);
+    for (int i = 0; i < box.text->lineCount(); ++i) {
+        QTextLine line = box.text->lineAt(i);
         const double baseline = top + std::floor((lineHeight - glyphHeight) / 2) + ascent;
         line.setPosition({0, baseline - line.ascent()});
         top += lineHeight;
     }
-    box.text->endLayout();
     return top;
 }
 
@@ -154,19 +164,27 @@ double roundedUp(double width)
     return std::ceil(width * stepsPerPixel) / stepsPerPixel;
 }
 
-double textWidth(const Box &box, bool narrowest)
+// Far wider than any text.
+constexpr double unlimitedWidth = 1e6;
+
+struct NaturalWidths
+{
+    double preferred = 0;
+    double smallest = 0;
+};
+
+NaturalWidths measureText(Box &box)
 {
     const ComputedStyle &style = box.parent->style;
-    const QFontMetricsF metrics(style.font);
-    if (!narrowest || !style.wrapsText) {
-        return roundedUp(metrics.horizontalAdvance(box.fullText));
+    if (style.endsInDots && !style.wrapsText) {
+        const double width = roundedUp(QFontMetricsF(style.font).horizontalAdvance(box.fullText));
+        return {.preferred = width, .smallest = width};
     }
-    double widest = 0;
-    const QStringList words = box.fullText.split(u' ');
-    for (const QString &word : words) {
-        widest = std::max(widest, metrics.horizontalAdvance(word));
-    }
-    return roundedUp(widest);
+    box.text->beginLayout();
+    box.text->createLine().setLineWidth(unlimitedWidth);
+    box.text->endLayout();
+    const double preferred = roundedUp(box.text->maximumWidth());
+    return {.preferred = preferred, .smallest = style.wrapsText ? roundedUp(box.text->minimumWidth()) : preferred};
 }
 
 double measureNaturalWidth(Box &box, bool narrowest);
@@ -174,18 +192,25 @@ double measureNaturalWidth(Box &box, bool narrowest);
 // The width a box takes when nothing limits it, or the least it needs with every line broken early.
 double naturalWidth(Box &box, bool narrowest)
 {
-    auto &remembered = narrowest ? box.remembered.smallestWidth : box.remembered.preferredWidth;
-    if (!remembered) {
-        remembered = measureNaturalWidth(box, narrowest);
+    const auto &known = narrowest ? box.remembered.smallestWidth : box.remembered.preferredWidth;
+    if (known) {
+        return *known;
     }
-    return *remembered;
+    if (box.text) {
+        const NaturalWidths widths = measureText(box);
+        // Measuring put the text on one line, so where it was placed before no longer counts.
+        box.remembered = {};
+        box.remembered.preferredWidth = widths.preferred;
+        box.remembered.smallestWidth = widths.smallest;
+        return narrowest ? widths.smallest : widths.preferred;
+    }
+    const double width = measureNaturalWidth(box, narrowest);
+    (narrowest ? box.remembered.smallestWidth : box.remembered.preferredWidth) = width;
+    return width;
 }
 
 double measureNaturalWidth(Box &box, bool narrowest)
 {
-    if (box.text) {
-        return textWidth(box, narrowest);
-    }
     if (const auto fixed = box.style.width.resolve(std::nullopt)) {
         return limitedWidth(box, *fixed, std::nullopt);
     }
@@ -688,6 +713,30 @@ Box &Box::append(std::unique_ptr<Box> child)
     child->parent = this;
     children.push_back(std::move(child));
     return *children.back();
+}
+
+std::size_t textStampOf(const Box &box)
+{
+    std::size_t stamp = 0;
+    for (const auto &child : box.children) {
+        if (!child->text) {
+            continue;
+        }
+        stamp = qHashMulti(stamp, child->text->text(), child->rect.x(), child->rect.y());
+        for (int i = 0; i < child->text->lineCount(); ++i) {
+            const QTextLine line = child->text->lineAt(i);
+            stamp = qHashMulti(stamp, line.textStart(), line.naturalTextRect().x(), line.y());
+        }
+    }
+    return stamp;
+}
+
+// What was worked out for the box is wrong now, and so is everything around it. Boxes beside and inside it keep theirs.
+void forgetLayout(Box &box)
+{
+    for (Box *changed = &box; changed != nullptr; changed = changed->parent) {
+        changed->remembered = {};
+    }
 }
 
 void layoutBox(Box &box, QSizeF size)

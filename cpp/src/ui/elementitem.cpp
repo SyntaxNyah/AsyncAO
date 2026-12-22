@@ -179,12 +179,14 @@ void ElementItem::updateLook(const Box &box)
     const bool isResized = m_drawnSize != box.rect.size();
     const bool usesOwnLetters = m_isCaptured || isDistorted();
     m_boxChanged = m_boxChanged || isResized || looksDifferent(style, m_drawnStyle);
-    m_textChanged = m_textChanged || isResized || m_usesOwnLetters != usesOwnLetters
+    const std::size_t textStamp = textStampOf(box);
+    m_textChanged = m_textChanged || textStamp != m_drawnText || m_usesOwnLetters != usesOwnLetters
         || style.color != m_drawnStyle.color || style.font != m_drawnStyle.font;
     m_imageChanged = m_imageChanged || (isResized && !m_image.isNull());
     m_box = &box;
     m_drawnStyle = style;
     m_drawnSize = box.rect.size();
+    m_drawnText = textStamp;
     m_usesOwnLetters = usesOwnLetters;
     if (m_boxChanged || m_textChanged || m_imageChanged) {
         const bool hasText

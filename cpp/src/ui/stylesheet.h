@@ -76,6 +76,8 @@ public:
     {
         return declarationsOf(matchingRules(element, states, viewportWidth, generatedBox));
     }
+    // Whether other @media rules apply at the new width.
+    [[nodiscard]] bool changesBetween(double oldWidth, double newWidth) const;
     [[nodiscard]] bool hasStateRules(const Element &element) const;
     [[nodiscard]] QList<Keyframe> keyframes(const QString &name) const { return m_keyframes.value(name); }
 
