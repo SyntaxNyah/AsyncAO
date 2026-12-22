@@ -155,6 +155,7 @@ type wardrobeWindow struct {
 
 	dragKind       int
 	dragID         string
+	dragHolder     uikit.WidgetID
 	dragging       bool
 	pressX, pressY int32
 	dropKind       int
@@ -766,19 +767,12 @@ func (a *App) wardrobeChoiceFolder(i int) string {
 	return a.ward.folders[i-1].ID
 }
 
-// wardrobeDragID names the capture for the card or folder currently being dragged.
-func (a *App) wardrobeDragID() uikit.WidgetID {
-	return uikit.ID("App.wardrobeDrag").At(a.ward.dragKind).With(a.ward.dragID)
-}
-
-// startWardrobeDrag arms a press on a card or folder; it becomes a drag past wardrobeDragThreshold.
-func (a *App) startWardrobeDrag(kind int, id string) {
-	c := a.ctx
+// startWardrobeDrag arms the press holder holds on a card or folder; it becomes a drag past wardrobeDragThreshold.
+// The holder keeps the press, so a release without a drag is still its click.
+func (a *App) startWardrobeDrag(kind int, id string, holder uikit.WidgetID) {
 	w := &a.ward
-	w.dragKind, w.dragID, w.dragging = kind, id, false
-	dragID := a.wardrobeDragID()
-	c.Input.Capture(dragID)
-	mx, my, _, _, _ := c.Input.Drag(dragID)
+	w.dragKind, w.dragID, w.dragHolder, w.dragging = kind, id, holder, false
+	mx, my, _, _, _ := a.ctx.Input.Drag(holder)
 	w.pressX, w.pressY = mx, my
 }
 
@@ -790,7 +784,7 @@ func (a *App) updateWardrobeDrag() {
 	if w.dragKind == wardDragNone {
 		return
 	}
-	_, _, dx, dy, ok := c.Input.Drag(a.wardrobeDragID())
+	_, _, dx, dy, ok := c.Input.Drag(w.dragHolder)
 	if !w.dragging && c.Input.MouseDown() && ok {
 		if dx*dx+dy*dy > wardrobeDragThreshold*wardrobeDragThreshold {
 			w.dragging = true

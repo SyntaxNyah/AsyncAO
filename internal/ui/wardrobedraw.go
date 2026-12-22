@@ -373,7 +373,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 		if ward.dragKind == wardDragFolder {
 			label = a.wardrobeFolderName(ward.dragID)
 		}
-		x, y, _, _, ok := c.Input.Drag(a.wardrobeDragID())
+		x, y, _, _, ok := c.Input.Drag(ward.dragHolder)
 		if ok {
 			g := sdl.Rect{X: x + wardGhostOffX, Y: y + wardGhostOffY, W: c.Text.Width(label) + 2*wardPanelPad + wardPanelPad, H: wardMenuRowH}
 			c.Draw.RoundRect(g, a.wardRad(wardRadRow), 1, wcInset, a.ward.accent)
@@ -737,7 +737,8 @@ func (a *App) drawWardrobeDrawerRow(id uikit.WidgetID, row wardrobeDrawerRow, r 
 	}
 	c.Text.LabelClipped(textX, r.Y+(r.H-a.wardLineH())/2, right-textX, f.Name, ink)
 	toolsHit := tools && a.drawWardrobeRowTools(f, r)
-	rowPress := c.Input.Pressable(id.At(int(row.source)).At(len(f.ID)).With(f.ID).At(len(f.Name)).With(f.Name).With("row"), r, uikit.PressOpts{})
+	rowID := id.At(int(row.source)).At(len(f.ID)).With(f.ID).At(len(f.Name)).With(f.Name).With("row")
+	rowPress := c.Input.Pressable(rowID, r, uikit.PressOpts{})
 	if toolsHit {
 		return r.Y + r.H
 	}
@@ -755,7 +756,7 @@ func (a *App) drawWardrobeDrawerRow(id uikit.WidgetID, row wardrobeDrawerRow, r 
 			ward.confirmRemove, ward.nickOpen = false, false
 		}
 		if !row.builtin && rowPress.Pressed && c.Input.Pressed() {
-			a.startWardrobeDrag(wardDragFolder, f.ID)
+			a.startWardrobeDrag(wardDragFolder, f.ID, rowID)
 		}
 		if !row.builtin {
 			c.Tips.Tooltip(r, "Double-click or F2 to rename · drag to reorder · drop an image here to use it as the icon")

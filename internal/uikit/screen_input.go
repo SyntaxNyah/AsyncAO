@@ -216,16 +216,31 @@ func (s *ScreenInstance) HoveredRowRect() (RowSource, int, sdl.Rect, bool) {
 	return s.rowRect(s.hovered[0])
 }
 
-// PressedRowRect returns the pressed repeat row whose click action has name, and its logical rectangle.
-func (s *ScreenInstance) PressedRowRect(name string) (RowSource, int, sdl.Rect, bool) {
-	if s == nil || s.pressedID == NoWidget {
+// PointerRowRect returns the repeat row under the pointer and its logical rectangle, also while a press holds hover on
+// another row: a drop target is where the pointer is.
+func (s *ScreenInstance) PointerRowRect(c *Ctx) (RowSource, int, sdl.Rect, bool) {
+	if s == nil {
 		return nil, -1, sdl.Rect{}, false
+	}
+	hit := s.hitNode(s.pointer(c))
+	if hit == nil {
+		return nil, -1, sdl.Rect{}, false
+	}
+	return s.rowRect(hit)
+}
+
+// PressedRowRect returns the pressed repeat row whose click action has name, its logical rectangle and the widget
+// holding the press.
+func (s *ScreenInstance) PressedRowRect(name string) (RowSource, int, sdl.Rect, WidgetID, bool) {
+	if s == nil || s.pressedID == NoWidget {
+		return nil, -1, sdl.Rect{}, NoWidget, false
 	}
 	node := s.nodeByID(s.pressedID)
 	if node == nil || !s.hasActionNamed(node, "click", name) {
-		return nil, -1, sdl.Rect{}, false
+		return nil, -1, sdl.Rect{}, NoWidget, false
 	}
-	return s.rowRect(node)
+	source, row, rect, ok := s.rowRect(node)
+	return source, row, rect, s.pressedID, ok
 }
 
 func (s *ScreenInstance) hasActionNamed(node *instanceNode, event, name string) bool {

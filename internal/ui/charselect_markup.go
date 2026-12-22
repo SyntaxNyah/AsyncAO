@@ -424,13 +424,13 @@ func (f *charSelectMarkup) updateDragPress() {
 	if !a.ctx.Input.Pressed() || w.store == nil || w.dragKind != wardDragNone {
 		return
 	}
-	source, row, _, ok := f.screen.PressedRowRect(charSelectPickAction)
+	source, row, _, holder, ok := f.screen.PressedRowRect(charSelectPickAction)
 	if !ok || source != &f.roster || row < 0 || row >= len(w.markupRows) {
 		return
 	}
 	entry := &w.markupRows[row]
 	if !entry.headingRow {
-		a.startWardrobeDrag(wardDragChar, entry.item.Char)
+		a.startWardrobeDrag(wardDragChar, entry.item.Char, holder)
 	}
 }
 
@@ -440,7 +440,7 @@ func (f *charSelectMarkup) updateDropTarget() {
 	if !w.dragging || w.dragKind != wardDragChar || !a.wardrobeReorderable() {
 		return
 	}
-	source, row, rect, ok := f.screen.HoveredRowRect()
+	source, row, rect, ok := f.screen.PointerRowRect(a.ctx)
 	if !ok || source != &f.roster || row < 0 || row >= len(w.markupRows) {
 		return
 	}

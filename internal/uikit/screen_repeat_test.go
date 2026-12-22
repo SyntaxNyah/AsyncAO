@@ -210,10 +210,10 @@ func TestPressedRowRectMatchesAction(t *testing.T) {
 	h, _ := newRepeatTestHarness(t)
 	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: repeatTestPointerX, Y: repeatTestPointerY})
 	h.instance.HandleEvent(h.ctx, &sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: repeatTestPointerX, Y: repeatTestPointerY})
-	if _, _, _, ok := h.instance.PressedRowRect("pick"); !ok {
+	if _, _, _, _, ok := h.instance.PressedRowRect("pick"); !ok {
 		t.Fatal("the pressed row did not report its pick action")
 	}
-	if _, _, _, ok := h.instance.PressedRowRect("save"); ok {
+	if _, _, _, _, ok := h.instance.PressedRowRect("save"); ok {
 		t.Fatal("the pressed row reported an action it does not have")
 	}
 	h.instance.HandleEvent(h.ctx, &sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: repeatTestPointerX, Y: repeatTestPointerY})
