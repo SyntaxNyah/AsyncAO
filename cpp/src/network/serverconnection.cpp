@@ -109,12 +109,12 @@ void ServerConnection::close()
 void ServerConnection::send(const protocol::OutgoingPacket &packet)
 {
     if (m_socket.state() != QAbstractSocket::ConnectedState) {
-        qCWarning(lcNetwork) << "not connected, dropped packet" << QString::fromStdString(packet->header());
+        qCWarning(lcNetwork) << "not connected, dropped packet" << QString::fromStdString(packet.header());
         return;
     }
-    const auto frame = m_protocol.encode(*packet);
+    const auto frame = m_protocol.encode(packet);
     if (!frame) {
-        qCWarning(lcNetwork) << "cannot send packet" << QString::fromStdString(packet->header()) << ':'
+        qCWarning(lcNetwork) << "cannot send packet" << QString::fromStdString(packet.header()) << ':'
                              << QString::fromStdString(frame.error().reason);
         return;
     }

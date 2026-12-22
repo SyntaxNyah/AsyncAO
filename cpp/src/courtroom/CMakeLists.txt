@@ -1,7 +1,8 @@
 qt_add_library(ao_courtroom STATIC
+    playersession.cpp playersession.h
     serverfeatures.cpp serverfeatures.h
     serverstate.cpp serverstate.h
-    session.cpp session.h)
+    serversession.cpp serversession.h)
 target_include_directories(ao_courtroom PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_courtroom
     PUBLIC ao_protocol Qt6::Core

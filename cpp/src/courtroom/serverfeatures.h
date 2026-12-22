@@ -12,6 +12,8 @@ namespace feature {
 inline constexpr std::string_view authPacket = "auth_packet";
 inline constexpr std::string_view effects = "effects";
 inline constexpr std::string_view modcallReason = "modcall_reason";
+// More than one player on a connection.
+inline constexpr std::string_view severalPlayers = "several_players";
 // Shownames among them, in spite of the name.
 inline constexpr std::string_view shownames = "cccc_ic_support";
 } // namespace feature

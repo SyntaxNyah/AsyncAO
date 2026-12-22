@@ -2,7 +2,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
+#include <format>
+#include <ranges>
 #include <string_view>
+#include <vector>
 
 namespace ao::protocol {
 
@@ -14,7 +18,74 @@ bool equalsIgnoringCase(std::string_view left, std::string_view right)
                               [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
 }
 
+constexpr char playerMark = '@';
+constexpr std::string_view addPlayerHeader = "AP";
+constexpr std::string_view removePlayerHeader = "RP";
+
+struct MarkedFrame
+{
+    std::optional<int> player;
+    std::string frame;
+};
+
+std::optional<int> toNumber(std::string_view text)
+{
+    int number = 0;
+    const auto [end, error] = std::from_chars(text.begin(), text.end(), number);
+    const bool isNumber = error == std::errc() && end == text.end() && number >= 0;
+    return isNumber ? std::optional(number) : std::nullopt;
+}
+
+// "@3#CT#…" is the packet "CT#…" for player 3.
+MarkedFrame withoutMark(const std::string &frame)
+{
+    const auto end = frame.find('#');
+    if (!frame.starts_with(playerMark) || end == std::string::npos) {
+        return {.player = {}, .frame = frame};
+    }
+    const auto player = toNumber(std::string_view(frame).substr(1, end - 1));
+    return player ? MarkedFrame{.player = player, .frame = frame.substr(end + 1)}
+                  : MarkedFrame{.player = {}, .frame = frame};
+}
+
+std::string readHeader(const std::string &frame)
+{
+    try {
+        return aolib::read_header(frame);
+    } catch (const aolib::Error &) {
+        return {};
+    }
+}
+
+AddPlayerAnswer readAddPlayerAnswer(const std::string &frame)
+{
+    if (frame.starts_with('{')) {
+        const auto fields = nlohmann::json::parse(frame);
+        const int player = fields.value("player_id", -1);
+        return {.player = player >= 0 ? std::optional(player) : std::nullopt,
+                .refusal = fields.value("refusal", std::string()),
+                .extras = {}};
+    }
+    std::vector<std::string> fields;
+    for (const auto field : std::views::split(frame, '#')) {
+        fields.emplace_back(field.begin(), field.end());
+    }
+    // The first one is the header, the last one the closing "%".
+    constexpr std::size_t withRefusal = 4;
+    return {.player = fields.size() > 2 ? toNumber(fields.at(1)) : std::nullopt,
+            .refusal = fields.size() >= withRefusal ? aolib::unescape_fanta(fields.at(2)) : std::string(),
+            .extras = {}};
+}
+
 } // namespace
+
+std::string OutgoingPacket::header() const
+{
+    if (const auto *typed = std::get_if<std::shared_ptr<const aolib::Outgoing>>(&packet)) {
+        return (*typed)->header();
+    }
+    return std::string(std::holds_alternative<AddPlayer>(packet) ? addPlayerHeader : removePlayerHeader);
+}
 
 ServerProtocol::ServerProtocol() : m_session(errorsGoToTheReceivedPacket())
 {
@@ -84,8 +155,23 @@ void ServerProtocol::listenFor(void (aolib::ServerSession::*on)(std::function<vo
     (m_session.*on)([this](const Packet &packet) { m_received = ServerPacket{packet}; });
 }
 
-std::expected<ServerPacket, ProtocolError> ServerProtocol::receive(const std::string &frame)
+std::expected<ReceivedPacket, ProtocolError> ServerProtocol::receive(const std::string &frame)
 {
+    const MarkedFrame marked = withoutMark(frame);
+    return receiveUnmarked(marked.frame).transform([&marked](const ServerPacket &packet) {
+        return ReceivedPacket{.player = marked.player, .packet = packet};
+    });
+}
+
+std::expected<ServerPacket, ProtocolError> ServerProtocol::receiveUnmarked(const std::string &frame)
+{
+    if (readHeader(frame) == addPlayerHeader) {
+        try {
+            return readAddPlayerAnswer(frame);
+        } catch (const nlohmann::json::exception &error) {
+            return std::unexpected(ProtocolError{.header = std::string(addPlayerHeader), .reason = error.what()});
+        }
+    }
     m_received.reset();
     m_session.receive(frame);
     if (!m_received) {
@@ -98,11 +184,16 @@ std::expected<ServerPacket, ProtocolError> ServerProtocol::receive(const std::st
     return result;
 }
 
-std::expected<std::string, ProtocolError> ServerProtocol::encode(const aolib::Outgoing &packet) const
+std::expected<std::string, ProtocolError> ServerProtocol::encode(const OutgoingPacket &packet) const
 {
+    const std::string mark = packet.player ? std::format("{}{}#", playerMark, *packet.player) : std::string();
+    const auto *typed = std::get_if<std::shared_ptr<const aolib::Outgoing>>(&packet.packet);
+    if (typed == nullptr) {
+        return mark + (usesJson() ? std::format(R"({{"$header":"{}"}})", packet.header()) : packet.header() + "#%");
+    }
     const auto wireMode = usesJson() ? aolib::WireMode::json : aolib::WireMode::fanta;
     try {
-        return aolib::encode(packet, wireMode);
+        return mark + aolib::encode(**typed, wireMode);
     } catch (const aolib::Error &error) {
         return std::unexpected(ProtocolError{.header = packet.header(), .reason = error.what()});
     }

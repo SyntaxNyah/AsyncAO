@@ -6,6 +6,13 @@
 #include <QJsonObject>
 #include <QTest>
 
+#include <memory>
+#include <string>
+
+using ao::protocol::AddPlayer;
+using ao::protocol::AddPlayerAnswer;
+using ao::protocol::OutgoingPacket;
+using ao::protocol::RemovePlayer;
 using ao::protocol::ServerPacket;
 using ao::protocol::ServerProtocol;
 
@@ -16,11 +23,11 @@ std::string headerOf(const ServerPacket &packet)
     return std::visit([](const auto &typed) { return typed.header(); }, packet);
 }
 
-aolib::HI helloPacket()
+OutgoingPacket helloPacket()
 {
     aolib::HI hello;
     hello.hdid = "hdid";
-    return hello;
+    return {.player = {}, .packet = std::make_shared<const aolib::HI>(hello)};
 }
 
 } // namespace
@@ -38,6 +45,9 @@ private Q_SLOTS:
     void theDecryptorGreetingCanAnnounceJson();
     void escapedFieldsArriveUnescaped();
     void repliesAreEscaped();
+    void marksNameThePlayer_data();
+    void marksNameThePlayer();
+    void playersAreAddedAndRemovedInBothForms();
     void badFramesAreErrors_data();
     void badFramesAreErrors();
 };
@@ -78,7 +88,7 @@ void ServerProtocolTest::everyPacketAServerSendsArrivesAsItsType()
     const auto packet = protocol.receive(frame.toStdString());
 
     QVERIFY2(packet.has_value(), packet ? "" : packet.error().reason.c_str());
-    QCOMPARE(headerOf(*packet), header.toStdString());
+    QCOMPARE(headerOf(packet->packet), header.toStdString());
 }
 
 void ServerProtocolTest::repliesUseFantaUntilTheServerUsesJson()
@@ -131,7 +141,7 @@ void ServerProtocolTest::escapedFieldsArriveUnescaped()
     const auto packet = protocol.receive("CT#Phoenix#100<percent> <num>1 <and> <dollar>x#%");
 
     QVERIFY(packet.has_value());
-    const auto *chat = std::get_if<aolib::CTToClient>(&*packet);
+    const auto *chat = std::get_if<aolib::CTToClient>(&packet->packet);
     QVERIFY(chat != nullptr);
     QCOMPARE(chat->message, std::string("100% #1 & $x"));
 }
@@ -143,10 +153,51 @@ void ServerProtocolTest::repliesAreEscaped()
     chat.name = "Phoenix";
     chat.message = "100% #1 & $x";
 
-    const auto frame = protocol.encode(chat);
+    const auto frame = protocol.encode({.player = {}, .packet = std::make_shared<const aolib::CTToServer>(chat)});
 
     QVERIFY(frame.has_value());
     QCOMPARE(*frame, std::string("CT#Phoenix#100<percent> <num>1 <and> <dollar>x#%"));
+}
+
+void ServerProtocolTest::marksNameThePlayer_data()
+{
+    QTest::addColumn<std::string>("frame");
+    QTest::addColumn<int>("player");
+    constexpr int nobody = -1;
+    constexpr int marked = 12;
+
+    QTest::newRow("marked") << std::string("@12#CT#Judge#Order!#0#%") << marked;
+    QTest::newRow("marked json") << std::string(R"(@12#{"$header":"CT","name":"Judge","message":"#1"})") << marked;
+    QTest::newRow("unmarked") << std::string("CT#@12#Order!#0#%") << nobody;
+}
+
+void ServerProtocolTest::marksNameThePlayer()
+{
+    QFETCH(std::string, frame);
+    QFETCH(int, player);
+    ServerProtocol protocol;
+
+    const auto received = protocol.receive(frame);
+
+    QVERIFY(received.has_value());
+    QCOMPARE(received->player.value_or(-1), player);
+    QCOMPARE(headerOf(received->packet), "CT");
+}
+
+void ServerProtocolTest::playersAreAddedAndRemovedInBothForms()
+{
+    ServerProtocol protocol;
+    constexpr int number = 4;
+    QCOMPARE(protocol.encode({.player = {}, .packet = AddPlayer()}).value(), "AP#%");
+    QCOMPARE(protocol.encode({.player = number, .packet = RemovePlayer()}).value(), "@4#RP#%");
+    const auto refused = protocol.receive("AP#-1#No <num>1#%");
+    QCOMPARE(std::get<AddPlayerAnswer>(refused.value().packet).refusal, "No #1");
+    QVERIFY(!std::get<AddPlayerAnswer>(refused.value().packet).player.has_value());
+
+    const auto added = protocol.receive(R"({"$header":"AP","player_id":4,"refusal":""})");
+    QCOMPARE(std::get<AddPlayerAnswer>(added.value().packet).player, number);
+    QVERIFY(protocol.receive(R"({"$header":"CT","name":"Judge","message":"Order!"})").has_value());
+    QCOMPARE(protocol.encode({.player = number, .packet = RemovePlayer()}).value(), R"(@4#{"$header":"RP"})");
 }
 
 void ServerProtocolTest::badFramesAreErrors_data()

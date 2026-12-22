@@ -15,7 +15,7 @@ using namespace Qt::StringLiterals;
 using ao::network::ProxyMode;
 using ao::network::ProxySettings;
 using ao::network::ServerConnection;
-using ao::protocol::ServerPacket;
+using ao::protocol::ReceivedPacket;
 
 namespace {
 
@@ -124,7 +124,10 @@ public:
     ~Client() override { m_connection->deleteLater(); }
 
     void open() { Q_EMIT openRequested(); }
-    void send(const aolib::CTToServer &packet) { Q_EMIT sendRequested(std::make_shared<aolib::CTToServer>(packet)); }
+    void send(const aolib::CTToServer &packet)
+    {
+        Q_EMIT sendRequested({.player = {}, .packet = std::make_shared<const aolib::CTToServer>(packet)});
+    }
     void close() { Q_EMIT closeRequested(); }
     [[nodiscard]] const ServerConnection *connection() const { return m_connection; }
 
@@ -133,7 +136,7 @@ Q_SIGNALS:
     void sendRequested(const ao::protocol::OutgoingPacket &packet);
     void closeRequested();
     void opened();
-    void packetReceived(const ao::protocol::ServerPacket &packet);
+    void packetReceived(const ao::protocol::ReceivedPacket &packet);
     void closed(const QString &error);
 
 private:
@@ -220,8 +223,8 @@ void ServerConnectionTest::packetsArriveInOrder()
 {
     connectToServer();
     std::vector<std::string> messages;
-    connect(m_connection.get(), &Client::packetReceived, this, [&messages](const ServerPacket &packet) {
-        messages.push_back(std::get<aolib::CTToClient>(packet).message);
+    connect(m_connection.get(), &Client::packetReceived, this, [&messages](const ReceivedPacket &packet) {
+        messages.push_back(std::get<aolib::CTToClient>(packet.packet).message);
     });
 
     m_serverSide->sendTextMessage(QStringLiteral("CT#Judge#first#%"));
@@ -300,8 +303,8 @@ void ServerConnectionTest::aKickArrivesBeforeTheEnd()
 {
     connectToServer();
     QStringList events;
-    connect(m_connection.get(), &Client::packetReceived, this, [&events](const ServerPacket &packet) {
-        events += QString::fromStdString(std::get<aolib::KK>(packet).header());
+    connect(m_connection.get(), &Client::packetReceived, this, [&events](const ReceivedPacket &packet) {
+        events += QString::fromStdString(std::get<aolib::KK>(packet.packet).header());
     });
     connect(m_connection.get(), &Client::closed, this, [&events](const QString &error) { events += error; });
 

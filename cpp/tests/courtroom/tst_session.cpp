@@ -1,4 +1,4 @@
-#include "courtroom/session.h"
+#include "courtroom/serversession.h"
 
 #include <QSignalSpy>
 #include <QTest>
@@ -74,23 +74,25 @@ private Q_SLOTS:
     void itWorksOnAnotherThread();
 
 Q_SIGNALS:
-    void packetArrived(const ao::protocol::ServerPacket &packet);
+    void packetArrived(const ao::protocol::ReceivedPacket &packet);
 
 private:
     void receive(const std::string &frame);
 
     std::unique_ptr<ServerProtocol> m_server;
-    std::unique_ptr<Session> m_session;
+    std::shared_ptr<PlayerSession> m_player;
+    std::unique_ptr<ServerSession> m_session;
     std::vector<std::string> m_sent;
 };
 
 void SessionTest::init()
 {
     m_server = std::make_unique<ServerProtocol>();
-    m_session = std::make_unique<Session>(hardwareId);
+    m_player = PlayerSession::create(thread());
+    m_session = std::make_unique<ServerSession>(hardwareId, m_player);
     m_sent.clear();
-    connect(m_session.get(), &Session::packetReady, this,
-            [this](const OutgoingPacket &packet) { m_sent.push_back(m_server->encode(*packet).value()); });
+    connect(m_session.get(), &ServerSession::packetReady, this,
+            [this](const OutgoingPacket &packet) { m_sent.push_back(m_server->encode(packet).value()); });
 }
 
 void SessionTest::receive(const std::string &frame)
@@ -102,9 +104,9 @@ void SessionTest::receive(const std::string &frame)
 
 void SessionTest::joiningAsksForOnePartAfterTheOther()
 {
-    const QSignalSpy address(m_session.get(), &Session::assetAddressChanged);
-    const QSignalSpy characters(m_session.get(), &Session::charactersChanged);
-    const QSignalSpy ready(m_session.get(), &Session::ready);
+    const QSignalSpy address(m_session.get(), &ServerSession::assetAddressChanged);
+    const QSignalSpy characters(m_session.get(), &ServerSession::charactersChanged);
+    const QSignalSpy ready(m_player.get(), &PlayerSession::ready);
 
     receive("decryptor#34#%");
     receive("ID#1#tsuserver3#1#%");
@@ -131,16 +133,11 @@ void SessionTest::joiningAsksForOnePartAfterTheOther()
 
 void SessionTest::charactersBecomeTaken()
 {
-    const QSignalSpy characters(m_session.get(), &Session::charactersChanged);
-    receive("SC#Phoenix#Edgeworth#%");
+    const QSignalSpy taken(m_player.get(), &PlayerSession::takenCharactersChanged);
 
-    // One more than there are characters.
     receive("CharsCheck#-1#0#-1#%");
 
-    const auto list = last<QList<Character>>(characters);
-    QCOMPARE(list.size(), 2);
-    QVERIFY(list.constFirst().isTaken);
-    QVERIFY(!list.constLast().isTaken);
+    QCOMPARE(last<QList<bool>>(taken), (QList<bool>{true, false, true}));
 }
 
 void SessionTest::theListIsSplitIntoAreasAndMusic_data()
@@ -164,8 +161,8 @@ void SessionTest::theListIsSplitIntoAreasAndMusic()
     QFETCH(std::string, frame);
     QFETCH(std::vector<std::string>, areas);
     QFETCH(std::vector<std::string>, music);
-    const QSignalSpy areaSpy(m_session.get(), &Session::areasChanged);
-    const QSignalSpy musicSpy(m_session.get(), &Session::musicListChanged);
+    const QSignalSpy areaSpy(m_player.get(), &PlayerSession::areasChanged);
+    const QSignalSpy musicSpy(m_player.get(), &PlayerSession::musicListChanged);
 
     receive(frame);
 
@@ -176,7 +173,7 @@ void SessionTest::theListIsSplitIntoAreasAndMusic()
 
 void SessionTest::areasAreUpdatedOneColumnAtATime()
 {
-    const QSignalSpy areas(m_session.get(), &Session::areasChanged);
+    const QSignalSpy areas(m_player.get(), &PlayerSession::areasChanged);
     receive("FA#Lobby#Court#%");
     QVERIFY(!last<QList<Area>>(areas).constFirst().playerCount.has_value());
 
@@ -196,7 +193,7 @@ void SessionTest::areasAreUpdatedOneColumnAtATime()
 
 void SessionTest::playersComeChangeAndLeave()
 {
-    const QSignalSpy players(m_session.get(), &Session::playersChanged);
+    const QSignalSpy players(m_session.get(), &ServerSession::playersChanged);
     constexpr int first = 7;
     constexpr int second = 9;
     constexpr int area = 3;
@@ -223,12 +220,12 @@ void SessionTest::playersComeChangeAndLeave()
 
 void SessionTest::healthStaysInItsRange()
 {
-    const QSignalSpy health(m_session.get(), &Session::healthChanged);
+    const QSignalSpy health(m_player.get(), &PlayerSession::healthChanged);
     constexpr int value = 3;
     constexpr int tooMuch = 11;
 
     receive("HP#1#3#%");
-    m_session->setHealth(aolib::PenaltyBar::defense, tooMuch);
+    m_player->setHealth(aolib::PenaltyBar::defense, tooMuch);
 
     QCOMPARE(last<aolib::PenaltyBar>(health), aolib::PenaltyBar::defense);
     QCOMPARE(last<int>(health, 1), value);
@@ -237,7 +234,7 @@ void SessionTest::healthStaysInItsRange()
 
 void SessionTest::clocksRunByThemselves()
 {
-    const QSignalSpy clocks(m_session.get(), &Session::clockChanged);
+    const QSignalSpy clocks(m_player.get(), &PlayerSession::clockChanged);
     const auto start = ServerClock::Clock::now();
 
     receive("TI#0#2#0#%");
@@ -265,19 +262,20 @@ void SessionTest::aStartedClockCountsTheTimeOnTheWay()
 {
     constexpr milliseconds pingInterval(1);
     constexpr milliseconds roundTrip(200);
-    Session session(hardwareId, pingInterval);
-    const QSignalSpy clocks(&session, &Session::clockChanged);
-    QSignalSpy sent(&session, &Session::packetReady);
-    session.receive(aolib::IDToClient());
+    const std::shared_ptr<PlayerSession> player = PlayerSession::create(thread());
+    ServerSession session(hardwareId, player, pingInterval);
+    const QSignalSpy clocks(player.get(), &PlayerSession::clockChanged);
+    QSignalSpy sent(&session, &ServerSession::packetReady);
+    session.receive({.player = {}, .packet = aolib::IDToClient()});
     sent.clear();
     QVERIFY(sent.wait());
     QTest::qSleep(static_cast<int>(roundTrip.count()));
 
-    session.receive(aolib::CHECK());
+    session.receive({.player = {}, .packet = aolib::CHECK()});
     aolib::TI start;
     constexpr int minute = 60'000;
     start.time = minute;
-    session.receive(start);
+    session.receive({.player = {}, .packet = start});
 
     const auto remaining = last<ServerClock>(clocks, 1).remaining(ServerClock::Clock::now());
     QVERIFY(remaining <= milliseconds(minute) - roundTrip / 2);
@@ -301,7 +299,7 @@ void SessionTest::onlySongsChangeTheMusic()
 {
     QFETCH(std::string, frame);
     QFETCH(QStringList, tracks);
-    const QSignalSpy songs(m_session.get(), &Session::songChanged);
+    const QSignalSpy songs(m_player.get(), &PlayerSession::songChanged);
 
     receive(frame);
 
@@ -314,7 +312,7 @@ void SessionTest::onlySongsChangeTheMusic()
 
 void SessionTest::aBackgroundWithAPositionClearsTheStage()
 {
-    const QSignalSpy backgrounds(m_session.get(), &Session::backgroundChanged);
+    const QSignalSpy backgrounds(m_player.get(), &PlayerSession::backgroundChanged);
 
     receive("BN#gs4#%");
     QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = {}, .clearsStage = false}));
@@ -338,8 +336,8 @@ void SessionTest::theTestimonyEndsWithTheNextAnimation()
 {
     QFETCH(std::string, frame);
     QFETCH(bool, isShown);
-    const QSignalSpy testimony(m_session.get(), &Session::testimonyChanged);
-    const QSignalSpy animations(m_session.get(), &Session::animationPlayed);
+    const QSignalSpy testimony(m_player.get(), &PlayerSession::testimonyChanged);
+    const QSignalSpy animations(m_player.get(), &PlayerSession::animationPlayed);
     receive("RT#testimony1#0#%");
     QVERIFY(last<bool>(testimony));
 
@@ -368,7 +366,7 @@ void SessionTest::aLoginIsRecognised()
     QFETCH(std::string, features);
     QFETCH(std::string, frame);
     QFETCH(bool, isLoggedIn);
-    const QSignalSpy states(m_session.get(), &Session::moderatorStateChanged);
+    const QSignalSpy states(m_session.get(), &ServerSession::moderatorStateChanged);
     receive(features);
 
     receive(frame);
@@ -378,7 +376,7 @@ void SessionTest::aLoginIsRecognised()
 
 void SessionTest::removalsSayWhy()
 {
-    const QSignalSpy removals(m_session.get(), &Session::removed);
+    const QSignalSpy removals(m_session.get(), &ServerSession::removed);
 
     receive("KK#Spam#%");
     QCOMPARE(last<RemovalKind>(removals), RemovalKind::Kicked);
@@ -391,40 +389,42 @@ void SessionTest::removalsSayWhy()
 
 void SessionTest::thePlayersActionsReachTheServer_data()
 {
-    using Action = std::function<void(Session &)>;
+    using Action = std::function<void(PlayerSession &)>;
     QTest::addColumn<Action>("act");
     QTest::addColumn<std::string>("frame");
     constexpr int number = 2;
 
-    QTest::newRow("pick") << Action([](Session &session) { session.pickCharacter(number); })
+    QTest::newRow("pick") << Action([](PlayerSession &session) { session.pickCharacter(number); })
                           << std::string("CC#1#2#test-id#%");
-    QTest::newRow("ooc") << Action([](Session &session) { session.sendOoc("Nick", "50% & more"); })
+    QTest::newRow("ooc") << Action([](PlayerSession &session) { session.sendOoc("Nick", "50% & more"); })
                          << std::string("CT#Nick#50<percent> <and> more#%");
-    QTest::newRow("area") << Action([](Session &session) { session.goToArea("Basement"); })
+    QTest::newRow("area") << Action([](PlayerSession &session) { session.goToArea("Basement"); })
                           << std::string("MC#Basement#-1#%");
-    QTest::newRow("testimony") << Action([](Session &session) {
+    QTest::newRow("testimony") << Action([](PlayerSession &session) {
         session.playAnimation(aolib::RTAnimation::witness_testimony, {});
     }) << std::string("RT#testimony1#%");
-    QTest::newRow("verdict") << Action([](Session &session) { session.playAnimation(aolib::RTAnimation::guilty, {}); })
-                             << std::string("RT#judgeruling#1#%");
-    QTest::newRow("health") << Action([](Session &session) { session.setHealth(aolib::PenaltyBar::defense, number); })
-                            << std::string("HP#1#2#%");
-    QTest::newRow("add evidence") << Action([](Session &session) { session.addEvidence(knife()); })
+    QTest::newRow("verdict") << Action([](PlayerSession &session) {
+        session.playAnimation(aolib::RTAnimation::guilty, {});
+    }) << std::string("RT#judgeruling#1#%");
+    QTest::newRow("health") << Action([](PlayerSession &session) {
+        session.setHealth(aolib::PenaltyBar::defense, number);
+    }) << std::string("HP#1#2#%");
+    QTest::newRow("add evidence") << Action([](PlayerSession &session) { session.addEvidence(knife()); })
                                   << std::string("PE#Knife#Bloody#knife.png#%");
-    QTest::newRow("edit evidence") << Action([](Session &session) { session.editEvidence(number, knife()); })
+    QTest::newRow("edit evidence") << Action([](PlayerSession &session) { session.editEvidence(number, knife()); })
                                    << std::string("EE#2#Knife#Bloody#knife.png#%");
-    QTest::newRow("remove evidence") << Action([](Session &session) { session.removeEvidence(number); })
+    QTest::newRow("remove evidence") << Action([](PlayerSession &session) { session.removeEvidence(number); })
                                      << std::string("DE#2#%");
 }
 
 void SessionTest::thePlayersActionsReachTheServer()
 {
-    QFETCH(std::function<void(Session &)>, act);
+    QFETCH(std::function<void(PlayerSession &)>, act);
     QFETCH(std::string, frame);
     receive("ID#1#akashi#1#%");
     m_sent.clear();
 
-    act(*m_session);
+    act(*m_player);
 
     QCOMPARE(m_sent, std::vector<std::string>{frame});
 }
@@ -450,52 +450,53 @@ void SessionTest::songsAreAskedForAsTheServerExpects()
     QFETCH(std::string, frame);
     receive(features);
 
-    m_session->playSong("a.mp3", showname, {.fade_in = true});
+    m_player->playSong("a.mp3", showname, {.fade_in = true});
 
     QCOMPARE(m_sent.back(), frame);
 }
 
 void SessionTest::aModeratorOnlyGetsAReasonWhereTheServerTakesIt()
 {
-    m_session->callModerator("spam");
+    m_player->callModerator("spam");
     QCOMPARE(m_sent.back(), "ZZ#%");
 
     receive("FL#modcall_reason#%");
-    m_session->callModerator("spam");
+    m_player->callModerator("spam");
     QCOMPARE(m_sent.back(), "ZZ#spam#-1#%");
 }
 
 void SessionTest::pingsCarryTheCharacter()
 {
     constexpr milliseconds pingInterval(5);
-    Session session(hardwareId, pingInterval);
-    const QSignalSpy sent(&session, &Session::packetReady);
-    const auto lastFrame = [this, &sent] { return m_server->encode(*last<OutgoingPacket>(sent)).value(); };
-    session.receive(aolib::IDToClient());
+    const std::shared_ptr<PlayerSession> player = PlayerSession::create(thread());
+    ServerSession session(hardwareId, player, pingInterval);
+    const QSignalSpy sent(&session, &ServerSession::packetReady);
+    const auto lastFrame = [this, &sent] { return m_server->encode(last<OutgoingPacket>(sent)).value(); };
+    session.receive({.player = {}, .packet = aolib::IDToClient()});
 
     QTRY_COMPARE(lastFrame(), "CH#-1#%");
     aolib::PV picked;
     constexpr int character = 4;
     picked.char_id = character;
-    session.receive(picked);
+    session.receive({.player = {}, .packet = picked});
     QTRY_COMPARE(lastFrame(), "CH#4#%");
 }
 
 void SessionTest::itWorksOnAnotherThread()
 {
     QThread thread;
-    auto *session = new Session(hardwareId);
+    auto *session = new ServerSession(hardwareId, PlayerSession::create(&thread));
     session->moveToThread(&thread);
     connect(&thread, &QThread::finished, session, &QObject::deleteLater);
-    connect(this, &SessionTest::packetArrived, session, &Session::receive, Qt::QueuedConnection);
+    connect(this, &SessionTest::packetArrived, session, &ServerSession::receive, Qt::QueuedConnection);
     QThread *receivedOn = nullptr;
     connect(
-        session, &Session::packetReady, &thread, [&receivedOn] { receivedOn = QThread::currentThread(); },
+        session, &ServerSession::packetReady, &thread, [&receivedOn] { receivedOn = QThread::currentThread(); },
         Qt::DirectConnection);
-    QSignalSpy sent(session, &Session::packetReady);
+    QSignalSpy sent(session, &ServerSession::packetReady);
     thread.start();
 
-    Q_EMIT packetArrived(aolib::decryptor());
+    Q_EMIT packetArrived({.player = {}, .packet = aolib::decryptor()});
 
     QVERIFY(sent.wait());
     thread.quit();

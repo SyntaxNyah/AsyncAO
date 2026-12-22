@@ -38,7 +38,7 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void opened();
-    void packetReceived(const ao::protocol::ServerPacket &packet);
+    void packetReceived(const ao::protocol::ReceivedPacket &packet);
     // Emitted once per connection; the error is empty when close() ended it.
     void closed(const QString &error);
 

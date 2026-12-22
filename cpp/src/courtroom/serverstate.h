@@ -13,7 +13,6 @@ struct Character
 {
     std::string name;
     std::string description;
-    bool isTaken = false;
     bool operator==(const Character &) const = default;
 };
 
