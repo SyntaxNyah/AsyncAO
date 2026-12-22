@@ -86,12 +86,12 @@ private Q_SLOTS:
         QCOMPARE(readAll(m_path), "second run\n");
     }
 
-    void appendNowWritesEverythingBeforeItReturns()
+    void appendedBytesAreInTheFileWhenAppendReturns()
     {
         LogFile log(m_path, m_previousPath);
-        log.append("queued\n");
-        log.appendNow("now\n");
-        QCOMPARE(readAll(m_path), "queued\nnow\n");
+        log.append("first\n");
+        log.append("second\n");
+        QCOMPARE(readAll(m_path), "first\nsecond\n");
     }
 
     void qtMessagesReachTheFileWithTheirSeverity()

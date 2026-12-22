@@ -26,11 +26,7 @@ void handleMessage(QtMsgType type, const QMessageLogContext &context, const QStr
     if (LogFile *file = activeFile.load()) {
         QByteArray line = qFormatLogMessage(type, context, message).toUtf8();
         line.append('\n');
-        if (type == QtFatalMsg) {
-            file->appendNow(line);
-        } else {
-            file->append(line);
-        }
+        file->append(line);
     }
     if (const QtMessageHandler previous = previousHandler.load()) {
         previous(type, context, message);
