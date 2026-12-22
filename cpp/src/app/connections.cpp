@@ -8,7 +8,8 @@ using courtroom::ServerSession;
 using network::ServerConnection;
 
 Connection::Connection(const ServerAddress &address, QThread *networkThread, QThread *courtroomThread)
-    : m_firstPlayer(PlayerSession::create(courtroomThread)), m_socket(new ServerConnection(address.url, address.proxy)),
+    : m_firstPlayer(PlayerSession::create(courtroomThread)), m_networkThread(networkThread),
+      m_socket(new ServerConnection(address.url, address.proxy)),
       m_server(new ServerSession(address.hardwareId, m_firstPlayer))
 {
     m_socket->moveToThread(networkThread);
@@ -29,34 +30,43 @@ Connection::Connection(const ServerAddress &address, QThread *networkThread, QTh
 
 Connection::~Connection()
 {
-    m_socket->deleteLater();
     m_server->deleteLater();
+    // The thread still deletes the socket before it ends, and nobody has to wait for that.
+    m_socket->deleteLater();
+    m_networkThread->quit();
 }
 
-Connections::Connections()
-{
-    m_networkThread.setObjectName(u"network"_s);
-    m_courtroomThread.setObjectName(u"courtroom"_s);
-    m_networkThread.start();
-    m_courtroomThread.start();
-}
+Connections::Connections(QObject *parent) : QObject(parent), m_courtroomThread(startThread(u"courtroom"_s)) { }
 
 Connections::~Connections()
 {
-    m_networkThread.quit();
-    m_courtroomThread.quit();
-    m_networkThread.wait();
-    m_courtroomThread.wait();
+    const QList<QThread *> threads = findChildren<QThread *>(Qt::FindDirectChildrenOnly);
+    for (QThread *thread : threads) {
+        thread->quit();
+    }
+    for (QThread *thread : threads) {
+        thread->wait();
+    }
+}
+
+QThread *Connections::startThread(const QString &name)
+{
+    auto *thread = new QThread(this);
+    thread->setObjectName(name);
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->start();
+    return thread;
 }
 
 std::unique_ptr<Connection> Connections::create(const ServerAddress &address)
 {
-    return std::unique_ptr<Connection>(new Connection(address, &m_networkThread, &m_courtroomThread));
+    QThread *networkThread = startThread(u"network "_s + address.url.host());
+    return std::unique_ptr<Connection>(new Connection(address, networkThread, m_courtroomThread));
 }
 
 std::shared_ptr<PlayerSession> Connections::createPlayer()
 {
-    return PlayerSession::create(&m_courtroomThread);
+    return PlayerSession::create(m_courtroomThread);
 }
 
 } // namespace ao::app

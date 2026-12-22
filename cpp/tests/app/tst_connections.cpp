@@ -31,7 +31,9 @@ private Q_SLOTS:
     void aSecondPlayerSharesTheSocketWhereAllowed();
     void aWaitingPlayerIsRefusedWhenTheConnectionEnds();
     void theReasonForAKickComesBeforeTheEnd();
+    void everySocketHasItsOwnThread();
     void connectionsCanGoWhilePacketsArrive();
+    void threadsEndWithTheirConnection();
 
 private:
     std::unique_ptr<Connection> connectToServer();
@@ -183,6 +185,23 @@ void ConnectionsTest::theReasonForAKickComesBeforeTheEnd()
     serverSide(0)->close();
 
     QTRY_COMPARE(events, (QStringList{u"Spam"_s, u"closed"_s}));
+}
+
+void ConnectionsTest::everySocketHasItsOwnThread()
+{
+    const auto first = connectToServer();
+    const auto second = connectToServer();
+
+    constexpr qsizetype twoNetworksAndTheCourtroom = 3;
+    QCOMPARE(m_connections->findChildren<QThread *>().size(), twoNetworksAndTheCourtroom);
+}
+
+void ConnectionsTest::threadsEndWithTheirConnection()
+{
+    connectToServer().reset();
+
+    constexpr qsizetype onlyTheCourtroom = 1;
+    QTRY_COMPARE(m_connections->findChildren<QThread *>().size(), onlyTheCourtroom);
 }
 
 void ConnectionsTest::connectionsCanGoWhilePacketsArrive()

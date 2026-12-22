@@ -20,8 +20,8 @@ struct ServerAddress
     std::string hardwareId;
 };
 
-// One socket to a server and everything behind it. It lives on the GUI thread and hands the work to the network and
-// the courtroom thread, which talk to each other directly.
+// One socket to a server and everything behind it. It lives on the GUI thread. The socket has a thread of its own, so
+// that a slow or busy server never holds up another one; it talks directly to the courtroom thread.
 class Connection : public QObject
 {
     Q_OBJECT
@@ -54,27 +54,33 @@ private:
     Connection(const ServerAddress &address, QThread *networkThread, QThread *courtroomThread);
 
     std::shared_ptr<courtroom::PlayerSession> m_firstPlayer;
+    // Ends by itself after this connection.
+    QThread *m_networkThread = nullptr;
     // Each is deleted on its own thread.
     network::ServerConnection *m_socket = nullptr;
     courtroom::ServerSession *m_server = nullptr;
 };
 
-// The network and the courtroom thread, which all connections share. There can be any number of connections, to
-// different servers or to the same one. All of them and their players have to be gone before this is.
-class Connections
+// Makes connections and owns their threads: one for each socket, and the courtroom thread for all of them. There can be
+// any number of connections, to different servers or to the same one. All of them and their players have to be gone
+// before this is.
+class Connections : public QObject
 {
+    Q_OBJECT
+
 public:
-    Connections();
+    explicit Connections(QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Connections)
-    ~Connections();
+    ~Connections() override;
 
     [[nodiscard]] std::unique_ptr<Connection> create(const ServerAddress &address);
     // For Connection::addPlayer().
     [[nodiscard]] std::shared_ptr<courtroom::PlayerSession> createPlayer();
 
 private:
-    QThread m_networkThread;
-    QThread m_courtroomThread;
+    QThread *startThread(const QString &name);
+
+    QThread *m_courtroomThread = nullptr;
 };
 
 } // namespace ao::app
