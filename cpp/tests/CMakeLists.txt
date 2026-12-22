@@ -11,4 +11,4 @@ function(asyncao_add_test name)
     add_test(NAME ${name} COMMAND tst_${name})
 endfunction()
 
-add_subdirectory(platform)
+add_subdirectory(app)

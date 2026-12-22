@@ -1,6 +1,6 @@
-#include "platform/datafolder.h"
-#include "platform/logfile.h"
-#include "platform/loghandler.h"
+#include "app/datafolder.h"
+#include "app/logfile.h"
+#include "app/loghandler.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -48,15 +48,15 @@ int main(int argc, char **argv)
     parser.addOption(exitAfterFirstFrame);
     parser.process(app);
 
-    const auto dataFolder = ao::platform::resolveDataFolder(
+    const auto dataFolder = ao::app::resolveDataFolder(
         QCoreApplication::applicationDirPath(), QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
     if (!dataFolder) {
         qCCritical(lcApp).noquote() << dataFolder.error();
         return EXIT_FAILURE;
     }
     const QDir folder(dataFolder->path);
-    ao::platform::LogFile logFile(folder.filePath(logFileName), folder.filePath(previousLogFileName));
-    const ao::platform::LogHandler logHandler(logFile);
+    ao::app::LogFile logFile(folder.filePath(logFileName), folder.filePath(previousLogFileName));
+    const ao::app::LogHandler logHandler(logFile);
     qCInfo(lcApp).noquote() << QGuiApplication::applicationName() << QGuiApplication::applicationVersion()
                             << "data folder" << dataFolder->path << (dataFolder->portable ? "(portable)" : "");
 

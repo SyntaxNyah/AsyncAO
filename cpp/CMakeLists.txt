@@ -140,6 +140,5 @@ endfunction()
 enable_testing()
 
 
-add_subdirectory(src/platform)
 add_subdirectory(src/app)
 add_subdirectory(tests)

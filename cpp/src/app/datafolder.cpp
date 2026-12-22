@@ -1,11 +1,11 @@
-#include "platform/datafolder.h"
+#include "app/datafolder.h"
 
 #include <QDir>
 #include <QFileInfo>
 
 using namespace Qt::StringLiterals;
 
-namespace ao::platform {
+namespace ao::app {
 
 namespace {
 
@@ -46,4 +46,4 @@ std::expected<DataFolder, QString> resolveDataFolder(const QString &programFolde
     return std::unexpected(u"no data folder could be created; tried \"%1\" and \"%2\""_s.arg(portable, system));
 }
 
-} // namespace ao::platform
+} // namespace ao::app

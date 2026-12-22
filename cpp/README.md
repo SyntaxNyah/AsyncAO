@@ -13,7 +13,7 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 | Folder | Contents |
 |---|---|
 | `src/<module>` | One static library per module, `ao_<module>`, in namespace `ao::<module>` |
-| `src/app` | `main.cpp`: builds the modules and connects them |
+| `src/app` | The application's own code as `ao_app`, and `main.cpp`, which builds and connects everything |
 | `tests/<module>` | One QTest file per unit, `tst_<name>.cpp`; a test links its library, never the app |
 
 The client keeps its data in a `config-qt` folder next to the program when that folder exists or can be

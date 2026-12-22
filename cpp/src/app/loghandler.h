@@ -2,7 +2,7 @@
 
 #include <QtLogging>
 
-namespace ao::platform {
+namespace ao::app {
 
 class LogFile;
 
@@ -23,4 +23,4 @@ private:
     QtMessageHandler m_previous = nullptr;
 };
 
-} // namespace ao::platform
+} // namespace ao::app

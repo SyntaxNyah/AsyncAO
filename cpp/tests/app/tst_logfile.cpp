@@ -1,5 +1,5 @@
-#include "platform/logfile.h"
-#include "platform/loghandler.h"
+#include "app/logfile.h"
+#include "app/loghandler.h"
 
 #include <QByteArray>
 #include <QDir>
@@ -13,8 +13,8 @@
 #include <vector>
 
 using namespace Qt::StringLiterals;
-using ao::platform::LogFile;
-using ao::platform::LogHandler;
+using ao::app::LogFile;
+using ao::app::LogHandler;
 
 namespace {
 

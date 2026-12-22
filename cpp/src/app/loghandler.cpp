@@ -1,13 +1,13 @@
-#include "platform/loghandler.h"
+#include "app/loghandler.h"
 
-#include "platform/logfile.h"
+#include "app/logfile.h"
 
 #include <QByteArray>
 #include <QString>
 
 #include <atomic>
 
-namespace ao::platform {
+namespace ao::app {
 
 namespace {
 
@@ -50,4 +50,4 @@ LogHandler::~LogHandler()
     activeFile.store(nullptr);
 }
 
-} // namespace ao::platform
+} // namespace ao::app

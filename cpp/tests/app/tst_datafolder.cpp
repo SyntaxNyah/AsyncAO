@@ -1,4 +1,4 @@
-#include "platform/datafolder.h"
+#include "app/datafolder.h"
 
 #include <QDir>
 #include <QFile>
@@ -7,9 +7,9 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using ao::platform::portableFolderName;
-using ao::platform::resolveDataFolder;
-using ao::platform::systemFolderName;
+using ao::app::portableFolderName;
+using ao::app::resolveDataFolder;
+using ao::app::systemFolderName;
 
 class TestDataFolder : public QObject
 {

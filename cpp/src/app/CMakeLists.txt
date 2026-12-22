@@ -1,4 +1,15 @@
-# The asyncao executable: opens the window and will later wire the modules together.
+# ao_app: the application's own code, and the asyncao executable, which is main.cpp on top of it.
+# The library exists so tests can link this code without the executable's main.
+
+qt_add_library(ao_app STATIC
+    datafolder.cpp datafolder.h
+    logfile.cpp logfile.h
+    loghandler.cpp loghandler.h)
+target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(ao_app
+    PUBLIC Qt6::Core
+    PRIVATE asyncao_options)
+asyncao_clazy(ao_app)
 
 qt_add_executable(asyncao main.cpp)
 
@@ -7,7 +18,7 @@ set_target_properties(asyncao PROPERTIES
     MACOSX_BUNDLE ON)     # an .app bundle on macOS
 
 target_compile_definitions(asyncao PRIVATE ASYNCAO_VERSION="${PROJECT_VERSION}")
-target_link_libraries(asyncao PRIVATE asyncao_options ao_platform Qt6::Gui Qt6::Quick)
+target_link_libraries(asyncao PRIVATE asyncao_options ao_app Qt6::Gui Qt6::Quick)
 asyncao_clazy(asyncao)
 
 # On Windows Qt renames main to qMain (QT_NEEDS_QMAIN), which then has no prototype.

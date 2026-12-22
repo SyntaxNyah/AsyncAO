@@ -1,9 +1,9 @@
-#include "platform/logfile.h"
+#include "app/logfile.h"
 
 #include <cstdio>
 #include <print>
 
-namespace ao::platform {
+namespace ao::app {
 
 LogFile::LogFile(const QString &path, const QString &previousPath) : m_file(path)
 {
@@ -28,4 +28,4 @@ void LogFile::append(QByteArrayView bytes)
     m_file.flush();
 }
 
-} // namespace ao::platform
+} // namespace ao::app

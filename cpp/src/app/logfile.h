@@ -6,7 +6,7 @@
 
 #include <mutex>
 
-namespace ao::platform {
+namespace ao::app {
 
 // A log file that any thread can append to.
 class LogFile
@@ -29,4 +29,4 @@ private:
     QFile m_file;
 };
 
-} // namespace ao::platform
+} // namespace ao::app

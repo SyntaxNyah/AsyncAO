@@ -5,7 +5,7 @@
 
 #include <expected>
 
-namespace ao::platform {
+namespace ao::app {
 
 // Separate from the Go client's "config" and "AsyncAO" folders until the port replaces it.
 inline constexpr QLatin1StringView portableFolderName {"config-qt"};
@@ -23,4 +23,4 @@ struct DataFolder
 [[nodiscard]] std::expected<DataFolder, QString> resolveDataFolder(const QString &programFolder,
                                                                    const QString &systemDataFolder);
 
-} // namespace ao::platform
+} // namespace ao::app
