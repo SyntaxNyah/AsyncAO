@@ -44,10 +44,14 @@ endif()
 
 # Qt's strict mode for 6.12: removes APIs deprecated up to 6.12 and Qt's error-prone conveniences
 # (implicit text conversions, foreach, connect() without a receiver object, ...).
-# QT_NO_CAST_FROM_ASCII is not part of it: it makes every char* to QString conversion name its encoding.
+# Two more that strict mode leaves out:
+# QT_NO_CAST_FROM_ASCII makes every char* to QString conversion name its encoding;
+# QT_NO_KEYWORDS removes the signals/slots/emit macros, so Q_SIGNALS/Q_SLOTS/Q_EMIT are used
+# and no library's own "signals" or "emit" names can clash with Qt's.
 target_compile_definitions(asyncao_options INTERFACE
     QT_ENABLE_STRICT_MODE_UP_TO=0x060C00
-    QT_NO_CAST_FROM_ASCII)
+    QT_NO_CAST_FROM_ASCII
+    QT_NO_KEYWORDS)
 
 if(ASYNCAO_SANITIZERS)
     list(JOIN ASYNCAO_SANITIZERS "," sanitizers)
