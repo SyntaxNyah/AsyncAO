@@ -40,6 +40,8 @@
 
 ## Threads
 
+- Only GUI work runs on the GUI thread; anything else runs there only when moving it would cost performance or
+  stability.
 - Network traffic runs on the network thread, packet parsing included.
 - Media fetching runs on a thread pool through QtConcurrent; the GUI thread never waits for it.
 - Each piece of data has one owning thread. A QObject is used only on its own thread; others reach it
