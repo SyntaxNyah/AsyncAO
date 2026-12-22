@@ -26,11 +26,11 @@ constexpr int defaultWindowWidth = 1280;
 constexpr int defaultWindowHeight = 720;
 
 // Separate from the Go client's "config" and "AsyncAO" folders until the port replaces it.
-constexpr QLatin1StringView portableFolderName {"config-qt"};
-constexpr QLatin1StringView systemFolderName {"AsyncAO-Qt"};
+constexpr QLatin1StringView portableFolderName{"config-qt"};
+constexpr QLatin1StringView systemFolderName{"AsyncAO-Qt"};
 
-constexpr QLatin1StringView logFileName {"asyncao.log"};
-constexpr QLatin1StringView previousLogFileName {"asyncao.previous.log"};
+constexpr QLatin1StringView logFileName{"asyncao.log"};
+constexpr QLatin1StringView previousLogFileName{"asyncao.previous.log"};
 
 struct Options
 {

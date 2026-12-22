@@ -19,6 +19,7 @@ AllowShortFunctionsOnASingleLine: Inline
 FixNamespaceComments: true
 NamespaceIndentation: None
 Cpp11BracedListStyle: true
+SpaceBeforeCpp11BracedList: false
 # Includes in three groups: our own headers, Qt, then the standard library.
 IncludeBlocks: Regroup
 IncludeCategories:

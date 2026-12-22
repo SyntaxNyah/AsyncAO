@@ -8,6 +8,6 @@ namespace ao::app::build {
 
 inline constexpr QLatin1StringView version{"@PROJECT_VERSION@"};
 // True keeps data next to the program instead of in the user's data folder.
-inline constexpr bool portable = @ASYNCAO_PORTABLE_VALUE@;
+inline constexpr bool portable = @ASYNCAO_PORTABLE_VALUE @;
 
 } // namespace ao::app::build
