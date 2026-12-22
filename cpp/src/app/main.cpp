@@ -32,6 +32,51 @@ constexpr QLatin1StringView systemFolderName {"AsyncAO-Qt"};
 constexpr QLatin1StringView logFileName {"asyncao.log"};
 constexpr QLatin1StringView previousLogFileName {"asyncao.previous.log"};
 
+struct Options
+{
+    bool exitAfterFirstFrame = false;
+};
+
+Options readCommandLine(const QCoreApplication &app)
+{
+    QCommandLineParser parser;
+    parser.setApplicationDescription(u"Attorney Online 2 client"_s);
+    parser.addHelpOption();
+    parser.addVersionOption();
+
+    const QCommandLineOption exitAfterFirstFrame(u"exit-after-first-frame"_s,
+                                                 u"Print the time to the first frame on screen, then quit."_s);
+    parser.addOption(exitAfterFirstFrame);
+
+    parser.process(app);
+
+    Options options;
+    options.exitAfterFirstFrame = parser.isSet(exitAfterFirstFrame);
+    return options;
+}
+
+QString dataFolderPath()
+{
+    if (ao::app::build::portable) {
+        const QDir programFolder(QCoreApplication::applicationDirPath());
+        return programFolder.filePath(portableFolderName);
+    }
+
+    const QDir systemDataFolder(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
+    return systemDataFolder.filePath(systemFolderName);
+}
+
+void quitAfterFirstFrame(QQuickWindow &window, const QElapsedTimer &sinceStart)
+{
+    // The application as receiver runs the lambda on the GUI thread, not on the render thread that emits the signal.
+    const auto printTimeAndQuit = [&sinceStart] {
+        std::println("first frame after {} ms", sinceStart.elapsed());
+        QCoreApplication::quit();
+    };
+    QObject::connect(&window, &QQuickWindow::frameSwapped, QCoreApplication::instance(), printTimeAndQuit,
+                     Qt::SingleShotConnection);
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -39,26 +84,18 @@ int main(int argc, char **argv)
     QElapsedTimer sinceStart;
     sinceStart.start();
 
-    QGuiApplication app(argc, argv);
+    const QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(u"AsyncAO"_s);
     QGuiApplication::setApplicationVersion(ao::app::build::version);
 
-    QCommandLineParser parser;
-    parser.setApplicationDescription(u"Attorney Online 2 client"_s);
-    parser.addHelpOption();
-    parser.addVersionOption();
-    const QCommandLineOption exitAfterFirstFrame(u"exit-after-first-frame"_s,
-                                                 u"Print the time to the first frame on screen, then quit."_s);
-    parser.addOption(exitAfterFirstFrame);
-    parser.process(app);
+    const Options options = readCommandLine(app);
 
-    const QString dataFolder = ao::app::build::portable
-        ? QDir(QCoreApplication::applicationDirPath()).filePath(portableFolderName)
-        : QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath(systemFolderName);
+    const QString dataFolder = dataFolderPath();
     if (!QDir().mkpath(dataFolder)) {
         qCCritical(lcApp) << "the data folder" << dataFolder << "cannot be created";
         return EXIT_FAILURE;
     }
+
     const QDir folder(dataFolder);
     ao::app::LogFile logFile(folder.filePath(logFileName), folder.filePath(previousLogFileName));
     const ao::app::LogHandler logHandler(logFile);
@@ -69,15 +106,8 @@ int main(int argc, char **argv)
     window.setTitle(QGuiApplication::applicationName());
     window.resize(defaultWindowWidth, defaultWindowHeight);
 
-    if (parser.isSet(exitAfterFirstFrame)) {
-        // frameSwapped is emitted on the render thread; the app context queues the handler to the GUI thread.
-        QObject::connect(
-            &window, &QQuickWindow::frameSwapped, &app,
-            [&sinceStart] {
-                std::println("first frame after {} ms", sinceStart.elapsed());
-                QCoreApplication::quit();
-            },
-            Qt::SingleShotConnection);
+    if (options.exitAfterFirstFrame) {
+        quitAfterFirstFrame(window, sinceStart);
     }
 
     window.show();

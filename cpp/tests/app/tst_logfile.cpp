@@ -18,6 +18,15 @@ using ao::app::LogHandler;
 
 namespace {
 
+QByteArray numberedLine(int thread, int line)
+{
+    QByteArray text = QByteArray::number(thread);
+    text.append(' ');
+    text.append(QByteArray::number(line));
+    text.append('\n');
+    return text;
+}
+
 QByteArray readAll(const QString &path)
 {
     QFile file(path);
@@ -47,28 +56,35 @@ private Q_SLOTS:
     {
         constexpr int threadCount = 8;
         constexpr int linesPerThread = 1000;
+
         {
             LogFile log(m_path, m_previousPath);
+
+            const auto writeLines = [&log](int thread) {
+                for (int line = 0; line < linesPerThread; ++line) {
+                    log.append(numberedLine(thread, line));
+                }
+            };
+
             std::vector<std::jthread> threads;
             threads.reserve(threadCount);
             for (int thread = 0; thread < threadCount; ++thread) {
-                threads.emplace_back([&log, thread] {
-                    for (int line = 0; line < linesPerThread; ++line) {
-                        const QByteArray text = QByteArray::number(thread) + ' ' + QByteArray::number(line) + '\n';
-                        log.append(text);
-                    }
-                });
+                threads.emplace_back(writeLines, thread);
             }
         }
 
-        QList<int> nextLine(threadCount, 0);
         const QList<QByteArray> lines = readAll(m_path).trimmed().split('\n');
         QCOMPARE(lines.size(), threadCount * linesPerThread);
-        for (const QByteArray &line : lines) {
-            const QList<QByteArray> parts = line.split(' ');
-            const int thread = parts.at(0).toInt();
-            QCOMPARE(parts.at(1).toInt(), nextLine.at(thread));
-            ++nextLine[thread];
+
+        // Lines from different threads may interleave, but each thread's own lines keep their order.
+        QList<int> expectedLine(threadCount, 0);
+        for (const QByteArray &text : lines) {
+            const QList<QByteArray> numbers = text.split(' ');
+            const int thread = numbers.at(0).toInt();
+            const int line = numbers.at(1).toInt();
+
+            QCOMPARE(line, expectedLine.at(thread));
+            expectedLine[thread] += 1;
         }
     }
 

@@ -6,8 +6,7 @@ namespace ao::app {
 
 class LogFile;
 
-// While it exists, every Qt message goes to the log file as well as to the handler installed before it.
-// Only one may exist at a time; threads that log must be stopped before it is destroyed.
+// Sends every Qt message to the log file too; only one may exist, and it must outlive every thread that logs.
 class LogHandler
 {
 public:

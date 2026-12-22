@@ -1,5 +1,4 @@
-# AsyncAO, the C++/Qt port.
-# Open this file in Qt Creator with a Qt 6.12 kit; the kit tells CMake where Qt and the compiler are.
+# Open in Qt Creator with a Qt 6.12 kit, which tells CMake where Qt and the compiler are.
 
 cmake_minimum_required(VERSION 3.30)
 
@@ -9,26 +8,22 @@ project(AsyncAO
     HOMEPAGE_URL "https://github.com/SyntaxNyah/AsyncAO"
     LANGUAGES CXX)
 
-# Standard C++23, without compiler extensions (-std=c++23 rather than -std=gnu++23).
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Qt Quick draws the interface. qt_standard_project_setup turns on moc, includes GNUInstallDirs,
-# puts Windows executables next to each other in the build folder and opts into Qt 6.12's CMake policies.
 find_package(Qt6 6.12 REQUIRED COMPONENTS Core Gui Quick)
 qt_standard_project_setup(REQUIRES 6.12)
 
 
-# Build options. Set them in Qt Creator's CMake settings or with -D on the command line.
+# Build options, set in Qt Creator's CMake settings or with -D.
 
 option(ASYNCAO_PORTABLE "Keep data next to the program; OFF uses the user's data folder, for read-only packages" ON)
 option(ASYNCAO_CLANG_TIDY "Run clang-tidy on every file while compiling" OFF)
 set(ASYNCAO_SANITIZERS "" CACHE STRING "Sanitizers to build with, for example address;undefined")
 
 
-# Compiler settings for all AsyncAO code.
-# asyncao_options builds nothing; a target that links it gets these warnings and definitions.
+# Every target links asyncao_options to get the warnings and definitions below.
 
 add_library(asyncao_options INTERFACE)
 
@@ -83,15 +78,13 @@ if(ASYNCAO_SANITIZERS)
 endif()
 
 if(ASYNCAO_CLANG_TIDY)
-    # clang-tidy ships next to clang, so look in the compiler's folder first.
     cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH compiler_folder)
     find_program(CLANG_TIDY_PROGRAM clang-tidy HINTS "${compiler_folder}" REQUIRED)
     set(CMAKE_CXX_CLANG_TIDY "${CLANG_TIDY_PROGRAM}")
 endif()
 
 
-# clazy, Qt's own static analyzer, ships with Qt Creator (Analyze > Clang-Tidy and Clazy).
-# Building the "clazy" target runs it on every AsyncAO source file with the checks below.
+# The clazy target runs Qt's static analyzer, which ships with Qt Creator, on every source file.
 cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH compiler_folder)
 find_program(CLAZY_PROGRAM clazy-standalone
     HINTS "${compiler_folder}" "${QT6_INSTALL_PREFIX}/../../Tools/QtCreator/bin/clang/bin")
@@ -136,8 +129,7 @@ function(asyncao_clazy target)
 endfunction()
 
 
-# Tests run through CTest; Qt Creator lists them in its test panel and runs them with the kit's environment.
-# From a command line on Windows, run them from Qt's environment (bin\qtenv2.bat) so the Qt DLLs are found.
+# On a Windows command line, run tests from Qt's bin\qtenv2.bat environment so the Qt DLLs are found.
 enable_testing()
 
 

@@ -1,5 +1,4 @@
-# ao_app: the application's own code, and the asyncao executable, which is main.cpp on top of it.
-# The library exists so tests can link this code without the executable's main.
+# ao_app is everything but main.cpp, so tests can link it without the executable.
 
 qt_add_library(ao_app STATIC
     logfile.cpp logfile.h
@@ -16,7 +15,6 @@ set_target_properties(asyncao PROPERTIES
     WIN32_EXECUTABLE ON   # a Windows GUI program: no console window opens with it
     MACOSX_BUNDLE ON)     # an .app bundle on macOS
 
-# Build options reach the code as constants in a generated header.
 if(ASYNCAO_PORTABLE)
     set(ASYNCAO_PORTABLE_VALUE true)
 else()
@@ -34,7 +32,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
 endif()
 
 
-# Installing copies the executable and, through Qt's deploy script, the Qt libraries and plugins it needs.
+# Installing also copies the Qt libraries and plugins the executable needs.
 
 install(TARGETS asyncao
     BUNDLE DESTINATION .
@@ -47,8 +45,7 @@ qt_generate_deploy_app_script(
 install(SCRIPT ${deploy_script})
 
 
-# Start test: the client must open and draw its first frame.
-# Qt's offscreen platform draws without a desktop, so the test also runs over SSH and in CI.
+# Qt's offscreen platform lets the start test run without a desktop.
 
 add_test(NAME asyncao.shows_first_frame COMMAND asyncao --exit-after-first-frame)
 

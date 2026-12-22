@@ -11,7 +11,7 @@ namespace ao::app {
 
 namespace {
 
-// Time, severity and category on every line; where it was logged for warnings and worse.
+// Time, severity and category on every line, plus file and line for warnings and worse.
 constexpr const char *messagePattern = "%{time yyyy-MM-dd hh:mm:ss.zzz} %{type} %{category}: %{message}"
                                        "%{if-warning} (%{file}:%{line})%{endif}"
                                        "%{if-critical} (%{file}:%{line})%{endif}"
@@ -21,14 +21,25 @@ constexpr const char *messagePattern = "%{time yyyy-MM-dd hh:mm:ss.zzz} %{type} 
 std::atomic<LogFile *> activeFile = nullptr;
 std::atomic<QtMessageHandler> previousHandler = nullptr;
 
+void writeToFile(LogFile &file, QtMsgType type, const QMessageLogContext &context, const QString &message)
+{
+    const QString formatted = qFormatLogMessage(type, context, message);
+
+    QByteArray line = formatted.toUtf8();
+    line.append('\n');
+
+    file.append(line);
+}
+
 void handleMessage(QtMsgType type, const QMessageLogContext &context, const QString &message)
 {
-    if (LogFile *file = activeFile.load()) {
-        QByteArray line = qFormatLogMessage(type, context, message).toUtf8();
-        line.append('\n');
-        file->append(line);
+    LogFile *file = activeFile.load();
+    if (file != nullptr) {
+        writeToFile(*file, type, context, message);
     }
-    if (const QtMessageHandler previous = previousHandler.load()) {
+
+    const QtMessageHandler previous = previousHandler.load();
+    if (previous != nullptr) {
         previous(type, context, message);
     }
 }
@@ -38,8 +49,10 @@ void handleMessage(QtMsgType type, const QMessageLogContext &context, const QStr
 LogHandler::LogHandler(LogFile &file)
 {
     Q_ASSERT(activeFile.load() == nullptr);
+
     qSetMessagePattern(QString::fromLatin1(messagePattern));
     activeFile.store(&file);
+
     m_previous = qInstallMessageHandler(handleMessage);
     previousHandler.store(m_previous);
 }
