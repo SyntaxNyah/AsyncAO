@@ -3,38 +3,28 @@
     "cmakeMinimumRequired": { "major": 3, "minor": 30, "patch": 0 },
     "configurePresets": [
         {
-            "name": "windows-llvm-mingw",
+            "name": "base",
             "hidden": true,
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/${presetName}",
-            "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
-            "environment": {
-                "QT_KIT": "C:/Qt/6.12.0/llvm-mingw_64",
-                "LLVM_MINGW": "C:/Qt/Tools/llvm-mingw2217_64"
-            },
-            "cacheVariables": {
-                "CMAKE_PREFIX_PATH": "$env{QT_KIT}",
-                "CMAKE_CXX_COMPILER": "$env{LLVM_MINGW}/bin/clang++.exe",
-                "CMAKE_MAKE_PROGRAM": "C:/Qt/Tools/Ninja/ninja.exe",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
-            }
+            "cacheVariables": { "CMAKE_EXPORT_COMPILE_COMMANDS": "ON" }
         },
         {
             "name": "debug",
             "displayName": "Debug",
-            "inherits": "windows-llvm-mingw",
+            "inherits": "base",
             "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
         },
         {
             "name": "release",
             "displayName": "Release",
-            "inherits": "windows-llvm-mingw",
+            "inherits": "base",
             "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
         },
         {
             "name": "asan",
             "displayName": "Debug with AddressSanitizer and UBSan",
-            "inherits": "windows-llvm-mingw",
+            "inherits": "base",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
                 "ASYNCAO_SANITIZERS": "address;undefined"
@@ -43,11 +33,11 @@
         {
             "name": "ci",
             "displayName": "Release, warnings as errors, clang-tidy",
-            "inherits": "windows-llvm-mingw",
+            "inherits": "base",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
-                "ASYNCAO_WARNINGS_AS_ERRORS": "ON",
-                "CMAKE_CXX_CLANG_TIDY": "$env{LLVM_MINGW}/bin/clang-tidy.exe"
+                "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
+                "ASYNCAO_CLANG_TIDY": "ON"
             }
         }
     ],
@@ -58,17 +48,10 @@
         { "name": "ci", "configurePreset": "ci" }
     ],
     "testPresets": [
-        {
-            "name": "windows-run",
-            "hidden": true,
-            "environment": {
-                "PATH": "$env{QT_KIT}/bin;$env{LLVM_MINGW}/bin;$penv{PATH}"
-            },
-            "output": { "outputOnFailure": true }
-        },
-        { "name": "debug", "inherits": "windows-run", "configurePreset": "debug" },
-        { "name": "release", "inherits": "windows-run", "configurePreset": "release" },
-        { "name": "asan", "inherits": "windows-run", "configurePreset": "asan" },
-        { "name": "ci", "inherits": "windows-run", "configurePreset": "ci" }
+        { "name": "base", "hidden": true, "output": { "outputOnFailure": true } },
+        { "name": "debug", "inherits": "base", "configurePreset": "debug" },
+        { "name": "release", "inherits": "base", "configurePreset": "release" },
+        { "name": "asan", "inherits": "base", "configurePreset": "asan" },
+        { "name": "ci", "inherits": "base", "configurePreset": "ci" }
     ]
 }

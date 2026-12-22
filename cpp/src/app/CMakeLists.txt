@@ -14,4 +14,6 @@ install(SCRIPT ${deploy_script})
 
 set(start_test_timeout_seconds 30)
 add_test(NAME asyncao.shows_first_frame COMMAND asyncao --exit-after-first-frame)
-set_tests_properties(asyncao.shows_first_frame PROPERTIES TIMEOUT ${start_test_timeout_seconds})
+set_tests_properties(asyncao.shows_first_frame PROPERTIES
+    TIMEOUT ${start_test_timeout_seconds}
+    ENVIRONMENT_MODIFICATION "${ASYNCAO_TEST_ENVIRONMENT}")
