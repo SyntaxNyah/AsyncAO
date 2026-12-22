@@ -1,0 +1,2 @@
+asyncao_add_test(datafolder LIBRARIES ao_platform)
+asyncao_add_test(logfile LIBRARIES ao_platform)

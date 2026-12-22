@@ -8,6 +8,19 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 - A C++23 compiler; the reference toolchain is llvm-mingw 22 (Qt's `llvm-mingw_64` kit)
 - CMake 3.30 or newer
 
+## Layout
+
+| Folder | Contents |
+|---|---|
+| `src/<module>` | One static library per module, `ao_<module>`, in namespace `ao::<module>` |
+| `src/app` | `main.cpp`: builds the modules and connects them |
+| `tests/<module>` | One QTest file per unit, `tst_<name>.cpp`; a test links its library, never the app |
+
+The client keeps its data in a `config-qt` folder next to the program when that folder exists or can be
+created there, otherwise in the system's data folder under `AsyncAO-Qt`. The log of the current run is
+`asyncao.log` in that folder, the one before it `asyncao.previous.log`. `QT_LOGGING_RULES="ao.*.debug=true"`
+turns on debug messages.
+
 ## Build and test
 
 Open `cpp/CMakeLists.txt` in Qt Creator with the Qt 6.12 `llvm-mingw_64` kit; the kit supplies Qt, the

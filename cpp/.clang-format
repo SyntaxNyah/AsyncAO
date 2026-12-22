@@ -1,4 +1,4 @@
-# Qt's own coding style (qtbase's _clang-format), with AsyncAO's 120-column limit.
+# Qt's coding style on WebKit's base, with a 120-column limit.
 BasedOnStyle: WebKit
 ColumnLimit: 120
 Standard: Latest
@@ -17,7 +17,17 @@ BraceWrapping:
 BreakConstructorInitializers: BeforeColon
 AllowShortFunctionsOnASingleLine: Inline
 FixNamespaceComments: true
+NamespaceIndentation: None
+Cpp11BracedListStyle: true
+# Includes in three groups: our own headers, Qt, then the standard library.
 IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '^<Q'
+    Priority: 2
+  - Regex: '^<'
+    Priority: 3
 SortIncludes: CaseSensitive
 SpaceAfterTemplateKeyword: false
 QualifierAlignment: Left

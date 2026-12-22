@@ -7,7 +7,7 @@ set_target_properties(asyncao PROPERTIES
     MACOSX_BUNDLE ON)     # an .app bundle on macOS
 
 target_compile_definitions(asyncao PRIVATE ASYNCAO_VERSION="${PROJECT_VERSION}")
-target_link_libraries(asyncao PRIVATE asyncao_options Qt6::Gui Qt6::Quick)
+target_link_libraries(asyncao PRIVATE asyncao_options ao_platform Qt6::Gui Qt6::Quick)
 asyncao_clazy(asyncao)
 
 # On Windows Qt renames main to qMain (QT_NEEDS_QMAIN), which then has no prototype.

@@ -16,7 +16,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Qt Quick draws the interface. qt_standard_project_setup turns on moc, includes GNUInstallDirs,
 # puts Windows executables next to each other in the build folder and opts into Qt 6.12's CMake policies.
-find_package(Qt6 6.12 REQUIRED COMPONENTS Gui Quick)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Core Gui Quick)
 qt_standard_project_setup(REQUIRES 6.12)
 
 
@@ -101,8 +101,7 @@ if(CLAZY_PROGRAM)
         ctor-missing-parent-argument copyable-polymorphic rule-of-three missing-qobject-macro
         function-args-by-ref virtual-call-ctor
         heap-allocated-small-trivial-type use-arrow-operator-instead-of-data qbytearray-conversion-to-c-style)
-    list(JOIN clazy_checks "," clazy_checks)
-    set(clazy_arguments -p "${CMAKE_BINARY_DIR}" --checks=${clazy_checks}
+    set(clazy_arguments -p "${CMAKE_BINARY_DIR}"
         "--header-filter=.*/cpp/src/.*" "--ignore-dirs=${QT6_INSTALL_PREFIX}" --extra-arg=-Werror)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         # clazy finds the standard library next to itself; point it at the compiler's own.
@@ -115,15 +114,21 @@ if(CLAZY_PROGRAM)
     add_custom_target(clazy)
 endif()
 
-# Adds a target's source files to the "clazy" target.
+# Adds a target's source files to the "clazy" target; DISABLE names checks that do not apply to it.
 function(asyncao_clazy target)
     if(NOT CLAZY_PROGRAM)
         return()
     endif()
+    cmake_parse_arguments(PARSE_ARGV 1 clazy "" "" "DISABLE")
+    set(checks ${clazy_checks})
+    foreach(check IN LISTS clazy_DISABLE)
+        list(APPEND checks no-${check})
+    endforeach()
+    list(JOIN checks "," checks)
     get_target_property(sources ${target} SOURCES)
     list(TRANSFORM sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
     add_custom_target(clazy_${target}
-        COMMAND "${CLAZY_PROGRAM}" ${clazy_arguments} ${sources}
+        COMMAND "${CLAZY_PROGRAM}" ${clazy_arguments} --checks=${checks} ${sources}
         COMMENT "clazy: ${target}"
         VERBATIM)
     add_dependencies(clazy clazy_${target})
@@ -135,4 +140,6 @@ endfunction()
 enable_testing()
 
 
+add_subdirectory(src/platform)
 add_subdirectory(src/app)
+add_subdirectory(tests)

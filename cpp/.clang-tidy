@@ -1,3 +1,5 @@
+# readability-redundant-access-specifiers is off: Q_SLOTS expands to nothing, so "private Q_SLOTS:"
+# followed by "private:" looks redundant to it.
 Checks: >
   bugprone-*,
   -bugprone-easily-swappable-parameters,
@@ -7,6 +9,7 @@ Checks: >
   readability-magic-numbers,
   readability-container-size-empty,
   readability-redundant-*,
+  -readability-redundant-access-specifiers,
   misc-unused-*,
   misc-const-correctness,
   misc-uniqueptr-reset-release,
