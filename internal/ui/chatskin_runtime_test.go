@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
+	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
@@ -252,5 +254,24 @@ func TestChatboxDocumentActiveOnlyInItsFrame(t *testing.T) {
 	app.lastFrameDrawn = time.Unix(2, 0)
 	if fixture.doc.isActive() {
 		t.Error("document stays active in a frame that did not paint it")
+	}
+}
+
+// A server answers an absent optional file with the media system's not-found error, which is not a skin problem.
+func TestSkinWithOnlyAChatImageIsNotBroken(t *testing.T) {
+	urls := courtroom.NewURLBuilder("https://server/")
+	chatURL := urls.MiscChatboxDocument("yttd", "chat.webp")
+	read := func(_ context.Context, _ *media.Manager, url string) (assets.Found, error) {
+		if url == chatURL {
+			return assets.Found{URL: url, Data: []byte("chat")}, nil
+		}
+		return assets.Found{}, fmt.Errorf("%w: %s", network.ErrAssetNotFound, url)
+	}
+	load, err := readNamedChatbox(context.Background(), new(media.Manager), urls, "yttd", read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chatboxProblemsFail(load.problems) {
+		t.Fatalf("absent optional files broke the skin: %v", load.problems)
 	}
 }

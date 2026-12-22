@@ -2,11 +2,13 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"testing/fstest"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
+	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/safepath"
 )
 
@@ -47,6 +49,9 @@ func (f *mediaDocumentFS) load(name string) (mediaDocumentFile, error) {
 		return mediaDocumentFile{}, fs.ErrNotExist
 	}
 	found, err := f.readFile(f.ctx, f.media, requested) // AssetType: Misc (skin document)
+	if errors.Is(err, network.ErrAssetNotFound) {
+		return mediaDocumentFile{}, fs.ErrNotExist
+	}
 	if err != nil {
 		return mediaDocumentFile{}, err
 	}
