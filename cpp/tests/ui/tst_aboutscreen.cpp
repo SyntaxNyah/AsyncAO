@@ -201,7 +201,9 @@ void AboutScreenTest::nothingIsDrawnWhileNothingMoves()
     std::atomic<int> frames = 0;
     connect(m_window.get(), &QQuickWindow::frameSwapped, this, [&frames] { ++frames; }, Qt::DirectConnection);
     m_window->show();
-    QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+    if (!QTest::qWaitForWindowExposed(m_window.get())) {
+        QSKIP("this session cannot show windows, for example over SSH");
+    }
     QTest::qWait(settleMilliseconds);
 
     frames = 0;
