@@ -12,6 +12,7 @@ function(asyncao_add_test name)
 endfunction()
 
 add_subdirectory(app)
+add_subdirectory(config)
 add_subdirectory(courtroom)
 add_subdirectory(network)
 add_subdirectory(protocol)

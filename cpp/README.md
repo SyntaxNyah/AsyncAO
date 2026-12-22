@@ -15,6 +15,7 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 | Folder | Contents |
 |---|---|
 | `src/<module>` | One static library per module, `ao_<module>`, in namespace `ao::<module>` |
+| `src/config` | `ao_config`: the settings file; the settings themselves are in `src/app/opt` |
 | `src/protocol` | `ao_protocol`: server frames to aolib's typed packets and back; plain C++, no Qt |
 | `src/network` | `ao_network`: the WebSocket connection to a server, on a thread of its own |
 | `src/courtroom` | `ao_courtroom`: one `ServerSession` per connection and one `PlayerSession` for each player on it, on the courtroom thread |

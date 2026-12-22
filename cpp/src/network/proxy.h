@@ -20,6 +20,7 @@ struct ProxySettings
     // Both are used in manual mode only.
     QString address;
     QString bypass;
+    bool operator==(const ProxySettings &) const = default;
 };
 
 // The proxy for one connection, or why the settings do not allow it. It can block while the system runs a proxy

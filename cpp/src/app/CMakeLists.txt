@@ -5,10 +5,12 @@ qt_add_library(ao_app STATIC
     connections.cpp connections.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
-    mainwindow.cpp mainwindow.h)
+    mainwindow.cpp mainwindow.h
+    opt/all.h
+    opt/network.cpp opt/network.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
-    PUBLIC ao_courtroom ao_network ao_ui Qt6::Core Qt6::Quick
+    PUBLIC ao_config ao_courtroom ao_network ao_ui Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent)
 # A window is not made with a parent.
 asyncao_clazy(ao_app DISABLE ctor-missing-parent-argument)
