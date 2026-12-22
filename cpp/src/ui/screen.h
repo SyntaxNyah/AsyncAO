@@ -1,15 +1,14 @@
 #pragma once
 
-#include "ui/elementitem.h"
-#include "ui/layout.h"
-#include "ui/motion.h"
+#include "ui/nodelist.h"
+#include "ui/scroller.h"
 #include "ui/theme.h"
 
 #include <QElapsedTimer>
 #include <QQuickItem>
 
 #include <memory>
-#include <vector>
+#include <optional>
 
 namespace ao::ui {
 
@@ -37,10 +36,8 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
 
 private:
-    struct Node;
-    struct Scroller;
-
-    void addNodes(const Element &element, Box &box);
+    // The element itself already has its node; this adds what is inside it.
+    void addNodes(Node &node);
     void addGeneratedBox(Node &node, const QString &name);
     Node &addNode(const Element &element, Box &box, QQuickItem *parentItem);
     void styleNode(Node &node);
@@ -51,16 +48,18 @@ private:
     void startAnimations(Node &node, const Declarations &declarations);
     void followFrames(QQuickWindow *window);
     void advance();
+    void advanceNode(Node &node, ScreenTime time);
+    void requestFrame();
     void showNodes();
-    void placeScrolled();
     [[nodiscard]] ScreenTime now() const;
 
     std::shared_ptr<const Theme> m_theme;
     std::unique_ptr<Element> m_content;
     ComputedStyle m_initialStyle;
     std::unique_ptr<Box> m_rootBox;
-    std::vector<std::unique_ptr<Node>> m_nodes;
-    std::unique_ptr<Scroller> m_scroller;
+    NodeList m_nodes;
+    // The first element that scrolls; more than one is not supported yet.
+    std::optional<Scroller> m_scroller;
     QElapsedTimer m_clock;
     QStringList m_problems;
     bool m_needsStyle = true;

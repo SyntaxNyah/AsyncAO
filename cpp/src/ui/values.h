@@ -56,27 +56,104 @@ struct Shadow
 
 struct Gradient
 {
+    // The numbers are used in gradient.frag.
+    enum class Kind {
+        Linear = 0,
+        Radial = 1,
+        Conic = 2,
+    };
+
     struct Stop
     {
         QColor color;
-        double position = 0;
+        // Along the line that the gradient follows; auto spreads the stops evenly.
+        Length position;
         bool operator==(const Stop &) const = default;
     };
 
     static constexpr double straightDown = 180;
+    static constexpr qsizetype maximumStops = 16;
 
-    bool isRadial = false;
-    // Linear: the direction in degrees, clockwise from straight up, or towards a corner of the box.
+    Kind kind = Kind::Linear;
+    bool repeats = false;
+    // Linear: the direction in degrees, clockwise from straight up, or towards a corner. Conic: where it starts.
     double angle = straightDown;
     std::optional<QPointF> corner;
-    // Radial: the centre as a share of the box.
-    QPointF center{0.5, 0.5};
+    // Radial and conic: the centre. Radial: whether it is as wide as it is high.
+    static constexpr Length middle{.isAuto = false, .percent = 50};
+    Length centerX = middle;
+    Length centerY = middle;
+    bool isCircle = false;
     QList<Stop> stops;
 
-    // How far along the gradient a point is: 0 where it starts and 1 where it ends.
-    [[nodiscard]] double positionAt(QPointF point, QSizeF size) const;
-    [[nodiscard]] QColor colorAt(double position) const;
     bool operator==(const Gradient &) const = default;
+};
+
+// One function of a filter, such as "blur(4px)".
+struct FilterStep
+{
+    enum class Kind {
+        Blur,
+        Brightness,
+        Contrast,
+        Grayscale,
+        HueRotate,
+        Invert,
+        Opacity,
+        Saturate,
+        Sepia,
+        DropShadow,
+    };
+
+    Kind kind = Kind::Blur;
+    // Pixels for a blur, degrees for a hue, and a share for all others.
+    double amount = 0;
+    Shadow shadow;
+    bool operator==(const FilterStep &) const = default;
+};
+
+using Filter = QList<FilterStep>;
+
+// The part of an element that clip-path leaves visible.
+struct ClipShape
+{
+    // The numbers are used in composite.frag.
+    enum class Kind {
+        None = 0,
+        Ellipse = 1,
+        Inset = 2,
+        Polygon = 3,
+    };
+
+    static constexpr qsizetype maximumPoints = 32;
+
+    Kind kind = Kind::None;
+    // Ellipse: both radii and the centre. Inset: top, right, bottom, left. Polygon: x and y of each point.
+    QList<Length> lengths;
+    bool isCircle = false;
+    Length radius{.isAuto = false};
+    bool operator==(const ClipShape &) const = default;
+};
+
+// How an element's colours mix with what lies under it. The numbers are used in composite.frag.
+enum class BlendMode {
+    Normal = 0,
+    Multiply = 1,
+    Screen = 2,
+    Overlay = 3,
+    Darken = 4,
+    Lighten = 5,
+    ColorDodge = 6,
+    ColorBurn = 7,
+    HardLight = 8,
+    SoftLight = 9,
+    Difference = 10,
+    Exclusion = 11,
+    Hue = 12,
+    Saturation = 13,
+    Color = 14,
+    Luminosity = 15,
+    PlusLighter = 16,
 };
 
 // One step of a transform, such as "translate(10px, 50%)".
@@ -128,7 +205,9 @@ struct Units
 [[nodiscard]] std::optional<std::chrono::milliseconds> readTime(const QString &text);
 [[nodiscard]] std::optional<Timing> readTiming(const QString &text);
 [[nodiscard]] std::optional<QList<Shadow>> readShadows(const QString &text, const Units &units);
-[[nodiscard]] std::optional<Gradient> readGradient(const QString &text);
+[[nodiscard]] std::optional<Gradient> readGradient(const QString &text, const Units &units);
+[[nodiscard]] std::optional<Filter> readFilter(const QString &text, const Units &units);
+[[nodiscard]] std::optional<ClipShape> readClipShape(const QString &text, const Units &units);
 [[nodiscard]] std::optional<Transform> readTransform(const QString &text, const Units &units);
 
 // "name(a, b)" as its name and arguments.
@@ -149,5 +228,7 @@ struct FunctionCall
 [[nodiscard]] Length between(const Length &from, const Length &to, double progress);
 [[nodiscard]] QList<Shadow> between(const QList<Shadow> &from, const QList<Shadow> &to, double progress);
 [[nodiscard]] Transform between(const Transform &from, const Transform &to, double progress);
+[[nodiscard]] Filter between(const Filter &from, const Filter &to, double progress);
+[[nodiscard]] ClipShape between(const ClipShape &from, const ClipShape &to, double progress);
 
 } // namespace ao::ui

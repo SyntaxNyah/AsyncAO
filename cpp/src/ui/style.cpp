@@ -264,21 +264,33 @@ bool readLineHeight(const QString &text, const Units &units, ComputedStyle &styl
     return length.has_value();
 }
 
-bool readBackgroundImage(const QString &text, const Units & /*units*/, ComputedStyle &style)
+template<auto Member> bool readGradients(const QString &text, const Units &units, ComputedStyle &style)
 {
-    style.backgroundImages.clear();
-    if (text == u"none") {
-        return true;
-    }
-    const auto parts = splitValue(text, u',');
+    QList<Gradient> &gradients = style.*Member;
+    gradients.clear();
+    const QStringList parts = text == u"none" ? QStringList() : splitValue(text, u',');
     for (const QString &part : parts) {
-        const auto gradient = readGradient(part);
+        const auto gradient = readGradient(part, units);
         if (!gradient) {
             return false;
         }
-        style.backgroundImages.append(*gradient);
+        gradients.append(*gradient);
     }
     return true;
+}
+
+template<auto Member> bool readFilterList(const QString &text, const Units &units, ComputedStyle &style)
+{
+    const auto filter = readFilter(text, units);
+    style.*Member = filter.value_or(Filter());
+    return filter.has_value();
+}
+
+bool readClipPath(const QString &text, const Units &units, ComputedStyle &style)
+{
+    const auto shape = readClipShape(text, units);
+    style.clipPath = shape.value_or(ClipShape());
+    return shape.has_value();
 }
 
 bool readShadowList(const QString &text, const Units &units, ComputedStyle &style)
@@ -501,7 +513,7 @@ void addPaintReaders(QHash<QString, Reader> &readers)
     using C = Sides<QColor>;
     using R = Corners<Length>;
     readers.insert(u"background-color"_s, colorReader<&S::background>());
-    readers.insert(u"background-image"_s, readBackgroundImage);
+    readers.insert(u"background-image"_s, readGradients<&S::backgroundImages>);
     readers.insert(u"border-top-width"_s, pixelReader<&S::borderWidth, &W::top>());
     readers.insert(u"border-right-width"_s, pixelReader<&S::borderWidth, &W::right>());
     readers.insert(u"border-bottom-width"_s, pixelReader<&S::borderWidth, &W::bottom>());
@@ -515,6 +527,28 @@ void addPaintReaders(QHash<QString, Reader> &readers)
     readers.insert(u"border-bottom-right-radius"_s, lengthReader<&S::radius, &R::bottomRight>());
     readers.insert(u"border-bottom-left-radius"_s, lengthReader<&S::radius, &R::bottomLeft>());
     readers.insert(u"box-shadow"_s, readShadowList);
+    readers.insert(u"filter"_s, readFilterList<&S::filter>);
+    readers.insert(u"backdrop-filter"_s, readFilterList<&S::backdropFilter>);
+    readers.insert(u"clip-path"_s, readClipPath);
+    readers.insert(u"mask-image"_s, readGradients<&S::masks>);
+    readers.insert(u"mix-blend-mode"_s,
+                   nameReader<&S::blendMode>(Names<BlendMode>{{u"normal"_s, BlendMode::Normal},
+                                                              {u"multiply"_s, BlendMode::Multiply},
+                                                              {u"screen"_s, BlendMode::Screen},
+                                                              {u"overlay"_s, BlendMode::Overlay},
+                                                              {u"darken"_s, BlendMode::Darken},
+                                                              {u"lighten"_s, BlendMode::Lighten},
+                                                              {u"color-dodge"_s, BlendMode::ColorDodge},
+                                                              {u"color-burn"_s, BlendMode::ColorBurn},
+                                                              {u"hard-light"_s, BlendMode::HardLight},
+                                                              {u"soft-light"_s, BlendMode::SoftLight},
+                                                              {u"difference"_s, BlendMode::Difference},
+                                                              {u"exclusion"_s, BlendMode::Exclusion},
+                                                              {u"hue"_s, BlendMode::Hue},
+                                                              {u"saturation"_s, BlendMode::Saturation},
+                                                              {u"color"_s, BlendMode::Color},
+                                                              {u"luminosity"_s, BlendMode::Luminosity},
+                                                              {u"plus-lighter"_s, BlendMode::PlusLighter}}));
     readers.insert(u"text-overflow"_s,
                    nameReader<&S::endsInDots>(Names<bool>{{u"clip"_s, false}, {u"ellipsis"_s, true}}));
     readers.insert(u"object-fit"_s,
@@ -701,6 +735,9 @@ const QList<AnimatableProperty> &animatableProperties()
         animatable<&S::radius, &R::bottomLeft>(u"border-bottom-left-radius"_s, false),
         animatable<&S::shadows>(u"box-shadow"_s, false),
         animatable<&S::opacity>(u"opacity"_s, false),
+        animatable<&S::filter>(u"filter"_s, false),
+        animatable<&S::backdropFilter>(u"backdrop-filter"_s, false),
+        animatable<&S::clipPath>(u"clip-path"_s, false),
         animatable<&S::translate>(u"translate"_s, false),
         animatable<&S::rotate>(u"rotate"_s, false),
         animatable<&S::scale>(u"scale"_s, false),

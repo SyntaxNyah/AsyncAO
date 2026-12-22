@@ -92,7 +92,7 @@ void addGridLines(Declarations &declarations, const QString &property, const QSt
 
 void addBackground(Declarations &declarations, const QString &value)
 {
-    const bool isImage = value.contains(u"gradient("_s);
+    const bool isImage = value.contains(u"-gradient("_s);
     declarations.insert(u"background-image"_s, isImage ? value : u"none"_s);
     declarations.insert(u"background-color"_s, isImage ? u"transparent"_s : value);
 }
@@ -184,6 +184,8 @@ void addDeclaration(Declarations &declarations, const QString &property, const Q
         addRadius(declarations, value);
     } else if (property == u"background") {
         addBackground(declarations, value);
+    } else if (property == u"mask") {
+        declarations.insert(u"mask-image"_s, value);
     } else if (property == u"flex") {
         addFlex(declarations, value);
     } else if (property == u"gap") {

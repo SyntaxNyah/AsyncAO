@@ -1,0 +1,57 @@
+#pragma once
+
+#include "ui/nodelist.h"
+
+#include <QQuickItem>
+
+#include <vector>
+
+namespace ao::ui {
+
+// Scrolls what is inside an element, keeps sticky elements in view, and shows how far it has come.
+class Scroller
+{
+public:
+    explicit Scroller(const Node &area);
+
+    // The parent for the items that scroll.
+    [[nodiscard]] QQuickItem *content() const { return m_content; }
+    [[nodiscard]] double farthest() const;
+
+    void scrollBy(double distance, ScreenTime now);
+    // Moves on to this time; true while it has not arrived.
+    bool advance(ScreenTime now);
+    [[nodiscard]] bool isMoving() const { return m_isMoving; }
+
+    // To be called after every layout.
+    void followLayout(const NodeList &nodes);
+    // Puts everything where the current position asks for.
+    void place();
+
+private:
+    struct Sticky
+    {
+        const Box *box = nullptr;
+        ElementItem *item = nullptr;
+        // Where it is in the content, and how far down it can go within its parent.
+        double top = 0;
+        double room = 0;
+    };
+
+    void placeThumb();
+
+    const Box *m_area = nullptr;
+    // Both belong to the element's item.
+    QQuickItem *m_content = nullptr;
+    ElementItem *m_thumb = nullptr;
+    Box m_thumbBox;
+    std::vector<Sticky> m_stickies;
+
+    double m_position = 0;
+    double m_start = 0;
+    double m_target = 0;
+    ScreenTime m_startTime{0};
+    bool m_isMoving = false;
+};
+
+} // namespace ao::ui

@@ -1,19 +1,35 @@
 qt_add_library(ao_ui STATIC
     boxmesh.cpp boxmesh.h
+    colortransform.cpp colortransform.h
+    effectlayer.cpp effectlayer.h
     elementitem.cpp elementitem.h
     layout.cpp layout.h
     loaderror.h
     markup.cpp markup.h
     motion.cpp motion.h
+    nodelist.cpp nodelist.h
     screen.cpp screen.h
+    scroller.cpp scroller.h
+    shadernode.cpp shadernode.h
     style.cpp style.h
+    styleditem.cpp styleditem.h
     stylesheet.cpp stylesheet.h
     theme.cpp theme.h
     values.cpp values.h)
 target_include_directories(ao_ui PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_ui
     PUBLIC Qt6::Quick
-    PRIVATE asyncao_options)
+    PRIVATE asyncao_options Qt6::QuickPrivate)
+
+qt_add_shaders(ao_ui shaders
+    BATCHABLE
+    PREFIX /
+    FILES
+        shaders/blur.frag
+        shaders/composite.frag
+        shaders/dropshadow.frag
+        shaders/gradient.frag
+        shaders/pass.vert)
 
 # The About screen of the Go client's benchmark, unchanged, to compare both clients with.
 set(about_theme "${PROJECT_SOURCE_DIR}/../internal/uikit/testdata/bench/about")
@@ -28,4 +44,5 @@ qt_add_resources(ao_ui about_theme
         "${about_theme}/style.css"
         "${about_theme}/tokens.css")
 
-asyncao_clazy(ao_ui)
+# A scene graph node belongs to its parent node, not to a QObject.
+asyncao_clazy(ao_ui DISABLE ctor-missing-parent-argument)

@@ -2,6 +2,7 @@
 
 #include "ui/style.h"
 
+#include <QRectF>
 #include <QSGGeometry>
 #include <QSizeF>
 
@@ -16,7 +17,18 @@ struct Mesh
     std::vector<quint16> indices;
 };
 
-// The shadows, border and background of an element.
+// An element without its border, which is what backgrounds fill.
+struct PaddingBox
+{
+    QRectF rect;
+    Corners<double> radii{};
+};
+[[nodiscard]] PaddingBox paddingBoxOf(const ComputedStyle &style, QSizeF size);
+
+// The radii in pixels; no corner takes more than half of the shorter side.
+[[nodiscard]] Corners<double> resolvedRadii(const Corners<Length> &radius, QSizeF size);
+
+// The shadows, border and background colour of an element.
 [[nodiscard]] Mesh makeBoxMesh(const ComputedStyle &style, QSizeF size);
 
 } // namespace ao::ui

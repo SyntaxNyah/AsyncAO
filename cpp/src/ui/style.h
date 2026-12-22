@@ -163,6 +163,13 @@ struct ComputedStyle
                            .bottomLeft{.isAuto = false}};
     QList<Shadow> shadows;
     double opacity = 1;
+    Filter filter;
+    // Changes what is seen through the element.
+    Filter backdropFilter;
+    ClipShape clipPath;
+    // The element shows as far as these are opaque.
+    QList<Gradient> masks;
+    BlendMode blendMode = BlendMode::Normal;
     bool isVisible = true;
 
     // translate, rotate and scale are properties of their own, applied in this order before the transform.

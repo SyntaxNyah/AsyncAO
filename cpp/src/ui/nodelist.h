@@ -1,0 +1,52 @@
+#pragma once
+
+#include "ui/elementitem.h"
+#include "ui/layout.h"
+#include "ui/motion.h"
+
+#include <memory>
+#include <unordered_map>
+#include <vector>
+
+namespace ao::ui {
+
+class EffectLayer;
+
+// Everything that belongs to one element on screen.
+struct Node
+{
+    const Element *element = nullptr;
+    Box *box = nullptr;
+    ElementItem *item = nullptr;
+    // Draws the element in its place when its style needs that.
+    EffectLayer *layer = nullptr;
+    // Whether it is drawn into a picture first, for itself or for an element around it.
+    bool isCaptured = false;
+    Motion motion;
+    bool isMoving = false;
+};
+
+// The nodes of a screen, parents before their children.
+class NodeList
+{
+public:
+    Node &add(const Element &element, Box &box, ElementItem &item);
+
+    // Nothing for a paragraph, which has no node of its own.
+    [[nodiscard]] Node *find(const Box *box) const;
+    [[nodiscard]] Node *findId(const QString &id) const;
+    [[nodiscard]] bool isEmpty() const { return m_nodes.empty(); }
+    [[nodiscard]] const Node &root() const { return *m_nodes.front(); }
+
+    [[nodiscard]] auto begin() const { return m_nodes.begin(); }
+    [[nodiscard]] auto end() const { return m_nodes.end(); }
+
+private:
+    std::vector<std::unique_ptr<Node>> m_nodes;
+    std::unordered_map<const Box *, Node *> m_ofBox;
+};
+
+// Gives every element whose style needs one an effect layer, and brings all layers up to date.
+void updateEffects(const NodeList &nodes);
+
+} // namespace ao::ui

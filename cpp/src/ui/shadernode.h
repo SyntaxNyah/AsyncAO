@@ -1,0 +1,55 @@
+#pragma once
+
+#include "ui/style.h"
+
+#include <QObject>
+#include <QPointer>
+#include <QRectF>
+#include <QSGGeometryNode>
+#include <QSGTextureProvider>
+#include <QVector4D>
+
+#include <array>
+#include <vector>
+
+namespace ao::ui {
+
+enum class Shader {
+    Gradient,
+    Blur,
+    DropShadow,
+    Composite,
+};
+
+// The values of a shader's uniform block after the matrix and the opacity, in the order the shader lists them.
+using ShaderValues = std::vector<QVector4D>;
+
+// Draws a rectangle with one of our shaders. It belongs to the render thread, like every node.
+class ShaderNode : public QObject, public QSGGeometryNode
+{
+    Q_OBJECT
+
+public:
+    // As many as the shader with the most pictures reads.
+    static constexpr std::size_t maximumTextures = 3;
+    using Providers = std::array<QSGTextureProvider *, maximumTextures>;
+
+    explicit ShaderNode(Shader shader);
+
+    void setRect(const QRectF &rect);
+    void setValues(const ShaderValues &values);
+    void setProviders(const Providers &providers);
+
+    void preprocess() override;
+
+private Q_SLOTS:
+    void onTextureChanged();
+
+private:
+    QSGGeometry m_geometry;
+    std::array<QPointer<QSGTextureProvider>, maximumTextures> m_providers;
+};
+
+[[nodiscard]] ShaderValues gradientValues(const Gradient &gradient, QSizeF size, const Corners<double> &radii);
+
+} // namespace ao::ui

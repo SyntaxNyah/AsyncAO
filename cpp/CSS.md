@@ -14,13 +14,16 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Flex | direction, wrap, grow, shrink, basis, order, gaps, `justify-content`, `align-items`, `align-self` | `wrap-reverse`, `align-content`, baseline alignment |
 | Grid | tracks in lengths, `fr`, `auto`, `minmax()`, `repeat()` with `auto-fill` and `auto-fit`, lines, spans, gaps | named areas and lines, `justify-items`, `grid-auto-*`, subgrid, sizing by items that span tracks |
 | Position | absolute (in its parent), sticky (`top`), `z-index` | relative, fixed, sticky on other sides, `transform-style: preserve-3d` |
-| Background | colour, any number of linear and radial gradients | images, position, size, repeat, conic and repeating gradients |
+| Background | colour, any number of linear, radial and conic gradients, repeating ones, stops in any unit | images, position, size, repeat |
 | Shadow | any number, blur, spread | `inset`, `text-shadow` |
 | Text | family list, size, weight, italic, underline, strike-through, letter spacing, line height, alignment, `nowrap`, ellipsis | mixed styles in one paragraph, `text-transform`, `pre`, line clamp |
-| Transform | `translate`, `rotate`, `scale`, `transform` with every 2D and 3D function, `transform-origin` | blending two transforms with different functions, `perspective` property |
+| Transform | `translate`, `rotate`, `scale`, `transform` with every 2D and 3D function, `transform-origin` | animating between transforms with different functions, `perspective` property |
 | Transition | every property on its own timing, delay, `all`, shorthands, reversing halfway | `transition-behavior` |
 | Animation | any keyframes, several at once, delay, repeat, direction, fill, pause, `cubic-bezier()`, `steps()` | timing per keyframe, `linear()` with points, scroll-driven animations |
-| Effects | `opacity`, `visibility` | `filter`, `backdrop-filter`, `mix-blend-mode`, `clip-path`, `mask`; opacity on overlapping children as one layer |
+| Effects | `opacity` for the element as a whole, `visibility`, `filter` and `backdrop-filter` with every function, `mix-blend-mode` with every mode, `clip-path` with `circle`, `ellipse`, `inset` and `polygon`, `mask-image` with gradients | `path()` and `url()` shapes, image masks and their size and position, `isolation`, clicks outside a clipped shape |
 | Pictures | `object-fit` fill, contain, cover | `object-position` |
 
-`filter`, blending, masks and one-layer opacity need shaders of our own, and those need Qt Shader Tools to build.
+An element with an effect is drawn into a picture first and then through our shaders. They give the same picture on
+Direct3D 11, Vulkan and OpenGL; for Metal they are compiled but not tested. What lies under an element, for
+`backdrop-filter` and `mix-blend-mode`, is put together from the elements painted before it; elements that are turned
+there show unturned in that picture.

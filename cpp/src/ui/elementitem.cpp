@@ -1,6 +1,7 @@
 #include "ui/elementitem.h"
 
 #include "ui/boxmesh.h"
+#include "ui/shadernode.h"
 
 #include <QQuickWindow>
 #include <QSGGeometryNode>
@@ -10,59 +11,11 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace ao::ui {
 
-// Gives an item any matrix.
-class MatrixTransform : public QQuickTransform
-{
-    Q_OBJECT
-
-public:
-    explicit MatrixTransform(QQuickItem *item) : QQuickTransform(item) { appendToItem(item); }
-
-    void setMatrix(const QMatrix4x4 &matrix)
-    {
-        if (matrix != m_matrix) {
-            m_matrix = matrix;
-            update();
-        }
-    }
-
-    void applyTo(QMatrix4x4 *matrix) const override { *matrix *= m_matrix; }
-
-private:
-    QMatrix4x4 m_matrix;
-};
-
 namespace {
-
-QMatrix4x4 matrixOf(const ComputedStyle &style, QSizeF size)
-{
-    const Transform steps = style.translate + style.rotate + style.scale + style.transform;
-    if (steps.isEmpty()) {
-        return {};
-    }
-    constexpr double half = 50;
-    const Transform middle{TransformStep{.kind = TransformStep::Kind::Translate,
-                                         .x{.isAuto = false, .percent = half},
-                                         .y{.isAuto = false, .percent = half},
-                                         .numbers = {0}}};
-    const QMatrix4x4 origin = toMatrix(style.transformOrigin.isEmpty() ? middle : style.transformOrigin, size);
-    // Items are flat: depth from a 3D transform must not move them out of the screen's plane.
-    QMatrix4x4 flatten;
-    flatten(2, 2) = 0;
-    return flatten * origin * toMatrix(steps, size) * origin.inverted();
-}
-
-bool isOnlyMoved(QMatrix4x4 matrix)
-{
-    QMatrix4x4 moved;
-    constexpr int moveColumn = 3;
-    moved.setColumn(moveColumn, matrix.column(moveColumn));
-    moved(2, 2) = matrix(2, 2);
-    return qFuzzyCompare(matrix, moved);
-}
 
 bool looksDifferent(const ComputedStyle &a, const ComputedStyle &b)
 {
@@ -102,6 +55,27 @@ public:
         m_box->setGeometry(geometry);
     }
 
+    // The first one in the list lies on top.
+    void setGradients(const ComputedStyle &style, QSizeF size)
+    {
+        for (const ShaderNode *gradient : std::as_const(m_gradients)) {
+            delete gradient;
+        }
+        m_gradients.clear();
+        const PaddingBox inside = paddingBoxOf(style, size);
+        for (const Gradient &gradient : style.backgroundImages) {
+            auto *node = new ShaderNode(Shader::Gradient);
+            node->setRect(inside.rect);
+            node->setValues(gradientValues(gradient, inside.rect.size(), inside.radii));
+            if (m_box != nullptr) {
+                insertChildNodeAfter(node, m_box);
+            } else {
+                prependChildNode(node);
+            }
+            m_gradients.push_back(node);
+        }
+    }
+
     void setImage(QSGImageNode *image) { replace(m_image, image); }
     void setText(QSGTextNode *text) { replace(m_text, text); }
 
@@ -115,6 +89,7 @@ private:
     }
 
     QSGGeometryNode *m_box = nullptr;
+    std::vector<ShaderNode *> m_gradients;
     QSGImageNode *m_image = nullptr;
     QSGTextNode *m_text = nullptr;
 };
@@ -136,7 +111,7 @@ QSGImageNode *makeImageNode(QQuickWindow &window, const QImage &image, Fit fit, 
     return node;
 }
 
-QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool isTurned)
+QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLetters)
 {
     QSGTextNode *node = nullptr;
     for (const auto &child : box.children) {
@@ -146,8 +121,8 @@ QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool isTurned)
         if (node == nullptr) {
             node = window.createTextNode();
             node->setColor(box.style.color);
-            // The system draws the sharpest letters, but only upright ones; Qt's own can be turned.
-            node->setRenderType(isTurned ? QSGTextNode::QtRendering : QSGTextNode::NativeRendering);
+            // The system draws the sharpest letters, but only upright and on an opaque background.
+            node->setRenderType(usesOwnLetters ? QSGTextNode::CurveRendering : QSGTextNode::NativeRendering);
         }
         node->addTextLayout(child->rect.topLeft(), child->text.get());
     }
@@ -156,40 +131,38 @@ QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool isTurned)
 
 } // namespace
 
-ElementItem::ElementItem(QQuickItem *parent) : QQuickItem(parent)
+ElementItem::ElementItem(QQuickItem *parent) : StyledItem(parent)
 {
     setFlag(ItemHasContents);
 }
 
-void ElementItem::show(const Box &box, QPointF offset)
+void ElementItem::show(const Box &box, QPointF position)
+{
+    place(box, position);
+    setClip(box.style.overflow == Overflow::Scroll);
+    updateLook(box);
+}
+
+void ElementItem::showOwnBox(const Box &box, QPointF position)
+{
+    setPosition(position);
+    setSize(box.rect.size());
+    updateLook(box);
+}
+
+void ElementItem::updateLook(const Box &box)
 {
     const ComputedStyle &style = box.style;
-    const bool isResized = size() != box.rect.size();
+    const bool isResized = m_drawnSize != box.rect.size();
+    const bool usesOwnLetters = m_isCaptured || isDistorted();
     m_boxChanged = m_boxChanged || isResized || looksDifferent(style, m_drawnStyle);
-    m_textChanged = m_textChanged || isResized || style.color != m_drawnStyle.color || style.font != m_drawnStyle.font;
+    m_textChanged = m_textChanged || isResized || m_usesOwnLetters != usesOwnLetters
+        || style.color != m_drawnStyle.color || style.font != m_drawnStyle.font;
     m_imageChanged = m_imageChanged || (isResized && !m_image.isNull());
     m_box = &box;
     m_drawnStyle = style;
-
-    setPosition(box.rect.topLeft() + offset);
-    setSize(box.rect.size());
-    setOpacity(std::clamp(style.opacity, 0.0, 1.0));
-    setVisible(style.isVisible && style.display != Display::None);
-    setClip(style.overflow == Overflow::Scroll);
-    const QMatrix4x4 matrix = matrixOf(style, box.rect.size());
-    const bool isTurned = !isOnlyMoved(matrix);
-    m_textChanged = m_textChanged || isTurned != m_isTurned;
-    m_isTurned = isTurned;
-    if (m_transform == nullptr && !matrix.isIdentity()) {
-        m_transform = new MatrixTransform(this);
-    }
-    if (m_transform != nullptr) {
-        m_transform->setMatrix(matrix);
-    }
-    // CSS paints these above their plain siblings, as if they had z-index 0.
-    const bool isRaised = m_transform != nullptr || style.opacity < 1 || style.position != Position::Static;
-    constexpr double abovePlainSiblings = 0.5;
-    setZ(style.zIndex + (isRaised ? abovePlainSiblings : 0));
+    m_drawnSize = box.rect.size();
+    m_usesOwnLetters = usesOwnLetters;
     if (m_boxChanged || m_textChanged || m_imageChanged) {
         update();
     }
@@ -200,6 +173,16 @@ void ElementItem::setImage(const QImage &image)
     m_image = image;
     m_imageChanged = true;
     update();
+}
+
+void ElementItem::setCaptured(bool isCaptured)
+{
+    if (m_isCaptured != isCaptured) {
+        m_isCaptured = isCaptured;
+        m_usesOwnLetters = isCaptured || isDistorted();
+        m_textChanged = true;
+        update();
+    }
 }
 
 void ElementItem::setInteractive(bool reactsToState, bool isClickable)
@@ -223,12 +206,13 @@ QSGNode *ElementItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*
     }
     if (std::exchange(m_boxChanged, false)) {
         node->setMesh(makeBoxMesh(m_drawnStyle, size()));
+        node->setGradients(m_drawnStyle, size());
     }
     if (std::exchange(m_imageChanged, false)) {
         node->setImage(makeImageNode(*window(), m_image, m_drawnStyle.fit, size()));
     }
     if (std::exchange(m_textChanged, false) && m_box != nullptr) {
-        node->setText(makeTextNode(*window(), *m_box, m_isTurned));
+        node->setText(makeTextNode(*window(), *m_box, m_usesOwnLetters));
     }
     return node;
 }
@@ -271,5 +255,4 @@ void ElementItem::mouseUngrabEvent()
 
 } // namespace ao::ui
 
-#include "elementitem.moc"
 #include "moc_elementitem.cpp"

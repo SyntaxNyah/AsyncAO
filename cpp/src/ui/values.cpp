@@ -1,5 +1,6 @@
 #include "ui/values.h"
 
+#include <QHash>
 #include <QRegularExpression>
 #include <QtMath>
 
@@ -234,70 +235,196 @@ std::optional<QList<double>> readNumbers(const QStringList &texts)
     return numbers;
 }
 
-std::optional<QPointF> readDirectionWords(const QString &text)
+// A point such as "center", "top left" or "25% 10px".
+std::optional<std::array<Length, 2>> readPoint(const QString &text, const Units &units)
 {
-    QPointF point(0.5, 0.5);
-    const auto words = text.split(u' ', Qt::SkipEmptyParts);
-    for (const QString &word : words) {
-        if (word == u"left") {
-            point.setX(0);
-        } else if (word == u"right") {
-            point.setX(1);
-        } else if (word == u"top") {
-            point.setY(0);
-        } else if (word == u"bottom") {
-            point.setY(1);
+    constexpr Length middle{.isAuto = false, .percent = wholePercent / 2};
+    std::array<Length, 2> point{middle, middle};
+    const QStringList words = splitValue(text, u' ');
+    for (qsizetype i = 0; i < words.size(); ++i) {
+        const QString &word = words.at(i);
+        const bool isEnd = word == u"right" || word == u"bottom";
+        const Length edge{.isAuto = false, .percent = isEnd ? wholePercent : 0};
+        if (word == u"left" || word == u"right") {
+            point.front() = edge;
+        } else if (word == u"top" || word == u"bottom") {
+            point.back() = edge;
         } else if (word != u"center") {
-            return std::nullopt;
+            const auto length = readLength(word, units);
+            if (!length || i > 1) {
+                return std::nullopt;
+            }
+            (i == 0 ? point.front() : point.back()) = *length;
         }
     }
     return point;
 }
 
-bool readGradientShape(const QString &text, Gradient &gradient)
+bool readLinearShape(const QString &shape, const Units &units, Gradient &gradient)
 {
-    if (gradient.isRadial) {
-        const QString position = text.section(u"at "_s, 1);
-        const auto center = readDirectionWords(position);
-        gradient.center = center.value_or(gradient.center);
-        return text.startsWith(u"circle") && center.has_value();
+    if (!shape.startsWith(u"to ")) {
+        const auto angle = readAngle(shape);
+        gradient.angle = angle.value_or(gradient.angle);
+        return angle.has_value();
     }
-    if (text.startsWith(u"to ")) {
-        const auto end = readDirectionWords(text.sliced(QStringView(u"to ").size()));
-        if (end) {
-            const QPointF direction = *end - QPointF(0.5, 0.5);
-            gradient.angle = qRadiansToDegrees(std::atan2(direction.x(), -direction.y()));
-            if (direction.x() != 0 && direction.y() != 0) {
-                gradient.corner = direction;
-            }
-        }
-        return end.has_value();
+    const auto end = readPoint(shape.section(u' ', 1), units);
+    if (!end) {
+        return false;
     }
-    const auto angle = readAngle(text);
-    gradient.angle = angle.value_or(gradient.angle);
-    return angle.has_value();
+    const QPointF direction(end->front().percent - (wholePercent / 2), end->back().percent - (wholePercent / 2));
+    gradient.angle = qRadiansToDegrees(std::atan2(direction.x(), -direction.y()));
+    if (direction.x() != 0 && direction.y() != 0) {
+        gradient.corner = direction;
+    }
+    return true;
 }
 
-bool readStops(const QStringList &texts, Gradient &gradient)
+// The part before the colours: a direction, a shape or a starting angle.
+bool readGradientShape(const QString &text, const Units &units, Gradient &gradient)
 {
-    for (qsizetype i = 0; i < texts.size(); ++i) {
-        const QStringList parts = splitValue(texts.at(i), u' ');
-        const auto color = readColor(parts.first());
-        // Stops without a position are spread evenly.
-        double position = texts.size() > 1 ? static_cast<double>(i) / static_cast<double>(texts.size() - 1) : 0;
-        if (parts.size() > 1) {
-            const auto percent = readNumber(QString(parts.at(1)).remove(u'%'));
-            if (!parts.at(1).endsWith(u'%') || !percent) {
-                return false;
-            }
-            position = *percent / wholePercent;
+    const QString center = text.section(u"at "_s, 1);
+    if (!center.isEmpty()) {
+        const auto point = readPoint(center, units);
+        if (!point) {
+            return false;
         }
+        gradient.centerX = point->front();
+        gradient.centerY = point->back();
+    }
+    const QString shape = text.section(u"at "_s, 0, 0).trimmed();
+    switch (gradient.kind) {
+    case Gradient::Kind::Linear:
+        return readLinearShape(shape, units, gradient);
+    case Gradient::Kind::Radial:
+        gradient.isCircle = shape == u"circle";
+        return gradient.isCircle || shape.isEmpty() || shape == u"ellipse";
+    case Gradient::Kind::Conic: {
+        const auto angle = readAngle(shape.isEmpty() ? u"0"_s : shape.section(u' ', 1));
+        gradient.angle = angle.value_or(0);
+        return angle.has_value() && (shape.isEmpty() || shape.startsWith(u"from "));
+    }
+    }
+    return false;
+}
+
+// A conic gradient's stops can be angles; they are kept as a share of the full turn.
+std::optional<Length> readStopPosition(const QString &text, const Units &units)
+{
+    if (const auto angle = readAngle(text); angle && text != u"0") {
+        return Length{.isAuto = false, .percent = *angle * wholePercent / fullTurn};
+    }
+    return readLength(text, units);
+}
+
+bool readStops(const QStringList &texts, const Units &units, Gradient &gradient)
+{
+    for (const QString &text : texts) {
+        const QStringList parts = splitValue(text, u' ');
+        const auto color = readColor(parts.first());
         if (!color) {
             return false;
         }
-        gradient.stops.append({.color = *color, .position = position});
+        if (parts.size() == 1) {
+            gradient.stops.append({.color = *color, .position = {}});
+        }
+        // Two positions make a stripe of one colour.
+        for (qsizetype i = 1; i < parts.size(); ++i) {
+            const auto position = readStopPosition(parts.at(i), units);
+            if (!position) {
+                return false;
+            }
+            gradient.stops.append({.color = *color, .position = *position});
+        }
     }
-    return !gradient.stops.isEmpty();
+    return !gradient.stops.isEmpty() && gradient.stops.size() <= Gradient::maximumStops;
+}
+
+// The amount at which a filter function changes nothing.
+double neutralAmount(FilterStep::Kind kind)
+{
+    switch (kind) {
+    case FilterStep::Kind::Brightness:
+    case FilterStep::Kind::Contrast:
+    case FilterStep::Kind::Opacity:
+    case FilterStep::Kind::Saturate:
+        return 1;
+    case FilterStep::Kind::Blur:
+    case FilterStep::Kind::Grayscale:
+    case FilterStep::Kind::HueRotate:
+    case FilterStep::Kind::Invert:
+    case FilterStep::Kind::Sepia:
+    case FilterStep::Kind::DropShadow:
+        break;
+    }
+    return 0;
+}
+
+std::optional<double> readAmount(FilterStep::Kind kind, const QString &text, const Units &units)
+{
+    if (kind == FilterStep::Kind::HueRotate) {
+        return readAngle(text);
+    }
+    if (kind == FilterStep::Kind::Blur) {
+        return readLength(text, units).transform([](const Length &radius) { return radius.pixels; });
+    }
+    if (text.endsWith(u'%')) {
+        return readNumber(text.chopped(1)).transform([](double percent) { return percent / wholePercent; });
+    }
+    return readNumber(text);
+}
+
+bool readLengthsInto(QList<Length> &lengths, const QStringList &texts, const Units &units)
+{
+    for (const QString &text : texts) {
+        const auto length = readLength(text, units);
+        if (!length) {
+            return false;
+        }
+        lengths.append(*length);
+    }
+    return true;
+}
+
+bool readPolygon(const QStringList &points, const Units &units, ClipShape &shape)
+{
+    shape.kind = ClipShape::Kind::Polygon;
+    const bool isRead = std::ranges::all_of(points, [&shape, &units](const QString &point) {
+        const QStringList numbers = splitValue(point, u' ');
+        return numbers.size() == 2 && readLengthsInto(shape.lengths, numbers, units);
+    });
+    return isRead && points.size() <= ClipShape::maximumPoints;
+}
+
+bool readEllipse(const QString &text, const Units &units, ClipShape &shape)
+{
+    shape.kind = ClipShape::Kind::Ellipse;
+    QStringList radii = splitValue(text.section(u"at "_s, 0, 0), u' ');
+    if (radii.first().isEmpty()) {
+        // Auto reaches to the closest side.
+        radii = QStringList{u"auto"_s};
+    }
+    radii = QStringList{radii.first(), radii.last()};
+    const QString center = text.section(u"at "_s, 1);
+    const auto point = readPoint(center.isEmpty() ? u"center"_s : center, units);
+    if (!point || !readLengthsInto(shape.lengths, radii, units)) {
+        return false;
+    }
+    shape.lengths.append({point->front(), point->back()});
+    return true;
+}
+
+bool readInset(const QString &text, const Units &units, ClipShape &shape)
+{
+    shape.kind = ClipShape::Kind::Inset;
+    const QStringList insets = splitValue(text.section(u"round "_s, 0, 0), u' ');
+    const QString &top = insets.first();
+    const QString right = insets.value(1, top);
+    constexpr qsizetype leftIndex = 3;
+    const QString round = text.section(u"round "_s, 1);
+    const auto radius = readLength(round.isEmpty() ? u"0"_s : round, units);
+    shape.radius = radius.value_or(shape.radius);
+    return radius.has_value()
+        && readLengthsInto(shape.lengths, {top, right, insets.value(2, top), insets.value(leftIndex, right)}, units);
 }
 
 std::optional<TransformStep> readTranslate(const FunctionCall &call, const Units &units)
@@ -507,42 +634,6 @@ std::optional<double> Length::resolve(std::optional<double> whole) const
     return pixels + (percent * whole.value_or(0) / wholePercent);
 }
 
-double Gradient::positionAt(QPointF point, QSizeF size) const
-{
-    if (isRadial) {
-        const QPointF middle(center.x() * size.width(), center.y() * size.height());
-        const QPointF farthest(std::max(middle.x(), size.width() - middle.x()),
-                               std::max(middle.y(), size.height() - middle.y()));
-        const QPointF distance = point - middle;
-        return std::hypot(distance.x(), distance.y()) / std::hypot(farthest.x(), farthest.y());
-    }
-
-    const double radians = qDegreesToRadians(angle);
-    QPointF direction(std::sin(radians), -std::cos(radians));
-    if (corner) {
-        // Turned so that the other two corners both get the colour in the middle.
-        direction = {corner->x() * size.height(), corner->y() * size.width()};
-        direction /= std::hypot(direction.x(), direction.y());
-    }
-    // The line runs through the middle and is just long enough for the corners to get the outer colours.
-    const double length = std::abs(size.width() * direction.x()) + std::abs(size.height() * direction.y());
-    const QPointF distance = point - QPointF(size.width() / 2, size.height() / 2);
-    return 0.5 + (QPointF::dotProduct(distance, direction) / length);
-}
-
-QColor Gradient::colorAt(double position) const
-{
-    const auto next = std::ranges::find_if(stops, [position](const Stop &stop) { return stop.position > position; });
-    if (next == stops.begin()) {
-        return stops.first().color;
-    }
-    if (next == stops.end()) {
-        return stops.last().color;
-    }
-    const Stop &before = *std::prev(next);
-    return between(before.color, next->color, (position - before.position) / (next->position - before.position));
-}
-
 QMatrix4x4 toMatrix(const Transform &transform, QSizeF size)
 {
     QMatrix4x4 matrix;
@@ -708,21 +799,94 @@ std::optional<QList<Shadow>> readShadows(const QString &text, const Units &units
     return shadows;
 }
 
-std::optional<Gradient> readGradient(const QString &text)
+std::optional<Gradient> readGradient(const QString &text, const Units &units)
 {
+    static const QHash<QString, Gradient::Kind> kinds{
+        {u"linear-gradient"_s, Gradient::Kind::Linear},
+        {u"radial-gradient"_s, Gradient::Kind::Radial},
+        {u"conic-gradient"_s, Gradient::Kind::Conic},
+    };
+    constexpr QStringView repeating = u"repeating-";
     const auto call = readFunction(text);
-    if (!call || (call->name != u"linear-gradient" && call->name != u"radial-gradient")) {
+    if (!call) {
         return std::nullopt;
     }
     Gradient gradient;
-    gradient.isRadial = call->name == u"radial-gradient";
+    gradient.repeats = call->name.startsWith(repeating);
+    const QString name = gradient.repeats ? call->name.sliced(repeating.size()) : call->name;
+    if (!kinds.contains(name)) {
+        return std::nullopt;
+    }
+    gradient.kind = kinds.value(name);
+    gradient.angle = gradient.kind == Gradient::Kind::Conic ? 0 : Gradient::straightDown;
+
     QStringList stops = call->arguments;
     const QStringList firstWords = splitValue(stops.first(), u' ');
     const bool startsWithStop = readColor(firstWords.first()).has_value();
-    if (!startsWithStop && !readGradientShape(stops.takeFirst(), gradient)) {
+    if (!startsWithStop && !readGradientShape(stops.takeFirst(), units, gradient)) {
         return std::nullopt;
     }
-    return readStops(stops, gradient) ? std::optional(gradient) : std::nullopt;
+    return readStops(stops, units, gradient) ? std::optional(gradient) : std::nullopt;
+}
+
+std::optional<Filter> readFilter(const QString &text, const Units &units)
+{
+    static const QHash<QString, FilterStep::Kind> kinds{
+        {u"blur"_s, FilterStep::Kind::Blur},
+        {u"brightness"_s, FilterStep::Kind::Brightness},
+        {u"contrast"_s, FilterStep::Kind::Contrast},
+        {u"grayscale"_s, FilterStep::Kind::Grayscale},
+        {u"hue-rotate"_s, FilterStep::Kind::HueRotate},
+        {u"invert"_s, FilterStep::Kind::Invert},
+        {u"opacity"_s, FilterStep::Kind::Opacity},
+        {u"saturate"_s, FilterStep::Kind::Saturate},
+        {u"sepia"_s, FilterStep::Kind::Sepia},
+        {u"drop-shadow"_s, FilterStep::Kind::DropShadow},
+    };
+    Filter filter;
+    const QStringList parts = text == u"none" ? QStringList() : splitValue(text, u' ');
+    for (const QString &part : parts) {
+        const auto call = readFunction(part);
+        if (!call || !kinds.contains(call->name)) {
+            return std::nullopt;
+        }
+        FilterStep step;
+        step.kind = kinds.value(call->name);
+        if (step.kind == FilterStep::Kind::DropShadow) {
+            const auto shadows = readShadows(call->arguments.join(u','), units);
+            if (!shadows || shadows->isEmpty()) {
+                return std::nullopt;
+            }
+            step.shadow = shadows->constFirst();
+        } else {
+            const auto amount = readAmount(step.kind, call->arguments.first(), units);
+            if (!amount) {
+                return std::nullopt;
+            }
+            step.amount = *amount;
+        }
+        filter.append(step);
+    }
+    return filter;
+}
+
+std::optional<ClipShape> readClipShape(const QString &text, const Units &units)
+{
+    ClipShape shape;
+    if (text == u"none") {
+        return shape;
+    }
+    const FunctionCall call = readFunction(text).value_or(FunctionCall{});
+    bool isRead = false;
+    if (call.name == u"polygon") {
+        isRead = readPolygon(call.arguments, units, shape);
+    } else if (call.name == u"circle" || call.name == u"ellipse") {
+        shape.isCircle = call.name == u"circle";
+        isRead = readEllipse(call.arguments.first(), units, shape);
+    } else if (call.name == u"inset") {
+        isRead = readInset(call.arguments.first(), units, shape);
+    }
+    return isRead ? std::optional(shape) : std::nullopt;
 }
 
 std::optional<Transform> readTransform(const QString &text, const Units &units)
@@ -850,6 +1014,41 @@ Transform between(const Transform &from, const Transform &to, double progress)
         }
         result.append(step);
     }
+    return result;
+}
+
+Filter between(const Filter &from, const Filter &to, double progress)
+{
+    Filter result;
+    for (qsizetype i = 0; i < std::max(from.size(), to.size()); ++i) {
+        FilterStep neutral;
+        neutral.kind = i < to.size() ? to.at(i).kind : from.at(i).kind;
+        neutral.amount = neutralAmount(neutral.kind);
+        neutral.shadow.color = Qt::transparent;
+        const FilterStep a = from.value(i, neutral);
+        const FilterStep b = to.value(i, neutral);
+        if (a.kind != b.kind) {
+            return progress < 0.5 ? from : to;
+        }
+        FilterStep step;
+        step.kind = a.kind;
+        step.amount = between(a.amount, b.amount, progress);
+        step.shadow = between(QList<Shadow>{a.shadow}, QList<Shadow>{b.shadow}, progress).constFirst();
+        result.append(step);
+    }
+    return result;
+}
+
+ClipShape between(const ClipShape &from, const ClipShape &to, double progress)
+{
+    if (from.kind != to.kind || from.isCircle != to.isCircle || from.lengths.size() != to.lengths.size()) {
+        return progress < 0.5 ? from : to;
+    }
+    ClipShape result = to;
+    for (qsizetype i = 0; i < to.lengths.size(); ++i) {
+        result.lengths[i] = between(from.lengths.at(i), to.lengths.at(i), progress);
+    }
+    result.radius = between(from.radius, to.radius, progress);
     return result;
 }
 

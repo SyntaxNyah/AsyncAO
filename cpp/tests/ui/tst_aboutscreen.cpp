@@ -17,6 +17,8 @@ using ao::ui::Screen;
 namespace {
 
 constexpr QSize windowSize(1280, 720);
+// The Go benchmark's window of 2582 by 1390 pixels at 135 %.
+constexpr QSize speedWindowSize(1912, 1030);
 // Longer than every animation, transition and scroll on the screen.
 constexpr int settleMilliseconds = 700;
 
@@ -230,17 +232,34 @@ void AboutScreenTest::speed()
     };
 
     const double load = measure([this] { m_theme = ao::ui::loadTheme(QStringLiteral(":/themes/about")); });
-    const double open = measure([this] {
+    m_window->resize(speedWindowSize);
+    m_screen->setVisible(false);
+    // Everything up to the moment the render thread has what it needs: elements, styles, layout, text and shapes.
+    QElapsedTimer opening;
+    QList<double> buildTimes;
+    QList<double> firstFrameTimes;
+    connect(
+        m_window.get(), &QQuickWindow::afterSynchronizing, m_window.get(),
+        [&] { firstFrameTimes.append(static_cast<double>(opening.nsecsElapsed()) / nanosecondsPerMillisecond); },
+        Qt::DirectConnection);
+    constexpr int openRounds = 21;
+    for (int i = 0; i < openRounds; ++i) {
+        opening.start();
         Screen screen(*m_theme, QStringLiteral("about"), ao::app::aboutModel(), m_window->contentItem());
-        screen.setSize(windowSize);
+        screen.setSize(speedWindowSize);
         screen.ensurePolished();
-    });
-    double width = windowSize.width();
+        buildTimes.append(static_cast<double>(opening.nsecsElapsed()) / nanosecondsPerMillisecond);
+        (void)m_window->grabWindow();
+    }
+    const double open = median(buildTimes);
+    const double firstFrame = median(firstFrameTimes);
+    m_screen->setVisible(true);
+    double width = speedWindowSize.width();
     const double resize = measure([this, &width] {
-        m_screen->setSize({++width, static_cast<double>(windowSize.height())});
+        m_screen->setSize({++width, static_cast<double>(speedWindowSize.height())});
         m_screen->ensurePolished();
     });
-    m_screen->setSize(windowSize);
+    m_screen->setSize(speedWindowSize);
     settle();
     // Far enough into the movement that every step really moves something.
     constexpr int stepMilliseconds = 10;
@@ -266,8 +285,9 @@ void AboutScreenTest::speed()
         Q_EMIT m_window->afterAnimating();
     });
 
-    qInfo().nospace() << "load theme " << load << " ms, open screen " << open << " ms, resize " << resize
-                      << " ms, scroll step " << scroll << " ms, hover step " << hover << " ms";
+    qInfo().nospace() << "load theme " << load << " ms, build screen " << open << " ms, first frame " << firstFrame
+                      << " ms, resize " << resize << " ms, scroll step " << scroll << " ms, hover step " << hover
+                      << " ms";
 }
 
 QTEST_MAIN(AboutScreenTest)
