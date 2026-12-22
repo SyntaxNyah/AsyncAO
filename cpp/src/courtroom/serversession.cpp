@@ -100,6 +100,15 @@ void ServerSession::removePlayer(const std::shared_ptr<PlayerSession> &player)
     m_members.erase(member);
 }
 
+void ServerSession::end(const QString &error)
+{
+    m_pingTimer.stop();
+    for (const std::shared_ptr<PlayerSession> &player : std::exchange(m_waiting, {})) {
+        Q_EMIT player->refused("The connection to the server ended.");
+    }
+    Q_EMIT ended(error);
+}
+
 // Joining a server, in the order of AO2-Client: every answer makes the server send the next part.
 
 void ServerSession::handle(const aolib::decryptor & /*packet*/)

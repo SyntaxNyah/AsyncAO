@@ -1,6 +1,6 @@
 #pragma once
 
-#include <set>
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,10 +25,10 @@ public:
     ServerFeatures() = default;
     explicit ServerFeatures(const std::vector<std::string> &names);
 
-    [[nodiscard]] bool has(std::string_view name) const { return m_names.contains(name); }
+    [[nodiscard]] bool has(std::string_view name) const { return std::ranges::contains(m_names, name); }
 
 private:
-    std::set<std::string, std::less<>> m_names;
+    std::vector<std::string> m_names;
 };
 
 } // namespace ao::courtroom

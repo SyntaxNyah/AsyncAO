@@ -19,7 +19,7 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 | `src/network` | `ao_network`: the WebSocket connection to a server, with its socket on the network thread |
 | `src/courtroom` | `ao_courtroom`: one `ServerSession` per connection and one `PlayerSession` for each player on it, on the courtroom thread |
 | `src/ui` | `ao_ui`: theme markup and CSS to elements on Qt Quick's scene graph, without QML; see [CSS.md](CSS.md) |
-| `src/app` | The application's own code as `ao_app`, and `main.cpp`, which builds and connects everything |
+| `src/app` | The application's own code as `ao_app`: the window, the log, and `Connections` with one socket per tab where servers need that; and `main.cpp`, which builds and connects everything |
 | `tests/<module>` | One QTest file per unit, `tst_<name>.cpp`; a test links its library, never the app |
 
 A portable build (the default) keeps its data in `config-qt` next to the program; with

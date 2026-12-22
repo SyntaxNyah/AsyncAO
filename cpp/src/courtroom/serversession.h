@@ -40,9 +40,13 @@ public Q_SLOTS:
     void addPlayer(const std::shared_ptr<ao::courtroom::PlayerSession> &player);
     void removePlayer(const std::shared_ptr<ao::courtroom::PlayerSession> &player);
 
+    // The connection is gone. Players that still wait for an answer are refused.
+    void end(const QString &error);
+
 Q_SIGNALS:
     void packetReady(const ao::protocol::OutgoingPacket &packet);
     void closeRequested();
+    void ended(const QString &error);
 
     void assetAddressChanged(const std::string &address);
     void charactersChanged(const QList<ao::courtroom::Character> &characters);
