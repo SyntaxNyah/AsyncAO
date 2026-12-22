@@ -33,6 +33,9 @@ public:
     // The first style appears at once; later ones move there as their transitions say.
     void setTarget(const ComputedStyle &style, ScreenTime now);
     [[nodiscard]] bool hasAnimation(const QString &name) const;
+    // Whether one of its keyframes has to be worked out again for a new size of the window.
+    [[nodiscard]] bool dependsOnViewport(const QString &name) const;
+    void setKeyframes(const QString &name, const QList<StyledKeyframe> &keyframes);
     void addAnimation(const Animation &animation, const QList<StyledKeyframe> &keyframes, ScreenTime now);
 
     [[nodiscard]] ComputedStyle styleAt(ScreenTime now) const;

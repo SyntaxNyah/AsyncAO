@@ -213,6 +213,11 @@ void EffectLayer::show(const Box &box, const std::vector<Underlay> &underlays)
     const QSizeF size = box.rect.size();
     place(box, m_element->position());
     m_area = drawnArea(box, *m_element);
+    if (m_area.isEmpty()) {
+        // There is nothing to see, and the shaders divide by the size.
+        removeUnused();
+        return;
+    }
 
     const QQuickItem *picture = applyFilter(style.filter, capture(*m_element, m_area, true));
     const QQuickItem *backdrop = nullptr;

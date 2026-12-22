@@ -9,6 +9,7 @@
 #include <QSizeF>
 #include <QString>
 
+#include <algorithm>
 #include <chrono>
 #include <optional>
 
@@ -87,12 +88,18 @@ struct TrackList
     bool operator==(const TrackList &) const = default;
 };
 
+// CSS lets every client choose where grids end. Without an end, one number in a theme could ask for all memory.
+constexpr int lastGridLine = 1000;
+
 // Where a grid item goes; lines count from 1, and 0 lets the grid choose.
 struct GridLines
 {
     int start = 0;
+    int end = 0;
     int span = 1;
     bool operator==(const GridLines &) const = default;
+
+    [[nodiscard]] int trackCount() const { return end > 0 ? std::max(1, end - std::max(1, start)) : span; }
 };
 
 struct Transition
@@ -207,6 +214,8 @@ struct ComputedStyle
                                          const Units &units, QStringList &problems);
 
 [[nodiscard]] bool isKnownProperty(const QString &name);
+// Whether the value makes sense for the property. With variables in it, that only shows once it is used.
+[[nodiscard]] bool isReadable(const QString &property, const QString &value);
 
 // A property whose value can move smoothly from one style to another.
 struct AnimatableProperty

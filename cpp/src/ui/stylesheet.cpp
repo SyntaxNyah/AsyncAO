@@ -15,6 +15,7 @@ constexpr int idSpecificity = 10'000;
 constexpr int classSpecificity = 100;
 constexpr int tagSpecificity = 1;
 constexpr qsizetype fourthValue = 3;
+constexpr States everyState = States(State::Hover) | State::Active | State::Focus;
 
 const QStringList &sides()
 {
@@ -79,15 +80,15 @@ void addGridArea(Declarations &declarations, const QString &value)
     const QStringList lines = splitValue(value, u'/');
     declarations.insert(u"grid-row-start"_s, lines.first());
     declarations.insert(u"grid-column-start"_s, lines.value(1, lines.first()));
-    declarations.insert(u"grid-row-end"_s, lines.value(2, u"span 1"_s));
-    declarations.insert(u"grid-column-end"_s, lines.value(fourthValue, u"span 1"_s));
+    declarations.insert(u"grid-row-end"_s, lines.value(2, u"auto"_s));
+    declarations.insert(u"grid-column-end"_s, lines.value(fourthValue, u"auto"_s));
 }
 
 void addGridLines(Declarations &declarations, const QString &property, const QString &value)
 {
     const QStringList lines = splitValue(value, u'/');
     declarations.insert(property + u"-start", lines.first());
-    declarations.insert(property + u"-end", lines.value(1, u"span 1"_s));
+    declarations.insert(property + u"-end", lines.value(1, u"auto"_s));
 }
 
 void addBackground(Declarations &declarations, const QString &value)
@@ -245,28 +246,45 @@ const Element *previousSibling(const Element &element)
     return previous;
 }
 
+// How a selector failed to match, so that the search stops as soon as nothing else can match either. Without this,
+// long selectors would try every combination of the elements around.
+enum class Match {
+    Yes,
+    NotHere,
+    // No earlier sibling can match.
+    NoSibling,
+    // No element further out can match.
+    Nowhere,
+};
+
 // Only the element itself can be in a state; states of other elements in the selector do not match yet.
-bool matches(const QList<SelectorPart> &selector, qsizetype last, const Element &element, States states)
+Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &element, States states)
 {
     const SelectorPart &part = selector.at(last);
     if (!matchesPart(part, element, states)) {
-        return false;
+        return Match::NotHere;
     }
     if (last == 0) {
-        return true;
+        return Match::Yes;
     }
     const bool isSibling = part.combinator == Combinator::NextSibling || part.combinator == Combinator::LaterSibling;
     const bool onlyNearest = part.combinator == Combinator::Child || part.combinator == Combinator::NextSibling;
     const auto next = [isSibling](const Element &from) { return isSibling ? previousSibling(from) : from.parent; };
     for (const Element *other = next(element); other != nullptr; other = next(*other)) {
-        if (matches(selector, last - 1, *other, {})) {
-            return true;
+        const Match result = match(selector, last - 1, *other, {});
+        if (result == Match::Yes || result == Match::Nowhere || (isSibling && result == Match::NoSibling)) {
+            return result;
         }
         if (onlyNearest) {
-            return false;
+            return Match::NotHere;
         }
     }
-    return false;
+    return isSibling ? Match::NoSibling : Match::Nowhere;
+}
+
+bool matches(const QList<SelectorPart> &selector, const Element &element, States states)
+{
+    return match(selector, selector.size() - 1, element, states) == Match::Yes;
 }
 
 } // namespace
@@ -281,7 +299,11 @@ public:
 
     std::expected<StyleSheet, LoadError> parse()
     {
-        if (!readRules(std::nullopt, false)) {
+        if (const auto open = m_source.indexOf(u"/*"); open >= 0) {
+            m_position = open;
+            m_error = u"the comment never ends"_s;
+        }
+        if (!m_error.isEmpty() || !readRules(std::nullopt)) {
             const auto line = 1 + static_cast<int>(QStringView(m_source).first(m_position).count(u'\n'));
             return std::unexpected(LoadError{.file = m_file, .line = line, .message = m_error});
         }
@@ -306,6 +328,13 @@ private:
         return false;
     }
 
+    // The text was put together from the source, so it may not be found there; then the start has to do.
+    bool failAt(const QString &text, qsizetype start, const QString &message)
+    {
+        m_position = std::max(start, m_source.indexOf(text, start));
+        return fail(message);
+    }
+
     bool atEndOfBlock()
     {
         while (m_position < m_source.size() && m_source.at(m_position).isSpace()) {
@@ -325,12 +354,16 @@ private:
         return true;
     }
 
-    bool readRules(std::optional<double> maximumWidth, bool nested)
+    bool readRules(std::optional<double> maximumWidth)
     {
+        const bool isInMedia = maximumWidth.has_value();
         while (!atEndOfBlock()) {
             QString start;
             if (!readUntil(u'{', start)) {
                 return false;
+            }
+            if (isInMedia && start.startsWith(u'@')) {
+                return fail(u"%1 is not supported inside @media"_s.arg(start));
             }
             const bool read = start.startsWith(u"@media") ? readMedia(start)
                 : start.startsWith(u"@keyframes")         ? readKeyframes(start.section(u' ', 1))
@@ -339,7 +372,7 @@ private:
                 return false;
             }
         }
-        if (nested) {
+        if (isInMedia) {
             QString rest;
             return readUntil(u'}', rest);
         }
@@ -348,12 +381,25 @@ private:
 
     bool readMedia(const QString &start)
     {
-        static const QRegularExpression maximumWidth(u"^@media \\(max-width: ([0-9.]+)px\\)$"_s);
+        static const QRegularExpression maximumWidth(u"^@media \\(max-width: ([0-9]+(?:\\.[0-9]+)?)px\\)$"_s);
         const QRegularExpressionMatch match = maximumWidth.match(start);
         if (!match.hasMatch()) {
             return fail(u"%1 is not supported"_s.arg(start));
         }
-        return readRules(match.captured(1).toDouble(), true);
+        return readRules(match.captured(1).toDouble());
+    }
+
+    // "from", "to" or a percentage, as a share of the whole.
+    static std::optional<double> readStep(const QString &text)
+    {
+        static const QRegularExpression percentage(u"^([0-9]*\\.?[0-9]+)%$"_s);
+        constexpr double whole = 100;
+        if (text == u"from" || text == u"to") {
+            return text == u"to" ? 1 : 0;
+        }
+        const QRegularExpressionMatch match = percentage.match(text);
+        const double percent = match.captured(1).toDouble();
+        return match.hasMatch() && percent <= whole ? std::optional(percent / whole) : std::nullopt;
     }
 
     bool readKeyframes(const QString &name)
@@ -367,11 +413,11 @@ private:
             }
             const auto stepNames = splitValue(steps, u',');
             for (const QString &step : stepNames) {
-                const auto percent = readLength(step == u"from" ? u"0%"_s : step == u"to" ? u"100%"_s : step, {});
-                if (!percent) {
+                const auto position = readStep(step);
+                if (!position) {
                     return fail(u"the keyframe %1 cannot be read"_s.arg(step));
                 }
-                frames.append({.position = percent->resolveOrZero(1), .declarations = declarations});
+                frames.append({.position = *position, .declarations = declarations});
             }
         }
         std::ranges::stable_sort(frames, {}, &Keyframe::position);
@@ -387,11 +433,17 @@ private:
         if (!readUntil(u'}', block)) {
             return false;
         }
-        declarations = parseDeclarations(block);
+        const auto parsed = parseDeclarations(block);
+        if (!parsed) {
+            return failAt(parsed.error(), start, u"%1 is not a property with a value"_s.arg(parsed.error()));
+        }
+        declarations = *parsed;
         for (const auto &[property, value] : declarations.asKeyValueRange()) {
             if (!isKnownProperty(property)) {
-                m_position = qMax(start, m_source.indexOf(property, start));
-                return fail(u"%1 is not supported"_s.arg(property));
+                return failAt(property, start, u"%1 is not supported"_s.arg(property));
+            }
+            if (!isReadable(property, value)) {
+                return failAt(value, start, u"%1 cannot be %2"_s.arg(property, value));
             }
         }
         return true;
@@ -425,6 +477,9 @@ private:
         const QStringList parts = selector.split(u' ', Qt::SkipEmptyParts);
         for (const QString &text : parts) {
             if (combinators.contains(text)) {
+                if (rule.selector.isEmpty() || combinator != Combinator::Descendant) {
+                    return fail(u"the selector %1 is incomplete"_s.arg(selector));
+                }
                 combinator = combinators.value(text);
                 continue;
             }
@@ -434,6 +489,9 @@ private:
                 return false;
             }
             rule.selector.append(part);
+        }
+        if (rule.selector.isEmpty() || combinator != Combinator::Descendant) {
+            return fail(u"the selector '%1' is incomplete"_s.arg(selector));
         }
         m_sheet.m_rules.append(rule);
         return true;
@@ -494,15 +552,21 @@ private:
     QString m_error;
 };
 
-Declarations parseDeclarations(const QString &source)
+std::expected<Declarations, QString> parseDeclarations(const QString &source)
 {
     Declarations declarations;
     const QStringList list = splitValue(source, u';');
     for (const QString &text : list) {
-        const auto colon = text.indexOf(u':');
-        if (colon > 0) {
-            addDeclaration(declarations, text.first(colon).trimmed(), text.sliced(colon + 1).trimmed());
+        if (text.isEmpty()) {
+            continue;
         }
+        const auto colon = text.indexOf(u':');
+        const QString property = text.first(std::max<qsizetype>(colon, 0)).trimmed();
+        const QString value = text.sliced(colon + 1).trimmed();
+        if (property.isEmpty() || value.isEmpty()) {
+            return std::unexpected(text);
+        }
+        addDeclaration(declarations, property, value);
     }
     return declarations;
 }
@@ -528,7 +592,7 @@ QList<qsizetype> StyleSheet::matchingRules(const Element &element, States states
         const Rule &rule = m_rules.at(i);
         const bool applies = rule.generatedBox == generatedBox
             && (!rule.maximumViewportWidth || viewportWidth <= *rule.maximumViewportWidth)
-            && matches(rule.selector, rule.selector.size() - 1, element, states);
+            && matches(rule.selector, element, states);
         if (applies) {
             matching.append(i);
         }
@@ -555,10 +619,15 @@ bool StyleSheet::changesBetween(double oldWidth, double newWidth) const
 
 bool StyleSheet::hasStateRules(const Element &element) const
 {
-    const States everyState = State::Hover | State::Active | State::Focus;
-    return std::ranges::any_of(m_rules, [&element, everyState](const Rule &rule) {
-        return rule.selector.last().states != States()
-            && matches(rule.selector, rule.selector.size() - 1, element, everyState);
+    return std::ranges::any_of(m_rules, [&element](const Rule &rule) {
+        return rule.selector.last().states != States() && matches(rule.selector, element, everyState);
+    });
+}
+
+bool StyleSheet::hasGeneratedBox(const Element &element, const QString &name) const
+{
+    return std::ranges::any_of(m_rules, [&element, &name](const Rule &rule) {
+        return rule.generatedBox == name && matches(rule.selector, element, everyState);
     });
 }
 

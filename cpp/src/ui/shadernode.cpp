@@ -252,7 +252,8 @@ void ShaderNode::preprocess()
             dynamicTexture->updateTexture();
         }
         // A shader always reads all its pictures, so those without use show the first one.
-        textures.at(i) = texture != nullptr ? texture : textures.front();
+        // Nothing may be left from the last frame, because that picture can be gone.
+        textures.at(i) = texture != nullptr || i == 0 ? texture : textures.front();
     }
 }
 

@@ -120,8 +120,9 @@ private:
             return readClosingTag();
         }
 
-        ++m_position;
         auto element = std::make_unique<Element>();
+        element->line = line();
+        ++m_position;
         element->tag = readName();
         if (element->tag.isEmpty()) {
             return fail(u"a tag has no name"_s);
@@ -132,6 +133,10 @@ private:
         Element &added = m_current->append(std::move(element));
         if (!isVoidTag(added.tag)) {
             m_current = &added;
+            ++m_depth;
+        }
+        if (m_depth > deepestElement) {
+            return fail(u"elements are nested more than %1 deep"_s.arg(deepestElement));
         }
         return true;
     }
@@ -144,6 +149,7 @@ private:
             return fail(u"</%1> closes nothing"_s.arg(tag));
         }
         m_current = m_current->parent;
+        --m_depth;
         return skipPast(u">"_s);
     }
 
@@ -179,6 +185,7 @@ private:
     QString m_source;
     qsizetype m_position = 0;
     Element *m_current = nullptr;
+    int m_depth = 0;
     QString m_error;
 };
 

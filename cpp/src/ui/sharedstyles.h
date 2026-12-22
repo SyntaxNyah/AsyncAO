@@ -4,6 +4,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QSet>
 #include <QString>
 
 #include <memory>
@@ -38,6 +39,12 @@ public:
     void forgetViewport()
     {
         m_styles.removeIf([](const auto &entry) { return entry.value()->computed.dependsOnViewport; });
+    }
+    // Drops styles for elements inside parents that no longer pass on what these were made from.
+    void keepOnly(const QSet<quint64> &inheritedIds)
+    {
+        m_styles.removeIf(
+            [&inheritedIds](const auto &entry) { return !inheritedIds.contains(entry.key().inheritedId); });
     }
     [[nodiscard]] Pointer find(const Key &key) const { return m_styles.value(key); }
     void insert(const Key &key, const Pointer &style) { m_styles.insert(key, style); }

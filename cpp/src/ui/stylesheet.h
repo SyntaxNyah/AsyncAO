@@ -79,6 +79,8 @@ public:
     // Whether other @media rules apply at the new width.
     [[nodiscard]] bool changesBetween(double oldWidth, double newWidth) const;
     [[nodiscard]] bool hasStateRules(const Element &element) const;
+    // Whether the element can have this generated box, in some state or at some width.
+    [[nodiscard]] bool hasGeneratedBox(const Element &element, const QString &name) const;
     [[nodiscard]] QList<Keyframe> keyframes(const QString &name) const { return m_keyframes.value(name); }
 
 private:
@@ -88,7 +90,8 @@ private:
     QHash<QString, QList<Keyframe>> m_keyframes;
 };
 
-[[nodiscard]] Declarations parseDeclarations(const QString &source);
+// Or the first piece that is not a declaration.
+[[nodiscard]] std::expected<Declarations, QString> parseDeclarations(const QString &source);
 
 } // namespace ao::ui
 

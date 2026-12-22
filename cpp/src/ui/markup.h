@@ -20,12 +20,16 @@ struct Element
     QStringList classes;
     QHash<QString, QString> attributes;
     QString text;
+    int line = 0;
     Element *parent = nullptr;
     std::vector<std::unique_ptr<Element>> children;
 
     [[nodiscard]] bool isText() const { return tag.isEmpty(); }
     Element &append(std::unique_ptr<Element> child);
 };
+
+// Everything that works through elements calls itself for those inside, and the stack has an end.
+constexpr int deepestElement = 100;
 
 // The result is an element without a tag name that holds everything in the file.
 [[nodiscard]] std::expected<std::unique_ptr<Element>, LoadError> parseMarkup(const QString &file,

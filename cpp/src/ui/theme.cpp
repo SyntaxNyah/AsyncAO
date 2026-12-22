@@ -2,9 +2,12 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QRegularExpression>
+#include <QStringDecoder>
 
 #include <algorithm>
+#include <optional>
 
 namespace ao::ui {
 
@@ -28,13 +31,19 @@ QImage readyToDraw(const QImage &image)
 // What elements look like before any theme says something.
 constexpr QStringView baseStyles = u"mascot { display: none; }";
 
-std::expected<QString, LoadError> readFile(const QString &path)
+// The text of a file, or what is wrong with it.
+std::expected<QString, QString> readFile(const QString &path)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        return std::unexpected(LoadError{.file = path, .line = 0, .message = file.errorString()});
+        return std::unexpected(file.errorString());
     }
-    return QString::fromUtf8(file.readAll());
+    QStringDecoder decoder(QStringDecoder::Utf8);
+    QString text = decoder(file.readAll());
+    if (decoder.hasError()) {
+        return std::unexpected(u"it is not valid UTF-8"_s);
+    }
+    return text;
 }
 
 class Loader
@@ -46,16 +55,19 @@ public:
     {
         auto theme = std::make_shared<Theme>();
         const QString layoutPath = m_folder.filePath(u"layout.html"_s);
-        auto layout = readFile(layoutPath).and_then([&layoutPath](const QString &source) {
-            return parseMarkup(layoutPath, source);
-        });
+        const auto source = readFile(layoutPath);
+        if (!source) {
+            return std::unexpected(LoadError{.file = layoutPath, .line = 0, .message = source.error()});
+        }
+        auto layout = parseMarkup(layoutPath, *source);
         if (!layout) {
             return std::unexpected(layout.error());
         }
         theme->layout = std::move(*layout);
 
+        m_files.append(layoutPath);
         const auto loaded = theme->styles.add(u"base styles"_s, baseStyles.toString()).and_then([this, &theme] {
-            return loadParts(*theme->layout, *theme);
+            return loadParts(*theme->layout, *theme, 0);
         });
         if (!loaded) {
             return std::unexpected(loaded.error());
@@ -65,47 +77,115 @@ public:
     }
 
 private:
-    std::expected<void, LoadError> loadParts(Element &element, Theme &theme)
+    [[nodiscard]] std::unexpected<LoadError> errorAt(const Element &element, const QString &message) const
     {
-        if (element.tag == u"link") {
-            const QString path = m_folder.filePath(element.attributes.value(u"href"_s));
-            return readFile(path).and_then(
-                [&theme, &path](const QString &source) { return theme.styles.add(path, source); });
+        return std::unexpected(LoadError{.file = m_files.last(), .line = element.line, .message = message});
+    }
+
+    // Themes come from other players, so they only get to files of their own.
+    [[nodiscard]] std::optional<QString> pathOf(const QString &source) const
+    {
+        const QString path = QDir::cleanPath(source);
+        const bool leavesFolder = path == u".." || path.startsWith(u"../") || QDir::isAbsolutePath(path);
+        if (source.isEmpty() || leavesFolder || path.contains(u':') || path.contains(u'\\')) {
+            return std::nullopt;
+        }
+        // A link in the folder can still lead out of it.
+        const QString file = m_folder.filePath(path);
+        const QString realFile = QFileInfo(file).canonicalFilePath();
+        const bool isInside = realFile.isEmpty() || realFile.startsWith(m_folder.canonicalPath() + u'/');
+        return isInside ? std::optional(file) : std::nullopt;
+    }
+
+    std::expected<void, LoadError> loadParts(Element &element, Theme &theme, int depth)
+    {
+        static const QHash<QString, QString> sources{
+            {u"link"_s, u"href"_s},
+            {u"img"_s, u"src"_s},
+            {u"module"_s, u"src"_s},
+        };
+        if (depth > deepestElement) {
+            return errorAt(element, u"elements are nested more than %1 deep"_s.arg(deepestElement));
+        }
+        if (const auto problem = problemIn(element.attributes.value(u"style"_s))) {
+            return errorAt(element, *problem);
+        }
+        if (!sources.contains(element.tag)) {
+            return loadChildren(element, theme, depth);
+        }
+
+        const QString source = element.attributes.value(sources.value(element.tag));
+        const auto path = pathOf(source);
+        if (!path) {
+            return errorAt(element, u"'%1' is not a file in the theme's folder"_s.arg(source));
         }
         if (element.tag == u"img") {
-            return loadImage(element.attributes.value(u"src"_s), theme);
-        }
-        if (element.tag == u"module") {
-            const QString path = m_folder.filePath(element.attributes.value(u"src"_s));
-            auto content
-                = readFile(path).and_then([&path](const QString &source) { return parseMarkup(path, source); });
-            if (!content) {
-                return std::unexpected(content.error());
+            const QImage image(*path);
+            if (image.isNull()) {
+                return errorAt(element, u"the image %1 cannot be read"_s.arg(source));
             }
-            for (auto &child : (*content)->children) {
-                element.append(std::move(child));
-            }
+            theme.images.insert(source, readyToDraw(image));
+            return {};
         }
+        const auto text = readFile(*path);
+        if (!text) {
+            return errorAt(element, u"%1 cannot be read: %2"_s.arg(source, text.error()));
+        }
+        if (element.tag == u"link") {
+            return theme.styles.add(*path, *text);
+        }
+        return addModule(element, *path, *text).and_then([&] { return loadModule(element, theme, *path, depth); });
+    }
+
+    std::expected<void, LoadError> loadChildren(const Element &element, Theme &theme, int depth)
+    {
         for (const auto &child : element.children) {
-            if (const auto loaded = loadParts(*child, theme); !loaded) {
+            if (const auto loaded = loadParts(*child, theme, depth + 1); !loaded) {
                 return loaded;
             }
         }
         return {};
     }
 
-    std::expected<void, LoadError> loadImage(const QString &source, Theme &theme)
+    [[nodiscard]] std::expected<void, LoadError> addModule(Element &element, const QString &path,
+                                                           const QString &text) const
     {
-        const QString path = m_folder.filePath(source);
-        const QImage image(path);
-        if (image.isNull()) {
-            return std::unexpected(LoadError{.file = path, .line = 0, .message = u"the image cannot be read"_s});
+        if (m_files.contains(path)) {
+            return errorAt(element, u"this module contains itself"_s);
         }
-        theme.images.insert(source, readyToDraw(image));
-        return {};
+        return parseMarkup(path, text).transform([&element](const std::unique_ptr<Element> &content) {
+            for (auto &child : content->children) {
+                element.append(std::move(child));
+            }
+        });
+    }
+
+    std::expected<void, LoadError> loadModule(const Element &element, Theme &theme, const QString &path, int depth)
+    {
+        m_files.append(path);
+        const auto loaded = loadChildren(element, theme, depth);
+        m_files.removeLast();
+        return loaded;
+    }
+
+    // Values that are only filled in later cannot be checked here.
+    static std::optional<QString> problemIn(const QString &style)
+    {
+        const auto declarations = parseDeclarations(style);
+        if (!declarations) {
+            return u"%1 is not a property with a value"_s.arg(declarations.error());
+        }
+        for (const auto &[property, value] : declarations->asKeyValueRange()) {
+            if (!value.contains(u'{') && !isReadable(property, value)) {
+                return u"%1 cannot be %2"_s.arg(property, value);
+            }
+        }
+        return std::nullopt;
     }
 
     QDir m_folder;
+    // The files that are being read right now: the layout, and modules inside each other.
+    QStringList m_files;
 };
 
 QString withValues(QString text, const Model &model)

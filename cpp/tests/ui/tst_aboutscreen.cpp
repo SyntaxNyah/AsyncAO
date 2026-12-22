@@ -62,6 +62,8 @@ private:
     ao::ui::LoadedTheme m_theme;
     std::unique_ptr<QQuickWindow> m_window;
     Screen *m_screen = nullptr;
+    // Counted on the render thread, which can still draw one after a test has ended.
+    std::atomic<int> m_frames = 0;
 };
 
 void AboutScreenTest::initTestCase()
@@ -210,6 +212,8 @@ void AboutScreenTest::scrollingShowsEverythingInView()
 
     const QImage scrolled = m_window->grabWindow();
     const QImage expected = tall.grabWindow();
+    QVERIFY(!scrolled.isNull());
+    QVERIFY(!expected.isNull());
     const double ratio = scrolled.devicePixelRatio();
     const auto part = [ratio](int y) {
         const QRectF area(0, y, windowSize.width() - thumbWidth, windowSize.height() - y);
@@ -281,25 +285,26 @@ void AboutScreenTest::clickingALinkAsksForIt()
 
 void AboutScreenTest::nothingIsDrawnWhileNothingMoves()
 {
-    std::atomic<int> frames = 0;
-    connect(m_window.get(), &QQuickWindow::frameSwapped, this, [&frames] { ++frames; }, Qt::DirectConnection);
+    connect(m_window.get(), &QQuickWindow::frameSwapped, this, [this] { ++m_frames; }, Qt::DirectConnection);
+    // Someone working on the same computer must not scroll it by accident.
+    m_window->setFlags(Qt::Window | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus);
     m_window->show();
     if (!QTest::qWaitForWindowExposed(m_window.get())) {
         QSKIP("this session cannot show windows, for example over SSH");
     }
     QTest::qWait(settleMilliseconds);
 
-    frames = 0;
+    m_frames = 0;
     constexpr double distance = 300;
     m_screen->scrollBy(distance);
     QTest::qWait(settleMilliseconds);
-    if (frames == 0) {
+    if (m_frames == 0) {
         QSKIP("this desktop shows no frames, for example because it is locked");
     }
-    frames = 0;
+    m_frames = 0;
     QTest::qWait(settleMilliseconds);
 
-    QCOMPARE(frames.load(), 0);
+    QCOMPARE(m_frames.load(), 0);
 }
 
 // Prints the GUI thread's time for what the plan sets targets for.

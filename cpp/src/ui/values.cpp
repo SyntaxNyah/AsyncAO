@@ -26,15 +26,23 @@ public:
 
     std::optional<Length> read()
     {
-        const Length length = readSum();
+        const Length length = readSum().length;
         skipSpace();
-        if (m_isBroken || m_position != m_text.size()) {
+        const bool isFinite = std::isfinite(length.pixels) && std::isfinite(length.percent);
+        if (m_isBroken || !isFinite || m_position != m_text.size()) {
             return std::nullopt;
         }
         return length;
     }
 
 private:
+    struct Term
+    {
+        Length length;
+        // A plain number, which is all that lengths can be multiplied with or divided by.
+        bool isNumber = false;
+    };
+
     void skipSpace()
     {
         while (m_position < m_text.size() && m_text.at(m_position).isSpace()) {
@@ -52,9 +60,9 @@ private:
         return true;
     }
 
-    Length readSum()
+    Term readSum()
     {
-        Length sum = readProduct();
+        Term sum = readProduct();
         while (!m_isBroken) {
             double sign = 0;
             if (take(u'+')) {
@@ -64,26 +72,35 @@ private:
             } else {
                 break;
             }
-            const Length term = readProduct();
-            sum.pixels += sign * term.pixels;
-            sum.percent += sign * term.percent;
+            const Term term = readProduct();
+            sum.length.pixels += sign * term.length.pixels;
+            sum.length.percent += sign * term.length.percent;
+            sum.isNumber = sum.isNumber && term.isNumber;
         }
         return sum;
     }
 
-    Length readProduct()
+    Term readProduct()
     {
-        Length product = readValue();
+        Term product = readValue();
         while (!m_isBroken) {
             if (take(u'*')) {
-                const Length factor = readValue();
-                // Either side can be the plain number.
-                product.percent = (product.percent * factor.pixels) + (product.pixels * factor.percent);
-                product.pixels *= factor.pixels;
+                const Term factor = readValue();
+                if (!product.isNumber && !factor.isNumber) {
+                    return broken();
+                }
+                const Length scaled = product.isNumber ? factor.length : product.length;
+                const double scale = product.isNumber ? product.length.pixels : factor.length.pixels;
+                product.length.pixels = scaled.pixels * scale;
+                product.length.percent = scaled.percent * scale;
+                product.isNumber = product.isNumber && factor.isNumber;
             } else if (take(u'/')) {
-                const double divisor = readValue().pixels;
-                product.pixels /= divisor;
-                product.percent /= divisor;
+                const Term divisor = readValue();
+                if (!divisor.isNumber || divisor.length.pixels == 0) {
+                    return broken();
+                }
+                product.length.pixels /= divisor.length.pixels;
+                product.length.percent /= divisor.length.pixels;
             } else {
                 break;
             }
@@ -91,7 +108,7 @@ private:
         return product;
     }
 
-    Length readValue()
+    Term readValue()
     {
         skipSpace();
         const QStringView number
@@ -102,7 +119,15 @@ private:
             const double value = number.toDouble(&isNumber);
             return isNumber ? withUnit(value, word) : broken();
         }
-        return take(u'(') ? callFunction(word) : broken();
+        // Every bracket is read by a call inside the call before it, and the stack has an end.
+        constexpr int deepestNesting = 100;
+        if (m_nesting == deepestNesting || !take(u'(')) {
+            return broken();
+        }
+        ++m_nesting;
+        const Term result = callFunction(word);
+        --m_nesting;
+        return result;
     }
 
     template<typename Condition> QStringView takeWhile(Condition belongs)
@@ -114,23 +139,26 @@ private:
         return QStringView(m_text).sliced(start, m_position - start);
     }
 
-    Length broken()
+    Term broken()
     {
         m_isBroken = true;
-        return {.isAuto = false};
+        return {.length = {.isAuto = false}};
     }
 
-    Length callFunction(QStringView name)
+    Term callFunction(QStringView name)
     {
         QList<Length> values;
+        bool areNumbers = true;
         do {
-            values.append(readSum());
+            const Term value = readSum();
+            values.append(value.length);
+            areNumbers = areNumbers && value.isNumber;
         } while (take(u','));
         if (!take(u')')) {
             return broken();
         }
         if (name.isEmpty() || name == u"calc") {
-            return values.first();
+            return values.size() == 1 ? Term{.length = values.first(), .isNumber = areNumbers} : broken();
         }
 
         // Pixels and percentages can only be compared once the size is known, which these do not wait for.
@@ -142,23 +170,24 @@ private:
         const auto smaller
             = [](const Length &a, const Length &b) { return a.pixels + a.percent < b.pixels + b.percent; };
         if (name == u"min") {
-            return std::ranges::min(values, smaller);
+            return {.length = std::ranges::min(values, smaller), .isNumber = areNumbers};
         }
         if (name == u"max") {
-            return std::ranges::max(values, smaller);
+            return {.length = std::ranges::max(values, smaller), .isNumber = areNumbers};
         }
         constexpr qsizetype clampArguments = 3;
         if (name == u"clamp" && values.size() == clampArguments) {
-            return std::ranges::max(values.at(0), std::ranges::min(values.at(1), values.at(2), smaller), smaller);
+            const Length upper = std::ranges::min(values.at(1), values.at(2), smaller);
+            return {.length = std::ranges::max(values.at(0), upper, smaller), .isNumber = areNumbers};
         }
         return broken();
     }
 
-    Length withUnit(double value, QStringView unit)
+    Term withUnit(double value, QStringView unit)
     {
         const QSizeF &viewport = m_units.viewport;
         if (unit == u"%") {
-            return {.isAuto = false, .percent = value};
+            return {.length = {.isAuto = false, .percent = value}};
         }
         double scale = 0;
         if (unit.isEmpty() || unit == u"px") {
@@ -178,48 +207,64 @@ private:
         } else {
             return broken();
         }
-        return {.isAuto = false, .pixels = value * scale};
+        return {.length = {.isAuto = false, .pixels = value * scale}, .isNumber = unit.isEmpty()};
     }
 
     QString m_text;
     Units m_units;
     qsizetype m_position = 0;
+    int m_nesting = 0;
     bool m_isBroken = false;
 };
+
+std::optional<double> readNumber(const QString &text)
+{
+    bool isNumber = false;
+    const double value = text.toDouble(&isNumber);
+    return isNumber && std::isfinite(value) ? std::optional(value) : std::nullopt;
+}
+
+// A number or a percentage as a share of the whole, for colours.
+std::optional<float> readShare(const QString &text, double whole)
+{
+    const bool isPercent = text.endsWith(u'%');
+    return readNumber(isPercent ? text.chopped(1) : text).transform([isPercent, whole](double value) {
+        return static_cast<float>(std::clamp(value / (isPercent ? wholePercent : whole), 0.0, 1.0));
+    });
+}
+
+// A plain number means degrees.
+std::optional<float> readHue(const QString &text)
+{
+    const auto number = readNumber(text);
+    return (number ? number : readAngle(text)).transform([](double degrees) {
+        const double turned = std::fmod(degrees, fullTurn);
+        return static_cast<float>((turned < 0 ? turned + fullTurn : turned) / fullTurn);
+    });
+}
 
 std::optional<QColor> readColorFunction(const FunctionCall &call)
 {
     // Both "rgb(1, 2, 3)" and "rgb(1 2 3 / 50%)" are allowed.
     const QString joined = QString(call.arguments.join(u' ')).replace(u'/', u' ');
     const QStringList parts = joined.split(u' ', Qt::SkipEmptyParts);
+    const bool isRgb = call.name == u"rgb" || call.name == u"rgba";
+    const bool isHsl = call.name == u"hsl" || call.name == u"hsla";
     constexpr qsizetype withAlpha = 4;
-    if (parts.size() != withAlpha && parts.size() != withAlpha - 1) {
+    if ((!isRgb && !isHsl) || (parts.size() != withAlpha && parts.size() != withAlpha - 1)) {
         return std::nullopt;
     }
-    const auto share = [](const QString &text, double whole) {
-        const bool isPercent = text.endsWith(u'%');
-        const double value = (isPercent ? text.chopped(1) : text).toDouble();
-        return static_cast<float>(std::clamp(value / (isPercent ? wholePercent : whole), 0.0, 1.0));
-    };
-    const float alpha = parts.size() == withAlpha ? share(parts.last(), 1) : 1;
     constexpr double maximumChannel = 255;
-    if (call.name.startsWith(u"rgb")) {
-        return QColor::fromRgbF(share(parts.at(0), maximumChannel), share(parts.at(1), maximumChannel),
-                                share(parts.at(2), maximumChannel), alpha);
+    const double whole = isRgb ? maximumChannel : wholePercent;
+    const auto first = isRgb ? readShare(parts.at(0), whole) : readHue(parts.at(0));
+    const auto second = readShare(parts.at(1), whole);
+    const auto third = readShare(parts.at(2), whole);
+    const auto alpha = readShare(parts.value(withAlpha - 1, u"1"_s), 1);
+    if (!first || !second || !third || !alpha) {
+        return std::nullopt;
     }
-    if (call.name.startsWith(u"hsl")) {
-        const double hue = std::fmod(QString(parts.at(0)).remove(u"deg"_s).toDouble() + fullTurn, fullTurn);
-        return QColor::fromHslF(static_cast<float>(hue / fullTurn), share(parts.at(1), wholePercent),
-                                share(parts.at(2), wholePercent), alpha);
-    }
-    return std::nullopt;
-}
-
-std::optional<double> readNumber(const QString &text)
-{
-    bool isNumber = false;
-    const double value = text.toDouble(&isNumber);
-    return isNumber ? std::optional(value) : std::nullopt;
+    return isRgb ? QColor::fromRgbF(*first, *second, *third, *alpha)
+                 : QColor::fromHslF(*first, *second, *third, *alpha);
 }
 
 std::optional<QList<double>> readNumbers(const QStringList &texts)
@@ -359,18 +404,28 @@ double neutralAmount(FilterStep::Kind kind)
     return 0;
 }
 
+// A length that cannot be given in percent.
+std::optional<double> readPixels(const QString &text, const Units &units)
+{
+    const auto length = readLength(text, units);
+    return length && !length->isAuto && length->percent == 0 ? std::optional(length->pixels) : std::nullopt;
+}
+
 std::optional<double> readAmount(FilterStep::Kind kind, const QString &text, const Units &units)
 {
     if (kind == FilterStep::Kind::HueRotate) {
         return readAngle(text);
     }
     if (kind == FilterStep::Kind::Blur) {
-        return readLength(text, units).transform([](const Length &radius) { return radius.pixels; });
+        const auto radius = readPixels(text, units);
+        return radius && *radius >= 0 ? radius : std::nullopt;
     }
-    if (text.endsWith(u'%')) {
-        return readNumber(text.chopped(1)).transform([](double percent) { return percent / wholePercent; });
+    const bool isPercent = text.endsWith(u'%');
+    const auto amount = readNumber(isPercent ? text.chopped(1) : text);
+    if (!amount || *amount < 0) {
+        return std::nullopt;
     }
-    return readNumber(text);
+    return isPercent ? *amount / wholePercent : *amount;
 }
 
 bool readLengthsInto(QList<Length> &lengths, const QStringList &texts, const Units &units)
@@ -403,6 +458,10 @@ bool readEllipse(const QString &text, const Units &units, ClipShape &shape)
         // Auto reaches to the closest side.
         radii = QStringList{u"auto"_s};
     }
+    const qsizetype mostRadii = shape.isCircle ? 1 : 2;
+    if (radii.size() > mostRadii) {
+        return false;
+    }
     radii = QStringList{radii.first(), radii.last()};
     const QString center = text.section(u"at "_s, 1);
     const auto point = readPoint(center.isEmpty() ? u"center"_s : center, units);
@@ -423,7 +482,7 @@ bool readInset(const QString &text, const Units &units, ClipShape &shape)
     const QString round = text.section(u"round "_s, 1);
     const auto radius = readLength(round.isEmpty() ? u"0"_s : round, units);
     shape.radius = radius.value_or(shape.radius);
-    return radius.has_value()
+    return radius.has_value() && insets.size() <= leftIndex + 1
         && readLengthsInto(shape.lengths, {top, right, insets.value(2, top), insets.value(leftIndex, right)}, units);
 }
 
@@ -531,7 +590,16 @@ std::optional<TransformStep> readMatrix(const FunctionCall &call)
 
 std::optional<TransformStep> readTransformStep(const FunctionCall &call, const Units &units)
 {
-    if (call.arguments.isEmpty()) {
+    // How many arguments each function can have.
+    static const QHash<QString, QList<qsizetype>> functions{
+        {u"translate"_s, {1, 2}}, {u"translate3d"_s, {3}}, {u"translateX"_s, {1}}, {u"translateY"_s, {1}},
+        {u"translateZ"_s, {1}},   {u"scale"_s, {1, 2}},    {u"scale3d"_s, {3}},    {u"scaleX"_s, {1}},
+        {u"scaleY"_s, {1}},       {u"scaleZ"_s, {1}},      {u"rotate"_s, {1}},     {u"rotate3d"_s, {4}},
+        {u"rotateX"_s, {1}},      {u"rotateY"_s, {1}},     {u"rotateZ"_s, {1}},    {u"skew"_s, {1, 2}},
+        {u"skewX"_s, {1}},        {u"skewY"_s, {1}},       {u"matrix"_s, {6}},     {u"matrix3d"_s, {16}},
+        {u"perspective"_s, {1}},
+    };
+    if (!functions.value(call.name).contains(call.arguments.size())) {
         return std::nullopt;
     }
     if (call.name.startsWith(u"translate")) {
@@ -549,13 +617,11 @@ std::optional<TransformStep> readTransformStep(const FunctionCall &call, const U
     if (call.name.startsWith(u"matrix")) {
         return readMatrix(call);
     }
-    if (call.name == u"perspective") {
-        const auto distance = readLength(call.arguments.first(), units);
-        return distance
-            ? std::optional(TransformStep{.kind = TransformStep::Kind::Perspective, .numbers = {distance->pixels}})
-            : std::nullopt;
-    }
-    return std::nullopt;
+    // A distance of nothing would put everything infinitely far away.
+    const auto distance = readPixels(call.arguments.first(), units);
+    return distance && *distance > 0
+        ? std::optional(TransformStep{.kind = TransformStep::Kind::Perspective, .numbers = {*distance}})
+        : std::nullopt;
 }
 
 void applyStep(const TransformStep &step, QSizeF size, QMatrix4x4 &matrix)
@@ -710,6 +776,12 @@ std::optional<std::chrono::milliseconds> readTime(const QString &text)
     }
     const double value = match.captured(1).toDouble();
     const std::chrono::duration<double, std::milli> milliseconds(match.captured(2) == u"s" ? value * 1000 : value);
+    // Leaves room to add a delay to a duration.
+    constexpr int room = 4;
+    const std::chrono::duration<double, std::milli> longest = std::chrono::milliseconds::max() / room;
+    if (std::chrono::abs(milliseconds) > longest) {
+        return std::nullopt;
+    }
     return std::chrono::round<std::chrono::milliseconds>(milliseconds);
 }
 
@@ -754,10 +826,13 @@ std::optional<Timing> readTiming(const QString &text)
         return std::nullopt;
     }
     if (call->name == u"steps") {
+        static const QStringList startJumps{u"start"_s, u"jump-start"_s};
+        static const QStringList endJumps{u"end"_s, u"jump-end"_s};
         const int count = call->arguments.first().toInt();
-        const QString jump = call->arguments.value(1);
-        const bool atStart = jump == u"start" || jump == u"jump-start";
-        return count > 0 ? std::optional(Timing{.stepCount = count, .jumpsAtStart = atStart}) : std::nullopt;
+        const QString jump = call->arguments.value(1, u"end"_s);
+        const bool atStart = startJumps.contains(jump);
+        const bool isRead = count > 0 && call->arguments.size() <= 2 && (atStart || endJumps.contains(jump));
+        return isRead ? std::optional(Timing{.stepCount = count, .jumpsAtStart = atStart}) : std::nullopt;
     }
     const auto numbers = readNumbers(call->arguments);
     constexpr qsizetype bezierNumbers = 4;
@@ -777,22 +852,24 @@ std::optional<QList<Shadow>> readShadows(const QString &text, const Units &units
     for (const QString &part : parts) {
         QList<double> lengths;
         Shadow shadow{.offset = {}, .color = Qt::black};
+        bool hasColor = false;
         const auto words = splitValue(part, u' ');
         for (const QString &word : words) {
-            if (const auto length = readLength(word, units); length && !length->isAuto) {
-                lengths.append(length->pixels);
-            } else if (const auto color = readColor(word)) {
+            if (const auto length = readPixels(word, units)) {
+                lengths.append(*length);
+            } else if (const auto color = readColor(word); color && !hasColor) {
                 shadow.color = *color;
+                hasColor = true;
             } else {
                 return std::nullopt;
             }
         }
-        if (lengths.size() < 2) {
+        constexpr qsizetype spreadIndex = 3;
+        if (lengths.size() < 2 || lengths.size() > spreadIndex + 1 || lengths.value(2) < 0) {
             return std::nullopt;
         }
         shadow.offset = {lengths.at(0), lengths.at(1)};
         shadow.blur = lengths.value(2);
-        constexpr qsizetype spreadIndex = 3;
         shadow.spread = lengths.value(spreadIndex);
         shadows.append(shadow);
     }
@@ -847,14 +924,15 @@ std::optional<Filter> readFilter(const QString &text, const Units &units)
     const QStringList parts = text == u"none" ? QStringList() : splitValue(text, u' ');
     for (const QString &part : parts) {
         const auto call = readFunction(part);
-        if (!call || !kinds.contains(call->name)) {
+        const bool isShadow = call && call->name == u"drop-shadow";
+        if (!call || !kinds.contains(call->name) || (!isShadow && call->arguments.size() != 1)) {
             return std::nullopt;
         }
         FilterStep step;
         step.kind = kinds.value(call->name);
         if (step.kind == FilterStep::Kind::DropShadow) {
             const auto shadows = readShadows(call->arguments.join(u','), units);
-            if (!shadows || shadows->isEmpty()) {
+            if (!shadows || shadows->size() != 1) {
                 return std::nullopt;
             }
             step.shadow = shadows->constFirst();
@@ -880,6 +958,8 @@ std::optional<ClipShape> readClipShape(const QString &text, const Units &units)
     bool isRead = false;
     if (call.name == u"polygon") {
         isRead = readPolygon(call.arguments, units, shape);
+    } else if (call.arguments.size() != 1) {
+        isRead = false;
     } else if (call.name == u"circle" || call.name == u"ellipse") {
         shape.isCircle = call.name == u"circle";
         isRead = readEllipse(call.arguments.first(), units, shape);

@@ -55,8 +55,13 @@ void Scroller::followLayout(const NodeList &nodes)
             continue;
         }
         double top = box.rect.top();
-        for (const Box *around = box.parent; around != nullptr && around != m_area; around = around->parent) {
+        const Box *around = box.parent;
+        for (; around != nullptr && around != m_area; around = around->parent) {
             top += around->rect.top();
+        }
+        if (around == nullptr) {
+            // It is outside the area, where nothing scrolls.
+            continue;
         }
         const double end = box.parent != nullptr ? box.parent->rect.height() : 0;
         const double room = std::max(0.0, end - box.rect.bottom());

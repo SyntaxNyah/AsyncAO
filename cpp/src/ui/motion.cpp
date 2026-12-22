@@ -12,7 +12,8 @@ namespace {
 // Whether a name in transition-property, which can be a shorthand or "all", means this property.
 bool covers(const QString &name, const QString &property)
 {
-    return name == u"all" || name == property || parseDeclarations(name + u": 0").contains(property);
+    return name == u"all" || name == property
+        || parseDeclarations(name + u": 0").value_or(Declarations()).contains(property);
 }
 
 const Transition *transitionFor(const ComputedStyle &style, const QString &property)
@@ -31,14 +32,17 @@ const Transition *transitionFor(const ComputedStyle &style, const QString &prope
 std::optional<double> keyframePosition(const Animation &animation, ScreenTime elapsed)
 {
     const ScreenTime duration(animation.duration);
-    const double rounds = duration.count() > 0 ? elapsed / duration : animation.iterations;
+    // Without a duration, even endless rounds are over at once.
+    const bool hasDuration = duration.count() > 0;
+    const double iterations = hasDuration ? animation.iterations : std::min(animation.iterations, 1.0);
+    const double rounds = hasDuration ? elapsed / duration : iterations;
     const bool isBefore = elapsed.count() < 0;
-    const bool isAfter = !isBefore && rounds >= animation.iterations;
+    const bool isAfter = !isBefore && rounds >= iterations;
     if ((isBefore && !animation.fillsBefore) || (isAfter && !animation.fillsAfter)) {
         return std::nullopt;
     }
 
-    const double done = isBefore ? 0 : std::min(rounds, animation.iterations);
+    const double done = isBefore ? 0 : std::min(rounds, iterations);
     // The end of the last round is its own end, not the start of another one.
     const double round = isAfter && done > 0 ? std::ceil(done) - 1 : std::floor(done);
     const double share = done - round;
@@ -93,6 +97,23 @@ bool Motion::hasAnimation(const QString &name) const
 {
     return std::ranges::any_of(m_animations,
                                [&name](const RunningAnimation &running) { return running.animation.name == name; });
+}
+
+bool Motion::dependsOnViewport(const QString &name) const
+{
+    return std::ranges::any_of(m_animations, [&name](const RunningAnimation &running) {
+        const auto depends = [](const StyledKeyframe &keyframe) { return keyframe.style.dependsOnViewport; };
+        return running.animation.name == name && std::ranges::any_of(running.keyframes, depends);
+    });
+}
+
+void Motion::setKeyframes(const QString &name, const QList<StyledKeyframe> &keyframes)
+{
+    for (RunningAnimation &running : m_animations) {
+        if (running.animation.name == name) {
+            running.keyframes = keyframes;
+        }
+    }
 }
 
 void Motion::addAnimation(const Animation &animation, const QList<StyledKeyframe> &keyframes, ScreenTime now)
@@ -163,7 +184,8 @@ bool Motion::removeEnded(ScreenTime now)
     });
     const auto isMoving = [now](const RunningAnimation &running) {
         const Animation &animation = running.animation;
-        const ScreenTime end = animation.delay + (ScreenTime(animation.duration) * animation.iterations);
+        const ScreenTime duration(animation.duration);
+        const ScreenTime end = animation.delay + (duration.count() > 0 ? duration * animation.iterations : duration);
         return !running.pausedAt && now - running.start < end;
     };
     return !m_transitions.empty() || std::ranges::any_of(m_animations, isMoving);

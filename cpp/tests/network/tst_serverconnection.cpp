@@ -126,6 +126,7 @@ public:
     void open() { Q_EMIT openRequested(); }
     void send(const aolib::CTToServer &packet) { Q_EMIT sendRequested(std::make_shared<aolib::CTToServer>(packet)); }
     void close() { Q_EMIT closeRequested(); }
+    [[nodiscard]] const ServerConnection *connection() const { return m_connection; }
 
 Q_SIGNALS:
     void openRequested();
@@ -415,7 +416,8 @@ void ServerConnectionTest::anOversizedMessageEndsTheConnection()
 void ServerConnectionTest::destroyingAnOpenConnectionEmitsNothing()
 {
     connectToServer();
-    const QSignalSpy closed(m_connection.get(), &Client::closed);
+    // The client is gone before anything could reach it, so this watches the connection itself.
+    const QSignalSpy closed(m_connection->connection(), &ServerConnection::closed);
     const QSignalSpy serverSideClosed(m_serverSide.get(), &QWebSocket::disconnected);
 
     m_connection.reset();

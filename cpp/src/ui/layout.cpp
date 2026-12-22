@@ -423,11 +423,14 @@ QList<Track> expandTracks(const TrackList &list, double available, double gap, s
     if (!list.fills || list.tracks.isEmpty()) {
         return list.tracks;
     }
+    // CSS counts tracks as one pixel at least, so that their number stays finite.
     double groupSize = 0;
     for (const Track &track : list.tracks) {
-        groupSize += track.length.resolveOrZero(available) + gap;
+        groupSize += std::max(1.0, track.length.resolveOrZero(available)) + gap;
     }
-    auto count = static_cast<std::size_t>(std::max(1.0, std::floor((available + gap) / groupSize)));
+    const double fitting = std::floor((available + gap) / groupSize);
+    const double most = std::max(1.0, std::floor(lastGridLine / static_cast<double>(list.tracks.size())));
+    auto count = static_cast<std::size_t>(std::clamp(fitting, 1.0, most));
     if (list.dropsEmpty) {
         count = std::clamp<std::size_t>(itemCount, 1, count);
     }
@@ -446,14 +449,25 @@ bool isFree(std::span<const GridItem> placed, const GridItem &item)
     });
 }
 
+// How many columns the items ask for by themselves; the grid adds what it does not have.
+qsizetype neededColumns(std::span<Box *const> boxes)
+{
+    int needed = 1;
+    for (const Box *box : boxes) {
+        const GridLines &column = box->style.column;
+        needed = std::max(needed, std::max(0, column.start - 1) + column.trackCount());
+    }
+    return needed;
+}
+
 std::vector<GridItem> arrangeInCells(std::span<Box *const> boxes, std::size_t columnCount)
 {
     std::vector<GridItem> placed;
     GridItem next;
     for (Box *box : boxes) {
         GridItem item{.box = box};
-        item.rowSpan = static_cast<std::size_t>(box->style.row.span);
-        item.columnSpan = std::min(static_cast<std::size_t>(box->style.column.span), columnCount);
+        item.rowSpan = static_cast<std::size_t>(box->style.row.trackCount());
+        item.columnSpan = static_cast<std::size_t>(box->style.column.trackCount());
         const bool hasRow = box->style.row.start > 0;
         const bool hasColumn = box->style.column.start > 0;
         item.row = hasRow ? static_cast<std::size_t>(box->style.row.start - 1) : next.row;
@@ -536,6 +550,22 @@ double sumOf(std::span<const double> sizes, double gap)
     return total;
 }
 
+// Tracks without a size of their own share what the others leave free, unless the content is to be moved into it.
+void stretchTracks(const QList<Track> &tracks, std::optional<double> available, double gap, std::vector<double> &sizes)
+{
+    const auto stretches = [](const Track &track) { return track.kind == Track::Kind::Content && track.length.isAuto; };
+    const bool hasFractions
+        = std::ranges::any_of(tracks, [](const Track &track) { return track.kind == Track::Kind::Fraction; });
+    const auto count = std::ranges::count_if(tracks, stretches);
+    if (!available || hasFractions || count == 0) {
+        return;
+    }
+    const double share = std::max(0.0, *available - sumOf(sizes, gap)) / static_cast<double>(count);
+    for (std::size_t i = 0; i < sizes.size(); ++i) {
+        sizes.at(i) += stretches(tracks.at(static_cast<qsizetype>(i))) ? share : 0;
+    }
+}
+
 double startOf(std::span<const double> sizes, std::size_t index, double gap)
 {
     return sumOf(sizes.first(index), gap) + (index > 0 ? gap : 0);
@@ -554,6 +584,7 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
     if (columns.isEmpty()) {
         columns.append(Track{.kind = Track::Kind::Fraction, .length = {}, .fraction = 1});
     }
+    columns.resize(std::max(columns.size(), neededColumns(boxes)));
     const std::vector<GridItem> items = arrangeInCells(boxes, static_cast<std::size_t>(columns.size()));
 
     std::vector<double> neededWidths(static_cast<std::size_t>(columns.size()));
@@ -565,7 +596,8 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
             needed = std::max(needed, naturalWidth(*item.box, !wantsContent) + margins);
         }
     }
-    const std::vector<double> widths = sizeTracks(columns, neededWidths, area.width(), columnGap);
+    std::vector<double> widths = sizeTracks(columns, neededWidths, area.width(), columnGap);
+    stretchTracks(columns, area.width(), columnGap, widths);
 
     std::size_t rowCount = 0;
     for (const GridItem &item : items) {
@@ -584,7 +616,8 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
     }
     QList<Track> rows = expandTracks(grid.style.rows, height.value_or(0), rowGap, boxes.size());
     rows.resize(static_cast<qsizetype>(rowCount));
-    const std::vector<double> heights = sizeTracks(rows, neededHeights, height, rowGap);
+    std::vector<double> heights = sizeTracks(rows, neededHeights, height, rowGap);
+    stretchTracks(rows, height, rowGap, heights);
 
     for (const GridItem &item : items) {
         Box &box = *item.box;

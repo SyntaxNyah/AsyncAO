@@ -15,7 +15,7 @@ constexpr Units units{.fontSize = 10, .rootFontSize = 16, .viewport = {1000, 500
 ComputedStyle styleFrom(const QString &css, const ComputedStyle &parent = {})
 {
     QStringList problems;
-    ComputedStyle style = computeStyle(parseDeclarations(css), parent, units, problems);
+    ComputedStyle style = computeStyle(parseDeclarations(css).value(), parent, units, problems);
     if (!problems.isEmpty()) {
         qWarning() << problems;
     }
@@ -40,6 +40,8 @@ private Q_SLOTS:
     void colors();
     void transforms_data();
     void transforms();
+    void nonsenseIsNotRead_data();
+    void nonsenseIsNotRead();
     void variablesCanNameEachOther();
     void circularVariablesAreEmpty();
     void unreadableValuesAreReported();
@@ -94,6 +96,7 @@ void CssTest::colors_data()
     QTest::newRow("rgb") << u"rgb(255, 0, 0)"_s << QColor(0xff, 0, 0);
     QTest::newRow("rgb with alpha") << u"rgb(0 255 0 / 100%)"_s << QColor(0, 0xff, 0);
     QTest::newRow("hsl") << u"hsl(240, 100%, 50%)"_s << QColor(0, 0, 0xff);
+    QTest::newRow("hue turned back") << u"hsl(-480deg, 100%, 50%)"_s << QColor(0, 0, 0xff);
 }
 
 void CssTest::colors()
@@ -136,6 +139,39 @@ void CssTest::transforms()
     QVERIFY2((actual - expected).manhattanLength() < 0.001, QTest::toString(actual));
 }
 
+void CssTest::nonsenseIsNotRead_data()
+{
+    QTest::addColumn<QString>("property");
+    QTest::addColumn<QString>("value");
+
+    QTest::newRow("no numbers in a colour") << u"color"_s << u"rgb(a, b, c)"_s;
+    QTest::newRow("lengths in a colour") << u"color"_s << u"rgb(1px, 2px, 3px)"_s;
+    QTest::newRow("unknown colour function") << u"color"_s << u"rgbfoo(1, 2, 3)"_s;
+    QTest::newRow("length times length") << u"width"_s << u"calc(10px * 10px)"_s;
+    QTest::newRow("two values in calc") << u"width"_s << u"calc(1px, 2px)"_s;
+    QTest::newRow("divided by a length") << u"width"_s << u"calc(10px / 2px)"_s;
+    QTest::newRow("unknown transform") << u"transform"_s << u"translatefoo(1px)"_s;
+    QTest::newRow("too many values to move") << u"transform"_s << u"translateX(1px, 2px)"_s;
+    QTest::newRow("scaled by no number") << u"transform"_s << u"scale(nan)"_s;
+    QTest::newRow("no distance") << u"transform"_s << u"perspective(0)"_s;
+    QTest::newRow("shadow in percent") << u"box-shadow"_s << u"10% 10% red"_s;
+    QTest::newRow("shadow with two colours") << u"box-shadow"_s << u"1px 1px red blue"_s;
+    QTest::newRow("negative blur") << u"filter"_s << u"blur(-1px)"_s;
+    QTest::newRow("two circles") << u"clip-path"_s << u"circle(10px, 20px)"_s;
+    QTest::newRow("unknown jump") << u"transition-timing-function"_s << u"steps(2, sometimes)"_s;
+    QTest::newRow("longer than time") << u"transition-duration"_s << u"99999999999999999999s"_s;
+    QTest::newRow("negative duration") << u"transition-duration"_s << u"-1s"_s;
+    QTest::newRow("grid line from the end") << u"grid-column-start"_s << u"-1"_s;
+}
+
+void CssTest::nonsenseIsNotRead()
+{
+    QFETCH(QString, property);
+    QFETCH(QString, value);
+
+    QVERIFY(!isReadable(property, value));
+}
+
 void CssTest::variablesCanNameEachOther()
 {
     const ComputedStyle parent = styleFrom(u"--space: 4px; --double: calc(2 * var(--space))"_s);
@@ -150,7 +186,8 @@ void CssTest::circularVariablesAreEmpty()
 {
     QStringList problems;
 
-    (void)computeStyle(parseDeclarations(u"--a: var(--b); --b: var(--a); width: var(--a)"_s), {}, units, problems);
+    (void)computeStyle(parseDeclarations(u"--a: var(--b); --b: var(--a); width: var(--a)"_s).value(), {}, units,
+                       problems);
 
     QCOMPARE(problems, QStringList{u"width: "_s});
 }
@@ -159,7 +196,7 @@ void CssTest::unreadableValuesAreReported()
 {
     QStringList problems;
 
-    (void)computeStyle(parseDeclarations(u"width: 12parsecs; height: 5px"_s), {}, units, problems);
+    (void)computeStyle(parseDeclarations(u"width: 12parsecs; height: 5px"_s).value(), {}, units, problems);
 
     QCOMPARE(problems, QStringList{u"width: 12parsecs"_s});
 }
@@ -260,6 +297,7 @@ void CssTest::animationsFollowTheirKeyframes_data()
     QTest::newRow("repeats") << u"move 1000ms linear infinite"_s << 5400.0 << 100.0;
     QTest::newRow("turns back") << u"move 1000ms linear 2 alternate"_s << 1600.0 << 100.0;
     QTest::newRow("paused") << u"move 1000ms linear -200ms paused"_s << 900.0 << 50.0;
+    QTest::newRow("endless without duration") << u"move 0s linear infinite forwards"_s << 300.0 << 0.0;
     QTest::newRow("in steps") << u"move 1000ms steps(2)"_s << 300.0 << 50.0;
 }
 

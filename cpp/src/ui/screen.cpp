@@ -111,20 +111,13 @@ Node &Screen::addNode(const Element &element, Box &box, QQuickItem *parentItem)
 
 void Screen::addGeneratedBox(Node &node, const QString &name)
 {
-    auto box = std::make_unique<Box>();
-    box->generatedBox = name;
-    box->element = node.element;
-    box->parent = node.box;
-    const auto style = computeStyle(m_theme->styles.declarationsFor(*node.element, {}, width(), name),
-                                    node.motion.target(), units(), m_problems);
-    if (!style.content) {
+    if (!m_theme->styles.hasGeneratedBox(*node.element, name)) {
         return;
     }
-    Box &added = node.box->append(std::move(box));
-    addNode(*node.element, added, node.item);
-    if (!style.content->isEmpty()) {
-        added.append(makeTextBox(*style.content, style));
-    }
+    auto box = std::make_unique<Box>();
+    box->generatedBox = name;
+    box->parent = node.box;
+    addNode(*node.element, node.box->append(std::move(box)), node.item);
 }
 
 void Screen::addNodes(Node &node)
@@ -156,10 +149,12 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     const Box &box = *node.box;
     const Node *parent = m_nodes.find(box.parent);
     const StyleSheet &sheet = m_theme->styles;
-    SharedStyles::Key key{.rules = sheet.matchingRules(*node.element, box.states, width(), box.generatedBox),
+    const bool isGenerated = !box.generatedBox.isEmpty();
+    const States states = isGenerated ? box.parent->states : box.states;
+    SharedStyles::Key key{.rules = sheet.matchingRules(*node.element, states, width(), box.generatedBox),
                           .ownStyle = {},
                           .inheritedId = parent != nullptr ? parent->style->inheritedId : 0};
-    if (box.generatedBox.isEmpty()) {
+    if (!isGenerated) {
         key.ownStyle = node.element->attributes.value(u"style"_s);
     }
     if (SharedStyles::Pointer known = m_sharedStyles.find(key)) {
@@ -169,10 +164,13 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     auto style = std::make_shared<SharedStyle>();
     style->declarations = sheet.declarationsOf(key.rules);
     if (!key.ownStyle.isEmpty()) {
-        style->declarations.insert(parseDeclarations(key.ownStyle));
+        style->declarations.insert(parseDeclarations(key.ownStyle).value_or(Declarations()));
     }
     const ComputedStyle &parentStyle = parent != nullptr ? parent->motion.target() : m_initialStyle;
     style->computed = computeStyle(style->declarations, parentStyle, units(), m_problems);
+    if (isGenerated && !style->computed.content) {
+        style->computed.display = Display::None;
+    }
     if (node.style != nullptr && passOnTheSame(style->computed, node.style->computed)) {
         style->inheritedId = node.style->inheritedId;
     } else if (parent != nullptr && passOnTheSame(style->computed, parentStyle)) {
@@ -204,7 +202,7 @@ void Screen::styleNode(Node &node)
 
     node.motion.setTarget(after, now());
     node.style = std::move(style);
-    startAnimations(node, node.style->declarations);
+    startAnimations(node);
     node.isMoving = true;
     node.isOutdated = true;
     node.box->style = node.motion.styleAt(now());
@@ -221,6 +219,14 @@ void Screen::styleNode(Node &node)
 void Screen::updateText(Node &node)
 {
     const ComputedStyle &style = node.box->style;
+    if (!node.box->generatedBox.isEmpty()) {
+        // An empty text would still take up a line.
+        node.box->children.clear();
+        if (const QString text = style.content.value_or(QString()); !text.isEmpty()) {
+            node.box->append(makeTextBox(text, style));
+        }
+        return;
+    }
     const QTextOption option = textOption(style);
     for (const auto &child : node.box->children) {
         if (child->text) {
@@ -233,24 +239,40 @@ void Screen::updateText(Node &node)
     }
 }
 
-void Screen::startAnimations(Node &node, const Declarations &declarations)
+void Screen::startAnimations(Node &node)
 {
-    const ComputedStyle target = node.motion.target();
-    for (const Animation &animation : target.animations) {
-        if (node.motion.hasAnimation(animation.name)) {
-            continue;
+    const QList<Animation> animations = node.motion.target().animations;
+    for (const Animation &animation : animations) {
+        if (!node.motion.hasAnimation(animation.name)) {
+            node.motion.addAnimation(animation, keyframesOf(node, animation.name), now());
         }
-        QList<StyledKeyframe> keyframes;
-        const auto frames = m_theme->styles.keyframes(animation.name);
-        for (const Keyframe &keyframe : frames) {
-            Declarations combined = declarations;
-            combined.insert(keyframe.declarations);
-            keyframes.append({.position = keyframe.position,
-                              .properties = keyframe.declarations.keys(),
-                              .style = computeStyle(combined, target, units(), m_problems)});
-        }
-        node.motion.addAnimation(animation, keyframes, now());
     }
+}
+
+// For a new size of the window.
+void Screen::updateKeyframes(Node &node)
+{
+    const QList<Animation> animations = node.motion.target().animations;
+    for (const Animation &animation : animations) {
+        if (node.motion.dependsOnViewport(animation.name)) {
+            node.motion.setKeyframes(animation.name, keyframesOf(node, animation.name));
+            node.isMoving = true;
+        }
+    }
+}
+
+QList<StyledKeyframe> Screen::keyframesOf(const Node &node, const QString &animation)
+{
+    QList<StyledKeyframe> keyframes;
+    const auto frames = m_theme->styles.keyframes(animation);
+    for (const Keyframe &keyframe : frames) {
+        Declarations combined = node.style->declarations;
+        combined.insert(keyframe.declarations);
+        keyframes.append({.position = keyframe.position,
+                          .properties = keyframe.declarations.keys(),
+                          .style = computeStyle(combined, node.motion.target(), units(), m_problems)});
+    }
+    return keyframes;
 }
 
 void Screen::onStatesChanged(Node &node, States states)
@@ -258,6 +280,11 @@ void Screen::onStatesChanged(Node &node, States states)
     node.box->states = states;
     node.changedForChildren = false;
     styleNode(node);
+    for (const auto &child : node.box->children) {
+        if (!child->generatedBox.isEmpty()) {
+            styleNode(*m_nodes.find(child.get()));
+        }
+    }
     if (node.changedForChildren) {
         styleBelow(*node.box);
     }
@@ -290,8 +317,9 @@ void Screen::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry
 
 void Screen::followFrames(QQuickWindow *window)
 {
+    disconnect(m_frames);
     if (window != nullptr) {
-        connect(window, &QQuickWindow::afterAnimating, this, &Screen::advance);
+        m_frames = connect(window, &QQuickWindow::afterAnimating, this, &Screen::advance);
     }
 }
 
@@ -319,6 +347,7 @@ void Screen::restyle()
 {
     m_sharedStyles.forgetViewport();
     const bool changesRules = m_theme->styles.changesBetween(m_styledSize.width(), width());
+    QSet<quint64> inheritedIds{0};
     // Parents come first, so what an element inherits is up to date when its turn comes.
     for (const auto &node : m_nodes) {
         const Node *parent = m_nodes.find(node->box->parent);
@@ -327,7 +356,10 @@ void Screen::restyle()
         if (changesRules || inheritsNewValues || node->style->computed.dependsOnViewport) {
             styleNode(*node);
         }
+        updateKeyframes(*node);
+        inheritedIds.insert(node->style->inheritedId);
     }
+    m_sharedStyles.keepOnly(inheritedIds);
 }
 
 void Screen::showNodes()

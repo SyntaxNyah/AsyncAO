@@ -1,6 +1,7 @@
 #include "ui/style.h"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <limits>
 
@@ -108,8 +109,9 @@ std::optional<Track> readTrack(const QString &text, const Units &units)
     if (text.endsWith(u"fr")) {
         bool isNumber = false;
         const double fraction = text.chopped(2).toDouble(&isNumber);
-        return isNumber ? std::optional(Track{.kind = Track::Kind::Fraction, .length = {}, .fraction = fraction})
-                        : std::nullopt;
+        return isNumber && std::isfinite(fraction) && fraction >= 0
+            ? std::optional(Track{.kind = Track::Kind::Fraction, .length = {}, .fraction = fraction})
+            : std::nullopt;
     }
     if (text == u"auto" || text == u"min-content" || text == u"max-content") {
         return Track{};
@@ -156,6 +158,9 @@ std::optional<TrackList> readTracks(const QString &text, const Units &units)
             list.dropsEmpty = times == u"auto-fit";
             count = list.fills ? 1 : times.toInt();
         }
+        if (count < 1 || count > lastGridLine || list.tracks.size() + (count * tracks.size()) > lastGridLine) {
+            return std::nullopt;
+        }
         for (int i = 0; i < count; ++i) {
             list.tracks += tracks;
         }
@@ -174,28 +179,41 @@ template<auto Member> Reader trackReader()
     };
 }
 
+// A line or a number of tracks. Lines counted from the end are not supported.
+std::optional<int> readGridNumber(const QString &text)
+{
+    bool isNumber = false;
+    const int number = text.toInt(&isNumber);
+    return isNumber && number > 0 && number <= lastGridLine ? std::optional(number) : std::nullopt;
+}
+
+bool readGridSpan(const QString &text, GridLines &lines)
+{
+    const auto span = readGridNumber(text.section(u' ', 1));
+    lines.span = span.value_or(lines.span);
+    return span.has_value();
+}
+
 template<auto Lines> bool readGridStart(const QString &text, const Units & /*units*/, ComputedStyle &style)
 {
     GridLines &lines = style.*Lines;
     if (text.startsWith(u"span ")) {
-        lines.span = std::max(1, text.section(u' ', 1).toInt());
-        return true;
+        return readGridSpan(text, lines);
     }
-    lines.start = std::max(0, text.toInt());
-    return true;
+    const auto start = readGridNumber(text);
+    lines.start = start.value_or(0);
+    return start.has_value() || text == u"auto";
 }
 
-template<auto Lines> bool readGridEnd(const QString &text, const Units &units, ComputedStyle &style)
+template<auto Lines> bool readGridEnd(const QString &text, const Units & /*units*/, ComputedStyle &style)
 {
     GridLines &lines = style.*Lines;
     if (text.startsWith(u"span ")) {
-        return readGridStart<Lines>(text, units, style);
+        return readGridSpan(text, lines);
     }
-    const int end = text.toInt();
-    if (end > lines.start) {
-        lines.span = end - std::max(1, lines.start);
-    }
-    return true;
+    const auto end = readGridNumber(text);
+    lines.end = end.value_or(0);
+    return end.has_value() || text == u"auto";
 }
 
 bool readFontFamily(const QString &text, const Units & /*units*/, ComputedStyle &style)
@@ -388,6 +406,11 @@ template<auto Member, typename Entry> bool readEntryTime(const QString &text, En
     return time.has_value();
 }
 
+template<auto Member, typename Entry> bool readEntryDuration(const QString &text, Entry &entry)
+{
+    return readEntryTime<Member, Entry>(text, entry) && (entry.*Member).count() >= 0;
+}
+
 template<typename Entry> bool readEntryTiming(const QString &text, Entry &entry)
 {
     const auto timing = readTiming(text);
@@ -402,7 +425,7 @@ bool readIterations(const QString &text, Animation &animation)
     bool isNumber = false;
     const double count = text.toDouble(&isNumber);
     animation.iterations = text == u"infinite" ? std::numeric_limits<double>::infinity() : count;
-    return isNumber || text == u"infinite";
+    return (isNumber && std::isfinite(count) && count >= 0) || text == u"infinite";
 }
 
 bool readAnimationDirection(const QString &text, Animation &animation)
@@ -573,7 +596,7 @@ void addMotionReaders(QHash<QString, Reader> &readers)
     };
     readers.insert(u"transition-property"_s, listReader<&S::transitions>(readProperty, true));
     readers.insert(u"transition-duration"_s,
-                   listReader<&S::transitions>(readEntryTime<&Transition::duration, Transition>, false));
+                   listReader<&S::transitions>(readEntryDuration<&Transition::duration, Transition>, false));
     readers.insert(u"transition-delay"_s,
                    listReader<&S::transitions>(readEntryTime<&Transition::delay, Transition>, false));
     readers.insert(u"transition-timing-function"_s, listReader<&S::transitions>(readEntryTiming<Transition>, false));
@@ -588,7 +611,7 @@ void addMotionReaders(QHash<QString, Reader> &readers)
     };
     readers.insert(u"animation-name"_s, listReader<&S::animations>(readName, true));
     readers.insert(u"animation-duration"_s,
-                   listReader<&S::animations>(readEntryTime<&Animation::duration, Animation>, false));
+                   listReader<&S::animations>(readEntryDuration<&Animation::duration, Animation>, false));
     readers.insert(u"animation-delay"_s,
                    listReader<&S::animations>(readEntryTime<&Animation::delay, Animation>, false));
     readers.insert(u"animation-timing-function"_s, listReader<&S::animations>(readEntryTiming<Animation>, false));
@@ -721,6 +744,26 @@ bool isKnownProperty(const QString &name)
     return name.startsWith(u"--") || allReaders().contains(name);
 }
 
+bool isReadable(const QString &property, const QString &value)
+{
+    if (property.startsWith(u"--") || value.contains(u"var(")) {
+        return true;
+    }
+    // Any sizes will do, as long as no unit is zero.
+    constexpr QSizeF someWindow(1000, 1000);
+    Units units;
+    units.viewport = someWindow;
+    units.fontSize = 1;
+    units.rootFontSize = 1;
+    ComputedStyle style;
+    // The values of transitions and animations belong to entries that other properties make.
+    const qsizetype entries = splitValue(value, u',').size();
+    style.transitions.resize(entries);
+    style.animations.resize(entries);
+    const auto reader = allReaders().constFind(property);
+    return reader != allReaders().cend() && (*reader)(value, units, style);
+}
+
 const QList<AnimatableProperty> &animatableProperties()
 {
     using S = ComputedStyle;
@@ -786,7 +829,7 @@ const QList<AnimatableProperty> &animatableProperties()
 bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
 {
     return a.font == b.font && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment
-        && a.wrapsText == b.wrapsText && a.endsInDots == b.endsInDots;
+        && a.wrapsText == b.wrapsText && a.endsInDots == b.endsInDots && a.content == b.content;
 }
 
 bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)

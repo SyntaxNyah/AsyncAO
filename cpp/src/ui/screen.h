@@ -48,7 +48,9 @@ private:
     void onStatesChanged(Node &node, States states);
     [[nodiscard]] SharedStyles::Pointer sharedStyleOf(const Node &node);
     [[nodiscard]] Units units() const;
-    void startAnimations(Node &node, const Declarations &declarations);
+    void startAnimations(Node &node);
+    void updateKeyframes(Node &node);
+    [[nodiscard]] QList<StyledKeyframe> keyframesOf(const Node &node, const QString &animation);
     void followFrames(QQuickWindow *window);
     void advance();
     void advanceNode(Node &node, ScreenTime time);
@@ -66,6 +68,7 @@ private:
     // The first element that scrolls; more than one is not supported yet.
     std::optional<Scroller> m_scroller;
     QElapsedTimer m_clock;
+    QMetaObject::Connection m_frames;
     QStringList m_problems;
     QString m_name;
     Model m_model;

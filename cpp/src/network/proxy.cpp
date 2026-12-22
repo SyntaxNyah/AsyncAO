@@ -40,11 +40,12 @@ std::expected<QNetworkProxy, QString> manualProxy(const QString &address)
     }
     const QUrl url(text, QUrl::StrictMode);
     if (url.scheme() == u"https") {
-        return std::unexpected(
-            proxyText("The proxy address in Settings starts with https://, which is not supported."));
+        return std::unexpected(proxyText(
+            QT_TRANSLATE_NOOP("Proxy", "The proxy address in Settings starts with https://, which is not supported.")));
     }
     if (url.scheme() != u"http" || url.host().isEmpty()) {
-        return std::unexpected(proxyText("The proxy address in Settings could not be read."));
+        return std::unexpected(
+            proxyText(QT_TRANSLATE_NOOP("Proxy", "The proxy address in Settings could not be read.")));
     }
     const auto port = static_cast<quint16>(url.port(defaultProxyPort));
     return QNetworkProxy(QNetworkProxy::HttpProxy, url.host(), port, url.userName(QUrl::FullyDecoded),
