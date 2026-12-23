@@ -35,7 +35,7 @@ inline quint32 crc32(const QByteArray &data)
 inline void append(QByteArray &to, quint32 value, int bytes)
 {
     for (int i = 0; i < bytes; ++i) {
-        to.append(static_cast<char>((value >> (8 * i)) & 0xffU));
+        to.append(static_cast<char>((quint64{value} >> (8 * i)) & 0xffU));
     }
 }
 
