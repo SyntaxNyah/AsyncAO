@@ -53,6 +53,10 @@ struct Box
     Box &append(std::unique_ptr<Box> child);
 };
 
+// The height of one line of text, and where in it the letters stand.
+[[nodiscard]] double lineHeightOf(const ComputedStyle &style);
+[[nodiscard]] double baselineOf(const ComputedStyle &style);
+
 // The box without its border and padding, in its own coordinates.
 [[nodiscard]] QRectF contentAreaOf(const Box &box);
 

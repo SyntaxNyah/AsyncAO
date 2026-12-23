@@ -3,6 +3,7 @@
 
 #include <QClipboard>
 #include <QFile>
+#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QInputMethodEvent>
 #include <QQuickWindow>
@@ -10,6 +11,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <cmath>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -50,6 +52,8 @@ private Q_SLOTS:
     void disabledControlsDoNothing();
     void focusScrollsIntoView();
     void aFieldKeepsItsSize();
+    void textInAFieldStandsLikeAnyOther_data();
+    void textInAFieldStandsLikeAnyOther();
     void themesWinOverTheBaseLook();
     void generatedBoxesAreNoControls();
     void aScreenCanGoWhileAControlHasTheFocus_data();
@@ -390,6 +394,32 @@ void ControlsTest::aFieldKeepsItsSize()
     m_screen->ensurePolished();
 
     QCOMPARE(m_screen->item(u"a"_s)->size(), empty);
+}
+
+void ControlsTest::textInAFieldStandsLikeAnyOther_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::newRow("as it is") << QString();
+    QTest::newRow("high line") << u"input { line-height: 50px; }"_s;
+    QTest::newRow("large letters") << u"input { font-size: 40px; padding: 11px; }"_s;
+}
+
+void ControlsTest::textInAFieldStandsLikeAnyOther()
+{
+    QFETCH(QString, css);
+    show(u"<input id=\"a\" bind=\"a\">"_s, {.texts = {{u"a"_s, u"gypsy"_s}}, .lists = {}},
+         u"input { font-size: 15px; padding: 9px 14px; } "_s + css);
+    QVERIFY(m_screen != nullptr);
+    const ElementItem *item = m_screen->item(u"a"_s);
+    const QQuickItem *field = item->childItems().constFirst();
+    const QFontMetricsF metrics(field->property("font").value<QFont>());
+
+    // The letters stand in the middle of the element, give or take the rounding to whole pixels.
+    const double baseline = field->y() + field->baselineOffset();
+    const double middleOfLetters = baseline - (std::round(metrics.ascent()) - std::round(metrics.descent())) / 2;
+    QVERIFY(std::abs(middleOfLetters - item->height() / 2) <= 1);
+    // Nothing of them is cut off.
+    QVERIFY(field->baselineOffset() + metrics.descent() <= field->height() + 1);
 }
 
 void ControlsTest::themesWinOverTheBaseLook()

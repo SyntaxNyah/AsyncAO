@@ -4,6 +4,8 @@
 #include <QGuiApplication>
 #include <QPalette>
 
+#include <cmath>
+
 namespace ao::ui {
 
 using namespace Qt::StringLiterals;
@@ -11,7 +13,6 @@ using namespace Qt::StringLiterals;
 TextField::TextField(bool isPassword, QQuickItem *parent) : QQuickTextInput(parent)
 {
     setEchoMode(isPassword ? Password : Normal);
-    setVAlign(AlignVCenter);
     setSelectByMouse(true);
     setActiveFocusOnTab(true);
     // Long text scrolls inside the field and must not show outside of it.
@@ -21,9 +22,11 @@ TextField::TextField(bool isPassword, QQuickItem *parent) : QQuickTextInput(pare
 void TextField::show(const Box &box, bool usesOwnLetters)
 {
     const QRectF area = contentAreaOf(box);
-    setPosition(area.topLeft());
-    setSize(area.size());
     setFont(box.style.font);
+    // In the middle, with its letters on the same height as those of any other text.
+    const double line = area.center().y() - (lineHeightOf(box.style) / 2);
+    setPosition({area.left(), line + baselineOf(box.style) - baselineOffset()});
+    setSize({area.width(), std::ceil(contentHeight())});
     setColor(box.style.color);
     setRenderType(usesOwnLetters ? CurveRendering : NativeRendering);
 
@@ -37,9 +40,7 @@ QSizeF TextField::preferredSize(const ComputedStyle &style)
 {
     // As in browsers.
     constexpr double letters = 20;
-    const QFontMetricsF metrics(style.font);
-    const double height = style.lineHeight > 0 ? style.lineHeight : metrics.lineSpacing();
-    return {letters * metrics.averageCharWidth(), height};
+    return {letters * QFontMetricsF(style.font).averageCharWidth(), lineHeightOf(style)};
 }
 
 ClickCatcher::ClickCatcher(QQuickItem *parent) : QQuickItem(parent)

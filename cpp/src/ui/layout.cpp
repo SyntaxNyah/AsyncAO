@@ -129,10 +129,7 @@ double placeText(Box &box, double width)
 {
     const ComputedStyle &style = box.parent->style;
     const QFontMetricsF metrics(style.font);
-    // Whole pixels, as browsers do, so that a theme's text sits where its author saw it.
-    const double ascent = std::round(metrics.ascent());
-    const double glyphHeight = ascent + std::round(metrics.descent());
-    const double lineHeight = style.lineHeight > 0 ? style.lineHeight : metrics.lineSpacing();
+    const double lineHeight = lineHeightOf(style);
     if (style.endsInDots && !style.wrapsText) {
         box.text->setText(metrics.elidedText(box.fullText, Qt::ElideRight, width));
     }
@@ -150,8 +147,7 @@ double placeText(Box &box, double width)
     double top = 0;
     for (int i = 0; i < box.text->lineCount(); ++i) {
         QTextLine line = box.text->lineAt(i);
-        const double baseline = top + std::floor((lineHeight - glyphHeight) / 2) + ascent;
-        line.setPosition({0, baseline - line.ascent()});
+        line.setPosition({0, top + baselineOf(style) - line.ascent()});
         top += lineHeight;
     }
     return top;
@@ -300,6 +296,27 @@ FlexItem makeRowItem(Box &box, double available)
     return item;
 }
 
+// Margins that are automatic share the free space, before any alignment gets it.
+double shareOfAutoMargins(std::span<const FlexItem> items, double freeSpace, Length Sides<Length>::*before,
+                          Length Sides<Length>::*after)
+{
+    int count = 0;
+    for (const FlexItem &item : items) {
+        const Sides<Length> &margin = item.box->style.margin;
+        count += ((margin.*before).isAuto ? 1 : 0) + ((margin.*after).isAuto ? 1 : 0);
+    }
+    return count > 0 ? std::max(0.0, freeSpace) / count : 0;
+}
+
+// The same across the direction of the items, where each one has the free space for itself.
+double offsetWithAutoMargins(Align align, const Length &before, const Length &after, double freeSpace)
+{
+    if (before.isAuto && freeSpace > 0) {
+        return after.isAuto ? freeSpace / 2 : freeSpace;
+    }
+    return after.isAuto ? 0 : offsetFor(align, freeSpace);
+}
+
 double placeRowLine(Box &row, std::span<FlexItem> items, const QRectF &area, std::optional<double> height)
 {
     const double gap = row.style.columnGap.resolveOrZero(area.width());
@@ -314,19 +331,25 @@ double placeRowLine(Box &row, std::span<FlexItem> items, const QRectF &area, std
         }
     }
 
-    const Spacing spacing = justify(row.style.justifyContent, area.width() - totalSize(items, gap), items.size());
+    const double freeWidth = area.width() - totalSize(items, gap);
+    const double autoMargin = shareOfAutoMargins(items, freeWidth, &Sides<Length>::left, &Sides<Length>::right);
+    const Spacing spacing = autoMargin > 0 ? Spacing() : justify(row.style.justifyContent, freeWidth, items.size());
     double left = area.left() + spacing.before;
     for (const FlexItem &item : items) {
         Box &box = *item.box;
         const QMarginsF margin = marginOf(box, area.width());
         const Align align = alignmentOf(box, row);
         const double freeHeight = lineHeight - vertical(margin);
-        if (align == Align::Stretch && box.style.height.isAuto && !box.text) {
+        const Sides<Length> &sides = box.style.margin;
+        const bool hasAutoMargin = !box.text && (sides.top.isAuto || sides.bottom.isAuto);
+        if (align == Align::Stretch && box.style.height.isAuto && !box.text && !hasAutoMargin) {
             place(box, box.rect.width(), limitedHeight(box, freeHeight, height));
         }
-        const double top = area.top() + margin.top() + offsetFor(align, freeHeight - box.rect.height());
+        const double top = area.top() + margin.top()
+            + offsetWithAutoMargins(align, sides.top, sides.bottom, freeHeight - box.rect.height());
+        left += sides.left.isAuto ? autoMargin : 0;
         box.rect.moveTopLeft({left + margin.left(), top});
-        left += item.size + gap + spacing.between;
+        left += item.size + gap + spacing.between + (sides.right.isAuto ? autoMargin : 0);
     }
     return lineHeight;
 }
@@ -390,7 +413,10 @@ double placeColumn(Box &column, const QRectF &area, std::optional<double> height
     }
 
     const double used = totalSize(items, gap);
-    const Spacing spacing = justify(column.style.justifyContent, height.value_or(used) - used, items.size());
+    const double freeHeight = isFlex ? height.value_or(used) - used : 0;
+    const double autoMargin = shareOfAutoMargins(items, freeHeight, &Sides<Length>::top, &Sides<Length>::bottom);
+    const Spacing spacing
+        = autoMargin > 0 ? Spacing() : justify(column.style.justifyContent, height.value_or(used) - used, items.size());
     double top = area.top() + spacing.before;
     for (const FlexItem &item : items) {
         Box &box = *item.box;
@@ -401,10 +427,11 @@ double placeColumn(Box &column, const QRectF &area, std::optional<double> height
         }
         double left = area.left() + margin.left();
         const double freeWidth = area.width() - box.rect.width() - horizontal(margin);
-        const bool centersItself = box.style.margin.left.isAuto && box.style.margin.right.isAuto;
-        left += offsetFor(centersItself ? Align::Center : alignmentOf(box, column), freeWidth);
+        const Sides<Length> &sides = box.style.margin;
+        left += offsetWithAutoMargins(alignmentOf(box, column), sides.left, sides.right, freeWidth);
+        top += sides.top.isAuto ? autoMargin : 0;
         box.rect.moveTopLeft({left, top + margin.top()});
-        top += item.size + gap + spacing.between;
+        top += item.size + gap + spacing.between + (sides.bottom.isAuto ? autoMargin : 0);
     }
     return used;
 }
@@ -755,6 +782,20 @@ Box &Box::append(std::unique_ptr<Box> child)
     child->parent = this;
     children.push_back(std::move(child));
     return *children.back();
+}
+
+double lineHeightOf(const ComputedStyle &style)
+{
+    return style.lineHeight > 0 ? style.lineHeight : QFontMetricsF(style.font).lineSpacing();
+}
+
+double baselineOf(const ComputedStyle &style)
+{
+    const QFontMetricsF metrics(style.font);
+    // Whole pixels, as browsers do, so that a theme's text sits where its author saw it.
+    const double ascent = std::round(metrics.ascent());
+    const double glyphHeight = ascent + std::round(metrics.descent());
+    return std::floor((lineHeightOf(style) - glyphHeight) / 2) + ascent;
 }
 
 QRectF contentAreaOf(const Box &box)

@@ -43,6 +43,8 @@ private Q_SLOTS:
     void unusualGridsAreLaidOut();
     void absolutePlacesCountFromInsideTheBorder_data();
     void absolutePlacesCountFromInsideTheBorder();
+    void automaticMarginsTakeTheFreeSpace_data();
+    void automaticMarginsTakeTheFreeSpace();
     void deepElementsAreLaidOut();
     void longSelectorsAreFast();
     void generatedBoxesFollowTheirElement();
@@ -229,6 +231,33 @@ void ThemeTest::absolutePlacesCountFromInsideTheBorder()
 
     const ElementItem *item = m_screen->item(u"item"_s);
     QCOMPARE(QRectF(item->position(), item->size()), expected);
+}
+
+void ThemeTest::automaticMarginsTakeTheFreeSpace_data()
+{
+    QTest::addColumn<QString>("direction");
+    QTest::addColumn<QString>("margin");
+    QTest::addColumn<QPointF>("expected");
+
+    // As Edge 143 shows them: the second of two items of 40 by 20 pixels in a box of 300 by 200.
+    QTest::newRow("pushed right") << u"row"_s << u"margin-left: auto"_s << QPointF(260, 0);
+    QTest::newRow("centred between") << u"row"_s << u"margin-left: auto; margin-right: auto"_s << QPointF(150, 0);
+    QTest::newRow("pushed down in a column") << u"column"_s << u"margin-top: auto"_s << QPointF(0, 180);
+    QTest::newRow("pushed down in a row") << u"row"_s << u"margin-top: auto"_s << QPointF(40, 180);
+}
+
+void ThemeTest::automaticMarginsTakeTheFreeSpace()
+{
+    QFETCH(QString, direction);
+    QFETCH(QString, margin);
+    QFETCH(QPointF, expected);
+
+    show(u"#box { display: flex; flex-direction: %1; width: 300px; height: 200px; }"
+         "#first, #item { width: 40px; height: 20px; } #item { %2; }"_s.arg(direction, margin),
+         u"<div id=\"box\"><div id=\"first\"></div><div id=\"item\"></div></div>"_s);
+    QVERIFY(m_screen != nullptr);
+
+    QCOMPARE(m_screen->item(u"item"_s)->position(), expected);
 }
 
 void ThemeTest::deepElementsAreLaidOut()
