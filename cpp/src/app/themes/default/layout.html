@@ -376,6 +376,7 @@
       </div>
     </div>
   </div>
+  <div class="side">
   <div class="emotes">
     <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
     <repeat model="emotes" as="e">
@@ -384,6 +385,18 @@
         <img if="e.on" asset="{e.icon.on}">
       </div>
     </repeat>
+  </div>
+  <div class="ooc">
+    <div class="ooc-lines">
+      <repeat model="ooc" as="o">
+        <div id="ooc-{o.id}" class="ooc-line" class.server="{o.server}"><div class="ooc-from">{o.name}</div><div class="ooc-words">{o.text}</div></div>
+      </repeat>
+    </div>
+    <div class="ooc-write">
+      <input id="ooc-name" class="field" bind="ooc.name" placeholder="OOC name">
+      <input id="ooc-text" class="field" bind="ooc.text" placeholder="OOC chat or /command" on-submit="ooc-say">
+    </div>
+  </div>
   </div>
   <div class="write">
     <input id="say" bind="say" placeholder="Say something" on-submit="say">

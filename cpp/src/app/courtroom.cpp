@@ -9,17 +9,20 @@ namespace {
 
 // AO2-Client's chat_ratelimit: a second Enter within this time is the same one.
 constexpr std::chrono::milliseconds shortestPause{300};
+constexpr qsizetype mostOocLines = 200;
 
 } // namespace
 
-Courtroom::Courtroom(std::shared_ptr<Room> room, media::MediaManager &media, audio::Player &player)
-    : m_room(std::move(room)), m_media(media), m_sprites(media), m_sounds(media),
+Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, media::MediaManager &media,
+                     audio::Player &player)
+    : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
       m_stage(m_viewport, media, m_sprites, m_sounds, player)
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
     connect(m_room.get(), &Room::positionForced, this, [this](const QString &position) { m_position = position; });
     connect(m_room.get(), &Room::chatMessageReceived, this, &Courtroom::receive);
+    connect(m_room.get(), &Room::oocReceived, this, &Courtroom::receiveOoc);
     followRoom();
     m_stage.setBackground(m_room->background());
 }
@@ -66,6 +69,28 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &mes
         m_playsPreanimation = false;
         Q_EMIT changed();
     }
+}
+
+void Courtroom::receiveOoc(const QString &name, const QString &text, bool isFromServer)
+{
+    if (m_oocLines.size() >= mostOocLines) {
+        m_oocLines.removeFirst();
+    }
+    m_oocLines.append({.number = ++m_oocCount, .name = name, .text = text, .isFromServer = isFromServer});
+    Q_EMIT oocChanged();
+}
+
+bool Courtroom::sayOoc()
+{
+    if (oocName().trimmed().isEmpty()) {
+        return false;
+    }
+    if (!m_oocText.isEmpty()) {
+        m_room->sayOoc(oocName(), m_oocText);
+        m_oocText.clear();
+        Q_EMIT oocChanged();
+    }
+    return true;
 }
 
 void Courtroom::chooseEmote(qsizetype emote)

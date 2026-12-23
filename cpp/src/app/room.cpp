@@ -40,6 +40,7 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
             });
     connect(player, &courtroom::PlayerSession::positionForced, this, &Room::positionForced);
     connect(player, &courtroom::PlayerSession::chatMessageReceived, this, &Room::chatMessageReceived);
+    connect(player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
     connect(player, &courtroom::PlayerSession::ready, this, &Room::ready);
     connect(player, &courtroom::PlayerSession::refused, this,
             [this](const QString &reason) { end(tr("%1 refused you: %2").arg(m_server.name, reason)); });
@@ -49,6 +50,7 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
                             : tr("%1: %2").arg(m_server.name, error));
     });
     connect(this, &Room::pickRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::pickCharacter);
+    connect(this, &Room::sayOocRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::sendOoc);
     connect(this, &Room::sayRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::sendChatMessage);
 }
 
@@ -106,6 +108,11 @@ void Room::say(courtroom::OutgoingChatMessage message)
         message.characterId = *m_character;
         Q_EMIT sayRequested(message, QPrivateSignal());
     }
+}
+
+void Room::sayOoc(const QString &name, const QString &text)
+{
+    Q_EMIT sayOocRequested(name, text, QPrivateSignal());
 }
 
 } // namespace ao::app

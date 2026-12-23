@@ -2,6 +2,7 @@
 
 #include "app/room.h"
 #include "audio/player.h"
+#include "config/settings.h"
 #include "courtroom/characterfile.h"
 #include "courtroom/emote.h"
 #include "media/mediamanager.h"
@@ -19,13 +20,24 @@
 
 namespace ao::app {
 
+// A line of the out-of-character chat.
+struct OocLine
+{
+    // Counts all lines of the room.
+    int number = 0;
+    QString name;
+    QString text;
+    bool isFromServer = false;
+};
+
 // The courtroom of a room: its stage, and what the player is about to say. It goes on while another screen is open.
 class Courtroom : public QObject
 {
     Q_OBJECT
 
 public:
-    Courtroom(std::shared_ptr<Room> room, media::MediaManager &media, audio::Player &player);
+    Courtroom(std::shared_ptr<Room> room, config::Settings &settings, media::MediaManager &media,
+              audio::Player &player);
     Q_DISABLE_COPY_MOVE(Courtroom)
     ~Courtroom() override;
 
@@ -46,18 +58,29 @@ public:
     void chooseEmote(qsizetype emote);
     void togglePreanimation();
     void write(const QString &text) { m_text = text; }
+    [[nodiscard]] const QList<OocLine> &oocLines() const { return m_oocLines; }
+    [[nodiscard]] QString oocName() const { return m_settings.oocName(); }
+    [[nodiscard]] const QString &oocText() const { return m_oocText; }
+    void setOocName(const QString &name) { m_settings.oocName.set(name); }
+    void writeOoc(const QString &text) { m_oocText = text; }
+    // False without a name, which servers want.
+    [[nodiscard]] bool sayOoc();
+
     // The text stays until the server has sent the message to everyone.
     void say();
 
 Q_SIGNALS:
     void changed();
+    void oocChanged();
 
 private:
     void followRoom();
     void useCharacterFile(const courtroom::CharacterFile &file);
+    void receiveOoc(const QString &name, const QString &text, bool isFromServer);
     void receive(const std::shared_ptr<const courtroom::ChatMessage> &message);
 
     std::shared_ptr<Room> m_room;
+    config::Settings &m_settings;
     media::MediaManager &m_media;
     stage::Sprites m_sprites;
     stage::Sounds m_sounds;
@@ -72,6 +95,9 @@ private:
     QString m_position;
     QString m_text;
     QElapsedTimer m_sinceSaid;
+    QList<OocLine> m_oocLines;
+    int m_oocCount = 0;
+    QString m_oocText;
 };
 
 } // namespace ao::app

@@ -59,7 +59,8 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
     m_room = room;
     m_services.media->useServer(room->assets().base());
     m_services.presence->enterServer(room->server().listedName);
-    m_courtroom = std::make_shared<Courtroom>(room, m_services.media->manager(), *m_services.player);
+    m_courtroom
+        = std::make_shared<Courtroom>(room, *m_services.settings, m_services.media->manager(), *m_services.player);
     connect(room.get(), &Room::entered, this, [this] { open(u"courtroom"_s); });
     connect(room.get(), &Room::changed, this, [this] { m_services.media->useServer(m_room->assets().base()); });
     // Queued, because the room goes with it.

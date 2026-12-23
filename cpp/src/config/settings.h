@@ -98,6 +98,8 @@ public:
     Setting<QString> proxyAddress{this, QStringLiteral("network/proxy/address"), QString()};
     Setting<QString> proxyUser{this, QStringLiteral("network/proxy/user"), QString()};
     Setting<QString> proxyBypass{this, QStringLiteral("network/proxy/bypass"), QString()};
+    // The name in the out-of-character chat.
+    Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // Off, because it tells others what the player does.
     Setting<bool> discordPresence{this, QStringLiteral("discord/presence"), false};
     Setting<bool> discordServer{this, QStringLiteral("discord/server"), true};

@@ -63,6 +63,7 @@ public:
     void takeOff();
     // The character is always the player's own.
     void say(courtroom::OutgoingChatMessage message);
+    void sayOoc(const QString &name, const QString &text);
 
 Q_SIGNALS:
     // Everything needed to pick a character is there.
@@ -77,6 +78,9 @@ Q_SIGNALS:
     void positionForced(const QString &position);
     void chatMessageReceived(const std::shared_ptr<const ao::courtroom::ChatMessage> &message);
 
+    void oocReceived(const QString &name, const QString &text, bool isFromServer);
+
+    void sayOocRequested(const QString &name, const QString &text, QPrivateSignal);
     void pickRequested(int character, QPrivateSignal);
     void sayRequested(const ao::courtroom::OutgoingChatMessage &message, QPrivateSignal);
 

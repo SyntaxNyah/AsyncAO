@@ -17,6 +17,7 @@
 #include <QWebSocket>
 #include <QWebSocketServer>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -68,6 +69,7 @@ private Q_SLOTS:
     void anotherCharacterBringsItsEmotes();
     void whoWatchesCannotSpeak();
     void theStageGoesOnWithoutItsScreen();
+    void oocIsReadAndWritten();
 
 private:
     void openPage();
@@ -142,7 +144,7 @@ void CourtroomPageTest::init()
     }
     QTRY_COMPARE(ready.size(), 1);
     m_media->useServer(m_room->assets().base());
-    m_courtroom = std::make_shared<Courtroom>(m_room, m_media->manager(), *m_sound);
+    m_courtroom = std::make_shared<Courtroom>(m_room, *m_settings, m_media->manager(), *m_sound);
     m_window = std::make_unique<QQuickWindow>();
     m_window->resize(windowSize);
     openPage();
@@ -285,6 +287,45 @@ void CourtroomPageTest::theStageGoesOnWithoutItsScreen()
     openPage();
     QCOMPARE(text(u"chat.name"_s), u"Nicky"_s);
     QCOMPARE(m_courtroom->viewport().parentItem(), m_screen->item(u"viewport"_s));
+}
+
+void CourtroomPageTest::oocIsReadAndWritten()
+{
+    const auto type = [this](const QByteArray &text) {
+        for (const char letter : text) {
+            QTest::keyClick(m_window.get(), letter);
+        }
+    };
+    send(u"CT#Server#Welcome!\nBe nice.#1#%"_s);
+    send(u"CT#Maya#hi#0#%"_s);
+    QTRY_COMPARE(m_courtroom->oocLines().size(), 2);
+    QTRY_VERIFY(m_screen->item(u"ooc-2"_s) != nullptr);
+    QCOMPARE(m_courtroom->oocLines().at(0).text, u"Welcome!\nBe nice."_s);
+    QVERIFY(m_courtroom->oocLines().at(0).isFromServer);
+
+    // Without a name nothing is sent, and the name is what to write next.
+    click(u"ooc-text"_s);
+    type("/area 2");
+    QTest::keyClick(m_window.get(), Qt::Key_Return);
+    QTRY_COMPARE(m_screen->focusedId(), u"ooc-name"_s);
+    QCOMPARE(text(u"ooc.text"_s), u"/area 2"_s);
+    type("Nick");
+    QCOMPARE(m_settings->oocName(), u"Nick"_s);
+    click(u"ooc-text"_s);
+    QTest::keyClick(m_window.get(), Qt::Key_Return);
+    const auto wasSent = [this] {
+        return std::ranges::any_of(*m_received, [](const QList<QVariant> &frame) {
+            return frame.constFirst().toString() == u"CT#Nick#/area 2#%";
+        });
+    };
+    QTRY_VERIFY(wasSent());
+    QCOMPARE(text(u"ooc.text"_s), QString());
+
+    for (int i = 0; i < 300; ++i) {
+        send(u"CT#Maya#%1#0#%"_s.arg(i));
+    }
+    QTRY_COMPARE(m_courtroom->oocLines().constLast().text, u"299"_s);
+    QCOMPARE(m_courtroom->oocLines().size(), 200);
 }
 
 QTEST_MAIN(CourtroomPageTest)

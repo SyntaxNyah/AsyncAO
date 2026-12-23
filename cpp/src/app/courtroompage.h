@@ -29,6 +29,7 @@ public:
 private:
     void run(const QString &action);
     void show();
+    void showOoc();
     void showText();
 
     ui::Screen &m_screen;
