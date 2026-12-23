@@ -131,13 +131,11 @@ function(asyncao_clazy target)
 endfunction()
 
 
-# aolib, the AO2 wire protocol, is downloaded on the first configure; FETCHCONTENT_SOURCE_DIR_AOLIB points
-# at a local copy instead, for offline builds.
+# aolib, the AO2 wire protocol. The copy is only here until aolib releases its changes, see third_party/README.md.
 
 include(FetchContent)
 FetchContent_Declare(aolib
-    URL https://github.com/AO-Underground/aolib/archive/refs/tags/v2.6.9.tar.gz
-    URL_HASH SHA256=8e994579b898a05709a34ff36314a3e430aa3a5c7c4303bee6cedb0379a0dc08
+    SOURCE_DIR "${PROJECT_SOURCE_DIR}/third_party/aolib"
     SOURCE_SUBDIR cpp
     EXCLUDE_FROM_ALL
     SYSTEM)

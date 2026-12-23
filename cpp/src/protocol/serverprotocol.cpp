@@ -127,6 +127,14 @@ ServerProtocol::ServerProtocol() : m_session(errorsGoToTheReceivedPacket())
     listenFor(&aolib::ServerSession::OnST);
     listenFor(&aolib::ServerSession::OnTI);
     listenFor(&aolib::ServerSession::OnZZ);
+    listenFor(&aolib::ServerSession::OnCML);
+    listenFor(&aolib::ServerSession::OnGP);
+    listenFor(&aolib::ServerSession::OnMEX);
+    listenFor(&aolib::ServerSession::OnMU);
+    listenFor(&aolib::ServerSession::OnSD);
+    listenFor(&aolib::ServerSession::OnSTL);
+    listenFor(&aolib::ServerSession::OnUM);
+    listenFor(&aolib::ServerSession::OnCheckconnection);
     listenFor(&aolib::ServerSession::OnDecryptor);
 }
 

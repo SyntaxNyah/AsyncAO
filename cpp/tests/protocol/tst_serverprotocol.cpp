@@ -74,7 +74,10 @@ void ServerProtocolTest::everyPacketAServerSendsArrivesAsItsType_data()
         const QByteArray json = QJsonDocument(vector[u"json"].toObject()).toJson(QJsonDocument::Compact);
         const QByteArray fantaRow = id + " fanta";
         const QByteArray jsonRow = id + " json";
-        QTest::newRow(fantaRow.constData()) << fanta << header;
+        // Some packets only exist as JSON.
+        if (!vector[u"fanta"].isNull()) {
+            QTest::newRow(fantaRow.constData()) << fanta << header;
+        }
         QTest::newRow(jsonRow.constData()) << json << header;
     }
 }

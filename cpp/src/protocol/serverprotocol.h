@@ -29,7 +29,8 @@ using ServerPacket
                    aolib::FA, aolib::FL, aolib::FM, aolib::HPToClient, aolib::IDToClient, aolib::JD, aolib::KB,
                    aolib::KK, aolib::LE, aolib::MCToClient, aolib::MSToClient, aolib::PN, aolib::PR, aolib::PU,
                    aolib::PV, aolib::RMC, aolib::RTToClient, aolib::SC, aolib::SI, aolib::SM, aolib::SP, aolib::ST,
-                   aolib::TI, aolib::ZZToClient, aolib::decryptor, AddPlayerAnswer>;
+                   aolib::TI, aolib::ZZToClient, aolib::CMLToClient, aolib::GP, aolib::MEXToClient, aolib::MU,
+                   aolib::SD, aolib::STLToClient, aolib::UM, aolib::checkconnection, aolib::decryptor, AddPlayerAnswer>;
 
 // A connection can have several players. What is meant for only one of them carries that player's number.
 struct ReceivedPacket

@@ -172,11 +172,12 @@ void PlayerSession::handle(const aolib::HPToClient &packet)
 void PlayerSession::handle(const aolib::BN &packet)
 {
     // AO2-Client clears the stage for a background that comes with a position.
-    const bool clearsStage = !packet.position.empty();
+    const bool clearsStage = packet.position.has_value();
     if (clearsStage) {
         setTestimony(false);
     }
-    Q_EMIT backgroundChanged({.name = packet.background, .position = packet.position, .clearsStage = clearsStage});
+    Q_EMIT backgroundChanged(
+        {.name = packet.background, .position = packet.position.value_or(std::string()), .clearsStage = clearsStage});
 }
 
 void PlayerSession::handle(const aolib::MCToClient &packet)

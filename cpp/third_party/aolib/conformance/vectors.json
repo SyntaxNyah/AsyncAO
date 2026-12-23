@@ -1,0 +1,1222 @@
+[
+  {
+    "id": "HI",
+    "header": "HI",
+    "receiver": "server",
+    "fanta": "HI#abc123#%",
+    "json": {
+      "$header": "HI",
+      "hdid": "abc123"
+    }
+  },
+  {
+    "id": "IDToServer",
+    "header": "ID",
+    "receiver": "server",
+    "fanta": "ID#client-x#2.0#%",
+    "json": {
+      "$header": "ID",
+      "software": "client-x",
+      "version": "2.0"
+    }
+  },
+  {
+    "id": "IDToClient",
+    "header": "ID",
+    "receiver": "client",
+    "fanta": "ID#7#srv#1.0#%",
+    "json": {
+      "$header": "ID",
+      "player_id": 7,
+      "software": "srv",
+      "version": "1.0"
+    }
+  },
+  {
+    "id": "HPToClient",
+    "header": "HP",
+    "receiver": "client",
+    "fanta": "HP#1#5#%",
+    "json": {
+      "$header": "HP",
+      "bar": "defense",
+      "value": 5
+    }
+  },
+  {
+    "id": "FL",
+    "header": "FL",
+    "receiver": "client",
+    "fanta": "FL#multi_pair#y_offset#%",
+    "json": {
+      "$header": "FL",
+      "features": [
+        "multi_pair",
+        "y_offset"
+      ]
+    }
+  },
+  {
+    "id": "CTToServer-escape",
+    "header": "CT",
+    "receiver": "server",
+    "fanta": "CT#Phoenix#Objection! 100<percent> <num>1 <and> <dollar>x#%",
+    "json": {
+      "$header": "CT",
+      "name": "Phoenix",
+      "message": "Objection! 100% #1 & $x"
+    }
+  },
+  {
+    "id": "MSToServer",
+    "header": "MS",
+    "receiver": "server",
+    "fanta": "MS#1##Phoenix#normal#Take that! <num>1#def##1#1#0#0#0#1#1#2#Nick#-1#5&-3#0#0#0####0#||#%",
+    "json": {
+      "$header": "MS",
+      "desk_modifier": "shown",
+      "preanim": "",
+      "character": "Phoenix",
+      "emote": "normal",
+      "message": "Take that! #1",
+      "side": "def",
+      "sfx_name": "",
+      "emote_modifier": "preanim",
+      "char_id": 1,
+      "sfx_delay": 0,
+      "shout_modifier": "none",
+      "evidence_id": 0,
+      "flip": "horizontal",
+      "realization": true,
+      "text_color": "red",
+      "showname": "Nick",
+      "paired_charid": -1,
+      "paired_order": 0,
+      "offset": {
+        "x": 5,
+        "y": -3
+      },
+      "noninterrupting_preanim": false,
+      "sfx_looping": false,
+      "screenshake": false,
+      "frames_shake": "",
+      "frames_realization": "",
+      "frames_sfx": "",
+      "additive": false,
+      "effect": {
+        "name": "",
+        "folder": "",
+        "sound": ""
+      }
+    }
+  },
+  {
+    "id": "MSToServer-pair-order",
+    "header": "MS",
+    "receiver": "server",
+    "fanta": "MS#1##Phoenix#normal#Take that!#def##0#12#0#0#0#0#0#0##4^1#0&0#0#0#0####0#||#%",
+    "json": {
+      "$header": "MS",
+      "desk_modifier": "shown",
+      "preanim": "",
+      "character": "Phoenix",
+      "emote": "normal",
+      "message": "Take that!",
+      "side": "def",
+      "sfx_name": "",
+      "emote_modifier": "no_preanim",
+      "char_id": 12,
+      "sfx_delay": 0,
+      "shout_modifier": "none",
+      "evidence_id": 0,
+      "flip": "none",
+      "realization": false,
+      "text_color": "white",
+      "showname": "",
+      "paired_charid": 4,
+      "paired_order": 1,
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "noninterrupting_preanim": false,
+      "sfx_looping": false,
+      "screenshake": false,
+      "frames_shake": "",
+      "frames_realization": "",
+      "frames_sfx": "",
+      "additive": false,
+      "effect": {
+        "name": "",
+        "folder": "",
+        "sound": ""
+      }
+    }
+  },
+  {
+    "id": "MSToClient-effect",
+    "header": "MS",
+    "receiver": "client",
+    "fanta": "MS#1##Phoenix#normal#Gotcha!#pro##0#2#0#0#0#0#0#2#Nick#-1###0&0#0&0#0#0#0#0####0#realization|custom|realize.wav#%",
+    "json": {
+      "$header": "MS",
+      "desk_modifier": "shown",
+      "preanim": "",
+      "character": "Phoenix",
+      "emote": "normal",
+      "message": "Gotcha!",
+      "side": "pro",
+      "sfx_name": "",
+      "emote_modifier": "no_preanim",
+      "char_id": 2,
+      "sfx_delay": 0,
+      "shout_modifier": "none",
+      "evidence_id": 0,
+      "flip": "none",
+      "realization": false,
+      "text_color": "red",
+      "showname": "Nick",
+      "paired_charid": -1,
+      "paired_order": 0,
+      "paired_name": "",
+      "paired_emote": "",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_flip": "none",
+      "noninterrupting_preanim": false,
+      "sfx_looping": false,
+      "screenshake": false,
+      "frames_shake": "",
+      "frames_realization": "",
+      "frames_sfx": "",
+      "additive": false,
+      "effect": {
+        "name": "realization",
+        "folder": "custom",
+        "sound": "realize.wav"
+      }
+    }
+  },
+  {
+    "id": "SM",
+    "header": "SM",
+    "receiver": "client",
+    "fanta": "SM#track1.mp3#track2.mp3#%",
+    "json": {
+      "$header": "SM",
+      "music_list": [
+        {
+          "name": "track1.mp3"
+        },
+        {
+          "name": "track2.mp3"
+        }
+      ]
+    }
+  },
+  {
+    "id": "FM",
+    "header": "FM",
+    "receiver": "client",
+    "fanta": "FM#song.opus#%",
+    "json": {
+      "$header": "FM",
+      "music_list": [
+        {
+          "name": "song.opus"
+        }
+      ]
+    }
+  },
+  {
+    "id": "SC",
+    "header": "SC",
+    "receiver": "client",
+    "fanta": "SC#A<and>B&prosecutor&e1#Maya&&#%",
+    "json": {
+      "$header": "SC",
+      "char_data": [
+        {
+          "name": "A&B",
+          "desc": "prosecutor",
+          "evidence": "e1"
+        },
+        {
+          "name": "Maya",
+          "desc": "",
+          "evidence": ""
+        }
+      ]
+    }
+  },
+  {
+    "id": "LE",
+    "header": "LE",
+    "receiver": "client",
+    "fanta": "LE#Knife&bloody&knife.png#%",
+    "json": {
+      "$header": "LE",
+      "evidence": [
+        {
+          "name": "Knife",
+          "description": "bloody",
+          "image": "knife.png"
+        }
+      ]
+    }
+  },
+  {
+    "id": "CI",
+    "header": "CI",
+    "receiver": "client",
+    "fanta": "CI#0#0&Phoenix#1&Maya#%",
+    "json": {
+      "$header": "CI",
+      "batch_index": 0,
+      "entries": [
+        {
+          "index": 0,
+          "data": "Phoenix"
+        },
+        {
+          "index": 1,
+          "data": "Maya"
+        }
+      ]
+    }
+  },
+  {
+    "id": "EM",
+    "header": "EM",
+    "receiver": "client",
+    "fanta": "EM#0#0&Category#%",
+    "json": {
+      "$header": "EM",
+      "batch_index": 0,
+      "entries": [
+        {
+          "index": 0,
+          "name": "Category"
+        }
+      ]
+    }
+  },
+  {
+    "id": "JD-shown",
+    "header": "JD",
+    "receiver": "client",
+    "fanta": "JD#1#%",
+    "json": {
+      "$header": "JD",
+      "state": "shown"
+    }
+  },
+  {
+    "id": "JD-by_position",
+    "header": "JD",
+    "receiver": "client",
+    "fanta": "JD#-1#%",
+    "json": {
+      "$header": "JD",
+      "state": "by_position"
+    }
+  },
+  {
+    "id": "AUTH",
+    "header": "AUTH",
+    "receiver": "client",
+    "fanta": "AUTH#1#%",
+    "json": {
+      "$header": "AUTH",
+      "auth_state": "success"
+    }
+  },
+  {
+    "id": "TI",
+    "header": "TI",
+    "receiver": "client",
+    "fanta": "TI#0#2#60000#%",
+    "json": {
+      "$header": "TI",
+      "timer_id": 0,
+      "command": "show",
+      "time": 60000
+    }
+  },
+  {
+    "id": "PR",
+    "header": "PR",
+    "receiver": "client",
+    "fanta": "PR#5#0#%",
+    "json": {
+      "$header": "PR",
+      "id": 5,
+      "type": "add"
+    }
+  },
+  {
+    "id": "PU",
+    "header": "PU",
+    "receiver": "client",
+    "fanta": "PU#5#2#Nick#%",
+    "json": {
+      "$header": "PU",
+      "id": 5,
+      "type": "showname",
+      "data": "Nick"
+    }
+  },
+  {
+    "id": "CharsCheck",
+    "header": "CharsCheck",
+    "receiver": "client",
+    "fanta": "CharsCheck#0#-1#0#%",
+    "json": {
+      "$header": "CharsCheck",
+      "taken": [
+        "free",
+        "taken",
+        "free"
+      ]
+    }
+  },
+  {
+    "id": "PV",
+    "header": "PV",
+    "receiver": "client",
+    "fanta": "PV#5#CID#12#%",
+    "json": {
+      "$header": "PV",
+      "player_id": 5,
+      "_cid": "CID",
+      "char_id": 12
+    }
+  },
+  {
+    "id": "RTToServer-witness_testimony",
+    "header": "RT",
+    "receiver": "server",
+    "fanta": "RT#testimony1#0#%",
+    "json": {
+      "$header": "RT",
+      "animation": "witness_testimony",
+      "name": ""
+    }
+  },
+  {
+    "id": "RTToClient-end_animation",
+    "header": "RT",
+    "receiver": "client",
+    "fanta": "RT#testimony1#1#%",
+    "json": {
+      "$header": "RT",
+      "animation": "end_animation",
+      "name": ""
+    }
+  },
+  {
+    "id": "RTToServer-cross_examination",
+    "header": "RT",
+    "receiver": "server",
+    "fanta": "RT#testimony2#0#%",
+    "json": {
+      "$header": "RT",
+      "animation": "cross_examination",
+      "name": ""
+    }
+  },
+  {
+    "id": "RTToClient-not_guilty",
+    "header": "RT",
+    "receiver": "client",
+    "fanta": "RT#judgeruling#0#%",
+    "json": {
+      "$header": "RT",
+      "animation": "not_guilty",
+      "name": ""
+    }
+  },
+  {
+    "id": "RTToServer-guilty",
+    "header": "RT",
+    "receiver": "server",
+    "fanta": "RT#judgeruling#1#%",
+    "json": {
+      "$header": "RT",
+      "animation": "guilty",
+      "name": ""
+    }
+  },
+  {
+    "id": "RTToClient-custom",
+    "header": "RT",
+    "receiver": "client",
+    "fanta": "RT#knock<and>enter#%",
+    "json": {
+      "$header": "RT",
+      "animation": "custom",
+      "name": "knock&enter"
+    }
+  },
+  {
+    "id": "ARUP-player_count",
+    "header": "ARUP",
+    "receiver": "client",
+    "fanta": "ARUP#0#4#3#0#%",
+    "json": {
+      "$header": "ARUP",
+      "update_type": "player_count",
+      "update_data": [
+        4,
+        3,
+        0
+      ]
+    }
+  },
+  {
+    "id": "ARUP-status",
+    "header": "ARUP",
+    "receiver": "client",
+    "fanta": "ARUP#1#IDLE#CASING#LOOKING-FOR-PLAYERS#%",
+    "json": {
+      "$header": "ARUP",
+      "update_type": "status",
+      "update_data": [
+        "IDLE",
+        "CASING",
+        "LOOKING-FOR-PLAYERS"
+      ]
+    }
+  },
+  {
+    "id": "ARUP-case_manager-escape",
+    "header": "ARUP",
+    "receiver": "client",
+    "fanta": "ARUP#2#Phoenix <and> Maya#FREE#100<percent> <num>1#%",
+    "json": {
+      "$header": "ARUP",
+      "update_type": "case_manager",
+      "update_data": [
+        "Phoenix & Maya",
+        "FREE",
+        "100% #1"
+      ]
+    }
+  },
+  {
+    "id": "ARUP-locked",
+    "header": "ARUP",
+    "receiver": "client",
+    "fanta": "ARUP#3#FREE#SPECTATABLE#LOCKED#%",
+    "json": {
+      "$header": "ARUP",
+      "update_type": "locked",
+      "update_data": [
+        "FREE",
+        "SPECTATABLE",
+        "LOCKED"
+      ]
+    }
+  },
+  {
+    "id": "MCToServer-effects",
+    "header": "MC",
+    "receiver": "server",
+    "fanta": "MC#Cornered.opus#12#Wright#5#%",
+    "json": {
+      "$header": "MC",
+      "name": "Cornered.opus",
+      "char_id": 12,
+      "showname": "Wright",
+      "effects": {
+        "fade_in": true,
+        "fade_out": false,
+        "sync_position": true
+      }
+    }
+  },
+  {
+    "id": "MCToClient-effects",
+    "header": "MC",
+    "receiver": "client",
+    "fanta": "MC#Cornered.opus#12#Wright#1#0#3#%",
+    "json": {
+      "$header": "MC",
+      "name": "Cornered.opus",
+      "char_id": 12,
+      "showname": "Wright",
+      "looping": true,
+      "channel": "music",
+      "effects": {
+        "fade_in": true,
+        "fade_out": true,
+        "sync_position": false
+      }
+    }
+  },
+  {
+    "id": "MCToClient-no-effects",
+    "header": "MC",
+    "receiver": "client",
+    "fanta": "MC#~stop.mp3#3##0#0#0#%",
+    "json": {
+      "$header": "MC",
+      "name": "~stop.mp3",
+      "char_id": 3,
+      "showname": "",
+      "looping": false,
+      "channel": "music",
+      "effects": {
+        "fade_in": false,
+        "fade_out": false,
+        "sync_position": false
+      }
+    }
+  },
+  {
+    "id": "ASS",
+    "header": "ASS",
+    "receiver": "client",
+    "fanta": "ASS#x<num>asset_url<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "ASS",
+      "asset_url": "x#asset_url&y%z$"
+    }
+  },
+  {
+    "id": "BB",
+    "header": "BB",
+    "receiver": "client",
+    "fanta": "BB#x<num>message<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "BB",
+      "message": "x#message&y%z$"
+    }
+  },
+  {
+    "id": "BD",
+    "header": "BD",
+    "receiver": "client",
+    "fanta": "BD#x<num>reason<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "BD",
+      "reason": "x#reason&y%z$"
+    }
+  },
+  {
+    "id": "BN",
+    "header": "BN",
+    "receiver": "client",
+    "fanta": "BN#x<num>background<and>y<percent>z<dollar>#x<num>position<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "BN",
+      "background": "x#background&y%z$",
+      "position": "x#position&y%z$"
+    }
+  },
+  {
+    "id": "CC",
+    "header": "CC",
+    "receiver": "server",
+    "fanta": "CC#3#3#x<num>char_password<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "CC",
+      "player_id": 3,
+      "char_id": 3,
+      "char_password": "x#char_password&y%z$"
+    }
+  },
+  {
+    "id": "CH",
+    "header": "CH",
+    "receiver": "server",
+    "fanta": "CH#3#%",
+    "json": {
+      "$header": "CH",
+      "char_id": 3
+    }
+  },
+  {
+    "id": "CHECK",
+    "header": "CHECK",
+    "receiver": "client",
+    "fanta": "CHECK#%",
+    "json": {
+      "$header": "CHECK"
+    }
+  },
+  {
+    "id": "CTToClient",
+    "header": "CT",
+    "receiver": "client",
+    "fanta": "CT#x<num>name<and>y<percent>z<dollar>#x<num>message<and>y<percent>z<dollar>#1#%",
+    "json": {
+      "$header": "CT",
+      "name": "x#name&y%z$",
+      "message": "x#message&y%z$",
+      "is_from_server": true
+    }
+  },
+  {
+    "id": "DE",
+    "header": "DE",
+    "receiver": "server",
+    "fanta": "DE#3#%",
+    "json": {
+      "$header": "DE",
+      "id": 3
+    }
+  },
+  {
+    "id": "DONE",
+    "header": "DONE",
+    "receiver": "client",
+    "fanta": "DONE#%",
+    "json": {
+      "$header": "DONE"
+    }
+  },
+  {
+    "id": "EE",
+    "header": "EE",
+    "receiver": "server",
+    "fanta": "EE#3#x<num>name<and>y<percent>z<dollar>#x<num>description<and>y<percent>z<dollar>#x<num>image<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "EE",
+      "id": 3,
+      "name": "x#name&y%z$",
+      "description": "x#description&y%z$",
+      "image": "x#image&y%z$"
+    }
+  },
+  {
+    "id": "EI",
+    "header": "EI",
+    "receiver": "client",
+    "fanta": "EI#3#x<num>name<and>y<percent>z<dollar>&x<num>description<and>y<percent>z<dollar>&x<num>type<and>y<percent>z<dollar>&x<num>image<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "EI",
+      "id": 3,
+      "details": {
+        "name": "x#name&y%z$",
+        "description": "x#description&y%z$",
+        "type": "x#type&y%z$",
+        "image": "x#image&y%z$"
+      }
+    }
+  },
+  {
+    "id": "FA",
+    "header": "FA",
+    "receiver": "client",
+    "fanta": "FA#x<num>areas<and>y<percent>z<dollar>#x<num>areas<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "FA",
+      "areas": [
+        "x#areas&y%z$",
+        "x#areas&y%z$"
+      ]
+    }
+  },
+  {
+    "id": "HPToServer",
+    "header": "HP",
+    "receiver": "server",
+    "fanta": "HP#2#3#%",
+    "json": {
+      "$header": "HP",
+      "bar": "prosecution",
+      "value": 3
+    }
+  },
+  {
+    "id": "KB",
+    "header": "KB",
+    "receiver": "client",
+    "fanta": "KB#x<num>reason<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "KB",
+      "reason": "x#reason&y%z$"
+    }
+  },
+  {
+    "id": "KK",
+    "header": "KK",
+    "receiver": "client",
+    "fanta": "KK#x<num>reason<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "KK",
+      "reason": "x#reason&y%z$"
+    }
+  },
+  {
+    "id": "PE",
+    "header": "PE",
+    "receiver": "server",
+    "fanta": "PE#x<num>name<and>y<percent>z<dollar>#x<num>description<and>y<percent>z<dollar>#x<num>image<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "PE",
+      "name": "x#name&y%z$",
+      "description": "x#description&y%z$",
+      "image": "x#image&y%z$"
+    }
+  },
+  {
+    "id": "PN",
+    "header": "PN",
+    "receiver": "client",
+    "fanta": "PN#3#3#x<num>server_description<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "PN",
+      "player_count": 3,
+      "max_players": 3,
+      "server_description": "x#server_description&y%z$"
+    }
+  },
+  {
+    "id": "RC",
+    "header": "RC",
+    "receiver": "server",
+    "fanta": "RC#%",
+    "json": {
+      "$header": "RC"
+    }
+  },
+  {
+    "id": "RD",
+    "header": "RD",
+    "receiver": "server",
+    "fanta": "RD#%",
+    "json": {
+      "$header": "RD"
+    }
+  },
+  {
+    "id": "RM",
+    "header": "RM",
+    "receiver": "server",
+    "fanta": "RM#%",
+    "json": {
+      "$header": "RM"
+    }
+  },
+  {
+    "id": "RMC",
+    "header": "RMC",
+    "receiver": "client",
+    "fanta": "RMC#x<num>toTime<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "RMC",
+      "to_time": "x#toTime&y%z$"
+    }
+  },
+  {
+    "id": "SI",
+    "header": "SI",
+    "receiver": "client",
+    "fanta": "SI#3#3#3#%",
+    "json": {
+      "$header": "SI",
+      "char_count": 3,
+      "evi_count": 3,
+      "mus_count": 3
+    }
+  },
+  {
+    "id": "SP",
+    "header": "SP",
+    "receiver": "client",
+    "fanta": "SP#pro#%",
+    "json": {
+      "$header": "SP",
+      "side": "pro"
+    }
+  },
+  {
+    "id": "askchaa",
+    "header": "askchaa",
+    "receiver": "server",
+    "fanta": "askchaa#%",
+    "json": {
+      "$header": "askchaa"
+    }
+  },
+  {
+    "id": "decryptor",
+    "header": "decryptor",
+    "receiver": "client",
+    "fanta": "decryptor#x<num>value<and>y<percent>z<dollar>#%",
+    "json": {
+      "$header": "decryptor",
+      "value": "x#value&y%z$"
+    }
+  },
+  {
+    "id": "MA",
+    "header": "MA",
+    "receiver": "server",
+    "fanta": "MA#5#1440#griefing <and> spam#%",
+    "json": {
+      "$header": "MA",
+      "player_id": 5,
+      "duration_minutes": 1440,
+      "reason": "griefing & spam"
+    }
+  },
+  {
+    "id": "ZZToServer-general",
+    "header": "ZZ",
+    "receiver": "server",
+    "fanta": "ZZ#need a mod in <num>3#-1#%",
+    "json": {
+      "$header": "ZZ",
+      "reason": "need a mod in #3",
+      "reported_player_id": -1
+    }
+  },
+  {
+    "id": "ZZToServer-report",
+    "header": "ZZ",
+    "receiver": "server",
+    "fanta": "ZZ#spamming <and> slurs#7#%",
+    "json": {
+      "$header": "ZZ",
+      "reason": "spamming & slurs",
+      "reported_player_id": 7
+    }
+  },
+  {
+    "id": "ZZToClient",
+    "header": "ZZ",
+    "receiver": "client",
+    "fanta": "ZZ#!!!MODCALL!!!\nArea: Basement\nCaller: [3]Phoenix\nRegarding: Edgeworth\nReason: spamming <and> slurs#%",
+    "json": {
+      "$header": "ZZ",
+      "reason": "!!!MODCALL!!!\nArea: Basement\nCaller: [3]Phoenix\nRegarding: Edgeworth\nReason: spamming & slurs"
+    }
+  },
+  {
+    "id": "MCToClient-ambience",
+    "header": "MC",
+    "receiver": "client",
+    "fanta": "MC#rain.opus#-1##1#1#7#%",
+    "json": {
+      "$header": "MC",
+      "name": "rain.opus",
+      "char_id": -1,
+      "showname": "",
+      "looping": true,
+      "channel": "ambience",
+      "effects": {
+        "fade_in": true,
+        "fade_out": true,
+        "sync_position": true
+      }
+    }
+  },
+  {
+    "id": "CTToServer-literal-backslash-u",
+    "header": "CT",
+    "receiver": "server",
+    "fanta": "CT#Phoenix#C:\\users \\u0041BC#%",
+    "json": {
+      "$header": "CT",
+      "name": "Phoenix",
+      "message": "C:\\users \\u0041BC"
+    }
+  },
+  {
+    "id": "ST",
+    "header": "ST",
+    "receiver": "client",
+    "fanta": "ST#night<num>2#1#%",
+    "json": {
+      "$header": "ST",
+      "subtheme": "night#2",
+      "reload": true
+    }
+  },
+  {
+    "id": "SETCASE",
+    "header": "SETCASE",
+    "receiver": "server",
+    "fanta": "SETCASE##0#1#0#1#0#0#%",
+    "json": {
+      "$header": "SETCASE",
+      "cases": "",
+      "will_cm": false,
+      "will_def": true,
+      "will_pro": false,
+      "will_judge": true,
+      "will_jury": false,
+      "will_steno": false
+    }
+  },
+  {
+    "id": "CASEAToServer",
+    "header": "CASEA",
+    "receiver": "server",
+    "fanta": "CASEA#Turnabout <and> Co.#1#1#0#0#1#%",
+    "json": {
+      "$header": "CASEA",
+      "title": "Turnabout & Co.",
+      "need_def": true,
+      "need_pro": true,
+      "need_judge": false,
+      "need_jury": false,
+      "need_steno": true
+    }
+  },
+  {
+    "id": "CASEAToClient",
+    "header": "CASEA",
+    "receiver": "client",
+    "fanta": "CASEA#=== Case Announcement ===#1#1#0#0#1#1#%",
+    "json": {
+      "$header": "CASEA",
+      "message": "=== Case Announcement ===",
+      "need_def": true,
+      "need_pro": true,
+      "need_judge": false,
+      "need_jury": false,
+      "need_steno": true,
+      "_legacy": "1"
+    }
+  },
+  {
+    "id": "PU-ipid",
+    "header": "PU",
+    "receiver": "client",
+    "fanta": "PU#3#4#a1b2c3d4#%",
+    "json": {
+      "$header": "PU",
+      "id": 3,
+      "type": "ipid",
+      "data": "a1b2c3d4"
+    }
+  },
+  {
+    "id": "MU",
+    "header": "MU",
+    "receiver": "client",
+    "fanta": "MU#4#%",
+    "json": {
+      "$header": "MU",
+      "char_id": 4
+    }
+  },
+  {
+    "id": "UM",
+    "header": "UM",
+    "receiver": "client",
+    "fanta": "UM#-1#%",
+    "json": {
+      "$header": "UM",
+      "char_id": -1
+    }
+  },
+  {
+    "id": "SD",
+    "header": "SD",
+    "receiver": "client",
+    "fanta": "SD#def*pro*wit<num>2#%",
+    "json": {
+      "$header": "SD",
+      "positions": [
+        "def",
+        "pro",
+        "wit#2"
+      ]
+    }
+  },
+  {
+    "id": "checkconnection",
+    "header": "checkconnection",
+    "receiver": "client",
+    "fanta": "checkconnection#%",
+    "json": {
+      "$header": "checkconnection"
+    }
+  },
+  {
+    "id": "CMD",
+    "header": "CMD",
+    "receiver": "server",
+    "fanta": "CMD#Phoenix#area_lock#closed##50<percent> <and> <num>1 <dollar>#%",
+    "json": {
+      "$header": "CMD",
+      "name": "Phoenix",
+      "command": "area_lock",
+      "arguments": [
+        "closed",
+        "",
+        "50% & #1 $"
+      ]
+    }
+  },
+  {
+    "id": "CMLToServer",
+    "header": "CML",
+    "receiver": "server",
+    "fanta": "CML#%",
+    "json": {
+      "$header": "CML"
+    }
+  },
+  {
+    "id": "CMLToClient",
+    "header": "CML",
+    "receiver": "client",
+    "fanta": "CML#{\"name\":\"roll\",\"aliases\":[\"r\"]}#{\"name\":\"pm\"}#%",
+    "json": {
+      "$header": "CML",
+      "commands": [
+        "{\"name\":\"roll\",\"aliases\":[\"r\"]}",
+        "{\"name\":\"pm\"}"
+      ]
+    }
+  },
+  {
+    "id": "STLToServer",
+    "header": "STL",
+    "receiver": "server",
+    "fanta": "STL#area#%",
+    "json": {
+      "$header": "STL",
+      "page": "area"
+    }
+  },
+  {
+    "id": "STLToClient-pages",
+    "header": "STL",
+    "receiver": "client",
+    "fanta": "STL##{\"page\":\"server\",\"title\":\"Server\"}#%",
+    "json": {
+      "$header": "STL",
+      "page": "",
+      "settings": [
+        "{\"page\":\"server\",\"title\":\"Server\"}"
+      ]
+    }
+  },
+  {
+    "id": "STLToClient",
+    "header": "STL",
+    "receiver": "client",
+    "fanta": "STL#area#{\"name\":\"locked\",\"value\":\"no\"}#%",
+    "json": {
+      "$header": "STL",
+      "page": "area",
+      "settings": [
+        "{\"name\":\"locked\",\"value\":\"no\"}"
+      ]
+    }
+  },
+  {
+    "id": "APToServer",
+    "header": "AP",
+    "receiver": "server",
+    "fanta": "AP#%",
+    "json": {
+      "$header": "AP"
+    }
+  },
+  {
+    "id": "APToClient",
+    "header": "AP",
+    "receiver": "client",
+    "fanta": "AP#12##%",
+    "json": {
+      "$header": "AP",
+      "player_id": 12,
+      "refusal": ""
+    }
+  },
+  {
+    "id": "APToClient-refused",
+    "header": "AP",
+    "receiver": "client",
+    "fanta": "AP#-1#Too many players <and> more#%",
+    "json": {
+      "$header": "AP",
+      "player_id": -1,
+      "refusal": "Too many players & more"
+    }
+  },
+  {
+    "id": "RP",
+    "header": "RP",
+    "receiver": "server",
+    "fanta": "RP#%",
+    "json": {
+      "$header": "RP"
+    }
+  },
+  {
+    "id": "MEXToServer",
+    "header": "MEX",
+    "receiver": "server",
+    "fanta": "MEX#tint=ff8800;opacity=80#0.5.shake#%",
+    "json": {
+      "$header": "MEX",
+      "look": "tint=ff8800;opacity=80",
+      "text_effects": "0.5.shake"
+    }
+  },
+  {
+    "id": "MEXToClient",
+    "header": "MEX",
+    "receiver": "client",
+    "fanta": "MEX#tint=ff8800;opacity=80#0.5.shake#opacity=50#%",
+    "json": {
+      "$header": "MEX",
+      "look": "tint=ff8800;opacity=80",
+      "text_effects": "0.5.shake",
+      "partner_look": "opacity=50"
+    }
+  },
+  {
+    "id": "GP",
+    "header": "GP",
+    "receiver": "client",
+    "fanta": null,
+    "json": {
+      "$header": "GP",
+      "group_id": "g1",
+      "members": [
+        {
+          "uid": 3,
+          "char_id": 2,
+          "name": "Phoenix",
+          "emote": "normal",
+          "side": "def",
+          "offset": {
+            "x": -20,
+            "y": 0
+          },
+          "flip": "none",
+          "order": 0
+        },
+        {
+          "uid": 5,
+          "char_id": 4,
+          "name": "Maya & Pearl",
+          "emote": "normal",
+          "side": "def",
+          "offset": {
+            "x": 20,
+            "y": 0
+          },
+          "flip": "horizontal",
+          "order": 1
+        }
+      ]
+    }
+  }
+]

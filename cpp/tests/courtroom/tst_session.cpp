@@ -60,6 +60,7 @@ private Q_SLOTS:
     void onlySongsChangeTheMusic_data();
     void onlySongsChangeTheMusic();
     void aBackgroundWithAPositionClearsTheStage();
+    void aServerCanHavePositionsOfItsOwn();
     void theTestimonyEndsWithTheNextAnimation_data();
     void theTestimonyEndsWithTheNextAnimation();
     void aLoginIsRecognised_data();
@@ -203,14 +204,19 @@ void SessionTest::playersComeChangeAndLeave()
     receive("PU#7#1#Phoenix#%");
     receive("PU#7#2#Nick Wright#%");
     receive("PU#7#3#3#%");
+    receive("PU#7#4#a1b2c3#%");
     // Some servers describe a player before they add them.
     receive("PU#9#1#Edgeworth#%");
     receive("PR#9#0#%");
 
     const auto list = last<QList<Player>>(players);
     QCOMPARE(list.size(), 2);
-    const Player alice{
-        .id = first, .oocName = "Alice", .character = "Phoenix", .showname = "Nick Wright", .areaId = area};
+    const Player alice{.id = first,
+                       .oocName = "Alice",
+                       .character = "Phoenix",
+                       .showname = "Nick Wright",
+                       .areaId = area,
+                       .ipid = "a1b2c3"};
     QCOMPARE(list.constFirst(), alice);
 
     receive("PR#7#1#%");
@@ -319,6 +325,18 @@ void SessionTest::aBackgroundWithAPositionClearsTheStage()
 
     receive("BN#gs4#wit#%");
     QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = "wit", .clearsStage = true}));
+
+    receive("BN#gs4##%");
+    QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = {}, .clearsStage = true}));
+}
+
+void SessionTest::aServerCanHavePositionsOfItsOwn()
+{
+    const QSignalSpy positions(m_player.get(), &PlayerSession::positionForced);
+
+    receive("SP#balcony#%");
+
+    QCOMPARE(last<std::string>(positions), std::string("balcony"));
 }
 
 void SessionTest::theTestimonyEndsWithTheNextAnimation_data()

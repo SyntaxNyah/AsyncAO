@@ -34,6 +34,8 @@ struct Player
     std::string character;
     std::string showname;
     int areaId = 0;
+    // What moderators recognise the player by; empty for everyone else.
+    std::string ipid;
     bool operator==(const Player &) const = default;
 };
 
@@ -44,7 +46,7 @@ struct Song
     // Who asked for it.
     int characterId = 0;
     std::string showname;
-    bool loops = true;
+    bool loops = false;
     aolib::MusicEffects effects;
 };
 

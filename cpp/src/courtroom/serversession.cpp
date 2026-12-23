@@ -207,6 +207,9 @@ void ServerSession::handle(const aolib::PU &packet)
     case aolib::PlayerDataType::area_id:
         player.areaId = QByteArray::fromStdString(packet.data).toInt();
         break;
+    case aolib::PlayerDataType::ipid:
+        player.ipid = packet.data;
+        break;
     }
     announcePlayers();
 }
