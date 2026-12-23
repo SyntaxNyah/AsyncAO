@@ -3,7 +3,9 @@
 #include "ui/theme.h"
 
 #include <QFile>
+#include <QImage>
 #include <QQuickWindow>
+#include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -59,6 +61,9 @@ private Q_SLOTS:
     void sizesFollowBoxSizingAndAspectRatio();
     void thePointerFollowsTheStyle();
     void keyframesTimeThemselves();
+    void picturesOfTheProgramAreAskedForInView();
+    void aPictureOfTheProgramTakesThePlaceOfItsPlaceholder();
+    void aSecondListScrollsUnderTheMouse();
 
 private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
@@ -587,6 +592,80 @@ void LiveTest::keyframesTimeThemselves()
     update();
 
     QCOMPARE(m_screen->item(u"a"_s)->opacity(), 0.2);
+}
+
+void LiveTest::picturesOfTheProgramAreAskedForInView()
+{
+    QStringList names;
+    for (int i = 0; i < 100; ++i) {
+        names.append(u"n%1"_s.arg(i));
+    }
+    show(
+        u"<div id=\"list\"><repeat model=\"players\" as=\"p\"><img id=\"{p.name}\" asset=\"{p.name}\"></repeat></div>"_s,
+        {}, u"#list { overflow: auto; height: 300px; } img { display: block; height: 30px; }"_s);
+    const QSignalSpy wanted(m_screen, &Screen::assetWanted);
+
+    m_screen->setModel(withNames(names));
+    update();
+    const qsizetype atFirst = wanted.size();
+    QVERIFY(atFirst >= 10);
+    QVERIFY(atFirst < 60);
+    QCOMPARE(wanted.constFirst().constFirst().toString(), u"n0"_s);
+
+    m_screen->scrollBy(100'000);
+    QTRY_COMPARE(wanted.constLast().constFirst().toString(), u"n99"_s);
+    // Each only once, however often it comes into view.
+    m_screen->scrollBy(-100'000);
+    QTest::qWait(500);
+    QSet<QString> asked;
+    for (const auto &call : wanted) {
+        asked.insert(call.constFirst().toString());
+    }
+    QCOMPARE(asked.size(), wanted.size());
+}
+
+void LiveTest::aPictureOfTheProgramTakesThePlaceOfItsPlaceholder()
+{
+    show(u"<div><img id=\"icon\" asset=\"{name}\"><div id=\"text\"></div></div>"_s,
+         {.texts = {{u"name"_s, u"red"_s}}, .lists = {}},
+         u"img { width: 20px; height: 20px; position: absolute; left: 0; top: 0; } #text { width: 5px; } "
+         "img:placeholder-shown + #text { width: 50px; }"_s);
+    QCOMPARE(m_screen->item(u"text"_s)->width(), 50.0);
+
+    QImage picture(4, 4, QImage::Format_ARGB32_Premultiplied);
+    picture.fill(QColor(255, 0, 0));
+    m_screen->setAsset(u"red"_s, picture);
+    // Nobody asked for it.
+    m_screen->setAsset(u"other"_s, picture);
+    update();
+    QCOMPARE(m_screen->item(u"text"_s)->width(), 5.0);
+    QCOMPARE(m_window->grabWindow().pixelColor(5, 5), QColor(255, 0, 0));
+
+    const QSignalSpy wanted(m_screen, &Screen::assetWanted);
+    m_screen->setValue(u"name"_s, u"other"_s);
+    update();
+    QCOMPARE(m_screen->item(u"text"_s)->width(), 50.0);
+    QCOMPARE(wanted.size(), 1);
+    // It was gone from the page, so it is asked for again.
+    m_screen->setValue(u"name"_s, u"red"_s);
+    update();
+    QCOMPARE(wanted.size(), 2);
+}
+
+void LiveTest::aSecondListScrollsUnderTheMouse()
+{
+    show(u"<div id=\"page\" class=\"list\"><div id=\"first\"></div></div>"
+         "<div id=\"side\" class=\"list\"><div id=\"second\"></div></div>"_s,
+         {}, u".list { overflow: auto; height: 100px; } .list > div { height: 1000px; }"_s);
+    const auto topOf = [this](const QString &id) { return m_screen->item(id)->mapToItem(m_screen, QPointF()).y(); };
+    const double side = topOf(u"second"_s);
+
+    QTest::wheelEvent(m_window.get(), QPointF(50, 150), QPoint(0, -120));
+    QTRY_VERIFY(topOf(u"second"_s) < side);
+    QCOMPARE(topOf(u"first"_s), 0.0);
+
+    QTest::wheelEvent(m_window.get(), QPointF(50, 50), QPoint(0, -120));
+    QTRY_VERIFY(topOf(u"first"_s) < 0);
 }
 
 QTEST_MAIN(LiveTest)

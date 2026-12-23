@@ -36,6 +36,8 @@ public:
     void reveal(const QString &id) { change(m_revealed, id); }
     // Gives the keyboard to the control, once the page has caught up with its model; without an id, to the page.
     void focus(const QString &id) { change(m_focused, id); }
+    // A picture that the page asked for with assetWanted(). One without a size takes away what was there.
+    void setAsset(const QString &name, const QImage &picture);
     // The control that has the keyboard; empty when none has it.
     [[nodiscard]] QString focusedId() const;
 
@@ -46,6 +48,8 @@ Q_SIGNALS:
     void actionRequested(const QString &action);
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const QString &value);
+    // An <img asset="…"> is in view or close to it. Asked once for each name, for as long as the page has it.
+    void assetWanted(const QString &name);
 
 protected:
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
@@ -57,6 +61,8 @@ private:
     // The element itself already has its node; this adds what is inside it.
     void addNodes(Node &node);
     void applyAttributes(Node &node);
+    void askForAssets();
+    void forgetUnusedAssets();
     // Makes the page look like the model again.
     void refresh();
     void updateElement(Node &node, Element &fresh);
@@ -122,6 +128,8 @@ private:
 
     std::shared_ptr<const Theme> m_theme;
     MovingPictures m_pictures;
+    // By what asset= says; without a size until it comes.
+    QHash<QString, QImage> m_assets;
     std::unique_ptr<Element> m_content;
     ComputedStyle m_initialStyle;
     SharedStyles m_sharedStyles;
@@ -142,6 +150,8 @@ private:
     MediaEnvironment m_styled;
     bool m_needsLayout = true;
     bool m_needsRefresh = false;
+    // Something else than the layout changed what is drawn.
+    bool m_showsAgain = false;
     // A list was just opened and shows the picked option once it has its size.
     bool m_showsPicked = false;
     // Asked for since the page was last laid out.

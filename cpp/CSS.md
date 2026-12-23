@@ -40,6 +40,13 @@ Animated GIF, WebP and PNG pictures move in `<img>`, backgrounds and border pict
 seen. All frames are read with the theme, and the frames of one picture may take as much memory as the largest still
 picture.
 
+`<img asset="{a.value}">` shows a picture that the program finds, such as a character's icon, instead of one of the
+theme. It is only asked for once it is in view. Until it comes, and when there is none, the element is
+`:placeholder-shown`, so `img:placeholder-shown + .initials` can show something in its place.
+
+A page scrolls with its first element that has `overflow: auto`; any other one scrolls while the mouse is over it. Only
+the first may hold very long lists, and `order` or `grid-area` can still place it after others.
+
 Selectors: `:focus-visible` shows for focus from the keyboard and always for text fields, not after a click on a button.
 Whitespace between tags is not kept, so `<div> </div>` is `:empty`, unlike in a browser. Positions among siblings
 (`:nth-child()` and the like) count elements only and are worked out once per list, so long lists stay cheap. A selector

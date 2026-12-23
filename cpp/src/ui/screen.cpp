@@ -149,6 +149,7 @@ void Screen::refresh()
 {
     const std::unique_ptr<Element> fresh = fillIn(*m_content->source, m_model);
     updateElement(m_nodes.root(), *fresh);
+    forgetUnusedAssets();
     if (m_needsRestyle) {
         // Also for elements that did not change: ".saved .star::before" depends on another one.
         QList<Node *> elements;
@@ -427,7 +428,15 @@ void Screen::applyAttributes(Node &node)
     const Element &element = *node.element;
     node.item->setObjectName(nameOf(element, {}));
     const QString source = element.attributes.value(u"src"_s);
-    node.item->setImage(source, m_pictures.current().value(source));
+    if (const QString asset = element.attributes.value(u"asset"_s); asset.isEmpty()) {
+        node.item->setImage(source, m_pictures.current().value(source));
+    } else {
+        const QImage picture = m_assets.value(asset);
+        node.item->setImage({}, picture);
+        node.item->setState(State::PlaceholderShown, picture.isNull());
+        node.isOutdated = true;
+        m_showsAgain = true;
+    }
     node.item->setPictures(&m_pictures.current());
 
     const bool isControl = node.editor != nullptr || element.tag == u"input" || element.tag == u"select"
@@ -439,6 +448,54 @@ void Screen::applyAttributes(Node &node)
     const bool isDisabled = isTrue(element.attributes.value(u"disabled"_s));
     node.item->setEnabled(!isDisabled);
     node.element->states.setFlag(State::Disabled, isDisabled);
+}
+
+// Not before the page knows where everything is, so that a long list only asks for what is seen.
+void Screen::askForAssets()
+{
+    QStringList wanted;
+    for (const auto &node : m_nodes) {
+        const QString asset = node->isCulled || !node->box->generatedBox.isEmpty()
+            ? QString()
+            : node->element->attributes.value(u"asset"_s);
+        if (!asset.isEmpty() && !m_assets.contains(asset)) {
+            m_assets.insert(asset, {});
+            wanted.append(asset);
+        }
+    }
+    for (const QString &name : std::as_const(wanted)) {
+        Q_EMIT assetWanted(name);
+    }
+}
+
+void Screen::setAsset(const QString &name, const QImage &picture)
+{
+    const auto known = m_assets.find(name);
+    if (known == m_assets.end() || (known->isNull() && picture.isNull())) {
+        return;
+    }
+    *known = picture;
+    for (const auto &node : m_nodes) {
+        if (node->box->generatedBox.isEmpty() && node->element->attributes.value(u"asset"_s) == name) {
+            node->item->setImage({}, picture);
+            node->isOutdated = true;
+            node->item->setState(State::PlaceholderShown, picture.isNull());
+        }
+    }
+    m_showsAgain = true;
+    polish();
+}
+
+void Screen::forgetUnusedAssets()
+{
+    if (m_assets.isEmpty()) {
+        return;
+    }
+    QSet<QString> used;
+    for (const auto &node : m_nodes) {
+        used.insert(node->element->attributes.value(u"asset"_s));
+    }
+    m_assets.removeIf([&used](const auto &asset) { return !used.contains(asset.key()); });
 }
 
 // What fields and areas have in common: the keyboard goes to the text, which shows the focus of the element around it.
@@ -487,10 +544,8 @@ void Screen::addSlider(Node &node)
 void Screen::addScroller(Node &node)
 {
     node.scroller = std::make_unique<Scroller>(node);
-    if (!node.isOverlay) {
-        if (m_page == nullptr) {
-            m_page = node.scroller.get();
-        }
+    if (!node.isOverlay && m_page == nullptr) {
+        m_page = node.scroller.get();
         return;
     }
     node.item->setTakesScrolling(true);
@@ -1118,13 +1173,11 @@ void Screen::showFocusWithin(const Node &node, bool hasFocus)
 
 void Screen::styleInside(const Box &box)
 {
-    for (const auto &node : m_nodes) {
-        for (const Box *ancestor = node->box->parent; ancestor != nullptr; ancestor = ancestor->parent) {
-            if (ancestor == &box) {
-                styleNode(*node);
-                break;
-            }
+    for (const auto &child : box.children) {
+        if (Node *node = m_nodes.find(child.get()); node != nullptr) {
+            styleNode(*node);
         }
+        styleInside(*child);
     }
 }
 
@@ -1165,7 +1218,11 @@ void Screen::updatePolish()
     if (m_needsLayout && !m_nodes.isEmpty()) {
         m_needsLayout = false;
         layoutBox(*m_rootBox, size());
+        m_showsAgain = true;
+    }
+    if (std::exchange(m_showsAgain, false)) {
         showNodes();
+        askForAssets();
     }
     fulfilWishes();
 }
@@ -1278,6 +1335,7 @@ void Screen::advance()
         updateEffects(m_nodes);
         if (m_page->cullAfterScrolling(m_nodes)) {
             updateLayers(m_nodes);
+            askForAssets();
         }
     }
     if (isMoving) {

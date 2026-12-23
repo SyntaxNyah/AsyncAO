@@ -260,6 +260,10 @@ private:
         }
 
         const QString source = element.attributes.value(sources.value(element.tag));
+        if (element.tag == u"img" && element.attributes.contains(u"asset"_s)) {
+            return source.isEmpty() ? std::expected<void, LoadError>()
+                                    : errorAt(element, u"a picture has either src= or asset="_s);
+        }
         const auto path = pathOf(source);
         if (!path) {
             return errorAt(element, u"'%1' is not a file in the theme's folder"_s.arg(source));
