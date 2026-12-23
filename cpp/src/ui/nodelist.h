@@ -5,6 +5,7 @@
 #include "ui/motion.h"
 #include "ui/sharedstyles.h"
 
+#include <QBitArray>
 #include <QPointer>
 #include <QQuickItem>
 
@@ -49,6 +50,9 @@ struct Node
     bool isOutdated = true;
     QRectF shownRect;
     std::size_t shownText = 0;
+    // What every :has() of the theme said about it, and for a container the size that its rules were chosen for.
+    QBitArray answersInside;
+    QSizeF containerSize;
     // Set while restyling, for the elements inside.
     bool changedForChildren = false;
 

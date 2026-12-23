@@ -55,6 +55,14 @@ enum class Overflow {
     Scroll,
 };
 
+// Whether the elements inside can ask for its size in @container rules.
+enum class ContainerType {
+    Normal,
+    // For the width alone.
+    InlineSize,
+    Size,
+};
+
 // Where something in a line stands in comparison with the text around it.
 struct VerticalAlign
 {
@@ -255,6 +263,8 @@ struct ComputedStyle
     // Beside the text around it: "inline", and "inline-block" and the like.
     bool standsInLine = false;
     VerticalAlign verticalAlign;
+    ContainerType containerType = ContainerType::Normal;
+    QStringList containerNames;
     Direction direction = Direction::Row;
     bool wraps = false;
     Align justifyContent = Align::Start;

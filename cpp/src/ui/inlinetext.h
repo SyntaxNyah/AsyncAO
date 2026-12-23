@@ -15,6 +15,7 @@ class InlineText
 public:
     // The children from the first one on. Those that are not in the flow are left where they are.
     InlineText(Box &container, std::size_t first, std::size_t count);
+    ~InlineText() = default;
     Q_DISABLE_COPY_MOVE(InlineText)
 
     [[nodiscard]] std::size_t first() const { return m_first; }

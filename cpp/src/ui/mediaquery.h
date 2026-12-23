@@ -4,6 +4,7 @@
 #include <QString>
 
 #include <functional>
+#include <initializer_list>
 #include <optional>
 #include <vector>
 
@@ -48,10 +49,14 @@ struct MediaQuery
     std::vector<MediaQuery> parts;
 
     [[nodiscard]] bool matches(const MediaEnvironment &environment) const;
+    [[nodiscard]] bool asksFor(std::initializer_list<Kind> kinds) const;
 };
 
 // The list after "@media"; without one that can be read, nothing.
 [[nodiscard]] std::optional<MediaQuery> readMediaQuery(const QString &text);
+
+// The condition of a @container rule, which can only ask about sizes.
+[[nodiscard]] std::optional<MediaQuery> readContainerQuery(const QString &text);
 
 // The condition after "@supports", given what a question in brackets or "selector()" says.
 [[nodiscard]] std::optional<bool> readSupports(const QString &text,

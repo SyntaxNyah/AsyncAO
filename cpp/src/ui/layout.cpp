@@ -367,7 +367,9 @@ double measureNaturalWidth(Box &box, bool narrowest)
     double width = box.controlSize.isValid() ? box.controlSize.width() : 0;
     const bool isRow = box.style.display == Display::Flex && !box.style.isColumn();
     const bool isSideBySide = isRow && !(narrowest && box.style.wraps);
-    const std::vector<Box *> items = itemsOf(box);
+    // What is inside follows the width of such a box, so the width cannot follow what is inside.
+    const std::vector<Box *> items
+        = box.style.containerType == ContainerType::Normal ? itemsOf(box) : std::vector<Box *>();
     for (Box *item : items) {
         const double itemWidth = naturalWidth(*item, narrowest) + horizontal(marginOf(*item, 0));
         width = isSideBySide ? width + itemWidth : std::max(width, itemWidth);
@@ -1388,6 +1390,12 @@ std::size_t textStampOf(const Box &box)
 }
 
 // What was worked out for the box is wrong now, and so is everything around it. Boxes beside and inside it keep theirs.
+QSizeF innerSizeOf(const Box &box)
+{
+    const QMarginsF edges = edgesOf(box, box.parent != nullptr ? box.parent->rect.width() : 0);
+    return box.rect.marginsRemoved(edges).size();
+}
+
 void forgetLayout(Box &box)
 {
     for (Box *changed = &box; changed != nullptr; changed = changed->parent) {

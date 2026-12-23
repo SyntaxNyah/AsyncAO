@@ -122,6 +122,12 @@ private Q_SLOTS:
     void selectorsCountTheirSpecificity_data();
     void selectorsCountTheirSpecificity();
     void focusSelectorsNeedTheirStates();
+    void hasLooksInside_data();
+    void hasLooksInside();
+    void layersComeInOrder_data();
+    void layersComeInOrder();
+    void containersAnswerForTheirSize_data();
+    void containersAnswerForTheirSize();
     void selectorsWithStatesAreFound_data();
     void selectorsWithStatesAreFound();
     void emptinessCountsText();
@@ -320,7 +326,7 @@ void CssTest::loadErrorsNameTheLine_data()
     QTest::addColumn<int>("line");
 
     QTest::newRow("unknown property") << u"a {\n  color: red;\n  colour: red;\n}"_s << 3;
-    QTest::newRow("unknown selector") << u"a { }\n\nb:has(c) { }"_s << 3;
+    QTest::newRow("unknown selector") << u"a { }\n\nb:visited { }"_s << 3;
     QTest::newRow("missing brace") << u"a {\n color: red;"_s << 1;
     QTest::newRow("unknown at-rule") << u"@page { }"_s << 1;
 }
@@ -596,6 +602,128 @@ void CssTest::selectorsCountTheirSpecificity()
     QCOMPARE(sheet.declarationsFor(element, {}).value(u"color"_s), winner == u"red" ? u"red"_s : u"blue"_s);
 }
 
+void CssTest::hasLooksInside_data()
+{
+    QTest::addColumn<QString>("selector");
+    QTest::addColumn<bool>("matches");
+
+    // The element is <div id="t" class="k"> in a <p>, with <b class="x"><i class="y"></i></b><u></u> inside and
+    // <a class="n"><s></s></a><em></em> after it.
+    QTest::newRow("inside") << u"div:has(i)"_s << true;
+    QTest::newRow("nothing like it") << u"div:has(img)"_s << false;
+    QTest::newRow("child") << u"div:has(> b)"_s << true;
+    QTest::newRow("no child") << u"div:has(> i)"_s << false;
+    QTest::newRow("child of a child") << u"div:has(> b > i.y)"_s << true;
+    QTest::newRow("several parts") << u"div:has(.x .y)"_s << true;
+    QTest::newRow("only from the element on") << u"div:has(p i)"_s << false;
+    QTest::newRow("next") << u"div:has(+ a)"_s << true;
+    QTest::newRow("not the next") << u"div:has(+ em)"_s << false;
+    QTest::newRow("later") << u"div:has(~ em)"_s << true;
+    QTest::newRow("inside the next") << u"div:has(+ a > s)"_s << true;
+    QTest::newRow("one of a list") << u"div:has(img, u)"_s << true;
+    QTest::newRow("not") << u"div:not(:has(img))"_s << true;
+    QTest::newRow("not that") << u"div:not(:has(i))"_s << false;
+    QTest::newRow("around") << u"p:has(+ x) div, p:has(em) .k"_s << true;
+    QTest::newRow("in a list inside") << u"div:has(:is(i, img))"_s << true;
+    QTest::newRow("siblings inside") << u"div:has(b + u)"_s << true;
+}
+
+void CssTest::hasLooksInside()
+{
+    QFETCH(QString, selector);
+    QFETCH(bool, matches);
+    const auto make = [](const QString &tag, const QString &name) {
+        auto element = std::make_unique<Element>();
+        element->tag = tag;
+        element->classes = {name};
+        return element;
+    };
+    Element around;
+    around.tag = u"p"_s;
+    Element &element = around.append(make(u"div"_s, u"k"_s));
+    element.id = u"t"_s;
+    element.append(make(u"b"_s, u"x"_s)).append(make(u"i"_s, u"y"_s));
+    element.append(make(u"u"_s, {}));
+    around.append(make(u"a"_s, u"n"_s)).append(make(u"s"_s, {}));
+    around.append(make(u"em"_s, {}));
+
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, selector + u" { color: red }"_s).has_value());
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), matches ? 1 : 0);
+}
+
+void CssTest::layersComeInOrder_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<QString>("winner");
+
+    QTest::newRow("later wins") << u"@layer a { #t { color: red } } @layer b { p { color: blue } }"_s << u"blue"_s;
+    QTest::newRow("in the order given")
+        << u"@layer b, a; @layer a { p { color: red } } @layer b { #t { color: blue } }"_s << u"red"_s;
+    QTest::newRow("outside wins") << u"p { color: blue } @layer a { #t { color: red } }"_s << u"blue"_s;
+    QTest::newRow("important turns it round")
+        << u"@layer a { p { color: red !important } } @layer b { p { color: blue !important } } "
+           "p { color: green !important }"_s
+        << u"red"_s;
+    QTest::newRow("inside a layer") << u"@layer a { @layer x { #t { color: red } } p { color: blue } }"_s << u"blue"_s;
+    QTest::newRow("full names")
+        << u"@layer a.x, a.y; @layer a.y { p { color: blue } } @layer a.x { #t { color: red } }"_s << u"blue"_s;
+    QTest::newRow("without a name") << u"@layer { #t { color: red } } @layer { p { color: blue } }"_s << u"blue"_s;
+    QTest::newRow("specificity inside") << u"@layer a { #t { color: red } p { color: blue } }"_s << u"red"_s;
+    QTest::newRow("in @media") << u"@media (min-width: 0px) { @layer a { #t { color: red } } } p { color: blue }"_s
+                               << u"blue"_s;
+}
+
+void CssTest::layersComeInOrder()
+{
+    QFETCH(QString, css);
+    QFETCH(QString, winner);
+    StyleSheet sheet;
+    const auto added = sheet.add({}, css);
+    QVERIFY2(added.has_value(), added ? "" : qPrintable(added.error().message));
+    sheet.sortBySpecificity();
+    Element element;
+    element.tag = u"p"_s;
+    element.id = u"t"_s;
+    QCOMPARE(sheet.declarationsFor(element, {}).value(u"color"_s), winner);
+}
+
+void CssTest::containersAnswerForTheirSize_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<bool>("matches");
+
+    // The nearest container is 300 pixels wide and has no height to ask for; "page" is 800 x 600.
+    QTest::newRow("nearest") << u"@container (min-width: 300px) { p { color: red } }"_s << true;
+    QTest::newRow("too small") << u"@container (width > 300px) { p { color: red } }"_s << false;
+    QTest::newRow("named") << u"@container page (width > 300px) { p { color: red } }"_s << true;
+    QTest::newRow("no such name") << u"@container other (width > 1px) { p { color: red } }"_s << false;
+    QTest::newRow("height") << u"@container (height: 600px) { p { color: red } }"_s << true;
+    QTest::newRow("not") << u"@container not (width > 300px) { p { color: red } }"_s << true;
+    QTest::newRow("both") << u"@container (width > 1px) { @container page (width > 900px) { p { color: red } } }"_s
+                          << false;
+    QTest::newRow("in a rule") << u"p { @container (width > 1px) { color: red } }"_s << true;
+}
+
+void CssTest::containersAnswerForTheirSize()
+{
+    QFETCH(QString, css);
+    QFETCH(bool, matches);
+    StyleSheet sheet;
+    const auto added = sheet.add({}, css);
+    QVERIFY2(added.has_value(), added ? "" : qPrintable(added.error().message));
+    Element element;
+    element.tag = u"p"_s;
+    const auto sizes = [](const ao::ui::ContainerQuery &query) -> std::optional<QSizeF> {
+        if (query.name.isEmpty() && !query.asksForHeight) {
+            return QSizeF(300, 0);
+        }
+        return query.name.isEmpty() || query.name == u"page" ? std::optional(QSizeF(800, 600)) : std::nullopt;
+    };
+    QCOMPARE(sheet.declarationsOf(sheet.matchingRules(element, {}, {}, {}, sizes)).size(), matches ? 1 : 0);
+    QVERIFY(sheet.declarationsFor(element, {}).isEmpty());
+}
+
 void CssTest::focusSelectorsNeedTheirStates()
 {
     StyleSheet sheet;
@@ -725,7 +853,7 @@ void CssTest::brokenSelectorsAreErrors_data()
     QTest::addColumn<QString>("selector");
     QTest::addColumn<QString>("message");
 
-    QTest::newRow("has") << u"a:has(b)"_s << u":has is not supported"_s;
+    QTest::newRow("has") << u"a:has(b:has(c))"_s << u":has() is not supported inside :has()"_s;
     QTest::newRow("unknown") << u"a:nope"_s << u":nope is not supported"_s;
     QTest::newRow("unknown with argument") << u"a:nope(1)"_s << u":nope is not supported"_s;
     QTest::newRow("nth without a formula") << u"a:nth-child(x)"_s << u":nth-child(x) is not supported"_s;
@@ -888,7 +1016,7 @@ void CssTest::brokenNestingIsAnError_data()
     QTest::addColumn<int>("line");
 
     QTest::newRow("& outside a rule") << u"a { }\n& b { }"_s << 2;
-    QTest::newRow("bad selector inside") << u"a {\n  color: red;\n  b:has(c) { }\n}"_s << 3;
+    QTest::newRow("bad selector inside") << u"a {\n  color: red;\n  b:visited { }\n}"_s << 3;
     QTest::newRow("bad value inside") << u"a {\n  b {\n    width: red;\n  }\n}"_s << 3;
     QTest::newRow("inner block left open") << u"a {\n  b { }\n"_s << 1;
     QTest::newRow("other at-rule inside") << u"a {\n  @keyframes x { }\n}"_s << 2;
@@ -1000,8 +1128,8 @@ void CssTest::supportsAsksWhatWeCanDo_data()
     QTest::newRow("or") << u"(color: red) or (colour: red)"_s << true;
     QTest::newRow("brackets") << u"((color: red) and (not (colour: red)))"_s << true;
     QTest::newRow("a selector") << u"selector(a > b:not(.c))"_s << true;
-    QTest::newRow("an unknown selector") << u"selector(a:has(b))"_s << false;
-    QTest::newRow("not a selector") << u"not selector(a:has(b))"_s << true;
+    QTest::newRow("an unknown selector") << u"selector(a:visited)"_s << false;
+    QTest::newRow("not a selector") << u"not selector(a:visited)"_s << true;
 }
 
 // What is inside an untrue one may be anything.
@@ -1022,7 +1150,7 @@ void CssTest::conditionsInsideRules()
 {
     StyleSheet sheet;
     const auto added = sheet.add({},
-                                 u"@supports (colour: red) { a:has(b) { nonsense } @x { \"}\" } } "
+                                 u"@supports (colour: red) { a:visited { nonsense } @x { \"}\" } } "
                                  "a { @supports (colour: red) { nonsense: 1 } @supports (color: red) { width: 1px } } "
                                  "@media screen { @media (min-width: 10px) { a { height: 1px } } }"_s);
     QVERIFY2(added.has_value(), qPrintable(added ? QString() : added.error().message));

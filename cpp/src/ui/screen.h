@@ -97,6 +97,13 @@ private:
     // The element is another one, and with it what is inside; or everything beside it as well.
     void needRestyle(Node &node, bool reachesSiblings);
     void restyleAfterChangeInside(Node &node);
+    // Something about the element or inside it is different, and a :has() around it may see that.
+    void changedInside(Node &node);
+    void restyleByAnswersInside();
+    void styleWithParts(Node &node);
+    // Chooses @container rules by the new sizes, until these stay the same.
+    void restyleInContainers();
+    [[nodiscard]] std::optional<QSizeF> containerSizeFor(const Box &box, const ContainerQuery &query) const;
     void restyleChanged();
     void addGeneratedBoxesInside(Node &node);
     void updateText(Box &paragraph, const QString &text);
@@ -229,6 +236,9 @@ private:
     bool m_hasTakenFromParent = false;
     // The outermost elements that changed.
     std::vector<Node *> m_restyled;
+    std::unordered_set<Node *> m_changedInside;
+    // While elements get the first look that is meant for them, nothing moves there from the look before.
+    bool m_isFirstLook = false;
     // The mouse came to an element or left one.
     bool m_needsHover = false;
     int m_lastRevision = 0;

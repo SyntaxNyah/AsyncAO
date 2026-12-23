@@ -99,8 +99,13 @@ bool dependsOnStatesOf(const Element &element, const Selector &selector, Dependi
             return true;
         }
         for (const NestedSelectors &nested : part.nested) {
+            // The screen looks after what is around the element on its own.
+            const bool isInside = nested.kind == NestedSelectors::Kind::Inside;
+            if (isInside && depending == Depending::OthersOnly) {
+                continue;
+            }
             const bool isAny = std::ranges::any_of(*nested.selectors, [&](const Selector &inner) {
-                return dependsOnStatesOf(element, inner, depending, isAboutItself, fits);
+                return dependsOnStatesOf(element, inner, depending, isAboutItself && !isInside, fits || isInside);
             });
             if (isAny) {
                 return true;
@@ -115,12 +120,21 @@ bool looksAtSiblings(const Selector &selector)
     return std::ranges::any_of(selector.parts, [](const SelectorPart &part) {
         return part.combinator == Combinator::NextSibling || part.combinator == Combinator::LaterSibling
             || std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
-                   return std::ranges::any_of(*nested.selectors, looksAtSiblings);
+                   return nested.kind != NestedSelectors::Kind::Inside
+                       && std::ranges::any_of(*nested.selectors, looksAtSiblings);
                });
     });
 }
 
 using MediaCondition = std::shared_ptr<const MediaQuery>;
+
+// The at-rules around a rule.
+struct Conditions
+{
+    MediaCondition media;
+    std::vector<std::shared_ptr<const ContainerQuery>> containers;
+    QString layer;
+};
 
 // The condition of a block inside another one needs both.
 MediaCondition narrowed(const MediaCondition &outer, MediaQuery inner)
@@ -170,7 +184,7 @@ public:
             m_position = open;
             m_error = u"the comment never ends"_s;
         }
-        if (!m_error.isEmpty() || !readRules(nullptr, 0)) {
+        if (!m_error.isEmpty() || !readRules({}, 0)) {
             const auto line = 1 + static_cast<int>(QStringView(m_source).first(m_position).count(u'\n'));
             return std::unexpected(LoadError{.file = m_file, .line = line, .message = m_error});
         }
@@ -244,28 +258,51 @@ private:
     }
 
     // Rules and at-rules, to the end of the file or of the block around them.
-    bool readRules(const MediaCondition &media, int depth)
+    bool readRules(const Conditions &around, int depth)
     {
+        const bool isAlways = !around.media && around.containers.empty();
         while (!atEndOfBlock()) {
+            if (const auto end = findEnd(); end < m_source.size() && m_source.at(end) == u';') {
+                const QString statement = m_source.sliced(m_position, end - m_position).simplified();
+                if (!statement.startsWith(u"@layer ")) {
+                    return fail(u"%1 is not supported"_s.arg(statement));
+                }
+                const auto names = splitValue(statement.section(u' ', 1), u',');
+                for (const QString &name : names) {
+                    addLayer(around.layer, name);
+                }
+                m_position = end + 1;
+                continue;
+            }
             QString start;
             if (!readUntil(u'{', start)) {
                 return false;
             }
-            if (start.startsWith(u"@media") || start.startsWith(u"@supports")) {
-                if (!readConditional(start, media, nullptr, {}, depth + 1)) {
+            if (isConditional(start)) {
+                if (!readConditional(start, around, nullptr, {}, depth + 1)) {
                     return false;
                 }
-            } else if (start.startsWith(u"@keyframes") && !media) {
+            } else if (start == u"@layer" || start.startsWith(u"@layer ")) {
+                if (depth >= deepestBlock) {
+                    return fail(u"blocks are nested more than %1 deep"_s.arg(deepestBlock));
+                }
+                Conditions inside = around;
+                // One without a name is one of its own.
+                inside.layer = addLayer(around.layer, start.contains(u' ') ? start.section(u' ', 1) : uniqueName());
+                if (!readRules(inside, depth + 1)) {
+                    return false;
+                }
+            } else if (start.startsWith(u"@keyframes") && isAlways) {
                 if (!readKeyframes(start.section(u' ', 1))) {
                     return false;
                 }
-            } else if (start == u"@font-face" && !media) {
+            } else if (start == u"@font-face" && isAlways) {
                 if (!readFontFace()) {
                     return false;
                 }
             } else if (start.startsWith(u'@')) {
-                return fail(u"%1 is not supported%2"_s.arg(start, depth > 0 ? u" inside @media"_s : QString()));
-            } else if (!readRule(start, media, nullptr, depth + 1)) {
+                return fail(u"%1 is not supported%2"_s.arg(start, isAlways ? QString() : u" inside @media"_s));
+            } else if (!readRule(start, around, nullptr, depth + 1)) {
                 return false;
             }
         }
@@ -276,20 +313,60 @@ private:
         return m_position == m_source.size() || fail(u"} closes nothing"_s);
     }
 
-    // @media or @supports. At the top, its block holds rules; inside a rule, it holds what a rule holds.
-    bool readConditional(const QString &start, const MediaCondition &outer, const ParentSelectors &parent,
+    static bool isConditional(const QString &start)
+    {
+        return start.startsWith(u"@media") || start.startsWith(u"@supports") || start.startsWith(u"@container");
+    }
+
+    [[nodiscard]] QString uniqueName() const { return u"%1:%2"_s.arg(m_file).arg(m_position).replace(u'.', u'_'); }
+
+    // Returns its full name.
+    QString addLayer(const QString &around, const QString &name)
+    {
+        QString full = around;
+        const auto steps = QStringView(name).split(u'.');
+        for (const QStringView step : steps) {
+            full += (full.isEmpty() ? QString() : u"."_s) + step.trimmed();
+            if (!m_sheet.m_layers.contains(full)) {
+                m_sheet.m_layers.append(full);
+            }
+        }
+        return full;
+    }
+
+    // "name (min-width: 300px)", with or without the name.
+    static std::optional<ContainerQuery> readContainer(const QString &text)
+    {
+        static const QRegularExpression pattern(u"^(?:(?!not\\b)([A-Za-z_-][A-Za-z0-9_-]*)\\s+)?(.+)$"_s);
+        const QRegularExpressionMatch match = pattern.match(text);
+        auto query = readContainerQuery(match.captured(2));
+        if (!query) {
+            return std::nullopt;
+        }
+        const bool asksForHeight = query->asksFor({MediaQuery::Kind::Height, MediaQuery::Kind::Landscape});
+        return ContainerQuery{.name = match.captured(1), .query = std::move(*query), .asksForHeight = asksForHeight};
+    }
+
+    // @media, @supports or @container. At the top, its block holds rules; inside a rule, it holds what a rule holds.
+    bool readConditional(const QString &start, const Conditions &outer, const ParentSelectors &parent,
                          const std::vector<Selector> &selectors, int depth)
     {
         if (depth > deepestBlock) {
             return fail(u"blocks are nested more than %1 deep"_s.arg(deepestBlock));
         }
-        MediaCondition media = outer;
+        Conditions inside = outer;
         if (start.startsWith(u"@media")) {
             auto query = readMediaQuery(start.section(u' ', 1));
             if (!query) {
                 return fail(u"%1 is not supported"_s.arg(start));
             }
-            media = narrowed(outer, std::move(*query));
+            inside.media = narrowed(outer.media, std::move(*query));
+        } else if (start.startsWith(u"@container")) {
+            auto query = readContainer(start.section(u' ', 1));
+            if (!query) {
+                return fail(u"%1 is not supported"_s.arg(start));
+            }
+            inside.containers.push_back(std::make_shared<const ContainerQuery>(std::move(*query)));
         } else {
             const auto isTrue = readSupports(start.section(u' ', 1), isSupported);
             if (!isTrue) {
@@ -299,7 +376,7 @@ private:
                 return skipBlock();
             }
         }
-        return selectors.empty() ? readRules(media, depth) : readStyles(selectors, parent, media, depth + 1);
+        return selectors.empty() ? readRules(inside, depth) : readStyles(selectors, parent, inside, depth + 1);
     }
 
     // What an untrue @supports holds is not read, as it is there for what we cannot do.
@@ -318,7 +395,7 @@ private:
         return true;
     }
 
-    bool readRule(const QString &start, const MediaCondition &media, const ParentSelectors &parent, int depth)
+    bool readRule(const QString &start, const Conditions &around, const ParentSelectors &parent, int depth)
     {
         if (depth > deepestBlock) {
             return fail(u"blocks are nested more than %1 deep"_s.arg(deepestBlock));
@@ -327,11 +404,11 @@ private:
         if (!selectors) {
             return fail(selectors.error());
         }
-        return readStyles(*selectors, parent, media, depth);
+        return readStyles(*selectors, parent, around, depth);
     }
 
     // What is inside the block of a rule: declarations, and nested rules in between.
-    bool readStyles(const std::vector<Selector> &selectors, const ParentSelectors &parent, const MediaCondition &media,
+    bool readStyles(const std::vector<Selector> &selectors, const ParentSelectors &parent, const Conditions &around,
                     int depth)
     {
         // & cannot stand for a generated box.
@@ -353,16 +430,15 @@ private:
                 m_position = end < m_source.size() && m_source.at(end) == u';' ? end + 1 : end;
                 continue;
             }
-            if (!addRules(selectors, media, declarations, declarationsStart)) {
+            if (!addRules(selectors, around, declarations, declarationsStart)) {
                 return false;
             }
             declarations.clear();
             hasNested = true;
             m_position = end + 1;
-            const bool isConditional = text.startsWith(u"@media") || text.startsWith(u"@supports");
-            const bool read = isConditional ? readConditional(text, media, parent, selectors, depth)
-                : text.startsWith(u'@')     ? fail(u"%1 is not supported inside a rule"_s.arg(text))
-                                            : readRule(text, media, own, depth + 1);
+            const bool read = isConditional(text) ? readConditional(text, around, parent, selectors, depth)
+                : text.startsWith(u'@')           ? fail(u"%1 is not supported inside a rule"_s.arg(text))
+                                                  : readRule(text, around, own, depth + 1);
             if (!read) {
                 return false;
             }
@@ -373,18 +449,20 @@ private:
             return fail(u"missing }"_s);
         }
         const bool isLeftEmpty = hasNested && declarations.isEmpty();
-        if (!isLeftEmpty && !addRules(selectors, media, declarations, declarationsStart)) {
+        if (!isLeftEmpty && !addRules(selectors, around, declarations, declarationsStart)) {
             return false;
         }
         ++m_position;
         return true;
     }
 
-    bool addRules(const std::vector<Selector> &selectors, const MediaCondition &media, const QString &source,
+    bool addRules(const std::vector<Selector> &selectors, const Conditions &around, const QString &source,
                   qsizetype start)
     {
         Rule rule;
-        rule.media = media;
+        rule.media = around.media;
+        rule.containers = around.containers;
+        rule.layer = around.layer;
         if (!readDeclarations(source, start, rule.declarations)) {
             return false;
         }
@@ -524,6 +602,11 @@ std::expected<void, LoadError> StyleSheet::add(const QString &file, const QStrin
 {
     return StyleSheetParser(file, source).parse().transform([this](const StyleSheet &sheet) {
         m_rules += sheet.m_rules;
+        for (const QString &layer : sheet.m_layers) {
+            if (!m_layers.contains(layer)) {
+                m_layers.append(layer);
+            }
+        }
         indexRules();
         m_keyframes.insert(sheet.m_keyframes);
         m_fontFaces += sheet.m_fontFaces;
@@ -539,13 +622,81 @@ void StyleSheet::useAsBase()
 
 void StyleSheet::sortBySpecificity()
 {
+    rankLayers();
     std::ranges::stable_sort(m_rules, {},
-                             [](const Rule &rule) { return std::pair(!rule.isBase, rule.selector.specificity); });
+                             [](const Rule &rule) { return std::pair(rule.layerRank, rule.selector.specificity); });
     indexRules();
+}
+
+// A layer comes after those inside it, which come in the order in which they were mentioned.
+void StyleSheet::rankLayers()
+{
+    QHash<QString, int> ranks;
+    const auto rankInside = [this, &ranks](const auto &rankAll, const QString &around) -> void {
+        for (const QString &layer : std::as_const(m_layers)) {
+            if (layer.section(u'.', 0, -2) == around) {
+                rankAll(rankAll, layer);
+                ranks.insert(layer, static_cast<int>(ranks.size()));
+            }
+        }
+    };
+    rankInside(rankInside, {});
+    for (Rule &rule : m_rules) {
+        rule.layerRank = rule.isBase ? -1 : ranks.value(rule.layer, static_cast<int>(ranks.size()));
+    }
+}
+
+void StyleSheet::addInsideTests(const QList<SelectorPart> &parts, Reach reachOfLast)
+{
+    for (qsizetype i = 0; i < parts.size(); ++i) {
+        const SelectorPart &part = parts.at(i);
+        const Combinator next = i + 1 < parts.size() ? parts.at(i + 1).combinator : Combinator::Descendant;
+        const bool isBefore = next == Combinator::NextSibling || next == Combinator::LaterSibling;
+        const Reach reach = i + 1 == parts.size() ? reachOfLast : isBefore ? Reach::Beside : Reach::Inside;
+        for (const NestedSelectors &nested : part.nested) {
+            if (nested.kind != NestedSelectors::Kind::Inside) {
+                for (const Selector &inner : *nested.selectors) {
+                    addInsideTests(inner.parts, reach);
+                }
+                continue;
+            }
+            SelectorPart test = part;
+            test.nested = {nested};
+            m_insideTests.push_back({.part = test, .reach = reach});
+            m_looksAhead = m_looksAhead
+                || std::ranges::any_of(*nested.selectors, [](const Selector &inner) { return looksAtSiblings(inner); });
+        }
+    }
+}
+
+QBitArray StyleSheet::answersInside(const Element &element) const
+{
+    QBitArray answers(static_cast<qsizetype>(m_insideTests.size()));
+    for (std::size_t i = 0; i < m_insideTests.size(); ++i) {
+        const SelectorPart &part = m_insideTests.at(i).part;
+        answers.setBit(static_cast<qsizetype>(i),
+                       matchesElement(part, element) && hasInside(part.nested.front(), element, Compare::Everything));
+    }
+    return answers;
+}
+
+std::optional<StyleSheet::Reach> StyleSheet::reachOf(const QBitArray &before, const QBitArray &after) const
+{
+    std::optional<Reach> reach;
+    for (std::size_t i = 0; i < m_insideTests.size(); ++i) {
+        const auto place = static_cast<qsizetype>(i);
+        if (before.isNull() || before.testBit(place) != after.testBit(place)) {
+            reach = std::max(reach.value_or(Reach::Itself), m_insideTests.at(i).reach);
+        }
+    }
+    return reach;
 }
 
 void StyleSheet::indexRules()
 {
+    m_insideTests.clear();
+    m_looksAhead = false;
+    m_hasContainerRules = false;
     m_index.clear();
     m_stateRules.clear();
     m_siblingRules.clear();
@@ -568,6 +719,8 @@ void StyleSheet::indexRules()
         if (looksAtSiblings(selector)) {
             m_siblingRules.append(i);
         }
+        addInsideTests(selector.parts, Reach::Itself);
+        m_hasContainerRules = m_hasContainerRules || !m_rules.at(i).containers.empty();
     }
 }
 
@@ -592,14 +745,20 @@ QList<qsizetype> StyleSheet::possibleRules(const Element &element, QStringView g
 }
 
 QList<qsizetype> StyleSheet::matchingRules(const Element &element, const MediaEnvironment &environment,
-                                           QStringView generatedBox, States generatedStates) const
+                                           QStringView generatedBox, States generatedStates,
+                                           const ContainerSizes &containers) const
 {
+    const auto holds = [&containers](const std::shared_ptr<const ContainerQuery> &container) {
+        const auto size = containers ? containers(*container) : std::nullopt;
+        return size && container->query.matches({.viewport = *size, .isDark = false, .prefersReducedMotion = false});
+    };
     QList<qsizetype> matching = possibleRules(element, generatedBox);
-    matching.removeIf([this, &element, &environment, generatedStates](qsizetype place) {
+    matching.removeIf([this, &element, &environment, &holds, generatedStates](qsizetype place) {
         const Rule &rule = m_rules.at(place);
         return (rule.media && !rule.media->matches(environment))
             || (rule.selector.generatedStates & ~generatedStates) != States()
-            || !matchesSelector(rule.selector, element, Compare::Everything);
+            || !matchesSelector(rule.selector, element, Compare::Everything)
+            || !std::ranges::all_of(rule.containers, holds);
     });
     return matching;
 }
@@ -611,8 +770,17 @@ Declarations StyleSheet::declarationsOf(const QList<qsizetype> &rules, const Dec
         result.insert(m_rules.at(rule).declarations.normal);
     }
     result.insert(own.normal);
-    for (const qsizetype rule : rules) {
-        result.insert(m_rules.at(rule).declarations.important);
+    // What is important wins the other way round: the first layer over the later ones.
+    for (auto end = rules.cend(); end != rules.cbegin();) {
+        auto start = end - 1;
+        const int rank = m_rules.at(*start).layerRank;
+        while (start != rules.cbegin() && m_rules.at(*(start - 1)).layerRank == rank) {
+            --start;
+        }
+        for (auto rule = start; rule != end; ++rule) {
+            result.insert(m_rules.at(*rule).declarations.important);
+        }
+        end = start;
     }
     result.insert(own.important);
     takeBack(result, rules);
@@ -645,6 +813,17 @@ bool StyleSheet::changesBetween(const MediaEnvironment &before, const MediaEnvir
     });
 }
 
+bool StyleSheet::changesBetween(QSizeF before, QSizeF after) const
+{
+    const MediaEnvironment first{.viewport = before, .isDark = false, .prefersReducedMotion = false};
+    const MediaEnvironment second{.viewport = after, .isDark = false, .prefersReducedMotion = false};
+    return std::ranges::any_of(m_rules, [&](const Rule &rule) {
+        return std::ranges::any_of(rule.containers, [&](const auto &container) {
+            return (before.isValid() && container->query.matches(first)) != container->query.matches(second);
+        });
+    });
+}
+
 bool StyleSheet::hasStateRules(const Element &element) const
 {
     return std::ranges::any_of(m_stateRules, [this, &element](qsizetype place) {
@@ -674,7 +853,8 @@ bool StyleSheet::matterToSiblings(const Element &element, const QStringList &cla
         for (qsizetype i = 0; i < parts.size(); ++i) {
             const SelectorPart &part = parts.at(i);
             const bool isNested = std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
-                return std::ranges::any_of(*nested.selectors, looksAtSiblings);
+                return nested.kind != NestedSelectors::Kind::Inside
+                    && std::ranges::any_of(*nested.selectors, looksAtSiblings);
             });
             if (isNested) {
                 return true;

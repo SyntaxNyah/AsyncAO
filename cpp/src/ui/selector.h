@@ -70,11 +70,17 @@ inline constexpr QStringView selectionBox = u"selection";
 
 struct Selector;
 
-// What :is(), :where(), :not() and & hold. The list is shared, so that & does not copy what is around it.
+// What :is(), :where(), :not(), :has() and & hold. The list is shared, so that & does not copy what is around it.
 struct NestedSelectors
 {
-    // :not() wants none of them to match, the others one.
-    bool isNegated = false;
+    enum class Kind {
+        Any,
+        // :not()
+        None,
+        // :has() looks for one inside the element or after it.
+        Inside,
+    };
+    Kind kind = Kind::Any;
     bool dependsOnStates = false;
     int specificity = 0;
     std::shared_ptr<const std::vector<Selector>> selectors;
@@ -90,6 +96,8 @@ struct SelectorPart
     States states;
     bool isRoot = false;
     bool isEmpty = false;
+    // In :has(), the element that has something.
+    bool isScope = false;
     QList<ChildTest> childTests;
     std::vector<NestedSelectors> nested;
     // Whether anything in it can change while the element is on screen without the element changing.
@@ -127,7 +135,13 @@ enum class Compare {
     AllButStates,
 };
 
-[[nodiscard]] bool matchesPart(const SelectorPart &part, const Element &element, Compare compare);
-[[nodiscard]] bool matchesSelector(const Selector &selector, const Element &element, Compare compare);
+// Inside :has(), the scope is the element that has something.
+[[nodiscard]] bool matchesPart(const SelectorPart &part, const Element &element, Compare compare,
+                               const Element *scope = nullptr);
+[[nodiscard]] bool matchesSelector(const Selector &selector, const Element &element, Compare compare,
+                                   const Element *scope = nullptr);
+// Only what the element says about itself: its tag, id, classes and attributes.
+[[nodiscard]] bool matchesElement(const SelectorPart &part, const Element &element);
+[[nodiscard]] bool hasInside(const NestedSelectors &wanted, const Element &element, Compare compare);
 
 } // namespace ao::ui

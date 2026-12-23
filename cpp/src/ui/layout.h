@@ -104,6 +104,8 @@ struct Box
 // Changes when the lines of a box's own text break differently or move.
 [[nodiscard]] std::size_t textStampOf(const Box &box);
 
+// Without its borders and its padding.
+[[nodiscard]] QSizeF innerSizeOf(const Box &box);
 // To be called when the style of a box changed in a way that can move or resize something.
 void forgetLayout(Box &box);
 

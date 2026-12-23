@@ -105,6 +105,9 @@ private Q_SLOTS:
     void lazyElementsWithoutAHeightWork();
     void aPictureOfTheProgramTakesThePlaceOfItsPlaceholder();
     void aSecondListScrollsUnderTheMouse();
+    void hasFollowsWhatIsInside();
+    void hasFollowsStatesInside();
+    void containerRulesFollowTheSize();
     void aClassComesFromTheModel();
     void keysArriveAfterTheFocusedElementWent();
     void manyElementsGoAtOnce();
@@ -1287,6 +1290,70 @@ void LiveTest::aSecondListScrollsUnderTheMouse()
 
     QTest::wheelEvent(m_window.get(), QPointF(50, 50), QPoint(0, -120));
     QTRY_VERIFY(topOf(u"first"_s) < 0);
+}
+
+void LiveTest::hasFollowsWhatIsInside()
+{
+    Model model;
+    const auto entry = [](const QString &name, const QString &kind) {
+        Model::Entry values;
+        values.insert(u"name"_s, name);
+        values.insert(u"kind"_s, kind);
+        return values;
+    };
+    model.lists.insert(u"items"_s, {entry(u"a"_s, u"plain"_s), entry(u"b"_s, u"plain"_s)});
+    show(u"<div id=\"list\"><repeat model=\"items\" as=\"i\"><div class=\"{i.kind}\">{i.name}</div></repeat></div>"
+         "<div id=\"after\">x</div><div id=\"other\">y</div>"_s,
+         model,
+         u"#list { width: 100px; } #list:has(.marked) { width: 200px; } #list:has(.marked) + #after { width: 50px; }"
+         "#list:not(:has(div)) { width: 10px; } #list:has(.marked)::after { content: \"z\"; display: block; }"_s);
+    const auto widthOf = [this](const QString &id) { return m_screen->item(id)->width(); };
+    QCOMPARE(widthOf(u"list"_s), 100.0);
+    const double height = m_screen->item(u"list"_s)->height();
+
+    model.lists[u"items"_s][1] = entry(u"b"_s, u"marked"_s);
+    m_screen->setModel(model);
+    update();
+    QCOMPARE(widthOf(u"list"_s), 200.0);
+    QCOMPARE(widthOf(u"after"_s), 50.0);
+    QVERIFY(m_screen->item(u"list"_s)->height() > height);
+
+    model.lists[u"items"_s].removeLast();
+    m_screen->setModel(model);
+    update();
+    QCOMPARE(widthOf(u"list"_s), 100.0);
+    QVERIFY(widthOf(u"after"_s) > 50);
+
+    model.lists[u"items"_s].clear();
+    m_screen->setModel(model);
+    update();
+    QCOMPARE(widthOf(u"list"_s), 10.0);
+}
+
+void LiveTest::hasFollowsStatesInside()
+{
+    show(
+        u"<div id=\"form\"><div><input id=\"box\" type=\"checkbox\" bind=\"on\"></div><div id=\"hint\">x</div></div>"_s,
+        {}, u"#hint { width: 20px; } #form:has(:checked) #hint { width: 70px; }"_s);
+    QCOMPARE(m_screen->item(u"hint"_s)->width(), 20.0);
+    m_screen->setValue(u"on"_s, u"true"_s);
+    update();
+    QCOMPARE(m_screen->item(u"hint"_s)->width(), 70.0);
+    m_screen->setValue(u"on"_s, {});
+    update();
+    QCOMPARE(m_screen->item(u"hint"_s)->width(), 20.0);
+}
+
+void LiveTest::containerRulesFollowTheSize()
+{
+    show(u"<div id=\"side\"><div id=\"inner\"><div id=\"leaf\">x</div></div></div>"_s, {},
+         u"#side { container: side / inline-size; width: 50vw; }"
+         "#inner { width: 40px; transition: width 10s; container-type: inline-size; }"
+         "@container side (min-width: 150px) { #inner { width: 120px; } }"
+         "#leaf { height: 10px; } @container (min-width: 100px) { #leaf { height: 30px; } }"_s);
+    // At once, although the width has a transition.
+    QCOMPARE(m_screen->item(u"inner"_s)->width(), 120.0);
+    QCOMPARE(m_screen->item(u"leaf"_s)->height(), 30.0);
 }
 
 QTEST_MAIN(LiveTest)

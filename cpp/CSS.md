@@ -7,9 +7,9 @@ warning.
 
 | Area | Works | Missing |
 |---|---|---|
-| Selectors | tag, class, `#id`, `*`, `[attr]` and every attribute test (`=`, `~=`, `\|=`, `^=`, `$=`, `*=`, with the `i` and `s` flags), descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:checked`, `:disabled`, `:open`, `:placeholder-shown`, also of other elements (`.card:hover .title`), `:root`, `:empty`, `:first-child`, `:last-child`, `:only-child`, the same `-of-type`, `:nth-child()`, `:nth-last-child()`, `:nth-of-type()`, `:nth-last-of-type()`, `:not()`, `:is()`, `:where()` with lists and nesting, `::before`, `::after`, `::placeholder`, `::thumb`, `::scrollbar` and the parts like it (below), `::selection` with `color` and `background-color` | `:has()`, `:nth-child(2n of selector)` |
-| At-rules | `@media` with `screen`, `all`, `print`, lists, `not`, `and`, `or`; `width` and `height` with `min-`, `max-` and ranges such as `(width >= 700px)`; `orientation`, `prefers-color-scheme`, `prefers-reduced-motion`; `@supports` with declarations and `selector()`; `@keyframes`; `@font-face` at the top level | other media features such as `hover` or `aspect-ratio` (a load error), `@container`, `@layer` |
-| Cascade | specificity, order, inheritance, variables with fallback, `!important`, `inherit`, `initial`, `unset`, `revert`, nested rules with and without `&`, `@media` inside a rule | `@layer`, `revert-layer`, `all` |
+| Selectors | tag, class, `#id`, `*`, `[attr]` and every attribute test (`=`, `~=`, `\|=`, `^=`, `$=`, `*=`, with the `i` and `s` flags), descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:checked`, `:disabled`, `:open`, `:placeholder-shown`, also of other elements (`.card:hover .title`), `:has()`, `:root`, `:empty`, `:first-child`, `:last-child`, `:only-child`, the same `-of-type`, `:nth-child()`, `:nth-last-child()`, `:nth-of-type()`, `:nth-last-of-type()`, `:not()`, `:is()`, `:where()` with lists and nesting, `::before`, `::after`, `::placeholder`, `::thumb`, `::scrollbar` and the parts like it (below), `::selection` with `color` and `background-color` | `:has()`, `:nth-child(2n of selector)` |
+| At-rules | `@media` with `screen`, `all`, `print`, lists, `not`, `and`, `or`; `width` and `height` with `min-`, `max-` and ranges such as `(width >= 700px)`; `orientation`, `prefers-color-scheme`, `prefers-reduced-motion`; `@supports` with declarations and `selector()`; `@container` for the width and the height, with and without a name (below); `@layer`, also without a name, inside others and as a list of names; `@keyframes`; `@font-face` at the top level | other media features such as `hover` or `aspect-ratio` (a load error) |
+| Cascade | specificity, order, inheritance, variables with fallback, `!important`, `inherit`, `initial`, `unset`, `revert`, nested rules with and without `&`, `@media` inside a rule | `revert-layer`, `all` |
 | Lengths | `px`, `%`, `em`, `rem`, `ch`, `ex`, `vw`, `vh`, `vmin`, `vmax`; `calc()`, `min()`, `max()`, `clamp()`, nested and mixing pixels with percentages, also where a plain number is wanted | `cqw`, `cqh`, `lh`, the newer viewport units |
 | Colours | hex, names, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color-mix()`, `light-dark()`, `currentcolor` | relative colours, `color()`, system colours |
 | Box | size and its limits, margin, padding, borders per side, `border-style` `solid`, `dashed`, `dotted`, `double`, `none` and `hidden`, radius per corner, `outline` with `outline-offset`, `box-sizing`, `aspect-ratio`, `overflow`, `overflow-x`, `overflow-y`; the properties that follow the text direction, such as `margin-inline` and `inset-block-start`, for text from left to right | `groove`, `ridge`, `inset` and `outset` lines, elliptical corners |
@@ -110,6 +110,13 @@ do so when a theme says it. Every other tag is a block. `<br>` starts a new line
 and are aligned, and `line-clamp` and `text-overflow` count for the whole text. `vertical-align: top` and `bottom` go by
 the letters around the element, not by the whole line. Unlike in a browser, `text-decoration` of an element goes on in
 the elements inside, which can turn it off.
+
+`:has()` takes everything a selector can have except another `:has()`, and starts with `>`, `+` or `~` when it should.
+What is in a `lazy` element counts once that element was in view.
+
+Containers: `container-type: inline-size` lets `@container (min-width: …)` ask for the width of an element, and `size`
+also for its height; `container-name` gives it a name, and `container: name / inline-size` is both. The width of such an
+element no longer follows what is inside. `em` in the question is 16 pixels, as in `@media`.
 
 Boxes: `box-sizing` is `border-box` unless a theme says `content-box`. `cursor` takes the keywords, not pictures, and
 `pointer-events: none` does not reach into a text field. `user-select` can only be `none`, as nothing but text fields

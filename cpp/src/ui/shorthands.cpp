@@ -401,6 +401,10 @@ void addDeclaration(Declarations &declarations, const QString &written, const QS
         const QStringList values = splitValue(value, u' ');
         declarations.insert(u"overflow-x"_s, values.value(0));
         declarations.insert(u"overflow-y"_s, values.value(1, values.value(0)));
+    } else if (property == u"container") {
+        const QStringList values = splitValue(value, u'/');
+        declarations.insert(u"container-name"_s, values.value(0).trimmed());
+        declarations.insert(u"container-type"_s, values.value(1, u"normal"_s).trimmed());
     } else if (property == u"flex-flow") {
         addFlexFlow(declarations, value);
     } else if (property == u"grid-template" || (property == u"grid" && !value.contains(u"auto-flow"))) {

@@ -192,6 +192,7 @@ void Screen::updateElement(Node &node, Element &fresh, ModelChanges &changes)
         applyAttributes(node);
         updatePlaceholder(node);
         needRestyle(node, matters);
+        changedInside(node);
     }
 
     if (fresh.isUnfilled) {
@@ -287,6 +288,9 @@ void Screen::updateUnfilled(Node &parent, Element &element, Box &box, Element &f
     element.attributes = std::move(fresh.attributes);
     element.classes = std::move(fresh.classes);
     element.id = std::move(fresh.id);
+    if (hasNewStyle) {
+        changedInside(parent);
+    }
     if (matters) {
         needRestyle(parent, false);
     } else if (hasNewStyle) {
@@ -299,6 +303,88 @@ void Screen::restyleAfterChangeInside(Node &node)
 {
     const Element &element = *node.element;
     needRestyle(node, m_theme->styles.matterToSiblings(element, element.classes, {element.id}));
+    changedInside(node);
+}
+
+void Screen::changedInside(Node &node)
+{
+    const StyleSheet &sheet = m_theme->styles;
+    if (!sheet.looksInside()) {
+        return;
+    }
+    for (Node *around = &node; around != nullptr; around = m_nodes.find(around->box->parent)) {
+        if (!m_changedInside.insert(around).second) {
+            return;
+        }
+        if (sheet.looksAhead() && around->box->parent != nullptr) {
+            for (const auto &sibling : around->box->parent->children) {
+                if (Node *beside = m_nodes.find(sibling.get()); beside != nullptr) {
+                    m_changedInside.insert(beside);
+                }
+            }
+        }
+    }
+}
+
+void Screen::restyleByAnswersInside()
+{
+    const std::unordered_set<Node *> changed = std::exchange(m_changedInside, {});
+    for (Node *node : changed) {
+        if (!node->box->generatedBox.isEmpty()) {
+            continue;
+        }
+        const QBitArray before = std::exchange(node->answersInside, m_theme->styles.answersInside(*node->element));
+        const auto reach = m_theme->styles.reachOf(before, node->answersInside);
+        if (reach == StyleSheet::Reach::Itself) {
+            styleWithParts(*node);
+            if (node->changedForChildren) {
+                styleInside(*node->box);
+            }
+        } else if (reach) {
+            needRestyle(*node, reach == StyleSheet::Reach::Beside);
+        }
+    }
+}
+
+std::optional<QSizeF> Screen::containerSizeFor(const Box &box, const ContainerQuery &query) const
+{
+    for (const Box *around = box.parent; around != nullptr; around = around->parent) {
+        const Node *node = m_nodes.find(around);
+        const ContainerType type = node != nullptr ? node->style->computed.containerType : ContainerType::Normal;
+        const bool answers = type == ContainerType::Size || (type == ContainerType::InlineSize && !query.asksForHeight);
+        if (answers && (query.name.isEmpty() || node->style->computed.containerNames.contains(query.name))) {
+            return node->containerSize.isValid() ? std::optional(node->containerSize) : std::nullopt;
+        }
+    }
+    return std::nullopt;
+}
+
+void Screen::restyleInContainers()
+{
+    // Each round settles the containers one level further in.
+    constexpr int mostRounds = 8;
+    for (int round = 0; round < mostRounds && m_theme->styles.hasContainerRules(); ++round) {
+        std::vector<std::pair<Node *, bool>> changed;
+        for (const auto &node : m_nodes) {
+            if (node->style->computed.containerType == ContainerType::Normal) {
+                continue;
+            }
+            const QSizeF size = innerSizeOf(*node->box);
+            const QSizeF before = std::exchange(node->containerSize, size);
+            if (before != size && m_theme->styles.changesBetween(before, size)) {
+                changed.emplace_back(node.get(), !before.isValid());
+            }
+        }
+        for (const auto &[node, isFirst] : changed) {
+            m_isFirstLook = isFirst;
+            styleInside(*node->box);
+        }
+        m_isFirstLook = false;
+        if (!std::exchange(m_needsLayout, false)) {
+            return;
+        }
+        layoutBox(*m_rootBox, size());
+    }
 }
 
 void Screen::needRestyle(Node &node, bool reachesSiblings)
@@ -466,6 +552,7 @@ void Screen::dropRemoved()
     const auto isGone = [&gone](const Node *node) { return gone.contains(node); };
     std::erase_if(m_newPictures, isGone);
     std::erase_if(m_restyled, isGone);
+    std::erase_if(m_changedInside, isGone);
     std::erase_if(m_withAssets, isGone);
     m_ofAsset.removeIf([&gone](const auto &entry) { return gone.contains(entry.value()); });
     std::erase_if(m_moving, isGone);
@@ -797,6 +884,10 @@ void Screen::fillLazyElement(Box &box)
     addNodes(node);
     const auto place = std::ranges::find(parent.box->children, &box, [](const auto &child) { return child.get(); });
     putInOrder(parent, node, static_cast<std::size_t>(std::distance(parent.box->children.begin(), place)));
+    if (m_theme->styles.looksInside()) {
+        changedInside(node);
+        polish();
+    }
     // Which of the elements inside are the first and the last is only known now.
     styleInside(box);
     layoutInside(box);
@@ -1450,7 +1541,9 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Box &box, States generatedStat
     const Node *parent = m_nodes.find(box.parent);
     const StyleSheet &sheet = m_theme->styles;
     const bool isGenerated = !box.generatedBox.isEmpty();
-    SharedStyles::Key key{.rules = sheet.matchingRules(*box.element, environment(), box.generatedBox, generatedStates),
+    SharedStyles::Key key{.rules = sheet.matchingRules(
+                              *box.element, environment(), box.generatedBox, generatedStates,
+                              [this, &box](const ContainerQuery &query) { return containerSizeFor(box, query); }),
                           .ownStyle = {},
                           .inheritedId = parent != nullptr ? parent->style->inheritedId : 0,
                           .isGenerated = isGenerated};
@@ -1508,6 +1601,9 @@ void Screen::styleNode(Node &node)
     const bool changesLetters = isNew || !haveSameLetters(before, after);
     node.changedForChildren = isNew || m_hasTakenFromParent || !passOnTheSame(before, after);
 
+    if (m_isFirstLook) {
+        node.motion = Motion();
+    }
     node.motion.setTarget(after, now());
     node.style = std::move(style);
     startAnimations(node);
@@ -1606,6 +1702,18 @@ QList<StyledKeyframe> Screen::keyframesOf(const Node &node, const QString &anima
     return keyframes;
 }
 
+// The element and the boxes that rules and controls added to it.
+void Screen::styleWithParts(Node &node)
+{
+    node.changedForChildren = false;
+    styleNode(node);
+    for (const auto &child : node.box->children) {
+        if (!child->generatedBox.isEmpty()) {
+            styleNode(*m_nodes.find(child.get()));
+        }
+    }
+}
+
 void Screen::onStatesChanged(Node &node, States states)
 {
     const States before = std::exchange(node.element->states, states | (node.element->states & State::Disabled));
@@ -1613,12 +1721,10 @@ void Screen::onStatesChanged(Node &node, States states)
     if (states.testFlag(State::Focus) && !before.testFlag(State::Focus)) {
         scrollTo(*node.item);
     }
-    node.changedForChildren = false;
-    styleNode(node);
-    for (const auto &child : node.box->children) {
-        if (!child->generatedBox.isEmpty()) {
-            styleNode(*m_nodes.find(child.get()));
-        }
+    styleWithParts(node);
+    if (m_theme->styles.looksInside()) {
+        changedInside(node);
+        polish();
     }
     if (node.box->parent != nullptr && m_theme->styles.hasStateRulesForSiblings(*node.element)) {
         styleInside(*node.box->parent);
@@ -1683,12 +1789,16 @@ void Screen::updatePolish()
     const bool heldFocus = holdsFocus();
     if (m_nodes.isEmpty()) {
         build();
+        for (const auto &node : m_nodes) {
+            node->answersInside = m_theme->styles.answersInside(*node->element);
+        }
     } else if (std::exchange(m_needsRefresh, false)) {
         refresh();
     }
     if (std::exchange(m_needsHover, false)) {
         updateHover();
     }
+    restyleByAnswersInside();
     restyleChanged();
     if (!m_styled.viewport.isEmpty() && m_styled != environment()) {
         restyle();
@@ -1697,6 +1807,7 @@ void Screen::updatePolish()
     if (m_needsLayout && !m_nodes.isEmpty()) {
         m_needsLayout = false;
         layoutBox(*m_rootBox, size());
+        restyleInContainers();
         m_showsAgain = true;
     }
     const std::vector<Node *> newPictures = std::exchange(m_newPictures, {});

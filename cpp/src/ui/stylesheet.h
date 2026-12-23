@@ -6,13 +6,17 @@
 #include "ui/selector.h"
 #include "ui/style.h"
 
+#include <QBitArray>
 #include <QHash>
 #include <QList>
 #include <QString>
 #include <QStringList>
 
 #include <expected>
+#include <functional>
 #include <memory>
+#include <optional>
+#include <vector>
 
 namespace ao::ui {
 
@@ -23,12 +27,29 @@ struct DeclarationBlock
     Declarations important;
 };
 
+// What a @container rule asks the nearest element around that has this name and a "container-type".
+struct ContainerQuery
+{
+    QString name;
+    MediaQuery query;
+    bool asksForHeight = false;
+};
+
+// The size of that element; nothing as long as there is none.
+using ContainerSizes = std::function<std::optional<QSizeF>(const ContainerQuery &query)>;
+
 struct Rule
 {
     Selector selector;
     bool isBase = false;
     // What the @media rules around it ask for; without any, it always applies.
     std::shared_ptr<const MediaQuery> media;
+    // The same for @container; all of them have to be true.
+    std::vector<std::shared_ptr<const ContainerQuery>> containers;
+    // The full name of its @layer.
+    QString layer;
+    // Later layers win over earlier ones, and rules outside of layers over all of them.
+    int layerRank = 0;
     DeclarationBlock declarations;
 };
 
@@ -56,9 +77,19 @@ public:
     void useAsBase();
     void sortBySpecificity();
 
+    // What the answers of answersInside() are about.
+    enum class Reach {
+        Itself,
+        // Also what is inside the element.
+        Inside,
+        // Also what comes after it.
+        Beside,
+    };
+
     // The rules that apply to an element, or to its generated "before" or "after" box, weakest first.
     [[nodiscard]] QList<qsizetype> matchingRules(const Element &element, const MediaEnvironment &environment,
-                                                 QStringView generatedBox = {}, States generatedStates = {}) const;
+                                                 QStringView generatedBox = {}, States generatedStates = {},
+                                                 const ContainerSizes &containers = {}) const;
     // The element's own declarations, from its style attribute, win over those of rules of the same importance.
     [[nodiscard]] Declarations declarationsOf(const QList<qsizetype> &rules, const DeclarationBlock &own = {}) const;
     [[nodiscard]] Declarations declarationsFor(const Element &element, const MediaEnvironment &environment,
@@ -68,6 +99,16 @@ public:
     }
     // Whether other @media rules apply in the new environment.
     [[nodiscard]] bool changesBetween(const MediaEnvironment &before, const MediaEnvironment &after) const;
+    [[nodiscard]] bool hasContainerRules() const { return m_hasContainerRules; }
+    // Whether an element with "container-type" matters to a rule in a different way with another size.
+    [[nodiscard]] bool changesBetween(QSizeF before, QSizeF after) const;
+    // Whether there is a :has() at all, and one that looks at elements after its own.
+    [[nodiscard]] bool looksInside() const { return !m_insideTests.empty(); }
+    [[nodiscard]] bool looksAhead() const { return m_looksAhead; }
+    // What every :has() says about the element, to find out later whether that has changed.
+    [[nodiscard]] QBitArray answersInside(const Element &element) const;
+    // How far a change from the one to the other reaches.
+    [[nodiscard]] std::optional<Reach> reachOf(const QBitArray &before, const QBitArray &after) const;
     // Whether a state of the element can change how it or another one looks.
     [[nodiscard]] bool hasStateRules(const Element &element) const;
     // Whether it can change how elements inside or after it look, as in ".card:hover .title".
@@ -97,7 +138,16 @@ private:
         QList<qsizetype> others;
     };
 
+    // A part of a selector with :has() in it.
+    struct InsideTest
+    {
+        SelectorPart part;
+        Reach reach = Reach::Itself;
+    };
+
     void indexRules();
+    void rankLayers();
+    void addInsideTests(const QList<SelectorPart> &parts, Reach reachOfLast);
     // Weakest first. Everything else about the element still has to be compared.
     [[nodiscard]] QList<qsizetype> possibleRules(const Element &element, QStringView generatedBox) const;
     void takeBack(Declarations &declarations, const QList<qsizetype> &rules) const;
@@ -109,6 +159,11 @@ private:
     QList<qsizetype> m_stateRules;
     // The same for those that look from one element to another beside it.
     QList<qsizetype> m_siblingRules;
+    std::vector<InsideTest> m_insideTests;
+    bool m_looksAhead = false;
+    bool m_hasContainerRules = false;
+    // Their full names, in the order in which they were mentioned.
+    QStringList m_layers;
     QHash<QString, QList<Keyframe>> m_keyframes;
     QList<FontFaceRule> m_fontFaces;
 };

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <utility>
 
 namespace ao::ui {
@@ -330,7 +331,7 @@ double InlineText::place(double width)
             m_baseline = baseline;
         }
         for (std::size_t j = 0; j < m_pieces.size(); ++j) {
-            Piece &piece = m_pieces.at(j);
+            const Piece &piece = m_pieces.at(j);
             const qsizetype from = std::max(piece.start, start);
             const qsizetype to = std::min(piece.end, end);
             if (from >= to) {
@@ -351,11 +352,12 @@ double InlineText::place(double width)
     }
 
     const auto isShown = [shown](const Piece &piece) { return piece.kind == Kind::Text && piece.start < shown; };
-    const auto lastText = std::find_if(m_pieces.rbegin(), m_pieces.rend(), isShown);
+    const auto backwards = std::views::reverse(m_pieces);
+    const auto lastText = std::ranges::find_if(backwards, isShown);
     for (std::size_t j = 0; j < m_pieces.size(); ++j) {
         Piece &piece = m_pieces.at(j);
         if (piece.kind == Kind::Text) {
-            const bool endsInDots = shown < m_text.size() && lastText != m_pieces.rend() && &piece == &*lastText;
+            const bool endsInDots = shown < m_text.size() && lastText != backwards.end() && &piece == &*lastText;
             placeText(piece, fragments.at(j), endsInDots);
         } else {
             placeElement(piece, width, fragments.at(j));

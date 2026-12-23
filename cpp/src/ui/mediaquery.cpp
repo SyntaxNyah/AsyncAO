@@ -271,6 +271,19 @@ std::optional<MediaQuery> readOneQuery(QStringView text)
 
 } // namespace
 
+bool MediaQuery::asksFor(std::initializer_list<Kind> kinds) const
+{
+    return std::ranges::contains(kinds, kind)
+        || std::ranges::any_of(parts, [kinds](const MediaQuery &part) { return part.asksFor(kinds); });
+}
+
+std::optional<MediaQuery> readContainerQuery(const QString &text)
+{
+    auto query = readCondition(text, readFeature, 0);
+    const bool asksForMore = query && query->asksFor({Kind::Dark, Kind::ReducedMotion});
+    return asksForMore ? std::nullopt : query;
+}
+
 bool MediaQuery::matches(const MediaEnvironment &environment) const
 {
     const auto partMatches = [&environment](const MediaQuery &part) { return part.matches(environment); };

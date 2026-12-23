@@ -94,8 +94,18 @@ std::optional<ChildTest> readChildTest(QString text)
 class SelectorParser
 {
 public:
-    SelectorParser(QStringView text, bool allowsGeneratedBox, ParentSelectors parent, int depth)
-        : m_text(text), m_allowsGeneratedBox(allowsGeneratedBox), m_parent(std::move(parent)), m_depth(depth)
+    // Where the selectors are.
+    enum class Place {
+        Rule,
+        List,
+        // In :has(), where they begin with the element that has something, and in a list there.
+        Has,
+        ListInHas,
+    };
+
+    SelectorParser(QStringView text, bool allowsGeneratedBox, ParentSelectors parent, int depth, Place place)
+        : m_text(text), m_allowsGeneratedBox(allowsGeneratedBox), m_parent(std::move(parent)), m_depth(depth),
+          m_place(place)
     {
     }
 
@@ -150,10 +160,14 @@ private:
         m_selectorText = text;
         const bool isRelative = m_parent != nullptr && !text.contains(u'&');
         Combinator combinator = Combinator::Descendant;
-        if (isRelative) {
-            SelectorPart parent;
-            addParent(parent);
-            selector.parts.append(parent);
+        if (isRelative || m_place == Place::Has) {
+            SelectorPart around;
+            if (m_place == Place::Has) {
+                around.isScope = true;
+            } else {
+                addParent(around);
+            }
+            selector.parts.append(around);
             combinator = readCombinator().value_or(Combinator::Descendant);
         }
         while (true) {
@@ -231,7 +245,8 @@ private:
 
     void addParent(SelectorPart &part)
     {
-        NestedSelectors nested{.isNegated = false, .dependsOnStates = false, .specificity = 0, .selectors = m_parent};
+        NestedSelectors nested{
+            .kind = NestedSelectors::Kind::Any, .dependsOnStates = false, .specificity = 0, .selectors = m_parent};
         for (const Selector &selector : *m_parent) {
             nested.specificity = std::max(nested.specificity, selector.specificity);
         }
@@ -437,18 +452,32 @@ private:
             part.childTests.append(*test);
             return std::nullopt;
         }
-        if (name != u"is" && name != u"where" && name != u"not") {
+        const bool isHas = name == u"has";
+        const bool isInHas = m_place == Place::Has || m_place == Place::ListInHas;
+        if (isHas && isInHas) {
+            return u":has() is not supported inside :has()"_s;
+        }
+        if (!isHas && name != u"is" && name != u"where" && name != u"not") {
             return u":%1 is not supported"_s.arg(name);
         }
         if (m_depth >= deepestNesting) {
             return u"selectors are nested more than %1 deep"_s.arg(deepestNesting);
         }
-        auto list = SelectorParser(argument, false, nullptr, m_depth + 1).readList();
+        auto list = SelectorParser(argument, false, nullptr, m_depth + 1,
+                                   isHas         ? Place::Has
+                                       : isInHas ? Place::ListInHas
+                                                 : Place::List)
+                        .readList();
         if (!list) {
             return list.error();
         }
-        NestedSelectors nested{
-            .isNegated = name == u"not", .dependsOnStates = false, .specificity = 0, .selectors = nullptr};
+        NestedSelectors nested{.kind = isHas        ? NestedSelectors::Kind::Inside
+                                   : name == u"not" ? NestedSelectors::Kind::None
+                                                    : NestedSelectors::Kind::Any,
+                               // What is inside comes and goes.
+                               .dependsOnStates = isHas,
+                               .specificity = 0,
+                               .selectors = nullptr};
         for (const Selector &selector : *list) {
             nested.specificity = name == u"where" ? 0 : std::max(nested.specificity, selector.specificity);
             nested.dependsOnStates
@@ -490,6 +519,7 @@ private:
     bool m_allowsGeneratedBox;
     ParentSelectors m_parent;
     int m_depth;
+    Place m_place;
     qsizetype m_position = 0;
 };
 
@@ -563,10 +593,11 @@ enum class Match {
     Nowhere,
 };
 
-Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &element, Compare compare)
+Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &element, Compare compare,
+            const Element *scope)
 {
     const SelectorPart &part = selector.at(last);
-    if (!matchesPart(part, element, compare)) {
+    if (!matchesPart(part, element, compare, scope)) {
         return Match::NotHere;
     }
     if (last == 0) {
@@ -578,7 +609,7 @@ Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &
         return !isSibling ? from.parent : from.parent != nullptr ? from.siblingPosition().previous : nullptr;
     };
     for (const Element *other = next(element); other != nullptr; other = next(*other)) {
-        const Match result = match(selector, last - 1, *other, compare);
+        const Match result = match(selector, last - 1, *other, compare, scope);
         if (result == Match::Yes || result == Match::Nowhere || (isSibling && result == Match::NoSibling)) {
             return result;
         }
@@ -589,46 +620,100 @@ Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &
     return isSibling ? Match::NoSibling : Match::Nowhere;
 }
 
+template<typename Test> bool isAnyInside(const Element &element, const Test &test)
+{
+    return std::ranges::any_of(element.children, [&test](const auto &child) {
+        return !child->isText() && (test(*child) || isAnyInside(*child, test));
+    });
+}
+
+bool hasInside(const Selector &wanted, const Element &element, Compare compare)
+{
+    const auto isIt = [&](const Element &other) { return matchesSelector(wanted, other, compare, &element); };
+    // After the element that has something.
+    constexpr qsizetype first = 1;
+    const Combinator combinator = wanted.parts.at(first).combinator;
+    const bool isOnlyPart = wanted.parts.size() == first + 1;
+    if (combinator == Combinator::Descendant || (combinator == Combinator::Child && !isOnlyPart)) {
+        return isAnyInside(element, isIt);
+    }
+    if (combinator == Combinator::Child) {
+        return std::ranges::any_of(element.children,
+                                   [&isIt](const auto &child) { return !child->isText() && isIt(*child); });
+    }
+    if (element.parent == nullptr) {
+        return false;
+    }
+    const auto &siblings = element.parent->children;
+    auto next = std::ranges::find(siblings, &element, [](const auto &sibling) { return sibling.get(); });
+    for (++next; next != siblings.end(); ++next) {
+        if ((*next)->isText()) {
+            continue;
+        }
+        if (isIt(**next) || (!isOnlyPart && isAnyInside(**next, isIt))) {
+            return true;
+        }
+        if (isOnlyPart && combinator == Combinator::NextSibling) {
+            return false;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 std::expected<std::vector<Selector>, QString> parseSelectors(const QString &text, bool allowsGeneratedBox,
                                                              const ParentSelectors &parent)
 {
-    return SelectorParser(text, allowsGeneratedBox, parent, 0).readList();
+    return SelectorParser(text, allowsGeneratedBox, parent, 0, SelectorParser::Place::Rule).readList();
 }
 
-bool matchesPart(const SelectorPart &part, const Element &element, Compare compare)
+bool hasInside(const NestedSelectors &wanted, const Element &element, Compare compare)
 {
+    return std::ranges::any_of(*wanted.selectors, [&element, compare](const Selector &selector) {
+        return hasInside(selector, element, compare);
+    });
+}
+
+bool matchesElement(const SelectorPart &part, const Element &element)
+{
+    const auto hasClass = [&element](const QString &name) { return element.classes.contains(name); };
+    const auto passes = [&element](const AttributeTest &test) { return hasAttribute(element, test); };
+    return (part.tag.isEmpty() || part.tag == element.tag) && (part.id.isEmpty() || part.id == element.id)
+        && std::ranges::all_of(part.classes, hasClass) && std::ranges::all_of(part.attributes, passes);
+}
+
+bool matchesPart(const SelectorPart &part, const Element &element, Compare compare, const Element *scope)
+{
+    if (part.isScope) {
+        return &element == scope;
+    }
     if (part.isRoot && element.tag != u"screen") {
         return false;
     }
-    if (!part.tag.isEmpty() && part.tag != element.tag) {
-        return false;
-    }
-    if (!part.id.isEmpty() && part.id != element.id) {
-        return false;
-    }
     const bool isInStates = compare == Compare::AllButStates || (part.states & ~element.states) == States();
-    const auto hasClass = [&element](const QString &name) { return element.classes.contains(name); };
-    const auto passes = [&element](const AttributeTest &test) { return hasAttribute(element, test); };
     const auto counts = [&element](const ChildTest &test) { return matchesChildTest(test, element); };
-    if (!isInStates || !std::ranges::all_of(part.classes, hasClass) || !std::ranges::all_of(part.attributes, passes)
-        || (part.isEmpty && !hasNoContent(element)) || !std::ranges::all_of(part.childTests, counts)) {
+    if (!isInStates || !matchesElement(part, element) || (part.isEmpty && !hasNoContent(element))
+        || !std::ranges::all_of(part.childTests, counts)) {
         return false;
     }
     return std::ranges::all_of(part.nested, [&](const NestedSelectors &nested) {
         if (compare == Compare::AllButStates && nested.dependsOnStates) {
             return true;
         }
-        const bool isAny = std::ranges::any_of(
-            *nested.selectors, [&](const Selector &selector) { return matchesSelector(selector, element, compare); });
-        return isAny != nested.isNegated;
+        if (nested.kind == NestedSelectors::Kind::Inside) {
+            return hasInside(nested, element, compare);
+        }
+        const bool isAny = std::ranges::any_of(*nested.selectors, [&](const Selector &selector) {
+            return matchesSelector(selector, element, compare, scope);
+        });
+        return isAny != (nested.kind == NestedSelectors::Kind::None);
     });
 }
 
-bool matchesSelector(const Selector &selector, const Element &element, Compare compare)
+bool matchesSelector(const Selector &selector, const Element &element, Compare compare, const Element *scope)
 {
-    return match(selector.parts, selector.parts.size() - 1, element, compare) == Match::Yes;
+    return match(selector.parts, selector.parts.size() - 1, element, compare, scope) == Match::Yes;
 }
 
 } // namespace ao::ui

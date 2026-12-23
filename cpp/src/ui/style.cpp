@@ -848,6 +848,14 @@ void addArrangementReaders(QHash<QString, Property> &readers)
                                       to.display = from.display;
                                       to.standsInLine = from.standsInLine;
                                   }});
+    readers.insert(u"container-type"_s,
+                   nameReader<&S::containerType>(Names<ContainerType>{{u"normal"_s, ContainerType::Normal},
+                                                                      {u"inline-size"_s, ContainerType::InlineSize},
+                                                                      {u"size"_s, ContainerType::Size}}));
+    readers.insert(u"container-name"_s, property<&S::containerNames>([](const QString &text, const Units &, S &style) {
+                       style.containerNames = text == u"none" ? QStringList() : splitValue(text, u' ');
+                       return true;
+                   }));
     readers.insert(u"vertical-align"_s, property<&S::verticalAlign>(readVerticalAlign));
     readers.insert(u"flex-direction"_s,
                    nameReader<&S::direction>(Names<Direction>{{u"row"_s, Direction::Row},
@@ -1604,18 +1612,18 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
         return !property.changesLayout || property.isEqual(a, b);
     });
     return sameSizes && a.font == b.font && a.writtenFont == b.writtenFont && a.display == b.display
-        && a.standsInLine == b.standsInLine && a.verticalAlign == b.verticalAlign && a.direction == b.direction
-        && a.wraps == b.wraps && a.justifyContent == b.justifyContent && a.alignItems == b.alignItems
-        && a.alignSelf == b.alignSelf && a.order == b.order && a.columns == b.columns && a.rows == b.rows
-        && a.column == b.column && a.row == b.row && a.position == b.position && a.textAlignment == b.textAlignment
-        && a.wrapsText == b.wrapsText && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords
-        && a.wordBreak == b.wordBreak && a.textIndent == b.textIndent && a.balancesLines == b.balancesLines
-        && a.sizesIncludeEdges == b.sizesIncludeEdges && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots
-        && a.mostLines == b.mostLines && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems
-        && a.justifySelf == b.justifySelf && a.wrapsReverse == b.wrapsReverse
-        && a.gridFlowsByColumn == b.gridFlowsByColumn && a.gridFillsHoles == b.gridFillsHoles
-        && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows && a.areas == b.areas && a.content == b.content
-        && a.overflowX == b.overflowX && a.overflowY == b.overflowY;
+        && a.standsInLine == b.standsInLine && a.containerType == b.containerType && a.verticalAlign == b.verticalAlign
+        && a.direction == b.direction && a.wraps == b.wraps && a.justifyContent == b.justifyContent
+        && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf && a.order == b.order && a.columns == b.columns
+        && a.rows == b.rows && a.column == b.column && a.row == b.row && a.position == b.position
+        && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.spaces == b.spaces
+        && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak && a.textIndent == b.textIndent
+        && a.balancesLines == b.balancesLines && a.sizesIncludeEdges == b.sizesIncludeEdges
+        && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots && a.mostLines == b.mostLines
+        && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems && a.justifySelf == b.justifySelf
+        && a.wrapsReverse == b.wrapsReverse && a.gridFlowsByColumn == b.gridFlowsByColumn
+        && a.gridFillsHoles == b.gridFillsHoles && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows
+        && a.areas == b.areas && a.content == b.content && a.overflowX == b.overflowX && a.overflowY == b.overflowY;
 }
 
 } // namespace ao::ui
