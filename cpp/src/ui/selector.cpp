@@ -225,7 +225,9 @@ private:
     void addParent(SelectorPart &part)
     {
         NestedSelectors nested{.isNegated = false, .dependsOnStates = false, .specificity = 0, .selectors = m_parent};
-        nested.specificity = std::ranges::max(*m_parent | std::views::transform(&Selector::specificity));
+        for (const Selector &selector : *m_parent) {
+            nested.specificity = std::max(nested.specificity, selector.specificity);
+        }
         nested.dependsOnStates = std::ranges::any_of(*m_parent, [](const Selector &selector) {
             return std::ranges::any_of(selector.parts, &SelectorPart::dependsOnStates);
         });

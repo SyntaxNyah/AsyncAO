@@ -12,6 +12,8 @@ using namespace Qt::StringLiterals;
 namespace {
 
 constexpr qsizetype fourthValue = 3;
+// Blocks inside blocks are read by a call inside the call before it, and the stack has an end.
+constexpr int deepestBlock = 32;
 
 const QStringList &sides()
 {
@@ -162,7 +164,14 @@ void addMotion(Declarations &declarations, const QString &property, const QStrin
 
 void addDeclaration(Declarations &declarations, const QString &property, const QString &value)
 {
-    if (property == u"margin" || property == u"padding") {
+    if (isWideKeyword(value)) {
+        // Any value shows which longhands a shorthand stands for; each of them then gets the keyword.
+        Declarations longhands;
+        addDeclaration(longhands, property, u"0s"_s);
+        for (auto longhand = longhands.keyBegin(); longhand != longhands.keyEnd(); ++longhand) {
+            declarations.insert(*longhand, value);
+        }
+    } else if (property == u"margin" || property == u"padding") {
         addForEachSide(declarations, property + u"-%1", value);
     } else if (property == u"inset") {
         addForEachSide(declarations, u"%1"_s, value);
@@ -246,7 +255,7 @@ public:
             m_position = open;
             m_error = u"the comment never ends"_s;
         }
-        if (!m_error.isEmpty() || !readRules(std::nullopt)) {
+        if (!m_error.isEmpty() || !readRules()) {
             const auto line = 1 + static_cast<int>(QStringView(m_source).first(m_position).count(u'\n'));
             return std::unexpected(LoadError{.file = m_file, .line = line, .message = m_error});
         }
@@ -297,40 +306,153 @@ private:
         return true;
     }
 
-    bool readRules(std::optional<double> maximumWidth)
+    // Where the declaration or the start of a block ends: at ";", "{" or "}" outside quotes and brackets.
+    [[nodiscard]] qsizetype findEnd() const
     {
-        const bool isInMedia = maximumWidth.has_value();
+        int depth = 0;
+        QChar quote;
+        for (qsizetype i = m_position; i < m_source.size(); ++i) {
+            const QChar c = m_source.at(i);
+            if (!quote.isNull()) {
+                quote = c == quote ? QChar() : quote;
+            } else if (c == u'"' || c == u'\'') {
+                quote = c;
+            } else if (c == u'(') {
+                ++depth;
+            } else if (c == u')') {
+                --depth;
+            } else if (c == u'{' || c == u'}' || (c == u';' && depth <= 0)) {
+                return i;
+            }
+        }
+        return m_source.size();
+    }
+
+    bool readRules()
+    {
         while (!atEndOfBlock()) {
             QString start;
             if (!readUntil(u'{', start)) {
                 return false;
             }
-            if (isInMedia && start.startsWith(u'@')) {
-                return fail(u"%1 is not supported inside @media"_s.arg(start));
-            }
-            const bool read = start.startsWith(u"@media") ? readMedia(start)
+            const bool read = start.startsWith(u"@media") ? readMedia(start, std::nullopt, nullptr, {}, 1)
                 : start.startsWith(u"@keyframes")         ? readKeyframes(start.section(u' ', 1))
                 : start == u"@font-face"                  ? readFontFace()
-                                                          : readRule(start, maximumWidth);
+                                                          : readRule(start, std::nullopt, nullptr, 1);
             if (!read) {
                 return false;
             }
         }
-        if (isInMedia) {
-            QString rest;
-            return readUntil(u'}', rest);
-        }
         return m_position == m_source.size() || fail(u"} closes nothing"_s);
     }
 
-    bool readMedia(const QString &start)
+    // At the top, a @media block holds rules; inside a rule, it holds what a rule holds.
+    bool readMedia(const QString &start, std::optional<double> outer, const ParentSelectors &parent,
+                   const std::vector<Selector> &selectors, int depth)
     {
         static const QRegularExpression maximumWidth(u"^@media \\(max-width: ([0-9]+(?:\\.[0-9]+)?)px\\)$"_s);
         const QRegularExpressionMatch match = maximumWidth.match(start);
         if (!match.hasMatch()) {
             return fail(u"%1 is not supported"_s.arg(start));
         }
-        return readRules(match.captured(1).toDouble());
+        if (depth > deepestBlock) {
+            return fail(u"blocks are nested more than %1 deep"_s.arg(deepestBlock));
+        }
+        const double width = match.captured(1).toDouble();
+        const double narrower = std::min(width, outer.value_or(width));
+        if (!selectors.empty()) {
+            return readStyles(selectors, parent, narrower, depth + 1);
+        }
+        while (!atEndOfBlock()) {
+            QString inside;
+            if (!readUntil(u'{', inside)) {
+                return false;
+            }
+            if (inside.startsWith(u'@')) {
+                return fail(u"%1 is not supported inside @media"_s.arg(inside));
+            }
+            if (!readRule(inside, narrower, nullptr, depth + 1)) {
+                return false;
+            }
+        }
+        QString rest;
+        return readUntil(u'}', rest);
+    }
+
+    bool readRule(const QString &start, std::optional<double> maximumWidth, const ParentSelectors &parent, int depth)
+    {
+        if (depth > deepestBlock) {
+            return fail(u"blocks are nested more than %1 deep"_s.arg(deepestBlock));
+        }
+        const auto selectors = parseSelectors(start, true, parent);
+        if (!selectors) {
+            return fail(selectors.error());
+        }
+        return readStyles(*selectors, parent, maximumWidth, depth);
+    }
+
+    // What is inside the block of a rule: declarations, and nested rules in between.
+    bool readStyles(const std::vector<Selector> &selectors, const ParentSelectors &parent,
+                    std::optional<double> maximumWidth, int depth)
+    {
+        // & cannot stand for a generated box.
+        auto elements = std::make_shared<std::vector<Selector>>();
+        std::ranges::copy_if(selectors, std::back_inserter(*elements),
+                             [](const Selector &selector) { return selector.generatedBox.isEmpty(); });
+        const ParentSelectors own = std::move(elements);
+
+        QString declarations;
+        const qsizetype bodyStart = m_position;
+        qsizetype declarationsStart = m_position;
+        bool hasNested = false;
+        while (!atEndOfBlock()) {
+            const auto end = findEnd();
+            const QString text = m_source.sliced(m_position, end - m_position).simplified();
+            const bool isBlock = end < m_source.size() && m_source.at(end) == u'{';
+            if (!isBlock) {
+                declarations += text + u';';
+                m_position = end < m_source.size() && m_source.at(end) == u';' ? end + 1 : end;
+                continue;
+            }
+            if (!addRules(selectors, maximumWidth, declarations, declarationsStart)) {
+                return false;
+            }
+            declarations.clear();
+            hasNested = true;
+            m_position = end + 1;
+            const bool read = text.startsWith(u"@media") ? readMedia(text, maximumWidth, parent, selectors, depth)
+                : text.startsWith(u'@')                  ? fail(u"%1 is not supported inside a rule"_s.arg(text))
+                                                         : readRule(text, maximumWidth, own, depth + 1);
+            if (!read) {
+                return false;
+            }
+            declarationsStart = m_position;
+        }
+        if (m_position == m_source.size()) {
+            m_position = bodyStart;
+            return fail(u"missing }"_s);
+        }
+        const bool isLeftEmpty = hasNested && declarations.isEmpty();
+        if (!isLeftEmpty && !addRules(selectors, maximumWidth, declarations, declarationsStart)) {
+            return false;
+        }
+        ++m_position;
+        return true;
+    }
+
+    bool addRules(const std::vector<Selector> &selectors, std::optional<double> maximumWidth, const QString &source,
+                  qsizetype start)
+    {
+        Rule rule;
+        rule.maximumViewportWidth = maximumWidth;
+        if (!readDeclarations(source, start, rule.declarations)) {
+            return false;
+        }
+        for (const Selector &selector : selectors) {
+            rule.selector = selector;
+            m_sheet.m_rules.append(rule);
+        }
+        return true;
     }
 
     // "from", "to" or a percentage, as a share of the whole.
@@ -351,8 +473,13 @@ private:
         QList<Keyframe> frames;
         while (!atEndOfBlock()) {
             QString steps;
-            Declarations declarations;
-            if (!readUntil(u'{', steps) || !readBlock(declarations)) {
+            QString block;
+            if (!readUntil(u'{', steps)) {
+                return false;
+            }
+            const auto start = m_position;
+            DeclarationBlock declarations;
+            if (!readUntil(u'}', block) || !readDeclarations(block, start, declarations)) {
                 return false;
             }
             const auto stepNames = splitValue(steps, u',');
@@ -361,7 +488,8 @@ private:
                 if (!position) {
                     return fail(u"the keyframe %1 cannot be read"_s.arg(step));
                 }
-                frames.append({.position = *position, .declarations = declarations});
+                // !important has no meaning in a keyframe; browsers leave such a declaration out.
+                frames.append({.position = *position, .declarations = declarations.normal});
             }
         }
         std::ranges::stable_sort(frames, {}, &Keyframe::position);
@@ -384,52 +512,33 @@ private:
         if (!parsed) {
             return failAt(parsed.error(), start, u"%1 is not a property with a value"_s.arg(parsed.error()));
         }
-        for (const auto &[property, value] : parsed->asKeyValueRange()) {
+        Declarations descriptors = parsed->normal;
+        descriptors.insert(parsed->important);
+        for (const auto &[property, value] : std::as_const(descriptors).asKeyValueRange()) {
             if (!known.contains(property)) {
                 return failAt(property, start, u"%1 is not supported in @font-face"_s.arg(property));
             }
         }
-        m_sheet.m_fontFaces.append({.descriptors = *parsed, .line = line});
+        m_sheet.m_fontFaces.append({.descriptors = descriptors, .line = line});
         return true;
     }
 
-    bool readBlock(Declarations &declarations)
+    bool readDeclarations(const QString &source, qsizetype start, DeclarationBlock &declarations)
     {
-        QString block;
-        const auto start = m_position;
-        if (!readUntil(u'}', block)) {
-            return false;
-        }
-        const auto parsed = parseDeclarations(block);
+        const auto parsed = parseDeclarations(source);
         if (!parsed) {
             return failAt(parsed.error(), start, u"%1 is not a property with a value"_s.arg(parsed.error()));
         }
         declarations = *parsed;
-        for (const auto &[property, value] : declarations.asKeyValueRange()) {
-            if (!isKnownProperty(property)) {
-                return failAt(property, start, u"%1 is not supported"_s.arg(property));
+        for (const Declarations *map : {&declarations.normal, &declarations.important}) {
+            for (const auto &[property, value] : map->asKeyValueRange()) {
+                if (!isKnownProperty(property)) {
+                    return failAt(property, start, u"%1 is not supported"_s.arg(property));
+                }
+                if (!isReadable(property, value)) {
+                    return failAt(value, start, u"%1 cannot be %2"_s.arg(property, value));
+                }
             }
-            if (!isReadable(property, value)) {
-                return failAt(value, start, u"%1 cannot be %2"_s.arg(property, value));
-            }
-        }
-        return true;
-    }
-
-    bool readRule(const QString &selectors, std::optional<double> maximumWidth)
-    {
-        Rule rule;
-        rule.maximumViewportWidth = maximumWidth;
-        if (!readBlock(rule.declarations)) {
-            return false;
-        }
-        const auto list = parseSelectors(selectors, true);
-        if (!list) {
-            return fail(list.error());
-        }
-        for (const Selector &selector : *list) {
-            rule.selector = selector;
-            m_sheet.m_rules.append(rule);
         }
         return true;
     }
@@ -441,9 +550,10 @@ private:
     QString m_error;
 };
 
-std::expected<Declarations, QString> parseDeclarations(const QString &source)
+std::expected<DeclarationBlock, QString> parseDeclarations(const QString &source)
 {
-    Declarations declarations;
+    static const QRegularExpression mark(u"\\s*!\\s*important$"_s, QRegularExpression::CaseInsensitiveOption);
+    DeclarationBlock block;
     const QStringList list = splitValue(source, u';');
     for (const QString &text : list) {
         if (text.isEmpty()) {
@@ -451,13 +561,17 @@ std::expected<Declarations, QString> parseDeclarations(const QString &source)
         }
         const auto colon = text.indexOf(u':');
         const QString property = text.first(std::max<qsizetype>(colon, 0)).trimmed();
-        const QString value = text.sliced(colon + 1).trimmed();
+        QString value = text.sliced(colon + 1).trimmed();
+        const QRegularExpressionMatch important = mark.match(value);
+        if (important.hasMatch()) {
+            value.truncate(important.capturedStart());
+        }
         if (property.isEmpty() || value.isEmpty()) {
             return std::unexpected(text);
         }
-        addDeclaration(declarations, property, value);
+        addDeclaration(important.hasMatch() ? block.important : block.normal, property, value);
     }
-    return declarations;
+    return block;
 }
 
 std::expected<void, LoadError> StyleSheet::add(const QString &file, const QString &source)
@@ -508,13 +622,38 @@ QList<qsizetype> StyleSheet::matchingRules(const Element &element, double viewpo
     return matching;
 }
 
-Declarations StyleSheet::declarationsOf(const QList<qsizetype> &rules) const
+Declarations StyleSheet::declarationsOf(const QList<qsizetype> &rules, const DeclarationBlock &own) const
 {
     Declarations result;
     for (const qsizetype rule : rules) {
-        result.insert(m_rules.at(rule).declarations);
+        result.insert(m_rules.at(rule).declarations.normal);
     }
+    result.insert(own.normal);
+    for (const qsizetype rule : rules) {
+        result.insert(m_rules.at(rule).declarations.important);
+    }
+    result.insert(own.important);
+    takeBack(result, rules);
     return result;
+}
+
+// "revert" gives a property the value that our own rules say, as if the theme had not mentioned it.
+void StyleSheet::takeBack(Declarations &declarations, const QList<qsizetype> &rules) const
+{
+    for (auto entry = declarations.begin(); entry != declarations.end();) {
+        if (entry.value() != u"revert") {
+            ++entry;
+            continue;
+        }
+        QString ownValue = u"revert"_s;
+        for (const qsizetype rule : rules) {
+            if (m_rules.at(rule).isBase) {
+                ownValue = m_rules.at(rule).declarations.normal.value(entry.key(), ownValue);
+            }
+        }
+        entry.value() = ownValue;
+        ++entry;
+    }
 }
 
 bool StyleSheet::changesBetween(double oldWidth, double newWidth) const

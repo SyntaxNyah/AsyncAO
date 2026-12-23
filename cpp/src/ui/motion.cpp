@@ -13,7 +13,7 @@ namespace {
 bool covers(const QString &name, const QString &property)
 {
     return name == u"all" || name == property
-        || parseDeclarations(name + u": 0").value_or(Declarations()).contains(property);
+        || parseDeclarations(name + u": 0").value_or(DeclarationBlock()).normal.contains(property);
 }
 
 const Transition *transitionFor(const ComputedStyle &style, const QString &property)

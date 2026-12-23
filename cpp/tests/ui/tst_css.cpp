@@ -17,7 +17,7 @@ constexpr Units units{.fontSize = 10, .rootFontSize = 16, .viewport = {1000, 500
 ComputedStyle styleFrom(const QString &css, const ComputedStyle &parent = {})
 {
     QStringList problems;
-    ComputedStyle style = computeStyle(parseDeclarations(css).value(), parent, units, problems);
+    ComputedStyle style = computeStyle(parseDeclarations(css).value().normal, parent, units, problems);
     if (!problems.isEmpty()) {
         qWarning() << problems;
     }
@@ -124,6 +124,13 @@ private Q_SLOTS:
     void selectorsOfHostileThemesAreRefused();
     void brokenSelectorsAreErrors_data();
     void brokenSelectorsAreErrors();
+    void theCascadeFollowsABrowser_data();
+    void theCascadeFollowsABrowser();
+    void theStyleAttributeKeepsItsPlace_data();
+    void theStyleAttributeKeepsItsPlace();
+    void revertGivesWhatOurOwnRulesSay();
+    void brokenNestingIsAnError_data();
+    void brokenNestingIsAnError();
     void transitionsRunEachWithTheirOwnTiming();
     void aTransitionTurnsAroundWhereItIs();
     void animationsFollowTheirKeyframes_data();
@@ -262,7 +269,7 @@ void CssTest::circularVariablesAreEmpty()
 {
     QStringList problems;
 
-    (void)computeStyle(parseDeclarations(u"--a: var(--b); --b: var(--a); width: var(--a)"_s).value(), {}, units,
+    (void)computeStyle(parseDeclarations(u"--a: var(--b); --b: var(--a); width: var(--a)"_s).value().normal, {}, units,
                        problems);
 
     QCOMPARE(problems, QStringList{u"width: "_s});
@@ -272,7 +279,7 @@ void CssTest::unreadableValuesAreReported()
 {
     QStringList problems;
 
-    (void)computeStyle(parseDeclarations(u"width: 12parsecs; height: 5px"_s).value(), {}, units, problems);
+    (void)computeStyle(parseDeclarations(u"width: 12parsecs; height: 5px"_s).value().normal, {}, units, problems);
 
     QCOMPARE(problems, QStringList{u"width: 12parsecs"_s});
 }
@@ -688,6 +695,162 @@ void CssTest::brokenSelectorsAreErrors()
 
     QVERIFY(!added.has_value());
     QCOMPARE(added.error().message, message);
+}
+
+void CssTest::theCascadeFollowsABrowser_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<QString>("id");
+    QTest::addColumn<QString>("property");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("important beats specificity")
+        << u"#t { order: 1 } .title { order: 2 !important }"_s << u"t"_s << u"order"_s << u"2"_s;
+    QTest::newRow("specificity among important ones")
+        << u"#t { order: 3 !important } .title { order: 2 !important }"_s << u"t"_s << u"order"_s << u"3"_s;
+    QTest::newRow("important in any case")
+        << u".title { order: 4 ! IMPORTANT } #t { order: 1 }"_s << u"t"_s << u"order"_s << u"4"_s;
+    QTest::newRow("important shorthand") << u".title { margin: 1px 2px !important } #t { margin-left: 9px }"_s << u"t"_s
+                                         << u"margin-left"_s << u"2"_s;
+    QTest::newRow("nested with &") << u".card { order: 1; & .title { order: 2 } }"_s << u"t"_s << u"order"_s << u"2"_s;
+    QTest::newRow("nested without &") << u".card { .title { order: 5 } }"_s << u"t"_s << u"order"_s << u"5"_s;
+    QTest::newRow("nested with a combinator") << u".card { > a { order: 3 } }"_s << u"l"_s << u"order"_s << u"3"_s;
+    QTest::newRow("nested sibling") << u".title { + a { order: 3 } }"_s << u"l"_s << u"order"_s << u"3"_s;
+    QTest::newRow("& compounded") << u".card { order: 1; &.card { order: 4 } }"_s << u"o"_s << u"order"_s << u"4"_s;
+    QTest::newRow("& after another part") << u"p { .card > & { order: 6 } }"_s << u"t"_s << u"order"_s << u"6"_s;
+    QTest::newRow("& twice as deep") << u".card { .title { & { order: 6 } } }"_s << u"t"_s << u"order"_s << u"6"_s;
+    QTest::newRow("& counts as much as the most specific")
+        << u".card, #nothing { .title { order: 7 } } .card .title { order: 8 }"_s << u"t"_s << u"order"_s << u"7"_s;
+    QTest::newRow("declarations after a nested rule")
+        << u".title { order: 1; & { order: 2 } order: 3 }"_s << u"t"_s << u"order"_s << u"3"_s;
+    QTest::newRow("@media inside a rule")
+        << u".title { order: 1; @media (max-width: 5000px) { order: 9 } }"_s << u"t"_s << u"order"_s << u"9"_s;
+    QTest::newRow("rules in @media inside a rule")
+        << u".card { @media (max-width: 5000px) { .title { order: 9 } } }"_s << u"t"_s << u"order"_s << u"9"_s;
+    QTest::newRow("inherit") << u"div { order: 5 } p { order: inherit }"_s << u"t"_s << u"order"_s << u"5"_s;
+    QTest::newRow("inherit a shorthand") << u"div { margin: 1px 2px } p { margin: inherit }"_s << u"t"_s
+                                         << u"margin-left"_s << u"2"_s;
+    QTest::newRow("initial") << u"p { order: 4 } .title { order: initial }"_s << u"t"_s << u"order"_s << u"0"_s;
+    QTest::newRow("initial of an inherited one")
+        << u"div { color: #ff0000 } .title { color: initial }"_s << u"t"_s << u"color"_s << u"#000000"_s;
+    QTest::newRow("unset of an inherited one")
+        << u"div { color: #ff0000 } p { color: #0000ff } .title { color: unset }"_s << u"t"_s << u"color"_s
+        << u"#ff0000"_s;
+    QTest::newRow("unset of another") << u"div { order: 5 } p { order: 4 } .title { order: unset }"_s << u"t"_s
+                                      << u"order"_s << u"0"_s;
+    QTest::newRow("revert") << u"p { order: 4 } .title { order: revert }"_s << u"t"_s << u"order"_s << u"0"_s;
+    QTest::newRow("a keyword as a variable is not one")
+        << u"div { order: 5 } p { --how: inherit; order: var(--how, 3) }"_s << u"t"_s << u"order"_s << u"3"_s;
+    QTest::newRow("important variable") << u"p { order: var(--n) } .title { --n: 2 !important } #t { --n: 1 }"_s
+                                        << u"t"_s << u"order"_s << u"2"_s;
+}
+
+// Edge gave the same answers for the same markup and rules.
+void CssTest::theCascadeFollowsABrowser()
+{
+    QFETCH(QString, css);
+    QFETCH(QString, id);
+    QFETCH(QString, property);
+    QFETCH(QString, expected);
+    StyleSheet sheet;
+    const auto added = sheet.add({}, css);
+    QVERIFY2(added.has_value(), qPrintable(added ? QString() : added.error().message));
+    sheet.sortBySpecificity();
+    const auto page = parseMarkup(u"page.html"_s,
+                                  u"<div id=\"o\" class=\"card\"><p id=\"t\" class=\"title\">x</p>"
+                                  "<a id=\"l\" class=\"x\">y</a></div>"_s);
+    QVERIFY(page.has_value());
+    QList<const Element *> elements;
+    collectIds(**page, elements);
+    const Element *element = *std::ranges::find_if(elements, [&id](const Element *each) { return each->id == id; });
+
+    ComputedStyle computed;
+    QList<const Element *> chain;
+    for (const Element *each = element; each != nullptr; each = each->parent) {
+        chain.prepend(each);
+    }
+    QStringList problems;
+    for (const Element *each : std::as_const(chain)) {
+        computed = computeStyle(sheet.declarationsFor(*each, units.viewport.width()), computed, units, problems);
+    }
+
+    const QString actual = property == u"order" ? QString::number(computed.order)
+        : property == u"color"                  ? computed.color.name()
+                                                : QString::number(computed.margin.left.pixels);
+    QCOMPARE(problems, QStringList());
+    QCOMPARE(actual, expected);
+}
+
+void CssTest::theStyleAttributeKeepsItsPlace_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<QString>("own");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("over a rule") << u"#t { order: 1 }"_s << u"order: 2"_s << u"2"_s;
+    QTest::newRow("under an important rule") << u"a { order: 1 !important }"_s << u"order: 2"_s << u"1"_s;
+    QTest::newRow("important over an important rule")
+        << u"#t { order: 1 !important }"_s << u"order: 2 !important"_s << u"2"_s;
+}
+
+void CssTest::theStyleAttributeKeepsItsPlace()
+{
+    QFETCH(QString, css);
+    QFETCH(QString, own);
+    QFETCH(QString, expected);
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, css).has_value());
+    Element element;
+    element.tag = u"a"_s;
+    element.id = u"t"_s;
+
+    const Declarations declarations
+        = sheet.declarationsOf(sheet.matchingRules(element, 0), parseDeclarations(own).value());
+
+    QCOMPARE(declarations.value(u"order"_s), expected);
+}
+
+void CssTest::revertGivesWhatOurOwnRulesSay()
+{
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, u"a { width: 3px }"_s).has_value());
+    sheet.useAsBase();
+    QVERIFY(sheet.add({}, u"a { width: 5px; height: 5px } a { width: revert; height: revert }"_s).has_value());
+    sheet.sortBySpecificity();
+    Element element;
+    element.tag = u"a"_s;
+
+    const Declarations declarations = sheet.declarationsFor(element, 0);
+
+    QCOMPARE(declarations.value(u"width"_s), u"3px"_s);
+    QCOMPARE(declarations.value(u"height"_s), u"revert"_s);
+    QCOMPARE(styleFrom(u"height: revert"_s).height, Length());
+}
+
+void CssTest::brokenNestingIsAnError_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<int>("line");
+
+    QTest::newRow("& outside a rule") << u"a { }\n& b { }"_s << 2;
+    QTest::newRow("bad selector inside") << u"a {\n  color: red;\n  b:has(c) { }\n}"_s << 3;
+    QTest::newRow("bad value inside") << u"a {\n  b {\n    width: red;\n  }\n}"_s << 3;
+    QTest::newRow("inner block left open") << u"a {\n  b { }\n"_s << 1;
+    QTest::newRow("other at-rule inside") << u"a {\n  @keyframes x { }\n}"_s << 2;
+    QTest::newRow("blocks without end") << u"a {"_s.repeated(1000) << 1;
+    QTest::newRow("& that doubles each time") << u"a, b { "_s + u"& & { "_s.repeated(20) << 1;
+}
+
+void CssTest::brokenNestingIsAnError()
+{
+    QFETCH(QString, css);
+    QFETCH(int, line);
+    StyleSheet sheet;
+
+    const auto added = sheet.add(u"t.css"_s, css);
+
+    QVERIFY(!added.has_value());
+    QCOMPARE(added.error().line, line);
 }
 
 void CssTest::transitionsRunEachWithTheirOwnTiming()

@@ -321,9 +321,11 @@ private:
         if (!declarations) {
             return u"%1 is not a property with a value"_s.arg(declarations.error());
         }
-        for (const auto &[property, value] : declarations->asKeyValueRange()) {
-            if (!value.contains(u'{') && !isReadable(property, value)) {
-                return u"%1 cannot be %2"_s.arg(property, value);
+        for (const Declarations *map : {&declarations->normal, &declarations->important}) {
+            for (const auto &[property, value] : map->asKeyValueRange()) {
+                if (!value.contains(u'{') && !isReadable(property, value)) {
+                    return u"%1 cannot be %2"_s.arg(property, value);
+                }
             }
         }
         return std::nullopt;

@@ -52,6 +52,7 @@ private Q_SLOTS:
     void siblingSelectorsFollowTheList();
     void emptinessFollowsTheContent();
     void focusSelectorsFollowTheFocus();
+    void whatIsInheritedOnRequestFollowsTheParent();
 
 private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
@@ -465,6 +466,27 @@ void LiveTest::focusSelectorsFollowTheFocus()
     QCOMPARE(sizeOf(u"btn"_s), QSizeF(20, 30));
     QCOMPARE(sizeOf(u"wrap"_s).width(), 77.0);
     QCOMPARE(sizeOf(u"field"_s).height(), 10.0);
+}
+
+void LiveTest::whatIsInheritedOnRequestFollowsTheParent()
+{
+    show(u"<div id=\"a\" class.tall=\"{tall}\"><div id=\"b\"><div id=\"c\">x</div></div></div>"
+         "<div id=\"other\"><div id=\"d\">x</div></div>"_s,
+         {},
+         u"#a { height: 10px } #a.tall { height: 30px } #b, #c { height: inherit } "
+         "#other { height: 12px } #d { height: inherit }"_s);
+    QVERIFY(m_screen != nullptr);
+    constexpr double before = 10;
+    constexpr double after = 30;
+    constexpr double beside = 12;
+    QCOMPARE(m_screen->item(u"c"_s)->height(), before);
+    QCOMPARE(m_screen->item(u"d"_s)->height(), beside);
+
+    m_screen->setValue(u"tall"_s, u"true"_s);
+    update();
+
+    QCOMPARE(m_screen->item(u"c"_s)->height(), after);
+    QCOMPARE(m_screen->item(u"d"_s)->height(), beside);
 }
 
 QTEST_MAIN(LiveTest)

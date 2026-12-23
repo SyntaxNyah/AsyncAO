@@ -145,6 +145,8 @@ private:
     std::optional<QString> m_revealed;
     std::optional<QString> m_focused;
     // Something changed that selectors can see.
+    // Once an element takes what is not inherited from its parent, every change of a parent is passed down.
+    bool m_hasTakenFromParent = false;
     bool m_needsRestyle = false;
     int m_lastRevision = 0;
 };

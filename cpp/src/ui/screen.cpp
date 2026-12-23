@@ -901,10 +901,9 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     }
 
     auto style = std::make_shared<SharedStyle>();
-    style->declarations = sheet.declarationsOf(key.rules);
-    if (!key.ownStyle.isEmpty()) {
-        style->declarations.insert(parseDeclarations(key.ownStyle).value_or(Declarations()));
-    }
+    style->declarations = sheet.declarationsOf(
+        key.rules,
+        key.ownStyle.isEmpty() ? DeclarationBlock() : parseDeclarations(key.ownStyle).value_or(DeclarationBlock()));
     const ComputedStyle &parentStyle = parent != nullptr ? parent->motion.target() : m_initialStyle;
     style->computed = computeStyle(style->declarations, parentStyle, units(), m_problems);
     const bool needsContent = box.generatedBox == beforeBox || box.generatedBox == afterBox;
@@ -923,7 +922,12 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
                                   << node.element->classes.join(u' ');
         m_problems.clear();
     }
-    m_sharedStyles.insert(key, style);
+    // The parent's number does not say what such a style takes from it, so it is not shared.
+    if (style->computed.takesFromParent) {
+        m_hasTakenFromParent = true;
+    } else {
+        m_sharedStyles.insert(key, style);
+    }
     return style;
 }
 
@@ -938,7 +942,7 @@ void Screen::styleNode(Node &node)
     const bool isNew = node.style == nullptr;
     const bool changesLayout = isNew || !haveSameLayout(before, after);
     const bool changesLetters = isNew || !haveSameLetters(before, after);
-    node.changedForChildren = isNew || !passOnTheSame(before, after);
+    node.changedForChildren = isNew || m_hasTakenFromParent || !passOnTheSame(before, after);
 
     node.motion.setTarget(after, now());
     node.style = std::move(style);

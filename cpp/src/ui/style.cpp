@@ -1,5 +1,7 @@
 #include "ui/style.h"
 
+#include <QSet>
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -14,6 +16,15 @@ namespace {
 // Turns the text of one property into its part of the style; false when the text is not valid.
 using Reader = std::function<bool(const QString &text, const Units &units, ComputedStyle &style)>;
 
+// Takes the part of the style that one property sets from another style.
+using Copier = std::function<void(const ComputedStyle &from, ComputedStyle &to)>;
+
+struct Property
+{
+    Reader read;
+    Copier copy;
+};
+
 template<typename T> using Names = QHash<QString, T>;
 
 // Picks a nested member: member<&ComputedStyle::padding, &Sides<Length>::top>(style) is style.padding.top.
@@ -26,44 +37,51 @@ template<auto First, auto... Rest> auto &member(auto &object)
     }
 }
 
-template<auto... Path> Reader lengthReader()
+// For a reader that sets the member at the path.
+template<auto... Path> Property property(const Reader &read)
 {
-    return [](const QString &text, const Units &units, ComputedStyle &style) {
+    return {.read = read,
+            .copy = [](const ComputedStyle &from, ComputedStyle &to) { member<Path...>(to) = member<Path...>(from); }};
+}
+
+template<auto... Path> Property lengthReader()
+{
+    return property<Path...>([](const QString &text, const Units &units, ComputedStyle &style) {
         const auto length = readLength(text, units);
         if (length) {
             member<Path...>(style) = *length;
         }
         return length.has_value();
-    };
+    });
 }
 
 // For properties that take a length without a percentage.
-template<auto... Path> Reader pixelReader()
+template<auto... Path> Property pixelReader()
 {
-    return [](const QString &text, const Units &units, ComputedStyle &style) {
+    return property<Path...>([](const QString &text, const Units &units, ComputedStyle &style) {
         const auto length = readLength(text, units);
         if (!length || length->isAuto || length->percent != 0) {
             return false;
         }
         member<Path...>(style) = length->pixels;
         return true;
-    };
+    });
 }
 
-template<auto... Path> Reader colorReader()
+template<auto... Path> Property colorReader()
 {
-    return [](const QString &text, const Units &, ComputedStyle &style) {
+    return property<Path...>([](const QString &text, const Units &, ComputedStyle &style) {
         const auto color = text == u"currentcolor" ? style.color : readColor(text);
         if (color) {
             member<Path...>(style) = *color;
         }
         return color.has_value();
-    };
+    });
 }
 
-template<auto Member> Reader numberReader()
+template<auto Member> Property numberReader()
 {
-    return [](const QString &text, const Units &, ComputedStyle &style) {
+    return property<Member>([](const QString &text, const Units &, ComputedStyle &style) {
         using Number = std::remove_reference_t<decltype(style.*Member)>;
         bool isNumber = false;
         const double number = text.toDouble(&isNumber);
@@ -71,19 +89,19 @@ template<auto Member> Reader numberReader()
             style.*Member = static_cast<Number>(number);
         }
         return isNumber;
-    };
+    });
 }
 
-template<auto Member, typename T> Reader nameReader(const Names<T> &names)
+template<auto Member, typename T> Property nameReader(const Names<T> &names)
 {
-    return [names](const QString &text, const Units &, ComputedStyle &style) {
+    return property<Member>([names](const QString &text, const Units &, ComputedStyle &style) {
         const auto found = names.constFind(text);
         if (found == names.cend()) {
             return false;
         }
         style.*Member = *found;
         return true;
-    };
+    });
 }
 
 const Names<Align> &alignNames()
@@ -168,15 +186,15 @@ std::optional<TrackList> readTracks(const QString &text, const Units &units)
     return list;
 }
 
-template<auto Member> Reader trackReader()
+template<auto Member> Property trackReader()
 {
-    return [](const QString &text, const Units &units, ComputedStyle &style) {
+    return property<Member>([](const QString &text, const Units &units, ComputedStyle &style) {
         const auto tracks = readTracks(text, units);
         if (tracks) {
             style.*Member = *tracks;
         }
         return tracks.has_value();
-    };
+    });
 }
 
 // A line or a number of tracks. Lines counted from the end are not supported.
@@ -319,9 +337,9 @@ bool readShadowList(const QString &text, const Units &units, ComputedStyle &styl
 }
 
 // The translate, rotate and scale properties are transform functions without the brackets.
-template<auto Member> Reader singleTransformReader(const QString &function, QChar separator)
+template<auto Member> Property singleTransformReader(const QString &function, QChar separator)
 {
-    return [function, separator](const QString &text, const Units &units, ComputedStyle &style) {
+    return property<Member>([function, separator](const QString &text, const Units &units, ComputedStyle &style) {
         const QString arguments = splitValue(text, separator).join(u", "_s);
         const QString call = text == u"none" ? text : u"%1(%2)"_s.arg(function, arguments);
         const auto transform = readTransform(call, units);
@@ -329,7 +347,7 @@ template<auto Member> Reader singleTransformReader(const QString &function, QCha
             style.*Member = *transform;
         }
         return transform.has_value();
-    };
+    });
 }
 
 bool readTransformList(const QString &text, const Units &units, ComputedStyle &style)
@@ -385,26 +403,27 @@ bool readContent(const QString &text, const Units & /*units*/, ComputedStyle &st
 
 // Transitions and animations are lists: the first value of each property belongs to the first entry, and so on.
 template<auto List>
-Reader
+Property
 listReader(std::function<
                bool(const QString &text,
                     typename std::remove_reference_t<decltype(std::declval<ComputedStyle>().*List)>::value_type &entry)>
                readEntry,
            bool setsCount)
 {
-    return [readEntry = std::move(readEntry), setsCount](const QString &text, const Units &, ComputedStyle &style) {
-        auto &list = style.*List;
-        const QStringList parts = splitValue(text, u',');
-        if (setsCount) {
-            list.resize(text == u"none" ? 0 : parts.size());
-        }
-        for (qsizetype i = 0; i < list.size(); ++i) {
-            if (!readEntry(parts.at(i % parts.size()), list[i])) {
-                return false;
+    return property<List>(
+        [readEntry = std::move(readEntry), setsCount](const QString &text, const Units &, ComputedStyle &style) {
+            auto &list = style.*List;
+            const QStringList parts = splitValue(text, u',');
+            if (setsCount) {
+                list.resize(text == u"none" ? 0 : parts.size());
             }
-        }
-        return true;
-    };
+            for (qsizetype i = 0; i < list.size(); ++i) {
+                if (!readEntry(parts.at(i % parts.size()), list[i])) {
+                    return false;
+                }
+            }
+            return true;
+        });
 }
 
 template<auto Member, typename Entry> bool readEntryTime(const QString &text, Entry &entry)
@@ -452,19 +471,37 @@ bool readFillMode(const QString &text, Animation &animation)
     return animation.fillsBefore || animation.fillsAfter || text == u"none";
 }
 
-void addTextReaders(QHash<QString, Reader> &readers)
+// The parts of the font that are properties of their own.
+Property fontProperty(const Reader &read, void (*copy)(const QFont &from, QFont &to))
+{
+    // Without the family an @font-face rule put in, which is worked out again where the copy lands.
+    return {.read = read, .copy = [copy](const ComputedStyle &from, ComputedStyle &to) {
+                copy(from.writtenFont ? *from.writtenFont : from.font, to.font);
+            }};
+}
+
+void addTextReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
-    readers.insert(u"font-family"_s, readFontFamily);
-    readers.insert(u"font-size"_s, readFontSize);
-    readers.insert(u"font-weight"_s, readFontWeight);
-    readers.insert(u"font-style"_s, readFontStyle);
-    readers.insert(u"text-decoration"_s, readTextDecoration);
-    readers.insert(u"letter-spacing"_s, readLetterSpacing);
-    readers.insert(u"line-height"_s, readLineHeight);
+    readers.insert(u"font-family"_s,
+                   fontProperty(readFontFamily, [](const QFont &from, QFont &to) { to.setFamilies(from.families()); }));
+    readers.insert(u"font-size"_s,
+                   fontProperty(readFontSize, [](const QFont &from, QFont &to) { to.setPixelSize(from.pixelSize()); }));
+    readers.insert(u"font-weight"_s,
+                   fontProperty(readFontWeight, [](const QFont &from, QFont &to) { to.setWeight(from.weight()); }));
+    readers.insert(u"font-style"_s,
+                   fontProperty(readFontStyle, [](const QFont &from, QFont &to) { to.setItalic(from.italic()); }));
+    readers.insert(u"text-decoration"_s, fontProperty(readTextDecoration, [](const QFont &from, QFont &to) {
+                       to.setUnderline(from.underline());
+                       to.setStrikeOut(from.strikeOut());
+                   }));
+    readers.insert(u"letter-spacing"_s, fontProperty(readLetterSpacing, [](const QFont &from, QFont &to) {
+                       to.setLetterSpacing(from.letterSpacingType(), from.letterSpacing());
+                   }));
+    readers.insert(u"line-height"_s, property<&S::lineHeight>(readLineHeight));
     readers.insert(u"color"_s, colorReader<&S::color>());
-    readers.insert(u"caret-color"_s, readCaretColor);
-    readers.insert(u"content"_s, readContent);
+    readers.insert(u"caret-color"_s, property<&S::caretColor>(readCaretColor));
+    readers.insert(u"content"_s, property<&S::content>(readContent));
     readers.insert(u"text-align"_s,
                    nameReader<&S::textAlignment>(Names<Qt::Alignment>{{u"left"_s, Qt::AlignLeft},
                                                                       {u"start"_s, Qt::AlignLeft},
@@ -475,7 +512,7 @@ void addTextReaders(QHash<QString, Reader> &readers)
     readers.insert(u"white-space"_s, nameReader<&S::wrapsText>(Names<bool>{{u"normal"_s, true}, {u"nowrap"_s, false}}));
 }
 
-void addArrangementReaders(QHash<QString, Reader> &readers)
+void addArrangementReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
     readers.insert(u"display"_s,
@@ -500,10 +537,10 @@ void addArrangementReaders(QHash<QString, Reader> &readers)
     readers.insert(u"column-gap"_s, lengthReader<&S::columnGap>());
     readers.insert(u"grid-template-columns"_s, trackReader<&S::columns>());
     readers.insert(u"grid-template-rows"_s, trackReader<&S::rows>());
-    readers.insert(u"grid-column-start"_s, readGridStart<&S::column>);
-    readers.insert(u"grid-column-end"_s, readGridEnd<&S::column>);
-    readers.insert(u"grid-row-start"_s, readGridStart<&S::row>);
-    readers.insert(u"grid-row-end"_s, readGridEnd<&S::row>);
+    readers.insert(u"grid-column-start"_s, property<&S::column, &GridLines::start>(readGridStart<&S::column>));
+    readers.insert(u"grid-column-end"_s, property<&S::column, &GridLines::end>(readGridEnd<&S::column>));
+    readers.insert(u"grid-row-start"_s, property<&S::row, &GridLines::start>(readGridStart<&S::row>));
+    readers.insert(u"grid-row-end"_s, property<&S::row, &GridLines::end>(readGridEnd<&S::row>));
     readers.insert(u"position"_s,
                    nameReader<&S::position>(Names<Position>{{u"static"_s, Position::Static},
                                                             {u"absolute"_s, Position::Absolute},
@@ -511,7 +548,7 @@ void addArrangementReaders(QHash<QString, Reader> &readers)
     readers.insert(u"z-index"_s, numberReader<&S::zIndex>());
 }
 
-void addSizeReaders(QHash<QString, Reader> &readers)
+void addSizeReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
     using L = Sides<Length>;
@@ -563,18 +600,25 @@ Reader valuesWithUnitsReader(std::optional<QList<Value>> (*read)(const QString &
     };
 }
 
-void addBackgroundReaders(QHash<QString, Reader> &readers)
+void addBackgroundReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
-    readers.insert(u"background-image"_s, valuesWithUnitsReader<&S::backgroundImages>(readBackgroundImages));
-    readers.insert(u"background-size"_s, valuesWithUnitsReader<&S::backgroundSizes>(readBackgroundSizes));
-    readers.insert(u"background-position"_s, valuesWithUnitsReader<&S::backgroundPositions>(readBackgroundPositions));
-    readers.insert(u"background-repeat"_s, valuesReader<&S::backgroundRepeats>(readBackgroundRepeats));
-    readers.insert(u"background-origin"_s, valuesReader<&S::backgroundOrigins>(readBackgroundBoxes));
-    readers.insert(u"background-clip"_s, valuesReader<&S::backgroundClips>(readBackgroundBoxes));
+    readers.insert(u"background-image"_s,
+                   property<&S::backgroundImages>(valuesWithUnitsReader<&S::backgroundImages>(readBackgroundImages)));
+    readers.insert(u"background-size"_s,
+                   property<&S::backgroundSizes>(valuesWithUnitsReader<&S::backgroundSizes>(readBackgroundSizes)));
+    readers.insert(
+        u"background-position"_s,
+        property<&S::backgroundPositions>(valuesWithUnitsReader<&S::backgroundPositions>(readBackgroundPositions)));
+    readers.insert(u"background-repeat"_s,
+                   property<&S::backgroundRepeats>(valuesReader<&S::backgroundRepeats>(readBackgroundRepeats)));
+    readers.insert(u"background-origin"_s,
+                   property<&S::backgroundOrigins>(valuesReader<&S::backgroundOrigins>(readBackgroundBoxes)));
+    readers.insert(u"background-clip"_s,
+                   property<&S::backgroundClips>(valuesReader<&S::backgroundClips>(readBackgroundBoxes)));
 }
 
-void addBorderImageReaders(QHash<QString, Reader> &readers)
+void addBorderImageReaders(QHash<QString, Property> &readers)
 {
     const auto plain = [](bool (*read)(const QString &, BorderImage &)) -> Reader {
         return
@@ -585,14 +629,29 @@ void addBorderImageReaders(QHash<QString, Reader> &readers)
             return read(text, units, style.borderImage);
         };
     };
-    readers.insert(u"border-image-source"_s, plain(readBorderImageSource));
-    readers.insert(u"border-image-slice"_s, plain(readBorderImageSlice));
-    readers.insert(u"border-image-width"_s, withUnits(readBorderImageWidth));
-    readers.insert(u"border-image-outset"_s, withUnits(readBorderImageOutset));
-    readers.insert(u"border-image-repeat"_s, plain(readBorderImageRepeat));
+    const auto add
+        = [&readers](const QString &name, const Reader &read, void (*copy)(const BorderImage &, BorderImage &)) {
+              readers.insert(name, Property{.read = read, .copy = [copy](const ComputedStyle &from, ComputedStyle &to) {
+                                                copy(from.borderImage, to.borderImage);
+                                            }});
+          };
+    add(u"border-image-source"_s, plain(readBorderImageSource),
+        [](const BorderImage &from, BorderImage &to) { to.picture = from.picture; });
+    add(u"border-image-slice"_s, plain(readBorderImageSlice), [](const BorderImage &from, BorderImage &to) {
+        to.slice = from.slice;
+        to.fillsMiddle = from.fillsMiddle;
+    });
+    add(u"border-image-width"_s, withUnits(readBorderImageWidth),
+        [](const BorderImage &from, BorderImage &to) { to.width = from.width; });
+    add(u"border-image-outset"_s, withUnits(readBorderImageOutset),
+        [](const BorderImage &from, BorderImage &to) { to.outset = from.outset; });
+    add(u"border-image-repeat"_s, plain(readBorderImageRepeat), [](const BorderImage &from, BorderImage &to) {
+        to.repeatX = from.repeatX;
+        to.repeatY = from.repeatY;
+    });
 }
 
-void addPaintReaders(QHash<QString, Reader> &readers)
+void addPaintReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
     using W = Sides<double>;
@@ -613,11 +672,11 @@ void addPaintReaders(QHash<QString, Reader> &readers)
     readers.insert(u"border-top-right-radius"_s, lengthReader<&S::radius, &R::topRight>());
     readers.insert(u"border-bottom-right-radius"_s, lengthReader<&S::radius, &R::bottomRight>());
     readers.insert(u"border-bottom-left-radius"_s, lengthReader<&S::radius, &R::bottomLeft>());
-    readers.insert(u"box-shadow"_s, readShadowList);
-    readers.insert(u"filter"_s, readFilterList<&S::filter>);
-    readers.insert(u"backdrop-filter"_s, readFilterList<&S::backdropFilter>);
-    readers.insert(u"clip-path"_s, readClipPath);
-    readers.insert(u"mask-image"_s, readGradients<&S::masks>);
+    readers.insert(u"box-shadow"_s, property<&S::shadows>(readShadowList));
+    readers.insert(u"filter"_s, property<&S::filter>(readFilterList<&S::filter>));
+    readers.insert(u"backdrop-filter"_s, property<&S::backdropFilter>(readFilterList<&S::backdropFilter>));
+    readers.insert(u"clip-path"_s, property<&S::clipPath>(readClipPath));
+    readers.insert(u"mask-image"_s, property<&S::masks>(readGradients<&S::masks>));
     readers.insert(u"mix-blend-mode"_s,
                    nameReader<&S::blendMode>(Names<BlendMode>{{u"normal"_s, BlendMode::Normal},
                                                               {u"multiply"_s, BlendMode::Multiply},
@@ -645,14 +704,14 @@ void addPaintReaders(QHash<QString, Reader> &readers)
     readers.insert(u"visibility"_s, nameReader<&S::isVisible>(Names<bool>{{u"visible"_s, true}, {u"hidden"_s, false}}));
 }
 
-void addMotionReaders(QHash<QString, Reader> &readers)
+void addMotionReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
     readers.insert(u"translate"_s, singleTransformReader<&S::translate>(u"translate"_s, u' '));
     readers.insert(u"rotate"_s, singleTransformReader<&S::rotate>(u"rotate"_s, u' '));
     readers.insert(u"scale"_s, singleTransformReader<&S::scale>(u"scale"_s, u' '));
-    readers.insert(u"transform"_s, readTransformList);
-    readers.insert(u"transform-origin"_s, readTransformOrigin);
+    readers.insert(u"transform"_s, property<&S::transform>(readTransformList));
+    readers.insert(u"transform-origin"_s, property<&S::transformOrigin>(readTransformOrigin));
 
     const auto readProperty = [](const QString &text, Transition &transition) {
         transition.property = text;
@@ -685,10 +744,10 @@ void addMotionReaders(QHash<QString, Reader> &readers)
     readers.insert(u"animation-play-state"_s, listReader<&S::animations>(readPlayState, false));
 }
 
-const QHash<QString, Reader> &allReaders()
+const QHash<QString, Property> &allReaders()
 {
-    static const QHash<QString, Reader> readers = [] {
-        QHash<QString, Reader> result;
+    static const QHash<QString, Property> readers = [] {
+        QHash<QString, Property> result;
         addTextReaders(result);
         addArrangementReaders(result);
         addSizeReaders(result);
@@ -706,6 +765,23 @@ const QStringList &firstProperties()
                                    u"transition-property"_s, u"animation-name"_s,
                                    u"grid-column-start"_s,   u"grid-row-start"_s};
     return names;
+}
+
+// The ones that pass on to the elements inside without being asked to.
+bool isInherited(const QString &name)
+{
+    static const QSet<QString> names{u"color"_s,           u"font-family"_s,    u"font-size"_s,   u"font-weight"_s,
+                                     u"font-style"_s,      u"letter-spacing"_s, u"line-height"_s, u"text-align"_s,
+                                     u"text-decoration"_s, u"white-space"_s,    u"visibility"_s,  u"caret-color"_s};
+    return names.contains(name);
+}
+
+ComputedStyle initialStyle(const Units &units)
+{
+    ComputedStyle style;
+    style.font.setPixelSize(qRound(units.rootFontSize));
+    style.font.setHintingPreference(QFont::PreferNoHinting);
+    return style;
 }
 
 // Replaces every var(--name) and var(--name, fallback), innermost first.
@@ -762,6 +838,11 @@ bool hasEqualFontSize(const ComputedStyle &a, const ComputedStyle &b)
 
 } // namespace
 
+bool isWideKeyword(QStringView value)
+{
+    return value == u"inherit" || value == u"initial" || value == u"unset" || value == u"revert";
+}
+
 ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle &parent, const Units &units,
                            QStringList &problems)
 {
@@ -776,18 +857,30 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     style.wrapsText = parent.wrapsText;
     style.isVisible = parent.isVisible;
     for (const auto &[name, text] : declarations.asKeyValueRange()) {
-        if (name.startsWith(u"--")) {
+        if (!name.startsWith(u"--")) {
+            continue;
+        }
+        // A variable is inherited, so of the keywords only "initial" changes what is already there.
+        if (text == u"initial") {
+            style.variables.remove(name);
+        } else if (!isWideKeyword(text)) {
             style.variables.insert(name, text);
         }
     }
 
     Units ownUnits = units;
     ownUnits.fontSize = parent.font.pixelSize();
-    const auto read = [&declarations, &problems, &style, &ownUnits](const QString &name) {
+    const auto read = [&declarations, &parent, &problems, &style, &ownUnits](const QString &name) {
         const QString text = withVariables(declarations.value(name), style.variables);
         style.dependsOnViewport = style.dependsOnViewport || usesViewport(text);
         const auto reader = allReaders().constFind(name);
-        if (reader == allReaders().cend() || !(*reader)(text, ownUnits, style)) {
+        if (reader != allReaders().cend() && isWideKeyword(text)) {
+            // Where "revert" is still here, no rule of our own says anything, which makes it "unset".
+            const bool isFromParent = text == u"inherit" || (text != u"initial" && isInherited(name));
+            reader->copy(isFromParent ? parent : initialStyle(ownUnits), style);
+            style.takesFromParent = style.takesFromParent || (isFromParent && !isInherited(name));
+            style.dependsOnViewport = style.dependsOnViewport || (isFromParent && parent.dependsOnViewport);
+        } else if (reader == allReaders().cend() || !reader->read(text, ownUnits, style)) {
             problems.append(u"%1: %2"_s.arg(name, text));
         }
     };
@@ -819,7 +912,7 @@ bool isKnownProperty(const QString &name)
 
 bool isReadable(const QString &property, const QString &value)
 {
-    if (property.startsWith(u"--") || value.contains(u"var(")) {
+    if (property.startsWith(u"--") || value.contains(u"var(") || (isWideKeyword(value) && isKnownProperty(property))) {
         return true;
     }
     // Any sizes will do, as long as no unit is zero.
@@ -834,7 +927,7 @@ bool isReadable(const QString &property, const QString &value)
     style.transitions.resize(entries);
     style.animations.resize(entries);
     const auto reader = allReaders().constFind(property);
-    return reader != allReaders().cend() && (*reader)(value, units, style);
+    return reader != allReaders().cend() && reader->read(value, units, style);
 }
 
 const QList<AnimatableProperty> &animatableProperties()

@@ -129,6 +129,8 @@ struct Animation
 
 struct ComputedStyle
 {
+    // Whether "inherit" took a value that is not inherited, so that only the parent can say what it is.
+    bool takesFromParent = false;
     // Whether a value was given in vw, vh, vmin or vmax.
     bool dependsOnViewport = false;
 
@@ -223,6 +225,9 @@ struct ComputedStyle
         return display == Display::Block || direction == Direction::Column || direction == Direction::ColumnReverse;
     }
 };
+
+// "inherit", "initial", "unset" or "revert", which every property takes.
+[[nodiscard]] bool isWideKeyword(QStringView value);
 
 // Every value that cannot be read is added to the problems as "property: value".
 [[nodiscard]] ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle &parent,

@@ -15,12 +15,19 @@
 
 namespace ao::ui {
 
+// The declarations of a block; those marked !important win over every other one.
+struct DeclarationBlock
+{
+    Declarations normal;
+    Declarations important;
+};
+
 struct Rule
 {
     Selector selector;
     bool isBase = false;
     std::optional<double> maximumViewportWidth;
-    Declarations declarations;
+    DeclarationBlock declarations;
 };
 
 struct Keyframe
@@ -50,7 +57,8 @@ public:
     // The rules that apply to an element, or to its generated "before" or "after" box, weakest first.
     [[nodiscard]] QList<qsizetype> matchingRules(const Element &element, double viewportWidth,
                                                  QStringView generatedBox = {}) const;
-    [[nodiscard]] Declarations declarationsOf(const QList<qsizetype> &rules) const;
+    // The element's own declarations, from its style attribute, win over those of rules of the same importance.
+    [[nodiscard]] Declarations declarationsOf(const QList<qsizetype> &rules, const DeclarationBlock &own = {}) const;
     [[nodiscard]] Declarations declarationsFor(const Element &element, double viewportWidth,
                                                QStringView generatedBox = {}) const
     {
@@ -72,6 +80,7 @@ private:
     friend class StyleSheetParser;
 
     void findGeneratedBoxRules();
+    void takeBack(Declarations &declarations, const QList<qsizetype> &rules) const;
 
     QList<Rule> m_rules;
     // The places of those that are for generated boxes.
@@ -81,6 +90,6 @@ private:
 };
 
 // Or the first piece that is not a declaration.
-[[nodiscard]] std::expected<Declarations, QString> parseDeclarations(const QString &source);
+[[nodiscard]] std::expected<DeclarationBlock, QString> parseDeclarations(const QString &source);
 
 } // namespace ao::ui
