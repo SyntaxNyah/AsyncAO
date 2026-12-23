@@ -62,6 +62,14 @@ struct Keyframe
     Declarations declarations;
 };
 
+// An @font-face rule, as written.
+struct FontFaceRule
+{
+    Declarations descriptors;
+    // Where it starts.
+    int line = 0;
+};
+
 // What a rule can style besides the element: ::before and ::after, which show their `content`, and the parts of a
 // control.
 inline constexpr QStringView beforeBox = u"before";
@@ -97,12 +105,15 @@ public:
     // Whether the element can have this generated box, in some state or at some width.
     [[nodiscard]] bool hasGeneratedBox(const Element &element, QStringView name) const;
     [[nodiscard]] QList<Keyframe> keyframes(const QString &name) const { return m_keyframes.value(name); }
+    // In the order in which they were added.
+    [[nodiscard]] const QList<FontFaceRule> &fontFaces() const { return m_fontFaces; }
 
 private:
     friend class StyleSheetParser;
 
     QList<Rule> m_rules;
     QHash<QString, QList<Keyframe>> m_keyframes;
+    QList<FontFaceRule> m_fontFaces;
 };
 
 // Or the first piece that is not a declaration.

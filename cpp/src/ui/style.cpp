@@ -767,7 +767,8 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
 {
     ComputedStyle style;
     style.variables = parent.variables;
-    style.font = parent.font;
+    style.faces = parent.faces;
+    style.font = parent.writtenFont.value_or(parent.font);
     style.color = parent.color;
     style.caretColor = parent.caretColor;
     style.lineHeight = parent.lineHeight;
@@ -799,6 +800,13 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     for (const auto &[name, text] : declarations.asKeyValueRange()) {
         if (!name.startsWith(u"--") && !firstProperties().contains(name)) {
             read(name);
+        }
+    }
+    if (style.faces) {
+        const QFont written = style.font;
+        style.font = withFaces(written, *style.faces);
+        if (style.font != written) {
+            style.writtenFont = written;
         }
     }
     return style;
@@ -901,9 +909,9 @@ bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
 
 bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
 {
-    return a.font == b.font && a.color == b.color && a.caretColor == b.caretColor && a.lineHeight == b.lineHeight
-        && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.isVisible == b.isVisible
-        && a.variables == b.variables;
+    return a.font == b.font && a.writtenFont == b.writtenFont && a.color == b.color && a.caretColor == b.caretColor
+        && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText
+        && a.isVisible == b.isVisible && a.variables == b.variables;
 }
 
 bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
@@ -911,11 +919,12 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
     const bool sameSizes = std::ranges::all_of(animatableProperties(), [&a, &b](const AnimatableProperty &property) {
         return !property.changesLayout || property.isEqual(a, b);
     });
-    return sameSizes && a.font == b.font && a.display == b.display && a.direction == b.direction && a.wraps == b.wraps
-        && a.justifyContent == b.justifyContent && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf
-        && a.order == b.order && a.columns == b.columns && a.rows == b.rows && a.column == b.column && a.row == b.row
-        && a.position == b.position && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText
-        && a.endsInDots == b.endsInDots && a.content == b.content;
+    return sameSizes && a.font == b.font && a.writtenFont == b.writtenFont && a.display == b.display
+        && a.direction == b.direction && a.wraps == b.wraps && a.justifyContent == b.justifyContent
+        && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf && a.order == b.order && a.columns == b.columns
+        && a.rows == b.rows && a.column == b.column && a.row == b.row && a.position == b.position
+        && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.endsInDots == b.endsInDots
+        && a.content == b.content;
 }
 
 } // namespace ao::ui

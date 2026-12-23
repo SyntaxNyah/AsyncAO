@@ -338,7 +338,9 @@ QString joined(const QStringList &words, const QString &initial)
 QList<PictureName> pictureNamesIn(const QString &text)
 {
     static const QRegularExpression call(u"url\\(\\s*(?:\"([^\"]*)\"|'([^']*)'|([^)\"'\\s][^)]*?))\\s*\\)"_s);
-    static const QRegularExpression comment(u"/\\*.*?\\*/"_s, QRegularExpression::DotMatchesEverythingOption);
+    // Fonts are not pictures, so their url() is left alone like one in a comment.
+    static const QRegularExpression comment(u"/\\*.*?\\*/|@font-face\\s*\\{[^}]*\\}"_s,
+                                            QRegularExpression::DotMatchesEverythingOption);
     constexpr int doubleQuoted = 1;
     constexpr int singleQuoted = 2;
     constexpr int plain = 3;

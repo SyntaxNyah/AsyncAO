@@ -1,0 +1,37 @@
+#pragma once
+
+#include <QByteArray>
+#include <QFont>
+#include <QList>
+#include <QString>
+
+#include <expected>
+#include <memory>
+
+namespace ao::ui {
+
+// One @font-face of a theme. The font is registered under a family name of its own, so that the theme's name for it
+// means nothing outside the theme, and it is gone from the program with the last copy of this.
+class FontFace
+{
+public:
+    // The text says what is wrong with the font. TrueType and OpenType fonts can be read.
+    [[nodiscard]] static std::expected<FontFace, QString> add(const QByteArray &font, const QString &name, int weight,
+                                                              bool isItalic);
+
+    [[nodiscard]] const QString &name() const { return m_name; }
+    [[nodiscard]] const QString &family() const { return *m_family; }
+    [[nodiscard]] int weight() const { return m_weight; }
+    [[nodiscard]] bool isItalic() const { return m_isItalic; }
+
+private:
+    std::shared_ptr<const QString> m_family;
+    QString m_name;
+    int m_weight = QFont::Normal;
+    bool m_isItalic = false;
+};
+
+// Puts the theme's faces in place of their names in the font's families, and asks them only for what they lack.
+[[nodiscard]] QFont withFaces(const QFont &font, const QList<FontFace> &faces);
+
+} // namespace ao::ui

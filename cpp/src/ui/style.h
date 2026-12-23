@@ -2,6 +2,7 @@
 
 #include "ui/background.h"
 #include "ui/borderimage.h"
+#include "ui/fonts.h"
 #include "ui/values.h"
 
 #include <QColor>
@@ -199,6 +200,9 @@ struct ComputedStyle
     Transform transformOrigin;
 
     QFont font;
+    // The theme's @font-face fonts, and the font as written when one of them has taken its place in "font".
+    std::shared_ptr<const QList<FontFace>> faces;
+    std::optional<QFont> writtenFont;
     QColor color = Qt::black;
     double lineHeight = 0;
     // The colour of the cursor in a text field; without one it is the colour of the text.

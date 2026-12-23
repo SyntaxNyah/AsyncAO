@@ -69,6 +69,15 @@ std::expected<QString, QString> readFile(const QString &path)
     return text;
 }
 
+std::expected<QByteArray, QString> readBytes(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return std::unexpected(file.errorString());
+    }
+    return file.readAll();
+}
+
 class Loader
 {
 public:
@@ -97,6 +106,9 @@ public:
             return std::unexpected(loaded.error());
         }
         theme->styles.sortBySpecificity();
+        if (!m_faces.isEmpty()) {
+            theme->faces = std::make_shared<const QList<FontFace>>(m_faces);
+        }
         return theme;
     }
 
@@ -214,6 +226,51 @@ private:
         return named;
     }
 
+    std::expected<void, LoadError> loadFaces(const QString &file, const QList<FontFaceRule> &rules)
+    {
+        for (const FontFaceRule &rule : rules) {
+            const auto face = loadFace(file, rule.descriptors);
+            if (!face) {
+                return std::unexpected(LoadError{.file = file, .line = rule.line, .message = face.error()});
+            }
+            m_faces.append(*face);
+        }
+        return {};
+    }
+
+    [[nodiscard]] std::expected<FontFace, QString> loadFace(const QString &file, const Declarations &descriptors) const
+    {
+        const QString name = descriptors.value(u"font-family"_s).remove(u'"').remove(u'\'').trimmed();
+        const QList<PictureName> sources = pictureNamesIn(descriptors.value(u"src"_s));
+        if (name.isEmpty() || sources.isEmpty()) {
+            return std::unexpected(u"@font-face needs a font-family and a src with url()"_s);
+        }
+        const QString weightText = descriptors.value(u"font-weight"_s, u"normal"_s);
+        bool isNumber = false;
+        const int number = weightText.toInt(&isNumber);
+        const bool isWord = weightText == u"normal" || weightText == u"bold";
+        if (!isWord && !(isNumber && number >= 1 && number <= QFont::Black)) {
+            return std::unexpected(u"font-weight cannot be %1"_s.arg(weightText));
+        }
+        const int weight = isNumber ? number : weightText == u"bold" ? QFont::Bold : QFont::Normal;
+        const QString style = descriptors.value(u"font-style"_s, u"normal"_s);
+        if (style != u"normal" && style != u"italic" && style != u"oblique") {
+            return std::unexpected(u"font-style cannot be %1"_s.arg(style));
+        }
+        // As in browsers, the first of the sources that can be read counts.
+        QString problem;
+        for (const PictureName &source : sources) {
+            const auto path = pathNextTo(file, source.name);
+            const auto data = path ? readBytes(*path) : std::unexpected(u"is not a file in the theme's folder"_s);
+            auto face = data ? FontFace::add(*data, name, weight, style != u"normal") : std::unexpected(data.error());
+            if (face) {
+                return face;
+            }
+            problem = u"the font %1 %2"_s.arg(source.name, face.error());
+        }
+        return std::unexpected(problem);
+    }
+
     std::expected<void, LoadError> loadParts(Element &element, Theme &theme, int depth)
     {
         static const QHash<QString, QString> sources{
@@ -264,8 +321,10 @@ private:
             return errorAt(element, u"%1 cannot be read: %2"_s.arg(source, text.error()));
         }
         if (element.tag == u"link") {
+            const auto faces = theme.styles.fontFaces().size();
             const auto named = loadBackgrounds(*path, *text, 1, theme);
-            return named ? theme.styles.add(*path, *named) : std::unexpected(named.error());
+            const auto added = named ? theme.styles.add(*path, *named) : std::unexpected(named.error());
+            return added.and_then([&] { return loadFaces(*path, theme.styles.fontFaces().sliced(faces)); });
         }
         return addModule(element, *path, *text).and_then([&] { return loadModule(element, theme, *path, depth); });
     }
@@ -319,6 +378,7 @@ private:
     QDir m_folder;
     // What has been read of the pictures, by the full name of the file.
     QHash<QString, MovingPicture> m_pictures;
+    QList<FontFace> m_faces;
     // The files that are being read right now: the layout, and modules inside each other.
     QStringList m_files;
 };

@@ -18,6 +18,7 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Border picture | `border-image` with a picture of the theme: `slice` (numbers, percentages, `fill`), `width` (lengths, percentages, multiples of the border width, `auto`), `outset`, `repeat` (`stretch`, `repeat`, `round`, `space`), the longhands and the shorthand | gradients as the picture, animating any of it |
 | Shadow | any number, blur, spread | `inset`, `text-shadow` |
 | Text | family list, size, weight, italic, underline, strike-through, letter spacing, line height, alignment, `nowrap`, ellipsis, `caret-color` (`auto` is the text colour; inherited) | mixed styles in one paragraph, `text-transform`, `pre`, line clamp |
+| Theme fonts | `@font-face` with TrueType and OpenType files of the theme: `font-family`, `src: url()` (the first that can be read), `font-weight` (one value), `font-style` | WOFF and WOFF2, `local()`, weight ranges, `unicode-range` and the other descriptors |
 | Transform | `translate`, `rotate`, `scale`, `transform` with every 2D and 3D function, `transform-origin` | animating between transforms with different functions, `perspective` property |
 | Transition | every property on its own timing, delay, `all`, shorthands, reversing halfway | `transition-behavior` |
 | Animation | any keyframes, several at once, delay, repeat, direction, fill, pause, `cubic-bezier()`, `steps()` | timing per keyframe, `linear()` with points, scroll-driven animations |

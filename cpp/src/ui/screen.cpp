@@ -57,6 +57,7 @@ Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQ
     // The parent can already have a window, and then nothing announces it.
     followFrames(window());
     connect(this, &QQuickItem::windowChanged, this, &Screen::followFrames);
+    m_initialStyle.faces = m_theme->faces;
     m_initialStyle.font.setPixelSize(rootFontSize);
     m_initialStyle.font.setHintingPreference(QFont::PreferNoHinting);
     setActiveFocusOnTab(true);

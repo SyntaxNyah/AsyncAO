@@ -385,6 +385,7 @@ private:
             }
             const bool read = start.startsWith(u"@media") ? readMedia(start)
                 : start.startsWith(u"@keyframes")         ? readKeyframes(start.section(u' ', 1))
+                : start == u"@font-face"                  ? readFontFace()
                                                           : readRule(start, maximumWidth);
             if (!read) {
                 return false;
@@ -442,6 +443,29 @@ private:
         m_sheet.m_keyframes.insert(name, frames);
         QString rest;
         return readUntil(u'}', rest);
+    }
+
+    bool readFontFace()
+    {
+        static const QStringList known{u"font-family"_s, u"src"_s, u"font-weight"_s, u"font-style"_s,
+                                       u"font-display"_s};
+        const auto start = m_position;
+        const int line = 1 + static_cast<int>(QStringView(m_source).first(start).count(u'\n'));
+        QString block;
+        if (!readUntil(u'}', block)) {
+            return false;
+        }
+        const auto parsed = parseDeclarations(block);
+        if (!parsed) {
+            return failAt(parsed.error(), start, u"%1 is not a property with a value"_s.arg(parsed.error()));
+        }
+        for (const auto &[property, value] : parsed->asKeyValueRange()) {
+            if (!known.contains(property)) {
+                return failAt(property, start, u"%1 is not supported in @font-face"_s.arg(property));
+            }
+        }
+        m_sheet.m_fontFaces.append({.descriptors = *parsed, .line = line});
+        return true;
     }
 
     bool readBlock(Declarations &declarations)
@@ -623,6 +647,7 @@ std::expected<void, LoadError> StyleSheet::add(const QString &file, const QStrin
     return StyleSheetParser(file, source).parse().transform([this](const StyleSheet &sheet) {
         m_rules += sheet.m_rules;
         m_keyframes.insert(sheet.m_keyframes);
+        m_fontFaces += sheet.m_fontFaces;
     });
 }
 

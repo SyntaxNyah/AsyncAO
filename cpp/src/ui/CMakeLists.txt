@@ -8,6 +8,7 @@ qt_add_library(ao_ui STATIC
     culling.cpp culling.h
     effectlayer.cpp effectlayer.h
     elementitem.cpp elementitem.h
+    fonts.cpp fonts.h
     layernode.cpp layernode.h
     layers.cpp layers.h
     layout.cpp layout.h
