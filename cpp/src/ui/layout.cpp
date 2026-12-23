@@ -1196,4 +1196,11 @@ void layoutBox(Box &box, QSizeF size)
     placeRest(box);
 }
 
+void layoutInside(Box &box)
+{
+    box.remembered.placedHeight.reset();
+    box.remembered.placedWidth = box.rect.width();
+    placeRest(box);
+}
+
 } // namespace ao::ui

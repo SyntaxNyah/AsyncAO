@@ -525,8 +525,9 @@ bool hasAttribute(const Element &element, const AttributeTest &test)
 
 bool hasNoContent(const Element &element)
 {
-    return std::ranges::all_of(element.children,
-                               [](const auto &child) { return child->isText() && child->text.isEmpty(); });
+    return !element.isUnfilled && std::ranges::all_of(element.children, [](const auto &child) {
+        return child->isText() && child->text.isEmpty();
+    });
 }
 
 bool matchesChildTest(const ChildTest &test, const Element &element)

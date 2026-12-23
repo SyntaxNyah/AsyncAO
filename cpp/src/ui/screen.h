@@ -69,6 +69,10 @@ private:
     void askForAssets();
     // Lists the elements that show assets, and drops the pictures that none of them shows any more.
     void collectAssets();
+    // Fills the lazy elements in view, a few of those around it, and empties those far away.
+    void fillLazyElements();
+    void fillLazyElement(Node &node);
+    void emptyLazyElement(Node &node);
     void startMoving(Node &node);
     // After these changed how they look, and nothing its place.
     void showNewLooks(const std::vector<Node *> &changed);
@@ -148,6 +152,9 @@ private:
     // In the order of the page, and by asset. Collected again after every refresh.
     std::vector<Node *> m_withAssets;
     QMultiHash<QString, Node *> m_ofAsset;
+    // Elements with the attribute "lazy".
+    std::vector<Node *> m_lazy;
+    bool m_fillsMore = false;
     // Those whose picture came since the last frame.
     std::vector<Node *> m_newPictures;
     // Those that isMoving is set for.

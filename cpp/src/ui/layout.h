@@ -83,5 +83,7 @@ void forgetLayout(Box &box);
 
 // Places everything inside the box, which gets exactly this size.
 void layoutBox(Box &box, QSizeF size);
+// After the insides of a box changed whose own size does not depend on them.
+void layoutInside(Box &box);
 
 } // namespace ao::ui

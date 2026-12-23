@@ -86,6 +86,10 @@ private Q_SLOTS:
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
     void picturesOfTheProgramAreAskedForInView();
+    void lazyElementsAreFilledCloseToTheView();
+    void lazyElementsFollowTheirValues();
+    void aLazyElementKeepsItsFocusedField();
+    void lazyElementsWithoutAHeightWork();
     void aPictureOfTheProgramTakesThePlaceOfItsPlaceholder();
     void aSecondListScrollsUnderTheMouse();
     void aClassComesFromTheModel();
@@ -744,6 +748,90 @@ void LiveTest::picturesOfTheProgramAreAskedForInView()
         asked.insert(call.constFirst().toString());
     }
     QCOMPARE(asked.size(), wanted.size());
+}
+
+namespace {
+
+const QString lazyList = u"<div id=\"list\"><repeat model=\"players\" as=\"p\"><div class=\"entry\" lazy=\"yes\" "
+                         "id=\"{p.name}\"><div class=\"inside\" id=\"in-{p.name}\"></div>"
+                         "<input id=\"field-{p.name}\" bind=\"field-{p.name}\"></div></repeat></div>"_s;
+const QString lazyStyle = u"#list { overflow: auto; height: 300px; } .entry { height: 30px; } "
+                          ".inside { width: 20px; height: 10px; } .inside:first-child { width: 40px; } "
+                          "input { height: 10px; border: none; padding: 0; } .entry:empty { opacity: 0.5; }"_s;
+
+QStringList manyNames()
+{
+    constexpr int count = 200;
+    QStringList names;
+    for (int i = 0; i < count; ++i) {
+        names.append(u"n%1"_s.arg(i));
+    }
+    return names;
+}
+
+} // namespace
+
+void LiveTest::lazyElementsAreFilledCloseToTheView()
+{
+    show(lazyList, {}, lazyStyle);
+    m_screen->setModel(withNames(manyNames()));
+    update();
+    QVERIFY(m_screen->item(u"in-n0"_s) != nullptr);
+    QVERIFY(m_screen->item(u"in-n9"_s) != nullptr);
+    QCOMPARE(m_screen->item(u"in-n0"_s)->size(), QSizeF(40, 10));
+    QVERIFY(m_screen->item(u"in-n199"_s) == nullptr);
+    // Every entry has its place, filled or not, and none counts as empty.
+    QCOMPARE(m_screen->item(u"n199"_s)->height(), 30.0);
+    QCOMPARE(m_screen->item(u"n199"_s)->opacity(), 1.0);
+
+    m_screen->scrollBy(100'000);
+    QTRY_VERIFY(m_screen->item(u"in-n199"_s) != nullptr);
+    QCOMPARE(m_screen->item(u"in-n199"_s)->size(), QSizeF(40, 10));
+    QTRY_VERIFY(m_screen->item(u"in-n0"_s) == nullptr);
+
+    m_screen->scrollBy(-100'000);
+    QTRY_VERIFY(m_screen->item(u"in-n0"_s) != nullptr);
+}
+
+void LiveTest::lazyElementsFollowTheirValues()
+{
+    show(lazyList, {}, lazyStyle);
+    QStringList names = manyNames();
+    m_screen->setModel(withNames(names));
+    update();
+    // The filled and the unfilled ones both change.
+    names.removeFirst();
+    names[0] = u"first"_s;
+    names.last() = u"last"_s;
+    m_screen->setModel(withNames(names));
+    update();
+    QVERIFY(m_screen->item(u"in-first"_s) != nullptr);
+    QVERIFY(m_screen->item(u"in-n0"_s) == nullptr);
+    m_screen->scrollBy(100'000);
+    QTRY_VERIFY(m_screen->item(u"in-last"_s) != nullptr);
+}
+
+void LiveTest::aLazyElementKeepsItsFocusedField()
+{
+    show(lazyList, {}, lazyStyle);
+    m_screen->setModel(withNames(manyNames()));
+    update();
+    m_window->requestActivate();
+    click(u"field-n0"_s);
+    m_screen->scrollBy(100'000);
+    QTRY_VERIFY(m_screen->item(u"in-n199"_s) != nullptr);
+    QTRY_VERIFY(m_screen->item(u"in-n1"_s) == nullptr);
+    QVERIFY(m_screen->item(u"field-n0"_s) != nullptr);
+}
+
+void LiveTest::lazyElementsWithoutAHeightWork()
+{
+    show(lazyList, {},
+         u"#list { overflow: auto; height: 300px; } .inside { height: 30px; } input { display: none; }"_s);
+    m_screen->setModel(withNames({u"a"_s, u"b"_s, u"c"_s}));
+    update();
+    QTRY_COMPARE(m_screen->item(u"c"_s)->y(), 60.0);
+    QCOMPARE(m_screen->item(u"c"_s)->height(), 30.0);
 }
 
 void LiveTest::aPictureOfTheProgramTakesThePlaceOfItsPlaceholder()

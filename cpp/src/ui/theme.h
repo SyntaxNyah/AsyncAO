@@ -44,6 +44,9 @@ struct Model
 };
 
 // A copy of the markup with its values filled in, its lists repeated, and its if= conditions applied.
+// Elements with the attribute "lazy" are left without children.
 [[nodiscard]] std::unique_ptr<Element> fillIn(const Element &element, const Model &model);
+// Gives such an element its children.
+void fillInLazy(Element &element, const Model &model);
 
 } // namespace ao::ui

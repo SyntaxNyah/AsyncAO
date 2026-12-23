@@ -43,6 +43,8 @@ public:
     void followLayout(const NodeList &nodes);
     // Puts everything where the current position asks for.
     void place();
+    // How far something inside is from what is shown, in heights of the area; 0 when it is in view.
+    [[nodiscard]] double distanceOf(const Box &box) const;
     // Works out what is out of view, to be called when something inside changed its place.
     void cull(const NodeList &nodes);
     // The same after some elements changed their look, but none its place.

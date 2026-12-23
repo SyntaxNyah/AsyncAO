@@ -374,6 +374,14 @@ public:
         }
         return m_around->of(name);
     }
+    [[nodiscard]] RepeatEntries entries() const
+    {
+        RepeatEntries entries;
+        for (const Values *values = this; values->m_entry != nullptr; values = values->m_around) {
+            entries.emplace(entries.begin(), values->m_prefix.chopped(1), *values->m_entry);
+        }
+        return entries;
+    }
 
 private:
     const Model *m_model;
@@ -465,6 +473,11 @@ std::unique_ptr<Element> fillInElement(const Element &element, const Values &val
     }
     // The attributes have no order of their own.
     copy->classes.sort();
+    if (element.attributes.contains(u"lazy"_s)) {
+        copy->lazyEntries = std::make_shared<const RepeatEntries>(values.entries());
+        copy->isUnfilled = true;
+        return copy;
+    }
     fillInChildren(element, values, *copy);
     if (copy->tag == u"select") {
         // They only show in a list of their own, which themes can style as "options".
@@ -506,6 +519,22 @@ LoadedTheme loadTheme(const QString &folder)
 std::unique_ptr<Element> fillIn(const Element &element, const Model &model)
 {
     return fillInElement(element, Values(model));
+}
+
+void fillInLazy(Element &element, const Model &model)
+{
+    if (!element.isUnfilled) {
+        return;
+    }
+    element.isUnfilled = false;
+    // Each points to the one before it, so none may move.
+    std::vector<Values> values;
+    values.reserve(element.lazyEntries->size() + 1);
+    values.emplace_back(model);
+    for (const auto &[name, entry] : *element.lazyEntries) {
+        values.emplace_back(values.back(), name, entry);
+    }
+    fillInChildren(*element.source, values.back(), element);
 }
 
 } // namespace ao::ui

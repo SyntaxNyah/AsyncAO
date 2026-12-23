@@ -254,7 +254,7 @@
       <div id="empty" class="empty" if="empty">{empty}</div>
       <repeat model="cards" as="c">
         <div class="group" if="c.kind == 'head'"><div class="dot {c.color}"></div><div>{c.name}</div><div class="line"></div></div>
-        <div id="{c.element}" class="card" class.selected="{c.selected}" class.taken="{c.taken}" if="c.kind == 'card'" on-click="press({c.character})">
+        <div lazy="yes" id="{c.element}" class="card" class.selected="{c.selected}" class.taken="{c.taken}" if="c.kind == 'card'" on-click="press({c.character})">
           <div class="picture">
             <img id="{c.element}-icon" asset="{c.icon}"><div class="initials">{c.initials}</div>
             <div class="veil" if="c.taken"><div>Taken</div></div>

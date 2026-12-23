@@ -114,6 +114,23 @@ void Scroller::place()
     placeScrollbar();
 }
 
+double Scroller::distanceOf(const Box &box) const
+{
+    double top = 0;
+    const Box *around = &box;
+    for (; around != nullptr && around != m_area; around = around->parent) {
+        top += around->rect.top();
+    }
+    if (around == nullptr) {
+        // It does not scroll with this area.
+        return 0;
+    }
+    const double height = m_area->rect.height();
+    const double above = m_position - (top + box.rect.height());
+    const double below = top - (m_position + height);
+    return std::max({0.0, above, below}) / std::max(1.0, height);
+}
+
 void Scroller::cull(const NodeList &nodes)
 {
     m_culling.update(nodes, m_position);

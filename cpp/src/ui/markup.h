@@ -11,6 +11,7 @@
 #include <expected>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace ao::ui {
@@ -26,6 +27,9 @@ struct SiblingPosition
     // The element before it, so that walking back does not search the list each time.
     const struct Element *previous = nullptr;
 };
+
+// The entries of the <repeat>s around an element, the outermost first, each with the name it goes by.
+using RepeatEntries = std::vector<std::pair<QString, QHash<QString, QString>>>;
 
 // One element of a theme's markup, or a piece of text when the tag is empty.
 struct Element
@@ -45,6 +49,9 @@ struct Element
     // What it was filled in from, to find it again when the values have changed.
     const Element *source = nullptr;
     Element *parent = nullptr;
+    // Only with the attribute "lazy": what it takes to fill in the children, which happens close to the view.
+    std::shared_ptr<const RepeatEntries> lazyEntries;
+    bool isUnfilled = false;
     std::vector<std::unique_ptr<Element>> children;
 
     [[nodiscard]] bool isText() const { return tag.isEmpty(); }
