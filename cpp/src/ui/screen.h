@@ -76,6 +76,14 @@ private:
     void collectAssets();
     // Fills the lazy elements in view, a few of those around it, and empties those far away.
     void fillLazyElements();
+    struct ScrolledPlace
+    {
+        const Scroller *scroller = nullptr;
+        // From what is scrolled there.
+        QPointF offset;
+    };
+    // Where the inside of the box is in everything around it that scrolls.
+    [[nodiscard]] std::vector<ScrolledPlace> scrolledPlacesOf(const Box &box) const;
     void changeLazyElements(const std::vector<Box *> &filled, const std::vector<Box *> &emptied);
     [[nodiscard]] bool canBeEmptied(const Box &box) const;
     void fillLazyElement(Box &box);
@@ -168,6 +176,7 @@ private:
     void followFrames(QQuickWindow *window);
     void advance();
     void advanceNode(Node &node, ScreenTime time);
+    [[nodiscard]] bool cullScrolled();
     void requestFrame();
     void showNodes();
     void showNode(Node &node);
@@ -175,6 +184,7 @@ private:
     [[nodiscard]] ScreenTime now() const;
 
     std::shared_ptr<const Theme> m_theme;
+    SiblingMatches m_siblingMatches;
     MovingPictures m_pictures;
     // By what asset= says; without a size until it comes.
     QHash<QString, QImage> m_assets;

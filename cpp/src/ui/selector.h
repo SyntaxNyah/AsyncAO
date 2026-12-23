@@ -8,7 +8,9 @@
 #include <QStringList>
 
 #include <expected>
+#include <map>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace ao::ui {
@@ -135,11 +137,31 @@ enum class Compare {
     AllButStates,
 };
 
+// Remembers for selectors such as ".a ~ .b" which siblings were looked at, so that a long list is only gone through
+// once. To be cleared whenever elements change.
+class SiblingMatches
+{
+public:
+    struct Known
+    {
+        // Every sibling up to this position was looked at, and the first that matched; 0 when none did.
+        int checked = 0;
+        int first = 0;
+    };
+
+    [[nodiscard]] Known &of(const Element *parent, const SelectorPart *part) { return m_known[{parent, part}]; }
+    void clear() { m_known.clear(); }
+
+private:
+    // References to its values stay valid while others are added.
+    std::map<std::pair<const Element *, const SelectorPart *>, Known> m_known;
+};
+
 // Inside :has(), the scope is the element that has something.
 [[nodiscard]] bool matchesPart(const SelectorPart &part, const Element &element, Compare compare,
-                               const Element *scope = nullptr);
+                               const Element *scope = nullptr, SiblingMatches *known = nullptr);
 [[nodiscard]] bool matchesSelector(const Selector &selector, const Element &element, Compare compare,
-                                   const Element *scope = nullptr);
+                                   const Element *scope = nullptr, SiblingMatches *known = nullptr);
 // Only what the element says about itself: its tag, id, classes and attributes.
 [[nodiscard]] bool matchesElement(const SelectorPart &part, const Element &element);
 [[nodiscard]] bool hasInside(const NestedSelectors &wanted, const Element &element, Compare compare);

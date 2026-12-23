@@ -57,6 +57,8 @@ public:
 
     [[nodiscard]] static bool isNeededFor(const Box &box);
     [[nodiscard]] static bool needsBackdrop(const ComputedStyle &style);
+    // How far it draws around everything that is inside the element.
+    [[nodiscard]] static double reachOf(const ComputedStyle &style);
 
     // Follows the element's current look and place. The underlays go from the farthest to the nearest.
     void show(const Box &box, const std::vector<Underlay> &underlays);

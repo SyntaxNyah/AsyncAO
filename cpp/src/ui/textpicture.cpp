@@ -51,10 +51,12 @@ template<typename Use> void forEachLine(const Box &box, Use use)
     }
 }
 
-QPainterPath lettersOf(const Box &box)
+// One for each line, because filling a path takes longer than all of its parts.
+std::vector<QPainterPath> lettersOf(const Box &box)
 {
-    QPainterPath path;
-    forEachLine(box, [&path](const QTextLine &line, QPointF place) {
+    std::vector<QPainterPath> lines;
+    forEachLine(box, [&lines](const QTextLine &line, QPointF place) {
+        QPainterPath path;
         const QList<QGlyphRun> runs = line.glyphRuns();
         for (const QGlyphRun &run : runs) {
             const QRawFont font = run.rawFont();
@@ -64,8 +66,9 @@ QPainterPath lettersOf(const Box &box)
                 path.addPath(font.pathForGlyph(glyphs.at(i)).translated(positions.at(i) + place));
             }
         }
+        lines.push_back(std::move(path));
     });
-    return path;
+    return lines;
 }
 
 // Three times the average of the neighbours is close to what a browser's blur does.
@@ -145,13 +148,17 @@ void prepare(QPainter &painter, const TextPicture &picture, double pixelRatio)
     painter.translate(-picture.area.topLeft());
 }
 
-void paintShadow(TextPicture &picture, const QPainterPath &letters, const Shadow &shadow, double pixelRatio)
+void paintShadow(TextPicture &picture, const std::vector<QPainterPath> &letters, const Shadow &shadow,
+                 double pixelRatio)
 {
     QImage mask(picture.image.size(), QImage::Format_Alpha8);
     mask.fill(0);
     QPainter onMask(&mask);
     prepare(onMask, picture, pixelRatio);
-    onMask.fillPath(letters.translated(shadow.offset), Qt::black);
+    onMask.translate(shadow.offset);
+    for (const QPainterPath &line : letters) {
+        onMask.fillPath(line, Qt::black);
+    }
     onMask.end();
     blur(mask, shadow.blur * pixelRatio / 2);
 
@@ -276,7 +283,7 @@ TextPicture paintUnderText(const Box &box, double pixelRatio)
     }
     TextPicture picture = canvasFor(area, pixelRatio);
     if (hasShadows) {
-        const QPainterPath letters = lettersOf(box);
+        const std::vector<QPainterPath> letters = lettersOf(box);
         for (const Shadow &shadow : box.style.textShadows | std::views::reverse) {
             paintShadow(picture, letters, shadow, pixelRatio);
         }
@@ -303,7 +310,10 @@ TextPicture paintOverText(const Box &box, double pixelRatio)
     prepare(painter, picture, pixelRatio);
     if (hasStroke) {
         const QColor color = style.stroke.color.value_or(style.color);
-        painter.strokePath(lettersOf(box), QPen(color, style.stroke.width, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+        const QPen pen(color, style.stroke.width, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
+        for (const QPainterPath &line : lettersOf(box)) {
+            painter.strokePath(line, pen);
+        }
     }
     if (hasLine) {
         paintLines(painter, box, Lines::ThroughText);

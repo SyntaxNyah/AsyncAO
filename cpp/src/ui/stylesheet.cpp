@@ -746,18 +746,18 @@ QList<qsizetype> StyleSheet::possibleRules(const Element &element, QStringView g
 
 QList<qsizetype> StyleSheet::matchingRules(const Element &element, const MediaEnvironment &environment,
                                            QStringView generatedBox, States generatedStates,
-                                           const ContainerSizes &containers) const
+                                           const ContainerSizes &containers, SiblingMatches *known) const
 {
     const auto holds = [&containers](const std::shared_ptr<const ContainerQuery> &container) {
         const auto size = containers ? containers(*container) : std::nullopt;
         return size && container->query.matches({.viewport = *size, .isDark = false, .prefersReducedMotion = false});
     };
     QList<qsizetype> matching = possibleRules(element, generatedBox);
-    matching.removeIf([this, &element, &environment, &holds, generatedStates](qsizetype place) {
+    matching.removeIf([this, &element, &environment, &holds, generatedStates, known](qsizetype place) {
         const Rule &rule = m_rules.at(place);
         return (rule.media && !rule.media->matches(environment))
             || (rule.selector.generatedStates & ~generatedStates) != States()
-            || !matchesSelector(rule.selector, element, Compare::Everything)
+            || !matchesSelector(rule.selector, element, Compare::Everything, nullptr, known)
             || !std::ranges::all_of(rule.containers, holds);
     });
     return matching;

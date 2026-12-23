@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <optional>
 #include <tuple>
+#include <utility>
 
 namespace ao::ui {
 
@@ -119,7 +120,7 @@ std::optional<QByteArray> unpackedWoff(const QByteArray &font)
             table.prepend(font.sliced(record + sizeOffset, wordSize));
             table = qUncompress(table);
         }
-        if (table.size() != size) {
+        if (!std::cmp_equal(table.size(), size)) {
             return std::nullopt;
         }
         result += font.sliced(record, wordSize) + font.sliced(record + sumOffset, wordSize);

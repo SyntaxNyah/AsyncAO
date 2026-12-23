@@ -1,6 +1,5 @@
 #pragma once
 
-#include "ui/culling.h"
 #include "ui/nodelist.h"
 #include "ui/scrollaxis.h"
 
@@ -43,18 +42,17 @@ public:
         m_stickies.clear();
         m_fixed.clear();
     }
-    // To be called after every layout.
-    void followLayout(const NodeList &nodes);
+    // To be called after every layout, with every sticky and fixed element of the page.
+    void followLayout(const NodeList &nodes, const std::vector<const Node *> &pinned);
     // Puts everything where the current position asks for.
     void place();
-    // How far something inside is from what is shown, in sizes of the area; 0 when it is in view.
-    [[nodiscard]] double distanceOf(const Box &box) const;
-    // Works out what is out of view, to be called when something inside changed its place.
-    void cull(const NodeList &nodes);
-    // The same after some elements changed their look, but none its place.
-    void cullLooks(const NodeList &nodes) { m_culling.updateLooks(nodes); }
-    // Only does so again after scrolling far enough, and returns whether it did.
-    [[nodiscard]] bool cullAfterScrolling(const NodeList &nodes);
+    // How far this part of the content is from what is shown, in sizes of the area; 0 when it is in view.
+    [[nodiscard]] double distanceOf(const QRectF &part) const;
+    // Takes the part of the area that is in view, and returns the part of the content to draw. That is more than what
+    // is in view, so that not every step changes what is drawn.
+    [[nodiscard]] QRectF startCulling(const QRectF &visible);
+    // Whether it scrolled so far since then that this has to be done again.
+    [[nodiscard]] bool needsCulling() const;
 
 private:
     struct Sticky
@@ -78,7 +76,8 @@ private:
     [[nodiscard]] QPointF shownPosition() const { return {m_across.shownPosition(), m_down.shownPosition()}; }
 
     const Box *m_area = nullptr;
-    Culling m_culling;
+    // Where it was when it was last worked out what to draw.
+    QPointF m_culledAt;
     // It belongs to the element's item.
     ElementItem *m_content = nullptr;
     ScrollAxis m_down;

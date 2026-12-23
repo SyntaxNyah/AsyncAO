@@ -52,11 +52,7 @@ QRectF drawnArea(const Box &box, const QQuickItem &element)
         area |= const_cast<QQuickItem &>(element).childrenRect(); // NOLINT(cppcoreguidelines-pro-type-const-cast)
     }
     area |= borderImageAreaOf(box.style, box.rect.size());
-    double reach = 0;
-    for (const Shadow &shadow : box.style.shadows) {
-        reach = std::max(reach, reachOf(shadow, 1));
-    }
-    reach += std::max(reachOf(box.style.filter), reachOf(box.style.backdropFilter));
+    const double reach = EffectLayer::reachOf(box.style);
     // Whole pixels keep the picture as sharp as the element itself.
     return area.adjusted(-reach, -reach, reach, reach).toAlignedRect();
 }
@@ -217,6 +213,15 @@ bool EffectLayer::isNeededFor(const Box &box)
     const bool fadesAsAWhole = style.opacity > 0 && style.opacity < 1 && !box.children.empty();
     return style.isIsolated || fadesAsAWhole || needsBackdrop(style) || !style.filter.isEmpty()
         || style.clipPath.kind != ClipShape::Kind::None || !style.mask.images.isEmpty() || style.clipsToText();
+}
+
+double EffectLayer::reachOf(const ComputedStyle &style)
+{
+    double reach = 0;
+    for (const Shadow &shadow : style.shadows) {
+        reach = std::max(reach, ao::ui::reachOf(shadow, 1));
+    }
+    return reach + std::max(ao::ui::reachOf(style.filter), ao::ui::reachOf(style.backdropFilter));
 }
 
 void EffectLayer::show(const Box &box, const std::vector<Underlay> &underlays)

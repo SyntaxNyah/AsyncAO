@@ -170,6 +170,7 @@ void Screen::refresh()
     ModelChanges changes(m_filledIn, m_model);
     updateElement(m_nodes.root(), *fresh, changes);
     m_filledIn = m_model;
+    m_siblingMatches.clear();
     dropRemoved();
     collectAssets();
     for (const auto &node : m_nodes) {
@@ -799,6 +800,19 @@ private:
 
 } // namespace
 
+std::vector<Screen::ScrolledPlace> Screen::scrolledPlacesOf(const Box &box) const
+{
+    std::vector<ScrolledPlace> places;
+    QPointF offset;
+    for (const Box *around = &box; around != nullptr; around = around->parent) {
+        if (const Node *node = m_nodes.find(around); node != nullptr && node->scroller != nullptr) {
+            places.push_back({.scroller = node->scroller.get(), .offset = offset});
+        }
+        offset += around->rect.topLeft();
+    }
+    return places;
+}
+
 void Screen::fillLazyElements()
 {
     // In heights of the page. What is this close is filled before it comes into view, a few in every frame.
@@ -808,8 +822,17 @@ void Screen::fillLazyElements()
     std::vector<Box *> filled;
     std::vector<std::pair<double, Box *>> ahead;
     std::vector<Box *> emptied;
+    const Box *parent = nullptr;
+    std::vector<ScrolledPlace> places;
     for (Box *box : m_lazy) {
-        const double distance = m_page != nullptr ? m_page->distanceOf(*box) : 0;
+        // They stand next to each other as a rule.
+        if (box->parent != std::exchange(parent, box->parent)) {
+            places = scrolledPlacesOf(*parent);
+        }
+        double distance = 0;
+        for (const ScrolledPlace &place : places) {
+            distance = std::max(distance, place.scroller->distanceOf(box->rect.translated(place.offset)));
+        }
         if (!box->element->isUnfilled) {
             if (distance > far && canBeEmptied(*box)) {
                 emptied.push_back(box);
@@ -876,9 +899,7 @@ void Screen::changeLazyElements(const std::vector<Box *> &filled, const std::vec
         showNode(*node);
     }
     collectAssets();
-    if (m_page != nullptr) {
-        m_page->cullLooks(m_nodes);
-    }
+    cullLooks(m_nodes);
     showNewLooks(changed);
 }
 
@@ -888,6 +909,7 @@ void Screen::fillLazyElement(Box &box)
     // The theme's element is the same one that the box already has.
     Element &element = *lazyElementOf(box);
     fillInLazy(element, m_model);
+    m_siblingMatches.clear();
     const Node &parent = *m_nodes.find(box.parent);
     Node &node = addNode(element, box, itemFor(parent));
     addNodes(node);
@@ -919,6 +941,7 @@ void Screen::emptyLazyElement(Box &box)
                          .box = std::exchange(*place, std::move(fresh))});
     element.states = {};
     element.isUnfilled = true;
+    m_siblingMatches.clear();
 }
 
 Element *Screen::lazyElementOf(const Box &box) const
@@ -1100,9 +1123,9 @@ void Screen::showValue(Node &node)
             node.editor->setContent(value);
         }
     } else if (node.element->tag == u"select") {
-        for (const auto &option : m_nodes) {
-            if (isOption(*option->element) && option->element->parent->parent == node.element
-                && option->box->generatedBox.isEmpty()) {
+        for (const auto &child : listOf(node)->box->children) {
+            const Node *option = m_nodes.find(child.get());
+            if (option != nullptr && child->generatedBox.isEmpty() && isOption(*option->element)) {
                 option->item->setState(State::Checked, valueOf(*option->element) == value);
             }
         }
@@ -1552,7 +1575,8 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Box &box, States generatedStat
     const bool isGenerated = !box.generatedBox.isEmpty();
     SharedStyles::Key key{.rules = sheet.matchingRules(
                               *box.element, environment(), box.generatedBox, generatedStates,
-                              [this, &box](const ContainerQuery &query) { return containerSizeFor(box, query); }),
+                              [this, &box](const ContainerQuery &query) { return containerSizeFor(box, query); },
+                              &m_siblingMatches),
                           .ownStyle = {},
                           .inheritedId = parent != nullptr ? parent->style->inheritedId : 0,
                           .isGenerated = isGenerated};
@@ -1726,6 +1750,7 @@ void Screen::styleWithParts(Node &node)
 void Screen::onStatesChanged(Node &node, States states)
 {
     const States before = std::exchange(node.element->states, states | (node.element->states & State::Disabled));
+    m_siblingMatches.clear();
     const bool hasFocusChanged = states.testFlag(State::Focus) != before.testFlag(State::Focus);
     if (states.testFlag(State::Focus) && !before.testFlag(State::Focus)) {
         scrollTo(*node.item);
@@ -1899,44 +1924,45 @@ void Screen::showNodes()
             showNode(*node);
         }
     }
+    std::vector<const Node *> pinned;
     for (const auto &node : m_nodes) {
-        if (node->scroller) {
-            node->scroller->followLayout(m_nodes);
-            if (node->scroller.get() != m_page) {
-                node->item->setTakesScrolling(node->scroller->directions());
-            }
+        const Position position = node->box->style.position;
+        if (position == Position::Sticky || position == Position::Fixed) {
+            pinned.push_back(node.get());
+        }
+    }
+    for (const Node *node : m_scrolling) {
+        node->scroller->followLayout(m_nodes, pinned);
+        if (node->scroller.get() != m_page) {
+            node->item->setTakesScrolling(node->scroller->directions());
         }
     }
     placeOverlays();
     if (std::exchange(m_showsPicked, false) && m_openSelect != nullptr) {
         revealPicked(*m_openSelect, true);
     }
-    m_withEffects = updateEffects(m_nodes);
-    if (m_page != nullptr) {
-        m_page->cull(m_nodes);
-    } else {
-        measurePainted(m_nodes);
-    }
+    m_withEffects = findEffects(m_nodes);
+    cullAll(m_nodes);
+    showEffects(m_nodes, m_withEffects);
     updateLayers(m_nodes);
 }
 
 void Screen::showNewLooks(const std::vector<Node *> &changed)
 {
     const bool changesEffects = std::ranges::any_of(changed, [](const Node *node) {
-        return EffectLayer::isNeededFor(*node->box) != (node->layer != nullptr) || node->editor != nullptr;
+        return EffectLayer::isNeededFor(*node->box) != node->hasEffects || node->editor != nullptr;
     });
     if (changesEffects) {
-        m_withEffects = updateEffects(m_nodes);
-    } else {
-        showEffects(m_nodes, m_withEffects);
+        m_withEffects = findEffects(m_nodes);
     }
     bool paintsMore = false;
     for (Node *node : changed) {
         paintsMore = measurePaintedAgain(m_nodes, *node) || paintsMore;
     }
-    if (m_page != nullptr && paintsMore) {
-        m_page->cullLooks(m_nodes);
+    if (paintsMore || changesEffects) {
+        cullLooks(m_nodes);
     }
+    showEffects(m_nodes, m_withEffects);
     updateLayers(m_nodes);
 }
 
@@ -1996,7 +2022,7 @@ void Screen::advance()
     }
     for (const Node *node : m_scrolling) {
         if (node->scroller->isMoving()) {
-            hasScrolled = hasScrolled || node->scroller.get() == m_page;
+            hasScrolled = true;
             isMoving = node->scroller->advance(time) || isMoving;
         }
     }
@@ -2011,10 +2037,12 @@ void Screen::advance()
         if (!changed.empty()) {
             placeOverlays();
             showNewLooks(changed);
-        } else if (hasScrolled) {
+        }
+        const bool showsOthers = cullScrolled();
+        if (hasScrolled && (showsOthers || changed.empty())) {
             showEffects(m_nodes, m_withEffects);
         }
-        if (hasScrolled && m_page->cullAfterScrolling(m_nodes)) {
+        if (showsOthers) {
             updateLayers(m_nodes);
             m_fillsMore = true;
         }
@@ -2028,6 +2056,19 @@ void Screen::advance()
         requestFrame();
     }
     m_pictures.follow();
+}
+
+// Where something scrolled far enough, other elements are drawn from now on. Returns whether that is so anywhere.
+bool Screen::cullScrolled()
+{
+    bool isAny = false;
+    for (Node *node : m_scrolling) {
+        if (!node->isCulled && node->scroller->needsCulling()) {
+            cullInside(m_nodes, *node);
+            isAny = true;
+        }
+    }
+    return isAny;
 }
 
 void Screen::advanceNode(Node &node, ScreenTime time)

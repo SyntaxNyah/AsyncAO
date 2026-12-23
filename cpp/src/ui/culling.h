@@ -4,32 +4,18 @@
 
 namespace ao::ui {
 
-// Finds out for every element which area it paints. A page that scrolls does it with its culling.
-void measurePainted(const NodeList &nodes);
+// Qt draws every item it knows, on screen or not. These tell the items out of view that they are not to be drawn: what
+// lies outside the page, and in everything that scrolls what is far from the part that is shown.
+
+// To be called when something changed its place or size.
+void cullAll(const NodeList &nodes);
+// After some elements changed their look, but none its place.
+void cullLooks(const NodeList &nodes);
+// After one of them scrolled.
+void cullInside(const NodeList &nodes, Node &area);
+
 // After only this one changed its look. What is around it counts as painted at least where it was before.
 // Returns whether it reaches further than before.
 [[nodiscard]] bool measurePaintedAgain(const NodeList &nodes, Node &node);
-
-// Qt draws every item it knows, on screen or not. This tells the items inside a scroll area which of them to skip.
-class Culling
-{
-public:
-    explicit Culling(const Node &area) : m_area(area.box) { }
-
-    // To be called when something inside the area changed its place or size.
-    void update(const NodeList &nodes, QPointF position);
-    // Does nothing, and returns false, until the position is far enough from where it was last time.
-    [[nodiscard]] bool follow(const NodeList &nodes, QPointF position);
-    // After some elements changed their look, but none its place.
-    void updateLooks(const NodeList &nodes) { cullInside(nodes, *m_area, false); }
-
-private:
-    // Elements out of view stay so without a look at what is inside them, unless everything is asked for.
-    void cullInside(const NodeList &nodes, const Box &box, bool isEverything);
-    [[nodiscard]] QRectF visibleArea() const;
-
-    const Box *m_area = nullptr;
-    QPointF m_position;
-};
 
 } // namespace ao::ui

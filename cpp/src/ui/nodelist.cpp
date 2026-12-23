@@ -94,7 +94,7 @@ Node *NodeList::findId(const QString &id) const
     return found == m_nodes.end() ? nullptr : found->get();
 }
 
-std::vector<Node *> updateEffects(const NodeList &nodes)
+std::vector<Node *> findEffects(const NodeList &nodes)
 {
     std::vector<Node *> withEffects;
     for (const auto &node : nodes) {
@@ -103,6 +103,7 @@ std::vector<Node *> updateEffects(const NodeList &nodes)
     // Parents come before their children, so whether a parent is captured is known already.
     for (const auto &node : nodes) {
         const bool isNeeded = EffectLayer::isNeededFor(*node->box);
+        node->hasEffects = isNeeded;
         const Node *parent = nodes.find(node->box->parent);
         node->isCaptured = isNeeded || (parent != nullptr && parent->isCaptured);
         // Editors draw their own text, and are shown before it is known which elements an effect captures.
@@ -117,19 +118,22 @@ std::vector<Node *> updateEffects(const NodeList &nodes)
             continue;
         }
         withEffects.push_back(node.get());
-        if (node->layer == nullptr) {
-            node->layer = new EffectLayer(*node->item, node->item->parentItem());
-            // It takes the element's place among elements with the same z-index.
-            node->layer->stackAfter(node->item);
-        }
     }
-    showEffects(nodes, withEffects);
     return withEffects;
 }
 
 void showEffects(const NodeList &nodes, const std::vector<Node *> &withEffects)
 {
-    for (const Node *node : withEffects) {
+    for (Node *node : withEffects) {
+        if (node->isCulled) {
+            delete std::exchange(node->layer, nullptr);
+        } else if (node->layer == nullptr) {
+            node->layer = new EffectLayer(*node->item, node->item->parentItem());
+            // It takes the element's place among elements with the same z-index.
+            node->layer->stackAfter(node->item);
+        }
+    }
+    for (const Node *node : withEffects | std::views::filter(&Node::layer)) {
         const bool looksThrough = EffectLayer::needsBackdrop(node->box->style);
         node->layer->show(*node->box, looksThrough ? underlaysOf(*node, nodes) : std::vector<Underlay>());
     }

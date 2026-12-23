@@ -1,11 +1,20 @@
 #include "ui/scroller.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace ao::ui {
 
+namespace {
+
+// How much is drawn around the visible part, in sizes of the area.
+constexpr double margin = 0.5;
+constexpr double longestStep = margin / 2;
+
+} // namespace
+
 Scroller::Scroller(Node &area)
-    : m_area(area.box), m_culling(area), m_content(new ElementItem(area.item)), m_down(*area.box, Qt::Vertical),
+    : m_area(area.box), m_content(new ElementItem(area.item)), m_down(*area.box, Qt::Vertical),
       m_across(*area.box, Qt::Horizontal)
 {
     area.scrolledContent = m_content;
@@ -52,10 +61,10 @@ void Scroller::sizeThumbs()
     m_across.sizeThumb();
 }
 
-void Scroller::followLayout(const NodeList &nodes)
+void Scroller::followLayout(const NodeList &nodes, const std::vector<const Node *> &pinned)
 {
     forgetElements();
-    for (const auto &node : nodes) {
+    for (const Node *node : pinned) {
         const Box &box = *node->box;
         if (box.style.position == Position::Fixed) {
             Fixed fixed{.box = &box, .item = node->item};
@@ -109,32 +118,29 @@ void Scroller::place()
     m_across.placeScrollbar();
 }
 
-double Scroller::distanceOf(const Box &box) const
+double Scroller::distanceOf(const QRectF &part) const
 {
-    QPointF place;
-    const Box *around = &box;
-    for (; around != nullptr && around != m_area; around = around->parent) {
-        place += around->rect.topLeft();
-    }
-    if (around == nullptr) {
-        // It does not scroll with this area.
-        return 0;
-    }
     const QRectF shown(position(), m_area->rect.size());
-    const QRectF wanted(place, box.rect.size());
-    const double down = std::max(shown.top() - wanted.bottom(), wanted.top() - shown.bottom());
-    const double across = std::max(shown.left() - wanted.right(), wanted.left() - shown.right());
+    const double down = std::max(shown.top() - part.bottom(), part.top() - shown.bottom());
+    const double across = std::max(shown.left() - part.right(), part.left() - shown.right());
     return std::max({0.0, down / std::max(1.0, shown.height()), across / std::max(1.0, shown.width())});
 }
 
-void Scroller::cull(const NodeList &nodes)
+QRectF Scroller::startCulling(const QRectF &visible)
 {
-    m_culling.update(nodes, position());
+    m_culledAt = position();
+    const QSizeF size = m_area->rect.size();
+    const QRectF shown = visible & QRectF({0, 0}, size);
+    const double across = size.width() * margin;
+    const double down = size.height() * margin;
+    return shown.isEmpty() ? QRectF() : shown.translated(m_culledAt).adjusted(-across, -down, across, down);
 }
 
-bool Scroller::cullAfterScrolling(const NodeList &nodes)
+bool Scroller::needsCulling() const
 {
-    return m_culling.follow(nodes, position());
+    const QPointF moved = position() - m_culledAt;
+    const QSizeF longest = m_area->rect.size() * longestStep;
+    return std::abs(moved.x()) > longest.width() || std::abs(moved.y()) > longest.height();
 }
 
 } // namespace ao::ui

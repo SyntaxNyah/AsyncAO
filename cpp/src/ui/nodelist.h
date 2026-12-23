@@ -39,6 +39,8 @@ struct Node
     bool isOverlay = false;
     // Draws the element in its place when its style needs that.
     EffectLayer *layer = nullptr;
+    // Whether it needs such a layer once it is in view.
+    bool hasEffects = false;
     // Whether it is drawn into a picture first, for itself or for an element around it.
     bool isCaptured = false;
     std::shared_ptr<const SharedStyle> style;
@@ -66,6 +68,8 @@ struct Node
     QRectF painted;
     // For culling: the part of it that is in view, if there are limits.
     std::optional<QRectF> visiblePart;
+    // How far its filters reach around it, as painted already says.
+    double effectReach = 0;
     bool isAlwaysDrawn = false;
     bool isCulled = false;
 
@@ -104,10 +108,9 @@ private:
     std::unordered_map<const Box *, Node *> m_ofBox;
 };
 
-// Gives every element whose style needs one an effect layer, and brings all layers up to date.
-// Returns the elements that have one.
-[[nodiscard]] std::vector<Node *> updateEffects(const NodeList &nodes);
-// Enough while it stays the same elements that need a layer.
+// Finds the elements whose style needs an effect layer, and what these layers capture.
+[[nodiscard]] std::vector<Node *> findEffects(const NodeList &nodes);
+// Gives them a layer, unless they are out of view, and brings all layers up to date.
 void showEffects(const NodeList &nodes, const std::vector<Node *> &withEffects);
 
 } // namespace ao::ui

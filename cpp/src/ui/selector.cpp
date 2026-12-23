@@ -594,14 +594,42 @@ enum class Match {
 };
 
 Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &element, Compare compare,
-            const Element *scope)
+            const Element *scope, SiblingMatches *known);
+
+// The same as going back from one sibling to the next, except that none is looked at again.
+Match matchLaterSibling(const QList<SelectorPart> &selector, qsizetype last, const Element &element, Compare compare,
+                        SiblingMatches &matches)
+{
+    SiblingMatches::Known &known = matches.of(element.parent, &selector.at(last - 1));
+    const SiblingPosition &place = element.siblingPosition();
+    int first = 0;
+    for (const Element *other = place.previous; other != nullptr; other = other->siblingPosition().previous) {
+        const int index = other->siblingPosition().index;
+        if (index <= known.checked) {
+            break;
+        }
+        if (match(selector, last - 1, *other, compare, nullptr, &matches) == Match::Yes) {
+            first = index;
+        }
+    }
+    known.checked = std::max(known.checked, place.index - 1);
+    known.first = known.first == 0 ? first : known.first;
+    return known.first != 0 && known.first < place.index ? Match::Yes : Match::NoSibling;
+}
+
+Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &element, Compare compare,
+            const Element *scope, SiblingMatches *known)
 {
     const SelectorPart &part = selector.at(last);
-    if (!matchesPart(part, element, compare, scope)) {
+    if (!matchesPart(part, element, compare, scope, known)) {
         return Match::NotHere;
     }
     if (last == 0) {
         return Match::Yes;
+    }
+    if (part.combinator == Combinator::LaterSibling && known != nullptr && scope == nullptr
+        && element.parent != nullptr) {
+        return matchLaterSibling(selector, last, element, compare, *known);
     }
     const bool isSibling = part.combinator == Combinator::NextSibling || part.combinator == Combinator::LaterSibling;
     const bool onlyNearest = part.combinator == Combinator::Child || part.combinator == Combinator::NextSibling;
@@ -609,7 +637,7 @@ Match match(const QList<SelectorPart> &selector, qsizetype last, const Element &
         return !isSibling ? from.parent : from.parent != nullptr ? from.siblingPosition().previous : nullptr;
     };
     for (const Element *other = next(element); other != nullptr; other = next(*other)) {
-        const Match result = match(selector, last - 1, *other, compare, scope);
+        const Match result = match(selector, last - 1, *other, compare, scope, known);
         if (result == Match::Yes || result == Match::Nowhere || (isSibling && result == Match::NoSibling)) {
             return result;
         }
@@ -645,7 +673,9 @@ bool hasInside(const Selector &wanted, const Element &element, Compare compare)
         return false;
     }
     const auto &siblings = element.parent->children;
-    auto next = std::ranges::find(siblings, &element, [](const auto &sibling) { return sibling.get(); });
+    // Texts between the elements can only move it further back.
+    const auto likely = siblings.begin() + (element.siblingPosition().index - 1);
+    auto next = std::ranges::find(likely, siblings.end(), &element, [](const auto &sibling) { return sibling.get(); });
     for (++next; next != siblings.end(); ++next) {
         if ((*next)->isText()) {
             continue;
@@ -683,7 +713,8 @@ bool matchesElement(const SelectorPart &part, const Element &element)
         && std::ranges::all_of(part.classes, hasClass) && std::ranges::all_of(part.attributes, passes);
 }
 
-bool matchesPart(const SelectorPart &part, const Element &element, Compare compare, const Element *scope)
+bool matchesPart(const SelectorPart &part, const Element &element, Compare compare, const Element *scope,
+                 SiblingMatches *known)
 {
     if (part.isScope) {
         return &element == scope;
@@ -705,15 +736,16 @@ bool matchesPart(const SelectorPart &part, const Element &element, Compare compa
             return hasInside(nested, element, compare);
         }
         const bool isAny = std::ranges::any_of(*nested.selectors, [&](const Selector &selector) {
-            return matchesSelector(selector, element, compare, scope);
+            return matchesSelector(selector, element, compare, scope, known);
         });
         return isAny != (nested.kind == NestedSelectors::Kind::None);
     });
 }
 
-bool matchesSelector(const Selector &selector, const Element &element, Compare compare, const Element *scope)
+bool matchesSelector(const Selector &selector, const Element &element, Compare compare, const Element *scope,
+                     SiblingMatches *known)
 {
-    return match(selector.parts, selector.parts.size() - 1, element, compare, scope) == Match::Yes;
+    return match(selector.parts, selector.parts.size() - 1, element, compare, scope, known) == Match::Yes;
 }
 
 } // namespace ao::ui
