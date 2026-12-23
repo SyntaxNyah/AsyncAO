@@ -47,6 +47,8 @@ public:
     void setTracksPointer(bool tracks) { m_tracksPointer = tracks; }
     // Takes the scrolling for itself instead of passing it on.
     void setTakesScrolling(bool takes) { m_takesScrolling = takes; }
+    // Both at once, for one change of states. Focus from the keyboard shows, focus from the mouse only on text.
+    void setFocus(bool isOn, bool isVisible);
 
 Q_SIGNALS:
     void statesChanged(ao::ui::States states);
@@ -83,6 +85,7 @@ private:
     bool m_usesOwnLetters = false;
     bool m_tracksPointer = false;
     bool m_takesScrolling = false;
+    bool m_isClickedOn = false;
 };
 
 } // namespace ao::ui

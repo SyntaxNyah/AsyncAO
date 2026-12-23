@@ -49,6 +49,9 @@ private Q_SLOTS:
     void newElementsStandInOrder();
     void aClassGivesOtherElementsTheirGeneratedBoxes();
     void whatAppearsLaterFinishesItsAnimation();
+    void siblingSelectorsFollowTheList();
+    void emptinessFollowsTheContent();
+    void focusSelectorsFollowTheFocus();
 
 private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
@@ -377,6 +380,91 @@ void LiveTest::whatAppearsLaterFinishesItsAnimation()
     QVERIFY(m_screen->item(u"box"_s)->opacity() < 1);
     // Only the window draws from here on, as in the program.
     QTRY_COMPARE(m_screen->item(u"box"_s)->opacity(), 1.0);
+}
+
+void LiveTest::siblingSelectorsFollowTheList()
+{
+    show(u"<div id=\"list\"><repeat model=\"players\" as=\"p\"><div id=\"{p.name}\"></div></repeat></div>"_s,
+         withNames({u"a"_s, u"b"_s}),
+         u"#list > div { width: 100px; height: 5px; } #list > div:nth-child(odd) { height: 10px; } "
+         "#list > div:first-child { width: 20px; } #list > div:last-child { width: 30px; } "
+         "#list > div:nth-last-child(2) + div { width: 40px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    const auto sizeOf
+        = [this](const QString &id) { return QSizeF(m_screen->item(id)->width(), m_screen->item(id)->height()); };
+
+    QCOMPARE(sizeOf(u"a"_s), QSizeF(20, 10));
+    QCOMPARE(sizeOf(u"b"_s), QSizeF(40, 5));
+
+    m_screen->setModel(withNames({u"a"_s, u"b"_s, u"c"_s}));
+    update();
+    QCOMPARE(sizeOf(u"a"_s), QSizeF(20, 10));
+    QCOMPARE(sizeOf(u"b"_s), QSizeF(100, 5));
+    QCOMPARE(sizeOf(u"c"_s), QSizeF(40, 10));
+
+    m_screen->setModel(withNames({u"b"_s, u"c"_s}));
+    update();
+    QCOMPARE(sizeOf(u"b"_s), QSizeF(20, 10));
+    QCOMPARE(sizeOf(u"c"_s), QSizeF(40, 5));
+
+    m_screen->setModel(withNames({u"c"_s}));
+    update();
+    QCOMPARE(sizeOf(u"c"_s), QSizeF(30, 10));
+}
+
+void LiveTest::emptinessFollowsTheContent()
+{
+    show(u"<div id=\"box\" class=\"b\"><span if=\"full\">x</span></div><div id=\"text\" class=\"b\">{words}</div>"_s,
+         {}, u".b { height: 3px; } .b:empty { height: 7px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    constexpr double filled = 3;
+    constexpr double empty = 7;
+    QCOMPARE(m_screen->item(u"box"_s)->height(), empty);
+    QCOMPARE(m_screen->item(u"text"_s)->height(), empty);
+
+    m_screen->setValue(u"full"_s, u"true"_s);
+    m_screen->setValue(u"words"_s, u"some"_s);
+    update();
+    QCOMPARE(m_screen->item(u"box"_s)->height(), filled);
+    QCOMPARE(m_screen->item(u"text"_s)->height(), filled);
+
+    m_screen->setValue(u"full"_s, QString());
+    m_screen->setValue(u"words"_s, QString());
+    update();
+    QCOMPARE(m_screen->item(u"box"_s)->height(), empty);
+    QCOMPARE(m_screen->item(u"text"_s)->height(), empty);
+}
+
+void LiveTest::focusSelectorsFollowTheFocus()
+{
+    show(u"<div id=\"wrap\"><div id=\"btn\" on-click=\"go\">b</div></div><input id=\"field\" bind=\"f\">"_s, {},
+         u"#btn { width: 10px; height: 10px; } #btn:focus { width: 20px; } #btn:focus-visible { height: 30px; } "
+         "#wrap { width: 5px; } #wrap:focus-within { width: 77px; } "
+         "#field { height: 10px; } #field:focus-visible { height: 44px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    const auto sizeOf
+        = [this](const QString &id) { return QSizeF(m_screen->item(id)->width(), m_screen->item(id)->height()); };
+    QCOMPARE(sizeOf(u"btn"_s), QSizeF(10, 10));
+    QCOMPARE(sizeOf(u"wrap"_s).width(), 5.0);
+
+    // A click focuses it, but nobody needs to be told where the focus is.
+    click(u"btn"_s);
+    update();
+    QCOMPARE(sizeOf(u"btn"_s), QSizeF(20, 10));
+    QCOMPARE(sizeOf(u"wrap"_s).width(), 77.0);
+
+    // A text field always shows it.
+    click(u"field"_s);
+    update();
+    QCOMPARE(sizeOf(u"btn"_s), QSizeF(10, 10));
+    QCOMPARE(sizeOf(u"wrap"_s).width(), 5.0);
+    QCOMPARE(sizeOf(u"field"_s).height(), 44.0);
+
+    QTest::keyClick(m_window.get(), Qt::Key_Backtab);
+    update();
+    QCOMPARE(sizeOf(u"btn"_s), QSizeF(20, 30));
+    QCOMPARE(sizeOf(u"wrap"_s).width(), 77.0);
+    QCOMPARE(sizeOf(u"field"_s).height(), 10.0);
 }
 
 QTEST_MAIN(LiveTest)

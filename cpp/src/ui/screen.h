@@ -104,6 +104,7 @@ private:
     // Everything inside the box, but not the box itself.
     void styleInside(const Box &box);
     void onStatesChanged(Node &node, States states);
+    void showFocusWithin(const Node &node, bool hasFocus);
     [[nodiscard]] SharedStyles::Pointer sharedStyleOf(const Node &node);
     [[nodiscard]] Units units() const;
     void startAnimations(Node &node);

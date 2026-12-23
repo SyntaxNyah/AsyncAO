@@ -5,7 +5,7 @@ is a load error with file and line, or a warning in the log for a value it canno
 
 | Area | Works | Missing |
 |---|---|---|
-| Selectors | tag, class, `#id`, `*`, `[attr]`, `[attr=value]`, descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:checked`, `:disabled`, `:open`, `:placeholder-shown`, also of other elements (`.card:hover .title`), `:root`, `:first-child`, `:last-child`, `::before`, `::after`, `::placeholder`, `::thumb` | `~=` and the other attribute tests, `:not()`, `:is()`, `:where()`, `:has()`, `:nth-*()`, `:focus-visible`, nesting |
+| Selectors | tag, class, `#id`, `*`, `[attr]` and every attribute test (`=`, `~=`, `\|=`, `^=`, `$=`, `*=`, with the `i` and `s` flags), descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:checked`, `:disabled`, `:open`, `:placeholder-shown`, also of other elements (`.card:hover .title`), `:root`, `:empty`, `:first-child`, `:last-child`, `:only-child`, the same `-of-type`, `:nth-child()`, `:nth-last-child()`, `:nth-of-type()`, `:nth-last-of-type()`, `:not()`, `:is()`, `:where()` with lists and nesting, `::before`, `::after`, `::placeholder`, `::thumb` | `:has()`, `:nth-child(2n of selector)`, nesting |
 | At-rules | `@media (max-width)`, `@keyframes` | other media queries, `@supports`, `@container`, `@layer` |
 | Cascade | specificity, order, inheritance, variables with fallback | `!important`, `inherit`, `initial`, `unset` |
 | Lengths | `px`, `%`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()`, `clamp()` | `ch`, `ex`, `cqw`, `cqh`; `min()`, `max()` and `clamp()` that mix pixels and percentages |
@@ -39,6 +39,11 @@ the screen.
 Animated GIF, WebP and PNG pictures move in `<img>`, backgrounds and border pictures, and rest while none of them is
 seen. All frames are read with the theme, and the frames of one picture may take as much memory as the largest still
 picture.
+
+Selectors: `:focus-visible` shows for focus from the keyboard and always for text fields, not after a click on a button.
+Whitespace between tags is not kept, so `<div> </div>` is `:empty`, unlike in a browser. Positions among siblings
+(`:nth-child()` and the like) count elements only and are worked out once per list, so long lists stay cheap. A selector
+that takes more than 256 parts to check, as `:is()` inside `:is()` can make it, is a load error with file and line.
 
 ## Parts of controls
 

@@ -146,6 +146,17 @@ void ElementItem::setState(State state, bool isOn)
     }
 }
 
+void ElementItem::setFocus(bool isOn, bool isVisible)
+{
+    const States wanted
+        = isOn ? (isVisible ? States(State::Focus | State::FocusVisible) : States(State::Focus)) : States();
+    const States others = m_states & ~States(State::Focus | State::FocusVisible);
+    if (m_states != (others | wanted)) {
+        m_states = others | wanted;
+        Q_EMIT statesChanged(m_states);
+    }
+}
+
 void ElementItem::hoverEnterEvent(QHoverEvent * /*event*/)
 {
     setState(State::Hover, true);
@@ -158,7 +169,9 @@ void ElementItem::hoverLeaveEvent(QHoverEvent * /*event*/)
 
 void ElementItem::mousePressEvent(QMouseEvent *event)
 {
+    m_isClickedOn = true;
     forceActiveFocus(Qt::MouseFocusReason);
+    m_isClickedOn = false;
     setState(State::Active, true);
     if (m_tracksPointer) {
         Q_EMIT pointerMoved(event->scenePosition());
@@ -208,7 +221,7 @@ void ElementItem::itemChange(ItemChange change, const ItemChangeData &value)
         prepareTextures(window());
     }
     if (change == ItemActiveFocusHasChanged && activeFocusOnTab()) {
-        setState(State::Focus, hasActiveFocus());
+        setFocus(hasActiveFocus(), !m_isClickedOn);
     }
     StyledItem::itemChange(change, value);
 }

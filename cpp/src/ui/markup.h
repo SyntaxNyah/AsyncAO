@@ -15,6 +15,18 @@
 
 namespace ao::ui {
 
+// Where an element stands among the elements of its parent, counted from 1.
+struct SiblingPosition
+{
+    int index = 1;
+    int fromEnd = 1;
+    // Among those with the same tag.
+    int ofType = 1;
+    int ofTypeFromEnd = 1;
+    // The element before it, so that walking back does not search the list each time.
+    const struct Element *previous = nullptr;
+};
+
 // One element of a theme's markup, or a piece of text when the tag is empty.
 struct Element
 {
@@ -36,6 +48,15 @@ struct Element
     [[nodiscard]] bool isText() const { return tag.isEmpty(); }
     Element &append(std::unique_ptr<Element> child);
     Element &insert(std::size_t index, std::unique_ptr<Element> child);
+    void erase(std::size_t index);
+    // Of an element with a parent. All siblings are counted at once, and again after the children change.
+    [[nodiscard]] const SiblingPosition &siblingPosition() const;
+
+private:
+    // Changes with every insertion and removal, which makes the positions of the children stale.
+    unsigned m_childrenRevision = 1;
+    mutable unsigned m_positionRevision = 0;
+    mutable SiblingPosition m_position;
 };
 
 // Everything that works through elements calls itself for those inside, and the stack has an end.

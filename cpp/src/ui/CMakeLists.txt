@@ -21,6 +21,7 @@ qt_add_library(ao_ui STATIC
     range.cpp range.h
     screen.cpp screen.h
     scroller.cpp scroller.h
+    selector.cpp selector.h
     shadernode.cpp shadernode.h
     state.h
     style.cpp style.h

@@ -14,6 +14,8 @@ enum class State {
     Open = 32,
     // A text field without text.
     PlaceholderShown = 64,
+    FocusVisible = 128,
+    FocusWithin = 256,
 };
 Q_DECLARE_FLAGS(States, State)
 Q_DECLARE_OPERATORS_FOR_FLAGS(States)

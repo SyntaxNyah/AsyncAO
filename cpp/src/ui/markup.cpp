@@ -1,5 +1,6 @@
 #include "ui/markup.h"
 
+#include <QHash>
 #include <QSet>
 
 #include <utility>
@@ -201,7 +202,39 @@ Element &Element::append(std::unique_ptr<Element> child)
 Element &Element::insert(std::size_t index, std::unique_ptr<Element> child)
 {
     child->parent = this;
+    child->m_positionRevision = 0;
+    ++m_childrenRevision;
     return **children.insert(children.begin() + static_cast<std::ptrdiff_t>(index), std::move(child));
+}
+
+void Element::erase(std::size_t index)
+{
+    ++m_childrenRevision;
+    children.erase(children.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
+const SiblingPosition &Element::siblingPosition() const
+{
+    if (m_positionRevision != parent->m_childrenRevision) {
+        QHash<QString, int> typeCounts;
+        int count = 0;
+        const Element *previous = nullptr;
+        for (const auto &sibling : parent->children) {
+            if (!sibling->isText()) {
+                sibling->m_position.index = ++count;
+                sibling->m_position.ofType = ++typeCounts[sibling->tag];
+                sibling->m_position.previous = std::exchange(previous, sibling.get());
+            }
+        }
+        for (const auto &sibling : parent->children) {
+            if (!sibling->isText()) {
+                sibling->m_position.fromEnd = count - sibling->m_position.index + 1;
+                sibling->m_position.ofTypeFromEnd = typeCounts.value(sibling->tag) - sibling->m_position.ofType + 1;
+                sibling->m_positionRevision = parent->m_childrenRevision;
+            }
+        }
+    }
+    return m_position;
 }
 
 std::expected<std::unique_ptr<Element>, LoadError> parseMarkup(const QString &file, const QString &source)

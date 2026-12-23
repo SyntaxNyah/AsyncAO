@@ -156,6 +156,7 @@ void Screen::updateElement(Node &node, Element &fresh)
             Element &child = *element.children.at(index);
             Box &box = *boxOf(*node.box, child);
             if (child.isText()) {
+                m_needsRestyle = m_needsRestyle || child.text.isEmpty() != wanted->text.isEmpty();
                 child.text = wanted->text;
                 updateText(box, child.text);
             } else {
@@ -197,6 +198,7 @@ void Screen::insertChild(Node &node, std::size_t index)
     if (element.isText()) {
         node.box->insert(position, makeTextBox(element.text, node.box->style)).element = &element;
         forgetLayout(*node.box);
+        m_needsRestyle = true;
         return;
     }
     QQuickItem *parentItem = node.scrolledContent != nullptr ? node.scrolledContent : node.item;
@@ -219,7 +221,10 @@ void Screen::removeChild(Node &node, std::size_t index)
 {
     const Element &element = *node.element->children.at(index);
     Box &box = *boxOf(*node.box, element);
-    if (!element.isText()) {
+    if (element.isText()) {
+        // Whether an element is :empty depends on it.
+        m_needsRestyle = true;
+    } else {
         if (m_openSelect != nullptr && isInside(*m_openSelect->box, box)) {
             closeList();
         }
@@ -246,7 +251,7 @@ void Screen::removeChild(Node &node, std::size_t index)
     }
     forgetLayout(*node.box);
     std::erase_if(node.box->children, [&box](const auto &child) { return child.get() == &box; });
-    node.element->children.erase(node.element->children.begin() + static_cast<std::ptrdiff_t>(index));
+    node.element->erase(index);
     m_needsLayout = true;
 }
 
@@ -403,7 +408,7 @@ void Screen::addEditor(Node &node, TextEditor &editor)
     node.item->setActiveFocusOnTab(false);
     connect(node.item, &ElementItem::clicked, &item, [&item] { item.forceActiveFocus(Qt::MouseFocusReason); });
     connect(&item, &QQuickItem::activeFocusChanged, this,
-            [&node](bool hasFocus) { node.item->setState(State::Focus, hasFocus); });
+            [&node](bool hasFocus) { node.item->setFocus(hasFocus, true); });
 }
 
 void Screen::addTextField(Node &node, bool isPassword)
@@ -1014,6 +1019,7 @@ QList<StyledKeyframe> Screen::keyframesOf(const Node &node, const QString &anima
 void Screen::onStatesChanged(Node &node, States states)
 {
     const States before = std::exchange(node.element->states, states | (node.element->states & State::Disabled));
+    const bool hasFocusChanged = states.testFlag(State::Focus) != before.testFlag(State::Focus);
     if (states.testFlag(State::Focus) && !before.testFlag(State::Focus)) {
         scrollTo(*node.item);
     }
@@ -1034,6 +1040,19 @@ void Screen::onStatesChanged(Node &node, States states)
         polish();
     }
     requestFrame();
+    if (hasFocusChanged) {
+        showFocusWithin(node, states.testFlag(State::Focus));
+    }
+}
+
+// The element and everything around it contains the focus.
+void Screen::showFocusWithin(const Node &node, bool hasFocus)
+{
+    for (const Box *box = node.box; box != nullptr; box = box->parent) {
+        if (Node *around = m_nodes.find(box); around != nullptr) {
+            around->item->setState(State::FocusWithin, hasFocus);
+        }
+    }
 }
 
 void Screen::styleInside(const Box &box)

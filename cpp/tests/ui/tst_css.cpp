@@ -1,8 +1,10 @@
+#include "ui/markup.h"
 #include "ui/motion.h"
 #include "ui/style.h"
 #include "ui/stylesheet.h"
 #include "ui/values.h"
 
+#include <QElapsedTimer>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -20,6 +22,61 @@ ComputedStyle styleFrom(const QString &css, const ComputedStyle &parent = {})
         qWarning() << problems;
     }
     return style;
+}
+
+// The elements of a page for the selector tests; Edge answered the same questions for the same markup.
+QString selectorPage()
+{
+    return QStringLiteral(
+        "<div id=\"root\">"
+        "<div id=\"a\" class=\"x y\" data-k=\"alpha beta\" lang=\"en-US\">"
+        "<p id=\"a1\" class=\"x\">one</p>"
+        "<span id=\"a2\"></span>"
+        "<p id=\"a3\" data-k=\"Beta\" lang=\"en\">three</p>"
+        "<p id=\"a4\" class=\"y\"></p>"
+        "<b id=\"a5\">five</b>"
+        "<p id=\"a6\" data-k=\"alphabet\" lang=\"english\">six</p>"
+        "<i id=\"a7\">seven</i>"
+        "</div>"
+        "<div id=\"b\" data-k=\"\">"
+        "<i id=\"b1\" class=\"x\">only</i>"
+        "</div>"
+        "<div id=\"c\" class=\"y\">"
+        "<ul id=\"c0\"><li id=\"c1\">1</li><li id=\"c2\" class=\"x\">2</li><li id=\"c3\">3</li><li id=\"c4\" "
+        "class=\"x\">4</li><li id=\"c5\">5</li><li id=\"c6\">6</li><li id=\"c7\" class=\"x\">7</li></ul>"
+        "<p id=\"c8\" data-k=\"a-b\">text <em id=\"c9\">em</em> more</p>"
+        "<em id=\"c10\">text first</em>"
+        "<section id=\"c11\"><div id=\"c12\"></div><div id=\"c13\" class=\"x\"></div></section>"
+        "</div>"
+        "</div>");
+}
+
+void collectIds(const Element &element, QList<const Element *> &found)
+{
+    for (const auto &child : element.children) {
+        if (!child->id.isEmpty()) {
+            found.append(child.get());
+        }
+        collectIds(*child, found);
+    }
+}
+
+// The ids, in the order of the page, of the elements that a selector reaches.
+QString reachedBy(const QString &selector, const Element &page)
+{
+    StyleSheet sheet;
+    if (const auto added = sheet.add({}, selector + u" { color: red }"_s); !added) {
+        return u"ERROR "_s + added.error().message;
+    }
+    QList<const Element *> elements;
+    collectIds(page, elements);
+    QStringList ids;
+    for (const Element *element : std::as_const(elements)) {
+        if (element->id != u"root" && sheet.declarationsFor(*element, 0).contains(u"color"_s)) {
+            ids.append(element->id);
+        }
+    }
+    return ids.join(u',');
 }
 
 QPointF moved(const ComputedStyle &style)
@@ -54,6 +111,19 @@ private Q_SLOTS:
     void selectorsSeeAttributes_data();
     void selectorsSeeAttributes();
     void selectorsSeeTheStateOfOtherElements();
+    void selectorsMatchLikeABrowser_data();
+    void selectorsMatchLikeABrowser();
+    void selectorsCountTheirSpecificity_data();
+    void selectorsCountTheirSpecificity();
+    void focusSelectorsNeedTheirStates();
+    void selectorsWithStatesAreFound_data();
+    void selectorsWithStatesAreFound();
+    void emptinessCountsText();
+    void manySiblingsAreCountedOnce();
+    void selectorsOfHostileThemesAreRefused_data();
+    void selectorsOfHostileThemesAreRefused();
+    void brokenSelectorsAreErrors_data();
+    void brokenSelectorsAreErrors();
     void transitionsRunEachWithTheirOwnTiming();
     void aTransitionTurnsAroundWhereItIs();
     void animationsFollowTheirKeyframes_data();
@@ -334,6 +404,290 @@ void CssTest::selectorsSeeTheStateOfOtherElements()
     QCOMPARE(sheet.declarationsFor(option, 0).size(), 0);
     select.states = State::Open;
     QCOMPARE(sheet.declarationsFor(option, 0).size(), 1);
+}
+
+void CssTest::selectorsMatchLikeABrowser_data()
+{
+    QTest::addColumn<QString>("selector");
+    QTest::addColumn<QString>("ids");
+
+    // What Edge's matches() said for every element of the page.
+    QTest::newRow(":not(.x)") << u":not(.x)"_s << u"a2,a3,a4,a5,a6,a7,b,c,c0,c1,c3,c5,c6,c8,c9,c10,c11,c12"_s;
+    QTest::newRow(":not(.x):not(.y)") << u":not(.x):not(.y)"_s
+                                      << u"a2,a3,a5,a6,a7,b,c0,c1,c3,c5,c6,c8,c9,c10,c11,c12"_s;
+    QTest::newRow(":not(.x, .y)") << u":not(.x, .y)"_s << u"a2,a3,a5,a6,a7,b,c0,c1,c3,c5,c6,c8,c9,c10,c11,c12"_s;
+    QTest::newRow(":not(p)") << u":not(p)"_s << u"a,a2,a5,a7,b,b1,c,c0,c1,c2,c3,c4,c5,c6,c7,c9,c10,c11,c12,c13"_s;
+    QTest::newRow("div:not(#a)") << u"div:not(#a)"_s << u"b,c,c12,c13"_s;
+    QTest::newRow(":is(.x, .y)") << u":is(.x, .y)"_s << u"a,a1,a4,b1,c,c2,c4,c7,c13"_s;
+    QTest::newRow(":is(p, i) > b") << u":is(p, i) > b"_s << u""_s;
+    QTest::newRow(":is(#a, #c) p") << u":is(#a, #c) p"_s << u"a1,a3,a4,a6,c8"_s;
+    QTest::newRow(":where(.x, #a1)") << u":where(.x, #a1)"_s << u"a,a1,b1,c2,c4,c7,c13"_s;
+    QTest::newRow("p:is(.x, .y)") << u"p:is(.x, .y)"_s << u"a1,a4"_s;
+    QTest::newRow(":is(.x) :is(.y)") << u":is(.x) :is(.y)"_s << u"a4"_s;
+    QTest::newRow(":not(:is(.x, p))") << u":not(:is(.x, p))"_s << u"a2,a5,a7,b,c,c0,c1,c3,c5,c6,c9,c10,c11,c12"_s;
+    QTest::newRow(":not(:not(.x))") << u":not(:not(.x))"_s << u"a,a1,b1,c2,c4,c7,c13"_s;
+    QTest::newRow(":is(:not(.x), #a1)") << u":is(:not(.x), #a1)"_s
+                                        << u"a1,a2,a3,a4,a5,a6,a7,b,c,c0,c1,c3,c5,c6,c8,c9,c10,c11,c12"_s;
+    QTest::newRow("#a > :nth-child(2)") << u"#a > :nth-child(2)"_s << u"a2"_s;
+    QTest::newRow(":nth-child(odd)") << u":nth-child(odd)"_s << u"a,a1,a3,a5,a7,b1,c,c0,c1,c3,c5,c7,c9,c10,c12"_s;
+    QTest::newRow(":nth-child(even)") << u":nth-child(even)"_s << u"a2,a4,a6,b,c2,c4,c6,c8,c11,c13"_s;
+    QTest::newRow("li:nth-child(3)") << u"li:nth-child(3)"_s << u"c3"_s;
+    QTest::newRow("li:nth-child(2n+1)") << u"li:nth-child(2n+1)"_s << u"c1,c3,c5,c7"_s;
+    QTest::newRow("li:nth-child(-n+3)") << u"li:nth-child(-n+3)"_s << u"c1,c2,c3"_s;
+    QTest::newRow("li:nth-child(n+5)") << u"li:nth-child(n+5)"_s << u"c5,c6,c7"_s;
+    QTest::newRow("li:nth-child(3n)") << u"li:nth-child(3n)"_s << u"c3,c6"_s;
+    QTest::newRow("li:nth-child(-2n+6)") << u"li:nth-child(-2n+6)"_s << u"c2,c4,c6"_s;
+    QTest::newRow("li:nth-child(+3)") << u"li:nth-child(+3)"_s << u"c3"_s;
+    QTest::newRow("li:nth-child( 2n + 1 )") << u"li:nth-child( 2n + 1 )"_s << u"c1,c3,c5,c7"_s;
+    QTest::newRow("li:nth-last-child(2)") << u"li:nth-last-child(2)"_s << u"c6"_s;
+    QTest::newRow("li:nth-last-child(odd)") << u"li:nth-last-child(odd)"_s << u"c1,c3,c5,c7"_s;
+    QTest::newRow("li:nth-last-child(-n+2)") << u"li:nth-last-child(-n+2)"_s << u"c6,c7"_s;
+    QTest::newRow("p:nth-of-type(2)") << u"p:nth-of-type(2)"_s << u"a3"_s;
+    QTest::newRow("p:nth-of-type(odd)") << u"p:nth-of-type(odd)"_s << u"a1,a4,c8"_s;
+    QTest::newRow("p:nth-of-type(n+3)") << u"p:nth-of-type(n+3)"_s << u"a4,a6"_s;
+    QTest::newRow("p:nth-last-of-type(1)") << u"p:nth-last-of-type(1)"_s << u"a6,c8"_s;
+    QTest::newRow("#a > :nth-of-type(1)") << u"#a > :nth-of-type(1)"_s << u"a1,a2,a5,a7"_s;
+    QTest::newRow(":first-of-type") << u":first-of-type"_s << u"a,a1,a2,a5,a7,b1,c0,c1,c8,c9,c10,c11,c12"_s;
+    QTest::newRow(":last-of-type") << u":last-of-type"_s << u"a2,a5,a6,a7,b1,c,c0,c7,c8,c9,c10,c11,c13"_s;
+    QTest::newRow(":only-child") << u":only-child"_s << u"b1,c9"_s;
+    QTest::newRow(":only-of-type") << u":only-of-type"_s << u"a2,a5,a7,b1,c0,c8,c9,c10,c11"_s;
+    QTest::newRow(":first-child") << u":first-child"_s << u"a,a1,b1,c0,c1,c9,c12"_s;
+    QTest::newRow(":last-child") << u":last-child"_s << u"a7,b1,c,c7,c9,c11,c13"_s;
+    QTest::newRow("p:first-of-type") << u"p:first-of-type"_s << u"a1,c8"_s;
+    QTest::newRow("em:first-of-type") << u"em:first-of-type"_s << u"c9,c10"_s;
+    QTest::newRow("em:last-of-type") << u"em:last-of-type"_s << u"c9,c10"_s;
+    QTest::newRow("em:only-child") << u"em:only-child"_s << u"c9"_s;
+    QTest::newRow(":empty") << u":empty"_s << u"a2,a4,c12,c13"_s;
+    QTest::newRow("p:empty") << u"p:empty"_s << u"a4"_s;
+    QTest::newRow("div:empty") << u"div:empty"_s << u"c12,c13"_s;
+    QTest::newRow("[data-k~=beta]") << u"[data-k~=beta]"_s << u"a"_s;
+    QTest::newRow("[data-k~=alpha]") << u"[data-k~=alpha]"_s << u"a"_s;
+    QTest::newRow("[data-k~=\"alpha beta\"]") << u"[data-k~=\"alpha beta\"]"_s << u""_s;
+    QTest::newRow("[data-k~=\"\"]") << u"[data-k~=\"\"]"_s << u""_s;
+    QTest::newRow("[data-k~=Beta]") << u"[data-k~=Beta]"_s << u"a3"_s;
+    QTest::newRow("[data-k~=beta i]") << u"[data-k~=beta i]"_s << u"a,a3"_s;
+    QTest::newRow("[lang|=en]") << u"[lang|=en]"_s << u"a,a3"_s;
+    QTest::newRow("[lang|=\"en\"]") << u"[lang|=\"en\"]"_s << u"a,a3"_s;
+    QTest::newRow("[lang|=en i]") << u"[lang|=en i]"_s << u"a,a3"_s;
+    QTest::newRow("[lang|=EN i]") << u"[lang|=EN i]"_s << u"a,a3"_s;
+    QTest::newRow("[data-k^=alpha]") << u"[data-k^=alpha]"_s << u"a,a6"_s;
+    QTest::newRow("[data-k^=\"\"]") << u"[data-k^=\"\"]"_s << u""_s;
+    QTest::newRow("[data-k^=ALPHA i]") << u"[data-k^=ALPHA i]"_s << u"a,a6"_s;
+    QTest::newRow("[data-k$=bet]") << u"[data-k$=bet]"_s << u"a6"_s;
+    QTest::newRow("[data-k$=beta]") << u"[data-k$=beta]"_s << u"a"_s;
+    QTest::newRow("[data-k$=BETA i]") << u"[data-k$=BETA i]"_s << u"a,a3"_s;
+    QTest::newRow("[data-k*=lph]") << u"[data-k*=lph]"_s << u"a,a6"_s;
+    QTest::newRow("[data-k*=\"\"]") << u"[data-k*=\"\"]"_s << u""_s;
+    QTest::newRow("[data-k*=LPH i]") << u"[data-k*=LPH i]"_s << u"a,a6"_s;
+    QTest::newRow("[data-k*=b]") << u"[data-k*=b]"_s << u"a,a6,c8"_s;
+    QTest::newRow("[data-k=alpha]") << u"[data-k=alpha]"_s << u""_s;
+    QTest::newRow("[data-k=ALPHA i]") << u"[data-k=ALPHA i]"_s << u""_s;
+    QTest::newRow("[data-k=\"\"]") << u"[data-k=\"\"]"_s << u"b"_s;
+    QTest::newRow("[data-k]") << u"[data-k]"_s << u"a,a3,a6,b,c8"_s;
+    QTest::newRow("[data-k=\"a-b\"]") << u"[data-k=\"a-b\"]"_s << u"c8"_s;
+    QTest::newRow("p[data-k]:not([lang])") << u"p[data-k]:not([lang])"_s << u"c8"_s;
+    QTest::newRow("li:nth-child(2n+1):not(.x)") << u"li:nth-child(2n+1):not(.x)"_s << u"c1,c3,c5"_s;
+    QTest::newRow("li:not(.x):nth-child(even)") << u"li:not(.x):nth-child(even)"_s << u"c6"_s;
+    QTest::newRow("ul > li:nth-child(3) ~ li") << u"ul > li:nth-child(3) ~ li"_s << u"c4,c5,c6,c7"_s;
+    QTest::newRow("ul > li:nth-child(3) + li") << u"ul > li:nth-child(3) + li"_s << u"c4"_s;
+    QTest::newRow("li:first-child + li:nth-child(2)") << u"li:first-child + li:nth-child(2)"_s << u"c2"_s;
+    QTest::newRow("#c :is(li, em):nth-last-child(1)") << u"#c :is(li, em):nth-last-child(1)"_s << u"c7,c9"_s;
+    QTest::newRow(":is(ul, section) > :first-child") << u":is(ul, section) > :first-child"_s << u"c1,c12"_s;
+    QTest::newRow(":where(ul, section) > :last-child") << u":where(ul, section) > :last-child"_s << u"c7,c13"_s;
+    QTest::newRow("div :not(.x) .x") << u"div :not(.x) .x"_s << u"b1,c2,c4,c7,c13"_s;
+    QTest::newRow("div:not(.y) > p:nth-of-type(odd)") << u"div:not(.y) > p:nth-of-type(odd)"_s << u""_s;
+    QTest::newRow("em:not(:first-child)") << u"em:not(:first-child)"_s << u"c10"_s;
+}
+
+void CssTest::selectorsMatchLikeABrowser()
+{
+    QFETCH(QString, selector);
+    QFETCH(QString, ids);
+    const auto page = parseMarkup({}, selectorPage());
+    QVERIFY(page.has_value());
+
+    QCOMPARE(reachedBy(selector, **page), ids);
+}
+
+void CssTest::selectorsCountTheirSpecificity_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<QString>("winner");
+
+    // The element is <p id="t" class="k">; Edge says which of the two rules wins.
+    QTest::newRow("where counts nothing") << u":where(.k) { color: red } p { color: blue }"_s << u"blue"_s;
+    QTest::newRow("is counts its strongest") << u":is(#t, .k) { color: red } p.k { color: blue }"_s << u"red"_s;
+    QTest::newRow("not counts its argument") << u"p:not(#zz) { color: red } p.k { color: blue }"_s << u"red"_s;
+    QTest::newRow("not is a class at most") << u"p:not(.z) { color: red } .k.k { color: blue }"_s << u"blue"_s;
+    QTest::newRow("nth-child is a class") << u"p:nth-child(1) { color: red } p.k { color: blue }"_s << u"blue"_s;
+    QTest::newRow("later wins when equal") << u"p:first-child { color: red } p.k { color: blue }"_s << u"blue"_s;
+    QTest::newRow("is with a list") << u":is(.k, #zz) { color: red } p.k { color: blue }"_s << u"red"_s;
+}
+
+void CssTest::selectorsCountTheirSpecificity()
+{
+    QFETCH(QString, css);
+    QFETCH(QString, winner);
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, css).has_value());
+    sheet.sortBySpecificity();
+    Element element;
+    element.tag = u"p"_s;
+    element.id = u"t"_s;
+    element.classes = {u"k"_s};
+
+    QCOMPARE(sheet.declarationsFor(element, 0).value(u"color"_s), winner == u"red" ? u"red"_s : u"blue"_s);
+}
+
+void CssTest::focusSelectorsNeedTheirStates()
+{
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, u"a:focus-visible { color: red } a:focus-within { width: 1px }"_s).has_value());
+    Element element;
+    element.tag = u"a"_s;
+
+    QCOMPARE(sheet.declarationsFor(element, 0).size(), 0);
+    element.states = State::FocusVisible;
+    QCOMPARE(sheet.declarationsFor(element, 0).keys(), QStringList{u"color"_s});
+    element.states = State::FocusWithin;
+    QCOMPARE(sheet.declarationsFor(element, 0).keys(), QStringList{u"width"_s});
+    QVERIFY(sheet.hasStateRules(element));
+}
+
+void CssTest::selectorsWithStatesAreFound_data()
+{
+    QTest::addColumn<QString>("selector");
+    QTest::addColumn<bool>("hasStateRules");
+    QTest::addColumn<bool>("hasStateRulesForOthers");
+
+    QTest::newRow("plain") << u"a"_s << false << false;
+    QTest::newRow("hover") << u"a:hover"_s << true << false;
+    QTest::newRow("inside not") << u"a:not(:hover)"_s << true << false;
+    QTest::newRow("inside is") << u"a:is(.b, :focus)"_s << true << false;
+    QTest::newRow("of an ancestor") << u"a:hover b"_s << true << true;
+    QTest::newRow("inside is of an ancestor") << u":is(a:hover) b"_s << true << true;
+    QTest::newRow("of an ancestor inside is") << u"a:is(a:hover *)"_s << true << true;
+    QTest::newRow("no state in not") << u"a:not(.b)"_s << false << false;
+}
+
+void CssTest::selectorsWithStatesAreFound()
+{
+    QFETCH(QString, selector);
+    QFETCH(bool, hasStateRules);
+    QFETCH(bool, hasStateRulesForOthers);
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, selector + u" { color: red }"_s).has_value());
+    Element element;
+    element.tag = u"a"_s;
+
+    // The element matches the first part, whatever its states are.
+    QCOMPARE(sheet.hasStateRulesForOthers(element), hasStateRulesForOthers);
+    QCOMPARE(sheet.hasStateRules(element), hasStateRules || hasStateRulesForOthers);
+}
+
+void CssTest::emptinessCountsText()
+{
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, u"div:empty { color: red }"_s).has_value());
+    Element element;
+    element.tag = u"div"_s;
+    QCOMPARE(sheet.declarationsFor(element, 0).size(), 1);
+
+    Element &text = element.append(std::make_unique<Element>());
+    text.text = u"words"_s;
+    QCOMPARE(sheet.declarationsFor(element, 0).size(), 0);
+
+    element.erase(0);
+    QCOMPARE(sheet.declarationsFor(element, 0).size(), 1);
+    element.append(std::make_unique<Element>()).tag = u"span"_s;
+    QCOMPARE(sheet.declarationsFor(element, 0).size(), 0);
+}
+
+// Counting the siblings of each of them again would take as long as the square of their number.
+void CssTest::manySiblingsAreCountedOnce()
+{
+    constexpr int siblings = 100'000;
+    constexpr qint64 mostMilliseconds = 3000;
+    StyleSheet sheet;
+    QVERIFY(sheet.add({}, u"li:nth-child(odd) { color: red } li:nth-last-of-type(3) { width: 1px }"_s).has_value());
+    Element list;
+    list.tag = u"ul"_s;
+    for (int i = 0; i < siblings; ++i) {
+        list.append(std::make_unique<Element>()).tag = u"li"_s;
+    }
+
+    QElapsedTimer timer;
+    timer.start();
+    int red = 0;
+    int wide = 0;
+    for (const auto &item : list.children) {
+        const Declarations declarations = sheet.declarationsFor(*item, 0);
+        red += declarations.contains(u"color"_s) ? 1 : 0;
+        wide += declarations.contains(u"width"_s) ? 1 : 0;
+    }
+
+    QCOMPARE(red, siblings / 2);
+    QCOMPARE(wide, 1);
+    QVERIFY2(timer.elapsed() < mostMilliseconds, qPrintable(QString::number(timer.elapsed())));
+}
+
+void CssTest::selectorsOfHostileThemesAreRefused_data()
+{
+    QTest::addColumn<QString>("selector");
+    QTest::addColumn<bool>("isRefused");
+
+    const QString wide = u":is(a, b, c, d, e, f, g, h) "_s;
+    QTest::newRow("a long chain of lists") << wide.repeated(20) << false;
+    QTest::newRow("a longer chain of lists") << wide.repeated(40) << true;
+    QTest::newRow("lists in lists") << u":is("_s.repeated(10) + u"a"_s + u")"_s.repeated(10) << false;
+    QTest::newRow("lists in lists in lists") << u":is("_s.repeated(40) + u"a"_s + u")"_s.repeated(40) << true;
+    QTest::newRow("nots in nots") << u":not("_s.repeated(20) + u"a"_s + u")"_s.repeated(20) << true;
+}
+
+void CssTest::selectorsOfHostileThemesAreRefused()
+{
+    QFETCH(QString, selector);
+    QFETCH(bool, isRefused);
+    StyleSheet sheet;
+
+    const auto added = sheet.add(u"hostile.css"_s, u"\n\n"_s + selector + u" { color: red }"_s);
+
+    QCOMPARE(!added.has_value(), isRefused);
+    if (isRefused) {
+        QCOMPARE(added.error().file, u"hostile.css"_s);
+        QCOMPARE(added.error().line, 3);
+    }
+}
+
+void CssTest::brokenSelectorsAreErrors_data()
+{
+    QTest::addColumn<QString>("selector");
+    QTest::addColumn<QString>("message");
+
+    QTest::newRow("has") << u"a:has(b)"_s << u":has is not supported"_s;
+    QTest::newRow("unknown") << u"a:nope"_s << u":nope is not supported"_s;
+    QTest::newRow("unknown with argument") << u"a:nope(1)"_s << u":nope is not supported"_s;
+    QTest::newRow("nth without a formula") << u"a:nth-child(x)"_s << u":nth-child(x) is not supported"_s;
+    QTest::newRow("nth with of") << u"a:nth-child(2 of b)"_s << u":nth-child(2 of b) is not supported"_s;
+    QTest::newRow("open bracket") << u"a:not(b"_s << u"missing )"_s;
+    QTest::newRow("empty list") << u"a:is()"_s << u"the selector '' is incomplete"_s;
+    QTest::newRow("hole in a list") << u"a:is(b,,c)"_s << u"the selector '' is incomplete"_s;
+    QTest::newRow("pseudo-element inside") << u"a:not(::before)"_s << u"::before is not supported"_s;
+    QTest::newRow("attribute operator") << u"a[b!=c]"_s << u"the attribute test [b!=c] is not supported"_s;
+    QTest::newRow("class attribute") << u"a[class~=b]"_s << u"[class] is not supported; write #name or .name"_s;
+    QTest::newRow("combinator at the end") << u"a >"_s << u"the selector 'a >' is incomplete"_s;
+}
+
+void CssTest::brokenSelectorsAreErrors()
+{
+    QFETCH(QString, selector);
+    QFETCH(QString, message);
+    StyleSheet sheet;
+
+    const auto added = sheet.add({}, selector + u" { color: red }"_s);
+
+    QVERIFY(!added.has_value());
+    QCOMPARE(added.error().message, message);
 }
 
 void CssTest::transitionsRunEachWithTheirOwnTiming()
