@@ -111,6 +111,8 @@ private Q_SLOTS:
     void hoveredElementsKeepTheirOtherRules();
     void aPlaceholderHasItsOwnRules();
     void theCaretColorIsInherited();
+    void childrenAreStyledAgainWhenWhatTheyTakeChanges_data();
+    void childrenAreStyledAgainWhenWhatTheyTakeChanges();
     void selectorsSeeAttributes_data();
     void selectorsSeeAttributes();
     void selectorsSeeTheStateOfOtherElements();
@@ -378,6 +380,26 @@ void CssTest::aPlaceholderHasItsOwnRules()
     QVERIFY(style.font.italic());
     QCOMPARE(style.opacity, 0.25);
     QCOMPARE(style.color, QColor(Qt::red));
+}
+
+void CssTest::childrenAreStyledAgainWhenWhatTheyTakeChanges_data()
+{
+    QTest::addColumn<QString>("style");
+
+    QTest::newRow("white-space") << u"white-space: pre-line"_s;
+    QTest::newRow("overflow-wrap") << u"overflow-wrap: normal"_s;
+    QTest::newRow("word-break") << u"word-break: break-all"_s;
+    QTest::newRow("text-shadow") << u"text-shadow: 1px 1px red"_s;
+    QTest::newRow("cursor") << u"cursor: grab"_s;
+    QTest::newRow("pointer-events") << u"pointer-events: none"_s;
+}
+
+void CssTest::childrenAreStyledAgainWhenWhatTheyTakeChanges()
+{
+    QFETCH(QString, style);
+
+    QVERIFY(passOnTheSame(styleFrom({}), styleFrom({})));
+    QVERIFY(!passOnTheSame(styleFrom({}), styleFrom(style)));
 }
 
 void CssTest::theCaretColorIsInherited()

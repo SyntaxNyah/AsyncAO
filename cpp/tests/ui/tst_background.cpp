@@ -122,6 +122,8 @@ private Q_SLOTS:
     void brokenPicturesNameFileAndLine_data();
     void brokenPicturesNameFileAndLine();
     void picturesAreFoundNextToTheirStyleSheet();
+    void picturesAreNamedInsideOtherRules_data();
+    void picturesAreNamedInsideOtherRules();
     void tooLargePicturesAreRefused();
 
 private:
@@ -757,6 +759,27 @@ void BackgroundTest::picturesAreFoundNextToTheirStyleSheet()
 }
 
 // A picture that claims to be larger than any memory is refused when it is read, and never made.
+void BackgroundTest::picturesAreNamedInsideOtherRules_data()
+{
+    QTest::addColumn<QString>("css");
+
+    const QString picture = u"background-image: url(images/half.png)"_s;
+    QTest::newRow("in @media") << u"@media (min-width: 1px) { .tested { %1 } }"_s.arg(picture);
+    QTest::newRow("in @supports") << u"@supports (color: red) { .tested { %1 } }"_s.arg(picture);
+    QTest::newRow("in a nested rule") << u".box { &.tested { %1 } }"_s.arg(picture);
+}
+
+void BackgroundTest::picturesAreNamedInsideOtherRules()
+{
+    QFETCH(QString, css);
+    writePicture(u"images/half.png"_s, pictureSize);
+
+    const QImage drawn = draw(css);
+
+    QVERIFY(!drawn.isNull());
+    QCOMPARE(drawn.pixelColor(pictureSize.width() * 3 / 4, pictureSize.height() / 2), QColor(green));
+}
+
 void BackgroundTest::tooLargePicturesAreRefused()
 {
     // The header of a PNG for 100,000 by 100,000 pixels, and nothing else.
