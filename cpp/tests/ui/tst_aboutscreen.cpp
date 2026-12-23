@@ -109,7 +109,7 @@ void AboutScreenTest::elementsAreWhereABrowserPutsThem_data()
     QTest::newRow("back button") << QStringLiteral("back") << QRectF(1168, 16.5, 88, 38);
     QTest::newRow("hero") << QStringLiteral("about-hero") << QRectF(24, 104, 1232, 229.2);
     QTest::newRow("portrait") << QStringLiteral("mayo") << QRectF(49, 129, 179.2, 179.2);
-    QTest::newRow("whole page") << QStringLiteral("reading-column") << QRectF(24, 104, 1232, 2992.19);
+    QTest::newRow("whole page") << QStringLiteral("reading-column") << QRectF(24, 104, 1232, 2726.19);
 }
 
 void AboutScreenTest::elementsAreWhereABrowserPutsThem()

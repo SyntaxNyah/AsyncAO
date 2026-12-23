@@ -49,8 +49,10 @@ qt_add_shaders(ao_ui shaders
         shaders/gradient.frag
         shaders/pass.vert)
 
-# The About screen of the Go client's benchmark, unchanged, to compare both clients with.
+# The About screen has the look of the Go client's benchmark, but names what this client is built with.
 set(about_theme "${PROJECT_SOURCE_DIR}/../internal/uikit/testdata/bench/about")
+set(about_page "${PROJECT_SOURCE_DIR}/src/app/themes/about.html")
+set_source_files_properties("${about_page}" PROPERTIES QT_RESOURCE_ALIAS modules/about.html)
 qt_add_resources(ao_ui about_theme
     PREFIX /themes/about
     BASE "${about_theme}"
@@ -58,7 +60,7 @@ qt_add_resources(ao_ui about_theme
         "${about_theme}/base.css"
         "${about_theme}/images/mayo.png"
         "${about_theme}/layout.html"
-        "${about_theme}/modules/about.html"
+        "${about_page}"
         "${about_theme}/style.css"
         "${about_theme}/tokens.css")
 

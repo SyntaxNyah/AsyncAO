@@ -62,6 +62,22 @@ Shipped next to `asyncao.exe` so it runs without MSYS2 on `PATH` (staged by
 | GCC runtime — libgcc, libstdc++, libgomp, libquadmath, libatomic | C/C++ runtime | GPL-3.0 **with GCC Runtime Library Exception** |
 | [mingw-w64](https://www.mingw-w64.org) winpthreads | threads runtime | MIT / permissive |
 
+## The C++/Qt client (`cpp/`)
+
+It uses none of the Go modules and native libraries above.
+
+| Library | Role | Licence |
+|---|---|---|
+| [Qt 6](https://www.qt.io) (Core, Gui, Network, Concurrent, Qml, Quick, WebSockets) | windows, text, images, networking, scene graph | LGPL-3.0 |
+| [AO-Underground/aolib](https://github.com/AO-Underground/aolib) | AO2 wire protocol codec (FantaCode + JSON) | MIT |
+| [QtKeychain](https://github.com/frankosterfeld/qtkeychain) | passwords in the system's password store | BSD-3-Clause |
+| [LLVM libc++](https://libcxx.llvm.org) | C++ standard library (Windows) | Apache-2.0 **with LLVM exception** |
+| [FreeType](https://freetype.org), [HarfBuzz](https://harfbuzz.github.io) | font rasterizer and text shaping, in Qt | FreeType License / MIT |
+| [libwebp](https://chromium.googlesource.com/webm/libwebp) | WebP codec, in Qt | BSD-3-Clause |
+| [libpng](https://www.libpng.org), [zlib](https://zlib.net) | PNG & deflate, in Qt | libpng / zlib |
+| [libjpeg-turbo](https://libjpeg-turbo.org) | JPEG codec, in Qt | IJG / BSD-3-Clause |
+| [PCRE2](https://www.pcre.org) | regular expressions, in Qt | BSD-3-Clause |
+
 ## Embedded assets
 
 - **[OpenDyslexic](https://opendyslexic.org)** — the optional dyslexia-friendly

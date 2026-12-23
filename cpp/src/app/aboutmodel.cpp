@@ -59,41 +59,33 @@ ui::Model aboutModel()
                             .url = u"https://www.instagram.com/hlenbchan2"},
                        }));
     model.lists.insert(
-        u"about.links.go"_s,
+        u"about.links.framework"_s,
         entries({
-            {.label = u"coder/websocket — WebSocket client (ISC)", .url = u"https://github.com/coder/websocket"},
-            {.label = u"golang.org/x/image — image scaling & codecs (BSD-3)",
-             .url = u"https://pkg.go.dev/golang.org/x/image"},
-            {.label = u"golang.org/x/sync — concurrency primitives (BSD-3)",
-             .url = u"https://pkg.go.dev/golang.org/x/sync"},
-            {.label = u"golang.org/x/text — text encoding (BSD-3)", .url = u"https://pkg.go.dev/golang.org/x/text"},
-            {.label = u"cespare/xxhash — fast hashing for cache keys (MIT)",
-             .url = u"https://github.com/cespare/xxhash"},
-            {.label = u"hashicorp/golang-lru — LRU caches (MPL-2.0)",
-             .url = u"https://github.com/hashicorp/golang-lru"},
-            {.label = u"AO-Underground/aolib (go/v2) — AO2 wire protocol codec, FantaCode + JSON (MIT)",
-             .url = u"https://github.com/AO-Underground/aolib"},
-            {.label = u"santhosh-tekuri/jsonschema (v6) — JSON Schema validation (Apache-2.0)",
-             .url = u"https://github.com/santhosh-tekuri/jsonschema"},
+            {.label = u"Qt 6 — windows, text, images, networking & threads (LGPL-3.0)", .url = u"https://www.qt.io"},
+            {.label = u"Qt Quick — the scene graph the interface is drawn with (LGPL-3.0)",
+             .url = u"https://doc.qt.io/qt-6/qtquick-index.html"},
+            {.label = u"Qt WebSockets — the connection to servers (LGPL-3.0)",
+             .url = u"https://doc.qt.io/qt-6/qtwebsockets-index.html"},
         }));
     model.lists.insert(
-        u"about.links.native"_s,
+        u"about.links.libraries"_s,
         entries({
-            {.label = u"SDL3 and SDL3_ttf — windowing, rendering, text & audio (zlib)",
-             .url = u"https://www.libsdl.org"},
-            {.label = u"SDL3_mixer — music & sound mixing (zlib)", .url = u"https://github.com/libsdl-org/SDL_mixer"},
-            {.label = u"libwebp — WebP image codec (BSD)", .url = u"https://chromium.googlesource.com/webm/libwebp"},
-            {.label = u"libavif — AVIF image codec (BSD)", .url = u"https://github.com/AOMediaCodec/libavif"},
-            {.label = u"dav1d / libaom — AV1 decoders (BSD)", .url = u"https://code.videolan.org/videolan/dav1d"},
+            {.label = u"AO-Underground/aolib — AO2 wire protocol codec, FantaCode + JSON (MIT)",
+             .url = u"https://github.com/AO-Underground/aolib"},
+            {.label = u"QtKeychain — passwords in the system's password store (BSD-3)",
+             .url = u"https://github.com/frankosterfeld/qtkeychain"},
+            {.label = u"LLVM libc++ — the C++ standard library on Windows (Apache-2.0 with LLVM exception)",
+             .url = u"https://libcxx.llvm.org"},
+        }));
+    model.lists.insert(
+        u"about.links.qt"_s,
+        entries({
             {.label = u"FreeType — font rasterizer (FreeType License)", .url = u"https://freetype.org"},
             {.label = u"HarfBuzz — text shaping (MIT)", .url = u"https://harfbuzz.github.io"},
-            {.label = u"Opus / Ogg — audio codecs (BSD, Xiph.Org)", .url = u"https://xiph.org"},
+            {.label = u"libwebp — WebP image codec (BSD-3)", .url = u"https://chromium.googlesource.com/webm/libwebp"},
             {.label = u"libpng / zlib — PNG & deflate (libpng / zlib licences)", .url = u"https://www.libpng.org"},
-        }));
-    model.lists.insert(
-        u"about.links.font"_s,
-        entries({
-            {.label = u"OpenDyslexic — the dyslexia-friendly font (SIL OFL 1.1)", .url = u"https://opendyslexic.org"},
+            {.label = u"libjpeg-turbo — JPEG image codec (IJG / BSD-3)", .url = u"https://libjpeg-turbo.org"},
+            {.label = u"PCRE2 — regular expressions (BSD-3)", .url = u"https://www.pcre.org"},
         }));
     return model;
 }
