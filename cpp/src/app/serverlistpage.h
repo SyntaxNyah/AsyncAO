@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/connections.h"
+#include "app/presence.h"
 #include "config/settings.h"
 #include "network/serverlist.h"
 #include "passwords/passwordstore.h"
@@ -22,7 +23,7 @@ class ServerListPage : public QObject
 public:
     // It belongs to the screen. The lists are fetched from the addresses once the page is open, and again on request.
     ServerListPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords,
-                   Connections &connections, QList<QUrl> listAddresses);
+                   Connections &connections, Presence &presence, QList<QUrl> listAddresses);
     ~ServerListPage() override;
     Q_DISABLE_COPY_MOVE(ServerListPage)
 
@@ -45,7 +46,7 @@ private:
     void select(qsizetype index);
     void joinSelected();
     void joinAddress();
-    void join(const QUrl &url, const QString &name);
+    void join(const QUrl &url, const QString &name, const QString &listedName);
     void start(const QUrl &url, const network::ProxySettings &proxy);
     void fail(const QString &reason);
     void cancel();
@@ -57,6 +58,7 @@ private:
     config::Settings &m_settings;
     passwords::PasswordStore &m_passwords;
     Connections &m_connections;
+    Presence &m_presence;
     QList<QUrl> m_listAddresses;
 
     network::ServerListFetcher *m_fetcher = nullptr;
@@ -73,6 +75,8 @@ private:
 
     Join m_join = Join::Idle;
     QString m_joinName;
+    // As the public lists name it; empty when it was joined by its address.
+    QString m_listedName;
     QString m_joinProblem;
     // Players as the server counts them; negative until it has said.
     int m_playerCount = -1;

@@ -57,6 +57,7 @@ private Q_SLOTS:
     void aProxyWithAUserWaitsForItsPassword_data();
     void aProxyWithAUserWaitsForItsPassword();
     void nobodyIsCalledWhenTheContextIsGone();
+    void checkboxesTurnTheirSettingOnAndOff();
 
 private:
     void open(BackendStatus passwordStatus);
@@ -258,6 +259,25 @@ void SettingsPageTest::nobodyIsCalledWhenTheContextIsGone()
     stub->answer(u"network/proxy/password"_s, u"secret"_s);
 
     QCOMPARE(calls, 0);
+}
+
+void SettingsPageTest::checkboxesTurnTheirSettingOnAndOff()
+{
+    // Without the proxy's fields the checkbox is in view.
+    m_settings->proxyMode.set(ProxyMode::Direct);
+    m_screen->ensurePolished();
+    QVERIFY(!m_settings->discordPresence());
+    QVERIFY(m_screen->item(u"discord-server"_s) == nullptr);
+
+    type(u"discord-presence"_s, {});
+    m_screen->ensurePolished();
+    QVERIFY(m_settings->discordPresence());
+    QVERIFY(m_screen->item(u"discord-server"_s) != nullptr);
+
+    type(u"discord-presence"_s, {});
+    m_screen->ensurePolished();
+    QVERIFY(!m_settings->discordPresence());
+    QVERIFY(m_screen->item(u"discord-server"_s) == nullptr);
 }
 
 QTEST_MAIN(SettingsPageTest)

@@ -3,9 +3,11 @@
 #include "app/logfile.h"
 #include "app/loghandler.h"
 #include "app/mainwindow.h"
+#include "app/presence.h"
 #include "config/settings.h"
 #include "network/serverlist.h"
 #include "passwords/passwordstore.h"
+#include "presence/discordconnection.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -115,7 +117,8 @@ int main(int argc, char **argv)
     ao::passwords::PasswordStore passwords;
     // Before the window, which holds the connections' players until it is gone.
     ao::app::Connections connections;
-    ao::app::MainWindow window(settings, passwords, connections, ao::network::defaultServerListAddresses());
+    ao::app::Presence presence(settings, ao::presence::discordAddresses());
+    ao::app::MainWindow window(settings, passwords, connections, presence, ao::network::defaultServerListAddresses());
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);
     }

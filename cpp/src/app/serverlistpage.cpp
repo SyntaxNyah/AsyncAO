@@ -27,16 +27,19 @@ QString problemWith(const QString &address)
 } // namespace
 
 ServerListPage::ServerListPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords,
-                               Connections &connections, QList<QUrl> listAddresses)
+                               Connections &connections, Presence &presence, QList<QUrl> listAddresses)
     : QObject(&screen), m_screen(screen), m_settings(settings), m_passwords(passwords), m_connections(connections),
-      m_listAddresses(std::move(listAddresses))
+      m_presence(presence), m_listAddresses(std::move(listAddresses))
 {
     connect(&m_screen, &ui::Screen::valueEdited, this, &ServerListPage::edit);
     connect(&m_screen, &ui::Screen::actionRequested, this, &ServerListPage::run);
     fetch();
 }
 
-ServerListPage::~ServerListPage() = default;
+ServerListPage::~ServerListPage()
+{
+    m_presence.leaveServer();
+}
 
 void ServerListPage::run(const QString &action)
 {
@@ -132,7 +135,7 @@ void ServerListPage::joinSelected()
     }
     const ServerListEntry &server = m_servers.at(m_selected);
     if (network::isJoinable(server)) {
-        join(network::webSocketUrl(server), server.name);
+        join(network::webSocketUrl(server), server.name, server.name);
     }
 }
 
@@ -152,14 +155,15 @@ void ServerListPage::joinAddress()
         show();
         return;
     }
-    join(*url, url->authority());
+    join(*url, url->authority(), {});
 }
 
-void ServerListPage::join(const QUrl &url, const QString &name)
+void ServerListPage::join(const QUrl &url, const QString &name, const QString &listedName)
 {
     cancel();
     m_join = Join::Connecting;
     m_joinName = name;
+    m_listedName = listedName;
     m_playerCount = -1;
     m_attempt = std::make_unique<QObject>();
     show();
@@ -173,6 +177,7 @@ void ServerListPage::start(const QUrl &url, const network::ProxySettings &proxy)
     const QObject *listeners = m_attempt.get();
     connect(m_connection->firstPlayer().get(), &courtroom::PlayerSession::ready, listeners, [this] {
         m_join = Join::Connected;
+        m_presence.enterServer(m_listedName);
         show();
     });
     connect(m_connection->firstPlayer().get(), &courtroom::PlayerSession::refused, listeners,
@@ -195,6 +200,7 @@ void ServerListPage::fail(const QString &reason)
     }
     m_join = Join::Failed;
     m_joinProblem = reason;
+    m_presence.leaveServer();
     show();
 }
 
@@ -203,6 +209,7 @@ void ServerListPage::cancel()
     m_attempt.reset();
     m_connection.reset();
     m_join = Join::Idle;
+    m_presence.leaveServer();
     show();
 }
 

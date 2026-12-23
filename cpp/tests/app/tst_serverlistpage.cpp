@@ -15,6 +15,7 @@
 
 using namespace Qt::StringLiterals;
 using ao::app::Connections;
+using ao::app::Presence;
 using ao::app::ServerListPage;
 using ao::app::stubs::PasswordStub;
 using ao::app::stubs::WebStub;
@@ -44,6 +45,21 @@ QByteArray entry(const QString &name, int players, quint16 webSocketPort, quint1
 QByteArray listOf(const QList<QByteArray> &entries)
 {
     return "[" + entries.join(',') + "]";
+}
+
+// Everything a server sends until the player is in.
+void letIn(QWebSocket &player)
+{
+    for (const auto *frame : {"decryptor#34#%", "ID#1#akashi#1#%", "PN#2#100#%", "SI#1#0#0#%", "SC#Phoenix#%",
+                              "SM#Lobby#a.mp3#%", "DONE#%"}) {
+        player.sendTextMessage(QString::fromLatin1(frame));
+    }
+}
+
+QString shownOnDiscord(const QSignalSpy &activities)
+{
+    const auto activity = activities.constLast().constFirst().value<std::optional<ao::presence::Activity>>();
+    return activity ? activity->details : QString();
 }
 
 } // namespace
@@ -94,6 +110,7 @@ private:
     std::unique_ptr<WebStub> m_web;
     std::unique_ptr<QWebSocketServer> m_game;
     std::unique_ptr<Connections> m_connections;
+    std::unique_ptr<Presence> m_presence;
     std::unique_ptr<QQuickWindow> m_window;
     // The screen belongs to the window, and the page to the screen.
     Screen *m_screen = nullptr;
@@ -120,11 +137,14 @@ void ServerListPageTest::init()
     m_game = std::make_unique<QWebSocketServer>(u"test"_s, QWebSocketServer::NonSecureMode);
     QVERIFY(m_game->listen(QHostAddress::LocalHost));
     m_connections = std::make_unique<Connections>();
+    // Nowhere to find Discord, so that no test shows up on a profile.
+    m_presence = std::make_unique<Presence>(*m_settings, QStringList());
 }
 
 void ServerListPageTest::cleanup()
 {
     m_window.reset();
+    m_presence.reset();
     m_connections.reset();
     m_game.reset();
     m_web.reset();
@@ -153,7 +173,7 @@ void ServerListPageTest::open(const QList<WebStub::Answer> &answers)
     m_window->resize(windowSize);
     m_screen = new Screen(*m_theme, u"servers"_s, {}, m_window->contentItem());
     m_screen->setSize(windowSize);
-    m_page = new ServerListPage(*m_screen, *m_settings, *m_passwords, *m_connections, {m_web->url()});
+    m_page = new ServerListPage(*m_screen, *m_settings, *m_passwords, *m_connections, *m_presence, {m_web->url()});
     m_window->show();
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
@@ -331,8 +351,8 @@ void ServerListPageTest::theListWaitsForTheProxyPassword()
     m_window = std::make_unique<QQuickWindow>();
     m_screen = new Screen(*m_theme, u"servers"_s, {}, m_window->contentItem());
     m_screen->setSize(windowSize);
-    m_page
-        = new ServerListPage(*m_screen, *m_settings, *m_passwords, *m_connections, {QUrl(u"http://list.test/all"_s)});
+    m_page = new ServerListPage(*m_screen, *m_settings, *m_passwords, *m_connections, *m_presence,
+                                {QUrl(u"http://list.test/all"_s)});
 
     QTRY_VERIFY(m_backend->isWaiting(u"network/proxy/password"_s));
     QTest::qWait(100);
@@ -372,6 +392,8 @@ void ServerListPageTest::theTypedAddressIsChecked()
 
 void ServerListPageTest::joiningShowsEveryStateAndCanBeCancelled()
 {
+    m_settings->discordPresence.set(true);
+    const QSignalSpy activities(m_presence.get(), &Presence::activityChanged);
     open(serverList());
     QTRY_COMPARE(rows(), 3);
     click(u"server-0"_s);
@@ -384,15 +406,14 @@ void ServerListPageTest::joiningShowsEveryStateAndCanBeCancelled()
     QVERIFY(m_screen->item(u"join-status"_s) != nullptr);
 
     std::unique_ptr<QWebSocket> server(m_game->nextPendingConnection());
-    for (const auto *frame : {"decryptor#34#%", "ID#1#akashi#1#%", "PN#2#100#%", "SI#1#0#0#%", "SC#Phoenix#%",
-                              "SM#Lobby#a.mp3#%", "DONE#%"}) {
-        server->sendTextMessage(QString::fromLatin1(frame));
-    }
+    letIn(*server);
     QTRY_VERIFY(text(u"join.status"_s).startsWith(u"Connected to Phoenix Court"_s));
+    QCOMPARE(shownOnDiscord(activities), u"Phoenix Court"_s);
     QCOMPARE(text(u"join.action"_s), u"Disconnect"_s);
 
     QSignalSpy closed(server.get(), &QWebSocket::disconnected);
     click(u"cancel"_s);
+    QCOMPARE(shownOnDiscord(activities), u"In the lobby"_s);
     QCOMPARE(text(u"join.status"_s), QString());
     QVERIFY(m_screen->item(u"join-status"_s) == nullptr);
     QTRY_COMPARE(closed.size(), 1);
@@ -401,6 +422,8 @@ void ServerListPageTest::joiningShowsEveryStateAndCanBeCancelled()
 
 void ServerListPageTest::joiningByAddress()
 {
+    m_settings->discordPresence.set(true);
+    const QSignalSpy activities(m_presence.get(), &Presence::activityChanged);
     open(serverList());
     QTRY_COMPARE(rows(), 3);
 
@@ -409,6 +432,12 @@ void ServerListPageTest::joiningByAddress()
 
     QTRY_VERIFY(m_game->hasPendingConnections());
     QVERIFY(text(u"join.status"_s).startsWith(u"Connecting to 127.0.0.1"_s));
+
+    std::unique_ptr<QWebSocket> server(m_game->nextPendingConnection());
+    letIn(*server);
+    QTRY_VERIFY(text(u"join.status"_s).startsWith(u"Connected to 127.0.0.1"_s));
+    // The address is nobody else's business.
+    QCOMPARE(shownOnDiscord(activities), u"In court"_s);
 }
 
 void ServerListPageTest::aRefusedConnectionShowsItsReason()

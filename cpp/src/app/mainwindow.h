@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/connections.h"
+#include "app/presence.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
 #include "ui/theme.h"
@@ -28,7 +29,7 @@ public:
 
     // The lists are those of the server list screen.
     MainWindow(config::Settings &settings, passwords::PasswordStore &passwords, Connections &connections,
-               QList<QUrl> serverListAddresses);
+               Presence &presence, QList<QUrl> serverListAddresses);
 
     // Shows the screen of that name: servers, settings or about.
     void open(const QString &screenName);
@@ -46,6 +47,7 @@ private:
     config::Settings &m_settings;
     passwords::PasswordStore &m_passwords;
     Connections &m_connections;
+    Presence &m_presence;
     QList<QUrl> m_serverListAddresses;
     // By folder; a theme is loaded once, on first use.
     QHash<QString, std::shared_ptr<const ui::Theme>> m_themes;

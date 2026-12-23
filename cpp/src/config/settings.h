@@ -98,6 +98,9 @@ public:
     Setting<QString> proxyAddress{this, QStringLiteral("network/proxy/address"), QString()};
     Setting<QString> proxyUser{this, QStringLiteral("network/proxy/user"), QString()};
     Setting<QString> proxyBypass{this, QStringLiteral("network/proxy/bypass"), QString()};
+    // Off, because it tells others what the player does.
+    Setting<bool> discordPresence{this, QStringLiteral("discord/presence"), false};
+    Setting<bool> discordServer{this, QStringLiteral("discord/server"), true};
 };
 
 } // namespace ao::config

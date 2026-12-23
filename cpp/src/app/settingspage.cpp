@@ -34,6 +34,12 @@ network::ProxySettings proxySettingsNow(const config::Settings &settings, const 
             .login = {.user = settings.proxyUser(), .password = passwords.password(proxyPasswordKey())}};
 }
 
+// Its checkbox gives "true" or nothing.
+bool isYesOrNo(const config::Settings &settings, const QString &key)
+{
+    return settings.value(key).typeId() == QMetaType::Bool;
+}
+
 // Why no server can be reached through this address; empty when nothing is wrong.
 QString problemWith(const QString &proxyAddress)
 {
@@ -80,6 +86,8 @@ void SettingsPage::edit(const QString &name, const QString &value)
         m_passwords.set(key, value);
     } else if (key == m_settings.proxyAddress.key()) {
         editProxyAddress(value);
+    } else if (isYesOrNo(m_settings, key)) {
+        m_settings.setValue(key, !value.isEmpty());
     } else {
         m_settings.setValue(key, value);
     }

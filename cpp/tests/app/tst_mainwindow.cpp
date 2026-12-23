@@ -13,6 +13,7 @@
 using namespace Qt::StringLiterals;
 using ao::app::Connections;
 using ao::app::MainWindow;
+using ao::app::Presence;
 using ao::app::stubs::PasswordStub;
 using ao::app::stubs::WebStub;
 using ao::config::Settings;
@@ -54,6 +55,7 @@ private:
     std::unique_ptr<WebStub> m_web;
     std::unique_ptr<QWebSocketServer> m_game;
     std::unique_ptr<Connections> m_connections;
+    std::unique_ptr<Presence> m_presence;
     std::unique_ptr<MainWindow> m_window;
 };
 
@@ -72,12 +74,16 @@ void MainWindowTest::init()
             m_game->serverPort());
     m_web->answerWith({{.status = "200 OK", .body = list.toUtf8()}});
     m_connections = std::make_unique<Connections>();
-    m_window = std::make_unique<MainWindow>(*m_settings, *m_passwords, *m_connections, QList<QUrl>{m_web->url()});
+    // Nowhere to find Discord, so that no test shows up on a profile.
+    m_presence = std::make_unique<Presence>(*m_settings, QStringList());
+    m_window = std::make_unique<MainWindow>(*m_settings, *m_passwords, *m_connections, *m_presence,
+                                            QList<QUrl>{m_web->url()});
 }
 
 void MainWindowTest::cleanup()
 {
     m_window.reset();
+    m_presence.reset();
     m_connections.reset();
     m_game.reset();
     m_web.reset();

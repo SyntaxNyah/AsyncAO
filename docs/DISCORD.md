@@ -1,5 +1,9 @@
 # Discord Rich Presence
 
+> This describes the Go client. The C++/Qt client in `cpp/` uses the same application ID and the same local
+> connection, but presence is **off** until the player turns it on in the settings, and it shows only the lobby or
+> the server so far. A server joined by its address is never named.
+
 AsyncAO can show what you're playing on your Discord profile — the
 server, your character, your showname, your area — with **per-field
 privacy checkboxes** and **zero build- or run-time dependency on

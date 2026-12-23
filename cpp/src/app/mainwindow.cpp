@@ -36,8 +36,8 @@ bool isScreen(const QString &name)
 } // namespace
 
 MainWindow::MainWindow(config::Settings &settings, passwords::PasswordStore &passwords, Connections &connections,
-                       QList<QUrl> serverListAddresses)
-    : m_settings(settings), m_passwords(passwords), m_connections(connections),
+                       Presence &presence, QList<QUrl> serverListAddresses)
+    : m_settings(settings), m_passwords(passwords), m_connections(connections), m_presence(presence),
       m_serverListAddresses(std::move(serverListAddresses))
 {
     setTitle(QGuiApplication::applicationName());
@@ -92,7 +92,7 @@ void MainWindow::showScreen(const QString &screenName)
     if (screenName == u"settings") {
         new SettingsPage(*screen, m_settings, m_passwords);
     } else if (screenName == u"servers") {
-        new ServerListPage(*screen, m_settings, m_passwords, m_connections, m_serverListAddresses);
+        new ServerListPage(*screen, m_settings, m_passwords, m_connections, m_presence, m_serverListAddresses);
     }
     screen->setSize(size());
     screen->ensurePolished();
