@@ -1,8 +1,10 @@
 #include "app/buildconfig.h"
+#include "app/connections.h"
 #include "app/logfile.h"
 #include "app/loghandler.h"
 #include "app/mainwindow.h"
 #include "config/settings.h"
+#include "network/serverlist.h"
 #include "passwords/passwordstore.h"
 
 #include <QCommandLineOption>
@@ -49,8 +51,8 @@ Options readCommandLine(const QCoreApplication &app)
                                                  u"Print the time to the first frame on screen, then quit."_s);
     parser.addOption(exitAfterFirstFrame);
 
-    // Until the screens lead to each other.
-    const QCommandLineOption screen(u"screen"_s, u"Open this screen: about or settings."_s, u"name"_s, u"about"_s);
+    const QCommandLineOption screen(u"screen"_s, u"Open this screen: servers, settings or about."_s, u"name"_s,
+                                    QString(ao::app::MainWindow::firstScreen));
     parser.addOption(screen);
 
     parser.process(app);
@@ -111,11 +113,13 @@ int main(int argc, char **argv)
     ao::config::Settings settings(folder.filePath(settingsFileName));
 
     ao::passwords::PasswordStore passwords;
-    ao::app::MainWindow window(settings, passwords);
+    // Before the window, which holds the connections' players until it is gone.
+    ao::app::Connections connections;
+    ao::app::MainWindow window(settings, passwords, connections, ao::network::defaultServerListAddresses());
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);
     }
 
-    window.open(u":/themes/"_s + options.screen, options.screen);
+    window.open(options.screen);
     return QGuiApplication::exec();
 }

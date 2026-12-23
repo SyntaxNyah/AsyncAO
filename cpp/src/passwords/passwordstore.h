@@ -32,13 +32,15 @@ public:
     void read(const QString &key);
     // The password as far as it is known; empty before the read has finished.
     [[nodiscard]] QString password(const QString &key) const;
+    // Whether the read has finished or the password was set, also when the key holds nothing.
+    [[nodiscard]] bool isKnown(const QString &key) const;
     // Replaces the password; an empty one removes it. Wins over a read that has not finished.
     void set(const QString &key, const QString &password);
     // Where the password is kept, as far as it is known; a key never written or read counts as stored.
     [[nodiscard]] Storage storage(const QString &key) const;
 
 Q_SIGNALS:
-    // The password or where it is kept has changed.
+    // The password or where it is kept has changed, or the first read of the key has finished.
     void changed(const QString &key);
 
 private:
@@ -55,7 +57,8 @@ private:
     void startWrite(const QString &key);
     void onRead(const QString &key, BackendStatus status, const QString &password);
     void onWritten(const QString &key, BackendStatus status);
-    void update(const QString &key, const QString &password, Storage storage);
+    // Whether it announced a change.
+    bool update(const QString &key, const QString &password, Storage storage);
 
     std::unique_ptr<PasswordBackend> m_backend;
     QHash<QString, Entry> m_entries;

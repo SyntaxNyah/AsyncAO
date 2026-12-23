@@ -34,6 +34,11 @@ QString PasswordStore::password(const QString &key) const
     return m_entries.value(key).password;
 }
 
+bool PasswordStore::isKnown(const QString &key) const
+{
+    return m_entries.value(key).known;
+}
+
 void PasswordStore::set(const QString &key, const QString &password)
 {
     const Entry &entry = m_entries[key];
@@ -75,7 +80,11 @@ void PasswordStore::onRead(const QString &key, BackendStatus status, const QStri
     }
     entry.known = true;
     const bool failed = status == BackendStatus::Failed;
-    update(key, failed ? QString() : password, failed ? Storage::SessionOnly : Storage::Stored);
+    const bool announced = update(key, failed ? QString() : password, failed ? Storage::SessionOnly : Storage::Stored);
+    // A key that holds nothing changes nothing, but whoever waits for the read has to hear that it is over.
+    if (!announced) {
+        Q_EMIT changed(key);
+    }
 }
 
 void PasswordStore::onWritten(const QString &key, BackendStatus status)
@@ -91,15 +100,16 @@ void PasswordStore::onWritten(const QString &key, BackendStatus status)
     update(key, entry.password, failed ? Storage::SessionOnly : Storage::Stored);
 }
 
-void PasswordStore::update(const QString &key, const QString &password, Storage storage)
+bool PasswordStore::update(const QString &key, const QString &password, Storage storage)
 {
     Entry &entry = m_entries[key];
     if (entry.password == password && entry.storage == storage) {
-        return;
+        return false;
     }
     entry.password = password;
     entry.storage = storage;
     Q_EMIT changed(key);
+    return true;
 }
 
 } // namespace ao::passwords

@@ -124,11 +124,14 @@ void PasswordStoreTest::readAnswers()
     QCOMPARE(f.backend->call(0).kind, FakeBackend::Kind::Read);
     QCOMPARE(f.backend->call(0).key, proxyKey);
     QVERIFY(f.store.password(proxyKey).isEmpty());
+    QVERIFY(!f.store.isKnown(proxyKey));
 
     f.backend->answer(0, status, answered);
     QCOMPARE(f.store.password(proxyKey), password);
     QCOMPARE(f.store.storage(proxyKey), storage);
-    QCOMPARE(changed.size(), password.isEmpty() && storage == Storage::Stored ? 0 : 1);
+    // Also a key that holds nothing announces that the read is over.
+    QCOMPARE(changed.size(), 1);
+    QVERIFY(f.store.isKnown(proxyKey));
 }
 
 void PasswordStoreTest::readAsksOnce()

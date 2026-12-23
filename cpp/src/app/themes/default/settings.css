@@ -1,0 +1,4 @@
+.form { display: grid; grid-template-columns: 130px 1fr; gap: 16px 18px; align-items: start; max-width: 680px; }
+.name { color: #93a2c8; padding: 10px 0; }
+.manual { margin-top: 16px; animation: appear 220ms ease-out; }
+.note { margin-top: 24px; font-size: 13px; color: #8191bb; }

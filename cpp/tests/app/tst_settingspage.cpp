@@ -1,4 +1,5 @@
 #include "app/settingspage.h"
+#include "stubs.h"
 #include "ui/theme.h"
 
 #include <QFile>
@@ -51,6 +52,11 @@ private Q_SLOTS:
     void anUnusableAddressIsNotSaved();
     void thePasswordOnlyGoesToThePasswordStore();
     void withoutAPasswordStoreThePageSaysSo();
+    void aProxyWithoutAUserNeedsNoPassword_data();
+    void aProxyWithoutAUserNeedsNoPassword();
+    void aProxyWithAUserWaitsForItsPassword_data();
+    void aProxyWithAUserWaitsForItsPassword();
+    void nobodyIsCalledWhenTheContextIsGone();
 
 private:
     void open(BackendStatus passwordStatus);
@@ -83,7 +89,7 @@ void SettingsPageTest::open(BackendStatus passwordStatus)
 {
     m_window.reset();
     m_passwords = std::make_unique<PasswordStore>(std::make_unique<TestBackend>(passwordStatus));
-    const auto theme = ao::ui::loadTheme(u":/themes/settings"_s);
+    const auto theme = ao::ui::loadTheme(u":/themes/default"_s);
     QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
 
     constexpr QSize windowSize(900, 600);
@@ -175,6 +181,83 @@ void SettingsPageTest::withoutAPasswordStoreThePageSaysSo()
     open(BackendStatus::Failed);
 
     QVERIFY(m_screen->item(u"password-forgotten"_s) != nullptr);
+}
+
+void SettingsPageTest::aProxyWithoutAUserNeedsNoPassword_data()
+{
+    QTest::addColumn<ProxyMode>("mode");
+    QTest::newRow("system") << ProxyMode::System;
+    QTest::newRow("direct") << ProxyMode::Direct;
+    QTest::newRow("manual") << ProxyMode::Manual;
+}
+
+void SettingsPageTest::aProxyWithoutAUserNeedsNoPassword()
+{
+    QFETCH(ProxyMode, mode);
+    auto backend = std::make_unique<ao::app::stubs::PasswordStub>();
+    PasswordStore passwords(std::move(backend));
+    m_settings->proxyMode.set(mode);
+    m_settings->proxyAddress.set(u"proxy.lan:8080"_s);
+    m_settings->proxyBypass.set(u"localhost"_s);
+    int calls = 0;
+
+    ao::app::withProxySettings(*m_settings, passwords, this, [&](const ao::network::ProxySettings &proxy) {
+        ++calls;
+        QCOMPARE(proxy.mode, mode);
+        QCOMPARE(proxy.address, u"proxy.lan:8080"_s);
+        QCOMPARE(proxy.bypass, u"localhost"_s);
+        QCOMPARE(proxy.login.password, QString());
+    });
+
+    QCOMPARE(calls, 1);
+}
+
+void SettingsPageTest::aProxyWithAUserWaitsForItsPassword_data()
+{
+    QTest::addColumn<QString>("stored");
+    QTest::newRow("saved") << u"secret"_s;
+    QTest::newRow("nothing saved") << QString();
+}
+
+void SettingsPageTest::aProxyWithAUserWaitsForItsPassword()
+{
+    QFETCH(QString, stored);
+    auto backend = std::make_unique<ao::app::stubs::PasswordStub>();
+    auto *stub = backend.get();
+    PasswordStore passwords(std::move(backend));
+    m_settings->proxyUser.set(u"nick"_s);
+    QList<ao::network::ProxyLogin> logins;
+
+    ao::app::withProxySettings(*m_settings, passwords, this,
+                               [&](const ao::network::ProxySettings &proxy) { logins.append(proxy.login); });
+    QVERIFY(stub->isWaiting(u"network/proxy/password"_s));
+    QVERIFY(logins.isEmpty());
+
+    stub->answer(u"network/proxy/password"_s, stored);
+
+    QCOMPARE(logins.size(), 1);
+    QCOMPARE(logins.constFirst().user, u"nick"_s);
+    QCOMPARE(logins.constFirst().password, stored);
+    // Once is enough, also when the password changes later.
+    passwords.set(u"network/proxy/password"_s, u"other"_s);
+    QCOMPARE(logins.size(), 1);
+}
+
+void SettingsPageTest::nobodyIsCalledWhenTheContextIsGone()
+{
+    auto backend = std::make_unique<ao::app::stubs::PasswordStub>();
+    auto *stub = backend.get();
+    PasswordStore passwords(std::move(backend));
+    m_settings->proxyUser.set(u"nick"_s);
+    auto context = std::make_unique<QObject>();
+    int calls = 0;
+    ao::app::withProxySettings(*m_settings, passwords, context.get(),
+                               [&](const ao::network::ProxySettings &) { ++calls; });
+
+    context.reset();
+    stub->answer(u"network/proxy/password"_s, u"secret"_s);
+
+    QCOMPARE(calls, 0);
 }
 
 QTEST_MAIN(SettingsPageTest)

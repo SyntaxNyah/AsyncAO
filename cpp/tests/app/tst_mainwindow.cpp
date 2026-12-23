@@ -1,0 +1,233 @@
+#include "app/connections.h"
+#include "app/mainwindow.h"
+#include "stubs.h"
+#include "ui/screen.h"
+
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QWebSocketServer>
+
+#include <memory>
+
+using namespace Qt::StringLiterals;
+using ao::app::Connections;
+using ao::app::MainWindow;
+using ao::app::stubs::PasswordStub;
+using ao::app::stubs::WebStub;
+using ao::config::Settings;
+using ao::network::ProxyMode;
+using ao::passwords::PasswordStore;
+using ao::ui::Screen;
+
+class MainWindowTest : public QObject
+{
+    Q_OBJECT
+
+public:
+    static void initMain() { qputenv("QT_QPA_PLATFORM", "offscreen"); }
+
+private Q_SLOTS:
+    void init();
+    void cleanup();
+
+    void everyScreenOpens_data();
+    void everyScreenOpens();
+    void aScreenThatDoesNotExistChangesNothing();
+    void theWindowOpensWithTheFirstScreen();
+    void buttonsLeadToTheOtherScreens();
+    void aLoadedThemeIsNotLoadedAgain();
+    void aNewScreenIsReadyBeforeItShows();
+    void leavingTheServerListEndsItsConnection();
+    void backLeadsToTheServerList();
+
+private:
+    void openAndWait(const QString &screenName);
+    void click(const QString &id);
+    [[nodiscard]] QList<Screen *> screens() const;
+    // The one that is shown.
+    [[nodiscard]] Screen *current() const;
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<Settings> m_settings;
+    std::unique_ptr<PasswordStore> m_passwords;
+    std::unique_ptr<WebStub> m_web;
+    std::unique_ptr<QWebSocketServer> m_game;
+    std::unique_ptr<Connections> m_connections;
+    std::unique_ptr<MainWindow> m_window;
+};
+
+void MainWindowTest::init()
+{
+    m_folder = std::make_unique<QTemporaryDir>();
+    m_settings = std::make_unique<Settings>(m_folder->filePath(u"settings.json"_s));
+    m_settings->proxyMode.set(ProxyMode::Direct);
+    m_passwords = std::make_unique<PasswordStore>(std::make_unique<PasswordStub>());
+    m_web = std::make_unique<WebStub>();
+    QVERIFY(m_web->isListening());
+    m_game = std::make_unique<QWebSocketServer>(u"test"_s, QWebSocketServer::NonSecureMode);
+    QVERIFY(m_game->listen(QHostAddress::LocalHost));
+    const QString list
+        = u"[{\"ip\":\"127.0.0.1\",\"port\":27016,\"ws_port\":%1,\"players\":2,\"name\":\"Court\"}]"_s.arg(
+            m_game->serverPort());
+    m_web->answerWith({{.status = "200 OK", .body = list.toUtf8()}});
+    m_connections = std::make_unique<Connections>();
+    m_window = std::make_unique<MainWindow>(*m_settings, *m_passwords, *m_connections, QList<QUrl>{m_web->url()});
+}
+
+void MainWindowTest::cleanup()
+{
+    m_window.reset();
+    m_connections.reset();
+    m_game.reset();
+    m_web.reset();
+    m_passwords.reset();
+    m_settings.reset();
+}
+
+QList<Screen *> MainWindowTest::screens() const
+{
+    return m_window->contentItem()->findChildren<Screen *>(Qt::FindDirectChildrenOnly);
+}
+
+Screen *MainWindowTest::current() const
+{
+    const QList<Screen *> all = screens();
+    const auto shown = std::ranges::find_if(all, [](const Screen *screen) { return screen->isVisible(); });
+    return shown != all.end() ? *shown : nullptr;
+}
+
+void MainWindowTest::openAndWait(const QString &screenName)
+{
+    m_window->open(screenName);
+    QTRY_VERIFY(current() != nullptr);
+    QTRY_VERIFY(m_window->isVisible());
+    m_window->requestActivate();
+    QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+}
+
+void MainWindowTest::click(const QString &id)
+{
+    current()->ensurePolished();
+    (void)m_window->grabWindow();
+    const auto *item = current()->item(id);
+    QVERIFY2(item != nullptr, qPrintable(id));
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, item->mapToScene(item->boundingRect().center()).toPoint());
+}
+
+void MainWindowTest::everyScreenOpens_data()
+{
+    QTest::addColumn<QString>("screenName");
+    QTest::addColumn<QString>("idOnIt");
+    QTest::newRow("servers") << u"servers"_s << u"search"_s;
+    QTest::newRow("settings") << u"settings"_s << u"proxy-mode"_s;
+    QTest::newRow("about") << u"about"_s << u"mayo"_s;
+}
+
+void MainWindowTest::everyScreenOpens()
+{
+    QFETCH(QString, screenName);
+    QFETCH(QString, idOnIt);
+
+    openAndWait(screenName);
+
+    QVERIFY(current()->item(idOnIt) != nullptr);
+    QCOMPARE(screens().size(), 1);
+}
+
+void MainWindowTest::aScreenThatDoesNotExistChangesNothing()
+{
+    openAndWait(u"settings"_s);
+    QTest::ignoreMessage(QtWarningMsg, "there is no screen courtroom");
+
+    m_window->open(u"courtroom"_s);
+
+    QCOMPARE(screens().size(), 1);
+    QVERIFY(current()->item(u"proxy-mode"_s) != nullptr);
+}
+
+void MainWindowTest::theWindowOpensWithTheFirstScreen()
+{
+    QVERIFY(!m_window->isVisible());
+
+    m_window->open(QString(MainWindow::firstScreen));
+
+    QTRY_VERIFY(m_window->isVisible());
+    QVERIFY(current() != nullptr);
+    QVERIFY(current()->item(u"search"_s) != nullptr);
+}
+
+// The button removes the screen it was clicked on.
+void MainWindowTest::buttonsLeadToTheOtherScreens()
+{
+    openAndWait(u"servers"_s);
+
+    click(u"open-settings"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"proxy-mode"_s) != nullptr);
+    QTRY_COMPARE(screens().size(), 1);
+
+    click(u"back"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"search"_s) != nullptr);
+    QTRY_COMPARE(screens().size(), 1);
+
+    click(u"open-about"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"mayo"_s) != nullptr);
+    QTRY_COMPARE(screens().size(), 1);
+}
+
+void MainWindowTest::backLeadsToTheServerList()
+{
+    openAndWait(u"about"_s);
+
+    click(u"back"_s);
+
+    QTRY_VERIFY(current() != nullptr && current()->item(u"search"_s) != nullptr);
+}
+
+// Opening a screen of a loaded theme needs no event loop, so no file is read again.
+void MainWindowTest::aLoadedThemeIsNotLoadedAgain()
+{
+    openAndWait(u"servers"_s);
+
+    m_window->open(u"settings"_s);
+    QVERIFY(current()->item(u"proxy-mode"_s) != nullptr);
+    m_window->open(u"servers"_s);
+    QVERIFY(current()->item(u"search"_s) != nullptr);
+}
+
+void MainWindowTest::aNewScreenIsReadyBeforeItShows()
+{
+    openAndWait(u"servers"_s);
+    const Screen *before = current();
+    QVERIFY(before != nullptr);
+
+    m_window->open(u"settings"_s);
+
+    // Without a frame or an event in between, the new screen is the only one in view and has its places.
+    const Screen *after = current();
+    QVERIFY(after != nullptr);
+    QVERIFY(after != before);
+    QVERIFY(before != nullptr && !before->isVisible());
+    const auto *field = after->item(u"proxy-mode"_s);
+    QVERIFY(field != nullptr && field->width() > 0 && field->height() > 0);
+    QCOMPARE(after->size(), m_window->size());
+}
+
+void MainWindowTest::leavingTheServerListEndsItsConnection()
+{
+    openAndWait(u"servers"_s);
+    QTRY_VERIFY((current()->ensurePolished(), current()->item(u"server-0"_s) != nullptr));
+    click(u"server-0"_s);
+    QTRY_VERIFY(current()->item(u"selected-name"_s) != nullptr);
+    click(u"join"_s);
+    QTRY_VERIFY(m_game->hasPendingConnections());
+    std::unique_ptr<QWebSocket> server(m_game->nextPendingConnection());
+    QSignalSpy closed(server.get(), &QWebSocket::disconnected);
+
+    click(u"open-settings"_s);
+
+    QTRY_COMPARE(closed.size(), 1);
+}
+
+QTEST_MAIN(MainWindowTest)
+#include "tst_mainwindow.moc"

@@ -1,0 +1,99 @@
+<html>
+<head>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="settings.css">
+<link rel="stylesheet" href="servers.css">
+</head>
+<body>
+<screen name="settings">
+  <div class="bar">
+    <div class="title">Network</div>
+    <button id="back" on-click="open(servers)">Servers</button>
+  </div>
+  <div class="form">
+    <div class="name">Proxy</div>
+    <select id="proxy-mode" bind="network.proxy.mode">
+      <option value="System">Use the system's settings</option>
+      <option value="Direct">No proxy</option>
+      <option value="Manual">Manual</option>
+    </select>
+  </div>
+  <div class="form manual" if="network.proxy.mode == 'Manual'">
+    <div class="name">Address</div>
+    <div>
+      <input id="proxy-address" bind="network.proxy.address" class.wrong="{network.proxy.problem}">
+      <div id="proxy-problem" class="problem" if="network.proxy.problem">{network.proxy.problem}</div>
+    </div>
+    <div class="name">User name</div>
+    <input id="proxy-user" bind="network.proxy.user">
+    <div class="name">Password</div>
+    <div>
+      <input id="proxy-password" type="password" bind="network.proxy.password">
+      <div id="password-forgotten" class="problem" if="network.proxy.password.forgotten">This system has no password store that can be used, so the password is forgotten when AsyncAO closes.</div>
+    </div>
+    <div class="name">Not used for</div>
+    <div>
+      <input id="proxy-bypass" bind="network.proxy.bypass">
+      <div class="hint">Addresses with commas between them, such as localhost, .lan</div>
+    </div>
+  </div>
+  <div class="note">New connections use the proxy. Those already open stay as they are.</div>
+</screen>
+<screen name="servers" class="servers-screen">
+  <div class="bar">
+    <div class="title">Servers</div>
+    <div class="actions">
+      <button id="open-settings" on-click="open(settings)">Settings</button>
+      <button id="open-about" on-click="open(about)">About</button>
+    </div>
+  </div>
+  <div class="columns">
+    <div class="list-pane">
+      <input id="search" class="search" bind="search.text">
+      <div class="search-hint">Search by name or description</div>
+      <div class="list-head">
+        <div class="col-name">Name</div>
+        <div class="col-players">Players</div>
+        <div class="col-security">Connection</div>
+      </div>
+      <div id="list" class="list">
+        <div id="loading" class="state" if="list.loading">Loading the server lists…</div>
+        <div id="load-error" class="state" if="list.error">
+          <div class="problem">{list.error}</div>
+          <button id="reload" on-click="reload">Try again</button>
+        </div>
+        <div id="no-servers" class="state" if="list.empty">The lists have no servers.</div>
+        <div id="no-match" class="state" if="list.nomatch">No server matches “{search.text}”.</div>
+        <repeat model="servers" as="server">
+          <div id="server-{server.id}" class="row" class.selected="{server.selected}" class.unjoinable="{server.unjoinable}" on-click="select({server.id})">
+            <div class="col-name">{server.name}</div>
+            <div class="col-players">{server.players}</div>
+            <div class="col-security">{server.security}</div>
+          </div>
+        </repeat>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card details">
+        <div id="no-selection" class="hint" if="!selected.any">Pick a server to read about it.</div>
+        <div id="selected-name" class="server-name" if="selected.any">{selected.name}</div>
+        <div id="selected-description" class="description" if="selected.any">{selected.description}</div>
+        <div id="selected-unjoinable" class="problem" if="selected.unjoinable">This server only takes the old connection type, so AsyncAO cannot join it.</div>
+        <button id="join" class="primary" on-click="join" disabled="{join.cannot}" if="selected.any">Join</button>
+      </div>
+      <div class="card direct">
+        <div class="name">Join by address</div>
+        <input id="direct" bind="direct.text" class.wrong="{direct.problem}" on-submit="join-address">
+        <div class="hint">Such as example.org:50001, or ws:// and wss:// in front</div>
+        <div id="direct-problem" class="problem" if="direct.problem">{direct.problem}</div>
+        <button id="join-address" on-click="join-address" disabled="{join.busy}">Join</button>
+      </div>
+      <div id="join-status" class="card status" class.failed="{join.failed}" if="join.status">
+        <div class="status-text">{join.status}</div>
+        <button id="cancel" on-click="cancel">{join.action}</button>
+      </div>
+    </div>
+  </div>
+</screen>
+</body>
+</html>

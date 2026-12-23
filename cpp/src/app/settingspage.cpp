@@ -1,5 +1,7 @@
 #include "app/settingspage.h"
 
+#include <memory>
+
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
@@ -24,6 +26,14 @@ QString keyOf(QString name)
     return name.replace(nameSeparator, keySeparator);
 }
 
+network::ProxySettings proxySettingsNow(const config::Settings &settings, const passwords::PasswordStore &passwords)
+{
+    return {.mode = settings.proxyMode(),
+            .address = settings.proxyAddress(),
+            .bypass = settings.proxyBypass(),
+            .login = {.user = settings.proxyUser(), .password = passwords.password(proxyPasswordKey())}};
+}
+
 // Why no server can be reached through this address; empty when nothing is wrong.
 QString problemWith(const QString &proxyAddress)
 {
@@ -32,6 +42,25 @@ QString problemWith(const QString &proxyAddress)
 }
 
 } // namespace
+
+void withProxySettings(config::Settings &settings, passwords::PasswordStore &passwords, QObject *context,
+                       const std::function<void(const network::ProxySettings &)> &use)
+{
+    passwords.read(proxyPasswordKey());
+    const bool needsPassword = settings.proxyMode() == network::ProxyMode::Manual && !settings.proxyUser().isEmpty();
+    if (!needsPassword || passwords.isKnown(proxyPasswordKey())) {
+        use(proxySettingsNow(settings, passwords));
+        return;
+    }
+    const auto connection = std::make_shared<QMetaObject::Connection>();
+    *connection = QObject::connect(&passwords, &passwords::PasswordStore::changed, context,
+                                   [&settings, &passwords, use, connection] {
+                                       if (passwords.isKnown(proxyPasswordKey())) {
+                                           QObject::disconnect(*connection);
+                                           use(proxySettingsNow(settings, passwords));
+                                       }
+                                   });
+}
 
 SettingsPage::SettingsPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords)
     : QObject(&screen), m_screen(screen), m_settings(settings), m_passwords(passwords),

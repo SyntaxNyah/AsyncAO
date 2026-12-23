@@ -2,21 +2,25 @@
 
 qt_add_library(ao_app STATIC
     aboutmodel.cpp aboutmodel.h
+    action.cpp action.h
     connections.cpp connections.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
     mainwindow.cpp mainwindow.h
+    serverlistpage.cpp serverlistpage.h
     settingspage.cpp settingspage.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
     PUBLIC ao_config ao_courtroom ao_network ao_passwords ao_ui Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent)
-qt_add_resources(ao_app settings_theme
-    PREFIX /themes/settings
-    BASE themes/settings
+qt_add_resources(ao_app default_theme
+    PREFIX /themes/default
+    BASE themes/default
     FILES
-        themes/settings/layout.html
-        themes/settings/style.css)
+        themes/default/layout.html
+        themes/default/servers.css
+        themes/default/settings.css
+        themes/default/style.css)
 # A window is not made with a parent.
 asyncao_clazy(ao_app DISABLE ctor-missing-parent-argument)
 
@@ -56,9 +60,10 @@ qt_generate_deploy_app_script(
 install(SCRIPT ${deploy_script})
 
 
-# Qt's offscreen platform lets the start test run without a desktop.
+# Qt's offscreen platform lets the start test run without a desktop. The server list screen would fetch the public
+# lists, so the test opens another one.
 
-add_test(NAME asyncao.shows_first_frame COMMAND asyncao --exit-after-first-frame)
+add_test(NAME asyncao.shows_first_frame COMMAND asyncao --exit-after-first-frame --screen settings)
 
 set(start_test_timeout_seconds 30)
 set_tests_properties(asyncao.shows_first_frame PROPERTIES
