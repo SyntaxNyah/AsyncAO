@@ -133,7 +133,7 @@ void Player::playSong(std::size_t channel, const SongRequest &request)
     }
 
     auto feed = std::make_shared<SongFeed>();
-    SongOptions options{.isLooping = request.isLooping, .loop = request.loop};
+    SoundOptions options{.isLooping = request.isLooping, .loop = request.loop};
     std::optional<qint64> inStepFrom;
     if (request.isInStep && heard != nullptr) {
         inStepFrom = heard->feed->taken.load();

@@ -10,7 +10,8 @@ qt_add_library(ao_audio STATIC
     silence.cpp silence.h
     song.cpp song.h
     songfeed.cpp songfeed.h
-    soundfile.cpp soundfile.h)
+    soundfile.cpp soundfile.h
+    soundreader.cpp soundreader.h)
 target_include_directories(ao_audio PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_audio
     PUBLIC ao_media Qt6::Core Qt6::Multimedia
