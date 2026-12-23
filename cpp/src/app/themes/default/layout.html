@@ -3,13 +3,14 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="settings.css">
 <link rel="stylesheet" href="servers.css">
+<link rel="stylesheet" href="wardrobe.css">
 <link rel="stylesheet" href="update.css">
 </head>
 <body>
 <screen name="settings" class="settings-screen">
   <div class="bar">
     <div class="title">Settings</div>
-    <button id="back" on-click="open(servers)">Servers</button>
+    <button id="back" on-click="screen(back)">Back</button>
   </div>
   <div id="settings-content" class="settings-content">
     <div class="section">Network</div>
@@ -113,10 +114,6 @@
     <div id="join-again" class="key" if="problem.again" on-click="join-again">Join again</div>
     <div id="problem-close" class="close" on-click="strip-close"><div class="icon">x</div></div>
   </div>
-  <div id="joined" class="strip calm" if="joined.text">
-    <div class="strip-text">{joined.text}</div>
-    <div id="leave" class="key" on-click="leave">Leave</div>
-  </div>
   <div class="columns">
     <div class="label">Server</div>
     <div class="about">About</div>
@@ -217,6 +214,145 @@
   <div class="bottom">
     <div id="hint" class="message" class.note="{hint.isnote}">{hint}</div>
     <div id="fanat" class="key quiet" on-click="fanat">Phone Fanat</div>
+  </div>
+</screen>
+<screen name="wardrobe" class="wardrobe-screen">
+  <div class="banner">
+    <div id="note" class="note" if="note">{note}</div>
+    <div class="lead" if="!note">THE WARDROBE FOR</div>
+    <div class="server-name" if="!note">{server}</div>
+    <div class="space"></div>
+    <div id="open-settings" class="key" on-click="open(settings)">Settings</div>
+    <div id="watch" class="key" if="can.watch" on-click="watch">Spectate</div>
+    <div id="leave" class="key danger" on-click="leave">Disconnect</div>
+    <div class="pills">
+      <div id="as-grid" class="pill" class.on="{as.grid}" on-click="layout(grid)"><div class="icon">g</div></div>
+      <div id="as-list" class="pill" class.on="{as.list}" on-click="layout(list)"><div class="icon">l</div></div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="toolbar">
+      <div class="search">
+        <div class="icon">f</div>
+        <input id="search" bind="search.text" placeholder="Search characters">
+        <div id="search-clear" class="close" if="search.text" on-click="search-clear"><div class="icon">x</div></div>
+      </div>
+      <div id="add" class="key" if="source == 'saved'" on-click="add-open">Add…</div>
+      <div id="import" class="key" if="source == 'iniswaps'" on-click="add-open">Import…</div>
+      <div id="show-taken" class="tick" class.on="{shows.taken}" if="source == 'characters'" on-click="taken"><div class="box"><div class="icon">c</div></div><div>Show taken</div></div>
+      <div class="space"></div>
+      <div id="count" class="count">{count}</div>
+      <div class="pills">
+        <repeat model="sorts" as="s">
+          <div id="sort-{s.id}" class="pill" class.on="{s.on}" on-click="sort({s.id})"><div>{s.name}</div><div class="icon" if="s.arrow">{s.arrow}</div></div>
+        </repeat>
+      </div>
+    </div>
+    <div id="cards" class="cards" class.as-list="{as.list}">
+      <div id="empty" class="empty" if="empty">{empty}</div>
+      <repeat model="cards" as="c">
+        <div class="group" if="c.kind == 'head'"><div class="dot {c.color}"></div><div>{c.name}</div><div class="line"></div></div>
+        <div id="{c.element}" class="card" class.selected="{c.selected}" class.taken="{c.taken}" if="c.kind == 'card'" on-click="press({c.character})">
+          <div class="picture">
+            <img id="{c.element}-icon" asset="{c.icon}"><div class="initials">{c.initials}</div>
+            <div class="veil" if="c.taken"><div>Taken</div></div>
+            <div class="badge" if="c.badge">{c.badge}</div>
+          </div>
+          <div class="name">{c.name}</div>
+          <div class="real" if="c.real">{c.real}</div>
+          <div class="folders" if="as.list">{c.folders}</div>
+          <div class="worn" if="as.list">{c.worn}</div>
+          <div id="{c.element}-star" class="star" class.on="{c.saved}" class.starred="{c.starred}" if="source != 'saved'" on-click="star({c.character})"><div class="icon">{c.star}</div></div>
+        </div>
+      </repeat>
+    </div>
+    <div class="actions">
+      <div class="hint-text" if="bar == 'hint'">{hint}</div>
+      <div class="chosen" if="bar == 'actions'"><div class="name">{selected.name}</div><div class="real" if="selected.real">{selected.real}</div></div>
+      <repeat model="actions" as="a">
+        <div id="do-{a.id}" class="key {a.look}" on-click="do-{a.id}">{a.name}</div>
+      </repeat>
+      <div class="ask" if="bar == 'nickname'">Nickname for {selected.character}</div>
+      <input id="nickname" class="field" if="bar == 'nickname'" bind="nickname" placeholder="Only you see it" on-submit="nickname-save">
+      <div class="space" if="bar == 'nickname'"></div>
+      <div id="nickname-save" class="key strong" if="bar == 'nickname'" on-click="nickname-save">Save</div>
+      <div id="nickname-clear" class="key" if="nickname.has" on-click="nickname-clear">Clear</div>
+      <div id="nickname-cancel" class="key" if="bar == 'nickname'" on-click="bar-close">Cancel</div>
+      <div class="ask" if="bar == 'remove'">Remove {selected.name} from your favourites? Its folders forget it too.</div>
+      <div class="space" if="bar == 'remove'"></div>
+      <div id="remove" class="key danger full" if="bar == 'remove'" on-click="remove">Remove</div>
+      <div id="keep" class="key" if="bar == 'remove'" on-click="bar-close">Keep</div>
+      <div id="menu" class="menu" if="menu">
+        <div class="menu-empty" if="menu.empty">Make a folder first, with New folder on the left.</div>
+        <repeat model="choices" as="f">
+          <div id="in-{f.id}" class="choice" class.on="{f.on}" on-click="in-folder({f.id})"><div class="box"><div class="icon">c</div></div><div class="icon letter {f.color}">{f.letter}</div><div class="name">{f.name}</div></div>
+        </repeat>
+      </div>
+    </div>
+  </div>
+  <div class="drawer">
+    <div class="you">
+      <div class="picture" if="you.shown"><img asset="{you.icon}"><div class="initials">{you.initials}</div></div>
+      <div class="who"><div id="you" class="name">{you.name}</div><div class="text">{you.text}</div></div>
+      <div id="take-off" class="key strong" if="you.worn" on-click="take-off">Take off iniswap</div>
+    </div>
+    <div class="folder-list">
+      <repeat model="drawer" as="d">
+        <div class="drawer-head" if="d.kind == 'head'">{d.name}</div>
+        <div id="{d.element}" class="folder {d.color}" class.open="{d.open}" class.own="{d.own}" if="d.kind == 'row'" on-click="{d.action}">
+          <div class="icon letter {d.color}">{d.letter}</div>
+          <div class="name">{d.name}</div>
+          <div class="here" if="d.here"><div class="icon">c</div></div>
+          <div class="amount">{d.count}</div>
+          <div class="tools" if="d.own">
+            <div id="{d.element}-look" class="tool" on-click="folder-look({d.id})"><div class="icon">w</div></div>
+            <div id="{d.element}-delete" class="tool" on-click="folder-delete({d.id})"><div class="icon">d</div></div>
+          </div>
+        </div>
+        <div class="panel" if="d.kind == 'look'">
+          <input id="folder-name" class="field" class.wrong="{folder.problem}" bind="folder.name" placeholder="Folder name" on-submit="folder-save">
+          <div class="wrong-text" if="folder.problem">{folder.problem}</div>
+          <div class="swatches"><repeat model="icons" as="i"><div id="icon-{i.id}" class="swatch" class.on="{i.on}" on-click="folder-icon({i.id})"><div class="icon">{i.letter}</div></div></repeat></div>
+          <div class="swatches"><repeat model="colors" as="k"><div id="color-{k.id}" class="paint {k.id}" class.on="{k.on}" on-click="folder-color({k.id})"></div></repeat></div>
+          <div id="folder-done" class="key strong" on-click="folder-save">Done</div>
+        </div>
+        <div class="panel" if="d.kind == 'delete'">
+          <div class="ask">Delete {d.name}?</div>
+          <div id="folder-delete-all" class="key danger full" on-click="folder-delete-all">{d.with}</div>
+          <div id="folder-delete-keep" class="key" if="d.filled" on-click="folder-delete-keep">Keep the characters</div>
+          <div id="folder-cancel" class="key" on-click="folder-cancel">Cancel</div>
+        </div>
+        <div id="folder-new" class="folder new" if="d.kind == 'new'" on-click="folder-new"><div class="icon letter">p</div><div class="name">New folder</div></div>
+        <div class="panel" if="d.kind == 'create'">
+          <input id="folder-name" class="field" class.wrong="{folder.problem}" bind="folder.name" placeholder="Folder name" on-submit="folder-save">
+          <div class="wrong-text" if="folder.problem">{folder.problem}</div>
+          <div class="pair"><div id="folder-create" class="key strong" on-click="folder-save">Create</div><div id="folder-cancel" class="key" on-click="folder-cancel">Cancel</div></div>
+        </div>
+      </repeat>
+    </div>
+  </div>
+  <div class="cover" if="add">
+    <div class="window">
+      <div class="window-head"><div class="window-title">Add characters</div><div id="add-close" class="close" on-click="add-close"><div class="icon">x</div></div></div>
+      <div class="window-body">
+        <div class="import-text" if="add.import">{add.import}</div>
+        <div if="!add.import">Character folder names, one per line or separated by commas</div>
+        <textarea id="add-text" class="field" if="!add.import" bind="add.text" placeholder="Phoenix, Phoenix (AJ), Kristoph"></textarea>
+        <div class="dim" if="!add.import">What the server has no character for is saved as an iniswap.</div>
+        <div class="added" if="!add.import">
+          <repeat model="names" as="n">
+            <div class="added-row" class.known="{n.saved}"><div class="picture"><img asset="{n.icon}"><div class="initials">{n.initials}</div></div><div class="name">{n.name}</div><div class="dim">{n.about}</div></div>
+          </repeat>
+        </div>
+      </div>
+      <div class="window-foot">
+        <div>Add to</div>
+        <select id="add-folder" bind="add.folder"><repeat model="targets" as="t"><option value="{t.id}">{t.name}</option></repeat></select>
+        <div class="space"></div>
+        <div id="add-save" class="key strong" if="add.fresh" on-click="add-save">{add.label}</div>
+        <div id="add-cancel" class="key" on-click="add-close">Cancel</div>
+      </div>
+    </div>
   </div>
 </screen>
 <screen name="update" class="update-screen">

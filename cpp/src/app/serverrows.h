@@ -47,7 +47,6 @@ struct ListState
     bool isFailed = false;
     QString edited;
     QString joining;
-    QString joined;
     bool isByAddress = false;
 };
 

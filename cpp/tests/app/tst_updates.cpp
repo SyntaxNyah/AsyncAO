@@ -3,6 +3,8 @@
 #include "../update/zipbuilder.h"
 #include "app/connections.h"
 #include "app/mainwindow.h"
+#include "app/media.h"
+#include "app/pictures.h"
 #include "app/updates.h"
 #include "stubs.h"
 #include "ui/screen.h"
@@ -20,7 +22,10 @@
 using namespace Qt::StringLiterals;
 using ao::app::Connections;
 using ao::app::MainWindow;
+using ao::app::Media;
+using ao::app::Pictures;
 using ao::app::Presence;
+using ao::app::Services;
 using ao::app::Updates;
 using ao::app::stubs::PasswordStub;
 using ao::config::Settings;
@@ -28,6 +33,7 @@ using ao::network::ProxyMode;
 using ao::passwords::PasswordStore;
 using ao::ui::Screen;
 using ao::update::UpdaterOptions;
+using ao::wardrobe::Wardrobe;
 using namespace ao::update::stubs;
 
 namespace {
@@ -77,6 +83,9 @@ private:
     std::unique_ptr<Connections> m_connections;
     std::unique_ptr<Presence> m_presence;
     std::unique_ptr<Updates> m_updates;
+    std::unique_ptr<Media> m_media;
+    std::unique_ptr<Pictures> m_pictures;
+    std::unique_ptr<Wardrobe> m_wardrobe;
     std::unique_ptr<MainWindow> m_window;
     QList<QUrl> m_pages;
 };
@@ -91,6 +100,9 @@ void UpdatesTest::init()
     m_web->on("/list", {.body = "[]", .header = {}});
     m_connections = std::make_unique<Connections>();
     m_presence = std::make_unique<Presence>(*m_settings, QStringList());
+    m_media = std::make_unique<Media>(*m_settings, *m_passwords, ao::media::MediaOptions(), QString());
+    m_pictures = std::make_unique<Pictures>(m_media->manager());
+    m_wardrobe = std::make_unique<Wardrobe>(m_folder->filePath(u"wardrobe.json"_s));
     m_pages.clear();
     QVERIFY(writeFile(m_folder->filePath(u"program/asyncao.exe"_s), "old program"));
     publish();
@@ -99,6 +111,9 @@ void UpdatesTest::init()
 void UpdatesTest::cleanup()
 {
     m_window.reset();
+    m_wardrobe.reset();
+    m_pictures.reset();
+    m_media.reset();
     m_updates.reset();
     m_presence.reset();
     m_connections.reset();
@@ -146,7 +161,14 @@ void UpdatesTest::open(const UpdaterOptions &options, const QString &screenName)
     const QString version = options.current && options.current->isPrerelease() ? u"2.0.0-rc.1"_s : u"1.0.0"_s;
     m_updates = std::make_unique<Updates>(*m_settings, *m_passwords, options, version,
                                           [this](const QUrl &page) { m_pages.append(page); });
-    m_window = std::make_unique<MainWindow>(*m_settings, *m_passwords, *m_connections, *m_presence, *m_updates,
+    m_window = std::make_unique<MainWindow>(Services{.settings = m_settings.get(),
+                                                     .passwords = m_passwords.get(),
+                                                     .connections = m_connections.get(),
+                                                     .presence = m_presence.get(),
+                                                     .updates = m_updates.get(),
+                                                     .media = m_media.get(),
+                                                     .pictures = m_pictures.get(),
+                                                     .wardrobe = m_wardrobe.get()},
                                             QList<QUrl>{m_web->url(u"/list"_s)});
     m_window->open(screenName);
     QTRY_VERIFY(m_window->isVisible());

@@ -5,6 +5,7 @@
 #include "app/serverlistpage.h"
 #include "app/settingspage.h"
 #include "app/updatepage.h"
+#include "app/wardrobepage.h"
 #include "ui/screen.h"
 
 #include <QDesktopServices>
@@ -31,26 +32,56 @@ QString themeFolderOf(const QString &screenName)
 
 bool isScreen(const QString &name)
 {
-    return name == u"servers" || name == u"settings" || name == u"about";
+    return name == u"servers" || name == u"settings" || name == u"about" || name == u"wardrobe";
 }
 
 } // namespace
 
-MainWindow::MainWindow(config::Settings &settings, passwords::PasswordStore &passwords, Connections &connections,
-                       Presence &presence, Updates &updates, QList<QUrl> serverListAddresses)
-    : m_settings(settings), m_passwords(passwords), m_connections(connections), m_presence(presence),
-      m_updates(updates), m_serverListAddresses(std::move(serverListAddresses))
+MainWindow::MainWindow(const Services &services, QList<QUrl> serverListAddresses)
+    : m_services(services), m_serverListAddresses(std::move(serverListAddresses))
 {
     setTitle(QGuiApplication::applicationName());
     resize(defaultWidth, defaultHeight);
-    connect(&m_updates, &Updates::changed, this, &MainWindow::showUpdate);
+    connect(m_services.updates, &Updates::changed, this, &MainWindow::showUpdate);
     // Queued, because a connection can end while its screen goes.
-    connect(&m_connections, &Connections::openChanged, this, &MainWindow::showUpdate, Qt::QueuedConnection);
+    connect(m_services.connections, &Connections::openChanged, this, &MainWindow::showUpdate, Qt::QueuedConnection);
+}
+
+void MainWindow::enter(const std::shared_ptr<Room> &room)
+{
+    m_room = room;
+    m_services.media->useServer(room->assets().base());
+    m_services.presence->enterServer(room->server().listedName);
+    connect(room.get(), &Room::changed, this, [this] { m_services.media->useServer(m_room->assets().base()); });
+    // Queued, because the room goes with it.
+    connect(
+        room.get(), &Room::ended, this,
+        [this, room = std::weak_ptr(room)](const QString &reason) {
+            if (room.lock() != m_room) {
+                return;
+            }
+            const RoomServer server = m_room->server();
+            leaveServer();
+            if (auto *page = m_screen->findChild<ServerListPage *>(Qt::FindDirectChildrenOnly)) {
+                page->showLost(server, reason);
+            }
+        },
+        Qt::QueuedConnection);
+    open(u"wardrobe"_s);
+}
+
+void MainWindow::leaveServer()
+{
+    // The Wardrobe screen keeps it for a moment longer.
+    m_room->disconnect(this);
+    m_room.reset();
+    open(QString(firstScreen));
+    m_services.presence->leaveServer();
 }
 
 void MainWindow::open(const QString &screenName)
 {
-    if (!isScreen(screenName)) {
+    if (!isScreen(screenName) || (screenName == u"wardrobe" && m_room == nullptr)) {
         qCWarning(lcWindow).noquote() << u"there is no screen %1"_s.arg(screenName);
         return;
     }
@@ -95,10 +126,14 @@ void MainWindow::showScreen(const QString &screenName)
     auto *screen
         = new ui::Screen(theme, screenName, screenName == u"about" ? aboutModel() : ui::Model(), contentItem());
     if (screenName == u"settings") {
-        new SettingsPage(*screen, m_settings, m_passwords);
-        new UpdatePage(*screen, m_updates);
+        new SettingsPage(*screen, *m_services.settings, *m_services.passwords);
+        new UpdatePage(*screen, *m_services.updates);
     } else if (screenName == u"servers") {
-        new ServerListPage(*screen, m_settings, m_passwords, m_connections, m_presence, m_serverListAddresses);
+        const auto *page = new ServerListPage(*screen, *m_services.settings, *m_services.passwords,
+                                              *m_services.connections, m_serverListAddresses);
+        connect(page, &ServerListPage::joined, this, &MainWindow::enter);
+    } else if (screenName == u"wardrobe") {
+        new WardrobePage(*screen, m_room, *m_services.wardrobe, m_services.media->manager(), *m_services.pictures);
     }
     screen->setSize(size());
     screen->ensurePolished();
@@ -120,12 +155,12 @@ void MainWindow::showUpdate()
         return;
     }
     // Never on top of a server the player is on.
-    if (m_updates.isAnnouncementDue() && !m_connections.isAnyOpen()) {
+    if (m_services.updates->isAnnouncementDue() && !m_services.connections->isAnyOpen()) {
         // Comes back here through changed().
-        m_updates.openWhatsNew();
+        m_services.updates->openWhatsNew();
         return;
     }
-    const bool isWanted = m_updates.isWhatsNewOpen();
+    const bool isWanted = m_services.updates->isWhatsNewOpen();
     if (isWanted && m_overlay == nullptr) {
         const QString folder = u":/themes/default"_s;
         if (!m_themes.contains(folder)) {
@@ -134,8 +169,8 @@ void MainWindow::showUpdate()
             }
             return;
         }
-        m_overlay = new ui::Screen(m_themes.value(folder), u"update"_s, m_updates.model(), contentItem());
-        new UpdatePage(*m_overlay, m_updates);
+        m_overlay = new ui::Screen(m_themes.value(folder), u"update"_s, m_services.updates->model(), contentItem());
+        new UpdatePage(*m_overlay, *m_services.updates);
         m_overlay->setZ(1);
         m_overlay->setSize(size());
         m_overlay->ensurePolished();
@@ -162,8 +197,8 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::keyPressEvent(QKeyEvent *event)
 {
-    if (m_overlay != nullptr && event->key() == Qt::Key_Escape && !m_updates.isInstalling()) {
-        m_updates.later();
+    if (m_overlay != nullptr && event->key() == Qt::Key_Escape && !m_services.updates->isInstalling()) {
+        m_services.updates->later();
         return;
     }
     QQuickWindow::keyPressEvent(event);
@@ -175,7 +210,9 @@ void MainWindow::runAction(const QString &text)
     if (action.name == u"open") {
         open(action.argument);
     } else if (action.name == u"screen" && action.argument == u"back") {
-        open(QString(firstScreen));
+        open(m_room != nullptr ? u"wardrobe"_s : QString(firstScreen));
+    } else if (action.name == u"leave" && m_room != nullptr) {
+        leaveServer();
     } else if (action.name == u"about.open") {
         QDesktopServices::openUrl(QUrl(action.argument));
     }

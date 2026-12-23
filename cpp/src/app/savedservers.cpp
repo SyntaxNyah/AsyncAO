@@ -59,7 +59,8 @@ QList<SavedServer> SavedServers::saved() const
 void SavedServers::write(const QList<SavedServer> &servers)
 {
     QVariantList list;
-    for (const SavedServer &server : servers.first(std::min(servers.size(), mostSaved))) {
+    const QList<SavedServer> kept = servers.first(std::min(servers.size(), mostSaved));
+    for (const SavedServer &server : kept) {
         list.append(written(server));
     }
     m_settings.savedServers.set(list);
@@ -111,7 +112,8 @@ void SavedServers::move(const QUrl &url, qsizetype places)
 QByteArray SavedServers::asText() const
 {
     QVariantList list;
-    for (const SavedServer &server : saved()) {
+    const QList<SavedServer> known = saved();
+    for (const SavedServer &server : known) {
         list.append(written(server));
     }
     return QJsonDocument(QJsonArray::fromVariantList(list)).toJson();
@@ -125,7 +127,8 @@ std::optional<qsizetype> SavedServers::addFromText(const QByteArray &text)
     }
     QList<SavedServer> servers = saved();
     const qsizetype before = servers.size();
-    for (const SavedServer &server : readServers(document.array().toVariantList())) {
+    const QList<SavedServer> read = readServers(document.array().toVariantList());
+    for (const SavedServer &server : read) {
         if (placeOf(servers, server.url) < 0 && servers.size() < mostSaved) {
             servers.append(server);
         }
@@ -137,7 +140,8 @@ std::optional<qsizetype> SavedServers::addFromText(const QByteArray &text)
 QList<ServerVisit> SavedServers::visits() const
 {
     QList<ServerVisit> visits;
-    for (const QVariant &item : m_settings.serverVisits()) {
+    const QVariantList saved = m_settings.serverVisits();
+    for (const QVariant &item : saved) {
         const QVariantMap map = item.toMap();
         if (const auto url = network::parseDirectAddress(map.value(urlKey).toString(), false)) {
             visits.append({.name = map.value(nameKey).toString(),
@@ -154,7 +158,8 @@ void SavedServers::visited(const ServerVisit &visit)
     all.removeIf([&visit](const ServerVisit &other) { return other.url == visit.url; });
     all.prepend(visit);
     QVariantList list;
-    for (const ServerVisit &kept : all.first(std::min(all.size(), mostVisits))) {
+    const QList<ServerVisit> recent = all.first(std::min(all.size(), mostVisits));
+    for (const ServerVisit &kept : recent) {
         list.append(
             QVariantMap{{nameKey, kept.name}, {urlKey, kept.url.toString()}, {timeKey, kept.at.toSecsSinceEpoch()}});
     }

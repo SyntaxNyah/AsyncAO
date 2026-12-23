@@ -1,0 +1,47 @@
+#pragma once
+
+#include "media/mediamanager.h"
+#include "ui/screen.h"
+
+#include <QCache>
+#include <QHash>
+#include <QImage>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+#include <QThreadPool>
+#include <QUrl>
+
+namespace ao::app {
+
+// Finds the pictures that screens name with asset=. Decoded ones are kept for the next screen, up to a limit.
+class Pictures : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit Pictures(media::MediaManager &media);
+    Q_DISABLE_COPY_MOVE(Pictures)
+    ~Pictures() override;
+
+    // Gives the screen the still picture at an address without a format, now or once it is found.
+    void show(ui::Screen &screen, const QString &name, const QUrl &address, media::Group group);
+
+private:
+    struct Waiting
+    {
+        QPointer<ui::Screen> screen;
+        QString name;
+    };
+
+    void find(const QUrl &address, media::Group group);
+    void decode(const QUrl &address, media::Group group, const media::File &file);
+    void finish(const QUrl &address, const QImage &picture);
+
+    media::MediaManager &m_media;
+    QThreadPool m_decoders;
+    QCache<QUrl, QImage> m_known;
+    QHash<QUrl, QList<Waiting>> m_waiting;
+};
+
+} // namespace ao::app

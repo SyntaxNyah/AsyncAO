@@ -1,11 +1,11 @@
 .settings-screen { display: flex; flex-direction: column; height: 100vh; }
 /* The padding leaves room for the glow around a field. */
 .settings-content { flex: 1; min-height: 0; overflow: auto; margin: 0 -8px; padding: 6px 8px; }
-.form { display: grid; grid-template-columns: 130px 1fr; gap: 16px 18px; align-items: start; max-width: 680px; }
-.name { color: #93a2c8; padding: 10px 0; }
-.manual { margin-top: 16px; animation: appear 220ms ease-out; }
-.section { margin: 32px 0 16px; font-size: 20px; }
-.section:first-child { margin-top: 0; }
-.note { margin-top: 24px; font-size: 13px; color: #8191bb; }
-input[type=checkbox] { width: 20px; height: 20px; padding: 0; border-radius: 6px; margin-top: 9px; }
-input[type=checkbox]:checked { background-color: #4c6fff; border-color: #8ea4ff; }
+.settings-screen .form { display: grid; grid-template-columns: 130px 1fr; gap: 16px 18px; align-items: start; max-width: 680px; }
+.settings-screen .name { color: #93a2c8; padding: 10px 0; }
+.settings-screen .manual { margin-top: 16px; animation: appear 220ms ease-out; }
+.settings-screen .section { margin: 32px 0 16px; font-size: 20px; }
+.settings-screen .section:first-child { margin-top: 0; }
+.settings-screen .note { margin-top: 24px; font-size: 13px; color: #8191bb; }
+.settings-screen input[type=checkbox] { width: 20px; height: 20px; padding: 0; border-radius: 6px; margin-top: 9px; }
+.settings-screen input[type=checkbox]:checked { background-color: #4c6fff; border-color: #8ea4ff; }

@@ -3,6 +3,8 @@
 #include "app/logfile.h"
 #include "app/loghandler.h"
 #include "app/mainwindow.h"
+#include "app/media.h"
+#include "app/pictures.h"
 #include "app/presence.h"
 #include "app/updates.h"
 #include "config/settings.h"
@@ -10,6 +12,7 @@
 #include "passwords/passwordstore.h"
 #include "presence/discordconnection.h"
 #include "update/updater.h"
+#include "wardrobe/wardrobe.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -38,6 +41,10 @@ constexpr QLatin1StringView portableFolderName{"config-qt"};
 constexpr QLatin1StringView systemFolderName{"AsyncAO-Qt"};
 
 constexpr QLatin1StringView settingsFileName{"settings.json"};
+constexpr QLatin1StringView wardrobeFileName{"wardrobe.json"};
+constexpr QLatin1StringView cacheFolderName{"cache"};
+// Next to the program, each folder in it a package of characters, sounds and more.
+constexpr QLatin1StringView packagesFolderName{"packages"};
 constexpr QLatin1StringView logFileName{"asyncao.log"};
 constexpr QLatin1StringView previousLogFileName{"asyncao.previous.log"};
 
@@ -137,7 +144,18 @@ int run(int argc, char **argv, QString &restartProgram)
     // Quits as usual, so that everything is saved.
     QObject::connect(&updates, &ao::app::Updates::restartRequested, &app, &QCoreApplication::quit,
                      Qt::QueuedConnection);
-    ao::app::MainWindow window(settings, passwords, connections, presence, updates,
+    ao::app::Media media(settings, passwords, {.cacheFolder = folder.filePath(cacheFolderName)},
+                         QDir(QCoreApplication::applicationDirPath()).filePath(packagesFolderName));
+    ao::app::Pictures pictures(media.manager());
+    ao::wardrobe::Wardrobe wardrobe(folder.filePath(wardrobeFileName));
+    ao::app::MainWindow window({.settings = &settings,
+                                .passwords = &passwords,
+                                .connections = &connections,
+                                .presence = &presence,
+                                .updates = &updates,
+                                .media = &media,
+                                .pictures = &pictures,
+                                .wardrobe = &wardrobe},
                                ao::network::defaultServerListAddresses());
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);

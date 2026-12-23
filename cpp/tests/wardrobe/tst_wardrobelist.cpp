@@ -41,7 +41,8 @@ private:
 QString WardrobeListTest::shown(const Query &query) const
 {
     QStringList words;
-    for (const Group &group : shownGroups(m_saved, m_slots, m_iniswaps, query)) {
+    const QList<Group> groups = shownGroups(m_saved, m_slots, m_iniswaps, query);
+    for (const Group &group : groups) {
         if (group.folder) {
             words.append(u"[%1]"_s.arg(*group.folder));
         }
@@ -150,8 +151,9 @@ void WardrobeListTest::theServersCharactersKeepTheirSlots()
 
 void WardrobeListTest::theServersOtherList()
 {
-    const auto groups = shownGroups(m_saved, m_slots, m_iniswaps,
-                                    {.source = Source::Iniswaps, .folder = {}, .search = {}, .order = Order::Folder, .hidden = {}});
+    const auto groups
+        = shownGroups(m_saved, m_slots, m_iniswaps,
+                      {.source = Source::Iniswaps, .folder = {}, .search = {}, .order = Order::Folder, .hidden = {}});
     QCOMPARE(groups.size(), 1);
     const QList<Item> &items = groups.constFirst().items;
 

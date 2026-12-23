@@ -58,9 +58,9 @@ std::optional<QUrl> ServerListPage::Form::url()
 }
 
 ServerListPage::ServerListPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords,
-                               Connections &connections, Presence &presence, QList<QUrl> listAddresses)
+                               Connections &connections, QList<QUrl> listAddresses)
     : QObject(&screen), m_screen(screen), m_settings(settings), m_passwords(passwords), m_connections(connections),
-      m_presence(presence), m_listAddresses(std::move(listAddresses)), m_saved(settings)
+      m_listAddresses(std::move(listAddresses)), m_saved(settings)
 {
     m_noteTimer.setSingleShot(true);
     m_noteTimer.setInterval(noteTime);
@@ -75,10 +75,7 @@ ServerListPage::ServerListPage(ui::Screen &screen, config::Settings &settings, p
     fetch();
 }
 
-ServerListPage::~ServerListPage()
-{
-    m_presence.leaveServer();
-}
+ServerListPage::~ServerListPage() = default;
 
 const QHash<QString, ServerListPage::Command> &ServerListPage::commands()
 {
@@ -89,7 +86,6 @@ const QHash<QString, ServerListPage::Command> &ServerListPage::commands()
         {u"join-marked"_s, [](Page &page, const QString &) { page.joinServer(page.m_marked); }},
         {u"join-last"_s, [](Page &page, const QString &) { page.joinLast(); }},
         {u"join-again"_s, [](Page &page, const QString &) { page.joinAgain(); }},
-        {u"leave"_s, [](Page &page, const QString &) { page.stop(); }},
         {u"star"_s, [](Page &page, const QString &id) { page.toggleSaved(id); }},
         {u"edit"_s, [](Page &page, const QString &id) { page.startEdit(id); }},
         {u"edit-save"_s, [](Page &page, const QString &) { page.saveEdit(); }},
@@ -228,7 +224,7 @@ bool ServerListPage::closeNearest()
     const bool isTyping = !m_screen.focusedId().isEmpty();
     if (!m_edited.isEmpty()) {
         m_edited.clear();
-    } else if (m_join == Join::Connecting) {
+    } else if (m_isJoining) {
         stop();
     } else if (m_isOpen) {
         m_isOpen = false;
@@ -396,7 +392,7 @@ void ServerListPage::closeForm()
 
 void ServerListPage::connectByAddress()
 {
-    if (m_join == Join::Connecting) {
+    if (m_isJoining) {
         stop();
         return;
     }
@@ -508,8 +504,8 @@ void ServerListPage::joinServer(const QString &id)
         say(tr("This server is incompatible. Only its owner can change that."));
         return;
     }
-    if (m_join != Join::Idle && m_target.url == server->url) {
-        if (m_join == Join::Connected || m_sinceJoin.durationElapsed() >= stopDelay) {
+    if (m_isJoining && m_target.url == server->url) {
+        if (m_sinceJoin.durationElapsed() >= stopDelay) {
             stop();
         }
         return;
@@ -532,18 +528,18 @@ void ServerListPage::joinLast()
 
 void ServerListPage::joinAgain()
 {
-    join(Target(m_target));
+    join(RoomServer(m_target));
 }
 
-void ServerListPage::join(const Target &target)
+void ServerListPage::join(const RoomServer &target)
 {
-    leave();
-    m_join = Join::Connecting;
+    m_attempt.reset();
+    m_room.reset();
+    m_isJoining = true;
     m_target = target;
     m_joinProblem.clear();
     m_note.clear();
     m_sinceJoin.start();
-    m_playerCount = -1;
     m_attempt = std::make_unique<QObject>();
     show();
     withProxySettings(m_settings, m_passwords, m_attempt.get(),
@@ -553,27 +549,16 @@ void ServerListPage::join(const Target &target)
 void ServerListPage::start(const network::ProxySettings &proxy)
 {
     const QUrl url = m_target.url;
-    m_connection = m_connections.create({.url = url, .proxy = proxy, .hardwareId = identity::hardwareIdFor(url)});
-    const QObject *listeners = m_attempt.get();
-    connect(m_connection->firstPlayer().get(), &courtroom::PlayerSession::ready, listeners, [this] { onReady(); });
-    connect(m_connection->firstPlayer().get(), &courtroom::PlayerSession::refused, listeners,
-            [this](const QString &reason) { fail(tr("%1 refused you: %2").arg(m_target.name, reason)); });
-    connect(m_connection->server(), &courtroom::ServerSession::playersChanged, listeners,
-            [this](const QList<courtroom::Player> &players) {
-                m_playerCount = static_cast<int>(players.size());
-                show();
-            });
-    connect(m_connection.get(), &Connection::closed, listeners, [this](const QString &error) {
-        fail(error.isEmpty() ? tr("%1 closed the connection.").arg(m_target.name)
-                             : tr("%1: %2").arg(m_target.name, error));
-    });
-    m_connection->open();
+    m_room = std::make_shared<Room>(
+        m_connections.create({.url = url, .proxy = proxy, .hardwareId = identity::hardwareIdFor(url)}), m_target);
+    connect(m_room.get(), &Room::ready, m_attempt.get(), [this] { onReady(); });
+    connect(m_room.get(), &Room::ended, m_attempt.get(), [this](const QString &reason) { fail(reason); });
+    m_room->open();
 }
 
 void ServerListPage::onReady()
 {
-    m_join = Join::Connected;
-    m_presence.enterServer(m_target.listedName);
+    m_isJoining = false;
     m_saved.visited({.name = m_target.name, .url = m_target.url, .at = QDateTime::currentDateTime()});
     updateSaved();
     closeForm();
@@ -581,33 +566,30 @@ void ServerListPage::onReady()
     m_isOpen = false;
     setSearch({});
     show();
+    m_attempt.reset();
+    Q_EMIT joined(std::exchange(m_room, nullptr));
+}
+
+void ServerListPage::showLost(const RoomServer &server, const QString &reason)
+{
+    m_target = server;
+    m_joinProblem = reason;
+    show();
 }
 
 void ServerListPage::fail(const QString &reason)
 {
-    // The first reason is the real one; the end of the connection comes after it.
-    if (m_join == Join::Idle) {
-        return;
-    }
-    m_join = Join::Idle;
+    m_isJoining = false;
     m_joinProblem = reason;
-    m_presence.leaveServer();
     show();
-}
-
-void ServerListPage::leave()
-{
-    m_attempt.reset();
-    m_connection.reset();
-    m_join = Join::Idle;
-    m_presence.leaveServer();
 }
 
 void ServerListPage::stop()
 {
-    const bool wasOnServer = m_join == Join::Connected;
-    leave();
-    say(wasOnServer ? tr("You left %1.").arg(m_target.name) : tr("Stopped connecting."));
+    m_attempt.reset();
+    m_room.reset();
+    m_isJoining = false;
+    say(tr("Stopped connecting."));
 }
 
 ListState ServerListPage::state() const
@@ -620,8 +602,7 @@ ListState ServerListPage::state() const
             .isLoading = m_isLoading && !m_rows.hasPublic(),
             .isFailed = !m_loadError.isEmpty() && !m_rows.hasPublic(),
             .edited = m_edited,
-            .joining = m_join == Join::Connecting ? target : QString(),
-            .joined = m_join == Join::Connected ? target : QString(),
+            .joining = m_isJoining ? target : QString(),
             .isByAddress = m_isByAddress};
 }
 
@@ -645,7 +626,7 @@ QString ServerListPage::hint() const
     if (!m_note.isEmpty()) {
         return m_note;
     }
-    if (m_join == Join::Connecting) {
+    if (m_isJoining) {
         return tr("Connecting to %1…").arg(m_target.name);
     }
     if (m_isOpen && !m_marked.isEmpty()) {
@@ -666,14 +647,6 @@ void ServerListPage::addStrip(ui::Model &model) const
     }
     model.texts.insert(u"problem.text"_s, text);
     model.texts.insert(u"problem.again"_s, flag(text == m_joinProblem));
-
-    QString joined;
-    if (m_join == Join::Connected) {
-        joined = m_playerCount == 1 ? tr("You are on %1, with 1 player.").arg(m_target.name)
-            : m_playerCount >= 0    ? tr("You are on %1, with %2 players.").arg(m_target.name).arg(m_playerCount)
-                                    : tr("You are on %1.").arg(m_target.name);
-    }
-    model.texts.insert(u"joined.text"_s, joined);
 }
 
 void ServerListPage::addForms(ui::Model &model) const
@@ -683,7 +656,7 @@ void ServerListPage::addForms(ui::Model &model) const
     texts.insert(u"address.name"_s, m_form.name);
     texts.insert(u"address.secure"_s, flag(m_form.isSecure));
     texts.insert(u"address.wrong"_s, flag(m_form.isWrong));
-    texts.insert(u"address.label"_s, m_join == Join::Connecting ? tr("Joining…") : tr("Connect"));
+    texts.insert(u"address.label"_s, m_isJoining ? tr("Joining…") : tr("Connect"));
     texts.insert(u"edit.text"_s, m_edit.address);
     texts.insert(u"edit.name"_s, m_edit.name);
     texts.insert(u"edit.secure"_s, flag(m_edit.isSecure));
@@ -704,7 +677,8 @@ ui::Model ServerListPage::model() const
                                      : tr("You saved this server. It is not in the public list.");
         }
         QList<ui::Model::Entry> &words = model.lists[u"words"_s];
-        for (const Word &word : wordsOf(about)) {
+        const QList<Word> found = wordsOf(about);
+        for (const Word &word : found) {
             words.append({{u"text"_s, word.text}, {u"link"_s, word.link}, {u"starts"_s, flag(word.startsLine)}});
         }
     }
@@ -717,7 +691,7 @@ ui::Model ServerListPage::model() const
     texts.insert(u"search.text"_s, m_search);
     texts.insert(u"saved.any"_s, flag(!m_saved.saved().isEmpty()));
     const QList<ServerVisit> visits = m_saved.visits();
-    const bool showsLast = !visits.isEmpty() && m_join == Join::Idle && m_joinProblem.isEmpty();
+    const bool showsLast = !visits.isEmpty() && !m_isJoining && m_joinProblem.isEmpty();
     texts.insert(u"last.name"_s, showsLast ? visits.constFirst().name : QString());
     texts.insert(u"hint"_s, hint());
     texts.insert(u"hint.isnote"_s, flag(!m_note.isEmpty()));

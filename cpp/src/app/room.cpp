@@ -1,0 +1,97 @@
+#include "app/room.h"
+
+#include <utility>
+
+namespace ao::app {
+
+namespace {
+
+// AO's number for watching without a character.
+constexpr int noCharacter = -1;
+
+} // namespace
+
+Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
+    : m_server(std::move(server)), m_connection(std::move(connection))
+{
+    const courtroom::ServerSession *session = m_connection->server();
+    const courtroom::PlayerSession *player = m_connection->firstPlayer().get();
+    connect(session, &courtroom::ServerSession::assetAddressChanged, this, [this](const QString &address) {
+        m_assets = courtroom::AssetAddresses(address);
+        Q_EMIT changed();
+    });
+    connect(session, &courtroom::ServerSession::charactersChanged, this,
+            [this](const QList<courtroom::Character> &characters) {
+                m_characters.clear();
+                for (const courtroom::Character &character : characters) {
+                    m_characters.append(character.name);
+                }
+                Q_EMIT changed();
+            });
+    connect(player, &courtroom::PlayerSession::takenCharactersChanged, this, [this](const QList<bool> &taken) {
+        m_taken = taken;
+        Q_EMIT changed();
+    });
+    connect(player, &courtroom::PlayerSession::characterPicked, this, &Room::onPicked);
+    connect(player, &courtroom::PlayerSession::ready, this, &Room::ready);
+    connect(player, &courtroom::PlayerSession::refused, this,
+            [this](const QString &reason) { end(tr("%1 refused you: %2").arg(m_server.name, reason)); });
+    const Connection *closing = m_connection.get();
+    connect(closing, &Connection::closed, this, [this](const QString &error) {
+        end(error.isEmpty() ? tr("%1 closed the connection.").arg(m_server.name)
+                            : tr("%1: %2").arg(m_server.name, error));
+    });
+    connect(this, &Room::pickRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::pickCharacter);
+}
+
+Room::~Room() = default;
+
+void Room::end(const QString &reason)
+{
+    // The first reason is the real one; the end of the connection comes after it.
+    if (!std::exchange(m_hasEnded, true)) {
+        Q_EMIT ended(reason);
+    }
+}
+
+void Room::onPicked(int character)
+{
+    m_character = character >= 0 && character < m_characters.size() ? std::optional(character) : std::nullopt;
+    m_hasEntered = true;
+    const auto next = std::exchange(m_wearNext, std::nullopt);
+    m_worn = next && next->first == character ? next->second : QString();
+    Q_EMIT changed();
+    Q_EMIT entered();
+}
+
+void Room::pick(int character)
+{
+    m_wearNext.reset();
+    Q_EMIT pickRequested(character, QPrivateSignal());
+}
+
+void Room::watch()
+{
+    pick(noCharacter);
+}
+
+void Room::wear(const QString &character)
+{
+    m_worn = character;
+    Q_EMIT changed();
+}
+
+void Room::pickAndWear(int character, const QString &worn)
+{
+    pick(character);
+    m_wearNext.emplace(character, worn);
+}
+
+void Room::takeOff()
+{
+    wear({});
+}
+
+} // namespace ao::app
+
+#include "moc_room.cpp"

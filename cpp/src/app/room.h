@@ -1,0 +1,89 @@
+#pragma once
+
+#include "app/connections.h"
+#include "courtroom/assetaddresses.h"
+
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QUrl>
+
+#include <memory>
+#include <optional>
+#include <utility>
+
+namespace ao::app {
+
+struct RoomServer
+{
+    QUrl url;
+    QString name;
+    // As the public lists name it; empty for any other server.
+    QString listedName;
+};
+
+// The player on one server: the connection, and what the server has said. It outlives the screens that show it.
+class Room : public QObject
+{
+    Q_OBJECT
+
+public:
+    // Connect to its signals, then open it.
+    Room(std::unique_ptr<Connection> connection, RoomServer server);
+    Q_DISABLE_COPY_MOVE(Room)
+    ~Room() override;
+
+    void open() { m_connection->open(); }
+
+    [[nodiscard]] const RoomServer &server() const { return m_server; }
+    [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
+
+    // The server's, by the number it has for each.
+    [[nodiscard]] const QStringList &characters() const { return m_characters; }
+    // Somebody has it, which can be this player.
+    [[nodiscard]] bool isTaken(int character) const { return m_taken.value(character); }
+    // The player's own; nothing while they only watch, or have not picked yet.
+    [[nodiscard]] std::optional<int> character() const { return m_character; }
+    [[nodiscard]] QString characterName() const { return m_character ? m_characters.value(*m_character) : QString(); }
+    // Whether the server has let the player in, with a character or to watch.
+    [[nodiscard]] bool hasEntered() const { return m_hasEntered; }
+    // The character the player looks like instead of their own; empty for none.
+    [[nodiscard]] const QString &worn() const { return m_worn; }
+
+    void pick(int character);
+    void watch();
+    void wear(const QString &character);
+    // Picks a character and wears another one as soon as the server agrees.
+    void pickAndWear(int character, const QString &worn);
+    void takeOff();
+
+Q_SIGNALS:
+    // Everything needed to pick a character is there.
+    void ready();
+    // The server does not want the player, or the connection is gone. The text says why.
+    void ended(const QString &reason);
+    void changed();
+    // The server has given the player a character, or lets them watch.
+    void entered();
+
+    void pickRequested(int character, QPrivateSignal);
+
+private:
+    void end(const QString &reason);
+    void onPicked(int character);
+
+    RoomServer m_server;
+    std::unique_ptr<Connection> m_connection;
+    courtroom::AssetAddresses m_assets;
+    QStringList m_characters;
+    QList<bool> m_taken;
+    std::optional<int> m_character;
+    bool m_hasEntered = false;
+    bool m_hasEnded = false;
+    QString m_worn;
+    // What to wear once the server gives the player this character.
+    std::optional<std::pair<int, QString>> m_wearNext;
+};
+
+} // namespace ao::app

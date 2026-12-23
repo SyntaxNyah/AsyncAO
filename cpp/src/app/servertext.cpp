@@ -48,7 +48,8 @@ QUrl urlOf(const QString &address)
 QStringList sentencesOf(const QString &tidiedText)
 {
     QStringList sentences;
-    for (const QString &line : tidiedText.split(u'\n')) {
+    const QStringList lines = tidiedText.split(u'\n');
+    for (const QString &line : lines) {
         qsizetype start = 0;
         for (qsizetype i = 0; i + 1 < line.size(); ++i) {
             if (QStringView(u".!?").contains(line.at(i)) && line.at(i + 1) == u' ') {
@@ -73,7 +74,8 @@ QString tidied(const QString &description)
     QString spaced = description;
     spaced.replace(u":http://"_s, u": http://"_s).replace(u":https://"_s, u": https://"_s);
     QStringList lines;
-    for (const QString &line : spaced.split(u'\n')) {
+    const QStringList all = spaced.split(u'\n');
+    for (const QString &line : all) {
         if (const QString simple = line.simplified(); !simple.isEmpty()) {
             lines.append(simple);
         }
@@ -86,10 +88,12 @@ QString onOneLine(const QString &tidiedText)
     // Up to this length the words around a link are only its label, like "Our Discord:".
     constexpr qsizetype labelLength = 26;
     QString line;
-    for (const QString &sentence : sentencesOf(tidiedText)) {
+    const QStringList sentences = sentencesOf(tidiedText);
+    for (const QString &sentence : sentences) {
         QStringList words;
         QStringList others;
-        for (const QString &word : sentence.split(u' ', Qt::SkipEmptyParts)) {
+        const QStringList all = sentence.split(u' ', Qt::SkipEmptyParts);
+        for (const QString &word : all) {
             const LinkedWord parts = splitWord(word);
             if (parts.address.isEmpty()) {
                 words.append(word);
@@ -119,9 +123,11 @@ QString onOneLine(const QString &tidiedText)
 QList<Word> wordsOf(const QString &tidiedText)
 {
     QList<Word> words;
-    for (const QString &line : tidiedText.split(u'\n')) {
+    const QStringList lines = tidiedText.split(u'\n');
+    for (const QString &line : lines) {
         bool startsLine = !words.isEmpty();
-        for (const QString &word : line.split(u' ', Qt::SkipEmptyParts)) {
+        const QStringList all = line.split(u' ', Qt::SkipEmptyParts);
+        for (const QString &word : all) {
             const QUrl url = urlOf(splitWord(word).address);
             const bool isLink = url.isValid() && !url.host().isEmpty();
             words.append({.text = word, .link = isLink ? url.toString() : QString(), .startsLine = startsLine});

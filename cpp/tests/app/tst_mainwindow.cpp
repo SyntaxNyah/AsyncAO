@@ -13,7 +13,10 @@
 using namespace Qt::StringLiterals;
 using ao::app::Connections;
 using ao::app::MainWindow;
+using ao::app::Media;
+using ao::app::Pictures;
 using ao::app::Presence;
+using ao::app::Services;
 using ao::app::Updates;
 using ao::app::stubs::PasswordStub;
 using ao::app::stubs::WebStub;
@@ -21,6 +24,7 @@ using ao::config::Settings;
 using ao::network::ProxyMode;
 using ao::passwords::PasswordStore;
 using ao::ui::Screen;
+using ao::wardrobe::Wardrobe;
 
 class MainWindowTest : public QObject
 {
@@ -42,9 +46,13 @@ private Q_SLOTS:
     void aNewScreenIsReadyBeforeItShows();
     void leavingTheServerListEndsItsConnection();
     void backLeadsToTheServerList();
+    void joiningOpensTheWardrobe();
+    void aLostConnectionLeadsBackToTheServerList();
 
 private:
     void openAndWait(const QString &screenName);
+    // Joins the server of the list, and waits until the Wardrobe is open.
+    void join();
     void click(const QString &id);
     [[nodiscard]] QList<Screen *> screens() const;
     // The one that is shown.
@@ -55,9 +63,13 @@ private:
     std::unique_ptr<PasswordStore> m_passwords;
     std::unique_ptr<WebStub> m_web;
     std::unique_ptr<QWebSocketServer> m_game;
+    std::unique_ptr<QWebSocket> m_player;
     std::unique_ptr<Connections> m_connections;
     std::unique_ptr<Presence> m_presence;
     std::unique_ptr<Updates> m_updates;
+    std::unique_ptr<Media> m_media;
+    std::unique_ptr<Pictures> m_pictures;
+    std::unique_ptr<Wardrobe> m_wardrobe;
     std::unique_ptr<MainWindow> m_window;
 };
 
@@ -81,16 +93,30 @@ void MainWindowTest::init()
     // A development build, which never looks for updates.
     m_updates = std::make_unique<Updates>(*m_settings, *m_passwords, ao::update::UpdaterOptions(), u"0.1.0"_s,
                                           [](const QUrl &) { });
-    m_window = std::make_unique<MainWindow>(*m_settings, *m_passwords, *m_connections, *m_presence, *m_updates,
+    m_media = std::make_unique<Media>(*m_settings, *m_passwords, ao::media::MediaOptions(), QString());
+    m_pictures = std::make_unique<Pictures>(m_media->manager());
+    m_wardrobe = std::make_unique<Wardrobe>(m_folder->filePath(u"wardrobe.json"_s));
+    m_window = std::make_unique<MainWindow>(Services{.settings = m_settings.get(),
+                                                     .passwords = m_passwords.get(),
+                                                     .connections = m_connections.get(),
+                                                     .presence = m_presence.get(),
+                                                     .updates = m_updates.get(),
+                                                     .media = m_media.get(),
+                                                     .pictures = m_pictures.get(),
+                                                     .wardrobe = m_wardrobe.get()},
                                             QList<QUrl>{m_web->url()});
 }
 
 void MainWindowTest::cleanup()
 {
     m_window.reset();
+    m_wardrobe.reset();
+    m_pictures.reset();
+    m_media.reset();
     m_updates.reset();
     m_presence.reset();
     m_connections.reset();
+    m_player.reset();
     m_game.reset();
     m_web.reset();
     m_passwords.reset();
@@ -237,6 +263,56 @@ void MainWindowTest::leavingTheServerListEndsItsConnection()
     click(u"open-settings"_s);
 
     QTRY_COMPARE(closed.size(), 1);
+}
+
+void MainWindowTest::join()
+{
+    openAndWait(u"servers"_s);
+    QTRY_VERIFY((current()->ensurePolished(), current()->item(u"server-0"_s) != nullptr));
+    click(u"server-0-join"_s);
+    QTRY_VERIFY(m_game->hasPendingConnections());
+    m_player.reset(m_game->nextPendingConnection());
+    for (const auto *frame : {"decryptor#34#%", "ID#1#akashi#1#%", "PN#2#100#%", "SI#1#0#0#%", "SC#Phoenix#%",
+                              "SM#Lobby#a.mp3#%", "DONE#%"}) {
+        m_player->sendTextMessage(QString::fromLatin1(frame));
+    }
+    QTRY_VERIFY(current() != nullptr && current()->item(u"cards"_s) != nullptr);
+}
+
+void MainWindowTest::joiningOpensTheWardrobe()
+{
+    m_settings->discordPresence.set(true);
+    const QSignalSpy activities(m_presence.get(), &Presence::activityChanged);
+    const auto shownOnDiscord = [&activities] {
+        const auto activity = activities.constLast().constFirst().value<std::optional<ao::presence::Activity>>();
+        return activity ? activity->details : QString();
+    };
+    join();
+    QCOMPARE(shownOnDiscord(), u"Court"_s);
+    QSignalSpy closed(m_player.get(), &QWebSocket::disconnected);
+
+    // The settings do not end the connection, and lead back.
+    click(u"open-settings"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"proxy-mode"_s) != nullptr);
+    click(u"back"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"cards"_s) != nullptr);
+    QCOMPARE(closed.size(), 0);
+
+    click(u"leave"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"by-address"_s) != nullptr);
+    QTRY_COMPARE(closed.size(), 1);
+    QCOMPARE(shownOnDiscord(), u"In the lobby"_s);
+}
+
+void MainWindowTest::aLostConnectionLeadsBackToTheServerList()
+{
+    join();
+
+    m_player->close();
+
+    QTRY_VERIFY(current() != nullptr && current()->item(u"by-address"_s) != nullptr);
+    current()->ensurePolished();
+    QVERIFY(current()->item(u"join-again"_s) != nullptr);
 }
 
 QTEST_MAIN(MainWindowTest)

@@ -101,6 +101,11 @@ public:
     // Off, because it tells others what the player does.
     Setting<bool> discordPresence{this, QStringLiteral("discord/presence"), false};
     Setting<bool> discordServer{this, QStringLiteral("discord/server"), true};
+    // Where pictures and sounds are searched for. The folders and zip packs are the player's own.
+    Setting<QStringList> mediaFolders{this, QStringLiteral("media/folders"), QStringList()};
+    Setting<bool> mediaUsesFolders{this, QStringLiteral("media/useFolders"), true};
+    Setting<bool> mediaUsesPackages{this, QStringLiteral("media/usePackages"), true};
+    Setting<bool> mediaUsesWeb{this, QStringLiteral("media/useWeb"), true};
     // Read and written by app::SavedServers.
     Setting<QVariantList> savedServers{this, QStringLiteral("servers/saved"), QVariantList()};
     Setting<QVariantList> serverVisits{this, QStringLiteral("servers/visits"), QVariantList()};

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/connections.h"
-#include "app/presence.h"
+#include "app/room.h"
 #include "app/savedservers.h"
 #include "app/serverrows.h"
 #include "config/settings.h"
@@ -19,8 +19,7 @@
 
 namespace ao::app {
 
-// Fills the server list screen: saved servers, the public lists and joining by address, in one list. It shows what the
-// connection it opened is doing.
+// Fills the server list screen: saved servers, the public lists and joining by address, in one list.
 class ServerListPage : public QObject
 {
     Q_OBJECT
@@ -28,20 +27,21 @@ class ServerListPage : public QObject
 public:
     // It belongs to the screen. The lists are fetched from the addresses once the page is open, and again on request.
     ServerListPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords,
-                   Connections &connections, Presence &presence, QList<QUrl> listAddresses);
+                   Connections &connections, QList<QUrl> listAddresses);
     ~ServerListPage() override;
     Q_DISABLE_COPY_MOVE(ServerListPage)
 
     // What the screen shows right now.
     [[nodiscard]] ui::Model model() const;
 
-private:
-    enum class Join {
-        Idle,
-        Connecting,
-        Connected,
-    };
+    // Says why the player is not on this server any more, and offers to join it again.
+    void showLost(const RoomServer &server, const QString &reason);
 
+Q_SIGNALS:
+    // The server has let the player in. The room is the receiver's.
+    void joined(const std::shared_ptr<ao::app::Room> &room);
+
+private:
     // What the player types about a server: where it is, and a name to save it under.
     struct Form
     {
@@ -53,14 +53,6 @@ private:
         void setAddress(const QString &text);
         // Remembers when the address is none.
         [[nodiscard]] std::optional<QUrl> url();
-    };
-
-    struct Target
-    {
-        QUrl url;
-        QString name;
-        // As the public lists name it; empty for any other server.
-        QString listedName;
     };
 
     using Command = void (*)(ServerListPage &page, const QString &argument);
@@ -101,12 +93,10 @@ private:
     void joinServer(const QString &id);
     void joinLast();
     void joinAgain();
-    void join(const Target &target);
+    void join(const RoomServer &target);
     void start(const network::ProxySettings &proxy);
     void onReady();
     void fail(const QString &reason);
-    // Ends the connection or the attempt.
-    void leave();
     void stop();
 
     [[nodiscard]] ListState state() const;
@@ -120,7 +110,6 @@ private:
     config::Settings &m_settings;
     passwords::PasswordStore &m_passwords;
     Connections &m_connections;
-    Presence &m_presence;
     QList<QUrl> m_listAddresses;
     SavedServers m_saved;
 
@@ -143,16 +132,14 @@ private:
     QString m_note;
     QTimer m_noteTimer{this};
 
-    Join m_join = Join::Idle;
+    bool m_isJoining = false;
     // Of the last attempt, also after it failed.
-    Target m_target;
+    RoomServer m_target;
     QString m_joinProblem;
     QElapsedTimer m_sinceJoin;
-    // Players as the server counts them; negative until it has said.
-    int m_playerCount = -1;
-    // The listeners of the attempt that is going on. Ending it ends the callbacks, also those already on their way.
+    // The listener of the attempt that is going on. Ending it ends the callbacks, also those already on their way.
     std::unique_ptr<QObject> m_attempt;
-    std::unique_ptr<Connection> m_connection;
+    std::shared_ptr<Room> m_room;
 };
 
 } // namespace ao::app

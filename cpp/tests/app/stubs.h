@@ -63,6 +63,8 @@ public:
     [[nodiscard]] int requests() const { return m_requests; }
     // The next requests get these answers; the last one is repeated.
     void answerWith(const QList<Answer> &answers) { m_answers = answers; }
+    // Always the same for this path.
+    void serve(const QString &path, const QByteArray &file) { m_files.insert(path, {.body = file}); }
 
 private:
     void answer(QTcpSocket *socket)
@@ -70,9 +72,12 @@ private:
         if (!socket->peek(socket->bytesAvailable()).contains("\r\n\r\n")) {
             return;
         }
-        socket->readAll();
+        const QByteArray path = socket->readAll().split(' ').value(1);
         ++m_requests;
-        const Answer reply = m_answers.size() > 1 ? m_answers.takeFirst() : m_answers.value(0);
+        const auto file = m_files.constFind(QUrl::fromPercentEncoding(path));
+        const Answer reply = file != m_files.cend() ? *file
+            : m_answers.size() > 1                  ? m_answers.takeFirst()
+                                                    : m_answers.value(0);
         socket->write("HTTP/1.1 " + reply.status + "\r\nContent-Type: application/json\r\nContent-Length: "
                       + QByteArray::number(reply.body.size()) + "\r\nConnection: close\r\n\r\n" + reply.body);
         socket->disconnectFromHost();
@@ -80,6 +85,7 @@ private:
 
     QTcpServer m_server;
     QList<Answer> m_answers;
+    QHash<QString, Answer> m_files;
     int m_requests = 0;
 };
 

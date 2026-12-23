@@ -146,8 +146,6 @@ private:
         QString label = text(QT_TRANSLATE_NOOP("ServerRows", "Join"));
         if (isJoining) {
             label = text(QT_TRANSLATE_NOOP("ServerRows", "Joining…"));
-        } else if (server.id == m_state.joined) {
-            label = text(QT_TRANSLATE_NOOP("ServerRows", "Leave"));
         }
         return {{u"kind"_s, u"server"_s},
                 {u"id"_s, server.id},
