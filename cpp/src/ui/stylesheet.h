@@ -72,6 +72,8 @@ public:
     [[nodiscard]] bool hasStateRules(const Element &element) const;
     // Whether it can change how elements inside or after it look, as in ".card:hover .title".
     [[nodiscard]] bool hasStateRulesForOthers(const Element &element) const;
+    // The same for those after it only, as in "input:focus + .hint".
+    [[nodiscard]] bool hasStateRulesForSiblings(const Element &element) const;
     // Whether the element can have this generated box, in some state or at some width.
     [[nodiscard]] bool hasGeneratedBox(const Element &element, QStringView name) const;
     [[nodiscard]] QList<Keyframe> keyframes(const QString &name) const { return m_keyframes.value(name); }

@@ -36,6 +36,8 @@ public:
     void place();
     // Works out what is out of view, to be called when something inside changed its place.
     void cull(const NodeList &nodes);
+    // The same after some elements changed their look, but none its place.
+    void cullLooks(const NodeList &nodes) { m_culling.updateLooks(nodes); }
     // Only does so again after scrolling far enough, and returns whether it did.
     [[nodiscard]] bool cullAfterScrolling(const NodeList &nodes);
 

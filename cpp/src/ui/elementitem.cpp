@@ -115,7 +115,9 @@ void ElementItem::redrawForNewFrames(const QHash<QString, images::Animation> &mo
 
 void ElementItem::setCulled(bool isCulled)
 {
-    QQuickItemPrivate::get(this)->setCulled(isCulled);
+    if (QQuickItemPrivate::get(this)->culled != isCulled) {
+        QQuickItemPrivate::get(this)->setCulled(isCulled);
+    }
 }
 
 void ElementItem::setInteractive(bool reactsToState, bool isClickable)

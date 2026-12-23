@@ -94,8 +94,9 @@ Node *NodeList::findId(const QString &id) const
     return found == m_nodes.end() ? nullptr : found->get();
 }
 
-void updateEffects(const NodeList &nodes)
+std::vector<Node *> updateEffects(const NodeList &nodes)
 {
+    std::vector<Node *> withEffects;
     for (const auto &node : nodes) {
         node->isSeenThrough = false;
     }
@@ -115,11 +116,20 @@ void updateEffects(const NodeList &nodes)
             delete std::exchange(node->layer, nullptr);
             continue;
         }
+        withEffects.push_back(node.get());
         if (node->layer == nullptr) {
             node->layer = new EffectLayer(*node->item, node->item->parentItem());
             // It takes the element's place among elements with the same z-index.
             node->layer->stackAfter(node->item);
         }
+    }
+    showEffects(nodes, withEffects);
+    return withEffects;
+}
+
+void showEffects(const NodeList &nodes, const std::vector<Node *> &withEffects)
+{
+    for (const Node *node : withEffects) {
         const bool looksThrough = EffectLayer::needsBackdrop(node->box->style);
         node->layer->show(*node->box, looksThrough ? underlaysOf(*node, nodes) : std::vector<Underlay>());
     }

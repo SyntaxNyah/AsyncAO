@@ -307,6 +307,16 @@ bool dependsOnStatesOf(const Element &element, const Selector &selector, Dependi
     return false;
 }
 
+bool looksAtSiblings(const Selector &selector)
+{
+    return std::ranges::any_of(selector.parts, [](const SelectorPart &part) {
+        return part.combinator == Combinator::NextSibling || part.combinator == Combinator::LaterSibling
+            || std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
+                   return std::ranges::any_of(*nested.selectors, looksAtSiblings);
+               });
+    });
+}
+
 using MediaCondition = std::shared_ptr<const MediaQuery>;
 
 // The condition of a block inside another one needs both.
@@ -832,6 +842,14 @@ bool StyleSheet::hasStateRulesForOthers(const Element &element) const
 {
     return std::ranges::any_of(m_stateRules, [this, &element](qsizetype place) {
         return dependsOnStatesOf(element, m_rules.at(place).selector, Depending::OthersOnly);
+    });
+}
+
+bool StyleSheet::hasStateRulesForSiblings(const Element &element) const
+{
+    return std::ranges::any_of(m_stateRules, [this, &element](qsizetype place) {
+        const Selector &selector = m_rules.at(place).selector;
+        return looksAtSiblings(selector) && dependsOnStatesOf(element, selector, Depending::OthersOnly);
     });
 }
 

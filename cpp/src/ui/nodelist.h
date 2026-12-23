@@ -95,6 +95,9 @@ private:
 };
 
 // Gives every element whose style needs one an effect layer, and brings all layers up to date.
-void updateEffects(const NodeList &nodes);
+// Returns the elements that have one.
+[[nodiscard]] std::vector<Node *> updateEffects(const NodeList &nodes);
+// Enough while it stays the same elements that need a layer.
+void showEffects(const NodeList &nodes, const std::vector<Node *> &withEffects);
 
 } // namespace ao::ui

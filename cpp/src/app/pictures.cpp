@@ -18,6 +18,9 @@ Q_STATIC_LOGGING_CATEGORY(lcPictures, "ao.app.pictures", QtInfoMsg)
 // About 4000 character icons.
 constexpr qsizetype mostBytes = qsizetype{64} * 1024 * 1024;
 
+// Twice what is downloaded from a server at once, so that the next one is always ready.
+constexpr int mostSearches = 32;
+
 } // namespace
 
 Pictures::Pictures(media::MediaManager &media) : m_media(media), m_known(mostBytes)
@@ -39,8 +42,24 @@ void Pictures::show(ui::Screen &screen, const QString &name, const QUrl &address
     }
     QList<Waiting> &waiting = m_waiting[address];
     waiting.append({.screen = &screen, .name = name});
-    if (waiting.size() == 1) {
-        find(address, group);
+    if (waiting.size() > 1) {
+        return;
+    }
+    if (m_together == 0) {
+        // A page asks for everything it needs at once.
+        QMetaObject::invokeMethod(this, &Pictures::findNext, Qt::QueuedConnection);
+    }
+    m_queue.insert(m_together, {.address = address, .group = group});
+    ++m_together;
+}
+
+void Pictures::findNext()
+{
+    m_together = 0;
+    while (m_searches < mostSearches && !m_queue.isEmpty()) {
+        const Wanted next = m_queue.takeFirst();
+        ++m_searches;
+        find(next.address, next.group);
     }
 }
 
@@ -94,6 +113,10 @@ void Pictures::finish(const QUrl &address, const QImage &picture)
         if (one.screen != nullptr) {
             one.screen->setAsset(one.name, picture);
         }
+    }
+    --m_searches;
+    if (m_together == 0) {
+        findNext();
     }
 }
 

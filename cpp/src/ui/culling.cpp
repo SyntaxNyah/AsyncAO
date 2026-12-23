@@ -45,12 +45,11 @@ bool isAnywhere(const Node &node)
     return node.isCaptured || node.box->style.position == Position::Sticky || !node.item->matrix().isAffine();
 }
 
-void cull(Node &node, bool isCulled)
+// An item takes along what is inside it, so only the outermost one is told.
+void cull(Node &node, bool isCulled, bool isAroundCulled)
 {
-    if (node.isCulled != isCulled) {
-        node.isCulled = isCulled;
-        node.item->setCulled(isCulled);
-    }
+    node.isCulled = isCulled;
+    node.item->setCulled(isCulled && !isAroundCulled);
 }
 
 } // namespace
@@ -60,7 +59,6 @@ void measurePainted(const NodeList &nodes)
     for (const auto &node : nodes) {
         node->paintedByItself = paintedBy(*node->box);
         node->painted = node->paintedByItself;
-        node->visiblePart.reset();
         node->isAlwaysDrawn = isAnywhere(*node);
     }
     // Children come after their parents, so going backwards collects what is inside each element.
@@ -73,31 +71,71 @@ void measurePainted(const NodeList &nodes)
     }
 }
 
+bool measurePaintedAgain(const NodeList &nodes, Node &node)
+{
+    const QRectF before = node.painted;
+    const bool wasAlwaysDrawn = node.isAlwaysDrawn;
+    node.paintedByItself = paintedBy(*node.box);
+    node.painted |= node.paintedByItself;
+    node.isAlwaysDrawn = node.isAlwaysDrawn || isAnywhere(node);
+    const Node *inner = &node;
+    for (Node *parent = nodes.find(node.box->parent); parent != nullptr && !inner->isOverlay;
+         parent = nodes.find(parent->box->parent)) {
+        parent->painted |= inner->item->matrix().mapRect(inner->painted).translated(inner->box->rect.topLeft());
+        parent->isAlwaysDrawn = parent->isAlwaysDrawn || inner->isAlwaysDrawn;
+        inner = parent;
+    }
+    // A transform moves it without a change of what it paints.
+    return node.painted != before || node.isAlwaysDrawn != wasAlwaysDrawn || !node.item->matrix().isIdentity();
+}
+
+QRectF Culling::visibleArea() const
+{
+    const QSizeF size = m_area->rect.size();
+    const double extra = size.height() * margin;
+    return QRectF({0, m_position}, size).adjusted(-extra, -extra, extra, extra);
+}
+
 void Culling::update(const NodeList &nodes, double position)
 {
     m_position = position;
     measurePainted(nodes);
     for (const auto &node : nodes) {
-        const Node *parent = nodes.find(node->box->parent);
-        if (node->box == m_area) {
-            const QSizeF size = m_area->rect.size();
-            const double extra = size.height() * margin;
-            node->visiblePart = QRectF({0, position}, size).adjusted(-extra, -extra, extra, extra);
-            continue;
+        node->visiblePart.reset();
+        if (node->isOverlay) {
+            cull(*node, false, false);
         }
-        if (parent == nullptr || node->isOverlay || !parent->visiblePart) {
-            cull(*node, false);
+    }
+    cullInside(nodes, *m_area, true);
+}
+
+void Culling::cullInside(const NodeList &nodes, const Box &box, bool isEverything)
+{
+    Node *around = nodes.find(&box);
+    if (&box == m_area) {
+        around->visiblePart = visibleArea();
+    }
+    for (const auto &child : box.children) {
+        Node *node = nodes.find(child.get());
+        if (node == nullptr || node->isOverlay) {
             continue;
         }
         const QPointF place = node->box->rect.topLeft();
         const QMatrix4x4 &matrix = node->item->matrix();
-        const bool isOutside = !matrix.mapRect(node->painted).translated(place).intersects(*parent->visiblePart);
-        cull(*node, isOutside && !node->isAlwaysDrawn);
+        const bool isOutside
+            = !matrix.mapRect(node->painted).translated(place).intersects(around->visiblePart.value_or(QRectF()));
+        const bool wasCulled = node->isCulled;
+        cull(*node, around->isCulled || (isOutside && !node->isAlwaysDrawn), around->isCulled);
+        if (wasCulled && node->isCulled && !isEverything) {
+            continue;
+        }
         bool isInvertible = false;
         const QMatrix4x4 inverse = matrix.inverted(&isInvertible);
-        if (isInvertible && matrix.isAffine()) {
-            node->visiblePart = inverse.mapRect(parent->visiblePart->translated(-place));
-        }
+        // Without an inverse nothing is known, so everything inside is drawn.
+        node->visiblePart = isInvertible && matrix.isAffine()
+            ? inverse.mapRect(around->visiblePart.value_or(QRectF()).translated(-place))
+            : node->painted;
+        cullInside(nodes, *child, isEverything);
     }
 }
 
@@ -106,7 +144,8 @@ bool Culling::follow(const NodeList &nodes, double position)
     if (std::abs(position - m_position) <= m_area->rect.height() * longestStep) {
         return false;
     }
-    update(nodes, position);
+    m_position = position;
+    cullInside(nodes, *m_area, false);
     return true;
 }
 

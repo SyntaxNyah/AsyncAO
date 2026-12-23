@@ -34,6 +34,13 @@ private:
         QString name;
     };
 
+    struct Wanted
+    {
+        QUrl address;
+        media::Group group = media::Group::Exact;
+    };
+
+    void findNext();
     void find(const QUrl &address, media::Group group);
     void decode(const QUrl &address, media::Group group, const media::File &file);
     void finish(const QUrl &address, const QImage &picture);
@@ -42,6 +49,11 @@ private:
     QThreadPool m_decoders;
     QCache<QUrl, QImage> m_known;
     QHash<QUrl, QList<Waiting>> m_waiting;
+    // Not looked for yet. What was asked for last comes first, because that is what the player sees now.
+    QList<Wanted> m_queue;
+    // How many at the front were asked for together; these keep their order.
+    qsizetype m_together = 0;
+    int m_searches = 0;
 };
 
 } // namespace ao::app

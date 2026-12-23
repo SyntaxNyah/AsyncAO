@@ -204,13 +204,16 @@ void StageTest::aPreanimationPlaysBeforeTheText()
     addMoving(u"characters/nick/point"_s);
     ChatMessage message = says(u"abc"_s);
     message.preanimation = ao::courtroom::Preanimation{.name = u"point"_s, .textWaits = true};
+    // It began between these two, and a busy computer sees it late.
+    const auto earliest = m_viewport->now();
     add(message);
     QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"moving"_s, u"defensedesk"_s}));
-    const auto start = m_viewport->now();
+    const auto latest = m_viewport->now();
     QVERIFY(!m_stage->text().isVisible);
     QTRY_VERIFY(m_stage->text().isVisible);
-    const auto took = m_viewport->now() - start;
-    QVERIFY2(took > milliseconds(400) && took < milliseconds(800), qPrintable(QString::number(took.count())));
+    const auto end = m_viewport->now();
+    QVERIFY2(end - earliest > milliseconds(400), qPrintable(QString::number((end - earliest).count())));
+    QVERIFY2(end - latest < milliseconds(800), qPrintable(QString::number((end - latest).count())));
     QTRY_COMPARE(layers().value(1), u"(a)normal"_s);
 }
 

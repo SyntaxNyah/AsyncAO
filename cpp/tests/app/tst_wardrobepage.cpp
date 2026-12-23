@@ -56,6 +56,7 @@ private Q_SLOTS:
     void aTakenCharacterIsWorn();
     void wearingWithoutACharacterPicksOneFirst();
     void spectating();
+    void iconsAskedForLastComeFirst();
     void iconsComeFromTheServer();
     void iniswapsComeFromTheServersList();
     void charactersAreSavedInFolders();
@@ -355,6 +356,29 @@ void WardrobePageTest::spectating()
     QVERIFY(!shows(u"watch"_s));
 }
 
+// The player has scrolled on, so what is in view now does not wait for everything on the way there.
+void WardrobePageTest::iconsAskedForLastComeFirst()
+{
+    open({u"Phoenix"_s});
+    constexpr int icons = 64;
+    const auto show = [this](const QString &name) {
+        m_pictures->show(*m_screen, name, m_room->assets().characterIcon(name), ao::media::Group::CharacterIcon);
+    };
+    const auto placeOf = [this](const QString &name) {
+        const QStringList asked = m_web->asked();
+        const auto found = std::ranges::find_if(asked, [&name](const QString &path) { return path.contains(name); });
+        return found == asked.end() ? qsizetype{-1} : std::distance(asked.begin(), found);
+    };
+    for (int i = 0; i < icons; ++i) {
+        show(u"passed %1/"_s.arg(i));
+    }
+    QTRY_VERIFY(placeOf(u"passed 0/"_s) >= 0);
+    show(u"in view/"_s);
+    QTRY_VERIFY(placeOf(u"passed %1/"_s.arg(icons - 1)) >= 0);
+    QVERIFY(placeOf(u"in view/"_s) >= 0);
+    QVERIFY(placeOf(u"in view/"_s) < placeOf(u"passed %1/"_s.arg(icons - 1)));
+}
+
 void WardrobePageTest::iconsComeFromTheServer()
 {
     QImage icon(64, 64, QImage::Format_RGB32);
@@ -597,7 +621,7 @@ void WardrobePageTest::speed()
     // Times say nothing in such a build.
     constexpr int characters = 60;
 #else
-    constexpr int characters = 1000;
+    constexpr int characters = 5000;
 #endif
     constexpr double nanosecondsPerMillisecond = 1'000'000;
     QStringList names;
@@ -617,6 +641,38 @@ void WardrobePageTest::speed()
         screen->setSize(windowSize);
         const WardrobePage page(*screen, m_room, *m_wardrobe, m_media->manager(), *m_pictures);
         screen->ensurePolished();
+    });
+    // As many as come while the player scrolls.
+    time(u"twenty pictures, one after the other:"_s, [this] {
+        constexpr QSize size(60, 60);
+        constexpr int pictures = 20;
+        QImage icon(size, QImage::Format_ARGB32);
+        icon.fill(Qt::red);
+        for (int i = 0; i < pictures; ++i) {
+            m_screen->setAsset(m_room->assets().characterIcon(u"Character %1"_s.arg(i)).toString(), icon);
+            m_screen->ensurePolished();
+        }
+    });
+    // A step of the scroll wheel in each, which is as fast as anybody scrolls.
+    time(u"sixty frames of scrolling:"_s, [this] {
+        constexpr int frames = 60;
+        constexpr double step = 120;
+        for (int i = 0; i < frames; ++i) {
+            m_screen->scrollBy(step);
+            Q_EMIT m_window->afterAnimating();
+            m_screen->ensurePolished();
+        }
+    });
+    time(u"the mouse over twenty cards:"_s, [this] {
+        constexpr int moves = 20;
+        constexpr QPoint oneCard(200, 350);
+        constexpr QPoint another(350, 350);
+        for (int i = 0; i < moves; ++i) {
+            QTest::mouseMove(m_window.get(), i % 2 == 0 ? oneCard : another);
+            m_screen->ensurePolished();
+            Q_EMIT m_window->afterAnimating();
+            m_screen->ensurePolished();
+        }
     });
     time(u"selecting:"_s, [this] { Q_EMIT m_screen->actionRequested(u"press(Character 5)"_s); });
     time(u"a letter:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, u"7"_s); });

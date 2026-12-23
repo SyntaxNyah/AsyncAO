@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <utility>
 
 namespace ao::ui {
@@ -125,6 +126,7 @@ void Screen::build()
     }
     m_content = fillIn(*screen, m_model);
     addNodes(addNode(*m_content, *m_rootBox, this));
+    collectAssets();
 }
 
 // ---- Following the model
@@ -151,7 +153,7 @@ void Screen::refresh()
     const std::unique_ptr<Element> fresh = fillIn(*m_content->source, m_model);
     updateElement(m_nodes.root(), *fresh);
     dropRemoved();
-    forgetUnusedAssets();
+    collectAssets();
     if (m_needsRestyle) {
         // Also for elements that did not change: ".saved .star::before" depends on another one.
         QList<Node *> elements;
@@ -316,6 +318,13 @@ void Screen::dropRemoved()
         }
         node->scroller.reset();
     }
+    const auto isGone = [&gone](const Node *node) { return gone.contains(node); };
+    std::erase_if(m_newPictures, isGone);
+    std::erase_if(m_moving, isGone);
+    std::erase_if(m_scrolling, isGone);
+    std::erase_if(m_underMouse, isGone);
+    std::erase_if(m_hovered, isGone);
+    std::erase_if(m_withEffects, isGone);
     // Each takes the items inside it along.
     qDeleteAll(items);
     m_nodes.remove(gone);
@@ -357,7 +366,12 @@ Node &Screen::addNode(Element &element, Box &box, QQuickItem *parentItem)
     box.element = &element;
     Node &node = m_nodes.add(element, box, *item);
     if (box.generatedBox.isEmpty()) {
-        connect(node.item, &ElementItem::underMouseChanged, this, [this] {
+        connect(node.item, &ElementItem::underMouseChanged, this, [this, &node] {
+            if (node.item->hasMouse()) {
+                m_underMouse.insert(&node);
+            } else {
+                m_underMouse.erase(&node);
+            }
             m_needsHover = true;
             polish();
         });
@@ -479,19 +493,37 @@ void Screen::applyAttributes(Node &node)
 }
 
 // Not before the page knows where everything is, so that a long list only asks for what is seen.
+// Those in view first, and then as many again before and after each part that is in view, twice over.
 void Screen::askForAssets()
 {
+    const auto isInView = [](const Node *node) { return !node->isCulled; };
+    const auto ahead = 2 * std::ranges::count_if(m_withAssets, isInView);
     QStringList wanted;
-    for (const auto &node : m_nodes) {
-        const QString asset = node->isCulled || !node->box->generatedBox.isEmpty()
-            ? QString()
-            : node->element->attributes.value(u"asset"_s);
-        if (!asset.isEmpty() && !m_assets.contains(asset)) {
+    QStringList close;
+    const auto want = [this](const Node &node, QStringList &list) {
+        const QString asset = node.element->attributes.value(u"asset"_s);
+        if (!m_assets.contains(asset)) {
             m_assets.insert(asset, {});
-            wanted.append(asset);
+            list.append(asset);
         }
+    };
+    const auto lookAhead = [&](auto &&nodes) {
+        std::ptrdiff_t left = 0;
+        for (const Node *node : nodes) {
+            if (isInView(node)) {
+                left = ahead;
+            } else if (left > 0) {
+                --left;
+                want(*node, close);
+            }
+        }
+    };
+    for (const Node *node : m_withAssets | std::views::filter(isInView)) {
+        want(*node, wanted);
     }
-    for (const QString &name : std::as_const(wanted)) {
+    lookAhead(m_withAssets);
+    lookAhead(std::views::reverse(m_withAssets));
+    for (const QString &name : wanted + close) {
         Q_EMIT assetWanted(name);
     }
 }
@@ -503,27 +535,28 @@ void Screen::setAsset(const QString &name, const QImage &picture)
         return;
     }
     *known = picture;
-    for (const auto &node : m_nodes) {
-        if (node->box->generatedBox.isEmpty() && node->element->attributes.value(u"asset"_s) == name) {
-            node->item->setImage({}, picture);
-            node->isOutdated = true;
-            node->item->setState(State::PlaceholderShown, picture.isNull());
-        }
+    for (Node *node : m_ofAsset.values(name)) {
+        node->item->setImage({}, picture);
+        node->isOutdated = true;
+        node->item->setState(State::PlaceholderShown, picture.isNull());
+        m_newPictures.push_back(node);
     }
-    m_showsAgain = true;
     polish();
 }
 
-void Screen::forgetUnusedAssets()
+void Screen::collectAssets()
 {
-    if (m_assets.isEmpty()) {
-        return;
-    }
-    QSet<QString> used;
+    m_withAssets.clear();
+    m_ofAsset.clear();
     for (const auto &node : m_nodes) {
-        used.insert(node->element->attributes.value(u"asset"_s));
+        const QString asset
+            = node->box->generatedBox.isEmpty() ? node->element->attributes.value(u"asset"_s) : QString();
+        if (!asset.isEmpty()) {
+            m_withAssets.push_back(node.get());
+            m_ofAsset.insert(asset, node.get());
+        }
     }
-    m_assets.removeIf([&used](const auto &asset) { return !used.contains(asset.key()); });
+    m_assets.removeIf([this](const auto &asset) { return !m_ofAsset.contains(asset.key()); });
 }
 
 // What fields and areas have in common: the keyboard goes to the text, which shows the focus of the element around it.
@@ -572,6 +605,7 @@ void Screen::addSlider(Node &node)
 void Screen::addScroller(Node &node)
 {
     node.scroller = std::make_unique<Scroller>(node);
+    m_scrolling.push_back(&node);
     if (!node.isOverlay && m_page == nullptr) {
         m_page = node.scroller.get();
         return;
@@ -1072,7 +1106,7 @@ void Screen::styleNode(Node &node)
     node.motion.setTarget(after, now());
     node.style = std::move(style);
     startAnimations(node);
-    node.isMoving = true;
+    startMoving(node);
     node.isOutdated = true;
     node.box->style = node.motion.styleAt(now());
     if (changesLayout) {
@@ -1117,6 +1151,13 @@ void Screen::updateText(Node &node)
     }
 }
 
+void Screen::startMoving(Node &node)
+{
+    if (!std::exchange(node.isMoving, true)) {
+        m_moving.push_back(&node);
+    }
+}
+
 void Screen::startAnimations(Node &node)
 {
     const QList<Animation> animations = node.motion.target().animations;
@@ -1134,7 +1175,7 @@ void Screen::updateKeyframes(Node &node)
     for (const Animation &animation : animations) {
         if (node.motion.dependsOnViewport(animation.name)) {
             node.motion.setKeyframes(animation.name, keyframesOf(node, animation.name));
-            node.isMoving = true;
+            startMoving(node);
         }
     }
 }
@@ -1174,10 +1215,9 @@ void Screen::onStatesChanged(Node &node, States states)
             styleNode(*m_nodes.find(child.get()));
         }
     }
-    if (m_theme->styles.hasStateRulesForOthers(*node.element)) {
-        // Selectors reach what is inside an element and what comes after it.
-        styleInside(node.box->parent != nullptr ? *node.box->parent : *node.box);
-    } else if (node.changedForChildren) {
+    if (node.box->parent != nullptr && m_theme->styles.hasStateRulesForSiblings(*node.element)) {
+        styleInside(*node.box->parent);
+    } else if (node.changedForChildren || m_theme->styles.hasStateRulesForOthers(*node.element)) {
         styleInside(*node.box);
     }
     if (m_needsLayout) {
@@ -1252,9 +1292,15 @@ void Screen::updatePolish()
         layoutBox(*m_rootBox, size());
         m_showsAgain = true;
     }
+    const std::vector<Node *> newPictures = std::exchange(m_newPictures, {});
     if (std::exchange(m_showsAgain, false)) {
         showNodes();
         askForAssets();
+    } else if (!newPictures.empty()) {
+        for (Node *node : newPictures) {
+            showNode(*node);
+        }
+        showNewLooks(newPictures);
     }
     // Without this, no key would arrive any more after the focused element went or was hidden.
     if (heldFocus && !holdsFocus()) {
@@ -1267,16 +1313,20 @@ void Screen::updatePolish()
 // mouse has both left the one and come to the other, so nothing blinks in between.
 void Screen::updateHover()
 {
-    std::unordered_set<const Box *> hovered;
-    for (const auto &node : m_nodes) {
-        if (node->item->hasMouse()) {
-            for (const Box *box = node->box; box != nullptr; box = box->parent) {
-                hovered.insert(box);
+    std::unordered_set<const Node *> hovered;
+    for (const Node *node : m_underMouse) {
+        for (const Box *box = node->box; box != nullptr; box = box->parent) {
+            if (const Node *around = m_nodes.find(box); around != nullptr && around->item->reactsToState()) {
+                hovered.insert(around);
             }
         }
     }
-    for (const auto &node : m_nodes) {
-        node->item->setState(State::Hover, node->item->reactsToState() && hovered.contains(node->box));
+    const std::vector<const Node *> before = std::exchange(m_hovered, {hovered.begin(), hovered.end()});
+    for (const Node *node : before) {
+        node->item->setState(State::Hover, hovered.contains(node));
+    }
+    for (const Node *node : std::as_const(m_hovered)) {
+        node->item->setState(State::Hover, true);
     }
 }
 
@@ -1323,11 +1373,31 @@ void Screen::showNodes()
     if (std::exchange(m_showsPicked, false) && m_openSelect != nullptr) {
         revealPicked(*m_openSelect, true);
     }
-    updateEffects(m_nodes);
+    m_withEffects = updateEffects(m_nodes);
     if (m_page != nullptr) {
         m_page->cull(m_nodes);
     } else {
         measurePainted(m_nodes);
+    }
+    updateLayers(m_nodes);
+}
+
+void Screen::showNewLooks(const std::vector<Node *> &changed)
+{
+    const bool changesEffects = std::ranges::any_of(changed, [](const Node *node) {
+        return EffectLayer::isNeededFor(*node->box) != (node->layer != nullptr) || node->editor != nullptr;
+    });
+    if (changesEffects) {
+        m_withEffects = updateEffects(m_nodes);
+    } else {
+        showEffects(m_nodes, m_withEffects);
+    }
+    bool paintsMore = false;
+    for (Node *node : changed) {
+        paintsMore = measurePaintedAgain(m_nodes, *node) || paintsMore;
+    }
+    if (m_page != nullptr && paintsMore) {
+        m_page->cullLooks(m_nodes);
     }
     updateLayers(m_nodes);
 }
@@ -1369,37 +1439,37 @@ void Screen::requestFrame()
 void Screen::advance()
 {
     const ScreenTime time = now();
-    bool hasNewLooks = false;
     bool hasScrolled = false;
     bool isMoving = false;
-    for (const auto &node : m_nodes) {
+    const std::vector<Node *> changed = std::exchange(m_moving, {});
+    for (Node *node : changed) {
+        advanceNode(*node, time);
         if (node->isMoving) {
-            hasNewLooks = true;
-            advanceNode(*node, time);
-            isMoving = isMoving || node->isMoving;
+            isMoving = true;
+            m_moving.push_back(node);
         }
-        if (node->scroller && node->scroller->isMoving()) {
+    }
+    for (const Node *node : m_scrolling) {
+        if (node->scroller->isMoving()) {
             hasScrolled = hasScrolled || node->scroller.get() == m_page;
             isMoving = node->scroller->advance(time) || isMoving;
         }
     }
-    if (m_page != nullptr && !hasScrolled && hasNewLooks) {
+    if (m_page != nullptr && !hasScrolled && !changed.empty()) {
         m_page->place();
     }
 
     if (m_needsLayout) {
         // The new layout shows everything itself.
         polish();
-    } else if (hasNewLooks) {
-        placeOverlays();
-        updateEffects(m_nodes);
-        if (m_page != nullptr) {
-            m_page->cull(m_nodes);
+    } else {
+        if (!changed.empty()) {
+            placeOverlays();
+            showNewLooks(changed);
+        } else if (hasScrolled) {
+            showEffects(m_nodes, m_withEffects);
         }
-        updateLayers(m_nodes);
-    } else if (hasScrolled) {
-        updateEffects(m_nodes);
-        if (m_page->cullAfterScrolling(m_nodes)) {
+        if (hasScrolled && m_page->cullAfterScrolling(m_nodes)) {
             updateLayers(m_nodes);
             askForAssets();
         }

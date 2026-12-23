@@ -10,6 +10,8 @@
 
 #include <memory>
 #include <optional>
+#include <unordered_set>
+#include <vector>
 
 namespace ao::ui {
 
@@ -67,7 +69,11 @@ private:
     void addNodes(Node &node);
     void applyAttributes(Node &node);
     void askForAssets();
-    void forgetUnusedAssets();
+    // Lists the elements that show assets, and drops the pictures that none of them shows any more.
+    void collectAssets();
+    void startMoving(Node &node);
+    // After these changed how they look, and nothing its place.
+    void showNewLooks(const std::vector<Node *> &changed);
     // Makes the page look like the model again.
     void refresh();
     void updateElement(Node &node, Element &fresh);
@@ -139,6 +145,17 @@ private:
     MovingPictures m_pictures;
     // By what asset= says; without a size until it comes.
     QHash<QString, QImage> m_assets;
+    // In the order of the page, and by asset. Collected again after every refresh.
+    std::vector<Node *> m_withAssets;
+    QMultiHash<QString, Node *> m_ofAsset;
+    // Those whose picture came since the last frame.
+    std::vector<Node *> m_newPictures;
+    // Those that isMoving is set for.
+    std::vector<Node *> m_moving;
+    std::vector<Node *> m_scrolling;
+    std::unordered_set<const Node *> m_underMouse;
+    std::vector<const Node *> m_hovered;
+    std::vector<Node *> m_withEffects;
     std::unique_ptr<Element> m_content;
     ComputedStyle m_initialStyle;
     SharedStyles m_sharedStyles;

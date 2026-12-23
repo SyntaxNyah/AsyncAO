@@ -60,7 +60,9 @@ public:
     [[nodiscard]] bool isListening() const { return m_server.isListening(); }
     [[nodiscard]] quint16 port() const { return m_server.serverPort(); }
     [[nodiscard]] QUrl url() const { return QUrl(QStringLiteral("http://127.0.0.1:%1/list").arg(port())); }
-    [[nodiscard]] int requests() const { return m_requests; }
+    [[nodiscard]] qsizetype requests() const { return m_asked.size(); }
+    // The paths that were asked for, in this order.
+    [[nodiscard]] QStringList asked() const { return m_asked; }
     // The next requests get these answers; the last one is repeated.
     void answerWith(const QList<Answer> &answers) { m_answers = answers; }
     // Always the same for this path.
@@ -72,9 +74,9 @@ private:
         if (!socket->peek(socket->bytesAvailable()).contains("\r\n\r\n")) {
             return;
         }
-        const QByteArray path = socket->readAll().split(' ').value(1);
-        ++m_requests;
-        const auto file = m_files.constFind(QUrl::fromPercentEncoding(path));
+        const QString path = QUrl::fromPercentEncoding(socket->readAll().split(' ').value(1));
+        m_asked.append(path);
+        const auto file = m_files.constFind(path);
         const Answer reply = file != m_files.cend() ? *file
             : m_answers.size() > 1                  ? m_answers.takeFirst()
                                                     : m_answers.value(0);
@@ -86,7 +88,7 @@ private:
     QTcpServer m_server;
     QList<Answer> m_answers;
     QHash<QString, Answer> m_files;
-    int m_requests = 0;
+    QStringList m_asked;
 };
 
 } // namespace ao::app::stubs
