@@ -1,7 +1,8 @@
 qt_add_library(ao_network STATIC
     proxy.cpp proxy.h
     proxybypass.cpp proxybypass.h
-    serverconnection.cpp serverconnection.h)
+    serverconnection.cpp serverconnection.h
+    serverlist.cpp serverlist.h)
 target_include_directories(ao_network PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_network
     PUBLIC ao_protocol Qt6::Core Qt6::Network Qt6::WebSockets
