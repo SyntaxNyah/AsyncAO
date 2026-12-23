@@ -1,4 +1,3 @@
-#include "app/opt/all.h"
 #include "config/settings.h"
 
 #include <QDir>
@@ -12,30 +11,20 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using ao::config::haveDifferentNames;
-using ao::config::Setting;
 using ao::config::Settings;
 using ao::network::ProxyMode;
 using ao::network::ProxySettings;
 
 namespace {
 
-constexpr int defaultVolume = 80;
-constexpr Setting<int> volume{"audio.volume"_L1, [] { return defaultVolume; }};
-constexpr Setting<bool> isMuted{"audio.isMuted"_L1};
-constexpr Setting<QStringList> favourites{"servers.favourites"_L1};
-
-template<typename T, typename Value>
-concept CanSet
-    = requires(Settings &settings, const Setting<T> &setting, const Value &value) { settings.set(setting, value); };
+template<typename Setting, typename Value>
+concept CanSet = requires(Setting &setting, const Value &value) { setting.set(value); };
 
 // What the compiler has to refuse.
-static_assert(CanSet<int, int>);
-static_assert(!CanSet<int, double>);
-static_assert(!CanSet<bool, int>);
-static_assert(!CanSet<ProxySettings, QString>);
-static_assert(haveDifferentNames(volume, isMuted, favourites));
-static_assert(!haveDifferentNames(volume, isMuted, Setting<bool>("audio.volume"_L1)));
+static_assert(CanSet<Settings::Setting<ProxyMode>, ProxyMode>);
+static_assert(!CanSet<Settings::Setting<ProxyMode>, QString>);
+static_assert(!CanSet<Settings::Setting<QString>, const char *>);
+static_assert(!CanSet<Settings::Setting<bool>, int>);
 
 } // namespace
 
@@ -50,16 +39,19 @@ private Q_SLOTS:
     void changesOutliveTheProgram();
     void onlyChangesAreSaved();
     void manyChangesAreSavedByThemselves();
+    void savingLeavesTheGuiThreadAlone();
     void changesAreAnnouncedOnce();
+    void keysWorkAsInQSettings();
     void settingsOfOtherVersionsStay();
-    void anUnreadableValueIsTheDefault_data();
-    void anUnreadableValueIsTheDefault();
+    void aValueInPlaceOfAGroupStays();
+    void changesOfAnotherProgramStay();
+    void anUnusableValueIsTheDefault_data();
+    void anUnusableValueIsTheDefault();
+    void anEmptyFileIsNotDamaged();
     void aDamagedFileIsKept();
-    void everyProxySettingIsKept_data();
-    void everyProxySettingIsKept();
 
 private:
-    void write(const QByteArray &content);
+    void write(const QByteArray &content) const;
     [[nodiscard]] QByteArray saved() const;
 
     std::unique_ptr<QTemporaryDir> m_folder;
@@ -72,7 +64,7 @@ void SettingsTest::init()
     m_file = m_folder->filePath(u"settings.json"_s);
 }
 
-void SettingsTest::write(const QByteArray &content)
+void SettingsTest::write(const QByteArray &content) const
 {
     QFile file(m_file);
     QVERIFY(file.open(QIODevice::WriteOnly));
@@ -90,41 +82,36 @@ void SettingsTest::untouchedSettingsHaveTheirDefault()
 {
     const Settings settings(m_file);
 
-    QCOMPARE(settings.get(volume), defaultVolume);
-    QCOMPARE(settings.get(isMuted), false);
-    QCOMPARE(settings.get(favourites), QStringList());
+    QCOMPARE(settings.proxyMode(), ProxyMode::System);
+    QCOMPARE(settings.proxyAddress(), QString());
+    QVERIFY(settings.proxy() == ProxySettings());
 }
 
 void SettingsTest::changesOutliveTheProgram()
 {
-    constexpr int loud = 100;
-    const QStringList servers{u"wss://example.com"_s, u"ws://käse.example"_s};
+    const ProxySettings proxy{
+        .mode = ProxyMode::Manual, .address = u"http://käse.example:8080"_s, .bypass = u"localhost, .lan"_s};
     {
         Settings settings(m_file);
-        settings.set(volume, loud);
-        settings.set(isMuted, true);
-        settings.set(favourites, servers);
-        QCOMPARE(settings.get(volume), loud);
+        settings.proxyMode.set(proxy.mode);
+        settings.proxyAddress.set(proxy.address);
+        settings.proxyBypass.set(proxy.bypass);
+        QVERIFY(settings.proxy() == proxy);
     }
 
-    const Settings settings(m_file);
-
-    QCOMPARE(settings.get(volume), loud);
-    QCOMPARE(settings.get(isMuted), true);
-    QCOMPARE(settings.get(favourites), servers);
+    QVERIFY(Settings(m_file).proxy() == proxy);
 }
 
 void SettingsTest::onlyChangesAreSaved()
 {
-    constexpr int loud = 100;
     {
         Settings settings(m_file);
-        settings.set(volume, loud);
-        settings.set(isMuted, true);
-        settings.set(volume, defaultVolume);
+        settings.proxyMode.set(ProxyMode::Direct);
+        settings.proxyAddress.set(u"a"_s);
+        settings.proxyAddress.set(QString());
     }
 
-    QCOMPARE(saved(), R"({"audio.isMuted":true})");
+    QCOMPARE(saved(), R"({"network":{"proxy":{"mode":"Direct"}}})");
 }
 
 void SettingsTest::manyChangesAreSavedByThemselves()
@@ -133,70 +120,135 @@ void SettingsTest::manyChangesAreSavedByThemselves()
     constexpr int steps = 50;
 
     for (int i = 0; i <= steps; ++i) {
-        settings.set(volume, i);
+        settings.proxyAddress.set(QString::number(i));
     }
 
+    QTRY_COMPARE(saved(), R"({"network":{"proxy":{"address":"50"}}})");
+    // Saving once must not be the end of it.
+    settings.proxyAddress.set(u"51"_s);
+    QTRY_COMPARE(saved(), R"({"network":{"proxy":{"address":"51"}}})");
+}
+
+void SettingsTest::savingLeavesTheGuiThreadAlone()
+{
+    Settings settings(m_file);
+    settings.proxyMode.set(ProxyMode::Direct);
+
+    // QSettings on its own would save as soon as events are handled.
+    QCoreApplication::processEvents();
+
     QVERIFY(!QFile::exists(m_file));
-    QTRY_COMPARE(saved(), R"({"audio.volume":50})");
 }
 
 void SettingsTest::changesAreAnnouncedOnce()
 {
     Settings settings(m_file);
-    const QSignalSpy changes(&settings, &Settings::changed);
+    const QSignalSpy changes(&settings, &Settings::valueChanged);
 
-    settings.set(isMuted, true);
-    settings.set(isMuted, true);
-    settings.set(volume, defaultVolume);
+    settings.proxyMode.set(ProxyMode::Direct);
+    settings.proxyMode.set(ProxyMode::Direct);
+    settings.proxyAddress.set(QString());
 
     QCOMPARE(changes.size(), 1);
-    QCOMPARE(changes.constFirst().constFirst().value<QLatin1StringView>(), isMuted.name());
+    QCOMPARE(changes.constFirst().constFirst().toString(), settings.proxyMode.key());
+}
+
+// Pages only know the keys, and everything in them is text.
+void SettingsTest::keysWorkAsInQSettings()
+{
+    Settings settings(m_file);
+
+    settings.setValue(u"network/proxy/mode"_s, u"Manual"_s);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be"_s));
+    settings.setValue(u"network/proxy/mode"_s, u"Fastest"_s);
+    QCOMPARE(settings.proxyMode(), ProxyMode::Manual);
+    QCOMPARE(settings.value(u"network/proxy/mode"_s).toString(), u"Manual"_s);
+    QCOMPARE(settings.value(u"network/proxy/address"_s), QVariant(QString()));
+
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"no setting"_s));
+    QVERIFY(!settings.value(u"network/prxy"_s).isValid());
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be"_s));
+    settings.setValue(u"network/prxy"_s, 1);
 }
 
 void SettingsTest::settingsOfOtherVersionsStay()
 {
-    write(R"({"future.setting":{"a":[1,2]}})");
+    write(R"({"empty":{},"future":{"a":[1,{"b":null}],"big":9007199254740991,"x":1.5},"network":{"other":true}})");
     {
         Settings settings(m_file);
-        settings.set(isMuted, true);
+        settings.proxyMode.set(ProxyMode::Direct);
     }
 
-    QCOMPARE(saved(), R"({"audio.isMuted":true,"future.setting":{"a":[1,2]}})");
+    QCOMPARE(saved(),
+             R"({"empty":{},"future":{"a":[1,{"b":null}],"big":9007199254740991,"x":1.5},)"
+             R"("network":{"other":true,"proxy":{"mode":"Direct"}}})");
 }
 
-void SettingsTest::anUnreadableValueIsTheDefault_data()
+void SettingsTest::aValueInPlaceOfAGroupStays()
+{
+    write(R"({"network":7})");
+    {
+        Settings settings(m_file);
+        settings.proxyMode.set(ProxyMode::Direct);
+    }
+
+    QCOMPARE(saved(), R"({"network":7,"network/proxy/mode":"Direct"})");
+    QCOMPARE(Settings(m_file).proxyMode(), ProxyMode::Direct);
+}
+
+// Several windows of AsyncAO can run at once.
+void SettingsTest::changesOfAnotherProgramStay()
+{
+    Settings settings(m_file);
+    settings.proxyMode.set(ProxyMode::Direct);
+    write(R"({"network":{"proxy":{"bypass":".lan"}}})");
+
+    QTRY_COMPARE(saved(), R"({"network":{"proxy":{"bypass":".lan","mode":"Direct"}}})");
+}
+
+void SettingsTest::anUnusableValueIsTheDefault_data()
 {
     QTest::addColumn<QByteArray>("value");
 
-    QTest::newRow("text") << QByteArray(R"("loud")");
-    QTest::newRow("fraction") << QByteArray("1.5");
-    QTest::newRow("too large") << QByteArray("1e300");
+    QTest::newRow("other name") << QByteArray(R"("Fastest")");
+    QTest::newRow("number") << QByteArray("1");
+    QTest::newRow("list") << QByteArray(R"(["Direct"])");
     QTest::newRow("nothing") << QByteArray("null");
 }
 
-void SettingsTest::anUnreadableValueIsTheDefault()
+void SettingsTest::anUnusableValueIsTheDefault()
 {
     QFETCH(QByteArray, value);
-    write(R"({"audio.isMuted":true,"audio.volume":)" + value + "}");
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"audio.volume"_s));
+    write(R"({"network":{"proxy":{"address":"a","mode":)" + value + "}}}");
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"network/proxy/mode"_s));
     const Settings settings(m_file);
 
-    QCOMPARE(settings.get(volume), defaultVolume);
-    QCOMPARE(settings.get(isMuted), true);
+    QCOMPARE(settings.proxyMode(), ProxyMode::System);
+    QCOMPARE(settings.proxyAddress(), u"a"_s);
+}
+
+void SettingsTest::anEmptyFileIsNotDamaged()
+{
+    write({});
+    const Settings settings(m_file);
+
+    QCOMPARE(settings.proxyMode(), ProxyMode::System);
+    QCOMPARE(QDir(m_folder->path()).entryList(QDir::Files), QStringList{u"settings.json"_s});
 }
 
 void SettingsTest::aDamagedFileIsKept()
 {
-    const QByteArray damaged = R"({"audio.volume":)";
+    const QByteArray damaged = R"({"network":)";
     for (int i = 0; i < 2; ++i) {
         write(damaged);
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"cannot be read"_s));
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"damaged"_s));
         Settings settings(m_file);
-        QCOMPARE(settings.get(volume), defaultVolume);
-        settings.set(isMuted, true);
+        QCOMPARE(settings.proxyMode(), ProxyMode::System);
+        settings.proxyMode.set(ProxyMode::Direct);
     }
 
-    QCOMPARE(saved(), R"({"audio.isMuted":true})");
+    QCOMPARE(saved(), R"({"network":{"proxy":{"mode":"Direct"}}})");
     const QDir folder(m_folder->path());
     const QStringList backups = folder.entryList({u"settings.json.broken*"_s});
     QCOMPARE(backups.size(), 2);
@@ -205,27 +257,6 @@ void SettingsTest::aDamagedFileIsKept()
         QVERIFY(backup.open(QIODevice::ReadOnly));
         QCOMPARE(backup.readAll(), damaged);
     }
-}
-
-void SettingsTest::everyProxySettingIsKept_data()
-{
-    QTest::addColumn<ProxySettings>("proxy");
-
-    QTest::newRow("direct") << ProxySettings{.mode = ProxyMode::Direct, .address = {}, .bypass = {}};
-    QTest::newRow("manual") << ProxySettings{
-        .mode = ProxyMode::Manual, .address = u"http://proxy.example:8080"_s, .bypass = u"localhost, .lan"_s};
-}
-
-void SettingsTest::everyProxySettingIsKept()
-{
-    QFETCH(ProxySettings, proxy);
-    {
-        Settings settings(m_file);
-        QCOMPARE(settings.get(ao::opt::networkProxy).mode, ProxyMode::System);
-        settings.set(ao::opt::networkProxy, proxy);
-    }
-
-    QVERIFY(Settings(m_file).get(ao::opt::networkProxy) == proxy);
 }
 
 QTEST_GUILESS_MAIN(SettingsTest)

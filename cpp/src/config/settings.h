@@ -1,10 +1,11 @@
 #pragma once
 
-#include "config/jsonvalue.h"
-#include "config/setting.h"
+#include "network/proxy.h"
+#include "values/check.h"
 
-#include <QJsonObject>
+#include <QHash>
 #include <QObject>
+#include <QSettings>
 #include <QThreadPool>
 #include <QTimer>
 
@@ -13,62 +14,90 @@
 
 namespace ao::config {
 
-// What the player has changed. Only the GUI thread reads and writes settings; whatever runs on another thread is
-// handed the values it needs.
+// What the player can change, kept in a JSON file. There is one of it, and only the GUI thread uses it; whatever runs
+// on another thread is handed the values it needs.
 class Settings : public QObject
 {
     Q_OBJECT
 
 public:
+    // One setting, read by calling it.
+    template<typename T> class Setting
+    {
+    public:
+        Setting(Settings *owner, const QString &key, const T &defaultValue, const values::Check &check = {})
+            : m_owner(owner), m_key(key)
+        {
+            owner->declare(key, {.defaultValue = QVariant::fromValue(defaultValue), .check = check});
+        }
+
+        [[nodiscard]] T operator()() const { return m_owner->value(m_key).template value<T>(); }
+
+        // The type has to be exactly that of the setting.
+        template<typename Value>
+            requires std::same_as<T, std::remove_cvref_t<Value>>
+        void set(const Value &value)
+        {
+            m_owner->setValue(m_key, QVariant::fromValue(value));
+        }
+
+        [[nodiscard]] const QString &key() const { return m_key; }
+
+    private:
+        Settings *m_owner;
+        QString m_key;
+    };
+
     // Reads the file at once, because the first window already depends on it.
-    explicit Settings(QString file, QObject *parent = nullptr);
+    explicit Settings(const QString &file, QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Settings)
     // Waits until everything is saved.
     ~Settings() override;
 
-    template<typename T> [[nodiscard]] T get(const Setting<T> &setting) const
-    {
-        const QJsonValue json = m_changed.value(setting.name());
-        if (json.isUndefined()) {
-            return setting.defaultValue();
-        }
-        const auto value = JsonValue<T>::read(json);
-        if (!value) {
-            warnAboutValue(setting.name());
-        }
-        return value.value_or(setting.defaultValue());
-    }
+    // By key, as in QSettings. The value is always usable: where the file has none, it is the default.
+    [[nodiscard]] QVariant value(const QString &key) const;
+    // Does nothing but warn when the setting cannot have the value.
+    void setValue(const QString &key, const QVariant &value);
 
-    // The type has to be exactly that of the setting.
-    template<typename T, typename Value>
-        requires std::same_as<T, std::remove_cvref_t<Value>>
-    void set(const Setting<T> &setting, const Value &value)
-    {
-        // Later versions can improve a default for everyone who never touched the setting.
-        const bool isDefault = value == setting.defaultValue();
-        store(setting.name(), isDefault ? QJsonValue(QJsonValue::Undefined) : JsonValue<T>::write(value));
-    }
+    // The settings of the proxy together, as a new connection needs them.
+    [[nodiscard]] network::ProxySettings proxy() const;
 
 Q_SIGNALS:
-    // The name of a setting that has a new value.
-    void changed(QLatin1StringView name);
+    void valueChanged(const QString &key);
 
 private Q_SLOTS:
     void save();
 
 private:
-    void load();
-    void store(QLatin1StringView name, const QJsonValue &value);
-    static void warnAboutValue(QLatin1StringView name);
+    struct Declaration
+    {
+        // Also says which type the setting has.
+        QVariant defaultValue;
+        values::Check check;
+    };
 
-    QString m_file;
-    // By name. Settings of other versions stay in it untouched.
-    QJsonObject m_changed;
-    // A file that could not be read is not overwritten either.
-    bool m_canSave = true;
+    // QSettings would write the file on the thread that changes a value.
+    class Store : public QSettings
+    {
+    public:
+        using QSettings::QSettings;
+
+    protected:
+        bool event(QEvent *event) override;
+    };
+
+    void declare(const QString &key, const Declaration &declaration);
+
+    Store m_store;
+    QHash<QString, Declaration> m_declarations;
     QTimer m_saveTimer{this};
-    // One thread, so that an older state never overwrites a newer one.
     QThreadPool m_writer;
+
+public:
+    // Below the rest, because each of them registers itself in it.
+    Setting<network::ProxyMode> proxyMode{this, QStringLiteral("network/proxy/mode"), network::ProxyMode::System};
+    Setting<QString> proxyAddress{this, QStringLiteral("network/proxy/address"), QString()};
+    Setting<QString> proxyBypass{this, QStringLiteral("network/proxy/bypass"), QString()};
 };
 
 } // namespace ao::config

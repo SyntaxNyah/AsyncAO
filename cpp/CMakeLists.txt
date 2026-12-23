@@ -155,6 +155,7 @@ endblock()
 enable_testing()
 
 
+add_subdirectory(src/values)
 add_subdirectory(src/config)
 add_subdirectory(src/protocol)
 add_subdirectory(src/courtroom)

@@ -1,18 +1,21 @@
 #pragma once
 
 #include <QNetworkProxy>
+#include <QObject>
 #include <QString>
 #include <QUrl>
 
 #include <expected>
 
 namespace ao::network {
+Q_NAMESPACE
 
 enum class ProxyMode {
     System,
     Direct,
     Manual,
 };
+Q_ENUM_NS(ProxyMode)
 
 struct ProxySettings
 {

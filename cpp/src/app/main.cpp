@@ -2,6 +2,7 @@
 #include "app/logfile.h"
 #include "app/loghandler.h"
 #include "app/mainwindow.h"
+#include "config/settings.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -26,6 +27,7 @@ Q_STATIC_LOGGING_CATEGORY(lcApp, "ao.app", QtInfoMsg)
 constexpr QLatin1StringView portableFolderName{"config-qt"};
 constexpr QLatin1StringView systemFolderName{"AsyncAO-Qt"};
 
+constexpr QLatin1StringView settingsFileName{"settings.json"};
 constexpr QLatin1StringView logFileName{"asyncao.log"};
 constexpr QLatin1StringView previousLogFileName{"asyncao.previous.log"};
 
@@ -98,6 +100,8 @@ int main(int argc, char **argv)
     const ao::app::LogHandler logHandler(logFile);
     qCInfo(lcApp).noquote() << QGuiApplication::applicationName() << QGuiApplication::applicationVersion()
                             << "data folder" << dataFolder;
+
+    const ao::config::Settings settings(folder.filePath(settingsFileName));
 
     ao::app::MainWindow window;
     if (options.exitAfterFirstFrame) {
