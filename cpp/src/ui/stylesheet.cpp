@@ -614,9 +614,16 @@ std::expected<void, LoadError> StyleSheet::add(const QString &file, const QStrin
     });
 }
 
+void StyleSheet::useAsBase()
+{
+    for (Rule &rule : m_rules) {
+        rule.isBase = true;
+    }
+}
+
 void StyleSheet::sortBySpecificity()
 {
-    std::ranges::stable_sort(m_rules, {}, &Rule::specificity);
+    std::ranges::stable_sort(m_rules, {}, [](const Rule &rule) { return std::pair(!rule.isBase, rule.specificity); });
 }
 
 QList<qsizetype> StyleSheet::matchingRules(const Element &element, double viewportWidth,

@@ -49,6 +49,7 @@ struct Rule
     QList<SelectorPart> selector;
     // Which generated box this is for: "before", "after", or empty for the element itself.
     QString generatedBox;
+    bool isBase = false;
     int specificity = 0;
     std::optional<double> maximumViewportWidth;
     Declarations declarations;
@@ -66,6 +67,8 @@ class StyleSheet
 {
 public:
     [[nodiscard]] std::expected<void, LoadError> add(const QString &file, const QString &source);
+    // The rules so far are only for what a theme says nothing about; whatever comes later wins.
+    void useAsBase();
     void sortBySpecificity();
 
     // The rules that apply to an element, or to its generated "before" or "after" box, weakest first.

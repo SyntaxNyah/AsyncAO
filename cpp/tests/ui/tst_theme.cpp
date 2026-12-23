@@ -41,6 +41,8 @@ private Q_SLOTS:
     void aModuleCanBeUsedTwice();
     void unusualGridsAreLaidOut_data();
     void unusualGridsAreLaidOut();
+    void absolutePlacesCountFromInsideTheBorder_data();
+    void absolutePlacesCountFromInsideTheBorder();
     void deepElementsAreLaidOut();
     void longSelectorsAreFast();
     void generatedBoxesFollowTheirElement();
@@ -200,6 +202,33 @@ void ThemeTest::unusualGridsAreLaidOut()
     const ElementItem *item = m_screen->item(u"item"_s);
     QCOMPARE(item->width(), width);
     QCOMPARE(item->x(), left);
+}
+
+void ThemeTest::absolutePlacesCountFromInsideTheBorder_data()
+{
+    QTest::addColumn<QString>("place");
+    QTest::addColumn<QRectF>("expected");
+
+    // As Edge 143 shows them, in a box of 200 by 60 pixels with a border of 10 and a padding of 5.
+    QTest::newRow("top left") << u"left: 3px; top: 4px; width: 20px; height: 10px"_s << QRectF(13, 14, 20, 10);
+    QTest::newRow("bottom right") << u"right: 3px; bottom: 4px; width: 20px; height: 10px"_s << QRectF(167, 36, 20, 10);
+    QTest::newRow("stretched") << u"right: 0px; top: 0px; bottom: 0px; width: 20px"_s << QRectF(170, 10, 20, 40);
+    QTest::newRow("without a top") << u"left: 0px; width: 50%; height: 50%"_s << QRectF(10, 15, 90, 20);
+}
+
+void ThemeTest::absolutePlacesCountFromInsideTheBorder()
+{
+    QFETCH(QString, place);
+    QFETCH(QRectF, expected);
+
+    show(
+        u"#box { width: 200px; height: 60px; border: 10px solid red; padding: 5px; } #item { position: absolute; %1; }"_s
+            .arg(place),
+        u"<div id=\"box\"><div id=\"item\"></div></div>"_s);
+    QVERIFY(m_screen != nullptr);
+
+    const ElementItem *item = m_screen->item(u"item"_s);
+    QCOMPARE(QRectF(item->position(), item->size()), expected);
 }
 
 void ThemeTest::deepElementsAreLaidOut()

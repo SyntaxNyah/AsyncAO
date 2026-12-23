@@ -76,6 +76,7 @@ public:
 
         m_files.append(layoutPath);
         const auto loaded = theme->styles.add(u"base styles"_s, baseStyles.toString()).and_then([this, &theme] {
+            theme->styles.useAsBase();
             return loadParts(*theme->layout, *theme, 0);
         });
         if (!loaded) {

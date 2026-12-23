@@ -151,6 +151,7 @@ void Screen::addControl(Node &node)
     const bool isCheckbox = element.tag == u"input" && type == u"checkbox";
     const bool isSelect = element.tag == u"select";
     node.isOverlay = element.tag == u"options";
+    node.box->liesOnBorder = node.isOverlay;
     if (node.isOverlay) {
         node.item->setParentItem(this);
     }
@@ -241,6 +242,9 @@ void Screen::showValue(Node &node)
 
 void Screen::updateControlSize(Node &node)
 {
+    if (!node.box->generatedBox.isEmpty()) {
+        return;
+    }
     const ComputedStyle &style = node.box->style;
     if (node.field != nullptr) {
         node.box->controlSize = TextField::preferredSize(style);

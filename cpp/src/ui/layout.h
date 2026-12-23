@@ -31,6 +31,9 @@ struct Box
     // What a control needs for itself, without its padding and border.
     QSizeF controlSize;
 
+    // The list of a <select> is as wide as the whole element, with its border.
+    bool liesOnBorder = false;
+
     // Relative to the parent box, borders included.
     QRectF rect;
     // How tall the content is, which can be more than the box when it scrolls.

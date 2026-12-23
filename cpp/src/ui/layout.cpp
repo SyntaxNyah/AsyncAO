@@ -638,11 +638,19 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
 
 void placeAbsoluteChildren(Box &container)
 {
-    const QSizeF whole = container.rect.size();
+    // Places count from inside the border, and without a place an element stays where the content starts.
+    const double containerWidth = container.parent != nullptr ? container.parent->rect.width() : container.rect.width();
+    const QPointF start
+        = QRectF({0, 0}, container.rect.size()).marginsRemoved(edgesOf(container, containerWidth)).topLeft();
+    const Sides<double> &border = container.style.borderWidth;
+    const QRectF inside
+        = QRectF({0, 0}, container.rect.size()).adjusted(border.left, border.top, -border.right, -border.bottom);
     for (const auto &child : container.children) {
         if (isInFlow(*child) || child->style.display == Display::None) {
             continue;
         }
+        const QRectF area = child->liesOnBorder ? QRectF({0, 0}, container.rect.size()) : inside;
+        const QSizeF whole = area.size();
         const Sides<Length> &inset = child->style.inset;
         const auto left = inset.left.resolve(whole.width());
         const auto right = inset.right.resolve(whole.width());
@@ -659,8 +667,8 @@ void placeAbsoluteChildren(Box &container)
         }
         const double width = child->style.width.resolve(whole.width()).value_or(automaticWidth);
         place(*child, limitedWidth(*child, width, whole.width()), height);
-        const double x = left ? *left : right ? whole.width() - *right - child->rect.width() : 0;
-        const double y = top ? *top : bottom ? whole.height() - *bottom - child->rect.height() : 0;
+        const double x = left ? area.left() + *left : right ? area.right() - *right - child->rect.width() : start.x();
+        const double y = top ? area.top() + *top : bottom ? area.bottom() - *bottom - child->rect.height() : start.y();
         child->rect.moveTopLeft({x, y});
     }
 }

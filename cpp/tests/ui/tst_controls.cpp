@@ -50,6 +50,8 @@ private Q_SLOTS:
     void disabledControlsDoNothing();
     void focusScrollsIntoView();
     void aFieldKeepsItsSize();
+    void themesWinOverTheBaseLook();
+    void generatedBoxesAreNoControls();
     void aScreenCanGoWhileAControlHasTheFocus_data();
     void aScreenCanGoWhileAControlHasTheFocus();
 
@@ -388,6 +390,25 @@ void ControlsTest::aFieldKeepsItsSize()
     m_screen->ensurePolished();
 
     QCOMPARE(m_screen->item(u"a"_s)->size(), empty);
+}
+
+void ControlsTest::themesWinOverTheBaseLook()
+{
+    show(u"<input type=\"checkbox\" id=\"box\" bind=\"a\">"_s, {}, u"input { width: 77px; }"_s);
+    QVERIFY(m_screen != nullptr);
+
+    constexpr double width = 77;
+    QCOMPARE(m_screen->item(u"box"_s)->width(), width);
+}
+
+void ControlsTest::generatedBoxesAreNoControls()
+{
+    show(proxyList(), direct(), u"select::after { content: \"\"; position: absolute; right: 0px; }"_s);
+    QVERIFY(m_screen != nullptr);
+
+    const auto items = m_screen->findChildren<ElementItem *>(u"select||after"_s);
+    QCOMPARE(items.size(), 1);
+    QCOMPARE(items.constFirst()->width(), 0.0);
 }
 
 void ControlsTest::aScreenCanGoWhileAControlHasTheFocus_data()
