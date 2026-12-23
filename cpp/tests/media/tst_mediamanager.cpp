@@ -44,6 +44,8 @@ private Q_SLOTS:
     void whatIsNeededNowGoesFirst();
     void aCancelledSearchStops();
     void aSongFromElsewhere();
+    void aSongIsHandedOutWhileItArrives();
+    void aStreamedSongIsKept();
     void aServerThatIsNotThereDoesNotHoldUpFolders();
     void aProxyThatCannotBeUsed();
     void deletingItCancelsItsFutures();
@@ -375,6 +377,40 @@ void MediaManagerTest::aSongFromElsewhere()
     other.on("/songs/trial.opus", {.body = "song", .header = {}});
 
     QCOMPARE(bytesOf(find({.name = other.url(u"/songs/trial.opus"_s), .otherSpellings = {}})), "song");
+}
+
+void MediaManagerTest::aSongIsHandedOutWhileItArrives()
+{
+    m_web->on("/base/a.opus", {.body = QByteArray(1000, 'a'), .header = {}, .stallAfter = 400});
+    const Key song{.name = url(u"a.opus"_s), .otherSpellings = {}, .isStream = true};
+
+    const auto first = find(song);
+    QVERIFY(first && *first && (*first)->stream);
+    QTRY_COMPARE((*first)->stream->bytes().size(), 400);
+    // Another one who wants it gets the same download.
+    const auto second = find(song);
+    QVERIFY(second && *second);
+    QCOMPARE((*second)->stream, (*first)->stream);
+    QCOMPARE(requests().size(), 1);
+}
+
+void MediaManagerTest::aStreamedSongIsKept()
+{
+    const QByteArray bytes(100'000, 'a');
+    m_web->on("/base/a.opus", {.body = bytes, .header = {}});
+    const Key song{.name = url(u"a.opus"_s), .otherSpellings = {}, .isStream = true};
+    {
+        const auto first = find(song);
+        QVERIFY(first && *first);
+        QTRY_COMPARE((*first)->stream->available() > bytes.size(), true);
+    }
+    m_media.reset();
+    open();
+
+    const auto again = find(song);
+    QVERIFY(again && *again && (*again)->stream);
+    QCOMPARE((*again)->stream->bytes(), bytes);
+    QCOMPARE(requests().size(), 1);
 }
 
 void MediaManagerTest::aServerThatIsNotThereDoesNotHoldUpFolders()

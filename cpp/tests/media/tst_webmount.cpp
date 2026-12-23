@@ -33,8 +33,15 @@ private Q_SLOTS:
     void itStaysBelowItsAddress();
     void cancellingEndsTheDownload();
     void deletingItCancelsItsFutures();
+    void aStreamAnswersBeforeItIsComplete();
+    void aStreamGoesOnAfterABreak_data();
+    void aStreamGoesOnAfterABreak();
+    void aStreamThatStaysBrokenIsAborted();
+    void aStreamNobodyHoldsEnds();
+    void deletingItAbortsItsStreams();
 
 private:
+    std::optional<StreamResult> open(const QString &path);
     std::optional<ReadResult> read(const QString &path);
     static std::optional<ReadResult> wait(const QFuture<ReadResult> &future);
 
@@ -200,6 +207,88 @@ void WebMountTest::deletingItCancelsItsFutures()
 
     QVERIFY(future.isFinished());
     QVERIFY(future.isCanceled());
+}
+
+std::optional<StreamResult> WebMountTest::open(const QString &path)
+{
+    const QFuture<StreamResult> future = m_mount->stream(path);
+    if (!QTest::qWaitFor([&future] { return future.isFinished(); }) || future.isCanceled()) {
+        return std::nullopt;
+    }
+    return future.result();
+}
+
+void WebMountTest::aStreamAnswersBeforeItIsComplete()
+{
+    m_server->on("/base/a.opus", {.body = QByteArray(1000, 'a'), .header = {}, .stallAfter = 400});
+
+    const auto stream = open(u"a.opus"_s);
+    QVERIFY(stream && *stream);
+    QCOMPARE((*stream)->file->size(), 1000);
+    QTRY_COMPARE((*stream)->file->bytes().size(), 400);
+    QVERIFY(!(*stream)->whole.isFinished());
+
+    const auto missing = open(u"b.opus"_s);
+    QVERIFY(missing && !*missing && missing->error().kind == ReadError::Kind::Absent);
+    QCOMPARE(m_mount->has(u"b.opus"_s), Answer::No);
+}
+
+void WebMountTest::aStreamGoesOnAfterABreak_data()
+{
+    QTest::addColumn<bool>("hasRanges");
+    QTest::newRow("in the middle") << true;
+    QTest::newRow("from the beginning") << false;
+}
+
+void WebMountTest::aStreamGoesOnAfterABreak()
+{
+    QFETCH(const bool, hasRanges);
+    QByteArray song;
+    for (int i = 0; i < 50'000; ++i) {
+        song += QByteArray::number(i);
+    }
+    m_server->on("/base/a.opus", {.body = song, .header = {}, .breakAfter = 100'000, .hasRanges = hasRanges});
+
+    const auto stream = open(u"a.opus"_s);
+    QVERIFY(stream && *stream);
+    QCOMPARE(wait((*stream)->whole), ReadResult(song));
+    QCOMPARE((*stream)->file->bytes(), song);
+    QCOMPARE(m_server->requests().size(), 2);
+}
+
+void WebMountTest::aStreamThatStaysBrokenIsAborted()
+{
+    m_server->on("/base/a.opus", {.body = QByteArray(1000, 'a'), .header = {}, .stallAfter = 400});
+
+    const auto stream = open(u"a.opus"_s);
+    QVERIFY(stream && *stream);
+    m_server->on("/base/a.opus", {.status = "502 Bad Gateway", .body = "", .header = {}});
+    QVERIFY(hasFailed(wait((*stream)->whole)));
+    QVERIFY((*stream)->file->isAborted());
+}
+
+void WebMountTest::aStreamNobodyHoldsEnds()
+{
+    m_server->on("/base/a.opus", {.body = QByteArray(1000, 'a'), .header = {}, .stallAfter = 400});
+
+    QFuture<ReadResult> whole;
+    {
+        const auto stream = open(u"a.opus"_s);
+        QVERIFY(stream && *stream);
+        whole = (*stream)->whole;
+    }
+    QTRY_VERIFY(whole.isFinished());
+    QCOMPARE(m_server->requests().size(), 1);
+}
+
+void WebMountTest::deletingItAbortsItsStreams()
+{
+    m_server->on("/base/a.opus", {.body = QByteArray(1000, 'a'), .header = {}, .stallAfter = 400});
+
+    const auto stream = open(u"a.opus"_s);
+    QVERIFY(stream && *stream);
+    m_mount.reset();
+    QVERIFY((*stream)->file->isAborted());
 }
 
 QTEST_GUILESS_MAIN(WebMountTest)

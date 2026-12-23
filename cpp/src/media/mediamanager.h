@@ -1,6 +1,7 @@
 #pragma once
 
 #include "media/formats.h"
+#include "media/growingfile.h"
 #include "media/mount.h"
 #include "media/webmount.h"
 #include "network/proxy.h"
@@ -55,11 +56,16 @@ struct Key
     // Other names for the same thing. One is only asked for when all before it are known not to exist.
     QList<QUrl> otherSpellings;
     Group group = Group::Exact;
+    // For a song: the answer comes when the download begins, and not when it is complete.
+    bool isStream = false;
 };
 
 struct File
 {
-    QByteArray bytes;
+    // Empty for a stream.
+    QByteArray bytes = {};
+    // Only for a stream. A download ends when nobody holds this any more.
+    std::shared_ptr<GrowingFile> stream = nullptr;
     // The name it was found under, with its format.
     QUrl url;
     // From the player's own files, and not the server's.
@@ -81,6 +87,7 @@ using MediaResult = std::expected<File, MediaError>;
 
 struct MediaOptions
 {
+    // Empty to keep no downloads for the next session.
     QString cacheFolder;
     static constexpr qint64 defaultMemory = qint64{64} * 1024 * 1024;
     // For downloaded files that were used last.
@@ -143,7 +150,17 @@ private:
         bool operator==(const Found &) const = default;
         friend size_t qHash(const Found &found, size_t seed = 0) { return qHashMulti(seed, found.url, found.isOwn); }
     };
-    using RequestName = std::pair<QUrl, Group>;
+    struct RequestName
+    {
+        QUrl url;
+        Group group = Group::Exact;
+        bool isStream = false;
+        bool operator==(const RequestName &) const = default;
+        friend size_t qHash(const RequestName &name, size_t seed = 0)
+        {
+            return qHashMulti(seed, name.url, name.group, name.isStream);
+        }
+    };
 
     void answer(const std::shared_ptr<Ask> &ask);
     void dropFile(const QUrl &url, bool isOwn);
@@ -159,6 +176,8 @@ private:
 
     void ask(const RequestPointer &request, const Place &place);
     void take(const RequestPointer &request, const Place &place, const ReadResult &result);
+    void askForStream(const std::shared_ptr<Host> &host, const RequestPointer &request, const Place &place);
+    void countFound(const RequestPointer &request, const Place &place);
     void succeed(const RequestPointer &request, const Place &place, const QByteArray &bytes);
     void end(const RequestPointer &request, const MediaResult &result);
     void askWaiting(const std::shared_ptr<Host> &host);
@@ -180,6 +199,8 @@ private:
     QHash<QUrl, std::shared_ptr<Host>> m_hosts;
     std::vector<Server> m_servers;
     QHash<RequestName, RequestPointer> m_requests;
+    // Songs that are being downloaded.
+    QHash<QUrl, std::weak_ptr<GrowingFile>> m_streams;
     // Where each name was found last, which is where to look first the next time.
     QHash<RequestName, Found> m_found;
     // Files that nobody could use, and for how long they are passed over.

@@ -23,6 +23,10 @@ public:
         qint64 announced = -1;
         // Sends this much and then keeps quiet, with the connection open; negative for all of it.
         qsizetype stallAfter = -1;
+        // Ends the connection after this much, once; negative for never.
+        qsizetype breakAfter = -1;
+        // Can go on in the middle of the file.
+        bool hasRanges = false;
     };
 
     WebServer()
@@ -52,7 +56,16 @@ private:
         socket->readAll();
         const QByteArray path = request.split(' ').value(1);
         m_requests.append(path);
-        const Answer reply = m_answers.value(path, {.status = "404 Not Found", .body = "no", .header = {}});
+        Answer reply = m_answers.value(path, {.status = "404 Not Found", .body = "no", .header = {}});
+        if (const auto known = m_answers.find(path); known != m_answers.end()) {
+            known->breakAfter = -1;
+        }
+        constexpr QByteArrayView rangeStart = "Range: bytes=";
+        if (const qsizetype range = request.indexOf(rangeStart, 0); range >= 0 && reply.hasRanges) {
+            const qsizetype number = range + rangeStart.size();
+            reply.status = "206 Partial Content";
+            reply.body.remove(0, request.sliced(number, request.indexOf('-', number) - number).toLongLong());
+        }
         QByteArray head = "HTTP/1.1 " + reply.status + "\r\nConnection: close\r\n" + reply.header;
         if (reply.announcesLength) {
             const qint64 length = reply.announced < 0 ? reply.body.size() : reply.announced;
@@ -63,7 +76,7 @@ private:
             socket->write(reply.body.first(reply.stallAfter));
             return;
         }
-        socket->write(reply.body);
+        socket->write(reply.breakAfter >= 0 ? reply.body.first(reply.breakAfter) : reply.body);
         socket->disconnectFromHost();
     }
 

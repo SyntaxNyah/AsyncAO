@@ -3,6 +3,7 @@ qt_add_library(ao_media STATIC
     diskcache.cpp diskcache.h
     foldermount.cpp foldermount.h
     formats.cpp formats.h
+    growingfile.cpp growingfile.h
     mediamanager.cpp mediamanager.h
     mount.cpp mount.h
     webmount.cpp webmount.h)

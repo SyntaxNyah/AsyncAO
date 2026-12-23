@@ -1,5 +1,6 @@
 #pragma once
 
+#include "media/growingfile.h"
 #include "media/mount.h"
 
 #include <QDeadlineTimer>
@@ -33,6 +34,16 @@ struct WebMountTimes
     std::chrono::milliseconds longestPause = defaultLongestPause;
 };
 
+// A file that can be used while it is downloaded.
+struct Stream
+{
+    // The download ends when nobody holds this any more.
+    std::shared_ptr<GrowingFile> file;
+    // Has all of it at the end.
+    QFuture<ReadResult> whole;
+};
+using StreamResult = std::expected<Stream, ReadError>;
+
 // The files of a server, below one address.
 class WebMount : public Mount
 {
@@ -45,11 +56,16 @@ public:
     [[nodiscard]] Answer has(const QString &path) const override;
     // Cancelling the future ends the download.
     [[nodiscard]] QFuture<ReadResult> get(const QString &path) override;
+    // Answers as soon as the server sends the file. A download that breaks off goes on where it was.
+    [[nodiscard]] QFuture<StreamResult> stream(const QString &path);
 
 private:
     struct Download;
 
+    [[nodiscard]] std::optional<ReadError> refusal(const QString &path) const;
     void start(const std::shared_ptr<Download> &download);
+    void receive(const std::shared_ptr<Download> &download, QNetworkReply &reply);
+    void retry(const std::shared_ptr<Download> &download);
     void finish(const std::shared_ptr<Download> &download, QNetworkReply &reply);
     void countFailure();
 

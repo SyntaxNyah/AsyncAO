@@ -139,7 +139,7 @@ struct MediaManager::Request
     // One of them did not work, so the file may exist and no later name counts.
     std::optional<QString> failure;
 
-    [[nodiscard]] RequestName name() const { return {key.name, key.group}; }
+    [[nodiscard]] RequestName name() const { return {.url = key.name, .group = key.group, .isStream = key.isStream}; }
     [[nodiscard]] bool isWanted() const
     {
         return std::ranges::any_of(asks, [](const auto &ask) { return !ask->promise.isCanceled(); });
@@ -182,7 +182,7 @@ void MediaManager::reject(const File &file)
 
 void MediaManager::answer(const std::shared_ptr<Ask> &ask)
 {
-    const RequestName name{ask->key.name, ask->key.group};
+    const RequestName name{.url = ask->key.name, .group = ask->key.group, .isStream = ask->key.isStream};
     if (const RequestPointer running = m_requests.value(name)) {
         running->asks.push_back(ask);
         if (ask->urgency == Urgency::Now && running->urgency == Urgency::Later) {
@@ -391,6 +391,12 @@ void MediaManager::ask(const RequestPointer &request, const Place &place)
             .onCanceled(this, [this, request] { search(request); });
         return;
     case Place::Kind::Web:
+        if (request->key.isStream) {
+            if (const auto running = m_streams.value(place.url).lock()) {
+                end(request, File{.stream = running, .url = place.url});
+                return;
+            }
+        }
         (request->urgency == Urgency::Now ? place.host->now : place.host->later).append({request, place});
         askWaiting(place.host);
         return;
@@ -410,6 +416,10 @@ void MediaManager::askWaiting(const std::shared_ptr<Host> &host)
             continue;
         }
         ++host->downloads;
+        if (request->key.isStream) {
+            askForStream(host, request, place);
+            continue;
+        }
         // Another request can have found out in the meantime; then this costs nothing.
         host->mount->get(place.path).then(this, [this, host, request, place](const ReadResult &result) {
             --host->downloads;
@@ -431,6 +441,32 @@ void MediaManager::take(const RequestPointer &request, const Place &place, const
     search(request);
 }
 
+void MediaManager::askForStream(const std::shared_ptr<Host> &host, const RequestPointer &request, const Place &place)
+{
+    const auto release = [this, host] {
+        --host->downloads;
+        askWaiting(host);
+    };
+    host->mount->stream(place.path).then(this, [this, request, place, release](const StreamResult &result) {
+        if (!result) {
+            take(request, place, std::unexpected(result.error()));
+            release();
+            return;
+        }
+        m_streams.insert(place.url, result->file);
+        QFuture<ReadResult> whole = result->whole;
+        whole.then(this, [this, url = place.url, release](const ReadResult &file) {
+            m_streams.remove(url);
+            if (file) {
+                m_disk->put(url, *file);
+            }
+            release();
+        });
+        countFound(request, place);
+        end(request, File{.stream = result->file, .url = place.url});
+    });
+}
+
 void MediaManager::succeed(const RequestPointer &request, const Place &place, const QByteArray &bytes)
 {
     if (place.kind == Place::Kind::Web) {
@@ -440,6 +476,17 @@ void MediaManager::succeed(const RequestPointer &request, const Place &place, co
         // A file over the limit is not kept.
         m_memory.insert(place.url, new QByteArray(bytes), bytes.size());
     }
+    countFound(request, place);
+    const bool isOwn = place.kind == Place::Kind::Own;
+    if (request->key.isStream) {
+        end(request, File{.stream = std::make_shared<GrowingFile>(bytes), .url = place.url, .isOwn = isOwn});
+    } else {
+        end(request, File{.bytes = bytes, .url = place.url, .isOwn = isOwn});
+    }
+}
+
+void MediaManager::countFound(const RequestPointer &request, const Place &place)
+{
     if (request->key.group != Group::Exact) {
         if (place.host != nullptr && place.kind == Place::Kind::Web) {
             place.host->formats.countFound(request->key.group, formatOf(place.url));
@@ -449,7 +496,6 @@ void MediaManager::succeed(const RequestPointer &request, const Place &place, co
         }
         m_found.insert(request->name(), place.found());
     }
-    end(request, File{.bytes = bytes, .url = place.url, .isOwn = place.kind == Place::Kind::Own});
 }
 
 void MediaManager::end(const RequestPointer &request, const MediaResult &result)
