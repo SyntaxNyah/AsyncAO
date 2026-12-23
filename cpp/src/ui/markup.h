@@ -50,7 +50,7 @@ struct Element
     [[nodiscard]] bool isText() const { return tag.isEmpty(); }
     Element &append(std::unique_ptr<Element> child);
     Element &insert(std::size_t index, std::unique_ptr<Element> child);
-    void erase(std::size_t index);
+    std::unique_ptr<Element> take(std::size_t index);
     // Of an element with a parent. All siblings are counted at once, and again after the children change.
     [[nodiscard]] const SiblingPosition &siblingPosition() const;
 

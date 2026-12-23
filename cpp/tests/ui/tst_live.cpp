@@ -64,6 +64,12 @@ private Q_SLOTS:
     void picturesOfTheProgramAreAskedForInView();
     void aPictureOfTheProgramTakesThePlaceOfItsPlaceholder();
     void aSecondListScrollsUnderTheMouse();
+    void aClassComesFromTheModel();
+    void keysArriveAfterTheFocusedElementWent();
+    void manyElementsGoAtOnce();
+    void aLongTextIsCutToItsLines();
+    void aButtonInsideAppearsUnderTheMouse_data();
+    void aButtonInsideAppearsUnderTheMouse();
 
 private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
@@ -200,19 +206,23 @@ void LiveTest::textFollowsItsValue()
 void LiveTest::conditionsShowAndHide()
 {
     show(u"<div id=\"note\" if=\"mode == 'manual'\">Only this one</div><div id=\"end\">.</div>"_s);
-    QVERIFY(m_screen != nullptr);
+    if (m_screen == nullptr) {
+        QFAIL("The page did not load");
+    }
     QVERIFY(m_screen->item(u"note"_s) == nullptr);
-    const double before = m_screen->item(u"end"_s)->y();
+    const auto *end = m_screen->item(u"end"_s);
+    QVERIFY(end != nullptr);
+    const double before = end->y();
 
     m_screen->setValue(u"mode"_s, u"manual"_s);
     update();
     QVERIFY(m_screen->item(u"note"_s) != nullptr);
-    QVERIFY(m_screen->item(u"end"_s)->y() > before);
+    QVERIFY(end->y() > before);
 
     m_screen->setValue(u"mode"_s, u"system"_s);
     update();
     QVERIFY(m_screen->item(u"note"_s) == nullptr);
-    QCOMPARE(m_screen->item(u"end"_s)->y(), before);
+    QCOMPARE(end->y(), before);
 }
 
 void LiveTest::classesFollowTheirValue()
@@ -650,6 +660,131 @@ void LiveTest::aPictureOfTheProgramTakesThePlaceOfItsPlaceholder()
     m_screen->setValue(u"name"_s, u"red"_s);
     update();
     QCOMPARE(wanted.size(), 2);
+}
+
+void LiveTest::aClassComesFromTheModel()
+{
+    show(u"<div id=\"a\" class=\"folder {color}\"></div>"_s, {.texts = {{u"color"_s, u"red"_s}}, .lists = {}},
+         u"div { width: 1px; } .folder.red { width: 20px; } .folder.big.blue { width: 30px; }"_s);
+    QCOMPARE(m_screen->item(u"a"_s)->width(), 20.0);
+
+    m_screen->setValue(u"color"_s, u"big blue"_s);
+    update();
+    QCOMPARE(m_screen->item(u"a"_s)->width(), 30.0);
+
+    m_screen->setValue(u"color"_s, QString());
+    update();
+    QCOMPARE(m_screen->item(u"a"_s)->width(), 1.0);
+}
+
+void LiveTest::keysArriveAfterTheFocusedElementWent()
+{
+    show(
+        u"<button id=\"a\" on-click=\"x\" if=\"!gone\"></button><button id=\"b\" on-click=\"x\" class.hidden=\"{hidden}\"></button>"_s,
+        {}, u"button { width: 20px; height: 10px; } .hidden { display: none; }"_s);
+    QSignalSpy pressed(m_screen, &Screen::keyPressed);
+
+    const auto clickOn = [this](const QString &id) {
+        const ElementItem *item = m_screen->item(id);
+        QTest::mouseClick(m_window.get(), Qt::LeftButton, {},
+                          item->mapToScene(item->boundingRect().center()).toPoint());
+        update();
+    };
+    clickOn(u"a"_s);
+    QCOMPARE(m_screen->focusedId(), u"a"_s);
+    m_screen->setValue(u"gone"_s, u"yes"_s);
+    update();
+    QTest::keyClick(m_window.get(), Qt::Key_Escape);
+    QCOMPARE(pressed.size(), 1);
+
+    clickOn(u"b"_s);
+    QCOMPARE(m_screen->focusedId(), u"b"_s);
+    m_screen->setValue(u"hidden"_s, u"yes"_s);
+    update();
+    QTest::keyClick(m_window.get(), Qt::Key_Escape);
+    QCOMPARE(pressed.size(), 2);
+}
+
+void LiveTest::manyElementsGoAtOnce()
+{
+#ifdef NDEBUG
+    constexpr int count = 4000;
+#else
+    constexpr int count = 1000;
+#endif
+    constexpr std::chrono::seconds limit{1};
+    Model model{.texts = {}, .lists = {{u"cards"_s, {}}}};
+    for (int i = 0; i < count; ++i) {
+        model.lists[u"cards"_s].append({{u"id"_s, QString::number(i)}});
+    }
+    show(u"<repeat model=\"cards\" as=\"c\"><div id=\"c{c.id}\"><div></div></div></repeat><div id=\"last\"></div>"_s,
+         model, u"div { height: 1px; }"_s);
+    QCOMPARE(m_screen->item(u"last"_s)->y(), count);
+
+    // Every second one stays.
+    Model fewer{.texts = {}, .lists = {{u"cards"_s, {}}}};
+    for (int i = 0; i < count; i += 2) {
+        fewer.lists[u"cards"_s].append({{u"id"_s, QString::number(i)}});
+    }
+    QElapsedTimer timer;
+    timer.start();
+    m_screen->setModel(fewer);
+    update();
+    QVERIFY(timer.durationElapsed() < limit);
+    QCOMPARE(m_screen->item(u"last"_s)->y(), count / 2);
+    QVERIFY(m_screen->item(u"c1"_s) == nullptr);
+}
+
+void LiveTest::aLongTextIsCutToItsLines()
+{
+    show(u"<div id=\"a\">{text}</div>"_s, {.texts = {{u"text"_s, u"one two three four five six seven"_s}}, .lists = {}},
+         u"#a { width: 90px; line-height: 20px; line-clamp: 2; }"_s);
+    const ElementItem *item = m_screen->item(u"a"_s);
+    QCOMPARE(item->height(), 40.0);
+
+    m_screen->setValue(u"text"_s, u"one"_s);
+    update();
+    QCOMPARE(item->height(), 20.0);
+
+    m_screen->setValue(u"text"_s, u"one two three four five six seven"_s);
+    update();
+    QCOMPARE(item->height(), 40.0);
+}
+
+void LiveTest::aButtonInsideAppearsUnderTheMouse_data()
+{
+    QTest::addColumn<QString>("rule");
+    QTest::newRow("nothing else reacts") << QString();
+    QTest::newRow("the button reacts") << u"#tool:hover { color: red; }"_s;
+    QTest::newRow("another element reacts") << u".other:not(:hover) { color: red; }"_s;
+    QTest::newRow("every element reacts") << u"div:hover { color: red; }"_s;
+}
+
+void LiveTest::aButtonInsideAppearsUnderTheMouse()
+{
+    QFETCH(const QString, rule);
+    show(u"<div id=\"row\"><div id=\"name\">Name</div><div id=\"tool\" on-click=\"tool\"></div></div>"
+         "<div class=\"other\"></div>"_s,
+         {},
+         u"#row { display: flex; width: 200px; height: 30px; } #name { flex: 1; } "
+         "#tool { display: none; width: 30px; height: 30px; } #row:hover #tool { display: block; } "_s
+             + rule);
+    const QSignalSpy actions(m_screen, &Screen::actionRequested);
+    const ElementItem *row = m_screen->item(u"row"_s);
+    QTest::mouseMove(m_window.get(), row->mapToScene({20, 10}).toPoint());
+    update();
+    const ElementItem *tool = m_screen->item(u"tool"_s);
+    QVERIFY(tool->isVisible());
+    const QPoint place = tool->mapToScene(tool->boundingRect().center()).toPoint();
+    QTest::mouseMove(m_window.get(), place);
+    update();
+    QVERIFY(tool->isVisible());
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, place);
+    QCOMPARE(actions.size(), 1);
+
+    QTest::mouseMove(m_window.get(), {300, 300});
+    update();
+    QVERIFY(!tool->isVisible());
 }
 
 void LiveTest::aSecondListScrollsUnderTheMouse()

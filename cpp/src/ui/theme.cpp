@@ -440,7 +440,13 @@ std::unique_ptr<Element> fillInElement(const Element &element, const Values &val
     copy->source = &element;
     copy->tag = element.tag;
     copy->id = withValues(element.id, values);
-    copy->classes = element.classes;
+    for (const QString &name : element.classes) {
+        if (name.contains(u'{')) {
+            copy->classes += withValues(name, values).split(u' ', Qt::SkipEmptyParts);
+        } else {
+            copy->classes.append(name);
+        }
+    }
     copy->text = withValues(element.text, values);
     copy->asWritten = withValues(element.asWritten, values);
     for (const auto &[name, value] : element.attributes.asKeyValueRange()) {

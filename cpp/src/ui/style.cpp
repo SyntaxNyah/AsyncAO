@@ -305,7 +305,7 @@ template<auto Member> Property trackReader()
     });
 }
 
-// A line or a number of tracks. Lines counted from the end are not supported.
+// A line or a number of tracks.
 std::optional<int> readGridNumber(const QString &text)
 {
     bool isNumber = false;
@@ -332,8 +332,9 @@ bool readGridLine(const QString &text, int &line, QString &name, GridLines &line
     if (text.startsWith(u"span ")) {
         return readGridSpan(text, lines);
     }
-    const auto number = readGridNumber(text);
-    line = number.value_or(0);
+    const bool isFromEnd = text.startsWith(u'-');
+    const auto number = readGridNumber(isFromEnd ? text.sliced(1) : text);
+    line = isFromEnd ? -number.value_or(0) : number.value_or(0);
     name = !number && text != u"auto" && isLineName(text) ? text : QString();
     return number || !name.isEmpty() || text == u"auto";
 }
@@ -1017,6 +1018,13 @@ void addPaintReaders(QHash<QString, Property> &readers)
                                                               {u"plus-lighter"_s, BlendMode::PlusLighter}}));
     readers.insert(u"text-overflow"_s,
                    nameReader<&S::endsInDots>(Names<bool>{{u"clip"_s, false}, {u"ellipsis"_s, true}}));
+    readers.insert(u"line-clamp"_s,
+                   property<&S::mostLines>([](const QString &text, const Units &, ComputedStyle &style) {
+                       bool isNumber = false;
+                       const int lines = text.toInt(&isNumber);
+                       style.mostLines = isNumber ? lines : 0;
+                       return isNumber ? lines > 0 : text == u"none";
+                   }));
     readers.insert(u"object-fit"_s,
                    nameReader<&S::fit>(
                        Names<Fit>{{u"fill"_s, Fit::Fill}, {u"contain"_s, Fit::Contain}, {u"cover"_s, Fit::Cover}}));
@@ -1374,7 +1382,8 @@ bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
 {
     return a.font == b.font && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment
         && a.wrapsText == b.wrapsText && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords
-        && a.wordBreak == b.wordBreak && a.endsInDots == b.endsInDots && a.content == b.content;
+        && a.wordBreak == b.wordBreak && a.endsInDots == b.endsInDots && a.mostLines == b.mostLines
+        && a.content == b.content;
 }
 
 bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
@@ -1398,10 +1407,10 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
         && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.spaces == b.spaces
         && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak
         && a.sizesIncludeEdges == b.sizesIncludeEdges && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots
-        && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems && a.justifySelf == b.justifySelf
-        && a.wrapsReverse == b.wrapsReverse && a.gridFlowsByColumn == b.gridFlowsByColumn
-        && a.gridFillsHoles == b.gridFillsHoles && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows
-        && a.areas == b.areas && a.content == b.content;
+        && a.mostLines == b.mostLines && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems
+        && a.justifySelf == b.justifySelf && a.wrapsReverse == b.wrapsReverse
+        && a.gridFlowsByColumn == b.gridFlowsByColumn && a.gridFillsHoles == b.gridFillsHoles
+        && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows && a.areas == b.areas && a.content == b.content;
 }
 
 } // namespace ao::ui

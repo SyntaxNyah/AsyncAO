@@ -149,6 +149,7 @@ void Screen::refresh()
 {
     const std::unique_ptr<Element> fresh = fillIn(*m_content->source, m_model);
     updateElement(m_nodes.root(), *fresh);
+    dropRemoved();
     forgetUnusedAssets();
     if (m_needsRestyle) {
         // Also for elements that did not change: ".saved .star::before" depends on another one.
@@ -260,42 +261,63 @@ void Screen::insertChild(Node &node, std::size_t index)
     m_needsRestyle = true;
 }
 
+// Only takes it out of its parent; dropRemoved() deletes everything that went at once.
 void Screen::removeChild(Node &node, std::size_t index)
 {
-    const Element &element = *node.element->children.at(index);
-    Box &box = *boxOf(*node.box, element);
-    if (element.isText()) {
-        // Whether an element is :empty depends on it.
-        m_needsRestyle = true;
-    } else {
-        if (m_openSelect != nullptr && isInside(*m_openSelect->box, box)) {
+    m_needsRestyle = true;
+    m_needsLayout = true;
+    forgetLayout(*node.box);
+    Removed removed{.element = node.element->take(index), .box = {}};
+    const auto box = std::ranges::find(node.box->children, boxOf(*node.box, *removed.element),
+                                       [](const auto &child) { return child.get(); });
+    removed.box = std::move(*box);
+    node.box->children.erase(box);
+    m_removed.push_back(std::move(removed));
+}
+
+void Screen::dropRemoved()
+{
+    const std::vector<Removed> removed = std::exchange(m_removed, {});
+    std::unordered_set<const Box *> outermost;
+    for (const Removed &part : removed) {
+        // A text has no node of its own.
+        if (!part.element->isText()) {
+            outermost.insert(part.box.get());
+        }
+    }
+    if (outermost.empty()) {
+        return;
+    }
+    std::unordered_set<const Node *> gone;
+    std::vector<ElementItem *> items;
+    for (const auto &node : m_nodes) {
+        // Layers still list the boxes that go; they get new lists before the next frame.
+        node->item->setPainted({}, false);
+        if (node->scrolledContent != nullptr) {
+            node->scrolledContent->setPainted({}, false);
+            node->scroller->forgetElements();
+        }
+        const bool isOutermost = outermost.contains(node->box);
+        if (!isOutermost && !gone.contains(m_nodes.find(node->box->parent))) {
+            continue;
+        }
+        gone.insert(node.get());
+        if (isOutermost) {
+            items.push_back(node->item);
+        }
+        if (m_openSelect == node.get()) {
             closeList();
         }
-        for (const auto &other : m_nodes) {
-            // Layers still list the boxes that go; they get new lists before the next frame.
-            other->item->setPainted({}, false);
-            if (other->scrolledContent != nullptr) {
-                other->scrolledContent->setPainted({}, false);
-                other->scroller->forgetElements();
-            }
-            if (isInside(*other->box, box)) {
-                letGo(*other);
-                delete std::exchange(other->layer, nullptr);
-                if (other->scroller.get() == m_page) {
-                    m_page = nullptr;
-                }
-                other->scroller.reset();
-            }
+        letGo(*node);
+        delete std::exchange(node->layer, nullptr);
+        if (node->scroller.get() == m_page) {
+            m_page = nullptr;
         }
-        // It takes the items inside it along.
-        delete m_nodes.find(&box)->item;
-        m_nodes.remove(box);
-        m_needsRestyle = true;
+        node->scroller.reset();
     }
-    forgetLayout(*node.box);
-    std::erase_if(node.box->children, [&box](const auto &child) { return child.get() == &box; });
-    node.element->erase(index);
-    m_needsLayout = true;
+    // Each takes the items inside it along.
+    qDeleteAll(items);
+    m_nodes.remove(gone);
 }
 
 // Whatever its items still announce while they are deleted, nobody listens any more.
@@ -334,6 +356,10 @@ Node &Screen::addNode(Element &element, Box &box, QQuickItem *parentItem)
     box.element = &element;
     Node &node = m_nodes.add(element, box, *item);
     if (box.generatedBox.isEmpty()) {
+        connect(node.item, &ElementItem::underMouseChanged, this, [this] {
+            m_needsHover = true;
+            polish();
+        });
         connect(node.item, &ElementItem::statesChanged, this,
                 [this, &node](States states) { onStatesChanged(node, states); });
     }
@@ -1205,10 +1231,14 @@ void Screen::updatePolish()
     if (size().isEmpty()) {
         return;
     }
+    const bool heldFocus = holdsFocus();
     if (m_nodes.isEmpty()) {
         build();
     } else if (std::exchange(m_needsRefresh, false)) {
         refresh();
+    }
+    if (std::exchange(m_needsHover, false)) {
+        updateHover();
     }
     const bool changesElements = std::exchange(m_needsRestyle, false);
     if (changesElements || (!m_styled.viewport.isEmpty() && m_styled != environment())) {
@@ -1224,7 +1254,34 @@ void Screen::updatePolish()
         showNodes();
         askForAssets();
     }
+    // Without this, no key would arrive any more after the focused element went or was hidden.
+    if (heldFocus && !holdsFocus()) {
+        forceActiveFocus(Qt::OtherFocusReason);
+    }
     fulfilWishes();
+}
+
+// Only the innermost item knows that the mouse is on it, and everything around it is hovered as well. Done once the
+// mouse has both left the one and come to the other, so nothing blinks in between.
+void Screen::updateHover()
+{
+    std::unordered_set<const Box *> hovered;
+    for (const auto &node : m_nodes) {
+        if (node->item->hasMouse()) {
+            for (const Box *box = node->box; box != nullptr; box = box->parent) {
+                hovered.insert(box);
+            }
+        }
+    }
+    for (const auto &node : m_nodes) {
+        node->item->setState(State::Hover, node->item->reactsToState() && hovered.contains(node->box));
+    }
+}
+
+bool Screen::holdsFocus() const
+{
+    const QQuickItem *focused = window() != nullptr ? window()->activeFocusItem() : nullptr;
+    return focused != nullptr && (focused == this || isAncestorOf(focused));
 }
 
 // For a new size of the window. Most elements do not care about it.

@@ -273,7 +273,8 @@ void CssTest::nonsenseIsNotRead_data()
     QTest::newRow("unknown jump") << u"transition-timing-function"_s << u"steps(2, sometimes)"_s;
     QTest::newRow("longer than time") << u"transition-duration"_s << u"99999999999999999999s"_s;
     QTest::newRow("negative duration") << u"transition-duration"_s << u"-1s"_s;
-    QTest::newRow("grid line from the end") << u"grid-column-start"_s << u"-1"_s;
+    QTest::newRow("no lines") << u"line-clamp"_s << u"0"_s;
+    QTest::newRow("grid line without a number") << u"grid-column-start"_s << u"-"_s;
 }
 
 void CssTest::nonsenseIsNotRead()
@@ -653,7 +654,7 @@ void CssTest::emptinessCountsText()
     text.text = u"words"_s;
     QCOMPARE(sheet.declarationsFor(element, {}).size(), 0);
 
-    element.erase(0);
+    (void)element.take(0);
     QCOMPARE(sheet.declarationsFor(element, {}).size(), 1);
     element.append(std::make_unique<Element>()).tag = u"span"_s;
     QCOMPARE(sheet.declarationsFor(element, {}).size(), 0);

@@ -44,6 +44,9 @@ public:
     void setCulled(bool isCulled);
     void setInteractive(bool reactsToState, bool isClickable);
     void setState(State state, bool isOn);
+    // The mouse is on it, and not on an item inside it that reacts as well.
+    [[nodiscard]] bool hasMouse() const { return m_hasMouse; }
+    [[nodiscard]] bool reactsToState() const { return m_reactsToState; }
     // Tells where the mouse is, while a button is down on it.
     void setTracksPointer(bool tracks) { m_tracksPointer = tracks; }
     // Takes the scrolling for itself instead of passing it on.
@@ -53,6 +56,7 @@ public:
 
 Q_SIGNALS:
     void statesChanged(ao::ui::States states);
+    void underMouseChanged();
     void clicked();
     // In the coordinates of the screen.
     void pointerMoved(QPointF position);
@@ -76,6 +80,7 @@ private:
     [[nodiscard]] std::size_t framesOf(const QHash<QString, images::Animation> &moving) const;
 
     void applyPointer();
+    void setUnderMouse(bool isUnder);
     std::vector<Painted> m_painted;
     std::size_t m_drawnFrames = 0;
     QString m_imageName;
@@ -88,6 +93,7 @@ private:
     bool m_tracksPointer = false;
     bool m_takesScrolling = false;
     bool m_isClickedOn = false;
+    bool m_hasMouse = false;
     // What the element does, and what its style says about the pointer.
     bool m_reactsToState = false;
     bool m_isClickable = false;

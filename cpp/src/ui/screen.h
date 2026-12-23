@@ -69,6 +69,9 @@ private:
     void updateText(Box &paragraph, const QString &text);
     void insertChild(Node &node, std::size_t index);
     void removeChild(Node &node, std::size_t index);
+    void dropRemoved();
+    [[nodiscard]] bool holdsFocus() const;
+    void updateHover();
     void letGo(const Node &node);
     void addControl(Node &node);
     void addEditor(Node &node, TextEditor &editor);
@@ -147,6 +150,13 @@ private:
     Model m_model;
     // The size the current styles were made for; empty before the first time.
     // What the styles were last worked out for.
+    // What a refresh took off the page and has not deleted yet.
+    struct Removed
+    {
+        std::unique_ptr<Element> element;
+        std::unique_ptr<Box> box;
+    };
+    std::vector<Removed> m_removed;
     MediaEnvironment m_styled;
     bool m_needsLayout = true;
     bool m_needsRefresh = false;
@@ -161,6 +171,8 @@ private:
     // Once an element takes what is not inherited from its parent, every change of a parent is passed down.
     bool m_hasTakenFromParent = false;
     bool m_needsRestyle = false;
+    // The mouse came to an element or left one.
+    bool m_needsHover = false;
     int m_lastRevision = 0;
 };
 

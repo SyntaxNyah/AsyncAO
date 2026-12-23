@@ -71,10 +71,10 @@ Node &NodeList::add(Element &element, Box &box, ElementItem &item)
     return node;
 }
 
-void NodeList::remove(const Box &box)
+void NodeList::remove(const std::unordered_set<const Node *> &removed)
 {
-    std::erase_if(m_nodes, [this, &box](const std::unique_ptr<Node> &node) {
-        const bool isRemoved = isInside(*node->box, box);
+    std::erase_if(m_nodes, [this, &removed](const std::unique_ptr<Node> &node) {
+        const bool isRemoved = removed.contains(node.get());
         if (isRemoved) {
             m_ofBox.erase(node->box);
         }

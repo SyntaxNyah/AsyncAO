@@ -12,12 +12,12 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Colours | hex, names, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color-mix()`, `light-dark()`, `currentcolor` | relative colours, `color()`, system colours |
 | Box | size and its limits, margin, padding, borders per side, `border-style` `solid`, `dashed`, `dotted`, `double`, `none` and `hidden`, radius per corner, `outline` with `outline-offset`, `box-sizing`, `aspect-ratio`, `overflow` | `groove`, `ridge`, `inset` and `outset` lines, elliptical corners |
 | Flex | direction, wrap, `wrap-reverse`, grow, shrink, basis, order, gaps, `justify-content`, `align-content`, `align-items` with `baseline`, `align-self`, `place-content`, `place-items`, `place-self` | baseline alignment in columns and grids, `last baseline` |
-| Grid | tracks in lengths, `fr`, `auto`, `minmax()`, `repeat()` with `auto-fill` and `auto-fit`, lines by number and name, `grid-template-areas`, `grid-area`, spans, `grid-auto-flow`, `grid-auto-rows`, `grid-auto-columns`, `justify-items`, `justify-self`, `justify-content`, `align-content`, gaps | lines counted from the end, `grid-template` shorthand, subgrid, sizing by items that span tracks |
+| Grid | tracks in lengths, `fr`, `auto`, `minmax()`, `repeat()` with `auto-fill` and `auto-fit`, lines by number, from the end and by name, `grid-template-areas`, `grid-area`, spans, `grid-auto-flow`, `grid-auto-rows`, `grid-auto-columns`, `justify-items`, `justify-self`, `justify-content`, `align-content`, gaps | `grid-template` shorthand, subgrid, sizing by items that span tracks |
 | Position | absolute (in its parent), sticky (`top`), `z-index` | relative, fixed, sticky on other sides, `transform-style: preserve-3d` |
 | Background | colour, any number of pictures, linear, radial and conic gradients, repeating ones, in any order; `background-size` (`cover`, `contain`, lengths, percentages, `auto`), `background-position` (keywords, lengths, percentages, the three- and four-value forms), `background-repeat` (`repeat`, `repeat-x`, `repeat-y`, `no-repeat`, `space`, `round`), `background-origin`, `background-clip`, each with its own value per layer, and the `background` shorthand for all of it; `position` and `size` animate | `background-clip: text`, `background-attachment`, `background-blend-mode`, `image-set()`, pictures from `var()` or from values filled in later, a picture under a see-through border (it stops at the padding unless the border is drawn over it) |
 | Border picture | `border-image` with a picture of the theme: `slice` (numbers, percentages, `fill`), `width` (lengths, percentages, multiples of the border width, `auto`), `outset`, `repeat` (`stretch`, `repeat`, `round`, `space`), the longhands and the shorthand | gradients as the picture, animating any of it |
 | Shadow | `box-shadow` with any number, `inset`, blur and spread; `text-shadow` without its blur | blurred text shadows |
-| Text | family list, size, weight, italic, underline, strike-through, letter spacing, line height, alignment, `white-space` `normal`, `nowrap`, `pre`, `pre-wrap` and `pre-line`, `text-transform`, `overflow-wrap`, `word-break`, ellipsis, `caret-color` (`auto` is the text colour; inherited) | mixed styles in one paragraph, line clamp, `tab-size`, `hyphens` |
+| Text | family list, size, weight, italic, underline, strike-through, letter spacing, line height, alignment, `white-space` `normal`, `nowrap`, `pre`, `pre-wrap` and `pre-line`, `text-transform`, `overflow-wrap`, `word-break`, ellipsis, `line-clamp`, `caret-color` (`auto` is the text colour; inherited) | mixed styles in one paragraph, `tab-size`, `hyphens` |
 | Theme fonts | `@font-face` with TrueType and OpenType files of the theme: `font-family`, `src: url()` (the first that can be read), `font-weight` (one value), `font-style` | WOFF and WOFF2, `local()`, weight ranges, `unicode-range` and the other descriptors |
 | Transform | `translate`, `rotate`, `scale`, `transform` with every 2D and 3D function, `transform-origin`; animating between different functions through their matrices | animating 3D transforms with different functions, `perspective` property |
 | Transition | every property on its own timing, delay, `all`, shorthands, reversing halfway | `transition-behavior` |
@@ -39,6 +39,9 @@ the screen.
 Animated GIF, WebP and PNG pictures move in `<img>`, backgrounds and border pictures, and rest while none of them is
 seen. All frames are read with the theme, and the frames of one picture may take as much memory as the largest still
 picture.
+
+A class can come from the model, as in `class="folder {f.color}"`; `class.open="{f.open}"` adds one while the value is not
+empty.
 
 `<img asset="{a.value}">` shows a picture that the program finds, such as a character's icon, instead of one of the
 theme. It is only asked for once it is in view. Until it comes, and when there is none, the element is

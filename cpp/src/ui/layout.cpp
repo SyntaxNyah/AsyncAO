@@ -178,6 +178,26 @@ Spacing justify(Align align, double freeSpace, std::size_t count)
     return {.before = offsetFor(align, freeSpace)};
 }
 
+void breakLines(QTextLayout &text, double width, int mostLines)
+{
+    text.beginLayout();
+    for (QTextLine line = text.createLine(); line.isValid(); line = text.createLine()) {
+        line.setLineWidth(width);
+        if (text.lineCount() == mostLines) {
+            break;
+        }
+    }
+    text.endLayout();
+}
+
+// Shortening changed the text, so everything that measures or breaks it starts with the full one again.
+void restoreText(Box &box)
+{
+    if (box.parent->style.mostLines > 0 && box.text->text() != box.fullText) {
+        box.text->setText(box.fullText);
+    }
+}
+
 double placeText(Box &box, double width)
 {
     if (box.fullText.isEmpty()) {
@@ -189,15 +209,19 @@ double placeText(Box &box, double width)
     if (style.endsInDots && !style.wrapsText) {
         box.text->setText(metrics.elidedText(box.fullText, Qt::ElideRight, width));
     }
+    restoreText(box);
     // Breaking lines means shaping all letters again, so a text that still fits on its one line keeps it.
     if (box.text->lineCount() == 1 && box.text->maximumWidth() <= width) {
         box.text->lineAt(0).setLineWidth(width);
     } else {
-        box.text->beginLayout();
-        for (QTextLine line = box.text->createLine(); line.isValid(); line = box.text->createLine()) {
-            line.setLineWidth(width);
+        breakLines(*box.text, width, style.mostLines);
+        const QTextLine last = box.text->lineAt(box.text->lineCount() - 1);
+        const qsizetype start = last.textStart();
+        if (start + last.textLength() < box.fullText.size()) {
+            const QString rest = metrics.elidedText(box.fullText.sliced(start), Qt::ElideRight, width);
+            box.text->setText(box.fullText.first(start) + rest);
+            breakLines(*box.text, width, style.mostLines);
         }
-        box.text->endLayout();
     }
 
     double top = 0;
@@ -232,6 +256,7 @@ NaturalWidths measureText(Box &box)
         const double width = roundedUp(QFontMetricsF(style.font).horizontalAdvance(box.fullText));
         return {.preferred = width, .smallest = width};
     }
+    restoreText(box);
     box.text->beginLayout();
     box.text->createLine().setLineWidth(unlimitedWidth);
     box.text->endLayout();
@@ -641,13 +666,20 @@ int lineNamed(const QString &name, bool isEnd, const TrackList &tracks, const Gr
     return 0;
 }
 
-GridLines numbered(GridLines lines, const TrackList &tracks, const GridAreas &areas, bool isRow)
+// Lines from the end count within the tracks that the style names, not those that the items add.
+GridLines numbered(GridLines lines, const TrackList &tracks, qsizetype trackCount, const GridAreas &areas, bool isRow)
 {
     if (!lines.startName.isEmpty()) {
         lines.start = lineNamed(lines.startName, false, tracks, areas, isRow);
     }
     if (!lines.endName.isEmpty()) {
         lines.end = lineNamed(lines.endName, true, tracks, areas, isRow);
+    }
+    const int lineCount = static_cast<int>(std::max<qsizetype>(trackCount, isRow ? areas.rows : areas.columns)) + 1;
+    for (int *line : {&lines.start, &lines.end}) {
+        if (*line < 0) {
+            *line = std::max(1, lineCount + 1 + *line);
+        }
     }
     return lines;
 }
@@ -691,6 +723,9 @@ void arrangeInCells(std::vector<GridItem> &items, std::size_t columnCount, bool 
         const GridItem from = fillsHoles ? lastOfKind[kind] : next;
         item.row = hasRow ? static_cast<std::size_t>(item.rowLines.start - 1) : from.row;
         item.column = hasColumn ? static_cast<std::size_t>(item.columnLines.start - 1) : hasRow ? 0 : from.column;
+        if (hasColumn && !hasRow && !fillsHoles && item.column < next.column) {
+            ++item.row;
+        }
         while (!(hasRow && hasColumn) && (item.column + item.columnSpan > columnCount || !isFree(placed, item))) {
             if (!hasColumn && item.column + item.columnSpan < columnCount) {
                 ++item.column;
@@ -701,7 +736,7 @@ void arrangeInCells(std::vector<GridItem> &items, std::size_t columnCount, bool 
         }
         placed.push_back(item);
         lastOfKind[kind] = item;
-        if (!hasRow && !hasColumn) {
+        if (!hasRow) {
             next.row = item.row;
             next.column = item.column + item.columnSpan;
         }
@@ -842,16 +877,16 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
     double rowGap = style.rowGap.resolveOrZero(height.value_or(0));
     const bool byColumn = style.gridFlowsByColumn;
 
+    QList<Track> columns = expandTracks(style.columns, area.width(), columnGap, boxes.size());
+    QList<Track> rows = expandTracks(style.rows, height.value_or(0), rowGap, boxes.size());
     std::vector<GridItem> items;
     items.reserve(boxes.size());
     for (Box *box : boxes) {
-        items.push_back({.box = box,
-                         .rowLines = numbered(box->style.row, style.rows, style.areas, true),
-                         .columnLines = numbered(box->style.column, style.columns, style.areas, false)});
+        items.push_back(
+            {.box = box,
+             .rowLines = numbered(box->style.row, style.rows, rows.size(), style.areas, true),
+             .columnLines = numbered(box->style.column, style.columns, columns.size(), style.areas, false)});
     }
-
-    QList<Track> columns = expandTracks(style.columns, area.width(), columnGap, boxes.size());
-    QList<Track> rows = expandTracks(style.rows, height.value_or(0), rowGap, boxes.size());
     if (columns.isEmpty() && style.autoColumns.tracks.isEmpty() && style.areas.columns == 0 && !byColumn) {
         columns.append(Track{.kind = Track::Kind::Fraction, .length = {}, .fraction = 1});
     }

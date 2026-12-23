@@ -197,6 +197,11 @@ void ThemeTest::unusualGridsAreLaidOut_data()
         << u"100px 100px"_s << u"grid-row: 1; grid-column: 9"_s << 2000.0 / 7 << 100.0 / 7;
     QTest::newRow("wider than the grid") << u"100px 100px"_s << u"grid-column: span 5"_s << 0.0 << 300.0;
     QTest::newRow("from line to line") << u"50px 50px 50px 50px"_s << u"grid-column: 2 / 4"_s << 50.0 << 100.0;
+    QTest::newRow("to the last line") << u"50px 50px 50px 50px"_s << u"grid-column: 2 / -1"_s << 50.0 << 150.0;
+    QTest::newRow("from the end") << u"50px 50px 50px 50px"_s << u"grid-column: -3 / -2"_s << 100.0 << 50.0;
+    QTest::newRow("before the first line") << u"50px 50px"_s << u"grid-column: -9 / 2"_s << 0.0 << 50.0;
+    QTest::newRow("over all repeated ones")
+        << u"repeat(auto-fill, minmax(70px, 1fr))"_s << u"grid-column: 1 / -1"_s << 0.0 << 300.0;
     QTest::newRow("fills with nothing") << u"repeat(auto-fill, minmax(0px, 1fr))"_s << QString() << 0.0 << 1.0;
 }
 
@@ -334,6 +339,9 @@ void ThemeTest::flexAndGridPlaceBoxes_data()
     QTest::newRow("dense")
         << u"#box { display: grid; width: 90px; grid-template-columns: repeat(3, 30px); grid-auto-rows: 10px; grid-auto-flow: row dense } #a { grid-column: span 2 } #b { grid-column: span 2 }"_s
         << QList<QRectF>{{0, 0, 60, 10}, {0, 10, 60, 10}, {60, 0, 30, 10}};
+    QTest::newRow("after a whole row")
+        << u"#box { display: grid; width: 90px; grid-template-columns: repeat(3, 30px); grid-auto-rows: 10px } #b { grid-column: 1 / -1 }"_s
+        << QList<QRectF>{{0, 0, 30, 10}, {0, 10, 90, 10}, {0, 20, 30, 10}};
     QTest::newRow("sparse")
         << u"#box { display: grid; width: 90px; grid-template-columns: repeat(3, 30px); grid-auto-rows: 10px } #a { grid-column: span 2 } #b { grid-column: span 2 }"_s
         << QList<QRectF>{{0, 0, 60, 10}, {0, 10, 60, 10}, {60, 10, 30, 10}};

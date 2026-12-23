@@ -279,21 +279,25 @@ enum class Depending {
     OthersOnly,
 };
 
-// The last part of a selector is about the element that is styled, also in a list inside that part.
-bool dependsOnStatesOf(const Element &element, const Selector &selector, Depending depending, bool isStyled = true)
+// The last part of a selector is about the element that is styled, also in a list inside that part. In such a list it
+// only counts for an element that fits the part around the list: ".star:not(:hover)" is about stars alone.
+bool dependsOnStatesOf(const Element &element, const Selector &selector, Depending depending, bool isStyled = true,
+                       bool fitsAround = true)
 {
     for (const SelectorPart &part : selector.parts) {
         if (!part.dependsOnStates) {
             continue;
         }
-        const bool isAboutItself = isStyled && &part == &selector.parts.constLast();
+        const bool isLast = &part == &selector.parts.constLast();
+        const bool isAboutItself = isStyled && isLast;
+        const bool fits = (!isLast || fitsAround) && matchesPart(part, element, Compare::AllButStates);
         const bool counts = !isAboutItself || depending == Depending::ItOrOthers;
-        if (counts && part.states != States() && matchesPart(part, element, Compare::AllButStates)) {
+        if (counts && part.states != States() && fits) {
             return true;
         }
         for (const NestedSelectors &nested : part.nested) {
             const bool isAny = std::ranges::any_of(*nested.selectors, [&](const Selector &inner) {
-                return dependsOnStatesOf(element, inner, depending, isAboutItself);
+                return dependsOnStatesOf(element, inner, depending, isAboutItself, fits);
             });
             if (isAny) {
                 return true;

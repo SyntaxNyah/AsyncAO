@@ -132,7 +132,7 @@ void ElementItem::applyPointer()
     setAcceptHoverEvents(m_takesPointer && m_reactsToState);
     setAcceptedMouseButtons(isClickable ? Qt::LeftButton : Qt::NoButton);
     if (!m_takesPointer) {
-        setState(State::Hover, false);
+        setUnderMouse(false);
     }
     if (m_cursor) {
         setCursor(*m_cursor);
@@ -179,12 +179,19 @@ void ElementItem::setFocus(bool isOn, bool isVisible)
 
 void ElementItem::hoverEnterEvent(QHoverEvent * /*event*/)
 {
-    setState(State::Hover, true);
+    setUnderMouse(true);
 }
 
 void ElementItem::hoverLeaveEvent(QHoverEvent * /*event*/)
 {
-    setState(State::Hover, false);
+    setUnderMouse(false);
+}
+
+void ElementItem::setUnderMouse(bool isUnder)
+{
+    if (std::exchange(m_hasMouse, isUnder) != isUnder) {
+        Q_EMIT underMouseChanged();
+    }
 }
 
 void ElementItem::mousePressEvent(QMouseEvent *event)

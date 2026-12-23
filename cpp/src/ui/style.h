@@ -97,7 +97,7 @@ struct TrackList
 // CSS lets every client choose where grids end. Without an end, one number in a theme could ask for all memory.
 constexpr int lastGridLine = 1000;
 
-// Where a grid item goes; lines count from 1, and 0 lets the grid choose.
+// Where a grid item goes. Lines count from 1, or from the end back from -1, and 0 lets the grid choose.
 struct GridLines
 {
     int start = 0;
@@ -296,6 +296,8 @@ struct ComputedStyle
     QList<Shadow> textShadows;
     // Text that does not fit on its only line ends in dots.
     bool endsInDots = false;
+    // Of a text that wraps; the last one ends in dots if there were more. 0 is no limit.
+    int mostLines = 0;
     Fit fit = Fit::Fill;
     // Where a picture lies that does not have the size of its box.
     std::array<Length, 2> objectPosition{Length{.isAuto = false, .percent = halfPercent},

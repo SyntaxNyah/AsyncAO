@@ -209,10 +209,12 @@ Element &Element::insert(std::size_t index, std::unique_ptr<Element> child)
     return **children.insert(children.begin() + static_cast<std::ptrdiff_t>(index), std::move(child));
 }
 
-void Element::erase(std::size_t index)
+std::unique_ptr<Element> Element::take(std::size_t index)
 {
     ++m_childrenRevision;
+    std::unique_ptr<Element> taken = std::move(children.at(index));
     children.erase(children.begin() + static_cast<std::ptrdiff_t>(index));
+    return taken;
 }
 
 const SiblingPosition &Element::siblingPosition() const
