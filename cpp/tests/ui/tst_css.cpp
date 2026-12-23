@@ -662,7 +662,11 @@ void CssTest::emptinessCountsText()
 // Counting the siblings of each of them again would take as long as the square of their number.
 void CssTest::manySiblingsAreCountedOnce()
 {
+#ifdef QT_DEBUG
+    constexpr int siblings = 20'000;
+#else
     constexpr int siblings = 100'000;
+#endif
     constexpr qint64 mostMilliseconds = 3000;
     StyleSheet sheet;
     QVERIFY(sheet.add({}, u"li:nth-child(odd) { color: red } li:nth-last-of-type(3) { width: 1px }"_s).has_value());

@@ -81,12 +81,26 @@ public:
 private:
     friend class StyleSheetParser;
 
-    void findGeneratedBoxRules();
+    // Finds the rules that can apply to an element without looking at all of them. Each is in one place, by the first
+    // of these that its last part asks for.
+    struct RuleIndex
+    {
+        QHash<QString, QList<qsizetype>> byId;
+        QHash<QString, QList<qsizetype>> byClass;
+        QHash<QString, QList<qsizetype>> byTag;
+        QList<qsizetype> others;
+    };
+
+    void indexRules();
+    // Weakest first. Everything else about the element still has to be compared.
+    [[nodiscard]] QList<qsizetype> possibleRules(const Element &element, QStringView generatedBox) const;
     void takeBack(Declarations &declarations, const QList<qsizetype> &rules) const;
 
     QList<Rule> m_rules;
-    // The places of those that are for generated boxes.
-    QList<qsizetype> m_generatedBoxRules;
+    // By the generated box they are for.
+    QHash<QString, RuleIndex> m_index;
+    // The places of those that ask for a state somewhere.
+    QList<qsizetype> m_stateRules;
     QHash<QString, QList<Keyframe>> m_keyframes;
     QList<FontFaceRule> m_fontFaces;
 };

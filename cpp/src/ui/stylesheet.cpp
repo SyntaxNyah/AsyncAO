@@ -701,7 +701,7 @@ std::expected<void, LoadError> StyleSheet::add(const QString &file, const QStrin
 {
     return StyleSheetParser(file, source).parse().transform([this](const StyleSheet &sheet) {
         m_rules += sheet.m_rules;
-        findGeneratedBoxRules();
+        indexRules();
         m_keyframes.insert(sheet.m_keyframes);
         m_fontFaces += sheet.m_fontFaces;
     });
@@ -716,33 +716,63 @@ void StyleSheet::useAsBase()
 
 void StyleSheet::sortBySpecificity()
 {
-    std::ranges::stable_sort(m_rules, {}, [](const Rule &rule) { return std::pair(!rule.isBase, rule.selector.specificity); });
-    findGeneratedBoxRules();
+    std::ranges::stable_sort(m_rules, {},
+                             [](const Rule &rule) { return std::pair(!rule.isBase, rule.selector.specificity); });
+    indexRules();
 }
 
-void StyleSheet::findGeneratedBoxRules()
+void StyleSheet::indexRules()
 {
-    m_generatedBoxRules.clear();
+    m_index.clear();
+    m_stateRules.clear();
     for (qsizetype i = 0; i < m_rules.size(); ++i) {
-        if (!m_rules.at(i).selector.generatedBox.isEmpty()) {
-            m_generatedBoxRules.append(i);
+        const Selector &selector = m_rules.at(i).selector;
+        const SelectorPart &last = selector.parts.constLast();
+        RuleIndex &index = m_index[selector.generatedBox];
+        if (!last.id.isEmpty()) {
+            index.byId[last.id].append(i);
+        } else if (!last.classes.isEmpty()) {
+            index.byClass[last.classes.constFirst()].append(i);
+        } else if (!last.tag.isEmpty()) {
+            index.byTag[last.tag].append(i);
+        } else {
+            index.others.append(i);
+        }
+        if (std::ranges::any_of(selector.parts, &SelectorPart::dependsOnStates)) {
+            m_stateRules.append(i);
         }
     }
+}
+
+QList<qsizetype> StyleSheet::possibleRules(const Element &element, QStringView generatedBox) const
+{
+    const auto index = m_index.constFind(generatedBox.toString());
+    if (index == m_index.constEnd()) {
+        return {};
+    }
+    QList<qsizetype> rules = index->others;
+    rules += index->byTag.value(element.tag);
+    if (!element.id.isEmpty()) {
+        rules += index->byId.value(element.id);
+    }
+    for (const QString &name : element.classes) {
+        rules += index->byClass.value(name);
+    }
+    std::ranges::sort(rules);
+    // A class can be there twice.
+    rules.erase(std::ranges::unique(rules).begin(), rules.end());
+    return rules;
 }
 
 QList<qsizetype> StyleSheet::matchingRules(const Element &element, const MediaEnvironment &environment,
                                            QStringView generatedBox) const
 {
-    QList<qsizetype> matching;
-    for (qsizetype i = 0; i < m_rules.size(); ++i) {
-        const Rule &rule = m_rules.at(i);
-        const bool applies = rule.selector.generatedBox == generatedBox
-            && (!rule.media || rule.media->matches(environment))
-            && matchesSelector(rule.selector, element, Compare::Everything);
-        if (applies) {
-            matching.append(i);
-        }
-    }
+    QList<qsizetype> matching = possibleRules(element, generatedBox);
+    matching.removeIf([this, &element, &environment](qsizetype place) {
+        const Rule &rule = m_rules.at(place);
+        return (rule.media && !rule.media->matches(environment))
+            || !matchesSelector(rule.selector, element, Compare::Everything);
+    });
     return matching;
 }
 
@@ -789,23 +819,22 @@ bool StyleSheet::changesBetween(const MediaEnvironment &before, const MediaEnvir
 
 bool StyleSheet::hasStateRules(const Element &element) const
 {
-    return std::ranges::any_of(m_rules, [&element](const Rule &rule) {
-        return dependsOnStatesOf(element, rule.selector, Depending::ItOrOthers);
+    return std::ranges::any_of(m_stateRules, [this, &element](qsizetype place) {
+        return dependsOnStatesOf(element, m_rules.at(place).selector, Depending::ItOrOthers);
     });
 }
 
 bool StyleSheet::hasStateRulesForOthers(const Element &element) const
 {
-    return std::ranges::any_of(m_rules, [&element](const Rule &rule) {
-        return dependsOnStatesOf(element, rule.selector, Depending::OthersOnly);
+    return std::ranges::any_of(m_stateRules, [this, &element](qsizetype place) {
+        return dependsOnStatesOf(element, m_rules.at(place).selector, Depending::OthersOnly);
     });
 }
 
 bool StyleSheet::hasGeneratedBox(const Element &element, QStringView name) const
 {
-    return std::ranges::any_of(m_generatedBoxRules, [this, &element, &name](qsizetype place) {
-        const Selector &selector = m_rules.at(place).selector;
-        return selector.generatedBox == name && matchesSelector(selector, element, Compare::AllButStates);
+    return std::ranges::any_of(possibleRules(element, name), [this, &element](qsizetype place) {
+        return matchesSelector(m_rules.at(place).selector, element, Compare::AllButStates);
     });
 }
 
