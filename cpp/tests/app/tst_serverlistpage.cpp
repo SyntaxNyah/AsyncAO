@@ -631,7 +631,12 @@ void ServerListPageTest::aRefusedConnectionShowsItsReason()
 // Prints the GUI thread's time for a page of the size of the public lists.
 void ServerListPageTest::speed()
 {
+#ifdef QT_DEBUG
+    // Times say nothing in such a build, and with more it takes minutes.
+    constexpr int serverCount = 60;
+#else
     constexpr int serverCount = 500;
+#endif
     constexpr double nanosecondsPerMillisecond = 1'000'000;
     QList<QByteArray> entries;
     for (int i = 0; i < serverCount; ++i) {

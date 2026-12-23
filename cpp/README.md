@@ -22,6 +22,9 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 | `src/courtroom` | `ao_courtroom`: one `ServerSession` per connection and one `PlayerSession` for each player on it, on the courtroom thread |
 | `src/presence` | `ao_presence`: shows on Discord what the player is doing, over the socket of the Discord app on this computer |
 | `src/update` | `ao_update`: looks for a newer release on GitHub, downloads it, checks its SHA-256 and replaces the program's files; no GUI |
+| `src/archive` | `ao_archive`: reads .zip files |
+| `src/media` | `ao_media`: finds pictures, sounds and texts: in memory, on disk, in the player's folders and packs, and on the web |
+| `src/wardrobe` | `ao_wardrobe`: the characters the player saved, and what the Wardrobe lists; no GUI |
 | `src/ui` | `ao_ui`: theme markup and CSS to elements on Qt Quick's scene graph, without QML; see [CSS.md](CSS.md) |
 | `src/app` | The application's own code as `ao_app`: the window, the log, and `Connections` with one socket per tab where servers need that; and `main.cpp`, which builds and connects everything |
 | `tests/<module>` | One QTest file per unit, `tst_<name>.cpp`; a test links its library, never the app |

@@ -1,1 +1,3 @@
 /build/
+# What Qt Creator keeps for each developer
+/.qtcreator/

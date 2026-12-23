@@ -1,0 +1,2 @@
+asyncao_add_test(wardrobe LIBRARIES ao_wardrobe)
+asyncao_add_test(wardrobelist LIBRARIES ao_wardrobe)

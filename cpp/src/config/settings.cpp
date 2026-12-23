@@ -1,9 +1,9 @@
 #include "config/settings.h"
 
+#include "config/damagedfile.h"
 #include "config/jsonformat.h"
 
 #include <QEvent>
-#include <QFile>
 #include <QLoggingCategory>
 
 #include <chrono>
@@ -19,24 +19,13 @@ Q_STATIC_LOGGING_CATEGORY(lcSettings, "ao.config", QtInfoMsg)
 // Moving a slider changes a setting many times, but is only worth one file.
 constexpr std::chrono::milliseconds saveDelay{500};
 
-// The first free name, so that no earlier backup is lost.
-QString backupName(const QString &file)
-{
-    int number = 1;
-    while (QFile::exists(u"%1.broken%2"_s.arg(file).arg(number))) {
-        ++number;
-    }
-    return u"%1.broken%2"_s.arg(file).arg(number);
-}
-
 // QSettings would write over a file it cannot read.
 QString withDamagedFileKept(const QString &file)
 {
     if (QSettings(file, jsonFormat()).status() == QSettings::FormatError) {
-        const QString backup = backupName(file);
-        const bool isKept = QFile::rename(file, backup);
+        const QString kept = keepDamagedFile(file);
         qCWarning(lcSettings).noquote() << "the settings in" << file << "are damaged and start over; the old file"
-                                        << (isKept ? u"is now "_s + backup : u"could not be kept"_s);
+                                        << (kept.isEmpty() ? u"could not be kept"_s : u"is now "_s + kept);
     }
     return file;
 }
