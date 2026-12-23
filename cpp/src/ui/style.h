@@ -131,7 +131,7 @@ struct ComputedStyle
 {
     // Whether "inherit" took a value that is not inherited, so that only the parent can say what it is.
     bool takesFromParent = false;
-    // Whether a value was given in vw, vh, vmin or vmax.
+    // Whether a value was given in vw, vh, vmin or vmax, or with light-dark(): something that can change for all.
     bool dependsOnViewport = false;
 
     QHash<QString, QString> variables;

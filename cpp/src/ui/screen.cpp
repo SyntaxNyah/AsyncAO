@@ -285,7 +285,7 @@ ScreenTime Screen::now() const
 
 Units Screen::units() const
 {
-    return {.fontSize = rootFontSize, .rootFontSize = rootFontSize, .viewport = size()};
+    return {.fontSize = rootFontSize, .rootFontSize = rootFontSize, .viewport = size(), .isDark = environment().isDark};
 }
 
 namespace {

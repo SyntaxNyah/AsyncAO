@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QEasingCurve>
+#include <QFont>
 #include <QList>
 #include <QMatrix4x4>
 #include <QPointF>
@@ -11,16 +12,24 @@
 
 #include <chrono>
 #include <optional>
+#include <vector>
 
 namespace ao::ui {
 
-// "auto", or a sum of pixels and a percentage, which is what calc() can produce.
+// "auto", a sum of pixels and a percentage, or the smallest or largest of several such, as min() and max() give when
+// only the size that the percentages are of can tell which one that is.
 struct Length
 {
     bool isAuto = true;
     double pixels = 0;
     double percent = 0;
+    bool takesLargest = false;
+    // Unless this is empty, pixels and percent say nothing.
+    // Named initialisers must be able to leave it out.
+    std::vector<Length> choices = {}; // NOLINT(readability-redundant-member-init)
 
+    // Whether it is a number of pixels, whatever it is measured in.
+    [[nodiscard]] bool isFixed() const { return !isAuto && percent == 0 && choices.empty(); }
     // No value for auto, or for a percentage of a size that is not known yet.
     [[nodiscard]] std::optional<double> resolve(std::optional<double> whole) const;
     [[nodiscard]] double resolveOrZero(double whole) const { return resolve(whole).value_or(0); }
@@ -196,10 +205,16 @@ struct Units
     double fontSize = 0;
     double rootFontSize = 0;
     QSizeF viewport;
+    // What "ch" and "ex" are measured with; without one, both are half of the font size.
+    const QFont *font = nullptr;
+    // Which of the two colours of light-dark() counts.
+    bool isDark = false;
 };
 
 // Readers return nothing when the text is not valid.
 [[nodiscard]] std::optional<Length> readLength(const QString &text, const Units &units);
+// A plain number, which calc() and its relatives can work out.
+[[nodiscard]] std::optional<double> readNumber(const QString &text);
 [[nodiscard]] std::optional<QColor> readColor(const QString &text);
 [[nodiscard]] std::optional<double> readAngle(const QString &text);
 [[nodiscard]] std::optional<std::chrono::milliseconds> readTime(const QString &text);

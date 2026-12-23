@@ -119,7 +119,7 @@ std::optional<double> readSize(const QString &text)
 {
     const auto length
         = readLength(text, {.fontSize = mediaFontSize, .rootFontSize = mediaFontSize, .viewport = QSizeF()});
-    const bool isFixed = length && !length->isAuto && length->percent == 0 && !text.contains(u'v');
+    const bool isFixed = length && length->isFixed() && !text.contains(u'v');
     return isFixed ? std::optional(length->pixels) : std::nullopt;
 }
 

@@ -1,5 +1,8 @@
 #include "ui/values.h"
 
+#include "ui/colorspace.h"
+
+#include <QFontMetricsF>
 #include <QHash>
 #include <QRegularExpression>
 #include <QtMath>
@@ -18,6 +21,47 @@ namespace {
 constexpr double wholePercent = 100;
 constexpr double fullTurn = 360;
 
+// Every argument that min() and the others cannot compare right away is kept until the size is known.
+constexpr std::size_t mostChoices = 32;
+// Colour functions inside colour functions are read by a call inside the call before it.
+constexpr qsizetype mostColorBrackets = 16;
+
+std::size_t choiceCount(const Length &length)
+{
+    std::size_t count = length.choices.empty() ? 1 : 0;
+    for (const Length &choice : length.choices) {
+        count += choiceCount(choice);
+    }
+    return count;
+}
+
+// The length times the scale, plus pixels and percent. Turned round by a negative scale, the largest of several
+// is the smallest.
+Length adjusted(Length length, double scale, double pixels, double percent)
+{
+    if (length.choices.empty()) {
+        length.pixels = (length.pixels * scale) + pixels;
+        length.percent = (length.percent * scale) + percent;
+        return length;
+    }
+    length.takesLargest = length.takesLargest != (scale < 0);
+    for (Length &choice : length.choices) {
+        choice = adjusted(choice, scale, pixels, percent);
+    }
+    return length;
+}
+
+bool isFiniteLength(const Length &length)
+{
+    return std::isfinite(length.pixels) && std::isfinite(length.percent)
+        && std::ranges::all_of(length.choices, isFiniteLength);
+}
+
+Length choiceOf(bool takesLargest, std::vector<Length> choices)
+{
+    return {.isAuto = false, .takesLargest = takesLargest, .choices = std::move(choices)};
+}
+
 // Works out sums such as "calc(100% - 2 * 8px)". A plain number is a length without a unit.
 class LengthReader
 {
@@ -26,14 +70,17 @@ public:
 
     std::optional<Length> read()
     {
-        const Length length = readSum().length;
+        const Term term = readSum();
+        m_isNumber = term.isNumber;
         skipSpace();
-        const bool isFinite = std::isfinite(length.pixels) && std::isfinite(length.percent);
-        if (m_isBroken || !isFinite || m_position != m_text.size()) {
+        if (m_isBroken || !isFiniteLength(term.length) || m_position != m_text.size()) {
             return std::nullopt;
         }
-        return length;
+        return term.length;
     }
+
+    // Of what was read last: whether it was a plain number.
+    [[nodiscard]] bool isNumber() const { return m_isNumber; }
 
 private:
     struct Term
@@ -73,8 +120,13 @@ private:
                 break;
             }
             const Term term = readProduct();
-            sum.length.pixels += sign * term.length.pixels;
-            sum.length.percent += sign * term.length.percent;
+            if (term.length.choices.empty()) {
+                sum.length = adjusted(sum.length, 1, sign * term.length.pixels, sign * term.length.percent);
+            } else if (sum.length.choices.empty()) {
+                sum.length = adjusted(term.length, sign, sum.length.pixels, sum.length.percent);
+            } else {
+                return broken();
+            }
             sum.isNumber = sum.isNumber && term.isNumber;
         }
         return sum;
@@ -91,16 +143,14 @@ private:
                 }
                 const Length scaled = product.isNumber ? factor.length : product.length;
                 const double scale = product.isNumber ? product.length.pixels : factor.length.pixels;
-                product.length.pixels = scaled.pixels * scale;
-                product.length.percent = scaled.percent * scale;
+                product.length = adjusted(scaled, scale, 0, 0);
                 product.isNumber = product.isNumber && factor.isNumber;
             } else if (take(u'/')) {
                 const Term divisor = readValue();
                 if (!divisor.isNumber || divisor.length.pixels == 0) {
                     return broken();
                 }
-                product.length.pixels /= divisor.length.pixels;
-                product.length.percent /= divisor.length.pixels;
+                product.length = adjusted(product.length, 1 / divisor.length.pixels, 0, 0);
             } else {
                 break;
             }
@@ -147,40 +197,46 @@ private:
 
     Term callFunction(QStringView name)
     {
-        QList<Length> values;
+        std::vector<Length> values;
         bool areNumbers = true;
         do {
             const Term value = readSum();
-            values.append(value.length);
+            values.push_back(value.length);
             areNumbers = areNumbers && value.isNumber;
         } while (take(u','));
         if (!take(u')')) {
             return broken();
         }
         if (name.isEmpty() || name == u"calc") {
-            return values.size() == 1 ? Term{.length = values.first(), .isNumber = areNumbers} : broken();
+            return values.size() == 1 ? Term{.length = values.front(), .isNumber = areNumbers} : broken();
         }
 
-        // Pixels and percentages can only be compared once the size is known, which these do not wait for.
-        const bool onlyPixels = std::ranges::all_of(values, [](const Length &value) { return value.percent == 0; });
-        const bool onlyPercent = std::ranges::all_of(values, [](const Length &value) { return value.pixels == 0; });
-        if (!onlyPixels && !onlyPercent) {
+        constexpr std::size_t clampArguments = 3;
+        const bool isMinimum = name == u"min";
+        const bool isClamp = name == u"clamp" && values.size() == clampArguments;
+        if (!isMinimum && name != u"max" && !isClamp) {
             return broken();
         }
-        const auto smaller
-            = [](const Length &a, const Length &b) { return a.pixels + a.percent < b.pixels + b.percent; };
-        if (name == u"min") {
-            return {.length = std::ranges::min(values, smaller), .isNumber = areNumbers};
+        // Pixels and percentages can only be compared once the size is known.
+        const auto isPlain = [](const Length &value) { return value.choices.empty(); };
+        const bool areKnown = std::ranges::all_of(values, isPlain)
+            && (std::ranges::all_of(values, [](const Length &value) { return value.percent == 0; })
+                || std::ranges::all_of(values, [](const Length &value) { return value.pixels == 0; }));
+        if (areKnown) {
+            const auto smaller
+                = [](const Length &a, const Length &b) { return a.pixels + a.percent < b.pixels + b.percent; };
+            Length result;
+            if (isClamp) {
+                const Length upper = std::min(values.at(1), values.at(2), smaller);
+                result = std::max(values.at(0), upper, smaller);
+            } else {
+                result = isMinimum ? std::ranges::min(values, smaller) : std::ranges::max(values, smaller);
+            }
+            return {.length = result, .isNumber = areNumbers};
         }
-        if (name == u"max") {
-            return {.length = std::ranges::max(values, smaller), .isNumber = areNumbers};
-        }
-        constexpr qsizetype clampArguments = 3;
-        if (name == u"clamp" && values.size() == clampArguments) {
-            const Length upper = std::ranges::min(values.at(1), values.at(2), smaller);
-            return {.length = std::ranges::max(values.at(0), upper, smaller), .isNumber = areNumbers};
-        }
-        return broken();
+        const Length result = isClamp ? choiceOf(true, {values.at(0), choiceOf(false, {values.at(1), values.at(2)})})
+                                      : choiceOf(!isMinimum, std::move(values));
+        return choiceCount(result) > mostChoices ? broken() : Term{.length = result};
     }
 
     Term withUnit(double value, QStringView unit)
@@ -194,6 +250,11 @@ private:
             scale = 1;
         } else if (unit == u"em") {
             scale = m_units.fontSize;
+        } else if (unit == u"ch") {
+            scale
+                = m_units.font != nullptr ? QFontMetricsF(*m_units.font).horizontalAdvance(u'0') : m_units.fontSize / 2;
+        } else if (unit == u"ex") {
+            scale = m_units.font != nullptr ? QFontMetricsF(*m_units.font).xHeight() : m_units.fontSize / 2;
         } else if (unit == u"rem") {
             scale = m_units.rootFontSize;
         } else if (unit == u"vw") {
@@ -215,14 +276,8 @@ private:
     qsizetype m_position = 0;
     int m_nesting = 0;
     bool m_isBroken = false;
+    bool m_isNumber = false;
 };
-
-std::optional<double> readNumber(const QString &text)
-{
-    bool isNumber = false;
-    const double value = text.toDouble(&isNumber);
-    return isNumber && std::isfinite(value) ? std::optional(value) : std::nullopt;
-}
 
 // A number or a percentage as a share of the whole, for colours.
 std::optional<float> readShare(const QString &text, double whole)
@@ -243,15 +298,147 @@ std::optional<float> readHue(const QString &text)
     });
 }
 
+// What "50%" and "50" stand for in one part of a colour function.
+struct ColorPart
+{
+    double ofPercent = 0;
+    double ofNumber = 1;
+    bool isHue = false;
+};
+
+struct ColorModel
+{
+    ColorSpace space = ColorSpace::Srgb;
+    std::array<ColorPart, colorCoordinates> parts;
+};
+
+// "hwb(...)", "lab(...)", "lch(...)", "oklab(...)" and "oklch(...)".
+std::optional<QColor> readSpaceColor(const FunctionCall &call)
+{
+    constexpr ColorPart hue{.isHue = true};
+    // The percentages that CSS gives for 100% of each part; a share can be written without the sign.
+    constexpr ColorPart share{.ofPercent = 0.01, .ofNumber = 0.01};
+    constexpr ColorPart lightness{.ofPercent = 1, .ofNumber = 1};
+    constexpr ColorPart labAxis{.ofPercent = 1.25, .ofNumber = 1};
+    constexpr ColorPart chroma{.ofPercent = 1.5, .ofNumber = 1};
+    constexpr ColorPart okLightness{.ofPercent = 0.01, .ofNumber = 1};
+    constexpr ColorPart okAxis{.ofPercent = 0.004, .ofNumber = 1};
+    static const QHash<QString, ColorModel> models{
+        {u"hwb"_s, {.space = ColorSpace::Hwb, .parts = {hue, share, share}}},
+        {u"lab"_s, {.space = ColorSpace::Lab, .parts = {lightness, labAxis, labAxis}}},
+        {u"lch"_s, {.space = ColorSpace::Lch, .parts = {lightness, chroma, hue}}},
+        {u"oklab"_s, {.space = ColorSpace::Oklab, .parts = {okLightness, okAxis, okAxis}}},
+        {u"oklch"_s, {.space = ColorSpace::Oklch, .parts = {okLightness, okAxis, hue}}},
+    };
+    const auto model = models.constFind(call.name);
+    const QString joined = QString(call.arguments.join(u' ')).replace(u'/', u" / "_s);
+    QStringList words = splitValue(joined, u' ');
+    words.removeAll(QString());
+    constexpr qsizetype withoutAlpha = 3;
+    constexpr qsizetype withAlpha = 5;
+    const bool hasAlpha = words.size() == withAlpha && words.at(withoutAlpha) == u"/";
+    if (model == models.cend() || (words.size() != withoutAlpha && !hasAlpha)) {
+        return std::nullopt;
+    }
+    SpaceColor color;
+    for (std::size_t i = 0; i < color.parts.size(); ++i) {
+        const QString &word = words.at(static_cast<qsizetype>(i));
+        const ColorPart &part = model->parts[i];
+        const bool isPercent = word.endsWith(u'%');
+        std::optional<double> value;
+        if (word == u"none") {
+            value = 0;
+        } else if (part.isHue) {
+            value = readNumber(word);
+            value = value ? value : readAngle(word);
+        } else {
+            value = readNumber(isPercent ? word.chopped(1) : word);
+        }
+        if (!value) {
+            return std::nullopt;
+        }
+        color.parts[i] = part.isHue ? *value : *value * (isPercent ? part.ofPercent : part.ofNumber);
+    }
+    if (hasAlpha) {
+        const auto alpha = readShare(words.last(), 1);
+        if (!alpha) {
+            return std::nullopt;
+        }
+        color.alpha = *alpha;
+    }
+    return toColor(model->space, color);
+}
+
+// "color-mix(in oklab, red 30%, blue)".
+std::optional<QColor> readColorMix(const QStringList &arguments)
+{
+    static const QHash<QString, ColorSpace> spaces{
+        {u"srgb"_s, ColorSpace::Srgb},   {u"srgb-linear"_s, ColorSpace::SrgbLinear},
+        {u"hsl"_s, ColorSpace::Hsl},     {u"hwb"_s, ColorSpace::Hwb},
+        {u"lab"_s, ColorSpace::Lab},     {u"lch"_s, ColorSpace::Lch},
+        {u"oklab"_s, ColorSpace::Oklab}, {u"oklch"_s, ColorSpace::Oklch},
+    };
+    constexpr qsizetype withColors = 3;
+    if (arguments.size() != withColors) {
+        return std::nullopt;
+    }
+    QStringList method = arguments.first().simplified().split(u' ');
+    // Hues only go the shorter way, which is what happens when nothing is said.
+    if (method.size() > 2 && method.sliced(2) == QStringList{u"shorter"_s, u"hue"_s}) {
+        method.resize(2);
+    }
+    if (method.size() != 2 || method.first() != u"in" || !spaces.contains(method.last())) {
+        return std::nullopt;
+    }
+    std::array<QColor, 2> colors;
+    std::array<std::optional<double>, 2> shares;
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        const QStringList words = splitValue(arguments.at(static_cast<qsizetype>(i) + 1).trimmed(), u' ');
+        for (const QString &word : words) {
+            if (word.endsWith(u'%') && !word.startsWith(u"calc")) {
+                const auto percent = readNumber(word.chopped(1));
+                if (!percent || *percent < 0 || *percent > wholePercent || shares[i]) {
+                    return std::nullopt;
+                }
+                shares[i] = *percent / wholePercent;
+            } else if (!word.isEmpty()) {
+                const auto color = readColor(word);
+                if (!color || colors[i].isValid()) {
+                    return std::nullopt;
+                }
+                colors[i] = *color;
+            }
+        }
+        if (!colors[i].isValid()) {
+            return std::nullopt;
+        }
+    }
+    const auto [one, other] = shares;
+    // A share that is not given is what the other leaves.
+    const double first = one ? *one : other ? 1 - *other : 0.5;
+    const double second = other.value_or(1 - first);
+    if (first + second <= 0) {
+        return std::nullopt;
+    }
+    return mixColors(spaces.value(method.last()), colors[0], first, colors[1], second);
+}
+
 std::optional<QColor> readColorFunction(const FunctionCall &call)
 {
+    if (call.name == u"color-mix") {
+        return readColorMix(call.arguments);
+    }
     // Both "rgb(1, 2, 3)" and "rgb(1 2 3 / 50%)" are allowed.
     const QString joined = QString(call.arguments.join(u' ')).replace(u'/', u' ');
-    const QStringList parts = joined.split(u' ', Qt::SkipEmptyParts);
+    QStringList parts = splitValue(joined, u' ');
+    parts.removeAll(QString());
     const bool isRgb = call.name == u"rgb" || call.name == u"rgba";
     const bool isHsl = call.name == u"hsl" || call.name == u"hsla";
     constexpr qsizetype withAlpha = 4;
-    if ((!isRgb && !isHsl) || (parts.size() != withAlpha && parts.size() != withAlpha - 1)) {
+    if (!isRgb && !isHsl) {
+        return readSpaceColor(call);
+    }
+    if (parts.size() != withAlpha && parts.size() != withAlpha - 1) {
         return std::nullopt;
     }
     constexpr double maximumChannel = 255;
@@ -408,7 +595,7 @@ double neutralAmount(FilterStep::Kind kind)
 std::optional<double> readPixels(const QString &text, const Units &units)
 {
     const auto length = readLength(text, units);
-    return length && !length->isAuto && length->percent == 0 ? std::optional(length->pixels) : std::nullopt;
+    return length && length->isFixed() ? std::optional(length->pixels) : std::nullopt;
 }
 
 std::optional<double> readAmount(FilterStep::Kind kind, const QString &text, const Units &units)
@@ -697,6 +884,17 @@ std::optional<double> Length::resolve(std::optional<double> whole) const
     if (isAuto || (percent != 0 && !whole)) {
         return std::nullopt;
     }
+    if (!choices.empty()) {
+        std::optional<double> result;
+        for (const Length &choice : choices) {
+            const auto value = choice.resolve(whole);
+            if (!value) {
+                return std::nullopt;
+            }
+            result = !result ? *value : takesLargest ? std::max(*result, *value) : std::min(*result, *value);
+        }
+        return result;
+    }
     return pixels + (percent * whole.value_or(0) / wholePercent);
 }
 
@@ -717,8 +915,26 @@ std::optional<Length> readLength(const QString &text, const Units &units)
     return LengthReader(text, units).read();
 }
 
+std::optional<double> readNumber(const QString &text)
+{
+    bool isNumber = false;
+    const double value = text.toDouble(&isNumber);
+    if (isNumber) {
+        return std::isfinite(value) ? std::optional(value) : std::nullopt;
+    }
+    if (!text.contains(u'(')) {
+        return std::nullopt;
+    }
+    LengthReader reader(text, {});
+    const auto sum = reader.read();
+    return sum && reader.isNumber() && sum->choices.empty() ? std::optional(sum->pixels) : std::nullopt;
+}
+
 std::optional<QColor> readColor(const QString &text)
 {
+    if (text.count(u'(') > mostColorBrackets) {
+        return std::nullopt;
+    }
     if (const auto call = readFunction(text)) {
         return readColorFunction(*call);
     }
@@ -1054,7 +1270,7 @@ QColor between(const QColor &from, const QColor &to, double progress)
 
 Length between(const Length &from, const Length &to, double progress)
 {
-    if (from.isAuto || to.isAuto) {
+    if (from.isAuto || to.isAuto || !from.choices.empty() || !to.choices.empty()) {
         return progress < 0.5 ? from : to;
     }
     return {.isAuto = false,

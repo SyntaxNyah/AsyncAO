@@ -8,8 +8,8 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Selectors | tag, class, `#id`, `*`, `[attr]` and every attribute test (`=`, `~=`, `\|=`, `^=`, `$=`, `*=`, with the `i` and `s` flags), descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:checked`, `:disabled`, `:open`, `:placeholder-shown`, also of other elements (`.card:hover .title`), `:root`, `:empty`, `:first-child`, `:last-child`, `:only-child`, the same `-of-type`, `:nth-child()`, `:nth-last-child()`, `:nth-of-type()`, `:nth-last-of-type()`, `:not()`, `:is()`, `:where()` with lists and nesting, `::before`, `::after`, `::placeholder`, `::thumb` | `:has()`, `:nth-child(2n of selector)` |
 | At-rules | `@media` with `screen`, `all`, `print`, lists, `not`, `and`, `or`; `width` and `height` with `min-`, `max-` and ranges such as `(width >= 700px)`; `orientation`, `prefers-color-scheme`, `prefers-reduced-motion`; `@supports` with declarations and `selector()`; `@keyframes`; `@font-face` at the top level | other media features such as `hover` or `aspect-ratio` (a load error), `@container`, `@layer` |
 | Cascade | specificity, order, inheritance, variables with fallback, `!important`, `inherit`, `initial`, `unset`, `revert`, nested rules with and without `&`, `@media` inside a rule | `@layer`, `revert-layer`, `all` |
-| Lengths | `px`, `%`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()`, `clamp()` | `ch`, `ex`, `cqw`, `cqh`; `min()`, `max()` and `clamp()` that mix pixels and percentages |
-| Colours | hex, names, `rgb()`, `hsl()`, `currentcolor` | `oklch()`, `lab()`, `color-mix()`, `light-dark()` |
+| Lengths | `px`, `%`, `em`, `rem`, `ch`, `ex`, `vw`, `vh`, `vmin`, `vmax`; `calc()`, `min()`, `max()`, `clamp()`, nested and mixing pixels with percentages, also where a plain number is wanted | `cqw`, `cqh`, `lh`, the newer viewport units |
+| Colours | hex, names, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color-mix()`, `light-dark()`, `currentcolor` | relative colours, `color()`, system colours |
 | Box | size and its limits, margin, padding, borders per side, radius per corner, `overflow` | `box-sizing: content-box`, `aspect-ratio`, border styles other than solid, elliptical corners, `outline` |
 | Flex | direction, wrap, grow, shrink, basis, order, gaps, `justify-content`, `align-items`, `align-self` | `wrap-reverse`, `align-content`, baseline alignment |
 | Grid | tracks in lengths, `fr`, `auto`, `minmax()`, `repeat()` with `auto-fill` and `auto-fit`, lines, spans, gaps | named areas and lines, `justify-items`, `grid-auto-*`, subgrid, sizing by items that span tracks |
@@ -75,3 +75,9 @@ every change of a parent's style is passed down to the elements inside, which co
 
 Media queries ask about the size of the screen element. Sizes are in `px`, or `em` and `rem` of 16px. Colour scheme and
 reduced motion follow the system's settings while the page is open. What an untrue `@supports` holds is not read at all.
+
+Sizes and colours: `min()` and the others that mix pixels and percentages can be added to plain sizes and multiplied,
+but not added to each other, take at most 32 sizes, and do not move smoothly in animations. Colours are also written
+with `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color-mix()` (shorter hue only) and `light-dark()`; what sRGB
+cannot show is cut off at its edges, which can differ from a browser. `light-dark()` follows the system, whatever
+`color-scheme` says. Relative colours (`from`) and `color()` are not supported.

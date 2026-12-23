@@ -5,7 +5,10 @@
 #include "ui/values.h"
 
 #include <QElapsedTimer>
+#include <QFontMetricsF>
 #include <QTest>
+
+#include <array>
 
 using namespace Qt::StringLiterals;
 using namespace ao::ui;
@@ -139,6 +142,15 @@ private Q_SLOTS:
     void conditionsInsideRules();
     void brokenConditionsAreErrors_data();
     void brokenConditionsAreErrors();
+    void colorsAreTheOnesOfABrowser_data();
+    void colorsAreTheOnesOfABrowser();
+    void sizesThatMixAreWorkedOutLater_data();
+    void sizesThatMixAreWorkedOutLater();
+    void letterUnitsFollowTheFont();
+    void numbersCanBeWorkedOut();
+    void lightDarkFollowsTheScheme();
+    void valuesThatCannotBeWorkedOut_data();
+    void valuesThatCannotBeWorkedOut();
     void transitionsRunEachWithTheirOwnTiming();
     void aTransitionTurnsAroundWhereItIs();
     void animationsFollowTheirKeyframes_data();
@@ -1010,6 +1022,177 @@ void CssTest::brokenConditionsAreErrors()
     StyleSheet sheet;
 
     QVERIFY(!sheet.add(u"t.css"_s, css).has_value());
+}
+
+void CssTest::colorsAreTheOnesOfABrowser_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<int>("red");
+    QTest::addColumn<int>("green");
+    QTest::addColumn<int>("blue");
+    QTest::addColumn<int>("alpha");
+
+    QTest::newRow("hwb(120 10% 20%)") << u"hwb(120 10% 20%)"_s << 26 << 204 << 26 << 255;
+    QTest::newRow("hwb(0 60% 60%)") << u"hwb(0 60% 60%)"_s << 128 << 128 << 128 << 255;
+    QTest::newRow("hwb(200deg 0% 0% / 50%)") << u"hwb(200deg 0% 0% / 50%)"_s << 0 << 169 << 255 << 128;
+    QTest::newRow("lab(50% 40 -30)") << u"lab(50% 40 -30)"_s << 165 << 91 << 171 << 255;
+    QTest::newRow("lab(80 -20% 30%)") << u"lab(80 -20% 30%)"_s << 169 << 211 << 126 << 255;
+    QTest::newRow("lch(60% 40 200)") << u"lch(60% 40 200)"_s << 0 << 163 << 167 << 255;
+    QTest::newRow("lch(40 30% 0.5turn)") << u"lch(40 30% 0.5turn)"_s << 0 << 112 << 93 << 255;
+    QTest::newRow("oklab(0.6 0.1 -0.1)") << u"oklab(0.6 0.1 -0.1)"_s << 159 << 99 << 186 << 255;
+    QTest::newRow("oklab(60% -20% 10%)") << u"oklab(60% -20% 10%)"_s << 83 << 144 << 103 << 255;
+    QTest::newRow("oklch(70% 0.15 150)") << u"oklch(70% 0.15 150)"_s << 76 << 184 << 106 << 255;
+    QTest::newRow("oklch(0.5 30% none)") << u"oklch(0.5 30% none)"_s << 152 << 66 << 96 << 255;
+    QTest::newRow("color-mix(in srgb, red, blue)") << u"color-mix(in srgb, red, blue)"_s << 128 << 0 << 128 << 255;
+    QTest::newRow("color-mix(in srgb, red 25%, blue)")
+        << u"color-mix(in srgb, red 25%, blue)"_s << 64 << 0 << 191 << 255;
+    QTest::newRow("color-mix(in srgb, red, blue 25%)")
+        << u"color-mix(in srgb, red, blue 25%)"_s << 191 << 0 << 64 << 255;
+    QTest::newRow("color-mix(in srgb, red 20%, blue 20%)")
+        << u"color-mix(in srgb, red 20%, blue 20%)"_s << 128 << 0 << 128 << 102;
+    QTest::newRow("color-mix(in srgb-linear, red, lime)")
+        << u"color-mix(in srgb-linear, red, lime)"_s << 188 << 188 << 0 << 255;
+    QTest::newRow("color-mix(in oklab, white, black 40%)")
+        << u"color-mix(in oklab, white, black 40%)"_s << 128 << 128 << 128 << 255;
+    QTest::newRow("color-mix(in oklch, red, blue)") << u"color-mix(in oklch, red, blue)"_s << 186 << 0 << 194 << 255;
+    QTest::newRow("color-mix(in oklch, white, blue)")
+        << u"color-mix(in oklch, white, blue)"_s << 115 << 163 << 255 << 255;
+    QTest::newRow("color-mix(in hsl, red, lime 30%)")
+        << u"color-mix(in hsl, red, lime 30%)"_s << 255 << 153 << 0 << 255;
+    QTest::newRow("color-mix(in hsl shorter hue, hsl(10 80% 50%), hsl(350 80% 50%))")
+        << u"color-mix(in hsl shorter hue, hsl(10 80% 50%), hsl(350 80% 50%))"_s << 230 << 25 << 25 << 255;
+    QTest::newRow("color-mix(in hwb, red, white)") << u"color-mix(in hwb, red, white)"_s << 255 << 128 << 128 << 255;
+    QTest::newRow("color-mix(in lab, red, white)") << u"color-mix(in lab, red, white)"_s << 255 << 159 << 128 << 255;
+    QTest::newRow("color-mix(in lch, yellow, purple)")
+        << u"color-mix(in lch, yellow, purple)"_s << 255 << 89 << 80 << 255;
+    QTest::newRow("color-mix(in srgb, transparent, red)")
+        << u"color-mix(in srgb, transparent, red)"_s << 255 << 0 << 0 << 128;
+    QTest::newRow("color-mix(in srgb, rgb(0 0 0 / 50%) 30%, color-mix(in srgb, red, blue))")
+        << u"color-mix(in srgb, rgb(0 0 0 / 50%) 30%, color-mix(in srgb, red, blue))"_s << 105 << 0 << 105 << 217;
+    QTest::newRow("color-mix(in oklab, #336699, transparent 40%)")
+        << u"color-mix(in oklab, #336699, transparent 40%)"_s << 52 << 102 << 153 << 153;
+}
+
+// Edge painted these colours; it rounds in its own way, so each channel may be one off.
+void CssTest::colorsAreTheOnesOfABrowser()
+{
+    QFETCH(QString, text);
+    QFETCH(int, red);
+    QFETCH(int, green);
+    QFETCH(int, blue);
+    QFETCH(int, alpha);
+
+    const auto color = readColor(text);
+
+    QVERIFY(color.has_value());
+    const std::array wanted{red, green, blue, alpha};
+    const std::array actual{color->red(), color->green(), color->blue(), color->alpha()};
+    for (std::size_t i = 0; i < wanted.size(); ++i) {
+        QVERIFY2(std::abs(actual[i] - wanted[i]) <= 1,
+                 qPrintable(u"channel %1 is %2 instead of %3"_s.arg(i).arg(actual[i]).arg(wanted[i])));
+    }
+}
+
+void CssTest::sizesThatMixAreWorkedOutLater_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<double>("pixels");
+
+    QTest::newRow("min(50%, 80px)") << u"min(50%, 80px)"_s << 80.0;
+    QTest::newRow("max(50%, 80px)") << u"max(50%, 80px)"_s << 100.0;
+    QTest::newRow("clamp(50px, 50%, 80px)") << u"clamp(50px, 50%, 80px)"_s << 80.0;
+    QTest::newRow("clamp(90px, 10%, 100px)") << u"clamp(90px, 10%, 100px)"_s << 90.0;
+    QTest::newRow("calc(min(50%, 80px) + 10px)") << u"calc(min(50%, 80px) + 10px)"_s << 90.0;
+    QTest::newRow("calc(100% - min(50%, 80px))") << u"calc(100% - min(50%, 80px))"_s << 120.0;
+    QTest::newRow("calc(2 * max(10%, 15px))") << u"calc(2 * max(10%, 15px))"_s << 40.0;
+    QTest::newRow("calc(max(10%, 15px) / 2)") << u"calc(max(10%, 15px) / 2)"_s << 10.0;
+    QTest::newRow("min(50%, max(30px, 20%), 200px)") << u"min(50%, max(30px, 20%), 200px)"_s << 40.0;
+    QTest::newRow("calc(-1 * min(50%, 80px) + 100px)") << u"calc(-1 * min(50%, 80px) + 100px)"_s << 20.0;
+    QTest::newRow("min(2em, 10%)") << u"min(2em, 10%)"_s << 20.0;
+    QTest::newRow("max(25% - 10px, 5em)") << u"max(25% - 10px, 5em)"_s << 50.0;
+    QTest::newRow("calc((10px + 5%) * 2)") << u"calc((10px + 5%) * 2)"_s << 40.0;
+    QTest::newRow("calc(100% - (2 * calc(8px + 1%)))") << u"calc(100% - (2 * calc(8px + 1%)))"_s << 180.0;
+}
+
+// Edge measured the same, with a font of 10px in a box 200px wide.
+void CssTest::sizesThatMixAreWorkedOutLater()
+{
+    QFETCH(QString, text);
+    QFETCH(double, pixels);
+    constexpr double whole = 200;
+
+    const auto length = readLength(text, units);
+
+    QVERIFY(length.has_value());
+    QCOMPARE(length->resolveOrZero(whole), pixels);
+    QVERIFY(!length->resolve(std::nullopt).has_value());
+}
+
+void CssTest::letterUnitsFollowTheFont()
+{
+    const ComputedStyle style = styleFrom(u"width: 10ch; height: 10ex; font-family: monospace; font-size: 40px"_s);
+    const QFontMetricsF metrics(style.font);
+
+    QCOMPARE(style.width.pixels, 10 * metrics.horizontalAdvance(u'0'));
+    QCOMPARE(style.height.pixels, 10 * metrics.xHeight());
+}
+
+void CssTest::numbersCanBeWorkedOut()
+{
+    const ComputedStyle style
+        = styleFrom(u"order: calc(2 * 3); opacity: calc(1 / 4); flex-grow: max(2, 3); color: rgb(calc(10 * 10) 0 0)"_s);
+
+    QCOMPARE(style.order, 6);
+    QCOMPARE(style.opacity, 0.25);
+    QCOMPARE(style.grow, 3.0);
+    QCOMPARE(style.color, QColor(100, 0, 0));
+}
+
+void CssTest::lightDarkFollowsTheScheme()
+{
+    const QString css = u"--paper: light-dark(#fff, #000); background-color: var(--paper); "
+                        "border-top-color: light-dark(rgb(1, 2, 3), rgb(4, 5, 6))"_s;
+    Units dark = units;
+    dark.isDark = true;
+    QStringList problems;
+
+    const ComputedStyle inLight = styleFrom(css);
+    const ComputedStyle inDark = computeStyle(parseDeclarations(css).value().normal, {}, dark, problems);
+
+    QCOMPARE(problems, QStringList());
+    QCOMPARE(inLight.background, QColor(255, 255, 255));
+    QCOMPARE(inDark.background, QColor(0, 0, 0));
+    QCOMPARE(inLight.borderColor.top, QColor(1, 2, 3));
+    QCOMPARE(inDark.borderColor.top, QColor(4, 5, 6));
+    // It has to be worked out again when the system changes its mind.
+    QVERIFY(inDark.dependsOnViewport);
+}
+
+void CssTest::valuesThatCannotBeWorkedOut_data()
+{
+    QTest::addColumn<QString>("property");
+    QTest::addColumn<QString>("value");
+
+    QTest::newRow("two that mix, added") << u"width"_s << u"calc(min(1px, 1%) + max(1px, 1%))"_s;
+    QTest::newRow("too many to compare later") << u"width"_s << u"min(1%"_s + u", 1px"_s.repeated(100) + u")"_s;
+    QTest::newRow("a mix where pixels are needed") << u"border-top-width"_s << u"min(1px, 1%)"_s;
+    QTest::newRow("a length as a number") << u"order"_s << u"calc(1px * 2)"_s;
+    QTest::newRow("colour mixed with itself without end")
+        << u"color"_s << u"color-mix(in srgb, "_s.repeated(5000) + u"red"_s + u", red)"_s.repeated(5000);
+    QTest::newRow("mix in an unknown space") << u"color"_s << u"color-mix(in cmyk, red, blue)"_s;
+    QTest::newRow("mix with nothing of both") << u"color"_s << u"color-mix(in srgb, red 0%, blue 0%)"_s;
+    QTest::newRow("one colour for two schemes") << u"color"_s << u"light-dark(red)"_s;
+    QTest::newRow("a bad colour for the dark") << u"color"_s << u"light-dark(red, nothing)"_s;
+    QTest::newRow("only one scheme") << u"color-scheme"_s << u"dark"_s;
+    QTest::newRow("too few parts") << u"color"_s << u"oklch(0.5 0.1)"_s;
+}
+
+void CssTest::valuesThatCannotBeWorkedOut()
+{
+    QFETCH(QString, property);
+    QFETCH(QString, value);
+
+    QVERIFY(!isReadable(property, value));
 }
 
 void CssTest::transitionsRunEachWithTheirOwnTiming()

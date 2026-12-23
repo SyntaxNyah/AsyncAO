@@ -60,7 +60,7 @@ template<auto... Path> Property pixelReader()
 {
     return property<Path...>([](const QString &text, const Units &units, ComputedStyle &style) {
         const auto length = readLength(text, units);
-        if (!length || length->isAuto || length->percent != 0) {
+        if (!length || !length->isFixed()) {
             return false;
         }
         member<Path...>(style) = length->pixels;
@@ -83,12 +83,11 @@ template<auto Member> Property numberReader()
 {
     return property<Member>([](const QString &text, const Units &, ComputedStyle &style) {
         using Number = std::remove_reference_t<decltype(style.*Member)>;
-        bool isNumber = false;
-        const double number = text.toDouble(&isNumber);
-        if (isNumber) {
-            style.*Member = static_cast<Number>(number);
+        const auto number = readNumber(text);
+        if (number) {
+            style.*Member = static_cast<Number>(*number);
         }
-        return isNumber;
+        return number.has_value();
     });
 }
 
@@ -501,6 +500,13 @@ void addTextReaders(QHash<QString, Property> &readers)
     readers.insert(u"line-height"_s, property<&S::lineHeight>(readLineHeight));
     readers.insert(u"color"_s, colorReader<&S::color>());
     readers.insert(u"caret-color"_s, property<&S::caretColor>(readCaretColor));
+    // light-dark() follows the system, so this has nothing to do; "light" and "dark" alone would, and are refused.
+    readers.insert(u"color-scheme"_s,
+                   Property{.read =
+                                [](const QString &text, const Units &, ComputedStyle &) {
+                                    return text == u"normal" || text == u"light dark" || text == u"dark light";
+                                },
+                            .copy = [](const ComputedStyle &, ComputedStyle &) { }});
     readers.insert(u"content"_s, property<&S::content>(readContent));
     readers.insert(u"text-align"_s,
                    nameReader<&S::textAlignment>(Names<Qt::Alignment>{{u"left"_s, Qt::AlignLeft},
@@ -761,9 +767,9 @@ const QHash<QString, Property> &allReaders()
 // These set what others depend on: em lengths, currentcolor, and how many transitions and animations there are.
 const QStringList &firstProperties()
 {
-    static const QStringList names{u"font-size"_s,           u"color"_s,
-                                   u"transition-property"_s, u"animation-name"_s,
-                                   u"grid-column-start"_s,   u"grid-row-start"_s};
+    static const QStringList names{
+        u"font-size"_s,           u"font-family"_s,    u"font-weight"_s,       u"font-style"_s,    u"color"_s,
+        u"transition-property"_s, u"animation-name"_s, u"grid-column-start"_s, u"grid-row-start"_s};
     return names;
 }
 
@@ -802,6 +808,26 @@ QString withVariables(QString value, const QHash<QString, QString> &variables)
         const QString fallback = comma < 0 ? QString() : inside.sliced(comma + 1).trimmed();
         value.replace(start, end + 1 - start, variables.value(name, fallback));
         --replacementsLeft;
+    }
+    return value;
+}
+
+// Which colour counts is known before anything else, so light-dark() is replaced like a variable.
+QString withScheme(QString value, bool isDark)
+{
+    constexpr QStringView use = u"light-dark(";
+    for (auto start = value.lastIndexOf(use); start >= 0; start = value.lastIndexOf(use)) {
+        int depth = 1;
+        auto end = start + use.size();
+        for (; end < value.size() && depth > 0; ++end) {
+            depth += value.at(end) == u'(' ? 1 : value.at(end) == u')' ? -1 : 0;
+        }
+        const auto inside = start + use.size();
+        const QStringList colors = splitValue(value.sliced(inside, end - inside - 1), u',');
+        if (depth != 0 || colors.size() != 2) {
+            return {};
+        }
+        value.replace(start, end - start, colors.at(isDark ? 1 : 0).trimmed());
     }
     return value;
 }
@@ -870,9 +896,14 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
 
     Units ownUnits = units;
     ownUnits.fontSize = parent.font.pixelSize();
+    ownUnits.font = &style.font;
     const auto read = [&declarations, &parent, &problems, &style, &ownUnits](const QString &name) {
-        const QString text = withVariables(declarations.value(name), style.variables);
+        QString text = withVariables(declarations.value(name), style.variables);
         style.dependsOnViewport = style.dependsOnViewport || usesViewport(text);
+        if (text.contains(u"light-dark(")) {
+            style.dependsOnViewport = true;
+            text = withScheme(text, ownUnits.isDark);
+        }
         const auto reader = allReaders().constFind(name);
         if (reader != allReaders().cend() && isWideKeyword(text)) {
             // Where "revert" is still here, no rule of our own says anything, which makes it "unset".
@@ -890,6 +921,9 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
         }
         ownUnits.fontSize = style.font.pixelSize();
     }
+    // ch and ex are measured with the letters that are drawn.
+    const QFont measured = style.faces ? withFaces(style.font, *style.faces) : style.font;
+    ownUnits.font = &measured;
     for (const auto &[name, text] : declarations.asKeyValueRange()) {
         if (!name.startsWith(u"--") && !firstProperties().contains(name)) {
             read(name);
@@ -921,6 +955,11 @@ bool isReadable(const QString &property, const QString &value)
     units.viewport = someWindow;
     units.fontSize = 1;
     units.rootFontSize = 1;
+    if (value.contains(u"light-dark(")) {
+        const QString light = withScheme(value, false);
+        const QString dark = withScheme(value, true);
+        return !light.isEmpty() && !dark.isEmpty() && isReadable(property, light) && isReadable(property, dark);
+    }
     ComputedStyle style;
     // The values of transitions and animations belong to entries that other properties make.
     const qsizetype entries = splitValue(value, u',').size();
