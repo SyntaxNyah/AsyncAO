@@ -33,10 +33,20 @@ QImage readyToDraw(const QImage &image)
 
 // What elements look like before any theme says something.
 constexpr QStringView baseStyles = u"mascot { display: none; }"
-                                   "input, select { border: 1px solid currentcolor; padding: 2px 6px; }"
+                                   "input, select, textarea { border: 1px solid currentcolor; padding: 2px 6px; }"
                                    "input[type=checkbox] { width: 1em; height: 1em; padding: 0; }"
                                    "input[type=checkbox]:checked { background-color: currentcolor; }"
+                                   "input[type=range] { width: 129px; height: 4px; margin: 6px 2px; padding: 0;"
+                                   "  border: none; border-radius: 2px; background-color: #c0c0c0; }"
+                                   "input[type=range]::thumb { position: absolute; width: 16px; height: 16px;"
+                                   "  border-radius: 8px; background-color: currentcolor; }"
+                                   "input::placeholder, textarea::placeholder { display: none; position: absolute;"
+                                   "  width: 100%; opacity: 0.5; white-space: nowrap; text-overflow: ellipsis; }"
+                                   "textarea::placeholder { white-space: normal; text-overflow: clip; }"
+                                   "input:placeholder-shown::placeholder, textarea:placeholder-shown::placeholder"
+                                   "  { display: block; }"
                                    "options { display: none; position: absolute; z-index: 1000; min-width: 100%;"
+                                   "  overflow: scroll;"
                                    "  border: 1px solid gray; background-color: white; color: black; }"
                                    "select:open options { display: block; }"
                                    "option { padding: 2px 6px; }"
@@ -119,7 +129,7 @@ private:
         if (depth > deepestElement) {
             return errorAt(element, u"elements are nested more than %1 deep"_s.arg(deepestElement));
         }
-        static const QStringList inputTypes{u"text"_s, u"password"_s, u"checkbox"_s};
+        static const QStringList inputTypes{u"text"_s, u"password"_s, u"checkbox"_s, u"range"_s};
         if (const QString type = element.attributes.value(u"type"_s, u"text"_s);
             element.tag == u"input" && !inputTypes.contains(type)) {
             return errorAt(element, u"<input type=%1> is not supported"_s.arg(type));

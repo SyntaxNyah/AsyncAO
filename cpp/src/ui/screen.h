@@ -14,6 +14,7 @@ namespace ao::ui {
 
 // One screen of a theme, filled with values: it styles, lays out, animates and scrolls its elements.
 class ClickCatcher;
+class TextEditor;
 
 class Screen : public QQuickItem
 {
@@ -55,17 +56,34 @@ private:
     void removeChild(Node &node, std::size_t index);
     void letGo(const Node &node);
     void addControl(Node &node);
+    void addEditor(Node &node, TextEditor &editor);
     void addTextField(Node &node, bool isPassword);
+    void addTextArea(Node &node);
+    void addSlider(Node &node);
+    void addScroller(Node &node);
     void showValue(Node &node);
     void edit(const Node &node, const QString &value);
     void updateControlSize(Node &node);
     void showLabel(Node &select);
     void toggleList(Node &select);
     void closeList();
-    void pickNext(const Node &select, int step);
+    void pickOption(const Node &select, qsizetype index);
+    // For a key that a <select> uses; false for any other.
+    [[nodiscard]] bool pickByKey(const Node &select, int key);
+    [[nodiscard]] bool slideByKey(const Node &slider, int key);
+    void slideTo(Node &slider, QPointF position);
+    // Brings the picked option into view, at once for a list that was just opened.
+    void revealPicked(const Node &select, bool atOnce);
+    [[nodiscard]] Node *listOf(const Node &select) const;
+    [[nodiscard]] Node *partOf(const Node &node, QStringView generatedBox) const;
+    [[nodiscard]] Scroller *scrollerAround(const ElementItem &item) const;
     void placeOverlays();
+    // Puts the parts of controls where the values ask for: the thumb of a slider and the placeholder of a field.
+    void placeParts();
     void scrollTo(const ElementItem &item);
-    void addGeneratedBox(Node &node, const QString &name);
+    void updatePlaceholder(Node &field);
+    void addGeneratedBoxes(Node &node);
+    void addGeneratedBox(Node &node, QStringView name);
     Node &addNode(Element &element, Box &box, QQuickItem *parentItem);
     void build();
     // Everything, or only what depends on the size of the window.
@@ -94,8 +112,8 @@ private:
     SharedStyles m_sharedStyles;
     std::unique_ptr<Box> m_rootBox;
     NodeList m_nodes;
-    // The first element that scrolls; more than one is not supported yet.
-    std::optional<Scroller> m_scroller;
+    // The scroller of the first element that scrolls and is no list, which the keyboard and the wheel move.
+    Scroller *m_page = nullptr;
     // The one whose list is open.
     Node *m_openSelect = nullptr;
     ClickCatcher *m_catcher = nullptr;
@@ -108,6 +126,8 @@ private:
     QSizeF m_styledSize;
     bool m_needsLayout = true;
     bool m_needsRefresh = false;
+    // A list was just opened and shows the picked option once it has its size.
+    bool m_showsPicked = false;
     // Something changed that selectors can see.
     bool m_needsRestyle = false;
     int m_lastRevision = 0;

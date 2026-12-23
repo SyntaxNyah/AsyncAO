@@ -5,7 +5,7 @@ is a load error with file and line, or a warning in the log for a value it canno
 
 | Area | Works | Missing |
 |---|---|---|
-| Selectors | tag, class, `#id`, `*`, `[attr]`, `[attr=value]`, descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:checked`, `:disabled`, `:open`, also of other elements (`.card:hover .title`), `:root`, `:first-child`, `:last-child`, `::before`, `::after` | `~=` and the other attribute tests, `:not()`, `:is()`, `:where()`, `:has()`, `:nth-*()`, `:focus-visible`, nesting |
+| Selectors | tag, class, `#id`, `*`, `[attr]`, `[attr=value]`, descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:checked`, `:disabled`, `:open`, `:placeholder-shown`, also of other elements (`.card:hover .title`), `:root`, `:first-child`, `:last-child`, `::before`, `::after`, `::placeholder`, `::thumb` | `~=` and the other attribute tests, `:not()`, `:is()`, `:where()`, `:has()`, `:nth-*()`, `:focus-visible`, nesting |
 | At-rules | `@media (max-width)`, `@keyframes` | other media queries, `@supports`, `@font-face`, `@container`, `@layer` |
 | Cascade | specificity, order, inheritance, variables with fallback | `!important`, `inherit`, `initial`, `unset` |
 | Lengths | `px`, `%`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()`, `clamp()` | `ch`, `ex`, `cqw`, `cqh`; `min()`, `max()` and `clamp()` that mix pixels and percentages |
@@ -16,15 +16,38 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Position | absolute (in its parent), sticky (`top`), `z-index` | relative, fixed, sticky on other sides, `transform-style: preserve-3d` |
 | Background | colour, any number of linear, radial and conic gradients, repeating ones, stops in any unit | images, position, size, repeat |
 | Shadow | any number, blur, spread | `inset`, `text-shadow` |
-| Text | family list, size, weight, italic, underline, strike-through, letter spacing, line height, alignment, `nowrap`, ellipsis | mixed styles in one paragraph, `text-transform`, `pre`, line clamp |
+| Text | family list, size, weight, italic, underline, strike-through, letter spacing, line height, alignment, `nowrap`, ellipsis, `caret-color` (`auto` is the text colour; inherited) | mixed styles in one paragraph, `text-transform`, `pre`, line clamp |
 | Transform | `translate`, `rotate`, `scale`, `transform` with every 2D and 3D function, `transform-origin` | animating between transforms with different functions, `perspective` property |
 | Transition | every property on its own timing, delay, `all`, shorthands, reversing halfway | `transition-behavior` |
 | Animation | any keyframes, several at once, delay, repeat, direction, fill, pause, `cubic-bezier()`, `steps()` | timing per keyframe, `linear()` with points, scroll-driven animations |
 | Effects | `opacity` for the element as a whole, `visibility`, `filter` and `backdrop-filter` with every function, `mix-blend-mode` with every mode, `clip-path` with `circle`, `ellipse`, `inset` and `polygon`, `mask-image` with gradients | `path()` and `url()` shapes, image masks and their size and position, `isolation`, clicks outside a clipped shape |
-| Controls | `<input>` for text, passwords and checkboxes, `<select>` with `<option>`; `bind=`, `disabled=`, `on-submit=`, `--selection-bg`; the list of a `<select>` is the element `options` | `range` and `color`, `<textarea>`, `placeholder=`, `caret-color`, `accent-color`, lists longer than the window |
+| Controls | `<input>` for text, passwords, checkboxes and ranges, `<textarea>`, `<select>` with `<option>`; `bind=`, `disabled=`, `on-submit=`, `placeholder=`, `min=`, `max=`, `step=`, `--selection-bg`, `caret-color`; `::placeholder` and `::thumb` (below); the list of a `<select>` is the element `options`, scrolls, stays inside the window and opens on the side with more room | `<input type="color">`, `accent-color`, `<select multiple>`, `size=`, `cols=`, `rows=`, `step="any"`, `line-height` inside a `<textarea>`, `::-webkit-*` names, `list=` and tick marks on a range, `on-submit` of a `<textarea>` |
 | Pictures | `object-fit` fill, contain, cover | `object-position` |
 
 An element with an effect is drawn into a picture first and then through our shaders. They give the same picture on
 Direct3D 11, Vulkan and OpenGL; for Metal they are compiled but not tested. What lies under an element, for
 `backdrop-filter` and `mix-blend-mode`, is put together from the elements painted before it; elements that are turned
 there show unturned in that picture.
+
+## Parts of controls
+
+A part is a box that belongs to a control, which a rule styles with a pseudo-element like `::before`.
+Like `::before` it is an element of its own with every property, transition and animation.
+
+- `::placeholder` of `<input>` and `<textarea>`: shows the text of `placeholder=` and follows changes of it. It lies in the
+  content area of the field and does not change the size of the field. It is shown by the rule
+  `input:placeholder-shown::placeholder { display: block; }` and, as in browsers, is the text colour at half opacity;
+  a theme can set `color`, `opacity`, `font-style` and everything else, or `display: none` to have none.
+  `:placeholder-shown` is also a selector of the field itself, as in browsers.
+- `::thumb` of `<input type="range">`: the element itself is the track, so `input[type=range]` sets its size, colour,
+  border and radius, and the thumb is a box that the control keeps centred on the track and moves along it, from the left
+  end of the track to the right end, whatever `left`, `top` and `margin` say. Give it `width`, `height`, `border-radius`,
+  `background` and the rest. The base look is a 129 pixel track with a round 16 pixel thumb, as in Edge.
+  `min`, `max` and `step` default to 0, 100 and 1; a value without a number is the middle, and values snap to the steps.
+  The mouse (on the track or the thumb, also while dragging), the arrow keys (one step), Page Up and Page Down (a tenth of
+  the range, at least one step), Home and End change the value.
+
+A `<select>` list that is taller than the room on either side of its element is as tall as the larger room, scrolls
+with the mouse and with the arrow keys, Page Up, Page Down, Home and End, and shows the picked option when it opens.
+A `<textarea>` wraps its lines, takes Enter as a new line, scrolls inside when the text is longer than its box and
+leaves with Tab; it is 20 letters wide and two lines tall until a theme says otherwise.

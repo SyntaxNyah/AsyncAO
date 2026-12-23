@@ -47,7 +47,7 @@ struct SelectorPart
 struct Rule
 {
     QList<SelectorPart> selector;
-    // Which generated box this is for: "before", "after", or empty for the element itself.
+    // Which generated box this is for, or empty for the element itself.
     QString generatedBox;
     bool isBase = false;
     int specificity = 0;
@@ -62,6 +62,14 @@ struct Keyframe
     Declarations declarations;
 };
 
+// What a rule can style besides the element: ::before and ::after, which show their `content`, and the parts of a
+// control.
+inline constexpr QStringView beforeBox = u"before";
+inline constexpr QStringView afterBox = u"after";
+inline constexpr QStringView placeholderBox = u"placeholder";
+inline constexpr QStringView thumbBox = u"thumb";
+[[nodiscard]] const QStringList &generatedBoxNames();
+
 // A theme's style rules, in the order in which later ones win.
 class StyleSheet
 {
@@ -73,10 +81,10 @@ public:
 
     // The rules that apply to an element, or to its generated "before" or "after" box, weakest first.
     [[nodiscard]] QList<qsizetype> matchingRules(const Element &element, double viewportWidth,
-                                                 const QString &generatedBox = {}) const;
+                                                 QStringView generatedBox = {}) const;
     [[nodiscard]] Declarations declarationsOf(const QList<qsizetype> &rules) const;
     [[nodiscard]] Declarations declarationsFor(const Element &element, double viewportWidth,
-                                               const QString &generatedBox = {}) const
+                                               QStringView generatedBox = {}) const
     {
         return declarationsOf(matchingRules(element, viewportWidth, generatedBox));
     }
@@ -87,7 +95,7 @@ public:
     // Whether it can change how elements inside or after it look, as in ".card:hover .title".
     [[nodiscard]] bool hasStateRulesForOthers(const Element &element) const;
     // Whether the element can have this generated box, in some state or at some width.
-    [[nodiscard]] bool hasGeneratedBox(const Element &element, const QString &name) const;
+    [[nodiscard]] bool hasGeneratedBox(const Element &element, QStringView name) const;
     [[nodiscard]] QList<Keyframe> keyframes(const QString &name) const { return m_keyframes.value(name); }
 
 private:

@@ -362,6 +362,16 @@ bool readTransformOrigin(const QString &text, const Units &units, ComputedStyle 
     return origin.has_value();
 }
 
+bool readCaretColor(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    if (text == u"auto") {
+        style.caretColor.reset();
+        return true;
+    }
+    style.caretColor = text == u"currentcolor" ? style.color : readColor(text);
+    return style.caretColor.has_value();
+}
+
 bool readContent(const QString &text, const Units & /*units*/, ComputedStyle &style)
 {
     const bool isText = text.size() >= 2 && (text.startsWith(u'"') || text.startsWith(u'\''));
@@ -453,6 +463,7 @@ void addTextReaders(QHash<QString, Reader> &readers)
     readers.insert(u"letter-spacing"_s, readLetterSpacing);
     readers.insert(u"line-height"_s, readLineHeight);
     readers.insert(u"color"_s, colorReader<&S::color>());
+    readers.insert(u"caret-color"_s, readCaretColor);
     readers.insert(u"content"_s, readContent);
     readers.insert(u"text-align"_s,
                    nameReader<&S::textAlignment>(Names<Qt::Alignment>{{u"left"_s, Qt::AlignLeft},
@@ -705,6 +716,7 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     style.variables = parent.variables;
     style.font = parent.font;
     style.color = parent.color;
+    style.caretColor = parent.caretColor;
     style.lineHeight = parent.lineHeight;
     style.textAlignment = parent.textAlignment;
     style.wrapsText = parent.wrapsText;
@@ -834,8 +846,9 @@ bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
 
 bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
 {
-    return a.font == b.font && a.color == b.color && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment
-        && a.wrapsText == b.wrapsText && a.isVisible == b.isVisible && a.variables == b.variables;
+    return a.font == b.font && a.color == b.color && a.caretColor == b.caretColor && a.lineHeight == b.lineHeight
+        && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.isVisible == b.isVisible
+        && a.variables == b.variables;
 }
 
 bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)

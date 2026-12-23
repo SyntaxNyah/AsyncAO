@@ -35,6 +35,23 @@ void Scroller::scrollBy(double distance, ScreenTime now)
     m_isMoving = true;
 }
 
+void Scroller::reveal(double top, double bottom, ScreenTime now)
+{
+    const double shown = m_area->rect.height();
+    if (top < m_target) {
+        scrollBy(top - m_target, now);
+    } else if (bottom > m_target + shown) {
+        scrollBy(bottom - shown - m_target, now);
+    }
+}
+
+void Scroller::jumpTo(double position)
+{
+    m_position = m_target = m_start = std::clamp(position, 0.0, farthest());
+    m_isMoving = false;
+    place();
+}
+
 bool Scroller::advance(ScreenTime now)
 {
     const double share = std::clamp((now - m_startTime) / scrollDuration, 0.0, 1.0);

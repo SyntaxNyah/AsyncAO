@@ -49,6 +49,8 @@ private Q_SLOTS:
     void loadErrorsNameTheLine();
     void theMoreSpecificRuleWins();
     void hoveredElementsKeepTheirOtherRules();
+    void aPlaceholderHasItsOwnRules();
+    void theCaretColorIsInherited();
     void selectorsSeeAttributes_data();
     void selectorsSeeAttributes();
     void selectorsSeeTheStateOfOtherElements();
@@ -149,6 +151,7 @@ void CssTest::nonsenseIsNotRead_data()
 
     QTest::newRow("no numbers in a colour") << u"color"_s << u"rgb(a, b, c)"_s;
     QTest::newRow("lengths in a colour") << u"color"_s << u"rgb(1px, 2px, 3px)"_s;
+    QTest::newRow("no caret colour") << u"caret-color"_s << u"rgb(a, b, c)"_s;
     QTest::newRow("unknown colour function") << u"color"_s << u"rgbfoo(1, 2, 3)"_s;
     QTest::newRow("length times length") << u"width"_s << u"calc(10px * 10px)"_s;
     QTest::newRow("two values in calc") << u"width"_s << u"calc(1px, 2px)"_s;
@@ -252,6 +255,42 @@ void CssTest::hoveredElementsKeepTheirOtherRules()
     QCOMPARE(sheet.declarationsFor(element, 0).size(), 1);
     element.states = State::Hover;
     QCOMPARE(sheet.declarationsFor(element, 0).size(), 2);
+}
+
+void CssTest::aPlaceholderHasItsOwnRules()
+{
+    Element field;
+    field.tag = u"input"_s;
+    StyleSheet sheet;
+    QVERIFY(sheet
+                .add({},
+                     u"input::placeholder { color: #f00; font-style: italic; opacity: 0.25; }"
+                     "input:placeholder-shown::placeholder { display: block; }"_s)
+                .has_value());
+
+    QVERIFY(sheet.hasGeneratedBox(field, placeholderBox));
+    QCOMPARE(sheet.declarationsFor(field, 0).size(), 0);
+    QCOMPARE(sheet.declarationsFor(field, 0, placeholderBox).size(), 3);
+    // The state of the field is for the second rule to see.
+    field.states = State::PlaceholderShown;
+    const Declarations declarations = sheet.declarationsFor(field, 0, placeholderBox);
+    QCOMPARE(declarations.size(), 4);
+    const ComputedStyle style = styleFrom(u"color: #f00; font-style: italic; opacity: 0.25"_s);
+    QVERIFY(style.font.italic());
+    QCOMPARE(style.opacity, 0.25);
+    QCOMPARE(style.color, QColor(Qt::red));
+}
+
+void CssTest::theCaretColorIsInherited()
+{
+    const ComputedStyle plain = styleFrom(u"color: #0f0"_s);
+    QVERIFY(!plain.caretColor.has_value());
+
+    const ComputedStyle parent = styleFrom(u"caret-color: #f00"_s);
+    const ComputedStyle child = styleFrom(u"color: #0f0"_s, parent);
+    QCOMPARE(child.caretColor, QColor(Qt::red));
+    QCOMPARE(styleFrom(u"caret-color: auto"_s, parent).caretColor, std::nullopt);
+    QVERIFY(!passOnTheSame(parent, plain));
 }
 
 void CssTest::selectorsSeeAttributes_data()

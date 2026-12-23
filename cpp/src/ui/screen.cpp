@@ -4,6 +4,7 @@
 #include "ui/controls.h"
 #include "ui/effectlayer.h"
 #include "ui/layers.h"
+#include "ui/range.h"
 
 #include <QFontMetricsF>
 #include <QKeyEvent>
@@ -122,8 +123,8 @@ void Screen::updateElement(Node &node, Element &fresh)
         element.classes = std::move(fresh.classes);
         element.id = std::move(fresh.id);
         applyAttributes(node);
-        addGeneratedBox(node, u"before"_s);
-        addGeneratedBox(node, u"after"_s);
+        addGeneratedBoxes(node);
+        updatePlaceholder(node);
         m_needsRestyle = true;
     }
 
@@ -210,21 +211,20 @@ void Screen::removeChild(Node &node, std::size_t index)
         if (m_openSelect != nullptr && isInside(*m_openSelect->box, box)) {
             closeList();
         }
-        if (m_scroller) {
-            m_scroller->forgetElements();
-        }
         for (const auto &other : m_nodes) {
             // Layers still list the boxes that go; they get new lists before the next frame.
             other->item->setPainted({}, false);
             if (other->scrolledContent != nullptr) {
                 other->scrolledContent->setPainted({}, false);
+                other->scroller->forgetElements();
             }
             if (isInside(*other->box, box)) {
                 letGo(*other);
                 delete std::exchange(other->layer, nullptr);
-                if (other->scrolledContent != nullptr) {
-                    m_scroller.reset();
+                if (other->scroller.get() == m_page) {
+                    m_page = nullptr;
                 }
+                other->scroller.reset();
             }
         }
         // It takes the items inside it along.
@@ -242,8 +242,8 @@ void Screen::removeChild(Node &node, std::size_t index)
 void Screen::letGo(const Node &node)
 {
     node.item->disconnect(this);
-    if (node.field != nullptr) {
-        node.field->disconnect(this);
+    if (node.editor != nullptr) {
+        node.editor->item().disconnect(this);
     }
 }
 
@@ -303,10 +303,29 @@ bool isOption(const Element &element)
     return element.tag == u"option" && element.parent != nullptr && element.parent->tag == u"options";
 }
 
+bool isRange(const Element &element)
+{
+    return element.tag == u"input" && element.attributes.value(u"type"_s) == u"range";
+}
+
+bool isTextArea(const Element &element)
+{
+    return element.tag == u"textarea";
+}
+
 // The options of a <select>.
 const std::vector<std::unique_ptr<Element>> &optionsOf(const Element &select)
 {
     return select.children.front()->children;
+}
+
+// What the screen writes into a box that a rule made: the text of ::before and ::after, or the placeholder of a field.
+QString generatedTextOf(const Node &node)
+{
+    if (node.box->generatedBox == placeholderBox) {
+        return node.element->attributes.value(u"placeholder"_s);
+    }
+    return node.box->style.content.value_or(QString());
 }
 
 } // namespace
@@ -318,11 +337,15 @@ void Screen::addControl(Node &node)
     const bool isCheckbox = element.tag == u"input" && type == u"checkbox";
     const bool isSelect = element.tag == u"select";
     node.isOverlay = element.tag == u"options";
-    node.box->liesOnBorder = node.isOverlay;
+    node.box->anchor = node.isOverlay ? Box::Anchor::BorderBox : Box::Anchor::PaddingBox;
     if (node.isOverlay) {
         node.item->setParentItem(this);
     }
-    if (element.tag == u"input" && !isCheckbox) {
+    if (isTextArea(element)) {
+        addTextArea(node);
+    } else if (isRange(element)) {
+        addSlider(node);
+    } else if (element.tag == u"input" && !isCheckbox) {
         addTextField(node, type == u"password");
     } else if (isCheckbox || isSelect || isOption(element)) {
         node.item->setInteractive(true, true);
@@ -347,8 +370,8 @@ void Screen::applyAttributes(Node &node)
     const QString source = element.attributes.value(u"src"_s);
     node.item->setImage(source.isEmpty() ? QImage() : m_theme->images.value(source));
 
-    const bool isControl
-        = node.field != nullptr || element.tag == u"input" || element.tag == u"select" || isOption(element);
+    const bool isControl = node.editor != nullptr || element.tag == u"input" || element.tag == u"select"
+        || isTextArea(element) || isOption(element);
     if (!isControl) {
         const bool isClickable = !element.attributes.value(u"on-click"_s).isEmpty();
         node.item->setInteractive(m_theme->styles.hasStateRules(element), isClickable);
@@ -358,21 +381,62 @@ void Screen::applyAttributes(Node &node)
     node.element->states.setFlag(State::Disabled, isDisabled);
 }
 
+// What fields and areas have in common: the keyboard goes to the text, which shows the focus of the element around it.
+void Screen::addEditor(Node &node, TextEditor &editor)
+{
+    node.editor = &editor;
+    QQuickItem &item = editor.item();
+    node.item->setInteractive(true, true);
+    node.item->setActiveFocusOnTab(false);
+    connect(node.item, &ElementItem::clicked, &item, [&item] { item.forceActiveFocus(Qt::MouseFocusReason); });
+    connect(&item, &QQuickItem::activeFocusChanged, this,
+            [&node](bool hasFocus) { node.item->setState(State::Focus, hasFocus); });
+}
+
 void Screen::addTextField(Node &node, bool isPassword)
 {
-    node.field = new TextField(isPassword, node.item);
-    node.item->setInteractive(true, true);
-    // The keyboard goes to the text and not to the box around it.
-    node.item->setActiveFocusOnTab(false);
-    connect(node.item, &ElementItem::clicked, node.field,
-            [field = node.field] { field->forceActiveFocus(Qt::MouseFocusReason); });
-    connect(node.field, &QQuickItem::activeFocusChanged, this,
-            [&node](bool hasFocus) { node.item->setState(State::Focus, hasFocus); });
-    connect(node.field, &TextField::textEdited, this, [this, &node] { edit(node, node.field->text()); });
-    connect(node.field, &TextField::accepted, this, [this, &node] {
+    auto *field = new TextField(isPassword, node.item);
+    addEditor(node, *field);
+    connect(field, &TextField::textEdited, this, [this, &node] { edit(node, node.editor->content()); });
+    connect(field, &TextField::textChanged, this,
+            [&node] { node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty()); });
+    connect(field, &TextField::accepted, this, [this, &node] {
         if (const QString action = node.element->attributes.value(u"on-submit"_s); !action.isEmpty()) {
             Q_EMIT actionRequested(action);
         }
+    });
+}
+
+void Screen::addTextArea(Node &node)
+{
+    auto *area = new TextArea(node.item);
+    addEditor(node, *area);
+    connect(area, &TextArea::textChanged, this, [this, &node] {
+        node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty());
+        edit(node, node.editor->content());
+    });
+}
+
+void Screen::addSlider(Node &node)
+{
+    node.item->setInteractive(true, true);
+    node.item->setTracksPointer(true);
+    connect(node.item, &ElementItem::pointerMoved, this, [this, &node](QPointF position) { slideTo(node, position); });
+}
+
+void Screen::addScroller(Node &node)
+{
+    node.scroller = std::make_unique<Scroller>(node);
+    if (!node.isOverlay) {
+        if (m_page == nullptr) {
+            m_page = node.scroller.get();
+        }
+        return;
+    }
+    node.item->setTakesScrolling(true);
+    connect(node.item, &ElementItem::scrolled, this, [this, &node](double steps) {
+        node.scroller->scrollBy(steps * wheelStep, now());
+        requestFrame();
     });
 }
 
@@ -414,10 +478,10 @@ void Screen::setModel(const Model &model)
 void Screen::showValue(Node &node)
 {
     const QString value = m_model.texts.value(node.element->attributes.value(u"bind"_s));
-    if (node.field != nullptr) {
+    if (node.editor != nullptr) {
         // Setting the same text again would move the cursor.
-        if (node.field->text() != value) {
-            node.field->setText(value);
+        if (node.editor->content() != value) {
+            node.editor->setContent(value);
         }
     } else if (node.element->tag == u"select") {
         for (const auto &option : m_nodes) {
@@ -427,6 +491,10 @@ void Screen::showValue(Node &node)
             }
         }
         showLabel(node);
+    } else if (isRange(*node.element)) {
+        // The thumb is placed with the other parts after the layout, which has nothing to do but notice that.
+        m_needsLayout = true;
+        polish();
     } else {
         node.item->setState(State::Checked, !value.isEmpty() && value != u"false");
     }
@@ -438,7 +506,9 @@ void Screen::updateControlSize(Node &node)
         return;
     }
     const ComputedStyle &style = node.box->style;
-    if (node.field != nullptr) {
+    if (isTextArea(*node.element)) {
+        node.box->controlSize = TextArea::preferredSize(style);
+    } else if (node.editor != nullptr) {
         node.box->controlSize = TextField::preferredSize(style);
     } else if (node.element->tag == u"select") {
         // As wide as the widest option, so that it stays the same whatever is picked.
@@ -462,6 +532,22 @@ void Screen::showLabel(Node &select)
     updateText(*select.box->children.front(), hasText ? (*picked)->children.front()->text : QString());
 }
 
+Node *Screen::listOf(const Node &select) const
+{
+    const auto list = std::ranges::find_if(select.box->children, [this](const auto &child) {
+        const Node *node = m_nodes.find(child.get());
+        return node != nullptr && node->isOverlay;
+    });
+    return list != select.box->children.end() ? m_nodes.find(list->get()) : nullptr;
+}
+
+Node *Screen::partOf(const Node &node, QStringView generatedBox) const
+{
+    const auto part
+        = std::ranges::find(node.box->children, generatedBox, [](const auto &child) { return child->generatedBox; });
+    return part != node.box->children.end() ? m_nodes.find(part->get()) : nullptr;
+}
+
 void Screen::toggleList(Node &select)
 {
     const bool opens = m_openSelect != &select;
@@ -470,6 +556,13 @@ void Screen::toggleList(Node &select)
         return;
     }
     m_openSelect = &select;
+    // The list takes the room above or below the element, whichever has more.
+    const QRectF anchor = select.item->mapRectToItem(this, QRectF({0, 0}, select.item->size()));
+    const Node &list = *listOf(select);
+    list.box->heightLimit = std::max(anchor.top(), height() - anchor.bottom());
+    forgetLayout(*list.box);
+    m_needsLayout = true;
+    m_showsPicked = true;
     select.item->setState(State::Open, true);
     if (m_catcher == nullptr) {
         m_catcher = new ClickCatcher(this);
@@ -489,16 +582,71 @@ void Screen::closeList()
     }
 }
 
-void Screen::pickNext(const Node &select, int step)
+void Screen::pickOption(const Node &select, qsizetype index)
+{
+    const auto &options = optionsOf(*select.element);
+    if (index >= 0 && std::cmp_less(index, options.size())) {
+        edit(select, valueOf(*options.at(static_cast<std::size_t>(index))));
+        revealPicked(select, false);
+    }
+}
+
+bool Screen::pickByKey(const Node &select, int key)
 {
     const QString value = m_model.texts.value(select.element->attributes.value(u"bind"_s));
     const auto &options = optionsOf(*select.element);
     const auto picked
         = std::ranges::find_if(options, [&value](const auto &option) { return valueOf(*option) == value; });
-    const auto count = static_cast<qsizetype>(options.size());
-    const auto index = picked != options.end() ? std::distance(options.begin(), picked) + step : 0;
-    if (index >= 0 && index < count) {
-        edit(select, valueOf(*options.at(static_cast<std::size_t>(index))));
+    const auto current = picked != options.end() ? std::distance(options.begin(), picked) : -1;
+    // A page of the list that is open, and a single option for a list that is not.
+    const Box &list = *listOf(select)->box;
+    const double optionHeight = list.children.empty() ? 0 : list.children.front()->rect.height();
+    const qsizetype page
+        = optionHeight > 0 ? std::max<qsizetype>(1, static_cast<qsizetype>(list.rect.height() / optionHeight)) : 1;
+    switch (key) {
+    case Qt::Key_Up:
+        pickOption(select, current < 0 ? 0 : current - 1);
+        break;
+    case Qt::Key_Down:
+        pickOption(select, current + 1);
+        break;
+    case Qt::Key_PageUp:
+        pickOption(select, std::max<qsizetype>(0, current - page));
+        break;
+    case Qt::Key_PageDown:
+        pickOption(select, std::min<qsizetype>(static_cast<qsizetype>(options.size()) - 1, current + page));
+        break;
+    case Qt::Key_Home:
+        pickOption(select, 0);
+        break;
+    case Qt::Key_End:
+        pickOption(select, static_cast<qsizetype>(options.size()) - 1);
+        break;
+    default:
+        return false;
+    }
+    return true;
+}
+
+void Screen::revealPicked(const Node &select, bool atOnce)
+{
+    Node *list = listOf(select);
+    if (list == nullptr || list->scroller == nullptr || &select != m_openSelect) {
+        return;
+    }
+    const auto picked = std::ranges::find_if(list->box->children, [this](const auto &child) {
+        const Node *option = m_nodes.find(child.get());
+        return option != nullptr && option->element->states.testFlag(State::Checked);
+    });
+    if (picked == list->box->children.end()) {
+        return;
+    }
+    const QRectF place = (*picked)->rect;
+    if (atOnce) {
+        list->scroller->jumpTo(place.center().y() - (list->box->rect.height() / 2));
+    } else {
+        list->scroller->reveal(place.top(), place.bottom(), now());
+        requestFrame();
     }
 }
 
@@ -519,33 +667,146 @@ void Screen::placeOverlays()
     }
 }
 
-void Screen::scrollTo(const ElementItem &item)
+void Screen::placeParts()
 {
-    if (!m_scroller || !m_scroller->content()->isAncestorOf(&item)) {
-        return;
-    }
-    const QQuickItem *area = m_scroller->content()->parentItem();
-    const QRectF place = item.mapRectToItem(area, QRectF({0, 0}, item.size()));
-    if (place.top() < 0) {
-        scrollBy(place.top());
-    } else if (place.bottom() > area->height()) {
-        scrollBy(place.bottom() - area->height());
+    for (const auto &node : m_nodes) {
+        const Box &box = *node->box;
+        if (box.generatedBox == thumbBox) {
+            const Node &slider = *m_nodes.find(box.parent);
+            const RangeValues values = RangeValues::of(*slider.element);
+            const double value = values.valueOf(m_model.texts.value(slider.element->attributes.value(u"bind"_s)));
+            const QSizeF track = slider.box->rect.size();
+            node->box->rect.moveTopLeft({(track.width() - box.rect.width()) * values.fractionOf(value),
+                                         (track.height() - box.rect.height()) / 2});
+        } else if (box.generatedBox == placeholderBox && !isTextArea(*node->element)) {
+            // A field's text is in the middle of the field.
+            const QRectF area = contentAreaOf(*box.parent);
+            node->box->rect.moveTop(area.center().y() - (box.rect.height() / 2));
+        }
     }
 }
 
-void Screen::addGeneratedBox(Node &node, const QString &name)
+void Screen::slideTo(Node &slider, QPointF position)
+{
+    // Pressing the thumb gave the focus to the thumb.
+    if (!slider.item->hasActiveFocus()) {
+        slider.item->forceActiveFocus(Qt::MouseFocusReason);
+    }
+    const Node *thumb = partOf(slider, thumbBox);
+    const double thumbWidth = thumb != nullptr ? thumb->box->rect.width() : 0;
+    const double usable = slider.item->width() - thumbWidth;
+    if (usable <= 0) {
+        return;
+    }
+    // The middle of the thumb follows the mouse.
+    const double fraction = (slider.item->mapFromScene(position).x() - (thumbWidth / 2)) / usable;
+    const RangeValues values = RangeValues::of(*slider.element);
+    edit(slider, values.textOf(values.atFraction(fraction)));
+}
+
+bool Screen::slideByKey(const Node &slider, int key)
+{
+    constexpr double page = 10;
+    const RangeValues values = RangeValues::of(*slider.element);
+    const double value = values.valueOf(m_model.texts.value(slider.element->attributes.value(u"bind"_s)));
+    const double pageStep = std::max(values.step, (values.maximum - values.minimum) / page);
+    double wanted = value;
+    switch (key) {
+    case Qt::Key_Left:
+    case Qt::Key_Down:
+        wanted -= values.step;
+        break;
+    case Qt::Key_Right:
+    case Qt::Key_Up:
+        wanted += values.step;
+        break;
+    case Qt::Key_PageDown:
+        wanted -= pageStep;
+        break;
+    case Qt::Key_PageUp:
+        wanted += pageStep;
+        break;
+    case Qt::Key_Home:
+        wanted = values.minimum;
+        break;
+    case Qt::Key_End:
+        wanted = values.maximum;
+        break;
+    default:
+        return false;
+    }
+    edit(slider, values.textOf(values.snapped(wanted)));
+    return true;
+}
+
+// Whatever scrolls around the item, and nothing for an item that is not in an area that scrolls.
+Scroller *Screen::scrollerAround(const ElementItem &item) const
+{
+    const auto area = std::ranges::find_if(m_nodes, [&item](const auto &node) {
+        return node->scroller != nullptr && node->scroller->content()->isAncestorOf(&item);
+    });
+    return area != m_nodes.end() ? (*area)->scroller.get() : nullptr;
+}
+
+void Screen::scrollTo(const ElementItem &item)
+{
+    Scroller *scroller = scrollerAround(item);
+    if (scroller == nullptr) {
+        return;
+    }
+    const QRectF place = item.mapRectToItem(scroller->content(), QRectF({0, 0}, item.size()));
+    scroller->reveal(place.top(), place.bottom(), now());
+    requestFrame();
+}
+
+void Screen::updatePlaceholder(Node &field)
+{
+    Node *part = partOf(field, placeholderBox);
+    if (part == nullptr) {
+        return;
+    }
+    const auto &paragraphs = part->box->children;
+    if ((paragraphs.empty() ? QString() : paragraphs.front()->fullText) == generatedTextOf(*part)) {
+        return;
+    }
+    updateText(*part);
+    forgetLayout(*part->box);
+    m_needsLayout = true;
+    polish();
+}
+
+void Screen::addGeneratedBoxes(Node &node)
+{
+    for (const QStringView name : {beforeBox, afterBox, placeholderBox, thumbBox}) {
+        addGeneratedBox(node, name);
+    }
+}
+
+void Screen::addGeneratedBox(Node &node, QStringView name)
 {
     std::vector<std::unique_ptr<Box>> &boxes = node.box->children;
     const bool isThere = std::ranges::contains(boxes, name, [](const auto &box) { return box->generatedBox; });
-    if (isThere || !m_theme->styles.hasGeneratedBox(*node.element, name)) {
+    const bool isPart
+        = (name == placeholderBox && node.editor != nullptr) || (name == thumbBox && isRange(*node.element));
+    const bool canHave = (name == beforeBox || name == afterBox || isPart);
+    if (isThere || !canHave || !m_theme->styles.hasGeneratedBox(*node.element, name)) {
         return;
     }
     auto box = std::make_unique<Box>();
-    box->generatedBox = name;
+    box->generatedBox = name.toString();
     // The label of a <select> stays in front.
     const std::size_t start = node.element->tag == u"select" ? 1 : 0;
-    const bool isFirst = name == u"before";
+    const bool isFirst = name == beforeBox;
     Node &added = addNode(*node.element, node.box->insert(isFirst ? start : boxes.size(), std::move(box)), node.item);
+    added.box->anchor = name == placeholderBox ? Box::Anchor::ContentBox : Box::Anchor::PaddingBox;
+    if (name == thumbBox) {
+        // The thumb sticks out of the track, so it takes the mouse for the slider.
+        added.item->setInteractive(false, true);
+        added.item->setActiveFocusOnTab(false);
+        added.item->setTracksPointer(true);
+        connect(added.item, &ElementItem::pointerMoved, this,
+                [this, &node](QPointF position) { slideTo(node, position); });
+    }
     if (isFirst && node.item->childItems().constFirst() != added.item) {
         added.item->stackBefore(node.item->childItems().constFirst());
     }
@@ -555,20 +816,25 @@ void Screen::addNodes(Node &node)
 {
     const Element &element = *node.element;
     Box &box = *node.box;
-    if (box.style.overflow == Overflow::Scroll && !m_scroller) {
-        m_scroller.emplace(node);
+    if (box.style.overflow == Overflow::Scroll) {
+        addScroller(node);
     }
 
     if (element.tag == u"select") {
         box.append(makeTextBox({}, box.style));
     }
-    addGeneratedBox(node, u"before"_s);
+    addGeneratedBox(node, beforeBox);
     for (std::size_t i = 0; i < element.children.size(); ++i) {
         insertChild(node, i);
     }
-    addGeneratedBox(node, u"after"_s);
+    addGeneratedBox(node, afterBox);
+    addGeneratedBox(node, placeholderBox);
+    addGeneratedBox(node, thumbBox);
     if (element.attributes.contains(u"bind"_s)) {
         showValue(node);
+    }
+    if (node.editor != nullptr) {
+        node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty());
     }
 }
 
@@ -596,7 +862,8 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     }
     const ComputedStyle &parentStyle = parent != nullptr ? parent->motion.target() : m_initialStyle;
     style->computed = computeStyle(style->declarations, parentStyle, units(), m_problems);
-    if (isGenerated && !style->computed.content) {
+    const bool needsContent = box.generatedBox == beforeBox || box.generatedBox == afterBox;
+    if (needsContent && !style->computed.content) {
         style->computed.display = Display::None;
     }
     if (node.style != nullptr && passOnTheSame(style->computed, node.style->computed)) {
@@ -651,7 +918,7 @@ void Screen::updateText(Node &node)
     if (!node.box->generatedBox.isEmpty()) {
         // An empty text would still take up a line.
         node.box->children.clear();
-        if (const QString text = style.content.value_or(QString()); !text.isEmpty()) {
+        if (const QString text = generatedTextOf(node); !text.isEmpty()) {
             node.box->append(makeTextBox(text, style));
         }
         return;
@@ -804,18 +1071,24 @@ void Screen::restyle(bool changesElements)
 
 void Screen::showNodes()
 {
+    placeParts();
     for (const auto &node : m_nodes) {
         if (node->isOutdated || node->shownRect != node->box->rect || node->hasNewText()) {
             showNode(*node);
         }
     }
-    if (m_scroller) {
-        m_scroller->followLayout(m_nodes);
+    for (const auto &node : m_nodes) {
+        if (node->scroller) {
+            node->scroller->followLayout(m_nodes);
+        }
     }
     placeOverlays();
+    if (std::exchange(m_showsPicked, false) && m_openSelect != nullptr) {
+        revealPicked(*m_openSelect, true);
+    }
     updateEffects(m_nodes);
-    if (m_scroller) {
-        m_scroller->cull(m_nodes);
+    if (m_page != nullptr) {
+        m_page->cull(m_nodes);
     }
     updateLayers(m_nodes);
 }
@@ -823,8 +1096,8 @@ void Screen::showNodes()
 void Screen::showNode(Node &node)
 {
     node.item->show(*node.box, node.box->rect.topLeft());
-    if (node.field != nullptr) {
-        node.field->show(*node.box, node.isCaptured || node.item->isDistorted());
+    if (node.editor != nullptr) {
+        node.editor->show(*node.box);
     }
     node.isOutdated = false;
     // Never the same twice, because a new element can get the address of one that is gone.
@@ -835,8 +1108,8 @@ void Screen::showNode(Node &node)
 
 void Screen::scrollBy(double distance)
 {
-    if (m_scroller) {
-        m_scroller->scrollBy(distance, now());
+    if (m_page != nullptr) {
+        m_page->scrollBy(distance, now());
         requestFrame();
     }
 }
@@ -861,12 +1134,13 @@ void Screen::advance()
             advanceNode(*node, time);
             isMoving = isMoving || node->isMoving;
         }
+        if (node->scroller && node->scroller->isMoving()) {
+            hasScrolled = hasScrolled || node->scroller.get() == m_page;
+            isMoving = node->scroller->advance(time) || isMoving;
+        }
     }
-    if (m_scroller && m_scroller->isMoving()) {
-        hasScrolled = true;
-        isMoving = m_scroller->advance(time) || isMoving;
-    } else if (m_scroller && hasNewLooks) {
-        m_scroller->place();
+    if (m_page != nullptr && !hasScrolled && hasNewLooks) {
+        m_page->place();
     }
 
     if (m_needsLayout) {
@@ -875,13 +1149,13 @@ void Screen::advance()
     } else if (hasNewLooks) {
         placeOverlays();
         updateEffects(m_nodes);
-        if (m_scroller) {
-            m_scroller->cull(m_nodes);
+        if (m_page != nullptr) {
+            m_page->cull(m_nodes);
         }
         updateLayers(m_nodes);
     } else if (hasScrolled) {
         updateEffects(m_nodes);
-        if (m_scroller->cullAfterScrolling(m_nodes)) {
+        if (m_page->cullAfterScrolling(m_nodes)) {
             updateLayers(m_nodes);
         }
     }
@@ -913,13 +1187,16 @@ void Screen::wheelEvent(QWheelEvent *event)
 
 void Screen::keyPressEvent(QKeyEvent *event)
 {
-    const double farthest = m_scroller ? m_scroller->farthest() : 0;
+    const double farthest = m_page != nullptr ? m_page->farthest() : 0;
     const auto focused = std::ranges::find_if(m_nodes, [](const auto &node) {
-        return node->element->tag == u"select" && node->element->states.testFlag(State::Focus);
+        const Element &element = *node->element;
+        return (element.tag == u"select" || isRange(element)) && element.states.testFlag(State::Focus);
     });
-    if (focused != m_nodes.end() && (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down)) {
-        pickNext(**focused, event->key() == Qt::Key_Up ? -1 : 1);
-        return;
+    if (focused != m_nodes.end()) {
+        const bool isSlider = isRange(*(*focused)->element);
+        if (isSlider ? slideByKey(**focused, event->key()) : pickByKey(**focused, event->key())) {
+            return;
+        }
     }
     if (m_openSelect != nullptr && event->key() == Qt::Key_Escape) {
         closeList();

@@ -192,6 +192,8 @@ struct ComputedStyle
     QFont font;
     QColor color = Qt::black;
     double lineHeight = 0;
+    // The colour of the cursor in a text field; without one it is the colour of the text.
+    std::optional<QColor> caretColor;
     Qt::Alignment textAlignment = Qt::AlignLeft;
     bool wrapsText = true;
     // Text that does not fit on its only line ends in dots.

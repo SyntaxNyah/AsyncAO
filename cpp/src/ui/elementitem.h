@@ -30,17 +30,27 @@ public:
     void setCulled(bool isCulled);
     void setInteractive(bool reactsToState, bool isClickable);
     void setState(State state, bool isOn);
+    // Tells where the mouse is, while a button is down on it.
+    void setTracksPointer(bool tracks) { m_tracksPointer = tracks; }
+    // Takes the scrolling for itself instead of passing it on.
+    void setTakesScrolling(bool takes) { m_takesScrolling = takes; }
 
 Q_SIGNALS:
     void statesChanged(ao::ui::States states);
     void clicked();
+    // In the coordinates of the screen.
+    void pointerMoved(QPointF position);
+    // In steps of the scroll wheel, positive for down.
+    void scrolled(double steps);
 
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
     void hoverEnterEvent(QHoverEvent *event) override;
     void hoverLeaveEvent(QHoverEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
     void mouseUngrabEvent() override;
     void keyPressEvent(QKeyEvent *event) override;
     void itemChange(ItemChange change, const ItemChangeData &value) override;
@@ -52,6 +62,8 @@ private:
     States m_states;
     // The system's letters have edges for one background, so captured or turned text is drawn without them.
     bool m_usesOwnLetters = false;
+    bool m_tracksPointer = false;
+    bool m_takesScrolling = false;
 };
 
 } // namespace ao::ui

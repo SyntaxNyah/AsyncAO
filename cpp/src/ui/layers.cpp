@@ -98,7 +98,7 @@ private:
             node.item->setPainted({}, false);
         }
         paintWithChildren(node, layer, position + node.item->matrix().map(QPointF()));
-        if (node.field != nullptr) {
+        if (node.editor != nullptr) {
             // Its text is an item of its own above this layer.
             layer.covered.push_back(own);
         }

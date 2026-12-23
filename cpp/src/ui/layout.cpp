@@ -62,7 +62,8 @@ double limitedWidth(const Box &box, double width, std::optional<double> whole)
 
 double limitedHeight(const Box &box, double height, std::optional<double> whole)
 {
-    return limited(height, box.style.minimumHeight, box.style.maximumHeight, whole);
+    const double limit = box.heightLimit.value_or(unlimited);
+    return std::min(limit, limited(height, box.style.minimumHeight, box.style.maximumHeight, whole));
 }
 
 bool isInFlow(const Box &box)
@@ -666,6 +667,19 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
     return sumOf(heights, rowGap);
 }
 
+QRectF anchorAreaOf(const Box &child, const Box &container, const QRectF &inside)
+{
+    switch (child.anchor) {
+    case Box::Anchor::BorderBox:
+        return {{0, 0}, container.rect.size()};
+    case Box::Anchor::ContentBox:
+        return contentAreaOf(container);
+    case Box::Anchor::PaddingBox:
+        break;
+    }
+    return inside;
+}
+
 void placeAbsoluteChildren(Box &container)
 {
     // Places count from inside the border, and without a place an element stays where the content starts.
@@ -679,7 +693,7 @@ void placeAbsoluteChildren(Box &container)
         if (isInFlow(*child) || child->style.display == Display::None) {
             continue;
         }
-        const QRectF area = child->liesOnBorder ? QRectF({0, 0}, container.rect.size()) : inside;
+        const QRectF area = anchorAreaOf(*child, container, inside);
         const QSizeF whole = area.size();
         const Sides<Length> &inset = child->style.inset;
         const auto left = inset.left.resolve(whole.width());

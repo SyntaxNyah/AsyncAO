@@ -13,16 +13,21 @@
 namespace ao::ui {
 
 class EffectLayer;
-class TextField;
+class Scroller;
+class TextEditor;
 
 // Everything that belongs to one element on screen.
 struct Node
 {
+    Node();
+    ~Node();
+    Q_DISABLE_COPY_MOVE(Node)
+
     Element *element = nullptr;
     Box *box = nullptr;
     ElementItem *item = nullptr;
-    // Only for an <input> with text. It belongs to the item.
-    TextField *field = nullptr;
+    // Only for an <input> with text and for a <textarea>. It belongs to the item.
+    TextEditor *editor = nullptr;
     // The list of a <select> lies above everything else, wherever its element is.
     bool isOverlay = false;
     // Draws the element in its place when its style needs that.
@@ -53,7 +58,8 @@ struct Node
     // For layers: whether its item draws elements, and how often its look has changed.
     bool isLayer = false;
     int revision = 0;
-    // The item that everything inside a scroll area belongs to.
+    // Only for an element that scrolls. The item that everything inside it belongs to is scrolledContent.
+    std::unique_ptr<Scroller> scroller;
     ElementItem *scrolledContent = nullptr;
 
     [[nodiscard]] bool hasNewText() const { return shownText != textStampOf(*box); }

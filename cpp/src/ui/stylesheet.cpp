@@ -9,6 +9,13 @@ namespace ao::ui {
 
 using namespace Qt::StringLiterals;
 
+const QStringList &generatedBoxNames()
+{
+    static const QStringList names{QString(), beforeBox.toString(), afterBox.toString(), placeholderBox.toString(),
+                                   thumbBox.toString()};
+    return names;
+}
+
 namespace {
 
 constexpr int idSpecificity = 10'000;
@@ -479,7 +486,7 @@ private:
             {u"~"_s, Combinator::LaterSibling},
         };
         rule.generatedBox = selector.section(u"::"_s, 1);
-        if (!QStringList{QString(), u"before"_s, u"after"_s}.contains(rule.generatedBox)) {
+        if (!generatedBoxNames().contains(rule.generatedBox)) {
             return fail(u"::%1 is not supported"_s.arg(rule.generatedBox));
         }
         selector = selector.section(u"::"_s, 0, 0);
@@ -563,8 +570,13 @@ private:
     bool readPseudoClass(const QString &name, SelectorPart &part)
     {
         static const QHash<QString, State> states{
-            {u"hover"_s, State::Hover},     {u"active"_s, State::Active},     {u"focus"_s, State::Focus},
-            {u"checked"_s, State::Checked}, {u"disabled"_s, State::Disabled}, {u"open"_s, State::Open},
+            {u"hover"_s, State::Hover},
+            {u"active"_s, State::Active},
+            {u"focus"_s, State::Focus},
+            {u"checked"_s, State::Checked},
+            {u"disabled"_s, State::Disabled},
+            {u"open"_s, State::Open},
+            {u"placeholder-shown"_s, State::PlaceholderShown},
         };
         if (const auto state = states.constFind(name); state != states.cend()) {
             part.states |= *state;
@@ -626,8 +638,7 @@ void StyleSheet::sortBySpecificity()
     std::ranges::stable_sort(m_rules, {}, [](const Rule &rule) { return std::pair(!rule.isBase, rule.specificity); });
 }
 
-QList<qsizetype> StyleSheet::matchingRules(const Element &element, double viewportWidth,
-                                           const QString &generatedBox) const
+QList<qsizetype> StyleSheet::matchingRules(const Element &element, double viewportWidth, QStringView generatedBox) const
 {
     QList<qsizetype> matching;
     for (qsizetype i = 0; i < m_rules.size(); ++i) {
@@ -678,7 +689,7 @@ bool StyleSheet::hasStateRulesForOthers(const Element &element) const
     });
 }
 
-bool StyleSheet::hasGeneratedBox(const Element &element, const QString &name) const
+bool StyleSheet::hasGeneratedBox(const Element &element, QStringView name) const
 {
     return std::ranges::any_of(m_rules, [&element, &name](const Rule &rule) {
         return rule.generatedBox == name && matches(rule, element, Compare::AllButStates);

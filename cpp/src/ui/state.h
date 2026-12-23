@@ -12,6 +12,8 @@ enum class State {
     Checked = 8,
     Disabled = 16,
     Open = 32,
+    // A text field without text.
+    PlaceholderShown = 64,
 };
 Q_DECLARE_FLAGS(States, State)
 Q_DECLARE_OPERATORS_FOR_FLAGS(States)

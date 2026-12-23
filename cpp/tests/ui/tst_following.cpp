@@ -3,9 +3,11 @@
 
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QImage>
 #include <QQuickWindow>
 #include <QRandomGenerator>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -29,7 +31,8 @@ const auto styles = [] {
            "margin-left: 5px; } .muted { opacity: 0.5; background: #c33; }"
            ".muted::before { content: \"m\"; } .line { width: 7px; height: 3px; background: #3c3; margin-top: -8px; } "
            ".p:last-child { height: 40px; }"
-           ".head { position: sticky; top: 0px; } input:disabled { height: 33px; } .grid .muted { filter: blur(2px); }"_s;
+           ".head { position: sticky; top: 0px; } input:disabled { height: 33px; } .grid .muted { filter: blur(2px); }"
+           "textarea { width: 120px; height: 50px; } input[type=range]::thumb { background: #f80; }"_s;
 };
 
 const auto page = [] {
@@ -38,7 +41,9 @@ const auto page = [] {
            "<div class=\"p\" class.muted=\"{p.muted}\"><div>{p.name}</div><div if=\"!p.muted && wide\">ok</div></div>"
            "<div class=\"line\" if=\"extra\"></div></repeat></div>"
            "<select bind=\"pick\" if=\"wide || mode == 'grid'\"><option value=\"one\">One</option>"
-           "<option value=\"two\" if=\"extra\">Two</option></select><input bind=\"pick\" disabled=\"{extra}\">"_s;
+           "<option value=\"two\" if=\"extra\">Two</option></select><input bind=\"pick\" disabled=\"{extra}\">"
+           "<input bind=\"hint\" placeholder=\"{head} here\"><textarea bind=\"note\" placeholder=\"{mode}\"></textarea>"
+           "<input type=\"range\" bind=\"slide\" min=\"0\" max=\"10\" step=\"2\" if=\"!extra\">"_s;
 };
 
 } // namespace
@@ -81,7 +86,10 @@ Model randomModel(QRandomGenerator &random)
                    {u"mode"_s, maybe(u"grid"_s)},
                    {u"wide"_s, maybe(u"true"_s)},
                    {u"extra"_s, maybe(u"true"_s)},
-                   {u"pick"_s, maybe(u"two"_s)}};
+                   {u"pick"_s, maybe(u"two"_s)},
+                   {u"hint"_s, maybe(u"typed"_s)},
+                   {u"note"_s, maybe(u"two lines\nof text that wrap around"_s)},
+                   {u"slide"_s, maybe(u"7"_s)}};
     constexpr int mostPlayers = 6;
     const int players = random.bounded(mostPlayers);
     for (int i = 0; i < players; ++i) {
@@ -115,6 +123,9 @@ void FollowingTest::aChangedPageIsLikeAFreshOne()
                       + u"</screen></body></html>"_s));
     const auto theme = loadTheme(folder.path());
     QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+
+    // A blinking cursor would make pictures of the same page differ.
+    QGuiApplication::styleHints()->setCursorFlashTime(0);
 
     // Never shown; pictures of it can be taken all the same.
     QQuickWindow window;

@@ -1,11 +1,15 @@
 #include "ui/nodelist.h"
 
 #include "ui/effectlayer.h"
+#include "ui/scroller.h"
 
 #include <algorithm>
 #include <utility>
 
 namespace ao::ui {
+
+Node::Node() = default;
+Node::~Node() = default;
 
 namespace {
 

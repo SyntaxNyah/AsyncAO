@@ -20,6 +20,10 @@ public:
     [[nodiscard]] double farthest() const;
 
     void scrollBy(double distance, ScreenTime now);
+    // Scrolls as far as it takes to see the part from top to bottom, in the coordinates of the content.
+    void reveal(double top, double bottom, ScreenTime now);
+    // Without moving there.
+    void jumpTo(double position);
     // Moves on to this time; true while it has not arrived.
     bool advance(ScreenTime now);
     [[nodiscard]] bool isMoving() const { return m_isMoving; }

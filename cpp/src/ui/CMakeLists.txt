@@ -13,6 +13,7 @@ qt_add_library(ao_ui STATIC
     markup.cpp markup.h
     motion.cpp motion.h
     nodelist.cpp nodelist.h
+    range.cpp range.h
     screen.cpp screen.h
     scroller.cpp scroller.h
     shadernode.cpp shadernode.h

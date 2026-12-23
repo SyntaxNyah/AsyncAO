@@ -1,5 +1,7 @@
 #include "ui/elementitem.h"
 
+#include <QWheelEvent>
+
 #include <private/qquickitem_p.h>
 #include <utility>
 
@@ -80,10 +82,30 @@ void ElementItem::hoverLeaveEvent(QHoverEvent * /*event*/)
     setState(State::Hover, false);
 }
 
-void ElementItem::mousePressEvent(QMouseEvent * /*event*/)
+void ElementItem::mousePressEvent(QMouseEvent *event)
 {
     forceActiveFocus(Qt::MouseFocusReason);
     setState(State::Active, true);
+    if (m_tracksPointer) {
+        Q_EMIT pointerMoved(event->scenePosition());
+    }
+}
+
+void ElementItem::mouseMoveEvent(QMouseEvent *event)
+{
+    if (m_tracksPointer) {
+        Q_EMIT pointerMoved(event->scenePosition());
+    }
+}
+
+void ElementItem::wheelEvent(QWheelEvent *event)
+{
+    if (!m_takesScrolling) {
+        event->ignore();
+        return;
+    }
+    Q_EMIT scrolled(-event->angleDelta().y() / static_cast<double>(QWheelEvent::DefaultDeltasPerStep));
+    event->accept();
 }
 
 void ElementItem::mouseReleaseEvent(QMouseEvent *event)

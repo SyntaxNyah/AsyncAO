@@ -31,8 +31,17 @@ struct Box
     // What a control needs for itself, without its padding and border.
     QSizeF controlSize;
 
-    // The list of a <select> is as wide as the whole element, with its border.
-    bool liesOnBorder = false;
+    // Where the places and percentages of an absolute box count from, in the box around it.
+    enum class Anchor {
+        PaddingBox,
+        BorderBox,
+        ContentBox,
+    };
+    // The list of a <select> is as wide as the whole element, with its border; the placeholder of a field stays in its
+    // text.
+    Anchor anchor = Anchor::PaddingBox;
+    // The most height the box can have whatever its style says; the list of a <select> never grows out of the window.
+    std::optional<double> heightLimit;
 
     // Relative to the parent box, borders included.
     QRectF rect;
