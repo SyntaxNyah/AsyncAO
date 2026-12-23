@@ -23,7 +23,9 @@ public:
     [[nodiscard]] virtual QString content() const = 0;
     virtual void setContent(const QString &text) = 0;
     // Follows the look and the size of the element around it.
-    virtual void show(const Box &box) = 0;
+    virtual void show(const Box &box, bool usesOwnLetters) = 0;
+    // Whether the letters are drawn from their curves, as last shown.
+    [[nodiscard]] virtual bool usesOwnLetters() const = 0;
 };
 
 // The cursor, drawn in the colour the style asks for instead of the colour of the text. It shows while its editor has
@@ -61,7 +63,8 @@ public:
     [[nodiscard]] QQuickItem &item() override { return *this; }
     [[nodiscard]] QString content() const override { return text(); }
     void setContent(const QString &text) override { setText(text); }
-    void show(const Box &box) override;
+    void show(const Box &box, bool usesOwnLetters) override;
+    [[nodiscard]] bool usesOwnLetters() const override { return renderType() == CurveRendering; }
     // How large it wants to be, whatever is written in it.
     [[nodiscard]] static QSizeF preferredSize(const ComputedStyle &style);
 
@@ -92,7 +95,11 @@ public:
     [[nodiscard]] QQuickItem &item() override { return *this; }
     [[nodiscard]] QString content() const override { return m_text->text(); }
     void setContent(const QString &text) override { m_text->setText(text); }
-    void show(const Box &box) override;
+    void show(const Box &box, bool usesOwnLetters) override;
+    [[nodiscard]] bool usesOwnLetters() const override
+    {
+        return m_text->renderType() == QQuickTextEdit::CurveRendering;
+    }
     [[nodiscard]] static QSizeF preferredSize(const ComputedStyle &style);
 
 Q_SIGNALS:

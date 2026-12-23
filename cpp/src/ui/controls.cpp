@@ -39,12 +39,11 @@ template<class Editor> Caret *replaceCursor(Editor &editor)
     return caret;
 }
 
-template<class Editor> void applyStyle(Editor &editor, const Box &box)
+template<class Editor> void applyStyle(Editor &editor, const Box &box, bool usesOwnLetters)
 {
     editor.setFont(box.style.font);
     editor.setColor(box.style.color);
-    // Native text varies by a few pixels from one run to the next, curves do not.
-    editor.setRenderType(Editor::CurveRendering);
+    editor.setRenderType(usesOwnLetters ? Editor::CurveRendering : Editor::NativeRendering);
 
     const QPalette palette = QGuiApplication::palette();
     const auto selection = readColor(box.style.variables.value(u"--selection-bg"_s));
@@ -107,10 +106,10 @@ TextField::TextField(bool isPassword, QQuickItem *parent) : QQuickTextInput(pare
     m_caret = replaceCursor(*this);
 }
 
-void TextField::show(const Box &box)
+void TextField::show(const Box &box, bool usesOwnLetters)
 {
     const QRectF area = contentAreaOf(box);
-    applyStyle(*this, box);
+    applyStyle(*this, box, usesOwnLetters);
     // In the middle, with its letters on the same height as those of any other text.
     const double line = area.center().y() - (lineHeightOf(box.style) / 2);
     setPosition({area.left(), line + baselineOf(box.style) - baselineOffset()});
@@ -149,10 +148,10 @@ TextArea::TextArea(QQuickItem *parent) : QQuickItem(parent)
     connect(m_text, &QQuickTextEdit::contentSizeChanged, this, &TextArea::placeText);
 }
 
-void TextArea::show(const Box &box)
+void TextArea::show(const Box &box, bool usesOwnLetters)
 {
     const QRectF area = contentAreaOf(box);
-    applyStyle(*m_text, box);
+    applyStyle(*m_text, box, usesOwnLetters);
     setPosition(area.topLeft());
     setSize(area.size());
     m_text->setWidth(area.width());

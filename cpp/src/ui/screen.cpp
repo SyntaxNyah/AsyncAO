@@ -1097,7 +1097,7 @@ void Screen::showNode(Node &node)
 {
     node.item->show(*node.box, node.box->rect.topLeft());
     if (node.editor != nullptr) {
-        node.editor->show(*node.box);
+        node.editor->show(*node.box, node.isCaptured || node.item->isDistorted());
     }
     node.isOutdated = false;
     // Never the same twice, because a new element can get the address of one that is gone.

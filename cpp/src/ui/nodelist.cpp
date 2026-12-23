@@ -1,5 +1,6 @@
 #include "ui/nodelist.h"
 
+#include "ui/controls.h"
 #include "ui/effectlayer.h"
 #include "ui/scroller.h"
 
@@ -103,6 +104,13 @@ void updateEffects(const NodeList &nodes)
         const bool isNeeded = EffectLayer::isNeededFor(*node->box);
         const Node *parent = nodes.find(node->box->parent);
         node->isCaptured = isNeeded || (parent != nullptr && parent->isCaptured);
+        // Editors draw their own text, and are shown before it is known which elements an effect captures.
+        if (node->editor != nullptr) {
+            const bool usesOwnLetters = node->isCaptured || node->item->isDistorted();
+            if (usesOwnLetters != node->editor->usesOwnLetters()) {
+                node->editor->show(*node->box, usesOwnLetters);
+            }
+        }
         if (!isNeeded) {
             delete std::exchange(node->layer, nullptr);
             continue;

@@ -7,6 +7,7 @@
 #include <QGuiApplication>
 #include <QInputMethodEvent>
 #include <QQuickWindow>
+#include <QSGTextNode>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -83,6 +84,8 @@ private Q_SLOTS:
     void aTextAreaFollowsItsValue();
     void tabLeavesATextArea();
     void aTextAreaHasAPlaceholder();
+    void textInACapturedPanelIsDrawnFromCurves_data();
+    void textInACapturedPanelIsDrawnFromCurves();
     void aSliderFollowsTheMouse();
     void aSliderFollowsTheKeyboard_data();
     void aSliderFollowsTheKeyboard();
@@ -998,6 +1001,35 @@ void ControlsTest::tabLeavesATextArea()
     constexpr double focusedHeight = 50;
     QCOMPARE(m_screen->item(u"next"_s)->height(), focusedHeight);
     QCOMPARE(edits.size(), 0);
+}
+
+void ControlsTest::textInACapturedPanelIsDrawnFromCurves_data()
+{
+    QTest::addColumn<QString>("control");
+
+    QTest::newRow("field") << u"<input id=\"name\">"_s;
+    QTest::newRow("area") << u"<textarea id=\"name\"></textarea>"_s;
+}
+
+// Native letters are made for one size, so text that an effect draws again takes the curves, as other text does.
+void ControlsTest::textInACapturedPanelIsDrawnFromCurves()
+{
+    QFETCH(const QString, control);
+    const QString content = u"<div class.blurred=\"{blurred}\">"_s + control + u"</div>"_s;
+    const QString css = u".blurred { filter: blur(2px); }"_s;
+    const Model blurred{.texts = {{u"blurred"_s, u"true"_s}}, .lists = {}};
+    const auto isCurves = [this] {
+        return editOf(u"name"_s)->property("renderType").toInt() == static_cast<int>(QSGTextNode::CurveRendering);
+    };
+
+    show(content, blurred, css);
+    QVERIFY(m_screen != nullptr);
+    QTRY_VERIFY(isCurves());
+
+    m_screen->setModel({});
+    QTRY_VERIFY(!isCurves());
+    m_screen->setModel(blurred);
+    QTRY_VERIFY(isCurves());
 }
 
 void ControlsTest::aTextAreaHasAPlaceholder()

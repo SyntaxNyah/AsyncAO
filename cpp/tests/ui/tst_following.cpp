@@ -71,6 +71,47 @@ void describe(const QQuickItem &item, const QQuickItem &screen, QStringList &res
     }
 }
 
+// Where the fields of the page are, in the pixels of a picture of it.
+void findFields(const QQuickItem &item, double scale, QList<QRectF> &result)
+{
+    for (const QQuickItem *child : item.childItems()) {
+        if (child->inherits("QQuickTextInput") || child->inherits("QQuickTextEdit")) {
+            const QRectF place = child->mapRectToScene(QRectF({0, 0}, child->size()));
+            result.append({place.topLeft() * scale, place.size() * scale});
+        }
+        findFields(*child, scale, result);
+    }
+}
+
+// Qt draws the edge of a letter in a field in one of two ways, from one run or one text item to the next, although the
+// page and every position on it are the same. Allowed is just that: a few pixels in one column inside one field.
+bool isSamePicture(const QImage &picture, const QImage &expected, const Screen &screen)
+{
+    constexpr qsizetype mostEdgePixels = 4;
+    if (picture.size() != expected.size()) {
+        return false;
+    }
+    QList<QPoint> others;
+    for (int y = 0; y < expected.height(); ++y) {
+        for (int x = 0; x < expected.width(); ++x) {
+            if (picture.pixel(x, y) != expected.pixel(x, y)) {
+                others.append({x, y});
+            }
+        }
+    }
+    if (others.isEmpty()) {
+        return true;
+    }
+    QList<QRectF> fields;
+    findFields(screen, expected.devicePixelRatio(), fields);
+    const bool isOneColumn
+        = std::ranges::all_of(others, [&others](QPoint pixel) { return pixel.x() == others.constFirst().x(); });
+    const bool isInOneField = std::ranges::any_of(fields, [&others](const QRectF &field) {
+        return std::ranges::all_of(others, [&field](QPoint pixel) { return field.contains(pixel); });
+    });
+    return others.size() <= mostEdgePixels && isOneColumn && isInOneField;
+}
+
 QStringList describe(const Screen &screen)
 {
     QStringList result;
@@ -155,7 +196,7 @@ void FollowingTest::aChangedPageIsLikeAFreshOne()
 
         QCOMPARE(changedPlaces, expectedPlaces);
         QVERIFY(!changed.isNull());
-        if (changed != expected) {
+        if (!isSamePicture(changed, expected, following)) {
             const QString place = QDir::tempPath() + u"/asyncao-following-"_s;
             changed.save(place + u"changed.png"_s);
             expected.save(place + u"expected.png"_s);
