@@ -63,14 +63,14 @@ Length percent(double value)
     return {.isAuto = false, .pixels = 0, .percent = value};
 }
 
-BackgroundSize lengths(Length width, Length height)
+BackgroundSize lengths(const Length &width, const Length &height)
 {
     return {.kind = BackgroundSize::Kind::Lengths, .width = width, .height = height};
 }
 
 const BackgroundImage somePicture{.gradient = {}, .picture = u"a.png"_s};
 
-BackgroundLayer layerOf(BackgroundSize size, BackgroundPosition position, BackgroundRepeat repeat)
+BackgroundLayer layerOf(const BackgroundSize &size, const BackgroundPosition &position, BackgroundRepeat repeat)
 {
     return {.image = &somePicture,
             .size = size,
@@ -270,6 +270,11 @@ void BackgroundTest::wrongValuesAreRefused()
 
 void BackgroundTest::sizesRepeatsAndBoxesAreRead()
 {
+    const auto fromRight = readBackgroundPositions(u"right min(10px, 5%) top"_s, someUnits);
+    QVERIFY(fromRight.has_value());
+    constexpr double width = 100;
+    QCOMPARE(fromRight->constFirst().x.resolve(width), width - 5);
+
     const auto sizes = readBackgroundSizes(u"cover, contain, 50% auto, 20px"_s, someUnits);
     QVERIFY(sizes.has_value());
     QCOMPARE(sizes->size(), 4);

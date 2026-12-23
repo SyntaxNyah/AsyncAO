@@ -11,6 +11,7 @@
 #include <QStringList>
 
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -24,16 +25,22 @@ struct Length
     double pixels = 0;
     double percent = 0;
     bool takesLargest = false;
-    // Unless this is empty, pixels and percent say nothing.
+    // Where there are any, pixels and percent say nothing. Shared, so that the many lengths of a style stay small.
     // Named initialisers must be able to leave it out.
-    std::vector<Length> choices = {}; // NOLINT(readability-redundant-member-init)
+    std::shared_ptr<const std::vector<Length>> choices = {}; // NOLINT(readability-redundant-member-init)
 
     // Whether it is a number of pixels, whatever it is measured in.
-    [[nodiscard]] bool isFixed() const { return !isAuto && percent == 0 && choices.empty(); }
+    [[nodiscard]] bool isFixed() const { return !isAuto && percent == 0 && !choices; }
     // No value for auto, or for a percentage of a size that is not known yet.
     [[nodiscard]] std::optional<double> resolve(std::optional<double> whole) const;
     [[nodiscard]] double resolveOrZero(double whole) const { return resolve(whole).value_or(0); }
-    bool operator==(const Length &) const = default;
+    bool operator==(const Length &other) const
+    {
+        const bool haveSameChoices
+            = choices == other.choices || (choices && other.choices && *choices == *other.choices);
+        return isAuto == other.isAuto && pixels == other.pixels && percent == other.percent
+            && takesLargest == other.takesLargest && haveSameChoices;
+    }
 };
 
 template<typename T> struct Sides
@@ -91,7 +98,7 @@ struct Gradient
     double angle = straightDown;
     std::optional<QPointF> corner;
     // Radial and conic: the centre. Radial: whether it is as wide as it is high.
-    static constexpr Length middle{.isAuto = false, .percent = 50};
+    static inline const Length middle{.isAuto = false, .percent = 50};
     Length centerX = middle;
     Length centerY = middle;
     bool isCircle = false;
@@ -221,6 +228,8 @@ struct Units
 [[nodiscard]] std::optional<double> readAngle(const QString &text);
 [[nodiscard]] std::optional<std::chrono::milliseconds> readTime(const QString &text);
 [[nodiscard]] std::optional<Timing> readTiming(const QString &text);
+// The length times the scale, plus pixels and percent.
+[[nodiscard]] Length adjusted(Length length, double scale, double pixels, double percent);
 // A point such as "center", "top left" or "25% 10px".
 [[nodiscard]] std::optional<std::array<Length, 2>> readPoint(const QString &text, const Units &units);
 [[nodiscard]] std::optional<QList<Shadow>> readShadows(const QString &text, const Units &units);

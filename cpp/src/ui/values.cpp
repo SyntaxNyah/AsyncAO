@@ -28,38 +28,49 @@ constexpr qsizetype mostColorBrackets = 16;
 
 std::size_t choiceCount(const Length &length)
 {
-    std::size_t count = length.choices.empty() ? 1 : 0;
-    for (const Length &choice : length.choices) {
+    if (!length.choices) {
+        return 1;
+    }
+    std::size_t count = 0;
+    for (const Length &choice : *length.choices) {
         count += choiceCount(choice);
     }
     return count;
 }
 
+} // namespace
+
 // The length times the scale, plus pixels and percent. Turned round by a negative scale, the largest of several
 // is the smallest.
 Length adjusted(Length length, double scale, double pixels, double percent)
 {
-    if (length.choices.empty()) {
+    if (!length.choices) {
         length.pixels = (length.pixels * scale) + pixels;
         length.percent = (length.percent * scale) + percent;
         return length;
     }
     length.takesLargest = length.takesLargest != (scale < 0);
-    for (Length &choice : length.choices) {
+    std::vector<Length> choices = *length.choices;
+    for (Length &choice : choices) {
         choice = adjusted(choice, scale, pixels, percent);
     }
+    length.choices = std::make_shared<const std::vector<Length>>(std::move(choices));
     return length;
 }
+
+namespace {
 
 bool isFiniteLength(const Length &length)
 {
     return std::isfinite(length.pixels) && std::isfinite(length.percent)
-        && std::ranges::all_of(length.choices, isFiniteLength);
+        && (!length.choices || std::ranges::all_of(*length.choices, isFiniteLength));
 }
 
 Length choiceOf(bool takesLargest, std::vector<Length> choices)
 {
-    return {.isAuto = false, .takesLargest = takesLargest, .choices = std::move(choices)};
+    return {.isAuto = false,
+            .takesLargest = takesLargest,
+            .choices = std::make_shared<const std::vector<Length>>(std::move(choices))};
 }
 
 // Works out sums such as "calc(100% - 2 * 8px)". A plain number is a length without a unit.
@@ -120,9 +131,9 @@ private:
                 break;
             }
             const Term term = readProduct();
-            if (term.length.choices.empty()) {
+            if (!term.length.choices) {
                 sum.length = adjusted(sum.length, 1, sign * term.length.pixels, sign * term.length.percent);
-            } else if (sum.length.choices.empty()) {
+            } else if (!sum.length.choices) {
                 sum.length = adjusted(term.length, sign, sum.length.pixels, sum.length.percent);
             } else {
                 return broken();
@@ -218,7 +229,7 @@ private:
             return broken();
         }
         // Pixels and percentages can only be compared once the size is known.
-        const auto isPlain = [](const Length &value) { return value.choices.empty(); };
+        const auto isPlain = [](const Length &value) { return !value.choices; };
         const bool areKnown = std::ranges::all_of(values, isPlain)
             && (std::ranges::all_of(values, [](const Length &value) { return value.percent == 0; })
                 || std::ranges::all_of(values, [](const Length &value) { return value.pixels == 0; }));
@@ -859,9 +870,9 @@ std::optional<double> Length::resolve(std::optional<double> whole) const
     if (isAuto || (percent != 0 && !whole)) {
         return std::nullopt;
     }
-    if (!choices.empty()) {
+    if (choices) {
         std::optional<double> result;
-        for (const Length &choice : choices) {
+        for (const Length &choice : *choices) {
             const auto value = choice.resolve(whole);
             if (!value) {
                 return std::nullopt;
@@ -902,7 +913,7 @@ std::optional<double> readNumber(const QString &text)
     }
     LengthReader reader(text, {});
     const auto sum = reader.read();
-    return sum && reader.isNumber() && sum->choices.empty() ? std::optional(sum->pixels) : std::nullopt;
+    return sum && reader.isNumber() && !sum->choices ? std::optional(sum->pixels) : std::nullopt;
 }
 
 std::optional<QColor> readColor(const QString &text)
@@ -1036,7 +1047,7 @@ std::optional<Timing> readTiming(const QString &text)
 // A point such as "center", "top left" or "25% 10px".
 std::optional<std::array<Length, 2>> readPoint(const QString &text, const Units &units)
 {
-    constexpr Length middle{.isAuto = false, .percent = wholePercent / 2};
+    const Length middle{.isAuto = false, .percent = wholePercent / 2};
     std::array<Length, 2> point{middle, middle};
     const QStringList words = splitValue(text, u' ');
     for (qsizetype i = 0; i < words.size(); ++i) {
@@ -1272,7 +1283,7 @@ QColor between(const QColor &from, const QColor &to, double progress)
 
 Length between(const Length &from, const Length &to, double progress)
 {
-    if (from.isAuto || to.isAuto || !from.choices.empty() || !to.choices.empty()) {
+    if (from.isAuto || to.isAuto || from.choices || to.choices) {
         return progress < 0.5 ? from : to;
     }
     return {.isAuto = false,

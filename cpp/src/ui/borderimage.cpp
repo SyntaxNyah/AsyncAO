@@ -128,7 +128,7 @@ bool readBorderImageOutset(const QString &text, const Units &units, BorderImage 
     // Neither auto nor a share of anything.
     const auto read = [&units](const QString &word) {
         auto size = readFrameSize(word, units);
-        return size && !size->length.isAuto && size->length.percent == 0 ? size : std::nullopt;
+        return size && size->length.isFixed() ? size : std::nullopt;
     };
     const auto outset = readSides<BorderImageSize>(splitValue(text, u' '), read);
     if (outset) {

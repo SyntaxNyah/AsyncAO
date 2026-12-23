@@ -77,7 +77,7 @@ std::optional<BackgroundImage> readImage(const QString &text, const Units &units
 // Sizes cannot be negative.
 std::optional<Length> readSizeLength(const QString &text, const Units &units)
 {
-    const auto length = readLength(text, units);
+    auto length = readLength(text, units);
     if (!length || length->pixels < 0 || length->percent < 0) {
         return std::nullopt;
     }
@@ -141,7 +141,7 @@ Length fromEdge(Edge edge, const Length &offset)
         return offset;
     case Edge::Right:
     case Edge::Bottom:
-        return {.isAuto = false, .pixels = -offset.pixels, .percent = farSide - offset.percent};
+        return adjusted(offset, -1, 0, farSide);
     case Edge::Center:
         break;
     }

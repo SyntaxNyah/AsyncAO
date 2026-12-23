@@ -31,7 +31,7 @@ enum class BorderImageRepeat {
 // A picture that is cut into corners, edges and a middle, which frame an element in place of its border colours.
 struct BorderImage
 {
-    static constexpr Length wholeSlice{.isAuto = false, .percent = 100};
+    static inline const Length wholeSlice{.isAuto = false, .percent = 100};
 
     // The full name of the picture's file; empty for none.
     QString picture;
