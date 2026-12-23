@@ -369,6 +369,7 @@ void Screen::applyAttributes(Node &node)
     node.item->setObjectName(nameOf(element, {}));
     const QString source = element.attributes.value(u"src"_s);
     node.item->setImage(source.isEmpty() ? QImage() : m_theme->images.value(source));
+    node.item->setPictures(&m_theme->images);
 
     const bool isControl = node.editor != nullptr || element.tag == u"input" || element.tag == u"select"
         || isTextArea(element) || isOption(element);

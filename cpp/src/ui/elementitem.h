@@ -26,6 +26,9 @@ public:
     void setPainted(std::vector<Painted> elements, bool usesOwnLetters);
     void setImage(const QImage &image) { m_image = image; }
     [[nodiscard]] const QImage &image() const { return m_image; }
+    // The theme's pictures by name, for backgrounds; they have to outlive the item.
+    void setPictures(const QHash<QString, QImage> *pictures) { m_pictures = pictures; }
+    [[nodiscard]] const QHash<QString, QImage> *pictures() const { return m_pictures; }
     // Out of view, neither it nor anything inside it is drawn.
     void setCulled(bool isCulled);
     void setInteractive(bool reactsToState, bool isClickable);
@@ -59,6 +62,7 @@ private:
     std::vector<Painted> m_painted;
     int m_ownRevision = 0;
     QImage m_image;
+    const QHash<QString, QImage> *m_pictures = nullptr;
     States m_states;
     // The system's letters have edges for one background, so captured or turned text is drawn without them.
     bool m_usesOwnLetters = false;

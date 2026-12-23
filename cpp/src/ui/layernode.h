@@ -2,6 +2,7 @@
 
 #include "ui/layout.h"
 
+#include <QHash>
 #include <QImage>
 #include <QPointF>
 #include <QQuickWindow>
@@ -14,6 +15,7 @@
 namespace ao::ui {
 
 class BoxNode;
+class PictureNode;
 
 // An element that a layer draws, and where.
 struct Painted
@@ -24,11 +26,14 @@ struct Painted
     QPointF place;
     // Another number means that the element looks different.
     int revision = 0;
+    // The theme's pictures by name, which backgrounds draw.
+    const QHash<QString, QImage> *pictures = nullptr;
     bool operator==(const Painted &) const = default;
 };
 
 // Draws many elements. It puts everything of one kind together as far as overlaps allow, because the scene graph can
-// only draw neighbours in one go: first all boxes, then all pictures, then all text of one font and colour, and so on.
+// only draw neighbours in one go: first all boxes, then all background pictures of one texture, then all pictures,
+// then all text of one font and colour, and so on.
 class LayerNode : public QSGNode
 {
 public:
@@ -48,6 +53,8 @@ private:
     std::unordered_map<const Box *, std::unique_ptr<Pieces>> m_pieces;
     // One for each level of boxes that lie on something other than boxes.
     std::vector<std::unique_ptr<BoxNode>> m_boxes;
+    // One for each level and texture of background pictures.
+    std::vector<std::unique_ptr<PictureNode>> m_pictures;
     std::vector<QSGNode *> m_order;
 };
 

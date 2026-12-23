@@ -259,6 +259,14 @@ void ShaderNode::preprocess()
 
 ShaderValues gradientValues(const Gradient &gradient, QSizeF size, const Corners<double> &radii)
 {
+    const QRectF whole({0, 0}, size);
+    const Tiling tiling{.area = whole, .origin = {}, .tile = size, .gap = {}, .repeatsX = false, .repeatsY = false};
+    return gradientValues(gradient, tiling, {.origin = whole, .clip = whole, .clipRadii = radii});
+}
+
+ShaderValues gradientValues(const Gradient &gradient, const Tiling &tiling, const BackgroundAreas &areas)
+{
+    const QSizeF size = tiling.tile;
     QPointF center(gradient.centerX.resolveOrZero(size.width()), gradient.centerY.resolveOrZero(size.height()));
     QVector4D line;
     double lineLength = 0;
@@ -284,10 +292,14 @@ ShaderValues gradientValues(const Gradient &gradient, QSizeF size, const Corners
     }
     }
 
+    const Corners<double> &radii = areas.clipRadii;
+    const QPointF clipStart = areas.clip.topLeft();
+    const QPointF partInClip = tiling.area.topLeft() - clipStart;
+    const QPointF tileInClip = tiling.origin - clipStart;
     ShaderValues values{
         toVector(static_cast<double>(gradient.kind), gradient.repeats ? 1 : 0,
                  static_cast<double>(gradient.stops.size()), 0),
-        toVector(size.width(), size.height(), center.x(), center.y()),
+        toVector(tiling.area.width(), tiling.area.height(), center.x(), center.y()),
         line,
         toVector(radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft),
     };
@@ -303,6 +315,10 @@ ShaderValues gradientValues(const Gradient &gradient, QSizeF size, const Corners
         const double alpha = color.isValid() ? color.alphaF() : 0;
         values.push_back(toVector(color.redF() * alpha, color.greenF() * alpha, color.blueF() * alpha, alpha));
     }
+    values.push_back(toVector(partInClip.x(), partInClip.y(), areas.clip.width(), areas.clip.height()));
+    values.push_back(toVector(tileInClip.x(), tileInClip.y(), size.width(), size.height()));
+    values.push_back(
+        toVector(tiling.repeatsX ? 1 : 0, tiling.repeatsY ? 1 : 0, tiling.gap.width(), tiling.gap.height()));
     return values;
 }
 

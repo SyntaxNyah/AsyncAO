@@ -99,9 +99,7 @@ void addGridLines(Declarations &declarations, const QString &property, const QSt
 
 void addBackground(Declarations &declarations, const QString &value)
 {
-    const bool isImage = value.contains(u"-gradient("_s);
-    declarations.insert(u"background-image"_s, isImage ? value : u"none"_s);
-    declarations.insert(u"background-color"_s, isImage ? u"transparent"_s : value);
+    declarations.insert(backgroundDeclarations(value));
 }
 
 // The longhand of an animation or transition that one word of the shorthand belongs to.

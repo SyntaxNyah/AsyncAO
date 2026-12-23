@@ -540,6 +540,40 @@ void addSizeReaders(QHash<QString, Reader> &readers)
                                                             {u"scroll"_s, Overflow::Scroll}}));
 }
 
+template<auto Member, typename Value> Reader valuesReader(std::optional<QList<Value>> (*read)(const QString &))
+{
+    return [read](const QString &text, const Units &, ComputedStyle &style) {
+        auto values = read(text);
+        if (values) {
+            style.*Member = *values;
+        }
+        return values.has_value();
+    };
+}
+
+template<auto Member, typename Value>
+Reader valuesWithUnitsReader(std::optional<QList<Value>> (*read)(const QString &, const Units &))
+{
+    return [read](const QString &text, const Units &units, ComputedStyle &style) {
+        auto values = read(text, units);
+        if (values) {
+            style.*Member = *values;
+        }
+        return values.has_value();
+    };
+}
+
+void addBackgroundReaders(QHash<QString, Reader> &readers)
+{
+    using S = ComputedStyle;
+    readers.insert(u"background-image"_s, valuesWithUnitsReader<&S::backgroundImages>(readBackgroundImages));
+    readers.insert(u"background-size"_s, valuesWithUnitsReader<&S::backgroundSizes>(readBackgroundSizes));
+    readers.insert(u"background-position"_s, valuesWithUnitsReader<&S::backgroundPositions>(readBackgroundPositions));
+    readers.insert(u"background-repeat"_s, valuesReader<&S::backgroundRepeats>(readBackgroundRepeats));
+    readers.insert(u"background-origin"_s, valuesReader<&S::backgroundOrigins>(readBackgroundBoxes));
+    readers.insert(u"background-clip"_s, valuesReader<&S::backgroundClips>(readBackgroundBoxes));
+}
+
 void addPaintReaders(QHash<QString, Reader> &readers)
 {
     using S = ComputedStyle;
@@ -547,7 +581,7 @@ void addPaintReaders(QHash<QString, Reader> &readers)
     using C = Sides<QColor>;
     using R = Corners<Length>;
     readers.insert(u"background-color"_s, colorReader<&S::background>());
-    readers.insert(u"background-image"_s, readGradients<&S::backgroundImages>);
+    addBackgroundReaders(readers);
     readers.insert(u"border-top-width"_s, pixelReader<&S::borderWidth, &W::top>());
     readers.insert(u"border-right-width"_s, pixelReader<&S::borderWidth, &W::right>());
     readers.insert(u"border-bottom-width"_s, pixelReader<&S::borderWidth, &W::bottom>());
@@ -795,6 +829,8 @@ const QList<AnimatableProperty> &animatableProperties()
         animatable<&S::radius, &R::bottomRight>(u"border-bottom-right-radius"_s, false),
         animatable<&S::radius, &R::bottomLeft>(u"border-bottom-left-radius"_s, false),
         animatable<&S::shadows>(u"box-shadow"_s, false),
+        animatable<&S::backgroundPositions>(u"background-position"_s, false),
+        animatable<&S::backgroundSizes>(u"background-size"_s, false),
         animatable<&S::opacity>(u"opacity"_s, false),
         animatable<&S::filter>(u"filter"_s, false),
         animatable<&S::backdropFilter>(u"backdrop-filter"_s, false),

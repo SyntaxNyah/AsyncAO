@@ -17,6 +17,9 @@ layout(std140, binding = 0) uniform buf {
     vec4 radii;         // top left, top right, bottom right, bottom left
     vec4 positions[4];  // of the stops, four in each
     vec4 colors[16];    // multiplied with their alpha
+    vec4 part;          // the drawn part's top left in the area that cuts it off, and that area's size
+    vec4 tile;          // the first tile's top left in that area, and a tile's size
+    vec4 repeat;        // whether tiles repeat across and down, and the empty space after each one
 };
 
 float positionOf(vec2 point)
@@ -57,17 +60,36 @@ vec4 colorAt(float position)
 
 float insideRoundedBox(vec2 point)
 {
-    vec2 fromCenter = point - box.xy / 2.0;
+    vec2 fromCenter = point - part.zw / 2.0;
     vec2 side = fromCenter.x < 0.0 ? radii.xw : radii.yz;
     float radius = fromCenter.y < 0.0 ? side.x : side.y;
-    vec2 q = abs(fromCenter) - box.xy / 2.0 + radius;
+    vec2 q = abs(fromCenter) - part.zw / 2.0 + radius;
     float outside = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
     return clamp(0.5 - outside, 0.0, 1.0);
 }
 
+// The point counted from the top left of the first tile, moved into that tile when the tiles repeat.
+vec2 pointInTile(vec2 pointInArea)
+{
+    vec2 point = pointInArea - tile.xy;
+    vec2 period = tile.zw + repeat.zw;
+    if (repeat.x > 0.0) {
+        point.x = mod(point.x, period.x);
+    }
+    if (repeat.y > 0.0) {
+        point.y = mod(point.y, period.y);
+    }
+    return point;
+}
+
 void main()
 {
-    vec2 point = place * box.xy;
-    float coverage = radii == vec4(0.0) ? 1.0 : insideRoundedBox(point);
+    vec2 pointInArea = place * box.xy + part.xy;
+    float coverage = radii == vec4(0.0) ? 1.0 : insideRoundedBox(pointInArea);
+    vec2 point = pointInTile(pointInArea);
+    if (point.x < 0.0 || point.y < 0.0 || point.x > tile.z || point.y > tile.w) {
+        fragColor = vec4(0.0);
+        return;
+    }
     fragColor = colorAt(positionOf(point)) * coverage * qt_Opacity;
 }

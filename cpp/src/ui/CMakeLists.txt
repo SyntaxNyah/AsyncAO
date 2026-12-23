@@ -1,4 +1,5 @@
 qt_add_library(ao_ui STATIC
+    background.cpp background.h
     boxnode.cpp boxnode.h
     colortransform.cpp colortransform.h
     condition.cpp condition.h
@@ -13,6 +14,7 @@ qt_add_library(ao_ui STATIC
     markup.cpp markup.h
     motion.cpp motion.h
     nodelist.cpp nodelist.h
+    picturenode.cpp picturenode.h
     range.cpp range.h
     screen.cpp screen.h
     scroller.cpp scroller.h
@@ -22,6 +24,7 @@ qt_add_library(ao_ui STATIC
     styleditem.cpp styleditem.h
     stylesheet.cpp stylesheet.h
     theme.cpp theme.h
+    tiling.cpp tiling.h
     values.cpp values.h)
 target_include_directories(ao_ui PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_ui
@@ -48,7 +51,9 @@ qt_add_shaders(ao_ui shaders
         shaders/composite.frag
         shaders/dropshadow.frag
         shaders/gradient.frag
-        shaders/pass.vert)
+        shaders/pass.vert
+        shaders/picture.frag
+        shaders/picture.vert)
 
 # The About screen has the look of the Go client's benchmark, but names what this client is built with.
 set(about_theme "${PROJECT_SOURCE_DIR}/../internal/uikit/testdata/bench/about")

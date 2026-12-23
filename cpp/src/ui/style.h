@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/background.h"
 #include "ui/values.h"
 
 #include <QColor>
@@ -165,7 +166,13 @@ struct ComputedStyle
     Overflow overflow = Overflow::Visible;
 
     QColor background = Qt::transparent;
-    QList<Gradient> backgroundImages;
+    // The layers from the nearest to the farthest. Every other list goes round when there are more layers.
+    QList<BackgroundImage> backgroundImages;
+    QList<BackgroundSize> backgroundSizes;
+    QList<BackgroundPosition> backgroundPositions;
+    QList<BackgroundRepeat> backgroundRepeats;
+    QList<BackgroundBox> backgroundOrigins;
+    QList<BackgroundBox> backgroundClips;
     Sides<QColor> borderColor{.top = Qt::black, .right = Qt::black, .bottom = Qt::black, .left = Qt::black};
     Corners<Length> radius{.topLeft{.isAuto = false},
                            .topRight{.isAuto = false},

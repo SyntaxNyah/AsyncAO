@@ -1,5 +1,6 @@
 #include "ui/theme.h"
 
+#include "ui/background.h"
 #include "ui/condition.h"
 
 #include <QDir>
@@ -119,6 +120,59 @@ private:
         return isInside ? std::optional(file) : std::nullopt;
     }
 
+    // A picture named inside a file is found next to that file.
+    [[nodiscard]] std::optional<QString> pathNextTo(const QString &file, const QString &name) const
+    {
+        if (name.isEmpty() || QDir::isAbsolutePath(name) || name.contains(u':') || name.contains(u'\\')) {
+            return std::nullopt;
+        }
+        const QString path = QDir::cleanPath(QFileInfo(file).path() + u'/' + name);
+        return pathOf(m_folder.relativeFilePath(path));
+    }
+
+    // Reads the picture once, however many times themes name it.
+    [[nodiscard]] QImage picture(const QString &path)
+    {
+        const auto known = m_pictures.constFind(path);
+        if (known != m_pictures.cend()) {
+            return *known;
+        }
+        const QImage image(path);
+        const QImage ready = image.isNull() ? QImage() : readyToDraw(image);
+        m_pictures.insert(path, ready);
+        return ready;
+    }
+
+    // Loads the pictures that a style sheet or a style attribute names, and puts the full name of each file in its
+    // place.
+    std::expected<QString, LoadError> loadBackgrounds(const QString &file, const QString &text, int firstLine,
+                                                      Theme &theme)
+    {
+        std::optional<LoadError> failure;
+        QString named = withPictureNames(text, [&](const PictureName &name) {
+            const int line = firstLine + static_cast<int>(QStringView(text).first(name.start).count(u'\n'));
+            const auto path = pathNextTo(file, name.name);
+            if (failure || !path) {
+                failure = failure.value_or(
+                    LoadError{.file = file,
+                              .line = line,
+                              .message = u"'%1' is not a file in the theme's folder"_s.arg(name.name)});
+                return name.name;
+            }
+            if (const QImage image = picture(*path); !image.isNull()) {
+                theme.images.insert(*path, image);
+            } else {
+                failure
+                    = LoadError{.file = file, .line = line, .message = u"the image %1 cannot be read"_s.arg(name.name)};
+            }
+            return *path;
+        });
+        if (failure) {
+            return std::unexpected(*failure);
+        }
+        return named;
+    }
+
     std::expected<void, LoadError> loadParts(Element &element, Theme &theme, int depth)
     {
         static const QHash<QString, QString> sources{
@@ -138,6 +192,14 @@ private:
         if (const auto condition = evaluate(element.attributes.value(u"if"_s), nothing); !condition) {
             return errorAt(element, condition.error());
         }
+        if (const auto style = element.attributes.find(u"style"_s);
+            style != element.attributes.end() && style->contains(u"url("_s)) {
+            const auto named = loadBackgrounds(m_files.last(), *style, element.line, theme);
+            if (!named) {
+                return std::unexpected(named.error());
+            }
+            *style = *named;
+        }
         if (const auto problem = problemIn(element.attributes.value(u"style"_s))) {
             return errorAt(element, *problem);
         }
@@ -151,11 +213,11 @@ private:
             return errorAt(element, u"'%1' is not a file in the theme's folder"_s.arg(source));
         }
         if (element.tag == u"img") {
-            const QImage image(*path);
+            const QImage image = picture(*path);
             if (image.isNull()) {
                 return errorAt(element, u"the image %1 cannot be read"_s.arg(source));
             }
-            theme.images.insert(source, readyToDraw(image));
+            theme.images.insert(source, image);
             return {};
         }
         const auto text = readFile(*path);
@@ -163,7 +225,8 @@ private:
             return errorAt(element, u"%1 cannot be read: %2"_s.arg(source, text.error()));
         }
         if (element.tag == u"link") {
-            return theme.styles.add(*path, *text);
+            const auto named = loadBackgrounds(*path, *text, 1, theme);
+            return named ? theme.styles.add(*path, *named) : std::unexpected(named.error());
         }
         return addModule(element, *path, *text).and_then([&] { return loadModule(element, theme, *path, depth); });
     }
@@ -215,6 +278,8 @@ private:
     }
 
     QDir m_folder;
+    // What has been read of the pictures, by the full name of the file.
+    QHash<QString, QImage> m_pictures;
     // The files that are being read right now: the layout, and modules inside each other.
     QStringList m_files;
 };

@@ -1,6 +1,7 @@
 #include "ui/layernode.h"
 
 #include "ui/boxnode.h"
+#include "ui/picturenode.h"
 #include "ui/shadernode.h"
 
 #include <QSGImageNode>
@@ -22,6 +23,7 @@ enum class Kind {
     Rectangle,
     Box,
     Gradient,
+    Picture,
     Image,
     Text,
 };
@@ -33,7 +35,8 @@ struct Part
     QRectF area;
     QSGNode *node = nullptr;
     const Painted *element = nullptr;
-    // Text with the same font and colour has the same number.
+    const std::vector<PictureQuad> *quads = nullptr;
+    // Text with the same font and colour has the same number, and so do pictures of one texture.
     std::size_t look = 0;
     std::size_t level = 0;
 };
@@ -45,17 +48,15 @@ QRectF centered(QSizeF size, const QRectF &space)
     return rect;
 }
 
-QSGImageNode *makeImageNode(QQuickWindow &window, const QImage &image, QSizeF size)
+// A picture much larger than where it is shown needs smaller copies. Between half and whole size, whichever it has
+// stays, so that a size that moves back and forth does not switch.
+bool needsMipmaps(QSize picture, QSizeF shown, double pixelRatio, bool hasMipmaps)
 {
-    QSGImageNode *node = window.createImageNode();
-    // Pictures share one large texture where they can. Much smaller ones need their own, with smaller copies.
-    const bool isShrunk = image.width() > 2 * size.width() || image.height() > 2 * size.height();
-    const auto option = isShrunk ? QQuickWindow::TextureHasMipmaps : QQuickWindow::TextureCanUseAtlas;
-    node->setTexture(window.createTextureFromImage(image, option));
-    node->setOwnsTexture(true);
-    node->setFiltering(QSGTexture::Linear);
-    node->setMipmapFiltering(isShrunk ? QSGTexture::Linear : QSGTexture::None);
-    return node;
+    constexpr double smallest = 0.5;
+    constexpr double largest = 1;
+    const double scale
+        = std::min(shown.width() * pixelRatio / picture.width(), shown.height() * pixelRatio / picture.height());
+    return scale < smallest || (scale < largest && hasMipmaps);
 }
 
 void placeImage(QSGImageNode &node, const QImage &image, Fit fit, const QRectF &space)
@@ -127,16 +128,35 @@ void assignLevels(std::span<Part> parts)
     }
 }
 
+// One layer of an element's background. Gradients are drawn by their own node, and pictures together with others.
+struct BackgroundPiece
+{
+    std::unique_ptr<ShaderNode> gradient;
+    // Empty without a picture, and one quad with it.
+    std::vector<PictureQuad> picture;
+    bool hasMipmaps = false;
+};
+
+Tiling movedBy(Tiling tiling, QPointF offset)
+{
+    tiling.area.translate(offset);
+    tiling.origin += offset;
+    return tiling;
+}
+
 } // namespace
 
 // Deleting a node also takes it out of its parent.
 struct LayerNode::Pieces
 {
     std::unique_ptr<QSGSimpleRectNode> rectangle;
-    std::vector<std::unique_ptr<ShaderNode>> gradients;
+    // From the farthest layer to the nearest.
+    std::vector<BackgroundPiece> background;
+    // The texture comes before the node, which still uses it while it goes.
+    std::shared_ptr<QSGTexture> imageTexture;
     std::unique_ptr<QSGImageNode> image;
     qint64 shownImage = 0;
-    QSizeF imageSize;
+    bool hasImageMipmaps = false;
 
     // Its place is a matrix, so that text can move without being made again.
     std::unique_ptr<QSGTransformNode> textPlace;
@@ -147,9 +167,104 @@ struct LayerNode::Pieces
     bool hasOwnLetters = false;
 
     void update(QQuickWindow &window, const Painted &element, bool usesOwnLetters);
+    void updateBackground(QQuickWindow &window, const Painted &element);
+    void updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer);
+    void updatePicture(QQuickWindow &window, BackgroundPiece &piece, const Painted &element,
+                       const BackgroundLayer &layer);
+    void updateImage(QQuickWindow &window, const Painted &element, const QRectF &area);
     void placeText(QPointF place);
     void updateText(QQuickWindow &window, const Painted &element, bool usesOwnLetters);
 };
+
+void LayerNode::Pieces::updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer)
+{
+    const auto &gradient = layer.image->gradient;
+    const BackgroundAreas areas = backgroundAreasOf(*element.box, layer);
+    const auto tiling = placeTiles(layer, areas, std::nullopt, 1);
+    if (!gradient || !tiling) {
+        piece.gradient.reset();
+        return;
+    }
+    if (piece.gradient == nullptr) {
+        piece.gradient = std::make_unique<ShaderNode>(Shader::Gradient);
+    }
+    piece.gradient->setRect(tiling->area.translated(element.place));
+    piece.gradient->setValues(gradientValues(*gradient, *tiling, areas));
+}
+
+void LayerNode::Pieces::updatePicture(QQuickWindow &window, BackgroundPiece &piece, const Painted &element,
+                                      const BackgroundLayer &layer)
+{
+    piece.picture.clear();
+    if (element.pictures == nullptr) {
+        return;
+    }
+    const auto found = element.pictures->constFind(layer.image->picture);
+    if (found == element.pictures->cend() || found->isNull()) {
+        return;
+    }
+    const QImage &source = *found;
+    const BackgroundAreas areas = backgroundAreasOf(*element.box, layer);
+    const double pixelRatio = window.effectiveDevicePixelRatio();
+    const auto tiling = placeTiles(layer, areas, QSizeF(source.size()), pixelRatio);
+    if (!tiling) {
+        return;
+    }
+    piece.hasMipmaps = needsMipmaps(source.size(), tiling->tile, pixelRatio, piece.hasMipmaps);
+    auto texture = PictureTextures::of(window).get(window, source, piece.hasMipmaps);
+    if (texture == nullptr) {
+        return;
+    }
+    piece.picture.push_back({.tiling = movedBy(*tiling, element.place),
+                             .clip = areas.clip.translated(element.place),
+                             .radii = areas.clipRadii,
+                             .texture = std::move(texture)});
+}
+
+void LayerNode::Pieces::updateBackground(QQuickWindow &window, const Painted &element)
+{
+    const QList<BackgroundLayer> layers = backgroundLayersOf(element.box->style);
+    background.resize(static_cast<std::size_t>(layers.size()));
+    for (qsizetype i = 0; i < layers.size(); ++i) {
+        // The first layer in the list lies on top, so the last one is drawn first.
+        const BackgroundLayer &layer = layers.at(layers.size() - 1 - i);
+        BackgroundPiece &piece = background.at(static_cast<std::size_t>(i));
+        if (layer.image->gradient) {
+            piece.picture.clear();
+            updateGradient(piece, element, layer);
+        } else {
+            piece.gradient.reset();
+            updatePicture(window, piece, element, layer);
+        }
+    }
+}
+
+void LayerNode::Pieces::updateImage(QQuickWindow &window, const Painted &element, const QRectF &area)
+{
+    const QSizeF size = area.size();
+    if (element.image == nullptr || element.image->isNull() || size.isEmpty()) {
+        image.reset();
+        imageTexture.reset();
+        return;
+    }
+    // Not in pixels of the screen: smaller copies look softer, so only much smaller pictures get them.
+    const bool hasMipmaps = needsMipmaps(element.image->size(), size, 1, hasImageMipmaps);
+    if (image == nullptr || shownImage != element.image->cacheKey() || hasMipmaps != hasImageMipmaps) {
+        image.reset();
+        imageTexture = PictureTextures::of(window).get(window, *element.image, hasMipmaps);
+        if (imageTexture == nullptr) {
+            return;
+        }
+        image.reset(window.createImageNode());
+        image->setTexture(imageTexture.get());
+        image->setOwnsTexture(false);
+        image->setFiltering(QSGTexture::Linear);
+        image->setMipmapFiltering(hasMipmaps ? QSGTexture::Linear : QSGTexture::None);
+        shownImage = element.image->cacheKey();
+        hasImageMipmaps = hasMipmaps;
+    }
+    placeImage(*image, *element.image, element.box->style.fit, area);
+}
 
 void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, bool letters)
 {
@@ -166,29 +281,8 @@ void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, boo
         rectangle->setColor(style.background);
     }
 
-    const auto gradientCount = static_cast<std::size_t>(style.backgroundImages.size());
-    gradients.resize(std::min(gradients.size(), gradientCount));
-    const PaddingBox inside = paddingBoxOf(style, size);
-    for (std::size_t i = 0; i < gradientCount; ++i) {
-        if (i == gradients.size()) {
-            gradients.push_back(std::make_unique<ShaderNode>(Shader::Gradient));
-        }
-        // The first gradient in the list lies on top, so the last one is drawn first.
-        const Gradient &gradient = style.backgroundImages.at(static_cast<qsizetype>(gradientCount - 1 - i));
-        gradients.at(i)->setRect(inside.rect.translated(element.place));
-        gradients.at(i)->setValues(gradientValues(gradient, inside.rect.size(), inside.radii));
-    }
-
-    if (element.image == nullptr || element.image->isNull() || size.isEmpty()) {
-        image.reset();
-    } else {
-        if (image == nullptr || shownImage != element.image->cacheKey() || imageSize != size) {
-            image.reset(makeImageNode(window, *element.image, size));
-            shownImage = element.image->cacheKey();
-            imageSize = size;
-        }
-        placeImage(*image, *element.image, style.fit, area);
-    }
+    updateBackground(window, element);
+    updateImage(window, element, area);
     if (shownRevision != element.revision || hasOwnLetters != letters) {
         shownRevision = element.revision;
         hasOwnLetters = letters;
@@ -248,8 +342,16 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
                              .area = boxAreaOf(box.style, box.rect.size()).translated(element.place),
                              .element = &element});
         }
-        for (const auto &gradient : pieces->gradients) {
-            parts.push_back({.kind = Kind::Gradient, .area = area, .node = gradient.get()});
+        for (const BackgroundPiece &piece : pieces->background) {
+            if (piece.gradient != nullptr) {
+                parts.push_back({.kind = Kind::Gradient, .area = area, .node = piece.gradient.get()});
+            } else if (!piece.picture.empty()) {
+                const PictureQuad &quad = piece.picture.front();
+                parts.push_back({.kind = Kind::Picture,
+                                 .area = quad.tiling.area,
+                                 .quads = &piece.picture,
+                                 .look = static_cast<std::size_t>(quad.texture->comparisonKey())});
+            }
         }
         if (pieces->image != nullptr) {
             parts.push_back({.kind = Kind::Image, .area = area, .node = pieces->image.get()});
@@ -267,7 +369,27 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
 
     std::vector<QSGNode *> order;
     std::size_t usedBoxes = 0;
+    std::size_t usedPictures = 0;
     for (auto part = parts.begin(); part != parts.end();) {
+        if (part->kind == Kind::Picture) {
+            const auto isTogether = [&part](const Part &other) {
+                return other.kind == Kind::Picture && other.level == part->level && other.look == part->look;
+            };
+            const auto end = std::find_if_not(part, parts.end(), isTogether);
+            if (usedPictures == m_pictures.size()) {
+                m_pictures.push_back(std::make_unique<PictureNode>());
+            }
+            PictureNode &pictures = *m_pictures.at(usedPictures++);
+            pictures.clear();
+            for (; part != end && pictures.hasRoomFor(part->quads->size()); ++part) {
+                for (const PictureQuad &quad : *part->quads) {
+                    pictures.add(quad);
+                }
+            }
+            pictures.finish();
+            order.push_back(&pictures);
+            continue;
+        }
         if (part->kind != Kind::Box) {
             order.push_back(part->node);
             ++part;
@@ -288,6 +410,7 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
         order.push_back(&boxes);
     }
     m_boxes.resize(usedBoxes);
+    m_pictures.resize(usedPictures);
     arrange(order);
 }
 

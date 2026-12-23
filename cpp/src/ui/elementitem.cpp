@@ -1,5 +1,7 @@
 #include "ui/elementitem.h"
 
+#include "ui/picturenode.h"
+
 #include <QWheelEvent>
 
 #include <private/qquickitem_p.h>
@@ -7,9 +9,23 @@
 
 namespace ao::ui {
 
+namespace {
+
+// Made on the GUI thread, because the render thread can only look for it.
+void prepareTextures(QQuickWindow *window)
+{
+    if (window != nullptr) {
+        PictureTextures::of(*window);
+    }
+}
+
+} // namespace
+
 ElementItem::ElementItem(QQuickItem *parent) : StyledItem(parent)
 {
     setFlag(ItemHasContents);
+    // An item made with a parent gets no scene change for the window that it is in from the start.
+    prepareTextures(window());
 }
 
 void ElementItem::show(const Box &box, QPointF position)
@@ -22,7 +38,8 @@ void ElementItem::showOwnBox(const Box &box, QPointF position)
 {
     setPosition(position);
     setSize(box.rect.size());
-    setPainted({{.box = &box, .image = &m_image, .place = {}, .revision = ++m_ownRevision}}, true);
+    setPainted({{.box = &box, .image = &m_image, .place = {}, .revision = ++m_ownRevision, .pictures = m_pictures}},
+               true);
 }
 
 void ElementItem::setPainted(std::vector<Painted> elements, bool usesOwnLetters)
@@ -130,6 +147,9 @@ void ElementItem::keyPressEvent(QKeyEvent *event)
 
 void ElementItem::itemChange(ItemChange change, const ItemChangeData &value)
 {
+    if (change == ItemSceneChange) {
+        prepareTextures(window());
+    }
     if (change == ItemActiveFocusHasChanged && activeFocusOnTab()) {
         setState(State::Focus, hasActiveFocus());
     }

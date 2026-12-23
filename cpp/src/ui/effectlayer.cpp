@@ -392,7 +392,9 @@ ElementItem &EffectLayer::nextBox()
     if (m_usedBoxes == m_boxes.size()) {
         m_boxes.push_back(new ElementItem(m_backdrop));
     }
-    return *m_boxes.at(m_usedBoxes++);
+    ElementItem &box = *m_boxes.at(m_usedBoxes++);
+    box.setPictures(m_element->pictures());
+    return box;
 }
 
 void EffectLayer::removeUnused()

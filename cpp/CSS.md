@@ -14,7 +14,7 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Flex | direction, wrap, grow, shrink, basis, order, gaps, `justify-content`, `align-items`, `align-self` | `wrap-reverse`, `align-content`, baseline alignment |
 | Grid | tracks in lengths, `fr`, `auto`, `minmax()`, `repeat()` with `auto-fill` and `auto-fit`, lines, spans, gaps | named areas and lines, `justify-items`, `grid-auto-*`, subgrid, sizing by items that span tracks |
 | Position | absolute (in its parent), sticky (`top`), `z-index` | relative, fixed, sticky on other sides, `transform-style: preserve-3d` |
-| Background | colour, any number of linear, radial and conic gradients, repeating ones, stops in any unit | images, position, size, repeat |
+| Background | colour, any number of pictures, linear, radial and conic gradients, repeating ones, in any order; `background-size` (`cover`, `contain`, lengths, percentages, `auto`), `background-position` (keywords, lengths, percentages, the three- and four-value forms), `background-repeat` (`repeat`, `repeat-x`, `repeat-y`, `no-repeat`, `space`, `round`), `background-origin`, `background-clip`, each with its own value per layer, and the `background` shorthand for all of it; `position` and `size` animate | `background-clip: text`, `background-attachment`, `background-blend-mode`, `image-set()`, pictures from `var()` or from values filled in later, a picture under a see-through border (it stops at the padding unless the border is drawn over it) |
 | Shadow | any number, blur, spread | `inset`, `text-shadow` |
 | Text | family list, size, weight, italic, underline, strike-through, letter spacing, line height, alignment, `nowrap`, ellipsis, `caret-color` (`auto` is the text colour; inherited) | mixed styles in one paragraph, `text-transform`, `pre`, line clamp |
 | Transform | `translate`, `rotate`, `scale`, `transform` with every 2D and 3D function, `transform-origin` | animating between transforms with different functions, `perspective` property |
@@ -28,6 +28,11 @@ An element with an effect is drawn into a picture first and then through our sha
 Direct3D 11, Vulkan and OpenGL; for Metal they are compiled but not tested. What lies under an element, for
 `backdrop-filter` and `mix-blend-mode`, is put together from the elements painted before it; elements that are turned
 there show unturned in that picture.
+
+A picture named in `url()` is found next to the style sheet, or the page for a `style` attribute, that names it. It has to
+lie inside the theme's folder and is read with the theme; a file that is missing or cannot be read is a load error with
+the file and line of the name. Equal pictures share one texture on the graphics card, and tiles lie on whole pixels of
+the screen.
 
 ## Parts of controls
 

@@ -32,8 +32,11 @@ public:
     // The place is where the element's own coordinates start in those of the layer's item.
     void paint(Node &node, Layer &layer, QPointF place)
     {
-        layer.elements.push_back(
-            {.box = node.box, .image = &node.item->image(), .place = place, .revision = node.revision});
+        layer.elements.push_back({.box = node.box,
+                                  .image = &node.item->image(),
+                                  .place = place,
+                                  .revision = node.revision,
+                                  .pictures = node.item->pictures()});
     }
 
     void paintAsLayer(Node &node, bool usesOwnLetters)
