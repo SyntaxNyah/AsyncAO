@@ -9,6 +9,8 @@
 
 namespace ao::ui {
 
+using namespace Qt::StringLiterals;
+
 namespace {
 
 // Made on the GUI thread, because the render thread can only look for it.
@@ -47,6 +49,61 @@ void ElementItem::setPainted(std::vector<Painted> elements, bool usesOwnLetters)
     if (usesOwnLetters != m_usesOwnLetters || elements != m_painted) {
         m_painted = std::move(elements);
         m_usesOwnLetters = usesOwnLetters;
+        update();
+    }
+}
+
+void ElementItem::takeFrame(const QHash<QString, QImage> &pictures)
+{
+    if (!m_imageName.isEmpty()) {
+        m_image = pictures.value(m_imageName);
+    }
+}
+
+bool ElementItem::isSeen() const
+{
+    for (const QQuickItem *item = this; item != nullptr; item = item->parentItem()) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the private data has no const form.
+        if (item->opacity() <= 0 || QQuickItemPrivate::get(const_cast<QQuickItem *>(item))->culled) {
+            return false;
+        }
+    }
+    return isVisible();
+}
+
+// Changes with every frame of a moving picture that is drawn here; 0 when there is none.
+std::size_t ElementItem::framesOf(const QHash<QString, MovingPicture> &moving) const
+{
+    std::size_t frames = 0;
+    const auto add = [&](const QString &name) {
+        if (moving.contains(name)) {
+            frames = qHashMulti(frames, m_pictures->value(name).cacheKey());
+        }
+    };
+    for (const Painted &element : m_painted) {
+        const ComputedStyle &style = element.box->style;
+        if (!style.isVisible || m_pictures == nullptr) {
+            continue;
+        }
+        if (element.box->element != nullptr) {
+            const QString source = element.box->element->attributes.value(u"src"_s);
+            if (moving.contains(source) && element.image != nullptr) {
+                frames = qHashMulti(frames, element.image->cacheKey());
+            }
+        }
+        for (const BackgroundImage &image : style.backgroundImages) {
+            add(image.picture);
+        }
+        add(style.borderImage.picture);
+    }
+    return frames;
+}
+
+void ElementItem::redrawForNewFrames(const QHash<QString, MovingPicture> &moving)
+{
+    const std::size_t frames = framesOf(moving);
+    if (frames != m_drawnFrames && isSeen()) {
+        m_drawnFrames = frames;
         update();
     }
 }

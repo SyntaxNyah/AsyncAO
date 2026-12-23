@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/layernode.h"
+#include "ui/movingpictures.h"
 #include "ui/styleditem.h"
 
 #include <QImage>
@@ -24,11 +25,20 @@ public:
 
     // What to draw, from the farthest to the nearest.
     void setPainted(std::vector<Painted> elements, bool usesOwnLetters);
-    void setImage(const QImage &image) { m_image = image; }
+    // The picture of an <img>, by its name in the theme.
+    void setImage(const QString &name, const QImage &image)
+    {
+        m_imageName = name;
+        m_image = image;
+    }
     [[nodiscard]] const QImage &image() const { return m_image; }
     // The theme's pictures by name, for backgrounds; they have to outlive the item.
     void setPictures(const QHash<QString, QImage> *pictures) { m_pictures = pictures; }
     [[nodiscard]] const QHash<QString, QImage> *pictures() const { return m_pictures; }
+    // Takes the picture's frame of this moment.
+    void takeFrame(const QHash<QString, QImage> &pictures);
+    // Draws again if it is seen and one of the moving pictures that it draws has another frame than last time.
+    void redrawForNewFrames(const QHash<QString, MovingPicture> &moving);
     // Out of view, neither it nor anything inside it is drawn.
     void setCulled(bool isCulled);
     void setInteractive(bool reactsToState, bool isClickable);
@@ -59,7 +69,12 @@ protected:
     void itemChange(ItemChange change, const ItemChangeData &value) override;
 
 private:
+    [[nodiscard]] bool isSeen() const;
+    [[nodiscard]] std::size_t framesOf(const QHash<QString, MovingPicture> &moving) const;
+
     std::vector<Painted> m_painted;
+    std::size_t m_drawnFrames = 0;
+    QString m_imageName;
     int m_ownRevision = 0;
     QImage m_image;
     const QHash<QString, QImage> *m_pictures = nullptr;

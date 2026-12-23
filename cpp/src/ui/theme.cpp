@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QRegularExpression>
 #include <QStringDecoder>
 
@@ -130,17 +131,59 @@ private:
         return pathOf(m_folder.relativeFilePath(path));
     }
 
-    // Reads the picture once, however many times themes name it.
-    [[nodiscard]] QImage picture(const QString &path)
+    // Reads the picture once, however many times themes name it, and keeps it in the theme under the given name.
+    // The text says what is wrong with it.
+    [[nodiscard]] std::expected<void, QString> addPicture(const QString &path, const QString &name, Theme &theme)
     {
-        const auto known = m_pictures.constFind(path);
-        if (known != m_pictures.cend()) {
-            return *known;
+        if (!m_pictures.contains(path)) {
+            const auto read = readPicture(path);
+            if (!read) {
+                return std::unexpected(read.error());
+            }
+            m_pictures.insert(path, *read);
         }
-        const QImage image(path);
-        const QImage ready = image.isNull() ? QImage() : readyToDraw(image);
-        m_pictures.insert(path, ready);
-        return ready;
+        const MovingPicture picture = m_pictures.value(path);
+        theme.images.insert(name, picture.frames.constFirst());
+        if (picture.frames.size() > 1) {
+            theme.moving.insert(name, picture);
+        }
+        return {};
+    }
+
+    // All frames of an animated picture, and the one frame of any other.
+    [[nodiscard]] static std::expected<MovingPicture, QString> readPicture(const QString &path)
+    {
+        // What delays this short stand for in browsers.
+        constexpr int tooShortDelay = 10;
+        constexpr int usualDelay = 100;
+        constexpr qint64 bytesPerMegabyte = qint64{1024} * 1024;
+        // An animation may take as much memory as the largest still picture.
+        const qint64 mostBytes = qint64{QImageReader::allocationLimit()} * bytesPerMegabyte;
+        QImageReader reader(path);
+        const bool isAnimated = reader.supportsAnimation();
+        MovingPicture picture;
+        qint64 bytes = 0;
+        ScreenTime end{0};
+        do {
+            const QImage frame = reader.read();
+            if (frame.isNull()) {
+                break;
+            }
+            picture.frames.append(readyToDraw(frame));
+            const int delay = reader.nextImageDelay();
+            end += std::chrono::milliseconds(delay > tooShortDelay ? delay : usualDelay);
+            picture.ends.append(end);
+            bytes += picture.frames.constLast().sizeInBytes();
+            if (bytes > mostBytes) {
+                return std::unexpected(u"is too large to animate"_s);
+            }
+        } while (isAnimated && reader.canRead());
+        if (picture.frames.isEmpty()) {
+            return std::unexpected(u"cannot be read"_s);
+        }
+        // Negative is for ever, and otherwise it says how often it starts again.
+        picture.plays = reader.loopCount() < 0 ? 0 : reader.loopCount() + 1;
+        return picture;
     }
 
     // Loads the pictures that a style sheet or a style attribute names, and puts the full name of each file in its
@@ -159,11 +202,9 @@ private:
                               .message = u"'%1' is not a file in the theme's folder"_s.arg(name.name)});
                 return name.name;
             }
-            if (const QImage image = picture(*path); !image.isNull()) {
-                theme.images.insert(*path, image);
-            } else {
-                failure
-                    = LoadError{.file = file, .line = line, .message = u"the image %1 cannot be read"_s.arg(name.name)};
+            if (const auto added = addPicture(*path, *path, theme); !added) {
+                failure = LoadError{
+                    .file = file, .line = line, .message = u"the image %1 %2"_s.arg(name.name, added.error())};
             }
             return *path;
         });
@@ -213,11 +254,9 @@ private:
             return errorAt(element, u"'%1' is not a file in the theme's folder"_s.arg(source));
         }
         if (element.tag == u"img") {
-            const QImage image = picture(*path);
-            if (image.isNull()) {
-                return errorAt(element, u"the image %1 cannot be read"_s.arg(source));
+            if (const auto added = addPicture(*path, source, theme); !added) {
+                return errorAt(element, u"the image %1 %2"_s.arg(source, added.error()));
             }
-            theme.images.insert(source, image);
             return {};
         }
         const auto text = readFile(*path);
@@ -279,7 +318,7 @@ private:
 
     QDir m_folder;
     // What has been read of the pictures, by the full name of the file.
-    QHash<QString, QImage> m_pictures;
+    QHash<QString, MovingPicture> m_pictures;
     // The files that are being read right now: the layout, and modules inside each other.
     QStringList m_files;
 };

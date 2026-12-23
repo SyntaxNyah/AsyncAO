@@ -50,8 +50,8 @@ std::unique_ptr<Box> makeTextBox(const QString &text, const ComputedStyle &style
 } // namespace
 
 Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQuickItem *parent)
-    : QQuickItem(parent), m_theme(std::move(theme)), m_rootBox(std::make_unique<Box>()), m_name(std::move(name)),
-      m_model(std::move(model))
+    : QQuickItem(parent), m_theme(std::move(theme)), m_pictures(m_theme->images, m_theme->moving, *this),
+      m_rootBox(std::make_unique<Box>()), m_name(std::move(name)), m_model(std::move(model))
 {
     m_clock.start();
     // The parent can already have a window, and then nothing announces it.
@@ -368,8 +368,8 @@ void Screen::applyAttributes(Node &node)
     const Element &element = *node.element;
     node.item->setObjectName(nameOf(element, {}));
     const QString source = element.attributes.value(u"src"_s);
-    node.item->setImage(source.isEmpty() ? QImage() : m_theme->images.value(source));
-    node.item->setPictures(&m_theme->images);
+    node.item->setImage(source, m_pictures.current().value(source));
+    node.item->setPictures(&m_pictures.current());
 
     const bool isControl = node.editor != nullptr || element.tag == u"input" || element.tag == u"select"
         || isTextArea(element) || isOption(element);
@@ -1163,6 +1163,7 @@ void Screen::advance()
     if (isMoving) {
         requestFrame();
     }
+    m_pictures.follow();
 }
 
 void Screen::advanceNode(Node &node, ScreenTime time)

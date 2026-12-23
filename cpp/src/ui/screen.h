@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/movingpictures.h"
 #include "ui/nodelist.h"
 #include "ui/scroller.h"
 #include "ui/theme.h"
@@ -107,6 +108,7 @@ private:
     [[nodiscard]] ScreenTime now() const;
 
     std::shared_ptr<const Theme> m_theme;
+    MovingPictures m_pictures;
     std::unique_ptr<Element> m_content;
     ComputedStyle m_initialStyle;
     SharedStyles m_sharedStyles;

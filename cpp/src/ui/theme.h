@@ -2,6 +2,7 @@
 
 #include "ui/loaderror.h"
 #include "ui/markup.h"
+#include "ui/movingpictures.h"
 #include "ui/stylesheet.h"
 
 #include <QHash>
@@ -19,7 +20,9 @@ struct Theme
 {
     std::unique_ptr<Element> layout;
     StyleSheet styles;
+    // The first frame for moving pictures.
     QHash<QString, QImage> images;
+    QHash<QString, MovingPicture> moving;
 
     [[nodiscard]] const Element *screen(const QString &name) const;
 };
