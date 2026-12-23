@@ -71,6 +71,9 @@ private Q_SLOTS:
     void aChangedEntryRestylesItsNeighbours();
     void anEmptyListRestylesItsNeighbours();
     void whatStaysKeepsItsItem();
+    void entriesKeepTheirItemsWhenOthersComeAndGo_data();
+    void entriesKeepTheirItemsWhenOthersComeAndGo();
+    void hiddenAnimationsGoOnInView();
     void typingSurvivesAChange();
     void aFocusedFieldCanDisappear();
     void anOpenListCanDisappear();
@@ -441,6 +444,82 @@ void LiveTest::whatStaysKeepsItsItem()
     update();
 
     QCOMPARE(m_screen->item(u"a"_s), item);
+}
+
+void LiveTest::entriesKeepTheirItemsWhenOthersComeAndGo_data()
+{
+    QTest::addColumn<QStringList>("after");
+    QTest::addColumn<QStringList>("stay");
+
+    const QStringList before{u"a"_s, u"b"_s, u"c"_s, u"d"_s, u"e"_s};
+    QTest::newRow("one in front") << QStringList{u"x"_s, u"a"_s, u"b"_s, u"c"_s, u"d"_s, u"e"_s} << before;
+    QTest::newRow("one behind") << before + QStringList{u"x"_s} << before;
+    QTest::newRow("the oldest makes room")
+        << QStringList{u"b"_s, u"c"_s, u"d"_s, u"e"_s, u"x"_s} << QStringList{u"b"_s, u"c"_s, u"d"_s, u"e"_s};
+    QTest::newRow("only some") << QStringList{u"b"_s, u"d"_s} << QStringList{u"b"_s, u"d"_s};
+    QTest::newRow("one moves to the end")
+        << QStringList{u"b"_s, u"c"_s, u"d"_s, u"e"_s, u"a"_s} << QStringList{u"b"_s, u"c"_s, u"d"_s, u"e"_s};
+    QTest::newRow("another one in between")
+        << QStringList{u"a"_s, u"b"_s, u"x"_s, u"d"_s, u"e"_s} << QStringList{u"a"_s, u"b"_s, u"d"_s, u"e"_s};
+    QTest::newRow("the other way round") << QStringList{u"e"_s, u"d"_s, u"c"_s, u"b"_s, u"a"_s} << QStringList{u"c"_s};
+    QTest::newRow("twice the same") << QStringList{u"a"_s, u"a"_s, u"b"_s, u"c"_s, u"d"_s, u"e"_s}
+                                    << QStringList{u"b"_s, u"c"_s, u"d"_s, u"e"_s};
+}
+
+void LiveTest::entriesKeepTheirItemsWhenOthersComeAndGo()
+{
+    QFETCH(QStringList, after);
+    QFETCH(QStringList, stay);
+    const auto modelOf = [](const QStringList &names) {
+        Model model;
+        for (const QString &name : names) {
+            model.lists[u"players"_s].append({{u"name"_s, name}});
+        }
+        return model;
+    };
+    show(u"<div id=\"list\"><repeat model=\"players\" as=\"p\"><div id=\"{p.name}\">{p.name}</div><p>-</p></repeat>"
+         "<div id=\"end\"></div></div>"_s,
+         modelOf({u"a"_s, u"b"_s, u"c"_s, u"d"_s, u"e"_s}));
+    QHash<QString, const ElementItem *> items;
+    for (const QString &name : std::as_const(stay)) {
+        items.insert(name, m_screen->item(name));
+    }
+
+    m_screen->setModel(modelOf(after));
+    update();
+
+    for (const QString &name : std::as_const(stay)) {
+        QCOMPARE(m_screen->item(name), items.value(name));
+    }
+    const std::unique_ptr<Screen> fresh = freshScreen(modelOf(after));
+    const QList<ElementItem *> shown = m_screen->findChildren<ElementItem *>();
+    const QList<ElementItem *> expected = fresh->findChildren<ElementItem *>();
+    QCOMPARE(shown.size(), expected.size());
+    QStringList order;
+    double last = -1;
+    for (const QString &name : std::as_const(after)) {
+        if (!order.contains(name)) {
+            const double top = m_screen->item(name)->mapToScene({}).y();
+            QVERIFY(top > last);
+            QCOMPARE(top, fresh->item(name)->mapToScene({}).y());
+            last = top;
+        }
+        order.append(name);
+    }
+    QCOMPARE(m_screen->item(u"end"_s)->mapToScene({}).y(), fresh->item(u"end"_s)->mapToScene({}).y());
+}
+
+// What nobody sees does not ask for frames, and is where it should be once somebody does.
+void LiveTest::hiddenAnimationsGoOnInView()
+{
+    show(u"<div id=\"list\"><div id=\"high\"></div><div id=\"moving\">text</div></div>"_s, {},
+         u"#list { height: 100px; overflow-y: auto } #high { height: 1000px } "
+         "#moving { animation: a 100ms forwards } @keyframes a { from { opacity: 0 } to { opacity: 0.5 } }"_s);
+    const ElementItem *item = m_screen->item(u"moving"_s);
+
+    m_screen->reveal(u"moving"_s);
+
+    QTRY_COMPARE(item->opacity(), 0.5);
 }
 
 void LiveTest::typingSurvivesAChange()

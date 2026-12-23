@@ -101,10 +101,16 @@ private:
     void refresh();
     void updateElement(Node &node, Element &fresh, ModelChanges &changes);
     [[nodiscard]] std::size_t updateRepeat(Node &node, std::size_t index, const Element &repeat, ModelChanges &changes);
-    void updateChild(Node &node, std::size_t index, std::unique_ptr<Element> wanted, ModelChanges &changes);
+    [[nodiscard]] std::unique_ptr<Element> complete(std::unique_ptr<Element> wanted) const;
+    std::size_t updateChild(Node &node, std::size_t index, std::unique_ptr<Element> wanted, ModelChanges &changes,
+                            std::size_t end);
+    // For an element that is in the list already.
+    void addChild(Node &node, std::size_t index);
+    void removeChildren(Node &node, std::size_t index, std::size_t count);
     // The element is another one, and with it what is inside; or everything beside it as well.
     void needRestyle(Node &node, bool reachesSiblings);
     void restyleAfterChangeInside(Node &node);
+    void restyleOtherChildren();
     // Something about the element or inside it is different, and a :has() around it may see that.
     void changedInside(Node &node);
     void markChangedInside(Node &node);
@@ -177,6 +183,7 @@ private:
     void advance();
     void advanceNode(Node &node, ScreenTime time);
     [[nodiscard]] bool cullScrolled();
+    [[nodiscard]] bool movesInView() const;
     void requestFrame();
     void showNodes();
     void showNode(Node &node);
@@ -249,6 +256,8 @@ private:
     std::vector<Node *> m_restyled;
     // Those that hasChangedInside is set for.
     std::vector<Node *> m_changedInside;
+    // Those that hasOtherChildren is set for.
+    std::vector<Node *> m_withOtherChildren;
     // While elements get the first look that is meant for them, nothing moves there from the look before.
     bool m_isFirstLook = false;
     // The mouse came to an element or left one.

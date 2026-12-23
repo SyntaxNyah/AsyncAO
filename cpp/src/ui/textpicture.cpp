@@ -148,17 +148,19 @@ void prepare(QPainter &painter, const TextPicture &picture, double pixelRatio)
     painter.translate(-picture.area.topLeft());
 }
 
-void paintShadow(TextPicture &picture, const std::vector<QPainterPath> &letters, const Shadow &shadow,
-                 double pixelRatio)
+void paintShadow(TextPicture &picture, const Box &box, const Shadow &shadow, double pixelRatio)
 {
     QImage mask(picture.image.size(), QImage::Format_Alpha8);
     mask.fill(0);
     QPainter onMask(&mask);
     prepare(onMask, picture, pixelRatio);
-    onMask.translate(shadow.offset);
-    for (const QPainterPath &line : letters) {
-        onMask.fillPath(line, Qt::black);
-    }
+    onMask.setPen(Qt::black);
+    forEachLine(box, [&onMask, &shadow](const QTextLine &line, QPointF place) {
+        const QList<QGlyphRun> runs = line.glyphRuns();
+        for (const QGlyphRun &run : runs) {
+            onMask.drawGlyphRun(place + shadow.offset, run);
+        }
+    });
     onMask.end();
     blur(mask, shadow.blur * pixelRatio / 2);
 
@@ -283,9 +285,8 @@ TextPicture paintUnderText(const Box &box, double pixelRatio)
     }
     TextPicture picture = canvasFor(area, pixelRatio);
     if (hasShadows) {
-        const std::vector<QPainterPath> letters = lettersOf(box);
         for (const Shadow &shadow : box.style.textShadows | std::views::reverse) {
-            paintShadow(picture, letters, shadow, pixelRatio);
+            paintShadow(picture, box, shadow, pixelRatio);
         }
     }
     if (hasLines) {

@@ -106,7 +106,7 @@ std::optional<QByteArray> unpackedWoff(const QByteArray &font)
 
     QByteArray tables;
     const qsizetype tablesStart = headerSize + (count * recordSize);
-    for (qsizetype i = 0; i < count; ++i) {
+    for (qsizetype i = 0; std::cmp_less(i, count); ++i) {
         const qsizetype record = woffHeaderSize + (i * woffRecordSize);
         const qsizetype place = number(record + wordSize);
         const quint32 storedSize = number(record + storedSizeOffset);

@@ -73,6 +73,7 @@ void Motion::setTarget(const ComputedStyle &style, ScreenTime now)
     m_target = style;
     m_hasTarget = true;
     updateAnimations(now);
+    noteWhatRuns();
 }
 
 void Motion::updateAnimations(ScreenTime now)
@@ -114,6 +115,7 @@ void Motion::setKeyframes(const QString &name, const QList<StyledKeyframe> &keyf
             running.keyframes = keyframes;
         }
     }
+    noteWhatRuns();
 }
 
 void Motion::addAnimation(const Animation &animation, const QList<StyledKeyframe> &keyframes, ScreenTime now)
@@ -123,6 +125,7 @@ void Motion::addAnimation(const Animation &animation, const QList<StyledKeyframe
         running.pausedAt = ScreenTime(0);
     }
     m_animations.push_back(running);
+    noteWhatRuns();
 }
 
 ComputedStyle Motion::styleAt(ScreenTime now) const
@@ -180,9 +183,12 @@ void Motion::apply(const RunningAnimation &running, ScreenTime now, ComputedStyl
 
 bool Motion::removeEnded(ScreenTime now)
 {
-    std::erase_if(m_transitions, [now](const RunningTransition &running) {
+    const auto ended = std::erase_if(m_transitions, [now](const RunningTransition &running) {
         return now - running.start >= running.transition.delay + running.transition.duration;
     });
+    if (ended > 0) {
+        noteWhatRuns();
+    }
     const auto isMoving = [now](const RunningAnimation &running) {
         const Animation &animation = running.animation;
         const ScreenTime duration(animation.duration);
@@ -192,19 +198,26 @@ bool Motion::removeEnded(ScreenTime now)
     return !m_transitions.empty() || std::ranges::any_of(m_animations, isMoving);
 }
 
-bool Motion::changesLayout() const
+bool Motion::runs(bool (*isMeant)(const AnimatableProperty &)) const
 {
-    const auto transitionMovesBoxes = [](const RunningTransition &running) { return running.property->changesLayout; };
-    const auto keyframeMovesBoxes = [](const StyledKeyframe &keyframe) {
-        return std::ranges::any_of(animatableProperties(), [&keyframe](const AnimatableProperty &property) {
-            return property.changesLayout && keyframe.properties.contains(property.name);
+    const auto isIn = [isMeant](const StyledKeyframe &keyframe) {
+        return std::ranges::any_of(animatableProperties(), [&keyframe, isMeant](const AnimatableProperty &property) {
+            return isMeant(property) && keyframe.properties.contains(property.name);
         });
     };
-    const auto animationMovesBoxes = [&keyframeMovesBoxes](const RunningAnimation &running) {
-        return std::ranges::any_of(running.keyframes, keyframeMovesBoxes);
-    };
-    return std::ranges::any_of(m_transitions, transitionMovesBoxes)
-        || std::ranges::any_of(m_animations, animationMovesBoxes);
+    return std::ranges::any_of(m_transitions,
+                               [isMeant](const RunningTransition &running) { return isMeant(*running.property); })
+        || std::ranges::any_of(m_animations, [&isIn](const RunningAnimation &running) {
+               return std::ranges::any_of(running.keyframes, isIn);
+           });
+}
+
+void Motion::noteWhatRuns()
+{
+    m_changesLayout = runs([](const AnimatableProperty &property) { return property.changesLayout; });
+    m_staysInPlace = !runs([](const AnimatableProperty &property) {
+        return property.changesLayout || (property.name != u"opacity" && !property.name.contains(u"color"));
+    });
 }
 
 } // namespace ao::ui

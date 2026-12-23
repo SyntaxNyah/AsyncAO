@@ -43,7 +43,11 @@ public:
     [[nodiscard]] ComputedStyle styleAt(ScreenTime now) const;
     // Forgets transitions that have ended; true while something still moves.
     bool removeEnded(ScreenTime now);
-    [[nodiscard]] bool changesLayout() const;
+    [[nodiscard]] bool changesLayout() const { return m_changesLayout; }
+    // Whether there is anything that can still change its look.
+    [[nodiscard]] bool isRunning() const { return !m_transitions.empty() || !m_animations.empty(); }
+    // Whether nothing that runs can move it or anything else.
+    [[nodiscard]] bool staysInPlace() const { return m_staysInPlace; }
 
 private:
     struct RunningTransition
@@ -64,10 +68,15 @@ private:
     };
 
     void updateAnimations(ScreenTime now);
+    // Whether a property like this changes with a transition or an animation.
+    [[nodiscard]] bool runs(bool (*isMeant)(const AnimatableProperty &)) const;
+    void noteWhatRuns();
     static void apply(const RunningAnimation &running, ScreenTime now, ComputedStyle &style);
 
     ComputedStyle m_target;
     bool m_hasTarget = false;
+    bool m_changesLayout = false;
+    bool m_staysInPlace = true;
     std::vector<RunningTransition> m_transitions;
     std::vector<RunningAnimation> m_animations;
 };

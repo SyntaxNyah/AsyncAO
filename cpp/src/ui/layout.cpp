@@ -1306,7 +1306,10 @@ void placeRest(Box &box)
     // They can count from any box around this one, and only now all of those have their places.
     placeAbsoluteChildren(box);
     for (const auto &child : box.children) {
-        placeRest(*child);
+        // Such as the list of a <select> that is not open.
+        if (child->text || child->style.display != Display::None) {
+            placeRest(*child);
+        }
     }
     measureContent(box);
 }

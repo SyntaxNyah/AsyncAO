@@ -126,6 +126,29 @@ bool looksAtSiblings(const Selector &selector)
     });
 }
 
+// Whether it matters where the element stands among the others, or whether there is anything in it.
+bool dependsOnPlace(const SelectorPart &part)
+{
+    return !part.childTests.isEmpty() || part.combinator == Combinator::NextSibling
+        || part.combinator == Combinator::LaterSibling
+        || std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
+               return nested.kind != NestedSelectors::Kind::Inside
+                   && std::ranges::any_of(*nested.selectors, [](const Selector &inner) {
+                          return std::ranges::any_of(inner.parts, dependsOnPlace);
+                      });
+           });
+}
+
+bool dependsOnContent(const SelectorPart &part)
+{
+    return part.isEmpty || std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
+               return nested.kind != NestedSelectors::Kind::Inside
+                   && std::ranges::any_of(*nested.selectors, [](const Selector &inner) {
+                          return std::ranges::any_of(inner.parts, dependsOnContent);
+                      });
+           });
+}
+
 using MediaCondition = std::shared_ptr<const MediaQuery>;
 
 // The at-rules around a rule.
@@ -700,6 +723,8 @@ void StyleSheet::indexRules()
     m_index.clear();
     m_stateRules.clear();
     m_siblingRules.clear();
+    m_placeTests.clear();
+    m_contentTests.clear();
     for (qsizetype i = 0; i < m_rules.size(); ++i) {
         const Selector &selector = m_rules.at(i).selector;
         const SelectorPart &last = selector.parts.constLast();
@@ -718,6 +743,14 @@ void StyleSheet::indexRules()
         }
         if (looksAtSiblings(selector)) {
             m_siblingRules.append(i);
+        }
+        for (const SelectorPart &part : selector.parts) {
+            if (dependsOnPlace(part)) {
+                m_placeTests.push_back(part);
+            }
+            if (dependsOnContent(part)) {
+                m_contentTests.push_back(part);
+            }
         }
         addInsideTests(selector.parts, Reach::Itself);
         m_hasContainerRules = m_hasContainerRules || !m_rules.at(i).containers.empty();
@@ -844,6 +877,16 @@ bool StyleSheet::hasStateRulesForSiblings(const Element &element) const
         const Selector &selector = m_rules.at(place).selector;
         return looksAtSiblings(selector) && dependsOnStatesOf(element, selector, Depending::OthersOnly);
     });
+}
+
+bool StyleSheet::dependsOnChildren(const Element &element) const
+{
+    const auto isAbout
+        = [](const Element &one) { return [&one](const SelectorPart &part) { return matchesElement(part, one); }; };
+    return std::ranges::any_of(m_contentTests, isAbout(element))
+        || (!m_placeTests.empty() && std::ranges::any_of(element.children, [this, &isAbout](const auto &child) {
+               return !child->isText() && std::ranges::any_of(m_placeTests, isAbout(*child));
+           }));
 }
 
 bool StyleSheet::matterToSiblings(const Element &element, const QStringList &classes, const QStringList &ids) const

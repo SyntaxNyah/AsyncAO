@@ -239,6 +239,7 @@ void InlineText::collectOther(Box &box, double width, double raised)
 
 NaturalWidths InlineText::measure()
 {
+    m_placedHeight.reset();
     collect(unlimitedWidth);
     const ComputedStyle &style = m_container->style;
     const double indent = style.textIndent.resolveOrZero(0);
@@ -302,8 +303,30 @@ InlineText::LineHeight InlineText::heightOf(qsizetype start, qsizetype end) cons
     return height;
 }
 
+// Whether another width leaves everything where it is: one line that starts on the left and fits both times.
+bool InlineText::staysWith(double width) const
+{
+    const ComputedStyle &style = m_container->style;
+    if (!m_placedHeight || m_layout.lineCount() != 1 || style.textAlignment != Qt::AlignLeft
+        || !style.textIndent.isFixed()) {
+        return false;
+    }
+    const double used = m_layout.lineAt(0).x() + m_layout.lineAt(0).naturalTextWidth();
+    const double before = m_paragraph.rect.width();
+    return used <= std::min(width, before) && std::ranges::all_of(m_pieces, [width, before](const Piece &piece) {
+               return piece.kind == Kind::Text
+                   || (piece.kind == Kind::Element && piece.box->style.position == Position::Static
+                       && marginOf(*piece.box, width) == marginOf(*piece.box, before)
+                       && edgesOf(*piece.box, width) == edgesOf(*piece.box, before));
+           });
+}
+
 double InlineText::place(double width)
 {
+    if (staysWith(width)) {
+        m_paragraph.rect.setWidth(width);
+        return *m_placedHeight;
+    }
     collect(width);
     m_paragraph.rect.setWidth(width);
     const ComputedStyle &style = m_container->style;
@@ -364,6 +387,7 @@ double InlineText::place(double width)
         }
     }
     placeInParents();
+    m_placedHeight = top;
     return top;
 }
 

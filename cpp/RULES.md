@@ -64,6 +64,8 @@
   program looks for by its id, and never blocks the player because one is missing.
 - In long lists, give each entry `lazy="yes"` and a height in CSS. Far from the view it then only has its place and its
   style, and an animation of the entry starts when it comes close again.
+- The test `speed` does everything that can happen to a list with each kind of element. Run it with
+  `ASYNCAO_SPEED_ENTRIES=15000` after a change to layout, styles or drawing; no time may grow faster than the list.
 - A part that the program adds to an element, such as `::thumb` or `::scrollbar`, is a generated box that CSS styles.
   Its defaults are in the base styles in `src/ui/theme.cpp`, which are CSS too.
 - What the program draws itself inside an element takes its looks from that element's style and CSS variables.

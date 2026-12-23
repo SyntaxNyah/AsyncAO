@@ -10,6 +10,8 @@ qt_add_library(ao_ui STATIC
     effectlayer.cpp effectlayer.h
     elementitem.cpp elementitem.h
     embeddeditem.cpp embeddeditem.h
+    entrymatch.cpp
+    entrymatch.h
     fonts.cpp fonts.h
     layernode.cpp layernode.h
     layers.cpp layers.h

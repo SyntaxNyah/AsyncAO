@@ -4,6 +4,7 @@
 
 #include <QTextLayout>
 
+#include <optional>
 #include <vector>
 
 namespace ao::ui {
@@ -74,6 +75,7 @@ private:
 
     // The end of the text that is shown, where the style only allows some lines.
     [[nodiscard]] qsizetype shownEnd(double width, double indent);
+    [[nodiscard]] bool staysWith(double width) const;
     [[nodiscard]] LineHeight heightOf(qsizetype start, qsizetype end) const;
     void placeText(Piece &piece, const std::vector<Fragment> &fragments, bool endsInDots) const;
     void placeElement(Piece &piece, double width, const std::vector<Fragment> &fragments) const;
@@ -84,6 +86,7 @@ private:
     std::size_t m_count = 0;
     Box m_paragraph;
     double m_baseline = 0;
+    std::optional<double> m_placedHeight;
 
     QTextLayout m_layout;
     QString m_text;

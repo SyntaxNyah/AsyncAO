@@ -1,0 +1,89 @@
+#include "ui/entrymatch.h"
+
+#include <QHash>
+
+#include <algorithm>
+
+namespace ao::ui {
+
+namespace {
+
+using Places = std::vector<std::optional<std::size_t>>;
+
+// The longest part of the places that goes up, without the others.
+Places ascending(const Places &places)
+{
+    // The best end so far for every length, and what comes before each place.
+    std::vector<std::size_t> ends;
+    Places previous(places.size());
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        if (!places.at(i)) {
+            continue;
+        }
+        const auto end = std::ranges::lower_bound(ends, *places.at(i), {},
+                                                  [&places](std::size_t at) { return places.at(at).value_or(0); });
+        if (end != ends.begin()) {
+            previous.at(i) = *(end - 1);
+        }
+        if (end == ends.end()) {
+            ends.push_back(i);
+        } else {
+            *end = i;
+        }
+    }
+    Places kept(places.size());
+    for (std::optional<std::size_t> i = ends.empty() ? std::nullopt : std::optional(ends.back()); i;
+         i = previous.at(*i)) {
+        kept.at(*i) = places.at(*i);
+    }
+    return kept;
+}
+
+} // namespace
+
+std::vector<std::optional<std::size_t>> matchEntries(const QList<Model::Entry> &before,
+                                                     const QList<Model::Entry> &after)
+{
+    Places places(static_cast<std::size_t>(after.size()));
+    // As a rule most of a list stays, so the start and the end are compared directly.
+    const qsizetype shorter = std::min(before.size(), after.size());
+    qsizetype start = 0;
+    while (start < shorter && before.at(start) == after.at(start)) {
+        places.at(static_cast<std::size_t>(start)) = static_cast<std::size_t>(start);
+        ++start;
+    }
+    qsizetype end = 0;
+    while (end < shorter - start && before.at(before.size() - 1 - end) == after.at(after.size() - 1 - end)) {
+        places.at(static_cast<std::size_t>(after.size() - 1 - end)) = static_cast<std::size_t>(before.size() - 1 - end);
+        ++end;
+    }
+    if (start + end == shorter) {
+        return places;
+    }
+
+    // From the last to the first, so that the first of several equal ones is taken first.
+    QHash<Model::Entry, std::vector<std::size_t>> known;
+    for (qsizetype i = before.size() - end - 1; i >= start; --i) {
+        known[before.at(i)].push_back(static_cast<std::size_t>(i));
+    }
+    for (qsizetype i = start; i < after.size() - end; ++i) {
+        const auto found = known.find(after.at(i));
+        if (found != known.end() && !found->empty()) {
+            places.at(static_cast<std::size_t>(i)) = found->back();
+            found->pop_back();
+        }
+    }
+    const Places kept = ascending(places);
+    // After sorting a list the other way round hardly any can stay, and giving the elements other entries is quicker
+    // than making new ones.
+    const qsizetype stays = std::ranges::count_if(kept, [](const auto &place) { return place.has_value(); });
+    if ((stays - start - end) * 2 >= shorter - start - end) {
+        return kept;
+    }
+    for (qsizetype i = start; i < after.size() - end; ++i) {
+        places.at(static_cast<std::size_t>(i)).reset();
+    }
+    return places;
+}
+
+} // namespace ao::ui

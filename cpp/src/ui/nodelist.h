@@ -56,6 +56,8 @@ struct Node
     QBitArray answersInside;
     // Something in it or about it is different since then.
     bool hasChangedInside = false;
+    // An element inside came or went while the page follows its model.
+    bool hasOtherChildren = false;
     QSizeF containerSize;
     // Set while restyling, for the elements inside.
     bool changedForChildren = false;

@@ -116,6 +116,8 @@ public:
     [[nodiscard]] bool hasStateRulesForOthers(const Element &element) const;
     // The same for those after it only, as in "input:focus + .hint".
     [[nodiscard]] bool hasStateRulesForSiblings(const Element &element) const;
+    // Whether its look or that of its children can change when a child comes or goes, apart from :has().
+    [[nodiscard]] bool dependsOnChildren(const Element &element) const;
     // Whether other classes or another id of the element can change how elements after it look, as in ".on + .hint".
     // These are the ones it has and the ones it had.
     [[nodiscard]] bool matterToSiblings(const Element &element, const QStringList &classes,
@@ -160,6 +162,9 @@ private:
     QList<qsizetype> m_stateRules;
     // The same for those that look from one element to another beside it.
     QList<qsizetype> m_siblingRules;
+    // Parts of selectors with :first-child, "+" and the like, and those with :empty.
+    std::vector<SelectorPart> m_placeTests;
+    std::vector<SelectorPart> m_contentTests;
     std::vector<InsideTest> m_insideTests;
     bool m_looksAhead = false;
     bool m_hasContainerRules = false;
