@@ -875,7 +875,9 @@ void addArrangementReaders(QHash<QString, Property> &readers)
                             }});
     readers.insert(u"position"_s,
                    nameReader<&S::position>(Names<Position>{{u"static"_s, Position::Static},
+                                                            {u"relative"_s, Position::Relative},
                                                             {u"absolute"_s, Position::Absolute},
+                                                            {u"fixed"_s, Position::Fixed},
                                                             {u"sticky"_s, Position::Sticky}}));
     readers.insert(u"z-index"_s, numberReader<&S::zIndex>());
 }

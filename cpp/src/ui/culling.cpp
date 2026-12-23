@@ -32,10 +32,13 @@ QRectF paintedBy(const Box &box)
     return painted | textAreaOf(box);
 }
 
-// Sticky elements move within their parent, filters paint around their element, and a perspective can put it anywhere.
+// Sticky and fixed elements do not scroll along, filters paint around their element, and a perspective can put it
+// anywhere.
 bool isAnywhere(const Node &node)
 {
-    return node.isCaptured || node.box->style.position == Position::Sticky || !node.item->matrix().isAffine();
+    const Position position = node.box->style.position;
+    return node.isCaptured || position == Position::Sticky || position == Position::Fixed
+        || !node.item->matrix().isAffine();
 }
 
 // An item takes along what is inside it, so only the outermost one is told.

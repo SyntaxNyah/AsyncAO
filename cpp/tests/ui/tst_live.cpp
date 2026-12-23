@@ -88,6 +88,7 @@ private Q_SLOTS:
     void sizesFollowBoxSizingAndAspectRatio();
     void thePointerFollowsTheStyle();
     void keyframesTimeThemselves();
+    void fixedElementsStayWhileThePageScrolls();
     void theScrollbarFollowsTheMouse();
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
@@ -742,6 +743,27 @@ void LiveTest::keyframesTimeThemselves()
     update();
 
     QCOMPARE(m_screen->item(u"a"_s)->opacity(), 0.2);
+}
+
+void LiveTest::fixedElementsStayWhileThePageScrolls()
+{
+    show(u"<div id=\"page\"><div id=\"long\"><div id=\"fixed\"></div>"
+         "<div id=\"list\"><div id=\"inside\"></div><div id=\"tall\"></div></div></div></div>"_s,
+         {},
+         u"#page { overflow: auto; height: 300px; } #long { height: 2000px; } #tall { height: 2000px; }"
+         "#list { overflow: auto; height: 100px; } #fixed, #inside { position: fixed; top: 10px; height: 5px; }"
+         "#fixed { left: 20px; } #inside { left: 40px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    update();
+    const auto placeOf = [this](const QString &id) { return m_screen->item(id)->mapToItem(m_screen, QPointF()); };
+    QCOMPARE(placeOf(u"fixed"_s), QPointF(20, 10));
+    QCOMPARE(placeOf(u"inside"_s), QPointF(40, 10));
+
+    m_screen->scrollBy(150);
+
+    QTRY_COMPARE(placeOf(u"long"_s).y(), -150.0);
+    QCOMPARE(placeOf(u"fixed"_s), QPointF(20, 10));
+    QCOMPARE(placeOf(u"inside"_s), QPointF(40, 10));
 }
 
 void LiveTest::theScrollbarFollowsTheMouse()

@@ -585,7 +585,7 @@ void Screen::addControl(Node &node)
     const bool isCheckbox = element.tag == u"input" && type == u"checkbox";
     const bool isSelect = element.tag == u"select";
     node.isOverlay = element.tag == u"options";
-    node.box->anchor = node.isOverlay ? Box::Anchor::BorderBox : Box::Anchor::PaddingBox;
+    node.box->anchor = node.isOverlay ? Box::Anchor::BorderBox : Box::Anchor::Positioned;
     if (node.isOverlay) {
         node.item->setParentItem(this);
     }
@@ -1350,7 +1350,11 @@ void Screen::addGeneratedBox(Node &node, QStringView name)
     const std::size_t start = node.element->tag == u"select" ? 1 : 0;
     const bool isFirst = name == beforeBox;
     Node &added = addNode(*node.element, node.box->insert(isFirst ? start : boxes.size(), std::move(box)), node.item);
-    added.box->anchor = name == placeholderBox ? Box::Anchor::ContentBox : Box::Anchor::PaddingBox;
+    if (!isPart) {
+        added.box->anchor = Box::Anchor::Positioned;
+    } else {
+        added.box->anchor = name == placeholderBox ? Box::Anchor::ContentBox : Box::Anchor::PaddingBox;
+    }
     if (name == thumbBox) {
         // The thumb sticks out of the track, so it takes the mouse for the slider.
         takePointer(added);

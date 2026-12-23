@@ -21,7 +21,8 @@ bool isLayer(const Node &node)
 {
     const ComputedStyle &style = node.box->style;
     return node.layer != nullptr || node.isSeenThrough || node.item->isDistorted() || style.opacity < 1
-        || style.position == Position::Sticky || style.overflow == Overflow::Scroll;
+        || style.position == Position::Sticky || style.position == Position::Fixed
+        || style.overflow == Overflow::Scroll;
 }
 
 class Painting

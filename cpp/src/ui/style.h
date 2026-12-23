@@ -66,7 +66,10 @@ enum class Fit {
 
 enum class Position {
     Static,
+    Relative,
     Absolute,
+    // Like Absolute, but it stays where it is while the page scrolls.
+    Fixed,
     Sticky,
 };
 

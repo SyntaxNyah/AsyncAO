@@ -38,7 +38,11 @@ public:
     // Makes the thumb as long as the part that is shown, after a layout and before anything is shown.
     void sizeThumb();
     // To be called before elements are removed.
-    void forgetElements() { m_stickies.clear(); }
+    void forgetElements()
+    {
+        m_stickies.clear();
+        m_fixed.clear();
+    }
     // To be called after every layout.
     void followLayout(const NodeList &nodes);
     // Puts everything where the current position asks for.
@@ -62,6 +66,16 @@ private:
         double room = 0;
     };
 
+    struct Fixed
+    {
+        const Box *box = nullptr;
+        ElementItem *item = nullptr;
+        // Everything around it that scrolls, this one included.
+        std::vector<const Scroller *> around{}; // NOLINT(readability-redundant-member-init)
+    };
+
+    // Whole pixels keep the text sharp.
+    [[nodiscard]] double shownPosition() const;
     void placeScrollbar();
     // Where the thumb can be.
     [[nodiscard]] QRectF trackArea() const;
@@ -75,6 +89,7 @@ private:
     // How far below the top of the thumb the mouse holds it.
     double m_grip = 0;
     std::vector<Sticky> m_stickies;
+    std::vector<Fixed> m_fixed;
 
     double m_position = 0;
     double m_start = 0;

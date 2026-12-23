@@ -77,9 +77,20 @@ bool Scroller::advance(ScreenTime now)
 
 void Scroller::followLayout(const NodeList &nodes)
 {
-    m_stickies.clear();
+    forgetElements();
     for (const auto &node : nodes) {
         const Box &box = *node->box;
+        if (box.style.position == Position::Fixed) {
+            Fixed fixed{.box = &box, .item = node->item};
+            for (const Box *around = box.parent; around != nullptr; around = around->parent) {
+                if (const Node *area = nodes.find(around); area->scroller != nullptr) {
+                    fixed.around.push_back(area->scroller.get());
+                }
+            }
+            if (std::ranges::contains(fixed.around, this)) {
+                m_fixed.push_back(std::move(fixed));
+            }
+        }
         if (box.style.position != Position::Sticky) {
             continue;
         }
@@ -103,15 +114,26 @@ void Scroller::followLayout(const NodeList &nodes)
 
 void Scroller::place()
 {
-    // Whole pixels keep the text sharp.
-    const double position = std::round(m_position);
+    const double position = shownPosition();
     m_content->setY(-position);
     for (const Sticky &sticky : m_stickies) {
         const double edge = position + sticky.box->style.inset.top.resolveOrZero(m_area->rect.height());
         const double offset = std::clamp(edge - sticky.top, 0.0, sticky.room);
         sticky.item->setPosition(sticky.box->rect.topLeft() + QPointF(0, offset));
     }
+    for (const Fixed &fixed : m_fixed) {
+        double scrolled = 0;
+        for (const Scroller *scroller : fixed.around) {
+            scrolled += scroller->shownPosition();
+        }
+        fixed.item->setPosition(fixed.box->rect.topLeft() + QPointF(0, scrolled));
+    }
     placeScrollbar();
+}
+
+double Scroller::shownPosition() const
+{
+    return std::round(m_position);
 }
 
 double Scroller::distanceOf(const Box &box) const

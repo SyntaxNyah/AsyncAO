@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <ranges>
+#include <utility>
 #include <vector>
 
 namespace ao::ui {
@@ -78,7 +79,9 @@ void blurLine(std::vector<float> &line, int radius)
     const int width = (2 * radius) + 1;
     std::vector<float> blurred(line.size());
     for (int pass = 0; pass < passes; ++pass) {
-        const auto at = [&line, size](int i) { return i >= 0 && i < size ? line[static_cast<std::size_t>(i)] : 0.0F; };
+        const auto at = [&line](int i) {
+            return i >= 0 && std::cmp_less(i, line.size()) ? line[static_cast<std::size_t>(i)] : 0.0F;
+        };
         float sum = 0;
         for (int i = -radius; i <= radius; ++i) {
             sum += at(i);
@@ -93,7 +96,8 @@ void blurLine(std::vector<float> &line, int radius)
 
 uchar toByte(float value)
 {
-    return static_cast<uchar>(std::lround(std::clamp(value, 0.0F, 255.0F)));
+    constexpr float highest = 255;
+    return static_cast<uchar>(std::lround(std::clamp(value, 0.0F, highest)));
 }
 
 // The picture has one byte for every pixel.
@@ -187,12 +191,14 @@ void paintLine(QPainter &painter, const LineDecoration &decoration, QPointF star
     }
     painter.save();
     const double height = thickness * waveHeight;
-    painter.setClipRect(QRectF(start.x(), start.y() - (2 * height), width, 4 * height));
+    painter.setClipRect(QRectF(start, QSizeF(width, 0)).adjusted(0, -2 * height, 0, 2 * height));
     QPainterPath wave(start);
     double direction = -1;
-    for (double x = start.x(); x < end.x(); x += thickness * halfWave) {
-        const double next = x + (thickness * halfWave);
-        wave.quadTo({(x + next) / 2, start.y() + (direction * height)}, {next, start.y()});
+    const double step = thickness * halfWave;
+    const int steps = qCeil(width / step);
+    for (int i = 0; i < steps; ++i) {
+        const QPointF from = start + QPointF(i * step, 0);
+        wave.quadTo(from + QPointF(step / 2, direction * height), from + QPointF(step, 0));
         direction = -direction;
     }
     painter.drawPath(wave);

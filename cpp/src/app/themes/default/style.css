@@ -16,6 +16,7 @@ input:hover, select:hover { border-color: #4d62a0; }
 input:focus, select:focus, select:open { border-color: #8ea4ff; background-color: #1f2a45; box-shadow: 0 0 0 4px #6f8cff55; }
 input.wrong { border-color: #ff7a6b; }
 input.wrong:focus { box-shadow: 0 0 0 4px #ff7a6b44; }
+select { position: relative; }
 select::after {
   content: "▾"; position: absolute; right: 14px; top: 0; bottom: 0; display: flex; align-items: center;
   color: #8ea4ff; transition: rotate 220ms ease-out;

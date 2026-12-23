@@ -45,6 +45,9 @@ private Q_SLOTS:
     void aGridItemThatHidesItsOverflowShrinks();
     void absolutePlacesCountFromInsideTheBorder_data();
     void absolutePlacesCountFromInsideTheBorder();
+    void placesCountFromTheRightBox_data();
+    void placesCountFromTheRightBox();
+    void aRelativeBoxLeavesItsRoom();
     void automaticMarginsTakeTheFreeSpace_data();
     void automaticMarginsTakeTheFreeSpace();
     void flexAndGridPlaceBoxes_data();
@@ -252,13 +255,55 @@ void ThemeTest::absolutePlacesCountFromInsideTheBorder()
     QFETCH(QRectF, expected);
 
     show(
-        u"#box { width: 200px; height: 60px; border: 10px solid red; padding: 5px; } #item { position: absolute; %1; }"_s
+        u"#box { position: relative; width: 200px; height: 60px; border: 10px solid red; padding: 5px; } #item { position: absolute; %1; }"_s
             .arg(place),
         u"<div id=\"box\"><div id=\"item\"></div></div>"_s);
     QVERIFY(m_screen != nullptr);
 
     const ElementItem *item = m_screen->item(u"item"_s);
     QCOMPARE(QRectF(item->position(), item->size()), expected);
+}
+
+void ThemeTest::placesCountFromTheRightBox_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<QPointF>("expected");
+
+    // #outer is at 100, 50 on the page, #inner 20 further inside. The place is that of #item on the page.
+    const QString item = u"#item { left: 5px; top: 6px; width: 10px; height: 10px; position: "_s;
+    QTest::newRow("static") << item + u"static; }"_s << QPointF(120, 70);
+    QTest::newRow("relative") << item + u"relative; }"_s << QPointF(125, 76);
+    QTest::newRow("relative from the other side")
+        << item + u"relative; left: auto; right: 5px; top: auto; bottom: 6px; }"_s << QPointF(115, 64);
+    QTest::newRow("no box has a position") << item + u"absolute; }"_s << QPointF(5, 6);
+    QTest::newRow("the box around it") << item + u"absolute; } #inner { position: relative; }"_s << QPointF(125, 76);
+    QTest::newRow("one further out") << item + u"absolute; } #outer { position: relative; }"_s << QPointF(105, 56);
+    QTest::newRow("one that is turned") << item + u"absolute; } #outer { transform: scale(1); }"_s << QPointF(105, 56);
+    QTest::newRow("fixed") << item + u"fixed; } #outer, #inner { position: relative; }"_s << QPointF(5, 6);
+}
+
+void ThemeTest::placesCountFromTheRightBox()
+{
+    QFETCH(QString, css);
+    QFETCH(QPointF, expected);
+
+    show(u"screen { display: block; } #outer { margin: 50px 0 0 100px; width: 200px; height: 200px; padding: 20px; }"_s
+             + css,
+         u"<div id=\"outer\"><div id=\"inner\"><div id=\"item\"></div><div id=\"next\"></div></div></div>"_s);
+    QVERIFY(m_screen != nullptr);
+
+    QCOMPARE(m_screen->item(u"item"_s)->mapToItem(m_screen, QPointF()), expected);
+}
+
+void ThemeTest::aRelativeBoxLeavesItsRoom()
+{
+    show(u"#item { position: relative; top: 50px; height: 30px; } #next { height: 10px; }"_s,
+         u"<div id=\"box\"><div id=\"item\"></div><div id=\"next\"></div></div>"_s);
+    QVERIFY(m_screen != nullptr);
+
+    QCOMPARE(m_screen->item(u"item"_s)->y(), 50.0);
+    QCOMPARE(m_screen->item(u"next"_s)->y(), 30.0);
+    QCOMPARE(m_screen->item(u"box"_s)->height(), 40.0);
 }
 
 void ThemeTest::automaticMarginsTakeTheFreeSpace_data()

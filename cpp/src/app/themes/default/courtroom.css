@@ -21,7 +21,7 @@
 .courtroom-screen .as { color: var(--dim); white-space: nowrap; }
 
 .courtroom-screen .court { grid-column: 1; grid-row: 2; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; background-color: var(--inset); }
-.courtroom-screen .stage { aspect-ratio: 4 / 3; height: min(100vh - 100px, (100vw - 360px) * 3 / 4); background-color: #000000; }
+.courtroom-screen .stage { position: relative; aspect-ratio: 4 / 3; height: min(100vh - 100px, (100vw - 360px) * 3 / 4); background-color: #000000; }
 .courtroom-screen .viewport { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .courtroom-screen .chatbox { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; visibility: hidden; background-color: #101014d0; border-top: 2px solid #ffffff40; }
 .courtroom-screen .chatbox.shown { visibility: visible; }
@@ -42,7 +42,7 @@
 .courtroom-screen .ooc-words { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); }
 .courtroom-screen .ooc-write { display: flex; gap: 6px; padding: 8px 10px; flex-shrink: 0; }
 .courtroom-screen .ooc-write #ooc-name { width: 96px; flex: none; }
-.courtroom-screen .emote { width: 56px; height: 56px; overflow: hidden; background-color: var(--card); border: 2px solid var(--line); border-radius: 6px; }
+.courtroom-screen .emote { position: relative; width: 56px; height: 56px; overflow: hidden; background-color: var(--card); border: 2px solid var(--line); border-radius: 6px; }
 .courtroom-screen .emote:hover { border-color: var(--dim); }
 .courtroom-screen .emote.on { border-color: var(--accent); }
 .courtroom-screen .emote img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }

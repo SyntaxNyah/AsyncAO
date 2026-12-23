@@ -121,7 +121,21 @@ double heightForRatio(const Box &box, double width)
 
 bool isInFlow(const Box &box)
 {
-    return box.style.position != Position::Absolute && box.style.display != Display::None;
+    const Position position = box.style.position;
+    return position != Position::Absolute && position != Position::Fixed && box.style.display != Display::None;
+}
+
+// Puts a box where its container has room for it, or as far beside that place as "position: relative" says.
+void moveTo(Box &box, QPointF place, QSizeF container)
+{
+    if (box.style.position == Position::Relative) {
+        const Sides<Length> &inset = box.style.inset;
+        const auto left = inset.left.resolve(container.width());
+        const auto top = inset.top.resolve(container.height());
+        place += QPointF(left ? *left : -inset.right.resolveOrZero(container.width()),
+                         top ? *top : -inset.bottom.resolveOrZero(container.height()));
+    }
+    box.rect.moveTopLeft(place);
 }
 
 std::vector<Box *> itemsOf(const Box &container)
@@ -504,7 +518,7 @@ double placeRowLine(Box &row, std::span<FlexItem> items, const QRectF &area, std
             + (baseline ? lowestBaseline - *baseline
                         : offsetWithAutoMargins(align, sides.top, sides.bottom, freeHeight - box.rect.height()));
         left += sides.left.isAuto ? autoMargin : 0;
-        box.rect.moveTopLeft({left + margin.left(), top});
+        moveTo(box, {left + margin.left(), top}, {area.width(), lineHeight});
         left += item.size + gap + spacing.between + (sides.right.isAuto ? autoMargin : 0);
     }
     return lineHeight;
@@ -623,7 +637,7 @@ double placeColumn(Box &column, const QRectF &area, std::optional<double> height
         const Sides<Length> &sides = box.style.margin;
         left += offsetWithAutoMargins(alignmentOf(box, column), sides.left, sides.right, freeWidth);
         top += sides.top.isAuto ? autoMargin : 0;
-        box.rect.moveTopLeft({left, top + margin.top()});
+        moveTo(box, {left, top + margin.top()}, {area.width(), height.value_or(used)});
         top += item.size + gap + spacing.between + (sides.bottom.isAuto ? autoMargin : 0);
     }
     return used;
@@ -1039,22 +1053,48 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
         const double left = area.left() + across.before + lefts.at(item.column) + margin.left()
             + offsetFor(justificationOf(box, grid), freeWidth);
         const double top = area.top() + down.before + tops.at(item.row) + margin.top();
-        box.rect.moveTopLeft({left, top + offsetFor(align, freeHeight - box.rect.height())});
+        moveTo(box, {left, top + offsetFor(align, freeHeight - box.rect.height())}, {cellWidth, cellHeight});
     }
     return sumOf(heights, rowGap);
 }
 
-QRectF anchorAreaOf(const Box &child, const Box &container, const QRectF &inside)
+// The box without its border, in its own coordinates.
+QRectF insideOf(const Box &box)
 {
+    const Sides<double> &border = box.style.borderWidth;
+    return QRectF({0, 0}, box.rect.size()).adjusted(border.left, border.top, -border.right, -border.bottom);
+}
+
+// Whether absolute and fixed boxes inside count their places from this one.
+bool isTurned(const Box &box)
+{
+    const ComputedStyle &style = box.style;
+    return !style.transform.isEmpty() || !style.translate.isEmpty() || !style.rotate.isEmpty() || !style.scale.isEmpty()
+        || !style.filter.isEmpty();
+}
+
+// Where the places of an absolute or fixed box count from, in the coordinates of its parent.
+QRectF anchorAreaOf(const Box &child)
+{
+    const Box &parent = *child.parent;
     switch (child.anchor) {
     case Box::Anchor::BorderBox:
-        return {{0, 0}, container.rect.size()};
+        return {{0, 0}, parent.rect.size()};
     case Box::Anchor::ContentBox:
-        return contentAreaOf(container);
+        return contentAreaOf(parent);
     case Box::Anchor::PaddingBox:
+        return insideOf(parent);
+    case Box::Anchor::Positioned:
         break;
     }
-    return inside;
+    const bool isFixed = child.style.position == Position::Fixed;
+    const Box *around = &parent;
+    QPointF offset;
+    while (around->parent != nullptr && !isTurned(*around) && (isFixed || around->style.position == Position::Static)) {
+        offset += around->rect.topLeft();
+        around = around->parent;
+    }
+    return insideOf(*around).translated(-offset);
 }
 
 void placeAbsoluteChildren(Box &container)
@@ -1063,14 +1103,11 @@ void placeAbsoluteChildren(Box &container)
     const double containerWidth = container.parent != nullptr ? container.parent->rect.width() : container.rect.width();
     const QPointF start
         = QRectF({0, 0}, container.rect.size()).marginsRemoved(edgesOf(container, containerWidth)).topLeft();
-    const Sides<double> &border = container.style.borderWidth;
-    const QRectF inside
-        = QRectF({0, 0}, container.rect.size()).adjusted(border.left, border.top, -border.right, -border.bottom);
     for (const auto &child : container.children) {
         if (isInFlow(*child) || child->style.display == Display::None) {
             continue;
         }
-        const QRectF area = anchorAreaOf(*child, container, inside);
+        const QRectF area = anchorAreaOf(*child);
         const QSizeF whole = area.size();
         const Sides<Length> &inset = child->style.inset;
         const auto left = inset.left.resolve(whole.width());
@@ -1137,7 +1174,6 @@ void placeInside(Box &box, double width, std::optional<double> height)
         }
     }
     box.rect.setSize({width, *height});
-    placeAbsoluteChildren(box);
 }
 
 // Without a height, the box is as tall as its style or its content asks for.
@@ -1170,6 +1206,8 @@ void placeRest(Box &box)
         placeInside(box, box.rect.width(), box.rect.height());
         box.remembered.placedHeight = box.rect.height();
     }
+    // They can count from any box around this one, and only now all of those have their places.
+    placeAbsoluteChildren(box);
     for (const auto &child : box.children) {
         placeRest(*child);
     }
