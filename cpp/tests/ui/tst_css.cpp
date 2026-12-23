@@ -1227,6 +1227,20 @@ void CssTest::bordersAndOutlinesAreRead()
     QCOMPARE(style.outlineColor, QColor(Qt::red));
     QCOMPARE(styleFrom(u"outline-width: 3px"_s).outlineWidth, 0.0);
     QCOMPARE(styleFrom(u"outline: 2px solid blue"_s).outlineColor, QColor(Qt::blue));
+
+    const ComputedStyle lines = styleFrom(u"border: dashed red 2px; border-left: double; outline: dotted"_s);
+    QCOMPARE(lines.borderStyle.top, LineStyle::Dashed);
+    QCOMPARE(lines.borderStyle.left, LineStyle::Double);
+    QCOMPARE(lines.borderWidth.left, 3.0);
+    QCOMPARE(lines.outlineStyle, LineStyle::Dotted);
+    QCOMPARE(lines.outlineWidth, 3.0);
+    const ComputedStyle named = styleFrom(u"--w: 2px; --c: blue; border: var(--w) solid var(--c)"_s);
+    QCOMPARE(named.borderWidth.top, 2.0);
+    QCOMPARE(named.borderColor.top, QColor(Qt::blue));
+    const ComputedStyle shadows = styleFrom(u"box-shadow: inset 1px 2px 3px, 4px 5px; isolation: isolate"_s);
+    QVERIFY(shadows.shadows.at(0).isInset);
+    QVERIFY(!shadows.shadows.at(1).isInset);
+    QVERIFY(shadows.isIsolated);
 }
 
 void CssTest::transitionsRunEachWithTheirOwnTiming()

@@ -11,6 +11,8 @@ layout(location = 4) flat in vec4 borderTop;
 layout(location = 5) flat in vec4 borderRight;
 layout(location = 6) flat in vec4 borderBottom;
 layout(location = 7) flat in vec4 borderLeft;
+// The spread of an inset shadow, or the line styles of the four sides as one number in base 4.
+layout(location = 8) flat in float extra;
 
 layout(location = 0) out vec4 fragColor;
 
@@ -74,22 +76,74 @@ float shadow(vec2 point, vec2 halfSize, float radius, float deviation)
     return sum;
 }
 
-vec4 borderColor(vec2 point, vec2 halfSize)
+// Top, right, bottom or left, counted from 0.
+int borderSide(vec2 point, vec2 halfSize)
 {
     // Corners are split where both sides are equally far away, measured in their widths.
     vec4 depth = vec4(point.y + halfSize.y, halfSize.x - point.x, halfSize.y - point.y, point.x + halfSize.x);
     vec4 relative = mix(vec4(1000000.0), depth / max(widths, 0.00001), greaterThan(widths, vec4(0.0)));
     float nearest = min(min(relative.x, relative.y), min(relative.z, relative.w));
-    return relative.x == nearest ? borderTop
-         : relative.y == nearest ? borderRight
-         : relative.z == nearest ? borderBottom
-                                 : borderLeft;
+    return relative.x == nearest ? 0 : relative.y == nearest ? 1 : relative.z == nearest ? 2 : 3;
+}
+
+// The box that is left inside a part of the border.
+float within(vec2 point, vec2 halfSize, float radius, float part)
+{
+    vec2 innerHalf = halfSize - (widths.yx + widths.wz) * (part * 0.5);
+    vec2 innerPoint = point - (widths.wx - widths.yz) * (part * 0.5);
+    float widest = max(max(widths.x, widths.y), max(widths.z, widths.w));
+    return coverage(roundedBox(innerPoint, innerHalf, max(radius - widest * part, 0.0)));
+}
+
+// How much of the border is there at this point, for lines that are not solid. Dashes and dots follow the straight
+// sides, and each side starts and ends with one.
+float linePattern(vec2 point, vec2 halfSize, float radius, int side)
+{
+    float style = mod(floor((extra + 0.5) / exp2(2.0 * float(side))), 4.0);
+    if (style < 0.5) {
+        return 1.0;
+    }
+    if (style > 2.5) {
+        return 1.0 - (within(point, halfSize, radius, 1.0 / 3.0) - within(point, halfSize, radius, 2.0 / 3.0));
+    }
+    bool isFlat = side == 0 || side == 2;
+    float along = isFlat ? point.x + halfSize.x : point.y + halfSize.y;
+    float sideLength = 2.0 * (isFlat ? halfSize.x : halfSize.y);
+    float width = side == 0 ? widths.x : side == 1 ? widths.y : side == 2 ? widths.z : widths.w;
+    if (style < 1.5) {
+        float dash = 2.0 * width;
+        float count = max(floor((sideLength + width) / (dash + width) + 0.5), 1.0);
+        float period = count > 1.0 ? (sideLength - dash) / (count - 1.0) : sideLength + width;
+        float t = mod(along, period);
+        return coverage(t < dash ? -min(t, dash - t) : min(t - dash, period - t));
+    }
+    float depth = side == 0 ? point.y + halfSize.y : side == 1 ? halfSize.x - point.x
+                : side == 2 ? halfSize.y - point.y : point.x + halfSize.x;
+    float count = max(floor((sideLength - width) / (2.0 * width) + 0.5), 0.0) + 1.0;
+    float period = count > 1.0 ? (sideLength - width) / (count - 1.0) : sideLength;
+    float nearest = clamp(floor((along - 0.5 * width) / period + 0.5), 0.0, count - 1.0);
+    vec2 fromDot = vec2(along - 0.5 * width - nearest * period, depth - 0.5 * width);
+    return coverage(length(fromDot) - 0.5 * width);
+}
+
+// What an inset shadow leaves of the box, seen from the padding box whose edges cast it.
+float insetShadow(vec2 point, vec2 halfSize, float radius)
+{
+    vec2 holeHalf = halfSize - extra;
+    float hole = 0.0;
+    if (min(holeHalf.x, holeHalf.y) > 0.0) {
+        float holeRadius = radius > 0.0 ? clamp(radius - extra, 0.0, min(holeHalf.x, holeHalf.y)) : 0.0;
+        vec2 moved = point - widths.zw;
+        hole = widths.y > 0.0 ? shadow(moved, holeHalf, holeRadius, widths.y)
+                              : coverage(roundedBox(moved, holeHalf, holeRadius));
+    }
+    return (1.0 - hole) * coverage(roundedBox(point, halfSize, radius));
 }
 
 void main()
 {
     // Most pixels are in the middle of a box, which has -2 as its first border width.
-    if (widths.x < -1.5) {
+    if (widths.x < -1.5 && widths.x > -2.5) {
         fragColor = background * qt_Opacity;
         return;
     }
@@ -97,6 +151,12 @@ void main()
     vec2 point = shape.xy;
     vec2 halfSize = shape.zw;
     float radius = cornerRadius(point, radii);
+
+    // An inset shadow has -3 as its first border width, then its blur and its offset.
+    if (widths.x < -2.5) {
+        fragColor = background * insetShadow(point, halfSize, radius) * qt_Opacity;
+        return;
+    }
 
     // A shadow has -1 as its first border width, and its blur as the second.
     if (widths.x < 0.0) {
@@ -109,11 +169,10 @@ void main()
     float outside = coverage(roundedBox(point, halfSize, radius));
     vec4 color = background;
     if (widths != vec4(0.0)) {
-        vec2 innerHalf = halfSize - (widths.yx + widths.wz) / 2.0;
-        vec2 innerPoint = point - (widths.wx - widths.yz) / 2.0;
-        float widest = max(max(widths.x, widths.y), max(widths.z, widths.w));
-        float inside = coverage(roundedBox(innerPoint, innerHalf, max(radius - widest, 0.0)));
-        vec4 border = borderColor(point, halfSize) * (1.0 - inside);
+        int side = borderSide(point, halfSize);
+        vec4 sideColor = side == 0 ? borderTop : side == 1 ? borderRight : side == 2 ? borderBottom : borderLeft;
+        float line = (1.0 - within(point, halfSize, radius, 1.0)) * linePattern(point, halfSize, radius, side);
+        vec4 border = sideColor * line;
         color = border + color * (1.0 - border.a);
     }
     fragColor = color * outside * qt_Opacity;

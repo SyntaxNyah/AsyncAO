@@ -60,6 +60,8 @@ struct Shadow
     double blur = 0;
     double spread = 0;
     QColor color;
+    // Cast inwards, from the edges onto the background.
+    bool isInset = false;
     bool operator==(const Shadow &) const = default;
 };
 
@@ -219,6 +221,8 @@ struct Units
 [[nodiscard]] std::optional<double> readAngle(const QString &text);
 [[nodiscard]] std::optional<std::chrono::milliseconds> readTime(const QString &text);
 [[nodiscard]] std::optional<Timing> readTiming(const QString &text);
+// A point such as "center", "top left" or "25% 10px".
+[[nodiscard]] std::optional<std::array<Length, 2>> readPoint(const QString &text, const Units &units);
 [[nodiscard]] std::optional<QList<Shadow>> readShadows(const QString &text, const Units &units);
 [[nodiscard]] std::optional<Gradient> readGradient(const QString &text, const Units &units);
 [[nodiscard]] std::optional<Filter> readFilter(const QString &text, const Units &units);

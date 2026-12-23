@@ -48,7 +48,7 @@ endif()
 qt_add_shaders(ao_ui shaders
     ${precompile}
     BATCHABLE
-    ZORDER_LOC 9  # the first vertex input that box.vert leaves free
+    ZORDER_LOC 10 # the first vertex input that box.vert leaves free
     PREFIX /
     FILES
         shaders/blur.frag

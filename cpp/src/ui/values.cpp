@@ -467,31 +467,6 @@ std::optional<QList<double>> readNumbers(const QStringList &texts)
     return numbers;
 }
 
-// A point such as "center", "top left" or "25% 10px".
-std::optional<std::array<Length, 2>> readPoint(const QString &text, const Units &units)
-{
-    constexpr Length middle{.isAuto = false, .percent = wholePercent / 2};
-    std::array<Length, 2> point{middle, middle};
-    const QStringList words = splitValue(text, u' ');
-    for (qsizetype i = 0; i < words.size(); ++i) {
-        const QString &word = words.at(i);
-        const bool isEnd = word == u"right" || word == u"bottom";
-        const Length edge{.isAuto = false, .percent = isEnd ? wholePercent : 0};
-        if (word == u"left" || word == u"right") {
-            point.front() = edge;
-        } else if (word == u"top" || word == u"bottom") {
-            point.back() = edge;
-        } else if (word != u"center") {
-            const auto length = readLength(word, units);
-            if (!length || i > 1) {
-                return std::nullopt;
-            }
-            (i == 0 ? point.front() : point.back()) = *length;
-        }
-    }
-    return point;
-}
-
 bool readLinearShape(const QString &shape, const Units &units, Gradient &gradient)
 {
     if (!shape.startsWith(u"to ")) {
@@ -1058,6 +1033,31 @@ std::optional<Timing> readTiming(const QString &text)
     return std::nullopt;
 }
 
+// A point such as "center", "top left" or "25% 10px".
+std::optional<std::array<Length, 2>> readPoint(const QString &text, const Units &units)
+{
+    constexpr Length middle{.isAuto = false, .percent = wholePercent / 2};
+    std::array<Length, 2> point{middle, middle};
+    const QStringList words = splitValue(text, u' ');
+    for (qsizetype i = 0; i < words.size(); ++i) {
+        const QString &word = words.at(i);
+        const bool isEnd = word == u"right" || word == u"bottom";
+        const Length edge{.isAuto = false, .percent = isEnd ? wholePercent : 0};
+        if (word == u"left" || word == u"right") {
+            point.front() = edge;
+        } else if (word == u"top" || word == u"bottom") {
+            point.back() = edge;
+        } else if (word != u"center") {
+            const auto length = readLength(word, units);
+            if (!length || i > 1) {
+                return std::nullopt;
+            }
+            (i == 0 ? point.front() : point.back()) = *length;
+        }
+    }
+    return point;
+}
+
 std::optional<QList<Shadow>> readShadows(const QString &text, const Units &units)
 {
     QList<Shadow> shadows;
@@ -1071,7 +1071,9 @@ std::optional<QList<Shadow>> readShadows(const QString &text, const Units &units
         bool hasColor = false;
         const auto words = splitValue(part, u' ');
         for (const QString &word : words) {
-            if (const auto length = readPixels(word, units)) {
+            if (word == u"inset" && !shadow.isInset) {
+                shadow.isInset = true;
+            } else if (const auto length = readPixels(word, units)) {
                 lengths.append(*length);
             } else if (const auto color = readColor(word); color && !hasColor) {
                 shadow.color = *color;
@@ -1148,7 +1150,7 @@ std::optional<Filter> readFilter(const QString &text, const Units &units)
         step.kind = kinds.value(call->name);
         if (step.kind == FilterStep::Kind::DropShadow) {
             const auto shadows = readShadows(call->arguments.join(u','), units);
-            if (!shadows || shadows->size() != 1) {
+            if (!shadows || shadows->size() != 1 || shadows->constFirst().isInset) {
                 return std::nullopt;
             }
             step.shadow = shadows->constFirst();
@@ -1288,7 +1290,8 @@ QList<Shadow> between(const QList<Shadow> &from, const QList<Shadow> &to, double
         result.append(Shadow{.offset = between(a.offset, b.offset, progress),
                              .blur = between(a.blur, b.blur, progress),
                              .spread = between(a.spread, b.spread, progress),
-                             .color = between(a.color, b.color, progress)});
+                             .color = between(a.color, b.color, progress),
+                             .isInset = i < to.size() ? b.isInset : a.isInset});
     }
     return result;
 }

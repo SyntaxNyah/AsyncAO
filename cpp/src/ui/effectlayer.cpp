@@ -201,7 +201,7 @@ bool EffectLayer::isNeededFor(const Box &box)
 {
     const ComputedStyle &style = box.style;
     const bool fadesAsAWhole = style.opacity > 0 && style.opacity < 1 && !box.children.empty();
-    return fadesAsAWhole || needsBackdrop(style) || !style.filter.isEmpty()
+    return style.isIsolated || fadesAsAWhole || needsBackdrop(style) || !style.filter.isEmpty()
         || style.clipPath.kind != ClipShape::Kind::None || !style.masks.isEmpty();
 }
 

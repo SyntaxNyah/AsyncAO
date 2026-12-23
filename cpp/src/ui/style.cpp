@@ -92,7 +92,7 @@ template<auto Member> Property numberReader()
 }
 
 // Like nameReader, for a member of a member.
-template<auto... Path> Reader namedBool(const Names<bool> &names)
+template<auto... Path, typename T> Reader namedMember(const Names<T> &names)
 {
     return [names](const QString &text, const Units &, ComputedStyle &style) {
         const auto found = names.constFind(text);
@@ -561,8 +561,11 @@ void addTextReaders(QHash<QString, Property> &readers)
     readers.insert(u"text-shadow"_s,
                    property<&S::textShadows>([](const QString &text, const Units &units, ComputedStyle &style) {
                        const auto shadows = readShadows(text, units);
-                       style.textShadows = shadows.value_or(QList<Shadow>());
-                       return shadows.has_value();
+                       if (!shadows || std::ranges::any_of(*shadows, &Shadow::isInset)) {
+                           return false;
+                       }
+                       style.textShadows = *shadows;
+                       return true;
                    }));
     readers.insert(u"color"_s, colorReader<&S::color>());
     readers.insert(u"caret-color"_s, property<&S::caretColor>(readCaretColor));
@@ -672,19 +675,19 @@ void addPointerReaders(QHash<QString, Property> &readers)
 void addLineReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
-    using B = Sides<bool>;
-    const Names<bool> none{{u"solid"_s, false}, {u"none"_s, true}, {u"hidden"_s, true}};
+    using L = Sides<LineStyle>;
+    const Names<LineStyle> lines{{u"solid"_s, LineStyle::Solid},   {u"dashed"_s, LineStyle::Dashed},
+                                 {u"dotted"_s, LineStyle::Dotted}, {u"double"_s, LineStyle::Double},
+                                 {u"none"_s, LineStyle::None},     {u"hidden"_s, LineStyle::None}};
     readers.insert(u"border-top-style"_s,
-                   property<&S::hasNoBorder, &B::top>(namedBool<&S::hasNoBorder, &B::top>(none)));
+                   property<&S::borderStyle, &L::top>(namedMember<&S::borderStyle, &L::top>(lines)));
     readers.insert(u"border-right-style"_s,
-                   property<&S::hasNoBorder, &B::right>(namedBool<&S::hasNoBorder, &B::right>(none)));
+                   property<&S::borderStyle, &L::right>(namedMember<&S::borderStyle, &L::right>(lines)));
     readers.insert(u"border-bottom-style"_s,
-                   property<&S::hasNoBorder, &B::bottom>(namedBool<&S::hasNoBorder, &B::bottom>(none)));
+                   property<&S::borderStyle, &L::bottom>(namedMember<&S::borderStyle, &L::bottom>(lines)));
     readers.insert(u"border-left-style"_s,
-                   property<&S::hasNoBorder, &B::left>(namedBool<&S::hasNoBorder, &B::left>(none)));
-    readers.insert(
-        u"outline-style"_s,
-        nameReader<&S::hasOutline>(Names<bool>{{u"solid"_s, true}, {u"none"_s, false}, {u"hidden"_s, false}}));
+                   property<&S::borderStyle, &L::left>(namedMember<&S::borderStyle, &L::left>(lines)));
+    readers.insert(u"outline-style"_s, nameReader<&S::outlineStyle>(lines));
     readers.insert(u"outline-width"_s, pixelReader<&S::outlineWidth>());
     readers.insert(u"outline-offset"_s, pixelReader<&S::outlineOffset>());
     readers.insert(u"outline-color"_s, colorReader<&S::outlineColor>());
@@ -818,6 +821,15 @@ void addPaintReaders(QHash<QString, Property> &readers)
     readers.insert(u"border-bottom-right-radius"_s, lengthReader<&S::radius, &R::bottomRight>());
     readers.insert(u"border-bottom-left-radius"_s, lengthReader<&S::radius, &R::bottomLeft>());
     readers.insert(u"box-shadow"_s, property<&S::shadows>(readShadowList));
+    readers.insert(u"isolation"_s, nameReader<&S::isIsolated>(Names<bool>{{u"auto"_s, false}, {u"isolate"_s, true}}));
+    readers.insert(u"object-position"_s,
+                   property<&S::objectPosition>([](const QString &text, const Units &units, ComputedStyle &style) {
+                       const auto point = readPoint(text, units);
+                       if (point) {
+                           style.objectPosition = *point;
+                       }
+                       return point.has_value();
+                   }));
     readers.insert(u"filter"_s, property<&S::filter>(readFilterList<&S::filter>));
     readers.insert(u"backdrop-filter"_s, property<&S::backdropFilter>(readFilterList<&S::backdropFilter>));
     readers.insert(u"clip-path"_s, property<&S::clipPath>(readClipPath));
@@ -1081,14 +1093,12 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     if (!declarations.contains(u"outline-color"_s)) {
         style.outlineColor = style.color;
     }
-    const auto take = [](bool hasNone, double &width) { width = hasNone ? 0 : width; };
-    take(style.hasNoBorder.top, style.borderWidth.top);
-    take(style.hasNoBorder.right, style.borderWidth.right);
-    take(style.hasNoBorder.bottom, style.borderWidth.bottom);
-    take(style.hasNoBorder.left, style.borderWidth.left);
-    if (!style.hasOutline) {
-        style.outlineWidth = 0;
-    }
+    const auto take = [](LineStyle line, double &width) { width = line == LineStyle::None ? 0 : width; };
+    take(style.borderStyle.top, style.borderWidth.top);
+    take(style.borderStyle.right, style.borderWidth.right);
+    take(style.borderStyle.bottom, style.borderWidth.bottom);
+    take(style.borderStyle.left, style.borderWidth.left);
+    take(style.outlineStyle, style.outlineWidth);
     if (style.faces) {
         const QFont written = style.font;
         style.font = withFaces(written, *style.faces);

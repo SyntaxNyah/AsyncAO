@@ -142,6 +142,18 @@ enum class WordBreak {
     KeepAll,
 };
 
+// How a side of a border or an outline is drawn. The shader knows these numbers.
+enum class LineStyle {
+    Solid,
+    Dashed,
+    Dotted,
+    Double,
+    // No line, and no room for one.
+    None,
+};
+
+constexpr double halfPercent = 50;
+
 struct ComputedStyle
 {
     // Whether "inherit" took a value that is not inherited, so that only the parent can say what it is.
@@ -182,10 +194,9 @@ struct ComputedStyle
         .top{.isAuto = false}, .right{.isAuto = false}, .bottom{.isAuto = false}, .left{.isAuto = false}};
     Sides<Length> padding = margin;
     Sides<double> borderWidth{};
-    // Set by "none" and "hidden", which take a side's width away.
-    Sides<bool> hasNoBorder{};
+    Sides<LineStyle> borderStyle{};
     // A line around the border that takes no room.
-    bool hasOutline = false;
+    LineStyle outlineStyle = LineStyle::None;
     double outlineWidth = 0;
     double outlineOffset = 0;
     QColor outlineColor = Qt::black;
@@ -249,6 +260,11 @@ struct ComputedStyle
     // Text that does not fit on its only line ends in dots.
     bool endsInDots = false;
     Fit fit = Fit::Fill;
+    // Where a picture lies that does not have the size of its box.
+    std::array<Length, 2> objectPosition{Length{.isAuto = false, .percent = halfPercent},
+                                         Length{.isAuto = false, .percent = halfPercent}};
+    // Blend modes inside do not reach what is behind the element.
+    bool isIsolated = false;
     // Text for a ::before or ::after box; without it there is no such box.
     std::optional<QString> content;
 

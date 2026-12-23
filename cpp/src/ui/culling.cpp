@@ -20,8 +20,8 @@ QRectF paintedBy(const Box &box)
     const QRectF own({0, 0}, box.rect.size());
     QRectF painted = own;
     for (const Shadow &shadow : box.style.shadows) {
-        const double reach = shadow.blur + shadow.spread;
-        painted |= own.translated(shadow.offset).adjusted(-reach, -reach, reach, reach);
+        const double reach = shadow.isInset ? 0 : shadow.blur + shadow.spread;
+        painted |= own.translated(shadow.isInset ? QPointF() : shadow.offset).adjusted(-reach, -reach, reach, reach);
     }
     painted |= borderImageAreaOf(box.style, own.size());
     const double outline = box.style.outlineWidth + box.style.outlineOffset;

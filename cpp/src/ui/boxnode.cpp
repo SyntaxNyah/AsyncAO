@@ -28,6 +28,10 @@ constexpr double shadowReach = 1.3;
 constexpr double noticeableReach = 1;
 // Room for the soft pixel around an edge.
 constexpr double edgeRoom = 1;
+// What box.frag finds in place of the first border width when it is to draw something else.
+constexpr float shadowMark = -1;
+constexpr float plainMark = -2;
+constexpr float insetMark = -3;
 
 struct Rgba
 {
@@ -44,6 +48,8 @@ struct Vertex
     QVector4D widths;
     Rgba background;
     Sides<Rgba> border;
+    // The spread of an inset shadow, or how the four sides of a border are drawn.
+    float extra = 0;
 };
 
 // One box or one shadow.
@@ -71,6 +77,7 @@ const QSGGeometry::AttributeSet &vertexLayout()
         Geometry::Attribute::createWithAttributeType(6, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
         Geometry::Attribute::createWithAttributeType(7, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
         Geometry::Attribute::createWithAttributeType(8, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
+        Geometry::Attribute::createWithAttributeType(9, 1, Geometry::FloatType, Geometry::UnknownAttribute),
     };
     static const Geometry::AttributeSet layout{
         .count = static_cast<int>(attributes.size()), .stride = sizeof(Vertex), .attributes = attributes.data()};
@@ -145,6 +152,31 @@ double widestOf(const Sides<double> &sides)
     return std::max({sides.top, sides.right, sides.bottom, sides.left});
 }
 
+// Four line styles as one number in base 4, top first, as box.frag takes it apart.
+float packed(const Sides<LineStyle> &styles)
+{
+    constexpr int base = 4;
+    int number = 0;
+    for (const LineStyle style : {styles.left, styles.bottom, styles.right, styles.top}) {
+        // A side without a line has no width, and then its style does not matter.
+        number = (number * base) + (style == LineStyle::None ? 0 : static_cast<int>(style));
+    }
+    return static_cast<float>(number);
+}
+
+Quad insetQuad(const Shadow &shadow, const PaddingBox &padding)
+{
+    Quad quad;
+    quad.rect = padding.rect;
+    quad.values.radii = toVector(padding.radii);
+    // How box.frag knows an inset shadow.
+    quad.values.widths = {insetMark, static_cast<float>(shadow.blur / 2), static_cast<float>(shadow.offset.x()),
+                          static_cast<float>(shadow.offset.y())};
+    quad.values.extra = static_cast<float>(shadow.spread);
+    quad.values.background = premultiplied(shadow.color);
+    return quad;
+}
+
 Quad shadowQuad(const Shadow &shadow, const QRectF &box, const Corners<double> &radii)
 {
     const double spread = shadow.spread;
@@ -153,7 +185,7 @@ Quad shadowQuad(const Shadow &shadow, const QRectF &box, const Corners<double> &
     quad.reach = std::max(edgeRoom, shadow.blur * shadowReach);
     quad.values.radii = toVector(grown(radii, spread));
     // How box.frag knows a shadow; its blur is given as the standard deviation, which is half of the CSS radius.
-    quad.values.widths = {-1, static_cast<float>(shadow.blur / 2), 0, 0};
+    quad.values.widths = {shadowMark, static_cast<float>(shadow.blur / 2), 0, 0};
     quad.values.background = premultiplied(shadow.color);
     return quad;
 }
@@ -164,6 +196,7 @@ Quad boxQuad(const ComputedStyle &style, const QRectF &box, const Corners<double
     quad.rect = box;
     quad.values.radii = toVector(radii);
     quad.values.widths = toVector(style.borderWidth);
+    quad.values.extra = packed(style.borderStyle);
     quad.values.background = premultiplied(style.background);
     // A border picture is drawn in place of the border colours.
     if (style.borderImage.picture.isEmpty()) {
@@ -189,6 +222,8 @@ Quad outlineQuad(const ComputedStyle &style, const QRectF &box, const Corners<do
     quad.values.radii = toVector(grown(radii, reach));
     const auto width = static_cast<float>(style.outlineWidth);
     quad.values.widths = {width, width, width, width};
+    const LineStyle line = style.outlineStyle;
+    quad.values.extra = packed({.top = line, .right = line, .bottom = line, .left = line});
     const Rgba color = premultiplied(style.outlineColor);
     quad.values.border = {.top = color, .right = color, .bottom = color, .left = color};
     return quad;
@@ -284,6 +319,9 @@ QRectF boxAreaOf(const ComputedStyle &style, QSizeF size)
     const QRectF box({0, 0}, size);
     QRectF area = box;
     for (const Shadow &shadow : style.shadows) {
+        if (shadow.isInset) {
+            continue;
+        }
         const double reach = shadow.spread + (shadow.blur * noticeableReach);
         area |= box.translated(shadow.offset).adjusted(-reach, -reach, reach, reach);
     }
@@ -337,7 +375,9 @@ void BoxNode::add(const ComputedStyle &style, const QRectF &box)
     const bool hidesShadows = style.background.alphaF() == 1;
     // The first shadow in the list lies on top.
     for (qsizetype i = style.shadows.size() - 1; i >= 0; --i) {
-        addFrame(shadowQuad(style.shadows.at(i), box, radii), hidesShadows ? inside : QRectF(), vertices, indices);
+        if (!style.shadows.at(i).isInset) {
+            addFrame(shadowQuad(style.shadows.at(i), box, radii), hidesShadows ? inside : QRectF(), vertices, indices);
+        }
     }
     if (hasOutline(style)) {
         const double offset = style.outlineOffset - edgeRoom;
@@ -345,15 +385,22 @@ void BoxNode::add(const ComputedStyle &style, const QRectF &box)
                  radii == Corners<double>{} ? box.adjusted(-offset, -offset, offset, offset) : QRectF(), vertices,
                  indices);
     }
-    if (style.background.alpha() == 0 && widestOf(style.borderWidth) <= 0) {
-        return;
+    if (style.background.alpha() > 0 || widestOf(style.borderWidth) > 0) {
+        Quad quad = boxQuad(style, box, radii);
+        addFrame(quad, inside, vertices, indices);
+        if (!inside.isEmpty() && style.background.alpha() > 0) {
+            // How box.frag knows that there is nothing but the background colour.
+            quad.values.widths = {plainMark, 0, 0, 0};
+            addArea(quad, inside, vertices, indices);
+        }
     }
-    Quad quad = boxQuad(style, box, radii);
-    addFrame(quad, inside, vertices, indices);
-    if (!inside.isEmpty() && style.background.alpha() > 0) {
-        // How box.frag knows that there is nothing but the background colour.
-        quad.values.widths = {-2, 0, 0, 0};
-        addArea(quad, inside, vertices, indices);
+    // Inset shadows lie on the background, within the border.
+    PaddingBox padding = paddingBoxOf(style, box.size());
+    padding.rect.translate(box.topLeft());
+    for (qsizetype i = style.shadows.size() - 1; i >= 0; --i) {
+        if (style.shadows.at(i).isInset) {
+            addFrame(insetQuad(style.shadows.at(i), padding), {}, vertices, indices);
+        }
     }
 }
 

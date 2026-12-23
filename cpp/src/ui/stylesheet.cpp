@@ -48,41 +48,54 @@ void addRadius(Declarations &declarations, const QString &value)
     declarations.insert(u"border-bottom-left-radius"_s, values.at(fourthValue));
 }
 
-void addBorderSide(Declarations &declarations, const QString &side, const QString &value)
+// The three parts of a border or an outline, which may come in any order.
+struct Line
 {
-    const QStringList parts = splitValue(value, u' ');
-    const bool isNone = value == u"0" || parts.contains(u"none"_s) || parts.contains(u"hidden"_s);
-    declarations.insert(u"border-%1-style"_s.arg(side), isNone ? u"none"_s : u"solid"_s);
-    if (isNone) {
-        declarations.insert(u"border-%1-width"_s.arg(side), u"0"_s);
-        return;
-    }
-    declarations.insert(u"border-%1-width"_s.arg(side), parts.first());
-    declarations.insert(u"border-%1-color"_s.arg(side), parts.size() > 2 ? parts.last() : u"currentcolor"_s);
-}
+    // What "medium" stands for.
+    QString width = u"3px"_s;
+    QString style;
+    QString color = u"currentcolor"_s;
+};
 
-// Width, style and colour in any order.
-void addOutline(Declarations &declarations, const QString &value)
+Line readLine(const QString &value)
 {
     static const QStringList styles{u"none"_s,   u"hidden"_s, u"solid"_s, u"dashed"_s, u"dotted"_s, u"double"_s,
                                     u"groove"_s, u"ridge"_s,  u"inset"_s, u"outset"_s, u"auto"_s};
-    // What "medium" stands for.
-    QString width = u"3px"_s;
-    QString style = u"none"_s;
-    QString color = u"currentcolor"_s;
+    Line line;
+    bool hasWidth = false;
     const QStringList words = splitValue(value, u' ');
     for (const QString &word : words) {
         if (styles.contains(word)) {
-            style = word;
-        } else if (readLength(word, {})) {
-            width = word;
+            line.style = word;
+        } else if (readLength(word, {}) || (word.startsWith(u"var(") && line.style.isEmpty() && !hasWidth)) {
+            // A variable that stands before the style is the width; one after it is the colour.
+            line.width = word;
+            hasWidth = true;
         } else if (!word.isEmpty()) {
-            color = word;
+            line.color = word;
         }
     }
-    declarations.insert(u"outline-width"_s, width);
-    declarations.insert(u"outline-style"_s, style);
-    declarations.insert(u"outline-color"_s, color);
+    return line;
+}
+
+void addBorderSide(Declarations &declarations, const QString &side, const QString &value)
+{
+    Line line = readLine(value);
+    if (value == u"0" || line.style == u"none" || line.style == u"hidden") {
+        line = {.width = u"0"_s, .style = u"none"_s};
+    }
+    declarations.insert(u"border-%1-width"_s.arg(side), line.width);
+    // Unlike in a browser, a border without a style is a solid one.
+    declarations.insert(u"border-%1-style"_s.arg(side), line.style.isEmpty() ? u"solid"_s : line.style);
+    declarations.insert(u"border-%1-color"_s.arg(side), line.color);
+}
+
+void addOutline(Declarations &declarations, const QString &value)
+{
+    const Line line = readLine(value);
+    declarations.insert(u"outline-width"_s, line.width);
+    declarations.insert(u"outline-style"_s, line.style.isEmpty() ? u"none"_s : line.style);
+    declarations.insert(u"outline-color"_s, line.color);
 }
 
 void addFlex(Declarations &declarations, const QString &value)

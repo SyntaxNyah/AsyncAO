@@ -41,11 +41,12 @@ struct Part
     std::size_t level = 0;
 };
 
-QRectF centered(QSizeF size, const QRectF &space)
+// A rectangle of this size within a space, or around it, where object-position says.
+QRectF placed(QSizeF size, const QRectF &space, const std::array<Length, 2> &position)
 {
-    QRectF rect({0, 0}, size);
-    rect.moveCenter(space.center());
-    return rect;
+    const QPointF offset(position.front().resolveOrZero(space.width() - size.width()),
+                         position.back().resolveOrZero(space.height() - size.height()));
+    return {space.topLeft() + offset, size};
 }
 
 // A picture much larger than where it is shown needs smaller copies. Between half and whole size, whichever it has
@@ -59,12 +60,23 @@ bool needsMipmaps(QSize picture, QSizeF shown, double pixelRatio, bool hasMipmap
     return scale < smallest || (scale < largest && hasMipmaps);
 }
 
-void placeImage(QSGImageNode &node, const QImage &image, Fit fit, const QRectF &space)
+void placeImage(QSGImageNode &node, const QImage &image, const ComputedStyle &style, const QRectF &space)
 {
+    const Fit fit = style.fit;
     const QSizeF picture = image.size();
     const QRectF whole({0, 0}, picture);
-    node.setRect(fit == Fit::Contain ? centered(picture.scaled(space.size(), Qt::KeepAspectRatio), space) : space);
-    node.setSourceRect(fit == Fit::Cover ? centered(space.size().scaled(picture, Qt::KeepAspectRatio), whole) : whole);
+    node.setRect(fit == Fit::Contain
+                     ? placed(picture.scaled(space.size(), Qt::KeepAspectRatio), space, style.objectPosition)
+                     : space);
+    if (fit != Fit::Cover) {
+        node.setSourceRect(whole);
+        return;
+    }
+    // The position is meant for the picture as it is shown, so it is worked out there and then taken back.
+    const QSizeF shown = picture.scaled(space.size(), Qt::KeepAspectRatioByExpanding);
+    const double scale = shown.width() / picture.width();
+    const QRectF all = placed(shown, space, style.objectPosition);
+    node.setSourceRect(QRectF((space.topLeft() - all.topLeft()) / scale, space.size() / scale));
 }
 
 QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLetters, const QColor &color,
@@ -299,7 +311,7 @@ void LayerNode::Pieces::updateImage(QQuickWindow &window, const Painted &element
         shownImage = element.image->cacheKey();
         hasImageMipmaps = hasMipmaps;
     }
-    placeImage(*image, *element.image, element.box->style.fit, area);
+    placeImage(*image, *element.image, element.box->style, area);
 }
 
 void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, bool letters)
