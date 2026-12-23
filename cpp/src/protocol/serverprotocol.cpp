@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <exception>
 #include <format>
 #include <ranges>
 #include <string_view>
@@ -181,7 +182,12 @@ std::expected<ServerPacket, ProtocolError> ServerProtocol::receiveUnmarked(const
         }
     }
     m_received.reset();
-    m_session.receive(frame);
+    try {
+        m_session.receive(frame);
+    } catch (const std::exception &error) {
+        // aolib reports damaged packets itself, except for numbers that are too large.
+        fail(readHeader(frame), error.what());
+    }
     if (!m_received) {
         return std::unexpected(ProtocolError{.header = {}, .reason = "the frame produced no packet"});
     }

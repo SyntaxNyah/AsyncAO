@@ -212,6 +212,9 @@ void ServerProtocolTest::badFramesAreErrors_data()
     QTest::newRow("packet only a server reads") << QByteArray("HI#hdid#%");
     QTest::newRow("broken json") << QByteArray(R"({"$header":"CT",)");
     QTest::newRow("number field with text") << QByteArray("HP#defense#full#%");
+    QTest::newRow("number too large") << QByteArray("HP#1#99999999999999999999#%");
+    QTest::newRow("json number too large") << QByteArray(R"({"$header":"HP","bar":"defense","value":1e300})");
+    QTest::newRow("invalid UTF-8") << QByteArray("{\"$header\":\"CT\",\"name\":\"\xff\",\"message\":\"\"}");
 }
 
 void ServerProtocolTest::badFramesAreErrors()
