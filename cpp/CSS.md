@@ -6,7 +6,7 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Area | Works | Missing |
 |---|---|---|
 | Selectors | tag, class, `#id`, `*`, `[attr]`, `[attr=value]`, descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:checked`, `:disabled`, `:open`, `:placeholder-shown`, also of other elements (`.card:hover .title`), `:root`, `:first-child`, `:last-child`, `::before`, `::after`, `::placeholder`, `::thumb` | `~=` and the other attribute tests, `:not()`, `:is()`, `:where()`, `:has()`, `:nth-*()`, `:focus-visible`, nesting |
-| At-rules | `@media (max-width)`, `@keyframes` | other media queries, `@supports`, `@font-face`, `@container`, `@layer` |
+| At-rules | `@media (max-width)`, `@keyframes` | other media queries, `@supports`, `@container`, `@layer` |
 | Cascade | specificity, order, inheritance, variables with fallback | `!important`, `inherit`, `initial`, `unset` |
 | Lengths | `px`, `%`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()`, `clamp()` | `ch`, `ex`, `cqw`, `cqh`; `min()`, `max()` and `clamp()` that mix pixels and percentages |
 | Colours | hex, names, `rgb()`, `hsl()`, `currentcolor` | `oklch()`, `lab()`, `color-mix()`, `light-dark()` |

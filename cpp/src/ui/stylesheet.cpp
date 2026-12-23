@@ -646,6 +646,7 @@ std::expected<void, LoadError> StyleSheet::add(const QString &file, const QStrin
 {
     return StyleSheetParser(file, source).parse().transform([this](const StyleSheet &sheet) {
         m_rules += sheet.m_rules;
+        findGeneratedBoxRules();
         m_keyframes.insert(sheet.m_keyframes);
         m_fontFaces += sheet.m_fontFaces;
     });
@@ -661,6 +662,17 @@ void StyleSheet::useAsBase()
 void StyleSheet::sortBySpecificity()
 {
     std::ranges::stable_sort(m_rules, {}, [](const Rule &rule) { return std::pair(!rule.isBase, rule.specificity); });
+    findGeneratedBoxRules();
+}
+
+void StyleSheet::findGeneratedBoxRules()
+{
+    m_generatedBoxRules.clear();
+    for (qsizetype i = 0; i < m_rules.size(); ++i) {
+        if (!m_rules.at(i).generatedBox.isEmpty()) {
+            m_generatedBoxRules.append(i);
+        }
+    }
 }
 
 QList<qsizetype> StyleSheet::matchingRules(const Element &element, double viewportWidth, QStringView generatedBox) const
@@ -716,7 +728,8 @@ bool StyleSheet::hasStateRulesForOthers(const Element &element) const
 
 bool StyleSheet::hasGeneratedBox(const Element &element, QStringView name) const
 {
-    return std::ranges::any_of(m_rules, [&element, &name](const Rule &rule) {
+    return std::ranges::any_of(m_generatedBoxRules, [this, &element, &name](qsizetype place) {
+        const Rule &rule = m_rules.at(place);
         return rule.generatedBox == name && matches(rule, element, Compare::AllButStates);
     });
 }

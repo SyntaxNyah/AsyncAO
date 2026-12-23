@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/condition.h"
 #include "ui/loaderror.h"
 #include "ui/state.h"
 
@@ -9,6 +10,7 @@
 
 #include <expected>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace ao::ui {
@@ -20,6 +22,8 @@ struct Element
     QString id;
     QStringList classes;
     QHash<QString, QString> attributes;
+    // The if= attribute, read once the theme is loaded.
+    std::optional<Condition> condition;
     QString text;
     int line = 0;
     // Changes while the element is on screen.

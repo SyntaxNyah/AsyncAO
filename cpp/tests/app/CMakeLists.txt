@@ -1,6 +1,8 @@
 asyncao_add_test(logfile LIBRARIES ao_app)
 asyncao_add_test(connections LIBRARIES ao_app)
 asyncao_add_test(presence LIBRARIES ao_app)
+asyncao_add_test(savedservers LIBRARIES ao_app)
+asyncao_add_test(servertext LIBRARIES ao_app)
 asyncao_add_test(settingspage LIBRARIES ao_app)
 asyncao_add_test(serverlistpage LIBRARIES ao_app)
 asyncao_add_test(mainwindow LIBRARIES ao_app)

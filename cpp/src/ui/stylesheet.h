@@ -111,7 +111,11 @@ public:
 private:
     friend class StyleSheetParser;
 
+    void findGeneratedBoxRules();
+
     QList<Rule> m_rules;
+    // The places of those that are for generated boxes.
+    QList<qsizetype> m_generatedBoxRules;
     QHash<QString, QList<Keyframe>> m_keyframes;
     QList<FontFaceRule> m_fontFaces;
 };

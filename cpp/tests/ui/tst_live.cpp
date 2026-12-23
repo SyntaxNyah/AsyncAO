@@ -12,8 +12,8 @@
 #include <vector>
 
 using namespace Qt::StringLiterals;
+using ao::ui::Condition;
 using ao::ui::ElementItem;
-using ao::ui::evaluate;
 using ao::ui::loadTheme;
 using ao::ui::Model;
 using ao::ui::Screen;
@@ -47,6 +47,7 @@ private Q_SLOTS:
     void anOpenListCanDisappear();
     void aClickCanRemoveWhatWasClicked();
     void newElementsStandInOrder();
+    void aClassGivesOtherElementsTheirGeneratedBoxes();
 
 private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
@@ -134,10 +135,10 @@ void LiveTest::conditions()
     QFETCH(bool, result);
     const QHash<QString, QString> values{{u"yes"_s, u"true"_s}, {u"mode"_s, u"shout"_s}, {u"count"_s, u"3"_s}};
 
-    const auto read = evaluate(condition, [&values](const QString &name) { return values.value(name); });
+    const auto read = Condition::read(condition);
 
     QVERIFY(read.has_value());
-    QCOMPARE(*read, result);
+    QCOMPARE(read->holds([&values](const QString &name) { return values.value(name); }), result);
 }
 
 void LiveTest::brokenConditions_data()
@@ -161,7 +162,7 @@ void LiveTest::brokenConditions()
 {
     QFETCH(QString, condition);
 
-    QVERIFY(!evaluate(condition, [](const QString & /*name*/) { return QString(); }).has_value());
+    QVERIFY(!Condition::read(condition).has_value());
 }
 
 void LiveTest::textFollowsItsValue()
@@ -344,6 +345,23 @@ void LiveTest::newElementsStandInOrder()
     update();
 
     QCOMPARE(m_screen->item(u"b"_s)->height(), focusedHeight);
+}
+
+void LiveTest::aClassGivesOtherElementsTheirGeneratedBoxes()
+{
+    show(
+        u"<div class=\"card\" class.on=\"{on}\"><div id=\"inside\" class=\"mark\"></div></div>"
+        "<div id=\"next\" class=\"mark\"></div>"_s,
+        {},
+        u"screen { display: flex; } .on .mark::before, .on + .mark::after { content: \"x\"; display: block; width: 30px; }"_s);
+    QCOMPARE(m_screen->item(u"inside"_s)->width(), 0.0);
+
+    m_screen->setModel({.texts = {{u"on"_s, u"true"_s}}, .lists = {}});
+    update();
+
+    constexpr double boxWidth = 30;
+    QCOMPARE(m_screen->item(u"inside"_s)->width(), boxWidth);
+    QCOMPARE(m_screen->item(u"next"_s)->width(), boxWidth);
 }
 
 QTEST_MAIN(LiveTest)

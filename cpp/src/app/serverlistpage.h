@@ -2,20 +2,25 @@
 
 #include "app/connections.h"
 #include "app/presence.h"
+#include "app/savedservers.h"
+#include "app/serverrows.h"
 #include "config/settings.h"
 #include "network/serverlist.h"
 #include "passwords/passwordstore.h"
 #include "ui/screen.h"
 
+#include <QElapsedTimer>
 #include <QObject>
+#include <QTimer>
 #include <QUrl>
 
 #include <memory>
+#include <optional>
 
 namespace ao::app {
 
-// Fills the server list screen: the lists of public servers, the search, and joining a server from the list or by its
-// address. It shows what the connection it opened is doing.
+// Fills the server list screen: saved servers, the public lists and joining by address, in one list. It shows what the
+// connection it opened is doing.
 class ServerListPage : public QObject
 {
     Q_OBJECT
@@ -35,23 +40,80 @@ private:
         Idle,
         Connecting,
         Connected,
-        Failed,
     };
 
+    // What the player types about a server: where it is, and a name to save it under.
+    struct Form
+    {
+        QString address;
+        QString name;
+        bool isSecure = false;
+        bool isWrong = false;
+
+        void setAddress(const QString &text);
+        // Remembers when the address is none.
+        [[nodiscard]] std::optional<QUrl> url();
+    };
+
+    struct Target
+    {
+        QUrl url;
+        QString name;
+        // As the public lists name it; empty for any other server.
+        QString listedName;
+    };
+
+    using Command = void (*)(ServerListPage &page, const QString &argument);
+    [[nodiscard]] static const QHash<QString, Command> &commands();
     void run(const QString &action);
     void edit(const QString &name, const QString &value);
+    void useKey(QKeyEvent *event);
+    [[nodiscard]] bool useMovingKey(int key, Qt::KeyboardModifiers modifiers);
+    // While no field has the keyboard.
+    [[nodiscard]] bool useListKey(const QKeyEvent &event);
+    // Closes or stops the nearest thing; false when there is none.
+    [[nodiscard]] bool closeNearest();
+
     void fetch();
     void onFetched(const QList<network::ServerListEntry> &servers);
     void onFailed(const QString &error);
-    void select(qsizetype index);
-    void joinSelected();
-    void joinAddress();
-    void join(const QUrl &url, const QString &name, const QString &listedName);
-    void start(const QUrl &url, const network::ProxySettings &proxy);
+    void updateSaved();
+    void markFirst();
+
+    void mark(const QString &id);
+    void moveMark(qsizetype steps);
+    void press(const QString &id);
+    void setSearch(const QString &search);
+    void say(const QString &text);
+
+    void toggleSaved(const QString &id);
+    void openForm();
+    void closeForm();
+    void connectByAddress();
+    void saveAddress();
+    // Saves the server under the name, or under what the public list calls it.
+    QString keep(const QUrl &url, const QString &name);
+    void startEdit(const QString &id);
+    void saveEdit();
+    void copySaved();
+    void pasteSaved();
+
+    void joinServer(const QString &id);
+    void joinLast();
+    void joinAgain();
+    void join(const Target &target);
+    void start(const network::ProxySettings &proxy);
+    void onReady();
     void fail(const QString &reason);
-    void cancel();
-    [[nodiscard]] bool isBusy() const { return m_join == Join::Connecting || m_join == Join::Connected; }
-    [[nodiscard]] QList<qsizetype> shownServers() const;
+    // Ends the connection or the attempt.
+    void leave();
+    void stop();
+
+    [[nodiscard]] ListState state() const;
+    void addStrip(ui::Model &model) const;
+    void addForms(ui::Model &model) const;
+    [[nodiscard]] QString countText() const;
+    [[nodiscard]] QString hint() const;
     void show();
 
     ui::Screen &m_screen;
@@ -60,24 +122,32 @@ private:
     Connections &m_connections;
     Presence &m_presence;
     QList<QUrl> m_listAddresses;
+    SavedServers m_saved;
 
     network::ServerListFetcher *m_fetcher = nullptr;
     bool m_isLoading = false;
     QString m_loadError;
-    // Sorted. The rows are what the screen shows of each server that does not change by selecting or searching.
-    QList<network::ServerListEntry> m_servers;
-    QList<ui::Model::Entry> m_rows;
-    qsizetype m_selected = -1;
+    ServerRows m_rows;
+
     QString m_search;
-    QString m_direct;
-    // Why the typed address cannot be used; empty while it can, or while nothing is typed and nobody asked to join.
-    QString m_directProblem;
+    QString m_marked;
+    // The list marks a server by itself only once, at the start.
+    bool m_wasMarked = false;
+    bool m_isOpen = false;
+    bool m_showsOld = false;
+    bool m_isByAddress = false;
+    Form m_form;
+    QString m_edited;
+    Form m_edit;
+    // The message at the bottom, until the time is over.
+    QString m_note;
+    QTimer m_noteTimer{this};
 
     Join m_join = Join::Idle;
-    QString m_joinName;
-    // As the public lists name it; empty when it was joined by its address.
-    QString m_listedName;
+    // Of the last attempt, also after it failed.
+    Target m_target;
     QString m_joinProblem;
+    QElapsedTimer m_sinceJoin;
     // Players as the server counts them; negative until it has said.
     int m_playerCount = -1;
     // The listeners of the attempt that is going on. Ending it ends the callbacks, also those already on their way.

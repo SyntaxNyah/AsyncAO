@@ -223,9 +223,7 @@ void MainWindowTest::leavingTheServerListEndsItsConnection()
 {
     openAndWait(u"servers"_s);
     QTRY_VERIFY((current()->ensurePolished(), current()->item(u"server-0"_s) != nullptr));
-    click(u"server-0"_s);
-    QTRY_VERIFY(current()->item(u"selected-name"_s) != nullptr);
-    click(u"join"_s);
+    click(u"server-0-join"_s);
     QTRY_VERIFY(m_game->hasPendingConnections());
     std::unique_ptr<QWebSocket> server(m_game->nextPendingConnection());
     QSignalSpy closed(server.get(), &QWebSocket::disconnected);

@@ -1,9 +1,12 @@
 #include "app/connections.h"
+#include "app/savedservers.h"
 #include "app/serverlistpage.h"
 #include "stubs.h"
 #include "ui/theme.h"
 
+#include <QClipboard>
 #include <QElapsedTimer>
+#include <QGuiApplication>
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -16,6 +19,7 @@
 using namespace Qt::StringLiterals;
 using ao::app::Connections;
 using ao::app::Presence;
+using ao::app::SavedServers;
 using ao::app::ServerListPage;
 using ao::app::stubs::PasswordStub;
 using ao::app::stubs::WebStub;
@@ -78,15 +82,21 @@ private Q_SLOTS:
 
     void loadingShowsUntilTheListArrives();
     void rowsShowTheirServer();
-    void clickingARowSelectsItAndShowsItsDescription();
-    void aServerWithoutWebSocketsCannotBeJoined();
-    void searchingFindsNamesAndDescriptionsWithoutCase();
+    void theSecondClickJoins();
+    void incompatibleServersShowOnRequest();
+    void searching();
     void searchingWithoutAResultSaysSo();
     void aFailedFetchCanBeTriedAgain();
-    void askingAgainStartsFromAnEmptyList();
+    void loadingAgainKeepsTheList();
     void theListWaitsForTheProxyPassword();
+    void savedServersStayOnTop();
+    void aSavedServerCanBeEdited();
+    void savedServersAreSharedAsText();
     void theTypedAddressIsChecked_data();
     void theTypedAddressIsChecked();
+    void theKeyboardMovesAndJoins();
+    void altAndArrowsMoveASavedServer();
+    void typingSearches();
     void joiningShowsEveryStateAndCanBeCancelled();
     void joiningByAddress();
     void aRefusedConnectionShowsItsReason();
@@ -97,7 +107,13 @@ private:
     void open(const QList<WebStub::Answer> &answers);
     [[nodiscard]] ao::ui::Model model() const { return m_page->model(); }
     [[nodiscard]] QString text(const QString &name) const { return model().texts.value(name); }
-    [[nodiscard]] qsizetype rows() const { return model().lists.value(u"servers"_s).size(); }
+    // Of the servers only, without headings and tools.
+    [[nodiscard]] QList<ao::ui::Model::Entry> servers() const;
+    [[nodiscard]] qsizetype rows() const { return servers().size(); }
+    // From top to bottom, with a star in front of the marked one.
+    [[nodiscard]] QString names() const;
+    [[nodiscard]] bool shows(const QString &id);
+    void press(Qt::Key key, Qt::KeyboardModifiers modifiers = {});
     void settle();
     void click(const QString &id);
     void type(const QString &id, const QString &text);
@@ -206,139 +222,168 @@ void ServerListPageTest::type(const QString &id, const QString &text)
     }
 }
 
+QList<ao::ui::Model::Entry> ServerListPageTest::servers() const
+{
+    QList<ao::ui::Model::Entry> servers = model().lists.value(u"rows"_s);
+    servers.removeIf([](const auto &row) { return row.value(u"kind"_s) != u"server"; });
+    return servers;
+}
+
+QString ServerListPageTest::names() const
+{
+    QStringList names;
+    for (const auto &row : servers()) {
+        names.append((row.value(u"marked"_s).isEmpty() ? QString() : u"*"_s) + row.value(u"name"_s));
+    }
+    return names.join(u", "_s);
+}
+
+bool ServerListPageTest::shows(const QString &id)
+{
+    m_screen->ensurePolished();
+    return m_screen->item(id) != nullptr;
+}
+
+void ServerListPageTest::press(Qt::Key key, Qt::KeyboardModifiers modifiers)
+{
+    settle();
+    QTest::keyClick(m_window.get(), key, modifiers);
+    settle();
+}
+
 void ServerListPageTest::loadingShowsUntilTheListArrives()
 {
     open(serverList());
-    QVERIFY(m_screen->item(u"loading"_s) != nullptr);
+    QVERIFY(shows(u"loading"_s));
+    // Joining by address does not need the list.
+    QVERIFY(shows(u"by-address"_s));
     QCOMPARE(rows(), 0);
 
-    QTRY_COMPARE(rows(), 3);
-    m_screen->ensurePolished();
-    QVERIFY(m_screen->item(u"loading"_s) == nullptr);
-    QVERIFY(m_screen->item(u"load-error"_s) == nullptr);
-    QVERIFY(m_screen->item(u"server-0"_s) != nullptr);
-    QVERIFY(m_screen->item(u"server-2"_s) != nullptr);
+    QTRY_COMPARE(rows(), 2);
+    QVERIFY(!shows(u"loading"_s));
+    QVERIFY(!shows(u"load-error"_s));
+    QVERIFY(shows(u"server-0"_s));
 }
 
 void ServerListPageTest::rowsShowTheirServer()
 {
     open(serverList());
-    QTRY_COMPARE(rows(), 3);
+    // The busier one comes first.
+    QTRY_COMPARE(names(), u"*Phoenix Court, Cinder Hall"_s);
 
-    // Joinable servers come first, the busier first.
-    const auto list = model().lists.value(u"servers"_s);
-    QCOMPARE(list.at(0).value(u"name"_s), u"Phoenix Court"_s);
-    QCOMPARE(list.at(0).value(u"players"_s), u"12"_s);
-    QCOMPARE(list.at(0).value(u"security"_s), u"Not encrypted"_s);
-    QCOMPARE(list.at(1).value(u"name"_s), u"Cinder Hall"_s);
-    QCOMPARE(list.at(2).value(u"name"_s), u"Old Server"_s);
-    QCOMPARE(list.at(2).value(u"security"_s), u"Not joinable"_s);
+    const auto row = servers().at(0);
+    QCOMPARE(row.value(u"players"_s), u"12"_s);
+    QCOMPARE(row.value(u"about"_s), u"Trials every evening"_s);
+    QCOMPARE(row.value(u"security"_s), u"Not encrypted"_s);
+    QCOMPARE(text(u"list.count"_s), u"2 servers, 15 players"_s);
 }
 
-void ServerListPageTest::clickingARowSelectsItAndShowsItsDescription()
+void ServerListPageTest::theSecondClickJoins()
 {
     open(serverList());
-    QTRY_COMPARE(rows(), 3);
-    QVERIFY(m_screen->item(u"selected-description"_s) == nullptr);
-    QVERIFY(m_screen->item(u"no-selection"_s) != nullptr);
+    QTRY_COMPARE(rows(), 2);
 
     click(u"server-1"_s);
-
-    QCOMPARE(text(u"selected.name"_s), u"Cinder Hall"_s);
-    QCOMPARE(text(u"selected.description"_s), u"Roleplay"_s);
-    QCOMPARE(model().lists.value(u"servers"_s).at(1).value(u"selected"_s), u"true"_s);
-    QVERIFY(m_screen->item(u"selected-description"_s) != nullptr);
-    QVERIFY(m_screen->item(u"no-selection"_s) == nullptr);
+    QCOMPARE(names(), u"Phoenix Court, *Cinder Hall"_s);
+    QCOMPARE(servers().at(1).value(u"open"_s), u"true"_s);
+    QCOMPARE(model().lists.value(u"words"_s).constFirst().value(u"text"_s), u"Roleplay"_s);
+    QVERIFY(servers().at(1).value(u"joining"_s).isEmpty());
 
     click(u"server-0"_s);
-    QCOMPARE(text(u"selected.name"_s), u"Phoenix Court"_s);
-    QVERIFY(model().lists.value(u"servers"_s).at(1).value(u"selected"_s).isEmpty());
-}
-
-void ServerListPageTest::aServerWithoutWebSocketsCannotBeJoined()
-{
-    open(serverList());
-    QTRY_COMPARE(rows(), 3);
-
-    click(u"server-2"_s);
-    QCOMPARE(model().lists.value(u"servers"_s).at(2).value(u"unjoinable"_s), u"true"_s);
-    QVERIFY(m_screen->item(u"selected-unjoinable"_s) != nullptr);
-    QCOMPARE(text(u"join.cannot"_s), u"true"_s);
-    click(u"join"_s);
-
-    QCOMPARE(text(u"join.status"_s), QString());
+    QCOMPARE(names(), u"*Phoenix Court, Cinder Hall"_s);
     QVERIFY(!m_game->hasPendingConnections());
 
     click(u"server-0"_s);
-    QVERIFY(m_screen->item(u"selected-unjoinable"_s) == nullptr);
-    QCOMPARE(text(u"join.cannot"_s), QString());
+    QCOMPARE(servers().at(0).value(u"joining"_s), u"true"_s);
+    QTRY_VERIFY(m_game->hasPendingConnections());
 }
 
-void ServerListPageTest::searchingFindsNamesAndDescriptionsWithoutCase()
+void ServerListPageTest::incompatibleServersShowOnRequest()
 {
     open(serverList());
-    QTRY_COMPARE(rows(), 3);
+    QTRY_COMPARE(rows(), 2);
+    QCOMPARE(text(u"list.old"_s), u"Show incompatible (1)"_s);
+
+    click(u"show-old"_s);
+    QCOMPARE(names(), u"*Phoenix Court, Cinder Hall, Old Server"_s);
+    QVERIFY(!shows(u"server-2-join"_s));
+
+    click(u"server-2"_s);
+    press(Qt::Key_Return);
+    QCOMPARE(text(u"joined.text"_s), QString());
+    QVERIFY(text(u"hint"_s).contains(u"incompatible"));
+
+    click(u"show-old"_s);
+    QCOMPARE(rows(), 2);
+}
+
+void ServerListPageTest::searching()
+{
+    open(serverList());
+    QTRY_COMPARE(rows(), 2);
 
     type(u"search"_s, u"CINder"_s);
-    QCOMPARE(rows(), 1);
-    QCOMPARE(model().lists.value(u"servers"_s).at(0).value(u"name"_s), u"Cinder Hall"_s);
-
+    QCOMPARE(names(), u"*Cinder Hall"_s);
     type(u"search"_s, u"evening"_s);
-    QCOMPARE(rows(), 1);
-    QCOMPARE(model().lists.value(u"servers"_s).at(0).value(u"name"_s), u"Phoenix Court"_s);
+    QCOMPARE(names(), u"*Phoenix Court"_s);
+    type(u"search"_s, u"127"_s);
+    QCOMPARE(rows(), 2);
 
-    type(u"search"_s, u"o"_s);
-    QCOMPARE(rows(), 3);
+    // A hidden one is mentioned, and shows with a click.
+    type(u"search"_s, u"old"_s);
+    QCOMPARE(rows(), 0);
+    click(u"hidden-servers"_s);
+    QCOMPARE(names(), u"Old Server"_s);
 
-    type(u"search"_s, {});
+    click(u"search-clear"_s);
     QCOMPARE(rows(), 3);
 }
 
 void ServerListPageTest::searchingWithoutAResultSaysSo()
 {
     open(serverList());
-    QTRY_COMPARE(rows(), 3);
-    QVERIFY(m_screen->item(u"no-match"_s) == nullptr);
+    QTRY_COMPARE(rows(), 2);
+    QVERIFY(!shows(u"no-match"_s));
 
     type(u"search"_s, u"zzz"_s);
-
     QCOMPARE(rows(), 0);
-    QVERIFY(m_screen->item(u"no-match"_s) != nullptr);
-    QVERIFY(m_screen->item(u"server-0"_s) == nullptr);
-    QVERIFY(m_screen->item(u"load-error"_s) == nullptr);
+    QVERIFY(shows(u"no-match"_s));
+    QVERIFY(!shows(u"load-error"_s));
+
+    click(u"no-match-clear"_s);
+    QCOMPARE(rows(), 2);
 }
 
 void ServerListPageTest::aFailedFetchCanBeTriedAgain()
 {
+    SavedServers(*m_settings).visited({.name = u"Known"_s, .url = QUrl(u"ws://known.test:1"_s), .at = {}});
     open(QList<WebStub::Answer>{{.status = "500 Internal Server Error", .body = "no"},
                                 {.status = "200 OK", .body = serverList()}});
     QTRY_VERIFY(!text(u"list.error"_s).isEmpty());
-    m_screen->ensurePolished();
-    QVERIFY(m_screen->item(u"load-error"_s) != nullptr);
-    QVERIFY(m_screen->item(u"loading"_s) == nullptr);
+    QVERIFY(shows(u"load-error"_s));
+    QVERIFY(!shows(u"loading"_s));
+    // Where the player was before helps until the list is back.
+    QCOMPARE(names(), u"*Known"_s);
+
+    click(u"load-again"_s);
+
+    QTRY_COMPARE(rows(), 2);
+    QVERIFY(!shows(u"load-error"_s));
+}
+
+void ServerListPageTest::loadingAgainKeepsTheList()
+{
+    open(serverList());
+    QTRY_COMPARE(rows(), 2);
+    m_web->answerWith({{.status = "500 Internal Server Error", .body = "no"}});
 
     click(u"reload"_s);
 
-    QTRY_COMPARE(rows(), 3);
-    m_screen->ensurePolished();
-    QVERIFY(m_screen->item(u"load-error"_s) == nullptr);
-    QVERIFY(m_screen->item(u"server-0"_s) != nullptr);
-}
-
-void ServerListPageTest::askingAgainStartsFromAnEmptyList()
-{
-    open(serverList());
-    QTRY_COMPARE(rows(), 3);
-    click(u"server-0"_s);
-    m_web->answerWith({{.status = "500 Internal Server Error", .body = "no"}});
-
-    Q_EMIT m_screen->actionRequested(u"reload"_s);
-
-    QCOMPARE(text(u"list.loading"_s), u"true"_s);
-    QCOMPARE(rows(), 0);
-    QCOMPARE(text(u"selected.any"_s), QString());
+    QCOMPARE(text(u"list.busy"_s), u"true"_s);
+    QCOMPARE(rows(), 2);
     QTRY_VERIFY(!text(u"list.error"_s).isEmpty());
-    QCOMPARE(rows(), 0);
+    QCOMPARE(rows(), 2);
+    QVERIFY(!text(u"hint.isnote"_s).isEmpty());
 }
 
 // The web stub is also the proxy here, so the lists come through it.
@@ -357,19 +402,86 @@ void ServerListPageTest::theListWaitsForTheProxyPassword()
     QTRY_VERIFY(m_backend->isWaiting(u"network/proxy/password"_s));
     QTest::qWait(100);
     QCOMPARE(m_web->requests(), 0);
-    QCOMPARE(text(u"list.loading"_s), u"true"_s);
+    QCOMPARE(text(u"list.busy"_s), u"true"_s);
 
     m_backend->answer(u"network/proxy/password"_s, u"secret"_s);
 
-    QTRY_COMPARE(rows(), 3);
+    QTRY_COMPARE(rows(), 2);
     QCOMPARE(m_web->requests(), 1);
+}
+
+void ServerListPageTest::savedServersStayOnTop()
+{
+    open(serverList());
+    QTRY_COMPARE(rows(), 2);
+
+    click(u"server-1-star"_s);
+    QCOMPARE(names(), u"Cinder Hall, *Phoenix Court"_s);
+    QCOMPARE(servers().at(0).value(u"saved"_s), u"true"_s);
+    QCOMPARE(SavedServers(*m_settings).saved().constFirst().description, u"Roleplay"_s);
+
+    open(serverList());
+    QTRY_COMPARE(names(), u"*Cinder Hall, Phoenix Court"_s);
+    click(u"server-0-star"_s);
+    QCOMPARE(names(), u"Phoenix Court, *Cinder Hall"_s);
+    QVERIFY(SavedServers(*m_settings).saved().isEmpty());
+}
+
+void ServerListPageTest::aSavedServerCanBeEdited()
+{
+    SavedServers saved(*m_settings);
+    saved.save({.name = u"Mine"_s, .url = QUrl(u"ws://mine.test:1"_s), .description = {}});
+    open(serverList());
+    QTRY_COMPARE(rows(), 3);
+    QCOMPARE(servers().at(0).value(u"players"_s), u"–"_s);
+
+    click(u"server-0"_s);
+    click(u"edit"_s);
+    type(u"edit-name"_s, u"ours"_s);
+    type(u"edit-address"_s, u"nowhere"_s);
+    click(u"edit-save"_s);
+    QVERIFY(shows(u"problem"_s));
+
+    type(u"edit-address"_s, u"wss://ours.test:2"_s);
+    click(u"edit-save"_s);
+    QVERIFY(!shows(u"problem"_s));
+    QCOMPARE(saved.saved().size(), 1);
+    QCOMPARE(saved.saved().constFirst().name, u"ours"_s);
+    QCOMPARE(saved.saved().constFirst().url, QUrl(u"wss://ours.test:2"_s));
+
+    click(u"server-0"_s);
+    click(u"edit"_s);
+    click(u"edit-remove"_s);
+    QVERIFY(saved.saved().isEmpty());
+
+    // The public lists name their servers themselves.
+    click(u"server-0-star"_s);
+    click(u"server-0"_s);
+    QVERIFY(!shows(u"edit"_s));
+}
+
+void ServerListPageTest::savedServersAreSharedAsText()
+{
+    open(serverList());
+    QTRY_COMPARE(rows(), 2);
+    QVERIFY(!shows(u"export"_s));
+    click(u"server-1-star"_s);
+    click(u"export"_s);
+    click(u"server-0-star"_s);
+    QCOMPARE(names(), u"*Phoenix Court, Cinder Hall"_s);
+
+    click(u"import"_s);
+    QCOMPARE(names(), u"Cinder Hall, *Phoenix Court"_s);
+    QGuiApplication::clipboard()->setText(u"nothing"_s);
+    click(u"import"_s);
+    QVERIFY(text(u"hint"_s).contains(u"no servers"));
 }
 
 void ServerListPageTest::theTypedAddressIsChecked_data()
 {
     QTest::addColumn<QString>("address");
-    QTest::addColumn<bool>("isProblem");
-    QTest::newRow("nothing yet") << QString() << false;
+    QTest::addColumn<bool>("isWrong");
+    QTest::newRow("nothing yet") << QString() << true;
     QTest::newRow("no port") << u"example.org"_s << true;
     QTest::newRow("port out of range") << u"example.org:99999"_s << true;
     QTest::newRow("wrong scheme") << u"http://example.org:80"_s << true;
@@ -380,14 +492,68 @@ void ServerListPageTest::theTypedAddressIsChecked_data()
 void ServerListPageTest::theTypedAddressIsChecked()
 {
     QFETCH(QString, address);
-    QFETCH(bool, isProblem);
+    QFETCH(bool, isWrong);
     open(serverList());
-    QTRY_COMPARE(rows(), 3);
+    QTRY_COMPARE(rows(), 2);
+    click(u"by-address"_s);
 
-    type(u"direct"_s, address);
+    type(u"address"_s, address);
+    QCOMPARE(text(u"address.secure"_s), address.startsWith(u"wss") ? u"true"_s : QString());
+    QVERIFY(!shows(u"problem"_s));
+    click(u"address-save"_s);
 
-    QCOMPARE(!text(u"direct.problem"_s).isEmpty(), isProblem);
-    QCOMPARE(m_screen->item(u"direct-problem"_s) != nullptr, isProblem);
+    QCOMPARE(shows(u"problem"_s), isWrong);
+    QCOMPARE(SavedServers(*m_settings).saved().size(), isWrong ? 0 : 1);
+    // The form closes with a saved server.
+    QCOMPARE(shows(u"address"_s), isWrong);
+}
+
+void ServerListPageTest::theKeyboardMovesAndJoins()
+{
+    open(serverList());
+    QTRY_COMPARE(names(), u"*Phoenix Court, Cinder Hall"_s);
+
+    press(Qt::Key_Down);
+    press(Qt::Key_Down);
+    QCOMPARE(names(), u"Phoenix Court, *Cinder Hall"_s);
+    press(Qt::Key_Right);
+    QCOMPARE(servers().at(1).value(u"open"_s), u"true"_s);
+    press(Qt::Key_Escape);
+    QCOMPARE(servers().at(1).value(u"open"_s), QString());
+    press(Qt::Key_PageUp);
+    QCOMPARE(names(), u"*Phoenix Court, Cinder Hall"_s);
+
+    press(Qt::Key_Return);
+    QCOMPARE(servers().at(0).value(u"joining"_s), u"true"_s);
+    press(Qt::Key_Escape);
+    QCOMPARE(servers().at(0).value(u"joining"_s), QString());
+}
+
+void ServerListPageTest::altAndArrowsMoveASavedServer()
+{
+    SavedServers saved(*m_settings);
+    saved.save({.name = u"A"_s, .url = QUrl(u"ws://a.test:1"_s), .description = {}});
+    saved.save({.name = u"B"_s, .url = QUrl(u"ws://b.test:1"_s), .description = {}});
+    open(serverList());
+    QTRY_COMPARE(names(), u"*A, B, Phoenix Court, Cinder Hall"_s);
+
+    press(Qt::Key_Down, Qt::AltModifier);
+    QCOMPARE(names(), u"B, *A, Phoenix Court, Cinder Hall"_s);
+    QCOMPARE(saved.saved().constFirst().name, u"B"_s);
+}
+
+void ServerListPageTest::typingSearches()
+{
+    open(serverList());
+    QTRY_COMPARE(rows(), 2);
+
+    press(Qt::Key_C);
+    press(Qt::Key_I);
+    QCOMPARE(text(u"search.text"_s), u"ci"_s);
+    QCOMPARE(names(), u"*Cinder Hall"_s);
+    press(Qt::Key_Escape);
+    QCOMPARE(text(u"search.text"_s), QString());
+    QCOMPARE(rows(), 2);
 }
 
 void ServerListPageTest::joiningShowsEveryStateAndCanBeCancelled()
@@ -395,70 +561,71 @@ void ServerListPageTest::joiningShowsEveryStateAndCanBeCancelled()
     m_settings->discordPresence.set(true);
     const QSignalSpy activities(m_presence.get(), &Presence::activityChanged);
     open(serverList());
-    QTRY_COMPARE(rows(), 3);
-    click(u"server-0"_s);
+    QTRY_COMPARE(rows(), 2);
 
-    click(u"join"_s);
+    click(u"server-0-join"_s);
     QTRY_VERIFY(m_game->hasPendingConnections());
-    QCOMPARE(text(u"join.status"_s), u"Connecting to Phoenix Court…"_s);
-    QCOMPARE(text(u"join.action"_s), u"Cancel"_s);
-    QCOMPARE(text(u"join.cannot"_s), u"true"_s);
-    QVERIFY(m_screen->item(u"join-status"_s) != nullptr);
+    QCOMPARE(text(u"hint"_s), u"Connecting to Phoenix Court…"_s);
+    QCOMPARE(servers().at(0).value(u"label"_s), u"Joining…"_s);
+    // The second click of a double click does not stop it again.
+    click(u"server-0-join"_s);
+    QCOMPARE(servers().at(0).value(u"label"_s), u"Joining…"_s);
 
     std::unique_ptr<QWebSocket> server(m_game->nextPendingConnection());
     letIn(*server);
-    QTRY_VERIFY(text(u"join.status"_s).startsWith(u"Connected to Phoenix Court"_s));
+    QTRY_VERIFY(text(u"joined.text"_s).startsWith(u"You are on Phoenix Court"_s));
     QCOMPARE(shownOnDiscord(activities), u"Phoenix Court"_s);
-    QCOMPARE(text(u"join.action"_s), u"Disconnect"_s);
+    QCOMPARE(servers().at(0).value(u"label"_s), u"Leave"_s);
+    QCOMPARE(servers().at(0).value(u"visit"_s), u"Last visit: today"_s);
 
-    QSignalSpy closed(server.get(), &QWebSocket::disconnected);
-    click(u"cancel"_s);
+    const QSignalSpy closed(server.get(), &QWebSocket::disconnected);
+    click(u"leave"_s);
     QCOMPARE(shownOnDiscord(activities), u"In the lobby"_s);
-    QCOMPARE(text(u"join.status"_s), QString());
-    QVERIFY(m_screen->item(u"join-status"_s) == nullptr);
+    QVERIFY(!shows(u"joined"_s));
     QTRY_COMPARE(closed.size(), 1);
-    QCOMPARE(text(u"join.cannot"_s), QString());
+    QCOMPARE(text(u"last.name"_s), u"Phoenix Court"_s);
+
+    click(u"join-last"_s);
+    QTRY_VERIFY(m_game->hasPendingConnections());
 }
 
 void ServerListPageTest::joiningByAddress()
 {
     m_settings->discordPresence.set(true);
     const QSignalSpy activities(m_presence.get(), &Presence::activityChanged);
-    open(serverList());
-    QTRY_COMPARE(rows(), 3);
+    open(listOf({entry(u"Cinder Hall"_s, 3, unusedPort, 20002)}));
+    QTRY_COMPARE(rows(), 1);
 
-    type(u"direct"_s, u"ws://127.0.0.1:%1"_s.arg(m_game->serverPort()));
-    click(u"join-address"_s);
+    click(u"by-address"_s);
+    type(u"address"_s, u"ws://127.0.0.1:%1"_s.arg(m_game->serverPort()));
+    click(u"address-join"_s);
 
     QTRY_VERIFY(m_game->hasPendingConnections());
-    QVERIFY(text(u"join.status"_s).startsWith(u"Connecting to 127.0.0.1"_s));
+    QVERIFY(text(u"hint"_s).startsWith(u"Connecting to 127.0.0.1"_s));
 
     std::unique_ptr<QWebSocket> server(m_game->nextPendingConnection());
     letIn(*server);
-    QTRY_VERIFY(text(u"join.status"_s).startsWith(u"Connected to 127.0.0.1"_s));
+    QTRY_VERIFY(text(u"joined.text"_s).startsWith(u"You are on 127.0.0.1"_s));
     // The address is nobody else's business.
     QCOMPARE(shownOnDiscord(activities), u"In court"_s);
+    QVERIFY(SavedServers(*m_settings).saved().isEmpty());
 }
 
 void ServerListPageTest::aRefusedConnectionShowsItsReason()
 {
     open(serverList());
-    QTRY_COMPARE(rows(), 3);
-    const quint16 closedPort = m_game->serverPort();
+    QTRY_COMPARE(rows(), 2);
     m_game->close();
-    click(u"server-0"_s);
 
-    click(u"join"_s);
+    click(u"server-0-join"_s);
 
-    QTRY_COMPARE(text(u"join.failed"_s), u"true"_s);
-    QVERIFY(!text(u"join.status"_s).isEmpty());
-    QVERIFY(!text(u"join.status"_s).startsWith(u"Connecting"));
-    QCOMPARE(text(u"join.action"_s), u"Close"_s);
-    QVERIFY(closedPort != 0);
+    QTRY_VERIFY(text(u"problem.text"_s).startsWith(u"Phoenix Court: "_s));
+    QVERIFY(shows(u"join-again"_s));
+    QCOMPARE(servers().at(0).value(u"label"_s), u"Join"_s);
+    QVERIFY(SavedServers(*m_settings).visits().isEmpty());
 
-    click(u"cancel"_s);
-    QCOMPARE(text(u"join.status"_s), QString());
-    QCOMPARE(text(u"join.failed"_s), QString());
+    click(u"problem-close"_s);
+    QVERIFY(!shows(u"problem"_s));
 }
 
 // Prints the GUI thread's time for a page of the size of the public lists.

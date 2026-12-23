@@ -75,6 +75,7 @@ It uses none of the Go modules and native libraries above.
 | [FreeType](https://freetype.org), [HarfBuzz](https://harfbuzz.github.io) | font rasterizer and text shaping, in Qt | FreeType License / MIT |
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) | WebP codec, in Qt | BSD-3-Clause |
 | [QtApng](https://github.com/jurplel/QtApng) | animated PNG for Qt, with our patch | BSD-3-Clause |
+| [Go fonts](https://go.dev/blog/go-fonts) by Bigelow & Holmes | the text of the default theme; the licence is next to the fonts in `cpp/src/app/themes/default/fonts` | BSD-3-Clause |
 | [libpng](https://www.libpng.org) with the [APNG patch](https://sourceforge.net/projects/apng/) | animated PNG | libpng |
 | [libpng](https://www.libpng.org), [zlib](https://zlib.net) | PNG & deflate, in Qt | libpng / zlib |
 | [libjpeg-turbo](https://libjpeg-turbo.org) | JPEG codec, in Qt | IJG / BSD-3-Clause |

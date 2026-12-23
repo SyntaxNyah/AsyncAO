@@ -58,59 +58,136 @@
   </div>
 </screen>
 <screen name="servers" class="servers-screen">
-  <div class="bar">
-    <div class="title">Servers</div>
-    <div class="actions">
-      <button id="open-settings" on-click="open(settings)">Settings</button>
-      <button id="open-about" on-click="open(about)">About</button>
+  <div class="menu">
+    <div class="item current">Servers</div>
+    <div id="open-settings" class="item" on-click="open(settings)">Settings</div>
+    <div id="open-about" class="item" on-click="open(about)">About</div>
+  </div>
+  <div class="top">
+    <div class="product">AsyncAO</div>
+    <div id="count" class="count">{list.count}</div>
+    <div class="previous" if="last.name">
+      <div class="lead">Last server</div>
+      <div class="previous-name">{last.name}</div>
+      <div id="join-last" class="key" on-click="join-last">Join again</div>
     </div>
+    <div class="space"></div>
+    <div class="search">
+      <div class="icon">f</div>
+      <input id="search" bind="search.text" placeholder="Search servers" on-submit="join-marked">
+      <div id="search-clear" class="close" if="search.text" on-click="search-clear"><div class="icon">x</div></div>
+    </div>
+    <div id="reload" class="key reload" class.waiting="{list.busy}" on-click="reload"><div class="icon">r</div></div>
+  </div>
+  <div id="problem" class="strip" if="problem.text">
+    <div class="strip-text">{problem.text}</div>
+    <div id="join-again" class="key" if="problem.again" on-click="join-again">Join again</div>
+    <div id="problem-close" class="close" on-click="strip-close"><div class="icon">x</div></div>
+  </div>
+  <div id="joined" class="strip calm" if="joined.text">
+    <div class="strip-text">{joined.text}</div>
+    <div id="leave" class="key" on-click="leave">Leave</div>
   </div>
   <div class="columns">
-    <div class="list-pane">
-      <input id="search" class="search" bind="search.text">
-      <div class="search-hint">Search by name or description</div>
-      <div class="list-head">
-        <div class="col-name">Name</div>
-        <div class="col-players">Players</div>
-        <div class="col-security">Connection</div>
+    <div class="label">Server</div>
+    <div class="about">About</div>
+    <div class="players">Players</div>
+  </div>
+  <div id="list" class="list">
+    <repeat model="rows" as="row">
+      <div class="head saved" if="row.kind == 'saved-head'"><div class="icon">S</div><div class="heading">Saved</div><div class="after">{row.after}</div></div>
+      <div class="head public" if="row.kind == 'public-head'">
+        <div class="heading">Public</div>
+        <div class="space"></div>
+        <div id="show-old" class="tick" class.on="{list.showsold}" if="list.old" on-click="toggle-old"><div class="box"><div class="icon">c</div></div><div>{list.old}</div></div>
       </div>
-      <div id="list" class="list">
-        <div id="loading" class="state" if="list.loading">Loading the server lists…</div>
-        <div id="load-error" class="state" if="list.error">
-          <div class="problem">{list.error}</div>
-          <button id="reload" on-click="reload">Try again</button>
-        </div>
-        <div id="no-servers" class="state" if="list.empty">The lists have no servers.</div>
-        <div id="no-match" class="state" if="list.nomatch">No server matches “{search.text}”.</div>
-        <repeat model="servers" as="server">
-          <div id="server-{server.id}" class="row" class.selected="{server.selected}" class.unjoinable="{server.unjoinable}" on-click="select({server.id})">
-            <div class="col-name">{server.name}</div>
-            <div class="col-players">{server.players}</div>
-            <div class="col-security">{server.security}</div>
+      <div class="head" if="row.kind == 'visited-head'"><div class="heading">Visited before</div><div class="after">Not saved.</div></div>
+      <div class="head incompatible" if="row.kind == 'old-head'"><div class="heading">Incompatible</div><div class="after">AsyncAO cannot connect to their software.</div></div>
+      <div id="loading" class="head" if="row.kind == 'loading-head'"><div class="after">Loading the public list …</div></div>
+
+      <div id="{row.element}" class="row server" class.first="{row.first}" class.last="{row.last}" class.busy="{row.busy}" class.secure="{row.secure}" class.plain="{row.plain}" class.old="{row.old}" class.marked="{row.marked}" class.open="{row.open}" class.starred="{row.saved}" class.joining="{row.joining}" if="row.kind == 'server'">
+        <div class="hit" on-click="press({row.id})"></div>
+        <div id="marked" class="mark" if="row.marked"></div>
+        <div id="{row.element}-star" class="star" if="!row.old" on-click="star({row.id})"><div class="icon"></div></div>
+        <div class="label">{row.name}</div>
+        <div class="about">{row.about}</div>
+        <div class="shield" if="!row.old"><div class="icon"></div></div>
+        <div class="players">{row.players}</div>
+        <div id="{row.element}-join" class="join" if="!row.old" on-click="join({row.id})">{row.label}</div>
+        <div class="opened" if="row.open">
+          <div class="words">
+            <repeat model="words" as="word">
+              <div class="break" if="word.starts"></div>
+              <div class="word" if="!word.link">{word.text}</div>
+              <div class="word link" if="word.link" on-click="browse({word.link})">{word.text}</div>
+            </repeat>
           </div>
-        </repeat>
+          <div class="facts">
+            <div>{row.address}</div>
+            <div class="security">{row.security}</div>
+            <div>{row.visit}</div>
+            <div id="edit" class="key quiet" if="row.editable" on-click="edit({row.id})">Edit</div>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="side">
-      <div class="card details">
-        <div id="no-selection" class="hint" if="!selected.any">Pick a server to read about it.</div>
-        <div id="selected-name" class="server-name" if="selected.any">{selected.name}</div>
-        <div id="selected-description" class="description" if="selected.any">{selected.description}</div>
-        <div id="selected-unjoinable" class="problem" if="selected.unjoinable">This server only takes the old connection type, so AsyncAO cannot join it.</div>
-        <button id="join" class="primary" on-click="join" disabled="{join.cannot}" if="selected.any">Join</button>
+
+      <div class="row tools" class.first="{row.first}" class.last="{row.last}" if="row.kind == 'tools'">
+        <div id="by-address" class="half" on-click="address-open">
+          <div class="icon">p</div>
+          <div class="label">Connect by address</div>
+          <div class="after">A friend's server or your own.</div>
+        </div>
+        <div class="divider"></div>
+        <div class="half share">
+          <div class="icon">t</div>
+          <div class="label" if="saved.any">Share saved servers</div>
+          <div class="label" if="!saved.any">Import servers</div>
+          <div class="after" if="saved.any">Copy as text, or add a friend's.</div>
+          <div class="after" if="!saved.any">Add servers a friend sent as text.</div>
+          <div id="export" class="key quiet" if="saved.any" on-click="export">Export</div>
+          <div id="import" class="key quiet" on-click="import">Import</div>
+        </div>
       </div>
-      <div class="card direct">
-        <div class="name">Join by address</div>
-        <input id="direct" bind="direct.text" class.wrong="{direct.problem}" on-submit="join-address">
-        <div class="hint">Such as example.org:50001, or ws:// and wss:// in front</div>
-        <div id="direct-problem" class="problem" if="direct.problem">{direct.problem}</div>
-        <button id="join-address" on-click="join-address" disabled="{join.busy}">Join</button>
+
+      <div class="row fields" class.first="{row.first}" class.last="{row.last}" if="row.kind == 'address'">
+        <input id="address" class="address" class.wrong="{address.wrong}" bind="address.text" placeholder="127.0.0.1:50001" on-submit="address-join">
+        <input id="address-name" class="own-name" bind="address.name" placeholder="Name, to save it" on-submit="address-join">
+        <div id="address-secure" class="tick" class.on="{address.secure}" on-click="address-secure"><div class="box"><div class="icon">c</div></div><div>Encrypted</div></div>
+        <div id="address-join" class="key strong" on-click="address-join">{address.label}</div>
+        <div id="address-save" class="key quiet" on-click="address-save">Save</div>
+        <div class="space"></div>
+        <div id="address-close" class="close" on-click="address-close"><div class="icon">x</div></div>
       </div>
-      <div id="join-status" class="card status" class.failed="{join.failed}" if="join.status">
-        <div class="status-text">{join.status}</div>
-        <button id="cancel" on-click="cancel">{join.action}</button>
+
+      <div class="row fields" class.first="{row.first}" class.last="{row.last}" if="row.kind == 'edit'">
+        <input id="edit-name" class="own-name" bind="edit.name" placeholder="Name" on-submit="edit-save">
+        <input id="edit-address" class="address" class.wrong="{edit.wrong}" bind="edit.text" placeholder="127.0.0.1:50001" on-submit="edit-save">
+        <div id="edit-secure" class="tick" class.on="{edit.secure}" on-click="edit-secure"><div class="box"><div class="icon">c</div></div><div>Encrypted</div></div>
+        <div id="edit-save" class="key strong" on-click="edit-save">Save</div>
+        <div id="edit-cancel" class="key quiet" on-click="edit-cancel">Cancel</div>
+        <div class="space"></div>
+        <div id="edit-remove" class="key quiet danger" on-click="edit-remove">Remove</div>
       </div>
-    </div>
+
+      <div class="row waiting" class.long-name="{row.longname}" class.long-about="{row.longabout}" class.first="{row.first}" class.last="{row.last}" if="row.kind == 'loading'">
+        <div class="bone dot"></div><div class="bone label"></div><div class="bone about"></div><div class="bone players"></div><div class="bone join"></div>
+      </div>
+      <div id="load-error" class="row notice first last" if="row.kind == 'failed'">
+        <div class="notice-text"><div class="notice-title">The public list did not load</div><div class="notice-about">Saved servers and connecting by address still work. {list.error}</div></div>
+        <div id="load-again" class="key strong" on-click="reload">Try again</div>
+      </div>
+      <div id="no-match" class="row notice first last" if="row.kind == 'no-match'">
+        <div class="notice-text"><div class="notice-title">No server matches your search</div><div class="notice-about">The search looks at names, texts and addresses.</div></div>
+        <div id="no-match-clear" class="key strong" on-click="search-clear">Clear the search</div>
+      </div>
+      <div id="hidden-servers" class="row tools hidden first last" if="row.kind == 'hidden'" on-click="toggle-old">
+        <div class="half"><div class="icon">p</div><div class="label">Incompatible servers</div><div class="after">{row.about}</div></div>
+      </div>
+    </repeat>
+  </div>
+  <div class="bottom">
+    <div id="hint" class="message" class.note="{hint.isnote}">{hint}</div>
+    <div id="fanat" class="key quiet" on-click="fanat">Phone Fanat</div>
   </div>
 </screen>
 </body>

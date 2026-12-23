@@ -3,6 +3,8 @@
 #include <QRegularExpression>
 #include <QStringList>
 
+#include <optional>
+
 namespace ao::ui {
 
 using namespace Qt::StringLiterals;
@@ -12,31 +14,18 @@ namespace {
 class ConditionReader
 {
 public:
-    ConditionReader(const QString &text, std::function<QString(const QString &name)> valueOf)
-        : m_valueOf(std::move(valueOf))
-    {
-        static const QRegularExpression piece(u"\\s*('[^']*'|&&|\\|\\||==|!=|!|\\(|\\)|-?[0-9]+(?![a-z0-9_.])"
-                                              "|[a-z_][a-z0-9_.]*)"_s);
-        qsizetype read = 0;
-        auto matchs = piece.globalMatch(text);
-        while (matchs.hasNext()) {
-            const QRegularExpressionMatch match = matchs.next();
-            if (match.capturedStart() != read) {
-                break;
-            }
-            m_pieces.append(match.captured(1));
-            read = match.capturedEnd();
-        }
-        m_isBroken = !QStringView(text).sliced(read).trimmed().isEmpty();
-    }
+    using ValueOf = std::function<QString(const QString &name)>;
 
-    std::expected<bool, QString> read(const QString &text)
+    // Both have to outlive the reader.
+    ConditionReader(const QStringList &pieces, const ValueOf &valueOf) : m_valueOf(valueOf), m_pieces(pieces) { }
+    ~ConditionReader() = default;
+    Q_DISABLE_COPY_MOVE(ConditionReader)
+
+    // Nothing when the pieces make no condition.
+    std::optional<bool> read()
     {
         const bool result = m_pieces.isEmpty() || readEither();
-        if (m_isBroken || m_position != m_pieces.size()) {
-            return std::unexpected(u"the condition %1 cannot be read"_s.arg(text));
-        }
-        return result;
+        return m_isBroken || m_position != m_pieces.size() ? std::nullopt : std::optional(result);
     }
 
 private:
@@ -105,7 +94,7 @@ private:
     // A name, or a text or number to compare with.
     QString readPiece(bool isLiteral)
     {
-        const QString piece = m_pieces.value(m_position);
+        const QString piece = m_position < m_pieces.size() ? m_pieces.at(m_position) : QString();
         const bool isText = piece.startsWith(u'\'');
         const bool isNumber = !piece.isEmpty() && (piece.front().isDigit() || piece.front() == u'-');
         const bool isName = !piece.isEmpty() && (piece.front().isLetter() || piece.front() == u'_');
@@ -117,8 +106,8 @@ private:
         return isText ? piece.sliced(1, piece.size() - 2) : piece;
     }
 
-    std::function<QString(const QString &name)> m_valueOf;
-    QStringList m_pieces;
+    const ValueOf &m_valueOf;
+    const QStringList &m_pieces;
     qsizetype m_position = 0;
     int m_nesting = 0;
     bool m_isBroken = false;
@@ -131,10 +120,30 @@ bool isTrue(const QString &value)
     return !value.isEmpty() && value != u"false";
 }
 
-std::expected<bool, QString> evaluate(const QString &condition,
-                                      const std::function<QString(const QString &name)> &valueOf)
+std::expected<Condition, QString> Condition::read(const QString &text)
 {
-    return ConditionReader(condition, valueOf).read(condition);
+    static const QRegularExpression piece(u"\\s*('[^']*'|&&|\\|\\||==|!=|!|\\(|\\)|-?[0-9]+(?![a-z0-9_.])"
+                                          "|[a-z_][a-z0-9_.]*)"_s);
+    Condition condition;
+    qsizetype end = 0;
+    for (const QRegularExpressionMatch &match : piece.globalMatch(text)) {
+        if (match.capturedStart() != end) {
+            break;
+        }
+        condition.m_pieces.append(match.captured(1));
+        end = match.capturedEnd();
+    }
+    const ConditionReader::ValueOf nothing = [](const QString & /*name*/) { return QString(); };
+    const bool isWhole = QStringView(text).sliced(end).trimmed().isEmpty();
+    if (!isWhole || !ConditionReader(condition.m_pieces, nothing).read()) {
+        return std::unexpected(u"the condition %1 cannot be read"_s.arg(text));
+    }
+    return condition;
+}
+
+bool Condition::holds(const std::function<QString(const QString &name)> &valueOf) const
+{
+    return ConditionReader(m_pieces, valueOf).read().value_or(false);
 }
 
 } // namespace ao::ui

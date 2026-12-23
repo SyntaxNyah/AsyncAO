@@ -101,6 +101,9 @@ public:
     // Off, because it tells others what the player does.
     Setting<bool> discordPresence{this, QStringLiteral("discord/presence"), false};
     Setting<bool> discordServer{this, QStringLiteral("discord/server"), true};
+    // Read and written by app::SavedServers.
+    Setting<QVariantList> savedServers{this, QStringLiteral("servers/saved"), QVariantList()};
+    Setting<QVariantList> serverVisits{this, QStringLiteral("servers/visits"), QVariantList()};
 };
 
 } // namespace ao::config

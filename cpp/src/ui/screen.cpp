@@ -109,6 +109,18 @@ void Screen::refresh()
 {
     const std::unique_ptr<Element> fresh = fillIn(*m_content->source, m_model);
     updateElement(m_nodes.root(), *fresh);
+    if (m_needsRestyle) {
+        // Also for elements that did not change: ".saved .star::before" depends on another one.
+        QList<Node *> elements;
+        for (const auto &node : m_nodes) {
+            if (node->box->generatedBox.isEmpty()) {
+                elements.append(node.get());
+            }
+        }
+        for (Node *node : std::as_const(elements)) {
+            addGeneratedBoxes(*node);
+        }
+    }
     for (const auto &node : m_nodes) {
         if (node->element->attributes.contains(u"bind"_s) && node->box->generatedBox.isEmpty()) {
             showValue(*node);
@@ -124,7 +136,6 @@ void Screen::updateElement(Node &node, Element &fresh)
         element.classes = std::move(fresh.classes);
         element.id = std::move(fresh.id);
         applyAttributes(node);
-        addGeneratedBoxes(node);
         updatePlaceholder(node);
         m_needsRestyle = true;
     }
@@ -761,6 +772,33 @@ void Screen::scrollTo(const ElementItem &item)
     requestFrame();
 }
 
+void Screen::change(std::optional<QString> &wish, const QString &id)
+{
+    wish = id;
+    polish();
+}
+
+void Screen::fulfilWishes()
+{
+    if (const auto id = std::exchange(m_focused, std::nullopt)) {
+        const Node *node = m_nodes.findId(*id);
+        QQuickItem *control = node == nullptr || node->editor == nullptr ? this : &node->editor->item();
+        control->forceActiveFocus(Qt::OtherFocusReason);
+    }
+    if (const auto id = std::exchange(m_revealed, std::nullopt)) {
+        if (const ElementItem *wanted = item(*id)) {
+            scrollTo(*wanted);
+        }
+    }
+}
+
+QString Screen::focusedId() const
+{
+    const auto focused
+        = std::ranges::find_if(m_nodes, [](const auto &node) { return node->element->states.testFlag(State::Focus); });
+    return focused == m_nodes.end() ? QString() : (*focused)->element->id;
+}
+
 void Screen::updatePlaceholder(Node &field)
 {
     Node *part = partOf(field, placeholderBox);
@@ -1049,6 +1087,7 @@ void Screen::updatePolish()
         layoutBox(*m_rootBox, size());
         showNodes();
     }
+    fulfilWishes();
 }
 
 // For a new size of the window. Most elements do not care about it.
@@ -1205,6 +1244,12 @@ void Screen::keyPressEvent(QKeyEvent *event)
         closeList();
         return;
     }
+    event->ignore();
+    Q_EMIT keyPressed(event);
+    if (event->isAccepted()) {
+        return;
+    }
+    event->accept();
     switch (event->key()) {
     case Qt::Key_Down:
         scrollBy(arrowStep);

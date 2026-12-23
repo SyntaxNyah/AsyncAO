@@ -41,6 +41,7 @@ private Q_SLOTS:
     void aModuleCanBeUsedTwice();
     void unusualGridsAreLaidOut_data();
     void unusualGridsAreLaidOut();
+    void aGridItemThatHidesItsOverflowShrinks();
     void absolutePlacesCountFromInsideTheBorder_data();
     void absolutePlacesCountFromInsideTheBorder();
     void automaticMarginsTakeTheFreeSpace_data();
@@ -204,6 +205,19 @@ void ThemeTest::unusualGridsAreLaidOut()
     const ElementItem *item = m_screen->item(u"item"_s);
     QCOMPARE(item->width(), width);
     QCOMPARE(item->x(), left);
+}
+
+// As Edge 143 does it.
+void ThemeTest::aGridItemThatHidesItsOverflowShrinks()
+{
+    show(u"#grid { display: grid; width: 300px; grid-template-columns: 1fr 100px; }"
+         " #item { overflow: hidden; } #wide { width: 900px; }"_s,
+         u"<div id=\"grid\"><div id=\"item\"><div id=\"wide\"></div></div><div id=\"second\"></div></div>"_s);
+    QVERIFY(m_screen != nullptr);
+
+    constexpr double share = 200;
+    QCOMPARE(m_screen->item(u"item"_s)->width(), share);
+    QCOMPARE(m_screen->item(u"second"_s)->x(), share);
 }
 
 void ThemeTest::absolutePlacesCountFromInsideTheBorder_data()

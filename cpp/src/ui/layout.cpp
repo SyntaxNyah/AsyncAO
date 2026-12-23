@@ -602,6 +602,15 @@ double startOf(std::span<const double> sizes, std::size_t index, double gap)
     return sumOf(sizes.first(index), gap) + (index > 0 ? gap : 0);
 }
 
+// The least width that an item asks of a track that shares free space. One that hides or scrolls its content can
+// shrink.
+double leastWidth(Box &box)
+{
+    const auto &style = box.style;
+    const bool canShrink = style.overflow != Overflow::Visible && !style.width.resolve(std::nullopt);
+    return canShrink ? limitedWidth(box, horizontal(edgesOf(box, 0)), std::nullopt) : naturalWidth(box, true);
+}
+
 double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
 {
     const std::vector<Box *> boxes = itemsOf(grid);
@@ -624,7 +633,8 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
         if (item.columnSpan == 1) {
             const double margins = horizontal(marginOf(*item.box, 0));
             double &needed = neededWidths.at(item.column);
-            needed = std::max(needed, naturalWidth(*item.box, !wantsContent) + margins);
+            needed
+                = std::max(needed, (wantsContent ? naturalWidth(*item.box, false) : leastWidth(*item.box)) + margins);
         }
     }
     std::vector<double> widths = sizeTracks(columns, neededWidths, area.width(), columnGap);

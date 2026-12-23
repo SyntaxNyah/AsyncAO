@@ -7,7 +7,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QRegularExpression>
 #include <QStringDecoder>
 
 #include <algorithm>
@@ -238,9 +237,12 @@ private:
             element.tag == u"input" && !inputTypes.contains(type)) {
             return errorAt(element, u"<input type=%1> is not supported"_s.arg(type));
         }
-        const auto nothing = [](const QString & /*name*/) { return QString(); };
-        if (const auto condition = evaluate(element.attributes.value(u"if"_s), nothing); !condition) {
-            return errorAt(element, condition.error());
+        if (const auto text = element.attributes.constFind(u"if"_s); text != element.attributes.cend()) {
+            const auto condition = Condition::read(*text);
+            if (!condition) {
+                return errorAt(element, condition.error());
+            }
+            element.condition = *condition;
         }
         if (const auto style = element.attributes.find(u"style"_s);
             style != element.attributes.end() && style->contains(u"url("_s)) {
@@ -369,27 +371,31 @@ private:
 
 QString withValues(const QString &text, const Values &values)
 {
-    // Most texts have none, and searching costs more than the rest of filling in a page.
-    if (!text.contains(u'{')) {
-        return text;
-    }
-    static const QRegularExpression value(u"\\{([a-z0-9_.]+)\\}"_s);
+    // A regular expression would cost more here than the rest of filling in a page.
+    const auto isInName = [](QChar letter) {
+        return (letter >= u'a' && letter <= u'z') || (letter >= u'0' && letter <= u'9') || letter == u'_'
+            || letter == u'.';
+    };
     QString result;
     qsizetype position = 0;
-    for (const QRegularExpressionMatch &match : value.globalMatch(text)) {
-        result += QStringView(text).sliced(position, match.capturedStart() - position);
-        result += values.of(match.captured(1));
-        position = match.capturedEnd();
+    qsizetype open = text.indexOf(u'{');
+    while (open >= 0) {
+        const auto name = QStringView(text).sliced(open + 1);
+        const auto end = std::ranges::find_if_not(name, isInName);
+        const qsizetype length = end - name.begin();
+        if (length > 0 && end != name.end() && *end == u'}') {
+            result += QStringView(text).sliced(position, open - position);
+            result += values.of(name.first(length).toString());
+            position = open + length + 2;
+        }
+        open = text.indexOf(u'{', open + 1);
     }
-    return result + QStringView(text).sliced(position);
+    return position == 0 ? text : result + QStringView(text).sliced(position);
 }
 
 bool isShown(const Element &element, const Values &values)
 {
-    const auto condition = element.attributes.constFind(u"if"_s);
-    // Loading has already refused what cannot be read.
-    return condition == element.attributes.cend()
-        || evaluate(*condition, [&values](const QString &name) { return values.of(name); }).value_or(false);
+    return !element.condition || element.condition->holds([&values](const QString &name) { return values.of(name); });
 }
 
 std::unique_ptr<Element> fillInElement(const Element &element, const Values &values);

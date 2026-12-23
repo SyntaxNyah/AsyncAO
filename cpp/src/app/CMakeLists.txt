@@ -8,7 +8,10 @@ qt_add_library(ao_app STATIC
     loghandler.cpp loghandler.h
     mainwindow.cpp mainwindow.h
     presence.cpp presence.h
+    savedservers.cpp savedservers.h
     serverlistpage.cpp serverlistpage.h
+    serverrows.cpp serverrows.h
+    servertext.cpp servertext.h
     settingspage.cpp settingspage.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
@@ -18,6 +21,10 @@ qt_add_resources(ao_app default_theme
     PREFIX /themes/default
     BASE themes/default
     FILES
+        themes/default/fonts/Go-LICENSE.txt
+        themes/default/fonts/Go-Bold.ttf
+        themes/default/fonts/Go-Regular.ttf
+        themes/default/fonts/icons.ttf
         themes/default/layout.html
         themes/default/servers.css
         themes/default/settings.css

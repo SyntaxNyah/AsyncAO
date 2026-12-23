@@ -32,8 +32,16 @@ public:
     // One value of the model. A checkbox is "true" or empty.
     void setValue(const QString &name, const QString &value);
     void scrollBy(double distance);
+    // Scrolls until the element is in view, once the page has caught up with its model.
+    void reveal(const QString &id) { change(m_revealed, id); }
+    // Gives the keyboard to the control, once the page has caught up with its model; without an id, to the page.
+    void focus(const QString &id) { change(m_focused, id); }
+    // The control that has the keyboard; empty when none has it.
+    [[nodiscard]] QString focusedId() const;
 
 Q_SIGNALS:
+    // A key that no control has used. The page itself scrolls with it unless the event is accepted here.
+    void keyPressed(QKeyEvent *event);
     // The text of an element's on-click, such as "about.open(https://…)".
     void actionRequested(const QString &action);
     // The player changed what a control is bound to.
@@ -78,6 +86,8 @@ private:
     [[nodiscard]] Node *listOf(const Node &select) const;
     [[nodiscard]] Node *partOf(const Node &node, QStringView generatedBox) const;
     [[nodiscard]] Scroller *scrollerAround(const ElementItem &item) const;
+    void change(std::optional<QString> &wish, const QString &id);
+    void fulfilWishes();
     void placeOverlays();
     // Puts the parts of controls where the values ask for: the thumb of a slider and the placeholder of a field.
     void placeParts();
@@ -130,6 +140,9 @@ private:
     bool m_needsRefresh = false;
     // A list was just opened and shows the picked option once it has its size.
     bool m_showsPicked = false;
+    // Asked for since the page was last laid out.
+    std::optional<QString> m_revealed;
+    std::optional<QString> m_focused;
     // Something changed that selectors can see.
     bool m_needsRestyle = false;
     int m_lastRevision = 0;
