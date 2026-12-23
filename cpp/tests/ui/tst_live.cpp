@@ -5,8 +5,8 @@
 #include <QFile>
 #include <QImage>
 #include <QQuickWindow>
-#include <QSet>
 #include <QSGRectangleNode>
+#include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -82,6 +82,7 @@ private Q_SLOTS:
     void sizesFollowBoxSizingAndAspectRatio();
     void thePointerFollowsTheStyle();
     void keyframesTimeThemselves();
+    void theScrollbarFollowsTheMouse();
     void picturesOfTheProgramAreAskedForInView();
     void aPictureOfTheProgramTakesThePlaceOfItsPlaceholder();
     void aSecondListScrollsUnderTheMouse();
@@ -624,6 +625,36 @@ void LiveTest::keyframesTimeThemselves()
     update();
 
     QCOMPARE(m_screen->item(u"a"_s)->opacity(), 0.2);
+}
+
+void LiveTest::theScrollbarFollowsTheMouse()
+{
+    show(u"<div id=\"list\"><div id=\"long\"></div></div>"_s, {},
+         u"#list { overflow: auto; height: 100px; width: 100px; } #long { height: 1000px; }"_s);
+    const auto scrolled = [this] {
+        return m_screen->item(u"list"_s)->mapToScene({}).y() - m_screen->item(u"long"_s)->mapToScene({}).y();
+    };
+    const QPoint origin = m_screen->item(u"list"_s)->mapToScene({}).toPoint();
+    // The thumb is 32 high, so it can go down by 68 while the content moves by 900.
+    constexpr QPoint onThumb(96, 10);
+    constexpr QPoint halfWay(96, 44);
+    constexpr QPoint outside(300, 500);
+    constexpr double farthest = 900;
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, origin + onThumb);
+    QTest::mouseMove(m_window.get(), origin + halfWay);
+    QTRY_COMPARE(scrolled(), farthest / 2);
+    // It stays in the hand beside the track and below its end.
+    QTest::mouseMove(m_window.get(), origin + outside);
+    QTRY_COMPARE(scrolled(), farthest);
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, origin + outside);
+    QTest::mouseMove(m_window.get(), origin + onThumb);
+    QTest::qWait(200);
+    QCOMPARE(scrolled(), farthest);
+
+    // Next to the thumb, a click brings it there.
+    constexpr QPoint middle(96, 50);
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, origin + middle);
+    QTRY_COMPARE(scrolled(), farthest / 2);
 }
 
 void LiveTest::picturesOfTheProgramAreAskedForInView()

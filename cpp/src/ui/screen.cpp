@@ -337,6 +337,9 @@ void Screen::letGo(const Node &node)
     if (node.editor != nullptr) {
         node.editor->item().disconnect(this);
     }
+    if (node.scroller) {
+        node.scroller->track().disconnect(this);
+    }
 }
 
 ScreenTime Screen::now() const
@@ -606,6 +609,16 @@ void Screen::addScroller(Node &node)
 {
     node.scroller = std::make_unique<Scroller>(node);
     m_scrolling.push_back(&node);
+    const ScrollTrack *track = &node.scroller->track();
+    connect(track, &ScrollTrack::pressed, this, [this, &node](double place) {
+        node.scroller->grab(place, now());
+        requestFrame();
+    });
+    connect(track, &ScrollTrack::dragged, this, [this, &node](double place) {
+        node.scroller->dragTo(place, now());
+        requestFrame();
+    });
+    connect(track, &ScrollTrack::inUseChanged, this, [&node] { node.scroller->place(); });
     if (!node.isOverlay && m_page == nullptr) {
         m_page = node.scroller.get();
         return;

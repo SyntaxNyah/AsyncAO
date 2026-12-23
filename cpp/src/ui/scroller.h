@@ -9,6 +9,8 @@
 
 namespace ao::ui {
 
+class ScrollTrack;
+
 // Scrolls what is inside an element, keeps sticky elements in view, and shows how far it has come.
 class Scroller
 {
@@ -18,12 +20,18 @@ public:
     // The parent for the items that scroll.
     [[nodiscard]] QQuickItem *content() const { return m_content; }
     [[nodiscard]] double farthest() const;
+    // What the mouse takes hold of.
+    [[nodiscard]] ScrollTrack &track() const { return *m_track; }
 
     void scrollBy(double distance, ScreenTime now);
     // Scrolls as far as it takes to see the part from top to bottom, in the coordinates of the content.
     void reveal(double top, double bottom, ScreenTime now);
     // Without moving there.
     void jumpTo(double position);
+    // The mouse was pressed at this place of the track. Next to the thumb, that brings the thumb there.
+    void grab(double place, ScreenTime now);
+    // The thumb follows the mouse with the next frame.
+    void dragTo(double place, ScreenTime now);
     // Moves on to this time; true while it has not arrived.
     bool advance(ScreenTime now);
     [[nodiscard]] bool isMoving() const { return m_isMoving; }
@@ -52,12 +60,16 @@ private:
     };
 
     void placeThumb();
+    [[nodiscard]] double thumbHeight() const;
 
     const Box *m_area = nullptr;
     Culling m_culling;
-    // Both belong to the element's item.
+    // All belong to the element's item.
     ElementItem *m_content = nullptr;
     ElementItem *m_thumb = nullptr;
+    ScrollTrack *m_track = nullptr;
+    // How far below the top of the thumb the mouse holds it.
+    double m_grip = 0;
     Box m_thumbBox;
     std::vector<Sticky> m_stickies;
 

@@ -1,5 +1,7 @@
 #include "ui/scroller.h"
 
+#include "ui/controls.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -11,11 +13,15 @@ constexpr ScreenTime scrollDuration{140};
 constexpr double thumbWidth = 8;
 constexpr double shortestThumb = 32;
 constexpr double thumbOpacity = 0.25;
+constexpr double usedThumbOpacity = 0.5;
+// Easier to hit than the thumb is wide.
+constexpr double trackWidth = 14;
 
 } // namespace
 
 Scroller::Scroller(Node &area)
-    : m_area(area.box), m_culling(area), m_content(new ElementItem(area.item)), m_thumb(new ElementItem(area.item))
+    : m_area(area.box), m_culling(area), m_content(new ElementItem(area.item)), m_thumb(new ElementItem(area.item)),
+      m_track(new ScrollTrack(area.item))
 {
     area.scrolledContent = m_content;
     const Length radius{.isAuto = false, .pixels = thumbWidth / 2};
@@ -50,6 +56,23 @@ void Scroller::jumpTo(double position)
     m_position = m_target = m_start = std::clamp(position, 0.0, farthest());
     m_isMoving = false;
     place();
+}
+
+void Scroller::grab(double place, ScreenTime now)
+{
+    const double top = m_thumbBox.rect.top();
+    const bool isOnThumb = place >= top && place <= top + thumbHeight();
+    m_grip = isOnThumb ? place - top : thumbHeight() / 2;
+    dragTo(place, now);
+}
+
+void Scroller::dragTo(double place, ScreenTime now)
+{
+    const double room = m_area->rect.height() - thumbHeight();
+    const double share = room > 0 ? (place - m_grip) / room : 0;
+    m_start = m_target = std::clamp(share, 0.0, 1.0) * farthest();
+    m_startTime = now;
+    m_isMoving = true;
 }
 
 bool Scroller::advance(ScreenTime now)
@@ -112,17 +135,25 @@ bool Scroller::cullAfterScrolling(const NodeList &nodes)
     return m_culling.follow(nodes, m_position);
 }
 
+double Scroller::thumbHeight() const
+{
+    const double shown = m_area->rect.height();
+    return std::max(shortestThumb, shown * shown / std::max(1.0, m_area->contentHeight));
+}
+
 void Scroller::placeThumb()
 {
     const QSizeF area = m_area->rect.size();
-    const double shownShare = area.height() / std::max(1.0, m_area->contentHeight);
-    const double height = std::max(shortestThumb, area.height() * shownShare);
+    const double height = thumbHeight();
     const double share = farthest() > 0 ? m_position / farthest() : 0;
     m_thumbBox.rect = {area.width() - thumbWidth, share * (area.height() - height), thumbWidth, height};
     m_thumbBox.style.background = m_area->style.color;
-    m_thumbBox.style.opacity = farthest() > 0 ? thumbOpacity : 0;
+    m_thumbBox.style.opacity = farthest() <= 0 ? 0 : m_track->isInUse() ? usedThumbOpacity : thumbOpacity;
     m_thumb->showOwnBox(m_thumbBox, m_thumbBox.rect.topLeft());
     m_thumb->setOpacity(m_thumbBox.style.opacity);
+    m_track->setPosition({area.width() - trackWidth, 0});
+    m_track->setSize({trackWidth, area.height()});
+    m_track->setVisible(farthest() > 0);
 }
 
 } // namespace ao::ui
