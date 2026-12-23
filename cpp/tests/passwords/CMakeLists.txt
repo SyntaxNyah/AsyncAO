@@ -1,0 +1,1 @@
+asyncao_add_test(passwordstore LIBRARIES ao_passwords)

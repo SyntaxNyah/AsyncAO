@@ -149,6 +149,25 @@ block(SCOPE_FOR VARIABLES PROPAGATE aolib_SOURCE_DIR)
 endblock()
 
 
+# QtKeychain keeps passwords in the system's password store. It is built as a static library, without our checks,
+# its tests, example program or translations.
+FetchContent_Declare(qtkeychain
+    URL https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/0.18.0.tar.gz
+    URL_HASH SHA256=837af59f2b950760a73eff81ccae817f7d3051183b447438dc610bb984a41691
+    EXCLUDE_FROM_ALL
+    SYSTEM)
+
+block(SCOPE_FOR VARIABLES PROPAGATE qtkeychain_SOURCE_DIR)
+    set(BUILD_TESTING OFF)
+    set(BUILD_SHARED_LIBS OFF)
+    set(BUILD_TEST_APPLICATION OFF)
+    set(BUILD_TRANSLATIONS OFF)
+    set(CMAKE_CXX_CLANG_TIDY "")
+    set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
+    FetchContent_MakeAvailable(qtkeychain)
+endblock()
+
+
 # On a Windows command line, run tests from Qt's bin\qtenv2.bat environment so the Qt DLLs are found.
 enable_testing()
 
@@ -158,6 +177,7 @@ add_subdirectory(src/config)
 add_subdirectory(src/protocol)
 add_subdirectory(src/courtroom)
 add_subdirectory(src/network)
+add_subdirectory(src/passwords)
 add_subdirectory(src/ui)
 add_subdirectory(src/app)
 add_subdirectory(tests)
