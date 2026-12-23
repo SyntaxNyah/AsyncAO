@@ -239,6 +239,40 @@ bool dependsOnStatesOf(const Element &element, const Selector &selector, Dependi
     return false;
 }
 
+using MediaCondition = std::shared_ptr<const MediaQuery>;
+
+// The condition of a block inside another one needs both.
+MediaCondition narrowed(const MediaCondition &outer, MediaQuery inner)
+{
+    if (outer) {
+        inner = {.kind = MediaQuery::Kind::All, .comparison = {}, .value = 0, .parts = {*outer, std::move(inner)}};
+    }
+    return std::make_shared<const MediaQuery>(std::move(inner));
+}
+
+// Whether "property: value" or "selector(...)" is something we can do.
+bool isSupported(const QString &question)
+{
+    if (question.startsWith(u"selector(")) {
+        constexpr qsizetype nameLength = 9;
+        return parseSelectors(question.sliced(nameLength).chopped(1), true).has_value();
+    }
+    const auto block = parseDeclarations(question);
+    if (!block) {
+        return false;
+    }
+    bool isAny = false;
+    for (const Declarations *map : {&block->normal, &block->important}) {
+        for (const auto &[property, value] : map->asKeyValueRange()) {
+            if (!isKnownProperty(property) || !isReadable(property, value)) {
+                return false;
+            }
+            isAny = true;
+        }
+    }
+    return isAny;
+}
+
 } // namespace
 
 class StyleSheetParser
@@ -255,7 +289,7 @@ public:
             m_position = open;
             m_error = u"the comment never ends"_s;
         }
-        if (!m_error.isEmpty() || !readRules()) {
+        if (!m_error.isEmpty() || !readRules(nullptr, 0)) {
             const auto line = 1 + static_cast<int>(QStringView(m_source).first(m_position).count(u'\n'));
             return std::unexpected(LoadError{.file = m_file, .line = line, .message = m_error});
         }
@@ -328,58 +362,82 @@ private:
         return m_source.size();
     }
 
-    bool readRules()
+    // Rules and at-rules, to the end of the file or of the block around them.
+    bool readRules(const MediaCondition &media, int depth)
     {
         while (!atEndOfBlock()) {
             QString start;
             if (!readUntil(u'{', start)) {
                 return false;
             }
-            const bool read = start.startsWith(u"@media") ? readMedia(start, std::nullopt, nullptr, {}, 1)
-                : start.startsWith(u"@keyframes")         ? readKeyframes(start.section(u' ', 1))
-                : start == u"@font-face"                  ? readFontFace()
-                                                          : readRule(start, std::nullopt, nullptr, 1);
-            if (!read) {
+            if (start.startsWith(u"@media") || start.startsWith(u"@supports")) {
+                if (!readConditional(start, media, nullptr, {}, depth + 1)) {
+                    return false;
+                }
+            } else if (start.startsWith(u"@keyframes") && !media) {
+                if (!readKeyframes(start.section(u' ', 1))) {
+                    return false;
+                }
+            } else if (start == u"@font-face" && !media) {
+                if (!readFontFace()) {
+                    return false;
+                }
+            } else if (start.startsWith(u'@')) {
+                return fail(u"%1 is not supported%2"_s.arg(start, depth > 0 ? u" inside @media"_s : QString()));
+            } else if (!readRule(start, media, nullptr, depth + 1)) {
                 return false;
             }
+        }
+        if (depth > 0) {
+            QString rest;
+            return readUntil(u'}', rest);
         }
         return m_position == m_source.size() || fail(u"} closes nothing"_s);
     }
 
-    // At the top, a @media block holds rules; inside a rule, it holds what a rule holds.
-    bool readMedia(const QString &start, std::optional<double> outer, const ParentSelectors &parent,
-                   const std::vector<Selector> &selectors, int depth)
+    // @media or @supports. At the top, its block holds rules; inside a rule, it holds what a rule holds.
+    bool readConditional(const QString &start, const MediaCondition &outer, const ParentSelectors &parent,
+                         const std::vector<Selector> &selectors, int depth)
     {
-        static const QRegularExpression maximumWidth(u"^@media \\(max-width: ([0-9]+(?:\\.[0-9]+)?)px\\)$"_s);
-        const QRegularExpressionMatch match = maximumWidth.match(start);
-        if (!match.hasMatch()) {
-            return fail(u"%1 is not supported"_s.arg(start));
-        }
         if (depth > deepestBlock) {
             return fail(u"blocks are nested more than %1 deep"_s.arg(deepestBlock));
         }
-        const double width = match.captured(1).toDouble();
-        const double narrower = std::min(width, outer.value_or(width));
-        if (!selectors.empty()) {
-            return readStyles(selectors, parent, narrower, depth + 1);
+        MediaCondition media = outer;
+        if (start.startsWith(u"@media")) {
+            auto query = readMediaQuery(start.section(u' ', 1));
+            if (!query) {
+                return fail(u"%1 is not supported"_s.arg(start));
+            }
+            media = narrowed(outer, std::move(*query));
+        } else {
+            const auto isTrue = readSupports(start.section(u' ', 1), isSupported);
+            if (!isTrue) {
+                return fail(u"%1 cannot be read"_s.arg(start));
+            }
+            if (!*isTrue) {
+                return skipBlock();
+            }
         }
-        while (!atEndOfBlock()) {
-            QString inside;
-            if (!readUntil(u'{', inside)) {
-                return false;
-            }
-            if (inside.startsWith(u'@')) {
-                return fail(u"%1 is not supported inside @media"_s.arg(inside));
-            }
-            if (!readRule(inside, narrower, nullptr, depth + 1)) {
-                return false;
-            }
-        }
-        QString rest;
-        return readUntil(u'}', rest);
+        return selectors.empty() ? readRules(media, depth) : readStyles(selectors, parent, media, depth + 1);
     }
 
-    bool readRule(const QString &start, std::optional<double> maximumWidth, const ParentSelectors &parent, int depth)
+    // What an untrue @supports holds is not read, as it is there for what we cannot do.
+    bool skipBlock()
+    {
+        int depth = 1;
+        while (depth > 0) {
+            const auto end = findEnd();
+            if (end == m_source.size()) {
+                return fail(u"missing }"_s);
+            }
+            const QChar c = m_source.at(end);
+            depth += c == u'{' ? 1 : c == u'}' ? -1 : 0;
+            m_position = end + 1;
+        }
+        return true;
+    }
+
+    bool readRule(const QString &start, const MediaCondition &media, const ParentSelectors &parent, int depth)
     {
         if (depth > deepestBlock) {
             return fail(u"blocks are nested more than %1 deep"_s.arg(deepestBlock));
@@ -388,12 +446,12 @@ private:
         if (!selectors) {
             return fail(selectors.error());
         }
-        return readStyles(*selectors, parent, maximumWidth, depth);
+        return readStyles(*selectors, parent, media, depth);
     }
 
     // What is inside the block of a rule: declarations, and nested rules in between.
-    bool readStyles(const std::vector<Selector> &selectors, const ParentSelectors &parent,
-                    std::optional<double> maximumWidth, int depth)
+    bool readStyles(const std::vector<Selector> &selectors, const ParentSelectors &parent, const MediaCondition &media,
+                    int depth)
     {
         // & cannot stand for a generated box.
         auto elements = std::make_shared<std::vector<Selector>>();
@@ -414,15 +472,16 @@ private:
                 m_position = end < m_source.size() && m_source.at(end) == u';' ? end + 1 : end;
                 continue;
             }
-            if (!addRules(selectors, maximumWidth, declarations, declarationsStart)) {
+            if (!addRules(selectors, media, declarations, declarationsStart)) {
                 return false;
             }
             declarations.clear();
             hasNested = true;
             m_position = end + 1;
-            const bool read = text.startsWith(u"@media") ? readMedia(text, maximumWidth, parent, selectors, depth)
-                : text.startsWith(u'@')                  ? fail(u"%1 is not supported inside a rule"_s.arg(text))
-                                                         : readRule(text, maximumWidth, own, depth + 1);
+            const bool isConditional = text.startsWith(u"@media") || text.startsWith(u"@supports");
+            const bool read = isConditional ? readConditional(text, media, parent, selectors, depth)
+                : text.startsWith(u'@')     ? fail(u"%1 is not supported inside a rule"_s.arg(text))
+                                            : readRule(text, media, own, depth + 1);
             if (!read) {
                 return false;
             }
@@ -433,18 +492,18 @@ private:
             return fail(u"missing }"_s);
         }
         const bool isLeftEmpty = hasNested && declarations.isEmpty();
-        if (!isLeftEmpty && !addRules(selectors, maximumWidth, declarations, declarationsStart)) {
+        if (!isLeftEmpty && !addRules(selectors, media, declarations, declarationsStart)) {
             return false;
         }
         ++m_position;
         return true;
     }
 
-    bool addRules(const std::vector<Selector> &selectors, std::optional<double> maximumWidth, const QString &source,
+    bool addRules(const std::vector<Selector> &selectors, const MediaCondition &media, const QString &source,
                   qsizetype start)
     {
         Rule rule;
-        rule.maximumViewportWidth = maximumWidth;
+        rule.media = media;
         if (!readDeclarations(source, start, rule.declarations)) {
             return false;
         }
@@ -607,13 +666,14 @@ void StyleSheet::findGeneratedBoxRules()
     }
 }
 
-QList<qsizetype> StyleSheet::matchingRules(const Element &element, double viewportWidth, QStringView generatedBox) const
+QList<qsizetype> StyleSheet::matchingRules(const Element &element, const MediaEnvironment &environment,
+                                           QStringView generatedBox) const
 {
     QList<qsizetype> matching;
     for (qsizetype i = 0; i < m_rules.size(); ++i) {
         const Rule &rule = m_rules.at(i);
         const bool applies = rule.selector.generatedBox == generatedBox
-            && (!rule.maximumViewportWidth || viewportWidth <= *rule.maximumViewportWidth)
+            && (!rule.media || rule.media->matches(environment))
             && matchesSelector(rule.selector, element, Compare::Everything);
         if (applies) {
             matching.append(i);
@@ -656,11 +716,10 @@ void StyleSheet::takeBack(Declarations &declarations, const QList<qsizetype> &ru
     }
 }
 
-bool StyleSheet::changesBetween(double oldWidth, double newWidth) const
+bool StyleSheet::changesBetween(const MediaEnvironment &before, const MediaEnvironment &after) const
 {
-    return std::ranges::any_of(m_rules, [oldWidth, newWidth](const Rule &rule) {
-        const auto &maximum = rule.maximumViewportWidth;
-        return maximum && (oldWidth <= *maximum) != (newWidth <= *maximum);
+    return std::ranges::any_of(m_rules, [&before, &after](const Rule &rule) {
+        return rule.media && rule.media->matches(before) != rule.media->matches(after);
     });
 }
 

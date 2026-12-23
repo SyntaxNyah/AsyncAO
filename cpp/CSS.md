@@ -6,7 +6,7 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Area | Works | Missing |
 |---|---|---|
 | Selectors | tag, class, `#id`, `*`, `[attr]` and every attribute test (`=`, `~=`, `\|=`, `^=`, `$=`, `*=`, with the `i` and `s` flags), descendant, `>`, `+`, `~`, `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:checked`, `:disabled`, `:open`, `:placeholder-shown`, also of other elements (`.card:hover .title`), `:root`, `:empty`, `:first-child`, `:last-child`, `:only-child`, the same `-of-type`, `:nth-child()`, `:nth-last-child()`, `:nth-of-type()`, `:nth-last-of-type()`, `:not()`, `:is()`, `:where()` with lists and nesting, `::before`, `::after`, `::placeholder`, `::thumb` | `:has()`, `:nth-child(2n of selector)` |
-| At-rules | `@media (max-width)`, `@keyframes` | other media queries, `@supports`, `@container`, `@layer` |
+| At-rules | `@media` with `screen`, `all`, `print`, lists, `not`, `and`, `or`; `width` and `height` with `min-`, `max-` and ranges such as `(width >= 700px)`; `orientation`, `prefers-color-scheme`, `prefers-reduced-motion`; `@supports` with declarations and `selector()`; `@keyframes`; `@font-face` at the top level | other media features such as `hover` or `aspect-ratio` (a load error), `@container`, `@layer` |
 | Cascade | specificity, order, inheritance, variables with fallback, `!important`, `inherit`, `initial`, `unset`, `revert`, nested rules with and without `&`, `@media` inside a rule | `@layer`, `revert-layer`, `all` |
 | Lengths | `px`, `%`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()`, `clamp()` | `ch`, `ex`, `cqw`, `cqh`; `min()`, `max()` and `clamp()` that mix pixels and percentages |
 | Colours | hex, names, `rgb()`, `hsl()`, `currentcolor` | `oklch()`, `lab()`, `color-mix()`, `light-dark()` |
@@ -72,3 +72,6 @@ Cascade: `revert` goes back to what our own rules say, else it acts as `unset`. 
 `!important`, and `!important` in a keyframe is left out. On a transition or an animation, a keyword applies to the
 whole list. Blocks may be nested 32 deep. Once an element takes a value with `inherit` that is not inherited anyway,
 every change of a parent's style is passed down to the elements inside, which costs a little in large screens.
+
+Media queries ask about the size of the screen element. Sizes are in `px`, or `em` and `rem` of 16px. Colour scheme and
+reduced motion follow the system's settings while the page is open. What an untrue `@supports` holds is not read at all.

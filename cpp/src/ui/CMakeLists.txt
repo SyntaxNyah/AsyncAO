@@ -14,6 +14,7 @@ qt_add_library(ao_ui STATIC
     layout.cpp layout.h
     loaderror.h
     markup.cpp markup.h
+    mediaquery.cpp mediaquery.h
     motion.cpp motion.h
     movingpictures.cpp movingpictures.h
     nodelist.cpp nodelist.h

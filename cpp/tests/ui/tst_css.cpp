@@ -72,7 +72,7 @@ QString reachedBy(const QString &selector, const Element &page)
     collectIds(page, elements);
     QStringList ids;
     for (const Element *element : std::as_const(elements)) {
-        if (element->id != u"root" && sheet.declarationsFor(*element, 0).contains(u"color"_s)) {
+        if (element->id != u"root" && sheet.declarationsFor(*element, {}).contains(u"color"_s)) {
             ids.append(element->id);
         }
     }
@@ -131,6 +131,14 @@ private Q_SLOTS:
     void revertGivesWhatOurOwnRulesSay();
     void brokenNestingIsAnError_data();
     void brokenNestingIsAnError();
+    void mediaQueriesMatchLikeABrowser_data();
+    void mediaQueriesMatchLikeABrowser();
+    void mediaQueriesAskAboutTheEnvironment();
+    void supportsAsksWhatWeCanDo_data();
+    void supportsAsksWhatWeCanDo();
+    void conditionsInsideRules();
+    void brokenConditionsAreErrors_data();
+    void brokenConditionsAreErrors();
     void transitionsRunEachWithTheirOwnTiming();
     void aTransitionTurnsAroundWhereItIs();
     void animationsFollowTheirKeyframes_data();
@@ -292,7 +300,7 @@ void CssTest::loadErrorsNameTheLine_data()
     QTest::newRow("unknown property") << u"a {\n  color: red;\n  colour: red;\n}"_s << 3;
     QTest::newRow("unknown selector") << u"a { }\n\nb:has(c) { }"_s << 3;
     QTest::newRow("missing brace") << u"a {\n color: red;"_s << 1;
-    QTest::newRow("unknown at-rule") << u"@media print { }"_s << 1;
+    QTest::newRow("unknown at-rule") << u"@page { }"_s << 1;
 }
 
 void CssTest::loadErrorsNameTheLine()
@@ -317,9 +325,9 @@ void CssTest::theMoreSpecificRuleWins()
     element.tag = u"div"_s;
     element.classes = {u"box"_s};
 
-    QCOMPARE(sheet.declarationsFor(element, 0).value(u"color"_s), u"green"_s);
+    QCOMPARE(sheet.declarationsFor(element, {}).value(u"color"_s), u"green"_s);
     element.id = u"one"_s;
-    QCOMPARE(sheet.declarationsFor(element, 0).value(u"color"_s), u"red"_s);
+    QCOMPARE(sheet.declarationsFor(element, {}).value(u"color"_s), u"red"_s);
 }
 
 void CssTest::hoveredElementsKeepTheirOtherRules()
@@ -329,9 +337,9 @@ void CssTest::hoveredElementsKeepTheirOtherRules()
     Element element;
     element.tag = u"div"_s;
 
-    QCOMPARE(sheet.declarationsFor(element, 0).size(), 1);
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), 1);
     element.states = State::Hover;
-    QCOMPARE(sheet.declarationsFor(element, 0).size(), 2);
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), 2);
 }
 
 void CssTest::aPlaceholderHasItsOwnRules()
@@ -346,11 +354,11 @@ void CssTest::aPlaceholderHasItsOwnRules()
                 .has_value());
 
     QVERIFY(sheet.hasGeneratedBox(field, placeholderBox));
-    QCOMPARE(sheet.declarationsFor(field, 0).size(), 0);
-    QCOMPARE(sheet.declarationsFor(field, 0, placeholderBox).size(), 3);
+    QCOMPARE(sheet.declarationsFor(field, {}).size(), 0);
+    QCOMPARE(sheet.declarationsFor(field, {}, placeholderBox).size(), 3);
     // The state of the field is for the second rule to see.
     field.states = State::PlaceholderShown;
-    const Declarations declarations = sheet.declarationsFor(field, 0, placeholderBox);
+    const Declarations declarations = sheet.declarationsFor(field, {}, placeholderBox);
     QCOMPARE(declarations.size(), 4);
     const ComputedStyle style = styleFrom(u"color: #f00; font-style: italic; opacity: 0.25"_s);
     QVERIFY(style.font.italic());
@@ -394,7 +402,7 @@ void CssTest::selectorsSeeAttributes()
     StyleSheet sheet;
     QVERIFY(sheet.add({}, selector + u" { color: red; }").has_value());
 
-    QCOMPARE(sheet.declarationsFor(element, 0).size(), matches ? 1 : 0);
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), matches ? 1 : 0);
 }
 
 void CssTest::selectorsSeeTheStateOfOtherElements()
@@ -408,9 +416,9 @@ void CssTest::selectorsSeeTheStateOfOtherElements()
 
     QVERIFY(sheet.hasStateRulesForOthers(select));
     QVERIFY(!sheet.hasStateRules(option));
-    QCOMPARE(sheet.declarationsFor(option, 0).size(), 0);
+    QCOMPARE(sheet.declarationsFor(option, {}).size(), 0);
     select.states = State::Open;
-    QCOMPARE(sheet.declarationsFor(option, 0).size(), 1);
+    QCOMPARE(sheet.declarationsFor(option, {}).size(), 1);
 }
 
 void CssTest::selectorsMatchLikeABrowser_data()
@@ -543,7 +551,7 @@ void CssTest::selectorsCountTheirSpecificity()
     element.id = u"t"_s;
     element.classes = {u"k"_s};
 
-    QCOMPARE(sheet.declarationsFor(element, 0).value(u"color"_s), winner == u"red" ? u"red"_s : u"blue"_s);
+    QCOMPARE(sheet.declarationsFor(element, {}).value(u"color"_s), winner == u"red" ? u"red"_s : u"blue"_s);
 }
 
 void CssTest::focusSelectorsNeedTheirStates()
@@ -553,11 +561,11 @@ void CssTest::focusSelectorsNeedTheirStates()
     Element element;
     element.tag = u"a"_s;
 
-    QCOMPARE(sheet.declarationsFor(element, 0).size(), 0);
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), 0);
     element.states = State::FocusVisible;
-    QCOMPARE(sheet.declarationsFor(element, 0).keys(), QStringList{u"color"_s});
+    QCOMPARE(sheet.declarationsFor(element, {}).keys(), QStringList{u"color"_s});
     element.states = State::FocusWithin;
-    QCOMPARE(sheet.declarationsFor(element, 0).keys(), QStringList{u"width"_s});
+    QCOMPARE(sheet.declarationsFor(element, {}).keys(), QStringList{u"width"_s});
     QVERIFY(sheet.hasStateRules(element));
 }
 
@@ -598,16 +606,16 @@ void CssTest::emptinessCountsText()
     QVERIFY(sheet.add({}, u"div:empty { color: red }"_s).has_value());
     Element element;
     element.tag = u"div"_s;
-    QCOMPARE(sheet.declarationsFor(element, 0).size(), 1);
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), 1);
 
     Element &text = element.append(std::make_unique<Element>());
     text.text = u"words"_s;
-    QCOMPARE(sheet.declarationsFor(element, 0).size(), 0);
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), 0);
 
     element.erase(0);
-    QCOMPARE(sheet.declarationsFor(element, 0).size(), 1);
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), 1);
     element.append(std::make_unique<Element>()).tag = u"span"_s;
-    QCOMPARE(sheet.declarationsFor(element, 0).size(), 0);
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), 0);
 }
 
 // Counting the siblings of each of them again would take as long as the square of their number.
@@ -628,7 +636,7 @@ void CssTest::manySiblingsAreCountedOnce()
     int red = 0;
     int wide = 0;
     for (const auto &item : list.children) {
-        const Declarations declarations = sheet.declarationsFor(*item, 0);
+        const Declarations declarations = sheet.declarationsFor(*item, {});
         red += declarations.contains(u"color"_s) ? 1 : 0;
         wide += declarations.contains(u"width"_s) ? 1 : 0;
     }
@@ -771,7 +779,7 @@ void CssTest::theCascadeFollowsABrowser()
     }
     QStringList problems;
     for (const Element *each : std::as_const(chain)) {
-        computed = computeStyle(sheet.declarationsFor(*each, units.viewport.width()), computed, units, problems);
+        computed = computeStyle(sheet.declarationsFor(*each, {.viewport = units.viewport}), computed, units, problems);
     }
 
     const QString actual = property == u"order" ? QString::number(computed.order)
@@ -805,7 +813,7 @@ void CssTest::theStyleAttributeKeepsItsPlace()
     element.id = u"t"_s;
 
     const Declarations declarations
-        = sheet.declarationsOf(sheet.matchingRules(element, 0), parseDeclarations(own).value());
+        = sheet.declarationsOf(sheet.matchingRules(element, {}), parseDeclarations(own).value());
 
     QCOMPARE(declarations.value(u"order"_s), expected);
 }
@@ -820,7 +828,7 @@ void CssTest::revertGivesWhatOurOwnRulesSay()
     Element element;
     element.tag = u"a"_s;
 
-    const Declarations declarations = sheet.declarationsFor(element, 0);
+    const Declarations declarations = sheet.declarationsFor(element, {});
 
     QCOMPARE(declarations.value(u"width"_s), u"3px"_s);
     QCOMPARE(declarations.value(u"height"_s), u"revert"_s);
@@ -851,6 +859,157 @@ void CssTest::brokenNestingIsAnError()
 
     QVERIFY(!added.has_value());
     QCOMPARE(added.error().line, line);
+}
+
+void CssTest::mediaQueriesMatchLikeABrowser_data()
+{
+    QTest::addColumn<QString>("query");
+    QTest::addColumn<bool>("matches");
+
+    QTest::newRow("max-width") << u"(max-width: 1000px)"_s << true;
+    QTest::newRow("max-width below") << u"(max-width: 999.5px)"_s << false;
+    QTest::newRow("min-width") << u"(min-width: 1000px)"_s << true;
+    QTest::newRow("min-width above") << u"(min-width: 1001px)"_s << false;
+    QTest::newRow("min-height") << u"(min-height: 500px)"_s << true;
+    QTest::newRow("max-height") << u"(max-height: 499px)"_s << false;
+    QTest::newRow("exact width") << u"(width: 1000px)"_s << true;
+    QTest::newRow("em") << u"(min-width: 62.5em)"_s << true;
+    QTest::newRow("em above") << u"(min-width: 63em)"_s << false;
+    QTest::newRow("landscape") << u"(orientation: landscape)"_s << true;
+    QTest::newRow("portrait") << u"(orientation: portrait)"_s << false;
+    QTest::newRow("at least") << u"(width >= 1000px)"_s << true;
+    QTest::newRow("more than") << u"(width > 1000px)"_s << false;
+    QTest::newRow("value first in brackets") << u"(900px < width)"_s << true;
+    QTest::newRow("between") << u"(900px < width <= 1000px)"_s << true;
+    QTest::newRow("outside") << u"(1000px < width < 1200px)"_s << false;
+    QTest::newRow("downwards") << u"(600px >= height >= 500px)"_s << true;
+    QTest::newRow("and") << u"(min-width: 900px) and (max-height: 600px)"_s << true;
+    QTest::newRow("or") << u"(max-width: 100px) or (min-height: 100px)"_s << true;
+    QTest::newRow("not") << u"not (max-width: 100px)"_s << true;
+    QTest::newRow("brackets") << u"((max-width: 100px) or (min-width: 100px)) and (not (orientation: portrait))"_s
+                              << true;
+    QTest::newRow("list") << u"(max-width: 100px), (orientation: landscape)"_s << true;
+    QTest::newRow("list without any") << u"(max-width: 100px), print"_s << false;
+    QTest::newRow("screen") << u"screen and (min-width: 100px)"_s << true;
+    QTest::newRow("only screen") << u"only screen"_s << true;
+    QTest::newRow("all") << u"all"_s << true;
+    QTest::newRow("print") << u"print"_s << false;
+    QTest::newRow("not print") << u"not print"_s << true;
+    QTest::newRow("not screen and") << u"not screen and (min-width: 100px)"_s << false;
+    QTest::newRow("a name alone") << u"(width)"_s << true;
+    QTest::newRow("motion") << u"(prefers-reduced-motion: reduce)"_s << false;
+    QTest::newRow("no motion preference") << u"(prefers-reduced-motion: no-preference)"_s << true;
+    QTest::newRow("dark") << u"(prefers-color-scheme: dark)"_s << false;
+    QTest::newRow("light") << u"(prefers-color-scheme: light)"_s << true;
+}
+
+// Edge gave the same answers in a window of this size, light and without a wish for less motion.
+void CssTest::mediaQueriesMatchLikeABrowser()
+{
+    QFETCH(QString, query);
+    QFETCH(bool, matches);
+    StyleSheet sheet;
+    const auto added = sheet.add({}, u"@media "_s + query + u" { a { color: red } }"_s);
+    QVERIFY2(added.has_value(), qPrintable(added ? QString() : added.error().message));
+    Element element;
+    element.tag = u"a"_s;
+
+    QCOMPARE(sheet.declarationsFor(element, {.viewport = units.viewport}).size(), matches ? 1 : 0);
+}
+
+void CssTest::mediaQueriesAskAboutTheEnvironment()
+{
+    StyleSheet sheet;
+    QVERIFY(sheet
+                .add({},
+                     u"@media (prefers-color-scheme: dark) { a { color: red } } "
+                     "a { @media (prefers-reduced-motion) { width: 1px } }"_s)
+                .has_value());
+    Element element;
+    element.tag = u"a"_s;
+    const MediaEnvironment plain{.viewport = units.viewport};
+    const MediaEnvironment dark{.viewport = units.viewport, .isDark = true};
+    const MediaEnvironment still{.viewport = units.viewport, .prefersReducedMotion = true};
+
+    QCOMPARE(sheet.declarationsFor(element, plain).size(), 0);
+    QCOMPARE(sheet.declarationsFor(element, dark).keys(), QStringList{u"color"_s});
+    QCOMPARE(sheet.declarationsFor(element, still).keys(), QStringList{u"width"_s});
+    QVERIFY(sheet.changesBetween(plain, dark));
+    QVERIFY(!sheet.changesBetween(plain, {.viewport = {10, 10}}));
+}
+
+void CssTest::supportsAsksWhatWeCanDo_data()
+{
+    QTest::addColumn<QString>("condition");
+    QTest::addColumn<bool>("matches");
+
+    QTest::newRow("a property") << u"(color: red)"_s << true;
+    QTest::newRow("an unknown property") << u"(colour: red)"_s << false;
+    QTest::newRow("an unknown value") << u"(width: red)"_s << false;
+    QTest::newRow("a shorthand") << u"(margin: 1px 2px)"_s << true;
+    QTest::newRow("a keyword") << u"(width: inherit)"_s << true;
+    QTest::newRow("not") << u"not (colour: red)"_s << true;
+    QTest::newRow("and") << u"(color: red) and (colour: red)"_s << false;
+    QTest::newRow("or") << u"(color: red) or (colour: red)"_s << true;
+    QTest::newRow("brackets") << u"((color: red) and (not (colour: red)))"_s << true;
+    QTest::newRow("a selector") << u"selector(a > b:not(.c))"_s << true;
+    QTest::newRow("an unknown selector") << u"selector(a:has(b))"_s << false;
+    QTest::newRow("not a selector") << u"not selector(a:has(b))"_s << true;
+}
+
+// What is inside an untrue one may be anything.
+void CssTest::supportsAsksWhatWeCanDo()
+{
+    QFETCH(QString, condition);
+    QFETCH(bool, matches);
+    StyleSheet sheet;
+    const auto added = sheet.add({}, u"@supports "_s + condition + u" { a { color: red } }"_s);
+    QVERIFY2(added.has_value(), qPrintable(added ? QString() : added.error().message));
+    Element element;
+    element.tag = u"a"_s;
+
+    QCOMPARE(sheet.declarationsFor(element, {}).size(), matches ? 1 : 0);
+}
+
+void CssTest::conditionsInsideRules()
+{
+    StyleSheet sheet;
+    const auto added = sheet.add({},
+                                 u"@supports (colour: red) { a:has(b) { nonsense } @x { \"}\" } } "
+                                 "a { @supports (colour: red) { nonsense: 1 } @supports (color: red) { width: 1px } } "
+                                 "@media screen { @media (min-width: 10px) { a { height: 1px } } }"_s);
+    QVERIFY2(added.has_value(), qPrintable(added ? QString() : added.error().message));
+    Element element;
+    element.tag = u"a"_s;
+
+    QCOMPARE(sheet.declarationsFor(element, {}).keys(), QStringList{u"width"_s});
+    QCOMPARE(sheet.declarationsFor(element, {.viewport = {10, 10}}).size(), 2);
+}
+
+void CssTest::brokenConditionsAreErrors_data()
+{
+    QTest::addColumn<QString>("css");
+
+    QTest::newRow("unknown feature") << u"@media (hover: hover) { }"_s;
+    QTest::newRow("unknown value") << u"@media (orientation: up) { }"_s;
+    QTest::newRow("unknown type") << u"@media tv { }"_s;
+    QTest::newRow("and with or") << u"@media (width) and (height) or (width) { }"_s;
+    QTest::newRow("nothing") << u"@media { }"_s;
+    QTest::newRow("a percentage") << u"@media (min-width: 50%) { }"_s;
+    QTest::newRow("ranges that point apart") << u"@media (10px < width > 20px) { }"_s;
+    QTest::newRow("too many brackets") << u"@media "_s + u"("_s.repeated(5000) + u"width"_s + u")"_s.repeated(5000)
+            + u" { }"_s;
+    QTest::newRow("too many blocks") << u"@media screen { "_s.repeated(1000);
+    QTest::newRow("supports without brackets") << u"@supports color: red { }"_s;
+    QTest::newRow("untrue supports left open") << u"@supports (colour: red) { a {"_s;
+}
+
+void CssTest::brokenConditionsAreErrors()
+{
+    QFETCH(QString, css);
+    StyleSheet sheet;
+
+    QVERIFY(!sheet.add(u"t.css"_s, css).has_value());
 }
 
 void CssTest::transitionsRunEachWithTheirOwnTiming()

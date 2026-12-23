@@ -6,10 +6,13 @@
 #include "ui/layers.h"
 #include "ui/range.h"
 
+#include <QAccessibilityHints>
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QLoggingCategory>
 #include <QQuickWindow>
+#include <QStyleHints>
 #include <QTextOption>
 #include <QWheelEvent>
 
@@ -62,6 +65,17 @@ Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQ
     m_initialStyle.font.setHintingPreference(QFont::PreferNoHinting);
     setActiveFocusOnTab(true);
     setFocus(true);
+    const QStyleHints *hints = QGuiApplication::styleHints();
+    connect(hints, &QStyleHints::colorSchemeChanged, this, &QQuickItem::polish);
+    connect(hints->accessibility(), &QAccessibilityHints::motionPreferenceChanged, this, &QQuickItem::polish);
+}
+
+MediaEnvironment Screen::environment() const
+{
+    const QStyleHints *hints = QGuiApplication::styleHints();
+    return {.viewport = size(),
+            .isDark = hints->colorScheme() == Qt::ColorScheme::Dark,
+            .prefersReducedMotion = hints->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion};
 }
 
 Screen::~Screen()
@@ -889,7 +903,7 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     const Node *parent = m_nodes.find(box.parent);
     const StyleSheet &sheet = m_theme->styles;
     const bool isGenerated = !box.generatedBox.isEmpty();
-    SharedStyles::Key key{.rules = sheet.matchingRules(*node.element, width(), box.generatedBox),
+    SharedStyles::Key key{.rules = sheet.matchingRules(*node.element, environment(), box.generatedBox),
                           .ownStyle = {},
                           .inheritedId = parent != nullptr ? parent->style->inheritedId : 0,
                           .isGenerated = isGenerated};
@@ -1101,10 +1115,10 @@ void Screen::updatePolish()
         refresh();
     }
     const bool changesElements = std::exchange(m_needsRestyle, false);
-    if (changesElements || (!m_styledSize.isEmpty() && m_styledSize != size())) {
+    if (changesElements || (!m_styled.viewport.isEmpty() && m_styled != environment())) {
         restyle(changesElements);
     }
-    m_styledSize = size();
+    m_styled = environment();
     if (m_needsLayout && !m_nodes.isEmpty()) {
         m_needsLayout = false;
         layoutBox(*m_rootBox, size());
@@ -1117,7 +1131,7 @@ void Screen::updatePolish()
 void Screen::restyle(bool changesElements)
 {
     m_sharedStyles.forgetViewport();
-    const bool changesRules = changesElements || m_theme->styles.changesBetween(m_styledSize.width(), width());
+    const bool changesRules = changesElements || m_theme->styles.changesBetween(m_styled, environment());
     QSet<quint64> inheritedIds{0};
     // Parents come first, so what an element inherits is up to date when its turn comes.
     for (const auto &node : m_nodes) {

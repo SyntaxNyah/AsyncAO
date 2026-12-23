@@ -2,6 +2,7 @@
 
 #include "ui/loaderror.h"
 #include "ui/markup.h"
+#include "ui/mediaquery.h"
 #include "ui/selector.h"
 #include "ui/style.h"
 
@@ -11,7 +12,7 @@
 #include <QStringList>
 
 #include <expected>
-#include <optional>
+#include <memory>
 
 namespace ao::ui {
 
@@ -26,7 +27,8 @@ struct Rule
 {
     Selector selector;
     bool isBase = false;
-    std::optional<double> maximumViewportWidth;
+    // What the @media rules around it ask for; without any, it always applies.
+    std::shared_ptr<const MediaQuery> media;
     DeclarationBlock declarations;
 };
 
@@ -55,17 +57,17 @@ public:
     void sortBySpecificity();
 
     // The rules that apply to an element, or to its generated "before" or "after" box, weakest first.
-    [[nodiscard]] QList<qsizetype> matchingRules(const Element &element, double viewportWidth,
+    [[nodiscard]] QList<qsizetype> matchingRules(const Element &element, const MediaEnvironment &environment,
                                                  QStringView generatedBox = {}) const;
     // The element's own declarations, from its style attribute, win over those of rules of the same importance.
     [[nodiscard]] Declarations declarationsOf(const QList<qsizetype> &rules, const DeclarationBlock &own = {}) const;
-    [[nodiscard]] Declarations declarationsFor(const Element &element, double viewportWidth,
+    [[nodiscard]] Declarations declarationsFor(const Element &element, const MediaEnvironment &environment,
                                                QStringView generatedBox = {}) const
     {
-        return declarationsOf(matchingRules(element, viewportWidth, generatedBox));
+        return declarationsOf(matchingRules(element, environment, generatedBox));
     }
-    // Whether other @media rules apply at the new width.
-    [[nodiscard]] bool changesBetween(double oldWidth, double newWidth) const;
+    // Whether other @media rules apply in the new environment.
+    [[nodiscard]] bool changesBetween(const MediaEnvironment &before, const MediaEnvironment &after) const;
     // Whether a state of the element can change how it or another one looks.
     [[nodiscard]] bool hasStateRules(const Element &element) const;
     // Whether it can change how elements inside or after it look, as in ".card:hover .title".

@@ -107,6 +107,8 @@ private:
     void showFocusWithin(const Node &node, bool hasFocus);
     [[nodiscard]] SharedStyles::Pointer sharedStyleOf(const Node &node);
     [[nodiscard]] Units units() const;
+    // What @media rules ask about, as it is now.
+    [[nodiscard]] MediaEnvironment environment() const;
     void startAnimations(Node &node);
     void updateKeyframes(Node &node);
     [[nodiscard]] QList<StyledKeyframe> keyframesOf(const Node &node, const QString &animation);
@@ -136,7 +138,8 @@ private:
     QString m_name;
     Model m_model;
     // The size the current styles were made for; empty before the first time.
-    QSizeF m_styledSize;
+    // What the styles were last worked out for.
+    MediaEnvironment m_styled;
     bool m_needsLayout = true;
     bool m_needsRefresh = false;
     // A list was just opened and shows the picked option once it has its size.
