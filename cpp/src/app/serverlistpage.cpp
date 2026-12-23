@@ -169,17 +169,14 @@ void ServerListPage::join(const QUrl &url, const QString &name)
 
 void ServerListPage::start(const QUrl &url, const network::ProxySettings &proxy)
 {
-    m_connection
-        = m_connections.create({.url = url, .proxy = proxy, .hardwareId = identity::hardwareIdFor(url).toStdString()});
+    m_connection = m_connections.create({.url = url, .proxy = proxy, .hardwareId = identity::hardwareIdFor(url)});
     const QObject *listeners = m_attempt.get();
     connect(m_connection->firstPlayer().get(), &courtroom::PlayerSession::ready, listeners, [this] {
         m_join = Join::Connected;
         show();
     });
     connect(m_connection->firstPlayer().get(), &courtroom::PlayerSession::refused, listeners,
-            [this](const std::string &reason) {
-                fail(tr("The server refused you: %1").arg(QString::fromStdString(reason)));
-            });
+            [this](const QString &reason) { fail(tr("The server refused you: %1").arg(reason)); });
     connect(m_connection->server(), &courtroom::ServerSession::playersChanged, listeners,
             [this](const QList<courtroom::Player> &players) {
                 m_playerCount = static_cast<int>(players.size());

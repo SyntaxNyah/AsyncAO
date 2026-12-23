@@ -4,11 +4,11 @@
 #include "network/serverconnection.h"
 
 #include <QObject>
+#include <QString>
 #include <QThread>
 #include <QUrl>
 
 #include <memory>
-#include <string>
 
 namespace ao::app {
 
@@ -17,7 +17,7 @@ struct ServerAddress
     QUrl url;
     network::ProxySettings proxy;
     // How this server recognises a banned player.
-    std::string hardwareId;
+    QString hardwareId;
 };
 
 // One socket to a server and everything behind it. It lives on the GUI thread. The socket has a thread of its own, so

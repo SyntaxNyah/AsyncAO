@@ -1,90 +1,64 @@
 #pragma once
 
-#include <aolib/aolib.hpp>
-#include <aolib/session.hpp>
+#include <QString>
+#include <QStringView>
+
+#include <ao2/codec.h>
 #include <expected>
-#include <functional>
-#include <memory>
+#include <limits>
+#include <map>
 #include <optional>
-#include <string>
-#include <variant>
+#include <vector>
 
 namespace ao::protocol {
-
-// How a server answers the wish for one more player on this connection. aolib knows AP and RP from its next release.
-struct AddPlayerAnswer
-{
-    // Nothing when it refuses.
-    std::optional<int> player;
-    std::string refusal;
-    nlohmann::json extras;
-
-    [[nodiscard]] std::string header() const { return "AP"; }
-};
-
-// Every packet a server can send, as aolib decodes it.
-using ServerPacket
-    = std::variant<aolib::ARUP, aolib::ASS, aolib::AUTH, aolib::BB, aolib::BD, aolib::BN, aolib::CASEAToClient,
-                   aolib::CHECK, aolib::CI, aolib::CTToClient, aolib::CharsCheck, aolib::DONE, aolib::EI, aolib::EM,
-                   aolib::FA, aolib::FL, aolib::FM, aolib::HPToClient, aolib::IDToClient, aolib::JD, aolib::KB,
-                   aolib::KK, aolib::LE, aolib::MCToClient, aolib::MSToClient, aolib::PN, aolib::PR, aolib::PU,
-                   aolib::PV, aolib::RMC, aolib::RTToClient, aolib::SC, aolib::SI, aolib::SM, aolib::SP, aolib::ST,
-                   aolib::TI, aolib::ZZToClient, aolib::CMLToClient, aolib::GP, aolib::MEXToClient, aolib::MU,
-                   aolib::SD, aolib::STLToClient, aolib::UM, aolib::checkconnection, aolib::decryptor, AddPlayerAnswer>;
 
 // A connection can have several players. What is meant for only one of them carries that player's number.
 struct ReceivedPacket
 {
     std::optional<int> player;
-    ServerPacket packet;
+    ao2::PacketToClient packet;
 };
 
-struct AddPlayer
+// The fields of a text form, counted from 0 for the one after the header; from first up to end, which is not in it.
+struct FieldRange
 {
+    qsizetype first = 0;
+    qsizetype end = std::numeric_limits<qsizetype>::max();
 };
-struct RemovePlayer
+
+// What a server of old needs different from the text form aolib writes. These servers count the fields of a packet.
+// JSON is written as it is.
+struct LegacyFields
 {
+    std::vector<FieldRange> omitted;
+    // The text of a field by its place; the text is not escaped again.
+    std::map<qsizetype, QString> replaced;
 };
 
 struct OutgoingPacket
 {
     // The first player of a connection has no number here.
     std::optional<int> player;
-    std::variant<std::shared_ptr<const aolib::Outgoing>, AddPlayer, RemovePlayer> packet;
-
-    [[nodiscard]] std::string header() const;
+    ao2::PacketToServer packet;
+    LegacyFields legacy;
 };
 
 struct ProtocolError
 {
-    std::string header;
-    std::string reason;
+    QString header;
+    QString reason;
 };
 
-// Turns the frames a server sends into packets, and the client's packets into frames in the server's wire form.
+// Turns the frames a server sends into packets, and the client's packets into frames in the form the server uses.
 class ServerProtocol
 {
 public:
-    ServerProtocol();
-    ServerProtocol(const ServerProtocol &) = delete;
-    ServerProtocol &operator=(const ServerProtocol &) = delete;
-    ServerProtocol(ServerProtocol &&) = delete;
-    ServerProtocol &operator=(ServerProtocol &&) = delete;
-    ~ServerProtocol() = default;
-
-    [[nodiscard]] std::expected<ReceivedPacket, ProtocolError> receive(const std::string &frame);
-    [[nodiscard]] std::expected<std::string, ProtocolError> encode(const OutgoingPacket &packet) const;
-    [[nodiscard]] bool usesJson() const;
+    [[nodiscard]] std::expected<ReceivedPacket, ProtocolError> receive(QStringView frame);
+    [[nodiscard]] std::expected<QString, ProtocolError> encode(const OutgoingPacket &packet) const;
+    [[nodiscard]] bool usesJson() const { return m_usesJson; }
 
 private:
-    [[nodiscard]] std::expected<ServerPacket, ProtocolError> receiveUnmarked(const std::string &frame);
-    aolib::SessionConfig errorsGoToTheReceivedPacket();
-    void fail(std::string header, std::string reason);
-    template<typename Packet> void listenFor(void (aolib::ServerSession::*on)(std::function<void(const Packet &)>));
-    void switchToJsonIfAnnounced(const std::string &frame, const ServerPacket &packet);
-
-    aolib::ServerSession m_session;
-    std::optional<std::expected<ServerPacket, ProtocolError>> m_received;
+    bool m_usesJson = false;
 };
 
 } // namespace ao::protocol

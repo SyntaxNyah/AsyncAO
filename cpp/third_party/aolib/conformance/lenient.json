@@ -1,0 +1,59 @@
+[
+  {
+    "id": "IDToClient-no-version",
+    "header": "ID",
+    "receiver": "client",
+    "fanta": "ID#0#CSDWASASH#%",
+    "json": { "$header": "ID", "player_id": 0, "software": "CSDWASASH", "version": "" }
+  },
+  {
+    "id": "SI-blank-counts",
+    "header": "SI",
+    "receiver": "client",
+    "fanta": "SI#110###%",
+    "json": { "$header": "SI", "char_count": 110, "evi_count": 0, "mus_count": 0 }
+  },
+  {
+    "id": "PV-blank-player-id",
+    "header": "PV",
+    "receiver": "client",
+    "fanta": "PV###7#%",
+    "json": { "$header": "PV", "player_id": -1, "_cid": "CID", "char_id": 7 }
+  },
+  {
+    "id": "APToClient-no-refusal",
+    "header": "AP",
+    "receiver": "client",
+    "fanta": "AP#12#%",
+    "json": { "$header": "AP", "player_id": 12, "refusal": "" }
+  },
+  {
+    "id": "MEXToServer-request",
+    "header": "MEX",
+    "receiver": "server",
+    "fanta": "MEX#%",
+    "json": { "$header": "MEX", "look": "", "text_effects": "" }
+  },
+  {
+    "id": "SD-empty",
+    "header": "SD",
+    "receiver": "client",
+    "fanta": "SD##%",
+    "json": { "$header": "SD", "positions": [] }
+  },
+  {
+    "id": "MCToClient-short",
+    "header": "MC",
+    "receiver": "client",
+    "fanta": "MC#track.mp3#3#%",
+    "json": {
+      "$header": "MC",
+      "name": "track.mp3",
+      "char_id": 3,
+      "showname": "",
+      "looping": false,
+      "channel": "music",
+      "effects": { "fade_in": false, "fade_out": false, "sync_position": false }
+    }
+  }
+]

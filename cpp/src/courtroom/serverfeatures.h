@@ -1,28 +1,28 @@
 #pragma once
 
-#include <algorithm>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <QLatin1StringView>
+#include <QString>
+#include <QStringList>
 
 namespace ao::courtroom {
 
 // Names as servers announce them in FL.
 namespace feature {
-inline constexpr std::string_view additiveText = "additive";
-inline constexpr std::string_view authPacket = "auth_packet";
-inline constexpr std::string_view customShouts = "customobjections";
-inline constexpr std::string_view deskModifiers = "deskmod";
-inline constexpr std::string_view effects = "effects";
-inline constexpr std::string_view expandedDeskModifiers = "expanded_desk_mods";
-inline constexpr std::string_view flipping = "flipping";
-inline constexpr std::string_view loopingSounds = "looping_sfx";
-inline constexpr std::string_view modcallReason = "modcall_reason";
+inline constexpr QLatin1StringView additiveText{"additive"};
+inline constexpr QLatin1StringView authPacket{"auth_packet"};
+inline constexpr QLatin1StringView customBlips{"custom_blips"};
+inline constexpr QLatin1StringView customShouts{"customobjections"};
+inline constexpr QLatin1StringView deskModifiers{"deskmod"};
+inline constexpr QLatin1StringView effects{"effects"};
+inline constexpr QLatin1StringView expandedDeskModifiers{"expanded_desk_mods"};
+inline constexpr QLatin1StringView flipping{"flipping"};
+inline constexpr QLatin1StringView loopingSounds{"looping_sfx"};
+inline constexpr QLatin1StringView modcallReason{"modcall_reason"};
 // More than one player on a connection.
-inline constexpr std::string_view severalPlayers = "several_players";
+inline constexpr QLatin1StringView severalPlayers{"several_players"};
 // Shownames among them, in spite of the name.
-inline constexpr std::string_view shownames = "cccc_ic_support";
-inline constexpr std::string_view verticalOffsets = "y_offset";
+inline constexpr QLatin1StringView shownames{"cccc_ic_support"};
+inline constexpr QLatin1StringView verticalOffsets{"y_offset"};
 } // namespace feature
 
 // What a server says it can do.
@@ -30,12 +30,12 @@ class ServerFeatures
 {
 public:
     ServerFeatures() = default;
-    explicit ServerFeatures(const std::vector<std::string> &names);
+    explicit ServerFeatures(const QStringList &names);
 
-    [[nodiscard]] bool has(std::string_view name) const { return std::ranges::contains(m_names, name); }
+    [[nodiscard]] bool has(QLatin1StringView name) const { return m_names.contains(name); }
 
 private:
-    std::vector<std::string> m_names;
+    QStringList m_names;
 };
 
 } // namespace ao::courtroom

@@ -8,13 +8,15 @@
 
 namespace ao::courtroom {
 
+using namespace Qt::StringLiterals;
+
 namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcServer, "ao.courtroom.server", QtInfoMsg)
 
 } // namespace
 
-ServerSession::ServerSession(const std::string &hardwareId, const std::shared_ptr<PlayerSession> &firstPlayer,
+ServerSession::ServerSession(const QString &hardwareId, const std::shared_ptr<PlayerSession> &firstPlayer,
                              std::chrono::milliseconds pingInterval)
     : m_details(std::make_shared<const ServerDetails>(
           ServerDetails{.hardwareId = hardwareId, .features = {}, .characterCount = 0}))
@@ -35,7 +37,7 @@ template<typename Packet> void ServerSession::handle(const Packet &packet)
     passOn(packet);
 }
 
-void ServerSession::passOn(const protocol::ServerPacket &packet)
+void ServerSession::passOn(const ao2::PacketToClient &packet)
 {
     for (const Member &member : m_members) {
         if (!m_recipient || *m_recipient == member.mark.value_or(m_firstNumber)) {
@@ -44,9 +46,9 @@ void ServerSession::passOn(const protocol::ServerPacket &packet)
     }
 }
 
-template<typename Packet> void ServerSession::send(Packet packet)
+void ServerSession::send(ao2::PacketToServer packet)
 {
-    Q_EMIT packetReady({.player = {}, .packet = std::make_shared<const Packet>(std::move(packet))});
+    Q_EMIT packetReady({.player = {}, .packet = std::move(packet), .legacy = {}});
 }
 
 // Several players.
@@ -55,23 +57,24 @@ void ServerSession::admit(std::optional<int> mark, const std::shared_ptr<PlayerS
 {
     m_members.push_back({.mark = mark, .player = player});
     player->setServer(mark.value_or(m_firstNumber), m_details);
-    connect(player.get(), &PlayerSession::packetReady, this,
-            [this, mark](const std::shared_ptr<const aolib::Outgoing> &packet) {
-                Q_EMIT packetReady({.player = mark, .packet = packet});
-            });
+    connect(player.get(), &PlayerSession::packetReady, this, [this, mark](const protocol::OutgoingPacket &packet) {
+        protocol::OutgoingPacket marked = packet;
+        marked.player = mark;
+        Q_EMIT packetReady(marked);
+    });
 }
 
 void ServerSession::addPlayer(const std::shared_ptr<PlayerSession> &player)
 {
     if (!m_details->features.has(feature::severalPlayers)) {
-        Q_EMIT player->refused("This server allows only one player per connection.");
+        Q_EMIT player->refused(tr("This server allows only one player per connection."));
         return;
     }
     m_waiting.push_back(player);
-    Q_EMIT packetReady({.player = {}, .packet = protocol::AddPlayer()});
+    send(ao2::APToServer());
 }
 
-void ServerSession::handle(const protocol::AddPlayerAnswer &packet)
+void ServerSession::handle(const ao2::APToClient &packet)
 {
     if (m_waiting.empty()) {
         qCWarning(lcServer) << "the server added a player that nobody asked for";
@@ -79,8 +82,8 @@ void ServerSession::handle(const protocol::AddPlayerAnswer &packet)
     }
     const std::shared_ptr<PlayerSession> player = m_waiting.front();
     m_waiting.pop_front();
-    if (packet.player) {
-        admit(packet.player, player);
+    if (packet.player_id >= 0) {
+        admit(packet.player_id, player);
     } else {
         Q_EMIT player->refused(packet.refusal);
     }
@@ -96,7 +99,7 @@ void ServerSession::removePlayer(const std::shared_ptr<PlayerSession> &player)
         Q_EMIT closeRequested();
         return;
     }
-    Q_EMIT packetReady({.player = member->mark, .packet = protocol::RemovePlayer()});
+    Q_EMIT packetReady({.player = member->mark, .packet = ao2::RP(), .legacy = {}});
     disconnect(player.get(), nullptr, this, nullptr);
     m_members.erase(member);
 }
@@ -105,35 +108,30 @@ void ServerSession::end(const QString &error)
 {
     m_pingTimer.stop();
     for (const std::shared_ptr<PlayerSession> &player : std::exchange(m_waiting, {})) {
-        Q_EMIT player->refused("The connection to the server ended.");
+        Q_EMIT player->refused(tr("The connection to the server ended."));
     }
     Q_EMIT ended(error);
 }
 
 // Joining a server, in the order of AO2-Client: every answer makes the server send the next part.
 
-void ServerSession::handle(const aolib::decryptor & /*packet*/)
+void ServerSession::handle(const ao2::decryptor & /*packet*/)
 {
-    aolib::HI hello;
-    hello.hdid = m_details->hardwareId;
-    send(hello);
+    send(ao2::HI{.hdid = m_details->hardwareId, .extras = {}});
 }
 
-void ServerSession::handle(const aolib::IDToClient &packet)
+void ServerSession::handle(const ao2::IDToClient &packet)
 {
     m_firstNumber = packet.player_id;
     m_members.front().player->setServer(m_firstNumber, m_details);
     qCInfo(lcServer) << "server software" << packet.software << packet.version;
 
-    aolib::IDToServer client;
     // Servers read the start of the version as the AO2 version whose features the client has.
-    client.software = "AsyncAO";
-    client.version = "2.11.0-asyncao";
-    send(client);
+    send(ao2::IDToServer{.software = u"AsyncAO"_s, .version = u"2.11.0-asyncao"_s, .extras = {}});
     m_pingTimer.start();
 }
 
-void ServerSession::handle(const aolib::FL &packet)
+void ServerSession::handle(const ao2::FL &packet)
 {
     replaceDetails({.hardwareId = m_details->hardwareId,
                     .features = ServerFeatures(packet.features),
@@ -148,51 +146,50 @@ void ServerSession::replaceDetails(ServerDetails details)
     }
 }
 
-void ServerSession::handle(const aolib::PN & /*packet*/)
+void ServerSession::handle(const ao2::PN & /*packet*/)
 {
     // Servers wait for this request before they send anything, and repeat PN whenever someone joins.
     if (!m_hasJoined) {
-        send(aolib::askchaa());
+        send(ao2::askchaa());
     }
 }
 
-void ServerSession::handle(const aolib::ASS &packet)
+void ServerSession::handle(const ao2::ASS &packet)
 {
-    const QByteArray address = QByteArray::fromPercentEncoding(QByteArray::fromStdString(packet.asset_url));
-    Q_EMIT assetAddressChanged(address.toStdString());
+    Q_EMIT assetAddressChanged(QString::fromUtf8(QByteArray::fromPercentEncoding(packet.asset_url.toUtf8())));
 }
 
-void ServerSession::handle(const aolib::SI & /*packet*/)
+void ServerSession::handle(const ao2::SI & /*packet*/)
 {
     m_hasJoined = true;
     m_characters.clear();
     replaceDetails({.hardwareId = m_details->hardwareId, .features = m_details->features, .characterCount = 0});
-    send(aolib::RC());
+    send(ao2::RC());
 }
 
-void ServerSession::handle(const aolib::SC &packet)
+void ServerSession::handle(const ao2::SC &packet)
 {
-    for (const aolib::SCCharDataItem &item : packet.char_data) {
+    for (const ao2::SCCharDataItem &item : packet.char_data) {
         m_characters.append(Character{.name = item.name, .description = item.desc});
     }
     replaceDetails({.hardwareId = m_details->hardwareId,
                     .features = m_details->features,
                     .characterCount = static_cast<int>(m_characters.size())});
     Q_EMIT charactersChanged(m_characters);
-    send(aolib::RM());
+    send(ao2::RM());
 }
 
-void ServerSession::handle(const aolib::SM &packet)
+void ServerSession::handle(const ao2::SM &packet)
 {
     passOn(packet);
-    send(aolib::RD());
+    send(ao2::RD());
 }
 
 // Everyone on the server.
 
-void ServerSession::handle(const aolib::PR &packet)
+void ServerSession::handle(const ao2::PR &packet)
 {
-    if (packet.type == aolib::PlayerListUpdate::remove) {
+    if (packet.type == ao2::PlayerListUpdate::remove) {
         m_players.erase(packet.id);
     } else {
         m_players[packet.id].id = packet.id;
@@ -200,25 +197,25 @@ void ServerSession::handle(const aolib::PR &packet)
     announcePlayers();
 }
 
-void ServerSession::handle(const aolib::PU &packet)
+void ServerSession::handle(const ao2::PU &packet)
 {
     // This can come before the packet that adds the player.
     Player &player = m_players[packet.id];
     player.id = packet.id;
     switch (packet.type) {
-    case aolib::PlayerDataType::ooc_name:
+    case ao2::PlayerDataType::ooc_name:
         player.oocName = packet.data;
         break;
-    case aolib::PlayerDataType::char_name:
+    case ao2::PlayerDataType::char_name:
         player.character = packet.data;
         break;
-    case aolib::PlayerDataType::showname:
+    case ao2::PlayerDataType::showname:
         player.showname = packet.data;
         break;
-    case aolib::PlayerDataType::area_id:
-        player.areaId = QByteArray::fromStdString(packet.data).toInt();
+    case ao2::PlayerDataType::area_id:
+        player.areaId = packet.data.toInt();
         break;
-    case aolib::PlayerDataType::ipid:
+    case ao2::PlayerDataType::ipid:
         player.ipid = packet.data;
         break;
     }
@@ -234,33 +231,33 @@ void ServerSession::announcePlayers()
 
 // What counts for the whole connection.
 
-void ServerSession::handle(const aolib::AUTH &packet)
+void ServerSession::handle(const ao2::AUTH &packet)
 {
     if (m_details->features.has(feature::authPacket)) {
         Q_EMIT moderatorStateChanged(packet.auth_state);
     }
 }
 
-void ServerSession::handle(const aolib::CTToClient &packet)
+void ServerSession::handle(const ao2::CTToClient &packet)
 {
     passOn(packet);
     // How servers without AUTH confirm a login.
-    if (!m_details->features.has(feature::authPacket) && packet.message == "Logged in as a moderator.") {
-        Q_EMIT moderatorStateChanged(aolib::AuthState::success);
+    if (!m_details->features.has(feature::authPacket) && packet.message == u"Logged in as a moderator.") {
+        Q_EMIT moderatorStateChanged(ao2::AuthState::success);
     }
 }
 
-void ServerSession::handle(const aolib::KK &packet)
+void ServerSession::handle(const ao2::KK &packet)
 {
     Q_EMIT removed(RemovalKind::Kicked, packet.reason);
 }
 
-void ServerSession::handle(const aolib::KB &packet)
+void ServerSession::handle(const ao2::KB &packet)
 {
     Q_EMIT removed(RemovalKind::Banned, packet.reason);
 }
 
-void ServerSession::handle(const aolib::BD &packet)
+void ServerSession::handle(const ao2::BD &packet)
 {
     Q_EMIT removed(RemovalKind::Banned, packet.reason);
 }
@@ -269,13 +266,11 @@ void ServerSession::handle(const aolib::BD &packet)
 
 void ServerSession::ping()
 {
-    aolib::CH ping;
-    ping.char_id = m_members.front().player->characterId();
     m_pingTime = ServerClock::Clock::now();
-    send(ping);
+    send(ao2::CH{.char_id = m_members.front().player->characterId(), .extras = {}});
 }
 
-void ServerSession::handle(const aolib::CHECK & /*packet*/)
+void ServerSession::handle(const ao2::CHECK & /*packet*/)
 {
     const auto pingTime = std::exchange(m_pingTime, std::nullopt);
     if (!pingTime) {
@@ -289,9 +284,9 @@ void ServerSession::handle(const aolib::CHECK & /*packet*/)
     }
 }
 
-void ServerSession::handle(aolib::TI packet)
+void ServerSession::handle(ao2::TI packet)
 {
-    if (packet.command == aolib::TimerCommand::start && packet.time > 0) {
+    if (packet.command == ao2::TimerCommand::start && packet.time > 0) {
         // The packet was on its way for half of the time that a ping and its answer take.
         packet.time = std::max(1, packet.time - static_cast<int>(m_roundTrip.count() / 2));
     }

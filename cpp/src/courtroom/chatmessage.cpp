@@ -1,36 +1,31 @@
 #include "courtroom/chatmessage.h"
 
-#include <QString>
+#include <QLatin1StringView>
 
 #include <algorithm>
 #include <limits>
-#include <string_view>
-#include <vector>
 
 namespace ao::courtroom {
 
 namespace {
 
+using protocol::FieldRange;
+
 constexpr int noCharacter = -1;
 // The pair order that puts the speaker behind the partner.
 constexpr int speakerBehind = 1;
-constexpr std::string_view noSound = "1";
-constexpr std::string_view noPreanimation = "-";
+constexpr QLatin1StringView noSound{"1"};
+constexpr QLatin1StringView noPreanimation{"-"};
 
-bool isBlank(const std::string &text)
-{
-    return QString::fromStdString(text).trimmed().isEmpty();
-}
-
-bool isSound(const std::string &name)
+bool isSound(const QString &name)
 {
     // The schema names these three as "no sound", and AO2-Client finds no file by any of them.
-    return !name.empty() && name != "0" && name != noSound;
+    return !name.isEmpty() && name != QLatin1StringView("0") && name != noSound;
 }
 
-std::optional<Preanimation> preanimationOf(const aolib::MSToClient &packet, bool waits, bool hasExtensions)
+std::optional<Preanimation> preanimationOf(const ao2::MSToClient &packet, bool waits, bool hasExtensions)
 {
-    if (packet.preanim.empty() || packet.preanim == noPreanimation) {
+    if (packet.preanim.isEmpty() || packet.preanim == noPreanimation) {
         return std::nullopt;
     }
     const bool playsTogether = hasExtensions && packet.noninterrupting_preanim;
@@ -40,110 +35,95 @@ std::optional<Preanimation> preanimationOf(const aolib::MSToClient &packet, bool
     return Preanimation{.name = packet.preanim, .textWaits = waits};
 }
 
-std::optional<Partner> partnerOf(const aolib::MSToClient &packet, const ServerFeatures &features)
+std::optional<Partner> partnerOf(const ao2::MSToClient &packet, const ServerFeatures &features)
 {
-    if (packet.paired_charid <= noCharacter || packet.paired_name.empty()) {
+    if (packet.paired_charid <= noCharacter || packet.paired_name.isEmpty()) {
         return std::nullopt;
     }
     return Partner{.characterId = packet.paired_charid,
                    .folder = packet.paired_name,
                    .emote = packet.paired_emote,
                    .offset = packet.paired_offset,
-                   .isFlipped = features.has(feature::flipping) && packet.paired_flip == aolib::Flip::horizontal,
+                   .isFlipped = features.has(feature::flipping) && packet.paired_flip == ao2::Flip::horizontal,
                    .isSpeakerInFront = packet.paired_order != speakerBehind};
 }
 
-// What goes to a server, field by field in the order of AO2-Client, which a server with fewer features sends less of.
-struct FieldsForFeatures : aolib::MSToServer
+// The fields of what a client sends, in the order of AO2-Client; servers with fewer features get less of them.
+namespace field {
+constexpr qsizetype flip = 12;
+constexpr qsizetype partner = 16;
+constexpr qsizetype offset = 17;
+// Each group is there for the feature of its name.
+constexpr FieldRange shownames{.first = 15, .end = 19};
+constexpr FieldRange loopingSounds{.first = 19, .end = 24};
+constexpr FieldRange additiveText{.first = 24, .end = 25};
+constexpr FieldRange effects{.first = 25, .end = 26};
+} // namespace field
+
+// What a server of old gets different from what aolib writes.
+protocol::LegacyFields legacyFields(const ao2::MSToServer &packet, const ServerFeatures &features)
 {
-    FieldsForFeatures() = default;
-    FieldsForFeatures(const FieldsForFeatures &) = delete;
-    FieldsForFeatures &operator=(const FieldsForFeatures &) = delete;
-    FieldsForFeatures(FieldsForFeatures &&) = delete;
-    FieldsForFeatures &operator=(FieldsForFeatures &&) = delete;
-    ~FieldsForFeatures() override = default;
-
-    bool hasFlipping = false;
-    bool hasShownames = false;
-    bool hasVerticalOffsets = false;
-    bool hasLoopingSounds = false;
-    bool hasAdditiveText = false;
-    bool hasEffects = false;
-
-    [[nodiscard]] std::vector<std::string> args() const override
-    {
-        // Where the fields are in what aolib writes.
-        constexpr std::size_t flipField = 12;
-        constexpr std::size_t partnerField = 16;
-        constexpr std::size_t offsetField = 17;
-        constexpr std::size_t firstExtensionField = 15;
-        constexpr std::size_t firstLoopingField = 19;
-        constexpr std::size_t additiveField = 24;
-        constexpr std::size_t effectField = 25;
-
-        std::vector<std::string> all = MSToServer::args();
-        if (!hasFlipping) {
-            // Servers of old have a character's number there.
-            all.at(flipField) = std::to_string(char_id);
+    protocol::LegacyFields legacy;
+    const auto leaveOutWithout = [&legacy, &features](QLatin1StringView name, FieldRange group) {
+        if (!features.has(name)) {
+            legacy.omitted.push_back(group);
         }
-        if (paired_charid != noCharacter && hasEffects) {
-            all.at(partnerField) = std::to_string(paired_charid) + "^" + std::to_string(paired_order);
-        }
-        if (!hasVerticalOffsets) {
-            all.at(offsetField) = std::to_string(offset.x);
-        }
+    };
+    leaveOutWithout(feature::shownames, field::shownames);
+    leaveOutWithout(feature::loopingSounds, field::loopingSounds);
+    leaveOutWithout(feature::additiveText, field::additiveText);
+    leaveOutWithout(feature::effects, field::effects);
 
-        std::vector<std::string> fields(all.begin(), all.begin() + firstExtensionField);
-        const auto append = [&all, &fields](bool isWanted, std::size_t first, std::size_t end) {
-            if (isWanted) {
-                fields.insert(fields.end(), all.begin() + static_cast<std::ptrdiff_t>(first),
-                              all.begin() + static_cast<std::ptrdiff_t>(end));
-            }
-        };
-        append(hasShownames, firstExtensionField, firstLoopingField);
-        append(hasLoopingSounds, firstLoopingField, additiveField);
-        append(hasAdditiveText, additiveField, effectField);
-        append(hasEffects, effectField, all.size());
-        return fields;
+    if (!features.has(feature::flipping)) {
+        // Servers of old have a character's number there.
+        legacy.replaced[field::flip] = QString::number(packet.char_id);
     }
-};
+    if (packet.paired_charid != noCharacter && features.has(feature::effects)) {
+        legacy.replaced[field::partner]
+            = QString::number(packet.paired_charid) + u'^' + QString::number(packet.paired_order);
+    }
+    if (!features.has(feature::verticalOffsets)) {
+        legacy.replaced[field::offset] = QString::number(packet.offset.x);
+    }
+    return legacy;
+}
 
-aolib::DeskModifier allowedDesk(aolib::DeskModifier desk, const ServerFeatures &features)
+ao2::DeskModifier allowedDesk(ao2::DeskModifier desk, const ServerFeatures &features)
 {
     if (!features.has(feature::deskModifiers)) {
-        return aolib::DeskModifier::shown;
+        return ao2::DeskModifier::shown;
     }
     if (features.has(feature::expandedDeskModifiers)) {
         return desk;
     }
     switch (desk) {
-    case aolib::DeskModifier::hide_during_preanim:
-    case aolib::DeskModifier::hide_and_center_during_preanim:
-        return aolib::DeskModifier::shown;
-    case aolib::DeskModifier::show_during_preanim:
-    case aolib::DeskModifier::show_during_preanim_then_center:
-        return aolib::DeskModifier::hidden;
-    case aolib::DeskModifier::hidden:
-    case aolib::DeskModifier::shown:
+    case ao2::DeskModifier::hide_during_preanim:
+    case ao2::DeskModifier::hide_and_center_during_preanim:
+        return ao2::DeskModifier::shown;
+    case ao2::DeskModifier::show_during_preanim:
+    case ao2::DeskModifier::show_during_preanim_then_center:
+        return ao2::DeskModifier::hidden;
+    case ao2::DeskModifier::hidden:
+    case ao2::DeskModifier::shown:
         break;
     }
     return desk;
 }
 
 // The values AO2-Client replaces: 2 is a preanimation, 3 nothing, and 4 a zoom.
-aolib::EmoteModifier knownEmoteModifier(aolib::EmoteModifier modifier)
+ao2::EmoteModifier knownEmoteModifier(ao2::EmoteModifier modifier)
 {
     switch (modifier) {
-    case aolib::EmoteModifier::preanim_and_objection:
-        return aolib::EmoteModifier::preanim;
-    case aolib::EmoteModifier::unused_3:
-        return aolib::EmoteModifier::no_preanim;
-    case aolib::EmoteModifier::unused_4:
-        return aolib::EmoteModifier::zoom;
-    case aolib::EmoteModifier::no_preanim:
-    case aolib::EmoteModifier::preanim:
-    case aolib::EmoteModifier::zoom:
-    case aolib::EmoteModifier::objection_zoom:
+    case ao2::EmoteModifier::preanim_and_objection:
+        return ao2::EmoteModifier::preanim;
+    case ao2::EmoteModifier::unused_3:
+        return ao2::EmoteModifier::no_preanim;
+    case ao2::EmoteModifier::unused_4:
+        return ao2::EmoteModifier::zoom;
+    case ao2::EmoteModifier::no_preanim:
+    case ao2::EmoteModifier::preanim:
+    case ao2::EmoteModifier::zoom:
+    case ao2::EmoteModifier::objection_zoom:
         break;
     }
     return modifier;
@@ -151,7 +131,7 @@ aolib::EmoteModifier knownEmoteModifier(aolib::EmoteModifier modifier)
 
 } // namespace
 
-std::optional<ChatMessage> toChatMessage(const aolib::MSToClient &packet, const ServerFeatures &features,
+std::optional<ChatMessage> toChatMessage(const ao2::MSToClient &packet, const ServerFeatures &features,
                                          int characterCount)
 {
     if (packet.char_id < noCharacter || packet.char_id >= characterCount) {
@@ -163,20 +143,20 @@ std::optional<ChatMessage> toChatMessage(const aolib::MSToClient &packet, const 
     bool waits = false;
     bool zooms = false;
     switch (packet.emote_modifier) {
-    case aolib::EmoteModifier::preanim:
-    case aolib::EmoteModifier::preanim_and_objection:
+    case ao2::EmoteModifier::preanim:
+    case ao2::EmoteModifier::preanim_and_objection:
         waits = true;
         break;
-    case aolib::EmoteModifier::unused_4:
-    case aolib::EmoteModifier::objection_zoom:
+    case ao2::EmoteModifier::unused_4:
+    case ao2::EmoteModifier::objection_zoom:
         waits = true;
         zooms = true;
         break;
-    case aolib::EmoteModifier::zoom:
+    case ao2::EmoteModifier::zoom:
         zooms = true;
         break;
-    case aolib::EmoteModifier::no_preanim:
-    case aolib::EmoteModifier::unused_3:
+    case ao2::EmoteModifier::no_preanim:
+    case ao2::EmoteModifier::unused_3:
         break;
     }
 
@@ -184,8 +164,8 @@ std::optional<ChatMessage> toChatMessage(const aolib::MSToClient &packet, const 
     message.characterId = packet.char_id;
     message.character = packet.character;
     message.emote = packet.emote;
-    message.text = isBlank(packet.message) ? std::string() : packet.message;
-    message.position = aolib::side_to_string(packet.side);
+    message.text = packet.message.trimmed().isEmpty() ? QString() : packet.message;
+    message.position = packet.side;
     message.desk = packet.desk_modifier;
     message.preanimation = preanimationOf(packet, waits, hasExtensions);
     if (isSound(packet.sfx_name)) {
@@ -195,11 +175,14 @@ std::optional<ChatMessage> toChatMessage(const aolib::MSToClient &packet, const 
                                      .loops = hasExtensions && packet.sfx_looping};
     }
     message.shout = packet.shout_modifier;
+    if (message.shout == ao2::ShoutModifier::custom) {
+        message.customShout = packet.custom_shout.value_or(QString());
+    }
     // The server counts from 1, as 0 was no evidence for clients of old.
     if (packet.evidence_id > 0) {
         message.evidence = packet.evidence_id - 1;
     }
-    message.isFlipped = packet.flip == aolib::Flip::horizontal;
+    message.isFlipped = packet.flip == ao2::Flip::horizontal;
     message.textColor = packet.text_color;
     message.zooms = zooms;
     if (!hasExtensions) {
@@ -211,74 +194,77 @@ std::optional<ChatMessage> toChatMessage(const aolib::MSToClient &packet, const 
     message.partner = partnerOf(packet, features);
     message.offset = packet.offset;
     message.shakesScreen = packet.screenshake;
-    if (!packet.frames_sfx.empty()) {
+    message.slides = packet.slide.value_or(false);
+    if (features.has(feature::customBlips)) {
+        message.blipName = packet.blip_name.value_or(QString());
+    }
+    if (!packet.frames_sfx.isEmpty()) {
         message.frameEffects = FrameEffects{
             .shake = packet.frames_shake, .realization = packet.frames_realization, .sound = packet.frames_sfx};
     }
     message.isAdditive = packet.additive;
-    if (!packet.effect.name.empty()) {
+    if (!packet.effect.name.isEmpty()) {
         message.effect = packet.effect;
     }
     message.hasRealization = packet.realization && !message.effect;
     return message;
 }
 
-std::shared_ptr<const aolib::Outgoing> toPacket(const OutgoingChatMessage &message, const ServerFeatures &features)
+protocol::OutgoingPacket toPacket(const OutgoingChatMessage &message, const ServerFeatures &features)
 {
     constexpr int firstEvidence = 1;
     constexpr int noEvidence = 0;
 
-    auto fields = std::make_shared<FieldsForFeatures>();
-    fields->hasFlipping = features.has(feature::flipping);
-    fields->hasShownames = features.has(feature::shownames);
-    fields->hasVerticalOffsets = features.has(feature::verticalOffsets);
-    fields->hasLoopingSounds = features.has(feature::loopingSounds);
-    fields->hasAdditiveText = features.has(feature::additiveText);
-    fields->hasEffects = features.has(feature::effects);
-
-    fields->desk_modifier = allowedDesk(message.desk, features);
-    fields->preanim = message.preanimation;
-    fields->character = message.character;
-    fields->emote = message.emote;
-    fields->message = message.text;
-    fields->side = aolib::side_from_string(message.position);
-    fields->sfx_name = message.sound.value_or(std::string(noSound));
-    fields->emote_modifier = knownEmoteModifier(message.emoteModifier);
-    fields->char_id = message.characterId;
-    fields->sfx_delay = static_cast<int>(
+    ao2::MSToServer packet;
+    packet.desk_modifier = allowedDesk(message.desk, features);
+    packet.preanim = message.preanimation;
+    packet.character = message.character;
+    packet.emote = message.emote;
+    packet.message = message.text;
+    packet.side = message.position;
+    packet.sfx_name = message.sound.value_or(noSound);
+    packet.emote_modifier = knownEmoteModifier(message.emoteModifier);
+    packet.char_id = message.characterId;
+    packet.sfx_delay = static_cast<int>(
         std::clamp<std::int64_t>(message.soundDelay / soundDelayStep, 0, std::numeric_limits<int>::max()));
+    const bool isCustomShout = message.shout == ao2::ShoutModifier::custom;
     const bool isCustomShoutAllowed = features.has(feature::customShouts);
-    fields->shout_modifier = message.shout == aolib::ShoutModifier::custom && !isCustomShoutAllowed
-        ? aolib::ShoutModifier::none
-        : message.shout;
+    packet.shout_modifier = isCustomShout && !isCustomShoutAllowed ? ao2::ShoutModifier::none : message.shout;
+    if (isCustomShout && isCustomShoutAllowed) {
+        packet.custom_shout = message.customShout;
+    }
     const bool hasEvidence
         = message.evidence && *message.evidence >= 0 && *message.evidence < std::numeric_limits<int>::max();
-    fields->evidence_id = hasEvidence ? *message.evidence + firstEvidence : noEvidence;
-    fields->flip = fields->hasFlipping && message.isFlipped ? aolib::Flip::horizontal : aolib::Flip::none;
-    fields->realization = message.hasRealization;
-    fields->text_color = message.textColor;
+    packet.evidence_id = hasEvidence ? *message.evidence + firstEvidence : noEvidence;
+    packet.flip = features.has(feature::flipping) && message.isFlipped ? ao2::Flip::horizontal : ao2::Flip::none;
+    packet.realization = message.hasRealization;
+    packet.text_color = message.textColor;
 
-    if (fields->hasShownames) {
-        fields->showname = message.showname;
+    if (features.has(feature::shownames)) {
+        packet.showname = message.showname;
         const bool hasPartner
             = message.partnerId && *message.partnerId > noCharacter && *message.partnerId != message.characterId;
-        fields->paired_charid = hasPartner ? *message.partnerId : noCharacter;
-        fields->paired_order = fields->hasEffects && !message.isSpeakerInFront ? speakerBehind : 0;
-        fields->offset = message.offset;
-        fields->noninterrupting_preanim = message.preanimationDoesNotWait;
+        packet.paired_charid = hasPartner ? *message.partnerId : noCharacter;
+        packet.paired_order = features.has(feature::effects) && !message.isSpeakerInFront ? speakerBehind : 0;
+        packet.offset = message.offset;
+        packet.noninterrupting_preanim = message.preanimationDoesNotWait;
     }
-    if (fields->hasLoopingSounds) {
-        fields->sfx_looping = message.soundLoops;
-        fields->screenshake = message.shakesScreen;
-        fields->frames_shake = message.frameEffects.shake;
-        fields->frames_realization = message.frameEffects.realization;
-        fields->frames_sfx = message.frameEffects.sound;
+    if (features.has(feature::loopingSounds)) {
+        packet.sfx_looping = message.soundLoops;
+        packet.screenshake = message.shakesScreen;
+        packet.frames_shake = message.frameEffects.shake;
+        packet.frames_realization = message.frameEffects.realization;
+        packet.frames_sfx = message.frameEffects.sound;
     }
-    fields->additive = fields->hasAdditiveText && message.isAdditive;
-    if (fields->hasEffects) {
-        fields->effect = message.effect;
+    packet.additive = features.has(feature::additiveText) && message.isAdditive;
+    if (features.has(feature::effects)) {
+        packet.effect = message.effect;
     }
-    return fields;
+    if (features.has(feature::customBlips)) {
+        packet.blip_name = message.blipName;
+        packet.slide = message.slides;
+    }
+    return {.player = {}, .packet = packet, .legacy = legacyFields(packet, features)};
 }
 
 } // namespace ao::courtroom

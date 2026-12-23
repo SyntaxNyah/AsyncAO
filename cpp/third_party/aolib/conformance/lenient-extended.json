@@ -1,0 +1,305 @@
+[
+  {
+    "id": "MSToClient-unknown-numbers",
+    "header": "MS",
+    "receiver": "client",
+    "fanta": "MS#9##Phoenix#normal#Gotcha!#pro##9#2#0#8#0#7#0#12#Nick#-1###0&0#0&0#-4#0#0#0####0#realization|custom|realize.wav#%",
+    "json": {
+      "$header": "MS",
+      "desk_modifier": "shown",
+      "preanim": "",
+      "character": "Phoenix",
+      "emote": "normal",
+      "message": "Gotcha!",
+      "side": "pro",
+      "sfx_name": "",
+      "emote_modifier": "no_preanim",
+      "char_id": 2,
+      "sfx_delay": 0,
+      "shout_modifier": "none",
+      "evidence_id": 0,
+      "flip": "none",
+      "realization": false,
+      "text_color": "white",
+      "showname": "Nick",
+      "paired_charid": -1,
+      "paired_order": 0,
+      "paired_name": "",
+      "paired_emote": "",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_flip": "none",
+      "noninterrupting_preanim": false,
+      "sfx_looping": false,
+      "screenshake": false,
+      "frames_shake": "",
+      "frames_realization": "",
+      "frames_sfx": "",
+      "additive": false,
+      "effect": {
+        "name": "realization",
+        "folder": "custom",
+        "sound": "realize.wav"
+      }
+    }
+  },
+  {
+    "id": "MSToClient-custom-shout-escaped",
+    "header": "MS",
+    "receiver": "client",
+    "fanta": "MS#1##Phoenix#normal#Gotcha!#pro##0#2#0#4<and>holdit#0#0#0#2#Nick#-1###0&0#0&0#0#0#0#0####0#realization|custom|realize.wav#%",
+    "json": {
+      "$header": "MS",
+      "desk_modifier": "shown",
+      "preanim": "",
+      "character": "Phoenix",
+      "emote": "normal",
+      "message": "Gotcha!",
+      "side": "pro",
+      "sfx_name": "",
+      "emote_modifier": "no_preanim",
+      "char_id": 2,
+      "sfx_delay": 0,
+      "shout_modifier": "custom",
+      "custom_shout": "holdit",
+      "evidence_id": 0,
+      "flip": "none",
+      "realization": false,
+      "text_color": "red",
+      "showname": "Nick",
+      "paired_charid": -1,
+      "paired_order": 0,
+      "paired_name": "",
+      "paired_emote": "",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_flip": "none",
+      "noninterrupting_preanim": false,
+      "sfx_looping": false,
+      "screenshake": false,
+      "frames_shake": "",
+      "frames_realization": "",
+      "frames_sfx": "",
+      "additive": false,
+      "effect": {
+        "name": "realization",
+        "folder": "custom",
+        "sound": "realize.wav"
+      }
+    }
+  },
+  {
+    "id": "MSToClient-custom-shout-bare",
+    "header": "MS",
+    "receiver": "client",
+    "fanta": "MS#1##Phoenix#normal#Gotcha!#pro##0#2#0#4#0#0#0#2#Nick#-1###0&0#0&0#0#0#0#0####0#realization|custom|realize.wav#%",
+    "json": {
+      "$header": "MS",
+      "desk_modifier": "shown",
+      "preanim": "",
+      "character": "Phoenix",
+      "emote": "normal",
+      "message": "Gotcha!",
+      "side": "pro",
+      "sfx_name": "",
+      "emote_modifier": "no_preanim",
+      "char_id": 2,
+      "sfx_delay": 0,
+      "shout_modifier": "custom",
+      "evidence_id": 0,
+      "flip": "none",
+      "realization": false,
+      "text_color": "red",
+      "showname": "Nick",
+      "paired_charid": -1,
+      "paired_order": 0,
+      "paired_name": "",
+      "paired_emote": "",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_flip": "none",
+      "noninterrupting_preanim": false,
+      "sfx_looping": false,
+      "screenshake": false,
+      "frames_shake": "",
+      "frames_realization": "",
+      "frames_sfx": "",
+      "additive": false,
+      "effect": {
+        "name": "realization",
+        "folder": "custom",
+        "sound": "realize.wav"
+      }
+    }
+  },
+  {
+    "id": "MSToClient-odd-booleans",
+    "header": "MS",
+    "receiver": "client",
+    "fanta": "MS#1##Phoenix#normal#Gotcha!#pro##0#2#0#0#0#0#x#2#Nick#-1###0&0#0&0#0##2#yes####01#realization|custom|realize.wav##x#%",
+    "json": {
+      "$header": "MS",
+      "desk_modifier": "shown",
+      "preanim": "",
+      "character": "Phoenix",
+      "emote": "normal",
+      "message": "Gotcha!",
+      "side": "pro",
+      "sfx_name": "",
+      "emote_modifier": "no_preanim",
+      "char_id": 2,
+      "sfx_delay": 0,
+      "shout_modifier": "none",
+      "evidence_id": 0,
+      "flip": "none",
+      "realization": false,
+      "text_color": "red",
+      "showname": "Nick",
+      "paired_charid": -1,
+      "paired_order": 0,
+      "paired_name": "",
+      "paired_emote": "",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_flip": "none",
+      "noninterrupting_preanim": false,
+      "sfx_looping": false,
+      "screenshake": false,
+      "frames_shake": "",
+      "frames_realization": "",
+      "frames_sfx": "",
+      "additive": false,
+      "effect": {
+        "name": "realization",
+        "folder": "custom",
+        "sound": "realize.wav"
+      },
+      "blip_name": "",
+      "slide": false
+    }
+  },
+  {
+    "id": "MSToClient-odd-numbers",
+    "header": "MS",
+    "receiver": "client",
+    "fanta": "MS#1##Phoenix#normal#Gotcha!#pro##0#2#abc#0##0#0#2#Nick#x^y###5&1&2#1&x#0#0#0#0####0#realization|custom|realize.wav#%",
+    "json": {
+      "$header": "MS",
+      "desk_modifier": "shown",
+      "preanim": "",
+      "character": "Phoenix",
+      "emote": "normal",
+      "message": "Gotcha!",
+      "side": "pro",
+      "sfx_name": "",
+      "emote_modifier": "no_preanim",
+      "char_id": 2,
+      "sfx_delay": 0,
+      "shout_modifier": "none",
+      "evidence_id": 0,
+      "flip": "none",
+      "realization": false,
+      "text_color": "red",
+      "showname": "Nick",
+      "paired_charid": -1,
+      "paired_order": 0,
+      "paired_name": "",
+      "paired_emote": "",
+      "offset": {
+        "x": 5,
+        "y": 1
+      },
+      "paired_offset": {
+        "x": 1,
+        "y": 0
+      },
+      "paired_flip": "none",
+      "noninterrupting_preanim": false,
+      "sfx_looping": false,
+      "screenshake": false,
+      "frames_shake": "",
+      "frames_realization": "",
+      "frames_sfx": "",
+      "additive": false,
+      "effect": {
+        "name": "realization",
+        "folder": "custom",
+        "sound": "realize.wav"
+      }
+    }
+  },
+  {
+    "id": "MSToClient-overflowing-numbers",
+    "header": "MS",
+    "receiver": "client",
+    "fanta": "MS#1##Phoenix#normal#Gotcha!#pro##0#2#99999999999999999999#0#-99999999999999999999#0#0#2#Nick#99999999999999999999###0&0#0&0#0#0#0#0####0#realization|custom|realize.wav#%",
+    "json": {
+      "$header": "MS",
+      "desk_modifier": "shown",
+      "preanim": "",
+      "character": "Phoenix",
+      "emote": "normal",
+      "message": "Gotcha!",
+      "side": "pro",
+      "sfx_name": "",
+      "emote_modifier": "no_preanim",
+      "char_id": 2,
+      "sfx_delay": 0,
+      "shout_modifier": "none",
+      "evidence_id": 0,
+      "flip": "none",
+      "realization": false,
+      "text_color": "red",
+      "showname": "Nick",
+      "paired_charid": -1,
+      "paired_order": 0,
+      "paired_name": "",
+      "paired_emote": "",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_offset": {
+        "x": 0,
+        "y": 0
+      },
+      "paired_flip": "none",
+      "noninterrupting_preanim": false,
+      "sfx_looping": false,
+      "screenshake": false,
+      "frames_shake": "",
+      "frames_realization": "",
+      "frames_sfx": "",
+      "additive": false,
+      "effect": {
+        "name": "realization",
+        "folder": "custom",
+        "sound": "realize.wav"
+      }
+    }
+  }
+]

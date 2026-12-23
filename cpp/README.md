@@ -16,7 +16,7 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 |---|---|
 | `src/<module>` | One static library per module, `ao_<module>`, in namespace `ao::<module>` |
 | `src/config` | `ao_config`: the settings file; the settings themselves are in `src/app/opt` |
-| `src/protocol` | `ao_protocol`: server frames to aolib's typed packets and back; plain C++, no Qt |
+| `src/protocol` | `ao_protocol`: server frames to aolib's typed packets and back; no GUI |
 | `src/network` | `ao_network`: the WebSocket connection to a server, on a thread of its own |
 | `src/courtroom` | `ao_courtroom`: one `ServerSession` per connection and one `PlayerSession` for each player on it, on the courtroom thread |
 | `src/ui` | `ao_ui`: theme markup and CSS to elements on Qt Quick's scene graph, without QML; see [CSS.md](CSS.md) |
@@ -33,8 +33,8 @@ current run is `asyncao.log` there, the one before it `asyncao.previous.log`.
 Open `cpp/CMakeLists.txt` in Qt Creator with the Qt 6.12 `llvm-mingw_64` kit; the kit supplies Qt, the
 compiler and Ninja. Tests run from Qt Creator's test panel or with `ctest` in the build folder.
 
-The first configure downloads [aolib](https://github.com/AO-Underground/aolib), the AO2 protocol library, at a
-pinned version checked by its hash. To build offline, set `FETCHCONTENT_SOURCE_DIR_AOLIB` to a local aolib checkout.
+[aolib](https://github.com/AO-Underground/aolib), the AO2 protocol library, is built from the copy in `third_party/aolib`;
+see `third_party/README.md`.
 
 Options, set in the build settings' CMake variables or with `-D` on the command line:
 

@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+using namespace Qt::StringLiterals;
 using namespace ao::courtroom;
 using ao::protocol::OutgoingPacket;
 using ao::protocol::ServerProtocol;
@@ -19,7 +20,7 @@ using Change = std::function<void(OutgoingChatMessage &)>;
 
 namespace {
 
-constexpr auto hardwareId = "test-id";
+const QString hardwareId = u"test-id"_s;
 constexpr int characterCount = 3;
 constexpr int speaker = 1;
 constexpr int ourCharacter = 2;
@@ -56,47 +57,50 @@ enum Field : std::size_t {
     soundFramesField,
     additiveField,
     effectField,
+    blipNameField,
+    slideField,
     fieldCount,
 };
 constexpr std::size_t oldFieldCount = 15;
 
-using Changes = std::map<Field, std::string>;
+using Changes = std::map<Field, QString>;
 
-std::string joinFields(const std::vector<std::string> &fields)
+QString joinFields(const std::vector<QString> &fields)
 {
-    std::string frame = "MS";
-    for (const std::string &field : fields) {
-        frame += "#" + field;
+    QString frame = u"MS"_s;
+    for (const QString &field : fields) {
+        frame += u"#"_s + field;
     }
-    return frame + "#%";
+    return frame + u"#%"_s;
 }
 
 // A message of the speaker that says Hello, with every field the server knows.
-std::string incoming(const Changes &changes = {}, std::size_t count = fieldCount)
+QString incoming(const Changes &changes = {}, std::size_t count = fieldCount)
 {
-    std::vector<std::string> fields(fieldCount);
-    fields.at(deskField) = "1";
-    fields.at(characterField) = "Phoenix";
-    fields.at(emoteField) = "normal";
-    fields.at(textField) = "Hello";
-    fields.at(positionField) = "def";
-    fields.at(soundField) = "1";
-    fields.at(emoteModifierField) = "0";
-    fields.at(characterIdField) = std::to_string(speaker);
-    fields.at(soundDelayField) = "0";
-    fields.at(shoutField) = "0";
-    fields.at(evidenceField) = "0";
-    fields.at(flipField) = "0";
-    fields.at(realizationField) = "0";
-    fields.at(colorField) = "0";
-    fields.at(partnerIdField) = "-1";
-    fields.at(offsetField) = "0&0";
-    fields.at(partnerOffsetField) = "0&0";
-    fields.at(partnerFlipField) = "0";
-    fields.at(immediateField) = "0";
-    fields.at(loopingField) = "0";
-    fields.at(shakeField) = "0";
-    fields.at(additiveField) = "0";
+    std::vector<QString> fields(fieldCount);
+    fields.at(deskField) = u"1"_s;
+    fields.at(characterField) = u"Phoenix"_s;
+    fields.at(emoteField) = u"normal"_s;
+    fields.at(textField) = u"Hello"_s;
+    fields.at(positionField) = u"def"_s;
+    fields.at(soundField) = u"1"_s;
+    fields.at(emoteModifierField) = u"0"_s;
+    fields.at(characterIdField) = QString::number(speaker);
+    fields.at(soundDelayField) = u"0"_s;
+    fields.at(shoutField) = u"0"_s;
+    fields.at(evidenceField) = u"0"_s;
+    fields.at(flipField) = u"0"_s;
+    fields.at(realizationField) = u"0"_s;
+    fields.at(colorField) = u"0"_s;
+    fields.at(partnerIdField) = u"-1"_s;
+    fields.at(offsetField) = u"0&0"_s;
+    fields.at(partnerOffsetField) = u"0&0"_s;
+    fields.at(partnerFlipField) = u"0"_s;
+    fields.at(immediateField) = u"0"_s;
+    fields.at(loopingField) = u"0"_s;
+    fields.at(shakeField) = u"0"_s;
+    fields.at(additiveField) = u"0"_s;
+    fields.at(slideField) = u"0"_s;
     for (const auto &[field, value] : changes) {
         fields.at(field) = value;
     }
@@ -104,16 +108,16 @@ std::string incoming(const Changes &changes = {}, std::size_t count = fieldCount
     return joinFields(fields);
 }
 
-constexpr auto allFeatures = "cccc_ic_support#flipping#looping_sfx#additive#effects#y_offset";
+const QString allFeatures = u"cccc_ic_support#flipping#looping_sfx#additive#effects#y_offset"_s;
 
 OutgoingChatMessage hello()
 {
     OutgoingChatMessage message;
-    message.character = "Phoenix";
+    message.character = u"Phoenix"_s;
     message.characterId = ourCharacter;
-    message.emote = "normal";
-    message.text = "Hello";
-    message.position = "def";
+    message.emote = u"normal"_s;
+    message.text = u"Hello"_s;
+    message.position = u"def"_s;
     return message;
 }
 
@@ -121,26 +125,26 @@ OutgoingChatMessage hello()
 OutgoingChatMessage everything()
 {
     OutgoingChatMessage message = hello();
-    message.desk = aolib::DeskModifier::hide_during_preanim;
-    message.preanimation = "pre";
-    message.emoteModifier = aolib::EmoteModifier::preanim;
-    message.sound = "sfx1";
+    message.desk = ao2::DeskModifier::hide_during_preanim;
+    message.preanimation = u"pre"_s;
+    message.emoteModifier = ao2::EmoteModifier::preanim;
+    message.sound = u"sfx1"_s;
     message.soundDelay = std::chrono::milliseconds(120);
-    message.shout = aolib::ShoutModifier::custom;
+    message.shout = ao2::ShoutModifier::custom;
     message.evidence = 4;
     message.isFlipped = true;
     message.hasRealization = true;
-    message.textColor = aolib::TextColor::red;
-    message.showname = "Nick";
+    message.textColor = ao2::TextColor::red;
+    message.showname = u"Nick"_s;
     message.partnerId = 0;
     message.isSpeakerInFront = false;
     message.offset = {.x = 5, .y = -3};
     message.preanimationDoesNotWait = true;
     message.soundLoops = true;
     message.shakesScreen = true;
-    message.frameEffects = {.shake = "a^", .realization = "b^", .sound = "c^"};
+    message.frameEffects = {.shake = u"a^"_s, .realization = u"b^"_s, .sound = u"c^"_s};
     message.isAdditive = true;
-    message.effect = {.name = "fx", .folder = "folder", .sound = "snd"};
+    message.effect = {.name = u"fx"_s, .folder = u"folder"_s, .sound = u"snd"_s};
     return message;
 }
 
@@ -163,6 +167,10 @@ private Q_SLOTS:
     void emoteModifiersDecideWhatPlaysWhen();
     void featuresDecideWhatIsRead_data();
     void featuresDecideWhatIsRead();
+    void customShoutsAndBlipsAreReadWithTheirFeatures_data();
+    void customShoutsAndBlipsAreReadWithTheirFeatures();
+    void numbersOfNoMeaningAreReadAsAO2ClientDoes_data();
+    void numbersOfNoMeaningAreReadAsAO2ClientDoes();
     void charactersOutsideTheListAreIgnored_data();
     void charactersOutsideTheListAreIgnored();
     void brokenMessagesAreDroppedWithoutHarm_data();
@@ -172,18 +180,20 @@ private Q_SLOTS:
     void aMessageIsSentAsTheServerExpects_data();
     void aMessageIsSentAsTheServerExpects();
     void aServerOfJsonGetsJson();
+    void customShoutsAndBlipsAreSentWithTheirFeatures_data();
+    void customShoutsAndBlipsAreSentWithTheirFeatures();
 
 private:
-    void join(const std::string &features);
-    void receive(const std::string &frame);
+    void join(const QString &features);
+    void receive(const QString &frame);
     // The frame as the server would send it when it speaks JSON.
-    std::string asJson(const std::string &frame);
-    std::vector<ChatMessage> messagesOf(const std::string &frame, bool usesJson);
+    QString asJson(const QString &frame);
+    std::vector<ChatMessage> messagesOf(const QString &frame, bool usesJson);
 
     std::unique_ptr<ServerProtocol> m_server;
     std::shared_ptr<PlayerSession> m_player;
     std::unique_ptr<ServerSession> m_session;
-    std::vector<std::string> m_sent;
+    QStringList m_sent;
 };
 
 void ChatMessageTest::init()
@@ -196,29 +206,29 @@ void ChatMessageTest::init()
             [this](const OutgoingPacket &packet) { m_sent.push_back(m_server->encode(packet).value()); });
 }
 
-void ChatMessageTest::receive(const std::string &frame)
+void ChatMessageTest::receive(const QString &frame)
 {
     const auto packet = m_server->receive(frame);
-    QVERIFY2(packet.has_value(), packet.has_value() ? "" : packet.error().reason.c_str());
+    QVERIFY2(packet.has_value(), packet ? "" : qPrintable(packet.error().reason));
     m_session->receive(*packet);
 }
 
-void ChatMessageTest::join(const std::string &features)
+void ChatMessageTest::join(const QString &features)
 {
-    receive("ID#1#tsuserver3#1#%");
-    receive("FL#" + features + "#%");
-    receive("SI#3#0#0#%");
-    receive("SC#Phoenix#Edgeworth#Maya#%");
+    receive(u"ID#1#tsuserver3#1#%"_s);
+    receive(u"FL#"_s + features + u"#%"_s);
+    receive(u"SI#3#0#0#%"_s);
+    receive(u"SC#Phoenix#Edgeworth#Maya#%"_s);
     m_sent.clear();
 }
 
-std::string ChatMessageTest::asJson(const std::string &frame)
+QString ChatMessageTest::asJson(const QString &frame)
 {
     const auto packet = m_server->receive(frame);
-    return aolib::encode(std::get<aolib::MSToClient>(packet.value().packet), aolib::WireMode::json);
+    return ao2::writePacket(packet.value().packet, ao2::WireFormat::Json).value();
 }
 
-std::vector<ChatMessage> ChatMessageTest::messagesOf(const std::string &frame, bool usesJson)
+std::vector<ChatMessage> ChatMessageTest::messagesOf(const QString &frame, bool usesJson)
 {
     const QSignalSpy spy(m_player.get(), &PlayerSession::chatMessageReceived);
     if (usesJson) {
@@ -241,96 +251,97 @@ std::vector<ChatMessage> ChatMessageTest::messagesOf(const std::string &frame, b
 
 void ChatMessageTest::aMessageTellsWhatItMeans_data()
 {
-    QTest::addColumn<std::string>("frame");
+    QTest::addColumn<QString>("frame");
     QTest::addColumn<Check>("check");
 
     QTest::newRow("a plain message") << incoming() << Check([](const ChatMessage &message) {
         QCOMPARE(message.characterId, speaker);
-        QCOMPARE(message.character, "Phoenix");
-        QCOMPARE(message.emote, "normal");
-        QCOMPARE(message.text, "Hello");
-        QCOMPARE(message.position, "def");
-        QCOMPARE(message.desk, aolib::DeskModifier::shown);
+        QCOMPARE(message.character, u"Phoenix"_s);
+        QCOMPARE(message.emote, u"normal"_s);
+        QCOMPARE(message.text, u"Hello"_s);
+        QCOMPARE(message.position, u"def"_s);
+        QCOMPARE(message.desk, ao2::DeskModifier::shown);
         QVERIFY(!message.preanimation);
         QVERIFY(!message.sound);
         QVERIFY(!message.evidence);
         QVERIFY(!message.partner);
         QVERIFY(!message.effect);
         QVERIFY(!message.frameEffects);
-        QCOMPARE(message.shout, aolib::ShoutModifier::none);
-        QCOMPARE(message.textColor, aolib::TextColor::white);
+        QCOMPARE(message.shout, ao2::ShoutModifier::none);
+        QCOMPARE(message.textColor, ao2::TextColor::white);
     });
     QTest::newRow("a position of the server's own")
-        << incoming({{positionField, "the gallery"}})
-        << Check([](const ChatMessage &message) { QCOMPARE(message.position, "the gallery"); });
+        << incoming({{positionField, u"the gallery"_s}})
+        << Check([](const ChatMessage &message) { QCOMPARE(message.position, u"the gallery"_s); });
     QTest::newRow("a message of no one") << incoming(
-        {{characterIdField, "-1"}}) << Check([](const ChatMessage &message) { QCOMPARE(message.characterId, -1); });
+        {{characterIdField, u"-1"_s}}) << Check([](const ChatMessage &message) { QCOMPARE(message.characterId, -1); });
     QTest::newRow("only spaces is no text")
-        << incoming({{textField, " \t "}}) << Check([](const ChatMessage &message) { QVERIFY(message.text.empty()); });
-    QTest::newRow("escaped text") << incoming({{textField, "50<percent> <and> <num>1"}})
-                                  << Check([](const ChatMessage &message) { QCOMPARE(message.text, "50% & #1"); });
-    QTest::newRow("a custom shout") << incoming({{shoutField, "4"}}) << Check([](const ChatMessage &message) {
-        QCOMPARE(message.shout, aolib::ShoutModifier::custom);
+        << incoming({{textField, u" \t "_s}})
+        << Check([](const ChatMessage &message) { QVERIFY(message.text.isEmpty()); });
+    QTest::newRow("escaped text") << incoming({{textField, u"50<percent> <and> <num>1"_s}})
+                                  << Check([](const ChatMessage &message) { QCOMPARE(message.text, u"50% & #1"_s); });
+    QTest::newRow("a custom shout") << incoming({{shoutField, u"4"_s}}) << Check([](const ChatMessage &message) {
+        QCOMPARE(message.shout, ao2::ShoutModifier::custom);
     });
-    QTest::newRow("a shout") << incoming({{shoutField, "2"}}) << Check([](const ChatMessage &message) {
-        QCOMPARE(message.shout, aolib::ShoutModifier::objection);
+    QTest::newRow("a shout") << incoming({{shoutField, u"2"_s}}) << Check([](const ChatMessage &message) {
+        QCOMPARE(message.shout, ao2::ShoutModifier::objection);
     });
     QTest::newRow("a flipped speaker with colour")
-        << incoming({{flipField, "1"}, {colorField, "3"}, {realizationField, "1"}})
+        << incoming({{flipField, u"1"_s}, {colorField, u"3"_s}, {realizationField, u"1"_s}})
         << Check([](const ChatMessage &message) {
                QVERIFY(message.isFlipped);
                QVERIFY(message.hasRealization);
-               QCOMPARE(message.textColor, aolib::TextColor::orange);
+               QCOMPARE(message.textColor, ao2::TextColor::orange);
            });
     QTest::newRow("a mirrored speaker is not flipped, as in AO2-Client")
-        << incoming({{flipField, "2"}}) << Check([](const ChatMessage &message) { QVERIFY(!message.isFlipped); });
-    QTest::newRow("a sound") << incoming({{soundField, "gavel"}, {soundDelayField, "3"}, {loopingField, "1"}})
+        << incoming({{flipField, u"2"_s}}) << Check([](const ChatMessage &message) { QVERIFY(!message.isFlipped); });
+    QTest::newRow("a sound") << incoming({{soundField, u"gavel"_s}, {soundDelayField, u"3"_s}, {loopingField, u"1"_s}})
                              << Check([](const ChatMessage &message) {
                                     QVERIFY(message.sound);
-                                    QCOMPARE(message.sound->name, "gavel");
+                                    QCOMPARE(message.sound->name, u"gavel"_s);
                                     QCOMPARE(message.sound->delay, std::chrono::milliseconds(120));
                                     QVERIFY(message.sound->loops);
                                 });
     QTest::newRow("no sound by this name")
-        << incoming({{soundField, "0"}}) << Check([](const ChatMessage &message) { QVERIFY(!message.sound); });
+        << incoming({{soundField, u"0"_s}}) << Check([](const ChatMessage &message) { QVERIFY(!message.sound); });
     QTest::newRow("a negative delay is none")
-        << incoming({{soundField, "gavel"}, {soundDelayField, "-5"}}) << Check([](const ChatMessage &message) {
+        << incoming({{soundField, u"gavel"_s}, {soundDelayField, u"-5"_s}}) << Check([](const ChatMessage &message) {
                QVERIFY(message.sound);
                QCOMPARE(message.sound->delay, std::chrono::milliseconds(0));
            });
-    QTest::newRow("a message of the extensions") << incoming({{shownameField, "Nick"},
-                                                              {offsetField, "5&-3"},
-                                                              {shakeField, "1"},
-                                                              {shakeFramesField, "a^"},
-                                                              {realizationFramesField, "b^"},
-                                                              {soundFramesField, "c^"},
-                                                              {additiveField, "1"},
-                                                              {effectField, "rain|nature|drops.wav"}})
+    QTest::newRow("a message of the extensions") << incoming({{shownameField, u"Nick"_s},
+                                                              {offsetField, u"5&-3"_s},
+                                                              {shakeField, u"1"_s},
+                                                              {shakeFramesField, u"a^"_s},
+                                                              {realizationFramesField, u"b^"_s},
+                                                              {soundFramesField, u"c^"_s},
+                                                              {additiveField, u"1"_s},
+                                                              {effectField, u"rain|nature|drops.wav"_s}})
                                                  << Check([](const ChatMessage &message) {
-                                                        QCOMPARE(message.showname, "Nick");
+                                                        QCOMPARE(message.showname, u"Nick"_s);
                                                         QCOMPARE(message.offset.x, 5);
                                                         QCOMPARE(message.offset.y, -3);
                                                         QVERIFY(message.shakesScreen);
                                                         QVERIFY(message.isAdditive);
                                                         QVERIFY(message.frameEffects);
-                                                        QCOMPARE(message.frameEffects->shake, "a^");
-                                                        QCOMPARE(message.frameEffects->realization, "b^");
-                                                        QCOMPARE(message.frameEffects->sound, "c^");
+                                                        QCOMPARE(message.frameEffects->shake, u"a^"_s);
+                                                        QCOMPARE(message.frameEffects->realization, u"b^"_s);
+                                                        QCOMPARE(message.frameEffects->sound, u"c^"_s);
                                                         QVERIFY(message.effect);
-                                                        QCOMPARE(message.effect->name, "rain");
-                                                        QCOMPARE(message.effect->folder, "nature");
-                                                        QCOMPARE(message.effect->sound, "drops.wav");
+                                                        QCOMPARE(message.effect->name, u"rain"_s);
+                                                        QCOMPARE(message.effect->folder, u"nature"_s);
+                                                        QCOMPARE(message.effect->sound, u"drops.wav"_s);
                                                     });
     QTest::newRow("an effect takes the place of the flash")
-        << incoming({{realizationField, "1"}, {effectField, "rain||"}})
+        << incoming({{realizationField, u"1"_s}, {effectField, u"rain||"_s}})
         << Check([](const ChatMessage &message) { QVERIFY(!message.hasRealization); });
     QTest::newRow("an effect without a name does not")
-        << incoming({{realizationField, "1"}, {effectField, "||"}}) << Check([](const ChatMessage &message) {
+        << incoming({{realizationField, u"1"_s}, {effectField, u"||"_s}}) << Check([](const ChatMessage &message) {
                QVERIFY(message.hasRealization);
                QVERIFY(!message.effect);
            });
     QTest::newRow("an offset without the second number")
-        << incoming({{offsetField, "7"}}) << Check([](const ChatMessage &message) {
+        << incoming({{offsetField, u"7"_s}}) << Check([](const ChatMessage &message) {
                QCOMPARE(message.offset.x, 7);
                QCOMPARE(message.offset.y, 0);
            });
@@ -338,7 +349,7 @@ void ChatMessageTest::aMessageTellsWhatItMeans_data()
 
 void ChatMessageTest::aMessageTellsWhatItMeans()
 {
-    QFETCH(std::string, frame);
+    QFETCH(QString, frame);
     QFETCH(Check, check);
 
     for (const bool usesJson : {false, true}) {
@@ -354,42 +365,42 @@ void ChatMessageTest::evidenceIsCountedFromZero()
 {
     join(allFeatures);
 
-    QCOMPARE(messagesOf(incoming({{evidenceField, "3"}}), false).front().evidence, std::optional(2));
-    QVERIFY(!messagesOf(incoming({{evidenceField, "0"}}), false).front().evidence);
-    QVERIFY(!messagesOf(incoming({{evidenceField, "-2"}}), true).front().evidence);
+    QCOMPARE(messagesOf(incoming({{evidenceField, u"3"_s}}), false).front().evidence, std::optional(2));
+    QVERIFY(!messagesOf(incoming({{evidenceField, u"0"_s}}), false).front().evidence);
+    QVERIFY(!messagesOf(incoming({{evidenceField, u"-2"_s}}), true).front().evidence);
 }
 
 void ChatMessageTest::partnersStandBeforeOrBehindTheSpeaker_data()
 {
-    QTest::addColumn<std::string>("features");
+    QTest::addColumn<QString>("features");
     QTest::addColumn<Changes>("changes");
     QTest::addColumn<bool>("hasPartner");
     QTest::addColumn<bool>("isSpeakerInFront");
     QTest::addColumn<bool>("isFlipped");
 
     const auto with = [](const Changes &more) {
-        Changes changes{{partnerFolderField, "Edgeworth"}, {partnerEmoteField, "arms"}};
+        Changes changes{{partnerFolderField, u"Edgeworth"_s}, {partnerEmoteField, u"arms"_s}};
         changes.insert(more.begin(), more.end());
         return changes;
     };
-    const std::string flipping = allFeatures;
-    const std::string unflipped = "cccc_ic_support";
+    const QString flipping = allFeatures;
+    const QString unflipped = u"cccc_ic_support"_s;
 
-    QTest::newRow("in front") << flipping << with({{partnerIdField, "0^0"}}) << true << true << false;
-    QTest::newRow("behind") << flipping << with({{partnerIdField, "0^1"}}) << true << false << false;
-    QTest::newRow("without an order") << flipping << with({{partnerIdField, "0"}}) << true << true << false;
-    QTest::newRow("an order of no meaning") << flipping << with({{partnerIdField, "0^7"}}) << true << true << false;
-    QTest::newRow("flipped") << flipping << with({{partnerIdField, "0"}, {partnerFlipField, "1"}}) << true << true
+    QTest::newRow("in front") << flipping << with({{partnerIdField, u"0^0"_s}}) << true << true << false;
+    QTest::newRow("behind") << flipping << with({{partnerIdField, u"0^1"_s}}) << true << false << false;
+    QTest::newRow("without an order") << flipping << with({{partnerIdField, u"0"_s}}) << true << true << false;
+    QTest::newRow("an order of no meaning") << flipping << with({{partnerIdField, u"0^7"_s}}) << true << true << false;
+    QTest::newRow("flipped") << flipping << with({{partnerIdField, u"0"_s}, {partnerFlipField, u"1"_s}}) << true << true
                              << true;
     QTest::newRow("a server that does not flip")
-        << unflipped << with({{partnerIdField, "0"}, {partnerFlipField, "1"}}) << true << true << false;
-    QTest::newRow("no one") << flipping << with({{partnerIdField, "-1"}}) << false << true << false;
-    QTest::newRow("no folder") << flipping << Changes{{partnerIdField, "0^1"}} << false << true << false;
+        << unflipped << with({{partnerIdField, u"0"_s}, {partnerFlipField, u"1"_s}}) << true << true << false;
+    QTest::newRow("no one") << flipping << with({{partnerIdField, u"-1"_s}}) << false << true << false;
+    QTest::newRow("no folder") << flipping << Changes{{partnerIdField, u"0^1"_s}} << false << true << false;
 }
 
 void ChatMessageTest::partnersStandBeforeOrBehindTheSpeaker()
 {
-    QFETCH(std::string, features);
+    QFETCH(QString, features);
     QFETCH(Changes, changes);
     QFETCH(bool, hasPartner);
     QFETCH(bool, isSpeakerInFront);
@@ -404,8 +415,8 @@ void ChatMessageTest::partnersStandBeforeOrBehindTheSpeaker()
         if (hasPartner) {
             const Partner &partner = *messages.front().partner;
             QCOMPARE(partner.characterId, 0);
-            QCOMPARE(partner.folder, "Edgeworth");
-            QCOMPARE(partner.emote, "arms");
+            QCOMPARE(partner.folder, u"Edgeworth"_s);
+            QCOMPARE(partner.emote, u"arms"_s);
             QCOMPARE(partner.isSpeakerInFront, isSpeakerInFront);
             QCOMPARE(partner.isFlipped, isFlipped);
         }
@@ -414,42 +425,33 @@ void ChatMessageTest::partnersStandBeforeOrBehindTheSpeaker()
 
 void ChatMessageTest::emoteModifiersDecideWhatPlaysWhen_data()
 {
-    QTest::addColumn<std::string>("modifier");
-    QTest::addColumn<std::string>("immediate");
-    QTest::addColumn<std::string>("preanimation");
+    QTest::addColumn<QString>("modifier");
+    QTest::addColumn<QString>("immediate");
+    QTest::addColumn<QString>("preanimation");
     QTest::addColumn<bool>("isPlayed");
     QTest::addColumn<bool>("textWaits");
     QTest::addColumn<bool>("zooms");
 
-    QTest::newRow("none") << std::string("0") << std::string("0") << std::string("pre") << false << false << false;
-    QTest::newRow("together with the text")
-        << std::string("0") << std::string("1") << std::string("pre") << true << false << false;
-    QTest::newRow("before the text") << std::string("1") << std::string("0") << std::string("pre") << true << true
-                                     << false;
+    QTest::newRow("none") << u"0"_s << u"0"_s << u"pre"_s << false << false << false;
+    QTest::newRow("together with the text") << u"0"_s << u"1"_s << u"pre"_s << true << false << false;
+    QTest::newRow("before the text") << u"1"_s << u"0"_s << u"pre"_s << true << true << false;
     QTest::newRow("before the text, immediate counts for nothing")
-        << std::string("1") << std::string("1") << std::string("pre") << true << true << false;
-    QTest::newRow("old way of the same") << std::string("2") << std::string("0") << std::string("pre") << true << true
-                                         << false;
-    QTest::newRow("a number of no meaning")
-        << std::string("3") << std::string("0") << std::string("pre") << false << false << false;
-    QTest::newRow("old way of zooming with one")
-        << std::string("4") << std::string("0") << std::string("pre") << true << true << true;
-    QTest::newRow("zoom") << std::string("5") << std::string("0") << std::string("pre") << false << false << true;
-    QTest::newRow("zoom together with the text")
-        << std::string("5") << std::string("1") << std::string("pre") << true << false << true;
-    QTest::newRow("zoom with preanimation")
-        << std::string("6") << std::string("0") << std::string("pre") << true << true << true;
-    QTest::newRow("no preanimation to wait for")
-        << std::string("1") << std::string("0") << std::string("") << false << false << false;
-    QTest::newRow("a dash is no preanimation")
-        << std::string("1") << std::string("0") << std::string("-") << false << false << false;
+        << u"1"_s << u"1"_s << u"pre"_s << true << true << false;
+    QTest::newRow("old way of the same") << u"2"_s << u"0"_s << u"pre"_s << true << true << false;
+    QTest::newRow("a number of no meaning") << u"3"_s << u"0"_s << u"pre"_s << false << false << false;
+    QTest::newRow("old way of zooming with one") << u"4"_s << u"0"_s << u"pre"_s << true << true << true;
+    QTest::newRow("zoom") << u"5"_s << u"0"_s << u"pre"_s << false << false << true;
+    QTest::newRow("zoom together with the text") << u"5"_s << u"1"_s << u"pre"_s << true << false << true;
+    QTest::newRow("zoom with preanimation") << u"6"_s << u"0"_s << u"pre"_s << true << true << true;
+    QTest::newRow("no preanimation to wait for") << u"1"_s << u"0"_s << u""_s << false << false << false;
+    QTest::newRow("a dash is no preanimation") << u"1"_s << u"0"_s << u"-"_s << false << false << false;
 }
 
 void ChatMessageTest::emoteModifiersDecideWhatPlaysWhen()
 {
-    QFETCH(std::string, modifier);
-    QFETCH(std::string, immediate);
-    QFETCH(std::string, preanimation);
+    QFETCH(QString, modifier);
+    QFETCH(QString, immediate);
+    QFETCH(QString, preanimation);
     QFETCH(bool, isPlayed);
     QFETCH(bool, textWaits);
     QFETCH(bool, zooms);
@@ -473,41 +475,39 @@ void ChatMessageTest::emoteModifiersDecideWhatPlaysWhen()
 
 void ChatMessageTest::featuresDecideWhatIsRead_data()
 {
-    QTest::addColumn<std::string>("features");
+    QTest::addColumn<QString>("features");
     QTest::addColumn<std::size_t>("count");
     QTest::addColumn<bool>("isRead");
 
-    QTest::newRow("a server of the extensions")
-        << std::string(allFeatures) << static_cast<std::size_t>(fieldCount) << true;
-    QTest::newRow("a message of old on such") << std::string(allFeatures) << oldFieldCount << false;
-    QTest::newRow("a server without them")
-        << std::string("flipping#effects") << static_cast<std::size_t>(fieldCount) << false;
+    QTest::newRow("a server of the extensions") << QString(allFeatures) << static_cast<std::size_t>(fieldCount) << true;
+    QTest::newRow("a message of old on such") << QString(allFeatures) << oldFieldCount << false;
+    QTest::newRow("a server without them") << u"flipping#effects"_s << static_cast<std::size_t>(fieldCount) << false;
 }
 
 void ChatMessageTest::featuresDecideWhatIsRead()
 {
-    QFETCH(std::string, features);
+    QFETCH(QString, features);
     QFETCH(std::size_t, count);
     QFETCH(bool, isRead);
     join(features);
 
-    const auto messages = messagesOf(incoming({{shownameField, "Nick"},
-                                               {partnerIdField, "0"},
-                                               {partnerFolderField, "Edgeworth"},
-                                               {immediateField, "1"},
-                                               {preanimationField, "pre"},
-                                               {offsetField, "4&4"},
-                                               {loopingField, "1"},
-                                               {soundField, "gavel"},
-                                               {shakeField, "1"},
-                                               {additiveField, "1"},
-                                               {effectField, "rain||"}},
+    const auto messages = messagesOf(incoming({{shownameField, u"Nick"_s},
+                                               {partnerIdField, u"0"_s},
+                                               {partnerFolderField, u"Edgeworth"_s},
+                                               {immediateField, u"1"_s},
+                                               {preanimationField, u"pre"_s},
+                                               {offsetField, u"4&4"_s},
+                                               {loopingField, u"1"_s},
+                                               {soundField, u"gavel"_s},
+                                               {shakeField, u"1"_s},
+                                               {additiveField, u"1"_s},
+                                               {effectField, u"rain||"_s}},
                                               count),
                                      false);
 
     QCOMPARE(messages.size(), 1UZ);
     const ChatMessage &message = messages.front();
-    QCOMPARE(message.showname == "Nick", isRead);
+    QCOMPARE(message.showname == u"Nick"_s, isRead);
     QCOMPARE(message.partner.has_value(), isRead);
     QCOMPARE(message.preanimation.has_value(), isRead);
     QCOMPARE(message.offset.x == 4, isRead);
@@ -517,25 +517,110 @@ void ChatMessageTest::featuresDecideWhatIsRead()
     // The first fifteen fields count on every server.
     QVERIFY(message.sound);
     QCOMPARE(message.sound->loops, isRead);
-    QCOMPARE(message.text, "Hello");
+    QCOMPARE(message.text, u"Hello"_s);
+}
+
+// As in AO2-Client, a shout's name needs no feature, and the slide only what every field after the first ones needs.
+void ChatMessageTest::customShoutsAndBlipsAreReadWithTheirFeatures_data()
+{
+    QTest::addColumn<QString>("features");
+    QTest::addColumn<QString>("customShout");
+    QTest::addColumn<QString>("blipName");
+    QTest::addColumn<bool>("slides");
+
+    const QString both = allFeatures + u"#customobjections#custom_blips"_s;
+    QTest::newRow("both features") << both << u"holdit"_s << u"female"_s << true;
+    QTest::newRow("only shouts") << allFeatures + u"#customobjections"_s << u"holdit"_s << QString() << true;
+    QTest::newRow("only blips") << allFeatures + u"#custom_blips"_s << u"holdit"_s << u"female"_s << true;
+    QTest::newRow("neither") << allFeatures << u"holdit"_s << QString() << true;
+    QTest::newRow("in capitals") << allFeatures + u"#CustomObjections# Custom_Blips"_s << u"holdit"_s << u"female"_s
+                                 << true;
+    QTest::newRow("a server of old") << u"customobjections#custom_blips"_s << u"holdit"_s << QString() << false;
+}
+
+void ChatMessageTest::customShoutsAndBlipsAreReadWithTheirFeatures()
+{
+    QFETCH(QString, features);
+    QFETCH(QString, customShout);
+    QFETCH(QString, blipName);
+    QFETCH(bool, slides);
+
+    for (const bool usesJson : {false, true}) {
+        init();
+        join(features);
+        const auto messages = messagesOf(
+            incoming({{shoutField, u"4&holdit"_s}, {blipNameField, u"female"_s}, {slideField, u"1"_s}}), usesJson);
+        QCOMPARE(messages.size(), 1UZ);
+        const ChatMessage &message = messages.front();
+        QCOMPARE(message.shout, ao2::ShoutModifier::custom);
+        QCOMPARE(message.customShout, customShout);
+        QCOMPARE(message.blipName, blipName);
+        QCOMPARE(message.slides, slides);
+    }
+}
+
+// The server's numbers that name nothing become what AO2-Client makes of them.
+void ChatMessageTest::numbersOfNoMeaningAreReadAsAO2ClientDoes_data()
+{
+    QTest::addColumn<Changes>("changes");
+    QTest::addColumn<Check>("check");
+
+    QTest::newRow("a desk that is none of them")
+        << Changes{{deskField, u"9"_s}}
+        << Check([](const ChatMessage &message) { QCOMPARE(message.desk, ao2::DeskModifier::shown); });
+    QTest::newRow("an emote modifier that is none of them")
+        << Changes{{emoteModifierField, u"99"_s}, {preanimationField, u"pre"_s}}
+        << Check([](const ChatMessage &message) {
+               QVERIFY(!message.preanimation);
+               QVERIFY(!message.zooms);
+           });
+    QTest::newRow("a shout that is none of them")
+        << Changes{{shoutField, u"12"_s}}
+        << Check([](const ChatMessage &message) { QCOMPARE(message.shout, ao2::ShoutModifier::none); });
+    QTest::newRow("a colour that is none of them")
+        << Changes{{colorField, u"77"_s}}
+        << Check([](const ChatMessage &message) { QCOMPARE(message.textColor, ao2::TextColor::white); });
+    QTest::newRow("an offset that is text")
+        << Changes{{offsetField, u"left"_s}}
+        << Check([](const ChatMessage &message) { QCOMPARE(message.offset, (ao2::Offset{.x = 0, .y = 0})); });
+    QTest::newRow("a flag that is no flag")
+        << Changes{{realizationField, u"maybe"_s}}
+        << Check([](const ChatMessage &message) { QVERIFY(!message.hasRealization); });
+    QTest::newRow("a delay that is no number")
+        << Changes{{soundField, u"gavel"_s}, {soundDelayField, u"abc"_s}} << Check([](const ChatMessage &message) {
+               QVERIFY(message.sound);
+               QCOMPARE(message.sound->delay, std::chrono::milliseconds(0));
+           });
+}
+
+void ChatMessageTest::numbersOfNoMeaningAreReadAsAO2ClientDoes()
+{
+    QFETCH(Changes, changes);
+    QFETCH(Check, check);
+    join(allFeatures);
+
+    const auto messages = messagesOf(incoming(changes), false);
+
+    QCOMPARE(messages.size(), 1UZ);
+    check(messages.front());
 }
 
 void ChatMessageTest::charactersOutsideTheListAreIgnored_data()
 {
-    QTest::addColumn<std::string>("characterId");
+    QTest::addColumn<QString>("characterId");
     QTest::addColumn<bool>("isShown");
 
-    QTest::newRow("the first") << std::string("0") << true;
-    QTest::newRow("the last") << std::to_string(characterCount - 1) << true;
-    QTest::newRow("no one") << std::string("-1") << true;
-    QTest::newRow("after the last") << std::to_string(characterCount) << false;
-    QTest::newRow("before no one") << std::string("-2") << false;
-    QTest::newRow("far away") << std::string("2147483647") << false;
+    QTest::newRow("the first") << u"0"_s << true;
+    QTest::newRow("the last") << QString::number(characterCount - 1) << true;
+    QTest::newRow("no one") << u"-1"_s << true;
+    QTest::newRow("after the last") << QString::number(characterCount) << false;
+    QTest::newRow("before no one") << u"-2"_s << false;
+    QTest::newRow("far away") << u"2147483647"_s << false;
 }
 
 void ChatMessageTest::charactersOutsideTheListAreIgnored()
 {
-    QFETCH(std::string, characterId);
+    QFETCH(QString, characterId);
     QFETCH(bool, isShown);
 
     for (const bool usesJson : {false, true}) {
@@ -547,20 +632,16 @@ void ChatMessageTest::charactersOutsideTheListAreIgnored()
 
 void ChatMessageTest::brokenMessagesAreDroppedWithoutHarm_data()
 {
-    QTest::addColumn<std::string>("frame");
+    QTest::addColumn<QString>("frame");
 
-    QTest::newRow("a character that is no number") << incoming({{characterIdField, "Phoenix"}});
-    QTest::newRow("a desk that is none of them") << incoming({{deskField, "9"}});
-    QTest::newRow("an emote modifier that is none of them") << incoming({{emoteModifierField, "99"}});
-    QTest::newRow("a shout that is none of them") << incoming({{shoutField, "12"}});
-    QTest::newRow("a colour that is none of them") << incoming({{colorField, "77"}});
-    QTest::newRow("an offset that is text") << incoming({{offsetField, "left"}});
-    QTest::newRow("a flag that is no flag") << incoming({{realizationField, "maybe"}});
+    QTest::newRow("a character that is no number") << incoming({{characterIdField, u"Phoenix"_s}});
+    QTest::newRow("a character number that is too large") << incoming({{characterIdField, u"99999999999999999999"_s}});
+    QTest::newRow("too few fields") << incoming({}, oldFieldCount - 1);
 }
 
 void ChatMessageTest::brokenMessagesAreDroppedWithoutHarm()
 {
-    QFETCH(std::string, frame);
+    QFETCH(QString, frame);
     join(allFeatures);
     const QSignalSpy messages(m_player.get(), &PlayerSession::chatMessageReceived);
 
@@ -580,7 +661,7 @@ void ChatMessageTest::aLongMessageArrivesWhole()
     constexpr std::size_t length = 5'000'000;
     join(allFeatures);
 
-    const auto messages = messagesOf(incoming({{textField, std::string(length, 'a')}}), false);
+    const auto messages = messagesOf(incoming({{textField, QString(length, u'a')}}), false);
 
     QCOMPARE(messages.size(), 1UZ);
     QCOMPARE(messages.front().text.size(), length);
@@ -588,10 +669,10 @@ void ChatMessageTest::aLongMessageArrivesWhole()
 
 void ChatMessageTest::messagesGoToTheirPlayers()
 {
-    join(std::string(allFeatures) + "#several_players");
+    join(QString(allFeatures) + u"#several_players"_s);
     const std::shared_ptr<PlayerSession> second = PlayerSession::create(thread());
     m_session->addPlayer(second);
-    receive("AP#7#%");
+    receive(u"AP#7#%"_s);
     const QSignalSpy first(m_player.get(), &PlayerSession::chatMessageReceived);
     const QSignalSpy other(second.get(), &PlayerSession::chatMessageReceived);
 
@@ -599,103 +680,99 @@ void ChatMessageTest::messagesGoToTheirPlayers()
     QCOMPARE(first.size(), 1);
     QCOMPARE(other.size(), 1);
 
-    receive("@7#" + incoming());
+    receive(u"@7#"_s + incoming());
     QCOMPARE(first.size(), 1);
     QCOMPARE(other.size(), 2);
 }
 
 void ChatMessageTest::aMessageIsSentAsTheServerExpects_data()
 {
-    QTest::addColumn<std::string>("features");
+    QTest::addColumn<QString>("features");
     QTest::addColumn<Change>("change");
-    QTest::addColumn<std::string>("frame");
+    QTest::addColumn<QString>("frame");
 
     const auto nothing = Change([](OutgoingChatMessage &) { });
-    const std::string every = std::string(allFeatures) + "#deskmod#expanded_desk_mods#customobjections";
+    const QString every = QString(allFeatures) + u"#deskmod#expanded_desk_mods#customobjections"_s;
 
     QTest::newRow("a server of old, which has a number where the flip goes")
-        << std::string("") << nothing << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%");
+        << u""_s << nothing << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%"_s;
     QTest::newRow("everything a server has")
         << every << Change([](OutgoingChatMessage &message) { message = everything(); })
-        << std::string("MS#2#pre#Phoenix#normal#Hello#def#sfx1#1#2#3#4#5#1#1#2#Nick#0^1#5&-3#1#1#1#a^#b^#c^#1#"
-                       "fx|folder|snd#%");
+        << QString(u"MS#2#pre#Phoenix#normal#Hello#def#sfx1#1#2#3#4#5#1#1#2#Nick#0^1#5&-3#1#1#1#a^#b^#c^#1#"_s
+                   u"fx|folder|snd#%"_s);
     QTest::newRow("less than everything")
-        << std::string("deskmod#cccc_ic_support")
-        << Change([](OutgoingChatMessage &message) { message = everything(); })
-        << std::string("MS#1#pre#Phoenix#normal#Hello#def#sfx1#1#2#3#0#5#2#1#2#Nick#0#5#1#%");
+        << u"deskmod#cccc_ic_support"_s << Change([](OutgoingChatMessage &message) { message = everything(); })
+        << u"MS#1#pre#Phoenix#normal#Hello#def#sfx1#1#2#3#0#5#2#1#2#Nick#0#5#1#%"_s;
     QTest::newRow("a flip where the server has it")
-        << std::string("flipping") << Change([](OutgoingChatMessage &message) { message.isFlipped = true; })
-        << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#1#0#0#%");
+        << u"flipping"_s << Change([](OutgoingChatMessage &message) { message.isFlipped = true; })
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#1#0#0#%"_s;
     QTest::newRow("a server without the extensions leaves out their fields, as AO2-Client does")
-        << std::string("effects") << Change([](OutgoingChatMessage &message) { message = everything(); })
-        << std::string("MS#1#pre#Phoenix#normal#Hello#def#sfx1#1#2#3#0#5#2#1#2#fx|folder|snd#%");
+        << u"effects"_s << Change([](OutgoingChatMessage &message) { message = everything(); })
+        << u"MS#1#pre#Phoenix#normal#Hello#def#sfx1#1#2#3#0#5#2#1#2#fx|folder|snd#%"_s;
     QTest::newRow("no pair order without effects")
-        << std::string("cccc_ic_support#flipping") << Change([](OutgoingChatMessage &message) {
+        << u"cccc_ic_support#flipping"_s << Change([](OutgoingChatMessage &message) {
                message.partnerId = 0;
                message.isSpeakerInFront = false;
            })
-        << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#0#0#0##0#0#0#%");
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#0#0#0##0#0#0#%"_s;
     QTest::newRow("the speaker in front")
-        << std::string("cccc_ic_support#flipping#effects")
-        << Change([](OutgoingChatMessage &message) { message.partnerId = 0; })
-        << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#0#0#0##0^0#0#0#||#%");
-    QTest::newRow("no pair with oneself")
-        << std::string("cccc_ic_support#flipping")
-        << Change([](OutgoingChatMessage &message) { message.partnerId = ourCharacter; })
-        << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#0#0#0##-1#0#0#%");
+        << u"cccc_ic_support#flipping#effects"_s << Change([](OutgoingChatMessage &message) { message.partnerId = 0; })
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#0#0#0##0^0#0#0#||#%"_s;
+    QTest::newRow("no pair with oneself") << u"cccc_ic_support#flipping"_s << Change([](OutgoingChatMessage &message) {
+        message.partnerId = ourCharacter;
+    }) << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#0#0#0##-1#0#0#%"_s;
     QTest::newRow("no pair that is no character")
-        << std::string("cccc_ic_support#flipping")
-        << Change([](OutgoingChatMessage &message) { message.partnerId = -1; })
-        << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#0#0#0##-1#0#0#%");
+        << u"cccc_ic_support#flipping"_s << Change([](OutgoingChatMessage &message) { message.partnerId = -1; })
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#0#0#0##-1#0#0#%"_s;
     QTest::newRow("a desk of the new kind on a server of the old")
-        << std::string("deskmod") << Change([](OutgoingChatMessage &message) {
-               message.desk = aolib::DeskModifier::hide_and_center_during_preanim;
+        << u"deskmod"_s << Change([](OutgoingChatMessage &message) {
+               message.desk = ao2::DeskModifier::hide_and_center_during_preanim;
            })
-        << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%");
-    QTest::newRow("a desk of the other new kind") << std::string("deskmod") << Change([](OutgoingChatMessage &message) {
-        message.desk = aolib::DeskModifier::show_during_preanim;
-    }) << std::string("MS#0##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%");
-    QTest::newRow("no desk to choose") << std::string("") << Change([](OutgoingChatMessage &message) {
-        message.desk = aolib::DeskModifier::hidden;
-    }) << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%");
-    QTest::newRow("the emote modifiers of old") << std::string("") << Change([](OutgoingChatMessage &message) {
-        message.emoteModifier = aolib::EmoteModifier::unused_4;
-    }) << std::string("MS#1##Phoenix#normal#Hello#def#1#5#2#0#0#0#2#0#0#%");
-    QTest::newRow("an objection that is a preanimation") << std::string("") << Change([](OutgoingChatMessage &message) {
-        message.emoteModifier = aolib::EmoteModifier::preanim_and_objection;
-    }) << std::string("MS#1##Phoenix#normal#Hello#def#1#1#2#0#0#0#2#0#0#%");
-    QTest::newRow("a zoom with preanimation stays") << std::string("") << Change([](OutgoingChatMessage &message) {
-        message.emoteModifier = aolib::EmoteModifier::objection_zoom;
-    }) << std::string("MS#1##Phoenix#normal#Hello#def#1#6#2#0#0#0#2#0#0#%");
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%"_s;
+    QTest::newRow("a desk of the other new kind") << u"deskmod"_s << Change([](OutgoingChatMessage &message) {
+        message.desk = ao2::DeskModifier::show_during_preanim;
+    }) << u"MS#0##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%"_s;
+    QTest::newRow("no desk to choose") << u""_s << Change([](OutgoingChatMessage &message) {
+        message.desk = ao2::DeskModifier::hidden;
+    }) << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%"_s;
+    QTest::newRow("the emote modifiers of old")
+        << u""_s << Change([](OutgoingChatMessage &message) { message.emoteModifier = ao2::EmoteModifier::unused_4; })
+        << u"MS#1##Phoenix#normal#Hello#def#1#5#2#0#0#0#2#0#0#%"_s;
+    QTest::newRow("an objection that is a preanimation") << u""_s << Change([](OutgoingChatMessage &message) {
+        message.emoteModifier = ao2::EmoteModifier::preanim_and_objection;
+    }) << u"MS#1##Phoenix#normal#Hello#def#1#1#2#0#0#0#2#0#0#%"_s;
+    QTest::newRow("a zoom with preanimation stays") << u""_s << Change([](OutgoingChatMessage &message) {
+        message.emoteModifier = ao2::EmoteModifier::objection_zoom;
+    }) << u"MS#1##Phoenix#normal#Hello#def#1#6#2#0#0#0#2#0#0#%"_s;
     QTest::newRow("evidence counts from one")
-        << std::string("") << Change([](OutgoingChatMessage &message) { message.evidence = 0; })
-        << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#1#2#0#0#%");
+        << u""_s << Change([](OutgoingChatMessage &message) { message.evidence = 0; })
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#1#2#0#0#%"_s;
     QTest::newRow("evidence that is none")
-        << std::string("") << Change([](OutgoingChatMessage &message) { message.evidence = -4; })
-        << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%");
-    QTest::newRow("a shout the server knows") << std::string("") << Change([](OutgoingChatMessage &message) {
-        message.shout = aolib::ShoutModifier::take_that;
-    }) << std::string("MS#1##Phoenix#normal#Hello#def#1#0#2#0#3#0#2#0#0#%");
-    QTest::newRow("a sound is waited for in steps") << std::string("") << Change([](OutgoingChatMessage &message) {
-        message.sound = "gavel";
+        << u""_s << Change([](OutgoingChatMessage &message) { message.evidence = -4; })
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#0#2#0#0#%"_s;
+    QTest::newRow("a shout the server knows")
+        << u""_s << Change([](OutgoingChatMessage &message) { message.shout = ao2::ShoutModifier::take_that; })
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#3#0#2#0#0#%"_s;
+    QTest::newRow("a sound is waited for in steps") << u""_s << Change([](OutgoingChatMessage &message) {
+        message.sound = u"gavel"_s;
         message.soundDelay = std::chrono::milliseconds(119);
-    }) << std::string("MS#1##Phoenix#normal#Hello#def#gavel#0#2#2#0#0#2#0#0#%");
+    }) << u"MS#1##Phoenix#normal#Hello#def#gavel#0#2#2#0#0#2#0#0#%"_s;
     QTest::newRow("a sound that is waited for before it begins is none")
-        << std::string("") << Change([](OutgoingChatMessage &message) {
-               message.sound = "gavel";
+        << u""_s << Change([](OutgoingChatMessage &message) {
+               message.sound = u"gavel"_s;
                message.soundDelay = std::chrono::milliseconds(-400);
            })
-        << std::string("MS#1##Phoenix#normal#Hello#def#gavel#0#2#0#0#0#2#0#0#%");
+        << u"MS#1##Phoenix#normal#Hello#def#gavel#0#2#0#0#0#2#0#0#%"_s;
     QTest::newRow("text that needs escaping")
-        << std::string("") << Change([](OutgoingChatMessage &message) { message.text = "50% & #1 $"; })
-        << std::string("MS#1##Phoenix#normal#50<percent> <and> <num>1 <dollar>#def#1#0#2#0#0#0#2#0#0#%");
+        << u""_s << Change([](OutgoingChatMessage &message) { message.text = u"50% & #1 $"_s; })
+        << u"MS#1##Phoenix#normal#50<percent> <and> <num>1 <dollar>#def#1#0#2#0#0#0#2#0#0#%"_s;
 }
 
 void ChatMessageTest::aMessageIsSentAsTheServerExpects()
 {
-    QFETCH(std::string, features);
+    QFETCH(QString, features);
     QFETCH(Change, change);
-    QFETCH(std::string, frame);
+    QFETCH(QString, frame);
     join(features);
     OutgoingChatMessage message = hello();
     change(message);
@@ -708,16 +785,16 @@ void ChatMessageTest::aMessageIsSentAsTheServerExpects()
 
 void ChatMessageTest::aServerOfJsonGetsJson()
 {
-    join(std::string(allFeatures) + "#deskmod#customobjections");
-    receive("decryptor#json#%");
+    join(QString(allFeatures) + u"#deskmod#customobjections"_s);
+    receive(u"decryptor#json#%"_s);
     m_sent.clear();
 
     m_player->sendChatMessage(everything());
 
     QCOMPARE(m_sent.size(), 1UZ);
-    const QJsonObject packet = QJsonDocument::fromJson(QByteArray::fromStdString(m_sent.front())).object();
-    QCOMPARE(packet[u"$header"].toString(), u"MS");
-    QCOMPARE(packet[u"message"].toString(), u"Hello");
+    const QJsonObject packet = QJsonDocument::fromJson(m_sent.front().toUtf8()).object();
+    QCOMPARE(packet[u"$header"].toString(), u"MS"_s);
+    QCOMPARE(packet[u"message"].toString(), u"Hello"_s);
     // This server has no expanded desks.
     QCOMPARE(packet[u"desk_modifier"].toString(), u"shown");
     QCOMPARE(packet[u"emote_modifier"].toString(), u"preanim");
@@ -728,6 +805,41 @@ void ChatMessageTest::aServerOfJsonGetsJson()
     QCOMPARE(packet[u"paired_charid"].toInt(), 0);
     QCOMPARE(packet[u"paired_order"].toInt(), 1);
     QCOMPARE(packet[u"effect"].toObject()[u"name"].toString(), u"fx");
+}
+
+void ChatMessageTest::customShoutsAndBlipsAreSentWithTheirFeatures_data()
+{
+    QTest::addColumn<QString>("features");
+    QTest::addColumn<QString>("frame");
+
+    // The first ten fields, then the shout, then the rest of what a server with every feature gets.
+    const QString start = u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#"_s;
+    const QString rest = u"#0#0#0#0##-1#0&0#0#0#0####0#||"_s;
+
+    QTest::newRow("a shout with its name")
+        << allFeatures + u"#customobjections"_s << start + u"4&holdit"_s + rest + u"#%"_s;
+    QTest::newRow("a shout without the feature") << allFeatures << start + u"0"_s + rest + u"#%"_s;
+    QTest::newRow("blip and slide") << allFeatures + u"#custom_blips"_s << start + u"0"_s + rest + u"#female#1#%"_s;
+    QTest::newRow("a server with little else gets them after the first fields")
+        << u"customobjections#custom_blips"_s
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#4&holdit#0#2#0#0#female#1#%"_s;
+}
+
+void ChatMessageTest::customShoutsAndBlipsAreSentWithTheirFeatures()
+{
+    QFETCH(QString, features);
+    QFETCH(QString, frame);
+    join(features);
+    OutgoingChatMessage message = hello();
+    message.shout = ao2::ShoutModifier::custom;
+    message.customShout = u"holdit"_s;
+    message.blipName = u"female"_s;
+    message.slides = true;
+
+    m_player->sendChatMessage(message);
+
+    QCOMPARE(m_sent.size(), 1UZ);
+    QCOMPARE(m_sent.front(), frame);
 }
 
 QTEST_GUILESS_MAIN(ChatMessageTest)

@@ -23,12 +23,9 @@ namespace {
 // Windows retries a refused connection for a few seconds.
 constexpr std::chrono::seconds refusalTimeout{30};
 
-aolib::CTToServer chatPacket(const std::string &message)
+ao2::CTToServer chatPacket(const QString &message)
 {
-    aolib::CTToServer chat;
-    chat.name = "Phoenix";
-    chat.message = message;
-    return chat;
+    return {.name = u"Phoenix"_s, .message = message, .extras = {}};
 }
 
 QUrl addressOf(const QTcpServer &server)
@@ -126,10 +123,7 @@ public:
     ~Client() override { m_connection->deleteLater(); }
 
     void open() { Q_EMIT openRequested(); }
-    void send(const aolib::CTToServer &packet)
-    {
-        Q_EMIT sendRequested({.player = {}, .packet = std::make_shared<const aolib::CTToServer>(packet)});
-    }
+    void send(const ao2::CTToServer &packet) { Q_EMIT sendRequested({.player = {}, .packet = packet, .legacy = {}}); }
     void close() { Q_EMIT closeRequested(); }
     [[nodiscard]] const ServerConnection *connection() const { return m_connection; }
 
@@ -224,9 +218,9 @@ void ServerConnectionTest::connectToServer()
 void ServerConnectionTest::packetsArriveInOrder()
 {
     connectToServer();
-    std::vector<std::string> messages;
+    QStringList messages;
     connect(m_connection.get(), &Client::packetReceived, this, [&messages](const ReceivedPacket &packet) {
-        messages.push_back(std::get<aolib::CTToClient>(packet.packet).message);
+        messages.push_back(std::get<ao2::CTToClient>(packet.packet).message);
     });
 
     m_serverSide->sendTextMessage(QStringLiteral("CT#Judge#first#%"));
@@ -234,7 +228,7 @@ void ServerConnectionTest::packetsArriveInOrder()
     m_serverSide->sendTextMessage(QStringLiteral("CT#Judge#third#%"));
 
     QTRY_COMPARE(messages.size(), 3U);
-    QCOMPARE(messages, (std::vector<std::string>{"first", "zweite \xc3\xbc", "third"}));
+    QCOMPARE(messages, (QStringList{u"first"_s, u"zweite \u00fc"_s, u"third"_s}));
 }
 
 void ServerConnectionTest::badAndBinaryFramesAreSkipped()
@@ -255,7 +249,7 @@ void ServerConnectionTest::sentPacketsReachTheServer()
     connectToServer();
     const QSignalSpy frames(m_serverSide.get(), &QWebSocket::textMessageReceived);
 
-    m_connection->send(chatPacket("100%"));
+    m_connection->send(chatPacket(u"100%"_s));
 
     QTRY_COMPARE(frames.count(), 1);
     QCOMPARE(frames.first().first().toString(), QStringLiteral("CT#Phoenix#100<percent>#%"));
@@ -269,7 +263,7 @@ void ServerConnectionTest::aJsonServerGetsJsonBack()
 
     m_serverSide->sendTextMessage(QStringLiteral("decryptor#JSON#%"));
     QTRY_COMPARE(packets.count(), 1);
-    m_connection->send(chatPacket("hello"));
+    m_connection->send(chatPacket(u"hello"_s));
 
     QTRY_COMPARE(frames.count(), 1);
     QVERIFY(frames.first().first().toString().startsWith(u'{'));
@@ -283,7 +277,7 @@ void ServerConnectionTest::packetsSentBeforeCloseStillArrive()
     constexpr int messageLength = 10'000;
 
     for (int i = 0; i < packetCount; ++i) {
-        m_connection->send(chatPacket(std::string(messageLength, 'x')));
+        m_connection->send(chatPacket(QString(messageLength, u'x')));
     }
     m_connection->close();
 
@@ -305,16 +299,15 @@ void ServerConnectionTest::aKickArrivesBeforeTheEnd()
 {
     connectToServer();
     QStringList events;
-    connect(m_connection.get(), &Client::packetReceived, this, [&events](const ReceivedPacket &packet) {
-        events += QString::fromStdString(std::get<aolib::KK>(packet.packet).header());
-    });
+    connect(m_connection.get(), &Client::packetReceived, this,
+            [&events](const ReceivedPacket &packet) { events += std::get<ao2::KK>(packet.packet).reason; });
     connect(m_connection.get(), &Client::closed, this, [&events](const QString &error) { events += error; });
 
     m_serverSide->sendTextMessage(QStringLiteral("KK#Spamming#%"));
     m_serverSide->close(QWebSocketProtocol::CloseCodeNormal, QStringLiteral("kicked"));
 
     QTRY_COMPARE(events.size(), 2);
-    QCOMPARE(events.first(), QStringLiteral("KK"));
+    QCOMPARE(events.first(), QStringLiteral("Spamming"));
     QVERIFY(events.last().contains(QStringLiteral("kicked")));
 }
 
@@ -333,11 +326,11 @@ void ServerConnectionTest::packetsWithoutAConnectionAreDropped()
 {
     const QRegularExpression warning(QStringLiteral("not connected, dropped packet.*CT"));
     QTest::ignoreMessage(QtWarningMsg, warning);
-    m_connection->send(chatPacket("too early"));
+    m_connection->send(chatPacket(u"too early"_s));
 
     connectToServer();
     const QSignalSpy frames(m_serverSide.get(), &QWebSocket::textMessageReceived);
-    m_connection->send(chatPacket("in time"));
+    m_connection->send(chatPacket(u"in time"_s));
 
     QTRY_COMPARE(frames.count(), 1);
     QVERIFY(frames.first().first().toString().contains(QStringLiteral("in time")));

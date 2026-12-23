@@ -1,12 +1,13 @@
 #pragma once
 
 #include "courtroom/serverfeatures.h"
+#include "protocol/serverprotocol.h"
 
-#include <aolib/aolib.hpp>
+#include <QString>
+
+#include <ao2/packets.h>
 #include <chrono>
-#include <memory>
 #include <optional>
-#include <string>
 
 namespace ao::courtroom {
 
@@ -15,14 +16,14 @@ inline constexpr std::chrono::milliseconds soundDelayStep{40};
 
 struct Preanimation
 {
-    std::string name;
+    QString name;
     // Whether the text starts only when it is over.
     bool textWaits = false;
 };
 
 struct MessageSound
 {
-    std::string name;
+    QString name;
     std::chrono::milliseconds delay{0};
     bool loops = false;
 };
@@ -31,9 +32,9 @@ struct MessageSound
 struct Partner
 {
     int characterId = 0;
-    std::string folder;
-    std::string emote;
-    aolib::Offset offset;
+    QString folder;
+    QString emote;
+    ao2::Offset offset;
     bool isFlipped = false;
     bool isSpeakerInFront = true;
 };
@@ -41,9 +42,9 @@ struct Partner
 // What a character file says to do on single frames of an animation.
 struct FrameEffects
 {
-    std::string shake;
-    std::string realization;
-    std::string sound;
+    QString shake;
+    QString realization;
+    QString sound;
 };
 
 // What one in-character message means for the stage.
@@ -51,74 +52,85 @@ struct ChatMessage
 {
     // The speaker's place in the list of characters; -1 for no one.
     int characterId = -1;
-    std::string character;
-    std::string emote;
+    QString character;
+    QString emote;
     // Empty for a message that only changes the stage.
-    std::string text;
+    QString text;
     // Empty to use the character's own.
-    std::string showname;
-    std::string position;
-    aolib::DeskModifier desk = aolib::DeskModifier::shown;
+    QString showname;
+    QString position;
+    ao2::DeskModifier desk = ao2::DeskModifier::shown;
     // Nothing when the preanimation is not played.
     std::optional<Preanimation> preanimation;
     std::optional<MessageSound> sound;
-    aolib::ShoutModifier shout = aolib::ShoutModifier::none;
+    ao2::ShoutModifier shout = ao2::ShoutModifier::none;
+    // Empty for the character's own custom shout.
+    QString customShout;
     // The place in the evidence list.
     std::optional<int> evidence;
     bool isFlipped = false;
     // Flashes the screen, unless an effect takes its place.
     bool hasRealization = false;
-    aolib::TextColor textColor = aolib::TextColor::white;
+    ao2::TextColor textColor = ao2::TextColor::white;
     std::optional<Partner> partner;
-    aolib::Offset offset;
+    ao2::Offset offset;
     // The desk and the partner go away and speed lines come.
     bool zooms = false;
     bool shakesScreen = false;
     std::optional<FrameEffects> frameEffects;
     // The text goes on after the one before.
     bool isAdditive = false;
-    std::optional<aolib::Effect> effect;
+    std::optional<ao2::Effect> effect;
+    // Empty to use the character's own.
+    QString blipName;
+    // The stage slides to the speaker's position.
+    bool slides = false;
 };
 
 // What the player says. Only what the server's features allow reaches the server.
 struct OutgoingChatMessage
 {
-    std::string character;
+    QString character;
     int characterId = 0;
-    std::string emote;
-    std::string text;
-    std::string position;
-    aolib::DeskModifier desk = aolib::DeskModifier::shown;
-    std::string preanimation;
-    aolib::EmoteModifier emoteModifier = aolib::EmoteModifier::no_preanim;
+    QString emote;
+    QString text;
+    QString position;
+    ao2::DeskModifier desk = ao2::DeskModifier::shown;
+    QString preanimation;
+    ao2::EmoteModifier emoteModifier = ao2::EmoteModifier::no_preanim;
     // Nothing for no sound.
-    std::optional<std::string> sound;
+    std::optional<QString> sound;
     std::chrono::milliseconds soundDelay{0};
-    aolib::ShoutModifier shout = aolib::ShoutModifier::none;
+    ao2::ShoutModifier shout = ao2::ShoutModifier::none;
+    // Only for a custom shout; empty for the character's own.
+    QString customShout;
     // The place in the evidence list.
     std::optional<int> evidence;
     bool isFlipped = false;
     bool hasRealization = false;
-    aolib::TextColor textColor = aolib::TextColor::white;
+    ao2::TextColor textColor = ao2::TextColor::white;
     // Empty to use the character's own.
-    std::string showname;
+    QString showname;
     std::optional<int> partnerId;
     bool isSpeakerInFront = true;
-    aolib::Offset offset;
+    ao2::Offset offset;
     // Starts the preanimation together with the text.
     bool preanimationDoesNotWait = false;
     bool soundLoops = false;
     bool shakesScreen = false;
     FrameEffects frameEffects;
     bool isAdditive = false;
-    aolib::Effect effect;
+    ao2::Effect effect;
+    // Empty to use the character's own.
+    QString blipName;
+    bool slides = false;
 };
 
 // Nothing for a message that AO2-Client does not show either.
-[[nodiscard]] std::optional<ChatMessage> toChatMessage(const aolib::MSToClient &packet, const ServerFeatures &features,
+[[nodiscard]] std::optional<ChatMessage> toChatMessage(const ao2::MSToClient &packet, const ServerFeatures &features,
                                                        int characterCount);
 
-[[nodiscard]] std::shared_ptr<const aolib::Outgoing> toPacket(const OutgoingChatMessage &message,
-                                                              const ServerFeatures &features);
+// The player is left empty; the ServerSession fills it in.
+[[nodiscard]] protocol::OutgoingPacket toPacket(const OutgoingChatMessage &message, const ServerFeatures &features);
 
 } // namespace ao::courtroom

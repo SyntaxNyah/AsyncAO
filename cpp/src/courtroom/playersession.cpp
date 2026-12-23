@@ -1,13 +1,11 @@
 #include "courtroom/playersession.h"
 
-#include <QByteArray>
 #include <QLoggingCategory>
 #include <QString>
 
 #include <algorithm>
 #include <memory>
 #include <utility>
-#include <vector>
 
 namespace ao::courtroom {
 
@@ -19,33 +17,17 @@ constexpr int highestHealth = 10;
 // AO2-Client's number for "no character".
 constexpr int noCharacter = -1;
 
-std::string trimmed(const std::string &text)
+bool isWebAddress(const QString &track)
 {
-    return QByteArray::fromStdString(text).trimmed().toStdString();
-}
-
-bool startsWith(const std::string &text, QLatin1StringView start)
-{
-    return QString::fromStdString(text).startsWith(start, Qt::CaseInsensitive);
-}
-
-bool isWebAddress(const std::string &track)
-{
-    return startsWith(track, QLatin1StringView("http://")) || startsWith(track, QLatin1StringView("https://"));
+    return track.startsWith(QLatin1StringView("http://"), Qt::CaseInsensitive)
+        || track.startsWith(QLatin1StringView("https://"), Qt::CaseInsensitive);
 }
 
 // Older servers count the fields of a packet, so it only gets as many as AO2-Client would send.
-template<typename Packet> struct Shortened : Packet
+protocol::LegacyFields firstFields(qsizetype count)
 {
-    std::size_t fieldCount = 0;
-
-    [[nodiscard]] std::vector<std::string> args() const override
-    {
-        std::vector<std::string> fields = Packet::args();
-        fields.resize(std::min(fields.size(), fieldCount));
-        return fields;
-    }
-};
+    return {.omitted = {{.first = count}}, .replaced = {}};
+}
 
 } // namespace
 
@@ -68,61 +50,61 @@ int PlayerSession::characterId() const
     return m_characterId.value_or(noCharacter);
 }
 
-void PlayerSession::receive(const protocol::ServerPacket &packet)
+void PlayerSession::receive(const ao2::PacketToClient &packet)
 {
     std::visit([this](const auto &received) { handle(received); }, packet);
 }
 
-template<typename Packet> void PlayerSession::handle(const Packet &packet)
+template<typename Packet> void PlayerSession::handle(const Packet & /*packet*/)
 {
-    qCDebug(lcPlayer) << "ignored" << packet.header();
+    qCDebug(lcPlayer) << "ignored a packet";
 }
 
-template<typename Packet> void PlayerSession::send(Packet packet)
+void PlayerSession::send(ao2::PacketToServer packet, protocol::LegacyFields legacy)
 {
-    Q_EMIT packetReady(std::make_shared<const Packet>(std::move(packet)));
+    Q_EMIT packetReady({.player = {}, .packet = std::move(packet), .legacy = std::move(legacy)});
 }
 
-void PlayerSession::handle(const aolib::DONE & /*packet*/)
+void PlayerSession::handle(const ao2::DONE & /*packet*/)
 {
     Q_EMIT ready();
 }
 
 // Lists.
 
-void PlayerSession::handle(const aolib::CharsCheck &packet)
+void PlayerSession::handle(const ao2::CharsCheck &packet)
 {
     QList<bool> isTaken;
     std::ranges::transform(packet.taken, std::back_inserter(isTaken),
-                           [](aolib::CharAvailability state) { return state == aolib::CharAvailability::taken; });
+                           [](ao2::CharAvailability state) { return state == ao2::CharAvailability::taken; });
     Q_EMIT takenCharactersChanged(isTaken);
 }
 
-void PlayerSession::handle(const aolib::SM &packet)
+void PlayerSession::handle(const ao2::SM &packet)
 {
     const AreasAndMusic lists = splitAreasAndMusic(packet.music_list);
     setAreas(lists.areas);
-    Q_EMIT musicListChanged(QList<std::string>(lists.music.begin(), lists.music.end()));
+    Q_EMIT musicListChanged(lists.music);
 }
 
-void PlayerSession::handle(const aolib::FM &packet)
+void PlayerSession::handle(const ao2::FM &packet)
 {
-    QList<std::string> music;
-    for (const aolib::FMMusicListItem &item : packet.music_list) {
+    QStringList music;
+    for (const ao2::FMMusicListItem &item : packet.music_list) {
         music.append(item.name);
     }
     Q_EMIT musicListChanged(music);
 }
 
-void PlayerSession::handle(const aolib::FA &packet)
+void PlayerSession::handle(const ao2::FA &packet)
 {
     setAreas(packet.areas);
 }
 
-void PlayerSession::setAreas(const std::vector<std::string> &names)
+void PlayerSession::setAreas(const QStringList &names)
 {
     m_areas.clear();
-    for (const std::string &name : names) {
+    for (const QString &name : names) {
         Area area;
         area.name = name;
         m_areas.append(area);
@@ -130,26 +112,26 @@ void PlayerSession::setAreas(const std::vector<std::string> &names)
     Q_EMIT areasChanged(m_areas);
 }
 
-void PlayerSession::handle(const aolib::ARUP &packet)
+void PlayerSession::handle(const ao2::ARUP &packet)
 {
-    const qsizetype count = std::min(m_areas.size(), static_cast<qsizetype>(packet.update_data.size()));
+    const qsizetype count = std::min(m_areas.size(), packet.update_data.size());
     for (qsizetype i = 0; i < count; ++i) {
-        const std::string &value = packet.update_data.at(static_cast<std::size_t>(i));
+        const QString &value = packet.update_data.at(i);
         Area &area = m_areas[i];
         switch (packet.update_type) {
-        case aolib::AreaUpdateType::player_count: {
+        case ao2::AreaUpdateType::player_count: {
             bool isNumber = false;
-            const int players = QByteArray::fromStdString(value).toInt(&isNumber);
+            const int players = value.toInt(&isNumber);
             area.playerCount = isNumber && players >= 0 ? std::optional(players) : std::nullopt;
             break;
         }
-        case aolib::AreaUpdateType::status:
+        case ao2::AreaUpdateType::status:
             area.status = value;
             break;
-        case aolib::AreaUpdateType::case_manager:
+        case ao2::AreaUpdateType::case_manager:
             area.caseManager = value;
             break;
-        case aolib::AreaUpdateType::locked:
+        case ao2::AreaUpdateType::locked:
             area.lock = value;
             break;
         }
@@ -157,19 +139,19 @@ void PlayerSession::handle(const aolib::ARUP &packet)
     Q_EMIT areasChanged(m_areas);
 }
 
-void PlayerSession::handle(const aolib::LE &packet)
+void PlayerSession::handle(const ao2::LE &packet)
 {
-    Q_EMIT evidenceChanged(QList<aolib::LEEvidenceItem>(packet.evidence.begin(), packet.evidence.end()));
+    Q_EMIT evidenceChanged(packet.evidence);
 }
 
 // The court.
 
-void PlayerSession::handle(const aolib::HPToClient &packet)
+void PlayerSession::handle(const ao2::HPToClient &packet)
 {
     Q_EMIT healthChanged(packet.bar, packet.value);
 }
 
-void PlayerSession::handle(const aolib::BN &packet)
+void PlayerSession::handle(const ao2::BN &packet)
 {
     // AO2-Client redraws the scene for a background that comes with a position, even an empty one.
     if (packet.position) {
@@ -178,41 +160,41 @@ void PlayerSession::handle(const aolib::BN &packet)
     Q_EMIT backgroundChanged({.name = packet.background, .position = packet.position});
 }
 
-void PlayerSession::handle(const aolib::MCToClient &packet)
+void PlayerSession::handle(const ao2::MCToClient &packet)
 {
     // Ambience plays next to the music, and nothing plays it yet.
-    if (packet.channel != aolib::MusicChannel::music) {
+    if (packet.channel != ao2::MusicChannel::music) {
         return;
     }
-    const std::string track = trimmed(packet.name);
-    const bool stops = startsWith(track, QLatin1StringView("~stop"));
+    const QString track = packet.name.trimmed();
+    const bool stops = track.startsWith(QLatin1StringView("~stop"), Qt::CaseInsensitive);
     // Servers send the name of an area here when someone goes there.
     if (!stops && !isWebAddress(track) && !isAudioFile(track)) {
         return;
     }
-    Q_EMIT songChanged({.track = stops ? std::string() : track,
+    Q_EMIT songChanged({.track = stops ? QString() : track,
                         .characterId = packet.char_id,
                         .showname = packet.showname,
                         .loops = packet.looping,
                         .effects = packet.effects});
 }
 
-void PlayerSession::handle(const aolib::RTToClient &packet)
+void PlayerSession::handle(const ao2::RTToClient &packet)
 {
     switch (packet.animation) {
-    case aolib::RTAnimation::witness_testimony:
+    case ao2::RTAnimation::witness_testimony:
         setTestimony(true);
         break;
-    case aolib::RTAnimation::end_animation:
+    case ao2::RTAnimation::end_animation:
         // It only ends the recording and shows nothing.
         setTestimony(false);
         return;
-    case aolib::RTAnimation::cross_examination:
-    case aolib::RTAnimation::guilty:
-    case aolib::RTAnimation::not_guilty:
+    case ao2::RTAnimation::cross_examination:
+    case ao2::RTAnimation::guilty:
+    case ao2::RTAnimation::not_guilty:
         setTestimony(false);
         break;
-    case aolib::RTAnimation::custom:
+    case ao2::RTAnimation::custom:
         break;
     }
     Q_EMIT animationPlayed(packet.animation, packet.name);
@@ -225,7 +207,7 @@ void PlayerSession::setTestimony(bool isRecording)
     }
 }
 
-void PlayerSession::handle(const aolib::TI &packet)
+void PlayerSession::handle(const ao2::TI &packet)
 {
     if (packet.timer_id < 0 || static_cast<std::size_t>(packet.timer_id) >= m_clocks.size()) {
         return;
@@ -233,21 +215,21 @@ void PlayerSession::handle(const aolib::TI &packet)
     ServerClock &clock = m_clocks.at(static_cast<std::size_t>(packet.timer_id));
     const std::chrono::milliseconds time(std::max(0, packet.time));
     switch (packet.command) {
-    case aolib::TimerCommand::start:
+    case ao2::TimerCommand::start:
         clock.end.reset();
         clock.rest = std::chrono::milliseconds(0);
         if (time.count() > 0) {
             clock.end = ServerClock::Clock::now() + time;
         }
         break;
-    case aolib::TimerCommand::pause:
+    case ao2::TimerCommand::pause:
         clock.end.reset();
         clock.rest = time;
         break;
-    case aolib::TimerCommand::show:
+    case ao2::TimerCommand::show:
         clock.isVisible = true;
         break;
-    case aolib::TimerCommand::hide:
+    case ao2::TimerCommand::hide:
         clock.isVisible = false;
         break;
     }
@@ -256,51 +238,51 @@ void PlayerSession::handle(const aolib::TI &packet)
 
 // Ourselves.
 
-void PlayerSession::handle(const aolib::PV &packet)
+void PlayerSession::handle(const ao2::PV &packet)
 {
     m_characterId = packet.char_id;
     Q_EMIT characterPicked(packet.char_id);
 }
 
-void PlayerSession::handle(const aolib::JD &packet)
+void PlayerSession::handle(const ao2::JD &packet)
 {
     Q_EMIT judgeControlsChanged(packet.state);
 }
 
-void PlayerSession::handle(const aolib::SP &packet)
+void PlayerSession::handle(const ao2::SP &packet)
 {
-    Q_EMIT positionForced(aolib::side_to_string(packet.side));
+    Q_EMIT positionForced(packet.side);
 }
 
 // What people say.
 
-void PlayerSession::handle(const aolib::MSToClient &packet)
+void PlayerSession::handle(const ao2::MSToClient &packet)
 {
     if (auto message = toChatMessage(packet, m_server->features, m_server->characterCount)) {
         Q_EMIT chatMessageReceived(std::make_shared<const ChatMessage>(std::move(*message)));
     }
 }
 
-void PlayerSession::handle(const aolib::CTToClient &packet)
+void PlayerSession::handle(const ao2::CTToClient &packet)
 {
     Q_EMIT oocReceived(packet.name, packet.message, packet.is_from_server);
 }
 
-void PlayerSession::handle(const aolib::ZZToClient &packet)
+void PlayerSession::handle(const ao2::ZZToClient &packet)
 {
-    if (!packet.reason.empty()) {
+    if (!packet.reason.isEmpty()) {
         Q_EMIT moderatorCalled(packet.reason);
     }
 }
 
-void PlayerSession::handle(const aolib::BB &packet)
+void PlayerSession::handle(const ao2::BB &packet)
 {
-    if (!packet.message.empty()) {
+    if (!packet.message.isEmpty()) {
         Q_EMIT noticeReceived(packet.message);
     }
 }
 
-void PlayerSession::handle(const aolib::CASEAToClient &packet)
+void PlayerSession::handle(const ao2::CASEAToClient &packet)
 {
     Q_EMIT caseAnnounced(packet);
 }
@@ -309,19 +291,12 @@ void PlayerSession::handle(const aolib::CASEAToClient &packet)
 
 void PlayerSession::pickCharacter(int characterId)
 {
-    aolib::CC pick;
-    pick.player_id = m_number;
-    pick.char_id = characterId;
-    pick.char_password = m_server->hardwareId;
-    send(pick);
+    send(ao2::CC{.player_id = m_number, .char_id = characterId, .char_password = m_server->hardwareId, .extras = {}});
 }
 
-void PlayerSession::sendOoc(const std::string &name, const std::string &text)
+void PlayerSession::sendOoc(const QString &name, const QString &text)
 {
-    aolib::CTToServer message;
-    message.name = name;
-    message.message = text;
-    send(message);
+    send(ao2::CTToServer{.name = name, .message = text, .extras = {}});
 }
 
 void PlayerSession::sendChatMessage(const OutgoingChatMessage &message)
@@ -329,87 +304,71 @@ void PlayerSession::sendChatMessage(const OutgoingChatMessage &message)
     Q_EMIT packetReady(toPacket(message, m_server->features));
 }
 
-void PlayerSession::goToArea(const std::string &area)
+void PlayerSession::goToArea(const QString &area)
 {
     // Servers take the name of an area as a song.
-    Shortened<aolib::MCToServer> request;
-    request.name = area;
-    request.char_id = this->characterId();
-    request.fieldCount = 2;
-    send(request);
+    constexpr qsizetype withCharacter = 2;
+    send(ao2::MCToServer{.name = area, .char_id = characterId(), .showname = {}, .effects = {}, .extras = {}},
+         firstFields(withCharacter));
 }
 
-void PlayerSession::playSong(const std::string &track, const std::string &showname, const aolib::MusicEffects &effects)
+void PlayerSession::playSong(const QString &track, const QString &showname, const ao2::MusicEffects &effects)
 {
-    constexpr std::size_t withShowname = 3;
-    constexpr std::size_t withEffects = 4;
-    const bool sendsShowname = !showname.empty() && m_server->features.has(feature::shownames);
+    constexpr qsizetype withoutShowname = 2;
+    constexpr qsizetype withShowname = 3;
+    constexpr qsizetype withEffects = 4;
+    const bool sendsShowname = !showname.isEmpty() && m_server->features.has(feature::shownames);
 
-    Shortened<aolib::MCToServer> request;
-    request.name = track;
-    request.char_id = this->characterId();
-    request.showname = showname;
-    request.effects = effects;
-    request.fieldCount = m_server->features.has(feature::effects) ? withEffects : sendsShowname ? withShowname : 2;
-    send(request);
+    const qsizetype fieldCount = m_server->features.has(feature::effects) ? withEffects
+        : sendsShowname                                                   ? withShowname
+                                                                          : withoutShowname;
+    send(
+        ao2::MCToServer{
+            .name = track, .char_id = characterId(), .showname = showname, .effects = effects, .extras = {}},
+        firstFields(fieldCount));
 }
 
-void PlayerSession::callModerator(const std::string &reason)
+void PlayerSession::callModerator(const QString &reason)
 {
     const bool takesReason = m_server->features.has(feature::modcallReason);
-    Shortened<aolib::ZZToServer> call;
-    call.reason = reason;
-    call.fieldCount = takesReason ? 2 : 0;
-    send(call);
+    constexpr qsizetype withReason = 2;
+    constexpr qsizetype withoutReason = 0;
+    send(ao2::ZZToServer{.reason = reason, .reported_player_id = -1, .extras = {}},
+         firstFields(takesReason ? withReason : withoutReason));
 }
 
-void PlayerSession::setHealth(aolib::PenaltyBar bar, int value)
+void PlayerSession::setHealth(ao2::PenaltyBar bar, int value)
 {
     if (value < 0 || value > highestHealth) {
         return;
     }
-    aolib::HPToServer health;
-    health.bar = bar;
-    health.value = value;
-    send(health);
+    send(ao2::HPToServer{.bar = bar, .value = value, .extras = {}});
 }
 
-void PlayerSession::playAnimation(aolib::RTAnimation animation, const std::string &name)
+void PlayerSession::playAnimation(ao2::RTAnimation animation, const QString &name)
 {
-    const bool isVerdict = animation == aolib::RTAnimation::guilty || animation == aolib::RTAnimation::not_guilty;
-    const bool isEnd = animation == aolib::RTAnimation::end_animation;
-    Shortened<aolib::RTToServer> packet;
-    packet.animation = animation;
-    packet.name = name;
+    const bool isVerdict = animation == ao2::RTAnimation::guilty || animation == ao2::RTAnimation::not_guilty;
+    const bool isEnd = animation == ao2::RTAnimation::end_animation;
     // Only these come in more than one variant.
-    packet.fieldCount = isVerdict || isEnd ? 2 : 1;
-    send(packet);
+    constexpr qsizetype withVariant = 2;
+    constexpr qsizetype withoutVariant = 1;
+    send(ao2::RTToServer{.animation = animation, .name = name, .extras = {}},
+         firstFields(isVerdict || isEnd ? withVariant : withoutVariant));
 }
 
-void PlayerSession::addEvidence(const aolib::LEEvidenceItem &item)
+void PlayerSession::addEvidence(const ao2::LEEvidenceItem &item)
 {
-    aolib::PE packet;
-    packet.name = item.name;
-    packet.description = item.description;
-    packet.image = item.image;
-    send(packet);
+    send(ao2::PE{.name = item.name, .description = item.description, .image = item.image, .extras = {}});
 }
 
-void PlayerSession::editEvidence(int index, const aolib::LEEvidenceItem &item)
+void PlayerSession::editEvidence(int index, const ao2::LEEvidenceItem &item)
 {
-    aolib::EE packet;
-    packet.id = index;
-    packet.name = item.name;
-    packet.description = item.description;
-    packet.image = item.image;
-    send(packet);
+    send(ao2::EE{.id = index, .name = item.name, .description = item.description, .image = item.image, .extras = {}});
 }
 
 void PlayerSession::removeEvidence(int index)
 {
-    aolib::DE packet;
-    packet.id = index;
-    send(packet);
+    send(ao2::DE{.id = index, .extras = {}});
 }
 
 } // namespace ao::courtroom

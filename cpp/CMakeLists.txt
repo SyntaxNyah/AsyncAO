@@ -132,22 +132,15 @@ endfunction()
 
 
 # aolib, the AO2 wire protocol. The copy is only here until aolib releases its changes, see third_party/README.md.
-
-include(FetchContent)
-FetchContent_Declare(aolib
-    SOURCE_DIR "${PROJECT_SOURCE_DIR}/third_party/aolib"
-    SOURCE_SUBDIR cpp
-    EXCLUDE_FROM_ALL
-    SYSTEM)
-
-# aolib is built without our checks and without its own tests; the block keeps these settings to it.
-block(SCOPE_FOR VARIABLES PROPAGATE aolib_SOURCE_DIR)
-    set(BUILD_TESTING OFF)
+# It is built without our checks, and its warnings stay out of ours because its headers count as system headers.
+block(SCOPE_FOR VARIABLES)
     set(CMAKE_CXX_CLANG_TIDY "")
     set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
-    FetchContent_MakeAvailable(aolib)
+    add_subdirectory(third_party/aolib/qt EXCLUDE_FROM_ALL SYSTEM)
 endblock()
 
+
+include(FetchContent)
 
 # QtKeychain keeps passwords in the system's password store. It is built as a static library, without our checks,
 # its tests, example program or translations.

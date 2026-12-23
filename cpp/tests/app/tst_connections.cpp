@@ -6,8 +6,6 @@
 #include <QWebSocketServer>
 
 #include <memory>
-#include <string>
-#include <vector>
 
 using namespace Qt::StringLiterals;
 using ao::app::Connection;
@@ -63,7 +61,7 @@ std::unique_ptr<Connection> ConnectionsTest::connectToServer()
     const ServerAddress address{.url = m_server->serverUrl(),
                                 .proxy
                                 = {.mode = ao::network::ProxyMode::Direct, .address = {}, .bypass = {}, .login = {}},
-                                .hardwareId = "test-id"};
+                                .hardwareId = u"test-id"_s};
     auto connection = m_connections->create(address);
     QSignalSpy accepted(m_server.get(), &QWebSocketServer::newConnection);
     connection->open();
@@ -107,8 +105,8 @@ void ConnectionsTest::theSameServerCanBeJoinedTwice()
 
     QTRY_COMPARE(firstOoc.size(), 1);
     QTRY_COMPARE(secondOoc.size(), 1);
-    QCOMPARE(firstOoc.constFirst().at(1).value<std::string>(), "one");
-    QCOMPARE(secondOoc.constFirst().at(1).value<std::string>(), "two");
+    QCOMPARE(firstOoc.constFirst().at(1).value<QString>(), u"one"_s);
+    QCOMPARE(secondOoc.constFirst().at(1).value<QString>(), u"two"_s);
 }
 
 void ConnectionsTest::oneConnectionEndsWithoutTheOther()
@@ -176,9 +174,7 @@ void ConnectionsTest::theReasonForAKickComesBeforeTheEnd()
     QStringList events;
     connect(
         connection->server(), &ServerSession::removed, this,
-        [&events](ao::courtroom::RemovalKind /*kind*/, const std::string &reason) {
-            events.append(QString::fromStdString(reason));
-        },
+        [&events](ao::courtroom::RemovalKind /*kind*/, const QString &reason) { events.append(reason); },
         Qt::QueuedConnection);
     connect(connection.get(), &Connection::closed, this, [&events] { events.append(u"closed"_s); });
 

@@ -6,6 +6,7 @@
 
 #include <QList>
 #include <QObject>
+#include <QString>
 #include <QTimer>
 
 #include <chrono>
@@ -13,7 +14,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <string>
 #include <vector>
 
 namespace ao::courtroom {
@@ -31,7 +31,7 @@ public:
     static constexpr std::chrono::seconds defaultPingInterval{45};
 
     // The connection belongs to its first player and ends with it.
-    ServerSession(const std::string &hardwareId, const std::shared_ptr<PlayerSession> &firstPlayer,
+    ServerSession(const QString &hardwareId, const std::shared_ptr<PlayerSession> &firstPlayer,
                   std::chrono::milliseconds pingInterval = defaultPingInterval);
 
 public Q_SLOTS:
@@ -48,12 +48,12 @@ Q_SIGNALS:
     void closeRequested();
     void ended(const QString &error);
 
-    void assetAddressChanged(const std::string &address);
+    void assetAddressChanged(const QString &address);
     void charactersChanged(const QList<ao::courtroom::Character> &characters);
     void playersChanged(const QList<ao::courtroom::Player> &players);
     // A login counts for all players of the connection.
-    void moderatorStateChanged(aolib::AuthState state);
-    void removed(ao::courtroom::RemovalKind kind, const std::string &reason);
+    void moderatorStateChanged(ao2::AuthState state);
+    void removed(ao::courtroom::RemovalKind kind, const QString &reason);
 
 private Q_SLOTS:
     void ping();
@@ -68,27 +68,27 @@ private:
 
     // What is for the players and not handled here.
     template<typename Packet> void handle(const Packet &packet);
-    void handle(const aolib::decryptor &packet);
-    void handle(const aolib::IDToClient &packet);
-    void handle(const aolib::FL &packet);
-    void handle(const aolib::PN &packet);
-    void handle(const aolib::ASS &packet);
-    void handle(const aolib::SI &packet);
-    void handle(const aolib::SC &packet);
-    void handle(const aolib::SM &packet);
-    void handle(const aolib::PR &packet);
-    void handle(const aolib::PU &packet);
-    void handle(aolib::TI packet);
-    void handle(const aolib::CHECK &packet);
-    void handle(const aolib::AUTH &packet);
-    void handle(const aolib::CTToClient &packet);
-    void handle(const aolib::KK &packet);
-    void handle(const aolib::KB &packet);
-    void handle(const aolib::BD &packet);
-    void handle(const protocol::AddPlayerAnswer &packet);
+    void handle(const ao2::decryptor &packet);
+    void handle(const ao2::IDToClient &packet);
+    void handle(const ao2::FL &packet);
+    void handle(const ao2::PN &packet);
+    void handle(const ao2::ASS &packet);
+    void handle(const ao2::SI &packet);
+    void handle(const ao2::SC &packet);
+    void handle(const ao2::SM &packet);
+    void handle(const ao2::PR &packet);
+    void handle(const ao2::PU &packet);
+    void handle(ao2::TI packet);
+    void handle(const ao2::CHECK &packet);
+    void handle(const ao2::AUTH &packet);
+    void handle(const ao2::CTToClient &packet);
+    void handle(const ao2::KK &packet);
+    void handle(const ao2::KB &packet);
+    void handle(const ao2::BD &packet);
+    void handle(const ao2::APToClient &packet);
 
-    template<typename Packet> void send(Packet packet);
-    void passOn(const protocol::ServerPacket &packet);
+    void send(ao2::PacketToServer packet);
+    void passOn(const ao2::PacketToClient &packet);
     void admit(std::optional<int> mark, const std::shared_ptr<PlayerSession> &player);
     void announcePlayers();
     void replaceDetails(ServerDetails details);

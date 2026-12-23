@@ -8,15 +8,16 @@
 #include <string>
 #include <vector>
 
+using namespace Qt::StringLiterals;
 using namespace ao::courtroom;
 using ao::protocol::OutgoingPacket;
 using ao::protocol::ServerProtocol;
 
 namespace {
 
-std::string lastText(const QSignalSpy &spy, qsizetype argument = 0)
+QString lastText(const QSignalSpy &spy, qsizetype argument = 0)
 {
-    return spy.constLast().at(argument).value<std::string>();
+    return spy.constLast().at(argument).value<QString>();
 }
 
 } // namespace
@@ -43,35 +44,35 @@ private Q_SLOTS:
     void aPlayerIsDeletedOnItsOwnThread();
 
 private:
-    void receive(const std::string &frame);
-    std::shared_ptr<PlayerSession> addPlayer(const std::string &answer);
+    void receive(const QString &frame);
+    std::shared_ptr<PlayerSession> addPlayer(const QString &answer);
 
     std::unique_ptr<ServerProtocol> m_server;
     std::shared_ptr<PlayerSession> m_first;
     std::unique_ptr<ServerSession> m_session;
-    std::vector<std::string> m_sent;
+    QStringList m_sent;
 };
 
 void SeveralPlayersTest::init()
 {
     m_server = std::make_unique<ServerProtocol>();
     m_first = PlayerSession::create(thread());
-    m_session = std::make_unique<ServerSession>("test-id", m_first);
+    m_session = std::make_unique<ServerSession>(u"test-id"_s, m_first);
     connect(m_session.get(), &ServerSession::packetReady, this,
             [this](const OutgoingPacket &packet) { m_sent.push_back(m_server->encode(packet).value()); });
-    receive("ID#3#akashi#1#%");
-    receive("FL#several_players#%");
+    receive(u"ID#3#akashi#1#%"_s);
+    receive(u"FL#several_players#%"_s);
     m_sent.clear();
 }
 
-void SeveralPlayersTest::receive(const std::string &frame)
+void SeveralPlayersTest::receive(const QString &frame)
 {
     const auto packet = m_server->receive(frame);
-    QVERIFY2(packet.has_value(), packet.has_value() ? "" : packet.error().reason.c_str());
+    QVERIFY2(packet.has_value(), packet ? "" : qPrintable(packet.error().reason));
     m_session->receive(*packet);
 }
 
-std::shared_ptr<PlayerSession> SeveralPlayersTest::addPlayer(const std::string &answer)
+std::shared_ptr<PlayerSession> SeveralPlayersTest::addPlayer(const QString &answer)
 {
     const std::shared_ptr<PlayerSession> player = PlayerSession::create(thread());
     m_session->addPlayer(player);
@@ -81,32 +82,32 @@ std::shared_ptr<PlayerSession> SeveralPlayersTest::addPlayer(const std::string &
 
 void SeveralPlayersTest::anAddedPlayerGetsItsOwnPackets()
 {
-    const std::shared_ptr<PlayerSession> second = addPlayer("@3#AP#4#%");
+    const std::shared_ptr<PlayerSession> second = addPlayer(u"@3#AP#4#%"_s);
     const QSignalSpy firstOoc(m_first.get(), &PlayerSession::oocReceived);
     const QSignalSpy secondOoc(second.get(), &PlayerSession::oocReceived);
     const QSignalSpy secondReady(second.get(), &PlayerSession::ready);
-    QCOMPARE(m_sent, std::vector<std::string>{"AP#%"});
+    QCOMPARE(m_sent, QStringList{u"AP#%"_s});
 
-    receive("@4#DONE#%");
-    receive("@4#CT#Server#for the second#1#%");
-    receive("@3#CT#Server#for the first#1#%");
+    receive(u"@4#DONE#%"_s);
+    receive(u"@4#CT#Server#for the second#1#%"_s);
+    receive(u"@3#CT#Server#for the first#1#%"_s);
 
     QCOMPARE(secondReady.size(), 1);
     QCOMPARE(firstOoc.size(), 1);
-    QCOMPARE(lastText(firstOoc, 1), "for the first");
+    QCOMPARE(lastText(firstOoc, 1), u"for the first"_s);
     QCOMPARE(secondOoc.size(), 1);
-    QCOMPARE(lastText(secondOoc, 1), "for the second");
+    QCOMPARE(lastText(secondOoc, 1), u"for the second"_s);
 }
 
 void SeveralPlayersTest::unmarkedPacketsAreForEveryone()
 {
-    const std::shared_ptr<PlayerSession> second = addPlayer("@3#AP#4#%");
+    const std::shared_ptr<PlayerSession> second = addPlayer(u"@3#AP#4#%"_s);
     const QSignalSpy firstOoc(m_first.get(), &PlayerSession::oocReceived);
     const QSignalSpy secondOoc(second.get(), &PlayerSession::oocReceived);
     const QSignalSpy players(m_session.get(), &ServerSession::playersChanged);
 
-    receive("CT#Server#for everyone#1#%");
-    receive("PR#7#0#%");
+    receive(u"CT#Server#for everyone#1#%"_s);
+    receive(u"PR#7#0#%"_s);
 
     QCOMPARE(firstOoc.size(), 1);
     QCOMPARE(secondOoc.size(), 1);
@@ -115,14 +116,14 @@ void SeveralPlayersTest::unmarkedPacketsAreForEveryone()
 
 void SeveralPlayersTest::everyPlayerKeepsItsOwnState()
 {
-    const std::shared_ptr<PlayerSession> second = addPlayer("@3#AP#4#%");
+    const std::shared_ptr<PlayerSession> second = addPlayer(u"@3#AP#4#%"_s);
     const QSignalSpy firstAreas(m_first.get(), &PlayerSession::areasChanged);
     const QSignalSpy secondAreas(second.get(), &PlayerSession::areasChanged);
 
     // Two floors of a server have different areas.
-    receive("@3#FA#Lobby#%");
-    receive("@4#FA#Cellar#Attic#%");
-    receive("@4#PV#4#CID#2#%");
+    receive(u"@3#FA#Lobby#%"_s);
+    receive(u"@4#FA#Cellar#Attic#%"_s);
+    receive(u"@4#PV#4#CID#2#%"_s);
     constexpr int character = 2;
 
     QCOMPARE(firstAreas.constLast().constFirst().value<QList<Area>>().size(), 1);
@@ -135,22 +136,22 @@ void SeveralPlayersTest::packetsForUnknownPlayersAreIgnored()
 {
     const QSignalSpy ooc(m_first.get(), &PlayerSession::oocReceived);
 
-    receive("@9#CT#Server#for nobody#1#%");
+    receive(u"@9#CT#Server#for nobody#1#%"_s);
 
     QCOMPARE(ooc.size(), 0);
 }
 
 void SeveralPlayersTest::addedPlayersSendWithTheirNumber()
 {
-    const std::shared_ptr<PlayerSession> second = addPlayer("@3#AP#4#%");
+    const std::shared_ptr<PlayerSession> second = addPlayer(u"@3#AP#4#%"_s);
     m_sent.clear();
     constexpr int character = 2;
 
-    m_first->sendOoc("Nick", "hi");
-    second->sendOoc("Maya", "hi");
+    m_first->sendOoc(u"Nick"_s, u"hi"_s);
+    second->sendOoc(u"Maya"_s, u"hi"_s);
     second->pickCharacter(character);
 
-    const std::vector<std::string> expected{"CT#Nick#hi#%", "@4#CT#Maya#hi#%", "@4#CC#4#2#test-id#%"};
+    const QStringList expected{u"CT#Nick#hi#%"_s, u"@4#CT#Maya#hi#%"_s, u"@4#CC#4#2#test-id#%"_s};
     QCOMPARE(m_sent, expected);
 }
 
@@ -163,9 +164,9 @@ void SeveralPlayersTest::answersComeInTheOrderOfTheRequests()
     m_session->addPlayer(second);
     m_session->addPlayer(third);
 
-    receive("@3#AP#4#%");
-    receive("@3#AP#5#%");
-    receive("@5#DONE#%");
+    receive(u"@3#AP#4#%"_s);
+    receive(u"@3#AP#5#%"_s);
+    receive(u"@5#DONE#%"_s);
 
     QCOMPARE(secondReady.size(), 0);
     QCOMPARE(thirdReady.size(), 1);
@@ -177,19 +178,19 @@ void SeveralPlayersTest::aRefusedPlayerHearsWhy()
     const QSignalSpy refused(second.get(), &PlayerSession::refused);
     m_session->addPlayer(second);
 
-    receive("AP#-1#The server is full.#%");
+    receive(u"AP#-1#The server is full.#%"_s);
 
-    QCOMPARE(lastText(refused), "The server is full.");
+    QCOMPARE(lastText(refused), u"The server is full."_s);
     // The next one can still get in.
-    const std::shared_ptr<PlayerSession> third = addPlayer("AP#4#%");
+    const std::shared_ptr<PlayerSession> third = addPlayer(u"AP#4#%"_s);
     const QSignalSpy ready(third.get(), &PlayerSession::ready);
-    receive("@4#DONE#%");
+    receive(u"@4#DONE#%"_s);
     QCOMPARE(ready.size(), 1);
 }
 
 void SeveralPlayersTest::serversWithoutTheFeatureAreNotAsked()
 {
-    receive("FL#flipping#%");
+    receive(u"FL#flipping#%"_s);
     const std::shared_ptr<PlayerSession> second = PlayerSession::create(thread());
     const QSignalSpy refused(second.get(), &PlayerSession::refused);
 
@@ -203,24 +204,24 @@ void SeveralPlayersTest::aPlayerNobodyAskedForIsIgnored()
 {
     const QSignalSpy ooc(m_first.get(), &PlayerSession::oocReceived);
 
-    receive("AP#4#%");
-    receive("@4#CT#Server#for nobody#1#%");
+    receive(u"AP#4#%"_s);
+    receive(u"@4#CT#Server#for nobody#1#%"_s);
 
     QCOMPARE(ooc.size(), 0);
 }
 
 void SeveralPlayersTest::aRemovedPlayerHearsNothingMore()
 {
-    const std::shared_ptr<PlayerSession> second = addPlayer("@3#AP#4#%");
+    const std::shared_ptr<PlayerSession> second = addPlayer(u"@3#AP#4#%"_s);
     const QSignalSpy ooc(second.get(), &PlayerSession::oocReceived);
     m_sent.clear();
 
     m_session->removePlayer(second);
-    receive("CT#Server#still here?#1#%");
-    second->sendOoc("Maya", "hello?");
+    receive(u"CT#Server#still here?#1#%"_s);
+    second->sendOoc(u"Maya"_s, u"hello?"_s);
 
     QCOMPARE(ooc.size(), 0);
-    QCOMPARE(m_sent, std::vector<std::string>{"@4#RP#%"});
+    QCOMPARE(m_sent, QStringList{u"@4#RP#%"_s});
 }
 
 void SeveralPlayersTest::theFirstPlayerTakesTheConnectionAlong()

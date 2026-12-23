@@ -108,26 +108,24 @@ void ServerConnection::close()
 
 void ServerConnection::send(const protocol::OutgoingPacket &packet)
 {
-    if (m_socket.state() != QAbstractSocket::ConnectedState) {
-        qCWarning(lcNetwork) << "not connected, dropped packet" << QString::fromStdString(packet.header());
-        return;
-    }
     const auto frame = m_protocol.encode(packet);
     if (!frame) {
-        qCWarning(lcNetwork) << "cannot send packet" << QString::fromStdString(packet.header()) << ':'
-                             << QString::fromStdString(frame.error().reason);
+        qCWarning(lcNetwork) << "cannot send packet" << frame.error().header << ':' << frame.error().reason;
         return;
     }
-    m_socket.sendTextMessage(QString::fromStdString(*frame));
+    if (m_socket.state() != QAbstractSocket::ConnectedState) {
+        const auto header = ao2::readHeader(ao2::splitPlayerMark(*frame).frame);
+        qCWarning(lcNetwork) << "not connected, dropped packet" << header.value_or(QString());
+        return;
+    }
+    m_socket.sendTextMessage(*frame);
 }
 
 void ServerConnection::readFrame(const QString &frame)
 {
-    const auto packet = m_protocol.receive(frame.toStdString());
+    const auto packet = m_protocol.receive(frame);
     if (!packet) {
-        const protocol::ProtocolError &error = packet.error();
-        qCWarning(lcNetwork) << "ignored packet" << QString::fromStdString(error.header) << ':'
-                             << QString::fromStdString(error.reason);
+        qCWarning(lcNetwork) << "ignored packet" << packet.error().header << ':' << packet.error().reason;
         return;
     }
     Q_EMIT packetReceived(*packet);
