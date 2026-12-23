@@ -9,8 +9,6 @@
 
 namespace ao::ui {
 
-class ScrollTrack;
-
 // Scrolls what is inside an element, keeps sticky elements in view, and shows how far it has come.
 class Scroller
 {
@@ -20,15 +18,16 @@ public:
     // The parent for the items that scroll.
     [[nodiscard]] QQuickItem *content() const { return m_content; }
     [[nodiscard]] double farthest() const;
-    // What the mouse takes hold of.
-    [[nodiscard]] ScrollTrack &track() const { return *m_track; }
+    // What the theme makes of its scrollbar.
+    void setTrack(Node &track) { m_track = &track; }
+    void setThumb(Node &thumb) { m_thumb = &thumb; }
 
     void scrollBy(double distance, ScreenTime now);
     // Scrolls as far as it takes to see the part from top to bottom, in the coordinates of the content.
     void reveal(double top, double bottom, ScreenTime now);
     // Without moving there.
     void jumpTo(double position);
-    // The mouse was pressed at this place of the track. Next to the thumb, that brings the thumb there.
+    // The mouse was pressed at this place of the element. Next to the thumb, that brings the thumb there.
     void grab(double place, ScreenTime now);
     // The thumb follows the mouse with the next frame.
     void dragTo(double place, ScreenTime now);
@@ -36,6 +35,8 @@ public:
     bool advance(ScreenTime now);
     [[nodiscard]] bool isMoving() const { return m_isMoving; }
 
+    // Makes the thumb as long as the part that is shown, after a layout and before anything is shown.
+    void sizeThumb();
     // To be called before elements are removed.
     void forgetElements() { m_stickies.clear(); }
     // To be called after every layout.
@@ -59,18 +60,18 @@ private:
         double room = 0;
     };
 
-    void placeThumb();
-    [[nodiscard]] double thumbHeight() const;
+    void placeScrollbar();
+    // Where the thumb can be.
+    [[nodiscard]] QRectF trackArea() const;
 
     const Box *m_area = nullptr;
     Culling m_culling;
-    // All belong to the element's item.
+    // It belongs to the element's item.
     ElementItem *m_content = nullptr;
-    ElementItem *m_thumb = nullptr;
-    ScrollTrack *m_track = nullptr;
+    Node *m_track = nullptr;
+    Node *m_thumb = nullptr;
     // How far below the top of the thumb the mouse holds it.
     double m_grip = 0;
-    Box m_thumbBox;
     std::vector<Sticky> m_stickies;
 
     double m_position = 0;

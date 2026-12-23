@@ -34,6 +34,8 @@ public:
     void embed(const QString &id, QQuickItem &item);
     // What the element writes with.
     [[nodiscard]] QFont fontOf(const QString &id) const;
+    // The color in this variable of the theme, or without one what the element writes with.
+    [[nodiscard]] QColor colorOf(const QString &id, const QString &variable = {}) const;
     // The page follows before the next frame, and only where something is different.
     void setModel(const Model &model);
     // One value of the model. A checkbox is "true" or empty.
@@ -90,6 +92,8 @@ private:
     void addTextArea(Node &node);
     void addSlider(Node &node);
     void addScroller(Node &node);
+    void takePointer(Node &part);
+    void addScrollbar(Node &node, Node &part);
     void showValue(Node &node);
     void edit(const Node &node, const QString &value);
     void updateControlSize(Node &node);

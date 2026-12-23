@@ -2,8 +2,11 @@
 
 #include "courtroom/messagetext.h"
 #include "stage/stage.h"
+#include "ui/screen.h"
 
+#include <QColor>
 #include <QFont>
+#include <QHash>
 #include <QList>
 #include <QQuickItem>
 #include <QTextLayout>
@@ -18,7 +21,8 @@ class ChatText : public QQuickItem
 public:
     explicit ChatText(QQuickItem *parent = nullptr);
 
-    void setFont(const QFont &font);
+    // Writes as the theme says for this element.
+    void followTheme(const ui::Screen &screen, const QString &id);
     void show(const stage::ShownText &text);
     [[nodiscard]] QString text() const { return m_text; }
 
@@ -27,10 +31,15 @@ protected:
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
 
 private:
+    [[nodiscard]] QColor colorOf(const courtroom::LetterColor &color) const;
+    void applyStyles();
     void breakLines();
 
     QFont m_font;
+    QColor m_color;
+    QHash<ao2::TextColor, QColor> m_colors;
     QString m_text;
+    QList<courtroom::StyledPart> m_styles;
     QList<QTextLayout::FormatRange> m_formats;
     Qt::Alignment m_alignment = Qt::AlignLeft;
     // Never changed once the scene has it.

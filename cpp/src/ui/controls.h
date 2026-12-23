@@ -136,37 +136,4 @@ protected:
     void wheelEvent(QWheelEvent *event) override;
 };
 
-// Lies along the edge of what scrolls, a little wider than the scrollbar that is drawn, and takes the mouse for it.
-// It leaves the keyboard where it is.
-class ScrollTrack : public QQuickItem
-{
-    Q_OBJECT
-
-public:
-    explicit ScrollTrack(QQuickItem *parent);
-
-    // The mouse is on it, or holds it.
-    [[nodiscard]] bool isInUse() const { return m_isHovered || m_isHeld; }
-
-Q_SIGNALS:
-    // Both with the distance from its top.
-    void pressed(double place);
-    void dragged(double place);
-    void inUseChanged();
-
-protected:
-    void hoverEnterEvent(QHoverEvent *event) override;
-    void hoverLeaveEvent(QHoverEvent *event) override;
-    void mousePressEvent(QMouseEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
-    void mouseReleaseEvent(QMouseEvent *event) override;
-    void mouseUngrabEvent() override;
-
-private:
-    void use(bool isHovered, bool isHeld);
-
-    bool m_isHovered = false;
-    bool m_isHeld = false;
-};
-
 } // namespace ao::ui

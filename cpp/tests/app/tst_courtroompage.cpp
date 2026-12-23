@@ -64,6 +64,7 @@ private Q_SLOTS:
     void cleanup();
 
     void aMessageIsShown();
+    void aMessageHasItsColor();
     void theChosenEmoteIsSent();
     void emotesAreChosenByTheirButtons();
     void anotherCharacterBringsItsEmotes();
@@ -217,6 +218,26 @@ void CourtroomPageTest::aMessageIsShown()
     QCOMPARE(m_courtroom->viewport().parentItem(), m_screen->item(u"viewport"_s));
     QVERIFY(m_courtroom->viewport().width() > 600);
     QCOMPARE(m_courtroom->viewport().size(), m_screen->item(u"viewport"_s)->size());
+}
+
+void CourtroomPageTest::aMessageHasItsColor()
+{
+    send(u"MS#1#-#Phoenix#normal#HHHH#def#1#0#0#0#0#0#0#0#2#Nicky#-1#0#0#%"_s);
+    QTRY_VERIFY(!text(u"chat.finished"_s).isEmpty());
+    const auto isRedThere = [this] {
+        const auto *message = m_screen->item(u"message"_s);
+        const QRect area = message->mapRectToScene(message->boundingRect()).toRect();
+        const QImage shown = m_window->grabWindow().copy(area);
+        for (int y = 0; y < shown.height(); ++y) {
+            for (int x = 0; x < shown.width(); ++x) {
+                if (shown.pixelColor(x, y) == QColor(247, 0, 57)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    QTRY_VERIFY(isRedThere());
 }
 
 void CourtroomPageTest::theChosenEmoteIsSent()

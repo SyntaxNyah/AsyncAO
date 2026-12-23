@@ -117,7 +117,7 @@ void Culling::cullInside(const NodeList &nodes, const Box &box, bool isEverythin
     }
     for (const auto &child : box.children) {
         Node *node = nodes.find(child.get());
-        if (node == nullptr || node->isOverlay) {
+        if (node == nullptr || node->isOverlay || (&box == m_area && node->isScrollbar())) {
             continue;
         }
         const QPointF place = node->box->rect.topLeft();

@@ -83,6 +83,9 @@ private Q_SLOTS:
     void thePointerFollowsTheStyle();
     void keyframesTimeThemselves();
     void theScrollbarFollowsTheMouse();
+    void theThemeStylesTheScrollbar();
+    void aThemeHidesTheScrollbar();
+    void theProgramAsksForColors();
     void picturesOfTheProgramAreAskedForInView();
     void aPictureOfTheProgramTakesThePlaceOfItsPlaceholder();
     void aSecondListScrollsUnderTheMouse();
@@ -655,6 +658,72 @@ void LiveTest::theScrollbarFollowsTheMouse()
     constexpr QPoint middle(96, 50);
     QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, origin + middle);
     QTRY_COMPARE(scrolled(), farthest / 2);
+}
+
+namespace {
+
+// A generated box of the element.
+const QQuickItem *partOf(const QQuickItem &item, const QString &name)
+{
+    const QList<QQuickItem *> children = item.childItems();
+    const auto part = std::ranges::find_if(
+        children, [&name](const QQuickItem *child) { return child->objectName().endsWith(u"|"_s + name); });
+    return part != children.end() ? *part : nullptr;
+}
+
+} // namespace
+
+void LiveTest::theThemeStylesTheScrollbar()
+{
+    show(u"<div id=\"list\"><div id=\"long\"></div></div><div id=\"short\"></div>"_s, {},
+         u"#list, #short { overflow: auto; height: 100px; width: 100px; } #long { height: 200px; }"
+         "::scrollbar { width: 20px; top: 10px; bottom: 10px; background: #00f; }"
+         "#list::scrollbar-thumb { width: 20px; opacity: 1; background: #0f0; border-radius: 0; }"
+         "#list::scrollbar-thumb:hover { background: #f00; }"_s);
+    const QQuickItem &list = *m_screen->item(u"list"_s);
+    const QQuickItem *track = partOf(list, u"scrollbar"_s);
+    const QQuickItem *thumb = partOf(list, u"scrollbar-thumb"_s);
+    QVERIFY(track != nullptr && thumb != nullptr);
+    QCOMPARE(QRectF(track->position(), track->size()), QRectF(80, 10, 20, 80));
+    // Half of the content is shown, so it is half as long as the track.
+    QCOMPARE(QRectF(thumb->position(), thumb->size()), QRectF(80, 10, 20, 40));
+    // Nothing to scroll, nothing to see.
+    QVERIFY(!partOf(*m_screen->item(u"short"_s), u"scrollbar"_s)->isVisible());
+    QVERIFY(!partOf(*m_screen->item(u"short"_s), u"scrollbar-thumb"_s)->isVisible());
+
+    const QPoint onThumb = thumb->mapToScene({10, 20}).toPoint();
+    const QPoint onTrack = track->mapToScene({10, 70}).toPoint();
+    QCOMPARE(m_window->grabWindow().pixelColor(onThumb), QColor(0, 255, 0));
+    QCOMPARE(m_window->grabWindow().pixelColor(onTrack), QColor(0, 0, 255));
+    QTest::mouseMove(m_window.get(), onThumb);
+    QTRY_COMPARE(m_window->grabWindow().pixelColor(onThumb), QColor(255, 0, 0));
+    QTest::mouseMove(m_window.get(), onTrack);
+    QTRY_COMPARE(m_window->grabWindow().pixelColor(onThumb), QColor(0, 255, 0));
+
+    m_screen->scrollBy(100);
+    QTRY_COMPARE(thumb->y(), 50.0);
+    QCOMPARE(track->y(), 10.0);
+}
+
+void LiveTest::aThemeHidesTheScrollbar()
+{
+    show(u"<div id=\"list\"><div id=\"long\"></div></div>"_s, {},
+         u"#list { overflow: auto; height: 100px; width: 100px; } #long { height: 200px; }"
+         "#list::scrollbar { display: none; }"_s);
+    QVERIFY(!partOf(*m_screen->item(u"list"_s), u"scrollbar"_s)->isVisible());
+    QVERIFY(!partOf(*m_screen->item(u"list"_s), u"scrollbar-thumb"_s)->isVisible());
+    m_screen->scrollBy(100);
+    QTRY_COMPARE(m_screen->item(u"long"_s)->mapToScene({}).y(), m_screen->item(u"list"_s)->mapToScene({}).y() - 100);
+    QVERIFY(!partOf(*m_screen->item(u"list"_s), u"scrollbar-thumb"_s)->isVisible());
+}
+
+void LiveTest::theProgramAsksForColors()
+{
+    show(u"<div id=\"text\"></div>"_s, {}, u"screen { --chat-red: #f00; } #text { color: #0f0; }"_s);
+    QCOMPARE(m_screen->colorOf(u"text"_s, u"--chat-red"_s), QColor(255, 0, 0));
+    // What the theme does not mention looks like the rest of the text.
+    QCOMPARE(m_screen->colorOf(u"text"_s, u"--chat-blue"_s), QColor(0, 255, 0));
+    QCOMPARE(m_screen->colorOf(u"text"_s), QColor(0, 255, 0));
 }
 
 void LiveTest::picturesOfTheProgramAreAskedForInView()

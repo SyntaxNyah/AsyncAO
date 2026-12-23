@@ -72,9 +72,16 @@ private:
             Layer content{
                 .item = node.scrolledContent, .usesOwnLetters = layer.usesOwnLetters, .elements = {}, .covered = {}};
             for (auto child = firstAbove; child != children.end(); ++child) {
-                paintChild(**child, content, {});
+                if (!(*child)->isScrollbar()) {
+                    paintChild(**child, content, {});
+                }
             }
             finish(std::move(content));
+            for (auto child = firstAbove; child != children.end(); ++child) {
+                if ((*child)->isScrollbar()) {
+                    paintAsLayer(**child, layer.usesOwnLetters);
+                }
+            }
             return;
         }
         for (auto child = firstAbove; child != children.end(); ++child) {

@@ -733,6 +733,7 @@ void CssTest::brokenSelectorsAreErrors_data()
     QTest::newRow("open bracket") << u"a:not(b"_s << u"missing )"_s;
     QTest::newRow("empty list") << u"a:is()"_s << u"the selector '' is incomplete"_s;
     QTest::newRow("hole in a list") << u"a:is(b,,c)"_s << u"the selector '' is incomplete"_s;
+    QTest::newRow("a box has no place") << u"a::thumb:first-child"_s << u"::thumb:first-child is not supported"_s;
     QTest::newRow("pseudo-element inside") << u"a:not(::before)"_s << u"::before is not supported"_s;
     QTest::newRow("attribute operator") << u"a[b!=c]"_s << u"the attribute test [b!=c] is not supported"_s;
     QTest::newRow("class attribute") << u"a[class~=b]"_s << u"[class] is not supported; write #name or .name"_s;

@@ -337,9 +337,6 @@ void Screen::letGo(const Node &node)
     if (node.editor != nullptr) {
         node.editor->item().disconnect(this);
     }
-    if (node.scroller) {
-        node.scroller->track().disconnect(this);
-    }
 }
 
 ScreenTime Screen::now() const
@@ -368,20 +365,18 @@ Node &Screen::addNode(Element &element, Box &box, QQuickItem *parentItem)
     item->setObjectName(nameOf(element, box.generatedBox));
     box.element = &element;
     Node &node = m_nodes.add(element, box, *item);
+    connect(node.item, &ElementItem::underMouseChanged, this, [this, &node] {
+        if (node.item->hasMouse()) {
+            m_underMouse.insert(&node);
+        } else {
+            m_underMouse.erase(&node);
+        }
+        m_needsHover = true;
+        polish();
+    });
     if (box.generatedBox.isEmpty()) {
-        connect(node.item, &ElementItem::underMouseChanged, this, [this, &node] {
-            if (node.item->hasMouse()) {
-                m_underMouse.insert(&node);
-            } else {
-                m_underMouse.erase(&node);
-            }
-            m_needsHover = true;
-            polish();
-        });
         connect(node.item, &ElementItem::statesChanged, this,
                 [this, &node](States states) { onStatesChanged(node, states); });
-    }
-    if (box.generatedBox.isEmpty()) {
         connect(node.item, &ElementItem::clicked, this, [this, &node] {
             if (const QString action = node.element->attributes.value(u"on-click"_s); !action.isEmpty()) {
                 Q_EMIT actionRequested(action);
@@ -609,16 +604,6 @@ void Screen::addScroller(Node &node)
 {
     node.scroller = std::make_unique<Scroller>(node);
     m_scrolling.push_back(&node);
-    const ScrollTrack *track = &node.scroller->track();
-    connect(track, &ScrollTrack::pressed, this, [this, &node](double place) {
-        node.scroller->grab(place, now());
-        requestFrame();
-    });
-    connect(track, &ScrollTrack::dragged, this, [this, &node](double place) {
-        node.scroller->dragTo(place, now());
-        requestFrame();
-    });
-    connect(track, &ScrollTrack::inUseChanged, this, [&node] { node.scroller->place(); });
     if (!node.isOverlay && m_page == nullptr) {
         m_page = node.scroller.get();
         return;
@@ -859,6 +844,9 @@ void Screen::placeOverlays()
 
 void Screen::placeParts()
 {
+    for (const Node *node : m_scrolling) {
+        node->scroller->sizeThumb();
+    }
     for (const auto &node : m_nodes) {
         const Box &box = *node->box;
         if (box.generatedBox == thumbBox) {
@@ -994,7 +982,7 @@ void Screen::updatePlaceholder(Node &field)
 
 void Screen::addGeneratedBoxes(Node &node)
 {
-    for (const QStringView name : {beforeBox, afterBox, placeholderBox, thumbBox}) {
+    for (const QStringView name : {beforeBox, afterBox, placeholderBox, thumbBox, scrollbarBox, scrollbarThumbBox}) {
         addGeneratedBox(node, name);
     }
 }
@@ -1003,8 +991,9 @@ void Screen::addGeneratedBox(Node &node, QStringView name)
 {
     std::vector<std::unique_ptr<Box>> &boxes = node.box->children;
     const bool isThere = std::ranges::contains(boxes, name, [](const auto &box) { return box->generatedBox; });
-    const bool isPart
-        = (name == placeholderBox && node.editor != nullptr) || (name == thumbBox && isRange(*node.element));
+    const bool isScrollbar = name == scrollbarBox || name == scrollbarThumbBox;
+    const bool isPart = (name == placeholderBox && node.editor != nullptr)
+        || (name == thumbBox && isRange(*node.element)) || (isScrollbar && node.scroller != nullptr);
     const bool canHave = (name == beforeBox || name == afterBox || isPart);
     if (isThere || !canHave || !m_theme->styles.hasGeneratedBox(*node.element, name)) {
         return;
@@ -1018,15 +1007,52 @@ void Screen::addGeneratedBox(Node &node, QStringView name)
     added.box->anchor = name == placeholderBox ? Box::Anchor::ContentBox : Box::Anchor::PaddingBox;
     if (name == thumbBox) {
         // The thumb sticks out of the track, so it takes the mouse for the slider.
-        added.item->setInteractive(false, true);
-        added.item->setActiveFocusOnTab(false);
-        added.item->setTracksPointer(true);
+        takePointer(added);
         connect(added.item, &ElementItem::pointerMoved, this,
                 [this, &node](QPointF position) { slideTo(node, position); });
+    } else if (isScrollbar) {
+        addScrollbar(node, added);
     }
     if (isFirst && node.item->childItems().constFirst() != added.item) {
         added.item->stackBefore(node.item->childItems().constFirst());
     }
+}
+
+// For a generated box that the mouse can move.
+void Screen::takePointer(Node &part)
+{
+    part.item->setInteractive(true, true);
+    part.item->setActiveFocusOnTab(false);
+    part.item->setTracksPointer(true);
+    connect(part.item, &ElementItem::statesChanged, this, [this, &part](States states) {
+        part.generatedStates = states;
+        styleNode(part);
+        if (m_needsLayout) {
+            polish();
+        }
+        requestFrame();
+    });
+}
+
+// The track or the thumb of what scrolls.
+void Screen::addScrollbar(Node &node, Node &part)
+{
+    if (part.box->generatedBox == scrollbarBox) {
+        node.scroller->setTrack(part);
+    } else {
+        node.scroller->setThumb(part);
+    }
+    takePointer(part);
+    // Whoever writes keeps the keyboard.
+    part.item->setTakesFocus(false);
+    connect(part.item, &ElementItem::pointerPressed, this, [this, &node](QPointF position) {
+        node.scroller->grab(node.item->mapFromScene(position).y(), now());
+        requestFrame();
+    });
+    connect(part.item, &ElementItem::pointerMoved, this, [this, &node](QPointF position) {
+        node.scroller->dragTo(node.item->mapFromScene(position).y(), now());
+        requestFrame();
+    });
 }
 
 void Screen::addNodes(Node &node)
@@ -1047,6 +1073,8 @@ void Screen::addNodes(Node &node)
     addGeneratedBox(node, afterBox);
     addGeneratedBox(node, placeholderBox);
     addGeneratedBox(node, thumbBox);
+    addGeneratedBox(node, scrollbarBox);
+    addGeneratedBox(node, scrollbarThumbBox);
     if (element.attributes.contains(u"bind"_s)) {
         showValue(node);
     }
@@ -1061,7 +1089,8 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     const Node *parent = m_nodes.find(box.parent);
     const StyleSheet &sheet = m_theme->styles;
     const bool isGenerated = !box.generatedBox.isEmpty();
-    SharedStyles::Key key{.rules = sheet.matchingRules(*node.element, environment(), box.generatedBox),
+    SharedStyles::Key key{.rules
+                          = sheet.matchingRules(*node.element, environment(), box.generatedBox, node.generatedStates),
                           .ownStyle = {},
                           .inheritedId = parent != nullptr ? parent->style->inheritedId : 0,
                           .isGenerated = isGenerated};
@@ -1418,6 +1447,10 @@ void Screen::showNewLooks(const std::vector<Node *> &changed)
 void Screen::showNode(Node &node)
 {
     node.item->show(*node.box, node.box->rect.topLeft());
+    if (node.isScrollbar()) {
+        // Only while there is something to scroll.
+        m_nodes.find(node.box->parent)->scroller->place();
+    }
     if (node.editor != nullptr) {
         node.editor->show(*node.box, node.isCaptured || node.item->isDistorted());
     }
@@ -1585,6 +1618,16 @@ QFont Screen::fontOf(const QString &id) const
 {
     const Node *node = m_nodes.findId(id);
     return node != nullptr ? node->box->style.font : QFont();
+}
+
+QColor Screen::colorOf(const QString &id, const QString &variable) const
+{
+    const Node *node = m_nodes.findId(id);
+    if (node == nullptr) {
+        return {};
+    }
+    const ComputedStyle &style = node->box->style;
+    return readColor(style.variables.value(variable)).value_or(style.color);
 }
 
 ElementItem *Screen::item(const QString &id) const

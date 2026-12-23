@@ -42,6 +42,8 @@ struct Node
     bool isCaptured = false;
     std::shared_ptr<const SharedStyle> style;
     Motion motion;
+    // Only for a generated box; an element has its own.
+    States generatedStates;
     bool isMoving = false;
     // What its item shows is older than its box.
     bool isOutdated = true;
@@ -68,6 +70,11 @@ struct Node
     std::unique_ptr<Scroller> scroller;
     ElementItem *scrolledContent = nullptr;
 
+    // It belongs to what scrolls, and does not scroll with it.
+    [[nodiscard]] bool isScrollbar() const
+    {
+        return box->generatedBox == scrollbarBox || box->generatedBox == scrollbarThumbBox;
+    }
     [[nodiscard]] bool hasNewText() const { return shownText != textStampOf(*box); }
 };
 

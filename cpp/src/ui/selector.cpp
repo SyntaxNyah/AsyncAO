@@ -13,8 +13,9 @@ using namespace Qt::StringLiterals;
 
 const QStringList &generatedBoxNames()
 {
-    static const QStringList names{QString(), beforeBox.toString(), afterBox.toString(), placeholderBox.toString(),
-                                   thumbBox.toString()};
+    static const QStringList names{
+        QString(),           beforeBox.toString(),    afterBox.toString(),         placeholderBox.toString(),
+        thumbBox.toString(), scrollbarBox.toString(), scrollbarThumbBox.toString()};
     return names;
 }
 
@@ -352,6 +353,15 @@ private:
             }
             argument = m_text.sliced(m_position + 1, close - m_position - 1).toString();
             m_position = close + 1;
+        }
+        if (!selector.generatedBox.isEmpty()) {
+            // Such a box has no place among the elements, and only the mouse does something with it.
+            if (*name != u"hover" && *name != u"active") {
+                return u"::%1:%2 is not supported"_s.arg(selector.generatedBox, *name);
+            }
+            selector.generatedStates |= *name == u"hover" ? State::Hover : State::Active;
+            selector.specificity += classSpecificity;
+            return std::nullopt;
         }
         return hasArgument ? readFunctionalPseudo(*name, argument, part) : readPseudoClass(*name, part);
     }

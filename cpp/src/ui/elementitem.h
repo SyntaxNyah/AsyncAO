@@ -49,6 +49,8 @@ public:
     [[nodiscard]] bool reactsToState() const { return m_reactsToState; }
     // Tells where the mouse is, while a button is down on it.
     void setTracksPointer(bool tracks) { m_tracksPointer = tracks; }
+    // Whether a click gives it the keyboard.
+    void setTakesFocus(bool takes) { m_takesFocus = takes; }
     // Takes the scrolling for itself instead of passing it on.
     void setTakesScrolling(bool takes) { m_takesScrolling = takes; }
     // Both at once, for one change of states. Focus from the keyboard shows, focus from the mouse only on text.
@@ -58,7 +60,8 @@ Q_SIGNALS:
     void statesChanged(ao::ui::States states);
     void underMouseChanged();
     void clicked();
-    // In the coordinates of the screen.
+    // Both in the coordinates of the screen. The first is followed by the second.
+    void pointerPressed(QPointF position);
     void pointerMoved(QPointF position);
     // In steps of the scroll wheel, positive for down.
     void scrolled(double steps);
@@ -91,6 +94,7 @@ private:
     // The system's letters have edges for one background, so captured or turned text is drawn without them.
     bool m_usesOwnLetters = false;
     bool m_tracksPointer = false;
+    bool m_takesFocus = true;
     bool m_takesScrolling = false;
     bool m_isClickedOn = false;
     bool m_hasMouse = false;

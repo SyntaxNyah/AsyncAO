@@ -1,7 +1,5 @@
 #include "ui/scroller.h"
 
-#include "ui/controls.h"
-
 #include <algorithm>
 #include <cmath>
 
@@ -10,22 +8,12 @@ namespace ao::ui {
 namespace {
 
 constexpr ScreenTime scrollDuration{140};
-constexpr double thumbWidth = 8;
-constexpr double shortestThumb = 32;
-constexpr double thumbOpacity = 0.25;
-constexpr double usedThumbOpacity = 0.5;
-// Easier to hit than the thumb is wide.
-constexpr double trackWidth = 14;
 
 } // namespace
 
-Scroller::Scroller(Node &area)
-    : m_area(area.box), m_culling(area), m_content(new ElementItem(area.item)), m_thumb(new ElementItem(area.item)),
-      m_track(new ScrollTrack(area.item))
+Scroller::Scroller(Node &area) : m_area(area.box), m_culling(area), m_content(new ElementItem(area.item))
 {
     area.scrolledContent = m_content;
-    const Length radius{.isAuto = false, .pixels = thumbWidth / 2};
-    m_thumbBox.style.radius = {.topLeft = radius, .topRight = radius, .bottomRight = radius, .bottomLeft = radius};
 }
 
 double Scroller::farthest() const
@@ -60,16 +48,17 @@ void Scroller::jumpTo(double position)
 
 void Scroller::grab(double place, ScreenTime now)
 {
-    const double top = m_thumbBox.rect.top();
-    const bool isOnThumb = place >= top && place <= top + thumbHeight();
-    m_grip = isOnThumb ? place - top : thumbHeight() / 2;
+    const QRectF thumb = m_thumb != nullptr ? m_thumb->box->rect : QRectF();
+    const bool isOnThumb = place >= thumb.top() && place <= thumb.bottom();
+    m_grip = isOnThumb ? place - thumb.top() : thumb.height() / 2;
     dragTo(place, now);
 }
 
 void Scroller::dragTo(double place, ScreenTime now)
 {
-    const double room = m_area->rect.height() - thumbHeight();
-    const double share = room > 0 ? (place - m_grip) / room : 0;
+    const QRectF track = trackArea();
+    const double room = track.height() - (m_thumb != nullptr ? m_thumb->box->rect.height() : 0);
+    const double share = room > 0 ? (place - m_grip - track.top()) / room : 0;
     m_start = m_target = std::clamp(share, 0.0, 1.0) * farthest();
     m_startTime = now;
     m_isMoving = true;
@@ -122,7 +111,7 @@ void Scroller::place()
         const double offset = std::clamp(edge - sticky.top, 0.0, sticky.room);
         sticky.item->setPosition(sticky.box->rect.topLeft() + QPointF(0, offset));
     }
-    placeThumb();
+    placeScrollbar();
 }
 
 void Scroller::cull(const NodeList &nodes)
@@ -135,25 +124,44 @@ bool Scroller::cullAfterScrolling(const NodeList &nodes)
     return m_culling.follow(nodes, m_position);
 }
 
-double Scroller::thumbHeight() const
+QRectF Scroller::trackArea() const
 {
-    const double shown = m_area->rect.height();
-    return std::max(shortestThumb, shown * shown / std::max(1.0, m_area->contentHeight));
+    return m_track != nullptr ? m_track->box->rect : QRectF({0, 0}, m_area->rect.size());
 }
 
-void Scroller::placeThumb()
+void Scroller::sizeThumb()
 {
-    const QSizeF area = m_area->rect.size();
-    const double height = thumbHeight();
+    if (m_thumb == nullptr) {
+        return;
+    }
+    // The layout gave it the least height that the theme allows.
+    const double track = trackArea().height();
+    const double shownShare = m_area->rect.height() / std::max(1.0, m_area->contentHeight);
+    QRectF &thumb = m_thumb->box->rect;
+    thumb.setHeight(std::min(track, std::max(thumb.height(), track * shownShare)));
+}
+
+void Scroller::placeScrollbar()
+{
+    const auto isShown = [this](const Node *part) {
+        const ComputedStyle &style = part->box->style;
+        return farthest() > 0 && style.isVisible && style.display != Display::None;
+    };
+    const bool hasTrack = m_track != nullptr && isShown(m_track);
+    if (m_track != nullptr) {
+        m_track->item->setVisible(hasTrack);
+    }
+    if (m_thumb == nullptr) {
+        return;
+    }
+    const QRectF track = trackArea();
     const double share = farthest() > 0 ? m_position / farthest() : 0;
-    m_thumbBox.rect = {area.width() - thumbWidth, share * (area.height() - height), thumbWidth, height};
-    m_thumbBox.style.background = m_area->style.color;
-    m_thumbBox.style.opacity = farthest() <= 0 ? 0 : m_track->isInUse() ? usedThumbOpacity : thumbOpacity;
-    m_thumb->showOwnBox(m_thumbBox, m_thumbBox.rect.topLeft());
-    m_thumb->setOpacity(m_thumbBox.style.opacity);
-    m_track->setPosition({area.width() - trackWidth, 0});
-    m_track->setSize({trackWidth, area.height()});
-    m_track->setVisible(farthest() > 0);
+    QRectF &thumb = m_thumb->box->rect;
+    thumb.moveTop(track.top() + (share * (track.height() - thumb.height())));
+    // Only its place is another one, so it is not drawn again.
+    m_thumb->shownRect.moveTop(thumb.top());
+    m_thumb->item->setPosition(thumb.topLeft());
+    m_thumb->item->setVisible(hasTrack && isShown(m_thumb));
 }
 
 } // namespace ao::ui

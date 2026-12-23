@@ -4,51 +4,24 @@
 #include <QSGTextNode>
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 namespace ao::app {
 
 namespace {
 
-// Those of AO2's default theme.
-constexpr QColor green(0, 247, 0);
-constexpr QColor red(247, 0, 57);
-constexpr QColor orange(247, 115, 57);
-constexpr QColor blue(107, 198, 247);
-constexpr QColor yellow(247, 247, 0);
-constexpr QColor pink(247, 115, 247);
-constexpr QColor cyan(128, 247, 247);
-constexpr QColor grey(160, 181, 205);
-constexpr QColor white(247, 247, 247);
-
-QColor colorOf(const courtroom::LetterColor &color)
-{
-    if (const auto *exact = std::get_if<QColor>(&color)) {
-        return *exact;
-    }
-    switch (std::get<ao2::TextColor>(color)) {
-    case ao2::TextColor::green:
-        return green;
-    case ao2::TextColor::red:
-        return red;
-    case ao2::TextColor::orange:
-        return orange;
-    case ao2::TextColor::blue:
-        return blue;
-    case ao2::TextColor::yellow:
-        return yellow;
-    case ao2::TextColor::pink:
-        return pink;
-    case ao2::TextColor::cyan:
-        return cyan;
-    case ao2::TextColor::grey:
-        return grey;
-    case ao2::TextColor::white:
-    case ao2::TextColor::rainbow:
-        break;
-    }
-    return white;
-}
+// What the theme calls them. White is the color of the element, and so is every color that the theme leaves out.
+constexpr std::array<std::pair<ao2::TextColor, QStringView>, 8> colorNames{{
+    {ao2::TextColor::green, u"--chat-green"},
+    {ao2::TextColor::red, u"--chat-red"},
+    {ao2::TextColor::orange, u"--chat-orange"},
+    {ao2::TextColor::blue, u"--chat-blue"},
+    {ao2::TextColor::yellow, u"--chat-yellow"},
+    {ao2::TextColor::pink, u"--chat-pink"},
+    {ao2::TextColor::cyan, u"--chat-cyan"},
+    {ao2::TextColor::grey, u"--chat-grey"},
+}};
 
 } // namespace
 
@@ -58,12 +31,26 @@ ChatText::ChatText(QQuickItem *parent) : QQuickItem(parent)
     setClip(true);
 }
 
-void ChatText::setFont(const QFont &font)
+void ChatText::followTheme(const ui::Screen &screen, const QString &id)
 {
-    if (m_font != font) {
-        m_font = font;
-        breakLines();
+    const QFont font = screen.fontOf(id);
+    const QColor color = screen.colorOf(id);
+    QHash<ao2::TextColor, QColor> colors;
+    for (const auto &[name, variable] : colorNames) {
+        colors.insert(name, screen.colorOf(id, variable.toString()));
     }
+    if (m_font != font || m_color != color || m_colors != colors) {
+        m_font = font;
+        m_color = color;
+        m_colors = colors;
+        applyStyles();
+    }
+}
+
+QColor ChatText::colorOf(const courtroom::LetterColor &color) const
+{
+    const auto *exact = std::get_if<QColor>(&color);
+    return exact != nullptr ? *exact : m_colors.value(std::get<ao2::TextColor>(color), m_color);
 }
 
 void ChatText::show(const stage::ShownText &text)
@@ -74,10 +61,15 @@ void ChatText::show(const stage::ShownText &text)
     }
     m_text = shown;
     m_alignment = text.text.alignment;
+    m_styles = text.before.styles + text.text.styles;
+    applyStyles();
+}
+
+void ChatText::applyStyles()
+{
     m_formats.clear();
-    const QList<courtroom::StyledPart> styles = text.before.styles + text.text.styles;
     qsizetype start = 0;
-    for (const courtroom::StyledPart &part : styles) {
+    for (const courtroom::StyledPart &part : std::as_const(m_styles)) {
         QTextCharFormat format;
         format.setForeground(colorOf(part.style.color));
         format.setFontWeight(part.style.isBold ? QFont::Bold : m_font.weight());

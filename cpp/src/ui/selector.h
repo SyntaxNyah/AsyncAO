@@ -58,6 +58,9 @@ inline constexpr QStringView beforeBox = u"before";
 inline constexpr QStringView afterBox = u"after";
 inline constexpr QStringView placeholderBox = u"placeholder";
 inline constexpr QStringView thumbBox = u"thumb";
+// Of everything that scrolls: the track along its edge, and the part of it that shows the place.
+inline constexpr QStringView scrollbarBox = u"scrollbar";
+inline constexpr QStringView scrollbarThumbBox = u"scrollbar-thumb";
 [[nodiscard]] const QStringList &generatedBoxNames();
 
 struct Selector;
@@ -98,6 +101,8 @@ struct Selector
     int weight = 0;
     // Which generated box this is for: "before", "after", or empty for the element itself.
     QString generatedBox;
+    // Of that box alone, as in "::scrollbar-thumb:hover".
+    States generatedStates;
 };
 
 // Selectors that stand for what & means in a nested rule.

@@ -56,6 +56,16 @@
 - A function that returns an error or hands over ownership is `[[nodiscard]]`.
 - A constructor that takes one argument is `explicit`.
 
+## Themes
+
+- C++ has the behaviour, HTML the items and their layout, CSS the styling. No item has its appearance or design in C++:
+  no colors, sizes, spacing, opacity, fonts or pictures.
+- No window comes with an item that a theme cannot remove, move or change. A page works without any element that the
+  program looks for by its id, and never blocks the player because one is missing.
+- A part that the program adds to an element, such as `::thumb` or `::scrollbar`, is a generated box that CSS styles.
+  Its defaults are in the base styles in `src/ui/theme.cpp`, which are CSS too.
+- What the program draws itself inside an element takes its looks from that element's style and CSS variables.
+
 ## Checks
 
 The compiler warnings, clang-tidy (`ASYNCAO_CLANG_TIDY=ON`) and clazy (the `clazy` target, or

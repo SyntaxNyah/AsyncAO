@@ -211,54 +211,6 @@ void ClickCatcher::wheelEvent(QWheelEvent * /*event*/)
     Q_EMIT clicked();
 }
 
-ScrollTrack::ScrollTrack(QQuickItem *parent) : QQuickItem(parent)
-{
-    setAcceptedMouseButtons(Qt::LeftButton);
-    setAcceptHoverEvents(true);
-    setCursor(Qt::ArrowCursor);
-}
-
-void ScrollTrack::use(bool isHovered, bool isHeld)
-{
-    const bool wasInUse = isInUse();
-    m_isHovered = isHovered;
-    m_isHeld = isHeld;
-    if (isInUse() != wasInUse) {
-        Q_EMIT inUseChanged();
-    }
-}
-
-void ScrollTrack::hoverEnterEvent(QHoverEvent * /*event*/)
-{
-    use(true, m_isHeld);
-}
-
-void ScrollTrack::hoverLeaveEvent(QHoverEvent * /*event*/)
-{
-    use(false, m_isHeld);
-}
-
-void ScrollTrack::mousePressEvent(QMouseEvent *event)
-{
-    use(m_isHovered, true);
-    Q_EMIT pressed(event->position().y());
-}
-
-void ScrollTrack::mouseMoveEvent(QMouseEvent *event)
-{
-    Q_EMIT dragged(event->position().y());
-}
-
-void ScrollTrack::mouseReleaseEvent(QMouseEvent * /*event*/)
-{
-    use(m_isHovered, false);
-}
-
-void ScrollTrack::mouseUngrabEvent()
-{
-    use(m_isHovered, false);
-}
-
 } // namespace ao::ui
 
 #include "moc_controls.cpp"

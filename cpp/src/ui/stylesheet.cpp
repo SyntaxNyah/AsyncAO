@@ -779,12 +779,13 @@ QList<qsizetype> StyleSheet::possibleRules(const Element &element, QStringView g
 }
 
 QList<qsizetype> StyleSheet::matchingRules(const Element &element, const MediaEnvironment &environment,
-                                           QStringView generatedBox) const
+                                           QStringView generatedBox, States generatedStates) const
 {
     QList<qsizetype> matching = possibleRules(element, generatedBox);
-    matching.removeIf([this, &element, &environment](qsizetype place) {
+    matching.removeIf([this, &element, &environment, generatedStates](qsizetype place) {
         const Rule &rule = m_rules.at(place);
         return (rule.media && !rule.media->matches(environment))
+            || (rule.selector.generatedStates & ~generatedStates) != States()
             || !matchesSelector(rule.selector, element, Compare::Everything);
     });
     return matching;

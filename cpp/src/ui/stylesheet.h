@@ -58,7 +58,7 @@ public:
 
     // The rules that apply to an element, or to its generated "before" or "after" box, weakest first.
     [[nodiscard]] QList<qsizetype> matchingRules(const Element &element, const MediaEnvironment &environment,
-                                                 QStringView generatedBox = {}) const;
+                                                 QStringView generatedBox = {}, States generatedStates = {}) const;
     // The element's own declarations, from its style attribute, win over those of rules of the same importance.
     [[nodiscard]] Declarations declarationsOf(const QList<qsizetype> &rules, const DeclarationBlock &own = {}) const;
     [[nodiscard]] Declarations declarationsFor(const Element &element, const MediaEnvironment &environment,
