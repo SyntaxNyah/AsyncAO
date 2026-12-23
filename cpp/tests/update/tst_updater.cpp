@@ -379,7 +379,6 @@ void UpdaterTest::aBadDownloadInstallsNothing()
         publish(zipOf({{.name = "asyncao.exe", .data = "new program"}, {.name = "../evil", .data = "x"}}));
     } else {
         publish("not a zip file");
-        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"QZip"_s));
     }
     const auto before = contentsOf(m_folder->path());
 

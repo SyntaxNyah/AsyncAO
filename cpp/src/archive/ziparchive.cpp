@@ -27,6 +27,7 @@ constexpr qsizetype size = 30;
 
 namespace central {
 constexpr quint32 signature = 0x02014b50;
+constexpr qsizetype system = 5;
 constexpr qsizetype flags = 8;
 constexpr qsizetype method = 10;
 constexpr qsizetype checksum = 16;
@@ -35,6 +36,7 @@ constexpr qsizetype fileSize = 24;
 constexpr qsizetype nameSize = 28;
 constexpr qsizetype extraSize = 30;
 constexpr qsizetype commentSize = 32;
+constexpr qsizetype mode = 40;
 constexpr qsizetype offset = 42;
 constexpr qsizetype size = 46;
 } // namespace central
@@ -66,6 +68,11 @@ constexpr qsizetype size = 56;
 constexpr quint16 extra64 = 1;
 constexpr quint32 isInExtra = std::numeric_limits<quint32>::max();
 constexpr quint16 isEncrypted = 1;
+constexpr quint8 systemUnix = 3;
+constexpr quint8 systemMac = 19;
+constexpr quint16 modeType = 0170000;
+constexpr quint16 modeLink = 0120000;
+constexpr quint16 modeExecutable = 0111;
 constexpr quint16 methodStored = 0;
 constexpr quint16 methodDeflated = 8;
 
@@ -213,7 +220,22 @@ QString nameFrom(QByteArrayView bytes)
     return name.replace(u'\\', u'/');
 }
 
-// Takes one record off the front of the list. The entry is nothing for what the archive holds but we cannot read.
+ZipEntry::Method methodFrom(QByteArrayView header)
+{
+    if ((numberAt<quint16>(header, central::flags) & isEncrypted) != 0) {
+        return ZipEntry::Method::Other;
+    }
+    switch (numberAt<quint16>(header, central::method)) {
+    case methodStored:
+        return ZipEntry::Method::Stored;
+    case methodDeflated:
+        return ZipEntry::Method::Deflated;
+    default:
+        return ZipEntry::Method::Other;
+    }
+}
+
+// Takes one record off the front of the list. The entry is nothing for a folder.
 bool takeEntry(QByteArrayView &list, qint64 before, std::optional<ZipEntry> &entry)
 {
     entry.reset();
@@ -238,20 +260,27 @@ bool takeEntry(QByteArrayView &list, qint64 before, std::optional<ZipEntry> &ent
     if (!readExtra64(extra, size, packedSize, offset)) {
         return false;
     }
-    const auto method = numberAt<quint16>(header, central::method);
-    constexpr auto largest = static_cast<quint64>(std::numeric_limits<qint64>::max());
-    qint64 position = 0;
-    if ((numberAt<quint16>(header, central::flags) & isEncrypted) != 0 || path.isEmpty() || path.endsWith(u'/')
-        || (method != methodStored && method != methodDeflated) || size > largest || packedSize > largest
-        || offset > largest || qAddOverflow(static_cast<qint64>(offset), before, &position)) {
+    if (path.endsWith(u'/')) {
         return true;
     }
+    constexpr auto largest = static_cast<quint64>(std::numeric_limits<qint64>::max());
+    qint64 position = 0;
+    if (path.isEmpty() || size > largest || packedSize > largest || offset > largest
+        || qAddOverflow(static_cast<qint64>(offset), before, &position)) {
+        return false;
+    }
+    // Other systems keep something else there.
+    const auto system = numberAt<quint8>(header, central::system);
+    const quint16 mode
+        = system == systemUnix || system == systemMac ? numberAt<quint16>(header, central::mode) : quint16{0};
     entry = ZipEntry{.path = path,
                      .size = static_cast<qint64>(size),
                      .packedSize = static_cast<qint64>(packedSize),
                      .offset = position,
                      .checksum = numberAt<quint32>(header, central::checksum),
-                     .isPacked = method == methodDeflated};
+                     .method = methodFrom(header),
+                     .isLink = (mode & modeType) == modeLink,
+                     .isExecutable = (mode & modeExecutable) != 0};
     return true;
 }
 
@@ -332,6 +361,9 @@ std::expected<QByteArray, QString> ZipArchive::read(const ZipEntry &entry, qint6
     if (entry.size > limit || entry.packedSize > limit) {
         return std::unexpected(zipText(QT_TRANSLATE_NOOP("Zip", "The file in the archive is too large.")));
     }
+    if (entry.method == ZipEntry::Method::Other) {
+        return std::unexpected(zipText(QT_TRANSLATE_NOOP("Zip", "The file is encrypted or packed in a rare way.")));
+    }
     QFile file(m_fileName);
     if (!file.open(QIODevice::ReadOnly)) {
         return std::unexpected(file.errorString());
@@ -344,7 +376,7 @@ std::expected<QByteArray, QString> ZipArchive::read(const ZipEntry &entry, qint6
     const qint64 start = entry.offset + local::size + numberAt<quint16>(*header, local::nameSize)
         + numberAt<quint16>(*header, local::extraSize);
     auto bytes = bytesAt(file, start, entry.packedSize);
-    if (bytes && entry.isPacked) {
+    if (bytes && entry.method == ZipEntry::Method::Deflated) {
         bytes = inflate(*std::move(bytes), entry.size);
     }
     if (!bytes || bytes->size() != entry.size || checksumOf(*bytes) != entry.checksum) {

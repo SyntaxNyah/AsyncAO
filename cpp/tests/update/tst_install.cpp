@@ -186,7 +186,6 @@ void InstallTest::hostileArchivesAreRefused_data()
     one("drive", "C:/evil.txt");
     one("backslash", "..\\evil.txt");
     one("data folder", "config-qt/settings.json");
-    one("data folder itself", "config-qt/", folderEntry);
     one("link", "link", symbolicLink);
     one("twice", "ASYNCAO.EXE");
     one("file below a file", "asyncao.exe/x");

@@ -12,7 +12,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.12 REQUIRED COMPONENTS Concurrent Core CorePrivate Gui Network Quick QuickPrivate ShaderTools WebSockets)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Concurrent Core Gui Network Quick QuickPrivate ShaderTools WebSockets)
 qt_standard_project_setup(REQUIRES 6.12)
 
 

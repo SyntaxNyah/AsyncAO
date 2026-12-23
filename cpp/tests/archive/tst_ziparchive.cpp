@@ -109,7 +109,7 @@ private Q_SLOTS:
     void whatStandsBeforeTheArchiveIsNoMatter();
     void aCommentThatLooksLikeAnEnd();
     void namesInOldLetters();
-    void whatCannotBeReadIsLeftOut();
+    void whatCannotBeRead();
     void aFileOverTheLimitIsRefused();
     void aFileLargerThanItSaysIsRefused();
     void aChangedFileIsNoticed();
@@ -188,7 +188,7 @@ void ZipArchiveTest::namesInOldLetters()
     QCOMPARE(archive->entries().at(2).path, u"with/backslash");
 }
 
-void ZipArchiveTest::whatCannotBeReadIsLeftOut()
+void ZipArchiveTest::whatCannotBeRead()
 {
     constexpr quint16 lzma = 14;
     const auto archive = open(zip({{.name = "folder/", .bytes = ""},
@@ -197,8 +197,12 @@ void ZipArchiveTest::whatCannotBeReadIsLeftOut()
                                    {.name = "usual", .bytes = "x"}}));
 
     QVERIFY(archive);
-    QCOMPARE(archive->entries().size(), 1);
-    QCOMPARE(archive->entries().constFirst().path, u"usual");
+    const QList<ZipEntry> &entries = archive->entries();
+    QCOMPARE(entries.size(), 3);
+    QCOMPARE(entries.at(0).path, u"secret");
+    QVERIFY(!archive->read(entries.at(0), limit));
+    QVERIFY(!archive->read(entries.at(1), limit));
+    QVERIFY(archive->read(entries.at(2), limit));
 }
 
 void ZipArchiveTest::aFileOverTheLimitIsRefused()

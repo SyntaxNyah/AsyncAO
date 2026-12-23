@@ -1,5 +1,7 @@
 #include "update/install.h"
 
+#include "archive/ziparchive.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -12,7 +14,6 @@
 
 #include <algorithm>
 #include <array>
-#include <private/qzipreader_p.h>
 #include <ranges>
 
 namespace ao::update {
@@ -25,7 +26,7 @@ Q_STATIC_LOGGING_CATEGORY(lcInstall, "ao.update.install", QtInfoMsg)
 
 constexpr qsizetype longestPath = 1024;
 constexpr qsizetype longestName = 255;
-constexpr int mostEntries = 10'000;
+constexpr qsizetype mostEntries = 10'000;
 constexpr qint64 mostUnpackedBytes = qint64{1024} * 1024 * 1024;
 constexpr QFileDevice::Permissions executableBits{QFileDevice::ExeOwner | QFileDevice::ExeUser | QFileDevice::ExeGroup
                                                   | QFileDevice::ExeOther};
@@ -222,11 +223,11 @@ std::expected<QStringList, QString> unpack(const QString &zipFile, const QString
             installText(QT_TRANSLATE_NOOP("Updater", "The archive has a file that is not allowed: %1")).arg(path));
     };
 
-    const QZipReader zip(zipFile);
-    if (!zip.isReadable() || zip.status() != QZipReader::NoError) {
+    const auto zip = archive::ZipArchive::open(zipFile);
+    if (!zip) {
         return damaged();
     }
-    const QList<QZipReader::FileInfo> entries = zip.fileInfoList();
+    const QList<archive::ZipEntry> &entries = zip->entries();
     if (entries.isEmpty() || entries.size() > mostEntries) {
         return damaged();
     }
@@ -234,24 +235,14 @@ std::expected<QStringList, QString> unpack(const QString &zipFile, const QString
     const QDir target(folder);
     QStringList files;
     QSet<QString> seen;
-    // QZipReader cuts leading dots and slashes off a name and then finds no data for it, which refuses the archive.
     qint64 total = 0;
-    for (const QZipReader::FileInfo &entry : entries) {
+    for (const archive::ZipEntry &entry : entries) {
         if (isCancelled()) {
             return std::unexpected(QString());
         }
-        QString path = entry.filePath;
-        if (entry.isDir && path.endsWith(u'/')) {
-            path.chop(1);
-        }
-        if (entry.isSymLink || !isSafePath(path, dataFolderName)) {
-            return unsafe(entry.filePath);
-        }
-        if (entry.isDir) {
-            if (!target.mkpath(path)) {
-                return unsafe(path);
-            }
-            continue;
+        const QString &path = entry.path;
+        if (entry.isLink || !isSafePath(path, dataFolderName)) {
+            return unsafe(path);
         }
         // Two names that differ only in case are one file on most disks.
         const QString key = path.toCaseFolded();
@@ -259,22 +250,18 @@ std::expected<QStringList, QString> unpack(const QString &zipFile, const QString
             return unsafe(path);
         }
         seen.insert(key);
-        if (entry.size < 0 || entry.size > mostUnpackedBytes - total) {
+        const auto data = zip->read(entry, mostUnpackedBytes - total);
+        if (!data) {
             return damaged();
         }
-        total += entry.size;
-
-        const QByteArray data = zip.fileData(entry.filePath);
-        if (data.size() != entry.size) {
-            return damaged();
-        }
+        total += data->size();
         const QString parent = QFileInfo(path).path();
         QFile file(target.filePath(path));
         if (!target.mkpath(parent) || !file.open(QIODevice::WriteOnly | QIODevice::NewOnly)
-            || file.write(data) != data.size() || !file.flush()) {
+            || file.write(*data) != data->size() || !file.flush()) {
             return std::unexpected(installText(QT_TRANSLATE_NOOP("Updater", "%1 could not be written.")).arg(path));
         }
-        if ((entry.permissions & executableBits) != 0) {
+        if (entry.isExecutable) {
             file.setPermissions(file.permissions() | executableBits);
         }
         files.append(path);
