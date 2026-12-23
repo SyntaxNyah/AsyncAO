@@ -51,4 +51,18 @@ struct Tiling
 [[nodiscard]] std::optional<Tiling> placeTiles(const BackgroundLayer &layer, const BackgroundAreas &areas,
                                                std::optional<QSizeF> pictureSize, double pixelRatio);
 
+// What a border picture covers: the element, and as far around it as it reaches out. Only the element without one.
+[[nodiscard]] QRectF borderImageAreaOf(const ComputedStyle &style, QSizeF size);
+
+// One of the up to nine pieces of a border picture.
+struct BorderSlice
+{
+    // The part of the picture that it shows, as shares of the whole.
+    QRectF source;
+    Tiling tiling;
+};
+// The pieces of the style's border picture around an element of this size, in the element's coordinates.
+[[nodiscard]] QList<BorderSlice> sliceBorderImage(const ComputedStyle &style, QSizeF size, QSizeF pictureSize,
+                                                  double pixelRatio);
+
 } // namespace ao::ui

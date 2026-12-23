@@ -165,10 +165,13 @@ Quad boxQuad(const ComputedStyle &style, const QRectF &box, const Corners<double
     quad.values.radii = toVector(radii);
     quad.values.widths = toVector(style.borderWidth);
     quad.values.background = premultiplied(style.background);
-    quad.values.border = {.top = premultiplied(style.borderColor.top),
-                          .right = premultiplied(style.borderColor.right),
-                          .bottom = premultiplied(style.borderColor.bottom),
-                          .left = premultiplied(style.borderColor.left)};
+    // A border picture is drawn in place of the border colours.
+    if (style.borderImage.picture.isEmpty()) {
+        quad.values.border = {.top = premultiplied(style.borderColor.top),
+                              .right = premultiplied(style.borderColor.right),
+                              .bottom = premultiplied(style.borderColor.bottom),
+                              .left = premultiplied(style.borderColor.left)};
+    }
     return quad;
 }
 

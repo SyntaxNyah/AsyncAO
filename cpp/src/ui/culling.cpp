@@ -1,5 +1,7 @@
 #include "ui/culling.h"
 
+#include "ui/tiling.h"
+
 #include <algorithm>
 #include <cmath>
 #include <ranges>
@@ -21,6 +23,7 @@ QRectF paintedBy(const Box &box)
         const double reach = shadow.blur + shadow.spread;
         painted |= own.translated(shadow.offset).adjusted(-reach, -reach, reach, reach);
     }
+    painted |= borderImageAreaOf(box.style, own.size());
     for (const auto &child : box.children) {
         if (child->text) {
             painted |= child->rect;

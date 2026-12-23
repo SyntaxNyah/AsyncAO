@@ -185,6 +185,8 @@ void addDeclaration(Declarations &declarations, const QString &property, const Q
     } else if (property == u"border-top" || property == u"border-right" || property == u"border-bottom"
                || property == u"border-left") {
         addBorderSide(declarations, property.section(u'-', 1), value);
+    } else if (property == u"border-image") {
+        declarations.insert(borderImageDeclarations(value));
     } else if (property == u"border-radius") {
         addRadius(declarations, value);
     } else if (property == u"background") {

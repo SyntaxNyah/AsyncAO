@@ -152,6 +152,8 @@ struct LayerNode::Pieces
     std::unique_ptr<QSGSimpleRectNode> rectangle;
     // From the farthest layer to the nearest.
     std::vector<BackgroundPiece> background;
+    // The pieces of the border picture, which share one texture.
+    std::vector<PictureQuad> frame;
     // The texture comes before the node, which still uses it while it goes.
     std::shared_ptr<QSGTexture> imageTexture;
     std::unique_ptr<QSGImageNode> image;
@@ -171,6 +173,7 @@ struct LayerNode::Pieces
     void updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer);
     void updatePicture(QQuickWindow &window, BackgroundPiece &piece, const Painted &element,
                        const BackgroundLayer &layer);
+    void updateFrame(QQuickWindow &window, const Painted &element);
     void updateImage(QQuickWindow &window, const Painted &element, const QRectF &area);
     void placeText(QPointF place);
     void updateText(QQuickWindow &window, const Painted &element, bool usesOwnLetters);
@@ -239,6 +242,34 @@ void LayerNode::Pieces::updateBackground(QQuickWindow &window, const Painted &el
     }
 }
 
+void LayerNode::Pieces::updateFrame(QQuickWindow &window, const Painted &element)
+{
+    // Kept until the end, so that the texture is not made again.
+    const std::vector<PictureQuad> before = std::exchange(frame, {});
+    const QString &name = element.box->style.borderImage.picture;
+    if (name.isEmpty() || element.pictures == nullptr) {
+        return;
+    }
+    const auto found = element.pictures->constFind(name);
+    if (found == element.pictures->cend() || found->isNull()) {
+        return;
+    }
+    const auto slices = sliceBorderImage(element.box->style, element.box->rect.size(), found->size(),
+                                         window.effectiveDevicePixelRatio());
+    if (slices.isEmpty()) {
+        return;
+    }
+    const auto texture = PictureTextures::of(window).get(window, *found, false);
+    if (texture == nullptr) {
+        return;
+    }
+    for (const BorderSlice &slice : slices) {
+        const Tiling tiling = movedBy(slice.tiling, element.place);
+        frame.push_back(
+            {.tiling = tiling, .source = slice.source, .clip = tiling.area, .radii = {}, .texture = texture});
+    }
+}
+
 void LayerNode::Pieces::updateImage(QQuickWindow &window, const Painted &element, const QRectF &area)
 {
     const QSizeF size = area.size();
@@ -282,6 +313,7 @@ void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, boo
     }
 
     updateBackground(window, element);
+    updateFrame(window, element);
     updateImage(window, element, area);
     if (shownRevision != element.revision || hasOwnLetters != letters) {
         shownRevision = element.revision;
@@ -352,6 +384,16 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
                                  .quads = &piece.picture,
                                  .look = static_cast<std::size_t>(quad.texture->comparisonKey())});
             }
+        }
+        if (!pieces->frame.empty()) {
+            QRectF covered;
+            for (const PictureQuad &quad : pieces->frame) {
+                covered |= quad.tiling.area;
+            }
+            parts.push_back({.kind = Kind::Picture,
+                             .area = covered,
+                             .quads = &pieces->frame,
+                             .look = static_cast<std::size_t>(pieces->frame.front().texture->comparisonKey())});
         }
         if (pieces->image != nullptr) {
             parts.push_back({.kind = Kind::Image, .area = area, .node = pieces->image.get()});

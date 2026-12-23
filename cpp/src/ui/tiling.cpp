@@ -3,6 +3,7 @@
 #include "ui/boxnode.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace ao::ui {
@@ -156,6 +157,76 @@ Place placeOf(BackgroundBox which, const Box &box)
                       .bottomLeft = shrunk(padding.radii.bottomLeft, left, bottom)}};
 }
 
+// Where one direction of a border picture is cut: the two outer lines and the two between the corners and the middle.
+constexpr std::size_t linesPerDirection = 4;
+using Lines = std::array<double, linesPerDirection>;
+
+// One direction of a piece: the part of the picture, and where its tiles go.
+struct Strip
+{
+    double sourceStart = 0;
+    double sourceLength = 0;
+    double start = 0;
+    double length = 0;
+    double tile = 0;
+    BorderImageRepeat repeat = BorderImageRepeat::Stretch;
+};
+
+struct Run
+{
+    double origin = 0;
+    double tile = 0;
+    double gap = 0;
+    bool repeats = false;
+};
+
+// Nothing when not even one whole tile fits where only whole tiles go.
+std::optional<Run> runOf(const Strip &strip, double pixelRatio)
+{
+    if (strip.repeat == BorderImageRepeat::Stretch) {
+        return Run{.origin = strip.start, .tile = strip.length, .gap = 0, .repeats = false};
+    }
+    if (!isUsable(strip.tile)) {
+        return std::nullopt;
+    }
+    switch (strip.repeat) {
+    case BorderImageRepeat::Round: {
+        const double count = std::max(1.0, std::round(strip.length / strip.tile));
+        return Run{.origin = strip.start, .tile = strip.length / count, .gap = 0, .repeats = true};
+    }
+    case BorderImageRepeat::Space: {
+        const double count = std::floor(strip.length / strip.tile);
+        if (count < 1) {
+            return std::nullopt;
+        }
+        const double gap = (strip.length - (count * strip.tile)) / (count + 1);
+        return Run{.origin = strip.start + gap, .tile = strip.tile, .gap = gap, .repeats = true};
+    }
+    case BorderImageRepeat::Repeat:
+    case BorderImageRepeat::Stretch:
+        break;
+    }
+    const double centered = strip.start + ((strip.length - strip.tile) / 2);
+    return Run{.origin = snapped(centered, pixelRatio), .tile = strip.tile, .gap = 0, .repeats = true};
+}
+
+double sizeOfSide(const BorderImageSize &size, double borderWidth, double area, double slice)
+{
+    if (size.borderWidths) {
+        return *size.borderWidths * borderWidth;
+    }
+    return size.length.resolve(area).value_or(slice);
+}
+
+// The first side that has anything, because edges and the middle are scaled by the one next to them.
+double scaleOf(double first, double firstSlice, double second, double secondSlice)
+{
+    if (first > 0 && firstSlice > 0) {
+        return first / firstSlice;
+    }
+    return second > 0 && secondSlice > 0 ? second / secondSlice : 1;
+}
+
 template<typename Value> Value cycled(const QList<Value> &values, qsizetype index, const Value &initial)
 {
     return values.isEmpty() ? initial : values.at(index % values.size());
@@ -183,9 +254,108 @@ QList<BackgroundLayer> backgroundLayersOf(const ComputedStyle &style)
 BackgroundAreas backgroundAreasOf(const Box &box, const BackgroundLayer &layer)
 {
     // Borders hide what lies under them, so only their picture is not worth drawing there.
-    const bool isOverBorder = layer.clip == BackgroundBox::BorderBox && box.style.borderWidth != Sides<double>{};
+    const bool isOverBorder = layer.clip == BackgroundBox::BorderBox && box.style.borderWidth != Sides<double>{}
+        && box.style.borderImage.picture.isEmpty();
     const Place clip = placeOf(isOverBorder ? BackgroundBox::PaddingBox : layer.clip, box);
     return {.origin = placeOf(layer.origin, box).rect, .clip = clip.rect, .clipRadii = clip.radii};
+}
+
+QRectF borderImageAreaOf(const ComputedStyle &style, QSizeF size)
+{
+    const QRectF box({0, 0}, size);
+    if (style.borderImage.picture.isEmpty()) {
+        return box;
+    }
+    const Sides<BorderImageSize> &outset = style.borderImage.outset;
+    const Sides<double> &border = style.borderWidth;
+    const auto reach
+        = [](const BorderImageSize &side, double borderWidth) { return sizeOfSide(side, borderWidth, 0, 0); };
+    return box.adjusted(-reach(outset.left, border.left), -reach(outset.top, border.top),
+                        reach(outset.right, border.right), reach(outset.bottom, border.bottom));
+}
+
+QList<BorderSlice> sliceBorderImage(const ComputedStyle &style, QSizeF size, QSizeF pictureSize, double pixelRatio)
+{
+    const BorderImage &frame = style.borderImage;
+    const Sides<double> &border = style.borderWidth;
+    if (!isUsable(pictureSize.width()) || !isUsable(pictureSize.height())) {
+        return {};
+    }
+    const QRectF area = borderImageAreaOf(style, size);
+    if (area.isEmpty()) {
+        return {};
+    }
+
+    const auto slice = [](const Length &length, double whole) { return std::min(length.resolveOrZero(whole), whole); };
+    const Sides<double> cut{.top = slice(frame.slice.top, pictureSize.height()),
+                            .right = slice(frame.slice.right, pictureSize.width()),
+                            .bottom = slice(frame.slice.bottom, pictureSize.height()),
+                            .left = slice(frame.slice.left, pictureSize.width())};
+    Sides<double> width{.top = sizeOfSide(frame.width.top, border.top, area.height(), cut.top),
+                        .right = sizeOfSide(frame.width.right, border.right, area.width(), cut.right),
+                        .bottom = sizeOfSide(frame.width.bottom, border.bottom, area.height(), cut.bottom),
+                        .left = sizeOfSide(frame.width.left, border.left, area.width(), cut.left)};
+    // Sides that would run into each other are all made narrower by the same share.
+    const auto share = [](double whole, double both) { return both > whole ? whole / both : 1.0; };
+    const double fit
+        = std::min(share(area.width(), width.left + width.right), share(area.height(), width.top + width.bottom));
+    width
+        = {.top = width.top * fit, .right = width.right * fit, .bottom = width.bottom * fit, .left = width.left * fit};
+
+    const auto lines = [pixelRatio](double start, double end, double first, double last) {
+        return Lines{snapped(start, pixelRatio), snapped(start + first, pixelRatio), snapped(end - last, pixelRatio),
+                     snapped(end, pixelRatio)};
+    };
+    const Lines across = lines(area.left(), area.right(), width.left, width.right);
+    const Lines down = lines(area.top(), area.bottom(), width.top, width.bottom);
+    const Lines sourceAcross{0, cut.left, pictureSize.width() - cut.right, pictureSize.width()};
+    const Lines sourceDown{0, cut.top, pictureSize.height() - cut.bottom, pictureSize.height()};
+    // How much larger than in the picture the edges along each direction are.
+    const std::array<double, 3> scaleAcross{scaleOf(width.top, cut.top, width.bottom, cut.bottom), 1,
+                                            scaleOf(width.bottom, cut.bottom, width.top, cut.top)};
+    const std::array<double, 3> scaleDown{scaleOf(width.left, cut.left, width.right, cut.right), 1,
+                                          scaleOf(width.right, cut.right, width.left, cut.left)};
+
+    const auto strip
+        = [](const Lines &dest, const Lines &source, std::size_t i, double scale, BorderImageRepeat repeat) {
+              const bool isMiddle = i == 1;
+              const double sourceLength = source.at(i + 1) - source.at(i);
+              return Strip{.sourceStart = source.at(i),
+                           .sourceLength = sourceLength,
+                           .start = dest.at(i),
+                           .length = dest.at(i + 1) - dest.at(i),
+                           .tile = sourceLength * scale,
+                           .repeat = isMiddle ? repeat : BorderImageRepeat::Stretch};
+          };
+    QList<BorderSlice> slices;
+    for (std::size_t row = 0; row < scaleAcross.size(); ++row) {
+        for (std::size_t column = 0; column < scaleDown.size(); ++column) {
+            if (row == 1 && column == 1 && !frame.fillsMiddle) {
+                continue;
+            }
+            // The middle is scaled across like the top edge and down like the left one.
+            const Strip x = strip(across, sourceAcross, column, scaleAcross.at(row == 1 ? 0 : row), frame.repeatX);
+            const Strip y = strip(down, sourceDown, row, scaleDown.at(column == 1 ? 0 : column), frame.repeatY);
+            if (!(x.length > 0 && y.length > 0 && x.sourceLength > 0 && y.sourceLength > 0)) {
+                continue;
+            }
+            const auto runX = runOf(x, pixelRatio);
+            const auto runY = runOf(y, pixelRatio);
+            if (!runX || !runY) {
+                continue;
+            }
+            slices.append(
+                {.source = QRectF(x.sourceStart / pictureSize.width(), y.sourceStart / pictureSize.height(),
+                                  x.sourceLength / pictureSize.width(), y.sourceLength / pictureSize.height()),
+                 .tiling = {.area = QRectF(x.start, y.start, x.length, y.length),
+                            .origin = {runX->origin, runY->origin},
+                            .tile = {runX->tile, runY->tile},
+                            .gap = {runX->gap, runY->gap},
+                            .repeatsX = runX->repeats,
+                            .repeatsY = runY->repeats}});
+        }
+    }
+    return slices;
 }
 
 std::optional<Tiling> placeTiles(const BackgroundLayer &layer, const BackgroundAreas &areas,

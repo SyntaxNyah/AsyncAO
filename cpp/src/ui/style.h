@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/background.h"
+#include "ui/borderimage.h"
 #include "ui/values.h"
 
 #include <QColor>
@@ -173,6 +174,7 @@ struct ComputedStyle
     QList<BackgroundRepeat> backgroundRepeats;
     QList<BackgroundBox> backgroundOrigins;
     QList<BackgroundBox> backgroundClips;
+    BorderImage borderImage;
     Sides<QColor> borderColor{.top = Qt::black, .right = Qt::black, .bottom = Qt::black, .left = Qt::black};
     Corners<Length> radius{.topLeft{.isAuto = false},
                            .topRight{.isAuto = false},

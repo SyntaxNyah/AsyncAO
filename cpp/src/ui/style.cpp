@@ -574,6 +574,24 @@ void addBackgroundReaders(QHash<QString, Reader> &readers)
     readers.insert(u"background-clip"_s, valuesReader<&S::backgroundClips>(readBackgroundBoxes));
 }
 
+void addBorderImageReaders(QHash<QString, Reader> &readers)
+{
+    const auto plain = [](bool (*read)(const QString &, BorderImage &)) -> Reader {
+        return
+            [read](const QString &text, const Units &, ComputedStyle &style) { return read(text, style.borderImage); };
+    };
+    const auto withUnits = [](bool (*read)(const QString &, const Units &, BorderImage &)) -> Reader {
+        return [read](const QString &text, const Units &units, ComputedStyle &style) {
+            return read(text, units, style.borderImage);
+        };
+    };
+    readers.insert(u"border-image-source"_s, plain(readBorderImageSource));
+    readers.insert(u"border-image-slice"_s, plain(readBorderImageSlice));
+    readers.insert(u"border-image-width"_s, withUnits(readBorderImageWidth));
+    readers.insert(u"border-image-outset"_s, withUnits(readBorderImageOutset));
+    readers.insert(u"border-image-repeat"_s, plain(readBorderImageRepeat));
+}
+
 void addPaintReaders(QHash<QString, Reader> &readers)
 {
     using S = ComputedStyle;
@@ -582,6 +600,7 @@ void addPaintReaders(QHash<QString, Reader> &readers)
     using R = Corners<Length>;
     readers.insert(u"background-color"_s, colorReader<&S::background>());
     addBackgroundReaders(readers);
+    addBorderImageReaders(readers);
     readers.insert(u"border-top-width"_s, pixelReader<&S::borderWidth, &W::top>());
     readers.insert(u"border-right-width"_s, pixelReader<&S::borderWidth, &W::right>());
     readers.insert(u"border-bottom-width"_s, pixelReader<&S::borderWidth, &W::bottom>());

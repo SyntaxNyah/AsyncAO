@@ -2,6 +2,7 @@
 
 #include "ui/boxnode.h"
 #include "ui/colortransform.h"
+#include "ui/tiling.h"
 
 // Qt has no public way to draw an item into a texture from C++; this class behind ShaderEffectSource is stable.
 #include <QtQuick/private/qquickshadereffectsource_p.h>
@@ -51,6 +52,7 @@ QRectF drawnArea(const Box &box, const QQuickItem &element)
         // childrenRect() is not const, though it only reads.
         area |= const_cast<QQuickItem &>(element).childrenRect(); // NOLINT(cppcoreguidelines-pro-type-const-cast)
     }
+    area |= borderImageAreaOf(box.style, box.rect.size());
     double reach = 0;
     for (const Shadow &shadow : box.style.shadows) {
         reach = std::max(reach, reachOf(shadow, 1));
