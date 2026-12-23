@@ -12,7 +12,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.12 REQUIRED COMPONENTS Concurrent Core Gui Network Quick QuickPrivate ShaderTools WebSockets)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Concurrent Core Gui Multimedia Network Quick QuickPrivate ShaderTools WebSockets)
 qt_standard_project_setup(REQUIRES 6.12)
 
 
@@ -187,6 +187,7 @@ add_subdirectory(src/protocol)
 add_subdirectory(src/courtroom)
 add_subdirectory(src/network)
 add_subdirectory(src/media)
+add_subdirectory(src/audio)
 add_subdirectory(src/passwords)
 add_subdirectory(src/identity)
 add_subdirectory(src/presence)
