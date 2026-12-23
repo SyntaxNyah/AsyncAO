@@ -32,6 +32,8 @@ QNetworkProxy systemProxy(const QUrl &url)
     return QNetworkProxy::NoProxy;
 }
 
+} // namespace
+
 std::expected<QNetworkProxy, QString> manualProxy(const QString &address)
 {
     QString text = address.trimmed();
@@ -51,8 +53,6 @@ std::expected<QNetworkProxy, QString> manualProxy(const QString &address)
     return QNetworkProxy(QNetworkProxy::HttpProxy, url.host(), port, url.userName(QUrl::FullyDecoded),
                          url.password(QUrl::FullyDecoded));
 }
-
-} // namespace
 
 std::expected<QNetworkProxy, QString> proxyFor(const QUrl &url, const ProxySettings &settings)
 {

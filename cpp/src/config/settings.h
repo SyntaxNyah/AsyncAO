@@ -59,6 +59,8 @@ public:
     // Does nothing but warn when the setting cannot have the value.
     void setValue(const QString &key, const QVariant &value);
 
+    [[nodiscard]] QStringList keys() const { return m_declarations.keys(); }
+
     // The settings of the proxy together, as a new connection needs them.
     [[nodiscard]] network::ProxySettings proxy() const;
 

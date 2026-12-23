@@ -34,6 +34,7 @@ constexpr QLatin1StringView previousLogFileName{"asyncao.previous.log"};
 struct Options
 {
     bool exitAfterFirstFrame = false;
+    QString screen;
 };
 
 Options readCommandLine(const QCoreApplication &app)
@@ -47,10 +48,15 @@ Options readCommandLine(const QCoreApplication &app)
                                                  u"Print the time to the first frame on screen, then quit."_s);
     parser.addOption(exitAfterFirstFrame);
 
+    // Until the screens lead to each other.
+    const QCommandLineOption screen(u"screen"_s, u"Open this screen: about or settings."_s, u"name"_s, u"about"_s);
+    parser.addOption(screen);
+
     parser.process(app);
 
     Options options;
     options.exitAfterFirstFrame = parser.isSet(exitAfterFirstFrame);
+    options.screen = parser.value(screen);
     return options;
 }
 
@@ -101,13 +107,13 @@ int main(int argc, char **argv)
     qCInfo(lcApp).noquote() << QGuiApplication::applicationName() << QGuiApplication::applicationVersion()
                             << "data folder" << dataFolder;
 
-    const ao::config::Settings settings(folder.filePath(settingsFileName));
+    ao::config::Settings settings(folder.filePath(settingsFileName));
 
-    ao::app::MainWindow window;
+    ao::app::MainWindow window(settings);
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);
     }
 
-    window.openWithTheme(u":/themes/about"_s);
+    window.open(u":/themes/"_s + options.screen, options.screen);
     return QGuiApplication::exec();
 }

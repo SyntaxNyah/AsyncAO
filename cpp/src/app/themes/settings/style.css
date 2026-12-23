@@ -1,0 +1,35 @@
+screen {
+  display: block; padding: 40px 48px; color: #e6ecff; font-size: 15px; --selection-bg: #4c6fff;
+  background-image: linear-gradient(160deg, #141b2d, #0c1018);
+}
+.title { font-size: 24px; font-weight: 700; margin-bottom: 18px; }
+.form { display: grid; grid-template-columns: 130px 1fr; gap: 16px 18px; align-items: start; max-width: 680px; }
+.name { color: #93a2c8; padding: 10px 0; }
+.manual { margin-top: 16px; animation: appear 220ms ease-out; }
+@keyframes appear { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0px); } }
+.hint { margin-top: 6px; font-size: 13px; color: #8191bb; }
+.problem { margin-top: 6px; font-size: 13px; color: #ff9a8f; }
+.note { margin-top: 24px; font-size: 13px; color: #8191bb; }
+
+input, select {
+  background-color: #1a2338; border: 1px solid #2c3a5c; border-radius: 10px; padding: 9px 14px;
+  box-shadow: 0 0 0 0px #6f8cff00;
+  transition: border-color 180ms ease, box-shadow 200ms ease-out, background-color 180ms ease;
+}
+input:hover, select:hover { border-color: #4d62a0; }
+input:focus, select:focus, select:open { border-color: #8ea4ff; background-color: #1f2a45; box-shadow: 0 0 0 4px #6f8cff55; }
+input.wrong { border-color: #ff7a6b; }
+input.wrong:focus { box-shadow: 0 0 0 4px #ff7a6b44; }
+select::after {
+  content: "▾"; position: absolute; right: 14px; top: 0; bottom: 0; display: flex; align-items: center;
+  color: #8ea4ff; transition: rotate 220ms ease-out;
+}
+select:open::after { rotate: 180deg; }
+options {
+  background-color: #1a2338; color: #e6ecff; border: 1px solid #4d62a0; border-radius: 12px; padding: 6px;
+  box-shadow: 0 16px 36px #000000aa;
+}
+select:open options { animation: appear 160ms ease-out; }
+option { border-radius: 8px; padding: 8px 10px; }
+option:hover { background-color: #2a3860; }
+option:checked { background-color: #4c6fff; }

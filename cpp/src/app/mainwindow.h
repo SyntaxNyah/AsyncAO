@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config/settings.h"
 #include "ui/theme.h"
 
 #include <QFutureWatcher>
@@ -13,9 +14,10 @@ class MainWindow : public QQuickWindow
     Q_OBJECT
 
 public:
-    MainWindow();
+    explicit MainWindow(config::Settings &settings);
 
-    void openWithTheme(const QString &folder);
+    // Shows the screen of that name from the theme in the folder.
+    void open(const QString &themeFolder, const QString &screenName);
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -25,6 +27,8 @@ private Q_SLOTS:
     void runAction(const QString &action);
 
 private:
+    config::Settings &m_settings;
+    QString m_screenName;
     QFutureWatcher<ui::LoadedTheme> m_loading;
     QQuickItem *m_screen = nullptr;
 };
