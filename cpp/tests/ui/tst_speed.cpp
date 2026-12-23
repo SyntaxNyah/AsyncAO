@@ -16,7 +16,6 @@
 #include <utility>
 
 using namespace Qt::StringLiterals;
-using ao::ui::ElementItem;
 using ao::ui::loadTheme;
 using ao::ui::Model;
 using ao::ui::Screen;

@@ -265,12 +265,13 @@ std::size_t Screen::updateRepeat(Node &node, std::size_t index, const Element &r
     };
     for (std::size_t i = 0; i < kept.size(); ++i) {
         const Model::Entry &entry = entries.at(static_cast<qsizetype>(i));
-        const bool reuses = next < nextKept.at(i) || kept.at(i);
+        const std::optional<std::size_t> place = kept.at(i);
+        const bool reuses = next < nextKept.at(i) || place;
         if (reuses) {
             addBoxes();
         }
-        if (kept.at(i)) {
-            removeUpTo(*kept.at(i));
+        if (place) {
+            removeUpTo(*place);
             if (!isReached) {
                 // The next comparison is quick when both share the same values.
                 shown.at(next).entry->values = entry;

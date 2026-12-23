@@ -307,8 +307,7 @@ InlineText::LineHeight InlineText::heightOf(qsizetype start, qsizetype end) cons
 bool InlineText::staysWith(double width) const
 {
     const ComputedStyle &style = m_container->style;
-    if (!m_placedHeight || m_layout.lineCount() != 1 || style.textAlignment != Qt::AlignLeft
-        || !style.textIndent.isFixed()) {
+    if (m_layout.lineCount() != 1 || style.textAlignment != Qt::AlignLeft || !style.textIndent.isFixed()) {
         return false;
     }
     const double used = m_layout.lineAt(0).x() + m_layout.lineAt(0).naturalTextWidth();
@@ -323,7 +322,7 @@ bool InlineText::staysWith(double width) const
 
 double InlineText::place(double width)
 {
-    if (staysWith(width)) {
+    if (m_placedHeight && staysWith(width)) {
         m_paragraph.rect.setWidth(width);
         return *m_placedHeight;
     }

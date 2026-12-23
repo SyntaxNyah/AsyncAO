@@ -11,6 +11,7 @@
 #include <QtEndian>
 
 #include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using namespace ao::ui;
@@ -30,13 +31,14 @@ QByteArray woffFont()
 {
     const QByteArray font = testFont();
     const auto big = [](auto number) {
-        const auto value = qToBigEndian(number);
-        return QByteArray(reinterpret_cast<const char *>(&value), sizeof(value));
+        QByteArray bytes(sizeof(number), '\0');
+        qToBigEndian(number, bytes.data());
+        return bytes;
     };
     const auto count = qFromBigEndian<quint16>(font.sliced(4).constData());
     QByteArray records;
     QByteArray tables;
-    for (qsizetype i = 0; i < count; ++i) {
+    for (qsizetype i = 0; std::cmp_less(i, count); ++i) {
         const QByteArray record = font.sliced(12 + (i * 16), 16);
         const QByteArray table = font.sliced(qFromBigEndian<quint32>(record.sliced(8).constData()),
                                              qFromBigEndian<quint32>(record.sliced(12).constData()));
