@@ -28,7 +28,10 @@ public:
     ~Screen() override;
     Q_DISABLE_COPY_MOVE(Screen)
 
+    // Nothing for one with the attribute "lazy" that is far from the view.
     [[nodiscard]] ElementItem *item(const QString &id) const;
+    // Where the element is while nothing is scrolled, whether it has an item or not.
+    [[nodiscard]] std::optional<QRectF> placeOf(const QString &id) const;
     // Shows an item of the program inside the element, in its size, over what the element draws itself. An EmbeddedItem
     // also gets the style of the element. The page does not own it.
     void embed(const QString &id, QQuickItem &item);
@@ -72,8 +75,16 @@ private:
     void collectAssets();
     // Fills the lazy elements in view, a few of those around it, and empties those far away.
     void fillLazyElements();
-    void fillLazyElement(Node &node);
-    void emptyLazyElement(Node &node);
+    void changeLazyElements(const std::vector<Box *> &filled, const std::vector<Box *> &emptied);
+    [[nodiscard]] bool canBeEmptied(const Box &box) const;
+    void fillLazyElement(Box &box);
+    void emptyLazyElement(Box &box);
+    [[nodiscard]] Element *lazyElementOf(const Box &box) const;
+    void styleUnfilled(Box &box);
+    void updateUnfilled(Node &parent, Element &element, Box &box, Element &fresh);
+    [[nodiscard]] Box *boxOfId(const QString &id) const;
+    [[nodiscard]] static QQuickItem *itemFor(const Node &parent);
+    void putInOrder(const Node &parent, const Node &added, std::size_t position);
     void startMoving(Node &node);
     // After these changed how they look, and nothing its place.
     void showNewLooks(const std::vector<Node *> &changed);
@@ -137,7 +148,8 @@ private:
     void styleInside(const Box &box);
     void onStatesChanged(Node &node, States states);
     void showFocusWithin(const Node &node, bool hasFocus);
-    [[nodiscard]] SharedStyles::Pointer sharedStyleOf(const Node &node);
+    [[nodiscard]] SharedStyles::Pointer sharedStyleOf(const Box &box, States generatedStates,
+                                                      const SharedStyle *before);
     [[nodiscard]] Units units() const;
     // What @media rules ask about, as it is now.
     [[nodiscard]] MediaEnvironment environment() const;
@@ -160,8 +172,8 @@ private:
     // In the order of the page, and by asset. Collected again after every refresh.
     std::vector<Node *> m_withAssets;
     QMultiHash<QString, Node *> m_ofAsset;
-    // Elements with the attribute "lazy".
-    std::vector<Node *> m_lazy;
+    // The boxes of elements with the attribute "lazy". Those far from the view have no node.
+    std::vector<Box *> m_lazy;
     bool m_fillsMore = false;
     // Those whose picture came since the last frame.
     std::vector<Node *> m_newPictures;
@@ -193,7 +205,9 @@ private:
     // What a refresh took off the page and has not deleted yet.
     struct Removed
     {
+        // Nothing when only what was inside goes.
         std::unique_ptr<Element> element;
+        std::vector<std::unique_ptr<Element>> contents = {}; // NOLINT(readability-redundant-member-init)
         std::unique_ptr<Box> box;
     };
     std::vector<Removed> m_removed;

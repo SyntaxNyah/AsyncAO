@@ -134,20 +134,32 @@ RepeatEntry *outermostEntry(const Element &element)
     return entry;
 }
 
-// The search begins where the box is as a rule, because a list can have thousands of them.
-Box *boxOf(const Box &parent, const Element &element, std::size_t place = 0)
+// Where the box of an element inside is in the list. The search begins where it is as a rule, because a list can have
+// thousands of them. Every element there has one.
+std::size_t placeOfBox(const Box &parent, const Element &element, std::size_t likely)
 {
     const auto isIt
         = [&element](const auto &child) { return child->element == &element && child->generatedBox.isEmpty(); };
-    const auto start = parent.children.begin() + static_cast<std::ptrdiff_t>(std::min(place, parent.children.size()));
-    auto found = std::find_if(start, parent.children.end(), isIt);
-    if (found == parent.children.end()) {
-        found = std::find_if(parent.children.begin(), start, isIt);
-        if (found == start) {
-            return nullptr;
-        }
+    const auto &boxes = parent.children;
+    const auto start = boxes.begin() + static_cast<std::ptrdiff_t>(std::min(likely, boxes.size()));
+    auto found = std::find_if(start, boxes.end(), isIt);
+    if (found == boxes.end()) {
+        found = std::find_if(boxes.begin(), start, isIt);
     }
-    return found->get();
+    return static_cast<std::size_t>(std::distance(boxes.begin(), found));
+}
+
+// Where the box of the element at this index belongs: after the one before it, or after what a rule or a control puts
+// first.
+std::size_t placeForBox(const Node &node, std::size_t index)
+{
+    const auto &boxes = node.box->children;
+    if (index > 0) {
+        return placeOfBox(*node.box, *node.element->children.at(index - 1), index - 1) + 1;
+    }
+    const auto first = std::ranges::find_if(
+        boxes, [](const auto &box) { return box->generatedBox != beforeBox && box->element != nullptr; });
+    return static_cast<std::size_t>(std::distance(boxes.begin(), first));
 }
 
 } // namespace
@@ -173,8 +185,7 @@ void Screen::updateElement(Node &node, Element &fresh, ModelChanges &changes)
     element.entry = std::move(fresh.entry);
     if (element.attributes != fresh.attributes || element.classes != fresh.classes || element.id != fresh.id) {
         const bool matters
-            = m_theme->styles.matterToSiblings(element, element.classes + fresh.classes, {element.id, fresh.id})
-            || element.attributes != fresh.attributes;
+            = m_theme->styles.matterToSiblings(element, element.classes + fresh.classes, {element.id, fresh.id});
         element.attributes = std::move(fresh.attributes);
         element.classes = std::move(fresh.classes);
         element.id = std::move(fresh.id);
@@ -184,9 +195,6 @@ void Screen::updateElement(Node &node, Element &fresh, ModelChanges &changes)
     }
 
     if (fresh.isUnfilled) {
-        if (element.isUnfilled) {
-            return;
-        }
         fresh.entry = element.entry;
         fillInLazy(fresh, m_model);
     }
@@ -251,7 +259,11 @@ void Screen::updateChild(Node &node, std::size_t index, std::unique_ptr<Element>
         restyleAfterChangeInside(node);
     }
     Element &child = *element.children.at(index);
-    Box &box = *boxOf(*node.box, child, index);
+    Box &box = *node.box->children.at(placeOfBox(*node.box, child, index));
+    if (child.isUnfilled) {
+        updateUnfilled(node, child, box, *wanted);
+        return;
+    }
     if (!child.isText()) {
         updateElement(*m_nodes.find(&box), *wanted, changes);
         return;
@@ -263,6 +275,23 @@ void Screen::updateChild(Node &node, std::size_t index, std::unique_ptr<Element>
     child.text = wanted->text;
     child.asWritten = wanted->asWritten;
     updateText(box, shownText(child, node.box->style));
+}
+
+void Screen::updateUnfilled(Node &parent, Element &element, Box &box, Element &fresh)
+{
+    const bool matters
+        = m_theme->styles.matterToSiblings(element, element.classes + fresh.classes, {element.id, fresh.id});
+    const bool hasNewStyle
+        = element.classes != fresh.classes || element.id != fresh.id || element.attributes != fresh.attributes;
+    element.entry = std::move(fresh.entry);
+    element.attributes = std::move(fresh.attributes);
+    element.classes = std::move(fresh.classes);
+    element.id = std::move(fresh.id);
+    if (matters) {
+        needRestyle(parent, false);
+    } else if (hasNewStyle) {
+        styleUnfilled(box);
+    }
 }
 
 // It can be empty now, or not any more, and what is inside has other neighbours.
@@ -333,13 +362,7 @@ void Screen::updateText(Box &paragraph, const QString &text)
 void Screen::insertChild(Node &node, std::size_t index)
 {
     Element &element = *node.element->children.at(index);
-    std::vector<std::unique_ptr<Box>> &boxes = node.box->children;
-    // Before the box of the next element, or before what a rule puts at the end.
-    const bool isLast = index + 1 == node.element->children.size();
-    const Box *next = isLast ? nullptr : boxOf(*node.box, *node.element->children.at(index + 1), index);
-    const auto place = std::ranges::find_if(
-        boxes, [next](const auto &box) { return next != nullptr ? box.get() == next : box->generatedBox == u"after"; });
-    const auto position = static_cast<std::size_t>(std::distance(boxes.begin(), place));
+    const std::size_t position = placeForBox(node, index);
 
     m_needsLayout = true;
     if (element.isText()) {
@@ -348,16 +371,41 @@ void Screen::insertChild(Node &node, std::size_t index)
         forgetLayout(*node.box);
         return;
     }
-    QQuickItem *parentItem = node.scrolledContent != nullptr ? node.scrolledContent : node.item;
-    Node &added = addNode(element, node.box->insert(position, std::make_unique<Box>()), parentItem);
+    Box &box = node.box->insert(position, std::make_unique<Box>());
+    if (element.isUnfilled) {
+        // It gets its style with its siblings, once it is known which they are.
+        box.element = &element;
+        forgetLayout(box);
+        return;
+    }
+    Node &added = addNode(element, box, itemFor(node));
     addNodes(added);
     forgetLayout(*added.box);
-    // Later items lie above earlier ones, and Tab goes through them in this order.
+    putInOrder(node, added, position);
+}
+
+// What the items of the elements inside belong to.
+QQuickItem *Screen::itemFor(const Node &parent)
+{
+    return parent.scrolledContent != nullptr ? parent.scrolledContent : parent.item;
+}
+
+// Later items lie above earlier ones, and Tab goes through them in this order.
+void Screen::putInOrder(const Node &parent, const Node &added, std::size_t position)
+{
+    const std::vector<std::unique_ptr<Box>> &boxes = parent.box->children;
+    const auto isBeside = [&added](const Node *other) {
+        return other != nullptr && other->item->parentItem() == added.item->parentItem();
+    };
+    // In a long list the one before it is there as a rule, and most of those after it are not.
+    if (const Node *earlier = position > 0 ? m_nodes.find(boxes.at(position - 1).get()) : nullptr; isBeside(earlier)) {
+        added.item->stackAfter(earlier->item);
+        return;
+    }
     for (std::size_t i = position + 1; i < boxes.size(); ++i) {
-        const Node *later = m_nodes.find(boxes.at(i).get());
-        if (later != nullptr && later->item->parentItem() == added.item->parentItem()) {
+        if (const Node *later = m_nodes.find(boxes.at(i).get()); isBeside(later)) {
             added.item->stackBefore(later->item);
-            break;
+            return;
         }
     }
 }
@@ -367,9 +415,9 @@ void Screen::removeChild(Node &node, std::size_t index)
 {
     m_needsLayout = true;
     forgetLayout(*node.box);
-    Removed removed{.element = node.element->take(index), .box = {}};
-    const auto box = std::ranges::find(node.box->children, boxOf(*node.box, *removed.element, index),
-                                       [](const auto &child) { return child.get(); });
+    Removed removed{.element = node.element->take(index), .contents = {}, .box = {}};
+    const auto box
+        = node.box->children.begin() + static_cast<std::ptrdiff_t>(placeOfBox(*node.box, *removed.element, index));
     removed.box = std::move(*box);
     node.box->children.erase(box);
     m_removed.push_back(std::move(removed));
@@ -381,7 +429,7 @@ void Screen::dropRemoved()
     std::unordered_set<const Box *> outermost;
     for (const Removed &part : removed) {
         // A text has no node of its own.
-        if (!part.element->isText()) {
+        if (part.element == nullptr || !part.element->isText()) {
             outermost.insert(part.box.get());
         }
     }
@@ -418,7 +466,6 @@ void Screen::dropRemoved()
     const auto isGone = [&gone](const Node *node) { return gone.contains(node); };
     std::erase_if(m_newPictures, isGone);
     std::erase_if(m_restyled, isGone);
-    std::erase_if(m_lazy, isGone);
     std::erase_if(m_withAssets, isGone);
     m_ofAsset.removeIf([&gone](const auto &entry) { return gone.contains(entry.value()); });
     std::erase_if(m_moving, isGone);
@@ -662,61 +709,70 @@ void Screen::fillLazyElements()
     constexpr double close = 1.5;
     constexpr double far = 4;
     constexpr std::size_t mostAhead = 8;
-    std::vector<Node *> filled;
-    std::vector<std::pair<double, Node *>> ahead;
-    std::vector<Node *> emptied;
-    for (Node *node : m_lazy) {
-        const double distance = m_page != nullptr ? m_page->distanceOf(*node->box) : 0;
-        if (!node->element->isUnfilled) {
-            // Without a height of its own it would shrink, and everything after it would jump.
-            const bool canEmpty = !node->box->style.height.isAuto && !node->item->hasActiveFocus()
-                && !node->item->isAncestorOf(m_page != nullptr && window() != nullptr ? window()->activeFocusItem()
-                                                                                      : nullptr);
-            if (distance > far && canEmpty) {
-                emptied.push_back(node);
+    std::vector<Box *> filled;
+    std::vector<std::pair<double, Box *>> ahead;
+    std::vector<Box *> emptied;
+    for (Box *box : m_lazy) {
+        const double distance = m_page != nullptr ? m_page->distanceOf(*box) : 0;
+        if (!box->element->isUnfilled) {
+            if (distance > far && canBeEmptied(*box)) {
+                emptied.push_back(box);
             }
         } else if (distance <= 0) {
-            filled.push_back(node);
+            filled.push_back(box);
         } else if (distance < close) {
-            ahead.emplace_back(distance, node);
+            ahead.emplace_back(distance, box);
         }
     }
     m_fillsMore = ahead.size() > mostAhead;
     const auto count = static_cast<std::ptrdiff_t>(std::min(ahead.size(), mostAhead));
-    std::ranges::partial_sort(ahead, ahead.begin() + count, {}, &std::pair<double, Node *>::first);
-    for (const auto &[distance, node] : ahead | std::views::take(count)) {
-        filled.push_back(node);
+    std::ranges::partial_sort(ahead, ahead.begin() + count, {}, &std::pair<double, Box *>::first);
+    for (const auto &[distance, box] : ahead | std::views::take(count)) {
+        filled.push_back(box);
     }
+    changeLazyElements(filled, emptied);
+}
+
+// Without a height of its own it would shrink, and everything after it would jump.
+bool Screen::canBeEmptied(const Box &box) const
+{
+    const Node *node = m_nodes.find(&box);
+    const QQuickItem *focused = window() != nullptr ? window()->activeFocusItem() : nullptr;
+    return node != nullptr && !box.style.height.isAuto && node->item != focused
+        && (focused == nullptr || !node->item->isAncestorOf(focused));
+}
+
+void Screen::changeLazyElements(const std::vector<Box *> &filled, const std::vector<Box *> &emptied)
+{
     if (filled.empty() && emptied.empty()) {
         return;
     }
-
     // Nothing around these elements changes, so the page is not gone through again.
     const bool neededLayout = std::exchange(m_needsLayout, false);
     const bool showedAgain = m_showsAgain;
-    for (Node *node : emptied) {
-        emptyLazyElement(*node);
+    for (Box *box : emptied) {
+        emptyLazyElement(*box);
     }
     dropRemoved();
+    bool movesOthers = false;
     std::vector<Node *> changed;
-    for (Node *node : filled) {
-        fillLazyElement(*node);
+    for (Box *box : filled) {
+        fillLazyElement(*box);
         // One whose height comes from what is inside moves everything after it.
-        m_needsLayout = m_needsLayout || node->box->style.height.isAuto;
-        const auto add = [this, &changed, node](const auto &addAll, const Box &box) -> void {
-            for (const auto &child : box.children) {
-                if (Node *inside = m_nodes.find(child.get()); inside != nullptr) {
-                    inside->isCulled = node->isCulled;
-                    changed.push_back(inside);
-                    addAll(addAll, *child);
-                }
+        movesOthers = movesOthers || box->style.height.isAuto;
+        const auto add = [this, &changed](const auto &addAll, const Box &of) -> void {
+            changed.push_back(m_nodes.find(&of));
+            for (const auto &child : of.children) {
+                addAll(addAll, *child);
             }
         };
-        add(add, *node->box);
+        add(add, *box);
     }
+    // A text has no node of its own.
+    std::erase(changed, nullptr);
     m_showsAgain = showedAgain;
-    if (m_needsLayout || neededLayout) {
-        m_needsLayout = true;
+    m_needsLayout = neededLayout || movesOthers;
+    if (m_needsLayout) {
         polish();
     }
     placeParts();
@@ -724,32 +780,85 @@ void Screen::fillLazyElements()
         showNode(*node);
     }
     collectAssets();
+    if (m_page != nullptr) {
+        m_page->cullLooks(m_nodes);
+    }
     showNewLooks(changed);
 }
 
-void Screen::fillLazyElement(Node &node)
+void Screen::fillLazyElement(Box &box)
 {
-    const KeptLayout kept(*node.box);
-    Element &element = *node.element;
+    const KeptLayout kept(box);
+    // The theme's element is the same one that the box already has.
+    Element &element = *lazyElementOf(box);
     fillInLazy(element, m_model);
-    const bool neededLayout = m_needsLayout;
-    for (std::size_t i = 0; i < element.children.size(); ++i) {
-        insertChild(node, i);
-    }
-    // Which of them is the first and the last is only known now.
-    styleInside(*node.box);
-    m_needsLayout = neededLayout;
-    layoutInside(*node.box);
+    const Node &parent = *m_nodes.find(box.parent);
+    Node &node = addNode(element, box, itemFor(parent));
+    addNodes(node);
+    const auto place = std::ranges::find(parent.box->children, &box, [](const auto &child) { return child.get(); });
+    putInOrder(parent, node, static_cast<std::size_t>(std::distance(parent.box->children.begin(), place)));
+    // Which of the elements inside are the first and the last is only known now.
+    styleInside(box);
+    layoutInside(box);
 }
 
-void Screen::emptyLazyElement(Node &node)
+// Its place stays, with a new box that knows nothing of what was there.
+void Screen::emptyLazyElement(Box &box)
 {
-    const KeptLayout kept(*node.box);
-    while (!node.element->children.empty()) {
-        removeChild(node, node.element->children.size() - 1);
+    const KeptLayout kept(box);
+    Element &element = *lazyElementOf(box);
+    const auto place = std::ranges::find(box.parent->children, &box, [](const auto &child) { return child.get(); });
+    auto fresh = std::make_unique<Box>();
+    fresh->element = &element;
+    fresh->parent = box.parent;
+    fresh->style = m_nodes.find(&box)->style->computed;
+    fresh->rect = box.rect;
+    fresh->remembered = box.remembered;
+    m_removed.push_back({.element = nullptr,
+                         .contents = std::exchange(element.children, {}),
+                         .box = std::exchange(*place, std::move(fresh))});
+    element.states = {};
+    element.isUnfilled = true;
+}
+
+Element *Screen::lazyElementOf(const Box &box) const
+{
+    const auto &siblings = m_nodes.find(box.parent)->element->children;
+    const auto found = std::ranges::find(siblings, box.element, [](const auto &element) { return element.get(); });
+    return found->get();
+}
+
+// An element that has no item yet only needs its style for its place.
+void Screen::styleUnfilled(Box &box)
+{
+    const SharedStyles::Pointer style = sharedStyleOf(box, {}, nullptr);
+    if (!haveSameLayout(box.style, style->computed)) {
+        m_needsLayout = true;
+        forgetLayout(box);
     }
-    node.element->isUnfilled = true;
-    m_needsLayout = false;
+    box.style = style->computed;
+}
+
+std::optional<QRectF> Screen::placeOf(const QString &id) const
+{
+    const Box *found = boxOfId(id);
+    if (found == nullptr) {
+        return std::nullopt;
+    }
+    QRectF place({0, 0}, found->rect.size());
+    for (const Box *box = found; box != nullptr; box = box->parent) {
+        place.translate(box->rect.topLeft());
+    }
+    return place;
+}
+
+Box *Screen::boxOfId(const QString &id) const
+{
+    if (const Node *node = m_nodes.findId(id); node != nullptr) {
+        return node->box;
+    }
+    const auto unfilled = std::ranges::find_if(m_lazy, [&id](const Box *box) { return box->element->id == id; });
+    return unfilled != m_lazy.end() ? *unfilled : nullptr;
 }
 
 void Screen::setAsset(const QString &name, const QImage &picture)
@@ -774,8 +883,11 @@ void Screen::collectAssets()
     m_ofAsset.clear();
     m_lazy.clear();
     for (const auto &node : m_nodes) {
-        if (node->element->attributes.contains(u"lazy"_s) && node->box->generatedBox.isEmpty()) {
-            m_lazy.push_back(node.get());
+        for (const auto &child : node->box->children) {
+            if (child->element != nullptr && child->element->attributes.contains(u"lazy"_s)
+                && child->generatedBox.isEmpty()) {
+                m_lazy.push_back(child.get());
+            }
         }
         const QString asset
             = node->box->generatedBox.isEmpty() ? node->element->attributes.value(u"asset"_s) : QString();
@@ -1181,6 +1293,10 @@ void Screen::fulfilWishes()
         control->forceActiveFocus(Qt::OtherFocusReason);
     }
     if (const auto id = std::exchange(m_revealed, std::nullopt)) {
+        // It can be far from the view, without an item.
+        if (Box *box = boxOfId(*id); box != nullptr && box->element->isUnfilled) {
+            changeLazyElements({box}, {});
+        }
         if (const ElementItem *wanted = item(*id)) {
             scrollTo(*wanted);
         }
@@ -1300,6 +1416,11 @@ void Screen::addNodes(Node &node)
     for (std::size_t i = 0; i < element.children.size(); ++i) {
         insertChild(node, i);
     }
+    for (const auto &child : box.children) {
+        if (child->element != nullptr && child->element->isUnfilled) {
+            styleUnfilled(*child);
+        }
+    }
     addGeneratedBox(node, afterBox);
     addGeneratedBox(node, placeholderBox);
     addGeneratedBox(node, thumbBox);
@@ -1313,19 +1434,17 @@ void Screen::addNodes(Node &node)
     }
 }
 
-SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
+SharedStyles::Pointer Screen::sharedStyleOf(const Box &box, States generatedStates, const SharedStyle *before)
 {
-    const Box &box = *node.box;
     const Node *parent = m_nodes.find(box.parent);
     const StyleSheet &sheet = m_theme->styles;
     const bool isGenerated = !box.generatedBox.isEmpty();
-    SharedStyles::Key key{.rules
-                          = sheet.matchingRules(*node.element, environment(), box.generatedBox, node.generatedStates),
+    SharedStyles::Key key{.rules = sheet.matchingRules(*box.element, environment(), box.generatedBox, generatedStates),
                           .ownStyle = {},
                           .inheritedId = parent != nullptr ? parent->style->inheritedId : 0,
                           .isGenerated = isGenerated};
     if (!isGenerated) {
-        key.ownStyle = node.element->attributes.value(u"style"_s);
+        key.ownStyle = box.element->attributes.value(u"style"_s);
     }
     if (SharedStyles::Pointer known = m_sharedStyles.find(key)) {
         return known;
@@ -1341,16 +1460,16 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     if (needsContent && !style->computed.content) {
         style->computed.display = Display::None;
     }
-    if (node.style != nullptr && passOnTheSame(style->computed, node.style->computed)) {
-        style->inheritedId = node.style->inheritedId;
+    if (before != nullptr && passOnTheSame(style->computed, before->computed)) {
+        style->inheritedId = before->inheritedId;
     } else if (parent != nullptr && passOnTheSame(style->computed, parentStyle)) {
         style->inheritedId = parent->style->inheritedId;
     } else {
         style->inheritedId = m_sharedStyles.nextId();
     }
     if (!m_problems.isEmpty()) {
-        qCWarning(lcUi).noquote() << "cannot use" << m_problems.join(u", "_s) << "of" << node.element->tag
-                                  << node.element->classes.join(u' ');
+        qCWarning(lcUi).noquote() << "cannot use" << m_problems.join(u", "_s) << "of" << box.element->tag
+                                  << box.element->classes.join(u' ');
         m_problems.clear();
     }
     // The parent's number does not say what such a style takes from it, so it is not shared.
@@ -1364,7 +1483,7 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
 
 void Screen::styleNode(Node &node)
 {
-    SharedStyles::Pointer style = sharedStyleOf(node);
+    SharedStyles::Pointer style = sharedStyleOf(*node.box, node.generatedStates, node.style.get());
     if (style == node.style) {
         return;
     }
@@ -1516,6 +1635,8 @@ void Screen::styleInside(const Box &box)
     for (const auto &child : box.children) {
         if (Node *node = m_nodes.find(child.get()); node != nullptr) {
             styleNode(*node);
+        } else if (child->element != nullptr && child->element->isUnfilled) {
+            styleUnfilled(*child);
         }
         styleInside(*child);
     }
@@ -1625,6 +1746,11 @@ void Screen::restyle()
         }
         updateKeyframes(*node);
         inheritedIds.insert(node->style->inheritedId);
+    }
+    for (Box *box : m_lazy) {
+        if (box->element->isUnfilled) {
+            styleUnfilled(*box);
+        }
     }
     m_sharedStyles.keepOnly(inheritedIds);
 }

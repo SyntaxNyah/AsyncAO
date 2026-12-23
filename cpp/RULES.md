@@ -62,7 +62,8 @@
   no colors, sizes, spacing, opacity, fonts or pictures.
 - No window comes with an item that a theme cannot remove, move or change. A page works without any element that the
   program looks for by its id, and never blocks the player because one is missing.
-- In long lists, give each entry `lazy="yes"` and a height in CSS: what is inside is then only built close to the view.
+- In long lists, give each entry `lazy="yes"` and a height in CSS. Far from the view it then only has its place and its
+  style, and an animation of the entry starts when it comes close again.
 - A part that the program adds to an element, such as `::thumb` or `::scrollbar`, is a generated box that CSS styles.
   Its defaults are in the base styles in `src/ui/theme.cpp`, which are CSS too.
 - What the program draws itself inside an element takes its looks from that element's style and CSS variables.

@@ -290,10 +290,7 @@ void WardrobePage::moveSelection(int key)
     const bool isForward = key == Qt::Key_Right || key == Qt::Key_Down;
     const qsizetype step = isForward ? 1 : -1;
     qsizetype next = found == all.end() ? 0 : std::clamp<qsizetype>(place + step, 0, all.size() - 1);
-    const auto placeOf = [this](qsizetype card) {
-        const auto *item = m_screen.item(cardId(card));
-        return item != nullptr ? item->mapToItem(&m_screen, item->boundingRect().center()) : QPointF();
-    };
+    const auto placeOf = [this](qsizetype card) { return m_screen.placeOf(cardId(card)).value_or(QRectF()).center(); };
     if (found != all.end() && (key == Qt::Key_Up || key == Qt::Key_Down)) {
         const QPointF from = placeOf(place);
         while (next + step >= 0 && next + step < all.size() && qFuzzyCompare(placeOf(next).y(), from.y())) {

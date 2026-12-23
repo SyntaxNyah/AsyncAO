@@ -94,6 +94,9 @@ private Q_SLOTS:
     void picturesOfTheProgramAreAskedForInView();
     void lazyElementsAreFilledCloseToTheView();
     void lazyElementsFollowTheirValues();
+    void farLazyElementsFollowTheirStyle();
+    void aFarLazyElementCanBeRevealed();
+    void lazyElementsKeepTheirOrder();
     void aLazyElementKeepsItsFocusedField();
     void lazyElementsWithoutAHeightWork();
     void aPictureOfTheProgramTakesThePlaceOfItsPlaceholder();
@@ -889,8 +892,12 @@ void LiveTest::lazyElementsAreFilledCloseToTheView()
     QCOMPARE(m_screen->item(u"in-n0"_s)->size(), QSizeF(40, 10));
     QVERIFY(m_screen->item(u"in-n199"_s) == nullptr);
     // Every entry has its place, filled or not, and none counts as empty.
-    QCOMPARE(m_screen->item(u"n199"_s)->height(), 30.0);
-    QCOMPARE(m_screen->item(u"n199"_s)->opacity(), 1.0);
+    QVERIFY(m_screen->item(u"n199"_s) == nullptr);
+    const auto last = m_screen->placeOf(u"n199"_s);
+    QVERIFY(last.has_value());
+    QCOMPARE(last.value_or(QRectF()).top(), 199 * 30.0);
+    QCOMPARE(last.value_or(QRectF()).height(), 30.0);
+    QCOMPARE(m_screen->item(u"n0"_s)->opacity(), 1.0);
 
     m_screen->scrollBy(100'000);
     QTRY_VERIFY(m_screen->item(u"in-n199"_s) != nullptr);
@@ -917,6 +924,63 @@ void LiveTest::lazyElementsFollowTheirValues()
     QVERIFY(m_screen->item(u"in-n0"_s) == nullptr);
     m_screen->scrollBy(100'000);
     QTRY_VERIFY(m_screen->item(u"in-last"_s) != nullptr);
+}
+
+void LiveTest::farLazyElementsFollowTheirStyle()
+{
+    show(lazyList, {},
+         lazyStyle + u" .entry:last-child { height: 50px; } @media (max-width: 300px) { .entry { height: 40px; } }"_s);
+    QStringList names = manyNames();
+    m_screen->setModel(withNames(names));
+    update();
+    QCOMPARE(m_screen->placeOf(u"n199"_s).value_or(QRectF()).height(), 50.0);
+    names.append(u"new"_s);
+    m_screen->setModel(withNames(names));
+    update();
+    QCOMPARE(m_screen->placeOf(u"n199"_s).value_or(QRectF()).height(), 30.0);
+    QCOMPARE(m_screen->placeOf(u"new"_s).value_or(QRectF()).height(), 50.0);
+    m_screen->setWidth(200);
+    update();
+    QCOMPARE(m_screen->placeOf(u"n198"_s).value_or(QRectF()).height(), 40.0);
+    QCOMPARE(m_screen->placeOf(u"n198"_s).value_or(QRectF()).top(), 198 * 40.0);
+}
+
+void LiveTest::aFarLazyElementCanBeRevealed()
+{
+    show(lazyList, {}, lazyStyle);
+    m_screen->setModel(withNames(manyNames()));
+    update();
+    QVERIFY(m_screen->item(u"n150"_s) == nullptr);
+    m_screen->reveal(u"n150"_s);
+    const auto isInView = [this] {
+        const auto *item = m_screen->item(u"n150"_s);
+        const double top = item != nullptr ? item->mapToItem(m_screen, QPointF()).y() : -1;
+        return top >= 0 && top <= 270;
+    };
+    QTRY_VERIFY(isInView());
+    QTRY_VERIFY(m_screen->item(u"in-n150"_s) != nullptr);
+}
+
+void LiveTest::lazyElementsKeepTheirOrder()
+{
+    show(lazyList, {}, lazyStyle);
+    m_screen->setModel(withNames(manyNames()));
+    update();
+    m_screen->scrollBy(3000);
+    QTRY_VERIFY(m_screen->item(u"n100"_s) != nullptr);
+    QTest::qWait(300);
+    m_screen->scrollBy(-600);
+    QTest::qWait(600);
+    // Tab goes through them in the order of the items.
+    QList<int> order;
+    const auto items = m_screen->item(u"n90"_s)->parentItem()->childItems();
+    for (const auto *item : items) {
+        if (item->objectName().contains(u"entry")) {
+            order.append(qRound(item->y()));
+        }
+    }
+    QVERIFY(order.size() > 10);
+    QVERIFY(std::ranges::is_sorted(order));
 }
 
 void LiveTest::aLazyElementKeepsItsFocusedField()
