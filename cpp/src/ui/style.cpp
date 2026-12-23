@@ -1,5 +1,6 @@
 #include "ui/style.h"
 
+#include <QRegularExpression>
 #include <QSet>
 
 #include <algorithm>
@@ -129,6 +130,8 @@ const Names<Align> &alignNames()
         {u"space-between"_s, Align::SpaceBetween},
         {u"space-around"_s, Align::SpaceAround},
         {u"space-evenly"_s, Align::SpaceEvenly},
+        {u"baseline"_s, Align::Baseline},
+        {u"first baseline"_s, Align::Baseline},
     };
     return names;
 }
@@ -161,40 +164,134 @@ std::optional<Track> readTrack(const QString &text, const Units &units)
     return length ? std::optional(Track{.kind = Track::Kind::Length, .length = *length}) : std::nullopt;
 }
 
+// "[a b] 1fr [c]" with the names in brackets taken as one word each.
+QStringList trackWords(const QString &text)
+{
+    QString joined;
+    bool isInNames = false;
+    for (const QChar c : text) {
+        if (c == u'[') {
+            joined += u" [";
+            isInNames = true;
+        } else if (c == u']') {
+            joined += u"] ";
+            isInNames = false;
+        } else {
+            joined += isInNames && c.isSpace() ? u',' : c;
+        }
+    }
+    QStringList words = splitValue(joined, u' ');
+    words.removeAll(QString());
+    return words;
+}
+
+// Appends the tracks and line names that the text lists.
+bool addTracks(const QString &text, const Units &units, TrackList &list)
+{
+    const QStringList words = trackWords(text);
+    for (const QString &word : words) {
+        if (word.startsWith(u'[') && word.endsWith(u']')) {
+            const auto line = static_cast<int>(list.tracks.size()) + 1;
+            const QStringList names = word.sliced(1, word.size() - 2).split(u',', Qt::SkipEmptyParts);
+            if (list.lineNames.size() + names.size() > lastGridLine) {
+                return false;
+            }
+            for (const QString &name : names) {
+                list.lineNames.append({name, line});
+            }
+            continue;
+        }
+        const FunctionCall call = readFunction(word).value_or(FunctionCall{});
+        if (call.name != u"repeat" || call.arguments.size() != 2) {
+            const auto track = readTrack(word, units);
+            if (!track || list.tracks.size() >= lastGridLine) {
+                return false;
+            }
+            list.tracks.append(*track);
+            continue;
+        }
+        const QString times = call.arguments.first();
+        const bool fills = times == u"auto-fill" || times == u"auto-fit";
+        list.fills = list.fills || fills;
+        list.dropsEmpty = list.dropsEmpty || times == u"auto-fit";
+        const int count = fills ? 1 : times.toInt();
+        if (count < 1 || count > lastGridLine) {
+            return false;
+        }
+        for (int i = 0; i < count; ++i) {
+            const qsizetype before = list.tracks.size();
+            const bool isRead
+                = !call.arguments.last().contains(u"repeat(") && addTracks(call.arguments.last(), units, list);
+            if (!isRead || list.tracks.size() == before) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 std::optional<TrackList> readTracks(const QString &text, const Units &units)
 {
     TrackList list;
-    if (text == u"none") {
+    if (text == u"none" || text == u"auto") {
+        if (text == u"auto") {
+            list.tracks.append(Track{.kind = Track::Kind::Content, .length = {}});
+        }
         return list;
     }
-    const auto parts = splitValue(text, u' ');
-    for (const QString &part : parts) {
-        const FunctionCall call = readFunction(part).value_or(FunctionCall{});
-        const bool repeats = call.name == u"repeat" && call.arguments.size() == 2;
-        const QStringList texts = repeats ? splitValue(call.arguments.last(), u' ') : QStringList{part};
-        QList<Track> tracks;
-        for (const QString &trackText : texts) {
-            const auto track = readTrack(trackText, units);
-            if (!track) {
-                return std::nullopt;
-            }
-            tracks.append(*track);
+    return addTracks(text, units, list) ? std::optional(list) : std::nullopt;
+}
+
+// Rows of names in quotes, where "." stands for no name; every name has to fill a rectangle.
+std::optional<GridAreas> readAreas(const QString &text)
+{
+    GridAreas areas;
+    if (text == u"none") {
+        return areas;
+    }
+    static const QRegularExpression quoted(u"\\s*(?:\"([^\"]*)\"|'([^']*)')\\s*"_s);
+    static const QRegularExpression spaces(u"\\s+"_s);
+    QHash<QString, qsizetype> indexes;
+    QHash<QString, int> cells;
+    qsizetype read = 0;
+    for (auto row = quoted.match(text); row.hasMatch() && row.capturedStart() == read; row = quoted.match(text, read)) {
+        read = row.capturedEnd();
+        const QString names = row.captured(1) + row.captured(2);
+        const QStringList columns = names.split(spaces, Qt::SkipEmptyParts);
+        const int line = ++areas.rows;
+        if (areas.columns == 0) {
+            areas.columns = static_cast<int>(columns.size());
         }
-        int count = 1;
-        if (repeats) {
-            const QString times = call.arguments.first();
-            list.fills = times == u"auto-fill" || times == u"auto-fit";
-            list.dropsEmpty = times == u"auto-fit";
-            count = list.fills ? 1 : times.toInt();
-        }
-        if (count < 1 || count > lastGridLine || list.tracks.size() + (count * tracks.size()) > lastGridLine) {
+        if (columns.isEmpty() || columns.size() != areas.columns || line > lastGridLine
+            || areas.columns > lastGridLine) {
             return std::nullopt;
         }
-        for (int i = 0; i < count; ++i) {
-            list.tracks += tracks;
+        for (int i = 0; i < areas.columns; ++i) {
+            const QString &name = columns.at(i);
+            if (name.count(u'.') == name.size()) {
+                continue;
+            }
+            ++cells[name];
+            const auto known = indexes.constFind(name);
+            if (known == indexes.cend()) {
+                if (areas.named.size() >= lastGridLine) {
+                    return std::nullopt;
+                }
+                indexes.insert(name, areas.named.size());
+                areas.named.append({.name = name, .top = line, .bottom = line + 1, .left = i + 1, .right = i + 2});
+                continue;
+            }
+            GridArea &area = areas.named[*known];
+            area.bottom = line + 1;
+            area.left = std::min(area.left, i + 1);
+            area.right = std::max(area.right, i + 2);
         }
     }
-    return list;
+    const auto isRectangle = [&cells](const GridArea &area) {
+        return cells.value(area.name) == (area.bottom - area.top) * (area.right - area.left);
+    };
+    const bool isRead = read == text.size() && areas.rows > 0 && std::ranges::all_of(areas.named, isRectangle);
+    return isRead ? std::optional(areas) : std::nullopt;
 }
 
 template<auto Member> Property trackReader()
@@ -223,26 +320,34 @@ bool readGridSpan(const QString &text, GridLines &lines)
     return span.has_value();
 }
 
-template<auto Lines> bool readGridStart(const QString &text, const Units & /*units*/, ComputedStyle &style)
+bool isLineName(const QString &text)
 {
-    GridLines &lines = style.*Lines;
+    static const QRegularExpression name(u"^-?[A-Za-z_][A-Za-z0-9_-]*$"_s);
+    return name.match(text).hasMatch();
+}
+
+// "auto", "span 2", a line number or the name of a line or area.
+bool readGridLine(const QString &text, int &line, QString &name, GridLines &lines)
+{
     if (text.startsWith(u"span ")) {
         return readGridSpan(text, lines);
     }
-    const auto start = readGridNumber(text);
-    lines.start = start.value_or(0);
-    return start.has_value() || text == u"auto";
+    const auto number = readGridNumber(text);
+    line = number.value_or(0);
+    name = !number && text != u"auto" && isLineName(text) ? text : QString();
+    return number || !name.isEmpty() || text == u"auto";
+}
+
+template<auto Lines> bool readGridStart(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    GridLines &lines = style.*Lines;
+    return readGridLine(text, lines.start, lines.startName, lines);
 }
 
 template<auto Lines> bool readGridEnd(const QString &text, const Units & /*units*/, ComputedStyle &style)
 {
     GridLines &lines = style.*Lines;
-    if (text.startsWith(u"span ")) {
-        return readGridSpan(text, lines);
-    }
-    const auto end = readGridNumber(text);
-    lines.end = end.value_or(0);
-    return end.has_value() || text == u"auto";
+    return readGridLine(text, lines.end, lines.endName, lines);
 }
 
 bool readFontFamily(const QString &text, const Units & /*units*/, ComputedStyle &style)
@@ -600,7 +705,19 @@ void addArrangementReaders(QHash<QString, Property> &readers)
                                                               {u"row-reverse"_s, Direction::RowReverse},
                                                               {u"column"_s, Direction::Column},
                                                               {u"column-reverse"_s, Direction::ColumnReverse}}));
-    readers.insert(u"flex-wrap"_s, nameReader<&S::wraps>(Names<bool>{{u"nowrap"_s, false}, {u"wrap"_s, true}}));
+    readers.insert(u"flex-wrap"_s,
+                   Property{.read =
+                                [](const QString &text, const Units &, ComputedStyle &style) {
+                                    const bool isReverse = text == u"wrap-reverse";
+                                    style.wraps = isReverse || text == u"wrap";
+                                    style.wrapsReverse = isReverse;
+                                    return style.wraps || text == u"nowrap";
+                                },
+                            .copy =
+                                [](const ComputedStyle &from, ComputedStyle &to) {
+                                    to.wraps = from.wraps;
+                                    to.wrapsReverse = from.wrapsReverse;
+                                }});
     readers.insert(u"flex-grow"_s, numberReader<&S::grow>());
     readers.insert(u"flex-shrink"_s, numberReader<&S::shrink>());
     readers.insert(u"flex-basis"_s, lengthReader<&S::basis>());
@@ -608,14 +725,60 @@ void addArrangementReaders(QHash<QString, Property> &readers)
     readers.insert(u"justify-content"_s, nameReader<&S::justifyContent>(alignNames()));
     readers.insert(u"align-items"_s, nameReader<&S::alignItems>(alignNames()));
     readers.insert(u"align-self"_s, nameReader<&S::alignSelf>(alignNames()));
+    readers.insert(u"align-content"_s, nameReader<&S::alignContent>(alignNames()));
+    readers.insert(u"justify-items"_s, nameReader<&S::justifyItems>(alignNames()));
+    readers.insert(u"justify-self"_s, nameReader<&S::justifySelf>(alignNames()));
     readers.insert(u"row-gap"_s, lengthReader<&S::rowGap>());
     readers.insert(u"column-gap"_s, lengthReader<&S::columnGap>());
     readers.insert(u"grid-template-columns"_s, trackReader<&S::columns>());
     readers.insert(u"grid-template-rows"_s, trackReader<&S::rows>());
-    readers.insert(u"grid-column-start"_s, property<&S::column, &GridLines::start>(readGridStart<&S::column>));
-    readers.insert(u"grid-column-end"_s, property<&S::column, &GridLines::end>(readGridEnd<&S::column>));
-    readers.insert(u"grid-row-start"_s, property<&S::row, &GridLines::start>(readGridStart<&S::row>));
-    readers.insert(u"grid-row-end"_s, property<&S::row, &GridLines::end>(readGridEnd<&S::row>));
+    readers.insert(u"grid-auto-columns"_s, trackReader<&S::autoColumns>());
+    readers.insert(u"grid-auto-rows"_s, trackReader<&S::autoRows>());
+    readers.insert(u"grid-template-areas"_s,
+                   property<&S::areas>([](const QString &text, const Units &, ComputedStyle &style) {
+                       const auto areas = readAreas(text);
+                       style.areas = areas.value_or(GridAreas());
+                       return areas.has_value();
+                   }));
+    readers.insert(u"grid-auto-flow"_s,
+                   Property{.read =
+                                [](const QString &text, const Units &, ComputedStyle &style) {
+                                    QStringList words = text.split(u' ', Qt::SkipEmptyParts);
+                                    style.gridFillsHoles = words.removeAll(u"dense"_s) == 1;
+                                    const QString direction = words.value(0, u"row"_s);
+                                    style.gridFlowsByColumn = direction == u"column";
+                                    return words.size() <= 1 && (style.gridFlowsByColumn || direction == u"row");
+                                },
+                            .copy =
+                                [](const ComputedStyle &from, ComputedStyle &to) {
+                                    to.gridFlowsByColumn = from.gridFlowsByColumn;
+                                    to.gridFillsHoles = from.gridFillsHoles;
+                                }});
+    readers.insert(
+        u"grid-column-start"_s,
+        Property{.read = readGridStart<&S::column>, .copy = [](const ComputedStyle &from, ComputedStyle &to) {
+                     to.column.start = from.column.start;
+                     to.column.startName = from.column.startName;
+                     to.column.span = from.column.span;
+                 }});
+    readers.insert(u"grid-column-end"_s,
+                   Property{.read = readGridEnd<&S::column>, .copy = [](const ComputedStyle &from, ComputedStyle &to) {
+                                to.column.end = from.column.end;
+                                to.column.endName = from.column.endName;
+                                to.column.span = from.column.span;
+                            }});
+    readers.insert(u"grid-row-start"_s,
+                   Property{.read = readGridStart<&S::row>, .copy = [](const ComputedStyle &from, ComputedStyle &to) {
+                                to.row.start = from.row.start;
+                                to.row.startName = from.row.startName;
+                                to.row.span = from.row.span;
+                            }});
+    readers.insert(u"grid-row-end"_s,
+                   Property{.read = readGridEnd<&S::row>, .copy = [](const ComputedStyle &from, ComputedStyle &to) {
+                                to.row.end = from.row.end;
+                                to.row.endName = from.row.endName;
+                                to.row.span = from.row.span;
+                            }});
     readers.insert(u"position"_s,
                    nameReader<&S::position>(Names<Position>{{u"static"_s, Position::Static},
                                                             {u"absolute"_s, Position::Absolute},
@@ -1235,7 +1398,10 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
         && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.spaces == b.spaces
         && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak
         && a.sizesIncludeEdges == b.sizesIncludeEdges && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots
-        && a.content == b.content;
+        && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems && a.justifySelf == b.justifySelf
+        && a.wrapsReverse == b.wrapsReverse && a.gridFlowsByColumn == b.gridFlowsByColumn
+        && a.gridFillsHoles == b.gridFillsHoles && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows
+        && a.areas == b.areas && a.content == b.content;
 }
 
 } // namespace ao::ui

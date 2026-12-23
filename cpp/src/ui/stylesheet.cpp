@@ -111,21 +111,40 @@ void addFlex(Declarations &declarations, const QString &value)
     declarations.insert(u"flex-basis"_s, parts.value(2, u"0px"_s));
 }
 
+// What a line that is not written stands for: the same name, or whatever the grid chooses.
+QString sameName(const QString &line)
+{
+    static const QRegularExpression name(u"^-?[A-Za-z_][A-Za-z0-9_-]*$"_s);
+    return line != u"auto" && name.match(line).hasMatch() ? line : u"auto"_s;
+}
+
 void addGridArea(Declarations &declarations, const QString &value)
 {
     // Row start, column start, row end, column end.
-    const QStringList lines = splitValue(value, u'/');
+    QStringList lines = splitValue(value, u'/');
+    for (QString &line : lines) {
+        line = line.trimmed();
+    }
+    const QString columnStart = lines.value(1, sameName(lines.first()));
     declarations.insert(u"grid-row-start"_s, lines.first());
-    declarations.insert(u"grid-column-start"_s, lines.value(1, lines.first()));
-    declarations.insert(u"grid-row-end"_s, lines.value(2, u"auto"_s));
-    declarations.insert(u"grid-column-end"_s, lines.value(fourthValue, u"auto"_s));
+    declarations.insert(u"grid-column-start"_s, columnStart);
+    declarations.insert(u"grid-row-end"_s, lines.value(2, sameName(lines.first())));
+    declarations.insert(u"grid-column-end"_s, lines.value(fourthValue, sameName(columnStart)));
+}
+
+// "place-items: center start" says what is meant across first, then along the lines; one value says both.
+void addPlace(Declarations &declarations, const QString &what, const QString &value)
+{
+    const QStringList words = splitValue(value, u' ');
+    declarations.insert(u"align-"_s + what, words.first());
+    declarations.insert(u"justify-"_s + what, words.value(1, words.first()));
 }
 
 void addGridLines(Declarations &declarations, const QString &property, const QString &value)
 {
     const QStringList lines = splitValue(value, u'/');
-    declarations.insert(property + u"-start", lines.first());
-    declarations.insert(property + u"-end", lines.value(1, u"auto"_s));
+    declarations.insert(property + u"-start", lines.first().trimmed());
+    declarations.insert(property + u"-end", lines.value(1, sameName(lines.first().trimmed())).trimmed());
 }
 
 void addBackground(Declarations &declarations, const QString &value)
@@ -241,6 +260,8 @@ void addDeclaration(Declarations &declarations, const QString &property, const Q
         const QStringList gaps = splitValue(value, u' ');
         declarations.insert(u"row-gap"_s, gaps.first());
         declarations.insert(u"column-gap"_s, gaps.last());
+    } else if (property == u"place-content" || property == u"place-items" || property == u"place-self") {
+        addPlace(declarations, property.section(u'-', 1), value);
     } else if (property == u"grid-area") {
         addGridArea(declarations, value);
     } else if (property == u"grid-column" || property == u"grid-row") {

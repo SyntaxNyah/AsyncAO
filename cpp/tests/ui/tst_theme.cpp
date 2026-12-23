@@ -1,6 +1,7 @@
 #include "ui/screen.h"
 #include "ui/theme.h"
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QQuickWindow>
 #include <QTemporaryDir>
@@ -46,6 +47,9 @@ private Q_SLOTS:
     void absolutePlacesCountFromInsideTheBorder();
     void automaticMarginsTakeTheFreeSpace_data();
     void automaticMarginsTakeTheFreeSpace();
+    void flexAndGridPlaceBoxes_data();
+    void flexAndGridPlaceBoxes();
+    void manyItemsFillHolesQuickly();
     void deepElementsAreLaidOut();
     void longSelectorsAreFast();
     void generatedBoxesFollowTheirElement();
@@ -115,6 +119,11 @@ void ThemeTest::brokenThemesNameFileAndLine_data()
     css("keyframe outside", u"@keyframes move {\n  120% { top: 0; }\n}"_s, 2);
     css("grid without end", u"a {\n  grid-column: 100000000;\n}"_s, 2);
     css("too many tracks", u"a {\n  grid-template-columns: repeat(100000000, 1fr);\n}"_s, 2);
+
+    css("area with a corner", u"a {\n  grid-template-areas: 'x x' 'x .';\n}"_s, 2);
+    css("uneven areas", u"a {\n  grid-template-areas: 'x x' 'x';\n}"_s, 2);
+    css("repeat in repeat", u"a {\n  grid-template-columns: repeat(1000, repeat(1000, 1fr));\n}"_s, 2);
+    css("only names repeated", u"a {\n  grid-template-columns: repeat(2, [a]);\n}"_s, 2);
 
     const auto markup = [](const char *name, const QString &content) {
         constexpr int contentLine = 3;
@@ -272,6 +281,105 @@ void ThemeTest::automaticMarginsTakeTheFreeSpace()
     QVERIFY(m_screen != nullptr);
 
     QCOMPARE(m_screen->item(u"item"_s)->position(), expected);
+}
+
+// The places are the ones Edge gives, counted from the corner of the box.
+void ThemeTest::flexAndGridPlaceBoxes_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<QList<QRectF>>("expected");
+
+    QTest::newRow("lines stretch")
+        << u"#box { display: flex; flex-wrap: wrap; width: 100px; height: 100px } #a, #b, #c { width: 60px }"_s
+        << QList<QRectF>{{0, 0, 60, 33.328}, {0, 33.328, 60, 33.344}, {0, 66.672, 60, 33.328}};
+    QTest::newRow("lines centred")
+        << u"#box { display: flex; flex-wrap: wrap; width: 100px; height: 100px; align-content: center } #a, #b, #c { width: 60px; height: 20px }"_s
+        << QList<QRectF>{{0, 20, 60, 20}, {0, 40, 60, 20}, {0, 60, 60, 20}};
+    QTest::newRow("lines at the end")
+        << u"#box { display: flex; flex-wrap: wrap; width: 100px; height: 100px; align-content: flex-end } #a, #b, #c { width: 60px; height: 20px }"_s
+        << QList<QRectF>{{0, 40, 60, 20}, {0, 60, 60, 20}, {0, 80, 60, 20}};
+    QTest::newRow("lines apart")
+        << u"#box { display: flex; flex-wrap: wrap; width: 100px; height: 100px; align-content: space-between } #a, #b, #c { width: 60px; height: 20px }"_s
+        << QList<QRectF>{{0, 0, 60, 20}, {0, 40, 60, 20}, {0, 80, 60, 20}};
+    QTest::newRow("wrap reverse")
+        << u"#box { display: flex; flex-wrap: wrap; width: 100px; height: 100px; flex-wrap: wrap-reverse; align-content: flex-start } #a, #b, #c { width: 60px; height: 20px }"_s
+        << QList<QRectF>{{0, 80, 60, 20}, {0, 60, 60, 20}, {0, 40, 60, 20}};
+    QTest::newRow("baselines")
+        << u"#box { display: flex; width: 100px; align-items: baseline } #a, #b, #c { width: 20px; height: 20px } #b { height: 30px; margin-bottom: 5px } #c { height: 10px; margin-top: 2px }"_s
+        << QList<QRectF>{{0, 10, 20, 20}, {20, 0, 20, 30}, {40, 20, 20, 10}};
+    QTest::newRow("justify items")
+        << u"#box { display: grid; width: 100px; height: 100px; justify-items: center; align-items: end; grid-template-rows: 40px 30px 30px } #a, #b, #c { width: 20px; height: 10px }"_s
+        << QList<QRectF>{{40, 30, 20, 10}, {40, 60, 20, 10}, {40, 90, 20, 10}};
+    QTest::newRow("justify self")
+        << u"#box { display: grid; width: 100px; height: 100px; grid-template-rows: 40px 30px 30px } #a, #b, #c { width: 20px; height: 10px } #a { justify-self: end } #b { place-self: end center }"_s
+        << QList<QRectF>{{80, 0, 20, 10}, {40, 60, 20, 10}, {0, 70, 20, 10}};
+    QTest::newRow("place content")
+        << u"#box { display: grid; width: 100px; height: 100px; grid-template-columns: 20px 20px; grid-template-rows: 20px 20px; place-content: center space-between } "_s
+        << QList<QRectF>{{0, 30, 20, 20}, {80, 30, 20, 20}, {0, 50, 20, 20}};
+    QTest::newRow("named lines")
+        << u"#box { display: grid; width: 100px; height: 100px; grid-template-columns: [left] 30px [middle] 50px [right] 20px; grid-template-rows: repeat(3, [row] 20px) } #a { grid-column: middle / right; grid-row: 2 } #b { grid-column: left; grid-row: row } #c { grid-column: right; grid-row: 3 }"_s
+        << QList<QRectF>{{30, 20, 50, 20}, {0, 0, 30, 20}, {80, 40, 20, 20}};
+    QTest::newRow("named areas")
+        << u"#box { display: grid; width: 100px; height: 100px; grid-template-areas: 'head head' 'side main'; grid-template-columns: 30px 70px; grid-template-rows: 25px 75px } #a { grid-area: main } #b { grid-area: head } #c { grid-area: side }"_s
+        << QList<QRectF>{{30, 25, 70, 75}, {0, 0, 100, 25}, {0, 25, 30, 75}};
+    QTest::newRow("lines of areas")
+        << u"#box { display: grid; width: 100px; height: 100px; grid-template-areas: 'head head .' 'side main main'; grid-template-columns: 30px 40px 30px; grid-template-rows: 25px 75px } #a { grid-column: main-start / main-end; grid-row: side } #b { grid-area: head } #c { grid-column: 3; grid-row: head-start }"_s
+        << QList<QRectF>{{30, 25, 70, 75}, {0, 0, 70, 25}, {70, 0, 30, 25}};
+    QTest::newRow("flows by column")
+        << u"#box { display: grid; width: 100px; height: 100px; grid-template-rows: 20px 20px; grid-auto-flow: column; grid-auto-columns: 25px; justify-content: start; align-content: start } "_s
+        << QList<QRectF>{{0, 0, 25, 20}, {0, 20, 25, 20}, {25, 0, 25, 20}};
+    QTest::newRow("automatic rows")
+        << u"#box { display: grid; width: 100px; grid-template-columns: 50px 50px; grid-auto-rows: 15px } #c { grid-row: 3 }"_s
+        << QList<QRectF>{{0, 0, 50, 15}, {50, 0, 50, 15}, {0, 30, 50, 15}};
+    QTest::newRow("dense")
+        << u"#box { display: grid; width: 90px; grid-template-columns: repeat(3, 30px); grid-auto-rows: 10px; grid-auto-flow: row dense } #a { grid-column: span 2 } #b { grid-column: span 2 }"_s
+        << QList<QRectF>{{0, 0, 60, 10}, {0, 10, 60, 10}, {60, 0, 30, 10}};
+    QTest::newRow("sparse")
+        << u"#box { display: grid; width: 90px; grid-template-columns: repeat(3, 30px); grid-auto-rows: 10px } #a { grid-column: span 2 } #b { grid-column: span 2 }"_s
+        << QList<QRectF>{{0, 0, 60, 10}, {0, 10, 60, 10}, {60, 10, 30, 10}};
+}
+
+void ThemeTest::flexAndGridPlaceBoxes()
+{
+    QFETCH(QString, css);
+    QFETCH(QList<QRectF>, expected);
+
+    show(css, u"<div id=\"box\"><div id=\"a\"></div><div id=\"b\"></div><div id=\"c\"></div></div>"_s);
+    QVERIFY(m_screen != nullptr);
+
+    const QStringList names{u"a"_s, u"b"_s, u"c"_s};
+    for (qsizetype i = 0; i < names.size(); ++i) {
+        const ElementItem *item = m_screen->item(names.at(i));
+        const QRectF actual(item->position(), item->size());
+        const QRectF &wanted = expected.at(i);
+        // Edge places in 64ths of a pixel.
+        constexpr double tolerance = 0.05;
+        const bool isThere = std::abs(actual.x() - wanted.x()) < tolerance
+            && std::abs(actual.y() - wanted.y()) < tolerance && std::abs(actual.width() - wanted.width()) < tolerance
+            && std::abs(actual.height() - wanted.height()) < tolerance;
+        QVERIFY2(isThere,
+                 qPrintable(u"%1: %2,%3 %4x%5"_s.arg(names.at(i))
+                                .arg(actual.x())
+                                .arg(actual.y())
+                                .arg(actual.width())
+                                .arg(actual.height())));
+    }
+}
+
+// Every item wants two of three columns, which leaves a hole in every row.
+void ThemeTest::manyItemsFillHolesQuickly()
+{
+    constexpr int items = 3'000;
+    QElapsedTimer time;
+    time.start();
+
+    show(u"#grid { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-auto-flow: dense } "
+         "#grid > div { grid-column: span 2; height: 1px }"_s,
+         u"<div id=\"grid\">%1</div>"_s.arg(u"<div></div>"_s.repeated(items)));
+    QVERIFY(m_screen != nullptr);
+
+    constexpr int generousMs = 20'000;
+    QVERIFY(time.elapsed() < generousMs);
 }
 
 void ThemeTest::deepElementsAreLaidOut()

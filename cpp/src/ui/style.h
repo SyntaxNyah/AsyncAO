@@ -44,6 +44,7 @@ enum class Align {
     SpaceBetween,
     SpaceAround,
     SpaceEvenly,
+    Baseline,
 };
 
 enum class Overflow {
@@ -88,6 +89,8 @@ struct TrackList
     bool fills = false;
     // Tracks that stay empty are left out when repeating.
     bool dropsEmpty = false;
+    // The names in brackets, each with the line it stands for, counted from 1.
+    QList<std::pair<QString, int>> lineNames{}; // NOLINT(readability-redundant-member-init)
     bool operator==(const TrackList &) const = default;
 };
 
@@ -100,9 +103,31 @@ struct GridLines
     int start = 0;
     int end = 0;
     int span = 1;
+    // Lines given by name, which are looked up when the grid is laid out.
+    QString startName{}; // NOLINT(readability-redundant-member-init)
+    QString endName{}; // NOLINT(readability-redundant-member-init)
     bool operator==(const GridLines &) const = default;
 
     [[nodiscard]] int trackCount() const { return end > 0 ? std::max(1, end - std::max(1, start)) : span; }
+};
+
+// One name of grid-template-areas, with the lines around it.
+struct GridArea
+{
+    QString name;
+    int top = 1;
+    int bottom = 2;
+    int left = 1;
+    int right = 2;
+    bool operator==(const GridArea &) const = default;
+};
+
+struct GridAreas
+{
+    QList<GridArea> named;
+    int rows = 0;
+    int columns = 0;
+    bool operator==(const GridAreas &) const = default;
 };
 
 struct Transition
@@ -169,6 +194,18 @@ struct ComputedStyle
     Align justifyContent = Align::Start;
     Align alignItems = Align::Stretch;
     Align alignSelf = Align::Auto;
+    // Where the lines of a flex box that wraps, or the tracks of a grid, lie across.
+    Align alignContent = Align::Stretch;
+    Align justifyItems = Align::Stretch;
+    Align justifySelf = Align::Auto;
+    bool wrapsReverse = false;
+    bool gridFlowsByColumn = false;
+    // Items fill holes that earlier ones left.
+    bool gridFillsHoles = false;
+    // The sizes of tracks that the templates do not name.
+    TrackList autoColumns;
+    TrackList autoRows;
+    GridAreas areas;
     Length rowGap{.isAuto = false};
     Length columnGap{.isAuto = false};
     double grow = 0;

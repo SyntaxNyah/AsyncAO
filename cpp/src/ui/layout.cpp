@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <span>
+#include <tuple>
 
 namespace ao::ui {
 
@@ -371,17 +373,57 @@ double offsetWithAutoMargins(Align align, const Length &before, const Length &af
     return after.isAuto ? 0 : offsetFor(align, freeSpace);
 }
 
-double placeRowLine(Box &row, std::span<FlexItem> items, const QRectF &area, std::optional<double> height)
+// Where the first line of text in a box stands, counted from its top.
+std::optional<double> firstBaseline(const Box &box)
+{
+    if (box.text) {
+        return box.fullText.isEmpty() ? std::nullopt : std::optional(baselineOf(box.parent->style));
+    }
+    for (const auto &child : box.children) {
+        if (!isInFlow(*child)) {
+            continue;
+        }
+        if (const auto baseline = firstBaseline(*child)) {
+            return child->rect.y() + *baseline;
+        }
+    }
+    return std::nullopt;
+}
+
+// Lays out one line of a row. It is as tall as its tallest item unless its height is given; percentages are of
+// wholeHeight.
+double placeRowLine(Box &row, std::span<FlexItem> items, const QRectF &area, std::optional<double> givenHeight,
+                    std::optional<double> wholeHeight)
 {
     const double gap = row.style.columnGap.resolveOrZero(area.width());
     resolveFlexSizes(items, area.width(), gap);
-    double lineHeight = height.value_or(0);
+    double lineHeight = givenHeight.value_or(0);
     for (const FlexItem &item : items) {
         const QMarginsF margin = marginOf(*item.box, area.width());
-        const auto ownHeight = outerHeight(*item.box, item.box->style.height, height);
+        const auto ownHeight = outerHeight(*item.box, item.box->style.height, wholeHeight);
         place(*item.box, item.size - horizontal(margin), ownHeight);
-        if (!height) {
+        if (!givenHeight) {
             lineHeight = std::max(lineHeight, item.box->rect.height() + vertical(margin));
+        }
+    }
+
+    // Items aligned by their baselines are moved down until these meet, which can make the line taller.
+    const auto baselineIn = [&row, &area](const Box &box) -> std::optional<double> {
+        if (alignmentOf(box, row) != Align::Baseline) {
+            return std::nullopt;
+        }
+        return marginOf(box, area.width()).top() + firstBaseline(box).value_or(box.rect.height());
+    };
+    double lowestBaseline = 0;
+    for (const FlexItem &item : items) {
+        lowestBaseline = std::max(lowestBaseline, baselineIn(*item.box).value_or(0));
+    }
+    if (!givenHeight) {
+        for (const FlexItem &item : items) {
+            if (const auto baseline = baselineIn(*item.box)) {
+                const double below = item.box->rect.height() + vertical(marginOf(*item.box, area.width()));
+                lineHeight = std::max(lineHeight, lowestBaseline - *baseline + below);
+            }
         }
     }
 
@@ -397,10 +439,12 @@ double placeRowLine(Box &row, std::span<FlexItem> items, const QRectF &area, std
         const Sides<Length> &sides = box.style.margin;
         const bool hasAutoMargin = !box.text && (sides.top.isAuto || sides.bottom.isAuto);
         if (align == Align::Stretch && box.style.height.isAuto && !box.text && !hasAutoMargin) {
-            place(box, box.rect.width(), limitedHeight(box, freeHeight, height));
+            place(box, box.rect.width(), limitedHeight(box, freeHeight, wholeHeight));
         }
+        const auto baseline = baselineIn(box);
         const double top = area.top() + margin.top()
-            + offsetWithAutoMargins(align, sides.top, sides.bottom, freeHeight - box.rect.height());
+            + (baseline ? lowestBaseline - *baseline
+                        : offsetWithAutoMargins(align, sides.top, sides.bottom, freeHeight - box.rect.height()));
         left += sides.left.isAuto ? autoMargin : 0;
         box.rect.moveTopLeft({left + margin.left(), top});
         left += item.size + gap + spacing.between + (sides.right.isAuto ? autoMargin : 0);
@@ -414,21 +458,54 @@ double placeRow(Box &row, const QRectF &area, std::optional<double> height)
     for (Box *box : itemsOf(row)) {
         items.push_back(makeRowItem(*box, area.width()));
     }
+    if (!row.style.wraps) {
+        return items.empty() ? 0 : placeRowLine(row, items, area, height, height);
+    }
     const double columnGap = row.style.columnGap.resolveOrZero(area.width());
     const double rowGap = row.style.rowGap.resolveOrZero(height.value_or(0));
 
-    double used = 0;
+    std::vector<std::span<FlexItem>> lines;
     std::span<FlexItem> rest(items);
     while (!rest.empty()) {
-        std::size_t count = row.style.wraps ? 1 : rest.size();
+        std::size_t count = 1;
         while (count < rest.size() && totalSize(rest.first(count + 1), columnGap) <= area.width() + tolerance) {
             ++count;
         }
-        const bool isOnlyLine = count == items.size();
-        const QRectF line = area.translated(0, used);
-        used += placeRowLine(row, rest.first(count), line, isOnlyLine ? height : std::nullopt);
+        lines.push_back(rest.first(count));
         rest = rest.subspan(count);
-        used += rest.empty() ? 0 : rowGap;
+    }
+    if (lines.empty()) {
+        return 0;
+    }
+
+    // What the lines leave of a given height goes to them, or around them as align-content says.
+    const auto whole = lines.size() == 1 ? height : std::nullopt;
+    std::vector<double> heights;
+    heights.reserve(lines.size());
+    double used = rowGap * static_cast<double>(lines.size() - 1);
+    for (const std::span<FlexItem> line : lines) {
+        heights.push_back(placeRowLine(row, line, area, std::nullopt, whole));
+        used += heights.back();
+    }
+    const double freeHeight = height.value_or(used) - used;
+    const bool stretches = row.style.alignContent == Align::Stretch;
+    const double extra = stretches ? std::max(0.0, freeHeight) / static_cast<double>(lines.size()) : 0;
+    const Spacing spacing = stretches ? Spacing() : justify(row.style.alignContent, freeHeight, lines.size());
+    double top = spacing.before;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const double lineHeight = heights.at(i) + extra;
+        placeRowLine(row, lines.at(i), area.translated(0, top), lineHeight, whole);
+        top += lineHeight + rowGap + spacing.between;
+    }
+
+    const double total = height.value_or(used);
+    if (row.style.wrapsReverse) {
+        for (const FlexItem &item : items) {
+            const QMarginsF margin = marginOf(*item.box, area.width());
+            const QRectF &rect = item.box->rect;
+            const double fromTop = rect.y() - area.top();
+            item.box->rect.moveTop(area.top() + total - fromTop - rect.height() + margin.top() - margin.bottom());
+        }
     }
     return used;
 }
@@ -497,6 +574,9 @@ double placeColumn(Box &column, const QRectF &area, std::optional<double> height
 struct GridItem
 {
     Box *box = nullptr;
+    // Where the style puts it, with names turned into line numbers.
+    GridLines rowLines{};
+    GridLines columnLines{};
     std::size_t row = 0;
     std::size_t column = 0;
     std::size_t rowSpan = 1;
@@ -534,29 +614,83 @@ bool isFree(std::span<const GridItem> placed, const GridItem &item)
     });
 }
 
-// How many columns the items ask for by themselves; the grid adds what it does not have.
-qsizetype neededColumns(std::span<Box *const> boxes)
+// The number of the line that a name stands for, or 0 where nothing has it.
+int lineNamed(const QString &name, bool isEnd, const TrackList &tracks, const GridAreas &areas, bool isRow)
+{
+    // "head", "head-start" and "head-end" are all lines around the area "head".
+    const QStringView startSuffix = u"-start";
+    const QStringView endSuffix = u"-end";
+    const bool saysStart = name.endsWith(startSuffix);
+    const bool saysEnd = name.endsWith(endSuffix);
+    const QStringView areaName = QStringView(name).chopped(saysStart     ? startSuffix.size()
+                                                               : saysEnd ? endSuffix.size()
+                                                                         : 0);
+    for (const GridArea &area : areas.named) {
+        const bool isEdge = saysEnd || (!saysStart && isEnd);
+        if (name == area.name || ((saysStart || saysEnd) && areaName == area.name)) {
+            return isRow ? (isEdge ? area.bottom : area.top) : (isEdge ? area.right : area.left);
+        }
+    }
+    const QString edged = name + (isEnd ? u"-end" : u"-start");
+    for (const QString &wanted : {name, edged}) {
+        const auto found = std::ranges::find(tracks.lineNames, wanted, &std::pair<QString, int>::first);
+        if (found != tracks.lineNames.end()) {
+            return found->second;
+        }
+    }
+    return 0;
+}
+
+GridLines numbered(GridLines lines, const TrackList &tracks, const GridAreas &areas, bool isRow)
+{
+    if (!lines.startName.isEmpty()) {
+        lines.start = lineNamed(lines.startName, false, tracks, areas, isRow);
+    }
+    if (!lines.endName.isEmpty()) {
+        lines.end = lineNamed(lines.endName, true, tracks, areas, isRow);
+    }
+    return lines;
+}
+
+// How many tracks the items ask for by themselves; the grid adds what it does not have.
+qsizetype neededTracks(std::span<const GridItem> items, GridLines GridItem::*lines)
 {
     int needed = 1;
-    for (const Box *box : boxes) {
-        const GridLines &column = box->style.column;
-        needed = std::max(needed, std::max(0, column.start - 1) + column.trackCount());
+    for (const GridItem &item : items) {
+        const GridLines &own = item.*lines;
+        needed = std::max(needed, std::max(0, own.start - 1) + own.trackCount());
     }
     return needed;
 }
 
-std::vector<GridItem> arrangeInCells(std::span<Box *const> boxes, std::size_t columnCount)
+void transpose(std::vector<GridItem> &items)
+{
+    for (GridItem &item : items) {
+        std::swap(item.rowLines, item.columnLines);
+        std::swap(item.row, item.column);
+        std::swap(item.rowSpan, item.columnSpan);
+    }
+}
+
+// What an item asks for: its row and column, or 0, and how many of each it spans.
+using Kind = std::tuple<int, int, std::size_t, std::size_t>;
+
+// Fills the grid row by row; a grid that flows by column is handed over with rows and columns swapped.
+void arrangeInCells(std::vector<GridItem> &items, std::size_t columnCount, bool fillsHoles)
 {
     std::vector<GridItem> placed;
     GridItem next;
-    for (Box *box : boxes) {
-        GridItem item{.box = box};
-        item.rowSpan = static_cast<std::size_t>(box->style.row.trackCount());
-        item.columnSpan = static_cast<std::size_t>(box->style.column.trackCount());
-        const bool hasRow = box->style.row.start > 0;
-        const bool hasColumn = box->style.column.start > 0;
-        item.row = hasRow ? static_cast<std::size_t>(box->style.row.start - 1) : next.row;
-        item.column = hasColumn ? static_cast<std::size_t>(box->style.column.start - 1) : hasRow ? 0 : next.column;
+    // Where holes are filled, an item never fits before the last one that asked for the same.
+    std::map<Kind, GridItem> lastOfKind;
+    for (GridItem &item : items) {
+        item.rowSpan = static_cast<std::size_t>(item.rowLines.trackCount());
+        item.columnSpan = static_cast<std::size_t>(item.columnLines.trackCount());
+        const bool hasRow = item.rowLines.start > 0;
+        const bool hasColumn = item.columnLines.start > 0;
+        const Kind kind{item.rowLines.start, item.columnLines.start, item.rowSpan, item.columnSpan};
+        const GridItem from = fillsHoles ? lastOfKind[kind] : next;
+        item.row = hasRow ? static_cast<std::size_t>(item.rowLines.start - 1) : from.row;
+        item.column = hasColumn ? static_cast<std::size_t>(item.columnLines.start - 1) : hasRow ? 0 : from.column;
         while (!(hasRow && hasColumn) && (item.column + item.columnSpan > columnCount || !isFree(placed, item))) {
             if (!hasColumn && item.column + item.columnSpan < columnCount) {
                 ++item.column;
@@ -566,12 +700,44 @@ std::vector<GridItem> arrangeInCells(std::span<Box *const> boxes, std::size_t co
             }
         }
         placed.push_back(item);
+        lastOfKind[kind] = item;
         if (!hasRow && !hasColumn) {
             next.row = item.row;
             next.column = item.column + item.columnSpan;
         }
     }
-    return placed;
+    items = std::move(placed);
+}
+
+// Adds the tracks that the items need and the templates do not name.
+void addImplicitTracks(QList<Track> &tracks, qsizetype count, const TrackList &automatic)
+{
+    const qsizetype named = tracks.size();
+    for (qsizetype i = named; i < count; ++i) {
+        const bool hasSizes = !automatic.tracks.isEmpty();
+        tracks.append(hasSizes ? automatic.tracks.at((i - named) % automatic.tracks.size()) : Track());
+    }
+}
+
+// Without a place for the free space that was asked for, tracks of no particular size take it.
+bool isMovedAsAWhole(Align align)
+{
+    return align == Align::Center || align == Align::End || align == Align::SpaceBetween || align == Align::SpaceAround
+        || align == Align::SpaceEvenly;
+}
+
+Align justificationOf(const Box &item, const Box &grid)
+{
+    return item.style.justifySelf == Align::Auto ? grid.style.justifyItems : item.style.justifySelf;
+}
+
+double widthInCell(Box &box, const Box &grid, double cellWidth)
+{
+    const double available = cellWidth - horizontal(marginOf(box, cellWidth));
+    const Align justification = justificationOf(box, grid);
+    const double automatic
+        = justification == Align::Stretch ? available : std::min(available, naturalWidth(box, false));
+    return limitedWidth(box, styledWidth(box, cellWidth).value_or(automatic), cellWidth);
 }
 
 // The content sizes are what the items in each track need.
@@ -671,17 +837,54 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
     if (boxes.empty()) {
         return 0;
     }
-    const double columnGap = grid.style.columnGap.resolveOrZero(area.width());
-    const double rowGap = grid.style.rowGap.resolveOrZero(height.value_or(0));
+    const ComputedStyle &style = grid.style;
+    double columnGap = style.columnGap.resolveOrZero(area.width());
+    double rowGap = style.rowGap.resolveOrZero(height.value_or(0));
+    const bool byColumn = style.gridFlowsByColumn;
 
-    QList<Track> columns = expandTracks(grid.style.columns, area.width(), columnGap, boxes.size());
-    if (columns.isEmpty()) {
+    std::vector<GridItem> items;
+    items.reserve(boxes.size());
+    for (Box *box : boxes) {
+        items.push_back({.box = box,
+                         .rowLines = numbered(box->style.row, style.rows, style.areas, true),
+                         .columnLines = numbered(box->style.column, style.columns, style.areas, false)});
+    }
+
+    QList<Track> columns = expandTracks(style.columns, area.width(), columnGap, boxes.size());
+    QList<Track> rows = expandTracks(style.rows, height.value_or(0), rowGap, boxes.size());
+    if (columns.isEmpty() && style.autoColumns.tracks.isEmpty() && style.areas.columns == 0 && !byColumn) {
         columns.append(Track{.kind = Track::Kind::Fraction, .length = {}, .fraction = 1});
     }
-    columns.resize(std::max(columns.size(), neededColumns(boxes)));
-    const std::vector<GridItem> items = arrangeInCells(boxes, static_cast<std::size_t>(columns.size()));
+    // The other direction grows as the items are placed.
+    if (byColumn) {
+        const qsizetype rowCount = std::max(
+            {rows.size(), static_cast<qsizetype>(style.areas.rows), neededTracks(items, &GridItem::rowLines)});
+        transpose(items);
+        arrangeInCells(items, static_cast<std::size_t>(rowCount), style.gridFillsHoles);
+        transpose(items);
+    } else {
+        const qsizetype columnCount = std::max(
+            {columns.size(), static_cast<qsizetype>(style.areas.columns), neededTracks(items, &GridItem::columnLines)});
+        arrangeInCells(items, static_cast<std::size_t>(columnCount), style.gridFillsHoles);
+    }
 
-    std::vector<double> neededWidths(static_cast<std::size_t>(columns.size()));
+    auto rowCount = static_cast<std::size_t>(style.areas.rows);
+    auto columnCount = static_cast<std::size_t>(style.areas.columns);
+    for (const GridItem &item : items) {
+        rowCount = std::max(rowCount, item.row + item.rowSpan);
+        columnCount = std::max(columnCount, item.column + item.columnSpan);
+    }
+    // Rows that a template names stay, also without anything in them; repeated ones only as far as they are used.
+    if (!style.rows.fills) {
+        rowCount = std::max(rowCount, static_cast<std::size_t>(rows.size()));
+    } else {
+        rows.resize(std::min(rows.size(), static_cast<qsizetype>(rowCount)));
+    }
+    addImplicitTracks(columns, static_cast<qsizetype>(columnCount), style.autoColumns);
+    addImplicitTracks(rows, static_cast<qsizetype>(rowCount), style.autoRows);
+    columnCount = static_cast<std::size_t>(columns.size());
+
+    std::vector<double> neededWidths(columnCount);
     for (const GridItem &item : items) {
         const bool wantsContent = columns.at(static_cast<qsizetype>(item.column)).kind == Track::Kind::Content;
         if (item.columnSpan == 1) {
@@ -692,27 +895,31 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
         }
     }
     std::vector<double> widths = sizeTracks(columns, neededWidths, area.width(), columnGap);
-    stretchTracks(columns, area.width(), columnGap, widths);
-
-    std::size_t rowCount = 0;
-    for (const GridItem &item : items) {
-        rowCount = std::max(rowCount, item.row + item.rowSpan);
+    Spacing across;
+    if (isMovedAsAWhole(style.justifyContent)) {
+        across = justify(style.justifyContent, area.width() - sumOf(widths, columnGap), widths.size());
+        columnGap += across.between;
+    } else {
+        stretchTracks(columns, area.width(), columnGap, widths);
     }
-    std::vector<double> neededHeights(rowCount);
+
+    std::vector<double> neededHeights(static_cast<std::size_t>(rows.size()));
     for (const GridItem &item : items) {
         const double cellWidth = sumOf(std::span(widths).subspan(item.column, item.columnSpan), columnGap);
-        const QMarginsF margin = marginOf(*item.box, cellWidth);
-        const double ownWidth = styledWidth(*item.box, cellWidth).value_or(cellWidth - horizontal(margin));
-        place(*item.box, limitedWidth(*item.box, ownWidth, cellWidth), std::nullopt);
+        place(*item.box, widthInCell(*item.box, grid, cellWidth), std::nullopt);
         if (item.rowSpan == 1) {
             double &needed = neededHeights.at(item.row);
-            needed = std::max(needed, item.box->rect.height() + vertical(margin));
+            needed = std::max(needed, item.box->rect.height() + vertical(marginOf(*item.box, cellWidth)));
         }
     }
-    QList<Track> rows = expandTracks(grid.style.rows, height.value_or(0), rowGap, boxes.size());
-    rows.resize(static_cast<qsizetype>(rowCount));
     std::vector<double> heights = sizeTracks(rows, neededHeights, height, rowGap);
-    stretchTracks(rows, height, rowGap, heights);
+    Spacing down;
+    if (height && isMovedAsAWhole(style.alignContent)) {
+        down = justify(style.alignContent, *height - sumOf(heights, rowGap), heights.size());
+        rowGap += down.between;
+    } else if (style.alignContent == Align::Stretch) {
+        stretchTracks(rows, height, rowGap, heights);
+    }
 
     for (const GridItem &item : items) {
         Box &box = *item.box;
@@ -724,8 +931,10 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
         if (align == Align::Stretch && box.style.height.isAuto) {
             place(box, box.rect.width(), freeHeight);
         }
-        const double left = area.left() + startOf(widths, item.column, columnGap) + margin.left();
-        const double top = area.top() + startOf(heights, item.row, rowGap) + margin.top();
+        const double freeWidth = cellWidth - horizontal(margin) - box.rect.width();
+        const double left = area.left() + across.before + startOf(widths, item.column, columnGap) + margin.left()
+            + offsetFor(justificationOf(box, grid), freeWidth);
+        const double top = area.top() + down.before + startOf(heights, item.row, rowGap) + margin.top();
         box.rect.moveTopLeft({left, top + offsetFor(align, freeHeight - box.rect.height())});
     }
     return sumOf(heights, rowGap);
