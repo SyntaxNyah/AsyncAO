@@ -16,8 +16,8 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Position | absolute (in its parent), sticky (`top`), `z-index` | relative, fixed, sticky on other sides, `transform-style: preserve-3d` |
 | Background | colour, any number of pictures, linear, radial and conic gradients, repeating ones, in any order; `background-size` (`cover`, `contain`, lengths, percentages, `auto`), `background-position` (keywords, lengths, percentages, the three- and four-value forms), `background-repeat` (`repeat`, `repeat-x`, `repeat-y`, `no-repeat`, `space`, `round`), `background-origin`, `background-clip`, each with its own value per layer, and the `background` shorthand for all of it; `position` and `size` animate | `background-clip: text`, `background-attachment`, `background-blend-mode`, `image-set()`, pictures from `var()` or from values filled in later, a picture under a see-through border (it stops at the padding unless the border is drawn over it) |
 | Border picture | `border-image` with a picture of the theme: `slice` (numbers, percentages, `fill`), `width` (lengths, percentages, multiples of the border width, `auto`), `outset`, `repeat` (`stretch`, `repeat`, `round`, `space`), the longhands and the shorthand | gradients as the picture, animating any of it |
-| Shadow | any number, blur, spread | `inset`, `text-shadow` |
-| Text | family list, size, weight, italic, underline, strike-through, letter spacing, line height, alignment, `nowrap`, ellipsis, `caret-color` (`auto` is the text colour; inherited) | mixed styles in one paragraph, `text-transform`, `pre`, line clamp |
+| Shadow | `box-shadow` with any number, blur and spread; `text-shadow` without its blur | `inset`, blurred text shadows |
+| Text | family list, size, weight, italic, underline, strike-through, letter spacing, line height, alignment, `white-space` `normal`, `nowrap`, `pre`, `pre-wrap` and `pre-line`, `text-transform`, `overflow-wrap`, `word-break`, ellipsis, `caret-color` (`auto` is the text colour; inherited) | mixed styles in one paragraph, line clamp, `tab-size`, `hyphens` |
 | Theme fonts | `@font-face` with TrueType and OpenType files of the theme: `font-family`, `src: url()` (the first that can be read), `font-weight` (one value), `font-style` | WOFF and WOFF2, `local()`, weight ranges, `unicode-range` and the other descriptors |
 | Transform | `translate`, `rotate`, `scale`, `transform` with every 2D and 3D function, `transform-origin` | animating between transforms with different functions, `perspective` property |
 | Transition | every property on its own timing, delay, `all`, shorthands, reversing halfway | `transition-behavior` |
@@ -81,3 +81,6 @@ but not added to each other, take at most 32 sizes, and do not move smoothly in 
 with `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color-mix()` (shorter hue only) and `light-dark()`; what sRGB
 cannot show is cut off at its edges, which can differ from a browser. `light-dark()` follows the system, whatever
 `color-scheme` says. Relative colours (`from`) and `color()` are not supported.
+
+Text: unlike in a browser, a word too long for its line is broken unless `overflow-wrap: normal` says otherwise. A blur
+radius of `text-shadow` is accepted and not drawn. Markup that holds nothing but spaces is dropped, also under `pre`.

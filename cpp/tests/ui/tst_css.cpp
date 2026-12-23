@@ -151,6 +151,7 @@ private Q_SLOTS:
     void lightDarkFollowsTheScheme();
     void valuesThatCannotBeWorkedOut_data();
     void valuesThatCannotBeWorkedOut();
+    void textPropertiesAreRead();
     void transitionsRunEachWithTheirOwnTiming();
     void aTransitionTurnsAroundWhereItIs();
     void animationsFollowTheirKeyframes_data();
@@ -1193,6 +1194,25 @@ void CssTest::valuesThatCannotBeWorkedOut()
     QFETCH(QString, value);
 
     QVERIFY(!isReadable(property, value));
+}
+
+void CssTest::textPropertiesAreRead()
+{
+    const ComputedStyle style = styleFrom(u"white-space: pre-line; overflow-wrap: normal; word-break: break-all; "
+                                          "text-transform: uppercase; text-shadow: 1px 2px red, 3px 4px 5px blue"_s);
+
+    QVERIFY(style.wrapsText);
+    QCOMPARE(style.spaces, Spaces::PreserveLines);
+    QVERIFY(!style.breaksLongWords);
+    QCOMPARE(style.wordBreak, WordBreak::BreakAll);
+    QCOMPARE(style.font.capitalization(), QFont::AllUppercase);
+    QCOMPARE(style.textShadows.size(), 2);
+    QCOMPARE(style.textShadows.first().offset, QPointF(1, 2));
+
+    const ComputedStyle inside = styleFrom({}, style);
+    QCOMPARE(inside.spaces, Spaces::PreserveLines);
+    QCOMPARE(inside.textShadows, style.textShadows);
+    QCOMPARE(styleFrom(u"white-space: initial"_s, style).spaces, Spaces::Collapse);
 }
 
 void CssTest::transitionsRunEachWithTheirOwnTiming()

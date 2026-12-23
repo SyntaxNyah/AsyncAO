@@ -53,6 +53,8 @@ private Q_SLOTS:
     void emptinessFollowsTheContent();
     void focusSelectorsFollowTheFocus();
     void whatIsInheritedOnRequestFollowsTheParent();
+    void textFollowsHowItIsWritten_data();
+    void textFollowsHowItIsWritten();
 
 private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
@@ -487,6 +489,31 @@ void LiveTest::whatIsInheritedOnRequestFollowsTheParent()
 
     QCOMPARE(m_screen->item(u"c"_s)->height(), after);
     QCOMPARE(m_screen->item(u"d"_s)->height(), beside);
+}
+
+// The heights are whole numbers of lines, as Edge lays out the same markup.
+void LiveTest::textFollowsHowItIsWritten_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<int>("lines");
+
+    QTest::newRow("run together") << u""_s << 1;
+    QTest::newRow("kept") << u"#a { white-space: pre }"_s << 3;
+    QTest::newRow("kept and wrapped") << u"#a { white-space: pre-wrap }"_s << 3;
+    QTest::newRow("lines kept") << u"#a { white-space: pre-line }"_s << 3;
+    QTest::newRow("long words kept whole") << u"#a { width: 30px; overflow-wrap: normal }"_s << 4;
+}
+
+void LiveTest::textFollowsHowItIsWritten()
+{
+    QFETCH(QString, css);
+    QFETCH(int, lines);
+    show(u"<div id=\"a\">one\ntwo   three\nfourandfiveandsix</div>"_s, {},
+         u"#a { width: 2000px; line-height: 20px; font-size: 16px } "_s + css);
+    QVERIFY(m_screen != nullptr);
+    constexpr double lineHeight = 20;
+
+    QCOMPARE(m_screen->item(u"a"_s)->height(), lines * lineHeight);
 }
 
 QTEST_MAIN(LiveTest)

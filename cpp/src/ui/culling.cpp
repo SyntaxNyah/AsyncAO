@@ -27,6 +27,9 @@ QRectF paintedBy(const Box &box)
     for (const auto &child : box.children) {
         if (child->text) {
             painted |= child->rect;
+            for (const Shadow &shadow : box.style.textShadows) {
+                painted |= child->rect.translated(shadow.offset);
+            }
         }
     }
     return painted;

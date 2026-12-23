@@ -101,11 +101,13 @@ private:
     {
         const auto end = m_source.indexOf(u'<', m_position);
         const auto stop = end < 0 ? m_source.size() : end;
-        const QString text = m_source.sliced(m_position, stop - m_position).simplified();
+        const QString written = m_source.sliced(m_position, stop - m_position);
+        const QString text = written.simplified();
         m_position = stop;
         if (!text.isEmpty()) {
             auto element = std::make_unique<Element>();
             element->text = withoutEntities(text);
+            element->asWritten = withoutEntities(written);
             m_current->append(std::move(element));
         }
         return true;

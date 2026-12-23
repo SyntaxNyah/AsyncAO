@@ -67,14 +67,15 @@ void placeImage(QSGImageNode &node, const QImage &image, Fit fit, const QRectF &
     node.setSourceRect(fit == Fit::Cover ? centered(space.size().scaled(picture, Qt::KeepAspectRatio), whole) : whole);
 }
 
-QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLetters)
+QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLetters, const QColor &color,
+                          QPointF offset)
 {
     QSGTextNode *node = window.createTextNode();
-    node->setColor(box.style.color);
+    node->setColor(color);
     node->setRenderType(usesOwnLetters ? QSGTextNode::CurveRendering : QSGTextNode::NativeRendering);
     for (const auto &child : box.children) {
         if (child->text) {
-            node->addTextLayout(child->rect.topLeft(), child->text.get());
+            node->addTextLayout(child->rect.topLeft() + offset, child->text.get());
         }
     }
     return node;
@@ -87,6 +88,10 @@ QRectF textAreaOf(const Box &box)
         if (child->text) {
             area |= child->rect;
         }
+    }
+    const QRectF letters = area;
+    for (const Shadow &shadow : box.style.textShadows) {
+        area |= letters.translated(shadow.offset);
     }
     return area;
 }
@@ -332,11 +337,19 @@ void LayerNode::Pieces::updateText(QQuickWindow &window, const Painted &element,
         return;
     }
     look = qHashMulti(0, box.style.color.rgba(), box.style.font);
+    for (const Shadow &shadow : box.style.textShadows) {
+        look = qHashMulti(look, shadow.color.rgba(), shadow.offset.x(), shadow.offset.y());
+    }
     const std::size_t text = qHashMulti(look, textStampOf(box), usesOwnLetters);
     if (textPlace == nullptr || shownText != text) {
         shownText = text;
         textPlace = std::make_unique<QSGTransformNode>();
-        textPlace->appendChildNode(makeTextNode(window, box, usesOwnLetters));
+        // The first shadow in the list lies on top of the others, and the letters on top of all.
+        for (qsizetype i = box.style.textShadows.size() - 1; i >= 0; --i) {
+            const Shadow &shadow = box.style.textShadows.at(i);
+            textPlace->appendChildNode(makeTextNode(window, box, usesOwnLetters, shadow.color, shadow.offset));
+        }
+        textPlace->appendChildNode(makeTextNode(window, box, usesOwnLetters, box.style.color, {}));
     }
 }
 

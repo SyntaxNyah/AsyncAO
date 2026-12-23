@@ -12,6 +12,7 @@
 #include <QKeyEvent>
 #include <QLoggingCategory>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QStyleHints>
 #include <QTextOption>
 #include <QWheelEvent>
@@ -35,8 +36,33 @@ constexpr double arrowStep = 60;
 QTextOption textOption(const ComputedStyle &style)
 {
     QTextOption option(style.textAlignment);
-    option.setWrapMode(style.wrapsText ? QTextOption::WrapAtWordBoundaryOrAnywhere : QTextOption::NoWrap);
+    const bool breaksAnywhere = style.wordBreak == WordBreak::BreakAll;
+    const bool keepsWords = style.wordBreak == WordBreak::KeepAll || !style.breaksLongWords;
+    option.setWrapMode(!style.wrapsText     ? QTextOption::NoWrap
+                           : breaksAnywhere ? QTextOption::WrapAnywhere
+                           : keepsWords     ? QTextOption::WordWrap
+                                            : QTextOption::WrapAtWordBoundaryOrAnywhere);
+    if (style.spaces == Spaces::Preserve) {
+        constexpr int spacesInTab = 8;
+        option.setTabStopDistance(spacesInTab * QFontMetricsF(style.font).horizontalAdvance(u' '));
+    }
     return option;
+}
+
+// What a piece of text shows. Only the spaces of markup run together, so that "&nbsp;" keeps its place.
+QString shownText(const Element &text, const ComputedStyle &style)
+{
+    if (style.spaces == Spaces::Collapse) {
+        return text.text;
+    }
+    // A text layout only breaks at this character.
+    QString written = QString(text.asWritten).remove(u'\r');
+    if (style.spaces == Spaces::PreserveLines) {
+        static const QRegularExpression aroundBreak(u"[ \t\f]*\n[ \t\f]*"_s);
+        static const QRegularExpression spaces(u"[ \t\f]+"_s);
+        written.replace(aroundBreak, u"\n"_s).replace(spaces, u" "_s);
+    }
+    return written.replace(u'\n', QChar::LineSeparator);
 }
 
 std::unique_ptr<Box> makeTextBox(const QString &text, const ComputedStyle &style)
@@ -172,7 +198,8 @@ void Screen::updateElement(Node &node, Element &fresh)
             if (child.isText()) {
                 m_needsRestyle = m_needsRestyle || child.text.isEmpty() != wanted->text.isEmpty();
                 child.text = wanted->text;
-                updateText(box, child.text);
+                child.asWritten = wanted->asWritten;
+                updateText(box, shownText(child, node.box->style));
             } else {
                 updateElement(*m_nodes.find(&box), *wanted);
             }
@@ -210,7 +237,8 @@ void Screen::insertChild(Node &node, std::size_t index)
 
     m_needsLayout = true;
     if (element.isText()) {
-        node.box->insert(position, makeTextBox(element.text, node.box->style)).element = &element;
+        node.box->insert(position, makeTextBox(shownText(element, node.box->style), node.box->style)).element
+            = &element;
         forgetLayout(*node.box);
         m_needsRestyle = true;
         return;
@@ -989,6 +1017,14 @@ void Screen::updateText(Node &node)
     const QTextOption option = textOption(style);
     for (const auto &child : node.box->children) {
         if (child->text) {
+            // What white-space keeps of the text can have changed.
+            if (child->element != nullptr) {
+                const QString text = shownText(*child->element, style);
+                if (child->fullText != text) {
+                    child->fullText = text;
+                    child->text->setText(text);
+                }
+            }
             child->remembered = {};
             if (child->text->font() != style.font) {
                 child->text->setFont(style.font);

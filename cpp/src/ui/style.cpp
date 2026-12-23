@@ -479,6 +479,40 @@ Property fontProperty(const Reader &read, void (*copy)(const QFont &from, QFont 
             }};
 }
 
+void addWrappingReaders(QHash<QString, Property> &readers)
+{
+    using S = ComputedStyle;
+    // Whether lines wrap, and what stays of the spaces.
+    static const Names<std::pair<bool, Spaces>> whiteSpaces{
+        {u"normal"_s, {true, Spaces::Collapse}},        {u"nowrap"_s, {false, Spaces::Collapse}},
+        {u"pre"_s, {false, Spaces::Preserve}},          {u"pre-wrap"_s, {true, Spaces::Preserve}},
+        {u"pre-line"_s, {true, Spaces::PreserveLines}},
+    };
+    readers.insert(u"white-space"_s,
+                   Property{.read =
+                                [](const QString &text, const Units &, ComputedStyle &style) {
+                                    const auto found = whiteSpaces.constFind(text);
+                                    if (found == whiteSpaces.cend()) {
+                                        return false;
+                                    }
+                                    style.wrapsText = found->first;
+                                    style.spaces = found->second;
+                                    return true;
+                                },
+                            .copy =
+                                [](const ComputedStyle &from, ComputedStyle &to) {
+                                    to.wrapsText = from.wrapsText;
+                                    to.spaces = from.spaces;
+                                }});
+    const Names<bool> wraps{{u"normal"_s, false}, {u"anywhere"_s, true}, {u"break-word"_s, true}};
+    readers.insert(u"overflow-wrap"_s, nameReader<&S::breaksLongWords>(wraps));
+    readers.insert(u"word-wrap"_s, nameReader<&S::breaksLongWords>(wraps));
+    readers.insert(u"word-break"_s,
+                   nameReader<&S::wordBreak>(Names<WordBreak>{{u"normal"_s, WordBreak::Normal},
+                                                              {u"break-all"_s, WordBreak::BreakAll},
+                                                              {u"keep-all"_s, WordBreak::KeepAll}}));
+}
+
 void addTextReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
@@ -498,6 +532,26 @@ void addTextReaders(QHash<QString, Property> &readers)
                        to.setLetterSpacing(from.letterSpacingType(), from.letterSpacing());
                    }));
     readers.insert(u"line-height"_s, property<&S::lineHeight>(readLineHeight));
+    static const Names<QFont::Capitalization> transforms{{u"none"_s, QFont::MixedCase},
+                                                         {u"uppercase"_s, QFont::AllUppercase},
+                                                         {u"lowercase"_s, QFont::AllLowercase},
+                                                         {u"capitalize"_s, QFont::Capitalize}};
+    readers.insert(u"text-transform"_s,
+                   fontProperty(
+                       [](const QString &text, const Units &, ComputedStyle &style) {
+                           const auto found = transforms.constFind(text);
+                           if (found != transforms.cend()) {
+                               style.font.setCapitalization(*found);
+                           }
+                           return found != transforms.cend();
+                       },
+                       [](const QFont &from, QFont &to) { to.setCapitalization(from.capitalization()); }));
+    readers.insert(u"text-shadow"_s,
+                   property<&S::textShadows>([](const QString &text, const Units &units, ComputedStyle &style) {
+                       const auto shadows = readShadows(text, units);
+                       style.textShadows = shadows.value_or(QList<Shadow>());
+                       return shadows.has_value();
+                   }));
     readers.insert(u"color"_s, colorReader<&S::color>());
     readers.insert(u"caret-color"_s, property<&S::caretColor>(readCaretColor));
     // light-dark() follows the system, so this has nothing to do; "light" and "dark" alone would, and are refused.
@@ -515,7 +569,7 @@ void addTextReaders(QHash<QString, Property> &readers)
                                                                       {u"right"_s, Qt::AlignRight},
                                                                       {u"end"_s, Qt::AlignRight},
                                                                       {u"justify"_s, Qt::AlignJustify}}));
-    readers.insert(u"white-space"_s, nameReader<&S::wrapsText>(Names<bool>{{u"normal"_s, true}, {u"nowrap"_s, false}}));
+    addWrappingReaders(readers);
 }
 
 void addArrangementReaders(QHash<QString, Property> &readers)
@@ -776,9 +830,11 @@ const QStringList &firstProperties()
 // The ones that pass on to the elements inside without being asked to.
 bool isInherited(const QString &name)
 {
-    static const QSet<QString> names{u"color"_s,           u"font-family"_s,    u"font-size"_s,   u"font-weight"_s,
-                                     u"font-style"_s,      u"letter-spacing"_s, u"line-height"_s, u"text-align"_s,
-                                     u"text-decoration"_s, u"white-space"_s,    u"visibility"_s,  u"caret-color"_s};
+    static const QSet<QString> names{u"color"_s,           u"font-family"_s,    u"font-size"_s,      u"font-weight"_s,
+                                     u"font-style"_s,      u"letter-spacing"_s, u"line-height"_s,    u"text-align"_s,
+                                     u"text-decoration"_s, u"white-space"_s,    u"visibility"_s,     u"overflow-wrap"_s,
+                                     u"word-wrap"_s,       u"word-break"_s,     u"text-transform"_s, u"text-shadow"_s,
+                                     u"caret-color"_s};
     return names.contains(name);
 }
 
@@ -881,6 +937,10 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     style.lineHeight = parent.lineHeight;
     style.textAlignment = parent.textAlignment;
     style.wrapsText = parent.wrapsText;
+    style.spaces = parent.spaces;
+    style.breaksLongWords = parent.breaksLongWords;
+    style.wordBreak = parent.wordBreak;
+    style.textShadows = parent.textShadows;
     style.isVisible = parent.isVisible;
     for (const auto &[name, text] : declarations.asKeyValueRange()) {
         if (!name.startsWith(u"--")) {
@@ -990,6 +1050,7 @@ const QList<AnimatableProperty> &animatableProperties()
         animatable<&S::shadows>(u"box-shadow"_s, false),
         animatable<&S::backgroundPositions>(u"background-position"_s, false),
         animatable<&S::backgroundSizes>(u"background-size"_s, false),
+        animatable<&S::textShadows>(u"text-shadow"_s, false),
         animatable<&S::opacity>(u"opacity"_s, false),
         animatable<&S::filter>(u"filter"_s, false),
         animatable<&S::backdropFilter>(u"backdrop-filter"_s, false),
@@ -1036,14 +1097,16 @@ const QList<AnimatableProperty> &animatableProperties()
 bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
 {
     return a.font == b.font && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment
-        && a.wrapsText == b.wrapsText && a.endsInDots == b.endsInDots && a.content == b.content;
+        && a.wrapsText == b.wrapsText && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords
+        && a.wordBreak == b.wordBreak && a.endsInDots == b.endsInDots && a.content == b.content;
 }
 
 bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
 {
     return a.font == b.font && a.writtenFont == b.writtenFont && a.color == b.color && a.caretColor == b.caretColor
         && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText
-        && a.isVisible == b.isVisible && a.variables == b.variables;
+        && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak
+        && a.textShadows == b.textShadows && a.isVisible == b.isVisible && a.variables == b.variables;
 }
 
 bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
@@ -1055,7 +1118,8 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
         && a.direction == b.direction && a.wraps == b.wraps && a.justifyContent == b.justifyContent
         && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf && a.order == b.order && a.columns == b.columns
         && a.rows == b.rows && a.column == b.column && a.row == b.row && a.position == b.position
-        && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.endsInDots == b.endsInDots
+        && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.spaces == b.spaces
+        && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak && a.endsInDots == b.endsInDots
         && a.content == b.content;
 }
 

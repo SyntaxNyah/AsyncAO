@@ -127,6 +127,21 @@ struct Animation
     bool isPaused = false;
 };
 
+// What becomes of the spaces and line breaks of a text.
+enum class Spaces {
+    Collapse,
+    Preserve,
+    // Line breaks stay, and spaces run together.
+    PreserveLines,
+};
+
+// Where a line may be broken inside a word.
+enum class WordBreak {
+    Normal,
+    BreakAll,
+    KeepAll,
+};
+
 struct ComputedStyle
 {
     // Whether "inherit" took a value that is not inherited, so that only the parent can say what it is.
@@ -211,6 +226,12 @@ struct ComputedStyle
     std::optional<QColor> caretColor;
     Qt::Alignment textAlignment = Qt::AlignLeft;
     bool wrapsText = true;
+    Spaces spaces = Spaces::Collapse;
+    // Whether a word too long for its line is broken.
+    bool breaksLongWords = true;
+    WordBreak wordBreak = WordBreak::Normal;
+    // Drawn under the letters, without any blur.
+    QList<Shadow> textShadows;
     // Text that does not fit on its only line ends in dots.
     bool endsInDots = false;
     Fit fit = Fit::Fill;

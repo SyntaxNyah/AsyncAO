@@ -438,6 +438,7 @@ std::unique_ptr<Element> fillInElement(const Element &element, const Values &val
     copy->id = withValues(element.id, values);
     copy->classes = element.classes;
     copy->text = withValues(element.text, values);
+    copy->asWritten = withValues(element.asWritten, values);
     for (const auto &[name, value] : element.attributes.asKeyValueRange()) {
         if (!name.startsWith(classPrefix)) {
             copy->attributes.insert(name, withValues(value, values));
