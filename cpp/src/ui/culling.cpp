@@ -1,5 +1,6 @@
 #include "ui/culling.h"
 
+#include "ui/textpicture.h"
 #include "ui/tiling.h"
 
 #include <algorithm>
@@ -28,15 +29,7 @@ QRectF paintedBy(const Box &box)
     if (box.style.outlineWidth > 0 && outline > 0) {
         painted |= own.adjusted(-outline, -outline, outline, outline);
     }
-    for (const auto &child : box.children) {
-        if (child->text) {
-            painted |= child->rect;
-            for (const Shadow &shadow : box.style.textShadows) {
-                painted |= child->rect.translated(shadow.offset);
-            }
-        }
-    }
-    return painted;
+    return painted | textAreaOf(box);
 }
 
 // Sticky elements move within their parent, filters paint around their element, and a perspective can put it anywhere.

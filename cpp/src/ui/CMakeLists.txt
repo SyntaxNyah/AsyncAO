@@ -26,10 +26,12 @@ qt_add_library(ao_ui STATIC
     scroller.cpp scroller.h
     selector.cpp selector.h
     shadernode.cpp shadernode.h
+    shorthands.cpp shorthands.h
     state.h
     style.cpp style.h
     styleditem.cpp styleditem.h
     stylesheet.cpp stylesheet.h
+    textpicture.cpp textpicture.h
     theme.cpp theme.h
     tiling.cpp tiling.h
     values.cpp values.h)

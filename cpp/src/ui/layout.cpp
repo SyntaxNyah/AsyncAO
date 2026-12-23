@@ -9,6 +9,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <ranges>
 #include <span>
 #include <tuple>
 
@@ -178,11 +179,12 @@ Spacing justify(Align align, double freeSpace, std::size_t count)
     return {.before = offsetFor(align, freeSpace)};
 }
 
-void breakLines(QTextLayout &text, double width, int mostLines)
+// The indent is that of the first line, which has so much less room.
+void breakLines(QTextLayout &text, double width, double indent, int mostLines)
 {
     text.beginLayout();
     for (QTextLine line = text.createLine(); line.isValid(); line = text.createLine()) {
-        line.setLineWidth(width);
+        line.setLineWidth(text.lineCount() == 1 ? std::max(0.0, width - indent) : width);
         if (text.lineCount() == mostLines) {
             break;
         }
@@ -198,6 +200,26 @@ void restoreText(Box &box)
     }
 }
 
+// The least width at which the text still has as many lines as it has now, which makes them about equally long.
+double balancedWidth(QTextLayout &text, double width, double indent, int mostLines)
+{
+    const int lines = text.lineCount();
+    double tooSmall = 0;
+    double enough = width;
+    while (enough - tooSmall > 1) {
+        const double middle = (tooSmall + enough) / 2;
+        breakLines(text, middle, indent, mostLines);
+        const bool isEnough = text.lineCount() <= lines && text.maximumWidth() > 0
+            && std::ranges::all_of(std::views::iota(0, text.lineCount()), [&text](int i) {
+                                  const QTextLine line = text.lineAt(i);
+                                  return line.naturalTextWidth() <= line.width() + tolerance;
+                              });
+        (isEnough ? enough : tooSmall) = middle;
+    }
+    breakLines(text, enough, indent, mostLines);
+    return enough;
+}
+
 double placeText(Box &box, double width)
 {
     if (box.fullText.isEmpty()) {
@@ -211,23 +233,34 @@ double placeText(Box &box, double width)
     }
     restoreText(box);
     // Breaking lines means shaping all letters again, so a text that still fits on its one line keeps it.
-    if (box.text->lineCount() == 1 && box.text->maximumWidth() <= width) {
-        box.text->lineAt(0).setLineWidth(width);
+    const double indent = style.textIndent.resolveOrZero(width);
+    double usedWidth = width;
+    if (box.text->lineCount() == 1 && box.text->maximumWidth() + indent <= width) {
+        box.text->lineAt(0).setLineWidth(width - indent);
     } else {
-        breakLines(*box.text, width, style.mostLines);
+        breakLines(*box.text, width, indent, style.mostLines);
+        // Long texts look the same either way, and are not worth the time.
+        constexpr int mostBalancedLines = 10;
+        if (style.balancesLines && box.text->lineCount() > 1 && box.text->lineCount() <= mostBalancedLines) {
+            usedWidth = balancedWidth(*box.text, width, indent, style.mostLines);
+        }
         const QTextLine last = box.text->lineAt(box.text->lineCount() - 1);
         const qsizetype start = last.textStart();
         if (start + last.textLength() < box.fullText.size()) {
-            const QString rest = metrics.elidedText(box.fullText.sliced(start), Qt::ElideRight, width);
+            const QString rest = metrics.elidedText(box.fullText.sliced(start), Qt::ElideRight, usedWidth);
             box.text->setText(box.fullText.first(start) + rest);
-            breakLines(*box.text, width, style.mostLines);
+            breakLines(*box.text, usedWidth, indent, style.mostLines);
         }
     }
+    const double unused = width - usedWidth;
+    const double left = style.textAlignment.testFlag(Qt::AlignHCenter) ? unused / 2
+        : style.textAlignment.testFlag(Qt::AlignRight)                 ? unused
+                                                                       : 0;
 
     double top = 0;
     for (int i = 0; i < box.text->lineCount(); ++i) {
         QTextLine line = box.text->lineAt(i);
-        line.setPosition({0, top + baselineOf(style) - line.ascent()});
+        line.setPosition({left + (i == 0 ? indent : 0), top + baselineOf(style) - line.ascent()});
         top += lineHeight;
     }
     return top;
@@ -260,7 +293,7 @@ NaturalWidths measureText(Box &box)
     box.text->beginLayout();
     box.text->createLine().setLineWidth(unlimitedWidth);
     box.text->endLayout();
-    const double preferred = roundedUp(box.text->maximumWidth());
+    const double preferred = roundedUp(box.text->maximumWidth() + style.textIndent.resolveOrZero(0));
     return {.preferred = preferred, .smallest = style.wrapsText ? roundedUp(box.text->minimumWidth()) : preferred};
 }
 

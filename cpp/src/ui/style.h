@@ -58,6 +58,10 @@ enum class Fit {
     Fill,
     Contain,
     Cover,
+    // In its own size.
+    None,
+    // Like Contain, but never larger than its own size.
+    ScaleDown,
 };
 
 enum class Position {
@@ -177,6 +181,42 @@ enum class LineStyle {
     None,
 };
 
+// The lines under, over and through a text.
+struct LineDecoration
+{
+    enum class Style {
+        Solid,
+        Double,
+        Dotted,
+        Dashed,
+        Wavy,
+    };
+
+    bool isUnderlined = false;
+    bool isOverlined = false;
+    bool isStruckOut = false;
+    // Without one, they have the colour of the text.
+    std::optional<QColor> color;
+    Style style = Style::Solid;
+    // Automatic sizes are those of the font.
+    Length thickness;
+    Length offset;
+    bool operator==(const LineDecoration &) const = default;
+
+    [[nodiscard]] bool hasLines() const { return isUnderlined || isOverlined || isStruckOut; }
+    // Whether the font can draw them, which costs nothing.
+    [[nodiscard]] bool isPlain() const { return !color && style == Style::Solid && thickness.isAuto && offset.isAuto; }
+};
+
+// A line along the edges of the letters.
+struct TextStroke
+{
+    double width = 0;
+    // Without one, it has the colour of the text.
+    std::optional<QColor> color;
+    bool operator==(const TextStroke &) const = default;
+};
+
 constexpr double halfPercent = 50;
 
 struct ComputedStyle
@@ -292,13 +332,23 @@ struct ComputedStyle
     // Whether a word too long for its line is broken.
     bool breaksLongWords = true;
     WordBreak wordBreak = WordBreak::Normal;
-    // Drawn under the letters, without any blur.
+    // How far the first line starts from the edge.
+    Length textIndent{.isAuto = false};
+    // Lines are made about as long as each other.
+    bool balancesLines = false;
+    LineDecoration decoration;
+    TextStroke stroke;
+    // The colour of the letters, if it is not the colour of the text.
+    std::optional<QColor> fillColor;
+    // Drawn under the letters.
     QList<Shadow> textShadows;
     // Text that does not fit on its only line ends in dots.
     bool endsInDots = false;
     // Of a text that wraps; the last one ends in dots if there were more. 0 is no limit.
     int mostLines = 0;
     Fit fit = Fit::Fill;
+    // Without it, the pixels of larger pictures stay visible.
+    bool smoothsPictures = true;
     // Where a picture lies that does not have the size of its box.
     std::array<Length, 2> objectPosition{Length{.isAuto = false, .percent = halfPercent},
                                          Length{.isAuto = false, .percent = halfPercent}};

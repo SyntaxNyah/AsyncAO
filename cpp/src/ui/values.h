@@ -252,7 +252,7 @@ struct FunctionCall
 };
 [[nodiscard]] std::optional<FunctionCall> readFunction(const QString &text);
 
-// Splits a value at a separator, leaving anything inside brackets together.
+// Splits a value at a separator, leaving anything inside brackets or quotes together.
 [[nodiscard]] QStringList splitValue(const QString &value, QChar separator);
 
 // The value a share of the way from one to the other.

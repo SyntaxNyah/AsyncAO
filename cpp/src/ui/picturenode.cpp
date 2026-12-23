@@ -131,9 +131,9 @@ PictureTextures &PictureTextures::of(QQuickWindow &window)
     return textures != nullptr ? *textures : *new PictureTextures(window);
 }
 
-std::shared_ptr<QSGTexture> PictureTextures::get(QQuickWindow &window, const QImage &image, bool wantsMipmaps)
+std::shared_ptr<QSGTexture> PictureTextures::get(QQuickWindow &window, const QImage &image, Sampling sampling)
 {
-    const Key key{.image = image.cacheKey(), .hasMipmaps = wantsMipmaps};
+    const Key key{.image = image.cacheKey(), .sampling = sampling};
     if (const auto known = m_textures.find(key); known != m_textures.end()) {
         if (auto texture = known->second.lock()) {
             return texture;
@@ -146,14 +146,17 @@ std::shared_ptr<QSGTexture> PictureTextures::get(QQuickWindow &window, const QIm
             source = source.scaled(largest, largest, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         }
     }
-    // Pictures share one large texture where they can. Those that are made smaller need their own, with smaller copies.
-    QSGTexture *made = window.createTextureFromImage(
-        source, wantsMipmaps ? QQuickWindow::TextureHasMipmaps : QQuickWindow::TextureCanUseAtlas);
+    // Pictures share one large texture where they can. Those that are made smaller need their own, with smaller copies,
+    // and so do pixelated ones, because one texture is read in one way.
+    QQuickWindow::CreateTextureOptions options;
+    options.setFlag(QQuickWindow::TextureHasMipmaps, sampling == Sampling::WithSmallerCopies);
+    options.setFlag(QQuickWindow::TextureCanUseAtlas, sampling == Sampling::Smooth);
+    QSGTexture *made = window.createTextureFromImage(source, options);
     if (made == nullptr) {
         return nullptr;
     }
-    made->setFiltering(QSGTexture::Linear);
-    made->setMipmapFiltering(wantsMipmaps ? QSGTexture::Linear : QSGTexture::None);
+    made->setFiltering(sampling == Sampling::Pixelated ? QSGTexture::Nearest : QSGTexture::Linear);
+    made->setMipmapFiltering(sampling == Sampling::WithSmallerCopies ? QSGTexture::Linear : QSGTexture::None);
     std::shared_ptr<QSGTexture> texture(made);
     ++m_made;
     m_textures.insert_or_assign(key, texture);

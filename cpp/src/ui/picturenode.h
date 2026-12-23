@@ -13,6 +13,15 @@
 
 namespace ao::ui {
 
+// How a picture is read when it is shown in another size.
+enum class Sampling {
+    Smooth,
+    // For one that is shown much smaller.
+    WithSmallerCopies,
+    // Every pixel keeps its edges.
+    Pixelated,
+};
+
 // The textures that pictures are drawn with. Pictures that are the same share one texture for as long as any
 // element draws it. It belongs to a window, because textures do.
 class PictureTextures : public QObject
@@ -24,7 +33,7 @@ public:
     static PictureTextures &of(QQuickWindow &window);
 
     // On the render thread; nothing when the picture is too large for the graphics card to take at all.
-    [[nodiscard]] std::shared_ptr<QSGTexture> get(QQuickWindow &window, const QImage &image, bool wantsMipmaps);
+    [[nodiscard]] std::shared_ptr<QSGTexture> get(QQuickWindow &window, const QImage &image, Sampling sampling);
 
     // How many textures were made so far.
     [[nodiscard]] std::size_t made() const { return m_made; }
@@ -35,12 +44,12 @@ private:
     struct Key
     {
         qint64 image = 0;
-        bool hasMipmaps = false;
+        Sampling sampling = Sampling::Smooth;
         bool operator==(const Key &) const = default;
     };
     struct KeyHash
     {
-        std::size_t operator()(const Key &key) const { return qHashMulti(0, key.image, key.hasMipmaps); }
+        std::size_t operator()(const Key &key) const { return qHashMulti(0, key.image, key.sampling); }
     };
 
     void forgetGone();

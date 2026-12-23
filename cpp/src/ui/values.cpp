@@ -1402,8 +1402,16 @@ QStringList splitValue(const QString &value, QChar separator)
         }
         part.clear();
     };
+    QChar quote;
     for (const QChar c : value) {
-        if (c == u'(') {
+        if (!quote.isNull()) {
+            quote = c == quote ? QChar() : quote;
+            part.append(c);
+            continue;
+        }
+        if (c == u'"' || c == u'\'') {
+            quote = c;
+        } else if (c == u'(') {
             ++depth;
         } else if (c == u')') {
             --depth;

@@ -3,6 +3,7 @@
 #include "ui/boxnode.h"
 #include "ui/picturenode.h"
 #include "ui/shadernode.h"
+#include "ui/textpicture.h"
 
 #include <QSGImageNode>
 #include <QSGSimpleRectNode>
@@ -51,32 +52,48 @@ QRectF placed(QSizeF size, const QRectF &space, const std::array<Length, 2> &pos
 
 // A picture much larger than where it is shown needs smaller copies. Between half and whole size, whichever it has
 // stays, so that a size that moves back and forth does not switch.
-bool needsMipmaps(QSize picture, QSizeF shown, double pixelRatio, bool hasMipmaps)
+Sampling samplingFor(const ComputedStyle &style, QSize picture, QSizeF shown, double pixelRatio, Sampling before)
 {
+    if (!style.smoothsPictures) {
+        return Sampling::Pixelated;
+    }
     constexpr double smallest = 0.5;
     constexpr double largest = 1;
     const double scale
         = std::min(shown.width() * pixelRatio / picture.width(), shown.height() * pixelRatio / picture.height());
-    return scale < smallest || (scale < largest && hasMipmaps);
+    const bool hasCopies = before == Sampling::WithSmallerCopies;
+    return scale < smallest || (scale < largest && hasCopies) ? Sampling::WithSmallerCopies : Sampling::Smooth;
+}
+
+// How large the whole picture is shown for object-fit, also where not all of it is seen.
+QSizeF shownSizeOf(QSizeF picture, Fit fit, QSizeF space)
+{
+    const QSizeF contained = picture.scaled(space, Qt::KeepAspectRatio);
+    switch (fit) {
+    case Fit::Contain:
+        return contained;
+    case Fit::Cover:
+        return picture.scaled(space, Qt::KeepAspectRatioByExpanding);
+    case Fit::None:
+        return picture;
+    case Fit::ScaleDown:
+        return contained.width() < picture.width() ? contained : picture;
+    case Fit::Fill:
+        break;
+    }
+    return space;
 }
 
 void placeImage(QSGImageNode &node, const QImage &image, const ComputedStyle &style, const QRectF &space)
 {
-    const Fit fit = style.fit;
-    const QSizeF picture = image.size();
-    const QRectF whole({0, 0}, picture);
-    node.setRect(fit == Fit::Contain
-                     ? placed(picture.scaled(space.size(), Qt::KeepAspectRatio), space, style.objectPosition)
-                     : space);
-    if (fit != Fit::Cover) {
-        node.setSourceRect(whole);
-        return;
-    }
-    // The position is meant for the picture as it is shown, so it is worked out there and then taken back.
-    const QSizeF shown = picture.scaled(space.size(), Qt::KeepAspectRatioByExpanding);
-    const double scale = shown.width() / picture.width();
-    const QRectF all = placed(shown, space, style.objectPosition);
-    node.setSourceRect(QRectF((space.topLeft() - all.topLeft()) / scale, space.size() / scale));
+    const QRectF all = placed(shownSizeOf(image.size(), style.fit, space.size()), space, style.objectPosition);
+    // What lies outside the element is not shown.
+    const QRectF seen = all & space;
+    const double scaleX = image.width() / all.width();
+    const double scaleY = image.height() / all.height();
+    node.setRect(seen);
+    node.setSourceRect(QRectF((seen.x() - all.x()) * scaleX, (seen.y() - all.y()) * scaleY, seen.width() * scaleX,
+                              seen.height() * scaleY));
 }
 
 QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLetters, const QColor &color,
@@ -93,19 +110,18 @@ QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLett
     return node;
 }
 
-QRectF textAreaOf(const Box &box)
+// Nothing for a picture without a size.
+QSGImageNode *makePictureNode(QQuickWindow &window, const TextPicture &picture)
 {
-    QRectF area;
-    for (const auto &child : box.children) {
-        if (child->text) {
-            area |= child->rect;
-        }
+    if (picture.image.isNull()) {
+        return nullptr;
     }
-    const QRectF letters = area;
-    for (const Shadow &shadow : box.style.textShadows) {
-        area |= letters.translated(shadow.offset);
-    }
-    return area;
+    QSGImageNode *node = window.createImageNode();
+    node->setTexture(window.createTextureFromImage(picture.image));
+    node->setOwnsTexture(true);
+    node->setFiltering(QSGTexture::Linear);
+    node->setRect(picture.area);
+    return node;
 }
 
 // Whether the first can be drawn before the second within one level.
@@ -151,7 +167,7 @@ struct BackgroundPiece
     std::unique_ptr<ShaderNode> gradient;
     // Empty without a picture, and one quad with it.
     std::vector<PictureQuad> picture;
-    bool hasMipmaps = false;
+    Sampling sampling = Sampling::Smooth;
 };
 
 Tiling movedBy(Tiling tiling, QPointF offset)
@@ -175,7 +191,7 @@ struct LayerNode::Pieces
     std::shared_ptr<QSGTexture> imageTexture;
     std::unique_ptr<QSGImageNode> image;
     qint64 shownImage = 0;
-    bool hasImageMipmaps = false;
+    Sampling imageSampling = Sampling::Smooth;
 
     // Its place is a matrix, so that text can move without being made again.
     std::unique_ptr<QSGTransformNode> textPlace;
@@ -230,8 +246,8 @@ void LayerNode::Pieces::updatePicture(QQuickWindow &window, BackgroundPiece &pie
     if (!tiling) {
         return;
     }
-    piece.hasMipmaps = needsMipmaps(source.size(), tiling->tile, pixelRatio, piece.hasMipmaps);
-    auto texture = PictureTextures::of(window).get(window, source, piece.hasMipmaps);
+    piece.sampling = samplingFor(element.box->style, source.size(), tiling->tile, pixelRatio, piece.sampling);
+    auto texture = PictureTextures::of(window).get(window, source, piece.sampling);
     if (texture == nullptr) {
         return;
     }
@@ -276,7 +292,8 @@ void LayerNode::Pieces::updateFrame(QQuickWindow &window, const Painted &element
     if (slices.isEmpty()) {
         return;
     }
-    const auto texture = PictureTextures::of(window).get(window, *found, false);
+    const auto texture = PictureTextures::of(window).get(
+        window, *found, element.box->style.smoothsPictures ? Sampling::Smooth : Sampling::Pixelated);
     if (texture == nullptr) {
         return;
     }
@@ -296,22 +313,24 @@ void LayerNode::Pieces::updateImage(QQuickWindow &window, const Painted &element
         return;
     }
     // Not in pixels of the screen: smaller copies look softer, so only much smaller pictures get them.
-    const bool hasMipmaps = needsMipmaps(element.image->size(), size, 1, hasImageMipmaps);
-    if (image == nullptr || shownImage != element.image->cacheKey() || hasMipmaps != hasImageMipmaps) {
+    const ComputedStyle &style = element.box->style;
+    const Sampling sampling = samplingFor(style, element.image->size(),
+                                          shownSizeOf(element.image->size(), style.fit, size), 1, imageSampling);
+    if (image == nullptr || shownImage != element.image->cacheKey() || sampling != imageSampling) {
         image.reset();
-        imageTexture = PictureTextures::of(window).get(window, *element.image, hasMipmaps);
+        imageTexture = PictureTextures::of(window).get(window, *element.image, sampling);
         if (imageTexture == nullptr) {
             return;
         }
         image.reset(window.createImageNode());
         image->setTexture(imageTexture.get());
         image->setOwnsTexture(false);
-        image->setFiltering(QSGTexture::Linear);
-        image->setMipmapFiltering(hasMipmaps ? QSGTexture::Linear : QSGTexture::None);
+        image->setFiltering(imageTexture->filtering());
+        image->setMipmapFiltering(imageTexture->mipmapFiltering());
         shownImage = element.image->cacheKey();
-        hasImageMipmaps = hasMipmaps;
+        imageSampling = sampling;
     }
-    placeImage(*image, *element.image, element.box->style, area);
+    placeImage(*image, *element.image, style, area);
 }
 
 void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, bool letters)
@@ -348,20 +367,36 @@ void LayerNode::Pieces::updateText(QQuickWindow &window, const Painted &element,
         textPlace.reset();
         return;
     }
-    look = qHashMulti(0, box.style.color.rgba(), box.style.font);
-    for (const Shadow &shadow : box.style.textShadows) {
-        look = qHashMulti(look, shadow.color.rgba(), shadow.offset.x(), shadow.offset.y());
+    const ComputedStyle &style = box.style;
+    const QColor letters = style.fillColor.value_or(style.color);
+    look = qHashMulti(0, letters.rgba(), style.font);
+    for (const Shadow &shadow : style.textShadows) {
+        look = qHashMulti(look, shadow.color.rgba(), shadow.offset.x(), shadow.offset.y(), shadow.blur);
+    }
+    const double pixelRatio = window.effectiveDevicePixelRatio();
+    const LineDecoration &lines = style.decoration;
+    if ((lines.hasLines() && !lines.isPlain()) || style.stroke.width > 0) {
+        look = qHashMulti(look, lines.isUnderlined, lines.isOverlined, lines.isStruckOut,
+                          lines.color.value_or(style.color).rgba(), lines.style, lines.thickness.pixels,
+                          lines.thickness.percent, lines.offset.pixels, lines.offset.percent, style.stroke.width,
+                          style.stroke.color.value_or(style.color).rgba(), pixelRatio);
     }
     const std::size_t text = qHashMulti(look, textStampOf(box), usesOwnLetters);
     if (textPlace == nullptr || shownText != text) {
         shownText = text;
         textPlace = std::make_unique<QSGTransformNode>();
         // The first shadow in the list lies on top of the others, and the letters on top of all.
-        for (qsizetype i = box.style.textShadows.size() - 1; i >= 0; --i) {
-            const Shadow &shadow = box.style.textShadows.at(i);
+        for (qsizetype i = hasBlurredTextShadow(style) ? 0 : style.textShadows.size(); i > 0; --i) {
+            const Shadow &shadow = style.textShadows.at(i - 1);
             textPlace->appendChildNode(makeTextNode(window, box, usesOwnLetters, shadow.color, shadow.offset));
         }
-        textPlace->appendChildNode(makeTextNode(window, box, usesOwnLetters, box.style.color, {}));
+        if (QSGNode *under = makePictureNode(window, paintUnderText(box, pixelRatio))) {
+            textPlace->appendChildNode(under);
+        }
+        textPlace->appendChildNode(makeTextNode(window, box, usesOwnLetters, letters, {}));
+        if (QSGNode *over = makePictureNode(window, paintOverText(box, pixelRatio))) {
+            textPlace->appendChildNode(over);
+        }
     }
 }
 

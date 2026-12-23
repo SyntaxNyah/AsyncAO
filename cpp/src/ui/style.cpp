@@ -80,6 +80,16 @@ template<auto... Path> Property colorReader()
     });
 }
 
+// For a colour that "currentcolor" leaves open.
+template<auto... Path> Property optionalColorReader()
+{
+    return property<Path...>([](const QString &text, const Units &, ComputedStyle &style) {
+        const bool isOpen = text == u"currentcolor" || text == u"auto";
+        member<Path...>(style) = isOpen ? std::nullopt : readColor(text);
+        return isOpen || member<Path...>(style).has_value();
+    });
+}
+
 template<auto Member> Property numberReader()
 {
     return property<Member>([](const QString &text, const Units &, ComputedStyle &style) {
@@ -364,6 +374,19 @@ bool readFontFamily(const QString &text, const Units & /*units*/, ComputedStyle 
 
 bool readFontSize(const QString &text, const Units &units, ComputedStyle &style)
 {
+    // As shares of the size of the page.
+    static const Names<double> sizes{{u"xx-small"_s, 0.5625}, {u"x-small"_s, 0.625}, {u"small"_s, 0.8125},
+                                     {u"medium"_s, 1.0},      {u"large"_s, 1.125},   {u"x-large"_s, 1.5},
+                                     {u"xx-large"_s, 2.0},    {u"xxx-large"_s, 3.0}};
+    static const Names<double> steps{{u"smaller"_s, 1 / 1.2}, {u"larger"_s, 1.2}};
+    if (const double share = sizes.value(text); share > 0) {
+        style.font.setPixelSize(std::max(1, qRound(share * units.rootFontSize)));
+        return true;
+    }
+    if (const double step = steps.value(text); step > 0) {
+        style.font.setPixelSize(std::max(1, qRound(step * units.fontSize)));
+        return true;
+    }
     const auto size = readLength(text, units);
     if (!size || size->isAuto) {
         return false;
@@ -374,6 +397,13 @@ bool readFontSize(const QString &text, const Units &units, ComputedStyle &style)
 
 bool readFontWeight(const QString &text, const Units & /*units*/, ComputedStyle &style)
 {
+    if (text == u"bolder" || text == u"lighter") {
+        const int before = style.font.weight();
+        const bool isLight = before < (text == u"bolder" ? QFont::Medium : QFont::Bold);
+        style.font.setWeight(text == u"bolder" ? (isLight ? QFont::Bold : QFont::Black)
+                                               : (isLight ? QFont::Thin : QFont::Normal));
+        return true;
+    }
     bool isNumber = false;
     const int weight = text == u"bold" ? QFont::Bold : text == u"normal" ? QFont::Normal : text.toInt(&isNumber);
     style.font.setWeight(static_cast<QFont::Weight>(std::clamp(weight, 1, static_cast<int>(QFont::Black))));
@@ -386,11 +416,31 @@ bool readFontStyle(const QString &text, const Units & /*units*/, ComputedStyle &
     return true;
 }
 
-bool readTextDecoration(const QString &text, const Units & /*units*/, ComputedStyle &style)
+bool readDecorationLines(const QString &text, const Units & /*units*/, ComputedStyle &style)
 {
-    style.font.setUnderline(text.contains(u"underline"));
-    style.font.setStrikeOut(text.contains(u"line-through"));
-    return true;
+    const QStringList words = splitValue(text, u' ');
+    LineDecoration &lines = style.decoration;
+    lines.isUnderlined = words.contains(u"underline");
+    lines.isOverlined = words.contains(u"overline");
+    lines.isStruckOut = words.contains(u"line-through");
+    const int known = (lines.isUnderlined ? 1 : 0) + (lines.isOverlined ? 1 : 0) + (lines.isStruckOut ? 1 : 0);
+    return text == u"none" || words.size() == known;
+}
+
+bool readDecorationThickness(const QString &text, const Units &units, ComputedStyle &style)
+{
+    const auto thickness = readLength(text == u"from-font" ? u"auto"_s : text, units);
+    // A percentage is one of the font size.
+    style.decoration.thickness = thickness.value_or(Length());
+    return thickness.has_value() && text != u"none";
+}
+
+bool readTextWrap(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    static const QStringList known{u"wrap"_s, u"nowrap"_s, u"balance"_s, u"pretty"_s, u"stable"_s};
+    style.wrapsText = text != u"nowrap";
+    style.balancesLines = text == u"balance";
+    return known.contains(text);
 }
 
 bool readLetterSpacing(const QString &text, const Units &units, ComputedStyle &style)
@@ -402,8 +452,21 @@ bool readLetterSpacing(const QString &text, const Units &units, ComputedStyle &s
     return spacing.has_value();
 }
 
+bool readWordSpacing(const QString &text, const Units &units, ComputedStyle &style)
+{
+    const auto spacing = readLength(text == u"normal" ? u"0"_s : text, units);
+    if (spacing) {
+        style.font.setWordSpacing(spacing->pixels);
+    }
+    return spacing.has_value() && !spacing->isAuto;
+}
+
 bool readLineHeight(const QString &text, const Units &units, ComputedStyle &style)
 {
+    if (text == u"normal") {
+        style.lineHeight = 0;
+        return true;
+    }
     bool isFactor = false;
     const double factor = text.toDouble(&isFactor);
     if (isFactor) {
@@ -624,11 +687,41 @@ void addWrappingReaders(QHash<QString, Property> &readers)
                                 }});
     const Names<bool> wraps{{u"normal"_s, false}, {u"anywhere"_s, true}, {u"break-word"_s, true}};
     readers.insert(u"overflow-wrap"_s, nameReader<&S::breaksLongWords>(wraps));
-    readers.insert(u"word-wrap"_s, nameReader<&S::breaksLongWords>(wraps));
+    readers.insert(u"text-wrap"_s,
+                   Property{.read = readTextWrap, .copy = [](const ComputedStyle &from, ComputedStyle &to) {
+                                to.wrapsText = from.wrapsText;
+                                to.balancesLines = from.balancesLines;
+                            }});
+    readers.insert(u"text-indent"_s, lengthReader<&S::textIndent>());
     readers.insert(u"word-break"_s,
                    nameReader<&S::wordBreak>(Names<WordBreak>{{u"normal"_s, WordBreak::Normal},
                                                               {u"break-all"_s, WordBreak::BreakAll},
                                                               {u"keep-all"_s, WordBreak::KeepAll}}));
+}
+
+void addDecorationReaders(QHash<QString, Property> &readers)
+{
+    using S = ComputedStyle;
+    using D = LineDecoration;
+    readers.insert(u"text-decoration-line"_s,
+                   Property{.read = readDecorationLines, .copy = [](const ComputedStyle &from, ComputedStyle &to) {
+                                to.decoration.isUnderlined = from.decoration.isUnderlined;
+                                to.decoration.isOverlined = from.decoration.isOverlined;
+                                to.decoration.isStruckOut = from.decoration.isStruckOut;
+                            }});
+    const Names<D::Style> lines{{u"solid"_s, D::Style::Solid},
+                                {u"double"_s, D::Style::Double},
+                                {u"dotted"_s, D::Style::Dotted},
+                                {u"dashed"_s, D::Style::Dashed},
+                                {u"wavy"_s, D::Style::Wavy}};
+    readers.insert(u"text-decoration-style"_s,
+                   property<&S::decoration, &D::style>(namedMember<&S::decoration, &D::style>(lines)));
+    readers.insert(u"text-decoration-color"_s, optionalColorReader<&S::decoration, &D::color>());
+    readers.insert(u"text-decoration-thickness"_s, property<&S::decoration, &D::thickness>(readDecorationThickness));
+    readers.insert(u"text-underline-offset"_s, lengthReader<&S::decoration, &D::offset>());
+    readers.insert(u"-webkit-text-stroke-width"_s, pixelReader<&S::stroke, &TextStroke::width>());
+    readers.insert(u"-webkit-text-stroke-color"_s, optionalColorReader<&S::stroke, &TextStroke::color>());
+    readers.insert(u"-webkit-text-fill-color"_s, optionalColorReader<&S::fillColor>());
 }
 
 void addTextReaders(QHash<QString, Property> &readers)
@@ -642,10 +735,10 @@ void addTextReaders(QHash<QString, Property> &readers)
                    fontProperty(readFontWeight, [](const QFont &from, QFont &to) { to.setWeight(from.weight()); }));
     readers.insert(u"font-style"_s,
                    fontProperty(readFontStyle, [](const QFont &from, QFont &to) { to.setItalic(from.italic()); }));
-    readers.insert(u"text-decoration"_s, fontProperty(readTextDecoration, [](const QFont &from, QFont &to) {
-                       to.setUnderline(from.underline());
-                       to.setStrikeOut(from.strikeOut());
+    readers.insert(u"word-spacing"_s, fontProperty(readWordSpacing, [](const QFont &from, QFont &to) {
+                       to.setWordSpacing(from.wordSpacing());
                    }));
+    addDecorationReaders(readers);
     readers.insert(u"letter-spacing"_s, fontProperty(readLetterSpacing, [](const QFont &from, QFont &to) {
                        to.setLetterSpacing(from.letterSpacingType(), from.letterSpacing());
                    }));
@@ -1026,8 +1119,17 @@ void addPaintReaders(QHash<QString, Property> &readers)
                        return isNumber ? lines > 0 : text == u"none";
                    }));
     readers.insert(u"object-fit"_s,
-                   nameReader<&S::fit>(
-                       Names<Fit>{{u"fill"_s, Fit::Fill}, {u"contain"_s, Fit::Contain}, {u"cover"_s, Fit::Cover}}));
+                   nameReader<&S::fit>(Names<Fit>{{u"fill"_s, Fit::Fill},
+                                                  {u"contain"_s, Fit::Contain},
+                                                  {u"cover"_s, Fit::Cover},
+                                                  {u"none"_s, Fit::None},
+                                                  {u"scale-down"_s, Fit::ScaleDown}}));
+    readers.insert(u"image-rendering"_s,
+                   nameReader<&S::smoothsPictures>(Names<bool>{{u"auto"_s, true},
+                                                               {u"smooth"_s, true},
+                                                               {u"high-quality"_s, true},
+                                                               {u"pixelated"_s, false},
+                                                               {u"crisp-edges"_s, false}}));
     readers.insert(u"opacity"_s, numberReader<&S::opacity>());
     readers.insert(u"visibility"_s, nameReader<&S::isVisible>(Names<bool>{{u"visible"_s, true}, {u"hidden"_s, false}}));
 }
@@ -1100,11 +1202,35 @@ const QStringList &firstProperties()
 // The ones that pass on to the elements inside without being asked to.
 bool isInherited(const QString &name)
 {
-    static const QSet<QString> names{u"color"_s,           u"font-family"_s,    u"font-size"_s,      u"font-weight"_s,
-                                     u"font-style"_s,      u"letter-spacing"_s, u"line-height"_s,    u"text-align"_s,
-                                     u"text-decoration"_s, u"white-space"_s,    u"visibility"_s,     u"overflow-wrap"_s,
-                                     u"word-wrap"_s,       u"word-break"_s,     u"text-transform"_s, u"text-shadow"_s,
-                                     u"caret-color"_s,     u"cursor"_s,         u"pointer-events"_s};
+    static const QSet<QString> names{u"color"_s,
+                                     u"font-family"_s,
+                                     u"font-size"_s,
+                                     u"font-weight"_s,
+                                     u"font-style"_s,
+                                     u"letter-spacing"_s,
+                                     u"line-height"_s,
+                                     u"text-align"_s,
+                                     u"text-decoration-line"_s,
+                                     u"text-decoration-style"_s,
+                                     u"text-decoration-color"_s,
+                                     u"text-decoration-thickness"_s,
+                                     u"text-underline-offset"_s,
+                                     u"-webkit-text-stroke-width"_s,
+                                     u"-webkit-text-stroke-color"_s,
+                                     u"-webkit-text-fill-color"_s,
+                                     u"text-indent"_s,
+                                     u"text-wrap"_s,
+                                     u"word-spacing"_s,
+                                     u"image-rendering"_s,
+                                     u"white-space"_s,
+                                     u"visibility"_s,
+                                     u"overflow-wrap"_s,
+                                     u"word-break"_s,
+                                     u"text-transform"_s,
+                                     u"text-shadow"_s,
+                                     u"caret-color"_s,
+                                     u"cursor"_s,
+                                     u"pointer-events"_s};
     return names.contains(name);
 }
 
@@ -1211,6 +1337,12 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     style.breaksLongWords = parent.breaksLongWords;
     style.wordBreak = parent.wordBreak;
     style.textShadows = parent.textShadows;
+    style.textIndent = parent.textIndent;
+    style.balancesLines = parent.balancesLines;
+    style.decoration = parent.decoration;
+    style.stroke = parent.stroke;
+    style.fillColor = parent.fillColor;
+    style.smoothsPictures = parent.smoothsPictures;
     style.cursor = parent.cursor;
     style.takesPointer = parent.takesPointer;
     style.isVisible = parent.isVisible;
@@ -1270,6 +1402,10 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     take(style.borderStyle.bottom, style.borderWidth.bottom);
     take(style.borderStyle.left, style.borderWidth.left);
     take(style.outlineStyle, style.outlineWidth);
+    const LineDecoration &lines = style.decoration;
+    style.font.setUnderline(lines.isUnderlined && lines.isPlain());
+    style.font.setOverline(lines.isOverlined && lines.isPlain());
+    style.font.setStrikeOut(lines.isStruckOut && lines.isPlain());
     if (style.faces) {
         const QFont written = style.font;
         style.font = withFaces(written, *style.faces);
@@ -1383,7 +1519,7 @@ bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
     return a.font == b.font && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment
         && a.wrapsText == b.wrapsText && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords
         && a.wordBreak == b.wordBreak && a.endsInDots == b.endsInDots && a.mostLines == b.mostLines
-        && a.content == b.content;
+        && a.textIndent == b.textIndent && a.balancesLines == b.balancesLines && a.content == b.content;
 }
 
 bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
@@ -1391,7 +1527,9 @@ bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
     return a.font == b.font && a.writtenFont == b.writtenFont && a.color == b.color && a.caretColor == b.caretColor
         && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText
         && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak
-        && a.textShadows == b.textShadows && a.cursor == b.cursor && a.takesPointer == b.takesPointer
+        && a.textShadows == b.textShadows && a.textIndent == b.textIndent && a.balancesLines == b.balancesLines
+        && a.decoration == b.decoration && a.stroke == b.stroke && a.fillColor == b.fillColor
+        && a.smoothsPictures == b.smoothsPictures && a.cursor == b.cursor && a.takesPointer == b.takesPointer
         && a.isVisible == b.isVisible && a.variables == b.variables;
 }
 
@@ -1405,12 +1543,13 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
         && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf && a.order == b.order && a.columns == b.columns
         && a.rows == b.rows && a.column == b.column && a.row == b.row && a.position == b.position
         && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.spaces == b.spaces
-        && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak
-        && a.sizesIncludeEdges == b.sizesIncludeEdges && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots
-        && a.mostLines == b.mostLines && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems
-        && a.justifySelf == b.justifySelf && a.wrapsReverse == b.wrapsReverse
-        && a.gridFlowsByColumn == b.gridFlowsByColumn && a.gridFillsHoles == b.gridFillsHoles
-        && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows && a.areas == b.areas && a.content == b.content;
+        && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak && a.textIndent == b.textIndent
+        && a.balancesLines == b.balancesLines && a.sizesIncludeEdges == b.sizesIncludeEdges
+        && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots && a.mostLines == b.mostLines
+        && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems && a.justifySelf == b.justifySelf
+        && a.wrapsReverse == b.wrapsReverse && a.gridFlowsByColumn == b.gridFlowsByColumn
+        && a.gridFillsHoles == b.gridFillsHoles && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows
+        && a.areas == b.areas && a.content == b.content;
 }
 
 } // namespace ao::ui

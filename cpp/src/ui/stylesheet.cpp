@@ -1,6 +1,10 @@
 #include "ui/stylesheet.h"
 
+#include "ui/shorthands.h"
+
+#include <QLoggingCategory>
 #include <QRegularExpression>
+#include <QSet>
 
 #include <algorithm>
 #include <utility>
@@ -11,266 +15,65 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-constexpr qsizetype fourthValue = 3;
 // Blocks inside blocks are read by a call inside the call before it, and the stack has an end.
 constexpr int deepestBlock = 32;
 
-const QStringList &sides()
+Q_STATIC_LOGGING_CATEGORY(lcStyles, "ao.ui.styles", QtInfoMsg)
+
+// What a browser needs to be told, or could do differently, but what leaves a theme as it is when nobody does it.
+bool isHarmless(const QString &property)
 {
-    static const QStringList names{u"top"_s, u"right"_s, u"bottom"_s, u"left"_s};
-    return names;
+    static const QSet<QString> names{u"will-change"_s,
+                                     u"touch-action"_s,
+                                     u"appearance"_s,
+                                     u"text-rendering"_s,
+                                     u"scroll-behavior"_s,
+                                     u"overscroll-behavior"_s,
+                                     u"scrollbar-width"_s,
+                                     u"scrollbar-color"_s,
+                                     u"scrollbar-gutter"_s,
+                                     u"contain"_s,
+                                     u"content-visibility"_s,
+                                     u"text-size-adjust"_s,
+                                     u"print-color-adjust"_s,
+                                     u"resize"_s,
+                                     u"overscroll-behavior-x"_s,
+                                     u"overscroll-behavior-y"_s};
+    static const QRegularExpression ofABrowser(u"^-(webkit|moz|ms|o)-"_s);
+    return names.contains(property) || ofABrowser.match(property).hasMatch();
 }
 
-// One to four values: all sides; top/bottom and sides; top, sides, bottom; or clockwise from the top.
-QStringList forFourSides(const QString &value)
+void leaveOutHarmless(Declarations &declarations, const QString &file)
 {
-    const QStringList values = splitValue(value, u' ');
-    const QString &top = values.first();
-    const QString right = values.value(1, top);
-    return {top, right, values.value(2, top), values.value(fourthValue, right)};
-}
-
-// The pattern has %1 where the side's name goes.
-void addForEachSide(Declarations &declarations, const QString &pattern, const QString &value)
-{
-    const QStringList values = forFourSides(value);
-    for (qsizetype i = 0; i < sides().size(); ++i) {
-        declarations.insert(pattern.arg(sides().at(i)), values.at(i));
-    }
-}
-
-void addRadius(Declarations &declarations, const QString &value)
-{
-    const QStringList values = forFourSides(value);
-    declarations.insert(u"border-top-left-radius"_s, values.at(0));
-    declarations.insert(u"border-top-right-radius"_s, values.at(1));
-    declarations.insert(u"border-bottom-right-radius"_s, values.at(2));
-    declarations.insert(u"border-bottom-left-radius"_s, values.at(fourthValue));
-}
-
-// The three parts of a border or an outline, which may come in any order.
-struct Line
-{
-    // What "medium" stands for.
-    QString width = u"3px"_s;
-    QString style;
-    QString color = u"currentcolor"_s;
-};
-
-Line readLine(const QString &value)
-{
-    static const QStringList styles{u"none"_s,   u"hidden"_s, u"solid"_s, u"dashed"_s, u"dotted"_s, u"double"_s,
-                                    u"groove"_s, u"ridge"_s,  u"inset"_s, u"outset"_s, u"auto"_s};
-    Line line;
-    bool hasWidth = false;
-    const QStringList words = splitValue(value, u' ');
-    for (const QString &word : words) {
-        if (styles.contains(word)) {
-            line.style = word;
-        } else if (readLength(word, {}) || (word.startsWith(u"var(") && line.style.isEmpty() && !hasWidth)) {
-            // A variable that stands before the style is the width; one after it is the colour.
-            line.width = word;
-            hasWidth = true;
-        } else if (!word.isEmpty()) {
-            line.color = word;
+    declarations.removeIf([&file](const auto &declaration) {
+        const bool isLeftOut = !isKnownProperty(declaration.key()) && isHarmless(declaration.key());
+        if (isLeftOut) {
+            qCWarning(lcStyles).noquote() << declaration.key() << "does nothing in" << file;
         }
-    }
-    return line;
+        return isLeftOut;
+    });
 }
 
-void addBorderSide(Declarations &declarations, const QString &side, const QString &value)
+// "::selection" is no box: its colours are variables that every text field inside the element reads.
+bool useForSelection(Rule &rule)
 {
-    Line line = readLine(value);
-    if (value == u"0" || line.style == u"none" || line.style == u"hidden") {
-        line = {.width = u"0"_s, .style = u"none"_s};
-    }
-    declarations.insert(u"border-%1-width"_s.arg(side), line.width);
-    // Unlike in a browser, a border without a style is a solid one.
-    declarations.insert(u"border-%1-style"_s.arg(side), line.style.isEmpty() ? u"solid"_s : line.style);
-    declarations.insert(u"border-%1-color"_s.arg(side), line.color);
-}
-
-void addOutline(Declarations &declarations, const QString &value)
-{
-    const Line line = readLine(value);
-    declarations.insert(u"outline-width"_s, line.width);
-    declarations.insert(u"outline-style"_s, line.style.isEmpty() ? u"none"_s : line.style);
-    declarations.insert(u"outline-color"_s, line.color);
-}
-
-void addFlex(Declarations &declarations, const QString &value)
-{
-    QStringList parts = splitValue(value, u' ');
-    if (value == u"none") {
-        parts = {u"0"_s, u"0"_s, u"auto"_s};
-    } else if (value == u"auto") {
-        parts = {u"1"_s, u"1"_s, u"auto"_s};
-    }
-    declarations.insert(u"flex-grow"_s, parts.first());
-    declarations.insert(u"flex-shrink"_s, parts.value(1, u"1"_s));
-    declarations.insert(u"flex-basis"_s, parts.value(2, u"0px"_s));
-}
-
-// What a line that is not written stands for: the same name, or whatever the grid chooses.
-QString sameName(const QString &line)
-{
-    static const QRegularExpression name(u"^-?[A-Za-z_][A-Za-z0-9_-]*$"_s);
-    return line != u"auto" && name.match(line).hasMatch() ? line : u"auto"_s;
-}
-
-void addGridArea(Declarations &declarations, const QString &value)
-{
-    // Row start, column start, row end, column end.
-    QStringList lines = splitValue(value, u'/');
-    for (QString &line : lines) {
-        line = line.trimmed();
-    }
-    const QString columnStart = lines.value(1, sameName(lines.first()));
-    declarations.insert(u"grid-row-start"_s, lines.first());
-    declarations.insert(u"grid-column-start"_s, columnStart);
-    declarations.insert(u"grid-row-end"_s, lines.value(2, sameName(lines.first())));
-    declarations.insert(u"grid-column-end"_s, lines.value(fourthValue, sameName(columnStart)));
-}
-
-// "place-items: center start" says what is meant across first, then along the lines; one value says both.
-void addPlace(Declarations &declarations, const QString &what, const QString &value)
-{
-    const QStringList words = splitValue(value, u' ');
-    declarations.insert(u"align-"_s + what, words.first());
-    declarations.insert(u"justify-"_s + what, words.value(1, words.first()));
-}
-
-void addGridLines(Declarations &declarations, const QString &property, const QString &value)
-{
-    const QStringList lines = splitValue(value, u'/');
-    declarations.insert(property + u"-start", lines.first().trimmed());
-    declarations.insert(property + u"-end", lines.value(1, sameName(lines.first().trimmed())).trimmed());
-}
-
-void addBackground(Declarations &declarations, const QString &value)
-{
-    declarations.insert(backgroundDeclarations(value));
-}
-
-// The longhand of an animation or transition that one word of the shorthand belongs to.
-QString motionLonghand(const QString &word, bool hasDuration)
-{
-    static const QHash<QString, QString> longhands{
-        {u"infinite"_s, u"iteration-count"_s},
-        {u"normal"_s, u"direction"_s},
-        {u"reverse"_s, u"direction"_s},
-        {u"alternate"_s, u"direction"_s},
-        {u"alternate-reverse"_s, u"direction"_s},
-        {u"none"_s, u"fill-mode"_s},
-        {u"forwards"_s, u"fill-mode"_s},
-        {u"backwards"_s, u"fill-mode"_s},
-        {u"both"_s, u"fill-mode"_s},
-        {u"running"_s, u"play-state"_s},
-        {u"paused"_s, u"play-state"_s},
-    };
-    if (readTime(word)) {
-        return hasDuration ? u"delay"_s : u"duration"_s;
-    }
-    if (readTiming(word)) {
-        return u"timing-function"_s;
-    }
-    bool isNumber = false;
-    word.toDouble(&isNumber);
-    return isNumber ? u"iteration-count"_s : longhands.value(word, u"name"_s);
-}
-
-void addMotion(Declarations &declarations, const QString &property, const QString &value)
-{
-    const bool isTransition = property == u"transition";
-    if (value == u"none") {
-        declarations.insert(isTransition ? u"transition-property"_s : u"animation-name"_s, value);
-        return;
-    }
-    QHash<QString, QString> defaults{
-        {u"name"_s, isTransition ? u"all"_s : u"none"_s},
-        {u"duration"_s, u"0s"_s},
-        {u"delay"_s, u"0s"_s},
-        {u"timing-function"_s, u"ease"_s},
-    };
-    if (!isTransition) {
-        defaults.insert({{u"iteration-count"_s, u"1"_s},
-                         {u"direction"_s, u"normal"_s},
-                         {u"fill-mode"_s, u"none"_s},
-                         {u"play-state"_s, u"running"_s}});
-    }
-
-    QHash<QString, QStringList> lists;
-    const auto entries = splitValue(value, u',');
-    for (const QString &entry : entries) {
-        QHash<QString, QString> longhands = defaults;
-        bool hasDuration = false;
-        const auto words = splitValue(entry, u' ');
-        for (const QString &word : words) {
-            const QString longhand = motionLonghand(word, hasDuration);
-            hasDuration = hasDuration || longhand == u"duration";
-            longhands.insert(longhand, word);
+    static const QHash<QString, QString> variables{{u"background-color"_s, u"--selection-bg"_s},
+                                                   {u"color"_s, u"--selection-color"_s}};
+    // The shorthand names a dozen more, which say nothing.
+    static const QString picture = u"background-"_s;
+    for (Declarations *declarations : {&rule.declarations.normal, &rule.declarations.important}) {
+        Declarations renamed;
+        for (const auto &[property, value] : std::as_const(*declarations).asKeyValueRange()) {
+            if (const QString variable = variables.value(property); !variable.isEmpty()) {
+                renamed.insert(variable, value);
+            } else if (!property.startsWith(picture)) {
+                return false;
+            }
         }
-        for (const auto &[longhand, text] : std::as_const(longhands).asKeyValueRange()) {
-            lists[longhand].append(text);
-        }
+        *declarations = renamed;
     }
-    for (const auto &[longhand, texts] : std::as_const(lists).asKeyValueRange()) {
-        const bool isProperty = isTransition && longhand == u"name";
-        declarations.insert(u"%1-%2"_s.arg(property, isProperty ? u"property"_s : longhand), texts.join(u", "_s));
-    }
-}
-
-void addDeclaration(Declarations &declarations, const QString &property, const QString &value)
-{
-    if (isWideKeyword(value)) {
-        // Any value shows which longhands a shorthand stands for; each of them then gets the keyword.
-        Declarations longhands;
-        addDeclaration(longhands, property, u"0s"_s);
-        for (auto longhand = longhands.keyBegin(); longhand != longhands.keyEnd(); ++longhand) {
-            declarations.insert(*longhand, value);
-        }
-    } else if (property == u"margin" || property == u"padding") {
-        addForEachSide(declarations, property + u"-%1", value);
-    } else if (property == u"inset") {
-        addForEachSide(declarations, u"%1"_s, value);
-    } else if (property == u"border-width" || property == u"border-color") {
-        addForEachSide(declarations, u"border-%1-"_s + property.section(u'-', 1), value);
-    } else if (property == u"border") {
-        for (const QString &side : sides()) {
-            addBorderSide(declarations, side, value);
-        }
-    } else if (property == u"border-top" || property == u"border-right" || property == u"border-bottom"
-               || property == u"border-left") {
-        addBorderSide(declarations, property.section(u'-', 1), value);
-    } else if (property == u"border-image") {
-        declarations.insert(borderImageDeclarations(value));
-    } else if (property == u"border-style") {
-        addForEachSide(declarations, u"border-%1-style"_s, value);
-    } else if (property == u"outline") {
-        addOutline(declarations, value);
-    } else if (property == u"border-radius") {
-        addRadius(declarations, value);
-    } else if (property == u"background") {
-        addBackground(declarations, value);
-    } else if (property == u"mask") {
-        declarations.insert(u"mask-image"_s, value);
-    } else if (property == u"flex") {
-        addFlex(declarations, value);
-    } else if (property == u"gap") {
-        const QStringList gaps = splitValue(value, u' ');
-        declarations.insert(u"row-gap"_s, gaps.first());
-        declarations.insert(u"column-gap"_s, gaps.last());
-    } else if (property == u"place-content" || property == u"place-items" || property == u"place-self") {
-        addPlace(declarations, property.section(u'-', 1), value);
-    } else if (property == u"grid-area") {
-        addGridArea(declarations, value);
-    } else if (property == u"grid-column" || property == u"grid-row") {
-        addGridLines(declarations, property, value);
-    } else if (property == u"transition" || property == u"animation") {
-        addMotion(declarations, property, value);
-    } else {
-        declarations.insert(property, value);
-    }
+    rule.selector.generatedBox.clear();
+    return true;
 }
 
 // Whose look has to follow the states of an element.
@@ -587,7 +390,11 @@ private:
         }
         for (const Selector &selector : selectors) {
             rule.selector = selector;
-            m_sheet.m_rules.append(rule);
+            Rule own = rule;
+            if (selector.generatedBox == selectionBox && !useForSelection(own)) {
+                return failAt(source, start, u"::selection can only have a color and a background-color"_s);
+            }
+            m_sheet.m_rules.append(own);
         }
         return true;
     }
@@ -667,6 +474,8 @@ private:
             return failAt(parsed.error(), start, u"%1 is not a property with a value"_s.arg(parsed.error()));
         }
         declarations = *parsed;
+        leaveOutHarmless(declarations.normal, m_file);
+        leaveOutHarmless(declarations.important, m_file);
         for (const Declarations *map : {&declarations.normal, &declarations.important}) {
             for (const auto &[property, value] : map->asKeyValueRange()) {
                 if (!isKnownProperty(property)) {

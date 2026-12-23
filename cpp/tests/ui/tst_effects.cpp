@@ -1,10 +1,6 @@
+#include "drawtheme.h"
 #include "ui/colortransform.h"
-#include "ui/screen.h"
 
-#include <QFile>
-#include <QImage>
-#include <QQuickWindow>
-#include <QTemporaryDir>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -12,17 +8,8 @@ using namespace ao::ui;
 
 namespace {
 
-constexpr QSize pictureSize(100, 100);
 constexpr QPoint middle(50, 50);
 constexpr QPoint corner(3, 3);
-// Graphics cards round differently.
-constexpr int tolerance = 3;
-
-bool isClose(const QColor &a, const QColor &b)
-{
-    return std::abs(a.red() - b.red()) <= tolerance && std::abs(a.green() - b.green()) <= tolerance
-        && std::abs(a.blue() - b.blue()) <= tolerance;
-}
 
 } // namespace
 
@@ -36,46 +23,14 @@ private Q_SLOTS:
     void pixels();
     void objectPositionMovesPictures_data();
     void objectPositionMovesPictures();
+    void objectFitSizesPictures_data();
+    void objectFitSizesPictures();
+    void pixelatedPicturesKeepTheirEdges_data();
+    void pixelatedPicturesKeepTheirEdges();
     void turnedAndCapturedTextIsVisible_data();
     void turnedAndCapturedTextIsVisible();
     void colorFiltersJoinInOrder();
-
-private:
-    static QImage draw(const QString &css, const QString &markup);
 };
-
-QImage EffectsTest::draw(const QString &css, const QString &markup)
-{
-    const QTemporaryDir folder;
-    const auto write = [&folder](const QString &name, const QString &text) {
-        QFile file(folder.filePath(name));
-        return file.open(QIODevice::WriteOnly) && file.write(text.toUtf8()) > 0;
-    };
-    const QString page = u"screen { display: block; background-color: #0000ff; }"
-                         ".box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }"_s;
-    const QString layout = u"<html><head><link rel=\"stylesheet\" href=\"style.css\"></head><body>"
-                           "<screen name=\"test\">%1</screen></body></html>"_s;
-    if (!write(u"style.css"_s, page + css) || !write(u"layout.html"_s, layout.arg(markup))) {
-        return {};
-    }
-    QImage half(pictureSize.width() / 2, pictureSize.height(), QImage::Format_RGB32);
-    half.fill(Qt::red);
-    if (!half.save(folder.filePath(u"half.png"_s))) {
-        return {};
-    }
-
-    const LoadedTheme theme = loadTheme(folder.path());
-    if (!theme) {
-        qWarning() << theme.error().file << theme.error().line << theme.error().message;
-        return {};
-    }
-
-    QQuickWindow window;
-    window.resize(pictureSize);
-    Screen screen(*theme, u"test"_s, {}, window.contentItem());
-    screen.setSize(pictureSize);
-    return window.grabWindow().scaled(pictureSize);
-}
 
 void EffectsTest::pixels_data()
 {
@@ -168,6 +123,65 @@ void EffectsTest::objectPositionMovesPictures()
     QVERIFY(isClose(picture.pixelColor(left + 2, row), QColor(Qt::red)));
     QVERIFY(isClose(picture.pixelColor(left + width - 3, row), QColor(Qt::red)));
     QVERIFY(!isClose(picture.pixelColor(left > 0 ? left - 3 : width + 2, row), QColor(Qt::red)));
+}
+
+void EffectsTest::objectFitSizesPictures_data()
+{
+    QTest::addColumn<QString>("style");
+    QTest::addColumn<QRect>("red");
+
+    // The picture is 50 pixels wide and 100 tall.
+    QTest::newRow("none") << u"object-fit: none; object-position: left top; height: 40px"_s << QRect(0, 0, 50, 40);
+    QTest::newRow("scale-down of a larger one") << u"object-fit: scale-down; height: 50px"_s << QRect(37, 0, 26, 50);
+    QTest::newRow("scale-down of a smaller one") << u"object-fit: scale-down"_s << QRect(25, 0, 50, 100);
+    QTest::newRow("cover") << u"object-fit: cover; width: 30px; height: 20px"_s << QRect(0, 0, 30, 20);
+}
+
+void EffectsTest::objectFitSizesPictures()
+{
+    QFETCH(QString, style);
+    QFETCH(QRect, red);
+
+    const QImage picture = draw(u".tested { %1 }"_s.arg(style), u"<img class=\"box tested\" src=\"half.png\">"_s);
+
+    QVERIFY(!picture.isNull());
+    const QRect inside = red.adjusted(2, 2, -2, -2);
+    const QRect outside = red.adjusted(-2, -2, 2, 2);
+    QVERIFY(isClose(picture.pixelColor(inside.topLeft()), Qt::red));
+    QVERIFY(isClose(picture.pixelColor(inside.bottomRight()), Qt::red));
+    for (const QPoint point : {outside.topLeft(), outside.bottomRight()}) {
+        const QPoint beside(point.x(), middle.y() / 2);
+        QVERIFY(!picture.rect().contains(beside) || !isClose(picture.pixelColor(beside), Qt::red));
+    }
+}
+
+void EffectsTest::pixelatedPicturesKeepTheirEdges_data()
+{
+    QTest::addColumn<QString>("style");
+    QTest::addColumn<QString>("markup");
+    QTest::addColumn<bool>("isSharp");
+
+    const QString image = u"<img class=\"box tested\" src=\"pixels.png\">"_s;
+    const QString plain = u"<div class=\"box tested\"></div>"_s;
+    const QString background = u"background: url(pixels.png) 0 0 / 100px 100px; "_s;
+    QTest::newRow("smooth") << u""_s << image << false;
+    QTest::newRow("pixelated") << u"image-rendering: pixelated"_s << image << true;
+    QTest::newRow("smooth background") << background << plain << false;
+    QTest::newRow("pixelated background") << background + u"image-rendering: pixelated"_s << plain << true;
+}
+
+void EffectsTest::pixelatedPicturesKeepTheirEdges()
+{
+    QFETCH(QString, style);
+    QFETCH(QString, markup);
+    QFETCH(bool, isSharp);
+
+    const QImage picture = draw(u".tested { %1 }"_s.arg(style), markup);
+
+    // One red pixel and one green one lie beside each other, and meet in the middle.
+    QVERIFY(!picture.isNull());
+    QCOMPARE(isClose(picture.pixelColor(middle.x() - 5, middle.y()), Qt::red), isSharp);
+    QCOMPARE(isClose(picture.pixelColor(middle.x() + 5, middle.y()), Qt::green), isSharp);
 }
 
 void EffectsTest::turnedAndCapturedTextIsVisible_data()

@@ -338,7 +338,7 @@ private:
             return u"the selector %1 is not supported"_s.arg(m_text);
         }
         if (isElement) {
-            if (!m_allowsGeneratedBox || !generatedBoxNames().contains(*name)) {
+            if (!m_allowsGeneratedBox || (!generatedBoxNames().contains(*name) && *name != selectionBox)) {
                 return u"::%1 is not supported"_s.arg(*name);
             }
             selector.generatedBox = *name;
