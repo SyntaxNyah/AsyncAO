@@ -44,7 +44,8 @@
   stability.
 - Each connection to a server has a network thread of its own for everything it sends and receives, packet parsing
   included.
-- Media fetching runs on a thread pool through QtConcurrent; the GUI thread never waits for it.
+- Media has one thread for its tables and all downloads; reading files and decoding pictures runs on a thread pool
+  through QtConcurrent. The GUI thread never waits for either.
 - Each piece of data has one owning thread. A QObject is used only on its own thread; others reach it
   through signals connected to its slots with `Qt::QueuedConnection`, never through `QMetaObject::invokeMethod`.
 - Data shared between threads is constant after creation, atomic, or behind one named mutex.

@@ -1,0 +1,189 @@
+#pragma once
+
+#include "media/formats.h"
+#include "media/mount.h"
+#include "media/webmount.h"
+#include "network/proxy.h"
+
+#include <QCache>
+#include <QDeadlineTimer>
+#include <QFlags>
+#include <QFuture>
+#include <QHash>
+#include <QList>
+#include <QObject>
+#include <QPointer>
+#include <QPromise>
+#include <QThreadPool>
+#include <QUrl>
+
+#include <chrono>
+#include <expected>
+#include <memory>
+#include <utility>
+#include <vector>
+
+namespace ao::media {
+Q_NAMESPACE
+
+class DiskCache;
+
+// Where the manager searches. The order is always this one; a flag only leaves a place out.
+enum class Source {
+    // The player's folders and zip packs.
+    Folders = 1,
+    // Those in the packages folder next to the program.
+    Packages = 2,
+    // The server, and after it its mirrors.
+    Web = 4,
+};
+Q_DECLARE_FLAGS(Sources, Source)
+Q_FLAG_NS(Sources)
+Q_DECLARE_OPERATORS_FOR_FLAGS(Sources)
+inline constexpr Sources everySource = Source::Folders | Source::Packages | Source::Web;
+
+enum class Urgency {
+    Later,
+    // The message on the screen needs it.
+    Now,
+};
+
+// What to search for: an address below a server's, without a format unless the group is Exact.
+struct Key
+{
+    QUrl name;
+    // Other names for the same thing. One is only asked for when all before it are known not to exist.
+    QList<QUrl> otherSpellings;
+    Group group = Group::Exact;
+};
+
+struct File
+{
+    QByteArray bytes;
+    // The name it was found under, with its format.
+    QUrl url;
+    // From the player's own files, and not the server's.
+    bool isOwn = false;
+};
+
+struct MediaError
+{
+    enum class Kind {
+        // It is nowhere.
+        Missing,
+        // A place where it could be does not work.
+        Failed,
+    } kind = Kind::Missing;
+    QString text = {};
+};
+
+using MediaResult = std::expected<File, MediaError>;
+
+struct MediaOptions
+{
+    QString cacheFolder;
+    static constexpr qint64 defaultMemory = qint64{64} * 1024 * 1024;
+    // For downloaded files that were used last.
+    qint64 memoryLimit = defaultMemory;
+    // 0 is no limit.
+    qint64 diskLimit = 0;
+    WebMountTimes times = {};
+    // How long searches wait for a new server's list of formats.
+    static constexpr std::chrono::seconds defaultListWait{3};
+    std::chrono::milliseconds listWait = defaultListWait;
+};
+
+// Finds files: in memory, in the disk cache, in the player's folders, in the packages and on the web, in this order.
+// Its tables and all downloads are on the thread it lives on, files are read on a thread pool.
+class MediaManager : public QObject
+{
+    Q_OBJECT
+
+public:
+    // One call of get(), on its way to the manager's thread.
+    struct Ask;
+
+    explicit MediaManager(const MediaOptions &options);
+    Q_DISABLE_COPY_MOVE(MediaManager)
+    ~MediaManager() override;
+
+    // From every thread. Asks for the same key are answered together. The future is cancelled when the manager goes.
+    [[nodiscard]] QFuture<MediaResult> get(const Key &key, Urgency urgency = Urgency::Later);
+
+    // From every thread: this file cannot be used, for example because it is no picture. The next get() of its key goes
+    // on to the next place.
+    void reject(const File &file);
+
+public Q_SLOTS:
+    // The address ends in a slash, and so do those of the mirrors.
+    void useServer(const QUrl &assets, const QList<QUrl> &mirrors);
+    // Folders and zip packs, the first one first.
+    void setFolders(const QStringList &folders, const QStringList &packages);
+    void setSources(ao::media::Sources sources);
+    void setProxy(const ao::network::ProxySettings &proxy);
+    void setDiskLimit(qint64 limit);
+
+Q_SIGNALS:
+    // For the slots below.
+    void asked(const std::shared_ptr<ao::media::MediaManager::Ask> &ask, QPrivateSignal);
+    void rejected(const QUrl &url, bool isOwn, QPrivateSignal);
+
+private:
+    struct Host;
+    struct OwnMount;
+    struct Place;
+    struct Request;
+    struct Server;
+    using RequestPointer = std::shared_ptr<Request>;
+
+    struct Found
+    {
+        QUrl url;
+        bool isOwn = false;
+        bool operator==(const Found &) const = default;
+        friend size_t qHash(const Found &found, size_t seed = 0) { return qHashMulti(seed, found.url, found.isOwn); }
+    };
+    using RequestName = std::pair<QUrl, Group>;
+
+    void answer(const std::shared_ptr<Ask> &ask);
+    void dropFile(const QUrl &url, bool isOwn);
+
+    void search(const RequestPointer &request);
+    [[nodiscard]] QList<Place> placesOf(const QUrl &name, Group group);
+    [[nodiscard]] QList<Place> placesOf(const Found &found);
+    void addOwnPlaces(const Server &server, const QUrl &url, QList<Place> &held, QList<Place> &unknown) const;
+    void addHostPlaces(const std::shared_ptr<Host> &host, const QUrl &url, QList<Place> &held,
+                       QList<Place> &unknown) const;
+    [[nodiscard]] bool isUsed(const OwnMount &mount) const;
+    [[nodiscard]] bool isRejected(const Found &found) const;
+
+    void ask(const RequestPointer &request, const Place &place);
+    void take(const RequestPointer &request, const Place &place, const ReadResult &result);
+    void succeed(const RequestPointer &request, const Place &place, const QByteArray &bytes);
+    void end(const RequestPointer &request, const MediaResult &result);
+    void askWaiting(const std::shared_ptr<Host> &host);
+
+    // The host of an address, new when it was not used before.
+    std::shared_ptr<Host> hostOf(const QUrl &address, bool hasFormatList);
+    void connectHost(const std::shared_ptr<Host> &host);
+    void readFormatList(const std::shared_ptr<Host> &host);
+    void startSearches(Host &host);
+    [[nodiscard]] const Server *serverOf(const QUrl &url) const;
+
+    MediaOptions m_options;
+    QThreadPool m_files;
+    DiskCache *m_disk;
+    QCache<QUrl, QByteArray> m_memory;
+    std::vector<std::unique_ptr<OwnMount>> m_ownMounts;
+    Sources m_sources = everySource;
+    network::ProxySettings m_proxy;
+    QHash<QUrl, std::shared_ptr<Host>> m_hosts;
+    std::vector<Server> m_servers;
+    QHash<RequestName, RequestPointer> m_requests;
+    // Where each name was found last, which is where to look first the next time.
+    QHash<RequestName, Found> m_found;
+    // Files that nobody could use, and for how long they are passed over.
+    QHash<Found, QDeadlineTimer> m_rejected;
+};
+
+} // namespace ao::media

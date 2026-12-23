@@ -49,7 +49,7 @@ private:
     [[nodiscard]] QString inside(const QString &path) const { return m_folder->filePath(u"mount/"_s + path); }
     // A folder or an archive with the same files.
     [[nodiscard]] std::unique_ptr<Mount> makeMount(bool isArchive);
-    static std::optional<ReadResult> wait(QFuture<ReadResult> future);
+    static std::optional<ReadResult> wait(const QFuture<ReadResult> &future);
 
     std::unique_ptr<QTemporaryDir> m_folder;
     QThreadPool m_pool;
@@ -106,7 +106,7 @@ std::unique_ptr<Mount> MountsTest::makeMount(bool isArchive)
     return std::make_unique<FolderMount>(inside({}), m_pool, forEver);
 }
 
-std::optional<ReadResult> MountsTest::wait(QFuture<ReadResult> future)
+std::optional<ReadResult> MountsTest::wait(const QFuture<ReadResult> &future)
 {
     if (!QTest::qWaitFor([&future] { return future.isFinished(); }) || future.isCanceled()) {
         return std::nullopt;

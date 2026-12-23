@@ -1,0 +1,434 @@
+#include "../archive/makezip.h"
+#include "../update/webserver.h"
+#include "media/mediamanager.h"
+
+#include <QDir>
+#include <QFile>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QThread>
+
+#include <chrono>
+#include <memory>
+#include <optional>
+
+using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+using namespace ao::media;
+using ao::update::stubs::WebServer;
+
+class MediaManagerTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void init();
+    void cleanup();
+
+    void itFindsAFileOnTheServer();
+    void whatWasFoundIsNotAskedForAgain();
+    void itKeepsFilesBetweenSessions();
+    void theServersFormatsAreUsedAsWritten();
+    void theFormatThatWorkedIsTriedFirst();
+    void theFirstSpellingWins();
+    void aFailureIsNotTakenForAMissingFile();
+    void theOrderOfThePlaces();
+    void aKeptCopyOfTheServerWinsOverAFolder();
+    void theirFoldersAreSearchedInEveryFormat();
+    void aSourceCanBeSwitchedOff();
+    void withoutTheWebKeptFilesStayUsable();
+    void mirrorsComeAfterTheServer();
+    void aRejectedFileIsPassedOver();
+    void asksForTheSameAreAnsweredTogether();
+    void whatIsNeededNowGoesFirst();
+    void aCancelledSearchStops();
+    void aSongFromElsewhere();
+    void aServerThatIsNotThereDoesNotHoldUpFolders();
+    void aProxyThatCannotBeUsed();
+    void deletingItCancelsItsFutures();
+    void itWorksFromAnotherThread();
+
+private:
+    void open();
+    [[nodiscard]] QUrl url(const QString &path) const { return m_web->url(u"/base/"_s + path); }
+    [[nodiscard]] Key sprite(const QString &name) const;
+    std::optional<MediaResult> find(const Key &key);
+    static std::optional<MediaResult> wait(const QFuture<MediaResult> &future);
+    [[nodiscard]] bool write(const QString &path, const QByteArray &bytes) const;
+    // What was asked of the server, without its list of formats.
+    [[nodiscard]] QList<QByteArray> requests() const;
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+    std::unique_ptr<WebServer> m_web;
+    std::unique_ptr<MediaManager> m_media;
+};
+
+namespace {
+
+QByteArray bytesOf(const std::optional<MediaResult> &result)
+{
+    return result && *result ? (*result)->bytes : QByteArray("nothing");
+}
+
+bool isKind(const std::optional<MediaResult> &result, MediaError::Kind kind)
+{
+    return result && !*result && result->error().kind == kind;
+}
+
+} // namespace
+
+void MediaManagerTest::init()
+{
+    m_folder = std::make_unique<QTemporaryDir>();
+    QVERIFY(m_folder->isValid());
+    m_web = std::make_unique<WebServer>();
+    open();
+}
+
+void MediaManagerTest::cleanup()
+{
+    m_media.reset();
+}
+
+void MediaManagerTest::open()
+{
+    m_media.reset();
+    MediaOptions options{.cacheFolder = m_folder->filePath(u"cache"_s)};
+    options.times = {.quiet = 2s, .retry = 10ms, .firstPause = 50ms};
+    options.listWait = 300ms;
+    m_media = std::make_unique<MediaManager>(options);
+    m_media->setProxy({.mode = ao::network::ProxyMode::Direct, .address = {}, .bypass = {}, .login = {}});
+    m_media->useServer(url({}), {});
+}
+
+Key MediaManagerTest::sprite(const QString &name) const
+{
+    return {.name = url(u"characters/phoenix/"_s + name), .otherSpellings = {}, .group = Group::Sprite};
+}
+
+std::optional<MediaResult> MediaManagerTest::wait(const QFuture<MediaResult> &future)
+{
+    if (!QTest::qWaitFor([&future] { return future.isFinished(); }) || future.isCanceled()) {
+        return std::nullopt;
+    }
+    return future.result();
+}
+
+std::optional<MediaResult> MediaManagerTest::find(const Key &key)
+{
+    return wait(m_media->get(key));
+}
+
+bool MediaManagerTest::write(const QString &path, const QByteArray &bytes) const
+{
+    QFile file(m_folder->filePath(path));
+    return QDir().mkpath(QFileInfo(file).path()) && file.open(QIODevice::WriteOnly)
+        && file.write(bytes) == bytes.size();
+}
+
+QList<QByteArray> MediaManagerTest::requests() const
+{
+    QList<QByteArray> requests = m_web->requests();
+    requests.removeAll("/base/extensions.json");
+    return requests;
+}
+
+void MediaManagerTest::itFindsAFileOnTheServer()
+{
+    m_web->on("/base/characters/phoenix/a.png", {.body = "picture", .header = {}});
+
+    const auto result = find(sprite(u"a"_s));
+
+    QCOMPARE(bytesOf(result), "picture");
+    QCOMPARE((*result)->url, url(u"characters/phoenix/a.png"_s));
+    QVERIFY(!(*result)->isOwn);
+    QVERIFY(isKind(find(sprite(u"b"_s)), MediaError::Kind::Missing));
+}
+
+void MediaManagerTest::whatWasFoundIsNotAskedForAgain()
+{
+    m_web->on("/base/characters/phoenix/a.webp", {.body = "picture", .header = {}});
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "picture");
+    const qsizetype before = requests().size();
+
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "picture");
+
+    QCOMPARE(requests().size(), before);
+}
+
+void MediaManagerTest::itKeepsFilesBetweenSessions()
+{
+    m_web->on("/base/characters/phoenix/a.png", {.body = "picture", .header = {}});
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "picture");
+    const qsizetype before = requests().size();
+
+    open();
+
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "picture");
+    QCOMPARE(requests().size(), before);
+}
+
+void MediaManagerTest::theServersFormatsAreUsedAsWritten()
+{
+    m_web->on("/base/extensions.json", {.body = R"({"emote_extensions": [".gif", ".png"]})", .header = {}});
+
+    QVERIFY(isKind(find(sprite(u"a"_s)), MediaError::Kind::Missing));
+
+    QCOMPARE(requests(), QList<QByteArray>({"/base/characters/phoenix/a.gif", "/base/characters/phoenix/a.png"}));
+}
+
+void MediaManagerTest::theFormatThatWorkedIsTriedFirst()
+{
+    m_web->on("/base/characters/phoenix/a.gif", {.body = "a", .header = {}});
+    m_web->on("/base/characters/phoenix/b.gif", {.body = "b", .header = {}});
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "a");
+    const qsizetype before = requests().size();
+
+    QCOMPARE(bytesOf(find(sprite(u"b"_s))), "b");
+
+    QCOMPARE(requests().size(), before + 1);
+}
+
+void MediaManagerTest::theFirstSpellingWins()
+{
+    m_web->on("/base/extensions.json", {.body = R"({"emote_extensions": [".png"]})", .header = {}});
+    m_web->on("/base/characters/phoenix/plain.png", {.body = "plain", .header = {}});
+    Key key = sprite(u"(a)plain"_s);
+    key.otherSpellings = {sprite(u"(a)/plain"_s).name, sprite(u"plain"_s).name, sprite(u"never"_s).name};
+
+    QCOMPARE(bytesOf(find(key)), "plain");
+
+    QCOMPARE(requests(),
+             QList<QByteArray>({"/base/characters/phoenix/(a)plain.png", "/base/characters/phoenix/(a)/plain.png",
+                                "/base/characters/phoenix/plain.png"}));
+}
+
+void MediaManagerTest::aFailureIsNotTakenForAMissingFile()
+{
+    m_web->on("/base/extensions.json", {.body = R"({"emote_extensions": [".png"]})", .header = {}});
+    m_web->on("/base/characters/phoenix/(a)x.png", {.status = "403 Forbidden", .body = "no", .header = {}});
+    m_web->on("/base/characters/phoenix/x.png", {.body = "another picture", .header = {}});
+    Key key = sprite(u"(a)x"_s);
+    key.otherSpellings = {sprite(u"x"_s).name};
+
+    const auto result = find(key);
+
+    QVERIFY(isKind(result, MediaError::Kind::Failed));
+    QVERIFY(!result->error().text.isEmpty());
+}
+
+void MediaManagerTest::theOrderOfThePlaces()
+{
+    m_web->on("/base/characters/phoenix/a.png", {.body = "web", .header = {}});
+    QVERIFY(write(u"one/characters/Phoenix/a.png"_s, "first folder"));
+    QVERIFY(write(u"pack.zip"_s, ao::archive::stubs::zip({{.name = "characters/phoenix/a.png", .bytes = "pack"}})));
+    QVERIFY(write(u"extra/characters/phoenix/a.png"_s, "package"));
+    const QString one = m_folder->filePath(u"one"_s);
+    const QString pack = m_folder->filePath(u"pack.zip"_s);
+    const QString extra = m_folder->filePath(u"extra"_s);
+
+    m_media->setFolders({one, pack}, {extra});
+    const auto result = find(sprite(u"a"_s));
+    QCOMPARE(bytesOf(result), "first folder");
+    QVERIFY((*result)->isOwn);
+    m_media->setFolders({pack, one}, {extra});
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "pack");
+    m_media->setFolders({}, {extra});
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "package");
+    QVERIFY(requests().isEmpty());
+    m_media->setFolders({}, {});
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "web");
+}
+
+void MediaManagerTest::aKeptCopyOfTheServerWinsOverAFolder()
+{
+    m_web->on("/base/characters/phoenix/a.png", {.body = "web", .header = {}});
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "web");
+    QVERIFY(write(u"one/characters/phoenix/a.png"_s, "folder"));
+
+    m_media->setFolders({m_folder->filePath(u"one"_s)}, {});
+
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "web");
+}
+
+void MediaManagerTest::theirFoldersAreSearchedInEveryFormat()
+{
+    m_web->on("/base/extensions.json", {.body = R"({"emote_extensions": [".webp"]})", .header = {}});
+    QVERIFY(write(u"one/characters/phoenix/a.gif"_s, "folder"));
+    m_media->setFolders({m_folder->filePath(u"one"_s)}, {});
+
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "folder");
+}
+
+void MediaManagerTest::aSourceCanBeSwitchedOff()
+{
+    m_web->on("/base/characters/phoenix/a.png", {.body = "web", .header = {}});
+    QVERIFY(write(u"one/characters/phoenix/a.png"_s, "folder"));
+    QVERIFY(write(u"extra/characters/phoenix/a.png"_s, "package"));
+    m_media->setFolders({m_folder->filePath(u"one"_s)}, {m_folder->filePath(u"extra"_s)});
+
+    m_media->setSources(Source::Packages | Source::Web);
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "package");
+    m_media->setSources(Source::Folders);
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "folder");
+    QVERIFY(isKind(find(sprite(u"b"_s)), MediaError::Kind::Missing));
+    QVERIFY(requests().isEmpty());
+    m_media->setSources(Source::Web);
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "web");
+}
+
+void MediaManagerTest::withoutTheWebKeptFilesStayUsable()
+{
+    m_web->on("/base/characters/phoenix/a.png", {.body = "web", .header = {}});
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "web");
+
+    m_media->setSources(Source::Folders);
+
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "web");
+}
+
+void MediaManagerTest::mirrorsComeAfterTheServer()
+{
+    WebServer mirror;
+    mirror.on("/copy/characters/phoenix/a.png", {.body = "mirror", .header = {}});
+    mirror.on("/copy/characters/phoenix/b.png", {.body = "mirror", .header = {}});
+    m_web->on("/base/characters/phoenix/a.png", {.body = "server", .header = {}});
+    m_media->useServer(url({}), {mirror.url(u"/copy/"_s)});
+
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "server");
+    const auto result = find(sprite(u"b"_s));
+    QCOMPARE(bytesOf(result), "mirror");
+    QCOMPARE((*result)->url, mirror.url(u"/copy/characters/phoenix/b.png"_s));
+
+    const qsizetype before = mirror.requests().size();
+    QCOMPARE(bytesOf(find(sprite(u"b"_s))), "mirror");
+    QCOMPARE(mirror.requests().size(), before);
+}
+
+void MediaManagerTest::aRejectedFileIsPassedOver()
+{
+    m_web->on("/base/characters/phoenix/a.webp", {.body = "no picture", .header = {}});
+    m_web->on("/base/characters/phoenix/a.png", {.body = "web", .header = {}});
+    QVERIFY(write(u"one/characters/phoenix/a.webp"_s, "no picture either"));
+    m_media->setFolders({m_folder->filePath(u"one"_s)}, {});
+
+    const auto own = find(sprite(u"a"_s));
+    QCOMPARE(bytesOf(own), "no picture either");
+    m_media->reject(**own);
+    const auto first = find(sprite(u"a"_s));
+    QCOMPARE(bytesOf(first), "no picture");
+    m_media->reject(**first);
+
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "web");
+}
+
+void MediaManagerTest::asksForTheSameAreAnsweredTogether()
+{
+    m_web->on("/base/characters/phoenix/a.webp", {.body = "picture", .header = {}});
+
+    const QFuture<MediaResult> first = m_media->get(sprite(u"a"_s));
+    const QFuture<MediaResult> second = m_media->get(sprite(u"a"_s));
+
+    QCOMPARE(bytesOf(wait(first)), "picture");
+    QCOMPARE(bytesOf(wait(second)), "picture");
+    QCOMPARE(requests().size(), 1);
+}
+
+void MediaManagerTest::whatIsNeededNowGoesFirst()
+{
+    constexpr int count = 40;
+    QList<QFuture<MediaResult>> futures;
+    const auto exact = [this](const QString &name) { return Key{.name = url(name), .otherSpellings = {}}; };
+    for (int i = 0; i < count; ++i) {
+        futures.append(m_media->get(exact(u"later%1"_s.arg(i))));
+    }
+    futures.append(m_media->get(exact(u"now"_s), Urgency::Now));
+    // Asked for again, it moves up as well.
+    futures.append(m_media->get(exact(u"later%1"_s.arg(count - 1)), Urgency::Now));
+
+    for (const auto &future : std::as_const(futures)) {
+        QVERIFY(isKind(wait(future), MediaError::Kind::Missing));
+    }
+
+    // Those that already ran go before.
+    constexpr qsizetype running = 16;
+    QVERIFY(requests().indexOf("/base/now") <= 2 * running);
+    QVERIFY(requests().indexOf("/base/later39") <= 2 * running);
+    QCOMPARE(requests().size(), count + 1);
+}
+
+void MediaManagerTest::aCancelledSearchStops()
+{
+    m_web->on("/base/extensions.json", {.body = "", .header = {}, .stallAfter = 0});
+    QFuture<MediaResult> future = m_media->get(sprite(u"a"_s));
+
+    future.cancel();
+    QVERIFY(isKind(find(sprite(u"b"_s)), MediaError::Kind::Missing));
+
+    QVERIFY(std::ranges::none_of(requests(), [](const QByteArray &path) { return path.contains("/a."); }));
+}
+
+void MediaManagerTest::aSongFromElsewhere()
+{
+    WebServer other;
+    other.on("/songs/trial.opus", {.body = "song", .header = {}});
+
+    QCOMPARE(bytesOf(find({.name = other.url(u"/songs/trial.opus"_s), .otherSpellings = {}})), "song");
+}
+
+void MediaManagerTest::aServerThatIsNotThereDoesNotHoldUpFolders()
+{
+    m_web->on("/base/extensions.json", {.body = "", .header = {}, .stallAfter = 0});
+    QVERIFY(write(u"one/characters/phoenix/a.png"_s, "folder"));
+    m_media->setFolders({m_folder->filePath(u"one"_s)}, {});
+
+    QCOMPARE(bytesOf(find(sprite(u"a"_s))), "folder");
+}
+
+void MediaManagerTest::aProxyThatCannotBeUsed()
+{
+    m_media->setProxy(
+        {.mode = ao::network::ProxyMode::Manual, .address = u"no address:x"_s, .bypass = {}, .login = {}});
+
+    // Addresses on this computer never go through a proxy.
+    const auto result = find({.name = QUrl(u"http://media.invalid/a.txt"_s), .otherSpellings = {}});
+
+    QVERIFY(isKind(result, MediaError::Kind::Failed));
+    QCOMPARE(result->error().text, ao::network::manualProxy(u"no address:x"_s, {}).error());
+}
+
+void MediaManagerTest::deletingItCancelsItsFutures()
+{
+    m_web->on("/base/a.txt", {.body = "slow", .header = {}, .stallAfter = 1});
+    const QFuture<MediaResult> running = m_media->get({.name = url(u"a.txt"_s), .otherSpellings = {}});
+    QTRY_COMPARE(requests().size(), 1);
+    const QFuture<MediaResult> waiting = m_media->get({.name = url(u"b.txt"_s), .otherSpellings = {}});
+
+    m_media.reset();
+
+    QTRY_VERIFY(running.isFinished() && waiting.isFinished());
+    QVERIFY(running.isCanceled() && waiting.isCanceled());
+}
+
+void MediaManagerTest::itWorksFromAnotherThread()
+{
+    m_web->on("/base/characters/phoenix/a.png", {.body = "picture", .header = {}});
+    m_media.reset();
+    QThread thread;
+    auto *media = new MediaManager({.cacheFolder = m_folder->filePath(u"other"_s)});
+    media->moveToThread(&thread);
+    connect(&thread, &QThread::finished, media, &QObject::deleteLater);
+    connect(&thread, &QThread::started, media, [media, address = url({})] { media->useServer(address, {}); });
+    thread.start();
+
+    QCOMPARE(bytesOf(wait(media->get(sprite(u"a"_s)))), "picture");
+
+    const QFuture<MediaResult> last = media->get(sprite(u"b"_s));
+    thread.quit();
+    QVERIFY(thread.wait());
+    QTRY_VERIFY(last.isFinished());
+}
+
+QTEST_GUILESS_MAIN(MediaManagerTest)
+#include "tst_mediamanager.moc"
