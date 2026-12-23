@@ -2,6 +2,7 @@
 
 #include <QImage>
 #include <QList>
+#include <QRect>
 
 #include <chrono>
 #include <optional>
@@ -16,6 +17,10 @@ struct Frame
 {
     QImage image;
     Time duration{0};
+    // The part outside of which nothing can be seen.
+    QRect visible{}; // NOLINT(readability-redundant-member-init)
+    // The part outside of which it looks like the frame before it.
+    QRect changed{}; // NOLINT(readability-redundant-member-init)
 };
 
 // A picture that may move, as far as it is decoded. Times count from the moment it started to play.
@@ -27,9 +32,12 @@ public:
     // No more frames follow. It plays this often and stays on its last frame; 0 is for ever.
     void finish(int plays);
 
-    [[nodiscard]] bool isEmpty() const { return m_images.isEmpty(); }
-    [[nodiscard]] qsizetype size() const { return m_images.size(); }
-    [[nodiscard]] const QImage &image(qsizetype frame) const { return m_images.at(frame); }
+    [[nodiscard]] bool isEmpty() const { return m_frames.isEmpty(); }
+    [[nodiscard]] qsizetype size() const { return m_frames.size(); }
+    [[nodiscard]] const QImage &image(qsizetype frame) const { return m_frames.at(frame).image; }
+    [[nodiscard]] QRect visible(qsizetype frame) const { return m_frames.at(frame).visible; }
+    // The part outside of which two frames look the same, whichever of them comes first.
+    [[nodiscard]] QRect changedBetween(qsizetype one, qsizetype other) const;
 
     // While frames are still missing, the last one stays until the next has come.
     [[nodiscard]] qsizetype frameAt(Time time) const;
@@ -39,7 +47,7 @@ public:
 private:
     [[nodiscard]] Time length() const { return m_ends.constLast(); }
 
-    QList<QImage> m_images;
+    QList<Frame> m_frames;
     // When each frame ends, counted from the start of a play.
     QList<Time> m_ends;
     int m_plays = 0;

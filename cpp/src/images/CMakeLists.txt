@@ -1,5 +1,6 @@
 qt_add_library(ao_images STATIC
     animation.cpp animation.h
+    areas.cpp areas.h
     decoder.cpp decoder.h)
 target_include_directories(ao_images PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_images

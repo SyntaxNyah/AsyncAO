@@ -8,7 +8,7 @@ namespace ao::images {
 void Animation::append(const Frame &frame)
 {
     const Time start = isEmpty() ? Time(0) : length();
-    m_images.append(frame.image);
+    m_frames.append(frame);
     m_ends.append(start + frame.duration);
 }
 
@@ -16,6 +16,15 @@ void Animation::finish(int plays)
 {
     m_plays = plays;
     m_isComplete = true;
+}
+
+QRect Animation::changedBetween(qsizetype one, qsizetype other) const
+{
+    QRect changed;
+    for (qsizetype frame = std::min(one, other) + 1; frame <= std::max(one, other); ++frame) {
+        changed |= m_frames.at(frame).changed;
+    }
+    return changed;
 }
 
 qsizetype Animation::frameAt(Time time) const
@@ -38,7 +47,7 @@ std::optional<Time> Animation::nextChangeAfter(Time time) const
         return std::nullopt;
     }
     const qsizetype shown = frameAt(time);
-    const qint64 image = m_images.at(shown).cacheKey();
+    const qint64 shownKey = image(shown).cacheKey();
     // From the remainder, as frameAt() takes it: a quotient can be rounded into the next play.
     double play = std::round((time.count() - std::fmod(time.count(), length().count())) / length().count());
     if ((!m_isComplete && play > 0) || (m_plays > 0 && play >= m_plays)) {
@@ -55,7 +64,7 @@ std::optional<Time> Animation::nextChangeAfter(Time time) const
                 return std::nullopt;
             }
         }
-        if (m_images.at(frame).cacheKey() != image) {
+        if (image(frame).cacheKey() != shownKey) {
             return end;
         }
     }

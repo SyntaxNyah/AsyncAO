@@ -1,0 +1,50 @@
+#pragma once
+
+#include "viewport/layer.h"
+
+#include <QElapsedTimer>
+#include <QList>
+#include <QQuickRhiItem>
+#include <QTimer>
+
+namespace ao::viewport {
+
+// The courtroom scene: any number of pictures over each other, still or moving, on black. The finished scene is kept in
+// one texture, of which only the areas that change are drawn again. Nothing is drawn while nothing changes. Text and
+// chatboxes are items of their own in front of it, so that a new letter leaves the scene alone.
+class Viewport : public QQuickRhiItem
+{
+    Q_OBJECT
+
+public:
+    explicit Viewport(QQuickItem *parent = nullptr);
+
+    // The whole scene, those in front last. Setting it again with small changes costs no more than the changes.
+    void setLayers(const QList<Layer> &layers);
+    [[nodiscard]] const QList<Layer> &layers() const { return m_layers; }
+    // What is likely to be set after that. Its pictures are copied to the graphics card in advance.
+    void setNextLayers(const QList<Layer> &layers);
+    [[nodiscard]] const QList<Layer> &nextLayers() const { return m_nextLayers; }
+
+    // The clock that layers start by.
+    [[nodiscard]] images::Time now() const;
+    // The moment that the frame being drawn shows.
+    [[nodiscard]] images::Time shownTime() const { return m_shownTime; }
+
+protected:
+    QQuickRhiItemRenderer *createRenderer() override;
+    void updatePolish() override;
+    void itemChange(ItemChange change, const ItemChangeData &data) override;
+
+private:
+    void showNow();
+
+    QList<Layer> m_layers;
+    QList<Layer> m_nextLayers;
+    QElapsedTimer m_clock;
+    images::Time m_shownTime{0};
+    // Runs out when the next frame of any layer is due.
+    QTimer m_timer{this};
+};
+
+} // namespace ao::viewport

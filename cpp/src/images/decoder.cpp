@@ -1,5 +1,7 @@
 #include "images/decoder.h"
 
+#include "images/areas.h"
+
 #include <QBuffer>
 #include <QImageReader>
 #include <QPromise>
@@ -112,7 +114,8 @@ void readFrames(const QByteArray &file, const std::function<bool(Decoded)> &give
             break;
         }
         QImage image = readyToDraw(read);
-        if (image == last) {
+        const QRect changed = changedArea(last, image);
+        if (changed.isEmpty()) {
             image = last;
         } else {
             bytes += image.sizeInBytes();
@@ -123,7 +126,10 @@ void readFrames(const QByteArray &file, const std::function<bool(Decoded)> &give
             return;
         }
         const int delay = reader.nextImageDelay();
-        if (!give(Frame{.image = image, .duration = Time(delay > tooShortDelay ? delay : usualDelay)})) {
+        if (!give(Frame{.image = image,
+                        .duration = Time(delay > tooShortDelay ? delay : usualDelay),
+                        .visible = visibleArea(image),
+                        .changed = changed})) {
             return;
         }
     } while (isAnimated && reader.canRead());
