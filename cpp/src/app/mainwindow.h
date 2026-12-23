@@ -1,11 +1,13 @@
 #pragma once
 
 #include "app/connections.h"
+#include "app/courtroom.h"
 #include "app/media.h"
 #include "app/pictures.h"
 #include "app/presence.h"
 #include "app/room.h"
 #include "app/updates.h"
+#include "audio/player.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
 #include "ui/theme.h"
@@ -36,6 +38,7 @@ struct Services
     Media *media = nullptr;
     Pictures *pictures = nullptr;
     wardrobe::Wardrobe *wardrobe = nullptr;
+    audio::Player *player = nullptr;
 };
 
 // The application's window. It opens once the theme of its first screen is loaded, so nothing pops in later, and a
@@ -50,7 +53,8 @@ public:
     // The lists are those of the server list screen.
     MainWindow(const Services &services, QList<QUrl> serverListAddresses);
 
-    // Shows the screen of that name: servers, settings or about, and wardrobe while the player is on a server.
+    // Shows the screen of that name: servers, settings or about, and wardrobe or courtroom while the player is on a
+    // server.
     void open(const QString &screenName);
 
 protected:
@@ -79,6 +83,7 @@ private:
     ui::Screen *m_screen = nullptr;
     // The server the player is on.
     std::shared_ptr<Room> m_room;
+    std::shared_ptr<Courtroom> m_courtroom;
     // "What's new", while it is shown.
     ui::Screen *m_overlay = nullptr;
 };

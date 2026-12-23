@@ -2,6 +2,7 @@
 
 #include "app/aboutmodel.h"
 #include "app/action.h"
+#include "app/courtroompage.h"
 #include "app/serverlistpage.h"
 #include "app/settingspage.h"
 #include "app/updatepage.h"
@@ -32,7 +33,13 @@ QString themeFolderOf(const QString &screenName)
 
 bool isScreen(const QString &name)
 {
-    return name == u"servers" || name == u"settings" || name == u"about" || name == u"wardrobe";
+    return name == u"servers" || name == u"settings" || name == u"about" || name == u"wardrobe" || name == u"courtroom";
+}
+
+// Only for a player on a server.
+bool needsRoom(const QString &name)
+{
+    return name == u"wardrobe" || name == u"courtroom";
 }
 
 } // namespace
@@ -52,6 +59,8 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
     m_room = room;
     m_services.media->useServer(room->assets().base());
     m_services.presence->enterServer(room->server().listedName);
+    m_courtroom = std::make_shared<Courtroom>(room, m_services.media->manager(), *m_services.player);
+    connect(room.get(), &Room::entered, this, [this] { open(u"courtroom"_s); });
     connect(room.get(), &Room::changed, this, [this] { m_services.media->useServer(m_room->assets().base()); });
     // Queued, because the room goes with it.
     connect(
@@ -75,13 +84,14 @@ void MainWindow::leaveServer()
     // The Wardrobe screen keeps it for a moment longer.
     m_room->disconnect(this);
     m_room.reset();
+    m_courtroom.reset();
     open(QString(firstScreen));
     m_services.presence->leaveServer();
 }
 
 void MainWindow::open(const QString &screenName)
 {
-    if (!isScreen(screenName) || (screenName == u"wardrobe" && m_room == nullptr)) {
+    if (!isScreen(screenName) || (needsRoom(screenName) && m_room == nullptr)) {
         qCWarning(lcWindow).noquote() << u"there is no screen %1"_s.arg(screenName);
         return;
     }
@@ -134,6 +144,9 @@ void MainWindow::showScreen(const QString &screenName)
         connect(page, &ServerListPage::joined, this, &MainWindow::enter);
     } else if (screenName == u"wardrobe") {
         new WardrobePage(*screen, m_room, *m_services.wardrobe, m_services.media->manager(), *m_services.pictures);
+    }
+    if (screenName == u"courtroom") {
+        new CourtroomPage(*screen, m_courtroom, *m_services.pictures);
     }
     screen->setSize(size());
     screen->ensurePolished();
@@ -210,7 +223,7 @@ void MainWindow::runAction(const QString &text)
     if (action.name == u"open") {
         open(action.argument);
     } else if (action.name == u"screen" && action.argument == u"back") {
-        open(m_room != nullptr ? u"wardrobe"_s : QString(firstScreen));
+        open(m_room == nullptr ? QString(firstScreen) : m_room->hasEntered() ? u"courtroom"_s : u"wardrobe"_s);
     } else if (action.name == u"leave" && m_room != nullptr) {
         leaveServer();
     } else if (action.name == u"about.open") {

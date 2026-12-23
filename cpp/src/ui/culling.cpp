@@ -55,9 +55,8 @@ void cull(Node &node, bool isCulled)
 
 } // namespace
 
-void Culling::update(const NodeList &nodes, double position)
+void measurePainted(const NodeList &nodes)
 {
-    m_position = position;
     for (const auto &node : nodes) {
         node->paintedByItself = paintedBy(*node->box);
         node->painted = node->paintedByItself;
@@ -72,6 +71,12 @@ void Culling::update(const NodeList &nodes, double position)
             parent->isAlwaysDrawn = parent->isAlwaysDrawn || node->isAlwaysDrawn;
         }
     }
+}
+
+void Culling::update(const NodeList &nodes, double position)
+{
+    m_position = position;
+    measurePainted(nodes);
     for (const auto &node : nodes) {
         const Node *parent = nodes.find(node->box->parent);
         if (node->box == m_area) {

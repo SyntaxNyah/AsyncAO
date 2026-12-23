@@ -1,0 +1,38 @@
+#pragma once
+
+#include "audio/frame.h"
+#include "media/mediamanager.h"
+
+#include <QCache>
+#include <QFuture>
+#include <QList>
+#include <QObject>
+#include <QThreadPool>
+#include <QUrl>
+
+namespace ao::stage {
+
+// Finds and decodes short sounds. Those used last stay decoded, up to a limit.
+class Sounds : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit Sounds(media::MediaManager &media, QObject *parent = nullptr);
+    Q_DISABLE_COPY_MOVE(Sounds)
+    ~Sounds() override;
+
+    // A sound that has one of these names, the best one first. Null when there is none.
+    [[nodiscard]] QFuture<audio::SoundPointer> get(const QList<QUrl> &names, media::Group group);
+
+private:
+    struct Decoded;
+
+    audio::SoundPointer keep(const QUrl &name, const Decoded &decoded);
+
+    media::MediaManager &m_media;
+    QThreadPool m_decoders;
+    QCache<QUrl, audio::SoundPointer> m_known;
+};
+
+} // namespace ao::stage

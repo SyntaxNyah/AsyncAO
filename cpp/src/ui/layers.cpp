@@ -105,6 +105,10 @@ private:
             // Its text is an item of its own above this layer.
             layer.covered.push_back(own);
         }
+        if (node.embedded != nullptr) {
+            const QRectF inside(node.embedded->position(), node.embedded->size());
+            layer.covered.push_back(node.item->matrix().mapRect(inside).translated(position));
+        }
     }
 
     static void finish(Layer layer) { layer.item->setPainted(std::move(layer.elements), layer.usesOwnLetters); }

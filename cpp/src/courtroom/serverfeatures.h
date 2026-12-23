@@ -18,6 +18,7 @@ inline constexpr QLatin1StringView expandedDeskModifiers{"expanded_desk_mods"};
 inline constexpr QLatin1StringView flipping{"flipping"};
 inline constexpr QLatin1StringView loopingSounds{"looping_sfx"};
 inline constexpr QLatin1StringView modcallReason{"modcall_reason"};
+inline constexpr QLatin1StringView preanimationZoom{"prezoom"};
 // More than one player on a connection.
 inline constexpr QLatin1StringView severalPlayers{"several_players"};
 // Shownames among them, in spite of the name.

@@ -1,0 +1,103 @@
+#include "app/courtroom.h"
+
+#include <chrono>
+#include <utility>
+
+namespace ao::app {
+
+namespace {
+
+// AO2-Client's chat_ratelimit: a second Enter within this time is the same one.
+constexpr std::chrono::milliseconds shortestPause{300};
+
+} // namespace
+
+Courtroom::Courtroom(std::shared_ptr<Room> room, media::MediaManager &media, audio::Player &player)
+    : m_room(std::move(room)), m_media(media), m_sprites(media), m_sounds(media),
+      m_stage(m_viewport, media, m_sprites, m_sounds, player)
+{
+    connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
+    connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
+    connect(m_room.get(), &Room::positionForced, this, [this](const QString &position) { m_position = position; });
+    connect(m_room.get(), &Room::chatMessageReceived, this, &Courtroom::receive);
+    followRoom();
+    m_stage.setBackground(m_room->background());
+}
+
+Courtroom::~Courtroom() = default;
+
+void Courtroom::followRoom()
+{
+    m_stage.setAssets(m_room->assets());
+    const QString character = m_room->worn().isEmpty() ? m_room->characterName() : m_room->worn();
+    if (character == m_character) {
+        return;
+    }
+    m_character = character;
+    useCharacterFile({});
+    if (character.isEmpty() || m_room->assets().isEmpty()) {
+        return;
+    }
+    m_media
+        .get({.name = m_room->assets().characterFile(character), .otherSpellings = {}, .group = media::Group::Exact},
+             media::Urgency::Now)
+        .then(this, [this, character](const media::MediaResult &found) {
+            if (found && character == m_character) {
+                useCharacterFile(courtroom::CharacterFile(found->bytes));
+            }
+        });
+}
+
+void Courtroom::useCharacterFile(const courtroom::CharacterFile &file)
+{
+    m_characterFile = file;
+    m_position = file.position();
+    m_emotes = file.emotes();
+    m_emote = 0;
+    m_playsPreanimation = false;
+    Q_EMIT changed();
+}
+
+void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &message)
+{
+    m_stage.add(message);
+    if (m_room->character() == message->characterId) {
+        m_text.clear();
+        m_playsPreanimation = false;
+        Q_EMIT changed();
+    }
+}
+
+void Courtroom::chooseEmote(qsizetype emote)
+{
+    if (emote < 0 || emote >= m_emotes.size()) {
+        return;
+    }
+    m_playsPreanimation = emote == m_emote ? !m_playsPreanimation : m_emotes.at(emote).wantsPreanimation();
+    m_emote = emote;
+    Q_EMIT changed();
+}
+
+void Courtroom::togglePreanimation()
+{
+    m_playsPreanimation = !m_playsPreanimation;
+    Q_EMIT changed();
+}
+
+void Courtroom::say()
+{
+    if (m_emotes.isEmpty() || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {
+        return;
+    }
+    m_sinceSaid.start();
+    courtroom::OutgoingChatMessage message = courtroom::messageWith(m_emotes.at(m_emote), m_playsPreanimation);
+    message.character = m_character;
+    message.text = m_text;
+    message.position = m_position;
+    message.showname = m_characterFile.showname(m_character);
+    m_room->say(message);
+}
+
+} // namespace ao::app
+
+#include "moc_courtroom.cpp"

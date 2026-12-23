@@ -3,7 +3,10 @@
 qt_add_library(ao_app STATIC
     aboutmodel.cpp aboutmodel.h
     action.cpp action.h
+    chattext.cpp chattext.h
     connections.cpp connections.h
+    courtroom.cpp courtroom.h
+    courtroompage.cpp courtroompage.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
     mainwindow.cpp mainwindow.h
@@ -22,12 +25,13 @@ qt_add_library(ao_app STATIC
     wardrobeview.cpp wardrobeview.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
-    PUBLIC ao_config ao_courtroom ao_identity ao_images ao_media ao_network ao_passwords ao_presence ao_ui ao_update ao_wardrobe Qt6::Core Qt6::Quick
+    PUBLIC ao_audio ao_config ao_courtroom ao_identity ao_images ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent)
 qt_add_resources(ao_app default_theme
     PREFIX /themes/default
     BASE themes/default
     FILES
+        themes/default/courtroom.css
         themes/default/fonts/Go-LICENSE.txt
         themes/default/fonts/Go-Bold.ttf
         themes/default/fonts/Go-Regular.ttf

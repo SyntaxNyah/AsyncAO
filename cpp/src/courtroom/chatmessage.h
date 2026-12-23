@@ -3,6 +3,7 @@
 #include "courtroom/serverfeatures.h"
 #include "protocol/serverprotocol.h"
 
+#include <QList>
 #include <QString>
 
 #include <ao2/packets.h>
@@ -62,6 +63,7 @@ struct ChatMessage
     ao2::DeskModifier desk = ao2::DeskModifier::shown;
     // Nothing when the preanimation is not played.
     std::optional<Preanimation> preanimation;
+    // Nothing when it is not played.
     std::optional<MessageSound> sound;
     ao2::ShoutModifier shout = ao2::ShoutModifier::none;
     // Empty for the character's own custom shout.
@@ -74,9 +76,10 @@ struct ChatMessage
     ao2::TextColor textColor = ao2::TextColor::white;
     std::optional<Partner> partner;
     ao2::Offset offset;
-    // The desk and the partner go away and speed lines come.
+    // Speed lines come when the character begins to speak, and the partner goes away.
     bool zooms = false;
-    bool shakesScreen = false;
+    // When the screen shakes, counted from the end of the shout.
+    QList<std::chrono::milliseconds> shakes;
     std::optional<FrameEffects> frameEffects;
     // The text goes on after the one before.
     bool isAdditive = false;
@@ -98,6 +101,8 @@ struct OutgoingChatMessage
     ao2::DeskModifier desk = ao2::DeskModifier::shown;
     QString preanimation;
     ao2::EmoteModifier emoteModifier = ao2::EmoteModifier::no_preanim;
+    // The player wants the preanimation of an emote that only zooms. Not every server knows that.
+    bool addsPreanimationToZoom = false;
     // Nothing for no sound.
     std::optional<QString> sound;
     std::chrono::milliseconds soundDelay{0};

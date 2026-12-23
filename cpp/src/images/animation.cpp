@@ -18,6 +18,13 @@ void Animation::finish(int plays)
     m_isComplete = true;
 }
 
+Animation Animation::playing(int plays) const
+{
+    Animation animation = *this;
+    animation.m_plays = plays;
+    return animation;
+}
+
 QRect Animation::changedBetween(qsizetype one, qsizetype other) const
 {
     QRect changed;

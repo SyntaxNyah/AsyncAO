@@ -1,0 +1,10 @@
+qt_add_library(ao_stage STATIC
+    preparedmessage.cpp preparedmessage.h
+    sounds.cpp sounds.h
+    sprites.cpp sprites.h
+    stage.cpp stage.h)
+target_include_directories(ao_stage PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(ao_stage
+    PUBLIC ao_audio ao_courtroom ao_images ao_media ao_viewport Qt6::Core
+    PRIVATE asyncao_options)
+asyncao_clazy(ao_stage)

@@ -1,9 +1,13 @@
 qt_add_library(ao_courtroom STATIC
     assetaddresses.cpp assetaddresses.h
+    backgroundfile.cpp backgroundfile.h
     characterfile.cpp characterfile.h
     chatmessage.cpp chatmessage.h
+    emote.cpp emote.h
     inifile.cpp inifile.h
+    messageplan.cpp messageplan.h
     messagetext.cpp messagetext.h
+    picturescaling.h
     playersession.cpp playersession.h
     serverfeatures.cpp serverfeatures.h
     serverstate.cpp serverstate.h

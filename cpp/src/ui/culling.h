@@ -4,6 +4,9 @@
 
 namespace ao::ui {
 
+// Finds out for every element which area it paints. A page that scrolls does it with its culling.
+void measurePainted(const NodeList &nodes);
+
 // Qt draws every item it knows, on screen or not. This tells the items inside a scroll area which of them to skip.
 class Culling
 {

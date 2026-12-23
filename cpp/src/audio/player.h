@@ -19,7 +19,7 @@
 namespace ao::audio {
 
 class Output;
-class Song;
+class Song; // NOLINT(bugprone-forward-declaration-namespace): the courtroom has another one
 
 struct SongRequest
 {

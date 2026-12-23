@@ -1,6 +1,8 @@
 #pragma once
 
+#include "courtroom/emote.h"
 #include "courtroom/inifile.h"
+#include "courtroom/picturescaling.h"
 
 #include <QByteArray>
 #include <QString>
@@ -9,13 +11,6 @@
 #include <optional>
 
 namespace ao::courtroom {
-
-// How a character asks to be made larger or smaller.
-enum class PictureScaling {
-    Automatic,
-    Smooth,
-    Pixels,
-};
 
 // What a character's char.ini says about playing its messages. One that could not be read gives the usual answers.
 class CharacterFile
@@ -27,6 +22,9 @@ public:
     // Empty for a character that wants no name shown; the folder's name when the file says nothing.
     [[nodiscard]] QString showname(const QString &folder) const;
     [[nodiscard]] QString blips() const;
+    // Where it stands if nobody says otherwise.
+    [[nodiscard]] QString position() const;
+    [[nodiscard]] QList<Emote> emotes() const { return readEmotes(m_file); }
     // The folder of the chatbox it brings, empty for the theme's.
     [[nodiscard]] QString chatbox() const;
     // The sound of its flash, empty for the theme's.
@@ -36,8 +34,6 @@ public:
     // Whether the emote fills the whole stage.
     [[nodiscard]] bool isStretched(const QString &emote) const;
 
-    // After this time a preanimation ends, even if it is longer.
-    [[nodiscard]] std::optional<std::chrono::milliseconds> longestPreanimation(const QString &name) const;
     // When the text starts while a preanimation still plays; nothing to wait for its end.
     [[nodiscard]] std::optional<std::chrono::milliseconds> textDelay(const QString &preanimation) const;
 

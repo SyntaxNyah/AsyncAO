@@ -70,6 +70,7 @@ private:
     std::unique_ptr<Media> m_media;
     std::unique_ptr<Pictures> m_pictures;
     std::unique_ptr<Wardrobe> m_wardrobe;
+    std::unique_ptr<ao::audio::Player> m_sound;
     std::unique_ptr<MainWindow> m_window;
 };
 
@@ -96,6 +97,7 @@ void MainWindowTest::init()
     m_media = std::make_unique<Media>(*m_settings, *m_passwords, ao::media::MediaOptions(), QString());
     m_pictures = std::make_unique<Pictures>(m_media->manager());
     m_wardrobe = std::make_unique<Wardrobe>(m_folder->filePath(u"wardrobe.json"_s));
+    m_sound = std::make_unique<ao::audio::Player>(ao::audio::Player::Device::None);
     m_window = std::make_unique<MainWindow>(Services{.settings = m_settings.get(),
                                                      .passwords = m_passwords.get(),
                                                      .connections = m_connections.get(),
@@ -103,13 +105,15 @@ void MainWindowTest::init()
                                                      .updates = m_updates.get(),
                                                      .media = m_media.get(),
                                                      .pictures = m_pictures.get(),
-                                                     .wardrobe = m_wardrobe.get()},
+                                                     .wardrobe = m_wardrobe.get(),
+                                                     .player = m_sound.get()},
                                             QList<QUrl>{m_web->url()});
 }
 
 void MainWindowTest::cleanup()
 {
     m_window.reset();
+    m_sound.reset();
     m_wardrobe.reset();
     m_pictures.reset();
     m_media.reset();

@@ -5,6 +5,9 @@
 #include "ui/motion.h"
 #include "ui/sharedstyles.h"
 
+#include <QPointer>
+#include <QQuickItem>
+
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -29,6 +32,8 @@ struct Node
     ElementItem *item = nullptr;
     // Only for an <input> with text and for a <textarea>. It belongs to the item.
     TextEditor *editor = nullptr;
+    // An item of the program that is shown inside the element.
+    QPointer<QQuickItem> embedded;
     // The list of a <select> lies above everything else, wherever its element is.
     bool isOverlay = false;
     // Draws the element in its place when its style needs that.

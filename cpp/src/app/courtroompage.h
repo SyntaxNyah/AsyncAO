@@ -1,0 +1,39 @@
+#pragma once
+
+#include "app/chattext.h"
+#include "app/courtroom.h"
+#include "app/pictures.h"
+#include "ui/screen.h"
+
+#include <QObject>
+#include <QString>
+
+#include <memory>
+
+namespace ao::app {
+
+// The screen of a courtroom: the stage with its chatbox, the emotes and the line to write in.
+class CourtroomPage : public QObject
+{
+    Q_OBJECT
+
+public:
+    // It belongs to the screen.
+    CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom, Pictures &pictures);
+    Q_DISABLE_COPY_MOVE(CourtroomPage)
+    ~CourtroomPage() override;
+
+    // What the screen shows right now.
+    [[nodiscard]] ui::Model model() const;
+
+private:
+    void run(const QString &action);
+    void show();
+    void showText();
+
+    ui::Screen &m_screen;
+    std::shared_ptr<Courtroom> m_courtroom;
+    ChatText m_text;
+};
+
+} // namespace ao::app

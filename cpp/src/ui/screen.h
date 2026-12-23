@@ -27,6 +27,11 @@ public:
     Q_DISABLE_COPY_MOVE(Screen)
 
     [[nodiscard]] ElementItem *item(const QString &id) const;
+    // Shows an item of the program inside the element, in its size, over what the element draws itself. The page does
+    // not own it.
+    void embed(const QString &id, QQuickItem &item);
+    // What the element writes with.
+    [[nodiscard]] QFont fontOf(const QString &id) const;
     // The page follows before the next frame, and only where something is different.
     void setModel(const Model &model);
     // One value of the model. A checkbox is "true" or empty.
@@ -127,6 +132,7 @@ private:
     void requestFrame();
     void showNodes();
     void showNode(Node &node);
+    void attachEmbedded(Node &node);
     [[nodiscard]] ScreenTime now() const;
 
     std::shared_ptr<const Theme> m_theme;
@@ -165,6 +171,8 @@ private:
     // A list was just opened and shows the picked option once it has its size.
     bool m_showsPicked = false;
     // Asked for since the page was last laid out.
+    // By the id of the element; attached whenever there is one.
+    QHash<QString, QPointer<QQuickItem>> m_embedded;
     std::optional<QString> m_revealed;
     std::optional<QString> m_focused;
     // Something changed that selectors can see.

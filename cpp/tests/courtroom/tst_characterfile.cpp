@@ -17,6 +17,10 @@ private Q_SLOTS:
     void theFileDecides();
     void emotesHaveTheirOwnSettings();
     void timesAreLimited();
+    void emotesAreListed();
+    void aListCannotBeEndless();
+    void anEmoteDecidesAboutItsMessage_data();
+    void anEmoteDecidesAboutItsMessage();
     void anyFileIsRead();
 };
 
@@ -40,7 +44,6 @@ void CharacterFileTest::anEmptyFileGivesTheUsualAnswers()
     QVERIFY(file.chatbox().isEmpty());
     QCOMPARE(file.scaling(u"normal"_s), PictureScaling::Automatic);
     QVERIFY(!file.isStretched(u"normal"_s));
-    QVERIFY(!file.longestPreanimation(u"wave"_s));
     QVERIFY(!file.textDelay(u"wave"_s));
 }
 
@@ -64,12 +67,81 @@ void CharacterFileTest::emotesHaveTheirOwnSettings()
     QVERIFY(!file.isStretched(u"wave"_s));
 }
 
+void CharacterFileTest::emotesAreListed()
+{
+    const CharacterFile file("[Options]\nside=pro\n[Emotions]\nnumber=4\n1=Normal#-#normal#0#1\n"
+                             "2=Point#pointing#point#1\n3=broken\n4=Close#zoom#close#5#9\n5=not counted#-#x#0#1\n"
+                             "[SoundN]\n2=whack\n[SoundT]\n2=4\n[SoundL]\n2=1\n");
+    QCOMPARE(file.position(), u"pro"_s);
+    QCOMPARE(CharacterFile().position(), u"wit"_s);
+    const QList<Emote> emotes = file.emotes();
+    QCOMPARE(emotes.size(), 4);
+    QCOMPARE(emotes.at(0).name, u"Normal"_s);
+    QCOMPARE(emotes.at(0).preanimation, u"-"_s);
+    QCOMPARE(emotes.at(0).desk, ao2::DeskModifier::shown);
+    QVERIFY(!emotes.at(0).sound);
+    QCOMPARE(emotes.at(0).soundDelay, milliseconds(40));
+    QCOMPARE(emotes.at(1).picture, u"point"_s);
+    QVERIFY(emotes.at(1).wantsPreanimation());
+    QVERIFY(!emotes.at(1).desk);
+    QCOMPARE(emotes.at(1).sound, u"whack"_s);
+    QCOMPARE(emotes.at(1).soundDelay, milliseconds(160));
+    QVERIFY(emotes.at(1).soundLoops);
+    QCOMPARE(emotes.at(2).picture, u"normal"_s);
+    QCOMPARE(emotes.at(3).modifier, ao2::EmoteModifier::zoom);
+    QVERIFY(!emotes.at(3).desk);
+}
+
+void CharacterFileTest::aListCannotBeEndless()
+{
+    QCOMPARE(CharacterFile("[Emotions]\nnumber=2000000000\n").emotes().size(), 5000);
+    QVERIFY(CharacterFile("[Emotions]\nnumber=-1\n").emotes().isEmpty());
+    QVERIFY(CharacterFile().emotes().isEmpty());
+}
+
+void CharacterFileTest::anEmoteDecidesAboutItsMessage_data()
+{
+    using ao2::DeskModifier;
+    using ao2::EmoteModifier;
+    QTest::addColumn<QByteArray>("line");
+    QTest::addColumn<bool>("playsPreanimation");
+    QTest::addColumn<EmoteModifier>("modifier");
+    QTest::addColumn<DeskModifier>("desk");
+    QTest::addColumn<bool>("hasSound");
+    QTest::newRow("nothing special") << QByteArray("a#-#a#0#1") << false << EmoteModifier::no_preanim
+                                     << DeskModifier::shown << false;
+    QTest::newRow("with its preanimation")
+        << QByteArray("a#p#a#1#1") << true << EmoteModifier::preanim << DeskModifier::shown << true;
+    QTest::newRow("without it") << QByteArray("a#p#a#1#0") << false << EmoteModifier::no_preanim << DeskModifier::hidden
+                                << false;
+    QTest::newRow("a preanimation where there usually is none")
+        << QByteArray("a#p#a#0#1") << true << EmoteModifier::preanim << DeskModifier::shown << true;
+    QTest::newRow("a zoom hides the desk")
+        << QByteArray("a#p#a#5") << false << EmoteModifier::zoom << DeskModifier::hidden << false;
+    QTest::newRow("a zoom with a preanimation")
+        << QByteArray("a#p#a#5#1") << true << EmoteModifier::objection_zoom << DeskModifier::shown << true;
+    QTest::newRow("a zoom of old") << QByteArray("a#p#a#4") << false << EmoteModifier::zoom << DeskModifier::shown
+                                   << false;
+    QTest::newRow("what does not exist") << QByteArray("a#p#a#77#77") << false << EmoteModifier::no_preanim
+                                         << DeskModifier::shown << false;
+}
+
+void CharacterFileTest::anEmoteDecidesAboutItsMessage()
+{
+    QFETCH(QByteArray, line);
+    QFETCH(bool, playsPreanimation);
+    QFETCH(bool, hasSound);
+    const CharacterFile file("[Emotions]\nnumber=1\n1=" + line + "\n[SoundN]\n1=whack\n");
+    const OutgoingChatMessage message = messageWith(file.emotes().constFirst(), playsPreanimation);
+    QCOMPARE(message.emote, u"a"_s);
+    QTEST(message.emoteModifier, "modifier");
+    QTEST(message.desk, "desk");
+    QCOMPARE(message.sound.has_value(), hasSound);
+}
+
 void CharacterFileTest::timesAreLimited()
 {
-    const CharacterFile file("[Time]\nwave=1200\nbow=0\nnod=-5\n[stay_time]\nwave=10\nbow=0\nnod=-1\nrun=2000000000\n");
-    QCOMPARE(file.longestPreanimation(u"wave"_s), milliseconds(1200));
-    QVERIFY(!file.longestPreanimation(u"bow"_s));
-    QVERIFY(!file.longestPreanimation(u"nod"_s));
+    const CharacterFile file("[stay_time]\nwave=10\nbow=0\nnod=-1\nrun=2000000000\n");
     QCOMPARE(file.textDelay(u"wave"_s), milliseconds(400));
     QCOMPARE(file.textDelay(u"bow"_s), milliseconds(0));
     QVERIFY(!file.textDelay(u"nod"_s));

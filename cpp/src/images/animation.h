@@ -32,6 +32,11 @@ public:
     // No more frames follow. It plays this often and stays on its last frame; 0 is for ever.
     void finish(int plays);
 
+    // The same picture, played this often; 0 is for ever.
+    [[nodiscard]] Animation playing(int plays) const;
+    // Of one play; it must have a frame.
+    [[nodiscard]] Time length() const { return m_ends.constLast(); }
+
     [[nodiscard]] bool isEmpty() const { return m_frames.isEmpty(); }
     [[nodiscard]] qsizetype size() const { return m_frames.size(); }
     [[nodiscard]] const QImage &image(qsizetype frame) const { return m_frames.at(frame).image; }
@@ -45,8 +50,6 @@ public:
     [[nodiscard]] std::optional<Time> nextChangeAfter(Time time) const;
 
 private:
-    [[nodiscard]] Time length() const { return m_ends.constLast(); }
-
     QList<Frame> m_frames;
     // When each frame ends, counted from the start of a play.
     QList<Time> m_ends;

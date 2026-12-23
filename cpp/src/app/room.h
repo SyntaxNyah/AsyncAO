@@ -2,6 +2,8 @@
 
 #include "app/connections.h"
 #include "courtroom/assetaddresses.h"
+#include "courtroom/chatmessage.h"
+#include "courtroom/serverstate.h"
 
 #include <QList>
 #include <QObject>
@@ -51,12 +53,16 @@ public:
     // The character the player looks like instead of their own; empty for none.
     [[nodiscard]] const QString &worn() const { return m_worn; }
 
+    [[nodiscard]] const courtroom::Background &background() const { return m_background; }
+
     void pick(int character);
     void watch();
     void wear(const QString &character);
     // Picks a character and wears another one as soon as the server agrees.
     void pickAndWear(int character, const QString &worn);
     void takeOff();
+    // The character is always the player's own.
+    void say(courtroom::OutgoingChatMessage message);
 
 Q_SIGNALS:
     // Everything needed to pick a character is there.
@@ -66,8 +72,13 @@ Q_SIGNALS:
     void changed();
     // The server has given the player a character, or lets them watch.
     void entered();
+    void backgroundChanged();
+    // The server moves the player.
+    void positionForced(const QString &position);
+    void chatMessageReceived(const std::shared_ptr<const ao::courtroom::ChatMessage> &message);
 
     void pickRequested(int character, QPrivateSignal);
+    void sayRequested(const ao::courtroom::OutgoingChatMessage &message, QPrivateSignal);
 
 private:
     void end(const QString &reason);
@@ -82,6 +93,7 @@ private:
     bool m_hasEntered = false;
     bool m_hasEnded = false;
     QString m_worn;
+    courtroom::Background m_background;
     // What to wear once the server gives the player this character.
     std::optional<std::pair<int, QString>> m_wearNext;
 };

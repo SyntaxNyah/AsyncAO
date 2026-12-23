@@ -6,6 +6,7 @@
 #include <QImage>
 #include <QQuickWindow>
 #include <QSet>
+#include <QSGRectangleNode>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -27,6 +28,26 @@ constexpr QSize windowSize(400, 300);
 } // namespace
 
 // A page follows its values while it is open.
+class RedItem : public QQuickItem
+{
+    Q_OBJECT
+
+public:
+    RedItem() { setFlag(ItemHasContents); }
+
+protected:
+    QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*data*/) override
+    {
+        auto *node = static_cast<QSGRectangleNode *>(oldNode);
+        if (node == nullptr) {
+            node = window()->createRectangleNode();
+            node->setColor(Qt::red);
+        }
+        node->setRect(boundingRect());
+        return node;
+    }
+};
+
 class LiveTest : public QObject
 {
     Q_OBJECT
@@ -68,6 +89,7 @@ private Q_SLOTS:
     void keysArriveAfterTheFocusedElementWent();
     void manyElementsGoAtOnce();
     void aLongTextIsCutToItsLines();
+    void anItemOfTheProgramLiesInItsElement();
     void aButtonInsideAppearsUnderTheMouse_data();
     void aButtonInsideAppearsUnderTheMouse();
 
@@ -749,6 +771,32 @@ void LiveTest::aLongTextIsCutToItsLines()
     m_screen->setValue(u"text"_s, u"one two three four five six seven"_s);
     update();
     QCOMPARE(item->height(), 40.0);
+}
+
+void LiveTest::anItemOfTheProgramLiesInItsElement()
+{
+    show(u"<div id=\"stage\"><div id=\"scene\" if=\"!closed\"></div><div id=\"chat\"></div></div>"_s, {},
+         u"#stage { width: 100px; height: 80px; } #scene { width: 100px; height: 80px; padding: 5px; }"
+         "#chat { position: absolute; left: 0; top: 40px; width: 100px; height: 40px; background-color: #00ff00; }"_s);
+    RedItem scene;
+    m_screen->embed(u"scene"_s, scene);
+    update();
+    QCOMPARE(scene.parentItem(), m_screen->item(u"scene"_s));
+    QCOMPARE(QRectF(scene.position(), scene.size()), QRectF(5, 5, 90, 70));
+    const auto colorAt = [this, &scene](QPointF place) {
+        const QImage picture = m_window->grabWindow();
+        return picture.pixelColor((scene.mapToScene(place) * picture.devicePixelRatio()).toPoint());
+    };
+    QCOMPARE(colorAt({20, 10}), QColor(Qt::red));
+    // What stands after it lies over it.
+    QCOMPARE(colorAt({20, 50}), QColor(0, 255, 0));
+
+    m_screen->setValue(u"closed"_s, u"true"_s);
+    update();
+    QVERIFY(scene.parentItem() == nullptr);
+    m_screen->setValue(u"closed"_s, {});
+    update();
+    QCOMPARE(scene.parentItem(), m_screen->item(u"scene"_s));
 }
 
 void LiveTest::aButtonInsideAppearsUnderTheMouse_data()

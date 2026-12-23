@@ -35,6 +35,19 @@ std::optional<Preanimation> preanimationOf(const ao2::MSToClient &packet, bool w
     return Preanimation{.name = packet.preanim, .textWaits = waits};
 }
 
+// When AO2-Client plays the sound: only with a preanimation, even one that is not there, or without a speaker.
+std::optional<std::chrono::milliseconds> soundDelayOf(const ao2::MSToClient &packet, bool waits, bool hasExtensions)
+{
+    if (packet.emote.isEmpty()) {
+        return std::chrono::milliseconds(0);
+    }
+    if (!waits && !(hasExtensions && packet.noninterrupting_preanim)) {
+        return std::nullopt;
+    }
+    constexpr std::int64_t noDelay = 0;
+    return soundDelayStep * std::max<std::int64_t>(noDelay, packet.sfx_delay);
+}
+
 std::optional<Partner> partnerOf(const ao2::MSToClient &packet, const ServerFeatures &features)
 {
     if (packet.paired_charid <= noCharacter || packet.paired_name.isEmpty()) {
@@ -145,9 +158,10 @@ std::optional<ChatMessage> toChatMessage(const ao2::MSToClient &packet, const Se
     switch (packet.emote_modifier) {
     case ao2::EmoteModifier::preanim:
     case ao2::EmoteModifier::preanim_and_objection:
+    // AO2-Client plays this one like a zoom, but without speed lines.
+    case ao2::EmoteModifier::unused_4:
         waits = true;
         break;
-    case ao2::EmoteModifier::unused_4:
     case ao2::EmoteModifier::objection_zoom:
         waits = true;
         zooms = true;
@@ -168,11 +182,10 @@ std::optional<ChatMessage> toChatMessage(const ao2::MSToClient &packet, const Se
     message.position = packet.side;
     message.desk = packet.desk_modifier;
     message.preanimation = preanimationOf(packet, waits, hasExtensions);
-    if (isSound(packet.sfx_name)) {
-        constexpr std::int64_t noDelay = 0;
-        message.sound = MessageSound{.name = packet.sfx_name,
-                                     .delay = soundDelayStep * std::max<std::int64_t>(noDelay, packet.sfx_delay),
-                                     .loops = hasExtensions && packet.sfx_looping};
+    const std::optional<std::chrono::milliseconds> soundDelay = soundDelayOf(packet, waits, hasExtensions);
+    if (soundDelay && isSound(packet.sfx_name)) {
+        message.sound
+            = MessageSound{.name = packet.sfx_name, .delay = *soundDelay, .loops = hasExtensions && packet.sfx_looping};
     }
     message.shout = packet.shout_modifier;
     if (message.shout == ao2::ShoutModifier::custom) {
@@ -193,7 +206,18 @@ std::optional<ChatMessage> toChatMessage(const ao2::MSToClient &packet, const Se
     message.showname = packet.showname;
     message.partner = partnerOf(packet, features);
     message.offset = packet.offset;
-    message.shakesScreen = packet.screenshake;
+    if (packet.screenshake) {
+        // Once with the text, unless that waits, and once with the sound.
+        const bool isWithText = packet.emote_modifier == ao2::EmoteModifier::no_preanim
+            || packet.emote_modifier == ao2::EmoteModifier::zoom;
+        constexpr std::chrono::milliseconds withText{0};
+        if (isWithText) {
+            message.shakes.append(withText);
+        }
+        if (soundDelay && !(isWithText && *soundDelay == withText)) {
+            message.shakes.append(*soundDelay);
+        }
+    }
     message.slides = packet.slide.value_or(false);
     if (features.has(feature::customBlips)) {
         message.blipName = packet.blip_name.value_or(QString());
@@ -224,6 +248,9 @@ protocol::OutgoingPacket toPacket(const OutgoingChatMessage &message, const Serv
     packet.side = message.position;
     packet.sfx_name = message.sound.value_or(noSound);
     packet.emote_modifier = knownEmoteModifier(message.emoteModifier);
+    if (message.addsPreanimationToZoom && !features.has(feature::preanimationZoom)) {
+        packet.emote_modifier = ao2::EmoteModifier::zoom;
+    }
     packet.char_id = message.characterId;
     packet.sfx_delay = static_cast<int>(
         std::clamp<std::int64_t>(message.soundDelay / soundDelayStep, 0, std::numeric_limits<int>::max()));

@@ -19,7 +19,10 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 | `src/protocol` | `ao_protocol`: server frames to aolib's typed packets and back; no GUI |
 | `src/network` | `ao_network`: the WebSocket connection to a server, on a thread of its own |
 | `src/images` | `ao_images`: decodes pictures on a thread pool, frame by frame, and knows when a moving picture has to be drawn again |
-| `src/courtroom` | `ao_courtroom`: one `ServerSession` per connection and one `PlayerSession` for each player on it, on the courtroom thread |
+| `src/courtroom` | `ao_courtroom`: one `ServerSession` per connection and one `PlayerSession` for each player on it, on the courtroom thread; what the files of characters and backgrounds say, and when everything in a message happens |
+| `src/audio` | `ao_audio`: plays sounds at planned times, and music, with Qt Multimedia |
+| `src/viewport` | `ao_viewport`: the courtroom scene, any number of moving pictures over each other, of which only the changed areas are drawn again |
+| `src/stage` | `ao_stage`: plays messages one after the other, with their pictures, sounds and text |
 | `src/presence` | `ao_presence`: shows on Discord what the player is doing, over the socket of the Discord app on this computer |
 | `src/update` | `ao_update`: looks for a newer release on GitHub, downloads it, checks its SHA-256 and replaces the program's files; no GUI |
 | `src/archive` | `ao_archive`: reads .zip files |

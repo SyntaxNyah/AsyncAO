@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="settings.css">
 <link rel="stylesheet" href="servers.css">
 <link rel="stylesheet" href="wardrobe.css">
+<link rel="stylesheet" href="courtroom.css">
 <link rel="stylesheet" href="update.css">
 </head>
 <body>
@@ -223,6 +224,7 @@
     <div class="server-name" if="!note">{server}</div>
     <div class="space"></div>
     <div id="open-settings" class="key" on-click="open(settings)">Settings</div>
+    <div id="open-courtroom" class="key strong" if="entered" on-click="open(courtroom)">Courtroom</div>
     <div id="watch" class="key" if="can.watch" on-click="watch">Spectate</div>
     <div id="leave" class="key danger" on-click="leave">Disconnect</div>
     <div class="pills">
@@ -355,6 +357,41 @@
     </div>
   </div>
 </screen>
+<screen name="courtroom" class="courtroom-screen">
+  <div class="banner">
+    <div class="server-name">{server}</div>
+    <div class="as" if="character">as {character}</div>
+    <div class="space"></div>
+    <div id="open-wardrobe" class="key" on-click="open(wardrobe)">Wardrobe</div>
+    <div id="open-settings" class="key" on-click="open(settings)">Settings</div>
+    <div id="leave" class="key danger" on-click="leave">Disconnect</div>
+  </div>
+  <div class="court">
+    <div class="stage">
+      <div id="viewport" class="viewport"></div>
+      <div id="chatbox" class="chatbox" class.shown="{chat.shown}">
+        <div id="chat-name" class="name" if="chat.name">{chat.name}</div>
+        <div id="message" class="message"></div>
+        <div class="more" if="chat.finished"></div>
+      </div>
+    </div>
+  </div>
+  <div class="emotes">
+    <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
+    <repeat model="emotes" as="e">
+      <div id="emote-{e.id}" class="emote" class.on="{e.on}" on-click="emote({e.id})">
+        <img asset="{e.icon}"><div class="text">{e.name}</div>
+        <img if="e.on" asset="{e.icon.on}">
+      </div>
+    </repeat>
+  </div>
+  <div class="write">
+    <input id="say" bind="say" placeholder="Say something" on-submit="say">
+    <div id="preanimation" class="tick" class.on="{preanimation}" on-click="preanimation"><div class="box"><div class="icon">c</div></div><div>Preanimation</div></div>
+    <div id="send" class="key" on-click="say">Send</div>
+  </div>
+</screen>
+
 <screen name="update" class="update-screen">
   <div class="update-panel">
     <div class="update-title">{update.title}</div>

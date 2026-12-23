@@ -119,6 +119,7 @@ public:
         addForm();
         set(u"note"_s, m_view.note);
         set(u"server"_s, m_room.server().name);
+        set(u"entered"_s, flag(m_room.hasEntered()));
         set(u"can.watch"_s, flag(!m_room.hasEntered() || m_room.character()));
         return m_model;
     }

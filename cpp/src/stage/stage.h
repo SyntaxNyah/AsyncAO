@@ -1,0 +1,156 @@
+#pragma once
+
+#include "audio/player.h"
+#include "courtroom/assetaddresses.h"
+#include "courtroom/backgroundfile.h"
+#include "courtroom/messageplan.h"
+#include "courtroom/serverstate.h"
+#include "stage/preparedmessage.h"
+#include "stage/sounds.h"
+#include "stage/sprites.h"
+#include "viewport/viewport.h"
+
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QTimer>
+
+#include <chrono>
+#include <deque>
+#include <memory>
+#include <optional>
+
+namespace ao::stage {
+
+// The messages that an additive one goes on from.
+struct PastText
+{
+    QString text{}; // NOLINT(readability-redundant-member-init)
+    QList<courtroom::StyledPart> styles{}; // NOLINT(readability-redundant-member-init)
+};
+
+// What the chatbox shows.
+struct ShownText
+{
+    bool isVisible = false;
+    QString showname;
+    PastText before;
+    courtroom::MessageText text;
+    // How much of the text has appeared.
+    qsizetype shown = 0;
+    // The arrow that says so.
+    bool isFinished = false;
+};
+
+// Plays the messages of a courtroom one after the other: pictures in the viewport, sounds in the player, and the text
+// for whoever shows the chatbox. It follows AO2-Client (courtroom.cpp).
+class Stage : public QObject
+{
+    Q_OBJECT
+
+public:
+    Stage(viewport::Viewport &viewport, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
+          audio::Player &player, QObject *parent = nullptr);
+    Q_DISABLE_COPY_MOVE(Stage)
+    ~Stage() override;
+
+    void setAssets(const courtroom::AssetAddresses &assets);
+    void setBackground(const courtroom::Background &background);
+    void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
+
+    [[nodiscard]] const ShownText &text() const { return m_text; }
+    // Messages that wait for their turn.
+    [[nodiscard]] std::size_t waiting() const { return m_queue.size(); }
+
+Q_SIGNALS:
+    void textChanged();
+
+private:
+    using Time = images::Time;
+    using MessagePointer = std::shared_ptr<PreparedMessage>;
+
+    // The message that plays, or the last one that did.
+    struct Playing
+    {
+        MessagePointer message;
+        courtroom::PictureLengths lengths;
+        courtroom::MessagePlan plan;
+        // On the viewport's clock and on the player's.
+        Time start{0};
+        audio::Clock::time_point soundStart;
+        qsizetype sentBlips = 0;
+        // A shout behind it in the queue ends it then.
+        std::optional<Time> cut;
+    };
+
+    // Who stands on the stage. A message without a speaker leaves them there.
+    struct Figures
+    {
+        MessagePointer message;
+        courtroom::StageMoment moment;
+        // When the message began.
+        Time start{0};
+        // Since when the pose is shown.
+        Time poseStart{0};
+    };
+
+    struct Queued
+    {
+        std::shared_ptr<const courtroom::ChatMessage> message;
+        // Made for the first few.
+        MessagePointer prepared;
+    };
+
+    void prepareNext();
+    void advance();
+    // When the next message may begin.
+    [[nodiscard]] Time nextStart() const;
+    [[nodiscard]] bool isNextShout() const;
+    // True when a message has begun.
+    [[nodiscard]] bool beginNext(Time now);
+    void play(const MessagePointer &message, Time now);
+    [[nodiscard]] static courtroom::MessagePlan planOf(const PreparedMessage &message,
+                                                       const courtroom::PictureLengths &lengths);
+    // A picture came that the plan did not know of.
+    void updatePlan(Time now);
+    void follow(Time now);
+    void showMoment(const Playing &playing, const courtroom::StageMoment &moment);
+    void followText(const courtroom::MessagePlan &plan, std::chrono::milliseconds time);
+    void sendBlips(Playing &playing, std::chrono::milliseconds time);
+    void wakeForNext(Time now);
+
+    void usePosition(const QString &position);
+    void showLayers();
+    [[nodiscard]] QList<viewport::Layer> layers(const Figures &figures) const;
+    void addScenery(QList<viewport::Layer> &layers, const SpritePointer &picture) const;
+    void addFigures(QList<viewport::Layer> &layers, const Figures &figures) const;
+    [[nodiscard]] Time poseStartOf(const Figures &before, const Figures &after) const;
+
+    viewport::Viewport &m_viewport;
+    media::MediaManager &m_media;
+    Sprites &m_sprites;
+    Sounds &m_sounds;
+    audio::Player &m_player;
+
+    courtroom::AssetAddresses m_assets;
+    courtroom::Background m_background;
+    courtroom::BackgroundFile m_backgroundFile;
+    QString m_position;
+    Time m_sceneryStart{0};
+    SpritePointer m_scenery;
+    SpritePointer m_desk;
+    // Which scenery the desk was asked for with.
+    QUrl m_deskOf;
+    bool m_hasDesk = true;
+
+    std::deque<Queued> m_queue;
+    // Since when the next message could play if its files were there.
+    std::optional<Time> m_waitingSince;
+    std::optional<Playing> m_playing;
+    Figures m_figures;
+    std::optional<std::chrono::milliseconds> m_shownMoment;
+    ShownText m_text;
+    QTimer m_timer{this};
+};
+
+} // namespace ao::stage

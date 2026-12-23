@@ -38,6 +38,12 @@ QString CharacterFile::blips() const
     return u"male"_s;
 }
 
+QString CharacterFile::position() const
+{
+    const QString position = option(u"side"_s);
+    return position.isEmpty() ? u"wit"_s : position;
+}
+
 QString CharacterFile::chatbox() const
 {
     return option(u"chat"_s);
@@ -50,23 +56,12 @@ QString CharacterFile::realizationSound() const
 
 PictureScaling CharacterFile::scaling(const QString &emote) const
 {
-    const QString name = emoteOption(emote, u"scaling"_s);
-    if (name == u"smooth") {
-        return PictureScaling::Smooth;
-    }
-    return name == u"pixel" || name == u"fast" ? PictureScaling::Pixels : PictureScaling::Automatic;
+    return pictureScaling(emoteOption(emote, u"scaling"_s));
 }
 
 bool CharacterFile::isStretched(const QString &emote) const
 {
     return emoteOption(emote, u"stretch"_s).startsWith(u"true");
-}
-
-std::optional<std::chrono::milliseconds> CharacterFile::longestPreanimation(const QString &name) const
-{
-    // Milliseconds, although old guides say otherwise.
-    const int time = m_file.value(u"Time"_s, name).toInt();
-    return time > 0 ? std::optional(std::chrono::milliseconds(time)) : std::nullopt;
 }
 
 std::optional<std::chrono::milliseconds> CharacterFile::textDelay(const QString &preanimation) const

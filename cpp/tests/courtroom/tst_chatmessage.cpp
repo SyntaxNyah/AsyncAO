@@ -295,17 +295,38 @@ void ChatMessageTest::aMessageTellsWhatItMeans_data()
            });
     QTest::newRow("a mirrored speaker is not flipped, as in AO2-Client")
         << incoming({{flipField, u"2"_s}}) << Check([](const ChatMessage &message) { QVERIFY(!message.isFlipped); });
-    QTest::newRow("a sound") << incoming({{soundField, u"gavel"_s}, {soundDelayField, u"3"_s}, {loopingField, u"1"_s}})
+    QTest::newRow("a sound") << incoming(
+        {{emoteModifierField, u"1"_s}, {soundField, u"gavel"_s}, {soundDelayField, u"3"_s}, {loopingField, u"1"_s}})
                              << Check([](const ChatMessage &message) {
                                     QVERIFY(message.sound);
                                     QCOMPARE(message.sound->name, u"gavel"_s);
                                     QCOMPARE(message.sound->delay, std::chrono::milliseconds(120));
                                     QVERIFY(message.sound->loops);
                                 });
+    QTest::newRow("a shake waits as long as the sound of a preanimation")
+        << incoming({{emoteModifierField, u"1"_s}, {soundDelayField, u"3"_s}, {shakeField, u"1"_s}})
+        << Check([](const ChatMessage &message) { QCOMPARE(message.shakes, QList{std::chrono::milliseconds(120)}); });
+    QTest::newRow("a shake without a preanimation comes at once")
+        << incoming({{emoteModifierField, u"0"_s}, {soundDelayField, u"3"_s}, {shakeField, u"1"_s}})
+        << Check([](const ChatMessage &message) { QCOMPARE(message.shakes, QList{std::chrono::milliseconds(0)}); });
+    QTest::newRow("a preanimation beside the text shakes twice")
+        << incoming({{immediateField, u"1"_s}, {soundDelayField, u"3"_s}, {shakeField, u"1"_s}})
+        << Check([](const ChatMessage &message) {
+               QCOMPARE(message.shakes, (QList{std::chrono::milliseconds(0), std::chrono::milliseconds(120)}));
+           });
+    QTest::newRow("no sound without a preanimation")
+        << incoming({{soundField, u"gavel"_s}}) << Check([](const ChatMessage &message) { QVERIFY(!message.sound); });
+    QTest::newRow("without a speaker a sound comes at once")
+        << incoming({{emoteField, QString()}, {soundField, u"gavel"_s}, {soundDelayField, u"3"_s}})
+        << Check([](const ChatMessage &message) {
+               QVERIFY(message.sound);
+               QCOMPARE(message.sound->delay, std::chrono::milliseconds(0));
+           });
     QTest::newRow("no sound by this name")
         << incoming({{soundField, u"0"_s}}) << Check([](const ChatMessage &message) { QVERIFY(!message.sound); });
     QTest::newRow("a negative delay is none")
-        << incoming({{soundField, u"gavel"_s}, {soundDelayField, u"-5"_s}}) << Check([](const ChatMessage &message) {
+        << incoming({{emoteModifierField, u"1"_s}, {soundField, u"gavel"_s}, {soundDelayField, u"-5"_s}})
+        << Check([](const ChatMessage &message) {
                QVERIFY(message.sound);
                QCOMPARE(message.sound->delay, std::chrono::milliseconds(0));
            });
@@ -321,7 +342,7 @@ void ChatMessageTest::aMessageTellsWhatItMeans_data()
                                                         QCOMPARE(message.showname, u"Nick"_s);
                                                         QCOMPARE(message.offset.x, 5);
                                                         QCOMPARE(message.offset.y, -3);
-                                                        QVERIFY(message.shakesScreen);
+                                                        QVERIFY(!message.shakes.isEmpty());
                                                         QVERIFY(message.isAdditive);
                                                         QVERIFY(message.frameEffects);
                                                         QCOMPARE(message.frameEffects->shake, u"a^"_s);
@@ -439,7 +460,7 @@ void ChatMessageTest::emoteModifiersDecideWhatPlaysWhen_data()
         << u"1"_s << u"1"_s << u"pre"_s << true << true << false;
     QTest::newRow("old way of the same") << u"2"_s << u"0"_s << u"pre"_s << true << true << false;
     QTest::newRow("a number of no meaning") << u"3"_s << u"0"_s << u"pre"_s << false << false << false;
-    QTest::newRow("old way of zooming with one") << u"4"_s << u"0"_s << u"pre"_s << true << true << true;
+    QTest::newRow("another old way, which does not zoom") << u"4"_s << u"0"_s << u"pre"_s << true << true << false;
     QTest::newRow("zoom") << u"5"_s << u"0"_s << u"pre"_s << false << false << true;
     QTest::newRow("zoom together with the text") << u"5"_s << u"1"_s << u"pre"_s << true << false << true;
     QTest::newRow("zoom with preanimation") << u"6"_s << u"0"_s << u"pre"_s << true << true << true;
@@ -511,12 +532,13 @@ void ChatMessageTest::featuresDecideWhatIsRead()
     QCOMPARE(message.partner.has_value(), isRead);
     QCOMPARE(message.preanimation.has_value(), isRead);
     QCOMPARE(message.offset.x == 4, isRead);
-    QCOMPARE(message.shakesScreen, isRead);
+    QCOMPARE(!message.shakes.isEmpty(), isRead);
+    // It plays only with a preanimation, which needs the feature here.
+    QCOMPARE(message.sound.has_value(), isRead);
+    QCOMPARE(message.sound && message.sound->loops, isRead);
     QCOMPARE(message.isAdditive, isRead);
     QCOMPARE(message.effect.has_value(), isRead);
     // The first fifteen fields count on every server.
-    QVERIFY(message.sound);
-    QCOMPARE(message.sound->loops, isRead);
     QCOMPARE(message.text, u"Hello"_s);
 }
 
@@ -587,7 +609,8 @@ void ChatMessageTest::numbersOfNoMeaningAreReadAsAO2ClientDoes_data()
         << Changes{{realizationField, u"maybe"_s}}
         << Check([](const ChatMessage &message) { QVERIFY(!message.hasRealization); });
     QTest::newRow("a delay that is no number")
-        << Changes{{soundField, u"gavel"_s}, {soundDelayField, u"abc"_s}} << Check([](const ChatMessage &message) {
+        << Changes{{emoteModifierField, u"1"_s}, {soundField, u"gavel"_s}, {soundDelayField, u"abc"_s}}
+        << Check([](const ChatMessage &message) {
                QVERIFY(message.sound);
                QCOMPARE(message.sound->delay, std::chrono::milliseconds(0));
            });
@@ -744,6 +767,14 @@ void ChatMessageTest::aMessageIsSentAsTheServerExpects_data()
     QTest::newRow("a zoom with preanimation stays") << u""_s << Change([](OutgoingChatMessage &message) {
         message.emoteModifier = ao2::EmoteModifier::objection_zoom;
     }) << u"MS#1##Phoenix#normal#Hello#def#1#6#2#0#0#0#2#0#0#%"_s;
+    const auto addsPreanimation = Change([](OutgoingChatMessage &message) {
+        message.emoteModifier = ao2::EmoteModifier::objection_zoom;
+        message.addsPreanimationToZoom = true;
+    });
+    QTest::newRow("a preanimation for a zoom")
+        << u"prezoom"_s << addsPreanimation << u"MS#1##Phoenix#normal#Hello#def#1#6#2#0#0#0#2#0#0#%"_s;
+    QTest::newRow("a preanimation for a zoom on an old server")
+        << u""_s << addsPreanimation << u"MS#1##Phoenix#normal#Hello#def#1#5#2#0#0#0#2#0#0#%"_s;
     QTest::newRow("evidence counts from one")
         << u""_s << Change([](OutgoingChatMessage &message) { message.evidence = 0; })
         << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#0#1#2#0#0#%"_s;

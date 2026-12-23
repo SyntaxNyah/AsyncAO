@@ -2,6 +2,7 @@
 
 #include "ui/condition.h"
 #include "ui/controls.h"
+#include "ui/culling.h"
 #include "ui/effectlayer.h"
 #include "ui/layers.h"
 #include "ui/range.h"
@@ -371,6 +372,7 @@ Node &Screen::addNode(Element &element, Box &box, QQuickItem *parentItem)
         });
         addControl(node);
         applyAttributes(node);
+        attachEmbedded(node);
     }
     styleNode(node);
     return node;
@@ -1324,6 +1326,8 @@ void Screen::showNodes()
     updateEffects(m_nodes);
     if (m_page != nullptr) {
         m_page->cull(m_nodes);
+    } else {
+        measurePainted(m_nodes);
     }
     updateLayers(m_nodes);
 }
@@ -1333,6 +1337,11 @@ void Screen::showNode(Node &node)
     node.item->show(*node.box, node.box->rect.topLeft());
     if (node.editor != nullptr) {
         node.editor->show(*node.box, node.isCaptured || node.item->isDistorted());
+    }
+    if (node.embedded != nullptr) {
+        const QRectF area = contentAreaOf(*node.box);
+        node.embedded->setPosition(area.topLeft());
+        node.embedded->setSize(area.size());
     }
     node.isOutdated = false;
     // Never the same twice, because a new element can get the address of one that is gone.
@@ -1468,6 +1477,31 @@ void Screen::keyPressEvent(QKeyEvent *event)
     default:
         event->ignore();
     }
+}
+
+void Screen::embed(const QString &id, QQuickItem &item)
+{
+    m_embedded.insert(id, &item);
+    if (Node *node = m_nodes.findId(id)) {
+        attachEmbedded(*node);
+        m_showsAgain = true;
+        polish();
+    }
+}
+
+void Screen::attachEmbedded(Node &node)
+{
+    if (QQuickItem *item = m_embedded.value(node.element->id)) {
+        node.embedded = item;
+        node.isOutdated = true;
+        item->setParentItem(node.item);
+    }
+}
+
+QFont Screen::fontOf(const QString &id) const
+{
+    const Node *node = m_nodes.findId(id);
+    return node != nullptr ? node->box->style.font : QFont();
 }
 
 ElementItem *Screen::item(const QString &id) const

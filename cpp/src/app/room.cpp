@@ -33,6 +33,13 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
         Q_EMIT changed();
     });
     connect(player, &courtroom::PlayerSession::characterPicked, this, &Room::onPicked);
+    connect(player, &courtroom::PlayerSession::backgroundChanged, this,
+            [this](const courtroom::Background &background) {
+                m_background = background;
+                Q_EMIT backgroundChanged();
+            });
+    connect(player, &courtroom::PlayerSession::positionForced, this, &Room::positionForced);
+    connect(player, &courtroom::PlayerSession::chatMessageReceived, this, &Room::chatMessageReceived);
     connect(player, &courtroom::PlayerSession::ready, this, &Room::ready);
     connect(player, &courtroom::PlayerSession::refused, this,
             [this](const QString &reason) { end(tr("%1 refused you: %2").arg(m_server.name, reason)); });
@@ -42,6 +49,7 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
                             : tr("%1: %2").arg(m_server.name, error));
     });
     connect(this, &Room::pickRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::pickCharacter);
+    connect(this, &Room::sayRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::sendChatMessage);
 }
 
 Room::~Room() = default;
@@ -90,6 +98,14 @@ void Room::pickAndWear(int character, const QString &worn)
 void Room::takeOff()
 {
     wear({});
+}
+
+void Room::say(courtroom::OutgoingChatMessage message)
+{
+    if (m_character) {
+        message.characterId = *m_character;
+        Q_EMIT sayRequested(message, QPrivateSignal());
+    }
 }
 
 } // namespace ao::app

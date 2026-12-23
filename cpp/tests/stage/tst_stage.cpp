@@ -1,0 +1,313 @@
+#include "../audio/wavfile.h"
+#include "stage/stage.h"
+
+#include <QDir>
+#include <QFile>
+#include <QImage>
+#include <QQuickWindow>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <array>
+#include <memory>
+
+using namespace Qt::StringLiterals;
+using namespace ao::stage;
+using ao::courtroom::ChatMessage;
+using ao::media::MediaManager;
+using ao::viewport::Layer;
+using ao::viewport::Viewport;
+using std::chrono::milliseconds;
+
+namespace {
+
+// Two frames that take half a second together.
+constexpr const char *movingWebp
+    = "524946468400000057454250565038580a00000012000000030000030000414e494d06000000000000000000414e4d462800000000"
+      "0000000000030000030000c80000025650384c0f0000002f03c000000710fd8ffe0722a2ff0100414e4d4628000000000000000000"
+      "0300000300002c0100025650384c0f0000002f03c0001007d0ff88020622a2ff0100";
+constexpr QSize windowSize(400, 300);
+
+ChatMessage says(const QString &text)
+{
+    ChatMessage message;
+    message.characterId = 0;
+    message.character = u"Nick"_s;
+    message.emote = u"normal"_s;
+    message.text = text;
+    message.position = u"def"_s;
+    return message;
+}
+
+} // namespace
+
+// Whole messages with files from a folder: what lies on the stage at which time, and what the chatbox shows.
+class StageTest : public QObject
+{
+    Q_OBJECT
+
+public:
+    static void initMain() { qputenv("QT_QPA_PLATFORM", "offscreen"); }
+
+private Q_SLOTS:
+    void init();
+    void cleanup();
+
+    void aMessageShowsItsScene();
+    void theTextAppearsLetterByLetter();
+    void thePositionDecidesTheScenery();
+    void aPreanimationPlaysBeforeTheText();
+    void aShoutLiesOverTheLastScene();
+    void thePartnerStandsBehindOrInFront();
+    void aNarratorLeavesTheSpeaker();
+    void messagesWaitForEachOther();
+    void aShoutInterrupts();
+    void missingFilesDoNotStopAMessage();
+    void aBackgroundWithAPositionStartsOver();
+
+private:
+    // Each picture has a colour of its own, by which the layers are told apart.
+    void addPicture(const QString &path, const QColor &color);
+    void addMoving(const QString &path) { addFile(path + u".webp"_s, QByteArray::fromHex(movingWebp)); }
+    void addFile(const QString &path, const QByteArray &bytes);
+    void add(const ChatMessage &message) { m_stage->add(std::make_shared<const ChatMessage>(message)); }
+    // The layers from the farthest to the nearest, by the names of their pictures.
+    [[nodiscard]] QStringList layers() const;
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+    QHash<QRgb, QString> m_names;
+    std::unique_ptr<MediaManager> m_media;
+    std::unique_ptr<Sprites> m_sprites;
+    std::unique_ptr<Sounds> m_sounds;
+    std::unique_ptr<ao::audio::Player> m_player;
+    std::unique_ptr<QQuickWindow> m_window;
+    Viewport *m_viewport = nullptr;
+    std::unique_ptr<Stage> m_stage;
+};
+
+void StageTest::addFile(const QString &path, const QByteArray &bytes)
+{
+    const QString name = m_folder->filePath(path);
+    QVERIFY(QDir().mkpath(QFileInfo(name).path()));
+    QFile file(name);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(bytes);
+}
+
+void StageTest::addPicture(const QString &path, const QColor &color)
+{
+    const QString name = m_folder->filePath(path + u".png"_s);
+    QVERIFY(QDir().mkpath(QFileInfo(name).path()));
+    QImage picture(4, 4, QImage::Format_ARGB32);
+    picture.fill(color);
+    QVERIFY(picture.save(name));
+    m_names.insert(color.rgb(), QFileInfo(name).completeBaseName());
+}
+
+void StageTest::init()
+{
+    m_folder = std::make_unique<QTemporaryDir>();
+    m_names.clear();
+    addPicture(u"background/court/defenseempty"_s, Qt::darkBlue);
+    addPicture(u"background/court/defensedesk"_s, Qt::darkCyan);
+    addPicture(u"background/court/witnessempty"_s, Qt::darkGray);
+    addPicture(u"background/court/stand"_s, Qt::darkYellow);
+    addPicture(u"characters/nick/(a)normal"_s, Qt::green);
+    addPicture(u"characters/nick/(b)normal"_s, Qt::yellow);
+    addPicture(u"characters/maya/(a)happy"_s, Qt::magenta);
+    addFile(u"characters/nick/char.ini"_s, "[Options]\nshowname=Phoenix\nblips=male\n");
+    addFile(u"sounds/blips/male.wav"_s, wavFile(ao::audio::Frames(1000), ao::audio::mixRate));
+
+    m_media = std::make_unique<MediaManager>(ao::media::MediaOptions());
+    m_media->useServer(QUrl(u"http://127.0.0.1:1/base/"_s), {});
+    m_media->setSources(ao::media::Source::Folders);
+    m_media->setFolders({m_folder->path()}, {});
+    m_sprites = std::make_unique<Sprites>(*m_media);
+    m_sounds = std::make_unique<Sounds>(*m_media);
+    m_player = std::make_unique<ao::audio::Player>(ao::audio::Player::Device::None);
+    m_window = std::make_unique<QQuickWindow>();
+    m_window->resize(windowSize);
+    m_viewport = new Viewport(m_window->contentItem());
+    m_viewport->setSize(windowSize);
+    m_window->show();
+    m_stage = std::make_unique<Stage>(*m_viewport, *m_media, *m_sprites, *m_sounds, *m_player);
+    m_stage->setAssets(ao::courtroom::AssetAddresses(u"http://127.0.0.1:1/base/"_s));
+    m_stage->setBackground({.name = u"Court"_s, .position = std::nullopt});
+}
+
+void StageTest::cleanup()
+{
+    m_stage.reset();
+    m_window.reset();
+    m_player.reset();
+    m_sounds.reset();
+    m_sprites.reset();
+    m_media.reset();
+}
+
+QStringList StageTest::layers() const
+{
+    QStringList names;
+    for (const Layer &layer : m_viewport->layers()) {
+        names.append(layer.picture.size() > 1 ? u"moving"_s : m_names.value(layer.picture.image(0).pixel(0, 0)));
+    }
+    return names;
+}
+
+void StageTest::aMessageShowsItsScene()
+{
+    add(says(u"Hold on, everyone"_s));
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(b)normal"_s, u"defensedesk"_s}));
+    QVERIFY(m_stage->text().isVisible);
+    QCOMPARE(m_stage->text().showname, u"Phoenix"_s);
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)normal"_s, u"defensedesk"_s}));
+    QVERIFY(m_stage->text().isFinished);
+}
+
+void StageTest::theTextAppearsLetterByLetter()
+{
+    QList<qsizetype> shown;
+    connect(m_stage.get(), &Stage::textChanged, this, [&] {
+        if (shown.isEmpty() || shown.constLast() != m_stage->text().shown) {
+            shown.append(m_stage->text().shown);
+        }
+    });
+    add(says(u"abcdef"_s));
+    QTRY_VERIFY(m_stage->text().isFinished);
+    QCOMPARE(shown.constLast(), 6);
+    QVERIFY(shown.size() >= 4);
+    QVERIFY(std::ranges::is_sorted(shown));
+
+    ChatMessage more = says(u"gh"_s);
+    more.isAdditive = true;
+    add(more);
+    QTRY_COMPARE(m_stage->text().text.text, u"gh"_s);
+    QCOMPARE(m_stage->text().before.text, u"abcdef"_s);
+}
+
+void StageTest::thePositionDecidesTheScenery()
+{
+    ChatMessage message = says(u"a"_s);
+    message.position = u"wit"_s;
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"witnessempty"_s, u"(a)normal"_s, u"stand"_s}));
+    // One that the background does not have is shown at the witness stand.
+    message.position = u"roof"_s;
+    message.desk = ao2::DeskModifier::hidden;
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"witnessempty"_s, u"(a)normal"_s}));
+}
+
+void StageTest::aPreanimationPlaysBeforeTheText()
+{
+    addMoving(u"characters/nick/point"_s);
+    ChatMessage message = says(u"abc"_s);
+    message.preanimation = ao::courtroom::Preanimation{.name = u"point"_s, .textWaits = true};
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"moving"_s, u"defensedesk"_s}));
+    const auto start = m_viewport->now();
+    QVERIFY(!m_stage->text().isVisible);
+    QTRY_VERIFY(m_stage->text().isVisible);
+    const auto took = m_viewport->now() - start;
+    QVERIFY2(took > milliseconds(400) && took < milliseconds(800), qPrintable(QString::number(took.count())));
+    QTRY_COMPARE(layers().value(1), u"(a)normal"_s);
+}
+
+void StageTest::aShoutLiesOverTheLastScene()
+{
+    addMoving(u"misc/default/objection_bubble"_s);
+    add(says(u"a"_s));
+    QTRY_VERIFY(m_stage->text().isFinished);
+    ChatMessage message = says(u"b"_s);
+    message.position = u"wit"_s;
+    message.shout = ao2::ShoutModifier::objection;
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)normal"_s, u"defensedesk"_s, u"moving"_s}));
+    QTRY_COMPARE(layers(), (QStringList{u"witnessempty"_s, u"(a)normal"_s, u"stand"_s}));
+}
+
+void StageTest::thePartnerStandsBehindOrInFront()
+{
+    ChatMessage message = says(u"a"_s);
+    message.offset = {.x = 25, .y = 0};
+    message.partner = ao::courtroom::Partner{
+        .characterId = 1, .folder = u"Maya"_s, .emote = u"happy"_s, .offset = {.x = -25, .y = 10}, .isFlipped = true};
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)happy"_s, u"(a)normal"_s, u"defensedesk"_s}));
+    QCOMPARE(m_viewport->layers().at(1).offset, QPointF(-0.25, 0.1));
+    QVERIFY(m_viewport->layers().at(1).isMirrored);
+    QCOMPARE(m_viewport->layers().at(2).offset, QPointF(0.25, 0));
+    message.partner->isSpeakerInFront = false;
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)normal"_s, u"(a)happy"_s, u"defensedesk"_s}));
+}
+
+void StageTest::aNarratorLeavesTheSpeaker()
+{
+    add(says(u"a"_s));
+    QTRY_VERIFY(m_stage->text().isFinished);
+    ChatMessage message = says(u"Later that day"_s);
+    message.emote.clear();
+    message.position = u"wit"_s;
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"witnessempty"_s, u"(a)normal"_s, u"stand"_s}));
+    QCOMPARE(m_stage->text().text.text, u"Later that day"_s);
+}
+
+void StageTest::messagesWaitForEachOther()
+{
+    add(says(u"abcde"_s));
+    add(says(u"fghij"_s));
+    QTRY_COMPARE(m_stage->text().text.text, u"abcde"_s);
+    QCOMPARE(m_stage->waiting(), 1);
+    QTRY_VERIFY(m_stage->text().isFinished);
+    const auto end = m_viewport->now();
+    QTRY_COMPARE(m_stage->text().text.text, u"fghij"_s);
+    const auto pause = m_viewport->now() - end;
+    QVERIFY2(pause > milliseconds(120) && pause < milliseconds(500), qPrintable(QString::number(pause.count())));
+    QCOMPARE(m_stage->waiting(), 0);
+}
+
+void StageTest::aShoutInterrupts()
+{
+    ChatMessage first = says(QString(200, u'a'));
+    ChatMessage shout = says(u"No"_s);
+    shout.shout = ao2::ShoutModifier::hold_it;
+    add(says(u"x"_s));
+    add(first);
+    add(shout);
+    QTRY_COMPARE(m_stage->text().text.text, first.text);
+    const auto start = m_viewport->now();
+    QTRY_COMPARE(m_stage->text().text.text, u"No"_s);
+    const auto took = m_viewport->now() - start;
+    QVERIFY2(took > milliseconds(1300) && took < milliseconds(2000), qPrintable(QString::number(took.count())));
+}
+
+void StageTest::missingFilesDoNotStopAMessage()
+{
+    ChatMessage message = says(u"I am not here"_s);
+    message.character = u"Nobody"_s;
+    message.preanimation = ao::courtroom::Preanimation{.name = u"point"_s, .textWaits = true};
+    message.shout = ao2::ShoutModifier::custom;
+    message.sound = ao::courtroom::MessageSound{.name = u"nothing"_s};
+    add(message);
+    QTRY_VERIFY(m_stage->text().isFinished);
+    QCOMPARE(m_stage->text().showname, u"Nobody"_s);
+    QCOMPARE(layers(), (QStringList{u"defenseempty"_s, u"defensedesk"_s}));
+}
+
+void StageTest::aBackgroundWithAPositionStartsOver()
+{
+    addPicture(u"background/office/witnessempty"_s, Qt::white);
+    add(says(u"a"_s));
+    QTRY_VERIFY(m_stage->text().isFinished);
+    m_stage->setBackground({.name = u"office"_s, .position = u"wit"_s});
+    QTRY_COMPARE(layers(), QStringList{u"witnessempty"_s});
+    QCOMPARE(m_viewport->layers().constFirst().picture.image(0).pixelColor(0, 0), QColor(Qt::white));
+    QVERIFY(!m_stage->text().isVisible);
+}
+
+QTEST_MAIN(StageTest)
+
+#include "tst_stage.moc"
