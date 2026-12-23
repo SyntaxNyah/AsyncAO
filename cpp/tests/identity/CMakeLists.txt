@@ -1,0 +1,1 @@
+asyncao_add_test(hardwareid LIBRARIES ao_identity)

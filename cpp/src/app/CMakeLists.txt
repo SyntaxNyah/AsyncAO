@@ -11,7 +11,7 @@ qt_add_library(ao_app STATIC
     settingspage.cpp settingspage.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
-    PUBLIC ao_config ao_courtroom ao_network ao_passwords ao_ui Qt6::Core Qt6::Quick
+    PUBLIC ao_config ao_courtroom ao_identity ao_network ao_passwords ao_ui Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent)
 qt_add_resources(ao_app default_theme
     PREFIX /themes/default

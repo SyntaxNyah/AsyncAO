@@ -2,9 +2,7 @@
 
 #include "app/action.h"
 #include "app/settingspage.h"
-
-#include <QCryptographicHash>
-#include <QSysInfo>
+#include "identity/hardwareid.h"
 
 namespace ao::app {
 
@@ -13,17 +11,6 @@ using network::ServerListEntry;
 using network::ServerSecurity;
 
 namespace {
-
-constexpr QStringView hardwareIdPrefix = u"asyncao-";
-
-// What a server bans a player by: the same on every start, and different for every server.
-std::string hardwareIdFor(const QUrl &url)
-{
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    hash.addData(url.host().toLower().toUtf8());
-    hash.addData(QSysInfo::machineUniqueId());
-    return QString(hardwareIdPrefix.toString() + QString::fromLatin1(hash.result().toHex())).toStdString();
-}
 
 QString flag(bool isSet)
 {
@@ -182,7 +169,8 @@ void ServerListPage::join(const QUrl &url, const QString &name)
 
 void ServerListPage::start(const QUrl &url, const network::ProxySettings &proxy)
 {
-    m_connection = m_connections.create({.url = url, .proxy = proxy, .hardwareId = hardwareIdFor(url)});
+    m_connection
+        = m_connections.create({.url = url, .proxy = proxy, .hardwareId = identity::hardwareIdFor(url).toStdString()});
     const QObject *listeners = m_attempt.get();
     connect(m_connection->firstPlayer().get(), &courtroom::PlayerSession::ready, listeners, [this] {
         m_join = Join::Connected;

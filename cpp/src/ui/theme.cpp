@@ -209,56 +209,121 @@ private:
     QStringList m_files;
 };
 
-QString withValues(QString text, const Model &model)
+// The values an element can use: those of the model, and inside a <repeat> also those of its entry.
+class Values
 {
-    static const QRegularExpression value(u"\\{([a-z0-9_.]+)\\}"_s);
-    qsizetype position = 0;
-    for (auto match = value.match(text); match.hasMatch(); match = value.match(text, position)) {
-        const QString replacement = model.texts.value(match.captured(1));
-        text.replace(match.capturedStart(), match.capturedLength(), replacement);
-        position = match.capturedStart() + replacement.size();
+public:
+    explicit Values(const Model &model) : m_model(&model) { }
+    // It is only used while the values around it and the entry exist.
+    Values(const Values &around, const QString &entryName, const Model::Entry &entry)
+        : m_model(around.m_model), m_around(&around), m_prefix(entryName + u'.'), m_entry(&entry)
+    {
     }
-    return text;
-}
 
-bool isShown(const Element &element, const Model &model)
+    [[nodiscard]] const Model &model() const { return *m_model; }
+    [[nodiscard]] QString of(const QString &name) const
+    {
+        if (m_around == nullptr || m_entry == nullptr) {
+            return m_model->texts.value(name);
+        }
+        if (name.startsWith(m_prefix)) {
+            if (const auto found = m_entry->constFind(name.sliced(m_prefix.size())); found != m_entry->cend()) {
+                return *found;
+            }
+        }
+        return m_around->of(name);
+    }
+
+private:
+    const Model *m_model;
+    const Values *m_around = nullptr;
+    QString m_prefix;
+    const Model::Entry *m_entry = nullptr;
+};
+
+QString withValues(const QString &text, const Values &values)
 {
-    // Loading has already refused what cannot be read.
-    return evaluate(element.attributes.value(u"if"_s),
-                    [&model](const QString &name) { return model.texts.value(name); })
-        .value_or(false);
+    // Most texts have none, and searching costs more than the rest of filling in a page.
+    if (!text.contains(u'{')) {
+        return text;
+    }
+    static const QRegularExpression value(u"\\{([a-z0-9_.]+)\\}"_s);
+    QString result;
+    qsizetype position = 0;
+    for (const QRegularExpressionMatch &match : value.globalMatch(text)) {
+        result += QStringView(text).sliced(position, match.capturedStart() - position);
+        result += values.of(match.captured(1));
+        position = match.capturedEnd();
+    }
+    return result + QStringView(text).sliced(position);
 }
 
-void fillInChildren(const Element &from, const Model &model, Element &to);
+bool isShown(const Element &element, const Values &values)
+{
+    const auto condition = element.attributes.constFind(u"if"_s);
+    // Loading has already refused what cannot be read.
+    return condition == element.attributes.cend()
+        || evaluate(*condition, [&values](const QString &name) { return values.of(name); }).value_or(false);
+}
 
-void fillInChild(const Element &child, const Model &model, Element &to)
+std::unique_ptr<Element> fillInElement(const Element &element, const Values &values);
+void fillInChildren(const Element &from, const Values &values, Element &to);
+
+void fillInChild(const Element &child, const Values &values, Element &to)
 {
     if (child.tag == u"module") {
-        fillInChildren(child, model, to);
+        fillInChildren(child, values, to);
         return;
     }
     if (child.tag == u"repeat") {
         const QString name = child.attributes.value(u"as"_s);
-        const auto entries = model.lists.value(child.attributes.value(u"model"_s));
+        const auto entries = values.model().lists.value(child.attributes.value(u"model"_s));
         for (const Model::Entry &entry : entries) {
-            Model entryModel = model;
-            for (const auto &[key, text] : entry.asKeyValueRange()) {
-                entryModel.texts.insert(name + u'.' + key, text);
-            }
-            fillInChildren(child, entryModel, to);
+            fillInChildren(child, Values(values, name, entry), to);
         }
         return;
     }
-    if (isShown(child, model)) {
-        to.append(fillIn(child, model));
+    if (isShown(child, values)) {
+        to.append(fillInElement(child, values));
     }
 }
 
-void fillInChildren(const Element &from, const Model &model, Element &to)
+void fillInChildren(const Element &from, const Values &values, Element &to)
 {
     for (const auto &child : from.children) {
-        fillInChild(*child, model, to);
+        fillInChild(*child, values, to);
     }
+}
+
+std::unique_ptr<Element> fillInElement(const Element &element, const Values &values)
+{
+    constexpr QStringView classPrefix = u"class.";
+    auto copy = std::make_unique<Element>();
+    copy->source = &element;
+    copy->tag = element.tag;
+    copy->id = withValues(element.id, values);
+    copy->classes = element.classes;
+    copy->text = withValues(element.text, values);
+    for (const auto &[name, value] : element.attributes.asKeyValueRange()) {
+        if (!name.startsWith(classPrefix)) {
+            copy->attributes.insert(name, withValues(value, values));
+        } else if (isTrue(withValues(value, values))) {
+            copy->classes.append(name.sliced(classPrefix.size()));
+        }
+    }
+    // The attributes have no order of their own.
+    copy->classes.sort();
+    fillInChildren(element, values, *copy);
+    if (copy->tag == u"select") {
+        // They only show in a list of their own, which themes can style as "options".
+        auto options = std::make_unique<Element>();
+        options->tag = u"options"_s;
+        for (auto &option : std::exchange(copy->children, {})) {
+            options->append(std::move(option));
+        }
+        copy->append(std::move(options));
+    }
+    return copy;
 }
 
 const Element *findScreen(const Element &element, const QString &name)
@@ -288,33 +353,7 @@ LoadedTheme loadTheme(const QString &folder)
 
 std::unique_ptr<Element> fillIn(const Element &element, const Model &model)
 {
-    constexpr QStringView classPrefix = u"class.";
-    auto copy = std::make_unique<Element>();
-    copy->source = &element;
-    copy->tag = element.tag;
-    copy->id = withValues(element.id, model);
-    copy->classes = element.classes;
-    copy->text = withValues(element.text, model);
-    for (const auto &[name, value] : element.attributes.asKeyValueRange()) {
-        if (!name.startsWith(classPrefix)) {
-            copy->attributes.insert(name, withValues(value, model));
-        } else if (isTrue(withValues(value, model))) {
-            copy->classes.append(name.sliced(classPrefix.size()));
-        }
-    }
-    // The attributes have no order of their own.
-    copy->classes.sort();
-    fillInChildren(element, model, *copy);
-    if (copy->tag == u"select") {
-        // They only show in a list of their own, which themes can style as "options".
-        auto options = std::make_unique<Element>();
-        options->tag = u"options"_s;
-        for (auto &option : std::exchange(copy->children, {})) {
-            options->append(std::move(option));
-        }
-        copy->append(std::move(options));
-    }
-    return copy;
+    return fillInElement(element, Values(model));
 }
 
 } // namespace ao::ui
