@@ -13,6 +13,9 @@ namespace ao::ui {
 
 // Gives one element its place on screen and its input. It draws nothing until it is told what, which can be many
 // elements inside it at once.
+// In steps of the scroll wheel, positive for right and down. Shift turns down into right.
+[[nodiscard]] QPointF scrollStepsOf(const QWheelEvent &event);
+
 class ElementItem : public StyledItem
 {
     Q_OBJECT
@@ -51,8 +54,8 @@ public:
     void setTracksPointer(bool tracks) { m_tracksPointer = tracks; }
     // Whether a click gives it the keyboard.
     void setTakesFocus(bool takes) { m_takesFocus = takes; }
-    // Takes the scrolling for itself instead of passing it on.
-    void setTakesScrolling(bool takes) { m_takesScrolling = takes; }
+    // Takes scrolling in these directions for itself instead of passing it on.
+    void setTakesScrolling(Qt::Orientations directions) { m_scrolling = directions; }
     // Both at once, for one change of states. Focus from the keyboard shows, focus from the mouse only on text.
     void setFocus(bool isOn, bool isVisible);
 
@@ -63,8 +66,8 @@ Q_SIGNALS:
     // Both in the coordinates of the screen. The first is followed by the second.
     void pointerPressed(QPointF position);
     void pointerMoved(QPointF position);
-    // In steps of the scroll wheel, positive for down.
-    void scrolled(double steps);
+    // In steps of the scroll wheel, positive for right and down.
+    void scrolled(QPointF steps);
 
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
@@ -95,7 +98,7 @@ private:
     bool m_usesOwnLetters = false;
     bool m_tracksPointer = false;
     bool m_takesFocus = true;
-    bool m_takesScrolling = false;
+    Qt::Orientations m_scrolling;
     bool m_isClickedOn = false;
     bool m_hasMouse = false;
     // What the element does, and what its style says about the pointer.

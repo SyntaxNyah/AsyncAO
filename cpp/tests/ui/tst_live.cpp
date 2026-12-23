@@ -89,6 +89,9 @@ private Q_SLOTS:
     void thePointerFollowsTheStyle();
     void keyframesTimeThemselves();
     void fixedElementsStayWhileThePageScrolls();
+    void wideContentScrollsToTheSide();
+    void onlyWhatCanScrollTakesTheWheel();
+    void hiddenOverflowIsCutOff();
     void theScrollbarFollowsTheMouse();
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
@@ -764,6 +767,69 @@ void LiveTest::fixedElementsStayWhileThePageScrolls()
     QTRY_COMPARE(placeOf(u"long"_s).y(), -150.0);
     QCOMPARE(placeOf(u"fixed"_s), QPointF(20, 10));
     QCOMPARE(placeOf(u"inside"_s), QPointF(40, 10));
+}
+
+void LiveTest::wideContentScrollsToTheSide()
+{
+    show(
+        u"<div id=\"list\"><div id=\"wide\"></div></div>"_s, {},
+        u"#list { overflow: auto; padding: 0; width: 100px; height: 100px; } #wide { width: 1000px; height: 300px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    update();
+    const auto place = [this] { return m_screen->item(u"wide"_s)->mapToItem(m_screen->item(u"list"_s), QPointF()); };
+    const QPoint origin = m_screen->item(u"list"_s)->mapToScene({}).toPoint();
+
+    m_screen->scrollBy(QPointF(120, 40));
+    QTRY_COMPARE(place(), QPointF(-120, -40));
+
+    // The thumb is 32 wide, so it can go 68 to the right while the content moves by 900.
+    m_screen->scrollBy(QPointF(-1000, 0));
+    QTRY_COMPARE(place(), QPointF(0, -40));
+    constexpr QPoint onThumb(10, 96);
+    constexpr QPoint halfWay(44, 96);
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, origin + onThumb);
+    QTest::mouseMove(m_window.get(), origin + halfWay);
+    QTRY_COMPARE(place(), QPointF(-450, -40));
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, origin + halfWay);
+}
+
+void LiveTest::onlyWhatCanScrollTakesTheWheel()
+{
+    show(u"<div id=\"page\"><div id=\"wide\"><div id=\"inside\"></div></div><div id=\"long\"></div></div>"_s, {},
+         u"#page { overflow: auto; height: 300px; } #long { height: 2000px; }"
+         "#wide { overflow-x: auto; overflow-y: hidden; width: 200px; height: 100px; }"
+         "#inside { width: 900px; height: 50px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    update();
+    const auto turn = [this](Qt::KeyboardModifiers modifiers) {
+        const QPointF at = m_screen->item(u"wide"_s)->mapToScene(QPointF(10, 10));
+        QWheelEvent event(at, at, {}, QPoint(0, -QWheelEvent::DefaultDeltasPerStep), Qt::NoButton, modifiers,
+                          Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(m_window.get(), &event);
+    };
+    turn(Qt::ShiftModifier);
+    QTRY_COMPARE(m_screen->item(u"inside"_s)->mapToItem(m_screen->item(u"wide"_s), QPointF()), QPointF(-100, 0));
+
+    turn({});
+    QTRY_COMPARE(m_screen->item(u"long"_s)->mapToItem(m_screen->item(u"page"_s), QPointF()).y(), 0.0);
+}
+
+void LiveTest::hiddenOverflowIsCutOff()
+{
+    show(
+        u"<div id=\"box\"><div id=\"inside\"></div></div>"_s, {},
+        u"#box { overflow: hidden; padding: 0; width: 100px; height: 100px; } #inside { width: 50px; height: 50px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    update();
+    // Cutting off costs a drawing step of its own, so it is only done where it shows.
+    QVERIFY(!m_screen->item(u"box"_s)->clip());
+
+    show(
+        u"<div id=\"box\"><div id=\"inside\"></div></div>"_s, {},
+        u"#box { overflow: hidden; padding: 0; width: 100px; height: 100px; } #inside { width: 150px; height: 50px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    update();
+    QVERIFY(m_screen->item(u"box"_s)->clip());
 }
 
 void LiveTest::theScrollbarFollowsTheMouse()

@@ -71,10 +71,7 @@ struct Node
     ElementItem *scrolledContent = nullptr;
 
     // It belongs to what scrolls, and does not scroll with it.
-    [[nodiscard]] bool isScrollbar() const
-    {
-        return box->generatedBox == scrollbarBox || box->generatedBox == scrollbarThumbBox;
-    }
+    [[nodiscard]] bool isScrollbar() const { return box->generatedBox.startsWith(scrollbarBox); }
     [[nodiscard]] bool hasNewText() const { return shownText != textStampOf(*box); }
 };
 

@@ -23,6 +23,13 @@ void prepareTextures(QQuickWindow *window)
 
 } // namespace
 
+QPointF scrollStepsOf(const QWheelEvent &event)
+{
+    const QPointF steps = -QPointF(event.angleDelta()) / static_cast<double>(QWheelEvent::DefaultDeltasPerStep);
+    const bool isTurned = event.modifiers().testFlag(Qt::ShiftModifier) && steps.x() == 0;
+    return isTurned ? steps.transposed() : steps;
+}
+
 ElementItem::ElementItem(QQuickItem *parent) : StyledItem(parent)
 {
     setFlag(ItemHasContents);
@@ -33,7 +40,7 @@ ElementItem::ElementItem(QQuickItem *parent) : StyledItem(parent)
 void ElementItem::show(const Box &box, QPointF position)
 {
     place(box, position);
-    setClip(box.style.overflow == Overflow::Scroll);
+    setClip(box.cutsOff);
     if (m_takesPointer != box.style.takesPointer || m_cursor != box.style.cursor) {
         m_takesPointer = box.style.takesPointer;
         m_cursor = box.style.cursor;
@@ -219,12 +226,13 @@ void ElementItem::mouseMoveEvent(QMouseEvent *event)
 
 void ElementItem::wheelEvent(QWheelEvent *event)
 {
-    if (!m_takesScrolling) {
-        event->ignore();
-        return;
+    const QPointF steps = scrollStepsOf(*event);
+    const bool isUsed = (steps.y() != 0 && m_scrolling.testFlag(Qt::Vertical))
+        || (steps.x() != 0 && m_scrolling.testFlag(Qt::Horizontal));
+    event->setAccepted(isUsed);
+    if (isUsed) {
+        Q_EMIT scrolled(steps);
     }
-    Q_EMIT scrolled(-event->angleDelta().y() / static_cast<double>(QWheelEvent::DefaultDeltasPerStep));
-    event->accept();
 }
 
 void ElementItem::mouseReleaseEvent(QMouseEvent *event)

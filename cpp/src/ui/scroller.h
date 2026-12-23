@@ -2,6 +2,7 @@
 
 #include "ui/culling.h"
 #include "ui/nodelist.h"
+#include "ui/scrollaxis.h"
 
 #include <QQuickItem>
 
@@ -9,7 +10,7 @@
 
 namespace ao::ui {
 
-// Scrolls what is inside an element, keeps sticky elements in view, and shows how far it has come.
+// Scrolls what is inside an element in both directions, and keeps sticky and fixed elements in view.
 class Scroller
 {
 public:
@@ -17,26 +18,25 @@ public:
 
     // The parent for the items that scroll.
     [[nodiscard]] QQuickItem *content() const { return m_content; }
-    [[nodiscard]] double farthest() const;
-    // What the theme makes of its scrollbar.
-    void setTrack(Node &track) { m_track = &track; }
-    void setThumb(Node &thumb) { m_thumb = &thumb; }
+    [[nodiscard]] ScrollAxis &axis(Qt::Orientation orientation)
+    {
+        return orientation == Qt::Vertical ? m_down : m_across;
+    }
+    [[nodiscard]] const ScrollAxis &down() const { return m_down; }
+    // Where there is something to scroll.
+    [[nodiscard]] Qt::Orientations directions() const;
 
-    void scrollBy(double distance, ScreenTime now);
-    // Scrolls as far as it takes to see the part from top to bottom, in the coordinates of the content.
-    void reveal(double top, double bottom, ScreenTime now);
+    void scrollBy(QPointF distance, ScreenTime now);
+    // Scrolls as far as it takes to see this part of the content.
+    void reveal(const QRectF &part, ScreenTime now);
     // Without moving there.
-    void jumpTo(double position);
-    // The mouse was pressed at this place of the element. Next to the thumb, that brings the thumb there.
-    void grab(double place, ScreenTime now);
-    // The thumb follows the mouse with the next frame.
-    void dragTo(double place, ScreenTime now);
+    void jumpTo(QPointF position);
     // Moves on to this time; true while it has not arrived.
     bool advance(ScreenTime now);
-    [[nodiscard]] bool isMoving() const { return m_isMoving; }
+    [[nodiscard]] bool isMoving() const { return m_down.isMoving() || m_across.isMoving(); }
 
-    // Makes the thumb as long as the part that is shown, after a layout and before anything is shown.
-    void sizeThumb();
+    // After a layout and before anything is shown.
+    void sizeThumbs();
     // To be called before elements are removed.
     void forgetElements()
     {
@@ -47,7 +47,7 @@ public:
     void followLayout(const NodeList &nodes);
     // Puts everything where the current position asks for.
     void place();
-    // How far something inside is from what is shown, in heights of the area; 0 when it is in view.
+    // How far something inside is from what is shown, in sizes of the area; 0 when it is in view.
     [[nodiscard]] double distanceOf(const Box &box) const;
     // Works out what is out of view, to be called when something inside changed its place.
     void cull(const NodeList &nodes);
@@ -74,28 +74,17 @@ private:
         std::vector<const Scroller *> around{}; // NOLINT(readability-redundant-member-init)
     };
 
-    // Whole pixels keep the text sharp.
-    [[nodiscard]] double shownPosition() const;
-    void placeScrollbar();
-    // Where the thumb can be.
-    [[nodiscard]] QRectF trackArea() const;
+    [[nodiscard]] QPointF position() const { return {m_across.position(), m_down.position()}; }
+    [[nodiscard]] QPointF shownPosition() const { return {m_across.shownPosition(), m_down.shownPosition()}; }
 
     const Box *m_area = nullptr;
     Culling m_culling;
     // It belongs to the element's item.
     ElementItem *m_content = nullptr;
-    Node *m_track = nullptr;
-    Node *m_thumb = nullptr;
-    // How far below the top of the thumb the mouse holds it.
-    double m_grip = 0;
+    ScrollAxis m_down;
+    ScrollAxis m_across;
     std::vector<Sticky> m_stickies;
     std::vector<Fixed> m_fixed;
-
-    double m_position = 0;
-    double m_start = 0;
-    double m_target = 0;
-    ScreenTime m_startTime{0};
-    bool m_isMoving = false;
 };
 
 } // namespace ao::ui

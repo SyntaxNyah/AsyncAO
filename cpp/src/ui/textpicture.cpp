@@ -115,7 +115,8 @@ void blur(QImage &picture, double deviation)
     line.resize(static_cast<std::size_t>(picture.height()));
     const auto all = std::views::counted(picture.bits(), picture.sizeInBytes());
     const auto stride = static_cast<std::size_t>(picture.bytesPerLine());
-    for (std::size_t x = 0; x < static_cast<std::size_t>(picture.width()); ++x) {
+    const auto width = static_cast<std::size_t>(picture.width());
+    for (std::size_t x = 0; x < width; ++x) {
         for (std::size_t y = 0; y < line.size(); ++y) {
             line[y] = all[(y * stride) + x];
         }

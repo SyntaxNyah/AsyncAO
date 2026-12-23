@@ -61,6 +61,9 @@ inline constexpr QStringView thumbBox = u"thumb";
 // Of everything that scrolls: the track along its edge, and the part of it that shows the place.
 inline constexpr QStringView scrollbarBox = u"scrollbar";
 inline constexpr QStringView scrollbarThumbBox = u"scrollbar-thumb";
+// The same for scrolling to the side.
+inline constexpr QStringView scrollbarXBox = u"scrollbar-x";
+inline constexpr QStringView scrollbarXThumbBox = u"scrollbar-x-thumb";
 // No box, but the selected text in fields.
 inline constexpr QStringView selectionBox = u"selection";
 [[nodiscard]] const QStringList &generatedBoxNames();

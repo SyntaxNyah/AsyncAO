@@ -40,7 +40,8 @@ public:
     [[nodiscard]] const Model &model() const { return m_model; }
     // One value of the model. A checkbox is "true" or empty.
     void setValue(const QString &name, const QString &value);
-    void scrollBy(double distance);
+    void scrollBy(double distance) { scrollBy(QPointF(0, distance)); }
+    void scrollBy(QPointF distance);
     // Scrolls until the element is in view, once the page has caught up with its model.
     void reveal(const QString &id) { change(m_revealed, id); }
     // Gives the keyboard to the control, once the page has caught up with its model; without an id, to the page.

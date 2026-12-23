@@ -48,8 +48,14 @@ struct Box
 
     // Relative to the parent box, borders included.
     QRectF rect;
-    // How tall the content is, which can be more than the box when it scrolls.
+    // How tall it would be to show everything that stands one after the other in it.
     double contentHeight = 0;
+    // What it covers with everything inside, in its own coordinates. What is cut off inside does not count.
+    QRectF covered;
+    // How large it would be to show everything.
+    QSizeF contentSize;
+    // Whether it only shows what lies in it, because it scrolls or something reaches out of it.
+    bool cutsOff = false;
     // What was worked out before, to use again until a style or a text changes.
     struct Remembered
     {

@@ -287,7 +287,9 @@ struct ComputedStyle
     // Without one, clickable elements show a hand.
     std::optional<Qt::CursorShape> cursor;
     bool takesPointer = true;
-    Overflow overflow = Overflow::Visible;
+    // Both or none are visible, as in browsers.
+    Overflow overflowX = Overflow::Visible;
+    Overflow overflowY = Overflow::Visible;
 
     QColor background = Qt::transparent;
     // The layers from the nearest to the farthest. Every other list goes round when there are more layers.
@@ -363,6 +365,7 @@ struct ComputedStyle
     QList<Transition> transitions;
     QList<Animation> animations;
 
+    [[nodiscard]] bool scrolls() const { return overflowX == Overflow::Scroll || overflowY == Overflow::Scroll; }
     [[nodiscard]] bool isColumn() const
     {
         return display == Display::Block || direction == Direction::Column || direction == Direction::ColumnReverse;

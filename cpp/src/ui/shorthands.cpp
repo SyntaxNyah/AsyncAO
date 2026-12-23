@@ -397,6 +397,10 @@ void addDeclaration(Declarations &declarations, const QString &written, const QS
         addDeclaration(declarations, logical->pattern.arg(logical->second), values.last());
     } else if (property == u"font") {
         addFont(declarations, value);
+    } else if (property == u"overflow") {
+        const QStringList values = splitValue(value, u' ');
+        declarations.insert(u"overflow-x"_s, values.value(0));
+        declarations.insert(u"overflow-y"_s, values.value(1, values.value(0)));
     } else if (property == u"flex-flow") {
         addFlexFlow(declarations, value);
     } else if (property == u"grid-template" || (property == u"grid" && !value.contains(u"auto-flow"))) {

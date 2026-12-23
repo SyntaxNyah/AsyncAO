@@ -413,7 +413,7 @@ FlexItem makeRowItem(Box &box, double available)
     const auto width = styledWidth(box, available);
     const auto basis = outerWidth(box, style.basis, available);
     const double margins = horizontal(marginOf(box, available));
-    const bool canBeAnySize = style.overflow != Overflow::Visible;
+    const bool canBeAnySize = style.overflowX != Overflow::Visible;
     const double automaticMinimum = canBeAnySize ? 0 : std::min(naturalWidth(box, true), width.value_or(unlimited));
 
     FlexItem item{.box = &box};
@@ -596,7 +596,7 @@ FlexItem makeColumnItem(Box &box, const Box &column, double width, std::optional
 
     const double natural = box.rect.height();
     const auto basis = height ? outerHeight(box, box.style.basis, height) : std::nullopt;
-    const bool canBeAnySize = box.style.overflow != Overflow::Visible;
+    const bool canBeAnySize = box.style.overflowX != Overflow::Visible;
     FlexItem item{.box = &box};
     item.minimum
         = outerHeight(box, box.style.minimumHeight, height).value_or(canBeAnySize ? 0 : natural) + vertical(margin);
@@ -943,7 +943,7 @@ std::vector<double> startsOf(std::span<const double> sizes, double gap)
 double leastWidth(Box &box)
 {
     const auto &style = box.style;
-    const bool canShrink = style.overflow != Overflow::Visible && !style.width.resolve(std::nullopt);
+    const bool canShrink = style.overflowX != Overflow::Visible && !style.width.resolve(std::nullopt);
     return canShrink ? limitedWidth(box, horizontal(edgesOf(box, 0)), std::nullopt) : naturalWidth(box, true);
 }
 
@@ -1165,7 +1165,7 @@ void placeInside(Box &box, double width, std::optional<double> height)
         double wanted = box.contentHeight;
         if (box.style.aspectRatio > 0) {
             // What does not fit makes it taller, unless that is clipped or scrolls.
-            const bool canBeAnySize = box.style.overflow != Overflow::Visible;
+            const bool canBeAnySize = box.style.overflowX != Overflow::Visible;
             wanted = std::max(heightForRatio(box, width), canBeAnySize ? 0 : box.contentHeight);
         }
         height = limitedHeight(box, wanted, std::nullopt);
@@ -1199,6 +1199,54 @@ void place(Box &box, double width, std::optional<double> height)
     }
 }
 
+// Of the text itself, which can be wider than its lines when these do not break.
+QRectF coveredByText(const Box &box)
+{
+    QRectF covered({0, 0}, box.rect.size());
+    if (!box.parent->style.wrapsText) {
+        for (int i = 0; i < box.text->lineCount(); ++i) {
+            const QRectF line = box.text->lineAt(i).naturalTextRect();
+            covered.setLeft(std::min(covered.left(), line.left()));
+            covered.setRight(std::max(covered.right(), line.right()));
+        }
+    }
+    return covered;
+}
+
+// Everything inside has its place by now.
+void measureContent(Box &box)
+{
+    const QRectF own({0, 0}, box.rect.size());
+    if (box.text) {
+        box.covered = coveredByText(box);
+        return;
+    }
+    QRectF inside;
+    for (const auto &child : box.children) {
+        const Position position = child->style.position;
+        const bool counts = child->style.display != Display::None && position != Position::Fixed
+            && child->anchor == Box::Anchor::Positioned;
+        if (counts) {
+            inside |= child->covered.translated(child->rect.topLeft());
+        }
+    }
+    if (box.style.overflowX == Overflow::Visible) {
+        box.cutsOff = false;
+        box.covered = own | inside;
+        return;
+    }
+    // Less than this comes from rounding.
+    constexpr double visible = 0.5;
+    const bool reachesOut = !own.adjusted(-visible, -visible, visible, visible).contains(own | inside);
+    box.covered = own;
+    box.cutsOff = reachesOut || box.style.scrolls();
+    // As in browsers, the padding also follows what is wider than the box. The height has it already.
+    const double padding = edgesOf(box, box.parent != nullptr ? box.parent->rect.width() : own.width()).right();
+    const double width = inside.right() > own.right() + visible ? inside.right() + padding : own.width();
+    const double height = inside.bottom() > own.bottom() + visible ? inside.bottom() : own.height();
+    box.contentSize = {width, std::max(box.contentHeight, height)};
+}
+
 // A box that was only looked up last can still have its insides placed for another height.
 void placeRest(Box &box)
 {
@@ -1211,6 +1259,7 @@ void placeRest(Box &box)
     for (const auto &child : box.children) {
         placeRest(*child);
     }
+    measureContent(box);
 }
 
 } // namespace

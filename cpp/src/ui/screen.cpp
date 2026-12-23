@@ -946,12 +946,11 @@ void Screen::addScroller(Node &node)
 {
     node.scroller = std::make_unique<Scroller>(node);
     m_scrolling.push_back(&node);
-    if (!node.isOverlay && m_page == nullptr) {
+    if (!node.isOverlay && m_page == nullptr && node.box->style.overflowY == Overflow::Scroll) {
         m_page = node.scroller.get();
         return;
     }
-    node.item->setTakesScrolling(true);
-    connect(node.item, &ElementItem::scrolled, this, [this, &node](double steps) {
+    connect(node.item, &ElementItem::scrolled, this, [this, &node](QPointF steps) {
         node.scroller->scrollBy(steps * wheelStep, now());
         requestFrame();
     });
@@ -1160,9 +1159,9 @@ void Screen::revealPicked(const Node &select, bool atOnce)
     }
     const QRectF place = (*picked)->rect;
     if (atOnce) {
-        list->scroller->jumpTo(place.center().y() - (list->box->rect.height() / 2));
+        list->scroller->jumpTo({0, place.center().y() - (list->box->rect.height() / 2)});
     } else {
-        list->scroller->reveal(place.top(), place.bottom(), now());
+        list->scroller->reveal(place, now());
         requestFrame();
     }
 }
@@ -1187,7 +1186,7 @@ void Screen::placeOverlays()
 void Screen::placeParts()
 {
     for (const Node *node : m_scrolling) {
-        node->scroller->sizeThumb();
+        node->scroller->sizeThumbs();
     }
     for (const auto &node : m_nodes) {
         const Box &box = *node->box;
@@ -1275,7 +1274,7 @@ void Screen::scrollTo(const ElementItem &item)
         return;
     }
     const QRectF place = item.mapRectToItem(scroller->content(), QRectF({0, 0}, item.size()));
-    scroller->reveal(place.top(), place.bottom(), now());
+    scroller->reveal(place, now());
     requestFrame();
 }
 
@@ -1328,7 +1327,8 @@ void Screen::updatePlaceholder(Node &field)
 
 void Screen::addGeneratedBoxes(Node &node)
 {
-    for (const QStringView name : {beforeBox, afterBox, placeholderBox, thumbBox, scrollbarBox, scrollbarThumbBox}) {
+    for (const QStringView name : {beforeBox, afterBox, placeholderBox, thumbBox, scrollbarBox, scrollbarThumbBox,
+                                   scrollbarXBox, scrollbarXThumbBox}) {
         addGeneratedBox(node, name);
     }
 }
@@ -1337,7 +1337,10 @@ void Screen::addGeneratedBox(Node &node, QStringView name)
 {
     std::vector<std::unique_ptr<Box>> &boxes = node.box->children;
     const bool isThere = std::ranges::contains(boxes, name, [](const auto &box) { return box->generatedBox; });
-    const bool isScrollbar = name == scrollbarBox || name == scrollbarThumbBox;
+    const bool isDown = name == scrollbarBox || name == scrollbarThumbBox;
+    const bool isAcross = name == scrollbarXBox || name == scrollbarXThumbBox;
+    const bool isScrollbar = (isDown && node.box->style.overflowY == Overflow::Scroll)
+        || (isAcross && node.box->style.overflowX == Overflow::Scroll);
     const bool isPart = (name == placeholderBox && node.editor != nullptr)
         || (name == thumbBox && isRange(*node.element)) || (isScrollbar && node.scroller != nullptr);
     const bool canHave = (name == beforeBox || name == afterBox || isPart);
@@ -1387,20 +1390,23 @@ void Screen::takePointer(Node &part)
 // The track or the thumb of what scrolls.
 void Screen::addScrollbar(Node &node, Node &part)
 {
-    if (part.box->generatedBox == scrollbarBox) {
-        node.scroller->setTrack(part);
+    const QString &name = part.box->generatedBox;
+    const bool isDown = name == scrollbarBox || name == scrollbarThumbBox;
+    ScrollAxis &axis = node.scroller->axis(isDown ? Qt::Vertical : Qt::Horizontal);
+    if (name == scrollbarBox || name == scrollbarXBox) {
+        axis.setTrack(part);
     } else {
-        node.scroller->setThumb(part);
+        axis.setThumb(part);
     }
     takePointer(part);
     // Whoever writes keeps the keyboard.
     part.item->setTakesFocus(false);
-    connect(part.item, &ElementItem::pointerPressed, this, [this, &node](QPointF position) {
-        node.scroller->grab(node.item->mapFromScene(position).y(), now());
+    connect(part.item, &ElementItem::pointerPressed, this, [this, &node, &axis](QPointF position) {
+        axis.grab(node.item->mapFromScene(position), now());
         requestFrame();
     });
-    connect(part.item, &ElementItem::pointerMoved, this, [this, &node](QPointF position) {
-        node.scroller->dragTo(node.item->mapFromScene(position).y(), now());
+    connect(part.item, &ElementItem::pointerMoved, this, [this, &node, &axis](QPointF position) {
+        axis.dragTo(node.item->mapFromScene(position), now());
         requestFrame();
     });
 }
@@ -1409,7 +1415,7 @@ void Screen::addNodes(Node &node)
 {
     const Element &element = *node.element;
     Box &box = *node.box;
-    if (box.style.overflow == Overflow::Scroll) {
+    if (box.style.scrolls()) {
         addScroller(node);
     }
 
@@ -1428,8 +1434,9 @@ void Screen::addNodes(Node &node)
     addGeneratedBox(node, afterBox);
     addGeneratedBox(node, placeholderBox);
     addGeneratedBox(node, thumbBox);
-    addGeneratedBox(node, scrollbarBox);
-    addGeneratedBox(node, scrollbarThumbBox);
+    for (const QStringView part : {scrollbarBox, scrollbarThumbBox, scrollbarXBox, scrollbarXThumbBox}) {
+        addGeneratedBox(node, part);
+    }
     if (element.attributes.contains(u"bind"_s)) {
         showValue(node);
     }
@@ -1763,6 +1770,8 @@ void Screen::showNodes()
 {
     placeParts();
     for (const auto &node : m_nodes) {
+        // What is inside can reach out of it now, or not any more.
+        node->item->setClip(node->box->cutsOff);
         if (node->isOutdated || node->shownRect != node->box->rect || node->hasNewText()) {
             showNode(*node);
         }
@@ -1770,6 +1779,9 @@ void Screen::showNodes()
     for (const auto &node : m_nodes) {
         if (node->scroller) {
             node->scroller->followLayout(m_nodes);
+            if (node->scroller.get() != m_page) {
+                node->item->setTakesScrolling(node->scroller->directions());
+            }
         }
     }
     placeOverlays();
@@ -1830,7 +1842,7 @@ void Screen::showNode(Node &node)
     node.shownText = textStampOf(*node.box);
 }
 
-void Screen::scrollBy(double distance)
+void Screen::scrollBy(QPointF distance)
 {
     if (m_page != nullptr) {
         m_page->scrollBy(distance, now());
@@ -1912,13 +1924,12 @@ void Screen::advanceNode(Node &node, ScreenTime time)
 
 void Screen::wheelEvent(QWheelEvent *event)
 {
-    const double notches = event->angleDelta().y() / static_cast<double>(QWheelEvent::DefaultDeltasPerStep);
-    scrollBy(-notches * wheelStep);
+    scrollBy(scrollStepsOf(*event) * wheelStep);
 }
 
 void Screen::keyPressEvent(QKeyEvent *event)
 {
-    const double farthest = m_page != nullptr ? m_page->farthest() : 0;
+    const double farthest = m_page != nullptr ? m_page->down().farthest() : 0;
     const auto focused = std::ranges::find_if(m_nodes, [](const auto &node) {
         const Element &element = *node->element;
         return (element.tag == u"select" || isRange(element)) && element.states.testFlag(State::Focus);

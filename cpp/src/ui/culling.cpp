@@ -11,7 +11,7 @@ namespace ao::ui {
 
 namespace {
 
-// How much is drawn around the visible part, in heights of the area, so that not every step changes what is drawn.
+// How much is drawn around the visible part, in sizes of the area, so that not every step changes what is drawn.
 constexpr double margin = 0.5;
 constexpr double longestStep = margin / 2;
 
@@ -59,7 +59,9 @@ void measurePainted(const NodeList &nodes)
     }
     // Children come after their parents, so going backwards collects what is inside each element.
     for (const auto &node : std::views::reverse(nodes)) {
-        if (Node *parent = nodes.find(node->box->parent); parent != nullptr && !node->isOverlay) {
+        // What is cut off at the edge of an element does not count.
+        if (Node *parent = nodes.find(node->box->parent);
+            parent != nullptr && !node->isOverlay && !parent->item->clip()) {
             const QRectF inParent = node->item->matrix().mapRect(node->painted).translated(node->box->rect.topLeft());
             parent->painted |= inParent;
             parent->isAlwaysDrawn = parent->isAlwaysDrawn || node->isAlwaysDrawn;
@@ -75,7 +77,7 @@ bool measurePaintedAgain(const NodeList &nodes, Node &node)
     node.painted |= node.paintedByItself;
     node.isAlwaysDrawn = node.isAlwaysDrawn || isAnywhere(node);
     const Node *inner = &node;
-    for (Node *parent = nodes.find(node.box->parent); parent != nullptr && !inner->isOverlay;
+    for (Node *parent = nodes.find(node.box->parent); parent != nullptr && !inner->isOverlay && !parent->item->clip();
          parent = nodes.find(parent->box->parent)) {
         parent->painted |= inner->item->matrix().mapRect(inner->painted).translated(inner->box->rect.topLeft());
         parent->isAlwaysDrawn = parent->isAlwaysDrawn || inner->isAlwaysDrawn;
@@ -88,11 +90,12 @@ bool measurePaintedAgain(const NodeList &nodes, Node &node)
 QRectF Culling::visibleArea() const
 {
     const QSizeF size = m_area->rect.size();
-    const double extra = size.height() * margin;
-    return QRectF({0, m_position}, size).adjusted(-extra, -extra, extra, extra);
+    const double across = size.width() * margin;
+    const double down = size.height() * margin;
+    return QRectF(m_position, size).adjusted(-across, -down, across, down);
 }
 
-void Culling::update(const NodeList &nodes, double position)
+void Culling::update(const NodeList &nodes, QPointF position)
 {
     m_position = position;
     measurePainted(nodes);
@@ -135,9 +138,11 @@ void Culling::cullInside(const NodeList &nodes, const Box &box, bool isEverythin
     }
 }
 
-bool Culling::follow(const NodeList &nodes, double position)
+bool Culling::follow(const NodeList &nodes, QPointF position)
 {
-    if (std::abs(position - m_position) <= m_area->rect.height() * longestStep) {
+    const QPointF moved = position - m_position;
+    const QSizeF longest = m_area->rect.size() * longestStep;
+    if (std::abs(moved.x()) <= longest.width() && std::abs(moved.y()) <= longest.height()) {
         return false;
     }
     m_position = position;

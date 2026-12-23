@@ -977,11 +977,13 @@ void addSizeReaders(QHash<QString, Property> &readers)
     readers.insert(u"padding-right"_s, lengthReader<&S::padding, &L::right>());
     readers.insert(u"padding-bottom"_s, lengthReader<&S::padding, &L::bottom>());
     readers.insert(u"padding-left"_s, lengthReader<&S::padding, &L::left>());
-    readers.insert(u"overflow"_s,
-                   nameReader<&S::overflow>(Names<Overflow>{{u"visible"_s, Overflow::Visible},
-                                                            {u"hidden"_s, Overflow::Hidden},
-                                                            {u"auto"_s, Overflow::Scroll},
-                                                            {u"scroll"_s, Overflow::Scroll}}));
+    const Names<Overflow> overflows{{u"visible"_s, Overflow::Visible},
+                                    {u"hidden"_s, Overflow::Hidden},
+                                    {u"clip"_s, Overflow::Hidden},
+                                    {u"auto"_s, Overflow::Scroll},
+                                    {u"scroll"_s, Overflow::Scroll}};
+    readers.insert(u"overflow-x"_s, nameReader<&S::overflowX>(overflows));
+    readers.insert(u"overflow-y"_s, nameReader<&S::overflowY>(overflows));
 }
 
 template<auto Member, typename Value> Reader valuesReader(std::optional<QList<Value>> (*read)(const QString &))
@@ -1404,6 +1406,12 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     take(style.borderStyle.bottom, style.borderWidth.bottom);
     take(style.borderStyle.left, style.borderWidth.left);
     take(style.outlineStyle, style.outlineWidth);
+    // One that is cut off or scrolls in one direction does not show more in the other.
+    if (style.overflowX == Overflow::Visible && style.overflowY != Overflow::Visible) {
+        style.overflowX = Overflow::Scroll;
+    } else if (style.overflowY == Overflow::Visible && style.overflowX != Overflow::Visible) {
+        style.overflowY = Overflow::Scroll;
+    }
     const LineDecoration &lines = style.decoration;
     style.font.setUnderline(lines.isUnderlined && lines.isPlain());
     style.font.setOverline(lines.isOverlined && lines.isPlain());
@@ -1551,7 +1559,7 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
         && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems && a.justifySelf == b.justifySelf
         && a.wrapsReverse == b.wrapsReverse && a.gridFlowsByColumn == b.gridFlowsByColumn
         && a.gridFillsHoles == b.gridFillsHoles && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows
-        && a.areas == b.areas && a.content == b.content;
+        && a.areas == b.areas && a.content == b.content && a.overflowX == b.overflowX && a.overflowY == b.overflowY;
 }
 
 } // namespace ao::ui

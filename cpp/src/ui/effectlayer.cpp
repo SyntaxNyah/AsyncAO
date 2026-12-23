@@ -47,8 +47,7 @@ double reachOf(const Filter &filter)
 QRectF drawnArea(const Box &box, const QQuickItem &element)
 {
     QRectF area({0, 0}, box.rect.size());
-    const bool canOverflow = box.style.overflow == Overflow::Visible;
-    if (canOverflow) {
+    if (!box.cutsOff) {
         // childrenRect() is not const, though it only reads.
         area |= const_cast<QQuickItem &>(element).childrenRect(); // NOLINT(cppcoreguidelines-pro-type-const-cast)
     }

@@ -13,9 +13,15 @@ using namespace Qt::StringLiterals;
 
 const QStringList &generatedBoxNames()
 {
-    static const QStringList names{
-        QString(),           beforeBox.toString(),    afterBox.toString(),         placeholderBox.toString(),
-        thumbBox.toString(), scrollbarBox.toString(), scrollbarThumbBox.toString()};
+    static const QStringList names{QString(),
+                                   beforeBox.toString(),
+                                   afterBox.toString(),
+                                   placeholderBox.toString(),
+                                   thumbBox.toString(),
+                                   scrollbarBox.toString(),
+                                   scrollbarThumbBox.toString(),
+                                   scrollbarXBox.toString(),
+                                   scrollbarXThumbBox.toString()};
     return names;
 }
 

@@ -17,9 +17,9 @@ public:
     explicit Culling(const Node &area) : m_area(area.box) { }
 
     // To be called when something inside the area changed its place or size.
-    void update(const NodeList &nodes, double position);
+    void update(const NodeList &nodes, QPointF position);
     // Does nothing, and returns false, until the position is far enough from where it was last time.
-    [[nodiscard]] bool follow(const NodeList &nodes, double position);
+    [[nodiscard]] bool follow(const NodeList &nodes, QPointF position);
     // After some elements changed their look, but none its place.
     void updateLooks(const NodeList &nodes) { cullInside(nodes, *m_area, false); }
 
@@ -29,7 +29,7 @@ private:
     [[nodiscard]] QRectF visibleArea() const;
 
     const Box *m_area = nullptr;
-    double m_position = 0;
+    QPointF m_position;
 };
 
 } // namespace ao::ui

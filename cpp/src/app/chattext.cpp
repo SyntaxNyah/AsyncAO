@@ -40,7 +40,7 @@ ChatText::ChatText(QQuickItem *parent) : EmbeddedItem(parent)
 void ChatText::followStyle(const ui::ComputedStyle &style)
 {
     m_style = style;
-    setClip(style.overflow != ui::Overflow::Visible);
+    setClip(style.overflowX != ui::Overflow::Visible);
     breakLines();
 }
 
