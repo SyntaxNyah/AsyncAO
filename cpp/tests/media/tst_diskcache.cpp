@@ -27,6 +27,7 @@ private Q_SLOTS:
     void theOldestGoOverTheLimit();
     void aLowerLimitCountsAtOnce();
     void otherFilesAreLeftAlone();
+    void withoutAFolderNothingIsKept();
 
 private:
     [[nodiscard]] std::unique_ptr<DiskCache> open(qint64 limit = 0);
@@ -44,6 +45,20 @@ void DiskCacheTest::init()
 {
     m_folder = std::make_unique<QTemporaryDir>();
     QVERIFY(m_folder->isValid());
+}
+
+// Not even in the current folder or the root of the drive, which an empty name could stand for.
+void DiskCacheTest::withoutAFolderNothingIsKept()
+{
+    DiskCache cache(QString(), m_pool);
+    QCOMPARE(cache.has(m_first), Answer::No);
+
+    cache.put(m_first, "one");
+
+    QCOMPARE(cache.has(m_first), Answer::No);
+    const auto kept = read(cache, m_first);
+    QVERIFY(kept.has_value());
+    QVERIFY(!kept->has_value());
 }
 
 std::unique_ptr<DiskCache> DiskCacheTest::open(qint64 limit)

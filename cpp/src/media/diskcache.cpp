@@ -6,6 +6,7 @@
 #include <QDirListing>
 #include <QFile>
 #include <QLoggingCategory>
+#include <QPromise>
 #include <QSaveFile>
 #include <QtConcurrentRun>
 
@@ -51,17 +52,20 @@ qint64 now()
     return QDateTime::currentSecsSinceEpoch();
 }
 
-DiskCache::Index listFiles(const QString &folder)
+void listFiles(QPromise<DiskCache::Index> &promise, const QString &folder)
 {
     DiskCache::Index index;
     using Flag = QDirListing::IteratorFlag;
     for (const auto &file : QDirListing(folder, Flag::FilesOnly | Flag::Recursive)) {
+        if (promise.isCanceled()) {
+            return;
+        }
         const QString name = file.fileName();
         if (isOurs(name) && file.filePath() == pathOf(folder, name)) {
             index.insert(name, {.size = file.size(), .lastUsed = file.lastModified(QTimeZone::UTC).toSecsSinceEpoch()});
         }
     }
-    return index;
+    promise.addResult(std::move(index));
 }
 
 void writeFile(const QString &path, const QByteArray &bytes)
@@ -80,7 +84,12 @@ DiskCache::DiskCache(QString folder, QThreadPool &readers, qint64 limit, QObject
 {
     m_writer.setMaxThreadCount(1);
     m_writer.setObjectName(u"media cache"_s);
-    QtConcurrent::run(&m_readers, [path = m_folder] { return listFiles(path); }).then(this, [this](Index listed) {
+    if (m_folder.isEmpty()) {
+        m_isListed = true;
+        return;
+    }
+    m_listing = QtConcurrent::run(&m_readers, listFiles, m_folder);
+    m_listing.then(this, [this](Index listed) {
         // What came in since is newer.
         listed.insert(m_index);
         m_index = std::move(listed);
@@ -95,6 +104,7 @@ DiskCache::DiskCache(QString folder, QThreadPool &readers, qint64 limit, QObject
 
 DiskCache::~DiskCache()
 {
+    m_listing.cancel();
     m_writer.waitForDone();
 }
 
@@ -145,7 +155,7 @@ QFuture<ReadResult> DiskCache::get(const QUrl &url)
 void DiskCache::put(const QUrl &url, const QByteArray &bytes)
 {
     // Whatever waits longer is downloaded again another time.
-    if (bytes.isEmpty() || m_waitingWrites.load() >= mostWaitingWrites) {
+    if (m_folder.isEmpty() || bytes.isEmpty() || m_waitingWrites.load() >= mostWaitingWrites) {
         return;
     }
     const QString name = nameOf(url);
@@ -161,6 +171,9 @@ void DiskCache::put(const QUrl &url, const QByteArray &bytes)
 
 void DiskCache::remove(const QUrl &url)
 {
+    if (m_folder.isEmpty()) {
+        return;
+    }
     const QString name = nameOf(url);
     forget(name);
     m_writer.start([path = pathOf(m_folder, name)] { QFile::remove(path); });

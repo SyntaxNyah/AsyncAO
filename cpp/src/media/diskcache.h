@@ -18,7 +18,7 @@ class DiskCache : public QObject
     Q_OBJECT
 
 public:
-    // Reads the folder's list of files in the background. A limit of 0 is none.
+    // Reads the folder's list of files in the background. Without a folder nothing is kept. A limit of 0 is none.
     DiskCache(QString folder, QThreadPool &readers, qint64 limit = 0, QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(DiskCache)
     // Waits until everything is written.
@@ -53,6 +53,8 @@ private:
     qint64 m_size = 0;
     qint64 m_limit;
     bool m_isListed = false;
+    // Told to stop when the cache goes before the list is read.
+    QFuture<Index> m_listing;
     // Counted down by the writer.
     std::atomic<int> m_waitingWrites = 0;
 };
