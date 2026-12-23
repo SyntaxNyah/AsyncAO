@@ -1,7 +1,7 @@
 #pragma once
 
+#include "images/animation.h"
 #include "ui/layernode.h"
-#include "ui/movingpictures.h"
 #include "ui/styleditem.h"
 
 #include <QImage>
@@ -38,7 +38,7 @@ public:
     // Takes the picture's frame of this moment.
     void takeFrame(const QHash<QString, QImage> &pictures);
     // Draws again if it is seen and one of the moving pictures that it draws has another frame than last time.
-    void redrawForNewFrames(const QHash<QString, MovingPicture> &moving);
+    void redrawForNewFrames(const QHash<QString, images::Animation> &moving);
     // Out of view, neither it nor anything inside it is drawn.
     void setCulled(bool isCulled);
     void setInteractive(bool reactsToState, bool isClickable);
@@ -70,7 +70,7 @@ protected:
 
 private:
     [[nodiscard]] bool isSeen() const;
-    [[nodiscard]] std::size_t framesOf(const QHash<QString, MovingPicture> &moving) const;
+    [[nodiscard]] std::size_t framesOf(const QHash<QString, images::Animation> &moving) const;
 
     std::vector<Painted> m_painted;
     std::size_t m_drawnFrames = 0;

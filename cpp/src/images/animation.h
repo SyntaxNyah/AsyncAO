@@ -1,0 +1,49 @@
+#pragma once
+
+#include <QImage>
+#include <QList>
+
+#include <chrono>
+#include <optional>
+
+namespace ao::images {
+
+using Time = std::chrono::duration<double, std::milli>;
+
+// One frame of a picture, ready for the graphics card. Frames that look the same share one image, so whoever shows them
+// sees by its cacheKey() that there is nothing to draw.
+struct Frame
+{
+    QImage image;
+    Time duration{0};
+};
+
+// A picture that may move, as far as it is decoded. Times count from the moment it started to play.
+class Animation
+{
+public:
+    // The next frame, in the order in which they play.
+    void append(const Frame &frame);
+    // No more frames follow. It plays this often and stays on its last frame; 0 is for ever.
+    void finish(int plays);
+
+    [[nodiscard]] bool isEmpty() const { return m_images.isEmpty(); }
+    [[nodiscard]] qsizetype size() const { return m_images.size(); }
+    [[nodiscard]] const QImage &image(qsizetype frame) const { return m_images.at(frame); }
+
+    // While frames are still missing, the last one stays until the next has come.
+    [[nodiscard]] qsizetype frameAt(Time time) const;
+    // When another image has to be drawn; nothing when it stays as it is, or until another frame has come.
+    [[nodiscard]] std::optional<Time> nextChangeAfter(Time time) const;
+
+private:
+    [[nodiscard]] Time length() const { return m_ends.constLast(); }
+
+    QList<QImage> m_images;
+    // When each frame ends, counted from the start of a play.
+    QList<Time> m_ends;
+    int m_plays = 0;
+    bool m_isComplete = false;
+};
+
+} // namespace ao::images

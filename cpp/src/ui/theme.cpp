@@ -1,12 +1,12 @@
 #include "ui/theme.h"
 
+#include "images/decoder.h"
 #include "ui/background.h"
 #include "ui/condition.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QImageReader>
 #include <QRegularExpression>
 #include <QStringDecoder>
 
@@ -19,19 +19,6 @@ namespace ao::ui {
 using namespace Qt::StringLiterals;
 
 namespace {
-
-bool isOpaque(const QImage &image)
-{
-    QImage opaque(image.size(), QImage::Format_Alpha8);
-    opaque.fill(Qt::black);
-    return !image.hasAlphaChannel() || image.convertToFormat(QImage::Format_Alpha8) == opaque;
-}
-
-// Without see-through pixels it needs no blending, and these formats are what the graphics card takes unchanged.
-QImage readyToDraw(const QImage &image)
-{
-    return image.convertToFormat(isOpaque(image) ? QImage::Format_RGB32 : QImage::Format_ARGB32_Premultiplied);
-}
 
 // What elements look like before any theme says something.
 constexpr QStringView baseStyles = u"mascot { display: none; }"
@@ -148,54 +135,19 @@ private:
     [[nodiscard]] std::expected<void, QString> addPicture(const QString &path, const QString &name, Theme &theme)
     {
         if (!m_pictures.contains(path)) {
-            const auto read = readPicture(path);
-            if (!read) {
-                return std::unexpected(read.error());
+            const auto file = readBytes(path);
+            const auto picture = file ? images::decodeNow(*file) : std::unexpected(u"cannot be read"_s);
+            if (!picture) {
+                return std::unexpected(picture.error());
             }
-            m_pictures.insert(path, *read);
+            m_pictures.insert(path, *picture);
         }
-        const MovingPicture picture = m_pictures.value(path);
-        theme.images.insert(name, picture.frames.constFirst());
-        if (picture.frames.size() > 1) {
+        const images::Animation picture = m_pictures.value(path);
+        theme.images.insert(name, picture.image(0));
+        if (picture.size() > 1) {
             theme.moving.insert(name, picture);
         }
         return {};
-    }
-
-    // All frames of an animated picture, and the one frame of any other.
-    [[nodiscard]] static std::expected<MovingPicture, QString> readPicture(const QString &path)
-    {
-        // What delays this short stand for in browsers.
-        constexpr int tooShortDelay = 10;
-        constexpr int usualDelay = 100;
-        constexpr qint64 bytesPerMegabyte = qint64{1024} * 1024;
-        // An animation may take as much memory as the largest still picture.
-        const qint64 mostBytes = qint64{QImageReader::allocationLimit()} * bytesPerMegabyte;
-        QImageReader reader(path);
-        const bool isAnimated = reader.supportsAnimation();
-        MovingPicture picture;
-        qint64 bytes = 0;
-        ScreenTime end{0};
-        do {
-            const QImage frame = reader.read();
-            if (frame.isNull()) {
-                break;
-            }
-            picture.frames.append(readyToDraw(frame));
-            const int delay = reader.nextImageDelay();
-            end += std::chrono::milliseconds(delay > tooShortDelay ? delay : usualDelay);
-            picture.ends.append(end);
-            bytes += picture.frames.constLast().sizeInBytes();
-            if (bytes > mostBytes) {
-                return std::unexpected(u"is too large to animate"_s);
-            }
-        } while (isAnimated && reader.canRead());
-        if (picture.frames.isEmpty()) {
-            return std::unexpected(u"cannot be read"_s);
-        }
-        // Negative is for ever, and otherwise it says how often it starts again.
-        picture.plays = reader.loopCount() < 0 ? 0 : reader.loopCount() + 1;
-        return picture;
     }
 
     // Loads the pictures that a style sheet or a style attribute names, and puts the full name of each file in its
@@ -377,7 +329,7 @@ private:
 
     QDir m_folder;
     // What has been read of the pictures, by the full name of the file.
-    QHash<QString, MovingPicture> m_pictures;
+    QHash<QString, images::Animation> m_pictures;
     QList<FontFace> m_faces;
     // The files that are being read right now: the layout, and modules inside each other.
     QStringList m_files;

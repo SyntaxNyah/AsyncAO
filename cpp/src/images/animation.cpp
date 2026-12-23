@@ -1,0 +1,65 @@
+#include "images/animation.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace ao::images {
+
+void Animation::append(const Frame &frame)
+{
+    const Time start = isEmpty() ? Time(0) : length();
+    m_images.append(frame.image);
+    m_ends.append(start + frame.duration);
+}
+
+void Animation::finish(int plays)
+{
+    m_plays = plays;
+    m_isComplete = true;
+}
+
+qsizetype Animation::frameAt(Time time) const
+{
+    const qsizetype last = size() - 1;
+    if (last <= 0 || length() <= Time(0)) {
+        return 0;
+    }
+    const bool isOver = m_isComplete ? m_plays > 0 && time >= length() * m_plays : time >= length();
+    if (isOver) {
+        return last;
+    }
+    const Time inPlay(std::fmod(time.count(), length().count()));
+    return std::min(std::ranges::upper_bound(m_ends, inPlay) - m_ends.cbegin(), last);
+}
+
+std::optional<Time> Animation::nextChangeAfter(Time time) const
+{
+    if (size() < 2 || length() <= Time(0)) {
+        return std::nullopt;
+    }
+    const qsizetype shown = frameAt(time);
+    const qint64 image = m_images.at(shown).cacheKey();
+    // From the remainder, as frameAt() takes it: a quotient can be rounded into the next play.
+    double play = std::round((time.count() - std::fmod(time.count(), length().count())) / length().count());
+    if ((!m_isComplete && play > 0) || (m_plays > 0 && play >= m_plays)) {
+        return std::nullopt;
+    }
+    // Once round at most: when no other image comes until then, none ever does.
+    qsizetype frame = shown;
+    for (qsizetype step = 0; step < size(); ++step) {
+        const Time end = (length() * play) + m_ends.at(frame);
+        if (++frame == size()) {
+            frame = 0;
+            ++play;
+            if (!m_isComplete || (m_plays > 0 && play >= m_plays)) {
+                return std::nullopt;
+            }
+        }
+        if (m_images.at(frame).cacheKey() != image) {
+            return end;
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace ao::images

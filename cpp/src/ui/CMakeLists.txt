@@ -31,7 +31,7 @@ qt_add_library(ao_ui STATIC
     values.cpp values.h)
 target_include_directories(ao_ui PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_ui
-    PUBLIC Qt6::Quick
+    PUBLIC ao_images Qt6::Quick
     PRIVATE asyncao_options Qt6::QuickPrivate)
 
 # Without fxc from the Windows SDK, Direct3D compiles the shaders on the first start, which takes a moment.

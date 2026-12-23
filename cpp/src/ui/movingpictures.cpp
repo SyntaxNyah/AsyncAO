@@ -4,8 +4,7 @@
 
 #include <QQuickItem>
 
-#include <algorithm>
-#include <cmath>
+#include <optional>
 
 namespace ao::ui {
 
@@ -25,29 +24,7 @@ void collectElements(QQuickItem &item, QList<ElementItem *> &found)
 
 } // namespace
 
-qsizetype MovingPicture::frameAt(ScreenTime time) const
-{
-    const ScreenTime length = ends.constLast();
-    if (plays > 0 && time >= length * plays) {
-        return frames.size() - 1;
-    }
-    const ScreenTime inPlay(std::fmod(time.count(), length.count()));
-    const auto end = std::ranges::upper_bound(ends, inPlay);
-    return std::min(end - ends.cbegin(), frames.size() - 1);
-}
-
-std::optional<ScreenTime> MovingPicture::nextChangeAfter(ScreenTime time) const
-{
-    const ScreenTime length = ends.constLast();
-    // The last frame of the last play stays, so nothing changes at its end.
-    if (plays > 0 && time >= (length * (plays - 1)) + ends.at(ends.size() - 2)) {
-        return std::nullopt;
-    }
-    const ScreenTime inPlay(std::fmod(time.count(), length.count()));
-    return time + (ends.at(frameAt(inPlay)) - inPlay);
-}
-
-MovingPictures::MovingPictures(const QHash<QString, QImage> &pictures, const QHash<QString, MovingPicture> &moving,
+MovingPictures::MovingPictures(const QHash<QString, QImage> &pictures, const QHash<QString, images::Animation> &moving,
                                QQuickItem &screen)
     : m_current(pictures), m_moving(moving), m_screen(screen)
 {
@@ -57,9 +34,9 @@ MovingPictures::MovingPictures(const QHash<QString, QImage> &pictures, const QHa
     connect(&m_timer, &QTimer::timeout, this, &MovingPictures::showFrames);
 }
 
-ScreenTime MovingPictures::now() const
+images::Time MovingPictures::now() const
 {
-    return std::chrono::duration_cast<ScreenTime>(m_clock.durationElapsed());
+    return std::chrono::duration_cast<images::Time>(m_clock.durationElapsed());
 }
 
 void MovingPictures::follow()
@@ -71,9 +48,9 @@ void MovingPictures::follow()
     if (m_timer.isActive()) {
         return;
     }
-    const ScreenTime time = now();
-    std::optional<ScreenTime> next;
-    for (const MovingPicture &picture : m_moving) {
+    const images::Time time = now();
+    std::optional<images::Time> next;
+    for (const images::Animation &picture : m_moving) {
         const auto change = picture.nextChangeAfter(time);
         if (change && (!next || *change < *next)) {
             next = change;
@@ -87,9 +64,9 @@ void MovingPictures::follow()
 // Elements that are seen and show another frame than before are drawn again, which leads to follow() again.
 void MovingPictures::showFrames()
 {
-    const ScreenTime time = now();
+    const images::Time time = now();
     for (const auto &[name, picture] : m_moving.asKeyValueRange()) {
-        m_current[name] = picture.frames.at(picture.frameAt(time));
+        m_current[name] = picture.image(picture.frameAt(time));
     }
     QList<ElementItem *> elements;
     collectElements(m_screen, elements);

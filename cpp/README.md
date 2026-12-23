@@ -18,6 +18,7 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 | `src/config` | `ao_config`: the settings file; the settings themselves are in `src/app/opt` |
 | `src/protocol` | `ao_protocol`: server frames to aolib's typed packets and back; no GUI |
 | `src/network` | `ao_network`: the WebSocket connection to a server, on a thread of its own |
+| `src/images` | `ao_images`: decodes pictures on a thread pool, frame by frame, and knows when a moving picture has to be drawn again |
 | `src/courtroom` | `ao_courtroom`: one `ServerSession` per connection and one `PlayerSession` for each player on it, on the courtroom thread |
 | `src/presence` | `ao_presence`: shows on Discord what the player is doing, over the socket of the Discord app on this computer |
 | `src/ui` | `ao_ui`: theme markup and CSS to elements on Qt Quick's scene graph, without QML; see [CSS.md](CSS.md) |
@@ -35,7 +36,8 @@ Open `cpp/CMakeLists.txt` in Qt Creator with the Qt 6.12 `llvm-mingw_64` kit; th
 compiler and Ninja. Tests run from Qt Creator's test panel or with `ctest` in the build folder.
 
 [aolib](https://github.com/AO-Underground/aolib), the AO2 protocol library, is built from the copy in `third_party/aolib`;
-see `third_party/README.md`.
+see `third_party/README.md`. CMake downloads QtKeychain, and libpng and QtApng for animated PNG, and applies our
+patches to the last two, which needs Git.
 
 Options, set in the build settings' CMake variables or with `-D` on the command line:
 

@@ -74,6 +74,8 @@ It uses none of the Go modules and native libraries above.
 | [LLVM libc++](https://libcxx.llvm.org) | C++ standard library (Windows) | Apache-2.0 **with LLVM exception** |
 | [FreeType](https://freetype.org), [HarfBuzz](https://harfbuzz.github.io) | font rasterizer and text shaping, in Qt | FreeType License / MIT |
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) | WebP codec, in Qt | BSD-3-Clause |
+| [QtApng](https://github.com/jurplel/QtApng) | animated PNG for Qt, with our patch | BSD-3-Clause |
+| [libpng](https://www.libpng.org) with the [APNG patch](https://sourceforge.net/projects/apng/) | animated PNG | libpng |
 | [libpng](https://www.libpng.org), [zlib](https://zlib.net) | PNG & deflate, in Qt | libpng / zlib |
 | [libjpeg-turbo](https://libjpeg-turbo.org) | JPEG codec, in Qt | IJG / BSD-3-Clause |
 | [PCRE2](https://www.pcre.org) | regular expressions, in Qt | BSD-3-Clause |

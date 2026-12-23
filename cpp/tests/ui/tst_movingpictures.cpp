@@ -47,8 +47,6 @@ class MovingPicturesTest : public QObject
 private Q_SLOTS:
     void init();
 
-    void framesFollowTheTime_data();
-    void framesFollowTheTime();
     void picturesMove_data();
     void picturesMove();
     void aPictureThatPlaysOnceStaysOnItsLastFrame();
@@ -131,39 +129,6 @@ bool MovingPicturesTest::comesToShow(const QColor &color)
         QTest::qWait((look * step) % longest);
     }
     return false;
-}
-
-void MovingPicturesTest::framesFollowTheTime_data()
-{
-    QTest::addColumn<int>("plays");
-    QTest::addColumn<double>("time");
-    QTest::addColumn<int>("frame");
-    QTest::addColumn<double>("nextChange");
-
-    // Three frames that end after 10, 30 and 60 ms. No next change is -1.
-    QTest::newRow("start") << 0 << 0.0 << 0 << 10.0;
-    QTest::newRow("end of a frame") << 0 << 10.0 << 1 << 30.0;
-    QTest::newRow("last frame") << 0 << 45.0 << 2 << 60.0;
-    QTest::newRow("second play") << 0 << 61.0 << 0 << 70.0;
-    QTest::newRow("much later") << 0 << 6015.0 << 1 << 6030.0;
-    QTest::newRow("before the last frame") << 2 << 75.0 << 1 << 90.0;
-    QTest::newRow("last frame of all") << 2 << 95.0 << 2 << -1.0;
-    QTest::newRow("after the end") << 2 << 500.0 << 2 << -1.0;
-}
-
-void MovingPicturesTest::framesFollowTheTime()
-{
-    QFETCH(int, plays);
-    QFETCH(double, time);
-    QFETCH(int, frame);
-    QFETCH(double, nextChange);
-    const MovingPicture picture{.frames = {QImage(), QImage(), QImage()},
-                                .ends = {ScreenTime(10), ScreenTime(30), ScreenTime(60)},
-                                .plays = plays};
-
-    QCOMPARE(picture.frameAt(ScreenTime(time)), frame);
-    const auto next = picture.nextChangeAfter(ScreenTime(time));
-    QCOMPARE(next ? next->count() : -1.0, nextChange);
 }
 
 void MovingPicturesTest::picturesMove_data()

@@ -74,6 +74,7 @@ ui::Model aboutModel()
              .url = u"https://github.com/AO-Underground/aolib"},
             {.label = u"QtKeychain — passwords in the system's password store (BSD-3)",
              .url = u"https://github.com/frankosterfeld/qtkeychain"},
+            {.label = u"QtApng — animated PNG for Qt, by jurplel (BSD-3)", .url = u"https://github.com/jurplel/QtApng"},
             {.label = u"LLVM libc++ — the C++ standard library on Windows (Apache-2.0 with LLVM exception)",
              .url = u"https://libcxx.llvm.org"},
         }));

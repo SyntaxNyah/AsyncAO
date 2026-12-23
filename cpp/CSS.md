@@ -36,9 +36,9 @@ lie inside the theme's folder and is read with the theme; a file that is missing
 the file and line of the name. Equal pictures share one texture on the graphics card, and tiles lie on whole pixels of
 the screen.
 
-Animated GIF and WebP pictures move in `<img>`, backgrounds and border pictures, and rest while none of them is seen; an
-animated PNG shows its first frame. All frames are read with the theme, and the frames of one picture may take as much
-memory as the largest still picture.
+Animated GIF, WebP and PNG pictures move in `<img>`, backgrounds and border pictures, and rest while none of them is
+seen. All frames are read with the theme, and the frames of one picture may take as much memory as the largest still
+picture.
 
 ## Parts of controls
 

@@ -1,9 +1,9 @@
 #pragma once
 
+#include "images/animation.h"
 #include "ui/fonts.h"
 #include "ui/loaderror.h"
 #include "ui/markup.h"
-#include "ui/movingpictures.h"
 #include "ui/stylesheet.h"
 
 #include <QHash>
@@ -23,7 +23,7 @@ struct Theme
     StyleSheet styles;
     // The first frame for moving pictures.
     QHash<QString, QImage> images;
-    QHash<QString, MovingPicture> moving;
+    QHash<QString, images::Animation> moving;
     std::shared_ptr<const QList<FontFace>> faces;
 
     [[nodiscard]] const Element *screen(const QString &name) const;

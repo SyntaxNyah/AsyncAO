@@ -72,7 +72,7 @@ bool ElementItem::isSeen() const
 }
 
 // Changes with every frame of a moving picture that is drawn here; 0 when there is none.
-std::size_t ElementItem::framesOf(const QHash<QString, MovingPicture> &moving) const
+std::size_t ElementItem::framesOf(const QHash<QString, images::Animation> &moving) const
 {
     std::size_t frames = 0;
     const auto add = [&](const QString &name) {
@@ -99,7 +99,7 @@ std::size_t ElementItem::framesOf(const QHash<QString, MovingPicture> &moving) c
     return frames;
 }
 
-void ElementItem::redrawForNewFrames(const QHash<QString, MovingPicture> &moving)
+void ElementItem::redrawForNewFrames(const QHash<QString, images::Animation> &moving)
 {
     const std::size_t frames = framesOf(moving);
     if (frames != m_drawnFrames && isSeen()) {
