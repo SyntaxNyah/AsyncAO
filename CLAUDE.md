@@ -7,9 +7,10 @@ touching anything.
 > spec (PROMPT.md), removed from the working tree at project completion.
 > Read it any time with: `git show fab9392:PROMPT.md`
 
-> **Restructuring in progress.** The App split / SDL3 move follows the approved
-> plan in `docs/RESTRUCTURING_PLAN.md`. Read its **Status** section before any
-> structural change and continue at the first unchecked step.
+> **The Go client is not being developed further.** Current work is the C++/Qt 6
+> port in `cpp/` on branch `qt-port`. Start or continue Go work, including the
+> steps in `docs/RESTRUCTURING_PLAN.md`, only when asked; read that plan's
+> **Status** section first.
 
 ## What this is
 
@@ -230,7 +231,7 @@ Protocol gotchas already encoded in code/tests — don't "fix" them:
 - If CGO linking suddenly fails with `collect2: cannot find 'ld'`, check
   that `C:\msys64\ucrt64\bin\ld.exe` exists. If binutils went missing,
   restore it with `pacman -S mingw-w64-ucrt-x86_64-binutils`.
-- `go.mod` pins `go 1.25.0` and `golang.org/x/sync v0.20.0`, and
+- `go.mod` pins `go 1.27.0` and `golang.org/x/sync v0.20.0`, and
   `.github/actions/setup-build` must use the same Go minor version; don't let
   `go get` bump either without bumping the other.
 - devkitPro's MSYS2 at `C:\devkitPro\msys2` belongs to other projects — never
