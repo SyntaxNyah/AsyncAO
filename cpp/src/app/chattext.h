@@ -2,7 +2,7 @@
 
 #include "courtroom/messagetext.h"
 #include "stage/stage.h"
-#include "ui/screen.h"
+#include "ui/embeddeditem.h"
 
 #include <QColor>
 #include <QFont>
@@ -14,15 +14,14 @@
 namespace ao::app {
 
 // The text inside a chatbox, as much of it as has appeared. Text that does not fit moves up.
-class ChatText : public QQuickItem
+class ChatText : public ui::EmbeddedItem
 {
     Q_OBJECT
 
 public:
     explicit ChatText(QQuickItem *parent = nullptr);
 
-    // Writes as the theme says for this element.
-    void followTheme(const ui::Screen &screen, const QString &id);
+    void followStyle(const ui::ComputedStyle &style) override;
     void show(const stage::ShownText &text);
     [[nodiscard]] QString text() const { return m_text; }
 
@@ -32,18 +31,16 @@ protected:
 
 private:
     [[nodiscard]] QColor colorOf(const courtroom::LetterColor &color) const;
-    void applyStyles();
     void breakLines();
+    [[nodiscard]] std::shared_ptr<QTextLayout> makeLayout(bool hasColors) const;
 
-    QFont m_font;
-    QColor m_color;
-    QHash<ao2::TextColor, QColor> m_colors;
+    ui::ComputedStyle m_style;
     QString m_text;
     QList<courtroom::StyledPart> m_styles;
-    QList<QTextLayout::FormatRange> m_formats;
     Qt::Alignment m_alignment = Qt::AlignLeft;
-    // Never changed once the scene has it.
+    // Never changed once the scene has them. The second is in one color, for shadows.
     std::shared_ptr<QTextLayout> m_layout;
+    std::shared_ptr<QTextLayout> m_shadowLayout;
 };
 
 } // namespace ao::app

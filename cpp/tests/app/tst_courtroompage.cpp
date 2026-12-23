@@ -1,3 +1,4 @@
+#include "app/chattext.h"
 #include "app/connections.h"
 #include "app/courtroom.h"
 #include "app/courtroompage.h"
@@ -65,6 +66,8 @@ private Q_SLOTS:
 
     void aMessageIsShown();
     void aMessageHasItsColor();
+    void aMessageFollowsItsWholeStyle();
+    void anEmptyThemeWorks();
     void theChosenEmoteIsSent();
     void emotesAreChosenByTheirButtons();
     void anotherCharacterBringsItsEmotes();
@@ -238,6 +241,56 @@ void CourtroomPageTest::aMessageHasItsColor()
         return false;
     };
     QTRY_VERIFY(isRedThere());
+}
+
+void CourtroomPageTest::aMessageFollowsItsWholeStyle()
+{
+    ao::app::ChatText text(m_window->contentItem());
+    text.setZ(1);
+    text.setSize({200, 200});
+    ao::ui::ComputedStyle style;
+    style.font.setPixelSize(20);
+    style.color = Qt::white;
+    style.lineHeight = 60;
+    style.textAlignment = Qt::AlignRight;
+    style.textShadows = {{.offset = {0, 100}, .color = Qt::red}};
+    text.followStyle(style);
+    text.show({.isVisible = true, .showname = {}, .before = {}, .text = {.text = u"HH"_s}, .shown = 2});
+    QImage shown = m_window->grabWindow().copy(0, 0, 200, 200);
+    const auto areaOf = [&shown](const QColor &color) {
+        QRect area;
+        for (int y = 0; y < shown.height(); ++y) {
+            for (int x = 0; x < shown.width(); ++x) {
+                area |= shown.pixelColor(x, y) == color ? QRect(x, y, 1, 1) : QRect();
+            }
+        }
+        return area;
+    };
+    const QRect letters = areaOf(Qt::white);
+    // In the middle of a line of 60, on the right.
+    QVERIFY(letters.top() > 15 && letters.bottom() < 45);
+    QVERIFY(letters.left() > 100);
+    QCOMPARE(areaOf(Qt::red), letters.translated(0, 100));
+}
+
+void CourtroomPageTest::anEmptyThemeWorks()
+{
+    delete std::exchange(m_screen, nullptr);
+    const QTemporaryDir folder;
+    const auto theme = ao::app::stubs::emptyTheme(folder, u"courtroom"_s);
+    QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+    m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
+    m_page = new CourtroomPage(*m_screen, m_courtroom, *m_pictures);
+    m_screen->setSize(windowSize);
+    m_screen->ensurePolished();
+    send(u"MS#1#-#Phoenix#normal#Hello#def#1#0#0#0#0#0#0#0#0#Nicky#-1#0#0#%"_s);
+    send(u"CT#Maya#Hi#%"_s);
+    QTRY_VERIFY(!text(u"chat.finished"_s).isEmpty());
+    for (const QString &action : {u"emote(1)"_s, u"preanimation"_s, u"say"_s, u"ooc-say"_s}) {
+        Q_EMIT m_screen->actionRequested(action);
+        m_screen->ensurePolished();
+    }
+    (void)m_window->grabWindow();
 }
 
 void CourtroomPageTest::theChosenEmoteIsSent()

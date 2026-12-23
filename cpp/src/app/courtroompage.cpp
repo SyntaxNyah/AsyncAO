@@ -38,9 +38,6 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
     connect(m_courtroom.get(), &Courtroom::oocChanged, this, &CourtroomPage::showOoc);
     connect(&m_courtroom->stage(), &stage::Stage::textChanged, this, &CourtroomPage::showText);
-    // The size of the letters can depend on that of the window.
-    connect(&m_text, &QQuickItem::widthChanged, this, [this] { m_text.followTheme(m_screen, u"message"_s); });
-
     m_screen.embed(u"viewport"_s, m_courtroom->viewport());
     m_screen.embed(u"message"_s, m_text);
     showOoc();

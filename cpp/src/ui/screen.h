@@ -29,13 +29,9 @@ public:
     Q_DISABLE_COPY_MOVE(Screen)
 
     [[nodiscard]] ElementItem *item(const QString &id) const;
-    // Shows an item of the program inside the element, in its size, over what the element draws itself. The page does
-    // not own it.
+    // Shows an item of the program inside the element, in its size, over what the element draws itself. An EmbeddedItem
+    // also gets the style of the element. The page does not own it.
     void embed(const QString &id, QQuickItem &item);
-    // What the element writes with.
-    [[nodiscard]] QFont fontOf(const QString &id) const;
-    // The color in this variable of the theme, or without one what the element writes with.
-    [[nodiscard]] QColor colorOf(const QString &id, const QString &variable = {}) const;
     // The page follows before the next frame, and only where something is different.
     void setModel(const Model &model);
     // One value of the model. A checkbox is "true" or empty.

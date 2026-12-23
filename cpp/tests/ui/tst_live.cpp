@@ -85,7 +85,6 @@ private Q_SLOTS:
     void theScrollbarFollowsTheMouse();
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
-    void theProgramAsksForColors();
     void picturesOfTheProgramAreAskedForInView();
     void aPictureOfTheProgramTakesThePlaceOfItsPlaceholder();
     void aSecondListScrollsUnderTheMouse();
@@ -715,15 +714,6 @@ void LiveTest::aThemeHidesTheScrollbar()
     m_screen->scrollBy(100);
     QTRY_COMPARE(m_screen->item(u"long"_s)->mapToScene({}).y(), m_screen->item(u"list"_s)->mapToScene({}).y() - 100);
     QVERIFY(!partOf(*m_screen->item(u"list"_s), u"scrollbar-thumb"_s)->isVisible());
-}
-
-void LiveTest::theProgramAsksForColors()
-{
-    show(u"<div id=\"text\"></div>"_s, {}, u"screen { --chat-red: #f00; } #text { color: #0f0; }"_s);
-    QCOMPARE(m_screen->colorOf(u"text"_s, u"--chat-red"_s), QColor(255, 0, 0));
-    // What the theme does not mention looks like the rest of the text.
-    QCOMPARE(m_screen->colorOf(u"text"_s, u"--chat-blue"_s), QColor(0, 255, 0));
-    QCOMPARE(m_screen->colorOf(u"text"_s), QColor(0, 255, 0));
 }
 
 void LiveTest::picturesOfTheProgramAreAskedForInView()

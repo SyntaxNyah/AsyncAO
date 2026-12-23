@@ -56,6 +56,7 @@ private Q_SLOTS:
     void aTakenCharacterIsWorn();
     void wearingWithoutACharacterPicksOneFirst();
     void spectating();
+    void anEmptyThemeWorks();
     void iconsAskedForLastComeFirst();
     void iconsComeFromTheServer();
     void iniswapsComeFromTheServersList();
@@ -354,6 +355,27 @@ void WardrobePageTest::spectating()
     send(u"PV#1#CID#-1#%"_s);
     QTRY_COMPARE(text(u"you.name"_s), u"Spectating"_s);
     QVERIFY(!shows(u"watch"_s));
+}
+
+void WardrobePageTest::anEmptyThemeWorks()
+{
+    open({u"Phoenix"_s, u"Maya"_s});
+    delete std::exchange(m_screen, nullptr);
+    const QTemporaryDir folder;
+    const auto theme = ao::app::stubs::emptyTheme(folder, u"wardrobe"_s);
+    QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+    m_screen = new Screen(*theme, u"wardrobe"_s, {}, m_window->contentItem());
+    m_page = new WardrobePage(*m_screen, m_room, *m_wardrobe, m_media->manager(), *m_pictures);
+    m_screen->setSize(windowSize);
+    m_screen->ensurePolished();
+    for (const int key : {Qt::Key_Down, Qt::Key_Right, Qt::Key_Up, Qt::Key_Slash, Qt::Key_Escape}) {
+        QTest::keyClick(m_window.get(), static_cast<Qt::Key>(key));
+        m_screen->ensurePolished();
+    }
+    Q_EMIT m_screen->actionRequested(u"star(Maya)"_s);
+    Q_EMIT m_screen->actionRequested(u"press(Phoenix)"_s);
+    m_screen->ensurePolished();
+    (void)m_window->grabWindow();
 }
 
 // The player has scrolled on, so what is in view now does not wait for everything on the way there.

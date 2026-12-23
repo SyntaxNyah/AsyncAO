@@ -95,6 +95,7 @@ private Q_SLOTS:
     void joiningByAddress();
     void aRefusedConnectionShowsItsReason();
     void speed();
+    void anEmptyThemeWorks();
 
 private:
     void open(const QByteArray &list);
@@ -671,6 +672,25 @@ void ServerListPageTest::speed()
                              .arg(rounds)
                              .arg(letterTimes.at(letterTimes.size() / 2), 0, 'f', 1)
                              .arg(letterTimes.last(), 0, 'f', 1);
+}
+
+void ServerListPageTest::anEmptyThemeWorks()
+{
+    const QTemporaryDir folder;
+    const auto theme = ao::app::stubs::emptyTheme(folder, u"servers"_s);
+    QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+    m_window = std::make_unique<QQuickWindow>();
+    auto *screen = new Screen(*theme, u"servers"_s, {}, m_window->contentItem());
+    new ServerListPage(*screen, *m_settings, *m_passwords, *m_connections, {});
+    screen->setSize({800, 600});
+    screen->ensurePolished();
+    m_window->show();
+    screen->forceActiveFocus();
+    for (const Qt::Key key : {Qt::Key_Down, Qt::Key_Return, Qt::Key_Escape}) {
+        QTest::keyClick(m_window.get(), key);
+        screen->ensurePolished();
+    }
+    (void)m_window->grabWindow();
 }
 
 QTEST_MAIN(ServerListPageTest)

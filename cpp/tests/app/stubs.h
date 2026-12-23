@@ -1,12 +1,15 @@
 #pragma once
 
 #include "passwords/passwordbackend.h"
+#include "ui/theme.h"
 
+#include <QFile>
 #include <QHash>
 #include <QList>
 #include <QPointer>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTemporaryDir>
 #include <QUrl>
 
 #include <functional>
@@ -36,6 +39,19 @@ public:
 private:
     QHash<QString, Answer> m_reads;
 };
+
+// A theme whose screens have nothing on them, as a theme may.
+inline ui::LoadedTheme emptyTheme(const QTemporaryDir &folder, const QString &screen)
+{
+    QFile file(folder.filePath(QStringLiteral("layout.html")));
+    const QString page
+        = QStringLiteral("<html><head></head><body><screen name=\"%1\"></screen></body></html>").arg(screen);
+    if (!file.open(QIODevice::WriteOnly) || file.write(page.toUtf8()) < 0) {
+        return std::unexpected(ui::LoadError{.file = file.fileName(), .line = 0, .message = file.errorString()});
+    }
+    file.close();
+    return ui::loadTheme(folder.path());
+}
 
 // A web server on this computer. It also takes the place of a proxy, because it answers every request the same way.
 class WebStub

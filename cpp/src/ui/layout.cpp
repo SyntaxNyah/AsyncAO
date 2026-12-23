@@ -1128,6 +1128,22 @@ bool isInside(const Box &box, const Box &outer)
     return around != nullptr;
 }
 
+QTextOption textOption(const ComputedStyle &style)
+{
+    QTextOption option(style.textAlignment);
+    const bool breaksAnywhere = style.wordBreak == WordBreak::BreakAll;
+    const bool keepsWords = style.wordBreak == WordBreak::KeepAll || !style.breaksLongWords;
+    option.setWrapMode(!style.wrapsText     ? QTextOption::NoWrap
+                           : breaksAnywhere ? QTextOption::WrapAnywhere
+                           : keepsWords     ? QTextOption::WordWrap
+                                            : QTextOption::WrapAtWordBoundaryOrAnywhere);
+    if (style.spaces == Spaces::Preserve) {
+        constexpr int spacesInTab = 8;
+        option.setTabStopDistance(spacesInTab * QFontMetricsF(style.font).horizontalAdvance(u' '));
+    }
+    return option;
+}
+
 double lineHeightOf(const ComputedStyle &style)
 {
     return style.lineHeight > 0 ? style.lineHeight : QFontMetricsF(style.font).lineSpacing();

@@ -64,6 +64,8 @@ struct Box
 };
 
 // The height of one line of text, and where in it the letters stand.
+// How lines break and where they stand.
+[[nodiscard]] QTextOption textOption(const ComputedStyle &style);
 [[nodiscard]] double lineHeightOf(const ComputedStyle &style);
 [[nodiscard]] double baselineOf(const ComputedStyle &style);
 

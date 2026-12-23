@@ -20,7 +20,8 @@ using namespace Qt::StringLiterals;
 namespace {
 
 // What elements look like before any theme says something.
-constexpr QStringView baseStyles = u"mascot { display: none; }"
+constexpr QStringView baseStyles = u"screen { --caret-width: 1px; }"
+                                   "mascot { display: none; }"
                                    "input, select, textarea { border: 1px solid currentcolor; padding: 2px 6px; }"
                                    "input[type=checkbox] { width: 1em; height: 1em; padding: 0; }"
                                    "input[type=checkbox]:checked { background-color: currentcolor; }"

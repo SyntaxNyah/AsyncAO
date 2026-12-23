@@ -28,7 +28,7 @@ public:
     [[nodiscard]] virtual bool usesOwnLetters() const = 0;
 };
 
-// The cursor, drawn in the colour the style asks for instead of the colour of the text. It shows while its editor has
+// The cursor, drawn as the style asks for instead of in the colour of the text. It shows while its editor has
 // the focus, and blinks as the system says.
 class Caret : public ElementItem
 {
@@ -37,7 +37,8 @@ class Caret : public ElementItem
 public:
     explicit Caret(QQuickItem *parent);
 
-    void setColor(const QColor &color);
+    // Its color, and its width from --caret-width.
+    void followStyle(const ComputedStyle &style);
     void setFocused(bool isFocused);
     // To the rectangle that Qt gives the cursor; it stays on while it moves.
     void follow(const QRectF &cursor);
@@ -48,6 +49,7 @@ private:
 
     Box m_box;
     QRectF m_cursor;
+    double m_width = 0;
     QTimer *m_blink = nullptr;
     bool m_isFocused = false;
 };

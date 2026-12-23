@@ -16,7 +16,6 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-constexpr double caretWidth = 1;
 // As in browsers.
 constexpr double fieldLetters = 20;
 constexpr double areaRows = 2;
@@ -48,7 +47,9 @@ template<class Editor> void applyStyle(Editor &editor, const Box &box, bool uses
     const QPalette palette = QGuiApplication::palette();
     const auto selection = readColor(box.style.variables.value(u"--selection-bg"_s));
     editor.setSelectionColor(selection.value_or(palette.color(QPalette::Highlight)));
-    editor.setSelectedTextColor(selection ? box.style.color : palette.color(QPalette::HighlightedText));
+    const auto selectedText = readColor(box.style.variables.value(u"--selection-color"_s));
+    editor.setSelectedTextColor(
+        selectedText.value_or(selection ? box.style.color : palette.color(QPalette::HighlightedText)));
 }
 
 } // namespace
@@ -77,9 +78,16 @@ void Caret::restartBlinking()
     }
 }
 
-void Caret::setColor(const QColor &color)
+void Caret::followStyle(const ComputedStyle &style)
 {
-    m_box.style.background = color;
+    m_box.style.background = style.caretColor.value_or(style.color);
+    const auto width = readLength(style.variables.value(u"--caret-width"_s),
+                                  {.fontSize = static_cast<double>(style.font.pixelSize()),
+                                   .rootFontSize = 0,
+                                   .viewport = {},
+                                   .font = &style.font,
+                                   .isDark = false});
+    m_width = width ? width->resolveOrZero(0) : 0;
     redraw();
 }
 
@@ -92,7 +100,7 @@ void Caret::follow(const QRectF &cursor)
 
 void Caret::redraw()
 {
-    m_box.rect = {0, 0, caretWidth, m_cursor.height()};
+    m_box.rect = {0, 0, m_width, m_cursor.height()};
     showOwnBox(m_box, m_cursor.topLeft());
 }
 
@@ -114,7 +122,7 @@ void TextField::show(const Box &box, bool usesOwnLetters)
     const double line = area.center().y() - (lineHeightOf(box.style) / 2);
     setPosition({area.left(), line + baselineOf(box.style) - baselineOffset()});
     setSize({area.width(), std::ceil(contentHeight())});
-    m_caret->setColor(box.style.caretColor.value_or(box.style.color));
+    m_caret->followStyle(box.style);
 }
 
 QSizeF TextField::preferredSize(const ComputedStyle &style)
@@ -157,7 +165,7 @@ void TextArea::show(const Box &box, bool usesOwnLetters)
     m_text->setWidth(area.width());
     m_firstLine = baselineOf(box.style) - m_text->baselineOffset();
     placeText();
-    m_caret->setColor(box.style.caretColor.value_or(box.style.color));
+    m_caret->followStyle(box.style);
 }
 
 QSizeF TextArea::preferredSize(const ComputedStyle &style)

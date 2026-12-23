@@ -183,6 +183,10 @@ void MainWindow::showUpdate()
             }
             return;
         }
+        if (m_themes.value(folder)->screen(u"update"_s) == nullptr) {
+            // A theme without it does without the news.
+            return;
+        }
         m_overlay = new ui::Screen(m_themes.value(folder), u"update"_s, m_services.updates->model(), contentItem());
         new UpdatePage(*m_overlay, *m_services.updates);
         m_overlay->setZ(1);

@@ -71,6 +71,7 @@ private Q_SLOTS:
     void aPlaceholderCanBeStyled();
     void theCaretHasTheColorOfTheText_data();
     void theCaretHasTheColorOfTheText();
+    void theThemeSaysHowWideTheCaretIs();
     void onlyTheFocusedFieldHasACaret();
     void aLongListStaysInTheWindow_data();
     void aLongListStaysInTheWindow();
@@ -754,6 +755,24 @@ void ControlsTest::theCaretHasTheColorOfTheText()
             QVERIFY(!hasPixelOf(image, rectOf(u"a"_s), other));
         }
     }
+}
+
+void ControlsTest::theThemeSaysHowWideTheCaretIs()
+{
+    show(u"<div><input id=\"a\" bind=\"a\"></div>"_s, {},
+         u"screen { background: #000; } input { border: none; color: #0f0; --caret-width: 6px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    click(u"a"_s);
+    const auto width = [this] {
+        const QImage image = picture();
+        const QRect field = rectOf(u"a"_s);
+        int count = 0;
+        for (int x = field.left(); x < field.right(); ++x) {
+            count += image.pixelColor(x, field.center().y()) == QColor(Qt::green) ? 1 : 0;
+        }
+        return count;
+    };
+    QTRY_COMPARE(width(), 6);
 }
 
 void ControlsTest::onlyTheFocusedFieldHasACaret()

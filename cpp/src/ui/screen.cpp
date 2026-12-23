@@ -4,6 +4,7 @@
 #include "ui/controls.h"
 #include "ui/culling.h"
 #include "ui/effectlayer.h"
+#include "ui/embeddeditem.h"
 #include "ui/layers.h"
 #include "ui/range.h"
 
@@ -34,22 +35,6 @@ Q_STATIC_LOGGING_CATEGORY(lcUi, "ao.ui", QtInfoMsg)
 constexpr int rootFontSize = 16;
 constexpr double wheelStep = 100;
 constexpr double arrowStep = 60;
-
-QTextOption textOption(const ComputedStyle &style)
-{
-    QTextOption option(style.textAlignment);
-    const bool breaksAnywhere = style.wordBreak == WordBreak::BreakAll;
-    const bool keepsWords = style.wordBreak == WordBreak::KeepAll || !style.breaksLongWords;
-    option.setWrapMode(!style.wrapsText     ? QTextOption::NoWrap
-                           : breaksAnywhere ? QTextOption::WrapAnywhere
-                           : keepsWords     ? QTextOption::WordWrap
-                                            : QTextOption::WrapAtWordBoundaryOrAnywhere);
-    if (style.spaces == Spaces::Preserve) {
-        constexpr int spacesInTab = 8;
-        option.setTabStopDistance(spacesInTab * QFontMetricsF(style.font).horizontalAdvance(u' '));
-    }
-    return option;
-}
 
 // What a piece of text shows. Only the spaces of markup run together, so that "&nbsp;" keeps its place.
 QString shownText(const Element &text, const ComputedStyle &style)
@@ -1456,6 +1441,9 @@ void Screen::showNode(Node &node)
     }
     if (node.embedded != nullptr) {
         const QRectF area = contentAreaOf(*node.box);
+        if (auto *styled = qobject_cast<EmbeddedItem *>(node.embedded.get())) {
+            styled->followStyle(node.box->style);
+        }
         node.embedded->setPosition(area.topLeft());
         node.embedded->setSize(area.size());
     }
@@ -1612,22 +1600,6 @@ void Screen::attachEmbedded(Node &node)
         node.isOutdated = true;
         item->setParentItem(node.item);
     }
-}
-
-QFont Screen::fontOf(const QString &id) const
-{
-    const Node *node = m_nodes.findId(id);
-    return node != nullptr ? node->box->style.font : QFont();
-}
-
-QColor Screen::colorOf(const QString &id, const QString &variable) const
-{
-    const Node *node = m_nodes.findId(id);
-    if (node == nullptr) {
-        return {};
-    }
-    const ComputedStyle &style = node->box->style;
-    return readColor(style.variables.value(variable)).value_or(style.color);
 }
 
 ElementItem *Screen::item(const QString &id) const

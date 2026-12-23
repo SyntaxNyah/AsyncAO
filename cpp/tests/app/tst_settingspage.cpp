@@ -58,6 +58,7 @@ private Q_SLOTS:
     void aProxyWithAUserWaitsForItsPassword();
     void nobodyIsCalledWhenTheContextIsGone();
     void checkboxesTurnTheirSettingOnAndOff();
+    void anEmptyThemeWorks();
 
 private:
     void open(BackendStatus passwordStatus);
@@ -278,6 +279,25 @@ void SettingsPageTest::checkboxesTurnTheirSettingOnAndOff()
     m_screen->ensurePolished();
     QVERIFY(!m_settings->discordPresence());
     QVERIFY(m_screen->item(u"discord-server"_s) == nullptr);
+}
+
+void SettingsPageTest::anEmptyThemeWorks()
+{
+    const QTemporaryDir folder;
+    const auto theme = ao::app::stubs::emptyTheme(folder, u"settings"_s);
+    QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+    m_window = std::make_unique<QQuickWindow>();
+    auto *screen = new Screen(*theme, u"settings"_s, {}, m_window->contentItem());
+    new ao::app::SettingsPage(*screen, *m_settings, *m_passwords);
+    screen->setSize({800, 600});
+    screen->ensurePolished();
+    m_window->show();
+    screen->forceActiveFocus();
+    for (const Qt::Key key : {Qt::Key_Down, Qt::Key_Return, Qt::Key_Escape}) {
+        QTest::keyClick(m_window.get(), key);
+        screen->ensurePolished();
+    }
+    (void)m_window->grabWindow();
 }
 
 QTEST_MAIN(SettingsPageTest)
