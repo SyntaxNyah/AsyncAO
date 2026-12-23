@@ -118,11 +118,6 @@ void Settings::setValue(const QString &key, const QVariant &value)
     Q_EMIT valueChanged(key);
 }
 
-network::ProxySettings Settings::proxy() const
-{
-    return {.mode = proxyMode(), .address = proxyAddress(), .bypass = proxyBypass()};
-}
-
 void Settings::declare(const QString &key, const Declaration &declaration)
 {
     Q_ASSERT_X(!m_declarations.contains(key), "Settings", "two settings have the same key");

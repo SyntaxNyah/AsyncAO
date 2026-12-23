@@ -18,7 +18,7 @@ using ao::network::ServerSecurity;
 
 namespace {
 
-const ProxySettings directConnection{.mode = ProxyMode::Direct, .address = {}, .bypass = {}};
+const ProxySettings directConnection{.mode = ProxyMode::Direct, .address = {}, .bypass = {}, .login = {}};
 constexpr std::chrono::milliseconds quickTimeout{300};
 constexpr std::chrono::seconds patientTimeout{30};
 
@@ -555,8 +555,10 @@ void ServerListTest::theManualProxyIsUsed()
 {
     // The stub is the proxy: the address names a host only a proxy can lead to, and the proxy sees all of it.
     m_stub->answerWithList(u"/servers"_s, listOf(u"proxied.example"_s, 1, u"Proxied"_s));
-    const ProxySettings settings{
-        .mode = ProxyMode::Manual, .address = QStringLiteral("http://127.0.0.1:%1").arg(m_stub->port()), .bypass = {}};
+    const ProxySettings settings{.mode = ProxyMode::Manual,
+                                 .address = QStringLiteral("http://127.0.0.1:%1").arg(m_stub->port()),
+                                 .bypass = {},
+                                 .login = {}};
 
     const auto servers = fetchAll({QUrl(u"http://lists.invalid/servers"_s)}, settings);
 
@@ -567,7 +569,7 @@ void ServerListTest::theManualProxyIsUsed()
 
 void ServerListTest::anUnreadableProxyIsReported()
 {
-    const ProxySettings settings{.mode = ProxyMode::Manual, .address = u"ftp://nope"_s, .bypass = {}};
+    const ProxySettings settings{.mode = ProxyMode::Manual, .address = u"ftp://nope"_s, .bypass = {}, .login = {}};
 
     const auto servers = fetchAll({QUrl(u"http://lists.invalid/a"_s)}, settings);
 

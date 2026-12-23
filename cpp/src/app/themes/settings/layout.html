@@ -17,6 +17,13 @@
       <input id="proxy-address" bind="network.proxy.address" class.wrong="{network.proxy.problem}">
       <div id="proxy-problem" class="problem" if="network.proxy.problem">{network.proxy.problem}</div>
     </div>
+    <div class="name">User name</div>
+    <input id="proxy-user" bind="network.proxy.user">
+    <div class="name">Password</div>
+    <div>
+      <input id="proxy-password" type="password" bind="network.proxy.password">
+      <div id="password-forgotten" class="problem" if="network.proxy.password.forgotten">This system has no password store that can be used, so the password is forgotten when AsyncAO closes.</div>
+    </div>
     <div class="name">Not used for</div>
     <div>
       <input id="proxy-bypass" bind="network.proxy.bypass">

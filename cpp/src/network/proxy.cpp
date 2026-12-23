@@ -34,7 +34,7 @@ QNetworkProxy systemProxy(const QUrl &url)
 
 } // namespace
 
-std::expected<QNetworkProxy, QString> manualProxy(const QString &address)
+std::expected<QNetworkProxy, QString> manualProxy(const QString &address, const ProxyLogin &login)
 {
     QString text = address.trimmed();
     if (!text.contains(QStringLiteral("://"))) {
@@ -49,9 +49,12 @@ std::expected<QNetworkProxy, QString> manualProxy(const QString &address)
         return std::unexpected(
             proxyText(QT_TRANSLATE_NOOP("Proxy", "The proxy address in Settings could not be read.")));
     }
+    if (!url.userInfo().isEmpty()) {
+        return std::unexpected(proxyText(
+            QT_TRANSLATE_NOOP("Proxy", "The user name and the password of the proxy have fields of their own.")));
+    }
     const auto port = static_cast<quint16>(url.port(defaultProxyPort));
-    return QNetworkProxy(QNetworkProxy::HttpProxy, url.host(), port, url.userName(QUrl::FullyDecoded),
-                         url.password(QUrl::FullyDecoded));
+    return QNetworkProxy(QNetworkProxy::HttpProxy, url.host(), port, login.user, login.password);
 }
 
 std::expected<QNetworkProxy, QString> proxyFor(const QUrl &url, const ProxySettings &settings)
@@ -62,7 +65,7 @@ std::expected<QNetworkProxy, QString> proxyFor(const QUrl &url, const ProxySetti
         return QNetworkProxy(QNetworkProxy::NoProxy);
     }
     if (manual) {
-        return manualProxy(settings.address);
+        return manualProxy(settings.address, settings.login);
     }
     return systemProxy(url);
 }

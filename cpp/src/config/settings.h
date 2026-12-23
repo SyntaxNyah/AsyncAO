@@ -61,9 +61,6 @@ public:
 
     [[nodiscard]] QStringList keys() const { return m_declarations.keys(); }
 
-    // The settings of the proxy together, as a new connection needs them.
-    [[nodiscard]] network::ProxySettings proxy() const;
-
 Q_SIGNALS:
     void valueChanged(const QString &key);
 
@@ -99,6 +96,7 @@ public:
     // Below the rest, because each of them registers itself in it.
     Setting<network::ProxyMode> proxyMode{this, QStringLiteral("network/proxy/mode"), network::ProxyMode::System};
     Setting<QString> proxyAddress{this, QStringLiteral("network/proxy/address"), QString()};
+    Setting<QString> proxyUser{this, QStringLiteral("network/proxy/user"), QString()};
     Setting<QString> proxyBypass{this, QStringLiteral("network/proxy/bypass"), QString()};
 };
 

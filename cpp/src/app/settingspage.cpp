@@ -9,6 +9,11 @@ namespace {
 constexpr QChar keySeparator = u'/';
 constexpr QChar nameSeparator = u'.';
 
+QString proxyPasswordKey()
+{
+    return u"network/proxy/password"_s;
+}
+
 QString nameOf(QString key)
 {
     return key.replace(keySeparator, nameSeparator);
@@ -19,36 +24,60 @@ QString keyOf(QString name)
     return name.replace(nameSeparator, keySeparator);
 }
 
-// Why no server can be reached with these settings; empty when nothing is wrong. The system's own proxy only shows
-// itself when connecting.
-QString proxyProblem(const network::ProxySettings &proxy)
+// Why no server can be reached through this address; empty when nothing is wrong.
+QString problemWith(const QString &proxyAddress)
 {
-    if (proxy.mode != network::ProxyMode::Manual) {
-        return {};
-    }
-    const auto result = network::manualProxy(proxy.address);
-    return result ? QString() : result.error();
+    const auto proxy = network::manualProxy(proxyAddress, {});
+    return proxy ? QString() : proxy.error();
 }
 
 } // namespace
 
-ui::Model settingsModel(const config::Settings &settings)
+SettingsPage::SettingsPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords)
+    : QObject(&screen), m_screen(screen), m_settings(settings), m_passwords(passwords),
+      m_proxyAddress(settings.proxyAddress())
 {
-    ui::Model model;
-    const QStringList keys = settings.keys();
-    for (const QString &key : keys) {
-        model.texts.insert(nameOf(key), settings.value(key).toString());
-    }
-    model.texts.insert(u"network.proxy.problem"_s, proxyProblem(settings.proxy()));
-    return model;
+    connect(&m_screen, &ui::Screen::valueEdited, this, &SettingsPage::edit);
+    connect(&m_settings, &config::Settings::valueChanged, this, &SettingsPage::show);
+    connect(&m_passwords, &passwords::PasswordStore::changed, this, &SettingsPage::show);
+    m_passwords.read(proxyPasswordKey());
+    show();
 }
 
-void connectToSettings(ui::Screen &screen, config::Settings &settings)
+void SettingsPage::edit(const QString &name, const QString &value)
 {
-    QObject::connect(&screen, &ui::Screen::valueEdited, &settings,
-                     [&settings](const QString &name, const QString &value) { settings.setValue(keyOf(name), value); });
-    QObject::connect(&settings, &config::Settings::valueChanged, &screen,
-                     [&screen, &settings] { screen.setModel(settingsModel(settings)); });
+    const QString key = keyOf(name);
+    if (key == proxyPasswordKey()) {
+        m_passwords.set(key, value);
+    } else if (key == m_settings.proxyAddress.key()) {
+        editProxyAddress(value);
+    } else {
+        m_settings.setValue(key, value);
+    }
+}
+
+void SettingsPage::editProxyAddress(const QString &address)
+{
+    m_proxyAddress = address;
+    // What cannot be used is not saved, because a login typed into it would be saved as well.
+    m_settings.proxyAddress.set(problemWith(address).isEmpty() ? address : QString());
+    show();
+}
+
+void SettingsPage::show()
+{
+    const QStringList keys = m_settings.keys();
+    for (const QString &key : keys) {
+        m_screen.setValue(nameOf(key), m_settings.value(key).toString());
+    }
+    m_screen.setValue(nameOf(m_settings.proxyAddress.key()), m_proxyAddress);
+    m_screen.setValue(u"network.proxy.problem"_s, problemWith(m_proxyAddress));
+
+    const bool isStored = m_passwords.storage(proxyPasswordKey()) == passwords::PasswordStore::Storage::Stored;
+    m_screen.setValue(nameOf(proxyPasswordKey()), m_passwords.password(proxyPasswordKey()));
+    m_screen.setValue(u"network.proxy.password.forgotten"_s, isStored ? QString() : u"true"_s);
 }
 
 } // namespace ao::app
+
+#include "moc_settingspage.cpp"

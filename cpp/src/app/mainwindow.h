@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/settings.h"
+#include "passwords/passwordstore.h"
 #include "ui/theme.h"
 
 #include <QFutureWatcher>
@@ -14,7 +15,7 @@ class MainWindow : public QQuickWindow
     Q_OBJECT
 
 public:
-    explicit MainWindow(config::Settings &settings);
+    MainWindow(config::Settings &settings, passwords::PasswordStore &passwords);
 
     // Shows the screen of that name from the theme in the folder.
     void open(const QString &themeFolder, const QString &screenName);
@@ -28,6 +29,7 @@ private Q_SLOTS:
 
 private:
     config::Settings &m_settings;
+    passwords::PasswordStore &m_passwords;
     QString m_screenName;
     QFutureWatcher<ui::LoadedTheme> m_loading;
     QQuickItem *m_screen = nullptr;

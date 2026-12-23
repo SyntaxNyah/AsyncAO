@@ -18,7 +18,7 @@ QUrl serverAt(const QString &host)
 
 ProxySettings manualSettings(const QString &address, const QString &bypass = {})
 {
-    return {.mode = ProxyMode::Manual, .address = address, .bypass = bypass};
+    return {.mode = ProxyMode::Manual, .address = address, .bypass = bypass, .login = {}};
 }
 
 } // namespace
@@ -32,6 +32,7 @@ private Q_SLOTS:
     void bypassMatches();
     void manualAddressIsRead_data();
     void manualAddressIsRead();
+    void theLoginIsPassedOn();
     void unusableManualAddressIsAnError_data();
     void unusableManualAddressIsAnError();
     void aListedHostIsReachableDespiteABadAddress();
@@ -107,8 +108,6 @@ void ProxyTest::manualAddressIsRead_data()
                                    << QNetworkProxy(QNetworkProxy::HttpProxy, u"proxy.test"_s, typedPort);
     QTest::newRow("no port") << u"http://proxy.test"_s
                              << QNetworkProxy(QNetworkProxy::HttpProxy, u"proxy.test"_s, defaultPort);
-    QTest::newRow("login") << u"http://me:p%40ss@proxy.test:8080"_s
-                           << QNetworkProxy(QNetworkProxy::HttpProxy, u"proxy.test"_s, typedPort, u"me"_s, u"p@ss"_s);
 }
 
 void ProxyTest::manualAddressIsRead()
@@ -122,6 +121,18 @@ void ProxyTest::manualAddressIsRead()
     QCOMPARE(*proxy, expected);
 }
 
+void ProxyTest::theLoginIsPassedOn()
+{
+    ProxySettings settings = manualSettings(u"proxy.test:8080"_s);
+    settings.login = {.user = u"me"_s, .password = u"p@ss"_s};
+
+    const auto proxy = proxyFor(serverAt(u"example.test"_s), settings);
+
+    QVERIFY(proxy.has_value());
+    QCOMPARE(proxy->user(), settings.login.user);
+    QCOMPARE(proxy->password(), settings.login.password);
+}
+
 void ProxyTest::unusableManualAddressIsAnError_data()
 {
     QTest::addColumn<QString>("address");
@@ -131,6 +142,8 @@ void ProxyTest::unusableManualAddressIsAnError_data()
     QTest::newRow("socks") << u"socks5://nope:1080"_s;
     QTest::newRow("https") << u"https://proxy.test:443"_s;
     QTest::newRow("no host") << u"http://:8080"_s;
+    QTest::newRow("login in the address") << u"http://me:secret@proxy.test:8080"_s;
+    QTest::newRow("only a name in the address") << u"me@proxy.test:8080"_s;
 }
 
 void ProxyTest::unusableManualAddressIsAnError()
@@ -150,7 +163,7 @@ void ProxyTest::aListedHostIsReachableDespiteABadAddress()
 
 void ProxyTest::directModeUsesNoProxy()
 {
-    const ProxySettings settings{.mode = ProxyMode::Direct, .address = u"proxy.test:8080"_s, .bypass = {}};
+    const ProxySettings settings{.mode = ProxyMode::Direct, .address = u"proxy.test:8080"_s, .bypass = {}, .login = {}};
 
     const auto proxy = proxyFor(serverAt(u"example.test"_s), settings);
 

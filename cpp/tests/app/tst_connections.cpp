@@ -61,7 +61,8 @@ void ConnectionsTest::cleanup()
 std::unique_ptr<Connection> ConnectionsTest::connectToServer()
 {
     const ServerAddress address{.url = m_server->serverUrl(),
-                                .proxy = {.mode = ao::network::ProxyMode::Direct, .address = {}, .bypass = {}},
+                                .proxy
+                                = {.mode = ao::network::ProxyMode::Direct, .address = {}, .bypass = {}, .login = {}},
                                 .hardwareId = "test-id"};
     auto connection = m_connections->create(address);
     QSignalSpy accepted(m_server.get(), &QWebSocketServer::newConnection);

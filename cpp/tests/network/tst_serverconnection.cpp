@@ -12,6 +12,7 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
+using ao::network::ProxyLogin;
 using ao::network::ProxyMode;
 using ao::network::ProxySettings;
 using ao::network::ServerConnection;
@@ -93,11 +94,12 @@ QUrl hostOnlyTheProxyKnows()
     return QUrl(QStringLiteral("ws://courtroom.invalid:27016"));
 }
 
-ProxySettings settingsFor(const TunnelProxy &proxy, const QString &login = {})
+ProxySettings settingsFor(const TunnelProxy &proxy, const ProxyLogin &login = {})
 {
     return {.mode = ProxyMode::Manual,
-            .address = u"http://"_s + login + u"127.0.0.1:"_s + QString::number(proxy.port()),
-            .bypass = {}};
+            .address = u"http://127.0.0.1:"_s + QString::number(proxy.port()),
+            .bypass = {},
+            .login = login};
 }
 
 } // namespace
@@ -497,8 +499,8 @@ void ServerConnectionTest::aProxyLoginIsSent()
     TunnelProxy proxy(m_server->serverPort());
     proxy.requireLogin("me:secret");
     QVERIFY(proxy.listen());
-    m_connection = std::make_unique<Client>(hostOnlyTheProxyKnows(), settingsFor(proxy, QStringLiteral("me:secret@")),
-                                            m_networkThread);
+    m_connection = std::make_unique<Client>(
+        hostOnlyTheProxyKnows(), settingsFor(proxy, {.user = u"me"_s, .password = u"secret"_s}), m_networkThread);
 
     connectToServer();
 }
@@ -536,7 +538,8 @@ void ServerConnectionTest::anUnreachableProxyIsNamedInTheError()
 
 void ServerConnectionTest::anUnreadableProxyAddressIsReported()
 {
-    const ProxySettings settings{.mode = ProxyMode::Manual, .address = QStringLiteral("ftp://nope"), .bypass = {}};
+    const ProxySettings settings{
+        .mode = ProxyMode::Manual, .address = QStringLiteral("ftp://nope"), .bypass = {}, .login = {}};
     Client connection(hostOnlyTheProxyKnows(), settings, m_networkThread);
     const QSignalSpy closed(&connection, &Client::closed);
 

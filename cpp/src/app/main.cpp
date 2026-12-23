@@ -3,6 +3,7 @@
 #include "app/loghandler.h"
 #include "app/mainwindow.h"
 #include "config/settings.h"
+#include "passwords/passwordstore.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -109,7 +110,8 @@ int main(int argc, char **argv)
 
     ao::config::Settings settings(folder.filePath(settingsFileName));
 
-    ao::app::MainWindow window(settings);
+    ao::passwords::PasswordStore passwords;
+    ao::app::MainWindow window(settings, passwords);
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);
     }

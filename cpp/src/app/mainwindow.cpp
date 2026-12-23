@@ -22,7 +22,8 @@ constexpr int defaultHeight = 720;
 
 } // namespace
 
-MainWindow::MainWindow(config::Settings &settings) : m_settings(settings)
+MainWindow::MainWindow(config::Settings &settings, passwords::PasswordStore &passwords)
+    : m_settings(settings), m_passwords(passwords)
 {
     setTitle(QGuiApplication::applicationName());
     resize(defaultWidth, defaultHeight);
@@ -39,12 +40,8 @@ void MainWindow::showLoadedTheme()
 {
     const ui::LoadedTheme theme = m_loading.result();
     if (theme) {
-        ui::Model model = settingsModel(m_settings);
-        const ui::Model about = aboutModel();
-        model.texts.insert(about.texts);
-        model.lists.insert(about.lists);
-        auto *screen = new ui::Screen(*theme, m_screenName, model, contentItem());
-        connectToSettings(*screen, m_settings);
+        auto *screen = new ui::Screen(*theme, m_screenName, aboutModel(), contentItem());
+        new SettingsPage(*screen, m_settings, m_passwords);
         screen->setSize(size());
         connect(screen, &ui::Screen::actionRequested, this, &MainWindow::runAction);
         m_screen = screen;

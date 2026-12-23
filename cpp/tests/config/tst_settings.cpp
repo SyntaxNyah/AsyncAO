@@ -13,7 +13,6 @@
 using namespace Qt::StringLiterals;
 using ao::config::Settings;
 using ao::network::ProxyMode;
-using ao::network::ProxySettings;
 
 namespace {
 
@@ -84,22 +83,21 @@ void SettingsTest::untouchedSettingsHaveTheirDefault()
 
     QCOMPARE(settings.proxyMode(), ProxyMode::System);
     QCOMPARE(settings.proxyAddress(), QString());
-    QVERIFY(settings.proxy() == ProxySettings());
 }
 
 void SettingsTest::changesOutliveTheProgram()
 {
-    const ProxySettings proxy{
-        .mode = ProxyMode::Manual, .address = u"http://käse.example:8080"_s, .bypass = u"localhost, .lan"_s};
+    const QString address = u"http://käse.example:8080"_s;
     {
         Settings settings(m_file);
-        settings.proxyMode.set(proxy.mode);
-        settings.proxyAddress.set(proxy.address);
-        settings.proxyBypass.set(proxy.bypass);
-        QVERIFY(settings.proxy() == proxy);
+        settings.proxyMode.set(ProxyMode::Manual);
+        settings.proxyAddress.set(address);
+        QCOMPARE(settings.proxyAddress(), address);
     }
 
-    QVERIFY(Settings(m_file).proxy() == proxy);
+    const Settings settings(m_file);
+    QCOMPARE(settings.proxyMode(), ProxyMode::Manual);
+    QCOMPARE(settings.proxyAddress(), address);
 }
 
 void SettingsTest::onlyChangesAreSaved()
