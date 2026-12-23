@@ -59,8 +59,10 @@ private Q_SLOTS:
     void aStartedClockCountsTheTimeOnTheWay();
     void onlySongsChangeTheMusic_data();
     void onlySongsChangeTheMusic();
+    void aShortSongDoesNotLoop();
     void aBackgroundWithAPositionClearsTheStage();
     void aServerCanHavePositionsOfItsOwn();
+    void aBackgroundInJsonDiffersTheSameWay();
     void theTestimonyEndsWithTheNextAnimation_data();
     void theTestimonyEndsWithTheNextAnimation();
     void aLoginIsRecognised_data();
@@ -296,6 +298,7 @@ void SessionTest::onlySongsChangeTheMusic_data()
     QTest::newRow("a song") << std::string("MC#Trial.opus#2#Nick#1#0#0#%") << QStringList{u"Trial.opus"_s};
     QTest::newRow("a song from the web") << std::string("MC# https://example.com/song#2#Nick#1#0#0#%")
                                          << QStringList{u"https://example.com/song"_s};
+    QTest::newRow("a song of a few fields") << std::string("MC#Trial.opus#2#%") << QStringList{u"Trial.opus"_s};
     QTest::newRow("silence") << std::string("MC#~stop.mp3#2#Nick#1#0#0#%") << QStringList{QString()};
     QTest::newRow("someone goes to an area") << std::string("MC#Basement#2#%") << QStringList();
     QTest::newRow("ambience") << std::string("MC#rain.opus#-1##1#1#0#%") << QStringList();
@@ -316,18 +319,29 @@ void SessionTest::onlySongsChangeTheMusic()
     QCOMPARE(played, tracks);
 }
 
+void SessionTest::aShortSongDoesNotLoop()
+{
+    const QSignalSpy songs(m_player.get(), &PlayerSession::songChanged);
+
+    receive("MC#Trial.opus#2#%");
+    QVERIFY(!last<Song>(songs).loops);
+
+    receive("MC#Trial.opus#2#Nick#1#0#0#%");
+    QVERIFY(last<Song>(songs).loops);
+}
+
 void SessionTest::aBackgroundWithAPositionClearsTheStage()
 {
     const QSignalSpy backgrounds(m_player.get(), &PlayerSession::backgroundChanged);
 
     receive("BN#gs4#%");
-    QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = {}, .clearsStage = false}));
+    QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = std::nullopt}));
 
     receive("BN#gs4#wit#%");
-    QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = "wit", .clearsStage = true}));
+    QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = "wit"}));
 
     receive("BN#gs4##%");
-    QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = {}, .clearsStage = true}));
+    QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = ""}));
 }
 
 void SessionTest::aServerCanHavePositionsOfItsOwn()
@@ -339,6 +353,27 @@ void SessionTest::aServerCanHavePositionsOfItsOwn()
     QCOMPARE(last<std::string>(positions), std::string("balcony"));
 }
 
+void SessionTest::aBackgroundInJsonDiffersTheSameWay()
+{
+    const QSignalSpy backgrounds(m_player.get(), &PlayerSession::backgroundChanged);
+    const QSignalSpy testimony(m_player.get(), &PlayerSession::testimonyChanged);
+    ServerProtocol json;
+    receive("RT#testimony1#0#%");
+    const auto receiveJson = [this, &json](const std::string &frame) {
+        const auto packet = json.receive(frame);
+        QVERIFY2(packet.has_value(), packet.has_value() ? "" : packet.error().reason.c_str());
+        m_session->receive(*packet);
+    };
+
+    receiveJson(R"({"$header":"BN","background":"gs4"})");
+    QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = std::nullopt}));
+    QCOMPARE(testimony.size(), 1);
+
+    receiveJson(R"({"$header":"BN","background":"gs4","position":""})");
+    QCOMPARE(last<Background>(backgrounds), (Background{.name = "gs4", .position = ""}));
+    QCOMPARE(testimony.size(), 2);
+}
+
 void SessionTest::theTestimonyEndsWithTheNextAnimation_data()
 {
     QTest::addColumn<std::string>("frame");
@@ -348,6 +383,7 @@ void SessionTest::theTestimonyEndsWithTheNextAnimation_data()
     QTest::newRow("verdict") << std::string("RT#judgeruling#1#%") << true;
     QTest::newRow("end of the recording") << std::string("RT#testimony1#1#%") << false;
     QTest::newRow("cleared stage") << std::string("BN#gs4#wit#%") << false;
+    QTest::newRow("cleared stage without a position") << std::string("BN#gs4##%") << false;
 }
 
 void SessionTest::theTestimonyEndsWithTheNextAnimation()

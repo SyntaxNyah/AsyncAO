@@ -1,5 +1,6 @@
 #pragma once
 
+#include "courtroom/chatmessage.h"
 #include "courtroom/serverfeatures.h"
 #include "courtroom/serverstate.h"
 #include "protocol/serverprotocol.h"
@@ -21,6 +22,8 @@ struct ServerDetails
     // How a server recognises a banned player; it differs from server to server.
     std::string hardwareId;
     ServerFeatures features;
+    // The characters of the server, which is how many a message can name.
+    int characterCount = 0;
 };
 
 // One player in a courtroom: the character, and everything that depends on the area the player is in.
@@ -42,6 +45,7 @@ public:
 public Q_SLOTS:
     void pickCharacter(int characterId);
     void sendOoc(const std::string &name, const std::string &text);
+    void sendChatMessage(const ao::courtroom::OutgoingChatMessage &message);
     void goToArea(const std::string &area);
     void playSong(const std::string &track, const std::string &showname, const aolib::MusicEffects &effects);
     void callModerator(const std::string &reason);
@@ -74,6 +78,8 @@ Q_SIGNALS:
     void positionForced(const std::string &position);
     void judgeControlsChanged(aolib::JudgeState state);
 
+    // Shared, as a message can be long and more than one place wants it.
+    void chatMessageReceived(const std::shared_ptr<const ao::courtroom::ChatMessage> &message);
     void oocReceived(const std::string &name, const std::string &text, bool isFromServer);
     void animationPlayed(aolib::RTAnimation animation, const std::string &name);
     void testimonyChanged(bool isRecording);
@@ -99,6 +105,7 @@ private:
     void handle(const aolib::PV &packet);
     void handle(const aolib::JD &packet);
     void handle(const aolib::SP &packet);
+    void handle(const aolib::MSToClient &packet);
     void handle(const aolib::CTToClient &packet);
     void handle(const aolib::ZZToClient &packet);
     void handle(const aolib::BB &packet);

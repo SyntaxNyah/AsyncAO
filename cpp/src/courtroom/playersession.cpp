@@ -171,13 +171,11 @@ void PlayerSession::handle(const aolib::HPToClient &packet)
 
 void PlayerSession::handle(const aolib::BN &packet)
 {
-    // AO2-Client clears the stage for a background that comes with a position.
-    const bool clearsStage = packet.position.has_value();
-    if (clearsStage) {
+    // AO2-Client redraws the scene for a background that comes with a position, even an empty one.
+    if (packet.position) {
         setTestimony(false);
     }
-    Q_EMIT backgroundChanged(
-        {.name = packet.background, .position = packet.position.value_or(std::string()), .clearsStage = clearsStage});
+    Q_EMIT backgroundChanged({.name = packet.background, .position = packet.position});
 }
 
 void PlayerSession::handle(const aolib::MCToClient &packet)
@@ -276,6 +274,13 @@ void PlayerSession::handle(const aolib::SP &packet)
 
 // What people say.
 
+void PlayerSession::handle(const aolib::MSToClient &packet)
+{
+    if (auto message = toChatMessage(packet, m_server->features, m_server->characterCount)) {
+        Q_EMIT chatMessageReceived(std::make_shared<const ChatMessage>(std::move(*message)));
+    }
+}
+
 void PlayerSession::handle(const aolib::CTToClient &packet)
 {
     Q_EMIT oocReceived(packet.name, packet.message, packet.is_from_server);
@@ -317,6 +322,11 @@ void PlayerSession::sendOoc(const std::string &name, const std::string &text)
     message.name = name;
     message.message = text;
     send(message);
+}
+
+void PlayerSession::sendChatMessage(const OutgoingChatMessage &message)
+{
+    Q_EMIT packetReady(toPacket(message, m_server->features));
 }
 
 void PlayerSession::goToArea(const std::string &area)

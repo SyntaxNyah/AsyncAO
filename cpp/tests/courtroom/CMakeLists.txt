@@ -1,2 +1,3 @@
 asyncao_add_test(session LIBRARIES ao_courtroom)
 asyncao_add_test(severalplayers LIBRARIES ao_courtroom)
+asyncao_add_test(chatmessage LIBRARIES ao_courtroom)

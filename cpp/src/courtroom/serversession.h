@@ -91,6 +91,7 @@ private:
     void passOn(const protocol::ServerPacket &packet);
     void admit(std::optional<int> mark, const std::shared_ptr<PlayerSession> &player);
     void announcePlayers();
+    void replaceDetails(ServerDetails details);
 
     std::shared_ptr<const ServerDetails> m_details;
     bool m_hasJoined = false;

@@ -53,10 +53,8 @@ struct Song
 struct Background
 {
     std::string name;
-    // Empty to stay where we are.
-    std::string position;
-    // Whether what is on stage has to go.
-    bool clearsStage = false;
+    // Nothing when the background comes without one. With a position, even an empty one, the stage starts over.
+    std::optional<std::string> position;
     bool operator==(const Background &) const = default;
 };
 

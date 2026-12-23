@@ -1,4 +1,5 @@
 qt_add_library(ao_courtroom STATIC
+    chatmessage.cpp chatmessage.h
     playersession.cpp playersession.h
     serverfeatures.cpp serverfeatures.h
     serverstate.cpp serverstate.h

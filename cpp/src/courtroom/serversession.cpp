@@ -16,7 +16,8 @@ Q_STATIC_LOGGING_CATEGORY(lcServer, "ao.courtroom.server", QtInfoMsg)
 
 ServerSession::ServerSession(const std::string &hardwareId, const std::shared_ptr<PlayerSession> &firstPlayer,
                              std::chrono::milliseconds pingInterval)
-    : m_details(std::make_shared<const ServerDetails>(ServerDetails{.hardwareId = hardwareId, .features = {}}))
+    : m_details(std::make_shared<const ServerDetails>(
+          ServerDetails{.hardwareId = hardwareId, .features = {}, .characterCount = 0}))
 {
     m_pingTimer.setInterval(pingInterval);
     connect(&m_pingTimer, &QTimer::timeout, this, &ServerSession::ping);
@@ -134,8 +135,14 @@ void ServerSession::handle(const aolib::IDToClient &packet)
 
 void ServerSession::handle(const aolib::FL &packet)
 {
-    m_details = std::make_shared<const ServerDetails>(
-        ServerDetails{.hardwareId = m_details->hardwareId, .features = ServerFeatures(packet.features)});
+    replaceDetails({.hardwareId = m_details->hardwareId,
+                    .features = ServerFeatures(packet.features),
+                    .characterCount = m_details->characterCount});
+}
+
+void ServerSession::replaceDetails(ServerDetails details)
+{
+    m_details = std::make_shared<const ServerDetails>(std::move(details));
     for (const Member &member : m_members) {
         member.player->setServer(member.mark.value_or(m_firstNumber), m_details);
     }
@@ -159,6 +166,7 @@ void ServerSession::handle(const aolib::SI & /*packet*/)
 {
     m_hasJoined = true;
     m_characters.clear();
+    replaceDetails({.hardwareId = m_details->hardwareId, .features = m_details->features, .characterCount = 0});
     send(aolib::RC());
 }
 
@@ -167,6 +175,9 @@ void ServerSession::handle(const aolib::SC &packet)
     for (const aolib::SCCharDataItem &item : packet.char_data) {
         m_characters.append(Character{.name = item.name, .description = item.desc});
     }
+    replaceDetails({.hardwareId = m_details->hardwareId,
+                    .features = m_details->features,
+                    .characterCount = static_cast<int>(m_characters.size())});
     Q_EMIT charactersChanged(m_characters);
     send(aolib::RM());
 }
