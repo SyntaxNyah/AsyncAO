@@ -49,21 +49,71 @@ QMarginsF edgesOf(const Box &box, double containerWidth)
         + QMarginsF(border.left, border.top, border.right, border.bottom);
 }
 
-double limited(double value, const Length &minimum, const Length &maximum, std::optional<double> whole)
+// What padding and border add to a size that was given for the content alone.
+double addedToSize(const Box &box, Qt::Orientation orientation)
 {
-    value = std::min(value, maximum.resolve(whole).value_or(unlimited));
-    return std::max(value, minimum.resolve(whole).value_or(0));
+    if (box.style.sizesIncludeEdges) {
+        return 0;
+    }
+    const double containerWidth = box.parent != nullptr ? box.parent->rect.width() : box.rect.width();
+    const QMarginsF edges = edgesOf(box, containerWidth);
+    return orientation == Qt::Horizontal ? horizontal(edges) : vertical(edges);
+}
+
+// A width, or one of its limits, as the width of the box with its border.
+std::optional<double> outerWidth(const Box &box, const Length &length, std::optional<double> whole)
+{
+    const double added = addedToSize(box, Qt::Horizontal);
+    return length.resolve(whole).transform([added](double width) { return width + added; });
+}
+
+std::optional<double> outerHeight(const Box &box, const Length &length, std::optional<double> whole)
+{
+    const double added = addedToSize(box, Qt::Vertical);
+    return length.resolve(whole).transform([added](double height) { return height + added; });
+}
+
+// The width that goes with a height when the two keep a ratio.
+double widthForRatio(const Box &box, double height)
+{
+    return ((height - addedToSize(box, Qt::Vertical)) * box.style.aspectRatio) + addedToSize(box, Qt::Horizontal);
 }
 
 double limitedWidth(const Box &box, double width, std::optional<double> whole)
 {
-    return limited(width, box.style.minimumWidth, box.style.maximumWidth, whole);
+    // With a ratio, the limits of the height limit a width that is not given, too.
+    if (box.style.width.isAuto && box.style.aspectRatio > 0) {
+        if (const auto most = outerHeight(box, box.style.maximumHeight, std::nullopt)) {
+            width = std::min(width, widthForRatio(box, *most));
+        }
+        if (const auto least = outerHeight(box, box.style.minimumHeight, std::nullopt)) {
+            width = std::max(width, widthForRatio(box, *least));
+        }
+    }
+    width = std::min(width, outerWidth(box, box.style.maximumWidth, whole).value_or(unlimited));
+    return std::max(width, outerWidth(box, box.style.minimumWidth, whole).value_or(0));
 }
 
 double limitedHeight(const Box &box, double height, std::optional<double> whole)
 {
     const double limit = box.heightLimit.value_or(unlimited);
-    return std::min(limit, limited(height, box.style.minimumHeight, box.style.maximumHeight, whole));
+    height = std::min(height, outerHeight(box, box.style.maximumHeight, whole).value_or(unlimited));
+    return std::min(limit, std::max(height, outerHeight(box, box.style.minimumHeight, whole).value_or(0)));
+}
+
+// The width the style asks for: its own, or the one that follows from the height and the aspect ratio.
+std::optional<double> styledWidth(const Box &box, std::optional<double> whole)
+{
+    if (!box.style.width.isAuto || box.style.aspectRatio <= 0) {
+        return outerWidth(box, box.style.width, whole);
+    }
+    const auto height = outerHeight(box, box.style.height, std::nullopt);
+    return height.transform([&box](double outer) { return widthForRatio(box, outer); });
+}
+
+double heightForRatio(const Box &box, double width)
+{
+    return ((width - addedToSize(box, Qt::Horizontal)) / box.style.aspectRatio) + addedToSize(box, Qt::Vertical);
 }
 
 bool isInFlow(const Box &box)
@@ -211,7 +261,7 @@ double naturalWidth(Box &box, bool narrowest)
 
 double measureNaturalWidth(Box &box, bool narrowest)
 {
-    if (const auto fixed = box.style.width.resolve(std::nullopt)) {
+    if (const auto fixed = styledWidth(box, std::nullopt)) {
         return limitedWidth(box, *fixed, std::nullopt);
     }
     double width = box.controlSize.isValid() ? box.controlSize.width() : 0;
@@ -286,15 +336,15 @@ void resolveFlexSizes(std::span<FlexItem> items, double available, double gap)
 FlexItem makeRowItem(Box &box, double available)
 {
     const ComputedStyle &style = box.style;
-    const auto width = style.width.resolve(available);
-    const auto basis = style.basis.resolve(available);
+    const auto width = styledWidth(box, available);
+    const auto basis = outerWidth(box, style.basis, available);
     const double margins = horizontal(marginOf(box, available));
     const bool canBeAnySize = style.overflow != Overflow::Visible;
     const double automaticMinimum = canBeAnySize ? 0 : std::min(naturalWidth(box, true), width.value_or(unlimited));
 
     FlexItem item{.box = &box};
-    item.minimum = style.minimumWidth.resolve(available).value_or(automaticMinimum) + margins;
-    item.maximum = style.maximumWidth.resolve(available).value_or(unlimited);
+    item.minimum = outerWidth(box, style.minimumWidth, available).value_or(automaticMinimum) + margins;
+    item.maximum = outerWidth(box, style.maximumWidth, available).value_or(unlimited);
     item.base = (basis ? *basis : width ? *width : naturalWidth(box, false)) + margins;
     item.size = std::max(item.minimum, std::min(item.base, item.maximum));
     return item;
@@ -328,7 +378,7 @@ double placeRowLine(Box &row, std::span<FlexItem> items, const QRectF &area, std
     double lineHeight = height.value_or(0);
     for (const FlexItem &item : items) {
         const QMarginsF margin = marginOf(*item.box, area.width());
-        const auto ownHeight = item.box->style.height.resolve(height);
+        const auto ownHeight = outerHeight(*item.box, item.box->style.height, height);
         place(*item.box, item.size - horizontal(margin), ownHeight);
         if (!height) {
             lineHeight = std::max(lineHeight, item.box->rect.height() + vertical(margin));
@@ -389,15 +439,19 @@ FlexItem makeColumnItem(Box &box, const Box &column, double width, std::optional
     const double available = width - horizontal(margin);
     const bool stretches = alignmentOf(box, column) == Align::Stretch;
     const double automatic = stretches ? available : std::min(available, naturalWidth(box, false));
-    const double ownWidth = box.style.width.resolve(width).value_or(automatic);
-    place(box, limitedWidth(box, ownWidth, width), box.style.height.resolve(height));
+    const double ownWidth = styledWidth(box, width).value_or(automatic);
+    const auto ownHeight = outerHeight(box, box.style.height, height).transform([&box, height](double wanted) {
+        return limitedHeight(box, wanted, height);
+    });
+    place(box, limitedWidth(box, ownWidth, width), ownHeight);
 
     const double natural = box.rect.height();
-    const auto basis = height ? box.style.basis.resolve(height) : std::nullopt;
+    const auto basis = height ? outerHeight(box, box.style.basis, height) : std::nullopt;
     const bool canBeAnySize = box.style.overflow != Overflow::Visible;
     FlexItem item{.box = &box};
-    item.minimum = box.style.minimumHeight.resolve(height).value_or(canBeAnySize ? 0 : natural) + vertical(margin);
-    item.maximum = box.style.maximumHeight.resolve(height).value_or(unlimited);
+    item.minimum
+        = outerHeight(box, box.style.minimumHeight, height).value_or(canBeAnySize ? 0 : natural) + vertical(margin);
+    item.maximum = outerHeight(box, box.style.maximumHeight, height).value_or(unlimited);
     item.base = basis.value_or(natural) + vertical(margin);
     item.size = std::max(item.minimum, item.base);
     return item;
@@ -648,7 +702,7 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
     for (const GridItem &item : items) {
         const double cellWidth = sumOf(std::span(widths).subspan(item.column, item.columnSpan), columnGap);
         const QMarginsF margin = marginOf(*item.box, cellWidth);
-        const double ownWidth = item.box->style.width.resolve(cellWidth).value_or(cellWidth - horizontal(margin));
+        const double ownWidth = styledWidth(*item.box, cellWidth).value_or(cellWidth - horizontal(margin));
         place(*item.box, limitedWidth(*item.box, ownWidth, cellWidth), std::nullopt);
         if (item.rowSpan == 1) {
             double &needed = neededHeights.at(item.row);
@@ -715,11 +769,11 @@ void placeAbsoluteChildren(Box &container)
         if (left && right) {
             automaticWidth = whole.width() - *left - *right;
         }
-        auto height = child->style.height.resolve(whole.height());
+        auto height = outerHeight(*child, child->style.height, whole.height());
         if (!height && top && bottom) {
             height = whole.height() - *top - *bottom;
         }
-        const double width = child->style.width.resolve(whole.width()).value_or(automaticWidth);
+        const double width = styledWidth(*child, whole.width()).value_or(automaticWidth);
         place(*child, limitedWidth(*child, width, whole.width()), height);
         const double x = left ? area.left() + *left : right ? area.right() - *right - child->rect.width() : start.x();
         const double y = top ? area.top() + *top : bottom ? area.bottom() - *bottom - child->rect.height() : start.y();
@@ -754,11 +808,17 @@ void placeInside(Box &box, double width, std::optional<double> height)
         return;
     }
     if (!height) {
-        height = box.style.height.resolve(std::nullopt);
+        height = outerHeight(box, box.style.height, std::nullopt);
     }
     box.contentHeight = placeChildren(box, width, height);
     if (!height) {
-        height = limitedHeight(box, box.contentHeight, std::nullopt);
+        double wanted = box.contentHeight;
+        if (box.style.aspectRatio > 0) {
+            // What does not fit makes it taller, unless that is clipped or scrolls.
+            const bool canBeAnySize = box.style.overflow != Overflow::Visible;
+            wanted = std::max(heightForRatio(box, width), canBeAnySize ? 0 : box.contentHeight);
+        }
+        height = limitedHeight(box, wanted, std::nullopt);
         if (std::abs(*height - box.contentHeight) > tolerance) {
             box.contentHeight = placeChildren(box, width, height);
         }

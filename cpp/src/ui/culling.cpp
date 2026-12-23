@@ -24,6 +24,10 @@ QRectF paintedBy(const Box &box)
         painted |= own.translated(shadow.offset).adjusted(-reach, -reach, reach, reach);
     }
     painted |= borderImageAreaOf(box.style, own.size());
+    const double outline = box.style.outlineWidth + box.style.outlineOffset;
+    if (box.style.outlineWidth > 0 && outline > 0) {
+        painted |= own.adjusted(-outline, -outline, outline, outline);
+    }
     for (const auto &child : box.children) {
         if (child->text) {
             painted |= child->rect;

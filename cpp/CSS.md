@@ -10,7 +10,7 @@ is a load error with file and line, or a warning in the log for a value it canno
 | Cascade | specificity, order, inheritance, variables with fallback, `!important`, `inherit`, `initial`, `unset`, `revert`, nested rules with and without `&`, `@media` inside a rule | `@layer`, `revert-layer`, `all` |
 | Lengths | `px`, `%`, `em`, `rem`, `ch`, `ex`, `vw`, `vh`, `vmin`, `vmax`; `calc()`, `min()`, `max()`, `clamp()`, nested and mixing pixels with percentages, also where a plain number is wanted | `cqw`, `cqh`, `lh`, the newer viewport units |
 | Colours | hex, names, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color-mix()`, `light-dark()`, `currentcolor` | relative colours, `color()`, system colours |
-| Box | size and its limits, margin, padding, borders per side, radius per corner, `overflow` | `box-sizing: content-box`, `aspect-ratio`, border styles other than solid, elliptical corners, `outline` |
+| Box | size and its limits, margin, padding, borders per side, `border-style` `solid`, `none` and `hidden`, radius per corner, `outline` with `outline-offset`, `box-sizing`, `aspect-ratio`, `overflow` | dashed, dotted and double lines (a border drawn as solid, an outline refused), elliptical corners |
 | Flex | direction, wrap, grow, shrink, basis, order, gaps, `justify-content`, `align-items`, `align-self` | `wrap-reverse`, `align-content`, baseline alignment |
 | Grid | tracks in lengths, `fr`, `auto`, `minmax()`, `repeat()` with `auto-fill` and `auto-fit`, lines, spans, gaps | named areas and lines, `justify-items`, `grid-auto-*`, subgrid, sizing by items that span tracks |
 | Position | absolute (in its parent), sticky (`top`), `z-index` | relative, fixed, sticky on other sides, `transform-style: preserve-3d` |
@@ -84,3 +84,7 @@ cannot show is cut off at its edges, which can differ from a browser. `light-dar
 
 Text: unlike in a browser, a word too long for its line is broken unless `overflow-wrap: normal` says otherwise. A blur
 radius of `text-shadow` is accepted and not drawn. Markup that holds nothing but spaces is dropped, also under `pre`.
+
+Boxes: `box-sizing` is `border-box` unless a theme says `content-box`. `cursor` takes the keywords, not pictures, and
+`pointer-events: none` does not reach into a text field. `user-select` can only be `none`, as nothing but text fields
+can be selected.

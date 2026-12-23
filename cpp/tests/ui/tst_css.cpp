@@ -152,6 +152,7 @@ private Q_SLOTS:
     void valuesThatCannotBeWorkedOut_data();
     void valuesThatCannotBeWorkedOut();
     void textPropertiesAreRead();
+    void bordersAndOutlinesAreRead();
     void transitionsRunEachWithTheirOwnTiming();
     void aTransitionTurnsAroundWhereItIs();
     void animationsFollowTheirKeyframes_data();
@@ -1213,6 +1214,19 @@ void CssTest::textPropertiesAreRead()
     QCOMPARE(inside.spaces, Spaces::PreserveLines);
     QCOMPARE(inside.textShadows, style.textShadows);
     QCOMPARE(styleFrom(u"white-space: initial"_s, style).spaces, Spaces::Collapse);
+}
+
+void CssTest::bordersAndOutlinesAreRead()
+{
+    const ComputedStyle style = styleFrom(u"color: red; border: 2px solid; border-style: solid none hidden; "
+                                          "outline: solid 3px; outline-offset: 4px"_s);
+
+    QCOMPARE(style.borderWidth, (Sides<double>{.top = 2, .right = 0, .bottom = 0, .left = 0}));
+    QCOMPARE(style.outlineWidth, 3.0);
+    QCOMPARE(style.outlineOffset, 4.0);
+    QCOMPARE(style.outlineColor, QColor(Qt::red));
+    QCOMPARE(styleFrom(u"outline-width: 3px"_s).outlineWidth, 0.0);
+    QCOMPARE(styleFrom(u"outline: 2px solid blue"_s).outlineColor, QColor(Qt::blue));
 }
 
 void CssTest::transitionsRunEachWithTheirOwnTiming()

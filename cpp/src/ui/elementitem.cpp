@@ -34,6 +34,11 @@ void ElementItem::show(const Box &box, QPointF position)
 {
     place(box, position);
     setClip(box.style.overflow == Overflow::Scroll);
+    if (m_takesPointer != box.style.takesPointer || m_cursor != box.style.cursor) {
+        m_takesPointer = box.style.takesPointer;
+        m_cursor = box.style.cursor;
+        applyPointer();
+    }
 }
 
 void ElementItem::showOwnBox(const Box &box, QPointF position)
@@ -115,11 +120,26 @@ void ElementItem::setCulled(bool isCulled)
 
 void ElementItem::setInteractive(bool reactsToState, bool isClickable)
 {
-    setAcceptHoverEvents(reactsToState);
-    setAcceptedMouseButtons(isClickable ? Qt::LeftButton : Qt::NoButton);
+    m_reactsToState = reactsToState;
+    m_isClickable = isClickable;
     setActiveFocusOnTab(isClickable);
-    if (isClickable) {
+    applyPointer();
+}
+
+void ElementItem::applyPointer()
+{
+    const bool isClickable = m_takesPointer && m_isClickable;
+    setAcceptHoverEvents(m_takesPointer && m_reactsToState);
+    setAcceptedMouseButtons(isClickable ? Qt::LeftButton : Qt::NoButton);
+    if (!m_takesPointer) {
+        setState(State::Hover, false);
+    }
+    if (m_cursor) {
+        setCursor(*m_cursor);
+    } else if (isClickable) {
         setCursor(Qt::PointingHandCursor);
+    } else {
+        unsetCursor();
     }
 }
 

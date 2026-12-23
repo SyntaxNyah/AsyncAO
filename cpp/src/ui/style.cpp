@@ -91,6 +91,18 @@ template<auto Member> Property numberReader()
     });
 }
 
+// Like nameReader, for a member of a member.
+template<auto... Path> Reader namedBool(const Names<bool> &names)
+{
+    return [names](const QString &text, const Units &, ComputedStyle &style) {
+        const auto found = names.constFind(text);
+        if (found != names.cend()) {
+            member<Path...>(style) = *found;
+        }
+        return found != names.cend();
+    };
+}
+
 template<auto Member, typename T> Property nameReader(const Names<T> &names)
 {
     return property<Member>([names](const QString &text, const Units &, ComputedStyle &style) {
@@ -608,10 +620,83 @@ void addArrangementReaders(QHash<QString, Property> &readers)
     readers.insert(u"z-index"_s, numberReader<&S::zIndex>());
 }
 
+bool readAspectRatio(const QString &text, const Units &, ComputedStyle &style)
+{
+    if (text == u"auto") {
+        style.aspectRatio = 0;
+        return true;
+    }
+    const QStringList parts = splitValue(text, u'/');
+    const auto width = readNumber(parts.first().trimmed());
+    const auto height = parts.size() > 1 ? readNumber(parts.at(1).trimmed()) : std::optional(1.0);
+    if (!width || !height || *width < 0 || *height < 0 || parts.size() > 2) {
+        return false;
+    }
+    style.aspectRatio = *height > 0 ? *width / *height : 0;
+    return true;
+}
+
+void addPointerReaders(QHash<QString, Property> &readers)
+{
+    using S = ComputedStyle;
+    static const Names<std::optional<Qt::CursorShape>> cursors{
+        {u"auto"_s, std::nullopt},
+        {u"default"_s, Qt::ArrowCursor},
+        {u"none"_s, Qt::BlankCursor},
+        {u"pointer"_s, Qt::PointingHandCursor},
+        {u"text"_s, Qt::IBeamCursor},
+        {u"wait"_s, Qt::WaitCursor},
+        {u"progress"_s, Qt::BusyCursor},
+        {u"help"_s, Qt::WhatsThisCursor},
+        {u"crosshair"_s, Qt::CrossCursor},
+        {u"move"_s, Qt::SizeAllCursor},
+        {u"grab"_s, Qt::OpenHandCursor},
+        {u"grabbing"_s, Qt::ClosedHandCursor},
+        {u"not-allowed"_s, Qt::ForbiddenCursor},
+        {u"ew-resize"_s, Qt::SizeHorCursor},
+        {u"ns-resize"_s, Qt::SizeVerCursor},
+        {u"nwse-resize"_s, Qt::SizeFDiagCursor},
+        {u"nesw-resize"_s, Qt::SizeBDiagCursor},
+        {u"col-resize"_s, Qt::SplitHCursor},
+        {u"row-resize"_s, Qt::SplitVCursor},
+    };
+    readers.insert(u"cursor"_s, nameReader<&S::cursor>(cursors));
+    readers.insert(u"pointer-events"_s,
+                   nameReader<&S::takesPointer>(Names<bool>{{u"auto"_s, true}, {u"none"_s, false}}));
+    // Only text fields have text that can be selected.
+    readers.insert(u"user-select"_s,
+                   Property{.read = [](const QString &text, const Units &, ComputedStyle &) { return text == u"none"; },
+                            .copy = [](const ComputedStyle &, ComputedStyle &) { }});
+}
+
+void addLineReaders(QHash<QString, Property> &readers)
+{
+    using S = ComputedStyle;
+    using B = Sides<bool>;
+    const Names<bool> none{{u"solid"_s, false}, {u"none"_s, true}, {u"hidden"_s, true}};
+    readers.insert(u"border-top-style"_s,
+                   property<&S::hasNoBorder, &B::top>(namedBool<&S::hasNoBorder, &B::top>(none)));
+    readers.insert(u"border-right-style"_s,
+                   property<&S::hasNoBorder, &B::right>(namedBool<&S::hasNoBorder, &B::right>(none)));
+    readers.insert(u"border-bottom-style"_s,
+                   property<&S::hasNoBorder, &B::bottom>(namedBool<&S::hasNoBorder, &B::bottom>(none)));
+    readers.insert(u"border-left-style"_s,
+                   property<&S::hasNoBorder, &B::left>(namedBool<&S::hasNoBorder, &B::left>(none)));
+    readers.insert(
+        u"outline-style"_s,
+        nameReader<&S::hasOutline>(Names<bool>{{u"solid"_s, true}, {u"none"_s, false}, {u"hidden"_s, false}}));
+    readers.insert(u"outline-width"_s, pixelReader<&S::outlineWidth>());
+    readers.insert(u"outline-offset"_s, pixelReader<&S::outlineOffset>());
+    readers.insert(u"outline-color"_s, colorReader<&S::outlineColor>());
+}
+
 void addSizeReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
     using L = Sides<Length>;
+    readers.insert(u"box-sizing"_s,
+                   nameReader<&S::sizesIncludeEdges>(Names<bool>{{u"border-box"_s, true}, {u"content-box"_s, false}}));
+    readers.insert(u"aspect-ratio"_s, property<&S::aspectRatio>(readAspectRatio));
     readers.insert(u"width"_s, lengthReader<&S::width>());
     readers.insert(u"height"_s, lengthReader<&S::height>());
     readers.insert(u"min-width"_s, lengthReader<&S::minimumWidth>());
@@ -812,6 +897,8 @@ const QHash<QString, Property> &allReaders()
         addArrangementReaders(result);
         addSizeReaders(result);
         addPaintReaders(result);
+        addLineReaders(result);
+        addPointerReaders(result);
         addMotionReaders(result);
         return result;
     }();
@@ -834,7 +921,7 @@ bool isInherited(const QString &name)
                                      u"font-style"_s,      u"letter-spacing"_s, u"line-height"_s,    u"text-align"_s,
                                      u"text-decoration"_s, u"white-space"_s,    u"visibility"_s,     u"overflow-wrap"_s,
                                      u"word-wrap"_s,       u"word-break"_s,     u"text-transform"_s, u"text-shadow"_s,
-                                     u"caret-color"_s};
+                                     u"caret-color"_s,     u"cursor"_s,         u"pointer-events"_s};
     return names.contains(name);
 }
 
@@ -941,6 +1028,8 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     style.breaksLongWords = parent.breaksLongWords;
     style.wordBreak = parent.wordBreak;
     style.textShadows = parent.textShadows;
+    style.cursor = parent.cursor;
+    style.takesPointer = parent.takesPointer;
     style.isVisible = parent.isVisible;
     for (const auto &[name, text] : declarations.asKeyValueRange()) {
         if (!name.startsWith(u"--")) {
@@ -988,6 +1077,17 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
         if (!name.startsWith(u"--") && !firstProperties().contains(name)) {
             read(name);
         }
+    }
+    if (!declarations.contains(u"outline-color"_s)) {
+        style.outlineColor = style.color;
+    }
+    const auto take = [](bool hasNone, double &width) { width = hasNone ? 0 : width; };
+    take(style.hasNoBorder.top, style.borderWidth.top);
+    take(style.hasNoBorder.right, style.borderWidth.right);
+    take(style.hasNoBorder.bottom, style.borderWidth.bottom);
+    take(style.hasNoBorder.left, style.borderWidth.left);
+    if (!style.hasOutline) {
+        style.outlineWidth = 0;
     }
     if (style.faces) {
         const QFont written = style.font;
@@ -1052,6 +1152,9 @@ const QList<AnimatableProperty> &animatableProperties()
         animatable<&S::backgroundSizes>(u"background-size"_s, false),
         animatable<&S::textShadows>(u"text-shadow"_s, false),
         animatable<&S::opacity>(u"opacity"_s, false),
+        animatable<&S::outlineWidth>(u"outline-width"_s, false),
+        animatable<&S::outlineOffset>(u"outline-offset"_s, false),
+        animatable<&S::outlineColor>(u"outline-color"_s, false),
         animatable<&S::filter>(u"filter"_s, false),
         animatable<&S::backdropFilter>(u"backdrop-filter"_s, false),
         animatable<&S::clipPath>(u"clip-path"_s, false),
@@ -1106,7 +1209,8 @@ bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
     return a.font == b.font && a.writtenFont == b.writtenFont && a.color == b.color && a.caretColor == b.caretColor
         && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText
         && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak
-        && a.textShadows == b.textShadows && a.isVisible == b.isVisible && a.variables == b.variables;
+        && a.textShadows == b.textShadows && a.cursor == b.cursor && a.takesPointer == b.takesPointer
+        && a.isVisible == b.isVisible && a.variables == b.variables;
 }
 
 bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
@@ -1119,7 +1223,8 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
         && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf && a.order == b.order && a.columns == b.columns
         && a.rows == b.rows && a.column == b.column && a.row == b.row && a.position == b.position
         && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.spaces == b.spaces
-        && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak && a.endsInDots == b.endsInDots
+        && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak
+        && a.sizesIncludeEdges == b.sizesIncludeEdges && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots
         && a.content == b.content;
 }
 

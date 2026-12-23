@@ -182,6 +182,20 @@ struct ComputedStyle
         .top{.isAuto = false}, .right{.isAuto = false}, .bottom{.isAuto = false}, .left{.isAuto = false}};
     Sides<Length> padding = margin;
     Sides<double> borderWidth{};
+    // Set by "none" and "hidden", which take a side's width away.
+    Sides<bool> hasNoBorder{};
+    // A line around the border that takes no room.
+    bool hasOutline = false;
+    double outlineWidth = 0;
+    double outlineOffset = 0;
+    QColor outlineColor = Qt::black;
+    // Whether width, height and their limits include padding and border.
+    bool sizesIncludeEdges = true;
+    // Width divided by height; 0 when the two have nothing to do with each other.
+    double aspectRatio = 0;
+    // Without one, clickable elements show a hand.
+    std::optional<Qt::CursorShape> cursor;
+    bool takesPointer = true;
     Overflow overflow = Overflow::Visible;
 
     QColor background = Qt::transparent;

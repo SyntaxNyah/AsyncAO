@@ -50,13 +50,39 @@ void addRadius(Declarations &declarations, const QString &value)
 
 void addBorderSide(Declarations &declarations, const QString &side, const QString &value)
 {
-    if (value == u"none" || value == u"0") {
+    const QStringList parts = splitValue(value, u' ');
+    const bool isNone = value == u"0" || parts.contains(u"none"_s) || parts.contains(u"hidden"_s);
+    declarations.insert(u"border-%1-style"_s.arg(side), isNone ? u"none"_s : u"solid"_s);
+    if (isNone) {
         declarations.insert(u"border-%1-width"_s.arg(side), u"0"_s);
         return;
     }
-    const QStringList parts = splitValue(value, u' ');
     declarations.insert(u"border-%1-width"_s.arg(side), parts.first());
     declarations.insert(u"border-%1-color"_s.arg(side), parts.size() > 2 ? parts.last() : u"currentcolor"_s);
+}
+
+// Width, style and colour in any order.
+void addOutline(Declarations &declarations, const QString &value)
+{
+    static const QStringList styles{u"none"_s,   u"hidden"_s, u"solid"_s, u"dashed"_s, u"dotted"_s, u"double"_s,
+                                    u"groove"_s, u"ridge"_s,  u"inset"_s, u"outset"_s, u"auto"_s};
+    // What "medium" stands for.
+    QString width = u"3px"_s;
+    QString style = u"none"_s;
+    QString color = u"currentcolor"_s;
+    const QStringList words = splitValue(value, u' ');
+    for (const QString &word : words) {
+        if (styles.contains(word)) {
+            style = word;
+        } else if (readLength(word, {})) {
+            width = word;
+        } else if (!word.isEmpty()) {
+            color = word;
+        }
+    }
+    declarations.insert(u"outline-width"_s, width);
+    declarations.insert(u"outline-style"_s, style);
+    declarations.insert(u"outline-color"_s, color);
 }
 
 void addFlex(Declarations &declarations, const QString &value)
@@ -186,6 +212,10 @@ void addDeclaration(Declarations &declarations, const QString &property, const Q
         addBorderSide(declarations, property.section(u'-', 1), value);
     } else if (property == u"border-image") {
         declarations.insert(borderImageDeclarations(value));
+    } else if (property == u"border-style") {
+        addForEachSide(declarations, u"border-%1-style"_s, value);
+    } else if (property == u"outline") {
+        addOutline(declarations, value);
     } else if (property == u"border-radius") {
         addRadius(declarations, value);
     } else if (property == u"background") {

@@ -175,6 +175,25 @@ Quad boxQuad(const ComputedStyle &style, const QRectF &box, const Corners<double
     return quad;
 }
 
+bool hasOutline(const ComputedStyle &style)
+{
+    return style.outlineWidth > 0 && style.outlineColor.alpha() > 0;
+}
+
+// A border of its own, around the box at a distance.
+Quad outlineQuad(const ComputedStyle &style, const QRectF &box, const Corners<double> &radii)
+{
+    const double reach = style.outlineOffset + style.outlineWidth;
+    Quad quad;
+    quad.rect = box.adjusted(-reach, -reach, reach, reach);
+    quad.values.radii = toVector(grown(radii, reach));
+    const auto width = static_cast<float>(style.outlineWidth);
+    quad.values.widths = {width, width, width, width};
+    const Rgba color = premultiplied(style.outlineColor);
+    quad.values.border = {.top = color, .right = color, .bottom = color, .left = color};
+    return quad;
+}
+
 using Vertices = std::vector<Vertex>;
 using Indices = std::vector<quint16>;
 
@@ -250,13 +269,14 @@ PaddingBox paddingBoxOf(const ComputedStyle &style, QSizeF size)
 
 bool hasBox(const ComputedStyle &style)
 {
-    return style.background.alpha() > 0 || style.borderWidth != Sides<double>{} || !style.shadows.isEmpty();
+    return style.background.alpha() > 0 || style.borderWidth != Sides<double>{} || !style.shadows.isEmpty()
+        || hasOutline(style);
 }
 
 bool isPlain(const ComputedStyle &style)
 {
     return style.background.alphaF() == 1 && style.radius == ComputedStyle().radius
-        && style.borderWidth == Sides<double>{} && style.shadows.isEmpty();
+        && style.borderWidth == Sides<double>{} && style.shadows.isEmpty() && !hasOutline(style);
 }
 
 QRectF boxAreaOf(const ComputedStyle &style, QSizeF size)
@@ -266,6 +286,10 @@ QRectF boxAreaOf(const ComputedStyle &style, QSizeF size)
     for (const Shadow &shadow : style.shadows) {
         const double reach = shadow.spread + (shadow.blur * noticeableReach);
         area |= box.translated(shadow.offset).adjusted(-reach, -reach, reach, reach);
+    }
+    if (hasOutline(style)) {
+        const double reach = std::max(0.0, style.outlineOffset + style.outlineWidth);
+        area |= box.adjusted(-reach, -reach, reach, reach);
     }
     return area;
 }
@@ -299,7 +323,8 @@ bool BoxNode::hasRoomFor(const ComputedStyle &style) const
 {
     // The scene graph only draws nodes together that use short indices.
     constexpr std::size_t mostCorners = std::numeric_limits<quint16>::max();
-    const std::size_t quads = ((static_cast<std::size_t>(style.shadows.size()) + 1) * frameSides) + 1;
+    // Shadows, the box and an outline are frames of up to four quads, and the box can have a middle.
+    const std::size_t quads = ((static_cast<std::size_t>(style.shadows.size()) + 2) * frameSides) + 1;
     return m_content->vertices.size() + (quads * cornersPerQuad) <= mostCorners;
 }
 
@@ -313,6 +338,12 @@ void BoxNode::add(const ComputedStyle &style, const QRectF &box)
     // The first shadow in the list lies on top.
     for (qsizetype i = style.shadows.size() - 1; i >= 0; --i) {
         addFrame(shadowQuad(style.shadows.at(i), box, radii), hidesShadows ? inside : QRectF(), vertices, indices);
+    }
+    if (hasOutline(style)) {
+        const double offset = style.outlineOffset - edgeRoom;
+        addFrame(outlineQuad(style, box, radii),
+                 radii == Corners<double>{} ? box.adjusted(-offset, -offset, offset, offset) : QRectF(), vertices,
+                 indices);
     }
     if (style.background.alpha() == 0 && widestOf(style.borderWidth) <= 0) {
         return;

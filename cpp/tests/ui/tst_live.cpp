@@ -55,6 +55,9 @@ private Q_SLOTS:
     void whatIsInheritedOnRequestFollowsTheParent();
     void textFollowsHowItIsWritten_data();
     void textFollowsHowItIsWritten();
+    void sizesFollowBoxSizingAndAspectRatio_data();
+    void sizesFollowBoxSizingAndAspectRatio();
+    void thePointerFollowsTheStyle();
 
 private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
@@ -514,6 +517,63 @@ void LiveTest::textFollowsHowItIsWritten()
     constexpr double lineHeight = 20;
 
     QCOMPARE(m_screen->item(u"a"_s)->height(), lines * lineHeight);
+}
+
+// Edge gave the same sizes, with "border-box" as the default there too.
+void LiveTest::sizesFollowBoxSizingAndAspectRatio_data()
+{
+    QTest::addColumn<QString>("css");
+    QTest::addColumn<double>("width");
+    QTest::addColumn<double>("height");
+
+    QTest::newRow("content box")
+        << u"#a { box-sizing: content-box; width: 100px; height: 20px; padding: 10px; border-width: 2px; border-style: solid }"_s
+        << 124.0 << 44.0;
+    QTest::newRow("content box limits")
+        << u"#a { box-sizing: content-box; width: 10px; min-width: 50px; max-height: 30px; height: 80px; padding: 5px }"_s
+        << 60.0 << 40.0;
+    QTest::newRow("content box percent") << u"#a { box-sizing: content-box; width: 50%; height: 10px; padding: 10px }"_s
+                                         << 120.0 << 30.0;
+    QTest::newRow("border box") << u"#a { box-sizing: border-box; width: 100px; height: 40px; padding: 10px }"_s
+                                << 100.0 << 40.0;
+    QTest::newRow("ratio from width") << u"#a { aspect-ratio: 2 }"_s << 200.0 << 100.0;
+    QTest::newRow("ratio as two numbers") << u"#a { aspect-ratio: 1 / 2; width: 40px }"_s << 40.0 << 80.0;
+    QTest::newRow("ratio from height") << u"#a { aspect-ratio: 2; height: 50px }"_s << 100.0 << 50.0;
+    QTest::newRow("ratio with both sizes") << u"#a { aspect-ratio: 2; width: 30px; height: 30px }"_s << 30.0 << 30.0;
+    QTest::newRow("ratio and a limit") << u"#a { aspect-ratio: 2; max-height: 60px }"_s << 120.0 << 60.0;
+    QTest::newRow("ratio in a row")
+        << u"#w { display: flex; align-items: flex-start } #a { aspect-ratio: 4 / 3; width: 80px }"_s << 80.0 << 60.0;
+    QTest::newRow("ratio of the content box")
+        << u"#a { box-sizing: content-box; aspect-ratio: 2; width: 100px; padding: 10px }"_s << 120.0 << 70.0;
+}
+
+void LiveTest::sizesFollowBoxSizingAndAspectRatio()
+{
+    QFETCH(QString, css);
+    QFETCH(double, width);
+    QFETCH(double, height);
+    show(u"<div id=\"w\"><div id=\"a\"></div></div>"_s, {}, u"#w { width: 200px } "_s + css);
+    QVERIFY(m_screen != nullptr);
+
+    QCOMPARE(m_screen->item(u"a"_s)->width(), width);
+    QCOMPARE(m_screen->item(u"a"_s)->height(), height);
+}
+
+void LiveTest::thePointerFollowsTheStyle()
+{
+    show(u"<div id=\"a\" on-click=\"go\">a</div><div id=\"b\" on-click=\"go\">b</div><div id=\"c\" class.off=\"{off}\" "
+         "on-click=\"go\">c</div>"_s,
+         {}, u"div { width: 50px; height: 20px } #b { cursor: grab } #c.off { pointer-events: none }"_s);
+    QVERIFY(m_screen != nullptr);
+    QCOMPARE(m_screen->item(u"a"_s)->cursor().shape(), Qt::PointingHandCursor);
+    QCOMPARE(m_screen->item(u"b"_s)->cursor().shape(), Qt::OpenHandCursor);
+    QCOMPARE(m_screen->item(u"c"_s)->acceptedMouseButtons(), Qt::LeftButton);
+
+    m_screen->setValue(u"off"_s, u"true"_s);
+    update();
+
+    QCOMPARE(m_screen->item(u"c"_s)->acceptedMouseButtons(), Qt::NoButton);
+    QCOMPARE(m_screen->item(u"c"_s)->cursor().shape(), Qt::ArrowCursor);
 }
 
 QTEST_MAIN(LiveTest)
