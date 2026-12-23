@@ -184,6 +184,8 @@ struct TransformStep
         Skew,
         Perspective,
         Matrix,
+        // Partway between two transforms whose functions differ.
+        Mix,
     };
 
     Kind kind = Kind::Translate;
@@ -192,6 +194,8 @@ struct TransformStep
     // Translate: z. Scale: x, y, z. Rotate: axis x, y, z and the angle. Skew: x and y. Matrix: all of it.
     QList<double> numbers;
     bool operator==(const TransformStep &) const = default;
+    // Mix: the two transforms; numbers holds how far it is from the first to the second.
+    std::shared_ptr<const std::array<QList<TransformStep>, 2>> ends = nullptr;
 };
 
 using Transform = QList<TransformStep>;
@@ -204,6 +208,8 @@ struct Timing
     QEasingCurve curve = QEasingCurve::Linear;
     int stepCount = 0;
     bool jumpsAtStart = false;
+    // The points of linear(), with rising x; none for the other functions.
+    QList<QPointF> points{}; // NOLINT(readability-redundant-member-init)
 
     [[nodiscard]] double at(double progress) const;
 };

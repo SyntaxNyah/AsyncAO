@@ -58,6 +58,7 @@ private Q_SLOTS:
     void sizesFollowBoxSizingAndAspectRatio_data();
     void sizesFollowBoxSizingAndAspectRatio();
     void thePointerFollowsTheStyle();
+    void keyframesTimeThemselves();
 
 private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
@@ -574,6 +575,18 @@ void LiveTest::thePointerFollowsTheStyle()
 
     QCOMPARE(m_screen->item(u"c"_s)->acceptedMouseButtons(), Qt::NoButton);
     QCOMPARE(m_screen->item(u"c"_s)->cursor().shape(), Qt::ArrowCursor);
+}
+
+// The first keyframe waits for the end of its own step, long after the animation's own timing would have moved.
+void LiveTest::keyframesTimeThemselves()
+{
+    show(u"<div id=\"a\">a</div>"_s, {},
+         u"#a { animation: fade 1000s linear forwards; animation-delay: -250s } "
+         "@keyframes fade { from { opacity: 0.2; animation-timing-function: steps(1) } to { opacity: 1 } }"_s);
+    QVERIFY(m_screen != nullptr);
+    update();
+
+    QCOMPARE(m_screen->item(u"a"_s)->opacity(), 0.2);
 }
 
 QTEST_MAIN(LiveTest)

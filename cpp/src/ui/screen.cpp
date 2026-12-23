@@ -1066,6 +1066,13 @@ QList<StyledKeyframe> Screen::keyframesOf(const Node &node, const QString &anima
         keyframes.append({.position = keyframe.position,
                           .properties = keyframe.declarations.keys(),
                           .style = computeStyle(combined, node.motion.target(), units(), m_problems)});
+        if (keyframe.declarations.contains(u"animation-timing-function"_s)) {
+            const ComputedStyle &style = keyframes.constLast().style;
+            if (const auto own = std::ranges::find(style.animations, animation, &Animation::name);
+                own != style.animations.end()) {
+                keyframes.last().timing = own->timing;
+            }
+        }
     }
     return keyframes;
 }

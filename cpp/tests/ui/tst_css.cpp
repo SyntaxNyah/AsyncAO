@@ -9,6 +9,7 @@
 #include <QTest>
 
 #include <array>
+#include <numbers>
 
 using namespace Qt::StringLiterals;
 using namespace ao::ui;
@@ -155,6 +156,10 @@ private Q_SLOTS:
     void valuesThatCannotBeWorkedOut();
     void textPropertiesAreRead();
     void bordersAndOutlinesAreRead();
+    void linearTimingGoesThroughItsPoints_data();
+    void linearTimingGoesThroughItsPoints();
+    void transformsWithOtherFunctionsMoveThroughMatrices();
+    void aKeyframeCanHaveItsOwnTiming();
     void transitionsRunEachWithTheirOwnTiming();
     void aTransitionTurnsAroundWhereItIs();
     void animationsFollowTheirKeyframes_data();
@@ -1263,6 +1268,68 @@ void CssTest::bordersAndOutlinesAreRead()
     QVERIFY(shadows.shadows.at(0).isInset);
     QVERIFY(!shadows.shadows.at(1).isInset);
     QVERIFY(shadows.isIsolated);
+}
+
+// Edge gives the same values for these stops.
+void CssTest::linearTimingGoesThroughItsPoints_data()
+{
+    QTest::addColumn<QString>("stops");
+    QTest::addColumn<double>("time");
+    QTest::addColumn<double>("expected");
+
+    QTest::newRow("evenly spread") << u"0, 1, 0"_s << 0.25 << 0.5;
+    QTest::newRow("placed") << u"0, 1 20%, 0"_s << 0.1 << 0.5;
+    QTest::newRow("after a placed one") << u"0, 1 20%, 0"_s << 0.6 << 0.5;
+    QTest::newRow("held") << u"0, 0.5 30% 70%, 1"_s << 0.5 << 0.5;
+    QTest::newRow("jump") << u"0, 0 50%, 1 50%, 1"_s << 0.75 << 1.0;
+    QTest::newRow("overshoot") << u"0, 1.5, 1"_s << 0.5 << 1.5;
+    QTest::newRow("before the first stop") << u"0 20%, 1"_s << 0.0 << -0.25;
+}
+
+void CssTest::linearTimingGoesThroughItsPoints()
+{
+    QFETCH(QString, stops);
+    QFETCH(double, time);
+    QFETCH(double, expected);
+
+    const ComputedStyle style = styleFrom(u"animation: move 1s linear(%1)"_s.arg(stops));
+
+    QCOMPARE(style.animations.size(), 1);
+    QCOMPARE(style.animations.constFirst().timing.at(time), expected);
+}
+
+void CssTest::transformsWithOtherFunctionsMoveThroughMatrices()
+{
+    const auto from = readTransform(u"translateX(10px)"_s, units);
+    const auto to = readTransform(u"rotate(90deg) scale(2)"_s, units);
+    QVERIFY(from && to);
+    const auto at = [&from, &to](double progress) {
+        return toMatrix(between(*from, *to, progress), {100, 100}).map(QPointF(10, 0));
+    };
+    const auto isAt = [](QPointF actual, QPointF expected) { return (actual - expected).manhattanLength() < 0.001; };
+
+    QVERIFY(isAt(at(0), {20, 0}));
+    QVERIFY(isAt(at(1), {0, 20}));
+    // Half the move, half the turn and one and a half times the size.
+    const double half = 15 * std::numbers::sqrt2 / 2;
+    QVERIFY(isAt(at(0.5), {5 + half, half}));
+}
+
+void CssTest::aKeyframeCanHaveItsOwnTiming()
+{
+    const ComputedStyle style = styleFrom(u"animation: move 100ms linear"_s);
+    QList<StyledKeyframe> keyframes{
+        {.position = 0, .properties = {u"opacity"_s}, .style = styleFrom(u"opacity: 0"_s)},
+        {.position = 0.5, .properties = {u"opacity"_s}, .style = styleFrom(u"opacity: 0.5"_s)},
+        {.position = 1, .properties = {u"opacity"_s}, .style = styleFrom(u"opacity: 1"_s)},
+    };
+    keyframes.first().timing = styleFrom(u"animation: move 1s steps(1)"_s).animations.constFirst().timing;
+    Motion motion;
+    motion.setTarget(style, ScreenTime(0));
+    motion.addAnimation(style.animations.constFirst(), keyframes, ScreenTime(0));
+
+    QCOMPARE(motion.styleAt(ScreenTime(25)).opacity, 0.0);
+    QCOMPARE(motion.styleAt(ScreenTime(75)).opacity, 0.75);
 }
 
 void CssTest::transitionsRunEachWithTheirOwnTiming()

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <utility>
 
 namespace ao::ui {
@@ -834,7 +835,91 @@ void applyStep(const TransformStep &step, QSizeF size, QMatrix4x4 &matrix)
         matrix *= full;
         break;
     }
+    case TransformStep::Kind::Mix:
+        break;
     }
+}
+
+// A matrix of two dimensions as a place, a size, a turn and a slant.
+struct Parts
+{
+    QPointF place;
+    double width = 1;
+    double height = 1;
+    double angle = 0;
+    double slant = 0;
+};
+
+// Nothing for a matrix that leaves no area, or that is not flat.
+std::optional<Parts> partsOf(const QMatrix4x4 &matrix)
+{
+    constexpr int moveColumn = 3;
+    const bool isFlat = matrix(2, 0) == 0 && matrix(2, 1) == 0 && matrix(2, 2) == 1 && matrix(2, moveColumn) == 0
+        && matrix(0, 2) == 0 && matrix(1, 2) == 0 && matrix.isAffine();
+    double a = matrix(0, 0);
+    double b = matrix(1, 0);
+    double c = matrix(0, 1);
+    double d = matrix(1, 1);
+    const double determinant = (a * d) - (b * c);
+    if (!isFlat || qFuzzyIsNull(determinant)) {
+        return std::nullopt;
+    }
+    Parts parts{.place = {matrix(0, moveColumn), matrix(1, moveColumn)}};
+    parts.width = std::copysign(std::hypot(a, b), determinant);
+    a /= parts.width;
+    b /= parts.width;
+    const double shear = (a * c) + (b * d);
+    c -= a * shear;
+    d -= b * shear;
+    parts.height = std::hypot(c, d);
+    parts.slant = shear / parts.height;
+    parts.angle = std::atan2(b, a);
+    return parts;
+}
+
+QMatrix4x4 matrixOfParts(const Parts &parts)
+{
+    const auto cosine = static_cast<float>(std::cos(parts.angle));
+    const auto sine = static_cast<float>(std::sin(parts.angle));
+    QMatrix4x4 result;
+    result.translate(static_cast<float>(parts.place.x()), static_cast<float>(parts.place.y()));
+    result *= QMatrix4x4(cosine, -sine, 0, 0, sine, cosine, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    result *= QMatrix4x4(1, static_cast<float>(parts.slant), 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    result.scale(static_cast<float>(parts.width), static_cast<float>(parts.height));
+    return result;
+}
+
+QMatrix4x4 mixedMatrix(const QMatrix4x4 &from, const QMatrix4x4 &to, double progress)
+{
+    const auto a = partsOf(from);
+    auto b = partsOf(to);
+    if (!a || !b) {
+        return progress < 0.5 ? from : to;
+    }
+    // Turns go the shorter way round.
+    b->angle = a->angle + std::remainder(b->angle - a->angle, 2 * std::numbers::pi);
+    return matrixOfParts({.place = between(a->place, b->place, progress),
+                          .width = between(a->width, b->width, progress),
+                          .height = between(a->height, b->height, progress),
+                          .angle = between(a->angle, b->angle, progress),
+                          .slant = between(a->slant, b->slant, progress)});
+}
+
+// A transform that is itself partway between two others is taken as the nearer one, so that transitions which are
+// interrupted again and again do not pile up.
+Transform unmixed(const Transform &transform)
+{
+    if (transform.size() == 1 && transform.first().kind == TransformStep::Kind::Mix) {
+        const TransformStep &mix = transform.first();
+        return mix.ends->at(mix.numbers.first() < 0.5 ? 0 : 1);
+    }
+    return transform;
+}
+
+Transform mixOf(const Transform &from, const Transform &to, double progress)
+{
+    auto ends = std::make_shared<const std::array<Transform, 2>>(std::array{unmixed(from), unmixed(to)});
+    return {TransformStep{.kind = TransformStep::Kind::Mix, .numbers = {progress}, .ends = std::move(ends)}};
 }
 
 // The step that changes nothing, to animate from or to when the other side has more steps.
@@ -858,6 +943,7 @@ TransformStep neutral(const TransformStep &step)
         result.numbers.fill(0);
         break;
     case TransformStep::Kind::Perspective:
+    case TransformStep::Kind::Mix:
         break;
     }
     return result;
@@ -888,6 +974,11 @@ QMatrix4x4 toMatrix(const Transform &transform, QSizeF size)
 {
     QMatrix4x4 matrix;
     for (const TransformStep &step : transform) {
+        if (step.kind == TransformStep::Kind::Mix) {
+            matrix *= mixedMatrix(toMatrix(step.ends->front(), size), toMatrix(step.ends->back(), size),
+                                  step.numbers.first());
+            continue;
+        }
         applyStep(step, size, matrix);
     }
     return matrix;
@@ -989,12 +1080,83 @@ std::optional<std::chrono::milliseconds> readTime(const QString &text)
 
 double Timing::at(double progress) const
 {
+    if (!points.isEmpty()) {
+        // Before the first point and after the last one, the line there goes on.
+        const auto above = std::ranges::upper_bound(points, progress, {}, &QPointF::x);
+        const auto index = std::clamp<qsizetype>(above - points.begin(), 1, points.size() - 1);
+        const QPointF from = points.at(index - 1);
+        const QPointF to = points.at(index);
+        if (to.x() == from.x()) {
+            return progress < to.x() ? from.y() : to.y();
+        }
+        return from.y() + ((progress - from.x()) / (to.x() - from.x()) * (to.y() - from.y()));
+    }
     if (stepCount == 0) {
         return curve.valueForProgress(progress);
     }
     const double step = std::floor(progress * stepCount) + (jumpsAtStart ? 1 : 0);
     return std::min(step / stepCount, 1.0);
 }
+
+namespace {
+
+// The stops of linear(): a value, which percentages may follow to say where it stands.
+std::optional<Timing> readPoints(const QStringList &stops)
+{
+    // A value and two places.
+    constexpr qsizetype mostWords = 3;
+    Timing timing;
+    // Stops that do not say where they stand are spread out between those that do.
+    QList<bool> isPlaced;
+    for (const QString &stop : stops) {
+        const QStringList words = splitValue(stop, u' ');
+        const auto value = words.isEmpty() ? std::nullopt : readNumber(words.first());
+        if (!value || words.size() > mostWords) {
+            return std::nullopt;
+        }
+        for (qsizetype i = 1; i < std::max<qsizetype>(words.size(), 2); ++i) {
+            double place = 0;
+            if (i < words.size()) {
+                const auto percent = words.at(i).endsWith(u'%') ? readNumber(words.at(i).chopped(1)) : std::nullopt;
+                if (!percent) {
+                    return std::nullopt;
+                }
+                place = *percent / wholePercent;
+            }
+            timing.points.append({place, *value});
+            isPlaced.append(i < words.size());
+        }
+    }
+    if (stops.size() < 2) {
+        return std::nullopt;
+    }
+
+    if (!isPlaced.first()) {
+        timing.points.first().setX(0);
+        isPlaced.first() = true;
+    }
+    if (!isPlaced.last()) {
+        timing.points.last().setX(1);
+        isPlaced.last() = true;
+    }
+    qsizetype placed = 0;
+    for (qsizetype i = 1; i < timing.points.size(); ++i) {
+        if (!isPlaced.at(i)) {
+            continue;
+        }
+        // No stop stands before the one ahead of it.
+        const double start = timing.points.at(placed).x();
+        const double end = std::max(start, timing.points.at(i).x());
+        for (qsizetype n = placed + 1; n <= i; ++n) {
+            timing.points[n].setX(
+                start + ((end - start) * static_cast<double>(n - placed) / static_cast<double>(i - placed)));
+        }
+        placed = i;
+    }
+    return timing;
+}
+
+} // namespace
 
 std::optional<Timing> readTiming(const QString &text)
 {
@@ -1035,6 +1197,9 @@ std::optional<Timing> readTiming(const QString &text)
         const bool atStart = startJumps.contains(jump);
         const bool isRead = count > 0 && call->arguments.size() <= 2 && (atStart || endJumps.contains(jump));
         return isRead ? std::optional(Timing{.stepCount = count, .jumpsAtStart = atStart}) : std::nullopt;
+    }
+    if (call->name == u"linear") {
+        return readPoints(call->arguments);
     }
     const auto numbers = readNumbers(call->arguments);
     constexpr qsizetype bezierNumbers = 4;
@@ -1309,13 +1474,22 @@ QList<Shadow> between(const QList<Shadow> &from, const QList<Shadow> &to, double
 
 Transform between(const Transform &from, const Transform &to, double progress)
 {
+    const auto isMix = [](const TransformStep &step) { return step.kind == TransformStep::Kind::Mix; };
+    if (progress <= 0 || progress >= 1) {
+        const bool hasMix = std::ranges::any_of(from, isMix) || std::ranges::any_of(to, isMix);
+        if (hasMix) {
+            return progress <= 0 ? from : to;
+        }
+    } else if (std::ranges::any_of(from, isMix) || std::ranges::any_of(to, isMix)) {
+        return mixOf(from, to, progress);
+    }
     Transform result;
     for (qsizetype i = 0; i < std::max(from.size(), to.size()); ++i) {
         const TransformStep a = i < from.size() ? from.at(i) : neutral(to.at(i));
         const TransformStep b = i < to.size() ? to.at(i) : neutral(from.at(i));
         const bool canMix = a.kind == b.kind && a.numbers.size() == b.numbers.size();
         if (!canMix) {
-            return progress < 0.5 ? from : to;
+            return mixOf(from, to, progress);
         }
         TransformStep step{
             .kind = a.kind, .x = between(a.x, b.x, progress), .y = between(a.y, b.y, progress), .numbers = {}};

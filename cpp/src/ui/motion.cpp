@@ -172,7 +172,8 @@ void Motion::apply(const RunningAnimation &running, ScreenTime now, ComputedStyl
         const StyledKeyframe &start = before == nullptr ? ownStart : *before;
         const StyledKeyframe &end = after != nullptr ? *after : start.position < 1 ? ownEnd : start;
         const double distance = end.position - start.position;
-        const double progress = distance > 0 ? animation.timing.at((*position - start.position) / distance) : 1;
+        const Timing &timing = start.timing ? *start.timing : animation.timing;
+        const double progress = distance > 0 ? timing.at((*position - start.position) / distance) : 1;
         property.mix(start.style, end.style, progress, style);
     }
 }

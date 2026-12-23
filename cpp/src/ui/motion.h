@@ -22,6 +22,8 @@ struct StyledKeyframe
     double position = 0;
     QStringList properties;
     ComputedStyle style;
+    // How the animation goes from here to the next keyframe, when this one says so itself.
+    std::optional<Timing> timing{}; // NOLINT(readability-redundant-member-init)
 };
 
 // How the style of one element moves over time: from the old style to a new one, and through its animations.
