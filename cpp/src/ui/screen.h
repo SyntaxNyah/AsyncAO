@@ -34,6 +34,7 @@ public:
     void embed(const QString &id, QQuickItem &item);
     // The page follows before the next frame, and only where something is different.
     void setModel(const Model &model);
+    [[nodiscard]] const Model &model() const { return m_model; }
     // One value of the model. A checkbox is "true" or empty.
     void setValue(const QString &name, const QString &value);
     void scrollBy(double distance);
@@ -78,7 +79,14 @@ private:
     void showNewLooks(const std::vector<Node *> &changed);
     // Makes the page look like the model again.
     void refresh();
-    void updateElement(Node &node, Element &fresh);
+    void updateElement(Node &node, Element &fresh, ModelChanges &changes);
+    [[nodiscard]] std::size_t updateRepeat(Node &node, std::size_t index, const Element &repeat, ModelChanges &changes);
+    void updateChild(Node &node, std::size_t index, std::unique_ptr<Element> wanted, ModelChanges &changes);
+    // The element is another one, and with it what is inside; or everything beside it as well.
+    void needRestyle(Node &node, bool reachesSiblings);
+    void restyleAfterChangeInside(Node &node);
+    void restyleChanged();
+    void addGeneratedBoxesInside(Node &node);
     void updateText(Box &paragraph, const QString &text);
     void insertChild(Node &node, std::size_t index);
     void removeChild(Node &node, std::size_t index);
@@ -122,7 +130,7 @@ private:
     Node &addNode(Element &element, Box &box, QQuickItem *parentItem);
     void build();
     // Everything, or only what depends on the size of the window.
-    void restyle(bool changesElements);
+    void restyle();
     void styleNode(Node &node);
     void updateText(Node &node);
     // Everything inside the box, but not the box itself.
@@ -178,6 +186,8 @@ private:
     QStringList m_problems;
     QString m_name;
     Model m_model;
+    // What the elements were filled in from.
+    Model m_filledIn;
     // The size the current styles were made for; empty before the first time.
     // What the styles were last worked out for.
     // What a refresh took off the page and has not deleted yet.
@@ -202,7 +212,8 @@ private:
     // Something changed that selectors can see.
     // Once an element takes what is not inherited from its parent, every change of a parent is passed down.
     bool m_hasTakenFromParent = false;
-    bool m_needsRestyle = false;
+    // The outermost elements that changed.
+    std::vector<Node *> m_restyled;
     // The mouse came to an element or left one.
     bool m_needsHover = false;
     int m_lastRevision = 0;

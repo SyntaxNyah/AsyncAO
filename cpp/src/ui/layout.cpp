@@ -631,13 +631,40 @@ QList<Track> expandTracks(const TrackList &list, double available, double gap, s
     return tracks;
 }
 
-bool isFree(std::span<const GridItem> placed, const GridItem &item)
+// The cells that are taken, by row, so that a long list is not compared with all of itself.
+class TakenCells
 {
-    return std::ranges::none_of(placed, [&item](const GridItem &other) {
-        return item.row < other.row + other.rowSpan && other.row < item.row + item.rowSpan
-            && item.column < other.column + other.columnSpan && other.column < item.column + item.columnSpan;
-    });
-}
+public:
+    [[nodiscard]] bool isFree(const GridItem &item) const
+    {
+        const std::size_t end = std::min(item.row + item.rowSpan, m_rows.size());
+        for (std::size_t row = item.row; row < end; ++row) {
+            const bool overlaps = std::ranges::any_of(m_rows.at(row), [&item](const Columns &taken) {
+                return item.column < taken.start + taken.count && taken.start < item.column + item.columnSpan;
+            });
+            if (overlaps) {
+                return false;
+            }
+        }
+        return true;
+    }
+    void take(const GridItem &item)
+    {
+        const std::size_t end = item.row + item.rowSpan;
+        m_rows.resize(std::max(m_rows.size(), end));
+        for (std::size_t row = item.row; row < end; ++row) {
+            m_rows.at(row).push_back({.start = item.column, .count = item.columnSpan});
+        }
+    }
+
+private:
+    struct Columns
+    {
+        std::size_t start = 0;
+        std::size_t count = 0;
+    };
+    std::vector<std::vector<Columns>> m_rows;
+};
 
 // The number of the line that a name stands for, or 0 where nothing has it.
 int lineNamed(const QString &name, bool isEnd, const TrackList &tracks, const GridAreas &areas, bool isRow)
@@ -710,7 +737,7 @@ using Kind = std::tuple<int, int, std::size_t, std::size_t>;
 // Fills the grid row by row; a grid that flows by column is handed over with rows and columns swapped.
 void arrangeInCells(std::vector<GridItem> &items, std::size_t columnCount, bool fillsHoles)
 {
-    std::vector<GridItem> placed;
+    TakenCells taken;
     GridItem next;
     // Where holes are filled, an item never fits before the last one that asked for the same.
     std::map<Kind, GridItem> lastOfKind;
@@ -726,7 +753,7 @@ void arrangeInCells(std::vector<GridItem> &items, std::size_t columnCount, bool 
         if (hasColumn && !hasRow && !fillsHoles && item.column < next.column) {
             ++item.row;
         }
-        while (!(hasRow && hasColumn) && (item.column + item.columnSpan > columnCount || !isFree(placed, item))) {
+        while (!(hasRow && hasColumn) && (item.column + item.columnSpan > columnCount || !taken.isFree(item))) {
             if (!hasColumn && item.column + item.columnSpan < columnCount) {
                 ++item.column;
             } else {
@@ -734,14 +761,13 @@ void arrangeInCells(std::vector<GridItem> &items, std::size_t columnCount, bool 
                 item.column = hasColumn ? item.column : 0;
             }
         }
-        placed.push_back(item);
+        taken.take(item);
         lastOfKind[kind] = item;
         if (!hasRow) {
             next.row = item.row;
             next.column = item.column + item.columnSpan;
         }
     }
-    items = std::move(placed);
 }
 
 // Adds the tracks that the items need and the templates do not name.
@@ -852,9 +878,17 @@ void stretchTracks(const QList<Track> &tracks, std::optional<double> available, 
     }
 }
 
-double startOf(std::span<const double> sizes, std::size_t index, double gap)
+// Where each track starts.
+std::vector<double> startsOf(std::span<const double> sizes, double gap)
 {
-    return sumOf(sizes.first(index), gap) + (index > 0 ? gap : 0);
+    std::vector<double> starts;
+    starts.reserve(sizes.size());
+    double start = 0;
+    for (const double size : sizes) {
+        starts.push_back(start);
+        start += size + gap;
+    }
+    return starts;
 }
 
 // The least width that an item asks of a track that shares free space. One that hides or scrolls its content can
@@ -956,6 +990,8 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
         stretchTracks(rows, height, rowGap, heights);
     }
 
+    const std::vector<double> lefts = startsOf(widths, columnGap);
+    const std::vector<double> tops = startsOf(heights, rowGap);
     for (const GridItem &item : items) {
         Box &box = *item.box;
         const double cellWidth = sumOf(std::span(widths).subspan(item.column, item.columnSpan), columnGap);
@@ -967,9 +1003,9 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
             place(box, box.rect.width(), freeHeight);
         }
         const double freeWidth = cellWidth - horizontal(margin) - box.rect.width();
-        const double left = area.left() + across.before + startOf(widths, item.column, columnGap) + margin.left()
+        const double left = area.left() + across.before + lefts.at(item.column) + margin.left()
             + offsetFor(justificationOf(box, grid), freeWidth);
-        const double top = area.top() + down.before + startOf(heights, item.row, rowGap) + margin.top();
+        const double top = area.top() + down.before + tops.at(item.row) + margin.top();
         box.rect.moveTopLeft({left, top + offsetFor(align, freeHeight - box.rect.height())});
     }
     return sumOf(heights, rowGap);

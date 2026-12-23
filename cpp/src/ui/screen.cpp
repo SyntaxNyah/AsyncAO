@@ -110,6 +110,7 @@ void Screen::build()
         return;
     }
     m_content = fillIn(*screen, m_model);
+    m_filledIn = m_model;
     addNodes(addNode(*m_content, *m_rootBox, this));
     collectAssets();
 }
@@ -121,6 +122,16 @@ namespace {
 bool isSame(const Element &element, const Element &fresh)
 {
     return element.source == fresh.source && element.tag == fresh.tag;
+}
+
+// Of the outermost <repeat> around the element.
+RepeatEntry *outermostEntry(const Element &element)
+{
+    RepeatEntry *entry = element.entry.get();
+    while (entry != nullptr && entry->around != nullptr) {
+        entry = entry->around.get();
+    }
+    return entry;
 }
 
 // The search begins where the box is as a rule, because a list can have thousands of them.
@@ -143,22 +154,12 @@ Box *boxOf(const Box &parent, const Element &element, std::size_t place = 0)
 
 void Screen::refresh()
 {
-    const std::unique_ptr<Element> fresh = fillIn(*m_content->source, m_model);
-    updateElement(m_nodes.root(), *fresh);
+    const std::unique_ptr<Element> fresh = outline(*m_content->source, m_model);
+    ModelChanges changes(m_filledIn, m_model);
+    updateElement(m_nodes.root(), *fresh, changes);
+    m_filledIn = m_model;
     dropRemoved();
     collectAssets();
-    if (m_needsRestyle) {
-        // Also for elements that did not change: ".saved .star::before" depends on another one.
-        QList<Node *> elements;
-        for (const auto &node : m_nodes) {
-            if (node->box->generatedBox.isEmpty()) {
-                elements.append(node.get());
-            }
-        }
-        for (Node *node : std::as_const(elements)) {
-            addGeneratedBoxes(*node);
-        }
-    }
     for (const auto &node : m_nodes) {
         if (node->element->attributes.contains(u"bind"_s) && node->box->generatedBox.isEmpty()) {
             showValue(*node);
@@ -166,55 +167,153 @@ void Screen::refresh()
     }
 }
 
-void Screen::updateElement(Node &node, Element &fresh)
+void Screen::updateElement(Node &node, Element &fresh, ModelChanges &changes)
 {
     Element &element = *node.element;
+    element.entry = std::move(fresh.entry);
     if (element.attributes != fresh.attributes || element.classes != fresh.classes || element.id != fresh.id) {
+        const bool matters
+            = m_theme->styles.matterToSiblings(element, element.classes + fresh.classes, {element.id, fresh.id})
+            || element.attributes != fresh.attributes;
         element.attributes = std::move(fresh.attributes);
         element.classes = std::move(fresh.classes);
         element.id = std::move(fresh.id);
         applyAttributes(node);
         updatePlaceholder(node);
-        m_needsRestyle = true;
+        needRestyle(node, matters);
     }
 
     if (fresh.isUnfilled) {
-        element.lazyEntries = std::move(fresh.lazyEntries);
         if (element.isUnfilled) {
             return;
         }
-        fresh.lazyEntries = element.lazyEntries;
+        fresh.entry = element.entry;
         fillInLazy(fresh, m_model);
     }
 
-    // Both lists are in the order of the theme, so what is missing in between is gone, and what is not found is new.
     std::size_t index = 0;
     for (auto &wanted : fresh.children) {
-        const auto start = element.children.begin() + static_cast<std::ptrdiff_t>(index);
-        const auto found = std::find_if(start, element.children.end(),
-                                        [&wanted](const auto &child) { return isSame(*child, *wanted); });
-        if (found == element.children.end()) {
-            element.insert(index, std::move(wanted));
-            insertChild(node, index);
+        if (wanted->isOutline) {
+            index = updateRepeat(node, index, *wanted->source, changes);
         } else {
-            for (auto skipped = std::distance(start, found); skipped > 0; --skipped) {
-                removeChild(node, index);
-            }
-            Element &child = *element.children.at(index);
-            Box &box = *boxOf(*node.box, child, index);
-            if (child.isText()) {
-                m_needsRestyle = m_needsRestyle || child.text.isEmpty() != wanted->text.isEmpty();
-                child.text = wanted->text;
-                child.asWritten = wanted->asWritten;
-                updateText(box, shownText(child, node.box->style));
-            } else {
-                updateElement(*m_nodes.find(&box), *wanted);
-            }
+            updateChild(node, index, std::move(wanted), changes);
+            ++index;
         }
-        ++index;
     }
     while (element.children.size() > index) {
         removeChild(node, element.children.size() - 1);
+        restyleAfterChangeInside(node);
+    }
+}
+
+// Returns the place after the last element of the <repeat>.
+std::size_t Screen::updateRepeat(Node &node, std::size_t index, const Element &repeat, ModelChanges &changes)
+{
+    const std::vector<std::unique_ptr<Element>> &children = node.element->children;
+    const bool isReached = changes.reach(repeat);
+    const auto entries = m_model.lists.value(repeat.attributes.value(u"model"_s));
+    for (const Model::Entry &entry : entries) {
+        RepeatEntry *shown = index < children.size() ? outermostEntry(*children.at(index)) : nullptr;
+        if (!isReached && shown != nullptr && shown->repeat == &repeat && shown->values == entry) {
+            // The next comparison is quick when both share the same values.
+            shown->values = entry;
+            while (index < children.size() && outermostEntry(*children.at(index)) == shown) {
+                ++index;
+            }
+            continue;
+        }
+        const std::unique_ptr<Element> filled = fillInEntry(repeat, entry, m_model);
+        for (auto &wanted : filled->children) {
+            updateChild(node, index, std::move(wanted), changes);
+            ++index;
+        }
+    }
+    return index;
+}
+
+// Everything is in the order of the theme, so what is missing in between is gone, and what is not found is new.
+void Screen::updateChild(Node &node, std::size_t index, std::unique_ptr<Element> wanted, ModelChanges &changes)
+{
+    Element &element = *node.element;
+    const auto start = element.children.begin() + static_cast<std::ptrdiff_t>(index);
+    const auto found
+        = std::find_if(start, element.children.end(), [&wanted](const auto &child) { return isSame(*child, *wanted); });
+    if (found == element.children.end()) {
+        // It can have outlines inside.
+        const bool isComplete = wanted->entry != nullptr || wanted->source == nullptr;
+        element.insert(index, isComplete ? std::move(wanted) : fillIn(*wanted->source, m_model));
+        insertChild(node, index);
+        restyleAfterChangeInside(node);
+        return;
+    }
+    for (auto skipped = std::distance(start, found); skipped > 0; --skipped) {
+        removeChild(node, index);
+        restyleAfterChangeInside(node);
+    }
+    Element &child = *element.children.at(index);
+    Box &box = *boxOf(*node.box, child, index);
+    if (!child.isText()) {
+        updateElement(*m_nodes.find(&box), *wanted, changes);
+        return;
+    }
+    if (child.text.isEmpty() != wanted->text.isEmpty()) {
+        restyleAfterChangeInside(node);
+    }
+    child.entry = std::move(wanted->entry);
+    child.text = wanted->text;
+    child.asWritten = wanted->asWritten;
+    updateText(box, shownText(child, node.box->style));
+}
+
+// It can be empty now, or not any more, and what is inside has other neighbours.
+void Screen::restyleAfterChangeInside(Node &node)
+{
+    const Element &element = *node.element;
+    needRestyle(node, m_theme->styles.matterToSiblings(element, element.classes, {element.id}));
+}
+
+void Screen::needRestyle(Node &node, bool reachesSiblings)
+{
+    Node *around = reachesSiblings ? m_nodes.find(node.box->parent) : nullptr;
+    m_restyled.push_back(around != nullptr ? around : &node);
+}
+
+// Only what is inside these elements can look different, so the rest of the page is left alone.
+void Screen::restyleChanged()
+{
+    const std::vector<Node *> changed = std::exchange(m_restyled, {});
+    const std::unordered_set<const Node *> all(changed.begin(), changed.end());
+    std::unordered_set<const Node *> done;
+    for (Node *node : changed) {
+        bool isInside = false;
+        for (const Node *around = m_nodes.find(node->box->parent); around != nullptr && !isInside;
+             around = m_nodes.find(around->box->parent)) {
+            isInside = all.contains(around);
+        }
+        if (isInside || !done.insert(node).second) {
+            continue;
+        }
+        addGeneratedBoxesInside(*node);
+        styleNode(*node);
+        styleInside(*node->box);
+    }
+}
+
+void Screen::addGeneratedBoxesInside(Node &node)
+{
+    if (!node.box->generatedBox.isEmpty()) {
+        return;
+    }
+    // Adding one changes the list that is gone through.
+    std::vector<Node *> inside;
+    inside.reserve(node.box->children.size());
+    for (const auto &child : node.box->children) {
+        inside.push_back(m_nodes.find(child.get()));
+    }
+    std::erase(inside, nullptr);
+    addGeneratedBoxes(node);
+    for (Node *child : inside) {
+        addGeneratedBoxesInside(*child);
     }
 }
 
@@ -247,7 +346,6 @@ void Screen::insertChild(Node &node, std::size_t index)
         node.box->insert(position, makeTextBox(shownText(element, node.box->style), node.box->style)).element
             = &element;
         forgetLayout(*node.box);
-        m_needsRestyle = true;
         return;
     }
     QQuickItem *parentItem = node.scrolledContent != nullptr ? node.scrolledContent : node.item;
@@ -262,14 +360,11 @@ void Screen::insertChild(Node &node, std::size_t index)
             break;
         }
     }
-    // It can be the first or the last child now, or stand before another element.
-    m_needsRestyle = true;
 }
 
 // Only takes it out of its parent; dropRemoved() deletes everything that went at once.
 void Screen::removeChild(Node &node, std::size_t index)
 {
-    m_needsRestyle = true;
     m_needsLayout = true;
     forgetLayout(*node.box);
     Removed removed{.element = node.element->take(index), .box = {}};
@@ -322,6 +417,7 @@ void Screen::dropRemoved()
     }
     const auto isGone = [&gone](const Node *node) { return gone.contains(node); };
     std::erase_if(m_newPictures, isGone);
+    std::erase_if(m_restyled, isGone);
     std::erase_if(m_lazy, isGone);
     std::erase_if(m_withAssets, isGone);
     m_ofAsset.removeIf([&gone](const auto &entry) { return gone.contains(entry.value()); });
@@ -531,6 +627,35 @@ void Screen::askForAssets()
     }
 }
 
+namespace {
+
+// What is inside a box with a height of its own changes nothing around it, so nothing there is worked out again.
+class KeptLayout
+{
+public:
+    explicit KeptLayout(const Box &box)
+    {
+        if (box.style.height.isAuto) {
+            return;
+        }
+        for (Box *around = box.parent; around != nullptr; around = around->parent) {
+            m_around.emplace_back(around, around->remembered);
+        }
+    }
+    ~KeptLayout()
+    {
+        for (const auto &[box, remembered] : m_around) {
+            box->remembered = remembered;
+        }
+    }
+    Q_DISABLE_COPY_MOVE(KeptLayout)
+
+private:
+    std::vector<std::pair<Box *, Box::Remembered>> m_around;
+};
+
+} // namespace
+
 void Screen::fillLazyElements()
 {
     // In heights of the page. What is this close is filled before it comes into view, a few in every frame.
@@ -568,7 +693,6 @@ void Screen::fillLazyElements()
 
     // Nothing around these elements changes, so the page is not gone through again.
     const bool neededLayout = std::exchange(m_needsLayout, false);
-    const bool neededRestyle = m_needsRestyle;
     const bool showedAgain = m_showsAgain;
     for (Node *node : emptied) {
         emptyLazyElement(*node);
@@ -590,7 +714,6 @@ void Screen::fillLazyElements()
         };
         add(add, *node->box);
     }
-    m_needsRestyle = neededRestyle;
     m_showsAgain = showedAgain;
     if (m_needsLayout || neededLayout) {
         m_needsLayout = true;
@@ -606,6 +729,7 @@ void Screen::fillLazyElements()
 
 void Screen::fillLazyElement(Node &node)
 {
+    const KeptLayout kept(*node.box);
     Element &element = *node.element;
     fillInLazy(element, m_model);
     const bool neededLayout = m_needsLayout;
@@ -620,6 +744,7 @@ void Screen::fillLazyElement(Node &node)
 
 void Screen::emptyLazyElement(Node &node)
 {
+    const KeptLayout kept(*node.box);
     while (!node.element->children.empty()) {
         removeChild(node, node.element->children.size() - 1);
     }
@@ -649,7 +774,7 @@ void Screen::collectAssets()
     m_ofAsset.clear();
     m_lazy.clear();
     for (const auto &node : m_nodes) {
-        if (node->element->lazyEntries != nullptr && node->box->generatedBox.isEmpty()) {
+        if (node->element->attributes.contains(u"lazy"_s) && node->box->generatedBox.isEmpty()) {
             m_lazy.push_back(node.get());
         }
         const QString asset
@@ -1429,9 +1554,9 @@ void Screen::updatePolish()
     if (std::exchange(m_needsHover, false)) {
         updateHover();
     }
-    const bool changesElements = std::exchange(m_needsRestyle, false);
-    if (changesElements || (!m_styled.viewport.isEmpty() && m_styled != environment())) {
-        restyle(changesElements);
+    restyleChanged();
+    if (!m_styled.viewport.isEmpty() && m_styled != environment()) {
+        restyle();
     }
     m_styled = environment();
     if (m_needsLayout && !m_nodes.isEmpty()) {
@@ -1485,10 +1610,10 @@ bool Screen::holdsFocus() const
 }
 
 // For a new size of the window. Most elements do not care about it.
-void Screen::restyle(bool changesElements)
+void Screen::restyle()
 {
     m_sharedStyles.forgetViewport();
-    const bool changesRules = changesElements || m_theme->styles.changesBetween(m_styled, environment());
+    const bool changesRules = m_theme->styles.changesBetween(m_styled, environment());
     QSet<quint64> inheritedIds{0};
     // Parents come first, so what an element inherits is up to date when its turn comes.
     for (const auto &node : m_nodes) {

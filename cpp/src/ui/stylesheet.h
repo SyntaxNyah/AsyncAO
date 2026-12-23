@@ -74,6 +74,10 @@ public:
     [[nodiscard]] bool hasStateRulesForOthers(const Element &element) const;
     // The same for those after it only, as in "input:focus + .hint".
     [[nodiscard]] bool hasStateRulesForSiblings(const Element &element) const;
+    // Whether other classes or another id of the element can change how elements after it look, as in ".on + .hint".
+    // These are the ones it has and the ones it had.
+    [[nodiscard]] bool matterToSiblings(const Element &element, const QStringList &classes,
+                                        const QStringList &ids) const;
     // Whether the element can have this generated box, in some state or at some width.
     [[nodiscard]] bool hasGeneratedBox(const Element &element, QStringView name) const;
     [[nodiscard]] QList<Keyframe> keyframes(const QString &name) const { return m_keyframes.value(name); }
@@ -103,6 +107,8 @@ private:
     QHash<QString, RuleIndex> m_index;
     // The places of those that ask for a state somewhere.
     QList<qsizetype> m_stateRules;
+    // The same for those that look from one element to another beside it.
+    QList<qsizetype> m_siblingRules;
     QHash<QString, QList<Keyframe>> m_keyframes;
     QList<FontFaceRule> m_fontFaces;
 };

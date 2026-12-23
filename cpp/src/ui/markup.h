@@ -11,7 +11,6 @@
 #include <expected>
 #include <memory>
 #include <optional>
-#include <utility>
 #include <vector>
 
 namespace ao::ui {
@@ -28,8 +27,17 @@ struct SiblingPosition
     const struct Element *previous = nullptr;
 };
 
-// The entries of the <repeat>s around an element, the outermost first, each with the name it goes by.
-using RepeatEntries = std::vector<std::pair<QString, QHash<QString, QString>>>;
+// The entry of a <repeat> that an element shows.
+struct RepeatEntry
+{
+    // The <repeat> in the theme.
+    const struct Element *repeat = nullptr;
+    // Its name in the theme with a dot, such as "c.".
+    QString prefix;
+    QHash<QString, QString> values;
+    // Of the <repeat> around that one.
+    std::shared_ptr<RepeatEntry> around;
+};
 
 // One element of a theme's markup, or a piece of text when the tag is empty.
 struct Element
@@ -49,9 +57,12 @@ struct Element
     // What it was filled in from, to find it again when the values have changed.
     const Element *source = nullptr;
     Element *parent = nullptr;
-    // Only with the attribute "lazy": what it takes to fill in the children, which happens close to the view.
-    std::shared_ptr<const RepeatEntries> lazyEntries;
+    // The innermost one, if any.
+    std::shared_ptr<RepeatEntry> entry;
+    // With the attribute "lazy": its children are only filled in close to the view.
     bool isUnfilled = false;
+    // Stands for everything that a <repeat> makes, until it is known which of its entries are new.
+    bool isOutline = false;
     std::vector<std::unique_ptr<Element>> children;
 
     [[nodiscard]] bool isText() const { return tag.isEmpty(); }

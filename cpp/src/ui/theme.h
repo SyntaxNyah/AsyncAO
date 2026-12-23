@@ -48,5 +48,29 @@ struct Model
 [[nodiscard]] std::unique_ptr<Element> fillIn(const Element &element, const Model &model);
 // Gives such an element its children.
 void fillInLazy(Element &element, const Model &model);
+// The same as fillIn(), except that each <repeat> is only an outline.
+[[nodiscard]] std::unique_ptr<Element> outline(const Element &element, const Model &model);
+// What an entry of such a <repeat> shows, in an element without a tag.
+[[nodiscard]] std::unique_ptr<Element> fillInEntry(const Element &repeat, const Model::Entry &entry,
+                                                   const Model &model);
+
+// What is different between two models, apart from the entries of a <repeat>.
+class ModelChanges
+{
+public:
+    // Both have to stay.
+    ModelChanges(const Model &before, const Model &after);
+
+    // Whether something inside this <repeat> can use what changed. Its own entries do not count.
+    [[nodiscard]] bool reach(const Element &repeat);
+
+private:
+    [[nodiscard]] bool isUsedIn(const Element &source) const;
+
+    const Model *m_before;
+    const Model *m_after;
+    QStringList m_texts;
+    QHash<const Element *, bool> m_known;
+};
 
 } // namespace ao::ui

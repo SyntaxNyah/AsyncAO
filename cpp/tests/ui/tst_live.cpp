@@ -64,6 +64,12 @@ private Q_SLOTS:
     void conditionsShowAndHide();
     void classesFollowTheirValue();
     void listsGrowAndShrink();
+    void onlyChangedEntriesAreMadeAgain();
+    void entriesFollowValuesFromOutside();
+    void entriesFollowListsInsideThem();
+    void listsInsideNewElementsAreFilled();
+    void aChangedEntryRestylesItsNeighbours();
+    void anEmptyListRestylesItsNeighbours();
     void whatStaysKeepsItsItem();
     void typingSurvivesAChange();
     void aFocusedFieldCanDisappear();
@@ -291,6 +297,108 @@ const auto playerList
     = [] { return u"<repeat model=\"players\" as=\"p\"><div id=\"{p.name}\">{p.name}</div></repeat>"_s; };
 
 } // namespace
+
+void LiveTest::onlyChangedEntriesAreMadeAgain()
+{
+    Model model = withNames({u"a"_s, u"b"_s, u"c"_s});
+    show(u"<repeat model=\"players\" as=\"p\"><div id=\"{p.name}\" class.on=\"{p.on}\">{p.name}</div></repeat>"_s,
+         model, u"div { width: 10px; } .on { width: 50px; }"_s);
+    const QPointer<ElementItem> first = m_screen->item(u"a"_s);
+    model.lists[u"players"_s][1].insert(u"on"_s, u"true"_s);
+    m_screen->setModel(model);
+    update();
+    QCOMPARE(m_screen->item(u"b"_s)->width(), 50.0);
+    QCOMPARE(m_screen->item(u"a"_s)->width(), 10.0);
+    QCOMPARE(m_screen->item(u"c"_s)->width(), 10.0);
+    QCOMPARE(m_screen->item(u"a"_s), first.get());
+
+    // Entries that are equal but made anew count as the same.
+    Model again = withNames({u"a"_s, u"b"_s, u"c"_s});
+    m_screen->setModel(again);
+    update();
+    QCOMPARE(m_screen->item(u"b"_s)->width(), 10.0);
+    QCOMPARE(m_screen->item(u"a"_s), first.get());
+
+    // One that is gone from the middle, with those after it unchanged.
+    again.lists[u"players"_s].remove(1);
+    m_screen->setModel(again);
+    update();
+    QVERIFY(m_screen->item(u"b"_s) == nullptr);
+    QVERIFY(m_screen->item(u"c"_s) != nullptr);
+}
+
+void LiveTest::entriesFollowValuesFromOutside()
+{
+    Model model = withNames({u"a"_s, u"b"_s});
+    model.texts.insert(u"wide"_s, u"false"_s);
+    show(u"<repeat model=\"players\" as=\"p\"><div id=\"{p.name}\" class.on=\"{wide}\">"
+         "<div id=\"in-{p.name}\" if=\"wide == 'true'\"></div></div></repeat>"_s,
+         model, u"div { width: 10px; } .on { width: 50px; }"_s);
+    QCOMPARE(m_screen->item(u"b"_s)->width(), 10.0);
+    model.texts[u"wide"_s] = u"true"_s;
+    m_screen->setModel(model);
+    update();
+    QCOMPARE(m_screen->item(u"b"_s)->width(), 50.0);
+    QVERIFY(m_screen->item(u"in-b"_s) != nullptr);
+}
+
+void LiveTest::entriesFollowListsInsideThem()
+{
+    Model model = withNames({u"a"_s, u"b"_s});
+    model.lists[u"marks"_s] = {{{u"id"_s, u"x"_s}}};
+    show(u"<repeat model=\"players\" as=\"p\"><div><repeat model=\"marks\" as=\"m\">"
+         "<div id=\"{p.name}-{m.id}\"></div></repeat></div></repeat>"_s,
+         model);
+    QVERIFY(m_screen->item(u"b-x"_s) != nullptr);
+    model.lists[u"marks"_s].append({{u"id"_s, u"y"_s}});
+    m_screen->setModel(model);
+    update();
+    QVERIFY(m_screen->item(u"a-y"_s) != nullptr);
+    QVERIFY(m_screen->item(u"b-y"_s) != nullptr);
+}
+
+void LiveTest::listsInsideNewElementsAreFilled()
+{
+    Model model = withNames({u"a"_s});
+    show(u"<div if=\"open\"><div><repeat model=\"players\" as=\"p\"><div id=\"{p.name}\"></div></repeat></div></div>"_s,
+         model);
+    QVERIFY(m_screen->item(u"a"_s) == nullptr);
+    model.texts.insert(u"open"_s, u"true"_s);
+    m_screen->setModel(model);
+    update();
+    QVERIFY(m_screen->item(u"a"_s) != nullptr);
+}
+
+void LiveTest::aChangedEntryRestylesItsNeighbours()
+{
+    Model model = withNames({u"a"_s, u"b"_s, u"c"_s});
+    show(u"<repeat model=\"players\" as=\"p\"><div id=\"{p.name}\" class.on=\"{p.on}\">{p.name}</div></repeat>"_s,
+         model, u"div { width: 10px; } .on + div { width: 50px; }"_s);
+    model.lists[u"players"_s][0].insert(u"on"_s, u"true"_s);
+    m_screen->setModel(model);
+    update();
+    QCOMPARE(m_screen->item(u"b"_s)->width(), 50.0);
+    model.lists[u"players"_s][0].remove(u"on"_s);
+    model.lists[u"players"_s][1].insert(u"on"_s, u"true"_s);
+    m_screen->setModel(model);
+    update();
+    QCOMPARE(m_screen->item(u"b"_s)->width(), 10.0);
+    QCOMPARE(m_screen->item(u"c"_s)->width(), 50.0);
+}
+
+void LiveTest::anEmptyListRestylesItsNeighbours()
+{
+    show(u"<div class=\"list\"><repeat model=\"players\" as=\"p\"><div id=\"{p.name}\"></div></repeat></div>"
+         "<div id=\"hint\"></div>"_s,
+         {}, u"#hint { width: 10px; } .list:empty + #hint { width: 50px; }"_s);
+    QCOMPARE(m_screen->item(u"hint"_s)->width(), 50.0);
+    m_screen->setModel(withNames({u"a"_s}));
+    update();
+    QCOMPARE(m_screen->item(u"hint"_s)->width(), 10.0);
+    m_screen->setModel({});
+    update();
+    QCOMPARE(m_screen->item(u"hint"_s)->width(), 50.0);
+}
 
 void LiveTest::listsGrowAndShrink()
 {

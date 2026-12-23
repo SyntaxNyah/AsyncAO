@@ -32,7 +32,7 @@ public:
     ~WardrobePage() override;
 
     // What the screen shows right now.
-    [[nodiscard]] ui::Model model() const;
+    [[nodiscard]] const ui::Model &model() const { return m_screen.model(); }
 
 private:
     using Command = void (*)(WardrobePage &page, const QString &argument);
@@ -44,7 +44,10 @@ private:
     // Closes the nearest thing that is open; false when there is none.
     [[nodiscard]] bool closeNearest();
 
+    // After something else than the view changed.
     void show();
+    // After a step of the player: only the cards that look different are made again.
+    void showView();
     void say(const QString &text);
     void loadIniswaps();
     void findPicture(const QString &name);
@@ -81,6 +84,9 @@ private:
     Pictures &m_pictures;
 
     WardrobeView m_view;
+    // How it was when the screen was last brought up to date, and what is in the list since then.
+    WardrobeView m_shownView;
+    QList<wardrobe::Group> m_groups;
     // From the server's iniswaps.ini.
     QStringList m_iniswaps;
     // Whose list that is.

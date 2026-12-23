@@ -39,7 +39,7 @@ WardrobePage::WardrobePage(ui::Screen &screen, std::shared_ptr<Room> room, wardr
     m_noteTimer.setInterval(noteTime);
     connect(&m_noteTimer, &QTimer::timeout, this, [this] {
         m_view.note.clear();
-        show();
+        showView();
     });
     connect(&m_screen, &ui::Screen::valueEdited, this, &WardrobePage::edit);
     connect(&m_screen, &ui::Screen::actionRequested, this, &WardrobePage::run);
@@ -134,7 +134,7 @@ void WardrobePage::run(const QString &action)
     if (const Command command = commands().value(parsed.name)) {
         m_view.justStarred.clear();
         command(*this, parsed.argument);
-        show();
+        showView();
     }
 }
 
@@ -152,7 +152,7 @@ void WardrobePage::edit(const QString &name, const QString &value)
     } else if (name == u"add.folder") {
         m_view.addFolder = value;
     }
-    show();
+    showView();
 }
 
 void WardrobePage::useKey(QKeyEvent *event)
@@ -166,7 +166,7 @@ void WardrobePage::useKey(QKeyEvent *event)
     }
     if (isUsed) {
         event->accept();
-        show();
+        showView();
     }
 }
 
@@ -257,8 +257,7 @@ void WardrobePage::findPicture(const QString &name)
 QList<Item> WardrobePage::items() const
 {
     QList<Item> items;
-    const QList<wardrobe::Group> groups = shownCards(m_view, *m_room, m_saved, m_iniswaps);
-    for (const wardrobe::Group &group : groups) {
+    for (const wardrobe::Group &group : m_groups) {
         items.append(group.items);
     }
     return items;
@@ -508,15 +507,25 @@ void WardrobePage::addNames()
     say(added == 1 ? tr("Added 1 character.") : tr("Added %1 characters.").arg(added));
 }
 
-ui::Model WardrobePage::model() const
-{
-    return wardrobeModel(m_view, shownCards(m_view, *m_room, m_saved, m_iniswaps), *m_room, m_saved, m_iniswaps,
-                         QDateTime::currentDateTime());
-}
-
 void WardrobePage::show()
 {
-    m_screen.setModel(model());
+    m_groups = shownCards(m_view, *m_room, m_saved, m_iniswaps);
+    m_shownView = m_view;
+    m_screen.setModel(wardrobeModel(m_view, m_groups, *m_room, m_saved, m_iniswaps, QDateTime::currentDateTime()));
+}
+
+void WardrobePage::showView()
+{
+    if (!showsSameCards(m_view, m_shownView)) {
+        show();
+        return;
+    }
+    const KeptCards kept{.cards = m_screen.model().lists.value(u"cards"_s),
+                         .changed
+                         = {m_shownView.selected, m_shownView.justStarred, m_view.selected, m_view.justStarred}};
+    m_shownView = m_view;
+    m_screen.setModel(
+        wardrobeModel(m_view, m_groups, *m_room, m_saved, m_iniswaps, QDateTime::currentDateTime(), kept));
 }
 
 } // namespace ao::app

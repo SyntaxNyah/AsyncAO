@@ -11,6 +11,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 namespace ao::app {
 
 // What the player has open and typed on the Wardrobe screen.
@@ -59,6 +61,9 @@ struct WardrobeView
     QString note;
 };
 
+// Whether the same cards are shown in the same order, whatever is selected.
+[[nodiscard]] bool showsSameCards(const WardrobeView &view, const WardrobeView &other);
+
 inline constexpr qsizetype mostAddedNames = 200;
 
 [[nodiscard]] QList<wardrobe::Group> shownCards(const WardrobeView &view, const Room &room,
@@ -73,9 +78,17 @@ inline constexpr qsizetype mostAddedNames = 200;
 // Why a folder cannot have the name; empty when it can.
 [[nodiscard]] QString folderProblem(const wardrobe::Wardrobe &saved, const QString &name, const QString &id);
 
+// The cards of the last model, which are passed on except for those that changed.
+struct KeptCards
+{
+    QList<ui::Model::Entry> cards;
+    // Of these characters.
+    QStringList changed;
+};
+
 // Everything the screen shows. The groups are those of shownCards().
 [[nodiscard]] ui::Model wardrobeModel(const WardrobeView &view, const QList<wardrobe::Group> &groups, const Room &room,
                                       const wardrobe::Wardrobe &saved, const QStringList &iniswaps,
-                                      const QDateTime &now);
+                                      const QDateTime &now, const std::optional<KeptCards> &kept = {});
 
 } // namespace ao::app

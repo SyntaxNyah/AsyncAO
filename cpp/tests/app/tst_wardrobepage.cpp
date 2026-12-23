@@ -685,6 +685,17 @@ void WardrobePageTest::speed()
             m_screen->ensurePolished();
         }
     });
+    // Until the list stands still, and the cards around the view are built.
+    const auto settle = [this] {
+        constexpr int frames = 60;
+        constexpr int millisecondsPerFrame = 16;
+        for (int i = 0; i < frames; ++i) {
+            QTest::qWait(millisecondsPerFrame);
+            Q_EMIT m_window->afterAnimating();
+            m_screen->ensurePolished();
+        }
+    };
+    settle();
     time(u"the mouse over twenty cards:"_s, [this] {
         constexpr int moves = 20;
         constexpr QPoint oneCard(200, 350);
@@ -697,6 +708,8 @@ void WardrobePageTest::speed()
         }
     });
     time(u"selecting:"_s, [this] { Q_EMIT m_screen->actionRequested(u"press(Character 5)"_s); });
+    settle();
+    time(u"selecting another one:"_s, [this] { Q_EMIT m_screen->actionRequested(u"press(Character 7)"_s); });
     time(u"a letter:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, u"7"_s); });
     time(u"clearing it:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, QString()); });
     time(u"somebody takes one:"_s, [this] { Q_EMIT m_room->changed(); });

@@ -739,6 +739,7 @@ void StyleSheet::indexRules()
 {
     m_index.clear();
     m_stateRules.clear();
+    m_siblingRules.clear();
     for (qsizetype i = 0; i < m_rules.size(); ++i) {
         const Selector &selector = m_rules.at(i).selector;
         const SelectorPart &last = selector.parts.constLast();
@@ -754,6 +755,9 @@ void StyleSheet::indexRules()
         }
         if (std::ranges::any_of(selector.parts, &SelectorPart::dependsOnStates)) {
             m_stateRules.append(i);
+        }
+        if (looksAtSiblings(selector)) {
+            m_siblingRules.append(i);
         }
     }
 }
@@ -851,6 +855,31 @@ bool StyleSheet::hasStateRulesForSiblings(const Element &element) const
     return std::ranges::any_of(m_stateRules, [this, &element](qsizetype place) {
         const Selector &selector = m_rules.at(place).selector;
         return looksAtSiblings(selector) && dependsOnStatesOf(element, selector, Depending::OthersOnly);
+    });
+}
+
+bool StyleSheet::matterToSiblings(const Element &element, const QStringList &classes, const QStringList &ids) const
+{
+    return std::ranges::any_of(m_siblingRules, [&](qsizetype place) {
+        const QList<SelectorPart> &parts = m_rules.at(place).selector.parts;
+        for (qsizetype i = 0; i < parts.size(); ++i) {
+            const SelectorPart &part = parts.at(i);
+            const bool isNested = std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
+                return std::ranges::any_of(*nested.selectors, looksAtSiblings);
+            });
+            if (isNested) {
+                return true;
+            }
+            const bool isBefore = i + 1 < parts.size()
+                && (parts.at(i + 1).combinator == Combinator::NextSibling
+                    || parts.at(i + 1).combinator == Combinator::LaterSibling);
+            if (isBefore && (part.tag.isEmpty() || part.tag == element.tag)
+                && (part.id.isEmpty() || ids.contains(part.id))
+                && std::ranges::all_of(part.classes, [&](const QString &name) { return classes.contains(name); })) {
+                return true;
+            }
+        }
+        return false;
     });
 }
 

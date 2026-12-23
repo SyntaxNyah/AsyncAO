@@ -354,49 +354,53 @@ private:
 class Values
 {
 public:
-    explicit Values(const Model &model) : m_model(&model) { }
-    // It is only used while the values around it and the entry exist.
-    Values(const Values &around, const QString &entryName, const Model::Entry &entry)
-        : m_model(around.m_model), m_around(&around), m_prefix(entryName + u'.'), m_entry(&entry)
+    explicit Values(const Model &model, std::shared_ptr<RepeatEntry> entry = {}, bool outlinesRepeats = false)
+        : m_model(&model), m_entry(std::move(entry)), m_outlinesRepeats(outlinesRepeats)
     {
     }
 
     [[nodiscard]] const Model &model() const { return *m_model; }
+    [[nodiscard]] const std::shared_ptr<RepeatEntry> &entry() const { return m_entry; }
+    [[nodiscard]] bool outlinesRepeats() const { return m_outlinesRepeats; }
     [[nodiscard]] QString of(const QString &name) const
     {
-        if (m_around == nullptr || m_entry == nullptr) {
-            return m_model->texts.value(name);
-        }
-        if (name.startsWith(m_prefix)) {
-            if (const auto found = m_entry->constFind(name.sliced(m_prefix.size())); found != m_entry->cend()) {
-                return *found;
+        for (const RepeatEntry *entry = m_entry.get(); entry != nullptr; entry = entry->around.get()) {
+            if (name.startsWith(entry->prefix)) {
+                if (const auto found = entry->values.constFind(name.sliced(entry->prefix.size()));
+                    found != entry->values.cend()) {
+                    return *found;
+                }
             }
         }
-        return m_around->of(name);
-    }
-    [[nodiscard]] RepeatEntries entries() const
-    {
-        RepeatEntries entries;
-        for (const Values *values = this; values->m_entry != nullptr; values = values->m_around) {
-            entries.emplace(entries.begin(), values->m_prefix.chopped(1), *values->m_entry);
-        }
-        return entries;
+        return m_model->texts.value(name);
     }
 
 private:
     const Model *m_model;
-    const Values *m_around = nullptr;
-    QString m_prefix;
-    const Model::Entry *m_entry = nullptr;
+    std::shared_ptr<RepeatEntry> m_entry;
+    bool m_outlinesRepeats;
 };
+
+bool isInName(QChar letter)
+{
+    return (letter >= u'a' && letter <= u'z') || (letter >= u'0' && letter <= u'9') || letter == u'_' || letter == u'.';
+}
+
+// As a whole: "c.selected" does not mention "selected".
+bool mentions(QStringView text, QStringView name)
+{
+    for (qsizetype at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+        const qsizetype end = at + name.size();
+        if ((at == 0 || !isInName(text.at(at - 1))) && (end == text.size() || !isInName(text.at(end)))) {
+            return true;
+        }
+    }
+    return false;
+}
 
 QString withValues(const QString &text, const Values &values)
 {
     // A regular expression would cost more here than the rest of filling in a page.
-    const auto isInName = [](QChar letter) {
-        return (letter >= u'a' && letter <= u'z') || (letter >= u'0' && letter <= u'9') || letter == u'_'
-            || letter == u'.';
-    };
     QString result;
     qsizetype position = 0;
     qsizetype open = text.indexOf(u'{');
@@ -422,6 +426,13 @@ bool isShown(const Element &element, const Values &values)
 std::unique_ptr<Element> fillInElement(const Element &element, const Values &values);
 void fillInChildren(const Element &from, const Values &values, Element &to);
 
+std::shared_ptr<RepeatEntry> entryOf(const Element &repeat, const Model::Entry &entry,
+                                     const std::shared_ptr<RepeatEntry> &around)
+{
+    return std::make_shared<RepeatEntry>(RepeatEntry{
+        .repeat = &repeat, .prefix = repeat.attributes.value(u"as"_s) + u'.', .values = entry, .around = around});
+}
+
 void fillInChild(const Element &child, const Values &values, Element &to)
 {
     if (child.tag == u"module") {
@@ -429,16 +440,23 @@ void fillInChild(const Element &child, const Values &values, Element &to)
         return;
     }
     if (child.tag == u"repeat") {
-        const QString name = child.attributes.value(u"as"_s);
+        if (values.outlinesRepeats()) {
+            auto outline = std::make_unique<Element>();
+            outline->source = &child;
+            outline->isOutline = true;
+            to.append(std::move(outline));
+            return;
+        }
         const auto entries = values.model().lists.value(child.attributes.value(u"model"_s));
         for (const Model::Entry &entry : entries) {
-            fillInChildren(child, Values(values, name, entry), to);
+            fillInChildren(child, Values(values.model(), entryOf(child, entry, values.entry())), to);
         }
         return;
     }
-    if (isShown(child, values)) {
-        to.append(fillInElement(child, values));
+    if (!isShown(child, values)) {
+        return;
     }
+    to.append(fillInElement(child, values));
 }
 
 void fillInChildren(const Element &from, const Values &values, Element &to)
@@ -453,6 +471,7 @@ std::unique_ptr<Element> fillInElement(const Element &element, const Values &val
     constexpr QStringView classPrefix = u"class.";
     auto copy = std::make_unique<Element>();
     copy->source = &element;
+    copy->entry = values.entry();
     copy->tag = element.tag;
     copy->id = withValues(element.id, values);
     for (const QString &name : element.classes) {
@@ -474,7 +493,6 @@ std::unique_ptr<Element> fillInElement(const Element &element, const Values &val
     // The attributes have no order of their own.
     copy->classes.sort();
     if (element.attributes.contains(u"lazy"_s)) {
-        copy->lazyEntries = std::make_shared<const RepeatEntries>(values.entries());
         copy->isUnfilled = true;
         return copy;
     }
@@ -527,14 +545,59 @@ void fillInLazy(Element &element, const Model &model)
         return;
     }
     element.isUnfilled = false;
-    // Each points to the one before it, so none may move.
-    std::vector<Values> values;
-    values.reserve(element.lazyEntries->size() + 1);
-    values.emplace_back(model);
-    for (const auto &[name, entry] : *element.lazyEntries) {
-        values.emplace_back(values.back(), name, entry);
+    fillInChildren(*element.source, Values(model, element.entry), element);
+}
+
+std::unique_ptr<Element> outline(const Element &element, const Model &model)
+{
+    return fillInElement(element, Values(model, {}, true));
+}
+
+std::unique_ptr<Element> fillInEntry(const Element &repeat, const Model::Entry &entry, const Model &model)
+{
+    auto filled = std::make_unique<Element>();
+    fillInChildren(repeat, Values(model, entryOf(repeat, entry, {})), *filled);
+    return filled;
+}
+
+ModelChanges::ModelChanges(const Model &before, const Model &after) : m_before(&before), m_after(&after)
+{
+    for (const auto &[name, value] : after.texts.asKeyValueRange()) {
+        if (const auto known = before.texts.constFind(name); known == before.texts.cend() || *known != value) {
+            m_texts.append(name);
+        }
     }
-    fillInChildren(*element.source, values.back(), element);
+    for (const auto &[name, value] : before.texts.asKeyValueRange()) {
+        if (!after.texts.contains(name)) {
+            m_texts.append(name);
+        }
+    }
+}
+
+bool ModelChanges::reach(const Element &repeat)
+{
+    if (const auto known = m_known.constFind(&repeat); known != m_known.cend()) {
+        return *known;
+    }
+    const bool isReached = std::ranges::any_of(repeat.children, [this](const auto &child) { return isUsedIn(*child); });
+    m_known.insert(&repeat, isReached);
+    return isReached;
+}
+
+bool ModelChanges::isUsedIn(const Element &source) const
+{
+    const auto isIn = [this](const QString &text) {
+        return std::ranges::any_of(m_texts, [&text](const QString &name) { return mentions(text, name); });
+    };
+    if (source.tag == u"repeat") {
+        const QString list = source.attributes.value(u"model"_s);
+        if (m_before->lists.value(list) != m_after->lists.value(list)) {
+            return true;
+        }
+    }
+    return isIn(source.id) || isIn(source.text) || std::ranges::any_of(source.classes, isIn)
+        || std::ranges::any_of(source.attributes, isIn)
+        || std::ranges::any_of(source.children, [this](const auto &child) { return isUsedIn(*child); });
 }
 
 } // namespace ao::ui

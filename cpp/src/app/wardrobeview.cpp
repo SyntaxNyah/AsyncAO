@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <tuple>
 
 namespace ao::app {
 
@@ -101,8 +102,9 @@ class ModelMaker
 {
 public:
     ModelMaker(const WardrobeView &view, const QList<wardrobe::Group> &groups, const Room &room,
-               const wardrobe::Wardrobe &saved, const QStringList &iniswaps, const QDateTime &now)
-        : m_view(view), m_groups(groups), m_room(room), m_saved(saved), m_iniswaps(iniswaps), m_now(now)
+               const wardrobe::Wardrobe &saved, const QStringList &iniswaps, const QDateTime &now,
+               const std::optional<KeptCards> &kept)
+        : m_view(view), m_groups(groups), m_room(room), m_saved(saved), m_iniswaps(iniswaps), m_now(now), m_kept(kept)
     {
     }
 
@@ -154,6 +156,7 @@ private:
     const wardrobe::Wardrobe &m_saved;
     const QStringList &m_iniswaps;
     const QDateTime &m_now;
+    const std::optional<KeptCards> &m_kept;
     ui::Model m_model;
 };
 
@@ -369,6 +372,22 @@ void ModelMaker::addCards()
 {
     QList<Entry> &cards = list(u"cards"_s);
     qsizetype place = 0;
+    if (m_kept) {
+        cards = m_kept->cards;
+        qsizetype row = 0;
+        for (const wardrobe::Group &group : m_groups) {
+            row += group.folder ? 1 : 0;
+            for (const Item &item : group.items) {
+                if (m_kept->changed.contains(item.character)) {
+                    cards[row] = card(item, place);
+                }
+                ++row;
+                ++place;
+            }
+        }
+        set(u"empty"_s, cards.isEmpty() ? emptyText() : QString());
+        return;
+    }
     for (const wardrobe::Group &group : m_groups) {
         if (group.folder) {
             const Folder *folder = find(folders(), *group.folder);
@@ -561,10 +580,19 @@ QString folderProblem(const wardrobe::Wardrobe &saved, const QString &name, cons
     return Text::tr("There is no room for more folders.");
 }
 
-ui::Model wardrobeModel(const WardrobeView &view, const QList<wardrobe::Group> &groups, const Room &room,
-                        const wardrobe::Wardrobe &saved, const QStringList &iniswaps, const QDateTime &now)
+bool showsSameCards(const WardrobeView &view, const WardrobeView &other)
 {
-    return ModelMaker(view, groups, room, saved, iniswaps, now).make();
+    const auto cardsOf = [](const WardrobeView &of) {
+        return std::tie(of.source, of.folder, of.search, of.order, of.isReversed, of.isList, of.showsTaken);
+    };
+    return cardsOf(view) == cardsOf(other);
+}
+
+ui::Model wardrobeModel(const WardrobeView &view, const QList<wardrobe::Group> &groups, const Room &room,
+                        const wardrobe::Wardrobe &saved, const QStringList &iniswaps, const QDateTime &now,
+                        const std::optional<KeptCards> &kept)
+{
+    return ModelMaker(view, groups, room, saved, iniswaps, now, kept).make();
 }
 
 } // namespace ao::app
