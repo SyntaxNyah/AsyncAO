@@ -16,7 +16,7 @@ namespace ao::ui {
 // What an element looks like on screen, or one paragraph of text inside it.
 struct Box
 {
-    // The element this box was made for; a paragraph has the element around it.
+    // The element this box was made for; a paragraph has the piece of text it shows.
     const Element *element = nullptr;
     // "before" or "after" when a style rule made this box.
     QString generatedBox;
@@ -51,6 +51,7 @@ struct Box
     Remembered remembered;
 
     Box &append(std::unique_ptr<Box> child);
+    Box &insert(std::size_t index, std::unique_ptr<Box> child);
 };
 
 // The height of one line of text, and where in it the letters stand.
@@ -59,6 +60,9 @@ struct Box
 
 // The box without its border and padding, in its own coordinates.
 [[nodiscard]] QRectF contentAreaOf(const Box &box);
+
+// Whether it is the outer box itself or anywhere inside it.
+[[nodiscard]] bool isInside(const Box &box, const Box &outer);
 
 // Changes when the lines of a box's own text break differently or move.
 [[nodiscard]] std::size_t textStampOf(const Box &box);

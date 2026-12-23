@@ -81,12 +81,14 @@ private:
         }
     }
 
-    QString readName()
+    // Attributes can have a dot, as in class.taken=.
+    QString readName(bool canHaveDot = false)
     {
         const auto start = m_position;
         while (m_position < m_source.size()) {
             const QChar c = m_source.at(m_position);
-            if (!c.isLetterOrNumber() && c != u'-' && c != u'_') {
+            const bool isDot = canHaveDot && c == u'.';
+            if (!c.isLetterOrNumber() && c != u'-' && c != u'_' && !isDot) {
                 break;
             }
             ++m_position;
@@ -161,7 +163,7 @@ private:
                 ++m_position;
                 return true;
             }
-            const QString name = readName();
+            const QString name = readName(true);
             if (name.isEmpty() || !isAt(u"=\"")) {
                 return fail(u"<%1> has an attribute that cannot be read"_s.arg(element.tag));
             }
@@ -193,9 +195,13 @@ private:
 
 Element &Element::append(std::unique_ptr<Element> child)
 {
+    return insert(children.size(), std::move(child));
+}
+
+Element &Element::insert(std::size_t index, std::unique_ptr<Element> child)
+{
     child->parent = this;
-    children.push_back(std::move(child));
-    return *children.back();
+    return **children.insert(children.begin() + static_cast<std::ptrdiff_t>(index), std::move(child));
 }
 
 std::expected<std::unique_ptr<Element>, LoadError> parseMarkup(const QString &file, const QString &source)

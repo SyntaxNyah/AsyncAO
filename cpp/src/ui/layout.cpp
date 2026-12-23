@@ -127,6 +127,9 @@ Spacing justify(Align align, double freeSpace, std::size_t count)
 
 double placeText(Box &box, double width)
 {
+    if (box.fullText.isEmpty()) {
+        return 0;
+    }
     const ComputedStyle &style = box.parent->style;
     const QFontMetricsF metrics(style.font);
     const double lineHeight = lineHeightOf(style);
@@ -779,9 +782,22 @@ void placeRest(Box &box)
 
 Box &Box::append(std::unique_ptr<Box> child)
 {
+    return insert(children.size(), std::move(child));
+}
+
+Box &Box::insert(std::size_t index, std::unique_ptr<Box> child)
+{
     child->parent = this;
-    children.push_back(std::move(child));
-    return *children.back();
+    return **children.insert(children.begin() + static_cast<std::ptrdiff_t>(index), std::move(child));
+}
+
+bool isInside(const Box &box, const Box &outer)
+{
+    const Box *around = &box;
+    while (around != nullptr && around != &outer) {
+        around = around->parent;
+    }
+    return around != nullptr;
 }
 
 double lineHeightOf(const ComputedStyle &style)

@@ -24,11 +24,14 @@ struct Element
     int line = 0;
     // Changes while the element is on screen.
     States states;
+    // What it was filled in from, to find it again when the values have changed.
+    const Element *source = nullptr;
     Element *parent = nullptr;
     std::vector<std::unique_ptr<Element>> children;
 
     [[nodiscard]] bool isText() const { return tag.isEmpty(); }
     Element &append(std::unique_ptr<Element> child);
+    Element &insert(std::size_t index, std::unique_ptr<Element> child);
 };
 
 // Everything that works through elements calls itself for those inside, and the stack has an end.

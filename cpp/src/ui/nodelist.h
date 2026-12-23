@@ -65,6 +65,9 @@ class NodeList
 public:
     Node &add(Element &element, Box &box, ElementItem &item);
 
+    // Forgets the box and everything inside it. Their items have to be gone by then.
+    void remove(const Box &box);
+
     // Nothing for a paragraph, which has no node of its own.
     [[nodiscard]] Node *find(const Box *box) const;
     [[nodiscard]] Node *findId(const QString &id) const;

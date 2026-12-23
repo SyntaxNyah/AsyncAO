@@ -389,10 +389,23 @@ void AboutScreenTest::speed()
         QCoreApplication::sendEvent(link, &event);
         Q_EMIT m_window->afterAnimating();
     });
+    int count = 0;
+    m_screen->setValue(QStringLiteral("about.has_graphics"), QStringLiteral("true"));
+    m_screen->ensurePolished();
+    const double newText = measure([this, &count] {
+        m_screen->setValue(QStringLiteral("about.graphics"), QString::number(++count));
+        m_screen->ensurePolished();
+    });
+    const double showAndHide = measure([this, &count] {
+        const bool isShown = ++count % 2 == 0;
+        m_screen->setValue(QStringLiteral("about.has_graphics"), isShown ? QStringLiteral("true") : QString());
+        m_screen->ensurePolished();
+    });
 
     qInfo().nospace() << "load theme " << load << " ms, build screen " << open << " ms, hand it over " << handOver
                       << " ms, resize " << resize << " ms, switch rules " << switchRules << " ms, scroll step "
-                      << scroll << " ms, hover step " << hover << " ms";
+                      << scroll << " ms, hover step " << hover << " ms, new text " << newText << " ms, show or hide "
+                      << showAndHide << " ms";
 }
 
 QTEST_MAIN(AboutScreenTest)

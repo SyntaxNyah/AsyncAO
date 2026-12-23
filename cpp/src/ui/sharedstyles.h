@@ -31,6 +31,8 @@ public:
         QList<qsizetype> rules;
         QString ownStyle;
         quint64 inheritedId = 0;
+        // Without a rule, such a box does not show, unlike an element.
+        bool isGenerated = false;
         bool operator==(const Key &) const = default;
     };
 
@@ -56,7 +58,7 @@ private:
 
 inline size_t qHash(const SharedStyles::Key &key, size_t seed = 0) noexcept
 {
-    return qHashMulti(seed, key.rules, key.ownStyle, key.inheritedId);
+    return qHashMulti(seed, key.rules, key.ownStyle, key.inheritedId, key.isGenerated);
 }
 
 } // namespace ao::ui

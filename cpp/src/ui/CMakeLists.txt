@@ -1,6 +1,7 @@
 qt_add_library(ao_ui STATIC
     boxnode.cpp boxnode.h
     colortransform.cpp colortransform.h
+    condition.cpp condition.h
     controls.cpp controls.h
     culling.cpp culling.h
     effectlayer.cpp effectlayer.h

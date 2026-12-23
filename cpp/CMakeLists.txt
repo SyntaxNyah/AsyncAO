@@ -29,7 +29,7 @@ add_library(asyncao_options INTERFACE)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(asyncao_options INTERFACE
-        -Wall -Wextra -Wpedantic
+        -Wall -Wextra -Wpedantic -Werror=delete-incomplete
         -Wshadow                # a name hides another one in an outer scope
         -Wnon-virtual-dtor      # a class with virtual functions has a non-virtual destructor
         -Wold-style-cast        # (int)x instead of static_cast<int>(x)

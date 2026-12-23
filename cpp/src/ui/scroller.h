@@ -24,6 +24,8 @@ public:
     bool advance(ScreenTime now);
     [[nodiscard]] bool isMoving() const { return m_isMoving; }
 
+    // To be called before elements are removed.
+    void forgetElements() { m_stickies.clear(); }
     // To be called after every layout.
     void followLayout(const NodeList &nodes);
     // Puts everything where the current position asks for.

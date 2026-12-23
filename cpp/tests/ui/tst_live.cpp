@@ -1,0 +1,350 @@
+#include "ui/condition.h"
+#include "ui/screen.h"
+#include "ui/theme.h"
+
+#include <QFile>
+#include <QQuickWindow>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <memory>
+#include <vector>
+
+using namespace Qt::StringLiterals;
+using ao::ui::ElementItem;
+using ao::ui::evaluate;
+using ao::ui::loadTheme;
+using ao::ui::Model;
+using ao::ui::Screen;
+
+namespace {
+
+constexpr QSize windowSize(400, 300);
+
+} // namespace
+
+// A page follows its values while it is open.
+class LiveTest : public QObject
+{
+    Q_OBJECT
+
+public:
+    static void initMain() { qputenv("QT_QPA_PLATFORM", "offscreen"); }
+
+private Q_SLOTS:
+    void conditions_data();
+    void conditions();
+    void brokenConditions_data();
+    void brokenConditions();
+    void textFollowsItsValue();
+    void conditionsShowAndHide();
+    void classesFollowTheirValue();
+    void listsGrowAndShrink();
+    void whatStaysKeepsItsItem();
+    void typingSurvivesAChange();
+    void aFocusedFieldCanDisappear();
+    void anOpenListCanDisappear();
+    void aClickCanRemoveWhatWasClicked();
+    void newElementsStandInOrder();
+
+private:
+    void show(const QString &content, const Model &model = {}, const QString &css = {});
+    [[nodiscard]] std::unique_ptr<Screen> freshScreen(const Model &model) const;
+    void click(const QString &id);
+    void update();
+
+    std::unique_ptr<QTemporaryDir> m_folder;
+    ao::ui::LoadedTheme m_theme;
+    std::unique_ptr<QQuickWindow> m_window;
+    // Belongs to the window.
+    Screen *m_screen = nullptr;
+};
+
+void LiveTest::show(const QString &content, const Model &model, const QString &css)
+{
+    m_screen = nullptr;
+    m_folder = std::make_unique<QTemporaryDir>();
+    const auto write = [this](const QString &name, const QString &text) {
+        QFile file(m_folder->filePath(name));
+        return file.open(QIODevice::WriteOnly) && file.write(text.toUtf8()) >= 0;
+    };
+    QVERIFY(write(u"style.css"_s, u"screen { display: block; font-size: 15px; } "_s + css));
+    QVERIFY(write(u"layout.html"_s,
+                  u"<html><head><link href=\"style.css\"></head><body><screen name=\"test\">"_s + content
+                      + u"</screen></body></html>"_s));
+    m_theme = loadTheme(m_folder->path());
+    QVERIFY2(m_theme.has_value(), m_theme.has_value() ? "" : qPrintable(m_theme.error().message));
+
+    m_window = std::make_unique<QQuickWindow>();
+    m_window->resize(windowSize);
+    m_screen = freshScreen(model).release();
+    m_window->show();
+    m_window->requestActivate();
+    QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    update();
+}
+
+std::unique_ptr<Screen> LiveTest::freshScreen(const Model &model) const
+{
+    auto screen = std::make_unique<Screen>(*m_theme, u"test"_s, model, m_window->contentItem());
+    screen->setSize(windowSize);
+    screen->ensurePolished();
+    return screen;
+}
+
+void LiveTest::update()
+{
+    m_screen->ensurePolished();
+    (void)m_window->grabWindow();
+}
+
+void LiveTest::click(const QString &id)
+{
+    const ElementItem *item = m_screen->item(id);
+    const QPoint place = item->mapToScene(item->boundingRect().center()).toPoint();
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, place);
+}
+
+void LiveTest::conditions_data()
+{
+    QTest::addColumn<QString>("condition");
+    QTest::addColumn<bool>("result");
+
+    // Here "yes" is "true", "mode" is "shout", "count" is "3", and everything else is empty.
+    QTest::newRow("nothing") << QString() << true;
+    QTest::newRow("value") << u"yes"_s << true;
+    QTest::newRow("empty value") << u"no"_s << false;
+    QTest::newRow("not") << u"!no"_s << true;
+    QTest::newRow("both") << u"yes && no"_s << false;
+    QTest::newRow("either") << u"no || yes"_s << true;
+    QTest::newRow("and binds tighter") << u"yes || yes && no"_s << true;
+    QTest::newRow("brackets") << u"(yes || yes) && no"_s << false;
+    QTest::newRow("not a bracket") << u"!(no || yes)"_s << false;
+    QTest::newRow("text") << u"mode == 'shout'"_s << true;
+    QTest::newRow("other text") << u"mode != 'shout'"_s << false;
+    QTest::newRow("number") << u"count==3"_s << true;
+    QTest::newRow("empty text") << u"no == ''"_s << true;
+    QTest::newRow("mixed") << u"!no && (mode == 'talk' || count != 4)"_s << true;
+}
+
+void LiveTest::conditions()
+{
+    QFETCH(QString, condition);
+    QFETCH(bool, result);
+    const QHash<QString, QString> values{{u"yes"_s, u"true"_s}, {u"mode"_s, u"shout"_s}, {u"count"_s, u"3"_s}};
+
+    const auto read = evaluate(condition, [&values](const QString &name) { return values.value(name); });
+
+    QVERIFY(read.has_value());
+    QCOMPARE(*read, result);
+}
+
+void LiveTest::brokenConditions_data()
+{
+    QTest::addColumn<QString>("condition");
+
+    QTest::newRow("unfinished") << u"yes &&"_s;
+    QTest::newRow("two values") << u"yes no"_s;
+    QTest::newRow("open bracket") << u"(yes"_s;
+    QTest::newRow("closed bracket") << u"yes)"_s;
+    QTest::newRow("open text") << u"mode == 'shout"_s;
+    QTest::newRow("name on the right") << u"mode == other"_s;
+    QTest::newRow("text on the left") << u"'shout' == mode"_s;
+    QTest::newRow("one =") << u"mode = 'shout'"_s;
+    QTest::newRow("unknown sign") << u"yes + no"_s;
+    constexpr int veryDeep = 20'000;
+    QTest::newRow("deep") << u"!"_s.repeated(veryDeep) + u"yes"_s;
+}
+
+void LiveTest::brokenConditions()
+{
+    QFETCH(QString, condition);
+
+    QVERIFY(!evaluate(condition, [](const QString & /*name*/) { return QString(); }).has_value());
+}
+
+void LiveTest::textFollowsItsValue()
+{
+    show(u"<div id=\"row\"><div id=\"a\">{name}</div></div>"_s, {.texts = {{u"name"_s, u"Nick"_s}}, .lists = {}},
+         u"#row { display: flex; }"_s);
+    QVERIFY(m_screen != nullptr);
+    const double before = m_screen->item(u"a"_s)->width();
+
+    m_screen->setValue(u"name"_s, u"Phoenix Wright"_s);
+    update();
+    QVERIFY(m_screen->item(u"a"_s)->width() > before);
+
+    m_screen->setValue(u"name"_s, {});
+    update();
+    QCOMPARE(m_screen->item(u"a"_s)->size(), QSizeF(0, 0));
+}
+
+void LiveTest::conditionsShowAndHide()
+{
+    show(u"<div id=\"note\" if=\"mode == 'manual'\">Only this one</div><div id=\"end\">.</div>"_s);
+    QVERIFY(m_screen != nullptr);
+    QVERIFY(m_screen->item(u"note"_s) == nullptr);
+    const double before = m_screen->item(u"end"_s)->y();
+
+    m_screen->setValue(u"mode"_s, u"manual"_s);
+    update();
+    QVERIFY(m_screen->item(u"note"_s) != nullptr);
+    QVERIFY(m_screen->item(u"end"_s)->y() > before);
+
+    m_screen->setValue(u"mode"_s, u"system"_s);
+    update();
+    QVERIFY(m_screen->item(u"note"_s) == nullptr);
+    QCOMPARE(m_screen->item(u"end"_s)->y(), before);
+}
+
+void LiveTest::classesFollowTheirValue()
+{
+    show(u"<div id=\"a\" class=\"card\" class.taken=\"{taken}\"></div>"_s, {},
+         u".card { width: 10px; } .card.taken { width: 30px; } .taken::before { content: \"x\"; }"_s);
+    QVERIFY(m_screen != nullptr);
+    constexpr double free = 10;
+    constexpr double taken = 30;
+    QCOMPARE(m_screen->item(u"a"_s)->width(), free);
+    QCOMPARE(m_screen->item(u"a"_s)->height(), 0.0);
+
+    m_screen->setValue(u"taken"_s, u"true"_s);
+    update();
+    QCOMPARE(m_screen->item(u"a"_s)->width(), taken);
+    // The mark in front only exists with the class.
+    QVERIFY(m_screen->item(u"a"_s)->height() > 0);
+
+    m_screen->setValue(u"taken"_s, u"false"_s);
+    update();
+    QCOMPARE(m_screen->item(u"a"_s)->width(), free);
+    QCOMPARE(m_screen->item(u"a"_s)->height(), 0.0);
+}
+
+namespace {
+
+Model withNames(const QStringList &names)
+{
+    Model model;
+    for (const QString &name : names) {
+        model.lists[u"players"_s].append(Model::Entry{{u"name"_s, name}});
+    }
+    return model;
+}
+
+const auto playerList
+    = [] { return u"<repeat model=\"players\" as=\"p\"><div id=\"{p.name}\">{p.name}</div></repeat>"_s; };
+
+} // namespace
+
+void LiveTest::listsGrowAndShrink()
+{
+    show(playerList(), withNames({u"a"_s, u"b"_s}));
+    QVERIFY(m_screen != nullptr);
+
+    m_screen->setModel(withNames({u"a"_s, u"b"_s, u"c"_s}));
+    update();
+    QVERIFY(m_screen->item(u"c"_s) != nullptr);
+    QVERIFY(m_screen->item(u"c"_s)->y() > m_screen->item(u"b"_s)->y());
+
+    m_screen->setModel(withNames({u"c"_s}));
+    update();
+    QVERIFY(m_screen->item(u"a"_s) == nullptr);
+    QCOMPARE(m_screen->item(u"c"_s)->y(), 0.0);
+
+    m_screen->setModel(withNames({}));
+    update();
+    QVERIFY(m_screen->item(u"c"_s) == nullptr);
+}
+
+void LiveTest::whatStaysKeepsItsItem()
+{
+    show(u"<div if=\"first\">x</div><div id=\"a\">{name}</div>"_s);
+    QVERIFY(m_screen != nullptr);
+    const ElementItem *item = m_screen->item(u"a"_s);
+
+    m_screen->setValue(u"first"_s, u"true"_s);
+    m_screen->setValue(u"name"_s, u"Nick"_s);
+    update();
+
+    QCOMPARE(m_screen->item(u"a"_s), item);
+}
+
+void LiveTest::typingSurvivesAChange()
+{
+    show(u"<div if=\"address\">{address}</div><input id=\"a\" bind=\"address\">"_s);
+    QVERIFY(m_screen != nullptr);
+    click(u"a"_s);
+
+    // Every letter changes the page around the field.
+    for (const char letter : {'a', 'c'}) {
+        QTest::keyClick(m_window.get(), letter);
+        update();
+    }
+    QTest::keyClick(m_window.get(), Qt::Key_Left);
+    update();
+    QTest::keyClick(m_window.get(), 'b');
+    update();
+
+    QCOMPARE(m_window->activeFocusItem()->property("text").toString(), u"abc"_s);
+}
+
+void LiveTest::aFocusedFieldCanDisappear()
+{
+    show(u"<input id=\"a\" bind=\"x\" if=\"!hidden\">"_s, {}, u"input:focus { width: 5px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    click(u"a"_s);
+
+    m_screen->setValue(u"hidden"_s, u"true"_s);
+    update();
+
+    QVERIFY(m_screen->item(u"a"_s) == nullptr);
+}
+
+void LiveTest::anOpenListCanDisappear()
+{
+    show(u"<select id=\"a\" bind=\"x\" if=\"!hidden\"><option id=\"o\">one</option></select><div id=\"b\">.</div>"_s);
+    QVERIFY(m_screen != nullptr);
+    click(u"a"_s);
+    update();
+    QVERIFY(m_screen->item(u"o"_s)->isVisible());
+
+    m_screen->setValue(u"hidden"_s, u"true"_s);
+    update();
+
+    QVERIFY(m_screen->item(u"o"_s) == nullptr);
+    // Nothing invisible is left that would catch the next click.
+    const auto items = m_screen->childItems();
+    QVERIFY(std::ranges::none_of(items, [](const QQuickItem *item) { return item->isVisible() && item->z() > 1; }));
+}
+
+void LiveTest::aClickCanRemoveWhatWasClicked()
+{
+    show(u"<div id=\"a\" on-click=\"hide\" if=\"!hidden\">Hide me</div>"_s);
+    QVERIFY(m_screen != nullptr);
+    connect(m_screen, &Screen::actionRequested, m_screen, [this] { m_screen->setValue(u"hidden"_s, u"true"_s); });
+
+    click(u"a"_s);
+    update();
+
+    QVERIFY(m_screen->item(u"a"_s) == nullptr);
+}
+
+// Tab goes through the elements as they stand on the page, not as they came.
+void LiveTest::newElementsStandInOrder()
+{
+    show(u"<input id=\"a\" bind=\"a\"><input id=\"b\" bind=\"b\" if=\"more\"><input id=\"c\" bind=\"c\">"_s, {},
+         u"input:focus { height: 50px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    constexpr double focusedHeight = 50;
+    m_screen->setValue(u"more"_s, u"true"_s);
+    update();
+
+    click(u"a"_s);
+    QTest::keyClick(m_window.get(), Qt::Key_Tab);
+    update();
+
+    QCOMPARE(m_screen->item(u"b"_s)->height(), focusedHeight);
+}
+
+QTEST_MAIN(LiveTest)
+#include "tst_live.moc"

@@ -1,0 +1,157 @@
+#include "ui/screen.h"
+#include "ui/theme.h"
+
+#include <QDir>
+#include <QFile>
+#include <QImage>
+#include <QQuickWindow>
+#include <QRandomGenerator>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <algorithm>
+
+using namespace Qt::StringLiterals;
+using ao::ui::loadTheme;
+using ao::ui::Model;
+using ao::ui::Screen;
+
+namespace {
+
+constexpr QSize windowSize(400, 300);
+
+const auto styles = [] {
+    return u"screen { display: block; font-size: 15px; background: #123; color: #fff; }"
+           u".list { display: flex; flex-wrap: wrap; gap: 4px; } .list.grid { display: grid; grid-template-columns: "
+           u"1fr "
+           u"1fr; }"
+           ".p { padding: 3px; background: #238; border-radius: 6px; } .p:first-child { width: 90px; } .p + .p { "
+           "margin-left: 5px; } .muted { opacity: 0.5; background: #c33; }"
+           ".muted::before { content: \"m\"; } .line { width: 7px; height: 3px; background: #3c3; margin-top: -8px; } "
+           ".p:last-child { height: 40px; }"
+           ".head { position: sticky; top: 0px; } input:disabled { height: 33px; } .grid .muted { filter: blur(2px); }"_s;
+};
+
+const auto page = [] {
+    return u"<div class=\"head\" if=\"head\">{head}<div if=\"extra\">!</div></div>"
+           "<div class=\"list\" class.grid=\"{mode}\"><repeat model=\"players\" as=\"p\">"
+           "<div class=\"p\" class.muted=\"{p.muted}\"><div>{p.name}</div><div if=\"!p.muted && wide\">ok</div></div>"
+           "<div class=\"line\" if=\"extra\"></div></repeat></div>"
+           "<select bind=\"pick\" if=\"wide || mode == 'grid'\"><option value=\"one\">One</option>"
+           "<option value=\"two\" if=\"extra\">Two</option></select><input bind=\"pick\" disabled=\"{extra}\">"_s;
+};
+
+} // namespace
+
+namespace {
+
+// Everything visible, in the order in which it is drawn, with its place and size.
+void describe(const QQuickItem &item, const QQuickItem &screen, QStringList &result)
+{
+    QList<QQuickItem *> children = item.childItems();
+    std::ranges::stable_sort(children, {}, &QQuickItem::z);
+    for (const QQuickItem *child : std::as_const(children)) {
+        if (!child->isVisible()) {
+            continue;
+        }
+        if (!child->objectName().isEmpty()) {
+            const QRectF rect = child->mapRectToItem(&screen, QRectF({0, 0}, child->size()));
+            result.append(u"%1 %2 %3 %4 %5"_s.arg(child->objectName())
+                              .arg(rect.x())
+                              .arg(rect.y())
+                              .arg(rect.width())
+                              .arg(rect.height()));
+        }
+        describe(*child, screen, result);
+    }
+}
+
+QStringList describe(const Screen &screen)
+{
+    QStringList result;
+    describe(screen, screen, result);
+    return result;
+}
+
+Model randomModel(QRandomGenerator &random)
+{
+    const auto maybe = [&random](const QString &value) { return random.bounded(2) == 0 ? value : QString(); };
+    Model model;
+    model.texts = {{u"head"_s, maybe(u"Lobby"_s)},
+                   {u"mode"_s, maybe(u"grid"_s)},
+                   {u"wide"_s, maybe(u"true"_s)},
+                   {u"extra"_s, maybe(u"true"_s)},
+                   {u"pick"_s, maybe(u"two"_s)}};
+    constexpr int mostPlayers = 6;
+    const int players = random.bounded(mostPlayers);
+    for (int i = 0; i < players; ++i) {
+        model.lists[u"players"_s].append(
+            Model::Entry{{u"name"_s, u"player "_s.repeated(random.bounded(1, 4))}, {u"muted"_s, maybe(u"true"_s)}});
+    }
+    return model;
+}
+
+} // namespace
+
+// A page that follows its values has to look the same as one opened with them.
+class FollowingTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void aChangedPageIsLikeAFreshOne();
+};
+
+void FollowingTest::aChangedPageIsLikeAFreshOne()
+{
+    const QTemporaryDir folder;
+    const auto write = [&folder](const QString &name, const QString &text) {
+        QFile file(folder.filePath(name));
+        return file.open(QIODevice::WriteOnly) && file.write(text.toUtf8()) > 0;
+    };
+    QVERIFY(write(u"style.css"_s, styles()));
+    QVERIFY(write(u"layout.html"_s,
+                  u"<html><head><link href=\"style.css\"></head><body><screen name=\"test\">"_s + page()
+                      + u"</screen></body></html>"_s));
+    const auto theme = loadTheme(folder.path());
+    QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+
+    // Never shown; pictures of it can be taken all the same.
+    QQuickWindow window;
+    window.resize(windowSize);
+    Screen following(*theme, u"test"_s, {}, window.contentItem());
+    following.setSize(windowSize);
+    constexpr int seed = 7;
+    QRandomGenerator random(seed);
+    constexpr int rounds = 25;
+
+    for (int i = 0; i < rounds; ++i) {
+        const Model model = randomModel(random);
+        following.setModel(model);
+        const QImage changed = window.grabWindow();
+        const QStringList changedPlaces = describe(following);
+
+        following.setVisible(false);
+        QImage expected;
+        QStringList expectedPlaces;
+        {
+            Screen fresh(*theme, u"test"_s, model, window.contentItem());
+            fresh.setSize(windowSize);
+            expected = window.grabWindow();
+            expectedPlaces = describe(fresh);
+        }
+        following.setVisible(true);
+
+        QCOMPARE(changedPlaces, expectedPlaces);
+        QVERIFY(!changed.isNull());
+        if (changed != expected) {
+            const QString place = QDir::tempPath() + u"/asyncao-following-"_s;
+            changed.save(place + u"changed.png"_s);
+            expected.save(place + u"expected.png"_s);
+            QFAIL(qPrintable(u"round %1 looks different, see %2*.png"_s.arg(i).arg(place)));
+        }
+    }
+}
+
+QTEST_MAIN(FollowingTest)
+#include "tst_following.moc"

@@ -66,6 +66,17 @@ Node &NodeList::add(Element &element, Box &box, ElementItem &item)
     return node;
 }
 
+void NodeList::remove(const Box &box)
+{
+    std::erase_if(m_nodes, [this, &box](const std::unique_ptr<Node> &node) {
+        const bool isRemoved = isInside(*node->box, box);
+        if (isRemoved) {
+            m_ofBox.erase(node->box);
+        }
+        return isRemoved;
+    });
+}
+
 Node *NodeList::find(const Box *box) const
 {
     const auto found = m_ofBox.find(box);

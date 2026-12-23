@@ -1,6 +1,8 @@
 #include "ui/screen.h"
 
+#include "ui/condition.h"
 #include "ui/controls.h"
+#include "ui/effectlayer.h"
 #include "ui/layers.h"
 
 #include <QFontMetricsF>
@@ -66,10 +68,7 @@ Screen::~Screen()
     disconnect(this, &QQuickItem::windowChanged, this, nullptr);
     // So is losing the focus, by items that go after this.
     for (const auto &node : m_nodes) {
-        node->item->disconnect(this);
-        if (node->field != nullptr) {
-            node->field->disconnect(this);
-        }
+        letGo(*node);
     }
 }
 
@@ -85,6 +84,169 @@ void Screen::build()
     addNodes(addNode(*m_content, *m_rootBox, this));
 }
 
+// ---- Following the model
+
+namespace {
+
+bool isSame(const Element &element, const Element &fresh)
+{
+    return element.source == fresh.source && element.tag == fresh.tag;
+}
+
+Box *boxOf(const Box &parent, const Element &element)
+{
+    const auto found = std::ranges::find_if(parent.children, [&element](const auto &child) {
+        return child->element == &element && child->generatedBox.isEmpty();
+    });
+    return found != parent.children.end() ? found->get() : nullptr;
+}
+
+} // namespace
+
+void Screen::refresh()
+{
+    const std::unique_ptr<Element> fresh = fillIn(*m_content->source, m_model);
+    updateElement(m_nodes.root(), *fresh);
+    for (const auto &node : m_nodes) {
+        if (node->element->attributes.contains(u"bind"_s) && node->box->generatedBox.isEmpty()) {
+            showValue(*node);
+        }
+    }
+}
+
+void Screen::updateElement(Node &node, Element &fresh)
+{
+    Element &element = *node.element;
+    if (element.attributes != fresh.attributes || element.classes != fresh.classes || element.id != fresh.id) {
+        element.attributes = std::move(fresh.attributes);
+        element.classes = std::move(fresh.classes);
+        element.id = std::move(fresh.id);
+        applyAttributes(node);
+        addGeneratedBox(node, u"before"_s);
+        addGeneratedBox(node, u"after"_s);
+        m_needsRestyle = true;
+    }
+
+    // Both lists are in the order of the theme, so what is missing in between is gone, and what is not found is new.
+    std::size_t index = 0;
+    for (auto &wanted : fresh.children) {
+        const auto start = element.children.begin() + static_cast<std::ptrdiff_t>(index);
+        const auto found = std::find_if(start, element.children.end(),
+                                        [&wanted](const auto &child) { return isSame(*child, *wanted); });
+        if (found == element.children.end()) {
+            element.insert(index, std::move(wanted));
+            insertChild(node, index);
+        } else {
+            for (auto skipped = std::distance(start, found); skipped > 0; --skipped) {
+                removeChild(node, index);
+            }
+            Element &child = *element.children.at(index);
+            Box &box = *boxOf(*node.box, child);
+            if (child.isText()) {
+                child.text = wanted->text;
+                updateText(box, child.text);
+            } else {
+                updateElement(*m_nodes.find(&box), *wanted);
+            }
+        }
+        ++index;
+    }
+    while (element.children.size() > index) {
+        removeChild(node, index);
+    }
+}
+
+void Screen::updateText(Box &paragraph, const QString &text)
+{
+    if (paragraph.fullText == text) {
+        return;
+    }
+    paragraph.fullText = text;
+    paragraph.text->setText(text);
+    forgetLayout(paragraph);
+    m_needsLayout = true;
+    polish();
+}
+
+// The element is already in the list; this gives it its box and its item.
+void Screen::insertChild(Node &node, std::size_t index)
+{
+    Element &element = *node.element->children.at(index);
+    std::vector<std::unique_ptr<Box>> &boxes = node.box->children;
+    // Before the box of the next element, or before what a rule puts at the end.
+    const bool isLast = index + 1 == node.element->children.size();
+    const Box *next = isLast ? nullptr : boxOf(*node.box, *node.element->children.at(index + 1));
+    const auto place = std::ranges::find_if(
+        boxes, [next](const auto &box) { return next != nullptr ? box.get() == next : box->generatedBox == u"after"; });
+    const auto position = static_cast<std::size_t>(std::distance(boxes.begin(), place));
+
+    m_needsLayout = true;
+    if (element.isText()) {
+        node.box->insert(position, makeTextBox(element.text, node.box->style)).element = &element;
+        forgetLayout(*node.box);
+        return;
+    }
+    QQuickItem *parentItem = node.scrolledContent != nullptr ? node.scrolledContent : node.item;
+    Node &added = addNode(element, node.box->insert(position, std::make_unique<Box>()), parentItem);
+    addNodes(added);
+    forgetLayout(*added.box);
+    // Later items lie above earlier ones, and Tab goes through them in this order.
+    for (std::size_t i = position + 1; i < boxes.size(); ++i) {
+        const Node *later = m_nodes.find(boxes.at(i).get());
+        if (later != nullptr && later->item->parentItem() == added.item->parentItem()) {
+            added.item->stackBefore(later->item);
+            break;
+        }
+    }
+    // It can be the first or the last child now, or stand before another element.
+    m_needsRestyle = true;
+}
+
+void Screen::removeChild(Node &node, std::size_t index)
+{
+    const Element &element = *node.element->children.at(index);
+    Box &box = *boxOf(*node.box, element);
+    if (!element.isText()) {
+        if (m_openSelect != nullptr && isInside(*m_openSelect->box, box)) {
+            closeList();
+        }
+        if (m_scroller) {
+            m_scroller->forgetElements();
+        }
+        for (const auto &other : m_nodes) {
+            // Layers still list the boxes that go; they get new lists before the next frame.
+            other->item->setPainted({}, false);
+            if (other->scrolledContent != nullptr) {
+                other->scrolledContent->setPainted({}, false);
+            }
+            if (isInside(*other->box, box)) {
+                letGo(*other);
+                delete std::exchange(other->layer, nullptr);
+                if (other->scrolledContent != nullptr) {
+                    m_scroller.reset();
+                }
+            }
+        }
+        // It takes the items inside it along.
+        delete m_nodes.find(&box)->item;
+        m_nodes.remove(box);
+        m_needsRestyle = true;
+    }
+    forgetLayout(*node.box);
+    std::erase_if(node.box->children, [&box](const auto &child) { return child.get() == &box; });
+    node.element->children.erase(node.element->children.begin() + static_cast<std::ptrdiff_t>(index));
+    m_needsLayout = true;
+}
+
+// Whatever its items still announce while they are deleted, nobody listens any more.
+void Screen::letGo(const Node &node)
+{
+    node.item->disconnect(this);
+    if (node.field != nullptr) {
+        node.field->disconnect(this);
+    }
+}
+
 ScreenTime Screen::now() const
 {
     return m_clock.durationElapsed();
@@ -95,29 +257,34 @@ Units Screen::units() const
     return {.fontSize = rootFontSize, .rootFontSize = rootFontSize, .viewport = size()};
 }
 
+namespace {
+
+// For debugging and tests.
+QString nameOf(const Element &element, const QString &generatedBox)
+{
+    return QStringList{element.tag, element.classes.join(u'.'), generatedBox}.join(u'|');
+}
+
+} // namespace
+
 Node &Screen::addNode(Element &element, Box &box, QQuickItem *parentItem)
 {
     auto *item = new ElementItem(parentItem);
-    item->setObjectName(QStringList{element.tag, element.classes.join(u'.'), box.generatedBox}.join(u'|'));
+    item->setObjectName(nameOf(element, box.generatedBox));
     box.element = &element;
     Node &node = m_nodes.add(element, box, *item);
-    if (const QString source = element.attributes.value(u"src"_s); !source.isEmpty() && box.generatedBox.isEmpty()) {
-        node.item->setImage(m_theme->images.value(source));
-    }
-
-    const QString action = element.attributes.value(u"on-click"_s);
-    const bool isClickable = !action.isEmpty() && box.generatedBox.isEmpty();
-    const bool reactsToState = m_theme->styles.hasStateRules(element) && box.generatedBox.isEmpty();
-    node.item->setInteractive(reactsToState, isClickable);
     if (box.generatedBox.isEmpty()) {
         connect(node.item, &ElementItem::statesChanged, this,
                 [this, &node](States states) { onStatesChanged(node, states); });
     }
-    if (isClickable) {
-        connect(node.item, &ElementItem::clicked, this, [this, action] { Q_EMIT actionRequested(action); });
-    }
     if (box.generatedBox.isEmpty()) {
+        connect(node.item, &ElementItem::clicked, this, [this, &node] {
+            if (const QString action = node.element->attributes.value(u"on-click"_s); !action.isEmpty()) {
+                Q_EMIT actionRequested(action);
+            }
+        });
         addControl(node);
+        applyAttributes(node);
     }
     styleNode(node);
     return node;
@@ -170,14 +337,25 @@ void Screen::addControl(Node &node)
                 edit(select, valueOf(*node.element));
             }
         });
-    } else {
-        return;
     }
-    const QString disabled = element.attributes.value(u"disabled"_s);
-    if (!disabled.isEmpty() && disabled != u"false") {
-        node.item->setEnabled(false);
-        node.element->states |= State::Disabled;
+}
+
+void Screen::applyAttributes(Node &node)
+{
+    const Element &element = *node.element;
+    node.item->setObjectName(nameOf(element, {}));
+    const QString source = element.attributes.value(u"src"_s);
+    node.item->setImage(source.isEmpty() ? QImage() : m_theme->images.value(source));
+
+    const bool isControl
+        = node.field != nullptr || element.tag == u"input" || element.tag == u"select" || isOption(element);
+    if (!isControl) {
+        const bool isClickable = !element.attributes.value(u"on-click"_s).isEmpty();
+        node.item->setInteractive(m_theme->styles.hasStateRules(element), isClickable);
     }
+    const bool isDisabled = isTrue(element.attributes.value(u"disabled"_s));
+    node.item->setEnabled(!isDisabled);
+    node.element->states.setFlag(State::Disabled, isDisabled);
 }
 
 void Screen::addTextField(Node &node, bool isPassword)
@@ -191,9 +369,11 @@ void Screen::addTextField(Node &node, bool isPassword)
     connect(node.field, &QQuickItem::activeFocusChanged, this,
             [&node](bool hasFocus) { node.item->setState(State::Focus, hasFocus); });
     connect(node.field, &TextField::textEdited, this, [this, &node] { edit(node, node.field->text()); });
-    if (const QString action = node.element->attributes.value(u"on-submit"_s); !action.isEmpty()) {
-        connect(node.field, &TextField::accepted, this, [this, action] { Q_EMIT actionRequested(action); });
-    }
+    connect(node.field, &TextField::accepted, this, [this, &node] {
+        if (const QString action = node.element->attributes.value(u"on-submit"_s); !action.isEmpty()) {
+            Q_EMIT actionRequested(action);
+        }
+    });
 }
 
 void Screen::edit(const Node &node, const QString &value)
@@ -211,12 +391,24 @@ void Screen::edit(const Node &node, const QString &value)
 
 void Screen::setValue(const QString &name, const QString &value)
 {
+    if (m_model.texts.contains(name) && m_model.texts.value(name) == value) {
+        return;
+    }
     m_model.texts.insert(name, value);
+    m_needsRefresh = true;
+    polish();
     for (const auto &node : m_nodes) {
         if (node->element->attributes.value(u"bind"_s) == name && node->box->generatedBox.isEmpty()) {
             showValue(*node);
         }
     }
+}
+
+void Screen::setModel(const Model &model)
+{
+    m_model = model;
+    m_needsRefresh = true;
+    polish();
 }
 
 void Screen::showValue(Node &node)
@@ -256,7 +448,7 @@ void Screen::updateControlSize(Node &node)
             const QString text = option->children.empty() ? QString() : option->children.front()->text;
             widest = std::max(widest, metrics.horizontalAdvance(text));
         }
-        node.box->controlSize = {std::ceil(widest), 0};
+        node.box->controlSize = {std::ceil(widest), lineHeightOf(style)};
     }
 }
 
@@ -267,15 +459,7 @@ void Screen::showLabel(Node &select)
     const auto picked
         = std::ranges::find_if(options, [&value](const auto &option) { return valueOf(*option) == value; });
     const bool hasText = picked != options.end() && !(*picked)->children.empty();
-    // An empty text still keeps the height of a line.
-    Box &label = *select.box->children.front();
-    label.fullText = hasText ? (*picked)->children.front()->text : QString();
-    label.text->setText(label.fullText);
-    label.remembered = {};
-    forgetLayout(*select.box);
-    select.isOutdated = true;
-    m_needsLayout = true;
-    polish();
+    updateText(*select.box->children.front(), hasText ? (*picked)->children.front()->text : QString());
 }
 
 void Screen::toggleList(Node &select)
@@ -351,38 +535,36 @@ void Screen::scrollTo(const ElementItem &item)
 
 void Screen::addGeneratedBox(Node &node, const QString &name)
 {
-    if (!m_theme->styles.hasGeneratedBox(*node.element, name)) {
+    std::vector<std::unique_ptr<Box>> &boxes = node.box->children;
+    const bool isThere = std::ranges::contains(boxes, name, [](const auto &box) { return box->generatedBox; });
+    if (isThere || !m_theme->styles.hasGeneratedBox(*node.element, name)) {
         return;
     }
     auto box = std::make_unique<Box>();
     box->generatedBox = name;
-    box->parent = node.box;
-    addNode(*node.element, node.box->append(std::move(box)), node.item);
+    // The label of a <select> stays in front.
+    const std::size_t start = node.element->tag == u"select" ? 1 : 0;
+    const bool isFirst = name == u"before";
+    Node &added = addNode(*node.element, node.box->insert(isFirst ? start : boxes.size(), std::move(box)), node.item);
+    if (isFirst && node.item->childItems().constFirst() != added.item) {
+        added.item->stackBefore(node.item->childItems().constFirst());
+    }
 }
 
 void Screen::addNodes(Node &node)
 {
     const Element &element = *node.element;
     Box &box = *node.box;
-    QQuickItem *parentItem = node.item;
     if (box.style.overflow == Overflow::Scroll && !m_scroller) {
         m_scroller.emplace(node);
-        parentItem = m_scroller->content();
     }
 
     if (element.tag == u"select") {
         box.append(makeTextBox({}, box.style));
     }
     addGeneratedBox(node, u"before"_s);
-    for (const auto &child : element.children) {
-        if (child->isText()) {
-            box.append(makeTextBox(child->text, box.style));
-            continue;
-        }
-        auto childBox = std::make_unique<Box>();
-        childBox->parent = &box;
-        Box &added = box.append(std::move(childBox));
-        addNodes(addNode(*child, added, parentItem));
+    for (std::size_t i = 0; i < element.children.size(); ++i) {
+        insertChild(node, i);
     }
     addGeneratedBox(node, u"after"_s);
     if (element.attributes.contains(u"bind"_s)) {
@@ -398,7 +580,8 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Node &node)
     const bool isGenerated = !box.generatedBox.isEmpty();
     SharedStyles::Key key{.rules = sheet.matchingRules(*node.element, width(), box.generatedBox),
                           .ownStyle = {},
-                          .inheritedId = parent != nullptr ? parent->style->inheritedId : 0};
+                          .inheritedId = parent != nullptr ? parent->style->inheritedId : 0,
+                          .isGenerated = isGenerated};
     if (!isGenerated) {
         key.ownStyle = node.element->attributes.value(u"style"_s);
     }
@@ -584,8 +767,12 @@ void Screen::updatePolish()
     }
     if (m_nodes.isEmpty()) {
         build();
-    } else if (m_styledSize != size()) {
-        restyle();
+    } else if (std::exchange(m_needsRefresh, false)) {
+        refresh();
+    }
+    const bool changesElements = std::exchange(m_needsRestyle, false);
+    if (changesElements || (!m_styledSize.isEmpty() && m_styledSize != size())) {
+        restyle(changesElements);
     }
     m_styledSize = size();
     if (m_needsLayout && !m_nodes.isEmpty()) {
@@ -596,10 +783,10 @@ void Screen::updatePolish()
 }
 
 // For a new size of the window. Most elements do not care about it.
-void Screen::restyle()
+void Screen::restyle(bool changesElements)
 {
     m_sharedStyles.forgetViewport();
-    const bool changesRules = m_theme->styles.changesBetween(m_styledSize.width(), width());
+    const bool changesRules = changesElements || m_theme->styles.changesBetween(m_styledSize.width(), width());
     QSet<quint64> inheritedIds{0};
     // Parents come first, so what an element inherits is up to date when its turn comes.
     for (const auto &node : m_nodes) {
@@ -640,7 +827,8 @@ void Screen::showNode(Node &node)
         node.field->show(*node.box, node.isCaptured || node.item->isDistorted());
     }
     node.isOutdated = false;
-    ++node.revision;
+    // Never the same twice, because a new element can get the address of one that is gone.
+    node.revision = ++m_lastRevision;
     node.shownRect = node.box->rect;
     node.shownText = textStampOf(*node.box);
 }

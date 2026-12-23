@@ -25,7 +25,9 @@ public:
     Q_DISABLE_COPY_MOVE(Screen)
 
     [[nodiscard]] ElementItem *item(const QString &id) const;
-    // Shows a value in every control bound to it. A checkbox is "true" or empty.
+    // The page follows before the next frame, and only where something is different.
+    void setModel(const Model &model);
+    // One value of the model. A checkbox is "true" or empty.
     void setValue(const QString &name, const QString &value);
     void scrollBy(double distance);
 
@@ -44,6 +46,14 @@ protected:
 private:
     // The element itself already has its node; this adds what is inside it.
     void addNodes(Node &node);
+    void applyAttributes(Node &node);
+    // Makes the page look like the model again.
+    void refresh();
+    void updateElement(Node &node, Element &fresh);
+    void updateText(Box &paragraph, const QString &text);
+    void insertChild(Node &node, std::size_t index);
+    void removeChild(Node &node, std::size_t index);
+    void letGo(const Node &node);
     void addControl(Node &node);
     void addTextField(Node &node, bool isPassword);
     void showValue(Node &node);
@@ -58,7 +68,8 @@ private:
     void addGeneratedBox(Node &node, const QString &name);
     Node &addNode(Element &element, Box &box, QQuickItem *parentItem);
     void build();
-    void restyle();
+    // Everything, or only what depends on the size of the window.
+    void restyle(bool changesElements);
     void styleNode(Node &node);
     void updateText(Node &node);
     // Everything inside the box, but not the box itself.
@@ -96,6 +107,10 @@ private:
     // The size the current styles were made for; empty before the first time.
     QSizeF m_styledSize;
     bool m_needsLayout = true;
+    bool m_needsRefresh = false;
+    // Something changed that selectors can see.
+    bool m_needsRestyle = false;
+    int m_lastRevision = 0;
 };
 
 } // namespace ao::ui

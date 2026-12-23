@@ -1,5 +1,7 @@
 #include "ui/theme.h"
 
+#include "ui/condition.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -122,6 +124,10 @@ private:
             element.tag == u"input" && !inputTypes.contains(type)) {
             return errorAt(element, u"<input type=%1> is not supported"_s.arg(type));
         }
+        const auto nothing = [](const QString & /*name*/) { return QString(); };
+        if (const auto condition = evaluate(element.attributes.value(u"if"_s), nothing); !condition) {
+            return errorAt(element, condition.error());
+        }
         if (const auto problem = problemIn(element.attributes.value(u"style"_s))) {
             return errorAt(element, *problem);
         }
@@ -217,10 +223,10 @@ QString withValues(QString text, const Model &model)
 
 bool isShown(const Element &element, const Model &model)
 {
-    const QString condition = element.attributes.value(u"if"_s);
-    const QStringList names = condition.split(u"&&"_s, Qt::SkipEmptyParts);
-    return std::ranges::all_of(names,
-                               [&model](const QString &name) { return !model.texts.value(name.trimmed()).isEmpty(); });
+    // Loading has already refused what cannot be read.
+    return evaluate(element.attributes.value(u"if"_s),
+                    [&model](const QString &name) { return model.texts.value(name); })
+        .value_or(false);
 }
 
 void fillInChildren(const Element &from, const Model &model, Element &to);
@@ -282,14 +288,22 @@ LoadedTheme loadTheme(const QString &folder)
 
 std::unique_ptr<Element> fillIn(const Element &element, const Model &model)
 {
+    constexpr QStringView classPrefix = u"class.";
     auto copy = std::make_unique<Element>();
+    copy->source = &element;
     copy->tag = element.tag;
-    copy->id = element.id;
+    copy->id = withValues(element.id, model);
     copy->classes = element.classes;
     copy->text = withValues(element.text, model);
     for (const auto &[name, value] : element.attributes.asKeyValueRange()) {
-        copy->attributes.insert(name, withValues(value, model));
+        if (!name.startsWith(classPrefix)) {
+            copy->attributes.insert(name, withValues(value, model));
+        } else if (isTrue(withValues(value, model))) {
+            copy->classes.append(name.sliced(classPrefix.size()));
+        }
     }
+    // The attributes have no order of their own.
+    copy->classes.sort();
     fillInChildren(element, model, *copy);
     if (copy->tag == u"select") {
         // They only show in a list of their own, which themes can style as "options".
