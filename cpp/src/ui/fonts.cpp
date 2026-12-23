@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdlib>
 #include <optional>
 #include <tuple>
@@ -73,6 +74,61 @@ quint32 checksumOf(QByteArray table)
         sum += qFromBigEndian<quint32>(table.sliced(i, wordSize).constData());
     }
     return sum;
+}
+
+// A WOFF file has the same tables, most of them compressed. Nothing when it is not one, or a broken one.
+std::optional<QByteArray> unpackedWoff(const QByteArray &font)
+{
+    constexpr qsizetype woffHeaderSize = 44;
+    constexpr qsizetype woffTableCountOffset = 12;
+    constexpr qsizetype woffRecordSize = 20;
+    constexpr qsizetype storedSizeOffset = 8;
+    constexpr qsizetype sizeOffset = 12;
+    constexpr qsizetype sumOffset = 16;
+    constexpr quint32 largestFont = 64 * 1024 * 1024;
+    const auto number = [&font](qsizetype offset) { return qFromBigEndian<quint32>(font.sliced(offset).constData()); };
+    if (font.size() < woffHeaderSize) {
+        return std::nullopt;
+    }
+    const auto count = qFromBigEndian<quint16>(font.sliced(woffTableCountOffset).constData());
+    if (count == 0 || font.size() < woffHeaderSize + (count * woffRecordSize)) {
+        return std::nullopt;
+    }
+    // Whoever reads the font looks for its tables by these three numbers.
+    const int steps = std::bit_width(count) - 1;
+    const auto searched = static_cast<quint16>(recordSize << steps);
+    QByteArray result = font.sliced(wordSize, wordSize);
+    append(result, count);
+    append(result, searched);
+    append(result, static_cast<quint16>(steps));
+    append(result, static_cast<quint16>((count * recordSize) - searched));
+
+    QByteArray tables;
+    const qsizetype tablesStart = headerSize + (count * recordSize);
+    for (qsizetype i = 0; i < count; ++i) {
+        const qsizetype record = woffHeaderSize + (i * woffRecordSize);
+        const qsizetype place = number(record + wordSize);
+        const quint32 storedSize = number(record + storedSizeOffset);
+        const quint32 size = number(record + sizeOffset);
+        if (place + storedSize > font.size() || storedSize > size || tables.size() + size > largestFont) {
+            return std::nullopt;
+        }
+        QByteArray table = font.sliced(place, storedSize);
+        if (storedSize < size) {
+            // Qt wants the size in front.
+            table.prepend(font.sliced(record + sizeOffset, wordSize));
+            table = qUncompress(table);
+        }
+        if (table.size() != size) {
+            return std::nullopt;
+        }
+        result += font.sliced(record, wordSize) + font.sliced(record + sumOffset, wordSize);
+        append(result, static_cast<quint32>(tablesStart + tables.size()));
+        append(result, size);
+        tables += table;
+        tables.append((wordSize - (tables.size() % wordSize)) % wordSize, '\0');
+    }
+    return result + tables;
 }
 
 // The font with another name; nothing when it is not a font of this kind.
@@ -146,9 +202,13 @@ std::expected<FontFace, QString> FontFace::add(const QByteArray &font, const QSt
     constexpr qsizetype hashLetters = 16;
     const QByteArray hash = QCryptographicHash::hash(font, QCryptographicHash::Sha1).toHex().first(hashLetters);
     const QString family = u"theme font "_s + QString::fromLatin1(hash);
-    const auto own = renamed(font, family);
+    if (font.startsWith("wOF2")) {
+        return std::unexpected(u"is a WOFF2 font, which is not supported; WOFF, TrueType and OpenType are"_s);
+    }
+    const auto unpacked = font.startsWith("wOFF") ? unpackedWoff(font) : std::optional(font);
+    const auto own = unpacked ? renamed(*unpacked, family) : std::nullopt;
     if (!own) {
-        return std::unexpected(u"is not a TrueType or OpenType font"_s);
+        return std::unexpected(u"is not a TrueType, OpenType or WOFF font"_s);
     }
     const int id = QFontDatabase::addApplicationFontFromData(*own);
     if (id < 0) {

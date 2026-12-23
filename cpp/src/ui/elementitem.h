@@ -26,6 +26,8 @@ public:
     void show(const Box &box, QPointF position);
     // Draws only this one element, without its transform and opacity.
     void showOwnBox(const Box &box, QPointF position);
+    // The letters of the element and of everything inside it, counted from its corner.
+    void showLetters(const Box &box);
     // An inline element on several lines is only where its parts are.
     [[nodiscard]] bool contains(const QPointF &point) const override;
 

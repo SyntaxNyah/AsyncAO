@@ -1,4 +1,5 @@
 #version 440
+#extension GL_GOOGLE_include_directive : enable
 
 // The values of Gradient::Kind in values.h.
 const int LINEAR = 0;
@@ -20,7 +21,10 @@ layout(std140, binding = 0) uniform buf {
     vec4 part;          // the drawn part's top left in the area that cuts it off, and that area's size
     vec4 tile;          // the first tile's top left in that area, and a tile's size
     vec4 repeat;        // whether tiles repeat across and down, and the empty space after each one
+    vec4 radiiDown;     // the same as the radii, which count across
 };
+
+#include "roundedbox.glsl"
 
 float positionOf(vec2 point)
 {
@@ -61,10 +65,7 @@ vec4 colorAt(float position)
 float insideRoundedBox(vec2 point)
 {
     vec2 fromCenter = point - part.zw / 2.0;
-    vec2 side = fromCenter.x < 0.0 ? radii.xw : radii.yz;
-    float radius = fromCenter.y < 0.0 ? side.x : side.y;
-    vec2 q = abs(fromCenter) - part.zw / 2.0 + radius;
-    float outside = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+    float outside = roundedBox(fromCenter, part.zw / 2.0, cornerRadius(fromCenter, radii, radiiDown));
     return clamp(0.5 - outside, 0.0, 1.0);
 }
 

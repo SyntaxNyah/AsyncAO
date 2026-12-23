@@ -1,4 +1,5 @@
 #version 440
+#extension GL_GOOGLE_include_directive : enable
 
 // The values of ClipShape::Kind and BlendMode in values.h.
 const int CLIP_ELLIPSE = 1;
@@ -20,19 +21,13 @@ layout(std140, binding = 0) uniform buf {
     vec4 clip;            // ellipse: centre, radii; inset: left, top, right, bottom
     vec4 clipRadii;
     vec4 clipPoints[16];  // two points in each
+    vec4 radiiDown;       // the same as the radii, which count across
 };
 layout(binding = 1) uniform sampler2D source;
 layout(binding = 2) uniform sampler2D backdrop;
 layout(binding = 3) uniform sampler2D mask;
 
-float roundedBox(vec2 point, vec2 center, vec2 halfSize, vec4 corners)
-{
-    vec2 fromCenter = point - center;
-    vec2 side = fromCenter.x < 0.0 ? corners.xw : corners.yz;
-    float radius = fromCenter.y < 0.0 ? side.x : side.y;
-    vec2 q = abs(fromCenter) - halfSize + radius;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-}
+#include "roundedbox.glsl"
 
 vec2 clipPoint(int index)
 {
@@ -68,7 +63,7 @@ float clipCoverage(vec2 point)
         vec2 scaled = (point - clip.xy) / max(clip.zw, vec2(0.00001));
         outside = (length(scaled) - 1.0) * min(clip.z, clip.w);
     } else if (kind == CLIP_INSET) {
-        outside = roundedBox(point, (clip.xy + clip.zw) / 2.0, (clip.zw - clip.xy) / 2.0, clipRadii);
+        outside = roundedBox(point - (clip.xy + clip.zw) / 2.0, (clip.zw - clip.xy) / 2.0, clipRadii.xy);
     } else if (kind == CLIP_POLYGON) {
         outside = polygon(point);
     }
@@ -176,7 +171,9 @@ void main()
     }
     vec4 result = vec4(color.rgb * color.a, color.a);
     if (box.w > 0.0) {
-        float inBox = clamp(0.5 - roundedBox(point, box.xy / 2.0, box.xy / 2.0, radii), 0.0, 1.0);
+        vec2 fromCenter = point - box.xy / 2.0;
+        float edge = roundedBox(fromCenter, box.xy / 2.0, cornerRadius(fromCenter, radii, radiiDown));
+        float inBox = clamp(0.5 - edge, 0.0, 1.0);
         result += under * inBox * (1.0 - result.a);
     }
 

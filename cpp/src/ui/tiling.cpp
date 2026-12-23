@@ -127,7 +127,7 @@ std::pair<double, double> reachOf(const Axis &axis, double clipStart, double cli
 struct Place
 {
     QRectF rect;
-    Corners<double> radii{};
+    Corners<Radius> radii{};
 };
 
 Place placeOf(BackgroundBox which, const Box &box)
@@ -136,6 +136,7 @@ Place placeOf(BackgroundBox which, const Box &box)
     const PaddingBox padding = paddingBoxOf(box.style, size);
     switch (which) {
     case BackgroundBox::BorderBox:
+    case BackgroundBox::Text:
         return {.rect = QRectF({0, 0}, size), .radii = resolvedRadii(box.style.radius, size)};
     case BackgroundBox::PaddingBox:
         return {.rect = padding.rect, .radii = padding.radii};
@@ -143,18 +144,12 @@ Place placeOf(BackgroundBox which, const Box &box)
         break;
     }
     const QRectF content = contentAreaOf(box);
-    const auto shrunk
-        = [](double radius, double first, double second) { return std::max(0.0, radius - std::max(first, second)); };
     const QRectF &outer = padding.rect;
-    const double left = content.left() - outer.left();
-    const double top = content.top() - outer.top();
-    const double right = outer.right() - content.right();
-    const double bottom = outer.bottom() - content.bottom();
-    return {.rect = content,
-            .radii = {.topLeft = shrunk(padding.radii.topLeft, left, top),
-                      .topRight = shrunk(padding.radii.topRight, right, top),
-                      .bottomRight = shrunk(padding.radii.bottomRight, right, bottom),
-                      .bottomLeft = shrunk(padding.radii.bottomLeft, left, bottom)}};
+    const Sides<double> edges{.top = content.top() - outer.top(),
+                              .right = outer.right() - content.right(),
+                              .bottom = outer.bottom() - content.bottom(),
+                              .left = content.left() - outer.left()};
+    return {.rect = content, .radii = insideBorder(padding.radii, edges)};
 }
 
 // Where one direction of a border picture is cut: the two outer lines and the two between the corners and the middle.
@@ -227,6 +222,18 @@ double scaleOf(double first, double firstSlice, double second, double secondSlic
     return second > 0 && secondSlice > 0 ? second / secondSlice : 1;
 }
 
+bool hidesWhatIsUnder(const ComputedStyle &style)
+{
+    const auto isWhole = [](double width, LineStyle line, const QColor &color) {
+        return width <= 0 || (line == LineStyle::Solid && color.alphaF() == 1);
+    };
+    const Sides<double> &width = style.borderWidth;
+    const Sides<LineStyle> &line = style.borderStyle;
+    const Sides<QColor> &color = style.borderColor;
+    return isWhole(width.top, line.top, color.top) && isWhole(width.right, line.right, color.right)
+        && isWhole(width.bottom, line.bottom, color.bottom) && isWhole(width.left, line.left, color.left);
+}
+
 template<typename Value> Value cycled(const QList<Value> &values, qsizetype index, const Value &initial)
 {
     return values.isEmpty() ? initial : values.at(index % values.size());
@@ -239,23 +246,24 @@ QList<BackgroundLayer> backgroundLayersOf(const ComputedStyle &style)
     static const BackgroundSize size;
     static const BackgroundPosition position;
     static const BackgroundRepeat repeat;
+    const BackgroundLists &lists = style.backgroundLayers;
     QList<BackgroundLayer> layers;
-    for (qsizetype i = 0; i < style.backgroundImages.size(); ++i) {
-        layers.append({.image = &style.backgroundImages.at(i),
-                       .size = cycled(style.backgroundSizes, i, size),
-                       .position = cycled(style.backgroundPositions, i, position),
-                       .repeat = cycled(style.backgroundRepeats, i, repeat),
-                       .origin = cycled(style.backgroundOrigins, i, BackgroundBox::PaddingBox),
-                       .clip = cycled(style.backgroundClips, i, BackgroundBox::BorderBox)});
+    for (qsizetype i = 0; i < lists.images.size(); ++i) {
+        layers.append({.image = &lists.images.at(i),
+                       .size = cycled(lists.sizes, i, size),
+                       .position = cycled(lists.positions, i, position),
+                       .repeat = cycled(lists.repeats, i, repeat),
+                       .origin = cycled(lists.origins, i, BackgroundBox::PaddingBox),
+                       .clip = cycled(lists.clips, i, BackgroundBox::BorderBox)});
     }
     return layers;
 }
 
 BackgroundAreas backgroundAreasOf(const Box &box, const BackgroundLayer &layer)
 {
-    // Borders hide what lies under them, so only their picture is not worth drawing there.
+    // Whole and opaque borders hide what lies under them, so it is not worth drawing there.
     const bool isOverBorder = layer.clip == BackgroundBox::BorderBox && box.style.borderWidth != Sides<double>{}
-        && box.style.borderImage.picture.isEmpty();
+        && box.style.borderImage.picture.isEmpty() && hidesWhatIsUnder(box.style);
     const Place clip = placeOf(isOverBorder ? BackgroundBox::PaddingBox : layer.clip, box);
     return {.origin = placeOf(layer.origin, box).rect, .clip = clip.rect, .clipRadii = clip.radii};
 }

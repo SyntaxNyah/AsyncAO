@@ -64,6 +64,23 @@ void ElementItem::showOwnBox(const Box &box, QPointF position)
                true);
 }
 
+void ElementItem::showLetters(const Box &box)
+{
+    std::vector<Painted> elements;
+    const auto add = [&elements](const auto &addInside, const Box &of, QPointF place) -> void {
+        elements.push_back({.box = &of, .place = place, .revision = 0, .pictures = nullptr, .isTextOnly = true});
+        for (const auto &child : of.children) {
+            if (!child->text) {
+                addInside(addInside, *child, place + child->rect.topLeft());
+            }
+        }
+    };
+    add(add, box, {});
+    setSize(box.rect.size());
+    m_painted.clear();
+    setPainted(std::move(elements), true);
+}
+
 void ElementItem::setPainted(std::vector<Painted> elements, bool usesOwnLetters)
 {
     if (usesOwnLetters != m_usesOwnLetters || elements != m_painted) {
@@ -111,7 +128,7 @@ std::size_t ElementItem::framesOf(const QHash<QString, images::Animation> &movin
                 frames = qHashMulti(frames, element.image->cacheKey());
             }
         }
-        for (const BackgroundImage &image : style.backgroundImages) {
+        for (const BackgroundImage &image : style.backgroundLayers.images + style.mask.images) {
             add(image.picture);
         }
         add(style.borderImage.picture);

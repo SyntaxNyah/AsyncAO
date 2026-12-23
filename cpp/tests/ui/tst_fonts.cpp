@@ -8,6 +8,7 @@
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QtEndian>
 
 #include <memory>
 
@@ -22,6 +23,32 @@ QByteArray testFont()
 {
     QFile file(QStringLiteral(TEST_FONT));
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// The same font as a WOFF file.
+QByteArray woffFont()
+{
+    const QByteArray font = testFont();
+    const auto big = [](auto number) {
+        const auto value = qToBigEndian(number);
+        return QByteArray(reinterpret_cast<const char *>(&value), sizeof(value));
+    };
+    const auto count = qFromBigEndian<quint16>(font.sliced(4).constData());
+    QByteArray records;
+    QByteArray tables;
+    for (qsizetype i = 0; i < count; ++i) {
+        const QByteArray record = font.sliced(12 + (i * 16), 16);
+        const QByteArray table = font.sliced(qFromBigEndian<quint32>(record.sliced(8).constData()),
+                                             qFromBigEndian<quint32>(record.sliced(12).constData()));
+        // Without the size that Qt puts in front. A table that would not get smaller stays as it is.
+        const QByteArray packed = qCompress(table).sliced(4);
+        const QByteArray &stored = packed.size() < table.size() ? packed : table;
+        records += record.first(4) + big(static_cast<quint32>(44 + (count * 20) + tables.size()))
+            + big(static_cast<quint32>(stored.size())) + record.sliced(12) + record.sliced(4, 4);
+        tables += stored + QByteArray((4 - (stored.size() % 4)) % 4, '\0');
+    }
+    return QByteArray("wOFF") + font.first(4) + big(static_cast<quint32>(44 + records.size() + tables.size()))
+        + big(count) + QByteArray(30, '\0') + records + tables;
 }
 
 bool isRegistered(const QString &family)
@@ -45,6 +72,9 @@ private Q_SLOTS:
     void childrenGetTheFontAsWritten();
     void textIsSetInTheThemesFontFromTheStart();
     void theFontsNameMeansNothingOutsideTheTheme();
+    void woffFontsAreUnpacked();
+    void brokenWoffFontsAreErrors_data();
+    void brokenWoffFontsAreErrors();
     void brokenFacesNameFileAndLine_data();
     void brokenFacesNameFileAndLine();
 
@@ -208,6 +238,37 @@ void FontsTest::theFontsNameMeansNothingOutsideTheTheme()
     theme = load({});
 
     QVERIFY(!isRegistered(family));
+}
+
+void FontsTest::woffFontsAreUnpacked()
+{
+    write(u"fonts/test.woff"_s, woffFont());
+    const QString css = u"@font-face { font-family: Test; src: url(fonts/test.%1); } #text { font-family: Test; }"_s;
+    const double width = widthOf(css.arg(u"woff"_s));
+    QVERIFY(width > 0);
+    QCOMPARE(width, widthOf(css.arg(u"otf"_s)));
+}
+
+void FontsTest::brokenWoffFontsAreErrors_data()
+{
+    QTest::addColumn<QByteArray>("font");
+    const QByteArray whole = woffFont();
+    QTest::newRow("header only") << QByteArray("wOFF");
+    QTest::newRow("cut off") << whole.first(whole.size() / 2);
+    QByteArray changed = whole;
+    changed.replace(2000, 200, QByteArray(200, 'x'));
+    QTest::newRow("broken table") << changed;
+    QByteArray large = whole;
+    large.replace(44 + 12, 4, QByteArray(4, '\x7f'));
+    QTest::newRow("a table that says it is huge") << large;
+    QTest::newRow("WOFF2") << QByteArray("wOF2") + whole;
+}
+
+void FontsTest::brokenWoffFontsAreErrors()
+{
+    QFETCH(QByteArray, font);
+    write(u"fonts/test.woff"_s, font);
+    QVERIFY(!load(u"@font-face { font-family: Test; src: url(fonts/test.woff); }"_s).has_value());
 }
 
 void FontsTest::brokenFacesNameFileAndLine_data()

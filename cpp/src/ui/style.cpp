@@ -501,21 +501,6 @@ bool readLineHeight(const QString &text, const Units &units, ComputedStyle &styl
     return length.has_value();
 }
 
-template<auto Member> bool readGradients(const QString &text, const Units &units, ComputedStyle &style)
-{
-    QList<Gradient> &gradients = style.*Member;
-    gradients.clear();
-    const QStringList parts = text == u"none" ? QStringList() : splitValue(text, u',');
-    for (const QString &part : parts) {
-        const auto gradient = readGradient(part, units);
-        if (!gradient) {
-            return false;
-        }
-        gradients.append(*gradient);
-    }
-    return true;
-}
-
 template<auto Member> bool readFilterList(const QString &text, const Units &units, ComputedStyle &style)
 {
     const auto filter = readFilter(text, units);
@@ -1049,45 +1034,49 @@ void addSizeReaders(QHash<QString, Property> &readers)
     readers.insert(u"overflow-y"_s, nameReader<&S::overflowY>(overflows));
 }
 
-template<auto Member, typename Value> Reader valuesReader(std::optional<QList<Value>> (*read)(const QString &))
+// For one of the lists of backgroundLayers or mask.
+template<auto Lists, auto List, typename Read> Property listsReader(Read read)
 {
-    return [read](const QString &text, const Units &, ComputedStyle &style) {
-        auto values = read(text);
+    return property<Lists, List>([read](const QString &text, const Units &units, ComputedStyle &style) {
+        auto values = [&] {
+            if constexpr (std::is_invocable_v<Read, const QString &, const Units &>) {
+                return read(text, units);
+            } else {
+                return read(text);
+            }
+        }();
         if (values) {
-            style.*Member = *values;
+            member<Lists, List>(style) = *values;
         }
         return values.has_value();
-    };
+    });
 }
 
-template<auto Member, typename Value>
-Reader valuesWithUnitsReader(std::optional<QList<Value>> (*read)(const QString &, const Units &))
+// A mask is made of the same layers as a background.
+template<auto Lists> void addLayerReaders(QHash<QString, Property> &readers, const QString &prefix)
 {
-    return [read](const QString &text, const Units &units, ComputedStyle &style) {
-        auto values = read(text, units);
-        if (values) {
-            style.*Member = *values;
+    using L = BackgroundLists;
+    readers.insert(prefix + u"-image", listsReader<Lists, &L::images>(readBackgroundImages));
+    readers.insert(prefix + u"-size", listsReader<Lists, &L::sizes>(readBackgroundSizes));
+    readers.insert(prefix + u"-position", listsReader<Lists, &L::positions>(readBackgroundPositions));
+    readers.insert(prefix + u"-repeat", listsReader<Lists, &L::repeats>(readBackgroundRepeats));
+    readers.insert(prefix + u"-origin", listsReader<Lists, &L::origins>(readBackgroundBoxes));
+    readers.insert(prefix + u"-clip", listsReader<Lists, &L::clips>(readBackgroundBoxes));
+}
+
+// One radius for both directions, or one for each.
+template<auto Corner> Property cornerReader()
+{
+    return property<&ComputedStyle::radius, Corner>([](const QString &text, const Units &units, ComputedStyle &style) {
+        const QStringList words = splitValue(text, u' ');
+        const auto across = readLength(words.constFirst(), units);
+        const auto down = readLength(words.constLast(), units);
+        const bool isRead = words.size() <= 2 && across && down && !across->isAuto && !down->isAuto;
+        if (isRead) {
+            style.radius.*Corner = {.across = *across, .down = *down};
         }
-        return values.has_value();
-    };
-}
-
-void addBackgroundReaders(QHash<QString, Property> &readers)
-{
-    using S = ComputedStyle;
-    readers.insert(u"background-image"_s,
-                   property<&S::backgroundImages>(valuesWithUnitsReader<&S::backgroundImages>(readBackgroundImages)));
-    readers.insert(u"background-size"_s,
-                   property<&S::backgroundSizes>(valuesWithUnitsReader<&S::backgroundSizes>(readBackgroundSizes)));
-    readers.insert(
-        u"background-position"_s,
-        property<&S::backgroundPositions>(valuesWithUnitsReader<&S::backgroundPositions>(readBackgroundPositions)));
-    readers.insert(u"background-repeat"_s,
-                   property<&S::backgroundRepeats>(valuesReader<&S::backgroundRepeats>(readBackgroundRepeats)));
-    readers.insert(u"background-origin"_s,
-                   property<&S::backgroundOrigins>(valuesReader<&S::backgroundOrigins>(readBackgroundBoxes)));
-    readers.insert(u"background-clip"_s,
-                   property<&S::backgroundClips>(valuesReader<&S::backgroundClips>(readBackgroundBoxes)));
+        return isRead;
+    });
 }
 
 void addBorderImageReaders(QHash<QString, Property> &readers)
@@ -1128,9 +1117,10 @@ void addPaintReaders(QHash<QString, Property> &readers)
     using S = ComputedStyle;
     using W = Sides<double>;
     using C = Sides<QColor>;
-    using R = Corners<Length>;
+    using R = Corners<CornerRadius>;
     readers.insert(u"background-color"_s, colorReader<&S::background>());
-    addBackgroundReaders(readers);
+    addLayerReaders<&S::backgroundLayers>(readers, u"background"_s);
+    addLayerReaders<&S::mask>(readers, u"mask"_s);
     addBorderImageReaders(readers);
     readers.insert(u"border-top-width"_s, pixelReader<&S::borderWidth, &W::top>());
     readers.insert(u"border-right-width"_s, pixelReader<&S::borderWidth, &W::right>());
@@ -1140,10 +1130,10 @@ void addPaintReaders(QHash<QString, Property> &readers)
     readers.insert(u"border-right-color"_s, colorReader<&S::borderColor, &C::right>());
     readers.insert(u"border-bottom-color"_s, colorReader<&S::borderColor, &C::bottom>());
     readers.insert(u"border-left-color"_s, colorReader<&S::borderColor, &C::left>());
-    readers.insert(u"border-top-left-radius"_s, lengthReader<&S::radius, &R::topLeft>());
-    readers.insert(u"border-top-right-radius"_s, lengthReader<&S::radius, &R::topRight>());
-    readers.insert(u"border-bottom-right-radius"_s, lengthReader<&S::radius, &R::bottomRight>());
-    readers.insert(u"border-bottom-left-radius"_s, lengthReader<&S::radius, &R::bottomLeft>());
+    readers.insert(u"border-top-left-radius"_s, cornerReader<&R::topLeft>());
+    readers.insert(u"border-top-right-radius"_s, cornerReader<&R::topRight>());
+    readers.insert(u"border-bottom-right-radius"_s, cornerReader<&R::bottomRight>());
+    readers.insert(u"border-bottom-left-radius"_s, cornerReader<&R::bottomLeft>());
     readers.insert(u"box-shadow"_s, property<&S::shadows>(readShadowList));
     readers.insert(u"isolation"_s, nameReader<&S::isIsolated>(Names<bool>{{u"auto"_s, false}, {u"isolate"_s, true}}));
     readers.insert(u"object-position"_s,
@@ -1157,7 +1147,6 @@ void addPaintReaders(QHash<QString, Property> &readers)
     readers.insert(u"filter"_s, property<&S::filter>(readFilterList<&S::filter>));
     readers.insert(u"backdrop-filter"_s, property<&S::backdropFilter>(readFilterList<&S::backdropFilter>));
     readers.insert(u"clip-path"_s, property<&S::clipPath>(readClipPath));
-    readers.insert(u"mask-image"_s, property<&S::masks>(readGradients<&S::masks>));
     readers.insert(u"mix-blend-mode"_s,
                    nameReader<&S::blendMode>(Names<BlendMode>{{u"normal"_s, BlendMode::Normal},
                                                               {u"multiply"_s, BlendMode::Multiply},
@@ -1525,7 +1514,7 @@ const QList<AnimatableProperty> &animatableProperties()
     using L = Sides<Length>;
     using W = Sides<double>;
     using C = Sides<QColor>;
-    using R = Corners<Length>;
+    using R = Corners<CornerRadius>;
     static const QList<AnimatableProperty> properties{
         animatable<&S::color>(u"color"_s, false),
         animatable<&S::background>(u"background-color"_s, false),
@@ -1538,8 +1527,8 @@ const QList<AnimatableProperty> &animatableProperties()
         animatable<&S::radius, &R::bottomRight>(u"border-bottom-right-radius"_s, false),
         animatable<&S::radius, &R::bottomLeft>(u"border-bottom-left-radius"_s, false),
         animatable<&S::shadows>(u"box-shadow"_s, false),
-        animatable<&S::backgroundPositions>(u"background-position"_s, false),
-        animatable<&S::backgroundSizes>(u"background-size"_s, false),
+        animatable<&S::backgroundLayers, &BackgroundLists::positions>(u"background-position"_s, false),
+        animatable<&S::backgroundLayers, &BackgroundLists::sizes>(u"background-size"_s, false),
         animatable<&S::textShadows>(u"text-shadow"_s, false),
         animatable<&S::opacity>(u"opacity"_s, false),
         animatable<&S::outlineWidth>(u"outline-width"_s, false),

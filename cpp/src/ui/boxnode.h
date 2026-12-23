@@ -5,6 +5,7 @@
 #include <QRectF>
 #include <QSGGeometryNode>
 #include <QSizeF>
+#include <QVector4D>
 
 #include <memory>
 
@@ -14,12 +15,18 @@ namespace ao::ui {
 struct PaddingBox
 {
     QRectF rect;
-    Corners<double> radii{};
+    Corners<Radius> radii{};
 };
 [[nodiscard]] PaddingBox paddingBoxOf(const ComputedStyle &style, QSizeF size);
 
-// The radii in pixels; no corner takes more than half of the shorter side.
-[[nodiscard]] Corners<double> resolvedRadii(const Corners<Length> &radius, QSizeF size);
+// The radii in pixels, made smaller together when two corners would overlap.
+[[nodiscard]] Corners<Radius> resolvedRadii(const Corners<CornerRadius> &radius, QSizeF size);
+
+// The two directions as vectors, in the order of roundedbox.glsl.
+[[nodiscard]] QVector4D acrossOf(const Corners<Radius> &radii);
+[[nodiscard]] QVector4D downOf(const Corners<Radius> &radii);
+// Smaller by the width of the border beside each corner.
+[[nodiscard]] Corners<Radius> insideBorder(const Corners<Radius> &radii, const Sides<double> &border);
 
 // Whether there is a background colour, a border or a shadow to draw.
 [[nodiscard]] bool hasBox(const ComputedStyle &style);

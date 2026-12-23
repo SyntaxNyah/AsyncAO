@@ -245,7 +245,6 @@ void BackgroundTest::wrongValuesAreRefused_data()
     QTest::newRow("three repeats") << u"repeat"_s << u"repeat repeat repeat"_s;
     QTest::newRow("repeat-x with another") << u"repeat"_s << u"repeat-x repeat"_s;
     QTest::newRow("unknown repeat") << u"repeat"_s << u"mirror"_s;
-    QTest::newRow("text as clip") << u"box"_s << u"text"_s;
     QTest::newRow("unknown box") << u"box"_s << u"margin-box"_s;
     QTest::newRow("no picture") << u"image"_s << u"url()"_s;
     QTest::newRow("a word as picture") << u"image"_s << u"banana"_s;
@@ -561,6 +560,8 @@ void BackgroundTest::pictureColors_data()
     QTest::newRow("clip at the content, inside") << content << QPoint(22, 22) << red;
     const QString border = u"border: 10px solid #ffffff; "_s + tile;
     QTest::newRow("the border over the picture") << border << QPoint(5, 5) << white;
+    QTest::newRow("the picture under a see-through border")
+        << u"border: 10px solid #0000; "_s + tile << QPoint(2, 2) << red;
     QTest::newRow("the picture inside the border") << border << QPoint(12, 12) << red;
     QTest::newRow("round corners cut the picture") << u"border-radius: 40px; "_s + tile << QPoint(2, 2) << page;
     QTest::newRow("round corners leave the middle") << u"border-radius: 40px; "_s + tile << QPoint(52, 52) << red;
@@ -719,7 +720,7 @@ void BackgroundTest::brokenPicturesNameFileAndLine_data()
     css("in a keyframe", u"@keyframes k {\n to { background-image: url(images/none.png) } }"_s, 2);
     css("in a media rule", u"@media (max-width: 1px) {\n a { background-image: url(images/none.png) } }"_s, 2);
     css("negative size", u"a {\n background: url(images/tile.png) 0 0 / -5px 5px }"_s, 2);
-    css("clipped to text", u"a {\n background-clip: text }"_s, 2);
+    css("clipped to nothing we know", u"a {\n background-clip: letters }"_s, 2);
     QTest::newRow("in a style attribute")
         << QString() << u"<div style=\"background: url(images/none.png)\"></div>"_s << u"layout.html"_s << 3;
 }

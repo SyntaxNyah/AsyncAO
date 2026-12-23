@@ -1,5 +1,6 @@
 #include "ui/picturenode.h"
 
+#include "ui/boxnode.h"
 #include "ui/shadernode.h"
 
 #include <QSGMaterial>
@@ -35,6 +36,7 @@ struct Vertex
     QVector4D shape;
     QVector4D radii;
     QVector4D bounds;
+    QVector4D radiiDown;
 };
 
 const QSGGeometry::AttributeSet &vertexLayout()
@@ -50,6 +52,7 @@ const QSGGeometry::AttributeSet &vertexLayout()
         Geometry::Attribute::createWithAttributeType(4, four, Geometry::FloatType, Geometry::UnknownAttribute),
         Geometry::Attribute::createWithAttributeType(5, four, Geometry::FloatType, Geometry::UnknownAttribute),
         Geometry::Attribute::createWithAttributeType(6, four, Geometry::FloatType, Geometry::UnknownAttribute),
+        Geometry::Attribute::createWithAttributeType(7, four, Geometry::FloatType, Geometry::UnknownAttribute),
     };
     static const Geometry::AttributeSet layout{
         .count = static_cast<int>(attributes.size()), .stride = sizeof(Vertex), .attributes = attributes.data()};
@@ -227,7 +230,7 @@ void PictureNode::add(const PictureQuad &quad)
     const double halfY = isPiece ? whole.height() / quad.texture->textureSize().height() / 2 : 0;
     const QRectF bounds = sub.adjusted(halfX, halfY, -halfX, -halfY);
     const QPointF clipCenter = quad.clip.center();
-    const Corners<double> &radii = quad.radii;
+    const Corners<Radius> &radii = quad.radii;
     for (const QPointF corner :
          {tiling.area.topLeft(), tiling.area.topRight(), tiling.area.bottomLeft(), tiling.area.bottomRight()}) {
         const QPointF inTiling = corner - tiling.origin;
@@ -238,8 +241,9 @@ void PictureNode::add(const PictureQuad &quad)
              .tile = toVector(tiling.tile.width(), tiling.tile.height(), tiling.gap.width(), tiling.gap.height()),
              .part = toVector(sub.x(), sub.y(), sub.width(), sub.height()),
              .shape = toVector(fromMiddle.x(), fromMiddle.y(), quad.clip.width() / 2, quad.clip.height() / 2),
-             .radii = toVector(radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft),
-             .bounds = toVector(bounds.left(), bounds.top(), bounds.right(), bounds.bottom())});
+             .radii = acrossOf(radii),
+             .bounds = toVector(bounds.left(), bounds.top(), bounds.right(), bounds.bottom()),
+             .radiiDown = downOf(radii)});
     }
 }
 

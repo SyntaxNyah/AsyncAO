@@ -134,11 +134,11 @@ ComputedStyle openAtTheCut(ComputedStyle style, const Part &part)
 {
     if (part.isCutLeft) {
         style.borderWidth.left = 0;
-        style.radius.topLeft = style.radius.bottomLeft = {.isAuto = false};
+        style.radius.topLeft = style.radius.bottomLeft = {};
     }
     if (part.isCutRight) {
         style.borderWidth.right = 0;
-        style.radius.topRight = style.radius.bottomRight = {.isAuto = false};
+        style.radius.topRight = style.radius.bottomRight = {};
     }
     return style;
 }
@@ -278,7 +278,9 @@ void LayerNode::Pieces::updatePicture(QQuickWindow &window, BackgroundPiece &pie
 
 void LayerNode::Pieces::updateBackground(QQuickWindow &window, const Painted &element)
 {
-    const QList<BackgroundLayer> layers = backgroundLayersOf(element.box->style);
+    const ComputedStyle &style = element.box->style;
+    // One that only shows in the letters is drawn by an EffectLayer.
+    const QList<BackgroundLayer> layers = style.clipsToText() ? QList<BackgroundLayer>() : backgroundLayersOf(style);
     background.resize(static_cast<std::size_t>(layers.size()));
     for (qsizetype i = 0; i < layers.size(); ++i) {
         // The first layer in the list lies on top, so the last one is drawn first.
@@ -367,6 +369,18 @@ void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, boo
         rectangle->setColor(style.background);
     }
 
+    if (element.isTextOnly) {
+        // Shadows and lines are no part of the letters.
+        rectangle.reset();
+        const std::size_t text = qHashMulti(0, textStampOf(*element.box), letters);
+        if (textPlace == nullptr || shownText != text) {
+            shownText = text;
+            textPlace = std::make_unique<QSGTransformNode>();
+            textPlace->appendChildNode(makeTextNode(window, *element.box, letters, Qt::black, {}));
+        }
+        placeText(element.place);
+        return;
+    }
     updateBackground(window, element);
     updateFrame(window, element);
     updateImage(window, element, area);
@@ -449,7 +463,7 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
         const QList<QRectF> places = box.fragments.isEmpty() ? QList{QRectF({0, 0}, box.rect.size())} : box.fragments;
         if (pieces->rectangle != nullptr) {
             parts.push_back({.kind = Kind::Rectangle, .area = area, .node = pieces->rectangle.get()});
-        } else if (hasBox(box.style)) {
+        } else if (!element.isTextOnly && hasBox(box.style)) {
             for (qsizetype i = 0; i < places.size(); ++i) {
                 const QRectF &place = places.at(i);
                 const QPointF start = element.place + place.topLeft();

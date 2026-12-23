@@ -28,6 +28,8 @@ struct Painted
     int revision = 0;
     // The theme's pictures by name, which backgrounds draw.
     const QHash<QString, QImage> *pictures = nullptr;
+    // Its letters in black, for a background that only shows in them.
+    bool isTextOnly = false;
     bool operator==(const Painted &) const = default;
 };
 

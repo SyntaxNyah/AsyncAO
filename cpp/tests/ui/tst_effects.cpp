@@ -30,6 +30,7 @@ private Q_SLOTS:
     void turnedAndCapturedTextIsVisible_data();
     void turnedAndCapturedTextIsVisible();
     void colorFiltersJoinInOrder();
+    void aBackgroundShowsInTheLetters();
 };
 
 void EffectsTest::pixels_data()
@@ -57,6 +58,25 @@ void EffectsTest::pixels_data()
                                      << QPoint(80, 80) << page;
     QTest::newRow("mask") << u"background: #ff0000; mask-image: linear-gradient(to right, #000, #000 50%, #0000 50%)"_s
                           << QPoint(80, 50) << page;
+    const QString half = u"background: #ff0000; mask: url(half.png) no-repeat"_s;
+    QTest::newRow("in a picture mask") << half << QPoint(20, 50) << QColor(255, 0, 0);
+    QTest::newRow("beside a picture mask") << half << QPoint(80, 50) << page;
+    QTest::newRow("a mask in another place") << half + u" right"_s << QPoint(80, 50) << QColor(255, 0, 0);
+    QTest::newRow("a mask in another size") << half + u"; mask-size: 20px 20px"_s << QPoint(30, 10) << page;
+    QTest::newRow("a mask over the border")
+        << u"border: 20px solid #ffffff; mask-image: url(half.png)"_s << QPoint(5, 50) << QColor(255, 255, 255);
+    const QString oval = u"background: #ff0000; height: 50px; "_s;
+    QTest::newRow("outside an oval") << oval + u"border-radius: 50%"_s << QPoint(10, 8) << page;
+    QTest::newRow("inside an oval") << oval + u"border-radius: 50%"_s << QPoint(18, 12) << QColor(255, 0, 0);
+    QTest::newRow("inside a pill") << oval + u"border-radius: 99px"_s << QPoint(10, 8) << QColor(255, 0, 0);
+    QTest::newRow("two radii") << oval + u"border-radius: 80px 0 0 / 20px 0 0"_s << QPoint(10, 8) << page;
+    QTest::newRow("the other corner of two radii")
+        << oval + u"border-radius: 80px 0 0 / 20px 0 0"_s << QPoint(98, 2) << QColor(255, 0, 0);
+    QTest::newRow("a picture in an oval")
+        << u"height: 50px; background: url(half.png) 0 0 / 100px 50px; border-radius: 50%"_s << QPoint(10, 8) << page;
+    QTest::newRow("a gradient in an oval")
+        << u"height: 50px; background: linear-gradient(#f00, #f00); border-radius: 50%"_s << QPoint(10, 8) << page;
+    QTest::newRow("a large corner beside a sharp one") << oval + u"border-radius: 45px 0 0 0"_s << QPoint(8, 8) << page;
     QTest::newRow("multiply") << u"background: #ffff80; mix-blend-mode: multiply"_s << middle << QColor(0, 0, 128);
     QTest::newRow("screen") << u"background: #ff0000; mix-blend-mode: screen"_s << middle << QColor(255, 0, 255);
     QTest::newRow("difference") << u"background: #ffffff; mix-blend-mode: difference"_s << middle
@@ -219,6 +239,28 @@ void EffectsTest::colorFiltersJoinInOrder()
     // Black becomes white and then grey; the other way round it stays white.
     QCOMPARE(darken.after(invert).offset.x(), 0.5F);
     QCOMPARE(invert.after(darken).offset.x(), 1.0F);
+}
+
+void EffectsTest::aBackgroundShowsInTheLetters()
+{
+    const QImage picture = draw(u".tested { font-size: 40px; line-height: 80px; font-weight: bold; color: transparent; "
+                                "background: linear-gradient(90deg, #00ff00 50%, #ff0000 50%); "
+                                "-webkit-background-clip: text; }"_s,
+                                u"<div class=\"box tested\">MM<span>M</span></div>"_s);
+    int green = 0;
+    int red = 0;
+    int page = 0;
+    for (int y = 0; y < picture.height(); ++y) {
+        for (int x = 0; x < picture.width(); ++x) {
+            const QColor color = picture.pixelColor(x, y);
+            green += isClose(color, QColor(0, 255, 0)) ? 1 : 0;
+            red += isClose(color, QColor(255, 0, 0)) ? 1 : 0;
+            page += isClose(color, QColor(0, 0, 255)) ? 1 : 0;
+        }
+    }
+    QVERIFY(green > 200);
+    QVERIFY(red > 200);
+    QVERIFY(page > 4000);
 }
 
 QTEST_MAIN(EffectsTest)

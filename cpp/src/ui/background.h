@@ -62,6 +62,20 @@ enum class BackgroundBox {
     BorderBox,
     PaddingBox,
     ContentBox,
+    // Only for background-clip: as far as the letters go.
+    Text,
+};
+
+// Pictures that lie on each other, from the nearest to the farthest. Every other list goes round when there are more.
+struct BackgroundLists
+{
+    QList<BackgroundImage> images;
+    QList<BackgroundSize> sizes;
+    QList<BackgroundPosition> positions;
+    QList<BackgroundRepeat> repeats;
+    QList<BackgroundBox> origins;
+    QList<BackgroundBox> clips;
+    bool operator==(const BackgroundLists &) const = default;
 };
 
 // Layers share their lists, which go round when there are more layers than values.
@@ -71,7 +85,7 @@ constexpr qsizetype maximumBackgroundLayers = 32;
 [[nodiscard]] std::optional<QList<BackgroundSize>> readBackgroundSizes(const QString &text, const Units &units);
 [[nodiscard]] std::optional<QList<BackgroundPosition>> readBackgroundPositions(const QString &text, const Units &units);
 [[nodiscard]] std::optional<QList<BackgroundRepeat>> readBackgroundRepeats(const QString &text);
-// For background-origin and for background-clip, which cannot be text.
+// For background-origin and for background-clip.
 [[nodiscard]] std::optional<QList<BackgroundBox>> readBackgroundBoxes(const QString &text);
 
 // The name in a value that is one url(...) and nothing else.

@@ -99,6 +99,7 @@ private:
     void restyleAfterChangeInside(Node &node);
     // Something about the element or inside it is different, and a :has() around it may see that.
     void changedInside(Node &node);
+    void markChangedInside(Node &node);
     void restyleByAnswersInside();
     void styleWithParts(Node &node);
     // Chooses @container rules by the new sizes, until these stay the same.
@@ -236,7 +237,8 @@ private:
     bool m_hasTakenFromParent = false;
     // The outermost elements that changed.
     std::vector<Node *> m_restyled;
-    std::unordered_set<Node *> m_changedInside;
+    // Those that hasChangedInside is set for.
+    std::vector<Node *> m_changedInside;
     // While elements get the first look that is meant for them, nothing moves there from the look before.
     bool m_isFirstLook = false;
     // The mouse came to an element or left one.

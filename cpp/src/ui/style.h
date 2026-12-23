@@ -325,19 +325,10 @@ struct ComputedStyle
     Overflow overflowY = Overflow::Visible;
 
     QColor background = Qt::transparent;
-    // The layers from the nearest to the farthest. Every other list goes round when there are more layers.
-    QList<BackgroundImage> backgroundImages;
-    QList<BackgroundSize> backgroundSizes;
-    QList<BackgroundPosition> backgroundPositions;
-    QList<BackgroundRepeat> backgroundRepeats;
-    QList<BackgroundBox> backgroundOrigins;
-    QList<BackgroundBox> backgroundClips;
+    BackgroundLists backgroundLayers;
     BorderImage borderImage;
     Sides<QColor> borderColor{.top = Qt::black, .right = Qt::black, .bottom = Qt::black, .left = Qt::black};
-    Corners<Length> radius{.topLeft{.isAuto = false},
-                           .topRight{.isAuto = false},
-                           .bottomRight{.isAuto = false},
-                           .bottomLeft{.isAuto = false}};
+    Corners<CornerRadius> radius{};
     QList<Shadow> shadows;
     double opacity = 1;
     Filter filter;
@@ -345,7 +336,7 @@ struct ComputedStyle
     Filter backdropFilter;
     ClipShape clipPath;
     // The element shows as far as these are opaque.
-    QList<Gradient> masks;
+    BackgroundLists mask;
     BlendMode blendMode = BlendMode::Normal;
     bool isVisible = true;
 
@@ -399,6 +390,8 @@ struct ComputedStyle
     QList<Animation> animations;
 
     [[nodiscard]] bool scrolls() const { return overflowX == Overflow::Scroll || overflowY == Overflow::Scroll; }
+    // Whether the background only shows in the letters, for all of its layers.
+    [[nodiscard]] bool clipsToText() const { return backgroundLayers.clips.contains(BackgroundBox::Text); }
     [[nodiscard]] bool isColumn() const
     {
         return display == Display::Block || display == Display::Inline || direction == Direction::Column

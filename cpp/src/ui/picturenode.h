@@ -67,7 +67,7 @@ struct PictureQuad
     QRectF source{0, 0, 1, 1};
     // What cuts the picture off, and how round its corners are.
     QRectF clip;
-    Corners<double> radii{};
+    Corners<Radius> radii{};
     std::shared_ptr<QSGTexture> texture;
 };
 

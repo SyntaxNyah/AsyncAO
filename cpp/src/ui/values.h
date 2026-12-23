@@ -61,6 +61,22 @@ template<typename T> struct Corners
     bool operator==(const Corners &) const = default;
 };
 
+// How far a corner is rounded across and down. Shares are of the width and of the height.
+struct CornerRadius
+{
+    Length across{.isAuto = false};
+    Length down{.isAuto = false};
+    bool operator==(const CornerRadius &) const = default;
+};
+
+// The same in pixels.
+struct Radius
+{
+    double across = 0;
+    double down = 0;
+    bool operator==(const Radius &) const = default;
+};
+
 struct Shadow
 {
     QPointF offset;
@@ -260,6 +276,7 @@ struct FunctionCall
 [[nodiscard]] QPointF between(QPointF from, QPointF to, double progress);
 [[nodiscard]] QColor between(const QColor &from, const QColor &to, double progress);
 [[nodiscard]] Length between(const Length &from, const Length &to, double progress);
+[[nodiscard]] CornerRadius between(const CornerRadius &from, const CornerRadius &to, double progress);
 [[nodiscard]] QList<Shadow> between(const QList<Shadow> &from, const QList<Shadow> &to, double progress);
 [[nodiscard]] Transform between(const Transform &from, const Transform &to, double progress);
 [[nodiscard]] Filter between(const Filter &from, const Filter &to, double progress);

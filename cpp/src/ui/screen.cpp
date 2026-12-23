@@ -313,23 +313,32 @@ void Screen::changedInside(Node &node)
         return;
     }
     for (Node *around = &node; around != nullptr; around = m_nodes.find(around->box->parent)) {
-        if (!m_changedInside.insert(around).second) {
+        if (around->hasChangedInside) {
             return;
         }
+        markChangedInside(*around);
         if (sheet.looksAhead() && around->box->parent != nullptr) {
             for (const auto &sibling : around->box->parent->children) {
                 if (Node *beside = m_nodes.find(sibling.get()); beside != nullptr) {
-                    m_changedInside.insert(beside);
+                    markChangedInside(*beside);
                 }
             }
         }
     }
 }
 
+void Screen::markChangedInside(Node &node)
+{
+    if (!std::exchange(node.hasChangedInside, true)) {
+        m_changedInside.push_back(&node);
+    }
+}
+
 void Screen::restyleByAnswersInside()
 {
-    const std::unordered_set<Node *> changed = std::exchange(m_changedInside, {});
+    const std::vector<Node *> changed = std::exchange(m_changedInside, {});
     for (Node *node : changed) {
+        node->hasChangedInside = false;
         if (!node->box->generatedBox.isEmpty()) {
             continue;
         }

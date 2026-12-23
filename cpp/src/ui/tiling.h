@@ -29,7 +29,7 @@ struct BackgroundAreas
 {
     QRectF origin;
     QRectF clip;
-    Corners<double> clipRadii{};
+    Corners<Radius> clipRadii{};
 };
 [[nodiscard]] BackgroundAreas backgroundAreasOf(const Box &box, const BackgroundLayer &layer);
 

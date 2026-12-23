@@ -1464,6 +1464,11 @@ Length between(const Length &from, const Length &to, double progress)
             .percent = between(from.percent, to.percent, progress)};
 }
 
+CornerRadius between(const CornerRadius &from, const CornerRadius &to, double progress)
+{
+    return {.across = between(from.across, to.across, progress), .down = between(from.down, to.down, progress)};
+}
+
 QList<Shadow> between(const QList<Shadow> &from, const QList<Shadow> &to, double progress)
 {
     QList<Shadow> result;

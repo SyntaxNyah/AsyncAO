@@ -56,7 +56,7 @@ private:
 };
 
 // A gradient that fills a whole rectangle with rounded corners.
-[[nodiscard]] ShaderValues gradientValues(const Gradient &gradient, QSizeF size, const Corners<double> &radii);
+[[nodiscard]] ShaderValues gradientValues(const Gradient &gradient, QSizeF size, const Corners<Radius> &radii);
 // A gradient in the tiles of a background layer, which the shader draws in the tiling's area.
 [[nodiscard]] ShaderValues gradientValues(const Gradient &gradient, const Tiling &tiling, const BackgroundAreas &areas);
 

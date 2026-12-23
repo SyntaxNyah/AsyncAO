@@ -31,6 +31,7 @@ const QHash<QString, BackgroundBox> &boxNames()
         {u"border-box"_s, BackgroundBox::BorderBox},
         {u"padding-box"_s, BackgroundBox::PaddingBox},
         {u"content-box"_s, BackgroundBox::ContentBox},
+        {u"text"_s, BackgroundBox::Text},
     };
     return names;
 }
@@ -317,7 +318,7 @@ LayerWords sortWords(const QString &layerText)
             layer.image = word;
         } else if (repeatNames().contains(word) || word == u"repeat-x" || word == u"repeat-y") {
             layer.repeat.append(word);
-        } else if (boxNames().contains(word) || word == u"text") {
+        } else if (boxNames().contains(word)) {
             layer.boxes.append(word);
         } else if (word == u"currentcolor" || word.startsWith(u"var(") || (!edgeOf(word) && readColor(word))) {
             layer.color = word;
@@ -431,8 +432,10 @@ QHash<QString, QString> backgroundDeclarations(const QString &value)
         sizes.append(layer.size);
         repeats.append(joined(layer.repeat, u"repeat"_s));
         // One box is both where the picture starts and where it stops.
-        origins.append(layer.boxes.value(0, u"padding-box"_s));
-        clips.append(layer.boxes.value(1, layer.boxes.value(0, u"border-box"_s)));
+        const QString first = layer.boxes.value(0);
+        const bool isOrigin = !first.isEmpty() && first != u"text";
+        origins.append(isOrigin ? first : u"padding-box"_s);
+        clips.append(layer.boxes.value(1, first.isEmpty() ? u"border-box"_s : first));
         color = layer.color.value_or(color);
     }
     const auto commas = [](const QStringList &values) { return values.join(u", "_s); };

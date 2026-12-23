@@ -50,6 +50,7 @@ struct Vertex
     Sides<Rgba> border;
     // The spread of an inset shadow, or how the four sides of a border are drawn.
     float extra = 0;
+    QVector4D radiiDown;
 };
 
 // One box or one shadow.
@@ -78,6 +79,7 @@ const QSGGeometry::AttributeSet &vertexLayout()
         Geometry::Attribute::createWithAttributeType(7, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
         Geometry::Attribute::createWithAttributeType(8, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
         Geometry::Attribute::createWithAttributeType(9, 1, Geometry::FloatType, Geometry::UnknownAttribute),
+        Geometry::Attribute::createWithAttributeType(10, four, Geometry::FloatType, Geometry::UnknownAttribute),
     };
     static const Geometry::AttributeSet layout{
         .count = static_cast<int>(attributes.size()), .stride = sizeof(Vertex), .attributes = attributes.data()};
@@ -117,6 +119,12 @@ public:
     [[nodiscard]] int compare(const QSGMaterial * /*other*/) const override { return 0; }
 };
 
+// One that only shows in the letters is drawn by an EffectLayer.
+QColor backgroundOf(const ComputedStyle &style)
+{
+    return style.clipsToText() ? QColor(Qt::transparent) : style.background;
+}
+
 // The scene graph wants colours already multiplied with their alpha.
 Rgba premultiplied(const QColor &color)
 {
@@ -125,10 +133,10 @@ Rgba premultiplied(const QColor &color)
              static_cast<quint8>(qAlpha(value))}};
 }
 
-QVector4D toVector(const Corners<double> &corners)
+void setRadii(Vertex &vertex, const Corners<Radius> &radii)
 {
-    return {static_cast<float>(corners.topLeft), static_cast<float>(corners.topRight),
-            static_cast<float>(corners.bottomRight), static_cast<float>(corners.bottomLeft)};
+    vertex.radii = acrossOf(radii);
+    vertex.radiiDown = downOf(radii);
 }
 
 QVector4D toVector(const Sides<double> &sides)
@@ -138,9 +146,14 @@ QVector4D toVector(const Sides<double> &sides)
 }
 
 // Sharp corners stay sharp.
-Corners<double> grown(const Corners<double> &radii, double amount)
+Corners<Radius> grown(const Corners<Radius> &radii, double amount)
 {
-    const auto grow = [amount](double radius) { return radius > 0 ? std::max(0.0, radius + amount) : 0; };
+    const auto grow = [amount](const Radius &radius) {
+        const bool isRound = radius.across > 0 && radius.down > 0;
+        return isRound
+            ? Radius{.across = std::max(0.0, radius.across + amount), .down = std::max(0.0, radius.down + amount)}
+            : Radius();
+    };
     return {.topLeft = grow(radii.topLeft),
             .topRight = grow(radii.topRight),
             .bottomRight = grow(radii.bottomRight),
@@ -168,7 +181,7 @@ Quad insetQuad(const Shadow &shadow, const PaddingBox &padding)
 {
     Quad quad;
     quad.rect = padding.rect;
-    quad.values.radii = toVector(padding.radii);
+    setRadii(quad.values, padding.radii);
     // How box.frag knows an inset shadow.
     quad.values.widths = {insetMark, static_cast<float>(shadow.blur / 2), static_cast<float>(shadow.offset.x()),
                           static_cast<float>(shadow.offset.y())};
@@ -177,27 +190,27 @@ Quad insetQuad(const Shadow &shadow, const PaddingBox &padding)
     return quad;
 }
 
-Quad shadowQuad(const Shadow &shadow, const QRectF &box, const Corners<double> &radii)
+Quad shadowQuad(const Shadow &shadow, const QRectF &box, const Corners<Radius> &radii)
 {
     const double spread = shadow.spread;
     Quad quad;
     quad.rect = box.translated(shadow.offset).adjusted(-spread, -spread, spread, spread);
     quad.reach = std::max(edgeRoom, shadow.blur * shadowReach);
-    quad.values.radii = toVector(grown(radii, spread));
+    setRadii(quad.values, grown(radii, spread));
     // How box.frag knows a shadow; its blur is given as the standard deviation, which is half of the CSS radius.
     quad.values.widths = {shadowMark, static_cast<float>(shadow.blur / 2), 0, 0};
     quad.values.background = premultiplied(shadow.color);
     return quad;
 }
 
-Quad boxQuad(const ComputedStyle &style, const QRectF &box, const Corners<double> &radii)
+Quad boxQuad(const ComputedStyle &style, const QRectF &box, const Corners<Radius> &radii)
 {
     Quad quad;
     quad.rect = box;
-    quad.values.radii = toVector(radii);
+    setRadii(quad.values, radii);
     quad.values.widths = toVector(style.borderWidth);
     quad.values.extra = packed(style.borderStyle);
-    quad.values.background = premultiplied(style.background);
+    quad.values.background = premultiplied(backgroundOf(style));
     // A border picture is drawn in place of the border colours.
     if (style.borderImage.picture.isEmpty()) {
         quad.values.border = {.top = premultiplied(style.borderColor.top),
@@ -214,12 +227,12 @@ bool hasOutline(const ComputedStyle &style)
 }
 
 // A border of its own, around the box at a distance.
-Quad outlineQuad(const ComputedStyle &style, const QRectF &box, const Corners<double> &radii)
+Quad outlineQuad(const ComputedStyle &style, const QRectF &box, const Corners<Radius> &radii)
 {
     const double reach = style.outlineOffset + style.outlineWidth;
     Quad quad;
     quad.rect = box.adjusted(-reach, -reach, reach, reach);
-    quad.values.radii = toVector(grown(radii, reach));
+    setRadii(quad.values, grown(radii, reach));
     const auto width = static_cast<float>(style.outlineWidth);
     quad.values.widths = {width, width, width, width};
     const LineStyle line = style.outlineStyle;
@@ -273,44 +286,91 @@ void addFrame(const Quad &quad, const QRectF &hole, Vertices &vertices, Indices 
 }
 
 // The part of a box that has only its background colour; empty when it is too small to be worth its own corners.
-QRectF insideOf(const ComputedStyle &style, const QRectF &box, const Corners<double> &radii)
+QRectF insideOf(const ComputedStyle &style, const QRectF &box, const Corners<Radius> &radii)
 {
     constexpr double smallestSide = 24;
-    const double corner = std::max({radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft});
-    const double edge = std::ceil(std::max(corner, widestOf(style.borderWidth)) + edgeRoom);
-    const QRectF inside = box.adjusted(edge, edge, -edge, -edge);
+    const double widest = widestOf(style.borderWidth);
+    double across = widest;
+    double down = widest;
+    for (const Radius &radius : {radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft}) {
+        across = std::max(across, radius.across);
+        down = std::max(down, radius.down);
+    }
+    across = std::ceil(across + edgeRoom);
+    down = std::ceil(down + edgeRoom);
+    const QRectF inside = box.adjusted(across, down, -across, -down);
     return std::min(inside.width(), inside.height()) >= smallestSide ? inside : QRectF();
 }
 
 } // namespace
 
-Corners<double> resolvedRadii(const Corners<Length> &radius, QSizeF size)
+Corners<Radius> resolvedRadii(const Corners<CornerRadius> &radius, QSizeF size)
 {
-    const double shorter = std::min(size.width(), size.height());
-    const auto resolve
-        = [shorter](const Length &length) { return std::min(length.resolveOrZero(shorter), shorter / 2); };
-    return {.topLeft = resolve(radius.topLeft),
-            .topRight = resolve(radius.topRight),
-            .bottomRight = resolve(radius.bottomRight),
-            .bottomLeft = resolve(radius.bottomLeft)};
+    const auto resolve = [size](const CornerRadius &corner) {
+        const Radius result{.across = corner.across.resolveOrZero(size.width()),
+                            .down = corner.down.resolveOrZero(size.height())};
+        return result.across > 0 && result.down > 0 ? result : Radius();
+    };
+    Corners<Radius> radii{.topLeft = resolve(radius.topLeft),
+                          .topRight = resolve(radius.topRight),
+                          .bottomRight = resolve(radius.bottomRight),
+                          .bottomLeft = resolve(radius.bottomLeft)};
+    double share = 1;
+    const auto fit = [&share](double first, double second, double side) {
+        share = first + second > side ? std::min(share, side / (first + second)) : share;
+    };
+    fit(radii.topLeft.across, radii.topRight.across, size.width());
+    fit(radii.bottomLeft.across, radii.bottomRight.across, size.width());
+    fit(radii.topLeft.down, radii.bottomLeft.down, size.height());
+    fit(radii.topRight.down, radii.bottomRight.down, size.height());
+    if (share < 1) {
+        for (Radius *corner : {&radii.topLeft, &radii.topRight, &radii.bottomRight, &radii.bottomLeft}) {
+            corner->across *= share;
+            corner->down *= share;
+        }
+    }
+    return radii;
+}
+
+QVector4D acrossOf(const Corners<Radius> &radii)
+{
+    return {static_cast<float>(radii.topLeft.across), static_cast<float>(radii.topRight.across),
+            static_cast<float>(radii.bottomRight.across), static_cast<float>(radii.bottomLeft.across)};
+}
+
+QVector4D downOf(const Corners<Radius> &radii)
+{
+    return {static_cast<float>(radii.topLeft.down), static_cast<float>(radii.topRight.down),
+            static_cast<float>(radii.bottomRight.down), static_cast<float>(radii.bottomLeft.down)};
+}
+
+Corners<Radius> insideBorder(const Corners<Radius> &radii, const Sides<double> &border)
+{
+    const auto shrunk = [](const Radius &radius, double across, double down) {
+        return Radius{.across = std::max(0.0, radius.across - across), .down = std::max(0.0, radius.down - down)};
+    };
+    return {.topLeft = shrunk(radii.topLeft, border.left, border.top),
+            .topRight = shrunk(radii.topRight, border.right, border.top),
+            .bottomRight = shrunk(radii.bottomRight, border.right, border.bottom),
+            .bottomLeft = shrunk(radii.bottomLeft, border.left, border.bottom)};
 }
 
 PaddingBox paddingBoxOf(const ComputedStyle &style, QSizeF size)
 {
     const Sides<double> &border = style.borderWidth;
     return {.rect = QRectF({0, 0}, size).adjusted(border.left, border.top, -border.right, -border.bottom),
-            .radii = grown(resolvedRadii(style.radius, size), -widestOf(border))};
+            .radii = insideBorder(resolvedRadii(style.radius, size), border)};
 }
 
 bool hasBox(const ComputedStyle &style)
 {
-    return style.background.alpha() > 0 || style.borderWidth != Sides<double>{} || !style.shadows.isEmpty()
+    return backgroundOf(style).alpha() > 0 || style.borderWidth != Sides<double>{} || !style.shadows.isEmpty()
         || hasOutline(style);
 }
 
 bool isPlain(const ComputedStyle &style)
 {
-    return style.background.alphaF() == 1 && style.radius == ComputedStyle().radius
+    return backgroundOf(style).alphaF() == 1 && style.radius == ComputedStyle().radius
         && style.borderWidth == Sides<double>{} && style.shadows.isEmpty() && !hasOutline(style);
 }
 
@@ -370,9 +430,10 @@ void BoxNode::add(const ComputedStyle &style, const QRectF &box)
 {
     Vertices &vertices = m_content->vertices;
     Indices &indices = m_content->indices;
-    const Corners<double> radii = resolvedRadii(style.radius, box.size());
+    const Corners<Radius> radii = resolvedRadii(style.radius, box.size());
     const QRectF inside = insideOf(style, box, radii);
-    const bool hidesShadows = style.background.alphaF() == 1;
+    const QColor background = backgroundOf(style);
+    const bool hidesShadows = background.alphaF() == 1;
     // The first shadow in the list lies on top.
     for (qsizetype i = style.shadows.size() - 1; i >= 0; --i) {
         if (!style.shadows.at(i).isInset) {
@@ -382,13 +443,13 @@ void BoxNode::add(const ComputedStyle &style, const QRectF &box)
     if (hasOutline(style)) {
         const double offset = style.outlineOffset - edgeRoom;
         addFrame(outlineQuad(style, box, radii),
-                 radii == Corners<double>{} ? box.adjusted(-offset, -offset, offset, offset) : QRectF(), vertices,
+                 radii == Corners<Radius>{} ? box.adjusted(-offset, -offset, offset, offset) : QRectF(), vertices,
                  indices);
     }
-    if (style.background.alpha() > 0 || widestOf(style.borderWidth) > 0) {
+    if (background.alpha() > 0 || widestOf(style.borderWidth) > 0) {
         Quad quad = boxQuad(style, box, radii);
         addFrame(quad, inside, vertices, indices);
-        if (!inside.isEmpty() && style.background.alpha() > 0) {
+        if (!inside.isEmpty() && background.alpha() > 0) {
             // How box.frag knows that there is nothing but the background colour.
             quad.values.widths = {plainMark, 0, 0, 0};
             addArea(quad, inside, vertices, indices);

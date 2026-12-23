@@ -39,7 +39,19 @@ void addForEachSide(Declarations &declarations, const QString &pattern, const QS
 
 void addRadius(Declarations &declarations, const QString &value)
 {
-    const QStringList values = forFourSides(value);
+    // "across / down", or the same for both.
+    const QStringList directions = splitValue(value, u'/');
+    if (directions.size() > 2) {
+        declarations.insert(u"border-top-left-radius"_s, value);
+        return;
+    }
+    QStringList values = forFourSides(directions.first());
+    if (directions.size() == 2) {
+        const QStringList down = forFourSides(directions.last());
+        for (qsizetype i = 0; i < values.size(); ++i) {
+            values[i] += u' ' + down.at(i);
+        }
+    }
     declarations.insert(u"border-top-left-radius"_s, values.at(0));
     declarations.insert(u"border-top-right-radius"_s, values.at(1));
     declarations.insert(u"border-bottom-right-radius"_s, values.at(2));
@@ -274,6 +286,11 @@ QString commonName(const QString &property)
         {u"-webkit-backdrop-filter"_s, u"backdrop-filter"_s},
         {u"-webkit-mask"_s, u"mask"_s},
         {u"-webkit-mask-image"_s, u"mask-image"_s},
+        {u"-webkit-mask-size"_s, u"mask-size"_s},
+        {u"-webkit-mask-position"_s, u"mask-position"_s},
+        {u"-webkit-mask-repeat"_s, u"mask-repeat"_s},
+        {u"-webkit-mask-origin"_s, u"mask-origin"_s},
+        {u"-webkit-mask-clip"_s, u"mask-clip"_s},
         {u"-webkit-user-select"_s, u"user-select"_s},
     };
     return names.value(property, property);
@@ -437,7 +454,15 @@ void addDeclaration(Declarations &declarations, const QString &written, const QS
     } else if (property == u"background") {
         addBackground(declarations, value);
     } else if (property == u"mask") {
-        declarations.insert(u"mask-image"_s, value);
+        const auto layers = backgroundDeclarations(value);
+        for (const auto &[name, part] : layers.asKeyValueRange()) {
+            const QString own = u"mask"_s + name.sliced(name.indexOf(u'-'));
+            // It has no colour, and starts at the border.
+            if (own != u"mask-color") {
+                declarations.insert(
+                    own, own == u"mask-origin" ? QString(part).replace(u"padding-box"_s, u"border-box"_s) : part);
+            }
+        }
     } else if (property == u"flex") {
         addFlex(declarations, value);
     } else if (property == u"gap") {

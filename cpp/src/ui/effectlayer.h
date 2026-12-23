@@ -67,12 +67,16 @@ private:
     // Items are kept from one time to the next, and handed out in the same order.
     ShaderItem &nextShader(Shader shader, QQuickItem &parent);
     Capture &nextCapture();
-    ElementItem &nextBox();
+    ElementItem &nextBox(QQuickItem &parent);
     void removeUnused();
 
     const QQuickItem *capture(QQuickItem &item, const QRectF &area, bool hidesItem);
     const QQuickItem *captureBackdrop(const std::vector<Underlay> &underlays);
-    const QQuickItem *captureMask(const QList<Gradient> &masks, QSizeF size);
+    const QQuickItem *captureMask(const Box &box);
+    // The element on a background that only shows in its letters.
+    const QQuickItem *withLettersFilled(const Box &box, const QQuickItem *element);
+    // An item of ours with the size of the captured area, in which others can be put.
+    QQuickItem &sheet(QQuickItem *&item);
     const QQuickItem *applyFilter(const Filter &filter, const QQuickItem *picture);
     const QQuickItem *blur(const QQuickItem *picture, double deviation);
 
@@ -83,6 +87,12 @@ private:
     // Turns what lies under the element back, so that it stays where it is while the element turns.
     MatrixTransform *m_upright = nullptr;
     QQuickItem *m_mask = nullptr;
+    QQuickItem *m_filling = nullptr;
+    QQuickItem *m_letters = nullptr;
+    QQuickItem *m_filled = nullptr;
+    // Boxes that only have layers of pictures: those of the mask, and those that show in the letters.
+    Box m_maskBox;
+    Box m_fillingBox;
     // What is captured, relative to the element.
     QRectF m_area;
     std::vector<ShaderItem *> m_shaders;

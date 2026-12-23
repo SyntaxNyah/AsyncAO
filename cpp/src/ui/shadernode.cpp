@@ -1,5 +1,7 @@
 #include "ui/shadernode.h"
 
+#include "ui/boxnode.h"
+
 #include <QSGMaterial>
 #include <QSGMaterialShader>
 #include <QSGTexture>
@@ -257,7 +259,7 @@ void ShaderNode::preprocess()
     }
 }
 
-ShaderValues gradientValues(const Gradient &gradient, QSizeF size, const Corners<double> &radii)
+ShaderValues gradientValues(const Gradient &gradient, QSizeF size, const Corners<Radius> &radii)
 {
     const QRectF whole({0, 0}, size);
     const Tiling tiling{.area = whole, .origin = {}, .tile = size, .gap = {}, .repeatsX = false, .repeatsY = false};
@@ -292,7 +294,7 @@ ShaderValues gradientValues(const Gradient &gradient, const Tiling &tiling, cons
     }
     }
 
-    const Corners<double> &radii = areas.clipRadii;
+    const Corners<Radius> &radii = areas.clipRadii;
     const QPointF clipStart = areas.clip.topLeft();
     const QPointF partInClip = tiling.area.topLeft() - clipStart;
     const QPointF tileInClip = tiling.origin - clipStart;
@@ -301,7 +303,7 @@ ShaderValues gradientValues(const Gradient &gradient, const Tiling &tiling, cons
                  static_cast<double>(gradient.stops.size()), 0),
         toVector(tiling.area.width(), tiling.area.height(), center.x(), center.y()),
         line,
-        toVector(radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft),
+        acrossOf(radii),
     };
     const QList<double> positions = stopPositions(gradient.stops, lineLength);
     constexpr qsizetype positionsPerVector = 4;
@@ -319,6 +321,7 @@ ShaderValues gradientValues(const Gradient &gradient, const Tiling &tiling, cons
     values.push_back(toVector(tileInClip.x(), tileInClip.y(), size.width(), size.height()));
     values.push_back(
         toVector(tiling.repeatsX ? 1 : 0, tiling.repeatsY ? 1 : 0, tiling.gap.width(), tiling.gap.height()));
+    values.push_back(downOf(radii));
     return values;
 }
 

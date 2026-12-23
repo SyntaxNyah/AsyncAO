@@ -61,6 +61,20 @@ QRectF drawnArea(const Box &box, const QQuickItem &element)
     return area.adjusted(-reach, -reach, reach, reach).toAlignedRect();
 }
 
+// Everything that says where the layers of a background go, and nothing that is drawn itself.
+void copyShape(const Box &from, Box &to)
+{
+    to.rect = QRectF({0, 0}, from.rect.size());
+    to.parent = from.parent;
+    to.style = ComputedStyle();
+    to.style.padding = from.style.padding;
+    to.style.borderWidth = from.style.borderWidth;
+    to.style.borderColor
+        = {.top = Qt::transparent, .right = Qt::transparent, .bottom = Qt::transparent, .left = Qt::transparent};
+    to.style.radius = from.style.radius;
+    to.style.smoothsPictures = from.style.smoothsPictures;
+}
+
 struct ResolvedClip
 {
     int pointCount = 0;
@@ -117,7 +131,7 @@ struct Composite
     BlendMode blendMode = BlendMode::Normal;
     bool showsBackdrop = false;
     bool hasMask = false;
-    Corners<double> radii{};
+    Corners<Radius> radii{};
     ColorTransform colors;
     ClipShape clip;
 };
@@ -126,14 +140,14 @@ struct Composite
 ShaderValues valuesOf(const Composite &composite)
 {
     const ResolvedClip clip = resolveClip(composite.clip, composite.boxSize);
-    const Corners<double> &radii = composite.radii;
+    const Corners<Radius> &radii = composite.radii;
     const QRectF &area = composite.area;
     ShaderValues values{
         toVector(area.x(), area.y(), area.width(), area.height()),
         toVector(composite.boxSize.width(), composite.boxSize.height(), static_cast<double>(composite.blendMode),
                  composite.showsBackdrop ? 1 : 0),
         toVector(static_cast<double>(composite.clip.kind), clip.pointCount, composite.hasMask ? 1 : 0, 0),
-        toVector(radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft),
+        acrossOf(radii),
     };
     std::ranges::copy(composite.colors.rows, std::back_inserter(values));
     values.push_back(composite.colors.offset);
@@ -144,6 +158,7 @@ ShaderValues valuesOf(const Composite &composite)
         const QPointF second = i + 1 < clip.points.size() ? clip.points.at(i + 1) : QPointF();
         values.push_back(toVector(first.x(), first.y(), second.x(), second.y()));
     }
+    values.push_back(downOf(radii));
     return values;
 }
 
@@ -201,7 +216,7 @@ bool EffectLayer::isNeededFor(const Box &box)
     const ComputedStyle &style = box.style;
     const bool fadesAsAWhole = style.opacity > 0 && style.opacity < 1 && !box.children.empty();
     return style.isIsolated || fadesAsAWhole || needsBackdrop(style) || !style.filter.isEmpty()
-        || style.clipPath.kind != ClipShape::Kind::None || !style.masks.isEmpty();
+        || style.clipPath.kind != ClipShape::Kind::None || !style.mask.images.isEmpty() || style.clipsToText();
 }
 
 void EffectLayer::show(const Box &box, const std::vector<Underlay> &underlays)
@@ -220,12 +235,16 @@ void EffectLayer::show(const Box &box, const std::vector<Underlay> &underlays)
         return;
     }
 
-    const QQuickItem *picture = applyFilter(style.filter, capture(*m_element, m_area, true));
+    const QQuickItem *picture = capture(*m_element, m_area, true);
+    if (style.clipsToText()) {
+        picture = withLettersFilled(box, picture);
+    }
+    picture = applyFilter(style.filter, picture);
     const QQuickItem *backdrop = nullptr;
     if (needsBackdrop(style)) {
         backdrop = applyFilter(style.backdropFilter, captureBackdrop(underlays));
     }
-    const QQuickItem *mask = style.masks.isEmpty() ? nullptr : captureMask(style.masks, size);
+    const QQuickItem *mask = style.mask.images.isEmpty() ? nullptr : captureMask(box);
 
     const Composite composite{.area = m_area,
                               .boxSize = size,
@@ -267,7 +286,7 @@ const QQuickItem *EffectLayer::captureBackdrop(const std::vector<Underlay> &unde
     double order = 0;
     for (const Underlay &underlay : underlays) {
         if (underlay.ownBoxOnly != nullptr) {
-            ElementItem &copy = nextBox();
+            ElementItem &copy = nextBox(*m_backdrop);
             copy.showOwnBox(*underlay.ownBoxOnly, underlay.offset);
             copy.setZ(order);
         } else {
@@ -286,21 +305,51 @@ const QQuickItem *EffectLayer::captureBackdrop(const std::vector<Underlay> &unde
     return capture(*m_backdropRoot, m_area, true);
 }
 
-const QQuickItem *EffectLayer::captureMask(const QList<Gradient> &masks, QSizeF size)
+QQuickItem &EffectLayer::sheet(QQuickItem *&item)
 {
-    if (m_mask == nullptr) {
-        m_mask = new QQuickItem(this);
+    if (item == nullptr) {
+        item = new QQuickItem(this);
     }
-    m_mask->setSize(m_area.size());
-    // The first one in the list lies on top.
-    auto order = static_cast<double>(masks.size());
-    for (const Gradient &mask : masks) {
-        ShaderItem &item = nextShader(Shader::Gradient, *m_mask);
-        item.setZ(order);
-        item.show(QRectF(-m_area.topLeft(), size), gradientValues(mask, size, {}), {});
-        --order;
+    item->setSize(m_area.size());
+    return *item;
+}
+
+const QQuickItem *EffectLayer::captureMask(const Box &box)
+{
+    copyShape(box, m_maskBox);
+    m_maskBox.style.backgroundLayers = box.style.mask;
+    auto &origins = m_maskBox.style.backgroundLayers.origins;
+    if (origins.isEmpty()) {
+        origins.append(BackgroundBox::BorderBox);
     }
-    return capture(*m_mask, QRectF({0, 0}, m_area.size()), true);
+    QQuickItem &mask = sheet(m_mask);
+    nextBox(mask).showOwnBox(m_maskBox, -m_area.topLeft());
+    return capture(mask, QRectF({0, 0}, m_area.size()), true);
+}
+
+const QQuickItem *EffectLayer::withLettersFilled(const Box &box, const QQuickItem *element)
+{
+    copyShape(box, m_fillingBox);
+    m_fillingBox.style.background = box.style.background;
+    m_fillingBox.style.backgroundLayers = box.style.backgroundLayers;
+    m_fillingBox.style.backgroundLayers.clips.clear();
+    const QRectF whole({0, 0}, m_area.size());
+    QQuickItem &filling = sheet(m_filling);
+    nextBox(filling).showOwnBox(m_fillingBox, -m_area.topLeft());
+    QQuickItem &letters = sheet(m_letters);
+    ElementItem &text = nextBox(letters);
+    text.setPosition(-m_area.topLeft());
+    text.showLetters(box);
+
+    QQuickItem &filled = sheet(m_filled);
+    ShaderItem &under = nextShader(Shader::Composite, filled);
+    under.setZ(0);
+    under.show(whole, valuesOf({.area = whole, .boxSize = whole.size(), .hasMask = true, .colors = {}, .clip = {}}),
+               {capture(filling, whole, true), nullptr, capture(letters, whole, true)});
+    ShaderItem &over = nextShader(Shader::Composite, filled);
+    over.setZ(1);
+    over.show(whole, valuesOf({.area = whole, .boxSize = whole.size(), .colors = {}, .clip = {}}), {element});
+    return capture(filled, whole, true);
 }
 
 const QQuickItem *EffectLayer::applyFilter(const Filter &filter, const QQuickItem *picture)
@@ -388,12 +437,13 @@ EffectLayer::Capture &EffectLayer::nextCapture()
     return *m_captures.at(m_usedCaptures++);
 }
 
-ElementItem &EffectLayer::nextBox()
+ElementItem &EffectLayer::nextBox(QQuickItem &parent)
 {
     if (m_usedBoxes == m_boxes.size()) {
-        m_boxes.push_back(new ElementItem(m_backdrop));
+        m_boxes.push_back(new ElementItem(this));
     }
     ElementItem &box = *m_boxes.at(m_usedBoxes++);
+    box.setParentItem(&parent);
     box.setPictures(m_element->pictures());
     return box;
 }
