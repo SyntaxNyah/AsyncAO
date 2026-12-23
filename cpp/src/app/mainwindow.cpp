@@ -4,6 +4,7 @@
 #include "app/action.h"
 #include "app/serverlistpage.h"
 #include "app/settingspage.h"
+#include "app/updatepage.h"
 #include "ui/screen.h"
 
 #include <QDesktopServices>
@@ -36,12 +37,15 @@ bool isScreen(const QString &name)
 } // namespace
 
 MainWindow::MainWindow(config::Settings &settings, passwords::PasswordStore &passwords, Connections &connections,
-                       Presence &presence, QList<QUrl> serverListAddresses)
+                       Presence &presence, Updates &updates, QList<QUrl> serverListAddresses)
     : m_settings(settings), m_passwords(passwords), m_connections(connections), m_presence(presence),
-      m_serverListAddresses(std::move(serverListAddresses))
+      m_updates(updates), m_serverListAddresses(std::move(serverListAddresses))
 {
     setTitle(QGuiApplication::applicationName());
     resize(defaultWidth, defaultHeight);
+    connect(&m_updates, &Updates::changed, this, &MainWindow::showUpdate);
+    // Queued, because a connection can end while its screen goes.
+    connect(&m_connections, &Connections::openChanged, this, &MainWindow::showUpdate, Qt::QueuedConnection);
 }
 
 void MainWindow::open(const QString &screenName)
@@ -69,6 +73,7 @@ void MainWindow::load(const QString &folder)
             if (themeFolderOf(m_wanted) == folder) {
                 showScreen(m_wanted);
             }
+            showUpdate();
         } else {
             const ui::LoadError &error = theme.error();
             qCCritical(lcWindow).noquote() << u"%1:%2: %3"_s.arg(error.file).arg(error.line).arg(error.message);
@@ -91,6 +96,7 @@ void MainWindow::showScreen(const QString &screenName)
         = new ui::Screen(theme, screenName, screenName == u"about" ? aboutModel() : ui::Model(), contentItem());
     if (screenName == u"settings") {
         new SettingsPage(*screen, m_settings, m_passwords);
+        new UpdatePage(*screen, m_updates);
     } else if (screenName == u"servers") {
         new ServerListPage(*screen, m_settings, m_passwords, m_connections, m_presence, m_serverListAddresses);
     }
@@ -105,6 +111,42 @@ void MainWindow::showScreen(const QString &screenName)
     }
     m_screen = screen;
     m_screenName = screenName;
+    showUpdate();
+}
+
+void MainWindow::showUpdate()
+{
+    if (m_screen == nullptr) {
+        return;
+    }
+    // Never on top of a server the player is on.
+    if (m_updates.isAnnouncementDue() && !m_connections.isAnyOpen()) {
+        // Comes back here through changed().
+        m_updates.openWhatsNew();
+        return;
+    }
+    const bool isWanted = m_updates.isWhatsNewOpen();
+    if (isWanted && m_overlay == nullptr) {
+        const QString folder = u":/themes/default"_s;
+        if (!m_themes.contains(folder)) {
+            if (!m_loadingFolders.contains(folder)) {
+                load(folder);
+            }
+            return;
+        }
+        m_overlay = new ui::Screen(m_themes.value(folder), u"update"_s, m_updates.model(), contentItem());
+        new UpdatePage(*m_overlay, m_updates);
+        m_overlay->setZ(1);
+        m_overlay->setSize(size());
+        m_overlay->ensurePolished();
+        m_overlay->forceActiveFocus();
+    } else if (!isWanted && m_overlay != nullptr) {
+        m_overlay->setVisible(false);
+        m_overlay->deleteLater();
+        m_overlay = nullptr;
+    }
+    // Nothing behind it takes the mouse or the keys.
+    m_screen->setEnabled(m_overlay == nullptr);
 }
 
 void MainWindow::resizeEvent(QResizeEvent *event)
@@ -113,6 +155,18 @@ void MainWindow::resizeEvent(QResizeEvent *event)
     if (m_screen != nullptr) {
         m_screen->setSize(size());
     }
+    if (m_overlay != nullptr) {
+        m_overlay->setSize(size());
+    }
+}
+
+void MainWindow::keyPressEvent(QKeyEvent *event)
+{
+    if (m_overlay != nullptr && event->key() == Qt::Key_Escape && !m_updates.isInstalling()) {
+        m_updates.later();
+        return;
+    }
+    QQuickWindow::keyPressEvent(event);
 }
 
 void MainWindow::runAction(const QString &text)

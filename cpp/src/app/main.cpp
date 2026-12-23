@@ -4,20 +4,25 @@
 #include "app/loghandler.h"
 #include "app/mainwindow.h"
 #include "app/presence.h"
+#include "app/updates.h"
 #include "config/settings.h"
 #include "network/serverlist.h"
 #include "passwords/passwordstore.h"
 #include "presence/discordconnection.h"
+#include "update/updater.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QLoggingCategory>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QString>
+#include <QSysInfo>
 
 #include <cstdlib>
 #include <print>
@@ -76,6 +81,16 @@ QString dataFolderPath()
     return systemDataFolder.filePath(systemFolderName);
 }
 
+ao::update::UpdaterOptions updaterOptions()
+{
+    const QString system = QSysInfo::kernelType();
+    return {.releases = ao::update::releasesAddress(),
+            .current = ao::update::parseVersion(QString(ao::app::build::releaseVersion)),
+            .assetName = ao::update::assetNameFor(system, QSysInfo::buildCpuArchitecture()),
+            .installation = ao::update::installationFor(system, QCoreApplication::applicationFilePath(),
+                                                        qEnvironmentVariable("APPIMAGE"), portableFolderName)};
+}
+
 void quitAfterFirstFrame(QQuickWindow &window, const QElapsedTimer &sinceStart)
 {
     // The application as receiver runs the lambda on the GUI thread, not on the render thread that emits the signal.
@@ -87,9 +102,8 @@ void quitAfterFirstFrame(QQuickWindow &window, const QElapsedTimer &sinceStart)
                      Qt::SingleShotConnection);
 }
 
-} // namespace
-
-int main(int argc, char **argv)
+// Runs the program. An installed update names the program to start once this one is gone.
+int run(int argc, char **argv, QString &restartProgram)
 {
     QElapsedTimer sinceStart;
     sinceStart.start();
@@ -118,11 +132,34 @@ int main(int argc, char **argv)
     // Before the window, which holds the connections' players until it is gone.
     ao::app::Connections connections;
     ao::app::Presence presence(settings, ao::presence::discordAddresses());
-    ao::app::MainWindow window(settings, passwords, connections, presence, ao::network::defaultServerListAddresses());
+    ao::app::Updates updates(settings, passwords, updaterOptions(), ao::app::build::version,
+                             [](const QUrl &page) { QDesktopServices::openUrl(page); });
+    // Quits as usual, so that everything is saved.
+    QObject::connect(&updates, &ao::app::Updates::restartRequested, &app, &QCoreApplication::quit,
+                     Qt::QueuedConnection);
+    ao::app::MainWindow window(settings, passwords, connections, presence, updates,
+                               ao::network::defaultServerListAddresses());
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);
     }
 
     window.open(options.screen);
-    return QGuiApplication::exec();
+    if (!options.exitAfterFirstFrame) {
+        updates.start();
+    }
+    const int result = QGuiApplication::exec();
+    restartProgram = updates.restartProgram();
+    return result;
+}
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+    QString restartProgram;
+    const int result = run(argc, argv, restartProgram);
+    if (!restartProgram.isEmpty() && !QProcess::startDetached(restartProgram, {})) {
+        qCWarning(lcApp).noquote() << "the new version could not be started:" << restartProgram;
+    }
+    return result;
 }

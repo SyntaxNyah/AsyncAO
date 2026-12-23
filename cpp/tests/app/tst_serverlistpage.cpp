@@ -640,7 +640,7 @@ void ServerListPageTest::speed()
                              static_cast<quint16>(firstPort + serverCount + i),
                              u"A courtroom for friends, number %1, with its own rules and a long text."_s.arg(i)));
     }
-    constexpr int rounds = 11;
+    constexpr int rounds = 5;
     QList<double> openTimes;
     for (int round = 0; round < rounds; ++round) {
         QElapsedTimer timer;

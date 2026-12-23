@@ -21,6 +21,7 @@ The C++/Qt 6 port of AsyncAO. The Go client in the repository root stays the ref
 | `src/images` | `ao_images`: decodes pictures on a thread pool, frame by frame, and knows when a moving picture has to be drawn again |
 | `src/courtroom` | `ao_courtroom`: one `ServerSession` per connection and one `PlayerSession` for each player on it, on the courtroom thread |
 | `src/presence` | `ao_presence`: shows on Discord what the player is doing, over the socket of the Discord app on this computer |
+| `src/update` | `ao_update`: looks for a newer release on GitHub, downloads it, checks its SHA-256 and replaces the program's files; no GUI |
 | `src/ui` | `ao_ui`: theme markup and CSS to elements on Qt Quick's scene graph, without QML; see [CSS.md](CSS.md) |
 | `src/app` | The application's own code as `ao_app`: the window, the log, and `Connections` with one socket per tab where servers need that; and `main.cpp`, which builds and connects everything |
 | `tests/<module>` | One QTest file per unit, `tst_<name>.cpp`; a test links its library, never the app |
@@ -45,6 +46,7 @@ Options, set in the build settings' CMake variables or with `-D` on the command 
 |---|---|
 | `ASYNCAO_PORTABLE` | `ON` (default): data next to the program. `OFF`: in the user's data folder |
 | `ASYNCAO_SANITIZERS` | Sanitizers to build with, e.g. `address;undefined` (Debug builds) |
+| `ASYNCAO_RELEASE_VERSION` | The version of a release, such as `2.0.0-rc.1`. Empty (default): a development build, which never updates itself |
 | `ASYNCAO_CLANG_TIDY` | `ON` runs clang-tidy on every file as it compiles |
 | `CMAKE_COMPILE_WARNING_AS_ERROR` | `ON` turns warnings into errors |
 

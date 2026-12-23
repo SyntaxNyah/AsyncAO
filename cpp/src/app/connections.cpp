@@ -61,7 +61,20 @@ QThread *Connections::startThread(const QString &name)
 std::unique_ptr<Connection> Connections::create(const ServerAddress &address)
 {
     QThread *networkThread = startThread(u"network "_s + address.url.host());
-    return std::unique_ptr<Connection>(new Connection(address, networkThread, m_courtroomThread));
+    std::unique_ptr<Connection> connection(new Connection(address, networkThread, m_courtroomThread));
+    // It is over when it closed or is gone, whichever comes first.
+    const auto isOpen = std::make_shared<bool>(true);
+    const auto end = [this, isOpen] {
+        if (std::exchange(*isOpen, false)) {
+            --m_openCount;
+            Q_EMIT openChanged();
+        }
+    };
+    connect(connection.get(), &Connection::closed, this, end);
+    connect(connection.get(), &QObject::destroyed, this, end);
+    ++m_openCount;
+    Q_EMIT openChanged();
+    return connection;
 }
 
 std::shared_ptr<PlayerSession> Connections::createPlayer()

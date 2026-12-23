@@ -12,7 +12,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.12 REQUIRED COMPONENTS Concurrent Core Gui Network Quick QuickPrivate ShaderTools WebSockets)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Concurrent Core CorePrivate Gui Network Quick QuickPrivate ShaderTools WebSockets)
 qt_standard_project_setup(REQUIRES 6.12)
 
 
@@ -21,6 +21,10 @@ qt_standard_project_setup(REQUIRES 6.12)
 option(ASYNCAO_PORTABLE "Keep data next to the program; OFF uses the user's data folder, for read-only packages" ON)
 option(ASYNCAO_CLANG_TIDY "Run clang-tidy on every file while compiling" OFF)
 set(ASYNCAO_SANITIZERS "" CACHE STRING "Sanitizers to build with, for example address;undefined")
+set(ASYNCAO_RELEASE_VERSION "" CACHE STRING "The version of a release, for example 2.0.0-rc.1; empty for development")
+if(ASYNCAO_RELEASE_VERSION AND NOT ASYNCAO_RELEASE_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$")
+    message(FATAL_ERROR "ASYNCAO_RELEASE_VERSION has to look like 2.0.0 or 2.0.0-rc.1")
+endif()
 
 
 # Every target links asyncao_options to get the warnings and definitions below.
@@ -173,6 +177,7 @@ add_subdirectory(src/network)
 add_subdirectory(src/passwords)
 add_subdirectory(src/identity)
 add_subdirectory(src/presence)
+add_subdirectory(src/update)
 add_subdirectory(third_party/apng EXCLUDE_FROM_ALL SYSTEM)
 add_subdirectory(src/images)
 add_subdirectory(src/ui)

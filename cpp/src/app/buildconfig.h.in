@@ -6,7 +6,9 @@
 
 namespace ao::app::build {
 
-inline constexpr QLatin1StringView version{"@PROJECT_VERSION@"};
+inline constexpr QLatin1StringView version{"@ASYNCAO_SHOWN_VERSION@"};
+// The version of a release build; empty for a development build, which never updates itself.
+inline constexpr QLatin1StringView releaseVersion{"@ASYNCAO_RELEASE_VERSION@"};
 // True keeps data next to the program instead of in the user's data folder.
 inline constexpr bool portable = @ASYNCAO_PORTABLE_VALUE@;
 

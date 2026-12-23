@@ -12,10 +12,12 @@ qt_add_library(ao_app STATIC
     serverlistpage.cpp serverlistpage.h
     serverrows.cpp serverrows.h
     servertext.cpp servertext.h
-    settingspage.cpp settingspage.h)
+    settingspage.cpp settingspage.h
+    updatepage.cpp updatepage.h
+    updates.cpp updates.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
-    PUBLIC ao_config ao_courtroom ao_identity ao_network ao_passwords ao_presence ao_ui Qt6::Core Qt6::Quick
+    PUBLIC ao_config ao_courtroom ao_identity ao_network ao_passwords ao_presence ao_ui ao_update Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent)
 qt_add_resources(ao_app default_theme
     PREFIX /themes/default
@@ -28,7 +30,8 @@ qt_add_resources(ao_app default_theme
         themes/default/layout.html
         themes/default/servers.css
         themes/default/settings.css
-        themes/default/style.css)
+        themes/default/style.css
+        themes/default/update.css)
 # A window is not made with a parent.
 asyncao_clazy(ao_app DISABLE ctor-missing-parent-argument)
 
@@ -42,6 +45,12 @@ if(ASYNCAO_PORTABLE)
     set(ASYNCAO_PORTABLE_VALUE true)
 else()
     set(ASYNCAO_PORTABLE_VALUE false)
+endif()
+# A release shows its own version, a development build that of the project.
+if(ASYNCAO_RELEASE_VERSION)
+    set(ASYNCAO_SHOWN_VERSION "${ASYNCAO_RELEASE_VERSION}")
+else()
+    set(ASYNCAO_SHOWN_VERSION "${PROJECT_VERSION}")
 endif()
 configure_file(buildconfig.h.in "${CMAKE_CURRENT_BINARY_DIR}/include/app/buildconfig.h" @ONLY)
 target_include_directories(asyncao PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")

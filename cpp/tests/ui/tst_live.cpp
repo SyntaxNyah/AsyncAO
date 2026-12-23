@@ -48,6 +48,7 @@ private Q_SLOTS:
     void aClickCanRemoveWhatWasClicked();
     void newElementsStandInOrder();
     void aClassGivesOtherElementsTheirGeneratedBoxes();
+    void whatAppearsLaterFinishesItsAnimation();
 
 private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
@@ -362,6 +363,20 @@ void LiveTest::aClassGivesOtherElementsTheirGeneratedBoxes()
     constexpr double boxWidth = 30;
     QCOMPARE(m_screen->item(u"inside"_s)->width(), boxWidth);
     QCOMPARE(m_screen->item(u"next"_s)->width(), boxWidth);
+}
+
+void LiveTest::whatAppearsLaterFinishesItsAnimation()
+{
+    show(u"<div id=\"box\" if=\"on\"></div>"_s, {},
+         u"@keyframes appear { from { opacity: 0; } to { opacity: 1; } }"
+         " #box { width: 30px; height: 30px; animation: appear 60ms ease-out; }"_s);
+
+    m_screen->setValue(u"on"_s, u"true"_s);
+
+    QTRY_VERIFY(m_screen->item(u"box"_s) != nullptr);
+    QVERIFY(m_screen->item(u"box"_s)->opacity() < 1);
+    // Only the window draws from here on, as in the program.
+    QTRY_COMPARE(m_screen->item(u"box"_s)->opacity(), 1.0);
 }
 
 QTEST_MAIN(LiveTest)

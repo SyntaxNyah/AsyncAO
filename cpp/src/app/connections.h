@@ -73,7 +73,13 @@ public:
     Q_DISABLE_COPY_MOVE(Connections)
     ~Connections() override;
 
+Q_SIGNALS:
+    void openChanged();
+
+public:
     [[nodiscard]] std::unique_ptr<Connection> create(const ServerAddress &address);
+    // Whether any connection is still open or being opened.
+    [[nodiscard]] bool isAnyOpen() const { return m_openCount > 0; }
     // For Connection::addPlayer().
     [[nodiscard]] std::shared_ptr<courtroom::PlayerSession> createPlayer();
 
@@ -81,6 +87,7 @@ private:
     QThread *startThread(const QString &name);
 
     QThread *m_courtroomThread = nullptr;
+    int m_openCount = 0;
 };
 
 } // namespace ao::app

@@ -104,6 +104,10 @@ public:
     // Read and written by app::SavedServers.
     Setting<QVariantList> savedServers{this, QStringLiteral("servers/saved"), QVariantList()};
     Setting<QVariantList> serverVisits{this, QStringLiteral("servers/visits"), QVariantList()};
+    Setting<bool> updatesCheck{this, QStringLiteral("updates/check"), true};
+    Setting<bool> updatesPrereleases{this, QStringLiteral("updates/prereleases"), false};
+    // The pre-release that turned updatesPrereleases on, so that it does so only once.
+    Setting<QString> updatesTickedFor{this, QStringLiteral("updates/tickedFor"), QString()};
 };
 
 } // namespace ao::config
