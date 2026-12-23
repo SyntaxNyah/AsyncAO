@@ -36,6 +36,11 @@ struct Part
     QRectF area;
     QSGNode *node = nullptr;
     const Painted *element = nullptr;
+    // Of the box, without its shadows.
+    QRectF place{}; // NOLINT(readability-redundant-member-init)
+    // Where an inline element goes on in another line.
+    bool isCutLeft = false;
+    bool isCutRight = false;
     const std::vector<PictureQuad> *quads = nullptr;
     // Text with the same font and colour has the same number, and so do pictures of one texture.
     std::size_t look = 0;
@@ -122,6 +127,20 @@ QSGImageNode *makePictureNode(QQuickWindow &window, const TextPicture &picture)
     node->setFiltering(QSGTexture::Linear);
     node->setRect(picture.area);
     return node;
+}
+
+// A part of an inline element has no border and no round corners where its line ended.
+ComputedStyle openAtTheCut(ComputedStyle style, const Part &part)
+{
+    if (part.isCutLeft) {
+        style.borderWidth.left = 0;
+        style.radius.topLeft = style.radius.bottomLeft = {.isAuto = false};
+    }
+    if (part.isCutRight) {
+        style.borderWidth.right = 0;
+        style.radius.topRight = style.radius.bottomRight = {.isAuto = false};
+    }
+    return style;
 }
 
 // Whether the first can be drawn before the second within one level.
@@ -338,7 +357,7 @@ void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, boo
     const ComputedStyle &style = element.box->style;
     const QSizeF size = element.box->rect.size();
     const QRectF area(element.place, size);
-    if (!isPlain(style)) {
+    if (!isPlain(style) || !element.box->fragments.isEmpty()) {
         rectangle.reset();
     } else {
         if (rectangle == nullptr) {
@@ -427,12 +446,20 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
         pieces->update(window, element, usesOwnLetters);
 
         const QRectF area(element.place, box.rect.size());
+        const QList<QRectF> places = box.fragments.isEmpty() ? QList{QRectF({0, 0}, box.rect.size())} : box.fragments;
         if (pieces->rectangle != nullptr) {
             parts.push_back({.kind = Kind::Rectangle, .area = area, .node = pieces->rectangle.get()});
         } else if (hasBox(box.style)) {
-            parts.push_back({.kind = Kind::Box,
-                             .area = boxAreaOf(box.style, box.rect.size()).translated(element.place),
-                             .element = &element});
+            for (qsizetype i = 0; i < places.size(); ++i) {
+                const QRectF &place = places.at(i);
+                const QPointF start = element.place + place.topLeft();
+                parts.push_back({.kind = Kind::Box,
+                                 .area = boxAreaOf(box.style, place.size()).translated(start),
+                                 .element = &element,
+                                 .place = QRectF(start, place.size()),
+                                 .isCutLeft = i > 0,
+                                 .isCutRight = i + 1 < places.size()});
+            }
         }
         for (const BackgroundPiece &piece : pieces->background) {
             if (piece.gradient != nullptr) {
@@ -506,7 +533,12 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
         BoxNode &boxes = *m_boxes.at(usedBoxes++);
         boxes.clear();
         for (; part != end && boxes.hasRoomFor(part->element->box->style); ++part) {
-            boxes.add(part->element->box->style, QRectF(part->element->place, part->element->box->rect.size()));
+            const ComputedStyle &style = part->element->box->style;
+            if (part->isCutLeft || part->isCutRight) {
+                boxes.add(openAtTheCut(style, *part), part->place);
+            } else {
+                boxes.add(style, part->place);
+            }
         }
         boxes.finish();
         order.push_back(&boxes);

@@ -19,7 +19,7 @@ warning.
 | Background | colour, any number of pictures, linear, radial and conic gradients, repeating ones, in any order; `background-size` (`cover`, `contain`, lengths, percentages, `auto`), `background-position` (keywords, lengths, percentages, the three- and four-value forms), `background-repeat` (`repeat`, `repeat-x`, `repeat-y`, `no-repeat`, `space`, `round`), `background-origin`, `background-clip`, each with its own value per layer, and the `background` shorthand for all of it; `position` and `size` animate | `background-clip: text`, `background-attachment`, `background-blend-mode`, `image-set()`, pictures from `var()` or from values filled in later, a picture under a see-through border (it stops at the padding unless the border is drawn over it) |
 | Border picture | `border-image` with a picture of the theme: `slice` (numbers, percentages, `fill`), `width` (lengths, percentages, multiples of the border width, `auto`), `outset`, `repeat` (`stretch`, `repeat`, `round`, `space`), the longhands and the shorthand | gradients as the picture, animating any of it |
 | Shadow | `box-shadow` with any number, `inset`, blur and spread; `text-shadow` with any number and blur | |
-| Text | family list, size and weight, also as words, italic, `font`; `text-decoration` with its lines, colour, style, thickness and `text-underline-offset`; `-webkit-text-stroke`, `-webkit-text-fill-color`; letter and word spacing, `text-indent`, `text-wrap: balance`, line height, alignment, `white-space` `normal`, `nowrap`, `pre`, `pre-wrap` and `pre-line`, `text-transform`, `overflow-wrap`, `word-break`, ellipsis, `line-clamp`, `caret-color` (`auto` is the text colour; inherited) | mixed styles in one paragraph, `tab-size`, `hyphens` |
+| Text | family list, size and weight, also as words, italic, `font`; `text-decoration` with its lines, colour, style, thickness and `text-underline-offset`; `-webkit-text-stroke`, `-webkit-text-fill-color`; letter and word spacing, `text-indent`, `text-wrap: balance`, line height, alignment, `white-space` `normal`, `nowrap`, `pre`, `pre-wrap` and `pre-line`, `text-transform`, `overflow-wrap`, `word-break`, ellipsis, `line-clamp`, `caret-color` (`auto` is the text colour; inherited); mixed styles in one paragraph (below), `vertical-align` | right-to-left text with elements in it, `text-align: justify` there, `tab-size`, `hyphens` |
 | Theme fonts | `@font-face` with TrueType and OpenType files of the theme: `font-family`, `src: url()` (the first that can be read), `font-weight` (one value), `font-style` | WOFF and WOFF2, `local()`, weight ranges, `unicode-range` and the other descriptors |
 | Transform | `translate`, `rotate`, `scale`, `transform` with every 2D and 3D function, `transform-origin`; animating between different functions through their matrices | animating 3D transforms with different functions, `perspective` property |
 | Transition | every property on its own timing, delay, `all`, shorthands, reversing halfway | `transition-behavior` |
@@ -102,6 +102,14 @@ cannot show is cut off at its edges, which can differ from a browser. `light-dar
 
 Text: unlike in a browser, a word too long for its line is broken unless `overflow-wrap: normal` says otherwise. The
 text of a message in the courtroom is drawn by the program, which leaves out the blur of `text-shadow`. Markup that holds nothing but spaces is dropped, also under `pre`.
+
+Elements in a text: `display: inline` shares its lines with the text and elements beside it, as `span`, `a`, `label`, `b`,
+`strong`, `i`, `em`, `u`, `s`, `small`, `sub`, `sup`, `code`, `mark` and a few more do from the start, and `::before` and
+`::after` as well. `inline-block`, `inline-flex` and `inline-grid` stand in the line like a letter; pictures and fields
+do so when a theme says it. Every other tag is a block. `<br>` starts a new line. The outer element says how lines break
+and are aligned, and `line-clamp` and `text-overflow` count for the whole text. `vertical-align: top` and `bottom` go by
+the letters around the element, not by the whole line. Unlike in a browser, `text-decoration` of an element goes on in
+the elements inside, which can turn it off.
 
 Boxes: `box-sizing` is `border-box` unless a theme says `content-box`. `cursor` takes the keywords, not pictures, and
 `pointer-events: none` does not reach into a text field. `user-select` can only be `none`, as nothing but text fields

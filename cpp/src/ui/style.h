@@ -24,6 +24,8 @@ using Declarations = QHash<QString, QString>;
 enum class Display {
     None,
     Block,
+    // Shares its lines with the text around it.
+    Inline,
     Flex,
     Grid,
 };
@@ -51,6 +53,24 @@ enum class Overflow {
     Visible,
     Hidden,
     Scroll,
+};
+
+// Where something in a line stands in comparison with the text around it.
+struct VerticalAlign
+{
+    enum class Kind {
+        Baseline,
+        Sub,
+        Super,
+        Top,
+        Middle,
+        Bottom,
+        Length,
+    };
+    Kind kind = Kind::Baseline;
+    Length length{};
+
+    bool operator==(const VerticalAlign &) const = default;
 };
 
 // How a picture fills its element.
@@ -232,6 +252,9 @@ struct ComputedStyle
     QHash<QString, QString> variables;
 
     Display display = Display::Block;
+    // Beside the text around it: "inline", and "inline-block" and the like.
+    bool standsInLine = false;
+    VerticalAlign verticalAlign;
     Direction direction = Direction::Row;
     bool wraps = false;
     Align justifyContent = Align::Start;
@@ -368,7 +391,8 @@ struct ComputedStyle
     [[nodiscard]] bool scrolls() const { return overflowX == Overflow::Scroll || overflowY == Overflow::Scroll; }
     [[nodiscard]] bool isColumn() const
     {
-        return display == Display::Block || direction == Direction::Column || direction == Direction::ColumnReverse;
+        return display == Display::Block || display == Display::Inline || direction == Direction::Column
+            || direction == Direction::ColumnReverse;
     }
 };
 

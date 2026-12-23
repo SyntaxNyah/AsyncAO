@@ -4,6 +4,7 @@
 
 #include <QWheelEvent>
 
+#include <algorithm>
 #include <private/qquickitem_p.h>
 #include <utility>
 
@@ -41,11 +42,18 @@ void ElementItem::show(const Box &box, QPointF position)
 {
     place(box, position);
     setClip(box.cutsOff);
+    m_parts = box.fragments;
     if (m_takesPointer != box.style.takesPointer || m_cursor != box.style.cursor) {
         m_takesPointer = box.style.takesPointer;
         m_cursor = box.style.cursor;
         applyPointer();
     }
+}
+
+bool ElementItem::contains(const QPointF &point) const
+{
+    const auto isThere = [&point](const QRectF &part) { return part.contains(point); };
+    return m_parts.isEmpty() ? QQuickItem::contains(point) : std::ranges::any_of(m_parts, isThere);
 }
 
 void ElementItem::showOwnBox(const Box &box, QPointF position)

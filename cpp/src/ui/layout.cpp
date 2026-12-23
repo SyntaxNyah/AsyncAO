@@ -1,5 +1,8 @@
 #include "ui/layout.h"
 
+#include "ui/inlinetext.h"
+#include "ui/layoutparts.h"
+
 #include <QFontMetricsF>
 #include <QHashFunctions>
 #include <QMarginsF>
@@ -18,10 +21,15 @@ namespace ao::ui {
 namespace {
 
 constexpr double unlimited = std::numeric_limits<double>::max();
-// Sums of fractions may miss their target by this much.
-constexpr double tolerance = 0.01;
 
-void place(Box &box, double width, std::optional<double> height);
+// Percentages of margins and padding count from the container's width, for all four sides.
+QMarginsF resolved(const Sides<Length> &sides, double containerWidth)
+{
+    return {sides.left.resolveOrZero(containerWidth), sides.top.resolveOrZero(containerWidth),
+            sides.right.resolveOrZero(containerWidth), sides.bottom.resolveOrZero(containerWidth)};
+}
+
+} // namespace
 
 double horizontal(const QMarginsF &margins)
 {
@@ -31,13 +39,6 @@ double horizontal(const QMarginsF &margins)
 double vertical(const QMarginsF &margins)
 {
     return margins.top() + margins.bottom();
-}
-
-// Percentages of margins and padding count from the container's width, for all four sides.
-QMarginsF resolved(const Sides<Length> &sides, double containerWidth)
-{
-    return {sides.left.resolveOrZero(containerWidth), sides.top.resolveOrZero(containerWidth),
-            sides.right.resolveOrZero(containerWidth), sides.bottom.resolveOrZero(containerWidth)};
 }
 
 QMarginsF marginOf(const Box &box, double containerWidth)
@@ -51,6 +52,8 @@ QMarginsF edgesOf(const Box &box, double containerWidth)
     return resolved(box.style.padding, containerWidth)
         + QMarginsF(border.left, border.top, border.right, border.bottom);
 }
+
+namespace {
 
 // What padding and border add to a size that was given for the content alone.
 double addedToSize(const Box &box, Qt::Orientation orientation)
@@ -119,32 +122,50 @@ double heightForRatio(const Box &box, double width)
     return ((width - addedToSize(box, Qt::Horizontal)) / box.style.aspectRatio) + addedToSize(box, Qt::Vertical);
 }
 
+} // namespace
+
 bool isInFlow(const Box &box)
 {
     const Position position = box.style.position;
     return position != Position::Absolute && position != Position::Fixed && box.style.display != Display::None;
 }
 
-// Puts a box where its container has room for it, or as far beside that place as "position: relative" says.
-void moveTo(Box &box, QPointF place, QSizeF container)
+QPointF relativeOffset(const Box &box, QSizeF container)
 {
-    if (box.style.position == Position::Relative) {
-        const Sides<Length> &inset = box.style.inset;
-        const auto left = inset.left.resolve(container.width());
-        const auto top = inset.top.resolve(container.height());
-        place += QPointF(left ? *left : -inset.right.resolveOrZero(container.width()),
-                         top ? *top : -inset.bottom.resolveOrZero(container.height()));
+    if (box.style.position != Position::Relative) {
+        return {};
     }
-    box.rect.moveTopLeft(place);
+    const Sides<Length> &inset = box.style.inset;
+    const auto left = inset.left.resolve(container.width());
+    const auto top = inset.top.resolve(container.height());
+    return {left ? *left : -inset.right.resolveOrZero(container.width()),
+            top ? *top : -inset.bottom.resolveOrZero(container.height())};
 }
 
-std::vector<Box *> itemsOf(const Box &container)
+namespace {
+
+// Puts a box where its container has room for it, or beside that place.
+void moveTo(Box &box, QPointF place, QSizeF container)
 {
+    box.rect.moveTopLeft(place + relativeOffset(box, container));
+}
+
+std::vector<Box *> itemsOf(Box &container)
+{
+    if (!container.knowsInlineText) {
+        findInlineText(container);
+    }
     std::vector<Box *> items;
     items.reserve(container.children.size());
-    for (const auto &child : container.children) {
-        if (isInFlow(*child)) {
-            items.push_back(child.get());
+    auto shared = container.inlineTexts.begin();
+    for (std::size_t i = 0; i < container.children.size(); ++i) {
+        if (shared != container.inlineTexts.end() && (*shared)->first() == i) {
+            // One item for all of them.
+            items.push_back(&(*shared)->paragraph());
+            i += (*shared)->count() - 1;
+            ++shared;
+        } else if (isInFlow(*container.children.at(i))) {
+            items.push_back(container.children.at(i).get());
         }
     }
     std::ranges::stable_sort(items, {}, [](const Box *box) { return box->style.order; });
@@ -158,7 +179,7 @@ std::vector<Box *> itemsOf(const Box &container)
 
 Align alignmentOf(const Box &item, const Box &container)
 {
-    if (container.style.display == Display::Block) {
+    if (container.style.display == Display::Block || container.style.display == Display::Inline) {
         return Align::Stretch;
     }
     return item.style.alignSelf == Align::Auto ? container.style.alignItems : item.style.alignSelf;
@@ -193,7 +214,8 @@ Spacing justify(Align align, double freeSpace, std::size_t count)
     return {.before = offsetFor(align, freeSpace)};
 }
 
-// The indent is that of the first line, which has so much less room.
+} // namespace
+
 void breakLines(QTextLayout &text, double width, double indent, int mostLines)
 {
     text.beginLayout();
@@ -206,6 +228,8 @@ void breakLines(QTextLayout &text, double width, double indent, int mostLines)
     text.endLayout();
 }
 
+namespace {
+
 // Shortening changed the text, so everything that measures or breaks it starts with the full one again.
 void restoreText(Box &box)
 {
@@ -214,7 +238,8 @@ void restoreText(Box &box)
     }
 }
 
-// The least width at which the text still has as many lines as it has now, which makes them about equally long.
+} // namespace
+
 double balancedWidth(QTextLayout &text, double width, double indent, int mostLines)
 {
     const int lines = text.lineCount();
@@ -233,6 +258,16 @@ double balancedWidth(QTextLayout &text, double width, double indent, int mostLin
     breakLines(text, enough, indent, mostLines);
     return enough;
 }
+
+double shareOnTheLeft(const ComputedStyle &style, double unused)
+{
+    if (style.textAlignment.testFlag(Qt::AlignHCenter)) {
+        return unused / 2;
+    }
+    return style.textAlignment.testFlag(Qt::AlignRight) ? unused : 0;
+}
+
+namespace {
 
 double placeText(Box &box, double width)
 {
@@ -266,10 +301,7 @@ double placeText(Box &box, double width)
             breakLines(*box.text, usedWidth, indent, style.mostLines);
         }
     }
-    const double unused = width - usedWidth;
-    const double left = style.textAlignment.testFlag(Qt::AlignHCenter) ? unused / 2
-        : style.textAlignment.testFlag(Qt::AlignRight)                 ? unused
-                                                                       : 0;
+    const double left = shareOnTheLeft(style, width - usedWidth);
 
     double top = 0;
     for (int i = 0; i < box.text->lineCount(); ++i) {
@@ -280,21 +312,15 @@ double placeText(Box &box, double width)
     return top;
 }
 
-// Widths are kept in steps small enough not to show, and never too small for the text itself.
+} // namespace
+
 double roundedUp(double width)
 {
     constexpr double stepsPerPixel = 64;
     return std::ceil(width * stepsPerPixel) / stepsPerPixel;
 }
 
-// Far wider than any text.
-constexpr double unlimitedWidth = 1e6;
-
-struct NaturalWidths
-{
-    double preferred = 0;
-    double smallest = 0;
-};
+namespace {
 
 NaturalWidths measureText(Box &box)
 {
@@ -320,8 +346,8 @@ double naturalWidth(Box &box, bool narrowest)
     if (known) {
         return *known;
     }
-    if (box.text) {
-        const NaturalWidths widths = measureText(box);
+    if (box.text || box.inlineText != nullptr) {
+        const NaturalWidths widths = box.text ? measureText(box) : box.inlineText->measure();
         // Measuring put the text on one line, so where it was placed before no longer counts.
         box.remembered = {};
         box.remembered.preferredWidth = widths.preferred;
@@ -445,9 +471,11 @@ double offsetWithAutoMargins(Align align, const Length &before, const Length &af
     return after.isAuto ? 0 : offsetFor(align, freeSpace);
 }
 
-// Where the first line of text in a box stands, counted from its top.
+} // namespace
+
 std::optional<double> firstBaseline(const Box &box)
 {
+    // Of a text in a line with others, the box begins where its own line would.
     if (box.text) {
         return box.fullText.isEmpty() ? std::nullopt : std::optional(baselineOf(box.parent->style));
     }
@@ -461,6 +489,14 @@ std::optional<double> firstBaseline(const Box &box)
     }
     return std::nullopt;
 }
+
+double fittingWidth(Box &box, double available)
+{
+    const double width = styledWidth(box, available).value_or(std::min(available, naturalWidth(box, false)));
+    return limitedWidth(box, width, available);
+}
+
+namespace {
 
 // Lays out one line of a row. It is as tall as its tallest item unless its height is given; percentages are of
 // wholeHeight.
@@ -639,6 +675,9 @@ double placeColumn(Box &column, const QRectF &area, std::optional<double> height
         top += sides.top.isAuto ? autoMargin : 0;
         moveTo(box, {left, top + margin.top()}, {area.width(), height.value_or(used)});
         top += item.size + gap + spacing.between + (sides.bottom.isAuto ? autoMargin : 0);
+    }
+    for (const auto &shared : column.inlineTexts) {
+        shared->follow();
     }
     return used;
 }
@@ -1157,6 +1196,11 @@ void placeInside(Box &box, double width, std::optional<double> height)
         box.rect.setSize({width, box.contentHeight});
         return;
     }
+    if (box.inlineText != nullptr) {
+        box.contentHeight = box.inlineText->place(width);
+        box.rect.setSize({width, box.contentHeight});
+        return;
+    }
     if (!height) {
         height = outerHeight(box, box.style.height, std::nullopt);
     }
@@ -1176,7 +1220,8 @@ void placeInside(Box &box, double width, std::optional<double> height)
     box.rect.setSize({width, *height});
 }
 
-// Without a height, the box is as tall as its style or its content asks for.
+} // namespace
+
 // Containers measure their children more than once, so a size that is known already is only looked up.
 void place(Box &box, double width, std::optional<double> height)
 {
@@ -1198,6 +1243,8 @@ void place(Box &box, double width, std::optional<double> height)
         remembered.naturalHeight = box.rect.height();
     }
 }
+
+namespace {
 
 // Of the text itself, which can be wider than its lines when these do not break.
 QRectF coveredByText(const Box &box)
@@ -1250,7 +1297,7 @@ void measureContent(Box &box)
 // A box that was only looked up last can still have its insides placed for another height.
 void placeRest(Box &box)
 {
-    if (!box.text && box.remembered.placedHeight != box.rect.height()) {
+    if (!box.text && !box.sharesLines && box.remembered.placedHeight != box.rect.height()) {
         placeInside(box, box.rect.width(), box.rect.height());
         box.remembered.placedHeight = box.rect.height();
     }
@@ -1263,6 +1310,9 @@ void placeRest(Box &box)
 }
 
 } // namespace
+
+Box::Box() = default;
+Box::~Box() = default;
 
 Box &Box::append(std::unique_ptr<Box> child)
 {
@@ -1342,6 +1392,8 @@ void forgetLayout(Box &box)
 {
     for (Box *changed = &box; changed != nullptr; changed = changed->parent) {
         changed->remembered = {};
+        changed->inlineTexts.clear();
+        changed->knowsInlineText = false;
     }
 }
 

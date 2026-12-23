@@ -51,6 +51,9 @@ struct Element
     QString text;
     // The text before spaces and line breaks were run together, for white-space that keeps them.
     QString asWritten;
+    // Whether there are spaces between it and what is before it, and between its end and what is inside it.
+    bool followsSpace = false;
+    bool endsInSpace = false;
     int line = 0;
     // Changes while the element is on screen.
     States states;

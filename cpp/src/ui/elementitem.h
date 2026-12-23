@@ -26,6 +26,8 @@ public:
     void show(const Box &box, QPointF position);
     // Draws only this one element, without its transform and opacity.
     void showOwnBox(const Box &box, QPointF position);
+    // An inline element on several lines is only where its parts are.
+    [[nodiscard]] bool contains(const QPointF &point) const override;
 
     // What to draw, from the farthest to the nearest.
     void setPainted(std::vector<Painted> elements, bool usesOwnLetters);
@@ -99,6 +101,7 @@ private:
     bool m_tracksPointer = false;
     bool m_takesFocus = true;
     Qt::Orientations m_scrolling;
+    QList<QRectF> m_parts;
     bool m_isClickedOn = false;
     bool m_hasMouse = false;
     // What the element does, and what its style says about the pointer.

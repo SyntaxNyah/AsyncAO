@@ -22,6 +22,17 @@ namespace {
 // What elements look like before any theme says something.
 constexpr QStringView baseStyles = u"screen { --caret-width: 1px; }"
                                    "mascot { display: none; }"
+                                   "span, a, label, abbr, cite, q, time, b, strong, i, em, u, ins, s, del, small, sub,"
+                                   "  sup, code, kbd, samp, mark { display: inline; }"
+                                   "b, strong { font-weight: bold; }"
+                                   "i, em, cite { font-style: italic; }"
+                                   "u, ins { text-decoration: underline; }"
+                                   "s, del { text-decoration: line-through; }"
+                                   "small, sub, sup { font-size: 0.83em; }"
+                                   "sub { vertical-align: sub; }"
+                                   "sup { vertical-align: super; }"
+                                   "code, kbd, samp { font-family: monospace; }"
+                                   "mark { background-color: yellow; color: black; }"
                                    "input, select, textarea { border: 1px solid currentcolor; padding: 2px 6px; }"
                                    "input[type=checkbox] { width: 1em; height: 1em; padding: 0; }"
                                    "input[type=checkbox]:checked { background-color: currentcolor; }"
@@ -488,6 +499,8 @@ std::unique_ptr<Element> fillInElement(const Element &element, const Values &val
         }
     }
     copy->text = withValues(element.text, values);
+    copy->followsSpace = element.followsSpace;
+    copy->endsInSpace = element.endsInSpace;
     copy->asWritten = withValues(element.asWritten, values);
     for (const auto &[name, value] : element.attributes.asKeyValueRange()) {
         if (!name.startsWith(classPrefix)) {

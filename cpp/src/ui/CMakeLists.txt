@@ -13,7 +13,9 @@ qt_add_library(ao_ui STATIC
     fonts.cpp fonts.h
     layernode.cpp layernode.h
     layers.cpp layers.h
+    inlinetext.cpp inlinetext.h
     layout.cpp layout.h
+    layoutparts.h
     loaderror.h
     markup.cpp markup.h
     mediaquery.cpp mediaquery.h

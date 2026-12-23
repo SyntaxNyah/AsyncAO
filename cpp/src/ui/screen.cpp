@@ -1470,6 +1470,9 @@ SharedStyles::Pointer Screen::sharedStyleOf(const Box &box, States generatedStat
     const bool needsContent = box.generatedBox == beforeBox || box.generatedBox == afterBox;
     if (needsContent && !style->computed.content) {
         style->computed.display = Display::None;
+    } else if (needsContent && !style->declarations.contains(u"display"_s)) {
+        style->computed.display = Display::Inline;
+        style->computed.standsInLine = true;
     }
     if (before != nullptr && passOnTheSame(style->computed, before->computed)) {
         style->inheritedId = before->inheritedId;

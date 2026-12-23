@@ -22,6 +22,7 @@ QString withoutEntities(QString text)
     text.replace(u"&lt;"_s, u"<"_s);
     text.replace(u"&gt;"_s, u">"_s);
     text.replace(u"&quot;"_s, u"\""_s);
+    text.replace(u"&nbsp;"_s, QString(QChar::Nbsp));
     text.replace(u"&amp;"_s, u"&"_s);
     return text;
 }
@@ -104,13 +105,29 @@ private:
         const QString written = m_source.sliced(m_position, stop - m_position);
         const QString text = written.simplified();
         m_position = stop;
-        if (!text.isEmpty()) {
-            auto element = std::make_unique<Element>();
-            element->text = withoutEntities(text);
-            element->asWritten = withoutEntities(written);
-            m_current->append(std::move(element));
+        if (text.isEmpty()) {
+            m_isAfterSpace = m_isAfterSpace || !written.isEmpty();
+        } else {
+            addText(withoutEntities(text), withoutEntities(written));
         }
         return true;
+    }
+
+    // A <br> is part of the text, so that a text with one is still a single text.
+    void addText(const QString &text, const QString &written)
+    {
+        Element *before = m_current->children.empty() ? nullptr : m_current->children.back().get();
+        const bool isAfterSpace = std::exchange(m_isAfterSpace, false);
+        if (before != nullptr && before->isText()) {
+            before->text += text;
+            before->asWritten += written;
+            return;
+        }
+        auto element = std::make_unique<Element>();
+        element->text = text;
+        element->asWritten = written;
+        element->followsSpace = isAfterSpace;
+        m_current->append(std::move(element));
     }
 
     bool readTag()
@@ -135,6 +152,12 @@ private:
         if (!readAttributes(*element)) {
             return false;
         }
+        if (element->tag == u"br") {
+            const QString lineBreak(QChar::LineSeparator);
+            addText(lineBreak, lineBreak);
+            return true;
+        }
+        element->followsSpace = std::exchange(m_isAfterSpace, false);
         Element &added = m_current->append(std::move(element));
         if (!isVoidTag(added.tag)) {
             m_current = &added;
@@ -153,6 +176,7 @@ private:
         if (m_current->parent == nullptr || tag != m_current->tag) {
             return fail(u"</%1> closes nothing"_s.arg(tag));
         }
+        m_current->endsInSpace = std::exchange(m_isAfterSpace, false) && !m_current->children.empty();
         m_current = m_current->parent;
         --m_depth;
         return skipPast(u">"_s);
@@ -191,6 +215,8 @@ private:
     qsizetype m_position = 0;
     Element *m_current = nullptr;
     int m_depth = 0;
+    // Nothing but spaces came since the last tag.
+    bool m_isAfterSpace = false;
     QString m_error;
 };
 

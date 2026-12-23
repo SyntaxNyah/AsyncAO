@@ -14,8 +14,14 @@
 namespace ao::ui {
 
 // What an element looks like on screen, or one paragraph of text inside it.
+class InlineText;
+
 struct Box
 {
+    Box();
+    ~Box();
+    Q_DISABLE_COPY_MOVE(Box)
+
     // The element this box was made for; a paragraph has the piece of text it shows.
     const Element *element = nullptr;
     // "before" or "after" when a style rule made this box.
@@ -67,6 +73,17 @@ struct Box
         std::optional<double> naturalHeight;
     };
     Remembered remembered;
+
+    // For a box with text and inline elements beside each other: which of its children share their lines. Found again
+    // when the layout forgets the box.
+    std::vector<std::unique_ptr<InlineText>> inlineTexts;
+    bool knowsInlineText = false;
+    // Set for the box that stands for such children.
+    InlineText *inlineText = nullptr;
+    // Set for texts and inline elements that share their lines with others.
+    bool sharesLines = false;
+    // The parts of an inline element on several lines, in its own coordinates; empty for one line.
+    QList<QRectF> fragments;
 
     Box &append(std::unique_ptr<Box> child);
     Box &insert(std::size_t index, std::unique_ptr<Box> child);

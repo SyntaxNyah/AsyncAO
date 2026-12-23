@@ -1,5 +1,6 @@
 #include "ui/style.h"
 
+#include <QFontDatabase>
 #include <QRegularExpression>
 #include <QSet>
 
@@ -361,12 +362,32 @@ template<auto Lines> bool readGridEnd(const QString &text, const Units & /*units
     return readGridLine(text, lines.end, lines.endName, lines);
 }
 
+// The font of the system that a word such as "monospace" stands for, or the name itself.
+QString familyNamed(const QString &name)
+{
+    static const QHash<QString, QFont::StyleHint> kinds{{u"monospace"_s, QFont::Monospace},
+                                                        {u"ui-monospace"_s, QFont::Monospace},
+                                                        {u"serif"_s, QFont::Serif},
+                                                        {u"ui-serif"_s, QFont::Serif},
+                                                        {u"sans-serif"_s, QFont::SansSerif}};
+    if (name == u"system-ui" || name == u"ui-sans-serif") {
+        return QFontDatabase::systemFont(QFontDatabase::GeneralFont).family();
+    }
+    const auto kind = kinds.constFind(name);
+    if (kind == kinds.cend()) {
+        return name;
+    }
+    QFont font;
+    font.setStyleHint(*kind);
+    return font.defaultFamily();
+}
+
 bool readFontFamily(const QString &text, const Units & /*units*/, ComputedStyle &style)
 {
     QStringList families;
     const auto familyNames = splitValue(text, u',');
     for (const QString &family : familyNames) {
-        families.append(QString(family).remove(u'"').remove(u'\''));
+        families.append(familyNamed(QString(family).remove(u'"').remove(u'\'')));
     }
     style.font.setFamilies(families);
     return true;
@@ -568,6 +589,40 @@ bool readCaretColor(const QString &text, const Units & /*units*/, ComputedStyle 
     }
     style.caretColor = text == u"currentcolor" ? style.color : readColor(text);
     return style.caretColor.has_value();
+}
+
+bool readDisplay(const QString &text, const Units & /*units*/, ComputedStyle &style)
+{
+    static const QHash<QString, Display> names{{u"none"_s, Display::None},       {u"block"_s, Display::Block},
+                                               {u"flow-root"_s, Display::Block}, {u"flex"_s, Display::Flex},
+                                               {u"grid"_s, Display::Grid},       {u"inline"_s, Display::Inline}};
+    constexpr QStringView prefix = u"inline-";
+    const bool isBoxInLine = text.startsWith(prefix);
+    const auto found = names.constFind(isBoxInLine ? text.sliced(prefix.size()) : text);
+    if (found == names.cend()) {
+        return false;
+    }
+    style.display = *found;
+    style.standsInLine = isBoxInLine || *found == Display::Inline;
+    return true;
+}
+
+bool readVerticalAlign(const QString &text, const Units &units, ComputedStyle &style)
+{
+    using Kind = VerticalAlign::Kind;
+    static const QHash<QString, Kind> names{{u"baseline"_s, Kind::Baseline}, {u"sub"_s, Kind::Sub},
+                                            {u"super"_s, Kind::Super},       {u"top"_s, Kind::Top},
+                                            {u"text-top"_s, Kind::Top},      {u"middle"_s, Kind::Middle},
+                                            {u"bottom"_s, Kind::Bottom},     {u"text-bottom"_s, Kind::Bottom}};
+    if (const auto found = names.constFind(text); found != names.cend()) {
+        style.verticalAlign = {.kind = *found};
+        return true;
+    }
+    const auto length = readLength(text, units);
+    if (length && !length->isAuto) {
+        style.verticalAlign = {.kind = Kind::Length, .length = *length};
+    }
+    return length && !length->isAuto;
 }
 
 bool readContent(const QString &text, const Units & /*units*/, ComputedStyle &style)
@@ -789,11 +844,11 @@ void addTextReaders(QHash<QString, Property> &readers)
 void addArrangementReaders(QHash<QString, Property> &readers)
 {
     using S = ComputedStyle;
-    readers.insert(u"display"_s,
-                   nameReader<&S::display>(Names<Display>{{u"none"_s, Display::None},
-                                                          {u"block"_s, Display::Block},
-                                                          {u"flex"_s, Display::Flex},
-                                                          {u"grid"_s, Display::Grid}}));
+    readers.insert(u"display"_s, {.read = readDisplay, .copy = [](const S &from, S &to) {
+                                      to.display = from.display;
+                                      to.standsInLine = from.standsInLine;
+                                  }});
+    readers.insert(u"vertical-align"_s, property<&S::verticalAlign>(readVerticalAlign));
     readers.insert(u"flex-direction"_s,
                    nameReader<&S::direction>(Names<Direction>{{u"row"_s, Direction::Row},
                                                               {u"row-reverse"_s, Direction::RowReverse},
@@ -1549,17 +1604,18 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
         return !property.changesLayout || property.isEqual(a, b);
     });
     return sameSizes && a.font == b.font && a.writtenFont == b.writtenFont && a.display == b.display
-        && a.direction == b.direction && a.wraps == b.wraps && a.justifyContent == b.justifyContent
-        && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf && a.order == b.order && a.columns == b.columns
-        && a.rows == b.rows && a.column == b.column && a.row == b.row && a.position == b.position
-        && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.spaces == b.spaces
-        && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak && a.textIndent == b.textIndent
-        && a.balancesLines == b.balancesLines && a.sizesIncludeEdges == b.sizesIncludeEdges
-        && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots && a.mostLines == b.mostLines
-        && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems && a.justifySelf == b.justifySelf
-        && a.wrapsReverse == b.wrapsReverse && a.gridFlowsByColumn == b.gridFlowsByColumn
-        && a.gridFillsHoles == b.gridFillsHoles && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows
-        && a.areas == b.areas && a.content == b.content && a.overflowX == b.overflowX && a.overflowY == b.overflowY;
+        && a.standsInLine == b.standsInLine && a.verticalAlign == b.verticalAlign && a.direction == b.direction
+        && a.wraps == b.wraps && a.justifyContent == b.justifyContent && a.alignItems == b.alignItems
+        && a.alignSelf == b.alignSelf && a.order == b.order && a.columns == b.columns && a.rows == b.rows
+        && a.column == b.column && a.row == b.row && a.position == b.position && a.textAlignment == b.textAlignment
+        && a.wrapsText == b.wrapsText && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords
+        && a.wordBreak == b.wordBreak && a.textIndent == b.textIndent && a.balancesLines == b.balancesLines
+        && a.sizesIncludeEdges == b.sizesIncludeEdges && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots
+        && a.mostLines == b.mostLines && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems
+        && a.justifySelf == b.justifySelf && a.wrapsReverse == b.wrapsReverse
+        && a.gridFlowsByColumn == b.gridFlowsByColumn && a.gridFillsHoles == b.gridFillsHoles
+        && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows && a.areas == b.areas && a.content == b.content
+        && a.overflowX == b.overflowX && a.overflowY == b.overflowY;
 }
 
 } // namespace ao::ui
