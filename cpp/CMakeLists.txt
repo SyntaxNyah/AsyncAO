@@ -169,7 +169,19 @@ endblock()
 enable_testing()
 
 
+# Qt brings its own zlib, except where it was built to use the system's.
+add_library(asyncao_zlib INTERFACE)
+find_package(Qt6 QUIET OPTIONAL_COMPONENTS ZlibPrivate)
+if(TARGET Qt6::ZlibPrivate)
+    target_link_libraries(asyncao_zlib INTERFACE Qt6::ZlibPrivate Qt6::Core)
+else()
+    find_package(ZLIB REQUIRED)
+    target_link_libraries(asyncao_zlib INTERFACE ZLIB::ZLIB)
+endif()
+
+
 add_subdirectory(src/values)
+add_subdirectory(src/archive)
 add_subdirectory(src/config)
 add_subdirectory(src/protocol)
 add_subdirectory(src/courtroom)

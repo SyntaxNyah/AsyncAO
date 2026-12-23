@@ -36,14 +36,7 @@ target_compile_definitions(png_apng PRIVATE PNG_INTEL_SSE)
 # Hidden, so that Qt never finds these functions in place of those in its own libpng.
 set_target_properties(png_apng PROPERTIES C_VISIBILITY_PRESET hidden)
 
-# Qt brings its own zlib, except where it was built to use the system's.
-find_package(Qt6 QUIET OPTIONAL_COMPONENTS ZlibPrivate)
-if(TARGET Qt6::ZlibPrivate)
-    target_link_libraries(png_apng PUBLIC Qt6::ZlibPrivate Qt6::Core)
-else()
-    find_package(ZLIB REQUIRED)
-    target_link_libraries(png_apng PUBLIC ZLIB::ZLIB)
-endif()
+target_link_libraries(png_apng PUBLIC asyncao_zlib)
 
 set(plugin "${qtapng_SOURCE_DIR}/src/plugins/imageformats/apng")
 add_library(qapng STATIC

@@ -1,0 +1,1 @@
+asyncao_add_test(ziparchive LIBRARIES ao_archive)
