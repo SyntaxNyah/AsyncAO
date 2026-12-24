@@ -69,20 +69,5 @@ qt_add_shaders(ao_ui shaders
         shaders/picture.frag
         shaders/picture.vert)
 
-# The About screen has the look of the Go client's benchmark, but names what this client is built with.
-set(about_theme "${PROJECT_SOURCE_DIR}/../internal/uikit/testdata/bench/about")
-set(about_page "${PROJECT_SOURCE_DIR}/src/app/themes/about.html")
-set_source_files_properties("${about_page}" PROPERTIES QT_RESOURCE_ALIAS modules/about.html)
-qt_add_resources(ao_ui about_theme
-    PREFIX /themes/about
-    BASE "${about_theme}"
-    FILES
-        "${about_theme}/base.css"
-        "${about_theme}/images/mayo.png"
-        "${about_theme}/layout.html"
-        "${about_page}"
-        "${about_theme}/style.css"
-        "${about_theme}/tokens.css")
-
 # A scene graph node belongs to its parent node, not to a QObject.
 asyncao_clazy(ao_ui DISABLE ctor-missing-parent-argument)

@@ -32,7 +32,6 @@ ui::Model aboutModel()
 {
     ui::Model model;
     model.texts.insert(u"about.version"_s, QCoreApplication::applicationVersion());
-    model.texts.insert(u"about.mayo_angle"_s, u"0deg"_s);
     model.lists.insert(
         u"about.links.asyncao"_s,
         entries({

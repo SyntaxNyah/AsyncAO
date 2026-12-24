@@ -1,3 +1,4 @@
+asyncao_add_test(aboutscreen LIBRARIES ao_app)
 asyncao_add_test(logfile LIBRARIES ao_app)
 asyncao_add_test(connections LIBRARIES ao_app)
 asyncao_add_test(presence LIBRARIES ao_app)
