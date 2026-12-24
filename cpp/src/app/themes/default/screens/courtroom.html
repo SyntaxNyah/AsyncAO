@@ -18,14 +18,6 @@
       </div>
     </div>
   </div>
-  <div id="pairing-dock" class="dock" if="docked.pairing">
-    <div id="pairing-head" class="dock-head" drag="pairing">
-      <div class="dock-title">Pairing</div>
-      <div id="pairing-close" class="close" on-click="dock(pairing)"><div class="icon icon-close"></div></div>
-    </div>
-    <module src="modules/pairing.html"></module>
-  </div>
-  <div id="pairing-place" class="dock place" class.over="{dropping.pairing}" if="dragged.pairing" drop="pairing">Drop it here</div>
   <div class="side">
     <div class="emotes">
       <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
@@ -36,13 +28,14 @@
         </div>
       </repeat>
     </div>
-    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.music}{dropping.sound}" drop="log ooc areas music sound">
+    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.music}{dropping.sound}{dropping.pairing}" drop="log ooc areas music sound pairing">
       <div class="pills panels">
         <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
         <div id="panel-ooc" class="pill" class.on="{panel.ooc}" if="!window.ooc" on-click="panel(ooc)" drag="ooc">OOC</div>
         <div id="panel-areas" class="pill" class.on="{panel.areas}" if="!window.areas" on-click="panel(areas)" drag="areas">Areas</div>
         <div id="panel-music" class="pill" class.on="{panel.music}" if="!window.music" on-click="panel(music)" drag="music">Music</div>
         <div id="panel-sound" class="pill" class.on="{panel.sound}" if="!window.sound" on-click="panel(sound)" drag="sound">Sound</div>
+        <div id="panel-pairing" class="pill" class.on="{panel.pairing}" if="!window.pairing && !closed.pairing" on-click="panel(pairing)" drag="pairing">Pairing</div>
         <div class="all-out" if="!panel">Drop a panel here</div>
       </div>
       <module src="modules/log.html" if="panel.log"></module>
@@ -50,6 +43,7 @@
       <module src="modules/areas.html" if="panel.areas"></module>
       <module src="modules/music.html" if="panel.music"></module>
       <module src="modules/volume.html" if="panel.sound"></module>
+      <module src="modules/pairing.html" if="panel.pairing"></module>
     </div>
   </div>
   <div class="write">
@@ -57,7 +51,7 @@
     <input id="showname" bind="showname" placeholder="{showname.usual}" if="shownames">
     <input id="say" bind="say" placeholder="Say something" on-submit="say">
     <label class="tick"><input type="checkbox" id="preanimation" bind="preanimation">Preanimation</label>
-    <button id="dock-pairing" class.on="{docked.pairing}{window.pairing}" on-click="dock(pairing)">Pairing</button>
+    <button id="open-pairing" class.on="{window.pairing}" on-click="window(pairing)">Pairing</button>
     <button id="send" on-click="say">Send</button>
   </div>
 </screen>

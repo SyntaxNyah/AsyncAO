@@ -1,11 +1,10 @@
 .courtroom-screen {
-  display: grid; grid-template-columns: minmax(0, 1fr) var(--dock) 360px; grid-template-rows: 46px minmax(0, 1fr) 54px;
-  --dock: 0px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 46px minmax(0, 1fr) 54px;
 
-  .banner { grid-column: 1 / 4; grid-row: 1; }
+  .banner { grid-column: 1 / 3; grid-row: 1; }
   .as { color: var(--dim); white-space: nowrap; }
   .court { grid-column: 1; grid-row: 2; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; background-color: var(--inset); }
-  .stage { position: relative; aspect-ratio: 4 / 3; height: min(100vh - 100px, (100vw - 360px - var(--dock)) * 3 / 4); background-color: #000000; }
+  .stage { position: relative; aspect-ratio: 4 / 3; height: min(100vh - 100px, (100vw - 360px) * 3 / 4); background-color: #000000; }
   .viewport { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .chatbox { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; visibility: hidden; background-color: #101014d0; border-top: 2px solid #ffffff40; }
   .chatbox.shown { visibility: visible; }
@@ -14,17 +13,12 @@
     position: absolute; left: 16px; right: 16px; top: 10px; bottom: 10px; overflow: hidden; font-size: 20px; color: #f7f7f7;
   }
   .chatbox .more { position: absolute; right: 10px; bottom: 8px; width: 10px; height: 10px; background-color: #ffffffb0; border-radius: 5px; }
-  .dock { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
-  .dock-head { display: flex; align-items: center; flex-shrink: 0; height: 40px; padding: 0 6px 0 12px; cursor: grab; }
-  .dock-title { flex: 1; font-weight: 700; color: var(--text); }
-  .side { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
+  .side { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
   .emotes { flex: 0 1 auto; min-height: 0; max-height: 45%; display: grid; grid-template-columns: repeat(auto-fill, 56px); gap: 6px; align-content: start; justify-content: center; padding: 10px; overflow: auto; }
   .panels { margin: 0 10px 8px; }
   .panels .pill { flex: 1; justify-content: center; padding: 0 8px; }
   .tabbed { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .all-out { flex: 1; text-align: center; color: var(--dim); }
-  .place { align-items: center; justify-content: center; color: var(--dim); border: 2px dashed var(--line-strong); }
-  .place.over { color: var(--tinted-text); border-color: var(--accent); background-color: var(--chosen); }
   .tabbed.over .panels { border-color: var(--accent); background-color: var(--chosen); }
   .emote { position: relative; width: 56px; height: 56px; overflow: hidden; background-color: var(--card); border: 2px solid var(--line); border-radius: 6px; }
   .emote:hover { border-color: var(--dim); }
@@ -36,11 +30,5 @@
   input { flex: 1; min-width: 0; }
   .write button.on { background-color: var(--chosen); color: var(--text); }
   .write #showname { width: 130px; flex: none; }
-  .write { grid-column: 1 / 4; grid-row: 3; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid var(--line); }
-}
-.courtroom-screen:has(.dock) { --dock: 320px; }
-/* Too narrow for a stage beside it, so it lies over the stage. */
-@media (width < 1000px) {
-  .courtroom-screen:has(.dock) { --dock: 0px; }
-  .courtroom-screen .dock { grid-column: 1; justify-self: end; width: 320px; z-index: 1; }
+  .write { grid-column: 1 / 3; grid-row: 3; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid var(--line); }
 }

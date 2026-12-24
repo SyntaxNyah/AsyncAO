@@ -15,15 +15,24 @@ QStringList PanelPlaces::inWindows() const
 
 void PanelPlaces::put(const QString &panel, Place place)
 {
-    if (of(panel) != place) {
+    const Place before = of(panel);
+    if (before != place) {
+        if (before == Place::Closed) {
+            m_opened.append(panel);
+        }
         m_places.insert(panel, place);
         Q_EMIT changed();
     }
 }
 
+void PanelPlaces::close(const QString &panel)
+{
+    put(panel, m_opened.removeAll(panel) > 0 ? Place::Closed : Place::Tab);
+}
+
 QString PanelPlaces::open(const QStringList &tabs) const
 {
-    const auto isThere = [this](const QString &tab) { return of(tab) != Place::Window; };
+    const auto isThere = [this](const QString &tab) { return of(tab) == Place::Tab; };
     if (isThere(m_chosen)) {
         return m_chosen;
     }
@@ -55,7 +64,7 @@ void PanelPlaces::drag(const QString &panel, bool isOverPlace)
 void PanelPlaces::addTo(ui::Model &model) const
 {
     for (const auto &[panel, place] : m_places.asKeyValueRange()) {
-        model.texts.insert(u"docked.%1"_s.arg(panel), ui::flag(place == Place::Docked));
+        model.texts.insert(u"closed.%1"_s.arg(panel), ui::flag(place == Place::Closed));
         model.texts.insert(u"window.%1"_s.arg(panel), ui::flag(place == Place::Window));
     }
     if (!m_dragged.isEmpty()) {

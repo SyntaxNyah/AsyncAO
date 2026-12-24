@@ -71,11 +71,17 @@ void PanelWindows::add(const QString &panel)
     connect(window, &PanelWindow::titleDropped, this, &PanelWindows::drop);
     connect(window, &QWindow::visibleChanged, this, [this, panel](bool isVisible) {
         if (!isVisible) {
-            m_courtroom->places().put(panel, Place::Usual);
+            m_courtroom->places().close(panel);
         }
     });
-    // The keyboard and the mouse stay with the window it is pulled out of.
-    window->setProperty("_q_showWithoutActivating", true);
+    if (m_dragged == panel) {
+        // The keyboard and the mouse stay with the window it is pulled out of.
+        window->setProperty("_q_showWithoutActivating", true);
+    } else {
+        QRect place(QPoint(), window->size());
+        place.moveCenter(m_mainWindow.geometry().center());
+        window->setPosition(place.topLeft());
+    }
     window->show();
 }
 
@@ -106,10 +112,8 @@ void PanelWindows::drop(const QString &panel, QPointF pointer)
     const bool isBack = isOverPlace(panel, pointer);
     places.endDrag();
     if (isBack) {
-        places.put(panel, Place::Docked);
-        if (m_home->droppedWith(panel).size() > 1) {
-            places.choose(panel);
-        }
+        places.put(panel, Place::Tab);
+        places.choose(panel);
     } else if (PanelWindow *window = m_windows.value(panel)) {
         window->requestActivate();
     }

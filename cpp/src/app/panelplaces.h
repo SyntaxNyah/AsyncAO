@@ -16,16 +16,16 @@ class PanelPlaces : public QObject
 
 public:
     enum class Place {
-        // Where the theme has it: a tab, or closed.
-        Usual,
-        // Opened beside the others.
-        Docked,
+        Tab,
         Window,
+        Closed,
     };
 
-    [[nodiscard]] Place of(const QString &panel) const { return m_places.value(panel); }
+    [[nodiscard]] Place of(const QString &panel) const { return m_places.value(panel, Place::Tab); }
     [[nodiscard]] QStringList inWindows() const;
     void put(const QString &panel, Place place);
+    // Back to where it was before the player opened a window for it.
+    void close(const QString &panel);
 
     // The tab that is open. While the chosen one is in a window, it is the one beside it.
     [[nodiscard]] QString open(const QStringList &tabs) const;
@@ -41,7 +41,9 @@ Q_SIGNALS:
     void changed();
 
 private:
-    QHash<QString, Place> m_places;
+    QHash<QString, Place> m_places{{QStringLiteral("pairing"), Place::Closed}};
+    // Those that the player has opened from nothing.
+    QStringList m_opened;
     QString m_chosen = QStringLiteral("log");
     QString m_dragged;
     bool m_isOverPlace = false;

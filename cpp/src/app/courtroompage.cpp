@@ -42,11 +42,13 @@ void CourtroomPage::handleInput()
         m_screen.focus(u"say"_s);
     });
     m_handlers.onAction(u"panel"_s, [this](const QString &name) { m_courtroom->places().choose(name); });
-    m_handlers.onAction(u"dock"_s, [this](const QString &name) {
+    m_handlers.onAction(u"window"_s, [this](const QString &name) {
         PanelPlaces &places = m_courtroom->places();
-        places.put(name,
-                   places.of(name) == PanelPlaces::Place::Usual ? PanelPlaces::Place::Docked
-                                                                : PanelPlaces::Place::Usual);
+        if (places.of(name) == PanelPlaces::Place::Window) {
+            places.close(name);
+        } else {
+            places.put(name, PanelPlaces::Place::Window);
+        }
     });
     m_handlers.onAction(u"say"_s, [this](const QString &) { m_courtroom->say(); });
     m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom->write(text); });

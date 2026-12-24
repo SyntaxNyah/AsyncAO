@@ -62,7 +62,8 @@ void PairPanelTest::openPairing(const QString &features)
     enter(features);
     send(u"PV#1#CID#0#%"_s);
     QTRY_VERIFY(!m_courtroom->emotes().isEmpty());
-    click(u"dock-pairing"_s);
+    m_courtroom->places().put(u"pairing"_s, ao::app::PanelPlaces::Place::Tab);
+    m_courtroom->places().choose(u"pairing"_s);
     m_screen->ensurePolished();
 }
 

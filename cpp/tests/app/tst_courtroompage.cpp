@@ -54,7 +54,6 @@ private Q_SLOTS:
     void noOwnMessageKeepsWaitingInTheLog();
     void theLogTakesManyMessages();
     void theShownameIsThePlayers();
-    void pairingStandsBesideTheStage();
 
 private:
     [[nodiscard]] QString chosen() const;
@@ -399,36 +398,6 @@ void CourtroomPageTest::theShownameIsThePlayers()
         });
     };
     QTRY_VERIFY(wasSent());
-}
-
-void CourtroomPageTest::pairingStandsBesideTheStage()
-{
-    const auto areaOf = [this](const QString &id) {
-        m_screen->ensurePolished();
-        const auto *item = m_screen->item(id);
-        return item != nullptr ? item->mapRectToScene(item->boundingRect()) : QRectF();
-    };
-    const double width = areaOf(u"viewport"_s).width();
-    QVERIFY(areaOf(u"pairing-dock"_s).isEmpty());
-    click(u"dock-pairing"_s);
-    const QRectF dock = areaOf(u"pairing-dock"_s);
-    QVERIFY(dock.width() > 300 && dock.height() > 500);
-    QVERIFY(!dock.intersects(areaOf(u"viewport"_s)));
-    QVERIFY(!dock.intersects(areaOf(u"log"_s)));
-    QVERIFY(areaOf(u"viewport"_s).width() > 500);
-    // The other panels change without it.
-    click(u"panel-ooc"_s);
-    QCOMPARE(areaOf(u"pairing-dock"_s), dock);
-    QVERIFY(!areaOf(u"ooc-text"_s).isEmpty());
-
-    // Without room for both it lies over the stage.
-    m_screen->setSize({900, 720});
-    QVERIFY(areaOf(u"pairing-dock"_s).intersects(areaOf(u"viewport"_s)));
-    m_screen->setSize(windowSize);
-
-    click(u"pairing-close"_s);
-    QVERIFY(areaOf(u"pairing-dock"_s).isEmpty());
-    QCOMPARE(areaOf(u"viewport"_s).width(), width);
 }
 
 QTEST_MAIN(CourtroomPageTest)

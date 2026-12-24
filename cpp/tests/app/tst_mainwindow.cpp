@@ -328,7 +328,7 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
 {
     join();
     m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
-    QTRY_VERIFY(current() != nullptr && current()->item(u"dock-pairing"_s) != nullptr);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"open-pairing"_s) != nullptr);
     const auto panels = [] {
         QList<ao::app::PanelWindow *> found;
         for (QWindow *window : QGuiApplication::allWindows()) {
@@ -404,15 +404,23 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
     QCOMPARE(panels().size(), 0);
     QTRY_VERIFY(isShown(u"panel-ooc"_s) && isShown(u"ooc-text"_s));
 
-    // The pairing panel has a place of its own.
-    click(u"dock-pairing"_s);
-    QTRY_VERIFY(isShown(u"pairing-dock"_s));
-    drag(*current(), u"pairing-head"_s, {outside});
+    // The pairing panel begins with a window.
+    QVERIFY(!isShown(u"panel-pairing"_s));
+    click(u"open-pairing"_s);
     QCOMPARE(panels().size(), 1);
-    QTRY_VERIFY(!isShown(u"pairing-dock"_s) && !isShown(u"pairing-place"_s));
-    // A window that is closed gives its panel back.
+    QVERIFY(panels().constFirst()->page().model().texts.contains(u"panel.pairing"_s));
+    click(u"open-pairing"_s);
+    QCOMPARE(panels().size(), 0);
+    click(u"open-pairing"_s);
+    Q_EMIT panels().constFirst()->titleDropped(u"pairing"_s, onTheTabs);
+    QCOMPARE(panels().size(), 0);
+    QTRY_VERIFY(isShown(u"panel-pairing"_s) && current()->model().texts.contains(u"panel.pairing"_s));
+    // Closing its window leaves nothing behind.
+    drag(*current(), u"panel-pairing"_s, {outside});
     panels().constFirst()->close();
     QTRY_COMPARE(panels().size(), 0);
+    QTRY_VERIFY(!isShown(u"panel-pairing"_s) && isShown(u"volume-music"_s));
+    // A window that is closed gives its panel back.
     drag(*current(), u"panel-music"_s, {outside});
     panels().constFirst()->close();
     QTRY_VERIFY(isShown(u"panel-music"_s));
