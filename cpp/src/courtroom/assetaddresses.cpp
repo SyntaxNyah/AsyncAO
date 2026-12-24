@@ -105,6 +105,11 @@ QUrl AssetAddresses::sound(const QString &name) const
     return file(u"sounds/general/"_s + name);
 }
 
+QUrl AssetAddresses::music(const QString &name) const
+{
+    return file(u"sounds/music/"_s + name);
+}
+
 QList<QUrl> AssetAddresses::emote(const QString &character, const QString &emote, EmotePicture picture) const
 {
     const QString folder = u"characters/%1/"_s.arg(character);

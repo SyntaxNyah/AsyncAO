@@ -50,6 +50,7 @@ struct Song
     QString showname;
     bool loops = false;
     ao2::MusicEffects effects;
+    ao2::MusicChannel channel = ao2::MusicChannel::music;
 };
 
 struct Background

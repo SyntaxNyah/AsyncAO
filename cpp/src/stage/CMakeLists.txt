@@ -1,4 +1,5 @@
 qt_add_library(ao_stage STATIC
+    music.cpp music.h
     preparedmessage.cpp preparedmessage.h
     sounds.cpp sounds.h
     sprites.cpp sprites.h

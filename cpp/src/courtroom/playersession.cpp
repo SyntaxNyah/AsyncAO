@@ -163,10 +163,6 @@ void PlayerSession::handle(const ao2::BN &packet)
 
 void PlayerSession::handle(const ao2::MCToClient &packet)
 {
-    // Ambience plays next to the music, and nothing plays it yet.
-    if (packet.channel != ao2::MusicChannel::music) {
-        return;
-    }
     const QString track = packet.name.trimmed();
     const bool stops = track.startsWith(QLatin1StringView("~stop"), Qt::CaseInsensitive);
     // Servers send the name of an area here when someone goes there.
@@ -177,7 +173,8 @@ void PlayerSession::handle(const ao2::MCToClient &packet)
                         .characterId = packet.char_id,
                         .showname = packet.showname,
                         .loops = packet.looping,
-                        .effects = packet.effects});
+                        .effects = packet.effects,
+                        .channel = packet.channel});
 }
 
 void PlayerSession::handle(const ao2::RTToClient &packet)

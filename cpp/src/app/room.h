@@ -11,6 +11,7 @@
 #include <QStringList>
 #include <QUrl>
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -62,6 +63,16 @@ public:
     [[nodiscard]] int areaList() const { return m_areaList; }
     void goToArea(const QString &area);
 
+    // As the server lists them, headings of categories among them.
+    [[nodiscard]] const QStringList &musicList() const { return m_musicList; }
+    // The last one the server asked for on this channel.
+    [[nodiscard]] std::optional<courtroom::Song> song(ao2::MusicChannel channel) const
+    {
+        return m_songs.at(static_cast<std::size_t>(channel));
+    }
+
+    void playSong(const QString &track, const ao2::MusicEffects &effects);
+
     void pick(int character);
     void watch();
     void wear(const QString &character);
@@ -87,8 +98,12 @@ Q_SIGNALS:
 
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
     void areasChanged();
+    void musicListChanged();
+    void songChanged(const ao::courtroom::Song &song);
 
     void goToAreaRequested(const QString &area, QPrivateSignal);
+    void playSongRequested(const QString &track, const QString &showname, const ao2::MusicEffects &effects,
+                           QPrivateSignal);
     void sayOocRequested(const QString &name, const QString &text, QPrivateSignal);
     void pickRequested(int character, QPrivateSignal);
     void sayRequested(const ao::courtroom::OutgoingChatMessage &message, QPrivateSignal);
@@ -108,6 +123,9 @@ private:
     bool m_hasEntered = false;
     bool m_hasEnded = false;
     QString m_worn;
+    QStringList m_musicList;
+    static constexpr std::size_t songChannels = 2;
+    std::array<std::optional<courtroom::Song>, songChannels> m_songs;
     courtroom::Background m_background;
     QList<courtroom::Area> m_areas;
     int m_areaList = 0;

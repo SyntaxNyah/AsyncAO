@@ -1,2 +1,39 @@
 <link rel="stylesheet" href="styles/music.css">
-<div class="music"></div>
+<div class="music">
+  <div class="music-now">
+    <div class="music-about">
+      <div id="music-song" class="music-song" if="music.song">{music.song}</div>
+      <div class="music-song silent" if="!music.song">No music</div>
+      <div class="music-state" if="music.loading">Loading…</div>
+      <div class="music-state problem" if="music.missing">The song cannot be played</div>
+      <div id="music-by" class="music-state" if="music.by && !music.loading && !music.missing">Played by {music.by}</div>
+    </div>
+    <button id="music-stop" on-click="music.stop">Stop</button>
+  </div>
+  <div class="music-tools">
+    <div class="search">
+      <div class="icon icon-find"></div>
+      <input id="music-search" bind="music.search" placeholder="Search songs" on-submit="music.submit">
+      <div id="music-clear" class="close" if="music.search" on-click="music.clear"><div class="icon icon-close"></div></div>
+    </div>
+    <button id="music-open" class="music-all" on-click="music.open"><div class="icon icon-down"></div></button>
+    <button id="music-close" class="music-all" on-click="music.close"><div class="icon icon-up"></div></button>
+  </div>
+  <div class="music-effects">
+    <label class="tick"><input type="checkbox" id="music-fadeout" bind="music.fadeout">Fade out</label>
+    <label class="tick"><input type="checkbox" id="music-fadein" bind="music.fadein">Fade in</label>
+    <label class="tick"><input type="checkbox" id="music-sync" bind="music.sync">Synchronize</label>
+  </div>
+  <div class="music-list">
+    <div class="music-empty" if="music.none">This server has no songs.</div>
+    <div class="music-empty" if="music.unfound">No song is named like that.</div>
+    <repeat model="music" as="s">
+      <div lazy="yes" id="music-{s.id}" class="music-heading" class.open="{s.open}" if="s.heading" on-click="music.folder({s.id})">
+        <div class="icon icon-down"></div><div class="music-name">{s.name}</div>
+      </div>
+      <div lazy="yes" id="music-{s.id}" class="music-entry" class.on="{s.on}" if="!s.heading" on-click="music.play({s.id})">
+        <div class="music-name">{s.name}</div>
+      </div>
+    </repeat>
+  </div>
+</div>

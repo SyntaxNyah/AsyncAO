@@ -37,6 +37,8 @@ public:
     [[nodiscard]] QUrl backgroundFile(const QString &background) const;
     [[nodiscard]] QUrl backgroundPicture(const QString &background, const QString &picture) const;
     [[nodiscard]] QUrl sound(const QString &name) const;
+    // The name of a song has its format.
+    [[nodiscard]] QUrl music(const QString &name) const;
 
     // These may have one of several names, the best one first; none has a format.
     [[nodiscard]] QList<QUrl> emote(const QString &character, const QString &emote, EmotePicture picture) const;

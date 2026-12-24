@@ -39,6 +39,14 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
                 m_background = background;
                 Q_EMIT backgroundChanged();
             });
+    connect(player, &courtroom::PlayerSession::musicListChanged, this, [this](const QStringList &music) {
+        m_musicList = music;
+        Q_EMIT musicListChanged();
+    });
+    connect(player, &courtroom::PlayerSession::songChanged, this, [this](const courtroom::Song &song) {
+        m_songs.at(static_cast<std::size_t>(song.channel)) = song;
+        Q_EMIT songChanged(song);
+    });
     connect(player, &courtroom::PlayerSession::positionForced, this, &Room::positionForced);
     connect(player, &courtroom::PlayerSession::chatMessageReceived, this, &Room::chatMessageReceived);
     connect(player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
@@ -56,6 +64,7 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
     });
     connect(this, &Room::pickRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::pickCharacter);
     connect(this, &Room::sayOocRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::sendOoc);
+    connect(this, &Room::playSongRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::playSong);
     connect(this, &Room::sayRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::sendChatMessage);
 }
 
@@ -131,6 +140,12 @@ void Room::say(courtroom::OutgoingChatMessage message)
         message.characterId = *m_character;
         Q_EMIT sayRequested(message, QPrivateSignal());
     }
+}
+
+void Room::playSong(const QString &track, const ao2::MusicEffects &effects)
+{
+    // AO2-Client sends what is in its showname field, and we have none.
+    Q_EMIT playSongRequested(track, QString(), effects, QPrivateSignal());
 }
 
 void Room::sayOoc(const QString &name, const QString &text)

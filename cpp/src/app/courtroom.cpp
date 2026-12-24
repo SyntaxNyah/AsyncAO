@@ -17,15 +17,23 @@ constexpr qsizetype mostOocLines = 200;
 Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, media::MediaManager &media,
                      audio::Player &player)
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
-      m_stage(m_viewport, media, m_sprites, m_sounds, player)
+      m_music(media, player), m_stage(m_viewport, media, m_sprites, m_sounds, player)
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
     connect(m_room.get(), &Room::positionForced, this, [this](const QString &position) { m_position = position; });
     connect(m_room.get(), &Room::chatMessageReceived, this, &Courtroom::receive);
     connect(m_room.get(), &Room::oocReceived, this, &Courtroom::receiveOoc);
+    connect(m_room.get(), &Room::songChanged, this,
+            [this](const courtroom::Song &song) { m_music.play(song, m_room->assets()); });
     followRoom();
     m_stage.setBackground(m_room->background());
+    // Those the server asked for while the player was joining.
+    for (const ao2::MusicChannel channel : {ao2::MusicChannel::music, ao2::MusicChannel::ambience}) {
+        if (const auto song = m_room->song(channel)) {
+            m_music.play(*song, m_room->assets());
+        }
+    }
 }
 
 Courtroom::~Courtroom() = default;

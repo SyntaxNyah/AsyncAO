@@ -356,7 +356,7 @@ void SessionTest::onlySongsChangeTheMusic_data()
     QTest::newRow("a song of a few fields") << u"MC#Trial.opus#2#%"_s << QStringList{u"Trial.opus"_s};
     QTest::newRow("silence") << u"MC#~stop.mp3#2#Nick#1#0#0#%"_s << QStringList{QString()};
     QTest::newRow("someone goes to an area") << u"MC#Basement#2#%"_s << QStringList();
-    QTest::newRow("ambience") << u"MC#rain.opus#-1##1#1#0#%"_s << QStringList();
+    QTest::newRow("ambience") << u"MC#rain.opus#-1##1#1#0#%"_s << QStringList{u"rain.opus"_s};
 }
 
 void SessionTest::onlySongsChangeTheMusic()

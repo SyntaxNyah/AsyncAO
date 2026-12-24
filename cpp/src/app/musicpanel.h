@@ -3,8 +3,12 @@
 #include "app/courtroom.h"
 #include "app/handlers.h"
 #include "ui/screen.h"
+#include "values/search.h"
 
+#include <QList>
 #include <QObject>
+#include <QSet>
+#include <QString>
 
 namespace ao::app {
 
@@ -25,9 +29,24 @@ Q_SIGNALS:
     void changed();
 
 private:
+    void handleInput();
+    void list();
+    void relist();
+    // Nothing for an id of an older list.
+    [[nodiscard]] QString entryOf(const QString &id) const;
+    void setAllOpen(bool isOpen);
+    void stop();
+
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
+    QString m_searchText;
+    values::Search m_search;
+    // Names of the headings.
+    QSet<QString> m_closed;
+    // Counts the server's lists, so that an id names a song of one of them.
+    int m_revision = 0;
+    QList<ui::Model::Entry> m_entries;
 };
 
 } // namespace ao::app

@@ -6,6 +6,7 @@
 #include "courtroom/characterfile.h"
 #include "courtroom/emote.h"
 #include "media/mediamanager.h"
+#include "stage/music.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
 #include "stage/stage.h"
@@ -66,6 +67,13 @@ public:
 
     void goToArea(const QString &area) { m_room->goToArea(area); }
 
+    [[nodiscard]] const stage::Music &music() const { return m_music; }
+    // How the song the player asks for next should begin.
+    [[nodiscard]] const ao2::MusicEffects &songEffects() const { return m_songEffects; }
+    void setSongEffects(const ao2::MusicEffects &effects) { m_songEffects = effects; }
+    // Asks the server to play it for everyone.
+    void playSong(const QString &track) { m_room->playSong(track, m_songEffects); }
+
     // The same emote again turns its preanimation on or off.
     void chooseEmote(qsizetype emote);
     void setPlaysPreanimation(bool plays);
@@ -96,6 +104,9 @@ private:
     media::MediaManager &m_media;
     stage::Sprites m_sprites;
     stage::Sounds m_sounds;
+    stage::Music m_music;
+    // AO2-Client begins with these.
+    ao2::MusicEffects m_songEffects{.fade_in = false, .fade_out = true, .sync_position = false};
     viewport::Viewport m_viewport;
     stage::Stage m_stage;
 
