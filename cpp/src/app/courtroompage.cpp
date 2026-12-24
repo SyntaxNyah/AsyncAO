@@ -12,9 +12,14 @@ using namespace Qt::StringLiterals;
 using ui::flag;
 
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom, Pictures &pictures)
-    : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom))
+    : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_areas(screen, *m_courtroom, this),
+      m_music(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_pairing(screen, *m_courtroom, this)
 {
     handleInput();
+    connect(&m_areas, &AreaPanel::changed, this, &CourtroomPage::show);
+    connect(&m_music, &MusicPanel::changed, this, &CourtroomPage::show);
+    connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
+    connect(&m_pairing, &PairPanel::changed, this, &CourtroomPage::show);
     connect(&m_screen, &ui::Screen::assetWanted, this, [this, &pictures](const QString &name) {
         pictures.show(m_screen, name, QUrl(name), media::Group::EmoteButton);
     });
@@ -35,6 +40,10 @@ void CourtroomPage::handleInput()
     m_handlers.onAction(u"emote"_s, [this](const QString &number) {
         m_courtroom->chooseEmote(number.toInt() - 1);
         m_screen.focus(u"say"_s);
+    });
+    m_handlers.onAction(u"panel"_s, [this](const QString &name) {
+        m_panel = name;
+        show();
     });
     m_handlers.onAction(u"say"_s, [this](const QString &) { m_courtroom->say(); });
     m_handlers.onAction(u"ooc-say"_s, [this](const QString &) {
@@ -58,6 +67,8 @@ ui::Model CourtroomPage::model() const
     model.texts = {{u"server"_s, m_courtroom->room().server().name},
                    {u"character"_s, character},
                    {u"playing"_s, flag(isPlaying)},
+                   {u"panel"_s, m_panel},
+                   {u"panel.%1"_s.arg(m_panel), flag(true)},
                    {u"say"_s, m_courtroom->text()},
                    {u"preanimation"_s, flag(m_courtroom->playsPreanimation())},
                    {u"ooc.name"_s, m_courtroom->oocName()},
@@ -83,6 +94,10 @@ ui::Model CourtroomPage::model() const
                       {u"text"_s, line.text},
                       {u"server"_s, flag(line.isFromServer)}});
     }
+    m_areas.addTo(model);
+    m_music.addTo(model);
+    m_shouts.addTo(model);
+    m_pairing.addTo(model);
     return model;
 }
 

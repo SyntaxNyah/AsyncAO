@@ -28,7 +28,16 @@
         </div>
       </repeat>
     </div>
-    <div class="ooc">
+    <div class="pills panels">
+      <div id="panel-ooc" class="pill" class.on="{panel.ooc}" on-click="panel(ooc)">OOC</div>
+      <div id="panel-areas" class="pill" class.on="{panel.areas}" on-click="panel(areas)">Areas</div>
+      <div id="panel-music" class="pill" class.on="{panel.music}" on-click="panel(music)">Music</div>
+      <div id="panel-pairing" class="pill" class.on="{panel.pairing}" on-click="panel(pairing)">Pairing</div>
+    </div>
+    <module src="modules/areas.html" if="panel.areas"></module>
+    <module src="modules/music.html" if="panel.music"></module>
+    <module src="modules/pairing.html" if="panel.pairing"></module>
+    <div class="ooc" if="panel.ooc">
       <div class="ooc-lines">
         <repeat model="ooc" as="o">
           <div id="ooc-{o.id}" class="ooc-line" class.server="{o.server}"><div class="ooc-from">{o.name}</div><div class="ooc-words">{o.text}</div></div>
@@ -41,6 +50,7 @@
     </div>
   </div>
   <div class="write">
+    <module src="modules/shouts.html"></module>
     <input id="say" bind="say" placeholder="Say something" on-submit="say">
     <label class="tick"><input type="checkbox" id="preanimation" bind="preanimation">Preanimation</label>
     <button id="send" on-click="say">Send</button>

@@ -5,7 +5,7 @@
 #include "app/media.h"
 #include "app/pictures.h"
 #include "app/room.h"
-#include "stubs.h"
+#include "courtroomserver.h"
 #include "ui/elementitem.h"
 #include "ui/theme.h"
 
@@ -28,41 +28,23 @@ using ao::app::CourtroomPage;
 using ao::app::Media;
 using ao::app::Pictures;
 using ao::app::Room;
-using ao::app::stubs::PasswordStub;
-using ao::app::stubs::WebStub;
+using ao::app::stubs::CourtroomTest;
+using ao::app::stubs::windowSize;
 using ao::config::Settings;
 using ao::passwords::PasswordStore;
 using ao::ui::Screen;
 
-namespace {
-
-constexpr QSize windowSize(1280, 720);
-
-QByteArray picture(const QColor &color)
-{
-    QImage image(8, 8, QImage::Format_ARGB32);
-    image.fill(color);
-    QByteArray bytes;
-    QBuffer buffer(&bytes);
-    buffer.open(QIODevice::WriteOnly);
-    image.save(&buffer, "PNG");
-    return bytes;
-}
-
-} // namespace
-
-// A server on this computer sends messages and gets those of the player.
-class CourtroomPageTest : public QObject
+class CourtroomPageTest : public CourtroomTest
 {
     Q_OBJECT
 
 public:
-    static void initMain() { qputenv("QT_QPA_PLATFORM", "offscreen"); }
+    static void initMain() { useNoScreen(); }
 
 private Q_SLOTS:
-    void initTestCase();
-    void init();
-    void cleanup();
+    void initTestCase() { loadDefaultTheme(); }
+    void init() { enter(); }
+    void cleanup() { leave(); }
 
     void aMessageIsShown();
     void aMessageHasItsColor();
@@ -76,121 +58,8 @@ private Q_SLOTS:
     void oocIsReadAndWritten();
 
 private:
-    void openPage();
-    void send(const QString &frame) { m_player->sendTextMessage(frame); }
-    [[nodiscard]] QString text(const QString &name) const { return m_page->model().texts.value(name); }
-    // The last message the server got from the player, in its parts.
-    [[nodiscard]] QStringList lastSaid() const;
     [[nodiscard]] QString chosen() const;
-    void click(const QString &id);
-
-    std::unique_ptr<QTemporaryDir> m_folder;
-    std::unique_ptr<Settings> m_settings;
-    std::unique_ptr<PasswordStore> m_passwords;
-    std::unique_ptr<WebStub> m_web;
-    std::unique_ptr<QWebSocketServer> m_game;
-    std::unique_ptr<QWebSocket> m_player;
-    std::unique_ptr<QSignalSpy> m_received;
-    std::unique_ptr<Connections> m_connections;
-    std::unique_ptr<Media> m_media;
-    std::unique_ptr<Pictures> m_pictures;
-    std::unique_ptr<ao::audio::Player> m_sound;
-    std::shared_ptr<Room> m_room;
-    std::shared_ptr<Courtroom> m_courtroom;
-    std::unique_ptr<QQuickWindow> m_window;
-    // The screen belongs to the window, and the page to the screen.
-    Screen *m_screen = nullptr;
-    CourtroomPage *m_page = nullptr;
-    ao::ui::LoadedTheme m_theme;
 };
-
-void CourtroomPageTest::initTestCase()
-{
-    m_theme = ao::ui::loadTheme(u":/themes/default"_s);
-    QVERIFY2(m_theme.has_value(), m_theme.has_value() ? "" : qPrintable(m_theme.error().message));
-}
-
-void CourtroomPageTest::init()
-{
-    m_folder = std::make_unique<QTemporaryDir>();
-    m_settings = std::make_unique<Settings>(m_folder->filePath(u"settings.json"_s));
-    m_settings->proxyMode.set(ao::network::ProxyMode::Direct);
-    m_passwords = std::make_unique<PasswordStore>(std::make_unique<PasswordStub>());
-    m_web = std::make_unique<WebStub>();
-    QVERIFY(m_web->isListening());
-    m_web->answerWith({{.status = "404 Not Found", .body = {}}});
-    m_web->serve(u"/base/characters/phoenix/char.ini"_s,
-                 "[Options]\nshowname=Nick\nside=def\n[Emotions]\nnumber=2\n1=Normal#-#normal#0#1\n"
-                 "2=Point#pointing#point#1#1\n[SoundN]\n2=sfx-objection\n[SoundT]\n2=3\n");
-    m_web->serve(u"/base/characters/maya/char.ini"_s, "[Emotions]\nnumber=1\n1=Happy#-#happy#0#1\n");
-    m_web->serve(u"/base/background/court/defenseempty.png"_s, picture(Qt::blue));
-    m_web->serve(u"/base/characters/phoenix/(a)normal.png"_s, picture(Qt::green));
-    m_game = std::make_unique<QWebSocketServer>(u"test"_s, QWebSocketServer::NonSecureMode);
-    QVERIFY(m_game->listen(QHostAddress::LocalHost));
-    m_connections = std::make_unique<Connections>();
-    m_media = std::make_unique<Media>(*m_settings, *m_passwords, ao::media::MediaOptions(), QString());
-    m_pictures = std::make_unique<Pictures>(m_media->manager());
-    m_sound = std::make_unique<ao::audio::Player>(ao::audio::Player::Device::None);
-
-    const QUrl url(u"ws://127.0.0.1:%1"_s.arg(m_game->serverPort()));
-    m_room = std::make_shared<Room>(m_connections->create({.url = url, .proxy = {}, .hardwareId = u"id"_s}),
-                                    ao::app::RoomServer{.url = url, .name = u"Court"_s, .listedName = {}});
-    const QSignalSpy ready(m_room.get(), &Room::ready);
-    m_room->open();
-    QTRY_VERIFY(m_game->hasPendingConnections());
-    m_player.reset(m_game->nextPendingConnection());
-    m_received = std::make_unique<QSignalSpy>(m_player.get(), &QWebSocket::textMessageReceived);
-    for (const QString &frame :
-         {u"decryptor#34#%"_s, u"ID#1#akashi#1#%"_s, u"PN#2#100#%"_s, u"FL#cccc_ic_support#deskmod#flipping#%"_s,
-          u"ASS#http://127.0.0.1:%1/base/#%"_s.arg(m_web->port()), u"SI#2#0#0#%"_s, u"SC#Phoenix#Maya#%"_s,
-          u"SM#Lobby#a.mp3#%"_s, u"BN#court#%"_s, u"DONE#%"_s}) {
-        send(frame);
-    }
-    QTRY_COMPARE(ready.size(), 1);
-    m_media->useServer(m_room->assets().base());
-    m_courtroom = std::make_shared<Courtroom>(m_room, *m_settings, m_media->manager(), *m_sound);
-    m_window = std::make_unique<QQuickWindow>();
-    m_window->resize(windowSize);
-    openPage();
-    m_window->show();
-    QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
-}
-
-void CourtroomPageTest::openPage()
-{
-    m_screen = new Screen(*m_theme, u"courtroom"_s, {}, m_window->contentItem());
-    m_page = new CourtroomPage(*m_screen, m_courtroom, *m_pictures);
-    m_screen->setSize(windowSize);
-    m_screen->ensurePolished();
-}
-
-void CourtroomPageTest::cleanup()
-{
-    m_window.reset();
-    m_courtroom.reset();
-    m_room.reset();
-    m_sound.reset();
-    m_pictures.reset();
-    m_media.reset();
-    m_connections.reset();
-    m_received.reset();
-    m_player.reset();
-    m_game.reset();
-    m_web.reset();
-    m_passwords.reset();
-    m_settings.reset();
-}
-
-QStringList CourtroomPageTest::lastSaid() const
-{
-    for (qsizetype i = m_received->size() - 1; i >= 0; --i) {
-        const QString frame = m_received->at(i).constFirst().toString();
-        if (frame.startsWith(u"MS#")) {
-            return frame.split(u'#').sliced(1);
-        }
-    }
-    return {};
-}
 
 QString CourtroomPageTest::chosen() const
 {
@@ -200,14 +69,6 @@ QString CourtroomPageTest::chosen() const
         names.append((emote.value(u"on"_s).isEmpty() ? QString() : u"*"_s) + emote.value(u"name"_s));
     }
     return names.join(u' ');
-}
-
-void CourtroomPageTest::click(const QString &id)
-{
-    m_screen->ensurePolished();
-    const auto *item = m_screen->item(id);
-    QVERIFY2(item != nullptr, qPrintable(id));
-    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, item->mapToScene(item->boundingRect().center()).toPoint());
 }
 
 void CourtroomPageTest::aMessageIsShown()

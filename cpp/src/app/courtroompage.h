@@ -1,9 +1,13 @@
 #pragma once
 
+#include "app/areapanel.h"
 #include "app/chattext.h"
 #include "app/courtroom.h"
 #include "app/handlers.h"
+#include "app/musicpanel.h"
+#include "app/pairpanel.h"
 #include "app/pictures.h"
+#include "app/shoutpanel.h"
 #include "ui/screen.h"
 
 #include <QObject>
@@ -36,6 +40,12 @@ private:
     ui::Screen &m_screen;
     Handlers m_handlers{m_screen, this};
     std::shared_ptr<Courtroom> m_courtroom;
+    AreaPanel m_areas;
+    MusicPanel m_music;
+    ShoutPanel m_shouts;
+    PairPanel m_pairing;
+    // Which of the theme's panels is open, by the theme's own name for it.
+    QString m_panel = QStringLiteral("ooc");
     ChatText m_text;
 };
 

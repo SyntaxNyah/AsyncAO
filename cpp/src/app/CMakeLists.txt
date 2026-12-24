@@ -3,6 +3,7 @@
 qt_add_library(ao_app STATIC
     aboutmodel.cpp aboutmodel.h
     action.cpp action.h
+    areapanel.cpp areapanel.h
     chattext.cpp chattext.h
     connections.cpp connections.h
     courtroom.cpp courtroom.h
@@ -12,7 +13,9 @@ qt_add_library(ao_app STATIC
     loghandler.cpp loghandler.h
     mainwindow.cpp mainwindow.h
     media.cpp media.h
+    musicpanel.cpp musicpanel.h
     note.cpp note.h
+    pairpanel.cpp pairpanel.h
     pictures.cpp pictures.h
     presence.cpp presence.h
     room.cpp room.h
@@ -21,6 +24,7 @@ qt_add_library(ao_app STATIC
     serverrows.cpp serverrows.h
     servertext.cpp servertext.h
     settingspage.cpp settingspage.h
+    shoutpanel.cpp shoutpanel.h
     typing.cpp typing.h
     updatepage.cpp updatepage.h
     updates.cpp updates.h
@@ -48,10 +52,14 @@ qt_add_resources(ao_app default_theme
         themes/default/fonts/Go-Regular.ttf
         themes/default/fonts/icons.ttf
         themes/default/layout.html
+        themes/default/modules/areas.html
         themes/default/modules/close.html
         themes/default/modules/face.html
         themes/default/modules/folder-name.html
+        themes/default/modules/music.html
+        themes/default/modules/pairing.html
         themes/default/modules/search.html
+        themes/default/modules/shouts.html
         themes/default/modules/waiting-server.html
         themes/default/screens/courtroom.css
         themes/default/screens/courtroom.html
@@ -63,8 +71,12 @@ qt_add_resources(ao_app default_theme
         themes/default/screens/update.html
         themes/default/screens/wardrobe.css
         themes/default/screens/wardrobe.html
+        themes/default/styles/areas.css
         themes/default/styles/controls.css
         themes/default/styles/icons.css
+        themes/default/styles/music.css
+        themes/default/styles/pairing.css
+        themes/default/styles/shouts.css
         themes/default/styles/tokens.css)
 # A window is not made with a parent.
 asyncao_clazy(ao_app DISABLE ctor-missing-parent-argument)
