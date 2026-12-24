@@ -79,6 +79,8 @@ private Q_SLOTS:
     void songsAreAskedForAsTheServerExpects();
     void aModeratorOnlyGetsAReasonWhereTheServerTakesIt();
     void pingsCarryTheCharacter();
+    void aSilentServerIsGone_data();
+    void aSilentServerIsGone();
     void looksComeWithTheirMessage();
     void onlyAReloadAsksForASubtheme();
     void looksAreOnlySentWhereTheyAreKnown();
@@ -589,6 +591,39 @@ void SessionTest::aModeratorOnlyGetsAReasonWhereTheServerTakesIt()
     QCOMPARE(m_sent.back(), u"ZZ#spam#-1#%"_s);
     m_player->callModerator(u"spam"_s, 3);
     QCOMPARE(m_sent.back(), u"ZZ#spam#3#%"_s);
+}
+
+void SessionTest::aSilentServerIsGone_data()
+{
+    QTest::addColumn<bool>("hasAnswered");
+    QTest::addColumn<int>("ends");
+    QTest::newRow("it used to answer") << true << 1;
+    QTest::newRow("it never answers") << false << 0;
+}
+
+void SessionTest::aSilentServerIsGone()
+{
+    QFETCH(bool, hasAnswered);
+    QFETCH(int, ends);
+    constexpr milliseconds pingInterval(5);
+    constexpr milliseconds answerTime(20);
+    const std::shared_ptr<PlayerSession> player = PlayerSession::create(QThread::currentThread());
+    ServerSession session(hardwareId, player, pingInterval, answerTime);
+    const QSignalSpy sent(&session, &ServerSession::packetReady);
+    const QSignalSpy ended(&session, &ServerSession::ended);
+    session.receive({.player = {}, .packet = ao2::IDToClient()});
+    QTRY_VERIFY(sent.size() > 1);
+    if (hasAnswered) {
+        session.receive({.player = {}, .packet = ao2::CHECK()});
+    }
+
+    // Each ping would start the time anew if it could.
+    QTest::qWait(200);
+
+    QCOMPARE(ended.size(), ends);
+    // The socket tells it too, later.
+    session.end(u"gone"_s);
+    QCOMPARE(ended.size(), 1);
 }
 
 void SessionTest::pingsCarryTheCharacter()

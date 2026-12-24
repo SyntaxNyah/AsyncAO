@@ -29,10 +29,12 @@ class ServerSession : public QObject
 public:
     // As often as AO2-Client.
     static constexpr std::chrono::seconds defaultPingInterval{45};
+    static constexpr std::chrono::seconds defaultAnswerTime{15};
 
     // The connection belongs to its first player and ends with it.
     ServerSession(const QString &hardwareId, const std::shared_ptr<PlayerSession> &firstPlayer,
-                  std::chrono::milliseconds pingInterval = defaultPingInterval);
+                  std::chrono::milliseconds pingInterval = defaultPingInterval,
+                  std::chrono::milliseconds answerTime = defaultAnswerTime);
 
 public Q_SLOTS:
     void receive(const ao::protocol::ReceivedPacket &packet);
@@ -40,7 +42,7 @@ public Q_SLOTS:
     void addPlayer(const std::shared_ptr<ao::courtroom::PlayerSession> &player);
     void removePlayer(const std::shared_ptr<ao::courtroom::PlayerSession> &player);
 
-    // The connection is gone. Players that still wait for an answer are refused.
+    // The connection is gone. Players that still wait for an answer are refused. Only the first call counts.
     void end(const QString &error);
 
 Q_SIGNALS:
@@ -110,6 +112,10 @@ private:
     std::map<int, Player> m_players;
 
     QTimer m_pingTimer{this};
+    // A network that is gone can take minutes to say so.
+    QTimer m_answerTimer{this};
+    bool m_answersPings = false;
+    bool m_hasEnded = false;
     std::optional<ServerClock::Clock::time_point> m_pingTime;
     // From a ping to its answer.
     std::chrono::milliseconds m_roundTrip{0};

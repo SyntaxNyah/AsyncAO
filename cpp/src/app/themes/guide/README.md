@@ -279,9 +279,10 @@ Every screen can use:
 | action `open(…)` | Goes to a screen: `servers`, `settings`, `about`; `wardrobe` and `courtroom` while on a server |
 | action `back` | To the courtroom, or to the server list while on no server |
 | action `leave` | Leaves the server in front |
-| list `servers.open` | The servers the player is on: `id`, `name`, `character`, `on` (in front), `lost`, `unread` (number of new messages) |
+| list `servers.open` | The servers the player is on: `id`, `name`, `character`, `on` (in front), `away` (tries to connect again), `lost`, `unread` (number of new messages) |
 | `servers.any` | On while there is one |
 | actions `server(id)`, `server.leave(id)` | Brings one to the front, or leaves it |
+| `server.away`, `server.problem`; action `server.reconnect` | The connection to the server in front is lost and the program tries to get another one, and why it was lost; tries at once |
 | action `sizes.reset` | Every size that was pulled goes back |
 | action `about.open(address)` | Opens a page in the browser |
 
@@ -512,6 +513,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.letterTime`, `chat.textStay` (bind) | Milliseconds for one letter, and before the next message |
 | `audio.lettersPerBlip`, `audio.blipsOnSpaces` (bind) | How often blips are heard |
 | `chat.styles` (bind) | Off: the styles that others give their characters and letters (MEX) do not show |
+| `network.reconnects` (bind) | Whether a lost connection is made again |
 | `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
 | `network.proxy.problem`, `network.proxy.password.forgotten` | |
 | `discord.presence`, `discord.server`, `updates.check`, `updates.prereleases` (bind) | |

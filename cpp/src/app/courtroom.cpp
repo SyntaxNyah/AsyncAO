@@ -548,14 +548,14 @@ void Courtroom::closeNotice()
 
 void Courtroom::announce(ao2::RTAnimation animation)
 {
-    if (!m_room->isMuted()) {
+    if (m_room->isListening()) {
         m_room->playAnimation(animation);
     }
 }
 
 void Courtroom::playSong(const QString &track)
 {
-    if (!m_room->isMuted()) {
+    if (m_room->isListening()) {
         m_room->playSong(track, showname(), m_songEffects);
     }
 }
@@ -672,7 +672,7 @@ void Courtroom::removeWordEffect(qsizetype index)
 // AO2-Client takes a heading for silence when the list has no song for it.
 void Courtroom::stopSong(const ao2::MusicEffects &effects)
 {
-    if (m_room->isMuted()) {
+    if (!m_room->isListening()) {
         return;
     }
     const QStringList &music = m_room->musicList();
@@ -702,7 +702,7 @@ void Courtroom::say(const QString &text)
 
 bool Courtroom::send(const QString &text, const QList<look::EffectRange> &wordEffects)
 {
-    if (m_room->isMuted() || m_emotes.isEmpty()
+    if (!m_room->isListening() || m_emotes.isEmpty()
         || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {
         return false;
     }

@@ -174,7 +174,11 @@ ui::Model MainWindow::sessionsModel() const
     for (const auto &session : m_sessions) {
         entries.append(session->entry());
     }
-    return {.texts = {{u"servers.any"_s, ui::flag(!m_sessions.empty())}}, .lists = {{u"servers.open"_s, entries}}};
+    const bool isAway = m_session != nullptr && room()->isAway();
+    return {.texts = {{u"servers.any"_s, ui::flag(!m_sessions.empty())},
+                      {u"server.away"_s, ui::flag(isAway)},
+                      {u"server.problem"_s, isAway ? room()->problem() : QString()}},
+            .lists = {{u"servers.open"_s, entries}}};
 }
 
 const MainWindow::ScreenKind *MainWindow::kindOf(const QString &screenName)
@@ -311,6 +315,11 @@ void MainWindow::addActions(ui::Screen &screen)
     actions->onAction(u"server.leave"_s, [this](const QString &number) {
         if (const Session *session = sessionOf(number)) {
             leave(*session);
+        }
+    });
+    actions->onAction(u"server.reconnect"_s, [this](const QString &) {
+        if (m_session != nullptr) {
+            room()->reconnect();
         }
     });
     actions->onAction(u"sizes.reset"_s, [this](const QString &) { resetSizes(); });

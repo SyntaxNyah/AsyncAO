@@ -46,6 +46,10 @@ Session::Session(int number, std::shared_ptr<Room> room, config::Settings &setti
     });
     connect(m_room.get(), &Room::changed, this, &Session::changed);
     connect(m_room.get(), &Room::entered, this, &Session::changed);
+    connect(m_room.get(), &Room::awayChanged, this, &Session::changed);
+    const auto useSettings = [this, &settings] { m_room->setReconnects(settings.reconnects()); };
+    connect(&settings, &config::Settings::valueChanged, this, useSettings);
+    useSettings();
     connect(m_room.get(), &Room::chatMessageReceived, this, [this] {
         if (!m_isInFront) {
             ++m_unread;
@@ -85,6 +89,7 @@ ui::Model::Entry Session::entry() const
             {u"character"_s, m_room->worn().isEmpty() ? m_room->characterName() : m_room->worn()},
             {u"unread"_s, m_unread > 0 ? unread : QString()},
             {u"on"_s, ui::flag(m_isInFront)},
+            {u"away"_s, ui::flag(m_room->isAway())},
             {u"lost"_s, ui::flag(isLost())}};
 }
 

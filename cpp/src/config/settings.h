@@ -109,6 +109,8 @@ public:
     Setting<QString> proxyAddress{this, QStringLiteral("network/proxy/address"), QString()};
     Setting<QString> proxyUser{this, QStringLiteral("network/proxy/user"), QString()};
     Setting<QString> proxyBypass{this, QStringLiteral("network/proxy/bypass"), QString()};
+    // Whether a lost connection is made again.
+    Setting<bool> reconnects{this, QStringLiteral("network/reconnects"), true};
     // The name over the player's messages; empty for the character's own.
     Setting<QString> showname{this, QStringLiteral("chat/showname"), QString()};
     // How the player's character looks, and what the letters of their messages do, as the MEX packet says it.

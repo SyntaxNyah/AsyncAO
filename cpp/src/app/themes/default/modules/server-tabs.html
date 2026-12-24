@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="styles/server-tabs.css">
 <div class="server-tabs" if="servers.any">
   <repeat model="servers.open" as="s">
-    <div id="tab-{s.id}" class="server-tab" class.on="{s.on}" class.lost="{s.lost}" on-click="server({s.id})">
+    <div id="tab-{s.id}" class="server-tab" class.on="{s.on}" class.lost="{s.lost}{s.away}" on-click="server({s.id})">
       <div class="tab-name">{s.name}</div>
       <div class="tab-character" if="s.character">{s.character}</div>
       <div class="tab-unread" if="s.unread">{s.unread}</div>

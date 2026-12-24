@@ -259,6 +259,13 @@
     </div>
     <div class="page" if="settings.search || settings.tab == 'network'">
       <div class="box" found-by="{settings.search}">
+        <div class="box-title">Connection</div>
+        <div class="line">
+          <div class="name">Lost connections</div>
+          <div class="value"><label class="tick"><input type="checkbox" id="network-reconnects" bind="network.reconnects">Connect again and take my character back</label></div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Proxy</div>
         <div class="line">
           <div class="name">Connect</div>

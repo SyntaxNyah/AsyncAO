@@ -1,0 +1,9 @@
+.connection-lost {
+  position: absolute; left: 50%; top: 64px; z-index: 19; max-width: 620px; translate: -50% 0; display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  background-color: var(--card); border: 1px solid var(--danger-line); border-radius: var(--radius-large); box-shadow: 0 8px 28px #000000a0; animation: appear 160ms ease-out;
+  .connection-text { min-width: 0; }
+  .connection-title { font-weight: 700; color: var(--text); }
+  .connection-problem { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+  .icon { flex-shrink: 0; font-size: 16px; color: var(--danger-soft); }
+  button { flex-shrink: 0; }
+}

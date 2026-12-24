@@ -17,17 +17,22 @@ Q_STATIC_LOGGING_CATEGORY(lcServer, "ao.courtroom.server", QtInfoMsg)
 } // namespace
 
 ServerSession::ServerSession(const QString &hardwareId, const std::shared_ptr<PlayerSession> &firstPlayer,
-                             std::chrono::milliseconds pingInterval)
+                             std::chrono::milliseconds pingInterval, std::chrono::milliseconds answerTime)
     : m_details(std::make_shared<const ServerDetails>(
           ServerDetails{.hardwareId = hardwareId, .features = {}, .characterCount = 0}))
 {
     m_pingTimer.setInterval(pingInterval);
     connect(&m_pingTimer, &QTimer::timeout, this, &ServerSession::ping);
+    m_answerTimer.setSingleShot(true);
+    m_answerTimer.setInterval(answerTime);
+    connect(&m_answerTimer, &QTimer::timeout, this, [this] { end(tr("The server stopped answering.")); });
     admit(std::nullopt, firstPlayer);
 }
 
 void ServerSession::receive(const protocol::ReceivedPacket &packet)
 {
+    // Whatever it says, it is still there.
+    m_answerTimer.stop();
     m_recipient = packet.player;
     std::visit([this](const auto &received) { handle(received); }, packet.packet);
 }
@@ -106,7 +111,11 @@ void ServerSession::removePlayer(const std::shared_ptr<PlayerSession> &player)
 
 void ServerSession::end(const QString &error)
 {
+    if (std::exchange(m_hasEnded, true)) {
+        return;
+    }
     m_pingTimer.stop();
+    m_answerTimer.stop();
     for (const std::shared_ptr<PlayerSession> &player : std::exchange(m_waiting, {})) {
         Q_EMIT player->refused(tr("The connection to the server ended."));
     }
@@ -270,10 +279,15 @@ void ServerSession::ping()
 {
     m_pingTime = ServerClock::Clock::now();
     send(ao2::CH{.char_id = m_members.front().player->characterId(), .extras = {}});
+    // Some servers never answer.
+    if (m_answersPings && !m_answerTimer.isActive()) {
+        m_answerTimer.start();
+    }
 }
 
 void ServerSession::handle(const ao2::CHECK & /*packet*/)
 {
+    m_answersPings = true;
     const auto pingTime = std::exchange(m_pingTime, std::nullopt);
     if (!pingTime) {
         return;

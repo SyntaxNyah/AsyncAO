@@ -92,6 +92,7 @@ set(theme_files
     modules/ooc.html
     modules/pairing.html
     modules/players.html
+    modules/connection.html
     modules/notice.html
     modules/position.html
     modules/text-color.html
@@ -127,6 +128,7 @@ set(theme_files
     styles/ooc.css
     styles/pairing.css
     styles/players.css
+    styles/connection.css
     styles/notice.css
     styles/position.css
     styles/writing.css

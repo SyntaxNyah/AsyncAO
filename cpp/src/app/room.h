@@ -14,6 +14,8 @@
 #include <QUrl>
 
 #include <array>
+#include <chrono>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -28,18 +30,31 @@ struct RoomServer
     QString listedName;
 };
 
-// The player on one server: the connection, and what the server has said. It outlives the screens that show it.
+// The player on one server: the connection, and what the server has said. It outlives the screens that show it, and
+// its connections: when one is lost, it can make another and take the player back to where they were.
 class Room : public QObject
 {
     Q_OBJECT
 
 public:
+    // Makes a connection to the server, a new one each time.
+    using Dial = std::function<std::unique_ptr<Connection>()>;
+
     // Connect to its signals, then open it.
-    Room(std::unique_ptr<Connection> connection, RoomServer server);
+    Room(Dial dial, RoomServer server);
     Q_DISABLE_COPY_MOVE(Room)
     ~Room() override;
 
     void open() { m_connection->open(); }
+
+    // Whether it tries again when the connection is lost. Never after a kick or a ban.
+    void setReconnects(bool reconnects);
+    // The connection is lost, and it tries to get another one.
+    [[nodiscard]] bool isAway() const { return m_isAway; }
+    // Why, while it is away.
+    [[nodiscard]] const QString &problem() const { return m_problem; }
+    // Tries at once instead of waiting for the next time.
+    void reconnect();
 
     [[nodiscard]] const RoomServer &server() const { return m_server; }
     [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
@@ -101,6 +116,8 @@ public:
     [[nodiscard]] const auto &clocks() const { return m_clocks; }
     // The server takes no messages, songs and announcements from this player.
     [[nodiscard]] bool isMuted() const { return m_isMuted; }
+    // Whether anything the player says or plays would arrive.
+    [[nodiscard]] bool isListening() const { return !m_isMuted && !m_isAway; }
     // Shows it to everyone in the area.
     void playAnimation(ao2::RTAnimation animation);
 
@@ -129,6 +146,8 @@ Q_SIGNALS:
     void ready();
     // The server does not want the player, or the connection is gone. The text says why.
     void ended(const QString &reason);
+    // It is away, or back again.
+    void awayChanged();
     void changed();
     // The server has given the player a character, or lets them watch.
     void entered();
@@ -174,12 +193,36 @@ Q_SIGNALS:
     void sayRequested(const ao::courtroom::OutgoingChatMessage &message, QPrivateSignal);
 
 private:
+    // Where the player was when the connection was lost.
+    struct Place
+    {
+        // Empty for one who watched.
+        QString character;
+        QString worn;
+        // Until the character is free.
+        bool isWatching = false;
+    };
+
+    void followConnection();
     void end(const QString &reason);
+    void onClosed(const QString &reason);
+    void onReady();
+    // Asks for the character the player had, as soon as nobody else has it.
+    void takePlace();
     void onPicked(int character);
     void takeAreas(const QList<courtroom::Area> &areas);
 
     RoomServer m_server;
+    Dial m_dial;
     std::unique_ptr<Connection> m_connection;
+    QTimer m_retryTimer;
+    std::chrono::milliseconds m_pause;
+    bool m_reconnects = false;
+    bool m_wasReady = false;
+    bool m_isAway = false;
+    bool m_isDialing = false;
+    QString m_problem;
+    std::optional<Place> m_place;
     courtroom::AssetAddresses m_assets;
     courtroom::ServerFeatures m_features;
     QStringList m_characters;

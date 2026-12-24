@@ -510,9 +510,10 @@ void ServerListPage::join(const RoomServer &target)
 
 void ServerListPage::start(const network::ProxySettings &proxy)
 {
-    const QUrl url = m_target.url;
-    m_room = std::make_shared<Room>(
-        m_connections.create({.url = url, .proxy = proxy, .hardwareId = identity::hardwareIdFor(url)}), m_target);
+    const ServerAddress address{
+        .url = m_target.url, .proxy = proxy, .hardwareId = identity::hardwareIdFor(m_target.url)};
+    m_room = std::make_shared<Room>([&connections = m_connections, address] { return connections.create(address); },
+                                    m_target);
     connect(m_room.get(), &Room::ready, m_attempt.get(), [this] { onReady(); });
     connect(m_room.get(), &Room::ended, m_attempt.get(), [this](const QString &reason) { fail(reason); });
     m_room->open();

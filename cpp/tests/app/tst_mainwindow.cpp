@@ -525,6 +525,7 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
 
 void MainWindowTest::aLostConnectionLeadsBackToTheServerList()
 {
+    m_settings->reconnects.set(false);
     join();
 
     m_player->close();
@@ -712,6 +713,7 @@ void MainWindowTest::panelsKeepTheirWindowsPerServer()
 
 void MainWindowTest::aServerLostInTheBackgroundWaits()
 {
+    m_settings->reconnects.set(false);
     join();
     click(u"tab-add"_s);
     QTRY_VERIFY(current()->item(u"by-address"_s) != nullptr);

@@ -81,10 +81,11 @@
     <module src="modules/position.html"></module>
     <module src="modules/text-color.html"></module>
     <div class="line-to-say">
-      <input id="say" bind="say" colors="say.colors" disabled="{muted}" placeholder="Say something" on-submit="say">
+      <input id="say" bind="say" colors="say.colors" disabled="{muted}{server.away}" placeholder="Say something" on-submit="say">
       <div id="muted" class="muted" if="muted">The server has muted you.</div>
     </div>
-    <button id="send" disabled="{muted}" on-click="say">Send</button>
+    <button id="send" disabled="{muted}{server.away}" on-click="say">Send</button>
   </div>
+  <module src="modules/connection.html"></module>
   <module src="modules/notice.html"></module>
 </screen>
