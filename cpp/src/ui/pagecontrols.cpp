@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <utility>
 
 namespace ao::ui {
@@ -115,6 +116,9 @@ void PageControls::add(Node &node)
     node.box->anchor = node.isOverlay ? Box::Anchor::BorderBox : Box::Anchor::Positioned;
     if (node.isOverlay) {
         node.item->setParentItem(&m_page.screen);
+    }
+    if (!element.attributes.value(u"resize"_s).isEmpty()) {
+        addGrip(node);
     }
     if (isTextArea(element)) {
         addTextArea(node);
@@ -427,6 +431,42 @@ void PageControls::placeParts()
             node->box->rect.moveTop(area.center().y() - (box.rect.height() / 2));
         }
     }
+}
+
+// It changes the size of the element around it, whose edge it is.
+void PageControls::addGrip(Node &node)
+{
+    struct Hold
+    {
+        QPointF pointer;
+        QSizeF size;
+    };
+    const auto hold = std::make_shared<Hold>();
+    connect(node.item, &ElementItem::pointerPressed, &m_page.screen, [&node, hold](QPointF pointer) {
+        const Box *around = node.box->parent;
+        *hold = {.pointer = pointer, .size = around != nullptr ? around->rect.size() : QSizeF()};
+    });
+    connect(node.item, &ElementItem::pointerMoved, &m_page.screen, [this, &node, hold](QPointF pointer) {
+        const QString edge = node.element->attributes.value(u"edge"_s);
+        const bool isUpright = edge == u"top" || edge == u"bottom";
+        const bool growsBackwards = edge == u"left" || edge == u"top";
+        const QPointF way = pointer - hold->pointer;
+        const double moved = isUpright ? way.y() : way.x();
+        if (moved == 0) {
+            return;
+        }
+        // In parts of the window, so that it fits when that has another size.
+        constexpr double percent = 100;
+        constexpr int digits = 2;
+        const QSizeF window = m_page.screen.size();
+        const double whole = isUpright ? window.height() : window.width();
+        const double size = (isUpright ? hold->size.height() : hold->size.width()) + (growsBackwards ? -moved : moved);
+        const double share = std::clamp(size / whole, 0.0, 1.0) * percent;
+        Q_EMIT variableEdited(node.element->attributes.value(u"resize"_s),
+                              QString::number(share, 'f', digits) + (isUpright ? u"vh"_s : u"vw"_s));
+    });
+    connect(node.item, &ElementItem::doubleClicked, &m_page.screen,
+            [this, &node] { Q_EMIT variableEdited(node.element->attributes.value(u"resize"_s), {}); });
 }
 
 void PageControls::slideTo(Node &slider, QPointF position)

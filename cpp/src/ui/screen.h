@@ -40,6 +40,8 @@ public:
     [[nodiscard]] const Model &model() const { return m_page.model; }
     // Values that the model has whatever is set, for what is the same on every screen.
     void setCommonModel(const Model &model);
+    // Variables of CSS, such as "--side-width", that win over those of the theme. An empty value is the theme's own.
+    void setVariables(const QHash<QString, QString> &variables);
     // One value of the model. A checkbox is "true" or empty.
     void setValue(const QString &name, const QString &value) { m_controls.setValue(name, value); }
     void scrollBy(double distance) { scrollBy(QPointF(0, distance)); }
@@ -75,6 +77,9 @@ Q_SIGNALS:
     void assetWanted(const QString &name);
     // An element with sound="…" came while the page was open.
     void soundWanted(const QString &name);
+    // The mouse gives something another size, by an element with resize="--side-width". It is up to setVariables() to
+    // show it. Empty for the size of the theme.
+    void variableEdited(const QString &name, const QString &value);
 
 protected:
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;

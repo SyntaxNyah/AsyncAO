@@ -11,6 +11,8 @@
 #include "ui/screen.h"
 
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QtConcurrentRun>
@@ -39,8 +41,8 @@ constexpr QLatin1StringView updateScreen{"update"};
 
 } // namespace
 
-MainWindow::MainWindow(const Services &services, QList<QUrl> serverListAddresses, const QString &theme)
-    : m_services(services), m_serverListAddresses(std::move(serverListAddresses)),
+MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses, const QString &theme)
+    : m_services(std::move(services)), m_serverListAddresses(std::move(serverListAddresses)),
       m_themeFolders{theme, defaultTheme, aboutTheme}
 {
     setTitle(QGuiApplication::applicationName());
@@ -195,12 +197,20 @@ void MainWindow::load(const QString &folder)
         return;
     }
     m_loadingFolders.insert(folder);
-    QtConcurrent::run(ui::loadTheme, folder).then(this, [this, folder](const ui::LoadedTheme &theme) {
+    const QString userStyle = m_services.styleFolder.isEmpty()
+        ? QString()
+        : QDir(m_services.styleFolder).filePath(QFileInfo(folder).fileName() + u"/user.css"_s);
+    if (!userStyle.isEmpty()) {
+        m_userStyles[folder] = std::make_unique<UserStyle>(userStyle);
+    }
+    QtConcurrent::run(ui::loadTheme, folder, userStyle).then(this, [this, folder](const ui::LoadedTheme &theme) {
         m_loadingFolders.remove(folder);
         m_themes.insert(folder, theme.value_or(nullptr));
         if (!theme) {
             const ui::LoadError &error = theme.error();
             qCCritical(lcWindow).noquote() << u"%1:%2: %3"_s.arg(error.file).arg(error.line).arg(error.message);
+        } else if (const auto &error = (*theme)->userStyleError) {
+            qCWarning(lcWindow).noquote() << u"%1:%2: %3"_s.arg(error->file).arg(error->line).arg(error->message);
         }
         // Either it has the screen, or the next theme is tried.
         open(m_wanted);
@@ -211,6 +221,18 @@ void MainWindow::load(const QString &folder)
             show();
         }
     });
+}
+
+void MainWindow::followSizes(ui::Screen &screen, const QString &folder)
+{
+    const auto known = m_userStyles.find(folder);
+    if (known == m_userStyles.end()) {
+        return;
+    }
+    const UserStyle *style = known->second.get();
+    connect(&screen, &ui::Screen::variableEdited, style, &UserStyle::setVariable);
+    connect(style, &UserStyle::changed, &screen, [&screen, style] { screen.setVariables(style->changes()); });
+    screen.setVariables(style->changes());
 }
 
 void MainWindow::addServerList(ui::Screen &screen)
@@ -292,6 +314,7 @@ void MainWindow::showScreen(const ScreenKind &kind, const QString &folder)
     (this->*kind.addPages)(*screen);
     addActions(*screen);
     screen->setCommonModel(sessionsModel());
+    followSizes(*screen, folder);
     reportUnknownNames(*screen, screenName, folder);
     screen->setSize(size());
     screen->ensurePolished();
@@ -321,8 +344,9 @@ void MainWindow::followPanels()
     if (m_session->panels() == nullptr) {
         m_session->setPanels(std::make_unique<PanelWindows>(m_themes.value(folder), m_session->courtroom(),
                                                             m_session->places(), *m_services.pictures, *this));
-        connect(m_session->panels(), &PanelWindows::opened, this, [this, folder](const ui::Screen &screen) {
+        connect(m_session->panels(), &PanelWindows::opened, this, [this, folder](ui::Screen &screen) {
             reportUnknownNames(screen, PanelWindow::screenName, folder);
+            followSizes(screen, folder);
         });
     }
     m_session->panels()->setHome(*m_screen);

@@ -39,6 +39,8 @@ constexpr QStringView baseStyles
       "mark { background-color: yellow; color: black; }"
       "[on-click], [on-double-click], label, option, select, input[type=checkbox], input[type=range]"
       "  { cursor: pointer; }"
+      "[resize] { cursor: col-resize; }"
+      "[resize][edge=top], [resize][edge=bottom] { cursor: row-resize; }"
       ":disabled { cursor: default; }"
       "input, select, textarea { border: 1px solid currentcolor; padding: 2px 6px; }"
       "input[type=checkbox] { width: 1em; height: 1em; padding: 0; }"
@@ -169,7 +171,7 @@ private:
 class Loader
 {
 public:
-    explicit Loader(const QString &folder) : m_folder(folder) { }
+    Loader(const QString &folder, QString userStyle) : m_folder(folder), m_userStyle(std::move(userStyle)) { }
 
     LoadedTheme load()
     {
@@ -195,6 +197,7 @@ public:
         if (!loaded) {
             return std::unexpected(loaded.error());
         }
+        addUserStyle(*theme);
         theme->styles.sortBySpecificity();
         if (!m_faces.isEmpty()) {
             theme->faces = std::make_shared<const QList<FontFace>>(m_faces);
@@ -203,6 +206,22 @@ public:
     }
 
 private:
+    // A mistake there is no reason to go without the theme.
+    void addUserStyle(Theme &theme) const
+    {
+        if (m_userStyle.isEmpty() || !QFile::exists(m_userStyle)) {
+            return;
+        }
+        const auto source = readFile(m_userStyle);
+        const auto tried = source
+            ? StyleSheet().add(m_userStyle, *source)
+            : std::unexpected(LoadError{.file = m_userStyle, .line = 0, .message = source.error()});
+        const auto added = tried ? theme.styles.add(m_userStyle, *source) : tried;
+        if (!added) {
+            theme.userStyleError = added.error();
+        }
+    }
+
     [[nodiscard]] std::unexpected<LoadError> errorAt(const Element &element, const QString &message) const
     {
         return std::unexpected(LoadError{.file = m_files.last(), .line = element.line, .message = message});
@@ -472,6 +491,7 @@ private:
     }
 
     QDir m_folder;
+    QString m_userStyle;
     // In the order in which the theme names them, so that the first one with a mistake is always the same.
     QList<Picture> m_pictures;
     QList<FontFace> m_faces;
@@ -671,9 +691,9 @@ const Element *Theme::screen(const QString &name) const
     return findScreen(*layout, name);
 }
 
-LoadedTheme loadTheme(const QString &folder)
+LoadedTheme loadTheme(const QString &folder, const QString &userStyle)
 {
-    return Loader(folder).load();
+    return Loader(folder, userStyle).load();
 }
 
 std::unique_ptr<Element> fillIn(const Element &element, const Model &model)

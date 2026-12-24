@@ -32,7 +32,7 @@ public:
     void setHome(ui::Screen &screen);
 
 Q_SIGNALS:
-    void opened(const ao::ui::Screen &screen);
+    void opened(ao::ui::Screen &screen);
 
 private:
     void follow();

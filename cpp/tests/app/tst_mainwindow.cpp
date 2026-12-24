@@ -11,6 +11,7 @@
 #include <QTest>
 #include <QWebSocketServer>
 
+#include <cstdlib>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -52,6 +53,9 @@ private Q_SLOTS:
     void joiningOpensTheWardrobe();
     void aLostConnectionLeadsBackToTheServerList();
     void severalServersAreOpenAtOnce();
+    void edgesFollowTheMouse_data();
+    void edgesFollowTheMouse();
+    void sizesAreKept();
     void panelsKeepTheirWindowsPerServer();
     void aServerLostInTheBackgroundWaits();
     void panelsArePulledOutAndDroppedBack();
@@ -128,6 +132,7 @@ void MainWindowTest::makeWindow(const QString &theme)
                                                      .pictures = m_pictures.get(),
                                                      .wardrobe = m_wardrobe.get(),
                                                      .inventory = m_inventory.get(),
+                                                     .styleFolder = m_folder->filePath(u"themes"_s),
                                                      .sound = ao::audio::Player::Device::None},
                                             QList<QUrl>{m_web->url()}, theme);
 }
@@ -514,6 +519,74 @@ void MainWindowTest::severalServersAreOpenAtOnce()
     QTRY_COMPARE(closed.size(), 1);
     QCOMPARE(current()->model().lists.value(u"servers.open"_s).size(), 1);
     QCOMPARE(second->state(), QAbstractSocket::ConnectedState);
+}
+
+void MainWindowTest::edgesFollowTheMouse_data()
+{
+    QTest::addColumn<QString>("id");
+    QTest::addColumn<QPoint>("way");
+    QTest::newRow("side") << u"size-side"_s << QPoint(-50, 0);
+    QTest::newRow("emotes") << u"size-emotes"_s << QPoint(0, 50);
+    QTest::newRow("court record, smaller") << u"size-record"_s << QPoint(0, -50);
+    QTest::newRow("court record, larger") << u"size-record"_s << QPoint(0, 50);
+}
+
+void MainWindowTest::edgesFollowTheMouse()
+{
+    QFETCH(const QString, id);
+    QFETCH(const QPoint, way);
+    m_window->resize(1280, 800);
+    join();
+    m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
+    Q_EMIT current()->actionRequested(u"over(evidence)"_s);
+    QTRY_VERIFY(current()->item(id) != nullptr);
+    (void)m_window->grabWindow();
+    const auto place = [this, &id] {
+        const auto *grip = current()->item(id);
+        return grip->mapToScene(grip->boundingRect().center()).toPoint();
+    };
+    const QPoint start = place();
+
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, start);
+    QTest::mouseMove(m_window.get(), start + way);
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, start + way);
+    current()->ensurePolished();
+
+    const QPoint moved = place() - start;
+    const int along = way.x() != 0 ? moved.x() - way.x() : moved.y() - way.y();
+    QVERIFY2(std::abs(along) <= 1, qPrintable(u"it moved by %1, %2"_s.arg(moved.x()).arg(moved.y())));
+}
+
+void MainWindowTest::sizesAreKept()
+{
+    const auto widthOfSide = [this] {
+        current()->ensurePolished();
+        return current()->placeOf(u"tabbed"_s).value_or(QRectF()).width();
+    };
+    const auto openCourtroom = [this] {
+        join();
+        m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+        QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
+    };
+    openCourtroom();
+    const double before = widthOfSide();
+    (void)m_window->grabWindow();
+    const auto *grip = current()->item(u"size-side"_s);
+    const QPoint hold = grip->mapToScene(grip->boundingRect().center()).toPoint();
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, hold);
+    QTest::mouseMove(m_window.get(), hold - QPoint(64, 0));
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, hold - QPoint(64, 0));
+    QTRY_COMPARE_GT(widthOfSide(), before + 60);
+    const double after = widthOfSide();
+
+    // On another screen and back, and after the program was closed.
+    m_window->open(u"settings"_s);
+    m_window->open(u"courtroom"_s);
+    QCOMPARE(widthOfSide(), after);
+    makeWindow(MainWindow::defaultTheme);
+    openCourtroom();
+    QCOMPARE(widthOfSide(), after);
 }
 
 void MainWindowTest::panelsKeepTheirWindowsPerServer()

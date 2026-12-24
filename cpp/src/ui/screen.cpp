@@ -53,6 +53,7 @@ Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQ
 {
     connect(&m_controls, &PageControls::actionRequested, this, &Screen::actionRequested);
     connect(&m_controls, &PageControls::soundWanted, this, &Screen::soundWanted);
+    connect(&m_controls, &PageControls::variableEdited, this, &Screen::variableEdited);
     connect(&m_controls, &PageControls::valueEdited, this, &Screen::valueEdited);
     connect(&m_controls, &PageControls::textSelected, this, &Screen::textSelected);
     connect(&m_controls, &PageControls::pulledAway, this, &Screen::beginDrag);
@@ -217,6 +218,22 @@ void Screen::addCommonModel()
     m_page.model.lists.insert(m_commonModel.lists);
     m_page.needsRefresh = true;
     polish();
+}
+
+void Screen::setVariables(const QHash<QString, QString> &variables)
+{
+    QString declarations;
+    for (const auto &[name, value] : variables.asKeyValueRange()) {
+        declarations += u"%1:%2;"_s.arg(name, value.isEmpty() ? u"initial"_s : value);
+    }
+    if (m_page.variables == declarations) {
+        return;
+    }
+    m_page.variables = declarations;
+    if (Node *root = m_page.nodes.find(m_page.rootBox.get())) {
+        m_styles.needRestyle(*root, false);
+        polish();
+    }
 }
 
 void Screen::setAsset(const QString &name, const QImage &picture)

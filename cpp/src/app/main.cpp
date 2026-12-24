@@ -45,6 +45,7 @@ constexpr QLatin1StringView settingsFileName{"settings.json"};
 constexpr QLatin1StringView wardrobeFileName{"wardrobe.json"};
 // As in AO2-Client, so that its files can be copied here.
 constexpr QLatin1StringView inventoryFolderName{"inventories"};
+constexpr QLatin1StringView themesFolderName{"themes"};
 constexpr QLatin1StringView cacheFolderName{"cache"};
 // Next to the program, each folder in it a package of characters, sounds and more.
 constexpr QLatin1StringView packagesFolderName{"packages"};
@@ -167,7 +168,8 @@ int run(int argc, char **argv, QString &restartProgram)
                                 .media = &media,
                                 .pictures = &pictures,
                                 .wardrobe = &wardrobe,
-                                .inventory = &inventory},
+                                .inventory = &inventory,
+                                .styleFolder = folder.filePath(themesFolderName)},
                                ao::network::defaultServerListAddresses(), options.theme);
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);

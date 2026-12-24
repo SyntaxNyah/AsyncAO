@@ -299,6 +299,11 @@ void CssTest::variablesCanNameEachOther()
 
     QCOMPARE(style.padding.top.pixels, 8.0);
     QCOMPARE(style.padding.left.pixels, 3.0);
+
+    // What stands in for a variable can have brackets of its own.
+    const QString height = u"height: clamp(1px, var(--%1, calc(9px - var(--space))), 50px)"_s;
+    QCOMPARE(styleFrom(height.arg(u"double"_s), parent).height.pixels, 8);
+    QCOMPARE(styleFrom(height.arg(u"missing"_s), parent).height.pixels, 5);
 }
 
 void CssTest::circularVariablesAreEmpty()
@@ -1273,6 +1278,7 @@ void CssTest::sizesThatMixAreWorkedOutLater_data()
     QTest::newRow("calc(-1 * min(50%, 80px) + 100px)") << u"calc(-1 * min(50%, 80px) + 100px)"_s << 20.0;
     QTest::newRow("min(2em, 10%)") << u"min(2em, 10%)"_s << 20.0;
     QTest::newRow("max(25% - 10px, 5em)") << u"max(25% - 10px, 5em)"_s << 50.0;
+    QTest::newRow("a clamp in a clamp") << u"clamp(24px, calc(98% - clamp(12%, 60px, 60%) - 34px), 97%)"_s << 102.0;
     QTest::newRow("calc((10px + 5%) * 2)") << u"calc((10px + 5%) * 2)"_s << 40.0;
     QTest::newRow("calc(100% - (2 * calc(8px + 1%)))") << u"calc(100% - (2 * calc(8px + 1%)))"_s << 180.0;
 }

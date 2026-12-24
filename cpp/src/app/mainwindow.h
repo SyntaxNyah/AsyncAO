@@ -8,6 +8,7 @@
 #include "app/room.h"
 #include "app/session.h"
 #include "app/updates.h"
+#include "app/userstyle.h"
 #include "audio/player.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
@@ -21,6 +22,7 @@
 #include <QUrl>
 
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 namespace ao::ui {
@@ -41,6 +43,8 @@ struct Services
     Pictures *pictures = nullptr;
     wardrobe::Wardrobe *wardrobe = nullptr;
     Inventory *inventory = nullptr;
+    // Where the player's own style sheets are, as default/user.css; empty to have none.
+    QString styleFolder = {};
     // What the courtrooms are heard on.
     audio::Player::Device sound = audio::Player::Device::Open;
 };
@@ -57,7 +61,7 @@ public:
 
     // The lists are those of the server list screen. The theme is a folder; what it does not have comes from the
     // themes of the client.
-    MainWindow(const Services &services, QList<QUrl> serverListAddresses, const QString &theme = defaultTheme);
+    MainWindow(Services services, QList<QUrl> serverListAddresses, const QString &theme = defaultTheme);
 
     // Shows the screen of that name: servers, settings or about, and wardrobe or courtroom while the player is on a
     // server.
@@ -88,6 +92,8 @@ private:
     // The first theme that has the screen, or that has to be loaded to know. Empty when none has it.
     [[nodiscard]] QString folderFor(const QString &screenName) const;
     void load(const QString &folder);
+    // Lets the player change the sizes on a screen of this theme, and shows those they have chosen.
+    void followSizes(ui::Screen &screen, const QString &folder);
     void showScreen(const ScreenKind &kind, const QString &folder);
     void reportUnknownNames(const ui::Screen &screen, const QString &screenName, const QString &folder);
     // Lays "What's new" over the screen or takes it away, as the updates ask for.
@@ -114,6 +120,8 @@ private:
     // By folder; a theme is loaded once, on first use. One that could not be loaded is null.
     QHash<QString, std::shared_ptr<const ui::Theme>> m_themes;
     QSet<QString> m_loadingFolders;
+    // By folder of the theme.
+    std::unordered_map<QString, std::unique_ptr<UserStyle>> m_userStyles;
     // The screen the player asked for last.
     QString m_wanted;
     QString m_screenName;

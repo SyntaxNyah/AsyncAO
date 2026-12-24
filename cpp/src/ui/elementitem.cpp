@@ -168,9 +168,15 @@ void ElementItem::setDraggable(bool isDraggable)
     }
 }
 
+void ElementItem::setTracksPointer(bool tracks)
+{
+    m_tracksPointer = tracks;
+    applyPointer();
+}
+
 void ElementItem::applyPointer()
 {
-    const bool isPressable = m_takesPointer && (m_isClickable || m_isDraggable);
+    const bool isPressable = m_takesPointer && (m_isClickable || m_isDraggable || m_tracksPointer);
     setAcceptHoverEvents(m_takesPointer && m_reactsToState);
     setAcceptedMouseButtons(isPressable ? Qt::LeftButton : Qt::NoButton);
     if (!m_takesPointer) {

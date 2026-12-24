@@ -100,6 +100,9 @@ private Q_SLOTS:
     void aDoubleClickIsNoSecondClick();
     void aClickIsHeard();
     void whatIsCommonStaysWithEveryModel();
+    void anEdgeIsPulled_data();
+    void anEdgeIsPulled();
+    void thePlayersStyleComesLast();
     void theScrollbarFollowsTheMouse();
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
@@ -1001,6 +1004,83 @@ void LiveTest::whatIsCommonStaysWithEveryModel()
     QCOMPARE(value(u"a"_s) + value(u"b"_s) + value(u"c"_s), u"43"_s);
     m_screen->setCommonModel({});
     QCOMPARE(value(u"a"_s) + value(u"b"_s) + value(u"c"_s), u"4"_s);
+}
+
+void LiveTest::anEdgeIsPulled_data()
+{
+    QTest::addColumn<QString>("edge");
+    QTest::addColumn<QPoint>("way");
+    QTest::addColumn<QString>("value");
+    // The window is 400 wide and 300 high, the element 100 and 60.
+    QTest::newRow("right") << u"right"_s << QPoint(40, 50) << u"35.00vw"_s;
+    QTest::newRow("left") << u"left"_s << QPoint(40, 50) << u"15.00vw"_s;
+    QTest::newRow("top") << u"top"_s << QPoint(40, -30) << u"30.00vh"_s;
+    QTest::newRow("bottom") << u"bottom"_s << QPoint(40, 30) << u"30.00vh"_s;
+    QTest::newRow("too far") << u"left"_s << QPoint(190, 0) << u"0.00vw"_s;
+}
+
+void LiveTest::anEdgeIsPulled()
+{
+    QFETCH(const QString, edge);
+    QFETCH(const QPoint, way);
+    QFETCH(const QString, value);
+    show(u"<div id=\"part\"><div id=\"grip\" resize=\"--size\" edge=\"%1\"></div></div>"_s.arg(edge), {},
+         u"#part { position: relative; margin: 100px; width: var(--size, 100px); height: 60px; }"
+         "#grip { position: absolute; left: 10px; top: 10px; width: 9px; height: 9px; }"_s);
+    QHash<QString, QString> sizes;
+    connect(m_screen, &Screen::variableEdited, this, [this, &sizes](const QString &name, const QString &size) {
+        sizes.insert(name, size);
+        m_screen->setVariables(sizes);
+    });
+    const QPoint grip = m_screen->item(u"grip"_s)->mapToScene({4, 4}).toPoint();
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, grip);
+    QVERIFY(sizes.isEmpty());
+    // In two steps, because the element moves along.
+    QTest::mouseMove(m_window.get(), grip + (way / 2));
+    update();
+    QTest::mouseMove(m_window.get(), grip + way);
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, grip + way);
+    QCOMPARE(sizes.value(u"--size"_s), value);
+    if (value.endsWith(u"vw")) {
+        update();
+        QCOMPARE(m_screen->item(u"part"_s)->width(), value.chopped(2).toDouble() * windowSize.width() / 100);
+    }
+    if (m_screen->item(u"part"_s)->width() == 0) {
+        return;
+    }
+
+    sizes.clear();
+    QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, m_screen->item(u"grip"_s)->mapToScene({4, 4}).toPoint());
+    update();
+    QVERIFY(sizes.contains(u"--size"_s) && sizes.value(u"--size"_s).isEmpty());
+    QCOMPARE(m_screen->item(u"part"_s)->width(), 100);
+}
+
+void LiveTest::thePlayersStyleComesLast()
+{
+    show(u"<div id=\"a\"></div>"_s, {}, u":root { --w: 10px; } #a { width: var(--w); height: 9px; }"_s);
+    const auto withStyle = [this](const QByteArray &css) {
+        QFile file(m_folder->filePath(u"user.css"_s));
+        if (file.open(QIODevice::WriteOnly)) {
+            file.write(css);
+        }
+        file.close();
+        m_theme = loadTheme(m_folder->path(), file.fileName());
+        return m_theme.has_value() ? freshScreen({}) : nullptr;
+    };
+    auto screen = withStyle(":root { --w: 70px; } #a { height: 20px; }");
+    QVERIFY(screen != nullptr);
+    QCOMPARE(screen->item(u"a"_s)->size(), QSizeF(70, 20));
+    QVERIFY(!(*m_theme)->userStyleError);
+
+    // A mistake costs only what the player wrote.
+    screen = withStyle("#a { height: 20px; } #a { widht: 3px; }");
+    QVERIFY(screen != nullptr);
+    QCOMPARE(screen->item(u"a"_s)->size(), QSizeF(10, 9));
+    QVERIFY((*m_theme)->userStyleError.has_value());
+
+    m_theme = loadTheme(m_folder->path(), m_folder->filePath(u"nothing.css"_s));
+    QVERIFY(m_theme.has_value() && !(*m_theme)->userStyleError);
 }
 
 void LiveTest::theScrollbarFollowsTheMouse()

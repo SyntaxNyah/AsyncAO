@@ -96,10 +96,12 @@ void PageElements::applyAttributes(Node &node)
     } else if (!isControl(element) && !isOption(element)) {
         const auto has = [&element](QStringView action) { return !element.attributes.value(action).isEmpty(); };
         const bool isDoubleClickable = has(u"on-double-click");
+        const bool isGrip = has(u"resize");
         const bool followsMouse = has(u"on-enter") || has(u"on-leave");
         node.item->setInteractive(followsMouse || m_page.theme->styles.hasStateRules(element),
                                   has(u"on-click") || isDoubleClickable);
-        node.item->setDoubleClickable(isDoubleClickable);
+        node.item->setDoubleClickable(isDoubleClickable || isGrip);
+        node.item->setTracksPointer(isGrip);
     }
     node.item->setDraggable(!element.attributes.value(u"drag"_s).isEmpty());
     const bool isDisabled = isTrue(element.attributes.value(u"disabled"_s));

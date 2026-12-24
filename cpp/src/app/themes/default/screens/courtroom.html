@@ -17,17 +17,20 @@
         <div id="chat-name" class="name" if="chat.name">{chat.name}</div>
         <div id="message" class="message"></div>
         <div class="more" if="chat.finished"></div>
+        <div id="size-chat" class="grip" resize="--chat-height" edge="top"></div>
       </div>
       <module src="modules/court-state.html"></module>
       <div if="shown.evidence && !shown.again" sound="sfx-evidenceshoop"></div>
       <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.again="{shown.again}" if="shown.evidence" on-click="evidence.open({shown.evidence})">
         <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>
       </div>
-      <div class="over-stage" if="over.evidence"><module src="modules/evidence.html"></module></div>
+      <div class="over-stage" if="over.evidence"><module src="modules/evidence.html"></module><div id="size-record" class="grip" resize="--record-height" edge="bottom"></div></div>
     </div>
   </div>
   <div class="side">
+    <div id="size-side" class="grip" resize="--side-width" edge="left"></div>
     <module src="modules/judge.html" if="judge"></module>
+    <div class="emotes-part">
     <div class="emotes">
       <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
       <repeat model="emotes" as="e">
@@ -36,6 +39,8 @@
           <img if="e.on" asset="{e.icon.on}">
         </div>
       </repeat>
+    </div>
+      <div id="size-emotes" class="grip" resize="--emotes-height" edge="bottom"></div>
     </div>
     <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.evidence}{dropping.music}{dropping.sound}{dropping.pairing}{dropping.style}" drop="log ooc areas evidence music sound pairing style">
       <div class="pills panels">

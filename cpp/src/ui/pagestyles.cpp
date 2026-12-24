@@ -41,6 +41,9 @@ SharedStyles::Pointer PageStyles::sharedStyleOf(const Box &box, States generated
                           .isGenerated = isGenerated};
     if (!isGenerated) {
         key.ownStyle = box.element->attributes.value(u"style"_s);
+        if (box.parent == nullptr && !m_page.variables.isEmpty()) {
+            key.ownStyle += u';' + m_page.variables;
+        }
     }
     if (SharedStyles::Pointer known = m_sharedStyles.find(key)) {
         return known;

@@ -57,7 +57,7 @@ public:
     [[nodiscard]] bool hasMouse() const { return m_hasMouse; }
     [[nodiscard]] bool reactsToState() const { return m_reactsToState; }
     // Tells where the mouse is, while a button is down on it.
-    void setTracksPointer(bool tracks) { m_tracksPointer = tracks; }
+    void setTracksPointer(bool tracks);
     // Whether a click gives it the keyboard.
     void setTakesFocus(bool takes) { m_takesFocus = takes; }
     // Tells when the mouse takes it away.

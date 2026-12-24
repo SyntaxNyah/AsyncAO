@@ -72,6 +72,16 @@ The mouse can pull an element with `drag="log"` away, and drop it on one that ha
 program decides what that does: in the courtroom, a panel gets a window of its own and comes back. A click on the element
 stays a click.
 
+An element with `resize="--side-width" edge="left"` lets the mouse pull at that edge (`left`, `right`, `top` or `bottom`) of
+the element around it. Pulling sets the variable, in `vw` or `vh`, and a double click takes that back; the CSS says what
+the variable does and how far it goes: `width: clamp(240px, var(--side-width, 360px), 60vw)`. The size
+without any pulling is the second part of `var()`, not a variable on `:root`. Leave a smallest size, or the handle is gone
+with its element. The program keeps the sizes in the player's `themes/<theme>/user.css`.
+
+That `user.css` comes after every style sheet of the theme and can have any rules, but no pictures. The program only
+touches the block that it marks as its own. With a mistake in it the theme is shown without it, and the log says where the
+mistake is.
+
 `<img asset="{a.value}">` shows a picture that the program finds, such as a character's icon, instead of one of the
 theme. It is only asked for once it is in view. Until it comes, and when there is none, the element is
 `:placeholder-shown`, so `img:placeholder-shown + .initials` can show something in its place.

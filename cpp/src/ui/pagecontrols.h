@@ -50,6 +50,8 @@ Q_SIGNALS:
     // The text of an element's on-click, on-double-click or on-submit.
     void actionRequested(const QString &action);
     void soundWanted(const QString &name);
+    // The mouse pulls at an element with resize="…". Without a value it is the theme's own again.
+    void variableEdited(const QString &name, const QString &value);
     // The mouse takes an element with this drag= away.
     void pulledAway(const QString &name, QPointF start, QPointF pointer);
     // The player changed what a control is bound to.
@@ -69,6 +71,7 @@ private:
     void pickOption(const Node &select, qsizetype index);
     [[nodiscard]] bool pickByKey(const Node &select, int key);
     [[nodiscard]] bool slideByKey(const Node &slider, int key);
+    void addGrip(Node &node);
     void slideTo(Node &slider, QPointF position);
     // Brings the picked option into view, at once for a list that was just opened.
     void revealPicked(const Node &select, bool atOnce);

@@ -34,6 +34,8 @@ struct Page
     std::shared_ptr<const Theme> theme;
     MovingPictures pictures;
     Model model;
+    // Declarations of variables that win over those of the theme.
+    QString variables;
     std::unique_ptr<Element> content;
     std::unique_ptr<Box> rootBox;
     NodeList nodes;

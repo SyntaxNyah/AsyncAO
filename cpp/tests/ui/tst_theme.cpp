@@ -240,7 +240,7 @@ void ThemeTest::picturesLoadWhileThePoolIsFull()
     const auto restore = qScopeGuard([&pool, threads] { pool.setMaxThreadCount(threads); });
     pool.setMaxThreadCount(1);
 
-    const auto theme = QtConcurrent::run(loadTheme, m_folder->filePath(u"theme"_s));
+    const auto theme = QtConcurrent::run(loadTheme, m_folder->filePath(u"theme"_s), QString());
 
     QTRY_VERIFY(theme.isFinished());
     QVERIFY(theme.result().has_value());

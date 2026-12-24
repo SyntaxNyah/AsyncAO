@@ -1299,17 +1299,30 @@ ComputedStyle initialStyle(const Units &units)
 }
 
 // Replaces every var(--name) and var(--name, fallback), innermost first.
+// Of the bracket that is open where the text is read from; -1 without one.
+qsizetype closingBracket(QStringView text, qsizetype from)
+{
+    int depth = 1;
+    for (qsizetype i = from; i < text.size(); ++i) {
+        depth += text.at(i) == u'(' ? 1 : text.at(i) == u')' ? -1 : 0;
+        if (depth == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 QString withVariables(QString value, const QHash<QString, QString> &variables)
 {
     constexpr QStringView use = u"var(";
     // A variable can name another one; more replacements than this only happen when they go in a circle.
     qsizetype replacementsLeft = variables.size() + value.size();
     for (auto start = value.lastIndexOf(use); start >= 0; start = value.lastIndexOf(use)) {
-        const auto end = value.indexOf(u')', start);
+        const auto nameStart = start + use.size();
+        const auto end = closingBracket(value, nameStart);
         if (end < 0 || replacementsLeft == 0) {
             return {};
         }
-        const auto nameStart = start + use.size();
         const QString inside = value.sliced(nameStart, end - nameStart);
         const auto comma = inside.indexOf(u',');
         const QString name = (comma < 0 ? inside : inside.first(comma)).trimmed();
@@ -1325,17 +1338,13 @@ QString withScheme(QString value, bool isDark)
 {
     constexpr QStringView use = u"light-dark(";
     for (auto start = value.lastIndexOf(use); start >= 0; start = value.lastIndexOf(use)) {
-        int depth = 1;
-        auto end = start + use.size();
-        for (; end < value.size() && depth > 0; ++end) {
-            depth += value.at(end) == u'(' ? 1 : value.at(end) == u')' ? -1 : 0;
-        }
         const auto inside = start + use.size();
-        const QStringList colors = splitValue(value.sliced(inside, end - inside - 1), u',');
-        if (depth != 0 || colors.size() != 2) {
+        const auto end = closingBracket(value, inside);
+        const QStringList colors = end < 0 ? QStringList() : splitValue(value.sliced(inside, end - inside), u',');
+        if (colors.size() != 2) {
             return {};
         }
-        value.replace(start, end - start, colors.at(isDark ? 1 : 0).trimmed());
+        value.replace(start, end + 1 - start, colors.at(isDark ? 1 : 0).trimmed());
     }
     return value;
 }

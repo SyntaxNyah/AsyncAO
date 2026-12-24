@@ -98,6 +98,14 @@ img:placeholder-shown + .initials { visibility: visible; }
 }
 .server-name { min-width: 0; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* What the mouse pulls to give something another size; it lies on the edge of that. A double click takes it back. */
+.grip { position: absolute; z-index: 6; opacity: 0; background-color: var(--accent); transition: opacity 120ms; }
+.grip:hover, .grip:active { opacity: 0.8; }
+.grip[edge="left"] { left: -3px; top: 0; bottom: 0; width: 5px; }
+.grip[edge="right"] { right: -3px; top: 0; bottom: 0; width: 5px; }
+.grip[edge="top"] { top: -3px; left: 0; right: 0; height: 5px; }
+.grip[edge="bottom"] { bottom: -3px; left: 0; right: 0; height: 5px; }
+
 /* A window over the screen. */
 .cover { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; background-color: var(--shade); }
 .window {

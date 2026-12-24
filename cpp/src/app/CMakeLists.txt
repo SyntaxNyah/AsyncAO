@@ -47,6 +47,7 @@ qt_add_library(ao_app STATIC
     updatepage.cpp updatepage.h
     stylepanel.cpp stylepanel.h
     updates.cpp updates.h
+    userstyle.cpp userstyle.h
     volumes.cpp volumes.h
     wardrobepage.cpp wardrobepage.h
     wardrobeview.cpp wardrobeview.h)

@@ -13,6 +13,7 @@
 
 #include <expected>
 #include <memory>
+#include <optional>
 
 namespace ao::ui {
 
@@ -25,6 +26,8 @@ struct Theme
     QHash<QString, QImage> images;
     QHash<QString, images::Animation> moving;
     std::shared_ptr<const QList<FontFace>> faces;
+    // Why the player's own style sheet is not used.
+    std::optional<LoadError> userStyleError;
 
     [[nodiscard]] const Element *screen(const QString &name) const;
 };
@@ -32,7 +35,8 @@ struct Theme
 using LoadedTheme = std::expected<std::shared_ptr<const Theme>, LoadError>;
 
 // Reads layout.html and everything it names. It reads files, so it runs on the thread pool.
-[[nodiscard]] LoadedTheme loadTheme(const QString &folder);
+// The player's own style sheet comes after those of the theme. There need not be one.
+[[nodiscard]] LoadedTheme loadTheme(const QString &folder, const QString &userStyle = {});
 
 // The values a theme can show: "{about.version}" is the text of that name, and <repeat> goes through a list.
 struct Model
