@@ -11,8 +11,9 @@ It needs a 64-bit Windows 10 (1809 or newer) or Windows 11.
 - Settings, favourites and logs are in the folder config-qt next to the program. It shares nothing with the
   AsyncAO you may have already, so both can stay.
 - Your own characters, sounds and more go into the folder packages next to the program, each package a folder.
-- Edges of panels can be pulled to another size; a double click takes that back. The sizes are in
-  config-qt/themes/default/user.css, where you can add style rules of your own.
+- Edges of panels can be pulled to another size; a double click takes that back, and "Reset UI"
+  in the settings takes back all of them. The sizes are in config-qt/themes/default/user.css, where you can add
+  style rules of your own.
 - When something goes wrong, config-qt/asyncao.log and asyncao.previous.log help. They can hold names of
   servers and folders on your computer, so read them before you share them.
 - To remove it, delete the folder. A saved proxy password stays in the Windows Credential Manager.
