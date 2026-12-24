@@ -516,9 +516,6 @@ void WardrobePage::showView()
     if (!showsSameCards(m_view, m_shownView)) {
         m_groups = shownCards(m_view, *m_room, m_saved, m_iniswaps);
     }
-    const QStringList changed{m_shownView.selected, m_shownView.justStarred, m_view.selected, m_view.justStarred};
-    m_knownCards.removeIf(
-        [&changed](const auto &card) { return changed.contains(card.value().value(u"character"_s)); });
     showModel();
 }
 

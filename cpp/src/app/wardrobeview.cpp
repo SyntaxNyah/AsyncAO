@@ -379,6 +379,11 @@ void ModelMaker::addCards()
                           {u"color"_s, folder != nullptr ? colorOf(folder->color) : u"grey"_s}});
         }
         for (const Item &item : group.items) {
+            // These look different as soon as the player goes on.
+            if (item.character == m_view.selected || item.character == m_view.justStarred) {
+                cards.append(card(item));
+                continue;
+            }
             auto known = m_known.find(item.id);
             if (known == m_known.end()) {
                 known = m_known.insert(item.id, card(item));

@@ -82,7 +82,8 @@ inline constexpr qsizetype mostAddedNames = 200;
 // Of the element that shows it.
 [[nodiscard]] QString cardId(const wardrobe::Item &item);
 
-// What was shown of every card so far, by the id of its item. A card that is in here is not made again.
+// What was shown of every card so far, by the id of its item, apart from the selected one. A card that is in here is
+// not made again.
 using KnownCards = QHash<QString, ui::Model::Entry>;
 
 // Everything the screen shows. The groups are those of shownCards().
