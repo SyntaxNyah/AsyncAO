@@ -133,7 +133,7 @@ public:
     // What char.ini calls the character.
     [[nodiscard]] QString usualShowname() const { return m_characterFile.showname(m_character); }
     // What has begun to play, and after it the player's messages that wait for their turn.
-    [[nodiscard]] QList<LogLine> log() const { return m_log + m_waiting; }
+    [[nodiscard]] QList<LogLine> log() const;
     [[nodiscard]] const QList<OocLine> &oocLines() const { return m_oocLines; }
     [[nodiscard]] config::Settings &settings() const { return m_settings; }
     [[nodiscard]] QString oocName() const { return m_settings.oocName(); }
@@ -152,12 +152,18 @@ Q_SIGNALS:
     void logChanged();
 
 private:
+    struct WaitingLine
+    {
+        std::shared_ptr<const courtroom::ChatMessage> message;
+        LogLine line;
+    };
+
     void followRoom();
     void useCharacterFile(const courtroom::CharacterFile &file);
     void receiveOoc(const QString &name, const QString &text, bool isFromServer);
     void receive(const std::shared_ptr<const courtroom::ChatMessage> &message);
-    void logWaiting(const courtroom::ChatMessage &message);
-    void logMessage(const stage::PreparedMessage &message);
+    void logWaiting(const std::shared_ptr<const courtroom::ChatMessage> &message);
+    void logMessage(const courtroom::ChatMessage &message, const courtroom::CharacterFile &speaker);
     void logSong(const courtroom::Song &song);
     void addToLog(LogLine line);
 
@@ -186,7 +192,8 @@ private:
     QString m_text;
     QElapsedTimer m_sinceSaid;
     QList<LogLine> m_log;
-    QList<LogLine> m_waiting;
+    // One for each message of the player that the stage has not begun.
+    QList<WaitingLine> m_waiting;
     int m_logCount = 0;
     QList<OocLine> m_oocLines;
     int m_oocCount = 0;

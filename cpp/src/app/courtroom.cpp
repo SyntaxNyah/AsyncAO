@@ -34,7 +34,10 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, med
     connect(m_room.get(), &Room::positionForced, this, [this](const QString &position) { m_position = position; });
     connect(m_room.get(), &Room::chatMessageReceived, this, &Courtroom::receive);
     connect(m_room.get(), &Room::oocReceived, this, &Courtroom::receiveOoc);
-    connect(&m_stage, &stage::Stage::began, this, &Courtroom::logMessage);
+    connect(&m_stage, &stage::Stage::began, this,
+            [this](const stage::PreparedMessage &message) { logMessage(message.message(), message.speakerFile()); });
+    connect(&m_stage, &stage::Stage::skipped, this,
+            [this](const courtroom::ChatMessage &message) { logMessage(message, {}); });
     connect(m_room.get(), &Room::songChanged, this, [this](const courtroom::Song &song) {
         m_music.play(song, m_room->assets());
         logSong(song);
@@ -103,7 +106,7 @@ void Courtroom::useCharacterFile(const courtroom::CharacterFile &file)
 void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &message)
 {
     if (message->characterId >= 0 && m_room->character() == message->characterId) {
-        logWaiting(*message);
+        logWaiting(message);
     }
     m_stage.add(message);
     if (m_room->character() == message->characterId) {
@@ -114,37 +117,41 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &mes
     }
 }
 
-void Courtroom::logWaiting(const courtroom::ChatMessage &message)
+QList<LogLine> Courtroom::log() const
 {
-    if (m_waiting.size() >= mostLogLines) {
-        m_waiting.removeFirst();
+    QList<LogLine> lines = m_log;
+    for (const WaitingLine &waiting : m_waiting) {
+        lines.append(waiting.line);
     }
-    LogLine line = lineOf(message, message.showname.trimmed().isEmpty() ? usualShowname() : message.showname);
+    return lines;
+}
+
+// There are never more than the stage has in its queue.
+void Courtroom::logWaiting(const std::shared_ptr<const courtroom::ChatMessage> &message)
+{
+    LogLine line = lineOf(*message, message->showname.trimmed().isEmpty() ? usualShowname() : message->showname);
     line.number = ++m_logCount;
     line.isOwn = true;
     line.isWaiting = true;
-    m_waiting.append(line);
+    m_waiting.append({.message = message, .line = line});
     Q_EMIT logChanged();
 }
 
 // When it begins, as in AO2-Client, so that nobody reads ahead of the stage.
-void Courtroom::logMessage(const stage::PreparedMessage &message)
+void Courtroom::logMessage(const courtroom::ChatMessage &message, const courtroom::CharacterFile &speaker)
 {
-    const courtroom::ChatMessage &content = message.message();
-    const QString name
-        = content.showname.trimmed().isEmpty() ? message.speakerFile().showname(content.character) : content.showname;
-    const bool isOwn = content.characterId >= 0 && m_room->character() == content.characterId;
-    if (isOwn && !m_waiting.isEmpty()) {
-        m_waiting.removeFirst();
-    }
-    if (content.shout != ao2::ShoutModifier::none) {
+    const QString name = message.showname.trimmed().isEmpty() ? speaker.showname(message.character) : message.showname;
+    // By the message itself, because the player can have another character by now.
+    const bool isOwn
+        = m_waiting.removeIf([&message](const WaitingLine &waiting) { return waiting.message.get() == &message; }) > 0;
+    if (message.shout != ao2::ShoutModifier::none) {
         addToLog({.kind = LogLine::Kind::Shout,
                   .name = name,
-                  .text = message.speakerFile().shoutText(content.shout, content.customShout),
+                  .text = speaker.shoutText(message.shout, message.customShout),
                   .styles = {},
                   .isOwn = isOwn});
     }
-    LogLine line = lineOf(content, name);
+    LogLine line = lineOf(message, name);
     line.isOwn = isOwn;
     // Somebody who only changes their pose is there once.
     const bool isRepeated = !m_log.isEmpty() && line.text.trimmed().isEmpty() && m_log.constLast().name == name

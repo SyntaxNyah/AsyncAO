@@ -51,6 +51,7 @@ private Q_SLOTS:
     void oocIsReadAndWritten();
     void theLogTellsWhatHappened();
     void ownMessagesWaitInTheLog();
+    void noOwnMessageKeepsWaitingInTheLog();
     void theLogTakesManyMessages();
     void theShownameIsThePlayers();
     void pairingStandsBesideTheStage();
@@ -320,6 +321,36 @@ void CourtroomPageTest::theLogTellsWhatHappened()
     QVERIFY(isInView(u"log-"_s + newest));
     // In its own part of the page.
     QVERIFY(m_screen->item(u"log"_s)->mapToScene({}).x() > m_courtroom->viewport().mapToScene({}).x());
+}
+
+void CourtroomPageTest::noOwnMessageKeepsWaitingInTheLog()
+{
+    const auto waiting = [this] { return std::ranges::count_if(m_courtroom->log(), &ao::app::LogLine::isWaiting); };
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(text(u"showname.usual"_s), u"Nick"_s);
+    send(u"MS#1#-#Maya#happy#Longer than a moment#def#1#0#1#0#0#0#0#0#0##-1#0#0#%"_s);
+    send(u"MS#1#-#Phoenix#normal#Me#def#1#0#0#0#0#0#0#0#0##-1#0#0#%"_s);
+    QTRY_COMPARE(waiting(), 1);
+
+    // Another character before it plays.
+    send(u"PV#1#CID#1#%"_s);
+    QTRY_COMPARE(m_room->character(), 1);
+    QCOMPARE(waiting(), 1);
+    QTRY_COMPARE(waiting(), 0);
+    QCOMPARE(log().constLast(), u"Nick own: Me"_s);
+
+    // More than the stage keeps: the first ones do not play, but they were said.
+    constexpr int many = 210;
+    for (int i = 0; i < many; ++i) {
+        send(u"MS#1#-#Maya#happy#message %1#def#1#0#1#0#0#0#0#0#0##-1#0#0#%"_s.arg(i));
+    }
+    QTRY_COMPARE(m_courtroom->log().constLast().text, u"message 209"_s);
+    QCOMPARE(waiting(), static_cast<qsizetype>(m_courtroom->stage().waiting()));
+    const QList<ao::app::LogLine> lines = m_courtroom->log();
+    for (int i = 0; i < many; ++i) {
+        const QString said = u"message %1"_s.arg(i);
+        QCOMPARE(std::ranges::count(lines, said, &ao::app::LogLine::text), 1);
+    }
 }
 
 // Every message has a list of its own beside the list of lines. One's own are listed before they play.

@@ -161,7 +161,9 @@ void Stage::usePosition(const QString &position)
 void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
 {
     if (m_queue.size() >= mostQueued) {
+        const auto oldest = m_queue.front().message;
         m_queue.pop_front();
+        Q_EMIT skipped(*oldest);
     }
     m_queue.push_back({.message = message, .prepared = nullptr});
     prepareNext();

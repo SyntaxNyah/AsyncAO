@@ -65,6 +65,8 @@ public:
 Q_SIGNALS:
     // It plays from now on.
     void began(const ao::stage::PreparedMessage &message);
+    // It never plays, because too many wait.
+    void skipped(const ao::courtroom::ChatMessage &message);
     void textChanged();
 
 private:
