@@ -1,6 +1,6 @@
 .panel-screen {
   display: flex; flex-direction: column; background-color: var(--drawer);
 
-  .panels { flex-shrink: 0; align-items: center; margin: 8px 10px; cursor: grab; }
-  .hint { flex: 1; min-width: 0; padding: 0 10px; text-align: right; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--faint); }
+  /* These lines are for the tabs above them in the courtroom. */
+  .log, .ooc, .areas, .music, .pairing, .volume { border-top: none; }
 }

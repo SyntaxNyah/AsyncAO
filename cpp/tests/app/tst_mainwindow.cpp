@@ -384,16 +384,22 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
     m_window->open(u"courtroom"_s);
     QVERIFY(!isShown(u"panel-ooc"_s));
 
-    // Back by the tab in the window.
-    const auto inOoc = [this, ooc](QPoint position) { return ooc->mapFromGlobal(m_window->mapToGlobal(position)); };
-    (void)ooc->grabWindow();
-    QTest::mousePress(ooc, Qt::LeftButton, {}, middleOf(ooc->page(), u"panel-head"_s));
-    QTest::mouseMove(ooc, inOoc(onTheStage));
-    QVERIFY(ooc->frameGeometry().contains(m_window->mapToGlobal(onTheStage)));
-    QTest::mouseMove(ooc, inOoc(middleOf(*current(), u"panel-areas"_s)));
-    current()->ensurePolished();
-    QVERIFY(current()->model().texts.value(u"dropping.ooc"_s) == u"true"_s);
-    QTest::mouseRelease(ooc, Qt::LeftButton, {}, inOoc(middleOf(*current(), u"panel-areas"_s)));
+    // A theme can have something in the window to drag it by.
+    const QPoint held = ooc->framePosition() + QPoint(20, 50);
+    const QPoint further = m_window->mapToGlobal(onTheStage);
+    Q_EMIT ooc->page().dragged(u"ooc"_s, held);
+    Q_EMIT ooc->page().dragged(u"ooc"_s, further);
+    QCOMPARE(ooc->framePosition(), further - QPoint(20, 50));
+    Q_EMIT ooc->page().dropped(u"ooc"_s, further);
+    QCOMPARE(panels().size(), 1);
+
+    // Back by its title bar.
+    const QPoint onTheTabs = m_window->mapToGlobal(middleOf(*current(), u"panel-areas"_s));
+    Q_EMIT ooc->titleDragged(further);
+    QVERIFY(current()->model().texts.value(u"dropping.ooc"_s).isEmpty());
+    Q_EMIT ooc->titleDragged(onTheTabs);
+    QCOMPARE(current()->model().texts.value(u"dropping.ooc"_s), u"true"_s);
+    Q_EMIT ooc->titleDropped(u"ooc"_s, onTheTabs);
     QCOMPARE(panels().size(), 0);
     QTRY_VERIFY(isShown(u"panel-ooc"_s) && isShown(u"ooc-text"_s));
 
