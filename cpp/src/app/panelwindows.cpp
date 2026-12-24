@@ -24,7 +24,7 @@ PanelWindows::PanelWindows(std::shared_ptr<const ui::Theme> theme, std::shared_p
 
 PanelWindows::~PanelWindows()
 {
-    for (PanelWindow *window : std::as_const(m_windows)) {
+    for (const PanelWindow *window : std::as_const(m_windows)) {
         // It would still tell that it closes.
         window->disconnect(this);
         delete window;
