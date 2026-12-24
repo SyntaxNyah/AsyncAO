@@ -19,6 +19,8 @@
   .menu .item { padding: 0 9px; line-height: 20px; color: var(--text); }
   .menu .item:hover { background-color: var(--line); }
   .menu .item.current { color: var(--accent); }
+  .menu:has(.server-tab) { align-items: center; height: 30px; padding: 0 6px; }
+  .menu .server-tabs { margin-left: 12px; }
   .top {
     display: flex; align-items: center; height: 36px; padding: 0 var(--side); flex-shrink: 0;
     background-color: var(--drawer); border-bottom: 1px solid var(--line);

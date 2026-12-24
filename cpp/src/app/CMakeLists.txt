@@ -39,6 +39,7 @@ qt_add_library(ao_app STATIC
     serverlistpage.cpp serverlistpage.h
     serverrows.cpp serverrows.h
     servertext.cpp servertext.h
+    session.cpp session.h
     settingspage.cpp settingspage.h
     shoutpanel.cpp shoutpanel.h
     soundpanel.cpp soundpanel.h
@@ -84,6 +85,7 @@ qt_add_resources(ao_app default_theme
         themes/default/modules/pairing.html
         themes/default/modules/position.html
         themes/default/modules/search.html
+        themes/default/modules/server-tabs.html
         themes/default/modules/shouts.html
         themes/default/modules/style.html
         themes/default/modules/volume.html
@@ -111,6 +113,7 @@ qt_add_resources(ao_app default_theme
         themes/default/styles/ooc.css
         themes/default/styles/pairing.css
         themes/default/styles/position.css
+        themes/default/styles/server-tabs.css
         themes/default/styles/shouts.css
         themes/default/styles/style.css
         themes/default/styles/tokens.css

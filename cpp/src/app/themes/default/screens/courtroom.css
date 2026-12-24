@@ -3,12 +3,11 @@
 @keyframes record-comes { from { opacity: 0; translate: 0 -24px; } to { opacity: 1; translate: 0 0; } }
 
 .courtroom-screen {
-  display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 46px minmax(0, 1fr) 54px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 30px minmax(0, 1fr) 46px;
 
   .banner { grid-column: 1 / 3; grid-row: 1; }
-  .as { color: var(--dim); white-space: nowrap; }
   .court { grid-column: 1; grid-row: 2; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; background-color: var(--inset); }
-  .stage { position: relative; aspect-ratio: 4 / 3; height: min(100vh - 100px, (100vw - 360px) * 3 / 4); background-color: #000000; }
+  .stage { position: relative; aspect-ratio: 4 / 3; height: min(100vh - 76px, (100vw - 360px) * 3 / 4); background-color: #000000; }
   .viewport { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .chatbox { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; visibility: hidden; background-color: #101014d0; border-top: 2px solid #ffffff40; }
   .chatbox.shown { visibility: visible; }
@@ -50,7 +49,7 @@
   .emote img:placeholder-shown + .text { visibility: visible; }
   .no-emotes { grid-column: 1 / -1; padding: 12px; text-align: center; color: var(--dim); }
   input { flex: 1; min-width: 0; }
-  .line-between { width: 1px; height: 22px; flex-shrink: 0; margin: 0 4px; background-color: var(--line-strong); }
+  .line-between { width: 1px; height: 16px; flex-shrink: 0; margin: 0 4px; background-color: var(--line-strong); }
   .banner button.on { background-color: var(--chosen); color: var(--text); }
   .write #showname { width: 130px; flex: none; }
   .write { grid-column: 1 / 3; grid-row: 3; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid var(--line); }

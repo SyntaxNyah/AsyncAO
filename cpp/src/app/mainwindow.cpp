@@ -7,6 +7,7 @@
 #include "app/settingspage.h"
 #include "app/updatepage.h"
 #include "app/wardrobepage.h"
+#include "ui/condition.h"
 #include "ui/screen.h"
 
 #include <QDesktopServices>
@@ -16,6 +17,8 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
+#include <utility>
 
 namespace ao::app {
 
@@ -49,41 +52,102 @@ MainWindow::MainWindow(const Services &services, QList<QUrl> serverListAddresses
 
 void MainWindow::enter(const std::shared_ptr<Room> &room)
 {
-    m_room = room;
     m_services.media->useServer(room->assets().base());
-    m_services.presence->enterServer(room->server().listedName);
-    m_courtroom = std::make_shared<Courtroom>(room, *m_services.settings, *m_services.inventory,
-                                              m_services.media->manager(), *m_services.player);
-    m_places = std::make_shared<PanelPlaces>();
-    connect(room.get(), &Room::entered, this, [this] { open(u"courtroom"_s); });
-    connect(room.get(), &Room::changed, this, [this] { m_services.media->useServer(m_room->assets().base()); });
+    Session *session = m_sessions
+                           .emplace_back(std::make_unique<Session>(++m_lastSession, room, *m_services.settings,
+                                                                   *m_services.inventory, m_services.media->manager(),
+                                                                   m_services.sound))
+                           .get();
+    connect(session, &Session::changed, this, &MainWindow::showSessions);
+    connect(room.get(), &Room::entered, session, [this, session] {
+        if (session == m_session) {
+            openPlaceOf(session);
+        }
+    });
+    connect(room.get(), &Room::changed, session,
+            [this, session] { m_services.media->useServer(session->room()->assets().base()); });
     // Queued, because the room goes with it.
     connect(
-        room.get(), &Room::ended, this,
-        [this, room = std::weak_ptr(room)](const QString &reason) {
-            if (room.lock() != m_room) {
-                return;
-            }
-            const RoomServer server = m_room->server();
-            leaveServer();
-            if (auto *page = m_screen->findChild<ServerListPage *>(Qt::FindDirectChildrenOnly)) {
-                page->showLost(server, reason);
+        room.get(), &Room::ended, session,
+        [this, session](const QString &reason) {
+            session->lose(reason);
+            if (session == m_session) {
+                showLost(*session);
             }
         },
         Qt::QueuedConnection);
-    open(u"wardrobe"_s);
+    bringToFront(session);
 }
 
-void MainWindow::leaveServer()
+void MainWindow::openPlaceOf(const Session *session)
 {
-    // The Wardrobe screen keeps it for a moment longer.
-    m_room->disconnect(this);
-    m_panels.reset();
-    m_room.reset();
-    m_courtroom.reset();
-    m_places.reset();
+    open(session == nullptr ? QString(firstScreen) : session->room()->hasEntered() ? u"courtroom"_s : u"wardrobe"_s);
+}
+
+void MainWindow::bringToFront(Session *session)
+{
+    if (session != m_session) {
+        if (m_session != nullptr) {
+            m_session->setInFront(false);
+        }
+        m_session = session;
+        if (session != nullptr) {
+            session->setInFront(true);
+            m_services.presence->enterServer(room()->server().listedName);
+        } else {
+            m_services.presence->leaveServer();
+        }
+    }
+    openPlaceOf(session);
+}
+
+void MainWindow::leave(const Session &session)
+{
+    const auto place = std::ranges::find(m_sessions, &session, &std::unique_ptr<Session>::get);
+    // The Wardrobe screen keeps the room for a moment longer.
+    const std::unique_ptr<Session> ended = std::move(*place);
+    ended->room()->disconnect(this);
+    ended->disconnect(this);
+    const auto next = m_sessions.erase(place);
+    if (ended.get() == m_session) {
+        const auto beside = next != m_sessions.end() || m_sessions.empty() ? next : std::prev(next);
+        bringToFront(beside != m_sessions.end() ? beside->get() : nullptr);
+    } else {
+        showSessions();
+    }
+}
+
+void MainWindow::showLost(const Session &session)
+{
+    // Copies, because the session goes.
+    const auto [server, reason] = std::pair(session.room()->server(), session.lostReason());
+    leave(session);
     open(QString(firstScreen));
-    m_services.presence->leaveServer();
+    if (auto *page = m_screen->findChild<ServerListPage *>(Qt::FindDirectChildrenOnly)) {
+        page->showLost(server, reason);
+    }
+}
+
+Session *MainWindow::sessionOf(const QString &number) const
+{
+    const auto session = std::ranges::find(m_sessions, number.toInt(), [](const auto &each) { return each->number(); });
+    return session != m_sessions.end() ? session->get() : nullptr;
+}
+
+void MainWindow::showSessions()
+{
+    if (m_screen != nullptr) {
+        m_screen->setCommonModel(sessionsModel());
+    }
+}
+
+ui::Model MainWindow::sessionsModel() const
+{
+    QList<ui::Model::Entry> entries;
+    for (const auto &session : m_sessions) {
+        entries.append(session->entry());
+    }
+    return {.texts = {{u"servers.any"_s, ui::flag(!m_sessions.empty())}}, .lists = {{u"servers.open"_s, entries}}};
 }
 
 const MainWindow::ScreenKind *MainWindow::kindOf(const QString &screenName)
@@ -111,7 +175,7 @@ QString MainWindow::folderFor(const QString &screenName) const
 void MainWindow::open(const QString &screenName)
 {
     const ScreenKind *kind = kindOf(screenName);
-    const bool canOpen = kind != nullptr && (!kind->needsRoom || m_room != nullptr);
+    const bool canOpen = kind != nullptr && (!kind->needsRoom || m_session != nullptr);
     const QString folder = canOpen ? folderFor(screenName) : QString();
     if (kind == nullptr || folder.isEmpty()) {
         qCWarning(lcWindow).noquote() << u"there is no screen %1"_s.arg(screenName);
@@ -169,12 +233,12 @@ void MainWindow::addAbout(ui::Screen &screen) // NOLINT(readability-convert-memb
 
 void MainWindow::addWardrobe(ui::Screen &screen)
 {
-    new WardrobePage(screen, m_room, *m_services.wardrobe, m_services.media->manager(), *m_services.pictures);
+    new WardrobePage(screen, room(), *m_services.wardrobe, m_services.media->manager(), *m_services.pictures);
 }
 
 void MainWindow::addCourtroom(ui::Screen &screen)
 {
-    new CourtroomPage(screen, m_courtroom, m_places, *m_services.pictures);
+    new CourtroomPage(screen, m_session->courtroom(), m_session->places(), *m_services.pictures);
 }
 
 void MainWindow::addActions(ui::Screen &screen)
@@ -182,12 +246,22 @@ void MainWindow::addActions(ui::Screen &screen)
     // Queued, because the screen an action comes from can go with it.
     auto *actions = new Handlers(screen, &screen, Qt::QueuedConnection);
     actions->onAction(u"open"_s, [this](const QString &screenName) { open(screenName); });
-    actions->onAction(u"back"_s, [this](const QString &) {
-        open(m_room == nullptr ? QString(firstScreen) : m_room->hasEntered() ? u"courtroom"_s : u"wardrobe"_s);
-    });
+    actions->onAction(u"back"_s, [this](const QString &) { openPlaceOf(m_session); });
     actions->onAction(u"leave"_s, [this](const QString &) {
-        if (m_room != nullptr) {
-            leaveServer();
+        if (m_session != nullptr) {
+            leave(*m_session);
+        }
+    });
+    actions->onAction(u"server"_s, [this](const QString &number) {
+        if (Session *session = sessionOf(number); session != nullptr && session->isLost()) {
+            showLost(*session);
+        } else if (session != nullptr) {
+            bringToFront(session);
+        }
+    });
+    actions->onAction(u"server.leave"_s, [this](const QString &number) {
+        if (const Session *session = sessionOf(number)) {
+            leave(*session);
         }
     });
     actions->onAction(u"about.open"_s, [](const QString &page) { QDesktopServices::openUrl(QUrl(page)); });
@@ -210,13 +284,14 @@ void MainWindow::reportUnknownNames(const ui::Screen &screen, const QString &scr
 void MainWindow::showScreen(const ScreenKind &kind, const QString &folder)
 {
     const QString screenName = kind.name;
-    if (m_screen != nullptr && m_screenName == screenName) {
+    if (m_screen != nullptr && m_screenName == screenName && (!kind.needsRoom || m_shownSession == m_session)) {
         return;
     }
     // The new screen is built and laid out before the old one goes, so that the next frame has the new one only.
     auto *screen = new ui::Screen(m_themes.value(folder), screenName, {}, contentItem());
     (this->*kind.addPages)(*screen);
     addActions(*screen);
+    screen->setCommonModel(sessionsModel());
     reportUnknownNames(*screen, screenName, folder);
     screen->setSize(size());
     screen->ensurePolished();
@@ -227,13 +302,14 @@ void MainWindow::showScreen(const ScreenKind &kind, const QString &folder)
     }
     m_screen = screen;
     m_screenName = screenName;
+    m_shownSession = m_session;
     showUpdate();
     followPanels();
 }
 
 void MainWindow::followPanels()
 {
-    const QString folder = m_courtroom != nullptr ? folderFor(PanelWindow::screenName) : QString();
+    const QString folder = m_session != nullptr ? folderFor(PanelWindow::screenName) : QString();
     if (folder.isEmpty()) {
         return;
     }
@@ -242,14 +318,14 @@ void MainWindow::followPanels()
         load(folder);
         return;
     }
-    if (m_panels == nullptr) {
-        m_panels = std::make_unique<PanelWindows>(m_themes.value(folder), m_courtroom, m_places, *m_services.pictures,
-                                                  *this);
-        connect(m_panels.get(), &PanelWindows::opened, this, [this, folder](const ui::Screen &screen) {
+    if (m_session->panels() == nullptr) {
+        m_session->setPanels(std::make_unique<PanelWindows>(m_themes.value(folder), m_session->courtroom(),
+                                                            m_session->places(), *m_services.pictures, *this));
+        connect(m_session->panels(), &PanelWindows::opened, this, [this, folder](const ui::Screen &screen) {
             reportUnknownNames(screen, PanelWindow::screenName, folder);
         });
     }
-    m_panels->setHome(*m_screen);
+    m_session->panels()->setHome(*m_screen);
 }
 
 void MainWindow::showUpdate()

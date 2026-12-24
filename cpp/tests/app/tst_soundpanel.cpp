@@ -10,7 +10,7 @@
 #include <vector>
 
 using namespace Qt::StringLiterals;
-using ao::app::followVolumes;
+using ao::app::Volumes;
 using ao::app::stubs::CourtroomTest;
 using ao::audio::Frames;
 using ao::audio::Group;
@@ -93,11 +93,18 @@ void SoundPanelTest::eachSoundHasItsVolume()
     }
     m_settings->setValue(setting, 100);
     Player player(Player::Device::None);
-    followVolumes(*m_settings, player);
+    Volumes volumes(*m_settings, player);
     (void)loudest(player);
     player.play(group, std::make_shared<const Frames>(rate, ao::audio::Frame{.left = height, .right = height}),
                 ao::audio::Clock::now(), true);
     QCOMPARE(loudest(player), height);
+
+    // As for a server that is not in front, whatever happens to the settings.
+    volumes.setSilent(true);
+    m_settings->setValue(setting, 90);
+    (void)loudest(player);
+    QCOMPARE(loudest(player), 0.F);
+    volumes.setSilent(false);
 
     m_settings->setValue(setting, 50);
     (void)loudest(player);
@@ -126,7 +133,7 @@ void SoundPanelTest::eachMusicChannelHasItsVolume()
     }
     m_settings->setValue(setting, 100);
     Player player(Player::Device::None);
-    followVolumes(*m_settings, player);
+    const Volumes volumes(*m_settings, player);
     const Frames steady(rate, ao::audio::Frame{.left = height, .right = height});
     player.playSong(static_cast<std::size_t>(channel),
                     {.file = std::make_shared<ao::media::GrowingFile>(wavFile(steady, rate)), .isLooping = true});

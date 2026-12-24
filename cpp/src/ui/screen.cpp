@@ -200,6 +200,21 @@ void Screen::changeLazyElements(const std::vector<Box *> &filled, const std::vec
 void Screen::setModel(const Model &model)
 {
     m_page.model = model;
+    addCommonModel();
+}
+
+void Screen::setCommonModel(const Model &model)
+{
+    m_page.model.texts.removeIf([this](const auto &text) { return m_commonModel.texts.contains(text.key()); });
+    m_page.model.lists.removeIf([this](const auto &list) { return m_commonModel.lists.contains(list.key()); });
+    m_commonModel = model;
+    addCommonModel();
+}
+
+void Screen::addCommonModel()
+{
+    m_page.model.texts.insert(m_commonModel.texts);
+    m_page.model.lists.insert(m_commonModel.lists);
     m_page.needsRefresh = true;
     polish();
 }

@@ -99,6 +99,7 @@ private Q_SLOTS:
     void theMouseComesAndGoes();
     void aDoubleClickIsNoSecondClick();
     void aClickIsHeard();
+    void whatIsCommonStaysWithEveryModel();
     void theScrollbarFollowsTheMouse();
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
@@ -987,6 +988,19 @@ void LiveTest::aClickIsHeard()
     click(u"a"_s);
     QCOMPARE(heard.size(), 1);
     QCOMPARE(heard.constFirst().constFirst().toString(), u"blip"_s);
+}
+
+void LiveTest::whatIsCommonStaysWithEveryModel()
+{
+    show(u"<div>{a}{b}{c}</div>"_s, {.texts = {{u"a"_s, u"1"_s}}, .lists = {}});
+    const auto value = [this](const QString &name) { return m_screen->model().texts.value(name); };
+    m_screen->setValue(u"b"_s, u"2"_s);
+    m_screen->setCommonModel({.texts = {{u"c"_s, u"3"_s}}, .lists = {}});
+    QCOMPARE(value(u"a"_s) + value(u"b"_s) + value(u"c"_s), u"123"_s);
+    m_screen->setModel({.texts = {{u"a"_s, u"4"_s}}, .lists = {}});
+    QCOMPARE(value(u"a"_s) + value(u"b"_s) + value(u"c"_s), u"43"_s);
+    m_screen->setCommonModel({});
+    QCOMPARE(value(u"a"_s) + value(u"b"_s) + value(u"c"_s), u"4"_s);
 }
 
 void LiveTest::theScrollbarFollowsTheMouse()

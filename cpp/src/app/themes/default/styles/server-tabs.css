@@ -1,0 +1,19 @@
+.server-tabs {
+  display: flex; align-items: flex-end; gap: 2px; min-width: 0; height: 100%;
+
+  .server-tab {
+    position: relative; display: flex; align-items: center; gap: 6px; min-width: 60px; max-width: 240px; height: calc(100% - 4px); padding: 0 6px 0 10px; font-size: 13px;
+    color: var(--dim); background-color: var(--inset); border: 1px solid var(--line); border-bottom-width: 0; border-radius: 6px 6px 0 0; overflow: hidden;
+  }
+  .server-tab:hover { color: var(--text); background-color: var(--hover); }
+  .server-tab.on { color: var(--text); background-color: var(--chosen); border-color: var(--accent); }
+  .server-tab.lost { color: var(--danger-soft); border-color: var(--danger-line); }
+  .tab-name, .tab-character { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tab-name { font-weight: 700; }
+  .tab-character { color: var(--dim); }
+  .tab-unread { min-width: 16px; height: 16px; padding: 0 4px; flex-shrink: 0; line-height: 16px; font-size: 11px; font-weight: 700; text-align: center; color: var(--accent-ink); background-color: var(--accent); border-radius: 8px; }
+  .tab-leave, .tab-add { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; font-size: 10px; color: var(--dim); border-radius: 4px; }
+  .tab-leave:hover { color: #ffffff; background-color: var(--danger); }
+  .tab-add { width: 24px; height: 22px; margin-bottom: 2px; font-size: 12px; }
+  .tab-add:hover { color: var(--text); background-color: var(--raised); }
+}

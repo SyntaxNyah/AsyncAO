@@ -24,7 +24,8 @@ PanelWindows::PanelWindows(std::shared_ptr<const ui::Theme> theme, std::shared_p
 
 PanelWindows::~PanelWindows()
 {
-    for (const PanelWindow *window : std::as_const(m_windows)) {
+    for (const auto &[panel, window] : m_windows.asKeyValueRange()) {
+        m_places->keepWindow(panel, window->geometry());
         // It would still tell that it closes.
         window->disconnect(this);
         delete window;
@@ -47,12 +48,13 @@ void PanelWindows::follow()
             add(panel);
         }
     }
-    m_windows.removeIf([&wanted](const std::pair<const QString &, PanelWindow *&> &entry) {
+    m_windows.removeIf([this, &wanted](const std::pair<const QString &, PanelWindow *&> &entry) {
         if (wanted.contains(entry.first)) {
             return false;
         }
         // It can be the one that tells of the drop.
         entry.second->disconnect();
+        m_places->keepWindow(entry.first, entry.second->geometry());
         entry.second->hide();
         entry.second->deleteLater();
         return true;
@@ -78,6 +80,8 @@ void PanelWindows::add(const QString &panel)
     if (m_dragged == panel) {
         // The keyboard and the mouse stay with the window it is pulled out of.
         window->setProperty("_q_showWithoutActivating", true);
+    } else if (const QRect before = m_places->windowOf(panel); before.isValid()) {
+        window->setGeometry(before);
     } else {
         QRect place(QPoint(), window->size());
         place.moveCenter(m_mainWindow.geometry().center());

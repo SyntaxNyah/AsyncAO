@@ -38,6 +38,8 @@ public:
     // The page follows before the next frame, and only where something is different.
     void setModel(const Model &model);
     [[nodiscard]] const Model &model() const { return m_page.model; }
+    // Values that the model has whatever is set, for what is the same on every screen.
+    void setCommonModel(const Model &model);
     // One value of the model. A checkbox is "true" or empty.
     void setValue(const QString &name, const QString &value) { m_controls.setValue(name, value); }
     void scrollBy(double distance) { scrollBy(QPointF(0, distance)); }
@@ -82,6 +84,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void addCommonModel();
     void build();
     // Makes the page look like the model again.
     void refresh();
@@ -119,6 +122,7 @@ private:
     PageLazy m_lazy{m_page, m_styles, m_elements};
     PageUpdate m_update{m_page, m_styles, m_elements};
 
+    Model m_commonModel;
     std::vector<Node *> m_withEffects;
     // Elements whose sound="…" has played, so that it plays only once.
     NodeSet m_soundPlayed;

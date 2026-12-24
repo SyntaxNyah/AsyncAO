@@ -4,6 +4,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QRect>
 #include <QString>
 #include <QStringList>
 
@@ -33,6 +34,10 @@ public:
     // Puts it there, or closes it when it is there.
     void toggle(const QString &panel, Place place);
 
+    // Where a window of it was last; empty when it never had one.
+    [[nodiscard]] QRect windowOf(const QString &panel) const { return m_windows.value(panel); }
+    void keepWindow(const QString &panel, const QRect &place) { m_windows.insert(panel, place); }
+
     // The tab that is open. While the chosen one is in a window, it is the one beside it.
     [[nodiscard]] QString open(const QStringList &tabs) const;
     void choose(const QString &tab);
@@ -54,6 +59,7 @@ private:
     QHash<QString, Place> m_places{{QStringLiteral("evidence"), Place::Closed},
                                    {QStringLiteral("pairing"), Place::Closed},
                                    {QStringLiteral("style"), Place::Closed}};
+    QHash<QString, QRect> m_windows;
     // Those that the player has opened from nothing.
     QStringList m_opened;
     QString m_chosen = QStringLiteral("log");

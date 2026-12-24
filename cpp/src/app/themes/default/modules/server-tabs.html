@@ -1,0 +1,13 @@
+<!-- The servers the player is on. Any screen can have it. -->
+<link rel="stylesheet" href="styles/server-tabs.css">
+<div class="server-tabs" if="servers.any">
+  <repeat model="servers.open" as="s">
+    <div id="tab-{s.id}" class="server-tab" class.on="{s.on}" class.lost="{s.lost}" on-click="server({s.id})">
+      <div class="tab-name">{s.name}</div>
+      <div class="tab-character" if="s.character">{s.character}</div>
+      <div class="tab-unread" if="s.unread">{s.unread}</div>
+      <div id="tab-{s.id}-leave" class="tab-leave" on-click="server.leave({s.id})"><div class="icon icon-close"></div></div>
+    </div>
+  </repeat>
+  <div id="tab-add" class="tab-add" on-click="open(servers)"><div class="icon icon-plus"></div></div>
+</div>

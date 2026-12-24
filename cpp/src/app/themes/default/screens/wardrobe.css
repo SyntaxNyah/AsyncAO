@@ -1,5 +1,5 @@
 .wardrobe-screen {
-  display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: 46px minmax(0, 1fr);
+  display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: 30px minmax(0, 1fr);
 
   .banner { grid-column: 1 / 3; grid-row: 1; }
   .banner .pill { padding: 0 8px; }

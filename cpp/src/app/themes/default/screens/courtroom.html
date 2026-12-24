@@ -1,8 +1,7 @@
 <link rel="stylesheet" href="screens/courtroom.css">
 <screen name="courtroom" class="courtroom-screen">
   <div class="banner">
-    <div class="server-name">{server}</div>
-    <div class="as" if="character">as {character}</div>
+    <module src="modules/server-tabs.html"></module>
     <div class="space"></div>
     <button id="open-evidence" click-sound="sfx-pageturn" class.on="{over.evidence}" on-click="over(evidence)">Evidence</button>
     <button id="open-pairing" class.on="{window.pairing}" on-click="window(pairing)">Pairing</button>
@@ -10,7 +9,6 @@
     <div class="line-between"></div>
     <button id="open-wardrobe" on-click="open(wardrobe)">Wardrobe</button>
     <button id="open-settings" on-click="open(settings)">Settings</button>
-    <button id="leave" class="danger" on-click="leave">Disconnect</button>
   </div>
   <div class="court">
     <div class="stage">

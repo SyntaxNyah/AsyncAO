@@ -5,6 +5,7 @@
 #include "passwords/passwordstore.h"
 
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QThread>
@@ -27,7 +28,7 @@ public:
     ~Media() override;
 
     [[nodiscard]] media::MediaManager &manager() { return *m_manager; }
-    // Does nothing without an address, or with the one it has.
+    // Besides those it has. Does nothing without an address.
     void useServer(const QUrl &assets);
 
 Q_SIGNALS:
@@ -45,7 +46,7 @@ private:
     config::Settings &m_settings;
     passwords::PasswordStore &m_passwords;
     QStringList m_packages;
-    QUrl m_server;
+    QSet<QUrl> m_servers;
     QThread m_thread;
     // Deleted on its thread.
     media::MediaManager *m_manager;

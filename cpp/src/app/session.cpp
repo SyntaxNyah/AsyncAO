@@ -1,0 +1,93 @@
+#include "app/session.h"
+
+#include "app/volumes.h"
+#include "ui/condition.h"
+
+#include <QLoggingCategory>
+
+#include <utility>
+
+namespace ao::app {
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+Q_STATIC_LOGGING_CATEGORY(lcSound, "ao.app.sound", QtInfoMsg)
+
+} // namespace
+
+// A screen can hold on to the courtroom for a moment after the session has ended, and the courtroom needs its sound.
+struct Session::Stage
+{
+    Stage(const std::shared_ptr<Room> &room, config::Settings &settings, Inventory &inventory,
+          media::MediaManager &media, audio::Player::Device device)
+        : player(device), volumes(settings, player), courtroom(room, settings, inventory, media, player)
+    {
+    }
+
+    audio::Player player;
+    Volumes volumes;
+    Courtroom courtroom;
+};
+
+Session::Session(int number, std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
+                 media::MediaManager &media, audio::Player::Device device)
+    : m_number(number), m_room(std::move(room)),
+      m_stage(std::make_shared<Stage>(m_room, settings, inventory, media, device)),
+      m_courtroom(m_stage, &m_stage->courtroom), m_places(std::make_shared<PanelPlaces>())
+{
+    connect(&m_stage->player, &audio::Player::outputFailed, this, [](const QString &problem) {
+        if (problem.isEmpty()) {
+            qCInfo(lcSound) << "sound is on";
+        } else {
+            qCWarning(lcSound).noquote() << "no sound:" << problem;
+        }
+    });
+    connect(m_room.get(), &Room::changed, this, &Session::changed);
+    connect(m_room.get(), &Room::entered, this, &Session::changed);
+    connect(m_room.get(), &Room::chatMessageReceived, this, [this] {
+        if (!m_isInFront) {
+            ++m_unread;
+            Q_EMIT changed();
+        }
+    });
+}
+
+Session::~Session() = default;
+
+void Session::setInFront(bool isInFront)
+{
+    if (m_isInFront == isInFront) {
+        return;
+    }
+    m_isInFront = isInFront;
+    m_unread = 0;
+    m_stage->volumes.setSilent(!isInFront);
+    if (!isInFront) {
+        m_panels.reset();
+    }
+    Q_EMIT changed();
+}
+
+void Session::lose(const QString &reason)
+{
+    m_lostReason = reason.isEmpty() ? u"The connection was lost."_s : reason;
+    Q_EMIT changed();
+}
+
+ui::Model::Entry Session::entry() const
+{
+    constexpr int mostShown = 99;
+    const QString unread = m_unread > mostShown ? u"%1+"_s.arg(mostShown) : QString::number(m_unread);
+    return {{u"id"_s, QString::number(m_number)},
+            {u"name"_s, m_room->server().name},
+            {u"character"_s, m_room->worn().isEmpty() ? m_room->characterName() : m_room->worn()},
+            {u"unread"_s, m_unread > 0 ? unread : QString()},
+            {u"on"_s, ui::flag(m_isInFront)},
+            {u"lost"_s, ui::flag(isLost())}};
+}
+
+} // namespace ao::app
+
+#include "moc_session.cpp"

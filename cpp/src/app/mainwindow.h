@@ -3,10 +3,10 @@
 #include "app/connections.h"
 #include "app/courtroom.h"
 #include "app/media.h"
-#include "app/panelwindows.h"
 #include "app/pictures.h"
 #include "app/presence.h"
 #include "app/room.h"
+#include "app/session.h"
 #include "app/updates.h"
 #include "audio/player.h"
 #include "config/settings.h"
@@ -21,6 +21,7 @@
 #include <QUrl>
 
 #include <memory>
+#include <vector>
 
 namespace ao::ui {
 class Screen;
@@ -40,7 +41,8 @@ struct Services
     Pictures *pictures = nullptr;
     wardrobe::Wardrobe *wardrobe = nullptr;
     Inventory *inventory = nullptr;
-    audio::Player *player = nullptr;
+    // What the courtrooms are heard on.
+    audio::Player::Device sound = audio::Player::Device::Open;
 };
 
 // The application's window. It opens once the theme of its first screen is loaded, so nothing pops in later, and a
@@ -93,7 +95,17 @@ private:
     // Lets the panels of the courtroom have windows, once the theme that has them is loaded.
     void followPanels();
     void enter(const std::shared_ptr<Room> &room);
-    void leaveServer();
+    // Goes to that server, or to the server list with null.
+    void bringToFront(Session *session);
+    // Ends the connection. If it was in front, the one beside it comes there.
+    void leave(const Session &session);
+    void showLost(const Session &session);
+    void showSessions();
+    // For the tabs, which every screen can have.
+    [[nodiscard]] ui::Model sessionsModel() const;
+    [[nodiscard]] Session *sessionOf(const QString &number) const;
+    [[nodiscard]] const std::shared_ptr<Room> &room() const { return m_session->room(); }
+    void openPlaceOf(const Session *session);
 
     Services m_services;
     QList<QUrl> m_serverListAddresses;
@@ -108,14 +120,15 @@ private:
     // The markup of the screens whose names were checked.
     QSet<const ui::Element *> m_checked;
     ui::Screen *m_screen = nullptr;
-    // The server the player is on.
-    std::shared_ptr<Room> m_room;
-    std::shared_ptr<Courtroom> m_courtroom;
-    // Where the player has its panels.
-    std::shared_ptr<PanelPlaces> m_places;
+    // The servers the player is on, in the order they joined them.
+    std::vector<std::unique_ptr<Session>> m_sessions;
+    int m_lastSession = 0;
+    // The one in front; null while there is none.
+    Session *m_session = nullptr;
+    // Whose courtroom or Wardrobe the screen shows.
+    const Session *m_shownSession = nullptr;
     // "What's new", while it is shown.
     ui::Screen *m_overlay = nullptr;
-    std::unique_ptr<PanelWindows> m_panels;
 };
 
 } // namespace ao::app

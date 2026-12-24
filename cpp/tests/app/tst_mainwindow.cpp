@@ -51,6 +51,9 @@ private Q_SLOTS:
     void backLeadsToTheServerList();
     void joiningOpensTheWardrobe();
     void aLostConnectionLeadsBackToTheServerList();
+    void severalServersAreOpenAtOnce();
+    void panelsKeepTheirWindowsPerServer();
+    void aServerLostInTheBackgroundWaits();
     void panelsArePulledOutAndDroppedBack();
     void whatAThemeDoesNotHaveComesFromTheClient();
     void aThemeWithAMistakeIsNotUsed();
@@ -63,6 +66,8 @@ private:
     void openAndWait(const QString &screenName);
     // Joins the server of the list, and waits until the Wardrobe is open.
     void join();
+    // The same from any screen that shows it, as the player does with "+".
+    [[nodiscard]] std::unique_ptr<QWebSocket> joinListed();
     void click(const QString &id);
     [[nodiscard]] QList<Screen *> screens() const;
     // The one that is shown.
@@ -81,7 +86,6 @@ private:
     std::unique_ptr<Pictures> m_pictures;
     std::unique_ptr<Wardrobe> m_wardrobe;
     std::unique_ptr<ao::app::Inventory> m_inventory;
-    std::unique_ptr<ao::audio::Player> m_sound;
     std::unique_ptr<MainWindow> m_window;
 };
 
@@ -109,7 +113,6 @@ void MainWindowTest::init()
     m_pictures = std::make_unique<Pictures>(m_media->manager());
     m_wardrobe = std::make_unique<Wardrobe>(m_folder->filePath(u"wardrobe.json"_s));
     m_inventory = std::make_unique<ao::app::Inventory>(m_folder->filePath(u"inventories"_s));
-    m_sound = std::make_unique<ao::audio::Player>(ao::audio::Player::Device::None);
     QTest::failOnWarning(QRegularExpression(u"names that do nothing"_s));
     makeWindow(MainWindow::defaultTheme);
 }
@@ -125,14 +128,13 @@ void MainWindowTest::makeWindow(const QString &theme)
                                                      .pictures = m_pictures.get(),
                                                      .wardrobe = m_wardrobe.get(),
                                                      .inventory = m_inventory.get(),
-                                                     .player = m_sound.get()},
+                                                     .sound = ao::audio::Player::Device::None},
                                             QList<QUrl>{m_web->url()}, theme);
 }
 
 void MainWindowTest::cleanup()
 {
     m_window.reset();
-    m_sound.reset();
     m_inventory.reset();
     m_wardrobe.reset();
     m_pictures.reset();
@@ -292,15 +294,31 @@ void MainWindowTest::leavingTheServerListEndsItsConnection()
 void MainWindowTest::join()
 {
     openAndWait(u"servers"_s);
-    QTRY_VERIFY((current()->ensurePolished(), current()->item(u"server-0"_s) != nullptr));
+    m_player = joinListed();
+    QVERIFY(m_player != nullptr);
+}
+
+std::unique_ptr<QWebSocket> MainWindowTest::joinListed()
+{
+    const auto isThere = [this](const QString &id) {
+        return QTest::qWaitFor([&] {
+            current()->ensurePolished();
+            return current()->item(id) != nullptr;
+        });
+    };
+    if (!isThere(u"server-0-join"_s)) {
+        return nullptr;
+    }
     click(u"server-0-join"_s);
-    QTRY_VERIFY(m_game->hasPendingConnections());
-    m_player.reset(m_game->nextPendingConnection());
+    if (!QTest::qWaitFor([this] { return m_game->hasPendingConnections(); })) {
+        return nullptr;
+    }
+    std::unique_ptr<QWebSocket> player(m_game->nextPendingConnection());
     for (const auto *frame : {"decryptor#34#%", "ID#1#akashi#1#%", "PN#2#100#%", "SI#1#0#0#%", "SC#Phoenix#%",
                               "SM#Lobby#a.mp3#%", "DONE#%"}) {
-        m_player->sendTextMessage(QString::fromLatin1(frame));
+        player->sendTextMessage(QString::fromLatin1(frame));
     }
-    QTRY_VERIFY(current() != nullptr && current()->item(u"cards"_s) != nullptr);
+    return isThere(u"cards"_s) ? std::move(player) : nullptr;
 }
 
 void MainWindowTest::joiningOpensTheWardrobe()
@@ -322,7 +340,7 @@ void MainWindowTest::joiningOpensTheWardrobe()
     QTRY_VERIFY(current() != nullptr && current()->item(u"cards"_s) != nullptr);
     QCOMPARE(closed.size(), 0);
 
-    click(u"leave"_s);
+    click(u"tab-1-leave"_s);
     QTRY_VERIFY(current() != nullptr && current()->item(u"by-address"_s) != nullptr);
     QTRY_COMPARE(closed.size(), 1);
     QCOMPARE(shownOnDiscord(), u"In the lobby"_s);
@@ -459,6 +477,90 @@ void MainWindowTest::aLostConnectionLeadsBackToTheServerList()
     QTRY_VERIFY(current() != nullptr && current()->item(u"by-address"_s) != nullptr);
     current()->ensurePolished();
     QVERIFY(current()->item(u"join-again"_s) != nullptr);
+}
+
+void MainWindowTest::severalServersAreOpenAtOnce()
+{
+    join();
+    m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
+    const auto tab = [this](qsizetype index, const QString &value) {
+        return current()->model().lists.value(u"servers.open"_s).value(index).value(value);
+    };
+    QCOMPARE(tab(0, u"name"_s), u"Court"_s);
+    QCOMPARE(tab(0, u"character"_s), u"Phoenix"_s);
+
+    click(u"tab-add"_s);
+    QTRY_VERIFY(current()->item(u"by-address"_s) != nullptr);
+    const std::unique_ptr<QWebSocket> second = joinListed();
+    QVERIFY(second != nullptr);
+    QCOMPARE(current()->model().lists.value(u"servers.open"_s).size(), 2);
+    QVERIFY(tab(0, u"on"_s).isEmpty() && !tab(1, u"on"_s).isEmpty());
+
+    // The first one goes on, and does not take the screen.
+    m_player->sendTextMessage(u"MS#0#-#Phoenix#normal#Hello#wit#1#0#0#0#0#0#0#0#0#%"_s);
+    QTRY_COMPARE(tab(0, u"unread"_s), u"1"_s);
+    m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+    QTest::qWait(100);
+    QVERIFY(current()->item(u"cards"_s) != nullptr);
+
+    click(u"tab-1"_s);
+    QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
+    QVERIFY(tab(0, u"unread"_s).isEmpty());
+    QVERIFY(current()->item(u"cards"_s) == nullptr);
+    QSignalSpy closed(m_player.get(), &QWebSocket::disconnected);
+    click(u"tab-1-leave"_s);
+    QTRY_VERIFY(current()->item(u"cards"_s) != nullptr);
+    QTRY_COMPARE(closed.size(), 1);
+    QCOMPARE(current()->model().lists.value(u"servers.open"_s).size(), 1);
+    QCOMPARE(second->state(), QAbstractSocket::ConnectedState);
+}
+
+void MainWindowTest::panelsKeepTheirWindowsPerServer()
+{
+    const auto panel = []() -> ao::app::PanelWindow * {
+        for (QWindow *window : QGuiApplication::allWindows()) {
+            if (auto *found = qobject_cast<ao::app::PanelWindow *>(window); found != nullptr && found->isVisible()) {
+                return found;
+            }
+        }
+        return nullptr;
+    };
+    join();
+    m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
+    click(u"open-pairing"_s);
+    QVERIFY(panel() != nullptr);
+    constexpr QRect place(150, 160, 400, 300);
+    panel()->setGeometry(place);
+    click(u"tab-add"_s);
+    QTRY_VERIFY(current()->item(u"by-address"_s) != nullptr);
+    QVERIFY(panel() != nullptr);
+    const std::unique_ptr<QWebSocket> second = joinListed();
+    QVERIFY(second != nullptr);
+    QVERIFY(panel() == nullptr);
+    click(u"tab-1"_s);
+    QTRY_VERIFY(panel() != nullptr);
+    QCOMPARE(panel()->geometry(), place);
+}
+
+void MainWindowTest::aServerLostInTheBackgroundWaits()
+{
+    join();
+    click(u"tab-add"_s);
+    QTRY_VERIFY(current()->item(u"by-address"_s) != nullptr);
+    const std::unique_ptr<QWebSocket> second = joinListed();
+    QVERIFY(second != nullptr);
+
+    m_player->close();
+    const auto servers = [this] { return current()->model().lists.value(u"servers.open"_s); };
+    QTRY_VERIFY(!servers().constFirst().value(u"lost"_s).isEmpty());
+    QVERIFY(current()->item(u"cards"_s) != nullptr);
+    click(u"tab-1"_s);
+    QTRY_VERIFY(current()->item(u"by-address"_s) != nullptr);
+    current()->ensurePolished();
+    QVERIFY(current()->item(u"join-again"_s) != nullptr);
+    QCOMPARE(servers().size(), 1);
 }
 
 QString MainWindowTest::writeTheme(const QString &screens) const

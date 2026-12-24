@@ -65,8 +65,8 @@ Media::~Media()
 
 void Media::useServer(const QUrl &assets)
 {
-    if (!assets.isEmpty() && assets != m_server) {
-        m_server = assets;
+    if (!assets.isEmpty() && !m_servers.contains(assets)) {
+        m_servers.insert(assets);
         Q_EMIT serverChanged(assets, {});
     }
 }

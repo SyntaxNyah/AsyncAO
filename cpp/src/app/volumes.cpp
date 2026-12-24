@@ -4,28 +4,37 @@
 #include "courtroom/serverstate.h"
 
 namespace ao::app {
-namespace {
 
-void applyVolumes(const config::Settings &settings, audio::Player &player)
+Volumes::Volumes(const config::Settings &settings, audio::Player &player) : m_settings(settings), m_player(player)
 {
-    constexpr double percent = 100;
-    const double sounds = settings.soundVolume() / percent;
-    player.setVolume(audio::Group::Blips, settings.blipVolume() / percent);
-    player.setVolume(audio::Group::Shouts, sounds);
-    player.setVolume(audio::Group::Effects, sounds);
-    player.setVolume(audio::Group::Alerts, sounds);
-    player.setMusicVolume(static_cast<std::size_t>(ao2::MusicChannel::music), settings.musicVolume() / percent);
-    // As in AO2-Client, where ambience belongs to the sounds.
-    player.setMusicVolume(static_cast<std::size_t>(ao2::MusicChannel::ambience), sounds);
+    connect(&settings, &config::Settings::valueChanged, this, &Volumes::apply);
+    apply();
 }
 
-} // namespace
+Volumes::~Volumes() = default;
 
-void followVolumes(config::Settings &settings, audio::Player &player)
+void Volumes::setSilent(bool isSilent)
 {
-    applyVolumes(settings, player);
-    QObject::connect(&settings, &config::Settings::valueChanged, &player,
-                     [&settings, &player] { applyVolumes(settings, player); });
+    m_isSilent = isSilent;
+    apply();
+}
+
+void Volumes::apply()
+{
+    const auto part = [this](int percent) {
+        constexpr double full = 100;
+        return m_isSilent ? 0 : percent / full;
+    };
+    const double sounds = part(m_settings.soundVolume());
+    m_player.setVolume(audio::Group::Blips, part(m_settings.blipVolume()));
+    m_player.setVolume(audio::Group::Shouts, sounds);
+    m_player.setVolume(audio::Group::Effects, sounds);
+    m_player.setVolume(audio::Group::Alerts, sounds);
+    m_player.setMusicVolume(static_cast<std::size_t>(ao2::MusicChannel::music), part(m_settings.musicVolume()));
+    // As in AO2-Client, where ambience belongs to the sounds.
+    m_player.setMusicVolume(static_cast<std::size_t>(ao2::MusicChannel::ambience), sounds);
 }
 
 } // namespace ao::app
+
+#include "moc_volumes.cpp"
