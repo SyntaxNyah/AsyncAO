@@ -1,0 +1,22 @@
+#pragma once
+
+#include "courtroom/picturescaling.h"
+#include "viewport/layer.h"
+
+namespace ao::stage {
+
+// What the stage makes of the word in an INI file.
+[[nodiscard]] inline viewport::Scaling scalingOf(courtroom::PictureScaling scaling)
+{
+    switch (scaling) {
+    case courtroom::PictureScaling::Smooth:
+        return viewport::Scaling::Smooth;
+    case courtroom::PictureScaling::Pixels:
+        return viewport::Scaling::Pixels;
+    case courtroom::PictureScaling::Automatic:
+        break;
+    }
+    return viewport::Scaling::Automatic;
+}
+
+} // namespace ao::stage

@@ -125,7 +125,7 @@ void addCopy(std::vector<LookVertex> &vertices, const ShownLayer &layer, const C
 
 } // namespace
 
-SceneRenderer::SceneRenderer() = default;
+SceneRenderer::SceneRenderer(const QColor &ground) : m_ground(ground) { }
 SceneRenderer::~SceneRenderer() = default;
 
 void SceneRenderer::initialize(QRhiCommandBuffer * /*commands*/)
@@ -139,7 +139,7 @@ void SceneRenderer::initialize(QRhiCommandBuffer * /*commands*/)
         m_target.reset();
         m_passDescriptor.reset();
         m_rhi = rhi();
-        m_textures = std::make_unique<FrameTextures>(*m_rhi);
+        m_textures = std::make_unique<FrameTextures>(*m_rhi, m_ground);
     }
     // Qt calls this before every draw, whatever its documentation says.
     const quint64 texture = colorTexture()->nativeTexture().object;
@@ -173,7 +173,7 @@ void SceneRenderer::finish(QRhiGraphicsPipeline &pipeline, const QString &shader
     pipeline.setFlags(QRhiGraphicsPipeline::UsesScissor);
     pipeline.setShaderStages({{QRhiShaderStage::Vertex, loadShader(shader + u".vert.qsb"_s)},
                               {QRhiShaderStage::Fragment, loadShader(shader + u".frag.qsb"_s)}});
-    pipeline.setShaderResourceBindings(&m_textures->black());
+    pipeline.setShaderResourceBindings(&m_textures->ground());
     pipeline.setRenderPassDescriptor(m_passDescriptor.get());
     pipeline.create();
 }
@@ -239,7 +239,7 @@ void SceneRenderer::render(QRhiCommandBuffer *commands)
     }
     writeQuads(shown, *updates);
     writeCopies(shown, *updates);
-    commands->beginPass(m_target.get(), Qt::black, {1.0F, 0}, updates);
+    commands->beginPass(m_target.get(), m_ground, {1.0F, 0}, updates);
     for (const QRect &area : areas) {
         drawArea(shown, area, *commands);
     }
@@ -299,7 +299,7 @@ void SceneRenderer::drawArea(const Shown &layers, const QRect &area, QRhiCommand
     };
     const qsizetype hindmost = hindmostSeen(layers, area);
     if (hindmost < 0) {
-        draw(*m_solid, m_textures->black(), *m_quads, 0, 1);
+        draw(*m_solid, m_textures->ground(), *m_quads, 0, 1);
     }
     qsizetype copiesBefore = 0;
     for (qsizetype i = 0; i < layers.size(); ++i) {

@@ -3,6 +3,7 @@ qt_add_library(ao_stage STATIC
     preparedmessage.cpp preparedmessage.h
     sounds.cpp sounds.h
     sprites.cpp sprites.h
+    scaling.h
     stage.cpp stage.h)
 target_include_directories(ao_stage PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_stage

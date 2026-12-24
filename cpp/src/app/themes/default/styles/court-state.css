@@ -36,6 +36,7 @@
     position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 64px; line-height: 70px; font-weight: 700; white-space: nowrap;
     color: #ffffff; text-shadow: 0 3px 8px #000000;
   }
+  .court-picture { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
   .announcement .first { animation: from-the-left 3000ms ease-out both; }
   .announcement .second { animation: from-the-right 3000ms ease-out both; }
   .testimony-starts { color: #8fe3ae; }

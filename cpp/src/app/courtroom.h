@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/announcements.h"
 #include "app/evidence.h"
 #include "app/inventory.h"
 #include "app/positions.h"
@@ -72,16 +73,6 @@ struct ShownEvidence
     bool isOnTheLeft = true;
     // The message before has presented it too.
     bool isAgain = false;
-};
-
-// A large text over the stage, like a verdict.
-struct Announcement
-{
-    // Counts all of the courtroom.
-    int number = 0;
-    ao2::RTAnimation animation = ao2::RTAnimation::custom;
-    // Only of those a server has for itself.
-    QString name;
 };
 
 // A side has just lost or won health.
@@ -183,7 +174,7 @@ public:
     void changeHealth(ao2::PenaltyBar bar, int by);
     void announce(ao2::RTAnimation animation) { m_room->playAnimation(animation); }
     // For a few seconds after it came.
-    [[nodiscard]] const std::optional<Announcement> &announcement() const { return m_announcement; }
+    [[nodiscard]] const Announcements &announcements() const { return m_announcements; }
 
     // For a moment after it happened, so that it can be shown.
     [[nodiscard]] const std::optional<HealthChange> &healthChange(ao2::PenaltyBar bar) const
@@ -241,7 +232,6 @@ private:
     void logSong(const courtroom::Song &song);
     void addToLog(LogLine line);
     void followShownEvidence();
-    void showAnnouncement(ao2::RTAnimation animation, const QString &name);
 
     std::shared_ptr<Room> m_room;
     config::Settings &m_settings;
@@ -268,12 +258,10 @@ private:
     Inventory &m_inventory;
     Evidence m_evidence;
     Positions m_positions;
+    Announcements m_announcements;
     std::optional<ShownEvidence> m_shownEvidence;
     // What the last message has presented.
     std::optional<qsizetype> m_lastPresented;
-    std::optional<Announcement> m_announcement;
-    int m_announcementCount = 0;
-    QTimer m_announcementEnd{this};
     std::array<std::optional<HealthChange>, 2> m_healthChanges;
     int m_healthChangeCount = 0;
     QTimer m_healthChangeEnd{this};

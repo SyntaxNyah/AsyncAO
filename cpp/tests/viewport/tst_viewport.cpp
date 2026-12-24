@@ -114,6 +114,7 @@ class ViewportTest : public QObject
 private Q_SLOTS:
     void layersAreDrawnInOrder();
     void layersAreMirroredAndMoved();
+    void aClearOneShowsWhatIsBehind();
     void pictureEdgesAreCutOffWithoutATrace();
     void onlyWhatChangesIsDrawnAgain();
     void partialRedrawsLookLikeWholeOnes();
@@ -139,6 +140,25 @@ void ViewportTest::layersAreDrawnInOrder()
     QCOMPARE(drawn.pixelColor(30, 60), QColor(Qt::blue));
 
     viewport.setLayers({person, background});
+    QCOMPARE(window.picture().pixelColor(80, 60), QColor(Qt::blue));
+}
+
+void ViewportTest::aClearOneShowsWhatIsBehind()
+{
+    TextureWindow window(stage);
+    Viewport behind(window.contentItem());
+    behind.setSize(stage);
+    behind.setLayers({{.picture = animationOf({filled(stage, Qt::blue)}, still), .fit = Fit::Stretch}});
+    Viewport viewport(window.contentItem(), Viewport::Ground::Clear);
+    viewport.setSize(stage);
+    QCOMPARE(window.picture().pixelColor(80, 60), QColor(Qt::blue));
+
+    viewport.setLayers(
+        {{.picture = animationOf({withPart({120, 120}, {40, 40, 40, 40}, QColor(255, 0, 0, 128))}, still)}});
+    const QImage drawn = window.picture();
+    QCOMPARE(drawn.pixelColor(80, 60), QColor(128, 0, 127));
+    QCOMPARE(drawn.pixelColor(30, 60), QColor(Qt::blue));
+    viewport.setLayers({});
     QCOMPARE(window.picture().pixelColor(80, 60), QColor(Qt::blue));
 }
 

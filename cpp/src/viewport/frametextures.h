@@ -20,7 +20,8 @@ namespace ao::viewport {
 class FrameTextures
 {
 public:
-    explicit FrameTextures(QRhi &rhi);
+    // The ground is what is behind all frames.
+    FrameTextures(QRhi &rhi, const QColor &ground);
     ~FrameTextures();
     Q_DISABLE_COPY_MOVE(FrameTextures)
 
@@ -31,8 +32,8 @@ public:
 
     // What draws a frame, which must be one of those needed at once; null when the graphics card had no room for it.
     [[nodiscard]] QRhiShaderResourceBindings *bindings(const ShownLayer &layer) const;
-    // The same for a black pixel.
-    [[nodiscard]] QRhiShaderResourceBindings &black() const { return *m_black.smooth; }
+    // The same for a pixel of the ground.
+    [[nodiscard]] QRhiShaderResourceBindings &ground() const { return *m_ground.smooth; }
 
 private:
     struct Key
@@ -64,8 +65,9 @@ private:
     std::unique_ptr<QRhiSampler> m_reduced;
     std::unique_ptr<QRhiSampler> m_hard;
     std::unordered_map<Key, Texture, KeyHash> m_textures;
-    Texture m_black;
-    bool m_isBlackCopied = false;
+    QColor m_groundColor;
+    Texture m_ground;
+    bool m_isGroundCopied = false;
     qint64 m_bytes = 0;
     quint64 m_draws = 0;
 };

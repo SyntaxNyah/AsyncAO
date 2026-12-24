@@ -36,6 +36,9 @@ public:
     // Whether who stands there may use the controls of a judge.
     [[nodiscard]] bool isJudge(const QString &position) const;
 
+    // The shared folder with its pictures and sounds for verdicts and testimonies; empty for none.
+    [[nodiscard]] QString folder() const { return m_file.value(QString(), QStringLiteral("misc")); }
+
     [[nodiscard]] PictureScaling scaling() const
     {
         return pictureScaling(m_file.value(QString(), QStringLiteral("scaling")));

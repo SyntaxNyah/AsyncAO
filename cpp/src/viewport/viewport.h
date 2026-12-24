@@ -9,15 +9,18 @@
 
 namespace ao::viewport {
 
-// The courtroom scene: any number of pictures over each other, still or moving, on black. The finished scene is kept in
-// one texture, of which only the areas that change are drawn again. Nothing is drawn while nothing changes. Text and
-// chatboxes are items of their own in front of it, so that a new letter leaves the scene alone.
+// The courtroom scene: any number of pictures over each other, still or moving, usually on black. The finished scene is
+// kept in one texture, of which only the areas that change are drawn again. Nothing is drawn while nothing changes.
+// Text and chatboxes are items of their own in front of it, so that a new letter leaves the scene alone.
 class Viewport : public QQuickRhiItem
 {
     Q_OBJECT
 
 public:
-    explicit Viewport(QQuickItem *parent = nullptr);
+    // What is behind all layers. A clear one shows the items behind it.
+    enum class Ground { Black, Clear };
+
+    explicit Viewport(QQuickItem *parent = nullptr, Ground ground = Ground::Black);
 
     // The whole scene, those in front last. Setting it again with small changes costs no more than the changes.
     void setLayers(const QList<Layer> &layers);
@@ -39,6 +42,7 @@ protected:
 private:
     void showNow();
 
+    Ground m_ground;
     QList<Layer> m_layers;
     QList<Layer> m_nextLayers;
     QElapsedTimer m_clock;

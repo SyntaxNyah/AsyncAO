@@ -27,6 +27,9 @@ private Q_SLOTS:
     void judgesAnnounce();
     void anAnnouncementGoesAgain();
     void theSameAnnouncementComesTwice();
+    void aBackgroundBringsItsOwnPictures();
+    void aBackgroundCanBringOnlySome();
+    void aServerBringsAnnouncementsOfItsOwn();
     void aTestimonyIsRecorded();
     void anEmptyThemeWorks();
 
@@ -195,6 +198,70 @@ void JudgePanelTest::theSameAnnouncementComesTwice()
     QTRY_COMPARE(text(u"announced.other"_s), u"overruled"_s);
     m_screen->ensurePolished();
     QVERIFY(m_screen->item(u"announcement"_s) == nullptr);
+}
+
+void JudgePanelTest::aBackgroundBringsItsOwnPictures()
+{
+    m_web->serve(u"/base/background/hall/design.ini"_s, "misc=Old Court\n");
+    m_web->serve(u"/base/misc/old court/guilty_bubble.png"_s, ao::app::stubs::picture(Qt::red));
+    m_web->serve(u"/base/misc/old court/testimony.png"_s, ao::app::stubs::picture(Qt::green));
+    m_web->serve(u"/base/misc/old court/config.ini"_s, "scaling=pixel\n");
+    m_web->serve(u"/base/misc/old court/courtroom_sounds.ini"_s, "guilty=gavel\nwitnesstestimony=bell\n");
+    send(u"BN#hall#%"_s);
+    QTRY_COMPARE(m_courtroom->announcements().scaling(), ao::courtroom::PictureScaling::Pixels);
+    // It is there before anybody needs it.
+    QTRY_VERIFY(!m_web->asked().filter(u"guilty_bubble.png"_s).isEmpty());
+
+    QSignalSpy heard(m_screen, &Screen::soundWanted);
+    send(u"RT#judgeruling#1#%"_s);
+    QTRY_VERIFY(!text(u"announced.guilty"_s).isEmpty());
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"announcement-picture"_s) != nullptr);
+    QCOMPARE(m_screen->item(u"announcement-picture"_s)->size(), m_screen->item(u"viewport"_s)->size());
+    QVERIFY(m_screen->item(u"announcement"_s) == nullptr);
+    QVERIFY(heard.isEmpty());
+    QTRY_VERIFY(!m_web->asked().filter(u"sounds/general/gavel"_s).isEmpty());
+
+    send(u"RT#testimony1#0#%"_s);
+    QTRY_VERIFY(!text(u"testimony.picture"_s).isEmpty());
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"testimony-picture"_s) != nullptr);
+    QVERIFY(m_screen->item(u"testimony"_s) == nullptr);
+    send(u"RT#testimony1#1#%"_s);
+    QTRY_VERIFY(text(u"testimony.picture"_s).isEmpty());
+}
+
+void JudgePanelTest::aBackgroundCanBringOnlySome()
+{
+    m_web->serve(u"/base/background/hall/design.ini"_s, "misc=hall\n");
+    send(u"BN#hall#%"_s);
+    QTRY_COMPARE(m_courtroom->stage().backgroundFile().folder(), u"hall"_s);
+    QSignalSpy heard(m_screen, &Screen::soundWanted);
+    send(u"RT#testimony1#0#%"_s);
+    QTRY_VERIFY(!text(u"announced.testimony"_s).isEmpty());
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"announcement"_s) != nullptr);
+    QVERIFY(m_screen->item(u"announcement-picture"_s) == nullptr);
+    QCOMPARE(heard.size(), 1);
+    QTRY_VERIFY(!m_web->asked().filter(u"misc/hall/testimony"_s).isEmpty());
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"testimony"_s) != nullptr);
+    // Another background has nothing of this one.
+    send(u"BN#court#%"_s);
+    QTRY_VERIFY(m_courtroom->stage().backgroundFile().folder().isEmpty());
+}
+
+void JudgePanelTest::aServerBringsAnnouncementsOfItsOwn()
+{
+    m_web->serve(u"/base/misc/default/overruled.png"_s, ao::app::stubs::picture(Qt::red));
+    send(u"RT#overruled#0#%"_s);
+    QTRY_VERIFY(!text(u"announced.picture"_s).isEmpty());
+    QCOMPARE(text(u"announced.other"_s), u"overruled"_s);
+    QVERIFY(!text(u"announced.sound"_s).isEmpty());
+    // Names from elsewhere lead nowhere else.
+    send(u"RT#../../secret#0#%"_s);
+    QTRY_COMPARE(text(u"announced.other"_s), u"../../secret"_s);
+    QVERIFY(text(u"announced.picture"_s).isEmpty());
 }
 
 void JudgePanelTest::aTestimonyIsRecorded()

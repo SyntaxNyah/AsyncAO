@@ -53,6 +53,14 @@ public:
                                          const QString &position) const;
     [[nodiscard]] QList<QUrl> blips(const QString &name) const;
 
+    // In one of the folders that characters and backgrounds share.
+    [[nodiscard]] QUrl shared(const QString &folder, const QString &name) const
+    {
+        return file(QStringLiteral("misc/%1/%2").arg(folder, name));
+    }
+    // Next to all folders.
+    [[nodiscard]] QUrl unsorted(const QString &name) const { return file(name); }
+
     // Characters the server lets players wear without taking them.
     [[nodiscard]] QUrl iniswapList() const { return file(QStringLiteral("iniswaps.ini")); }
 

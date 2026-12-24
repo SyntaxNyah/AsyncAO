@@ -18,8 +18,9 @@ constexpr std::chrono::milliseconds movementStep{16};
 
 } // namespace
 
-Viewport::Viewport(QQuickItem *parent) : QQuickRhiItem(parent)
+Viewport::Viewport(QQuickItem *parent, Ground ground) : QQuickRhiItem(parent), m_ground(ground)
 {
+    setAlphaBlending(ground == Ground::Clear);
     // Qt's own render target forgets the picture before every draw.
     setAutoRenderTarget(false);
     m_clock.start();
@@ -52,7 +53,7 @@ images::Time Viewport::now() const
 
 QQuickRhiItemRenderer *Viewport::createRenderer()
 {
-    return new SceneRenderer;
+    return new SceneRenderer(m_ground == Ground::Clear ? Qt::transparent : Qt::black);
 }
 
 void Viewport::showNow()

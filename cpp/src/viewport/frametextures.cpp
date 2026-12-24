@@ -21,14 +21,14 @@ std::unique_ptr<QRhiSampler> makeSampler(QRhi &rhi, QRhiSampler::Filter filter, 
 
 } // namespace
 
-FrameTextures::FrameTextures(QRhi &rhi)
+FrameTextures::FrameTextures(QRhi &rhi, const QColor &ground)
     : m_rhi(rhi), m_smooth(makeSampler(rhi, QRhiSampler::Linear, QRhiSampler::None)),
       m_reduced(makeSampler(rhi, QRhiSampler::Linear, QRhiSampler::Linear)),
-      m_hard(makeSampler(rhi, QRhiSampler::Nearest, QRhiSampler::None))
+      m_hard(makeSampler(rhi, QRhiSampler::Nearest, QRhiSampler::None)), m_groundColor(ground)
 {
-    m_black.texture.reset(rhi.newTexture(QRhiTexture::RGBA8, QSize(1, 1)));
-    m_black.texture->create();
-    m_black.smooth = bind(*m_black.texture, *m_smooth);
+    m_ground.texture.reset(rhi.newTexture(QRhiTexture::RGBA8, QSize(1, 1)));
+    m_ground.texture->create();
+    m_ground.smooth = bind(*m_ground.texture, *m_smooth);
 }
 
 FrameTextures::~FrameTextures() = default;
@@ -85,11 +85,11 @@ bool FrameTextures::copy(const QList<WantedFrame> &wanted, qsizetype neededNow, 
 {
     // Takes about a millisecond.
     constexpr qint64 mostBytesPerDraw = qint64{4} * 1024 * 1024;
-    if (!m_isBlackCopied) {
+    if (!m_isGroundCopied) {
         QImage pixel(1, 1, QImage::Format_RGBA8888_Premultiplied);
-        pixel.fill(Qt::black);
-        updates.uploadTexture(m_black.texture.get(), pixel);
-        m_isBlackCopied = true;
+        pixel.fill(m_groundColor);
+        updates.uploadTexture(m_ground.texture.get(), pixel);
+        m_isGroundCopied = true;
     }
     ++m_draws;
     qint64 copied = 0;

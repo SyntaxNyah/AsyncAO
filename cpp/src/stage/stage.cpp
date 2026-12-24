@@ -1,5 +1,7 @@
 #include "stage/stage.h"
 
+#include "stage/scaling.h"
+
 #include <QFileInfo>
 
 #include <algorithm>
@@ -29,19 +31,6 @@ constexpr std::size_t mostPrepared = 3;
 constexpr std::size_t mostQueued = 200;
 // Additive messages could go on for ever; a text longer than this starts over.
 constexpr qsizetype longestBefore = 10000;
-
-viewport::Scaling scalingOf(courtroom::PictureScaling scaling)
-{
-    switch (scaling) {
-    case courtroom::PictureScaling::Smooth:
-        return viewport::Scaling::Smooth;
-    case courtroom::PictureScaling::Pixels:
-        return viewport::Scaling::Pixels;
-    case courtroom::PictureScaling::Automatic:
-        break;
-    }
-    return viewport::Scaling::Automatic;
-}
 
 viewport::Fit fitOf(bool isStretched)
 {

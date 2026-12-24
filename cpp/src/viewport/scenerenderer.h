@@ -23,7 +23,8 @@ namespace ao::viewport {
 class SceneRenderer : public QQuickRhiItemRenderer
 {
 public:
-    SceneRenderer();
+    // The ground is what is behind all layers.
+    explicit SceneRenderer(const QColor &ground);
     ~SceneRenderer() override;
     Q_DISABLE_COPY_MOVE(SceneRenderer)
 
@@ -48,6 +49,7 @@ private:
 
     QRhi *m_rhi = nullptr;
     // Everything below belongs to that QRhi.
+    QColor m_ground;
     std::unique_ptr<FrameTextures> m_textures;
     std::unique_ptr<QRhiTextureRenderTarget> m_target;
     std::unique_ptr<QRhiRenderPassDescriptor> m_passDescriptor;

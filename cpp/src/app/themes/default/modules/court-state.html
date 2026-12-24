@@ -19,8 +19,14 @@
 </div>
 <div if="health.prosecution.lost" key="{health.prosecution.change}" sound="sfx-stab"></div>
 <div if="health.prosecution.gained" key="{health.prosecution.change}" sound="sfx-realization"></div>
-<div id="testimony" class="testimony" if="testimony">Testimony</div>
-<div id="announcement" class="announcement testimony-starts" if="announced.testimony" key="{announced}" sound="sfx-testimony2"><div class="first">Witness</div><div class="second">Testimony</div></div>
-<div id="announcement" class="announcement examination" if="announced.examination" key="{announced}" sound="sfx-testimony"><div class="first">Cross</div><div class="second">Examination</div></div>
-<div id="announcement" class="announcement not-guilty" if="announced.notguilty" key="{announced}" sound="sfx-notguilty"><div class="first">Not</div><div class="second">Guilty</div></div>
-<div id="announcement" class="announcement guilty" if="announced.guilty" key="{announced}" sound="sfx-guilty"><div class="second">Guilty</div></div>
+<div id="testimony-picture" class="court-picture" if="testimony.picture"></div>
+<div id="testimony" class="testimony" if="testimony && !testimony.picture">Testimony</div>
+<div id="announcement-picture" class="court-picture" if="announced.picture"></div>
+<div id="announcement" class="announcement testimony-starts" if="announced.testimony && !announced.picture" key="{announced}"><div class="first">Witness</div><div class="second">Testimony</div></div>
+<div id="announcement" class="announcement examination" if="announced.examination && !announced.picture" key="{announced}"><div class="first">Cross</div><div class="second">Examination</div></div>
+<div id="announcement" class="announcement not-guilty" if="announced.notguilty && !announced.picture" key="{announced}"><div class="first">Not</div><div class="second">Guilty</div></div>
+<div id="announcement" class="announcement guilty" if="announced.guilty && !announced.picture" key="{announced}"><div class="second">Guilty</div></div>
+<div if="announced.testimony && !announced.sound" key="{announced}" sound="sfx-testimony2"></div>
+<div if="announced.examination && !announced.sound" key="{announced}" sound="sfx-testimony"></div>
+<div if="announced.notguilty && !announced.sound" key="{announced}" sound="sfx-notguilty"></div>
+<div if="announced.guilty && !announced.sound" key="{announced}" sound="sfx-guilty"></div>
