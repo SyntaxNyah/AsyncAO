@@ -230,10 +230,13 @@ void breakLines(QTextLayout &text, double width, double indent, int mostLines)
 
 namespace {
 
-// Shortening changed the text, so everything that measures or breaks it starts with the full one again.
+// Shortening changed the text, so everything that measures or breaks it starts with the full one again. That can also
+// be left over from another style, such as the one for a narrow window.
 void restoreText(Box &box)
 {
-    if (box.parent->style.mostLines > 0 && box.text->text() != box.fullText) {
+    const ComputedStyle &style = box.parent->style;
+    const bool isShortened = style.endsInDots && !style.wrapsText && style.mostLines == 0;
+    if (!isShortened && box.text->text() != box.fullText) {
         box.text->setText(box.fullText);
     }
 }

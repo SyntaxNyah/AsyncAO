@@ -48,6 +48,9 @@ value can be the name of something in the model, so `bind="{module.value}"` and 
 module asks for and does not get is a load error, and so is one it has no use for. `if=` works on a module and on a
 `<repeat>` too.
 
+A `<link>` in a module counts for every screen, so the outermost class of a module needs a name that no screen uses for
+something else.
+
 A click on a `<label>` is a click on the control inside it.
 
 Besides `on-click`, an element can have `on-double-click`, `on-enter` and `on-leave`. The first of two quick clicks is still a

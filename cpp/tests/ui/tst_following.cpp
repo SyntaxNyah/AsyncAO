@@ -142,6 +142,22 @@ Model randomModel(QRandomGenerator &random)
 
 } // namespace
 
+static ao::ui::LoadedTheme themeOf(const QString &css, const QString &html)
+{
+    const QTemporaryDir folder;
+    const auto write = [&folder](const QString &name, const QString &text) {
+        QFile file(folder.filePath(name));
+        if (!file.open(QIODevice::WriteOnly) || file.write(text.toUtf8()) <= 0) {
+            qFatal("cannot write the theme of the test");
+        }
+    };
+    write(u"style.css"_s, css);
+    write(u"layout.html"_s,
+          u"<html><head><link href=\"style.css\"></head><body><screen name=\"test\">"_s + html
+              + u"</screen></body></html>"_s);
+    return loadTheme(folder.path());
+}
+
 // A page that follows its values has to look the same as one opened with them.
 class FollowingTest : public QObject
 {
@@ -149,20 +165,36 @@ class FollowingTest : public QObject
 
 private Q_SLOTS:
     void aChangedPageIsLikeAFreshOne();
+    void aShortenedTextGetsItsLettersBack();
 };
+
+void FollowingTest::aShortenedTextGetsItsLettersBack()
+{
+    const auto theme = themeOf(u".row { display: flex } #label { white-space: nowrap }"
+                               "@media (max-width: 300px) { #label { width: 60px; overflow: hidden; "
+                               "text-overflow: ellipsis } }"_s,
+                               u"<div class=\"row\"><div id=\"label\">Share saved servers</div></div>"_s);
+    QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+    constexpr QSize wide(600, 200);
+    constexpr QSize narrow(200, 200);
+    Screen screen(*theme, u"test"_s, {});
+    screen.setSize(wide);
+    screen.ensurePolished();
+    const auto before = screen.placeOf(u"label"_s);
+    QVERIFY(before.has_value());
+
+    screen.setSize(narrow);
+    screen.ensurePolished();
+    QCOMPARE_NE(screen.placeOf(u"label"_s), before);
+
+    screen.setSize(wide);
+    screen.ensurePolished();
+    QCOMPARE(screen.placeOf(u"label"_s), before);
+}
 
 void FollowingTest::aChangedPageIsLikeAFreshOne()
 {
-    const QTemporaryDir folder;
-    const auto write = [&folder](const QString &name, const QString &text) {
-        QFile file(folder.filePath(name));
-        return file.open(QIODevice::WriteOnly) && file.write(text.toUtf8()) > 0;
-    };
-    QVERIFY(write(u"style.css"_s, styles()));
-    QVERIFY(write(u"layout.html"_s,
-                  u"<html><head><link href=\"style.css\"></head><body><screen name=\"test\">"_s + page()
-                      + u"</screen></body></html>"_s));
-    const auto theme = loadTheme(folder.path());
+    const auto theme = themeOf(styles(), page());
     QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
 
     // A blinking cursor would make pictures of the same page differ.
