@@ -51,6 +51,8 @@ private Q_SLOTS:
     void bordersAreWholePixels_data();
     void bordersAreWholePixels();
     void aSoftEdgeTakesNoColorFromOtherBorders();
+    void aCircleIsFilledToItsMiddle_data();
+    void aCircleIsFilledToItsMiddle();
     void lettersLookTheSameEverywhere();
     void scrolledPagesStaySharp();
 
@@ -176,6 +178,32 @@ void PixelsTest::aSoftEdgeTakesNoColorFromOtherBorders()
     QVERIFY(!foundIn(picture, picture.rect()).isNull());
 }
 
+void PixelsTest::aCircleIsFilledToItsMiddle_data()
+{
+    QTest::addColumn<int>("size");
+    // One of them has a pixel in its very middle at every scale.
+    for (const int size : {12, 13, 14, 15}) {
+        QTest::newRow(qPrintable(QString::number(size))) << size;
+    }
+}
+
+void PixelsTest::aCircleIsFilledToItsMiddle()
+{
+    QFETCH(int, size);
+
+    const QImage picture = draw(u"#a { margin: 8px; width: %1px; height: %1px; border: 1px solid #ff0000; "
+                                "border-radius: 999px; background-color: #00ff00; }"_s.arg(size),
+                                u"<div id=\"a\"></div>"_s);
+
+    QVERIFY(!picture.isNull());
+    const QPoint middle = (QPointF(8 + size / 2.0, 8 + size / 2.0) * ratio()).toPoint();
+    for (int y = -2; y <= 2; ++y) {
+        for (int x = -2; x <= 2; ++x) {
+            QCOMPARE(picture.pixelColor(middle + QPoint(x, y)), QColor(0, 255, 0));
+        }
+    }
+}
+
 void PixelsTest::lettersLookTheSameEverywhere()
 {
     const QImage picture = draw(u"div { position: absolute; left: 10px; color: #ffffff; font-size: 12px; } "
@@ -211,6 +239,8 @@ void PixelsTest::scrolledPagesStaySharp()
     constexpr int pictures = 12;
     bool hasMoved = false;
     for (int i = 0; i < pictures; ++i) {
+        // Windows asks for no frames while there is no monitor.
+        Q_EMIT m_window->afterAnimating();
         const QImage picture = m_window->grabWindow();
         hasMoved = hasMoved || picture.convertToFormat(before.format()) != before;
         for (int y = 0; y < picture.height(); ++y) {

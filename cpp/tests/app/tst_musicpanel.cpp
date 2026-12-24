@@ -213,7 +213,7 @@ void MusicPanelTest::favoritesComeFirst()
         const ao::ui::ElementItem *row = m_screen->item(u"music-"_s + id);
         QVERIFY(row != nullptr);
         QTest::mouseMove(m_window.get(), row->mapToScene(row->boundingRect().center()).toPoint());
-        m_screen->ensurePolished();
+        QTRY_VERIFY(m_screen->item(u"music-star-"_s + id)->isVisible());
         click(u"music-star-"_s + id);
     };
     star(u"0-2"_s);

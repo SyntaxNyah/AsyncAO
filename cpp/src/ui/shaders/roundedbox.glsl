@@ -16,7 +16,9 @@ float roundedBox(vec2 point, vec2 halfSize, vec2 radius)
         // Exact for a circle, and close enough to the edge of an ellipse.
         vec2 share = q / radius;
         float reach = length(share);
-        return (reach - 1.0) * reach / max(length(share / radius), 0.00001);
+        // In the very middle of a circle there is no direction to the edge.
+        const float NOWHERE = 0.0001;
+        return reach < NOWHERE ? -min(radius.x, radius.y) : (reach - 1.0) * reach / length(share / radius);
     }
     vec2 beyond = q - radius;
     return length(max(beyond, 0.0)) + min(max(beyond.x, beyond.y), 0.0);
