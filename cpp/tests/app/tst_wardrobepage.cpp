@@ -66,6 +66,8 @@ private Q_SLOTS:
     void nicknamesAndRemoving();
     void typedNamesAreAdded();
     void searchingAndSorting();
+    void whatIsFoundKeepsItsCard();
+    void whatIsNotFoundIsUpToDateLater();
     void theKeyboardMovesPicksAndCloses();
     void speed();
 
@@ -601,6 +603,39 @@ void WardrobePageTest::searchingAndSorting()
     QVERIFY(m_screen->item(u"card-0"_s)->y() < m_screen->item(u"card-1"_s)->y());
 }
 
+void WardrobePageTest::whatIsFoundKeepsItsCard()
+{
+    open({u"Phoenix"_s, u"Maya"_s, u"Miles"_s});
+    const ao::ui::ElementItem *miles = m_screen->item(u"card-2"_s);
+    QVERIFY(miles != nullptr);
+
+    type(u"search"_s, u"mi"_s);
+    QCOMPARE(cards(), u"Miles"_s);
+    QCOMPARE(m_screen->item(u"card-2"_s), miles);
+    QCOMPARE(m_screen->item(u"card-0"_s), nullptr);
+
+    click(u"search-clear"_s);
+    QCOMPARE(cards(), u"Phoenix, Maya, Miles"_s);
+    QCOMPARE(m_screen->item(u"card-2"_s), miles);
+    QVERIFY(shows(u"card-0"_s));
+}
+
+void WardrobePageTest::whatIsNotFoundIsUpToDateLater()
+{
+    m_wardrobe->add({u"Phoenix"_s, u"Maya"_s, u"Miles"_s});
+    open({u"Judge"_s});
+    click(u"folder-4"_s);
+    click(u"card-0"_s);
+    QCOMPARE(cards(), u"*Phoenix, Maya, Miles"_s);
+
+    type(u"search"_s, u"m"_s);
+    QCOMPARE(cards(), u"Maya, Miles"_s);
+    click(u"card-1"_s);
+    m_wardrobe->setNickname(u"Phoenix"_s, u"Nick"_s);
+    click(u"search-clear"_s);
+    QCOMPARE(cards(), u"Nick, *Maya, Miles"_s);
+}
+
 void WardrobePageTest::theKeyboardMovesPicksAndCloses()
 {
     QStringList names;
@@ -712,6 +747,8 @@ void WardrobePageTest::speed()
     time(u"selecting another one:"_s, [this] { Q_EMIT m_screen->actionRequested(u"press(Character 7)"_s); });
     time(u"a letter:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, u"7"_s); });
     time(u"clearing it:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, QString()); });
+    time(u"a word that few have:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, u"character 77"_s); });
+    time(u"clearing that:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, QString()); });
     time(u"somebody takes one:"_s, [this] { Q_EMIT m_room->changed(); });
 }
 

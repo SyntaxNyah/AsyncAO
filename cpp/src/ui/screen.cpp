@@ -22,6 +22,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <numeric>
 #include <ranges>
 #include <utility>
 
@@ -139,8 +141,9 @@ RepeatEntry *outermostEntry(const Element &element)
 // thousands of them. Every element there has one.
 std::size_t placeOfBox(const Box &parent, const Element &element, std::size_t likely)
 {
-    const auto isIt
-        = [&element](const auto &child) { return child->element == &element && child->generatedBox.isEmpty(); };
+    const auto isIt = [&element](const auto &child) {
+        return child != nullptr && child->element == &element && child->generatedBox.isEmpty();
+    };
     const auto &boxes = parent.children;
     const auto start = boxes.begin() + static_cast<std::ptrdiff_t>(std::min(likely, boxes.size()));
     auto found = std::find_if(start, boxes.end(), isIt);
@@ -212,10 +215,7 @@ void Screen::updateElement(Node &node, Element &fresh, ModelChanges &changes)
             ++index;
         }
     }
-    while (element.children.size() > index) {
-        removeChild(node, element.children.size() - 1);
-        restyleAfterChangeInside(node);
-    }
+    removeChildren(node, index, element.children.size() - index);
 }
 
 // Returns the place after the last element of the <repeat>.
@@ -224,6 +224,7 @@ std::size_t Screen::updateRepeat(Node &node, std::size_t index, const Element &r
     struct Shown
     {
         RepeatEntry *entry = nullptr;
+        std::size_t start = 0;
         std::size_t elements = 0;
     };
     Element &element = *node.element;
@@ -235,7 +236,7 @@ std::size_t Screen::updateRepeat(Node &node, std::size_t index, const Element &r
             break;
         }
         if (shown.empty() || shown.back().entry != entry) {
-            shown.push_back({.entry = entry});
+            shown.push_back({.entry = entry, .start = i});
             before.append(entry->values);
         }
         ++shown.back().elements;
@@ -250,55 +251,64 @@ std::size_t Screen::updateRepeat(Node &node, std::size_t index, const Element &r
         nextKept.at(i - 1) = kept.at(i - 1).value_or(nextKept.at(i));
     }
 
+    // Which of the old ones each new entry takes over, and what goes. That goes at once, because a search can leave
+    // little of a long list.
+    std::vector<std::optional<std::size_t>> takenOver(kept.size());
+    std::vector<std::size_t> gone;
     std::size_t next = 0;
-    const auto removeUpTo = [&](std::size_t end) {
+    const auto dropUpTo = [&](std::size_t end) {
         for (; next < end; ++next) {
-            removeChildren(node, index, shown.at(next).elements);
-        }
-    };
-    // New elements get their boxes together, once all of them have their neighbours.
-    std::size_t added = 0;
-    const auto addBoxes = [&] {
-        for (std::size_t i = index - std::exchange(added, 0); i < index; ++i) {
-            addChild(node, i);
+            for (std::size_t i = 0; i < shown.at(next).elements; ++i) {
+                gone.push_back(shown.at(next).start + i);
+            }
         }
     };
     for (std::size_t i = 0; i < kept.size(); ++i) {
-        const Model::Entry &entry = entries.at(static_cast<qsizetype>(i));
-        const std::optional<std::size_t> place = kept.at(i);
-        const bool reuses = next < nextKept.at(i) || place;
-        if (reuses) {
-            addBoxes();
+        if (const std::optional<std::size_t> place = kept.at(i)) {
+            dropUpTo(*place);
         }
-        if (place) {
-            removeUpTo(*place);
-            if (!isReached) {
-                // The next comparison is quick when both share the same values.
-                shown.at(next).entry->values = entry;
-                index += shown.at(next).elements;
-                ++next;
-                continue;
-            }
+        if (next < nextKept.at(i) || kept.at(i)) {
+            takenOver.at(i) = next;
+            ++next;
+        }
+    }
+    dropUpTo(shown.size());
+    removeChildren(node, gone);
+
+    // New elements come in together, so that a long list is not moved for each of them.
+    std::vector<std::unique_ptr<Element>> added;
+    const auto addWaiting = [&] {
+        const std::size_t count = added.size();
+        addChildren(node, index, std::exchange(added, {}));
+        index += count;
+    };
+    for (std::size_t i = 0; i < kept.size(); ++i) {
+        const Model::Entry &entry = entries.at(static_cast<qsizetype>(i));
+        const std::optional<std::size_t> old = takenOver.at(i);
+        if (old) {
+            addWaiting();
+        }
+        if (old && kept.at(i) && !isReached) {
+            // The next comparison is quick when both share the same values.
+            shown.at(*old).entry->values = entry;
+            index += shown.at(*old).elements;
+            continue;
         }
         const std::unique_ptr<Element> filled = fillInEntry(repeat, entry, m_model);
-        if (!reuses) {
+        if (!old) {
             for (auto &wanted : filled->children) {
-                element.insert(index, complete(std::move(wanted)));
-                ++index;
-                ++added;
+                added.push_back(complete(std::move(wanted)));
             }
             continue;
         }
-        std::size_t left = shown.at(next).elements;
+        std::size_t left = shown.at(*old).elements;
         for (auto &wanted : filled->children) {
             left -= updateChild(node, index, std::move(wanted), changes, index + left);
             ++index;
         }
         removeChildren(node, index, left);
-        ++next;
     }
-    addBoxes();
-    removeUpTo(shown.size());
+    addWaiting();
     return index;
 }
 
@@ -319,8 +329,9 @@ std::size_t Screen::updateChild(Node &node, std::size_t index, std::unique_ptr<E
     const auto last = element.children.begin() + static_cast<std::ptrdiff_t>(end);
     const auto found = std::find_if(start, last, [&wanted](const auto &child) { return isSame(*child, *wanted); });
     if (found == last) {
-        element.insert(index, complete(std::move(wanted)));
-        addChild(node, index);
+        std::vector<std::unique_ptr<Element>> added;
+        added.push_back(complete(std::move(wanted)));
+        addChildren(node, index, std::move(added));
         return 0;
     }
     const auto skipped = static_cast<std::size_t>(std::distance(start, found));
@@ -345,21 +356,55 @@ std::size_t Screen::updateChild(Node &node, std::size_t index, std::unique_ptr<E
     return skipped + 1;
 }
 
-void Screen::addChild(Node &node, std::size_t index)
+void Screen::addChildren(Node &node, std::size_t index, std::vector<std::unique_ptr<Element>> added)
 {
-    insertChild(node, index);
-    if (const Element &element = *node.element->children.at(index); element.isUnfilled) {
-        styleUnfilled(*node.box->children.at(placeOfBox(*node.box, element, index)));
+    if (added.empty()) {
+        return;
+    }
+    const std::size_t end = index + added.size();
+    node.element->insert(index, std::move(added));
+    while (index < end) {
+        const auto unfilled = addUnfilled(node, index, end);
+        if (unfilled == 0) {
+            insertChild(node, index);
+        }
+        index += std::max<std::size_t>(unfilled, 1);
     }
     restyleAfterChangeInside(node);
 }
 
+// Those that come next up to the end; returns how many there are. They get no items yet, only boxes.
+std::size_t Screen::addUnfilled(Node &node, std::size_t index, std::size_t end)
+{
+    const auto &elements = node.element->children;
+    std::vector<std::unique_ptr<Box>> added;
+    for (std::size_t i = index; i < end && elements.at(i)->isUnfilled; ++i) {
+        auto box = std::make_unique<Box>();
+        box->element = elements.at(i).get();
+        box->parent = node.box;
+        added.push_back(std::move(box));
+    }
+    if (added.empty()) {
+        return 0;
+    }
+    m_needsLayout = true;
+    forgetLayout(*node.box);
+    const std::size_t count = added.size();
+    const std::size_t position = placeForBox(node, index);
+    auto &boxes = node.box->children;
+    boxes.insert(boxes.begin() + static_cast<std::ptrdiff_t>(position), std::make_move_iterator(added.begin()),
+                 std::make_move_iterator(added.end()));
+    for (std::size_t i = 0; i < count; ++i) {
+        styleUnfilled(*boxes.at(position + i));
+    }
+    return count;
+}
+
 void Screen::removeChildren(Node &node, std::size_t index, std::size_t count)
 {
-    for (; count > 0; --count) {
-        removeChild(node, index);
-        restyleAfterChangeInside(node);
-    }
+    std::vector<std::size_t> indexes(count);
+    std::ranges::iota(indexes, index);
+    removeChildren(node, indexes);
 }
 
 void Screen::updateUnfilled(Node &parent, Element &element, Box &box, Element &fresh)
@@ -565,12 +610,6 @@ void Screen::insertChild(Node &node, std::size_t index)
         return;
     }
     Box &box = node.box->insert(position, std::make_unique<Box>());
-    if (element.isUnfilled) {
-        // It gets its style with its siblings, once it is known which they are.
-        box.element = &element;
-        forgetLayout(box);
-        return;
-    }
     Node &added = addNode(element, box, itemFor(node));
     addNodes(added);
     forgetLayout(*added.box);
@@ -603,17 +642,24 @@ void Screen::putInOrder(const Node &parent, const Node &added, std::size_t posit
     }
 }
 
-// Only takes it out of its parent; dropRemoved() deletes everything that went at once.
-void Screen::removeChild(Node &node, std::size_t index)
+// Only takes them out of their parent; dropRemoved() deletes everything that went at once. The indexes go up.
+void Screen::removeChildren(Node &node, const std::vector<std::size_t> &indexes)
 {
+    if (indexes.empty()) {
+        return;
+    }
     m_needsLayout = true;
     forgetLayout(*node.box);
-    Removed removed{.element = node.element->take(index), .contents = {}, .box = {}};
-    const auto box
-        = node.box->children.begin() + static_cast<std::ptrdiff_t>(placeOfBox(*node.box, *removed.element, index));
-    removed.box = std::move(*box);
-    node.box->children.erase(box);
-    m_removed.push_back(std::move(removed));
+    auto &boxes = node.box->children;
+    std::size_t place = indexes.front();
+    for (auto &element : node.element->take(indexes)) {
+        // The boxes are in the same order as their elements.
+        place = placeOfBox(*node.box, *element, place);
+        m_removed.push_back({.element = std::move(element), .contents = {}, .box = std::move(boxes.at(place))});
+        ++place;
+    }
+    std::erase(boxes, nullptr);
+    restyleAfterChangeInside(node);
 }
 
 void Screen::dropRemoved()

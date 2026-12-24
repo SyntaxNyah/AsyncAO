@@ -42,20 +42,26 @@ bool isIn(const QStringList &folders, const QString &folder)
     return folder == noFolder ? folders.isEmpty() : folders.contains(folder);
 }
 
-bool isFound(const Item &item, const QString &search)
+bool isFound(const QString &name, const QString &search)
 {
-    return item.name.contains(search, Qt::CaseInsensitive) || item.character.contains(search, Qt::CaseInsensitive);
+    return search.isEmpty() || name.contains(search, Qt::CaseInsensitive);
 }
 
 QList<Item> savedItems(const Content &saved, const Slots &characters, const Query &query)
 {
     QList<Item> items;
+    int place = -1;
     for (const Entry &entry : saved.entries) {
-        if (query.search.isEmpty() && !isIn(entry.folders, query.folder)) {
+        ++place;
+        const bool isShown = query.search.isEmpty()
+            ? isIn(entry.folders, query.folder)
+            : isFound(entry.nickname, query.search) || isFound(entry.character, query.search);
+        if (!isShown) {
             continue;
         }
         const bool hasNickname = !entry.nickname.isEmpty();
-        items.append({.character = entry.character,
+        items.append({.id = QString::number(place),
+                      .character = entry.character,
                       .name = hasNickname ? entry.nickname : entry.character,
                       .hasNickname = hasNickname,
                       .folders = entry.folders,
@@ -73,19 +79,19 @@ QList<Item> serverItems(const Content &saved, const Slots &characters, const QSt
         folders.insert(entry.character.toCaseFolded(), entry.folders);
     }
     QList<Item> items;
-    items.reserve(names.size());
-    int place = 0;
+    const bool isOfServer = query.source == Source::Characters;
+    int place = -1;
     for (const QString &name : names) {
-        // The same name can be in the server's list more than once.
-        const std::optional<int> slot = query.source == Source::Characters ? place : characters.find(name);
-        if (query.source == Source::Characters && query.hidden.contains(place)) {
-            ++place;
+        ++place;
+        if ((isOfServer && query.hidden.contains(place)) || !isFound(name, query.search)) {
             continue;
         }
-        ++place;
+        // The same name can be in the server's list more than once.
+        const std::optional<int> slot = isOfServer ? place : characters.find(name);
         const auto known = folders.constFind(name.toCaseFolded());
         const bool isSaved = known != folders.constEnd();
-        items.append({.character = name,
+        items.append({.id = QString::number(place),
+                      .character = name,
                       .name = name,
                       .hasNickname = false,
                       .folders = isSaved ? *known : QStringList(),
@@ -152,17 +158,13 @@ std::optional<int> Slots::find(const QString &character) const
     return place == m_places.constEnd() ? std::nullopt : std::optional(*place);
 }
 
-QList<Group> shownGroups(const Content &saved, const Slots &characters, const QStringList &iniswaps,
-                         const Query &query)
+QList<Group> shownGroups(const Content &saved, const Slots &characters, const QStringList &iniswaps, const Query &query)
 {
     const bool isSaved = query.source == Source::Saved;
-    QList<Item> items = isSaved ? savedItems(saved, characters, query)
-                                : serverItems(saved, characters,
-                                              query.source == Source::Characters ? characters.characters() : iniswaps,
-                                              query);
-    if (!query.search.isEmpty()) {
-        items.removeIf([&query](const Item &item) { return !isFound(item, query.search); });
-    }
+    QList<Item> items = isSaved
+        ? savedItems(saved, characters, query)
+        : serverItems(saved, characters, query.source == Source::Characters ? characters.characters() : iniswaps,
+                      query);
     const bool isByFolder = isSaved && query.order == Order::Folder;
     if (query.order == Order::LastWorn) {
         std::ranges::stable_sort(items, isWornBefore);
@@ -185,6 +187,10 @@ QList<Group> shownGroups(const Content &saved, const Slots &characters, const QS
     for (const QString &folder : std::as_const(order)) {
         Group group{.folder = folder, .items = items};
         group.items.removeIf([&folder](const Item &item) { return !isIn(item.folders, folder); });
+        // A character can be in several of them.
+        for (Item &item : group.items) {
+            item.id += u'-' + folder;
+        }
         if (!group.items.isEmpty()) {
             groups.append(group);
         }

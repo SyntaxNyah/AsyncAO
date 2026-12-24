@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QSet>
 
+#include <iterator>
 #include <utility>
 
 namespace ao::ui {
@@ -235,11 +236,26 @@ Element &Element::insert(std::size_t index, std::unique_ptr<Element> child)
     return **children.insert(children.begin() + static_cast<std::ptrdiff_t>(index), std::move(child));
 }
 
-std::unique_ptr<Element> Element::take(std::size_t index)
+void Element::insert(std::size_t index, std::vector<std::unique_ptr<Element>> added)
 {
     ++m_childrenRevision;
-    std::unique_ptr<Element> taken = std::move(children.at(index));
-    children.erase(children.begin() + static_cast<std::ptrdiff_t>(index));
+    for (const auto &child : added) {
+        child->parent = this;
+        child->m_positionRevision = 0;
+    }
+    children.insert(children.begin() + static_cast<std::ptrdiff_t>(index), std::make_move_iterator(added.begin()),
+                    std::make_move_iterator(added.end()));
+}
+
+std::vector<std::unique_ptr<Element>> Element::take(const std::vector<std::size_t> &indexes)
+{
+    ++m_childrenRevision;
+    std::vector<std::unique_ptr<Element>> taken;
+    taken.reserve(indexes.size());
+    for (const std::size_t index : indexes) {
+        taken.push_back(std::move(children.at(index)));
+    }
+    std::erase(children, nullptr);
     return taken;
 }
 

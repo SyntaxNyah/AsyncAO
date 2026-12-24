@@ -18,6 +18,7 @@ private Q_SLOTS:
     void aSearchLooksEverywhere();
     void whatTheServerDoesNotHaveIsWorn();
     void orders();
+    void idsStay();
     void groupsFollowTheFolders();
     void theServersCharactersKeepTheirSlots();
     void theServersOtherList();
@@ -113,6 +114,36 @@ void WardrobeListTest::whatTheServerDoesNotHaveIsWorn()
     QCOMPARE(items.at(2).slot, std::nullopt);
     QVERIFY(items.at(0).hasNickname);
     QVERIFY(!items.at(1).hasNickname);
+}
+
+void WardrobeListTest::idsStay()
+{
+    const auto idsOf = [this](const Query &query) {
+        QHash<QString, QString> ids;
+        for (const Group &group : shownGroups(m_saved, m_slots, m_iniswaps, query)) {
+            for (const Item &item : group.items) {
+                ids.insert(item.id, item.character);
+            }
+        }
+        return ids;
+    };
+    for (const Source source : {Source::Saved, Source::Characters, Source::Iniswaps}) {
+        const auto all = idsOf({.source = source, .search = {}, .hidden = {}});
+        const auto found
+            = idsOf({.source = source, .search = u"e"_s, .order = Order::Name, .isReversed = true, .hidden = {}});
+        QVERIFY(!found.isEmpty() && found.size() < all.size());
+        for (auto item = found.begin(); item != found.end(); ++item) {
+            QCOMPARE(all.value(item.key()), item.value());
+        }
+    }
+
+    // One that is in two folders is there twice.
+    qsizetype count = 0;
+    const Query byFolder{.search = {}, .order = Order::Folder, .hidden = {}};
+    for (const Group &group : shownGroups(m_saved, m_slots, m_iniswaps, byFolder)) {
+        count += group.items.size();
+    }
+    QCOMPARE(idsOf(byFolder).size(), count);
 }
 
 void WardrobeListTest::orders()

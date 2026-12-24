@@ -24,11 +24,6 @@ namespace {
 
 constexpr std::chrono::seconds noteTime{5};
 
-QString cardId(qsizetype place)
-{
-    return u"card-%1"_s.arg(place);
-}
-
 } // namespace
 
 WardrobePage::WardrobePage(ui::Screen &screen, std::shared_ptr<Room> room, wardrobe::Wardrobe &saved,
@@ -290,7 +285,8 @@ void WardrobePage::moveSelection(int key)
     const bool isForward = key == Qt::Key_Right || key == Qt::Key_Down;
     const qsizetype step = isForward ? 1 : -1;
     qsizetype next = found == all.end() ? 0 : std::clamp<qsizetype>(place + step, 0, all.size() - 1);
-    const auto placeOf = [this](qsizetype card) { return m_screen.placeOf(cardId(card)).value_or(QRectF()).center(); };
+    const auto placeOf
+        = [this, &all](qsizetype card) { return m_screen.placeOf(cardId(all.at(card))).value_or(QRectF()).center(); };
     if (found != all.end() && (key == Qt::Key_Up || key == Qt::Key_Down)) {
         const QPointF from = placeOf(place);
         while (next + step >= 0 && next + step < all.size() && qFuzzyCompare(placeOf(next).y(), from.y())) {
@@ -308,7 +304,7 @@ void WardrobePage::moveSelection(int key)
         }
     }
     select(all.at(next).character);
-    m_screen.reveal(cardId(next));
+    m_screen.reveal(cardId(all.at(next)));
 }
 
 void WardrobePage::press(const QString &character)
@@ -506,23 +502,31 @@ void WardrobePage::addNames()
 
 void WardrobePage::show()
 {
+    m_knownCards.clear();
     m_groups = shownCards(m_view, *m_room, m_saved, m_iniswaps);
-    m_shownView = m_view;
-    m_screen.setModel(wardrobeModel(m_view, m_groups, *m_room, m_saved, m_iniswaps, QDateTime::currentDateTime()));
+    showModel();
 }
 
 void WardrobePage::showView()
 {
-    if (!showsSameCards(m_view, m_shownView)) {
+    if (m_view.isList != m_shownView.isList || m_view.source != m_shownView.source) {
         show();
         return;
     }
-    const KeptCards kept{.cards = m_screen.model().lists.value(u"cards"_s),
-                         .changed
-                         = {m_shownView.selected, m_shownView.justStarred, m_view.selected, m_view.justStarred}};
+    if (!showsSameCards(m_view, m_shownView)) {
+        m_groups = shownCards(m_view, *m_room, m_saved, m_iniswaps);
+    }
+    const QStringList changed{m_shownView.selected, m_shownView.justStarred, m_view.selected, m_view.justStarred};
+    m_knownCards.removeIf(
+        [&changed](const auto &card) { return changed.contains(card.value().value(u"character"_s)); });
+    showModel();
+}
+
+void WardrobePage::showModel()
+{
     m_shownView = m_view;
     m_screen.setModel(
-        wardrobeModel(m_view, m_groups, *m_room, m_saved, m_iniswaps, QDateTime::currentDateTime(), kept));
+        wardrobeModel(m_view, m_groups, *m_room, m_saved, m_iniswaps, QDateTime::currentDateTime(), m_knownCards));
 }
 
 } // namespace ao::app

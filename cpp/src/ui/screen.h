@@ -104,8 +104,8 @@ private:
     [[nodiscard]] std::unique_ptr<Element> complete(std::unique_ptr<Element> wanted) const;
     std::size_t updateChild(Node &node, std::size_t index, std::unique_ptr<Element> wanted, ModelChanges &changes,
                             std::size_t end);
-    // For an element that is in the list already.
-    void addChild(Node &node, std::size_t index);
+    void addChildren(Node &node, std::size_t index, std::vector<std::unique_ptr<Element>> added);
+    std::size_t addUnfilled(Node &node, std::size_t index, std::size_t end);
     void removeChildren(Node &node, std::size_t index, std::size_t count);
     // The element is another one, and with it what is inside; or everything beside it as well.
     void needRestyle(Node &node, bool reachesSiblings);
@@ -123,7 +123,7 @@ private:
     void addGeneratedBoxesInside(Node &node);
     void updateText(Box &paragraph, const QString &text);
     void insertChild(Node &node, std::size_t index);
-    void removeChild(Node &node, std::size_t index);
+    void removeChildren(Node &node, const std::vector<std::size_t> &indexes);
     void dropRemoved();
     [[nodiscard]] bool holdsFocus() const;
     void updateHover();

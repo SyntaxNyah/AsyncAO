@@ -71,7 +71,9 @@ struct Element
     [[nodiscard]] bool isText() const { return tag.isEmpty(); }
     Element &append(std::unique_ptr<Element> child);
     Element &insert(std::size_t index, std::unique_ptr<Element> child);
-    std::unique_ptr<Element> take(std::size_t index);
+    void insert(std::size_t index, std::vector<std::unique_ptr<Element>> added);
+    // The indexes go up.
+    [[nodiscard]] std::vector<std::unique_ptr<Element>> take(const std::vector<std::size_t> &indexes);
     // Of an element with a parent. All siblings are counted at once, and again after the children change.
     [[nodiscard]] const SiblingPosition &siblingPosition() const;
 

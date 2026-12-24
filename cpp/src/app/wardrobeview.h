@@ -6,6 +6,7 @@
 #include "wardrobe/wardrobelist.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QList>
 #include <QSet>
 #include <QString>
@@ -78,17 +79,15 @@ inline constexpr qsizetype mostAddedNames = 200;
 // Why a folder cannot have the name; empty when it can.
 [[nodiscard]] QString folderProblem(const wardrobe::Wardrobe &saved, const QString &name, const QString &id);
 
-// The cards of the last model, which are passed on except for those that changed.
-struct KeptCards
-{
-    QList<ui::Model::Entry> cards;
-    // Of these characters.
-    QStringList changed;
-};
+// Of the element that shows it.
+[[nodiscard]] QString cardId(const wardrobe::Item &item);
+
+// What was shown of every card so far, by the id of its item. A card that is in here is not made again.
+using KnownCards = QHash<QString, ui::Model::Entry>;
 
 // Everything the screen shows. The groups are those of shownCards().
 [[nodiscard]] ui::Model wardrobeModel(const WardrobeView &view, const QList<wardrobe::Group> &groups, const Room &room,
                                       const wardrobe::Wardrobe &saved, const QStringList &iniswaps,
-                                      const QDateTime &now, const std::optional<KeptCards> &kept = {});
+                                      const QDateTime &now, KnownCards &known);
 
 } // namespace ao::app

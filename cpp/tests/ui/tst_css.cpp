@@ -782,7 +782,7 @@ void CssTest::emptinessCountsText()
     text.text = u"words"_s;
     QCOMPARE(sheet.declarationsFor(element, {}).size(), 0);
 
-    (void)element.take(0);
+    (void)element.take({0});
     QCOMPARE(sheet.declarationsFor(element, {}).size(), 1);
     element.append(std::make_unique<Element>()).tag = u"span"_s;
     QCOMPARE(sheet.declarationsFor(element, {}).size(), 0);

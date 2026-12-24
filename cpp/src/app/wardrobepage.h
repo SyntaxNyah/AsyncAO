@@ -48,6 +48,7 @@ private:
     void show();
     // After a step of the player: only the cards that look different are made again.
     void showView();
+    void showModel();
     void say(const QString &text);
     void loadIniswaps();
     void findPicture(const QString &name);
@@ -87,6 +88,8 @@ private:
     // How it was when the screen was last brought up to date, and what is in the list since then.
     WardrobeView m_shownView;
     QList<wardrobe::Group> m_groups;
+    // Emptied when the room or what is saved changes.
+    KnownCards m_knownCards;
     // From the server's iniswaps.ini.
     QStringList m_iniswaps;
     // Whose list that is.

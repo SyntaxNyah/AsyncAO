@@ -73,6 +73,8 @@ struct Query
 // One card.
 struct Item
 {
+    // Stays the same whatever is searched for and however the cards are ordered.
+    QString id;
     QString character;
     // The nickname when there is one.
     QString name;

@@ -102,9 +102,8 @@ class ModelMaker
 {
 public:
     ModelMaker(const WardrobeView &view, const QList<wardrobe::Group> &groups, const Room &room,
-               const wardrobe::Wardrobe &saved, const QStringList &iniswaps, const QDateTime &now,
-               const std::optional<KeptCards> &kept)
-        : m_view(view), m_groups(groups), m_room(room), m_saved(saved), m_iniswaps(iniswaps), m_now(now), m_kept(kept)
+               const wardrobe::Wardrobe &saved, const QStringList &iniswaps, const QDateTime &now, KnownCards &known)
+        : m_view(view), m_groups(groups), m_room(room), m_saved(saved), m_iniswaps(iniswaps), m_now(now), m_known(known)
     {
     }
 
@@ -144,7 +143,7 @@ private:
     void addFolder(const Folder &folder, qsizetype count, bool isOwn);
     void addToolbar();
     void addCards();
-    [[nodiscard]] Entry card(const Item &item, qsizetype place) const;
+    [[nodiscard]] Entry card(const Item &item) const;
     [[nodiscard]] QString emptyText() const;
     void addBar();
     void addActions(const Item &item);
@@ -156,7 +155,7 @@ private:
     const wardrobe::Wardrobe &m_saved;
     const QStringList &m_iniswaps;
     const QDateTime &m_now;
-    const std::optional<KeptCards> &m_kept;
+    KnownCards &m_known;
     ui::Model m_model;
 };
 
@@ -320,13 +319,13 @@ void ModelMaker::addToolbar()
     }
 }
 
-ui::Model::Entry ModelMaker::card(const Item &item, qsizetype place) const
+ui::Model::Entry ModelMaker::card(const Item &item) const
 {
     const bool isWorn = !m_room.worn().isEmpty() && item.character.compare(m_room.worn(), Qt::CaseInsensitive) == 0;
     const bool isTaken = !isWorn && isTakenByOther(item, m_room);
     const bool isSelected = item.character == m_view.selected;
     return {{u"kind"_s, u"card"_s},
-            {u"element"_s, u"card-%1"_s.arg(place)},
+            {u"element"_s, cardId(item)},
             {u"character"_s, item.character},
             {u"name"_s, item.name},
             {u"real"_s, item.hasNickname ? item.character : QString()},
@@ -371,23 +370,6 @@ QString ModelMaker::emptyText() const
 void ModelMaker::addCards()
 {
     QList<Entry> &cards = list(u"cards"_s);
-    qsizetype place = 0;
-    if (m_kept) {
-        cards = m_kept->cards;
-        qsizetype row = 0;
-        for (const wardrobe::Group &group : m_groups) {
-            row += group.folder ? 1 : 0;
-            for (const Item &item : group.items) {
-                if (m_kept->changed.contains(item.character)) {
-                    cards[row] = card(item, place);
-                }
-                ++row;
-                ++place;
-            }
-        }
-        set(u"empty"_s, cards.isEmpty() ? emptyText() : QString());
-        return;
-    }
     for (const wardrobe::Group &group : m_groups) {
         if (group.folder) {
             const Folder *folder = find(folders(), *group.folder);
@@ -397,8 +379,11 @@ void ModelMaker::addCards()
                           {u"color"_s, folder != nullptr ? colorOf(folder->color) : u"grey"_s}});
         }
         for (const Item &item : group.items) {
-            cards.append(card(item, place));
-            ++place;
+            auto known = m_known.find(item.id);
+            if (known == m_known.end()) {
+                known = m_known.insert(item.id, card(item));
+            }
+            cards.append(*known);
         }
     }
     set(u"empty"_s, cards.isEmpty() ? emptyText() : QString());
@@ -580,6 +565,11 @@ QString folderProblem(const wardrobe::Wardrobe &saved, const QString &name, cons
     return Text::tr("There is no room for more folders.");
 }
 
+QString cardId(const Item &item)
+{
+    return u"card-"_s + item.id;
+}
+
 bool showsSameCards(const WardrobeView &view, const WardrobeView &other)
 {
     const auto cardsOf = [](const WardrobeView &of) {
@@ -590,9 +580,9 @@ bool showsSameCards(const WardrobeView &view, const WardrobeView &other)
 
 ui::Model wardrobeModel(const WardrobeView &view, const QList<wardrobe::Group> &groups, const Room &room,
                         const wardrobe::Wardrobe &saved, const QStringList &iniswaps, const QDateTime &now,
-                        const std::optional<KeptCards> &kept)
+                        KnownCards &known)
 {
-    return ModelMaker(view, groups, room, saved, iniswaps, now, kept).make();
+    return ModelMaker(view, groups, room, saved, iniswaps, now, known).make();
 }
 
 } // namespace ao::app

@@ -3,6 +3,7 @@
 #include <QHash>
 
 #include <algorithm>
+#include <utility>
 
 namespace ao::ui {
 
@@ -40,12 +41,38 @@ Places ascending(const Places &places)
     return kept;
 }
 
+// For lists of which one only has entries of the other, in the same order, such as while the player types a search:
+// where each entry of the shorter one is in the longer one. Nothing for others.
+std::optional<std::vector<std::size_t>> placesOfAll(const QList<Model::Entry> &shorter,
+                                                    const QList<Model::Entry> &longer)
+{
+    std::vector<std::size_t> places;
+    places.reserve(static_cast<std::size_t>(shorter.size()));
+    for (qsizetype i = 0; i < longer.size() && std::cmp_less(places.size(), shorter.size()); ++i) {
+        if (longer.at(i) == shorter.at(static_cast<qsizetype>(places.size()))) {
+            places.push_back(static_cast<std::size_t>(i));
+        }
+    }
+    return std::cmp_equal(places.size(), shorter.size()) ? std::optional(places) : std::nullopt;
+}
+
 } // namespace
 
 std::vector<std::optional<std::size_t>> matchEntries(const QList<Model::Entry> &before,
                                                      const QList<Model::Entry> &after)
 {
     Places places(static_cast<std::size_t>(after.size()));
+    if (after.size() <= before.size()) {
+        if (const auto all = placesOfAll(after, before)) {
+            std::ranges::copy(*all, places.begin());
+            return places;
+        }
+    } else if (const auto all = placesOfAll(before, after)) {
+        for (std::size_t i = 0; i < all->size(); ++i) {
+            places.at(all->at(i)) = i;
+        }
+        return places;
+    }
     // As a rule most of a list stays, so the start and the end are compared directly.
     const qsizetype shorter = std::min(before.size(), after.size());
     qsizetype start = 0;
