@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/handlers.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
 #include "ui/screen.h"
@@ -27,11 +28,12 @@ public:
     SettingsPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords);
 
 private:
-    void edit(const QString &name, const QString &value);
+    void handleValues();
     void editProxyAddress(const QString &address);
     void show();
 
     ui::Screen &m_screen;
+    Handlers m_handlers{m_screen, this};
     config::Settings &m_settings;
     passwords::PasswordStore &m_passwords;
     // As typed. Only an address that can be used becomes the setting.

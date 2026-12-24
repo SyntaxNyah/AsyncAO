@@ -49,9 +49,11 @@ class MainWindow : public QQuickWindow
 
 public:
     static constexpr QLatin1StringView firstScreen{"servers"};
+    static constexpr QLatin1StringView defaultTheme{":/themes/default"};
 
-    // The lists are those of the server list screen.
-    MainWindow(const Services &services, QList<QUrl> serverListAddresses);
+    // The lists are those of the server list screen. The theme is a folder; what it does not have comes from the
+    // themes of the client.
+    MainWindow(const Services &services, QList<QUrl> serverListAddresses, const QString &theme = defaultTheme);
 
     // Shows the screen of that name: servers, settings or about, and wardrobe or courtroom while the player is on a
     // server.
@@ -61,12 +63,29 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
 
-private Q_SLOTS:
-    void runAction(const QString &action);
-
 private:
+    // A screen that can be opened, and what fills it.
+    struct ScreenKind
+    {
+        QLatin1StringView name;
+        // Only for a player on a server.
+        bool needsRoom = false;
+        void (MainWindow::*addPages)(ui::Screen &screen) = nullptr;
+    };
+    [[nodiscard]] static const ScreenKind *kindOf(const QString &screenName);
+    void addServerList(ui::Screen &screen);
+    void addSettings(ui::Screen &screen);
+    void addAbout(ui::Screen &screen);
+    void addWardrobe(ui::Screen &screen);
+    void addCourtroom(ui::Screen &screen);
+    // What a button of any screen can ask for.
+    void addActions(ui::Screen &screen);
+
+    // The first theme that has the screen, or that has to be loaded to know. Empty when none has it.
+    [[nodiscard]] QString folderFor(const QString &screenName) const;
     void load(const QString &folder);
-    void showScreen(const QString &screenName);
+    void showScreen(const ScreenKind &kind, const QString &folder);
+    void reportUnknownNames(const ui::Screen &screen, const QString &screenName, const QString &folder);
     // Lays "What's new" over the screen or takes it away, as the updates ask for.
     void showUpdate();
     void enter(const std::shared_ptr<Room> &room);
@@ -74,12 +93,16 @@ private:
 
     Services m_services;
     QList<QUrl> m_serverListAddresses;
-    // By folder; a theme is loaded once, on first use.
+    // The player's theme, then those of the client.
+    QStringList m_themeFolders;
+    // By folder; a theme is loaded once, on first use. One that could not be loaded is null.
     QHash<QString, std::shared_ptr<const ui::Theme>> m_themes;
     QSet<QString> m_loadingFolders;
     // The screen the player asked for last.
     QString m_wanted;
     QString m_screenName;
+    // The markup of the screens whose names were checked.
+    QSet<const ui::Element *> m_checked;
     ui::Screen *m_screen = nullptr;
     // The server the player is on.
     std::shared_ptr<Room> m_room;

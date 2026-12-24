@@ -127,7 +127,7 @@ also for its height; `container-name` gives it a name, and `container: name / in
 element no longer follows what is inside. `em` in the question is 16 pixels, as in `@media`.
 
 Boxes: `box-sizing` is `border-box` unless a theme says `content-box`. `cursor` takes the keywords, not pictures, and
-`pointer-events: none` does not reach into a text field. `user-select` can only be `none`, as nothing but text fields
-can be selected.
+is `pointer` on what can be clicked unless a theme says otherwise. `pointer-events: none` does not reach into a text
+field. `user-select` can only be `none`, as nothing but text fields can be selected.
 Dashes and dots follow the straight sides of a box; on large rounded corners they are not spaced along the curve. A
 border without a style is solid, where a browser draws none.

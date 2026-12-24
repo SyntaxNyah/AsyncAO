@@ -120,6 +120,11 @@ bool isTrue(const QString &value)
     return !value.isEmpty() && value != u"false";
 }
 
+QString flag(bool isOn)
+{
+    return isOn ? u"true"_s : QString();
+}
+
 std::expected<Condition, QString> Condition::read(const QString &text)
 {
     static const QRegularExpression piece(u"\\s*('[^']*'|&&|\\|\\||==|!=|!|\\(|\\)|-?[0-9]+(?![a-z0-9_.])"

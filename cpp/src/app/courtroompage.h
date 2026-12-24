@@ -2,6 +2,7 @@
 
 #include "app/chattext.h"
 #include "app/courtroom.h"
+#include "app/handlers.h"
 #include "app/pictures.h"
 #include "ui/screen.h"
 
@@ -27,12 +28,13 @@ public:
     [[nodiscard]] ui::Model model() const;
 
 private:
-    void run(const QString &action);
+    void handleInput();
     void show();
     void showOoc();
     void showText();
 
     ui::Screen &m_screen;
+    Handlers m_handlers{m_screen, this};
     std::shared_ptr<Courtroom> m_courtroom;
     ChatText m_text;
 };

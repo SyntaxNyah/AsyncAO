@@ -1,5 +1,7 @@
 #include "app/serverrows.h"
 
+#include "ui/condition.h"
+
 #include <QCoreApplication>
 
 #include <algorithm>
@@ -10,6 +12,7 @@ namespace ao::app {
 using namespace Qt::StringLiterals;
 using network::ServerListEntry;
 using network::ServerSecurity;
+using ui::flag;
 using Entry = ui::Model::Entry;
 
 namespace {
@@ -17,11 +20,6 @@ namespace {
 QString text(const char *source, int count = -1)
 {
     return QCoreApplication::translate("ServerRows", source, nullptr, count);
-}
-
-QString flag(bool isSet)
-{
-    return isSet ? u"true"_s : QString();
 }
 
 ServerListEntry entryFor(const QString &name, const QUrl &url, const QString &description)

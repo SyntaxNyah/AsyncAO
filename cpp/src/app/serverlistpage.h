@@ -1,6 +1,8 @@
 #pragma once
 
 #include "app/connections.h"
+#include "app/handlers.h"
+#include "app/note.h"
 #include "app/room.h"
 #include "app/savedservers.h"
 #include "app/serverrows.h"
@@ -11,7 +13,6 @@
 
 #include <QElapsedTimer>
 #include <QObject>
-#include <QTimer>
 #include <QUrl>
 
 #include <memory>
@@ -55,10 +56,8 @@ private:
         [[nodiscard]] std::optional<QUrl> url();
     };
 
-    using Command = void (*)(ServerListPage &page, const QString &argument);
-    [[nodiscard]] static const QHash<QString, Command> &commands();
-    void run(const QString &action);
-    void edit(const QString &name, const QString &value);
+    void handleActions();
+    void handleValues();
     void useKey(QKeyEvent *event);
     [[nodiscard]] bool useMovingKey(int key, Qt::KeyboardModifiers modifiers);
     // While no field has the keyboard.
@@ -76,7 +75,6 @@ private:
     void moveMark(qsizetype steps);
     void press(const QString &id);
     void setSearch(const QString &search);
-    void say(const QString &text);
 
     void toggleSaved(const QString &id);
     void openForm();
@@ -107,6 +105,7 @@ private:
     void show();
 
     ui::Screen &m_screen;
+    Handlers m_handlers{m_screen, this};
     config::Settings &m_settings;
     passwords::PasswordStore &m_passwords;
     Connections &m_connections;
@@ -128,9 +127,8 @@ private:
     Form m_form;
     QString m_edited;
     Form m_edit;
-    // The message at the bottom, until the time is over.
-    QString m_note;
-    QTimer m_noteTimer{this};
+    // At the bottom.
+    Note m_note{this};
 
     bool m_isJoining = false;
     // Of the last attempt, also after it failed.

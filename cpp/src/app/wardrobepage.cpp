@@ -1,6 +1,6 @@
 #include "app/wardrobepage.h"
 
-#include "app/action.h"
+#include "app/typing.h"
 #include "ui/condition.h"
 
 #include <QDateTime>
@@ -8,7 +8,6 @@
 #include <QStyleHints>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -21,24 +20,15 @@ using wardrobe::Source;
 using Bar = WardrobeView::Bar;
 using FolderTask = WardrobeView::FolderTask;
 
-namespace {
-
-constexpr std::chrono::seconds noteTime{5};
-
-} // namespace
-
 WardrobePage::WardrobePage(ui::Screen &screen, std::shared_ptr<Room> room, wardrobe::Wardrobe &saved,
                            media::MediaManager &media, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_room(std::move(room)), m_saved(saved), m_media(media), m_pictures(pictures)
 {
-    m_noteTimer.setSingleShot(true);
-    m_noteTimer.setInterval(noteTime);
-    connect(&m_noteTimer, &QTimer::timeout, this, [this] {
-        m_view.note.clear();
-        showView();
-    });
-    connect(&m_screen, &ui::Screen::valueEdited, this, &WardrobePage::edit);
-    connect(&m_screen, &ui::Screen::actionRequested, this, &WardrobePage::run);
+    handleActions();
+    handleValues();
+    connect(&m_handlers, &Handlers::starting, this, [this] { m_view.justStarred.clear(); });
+    connect(&m_handlers, &Handlers::finished, this, &WardrobePage::showView);
+    connect(&m_note, &Note::ended, this, &WardrobePage::showView);
     connect(&m_screen, &ui::Screen::keyPressed, this, &WardrobePage::useKey);
     connect(&m_screen, &ui::Screen::assetWanted, this, &WardrobePage::findPicture);
     connect(&m_saved, &wardrobe::Wardrobe::changed, this, &WardrobePage::show);
@@ -52,105 +42,74 @@ WardrobePage::WardrobePage(ui::Screen &screen, std::shared_ptr<Room> room, wardr
 
 WardrobePage::~WardrobePage() = default;
 
-const QHash<QString, WardrobePage::Command> &WardrobePage::commands()
+void WardrobePage::handleActions()
 {
-    using Page = WardrobePage;
-    static const QHash<QString, Command> commands{
-        {u"press"_s, [](Page &page, const QString &character) { page.press(character); }},
-        {u"star"_s, [](Page &page, const QString &character) { page.toggleSaved(character); }},
-        {u"source"_s, [](Page &page, const QString &name) { page.openSource(name); }},
-        {u"folder"_s, [](Page &page, const QString &id) { page.openFolder(id); }},
-        {u"sort"_s, [](Page &page, const QString &name) { page.sortBy(name); }},
-        {u"layout"_s, [](Page &page, const QString &name) { page.m_view.isList = name == u"list"; }},
-        {u"search-clear"_s,
-         [](Page &page, const QString &) {
-             page.m_view.search.clear();
-             page.m_screen.focus(u"search"_s);
-         }},
-        {u"watch"_s, [](Page &page, const QString &) { page.m_room->watch(); }},
-        {u"take-off"_s, [](Page &page, const QString &) { page.takeOff(); }},
-        {u"do-take-off"_s, [](Page &page, const QString &) { page.takeOff(); }},
-        {u"do-pick"_s,
-         [](Page &page, const QString &) {
-             if (const auto item = page.selected()) {
-                 page.pick(*item);
-             }
-         }},
-        {u"do-wear"_s,
-         [](Page &page, const QString &) {
-             if (const auto item = page.selected()) {
-                 page.wear(item->character);
-             }
-         }},
-        {u"do-folders"_s,
-         [](Page &page, const QString &) {
-             page.m_view.bar = page.m_view.bar == Bar::Folders ? Bar::Actions : Bar::Folders;
-         }},
-        {u"do-nickname"_s, [](Page &page, const QString &) { page.openNickname(); }},
-        {u"do-remove"_s, [](Page &page, const QString &) { page.m_view.bar = Bar::Remove; }},
-        {u"bar-close"_s, [](Page &page, const QString &) { page.m_view.bar = Bar::Actions; }},
-        {u"nickname-save"_s,
-         [](Page &page, const QString &) {
-             page.m_view.bar = Bar::Actions;
-             page.m_saved.setNickname(page.m_view.selected, page.m_view.nickname);
-         }},
-        {u"nickname-clear"_s,
-         [](Page &page, const QString &) {
-             page.m_view.bar = Bar::Actions;
-             page.m_saved.setNickname(page.m_view.selected, {});
-         }},
-        {u"remove"_s,
-         [](Page &page, const QString &) {
-             page.m_view.bar = Bar::Actions;
-             page.m_saved.remove(page.m_view.selected);
-         }},
-        {u"folder-new"_s, [](Page &page, const QString &) { page.openTask(FolderTask::Create, {}); }},
-        {u"folder-look"_s, [](Page &page, const QString &id) { page.openTask(FolderTask::Look, id); }},
-        {u"folder-delete"_s, [](Page &page, const QString &id) { page.openTask(FolderTask::Delete, id); }},
-        {u"folder-save"_s, [](Page &page, const QString &) { page.saveFolder(); }},
-        {u"folder-cancel"_s, [](Page &page, const QString &) { page.openTask(FolderTask::None, {}); }},
-        {u"folder-icon"_s,
-         [](Page &page, const QString &icon) { page.m_saved.setFolderIcon(page.m_view.taskFolder, icon); }},
-        {u"folder-color"_s,
-         [](Page &page, const QString &color) { page.m_saved.setFolderColor(page.m_view.taskFolder, color); }},
-        {u"folder-delete-all"_s, [](Page &page, const QString &) { page.deleteFolder(false); }},
-        {u"folder-delete-keep"_s, [](Page &page, const QString &) { page.deleteFolder(true); }},
-        {u"add-open"_s, [](Page &page, const QString &) { page.openForm(); }},
-        {u"add-close"_s, [](Page &page, const QString &) { page.m_view.isAdding = false; }},
-        {u"add-save"_s, [](Page &page, const QString &) { page.addNames(); }},
-    };
-    return commands;
+    m_handlers.onAction(u"press"_s, [this](const QString &character) { press(character); });
+    m_handlers.onAction(u"star"_s, [this](const QString &character) { toggleSaved(character); });
+    m_handlers.onAction(u"source"_s, [this](const QString &name) { openSource(name); });
+    m_handlers.onAction(u"folder"_s, [this](const QString &id) { openFolder(id); });
+    m_handlers.onAction(u"sort"_s, [this](const QString &name) { sortBy(name); });
+    m_handlers.onAction(u"layout"_s, [this](const QString &name) { m_view.isList = name == u"list"; });
+    m_handlers.onAction(u"search-clear"_s, [this](const QString &) {
+        m_view.search.clear();
+        m_screen.focus(u"search"_s);
+    });
+    m_handlers.onAction(u"watch"_s, [this](const QString &) { m_room->watch(); });
+    m_handlers.onAction(u"take-off"_s, [this](const QString &) { takeOff(); });
+    m_handlers.onAction(u"do-take-off"_s, [this](const QString &) { takeOff(); });
+    m_handlers.onAction(u"do-pick"_s, [this](const QString &) {
+        if (const auto item = selected()) {
+            pick(*item);
+        }
+    });
+    m_handlers.onAction(u"do-wear"_s, [this](const QString &) {
+        if (const auto item = selected()) {
+            wear(item->character);
+        }
+    });
+    m_handlers.onAction(u"do-folders"_s, [this](const QString &) {
+        m_view.bar = m_view.bar == Bar::Folders ? Bar::Actions : Bar::Folders;
+    });
+    m_handlers.onAction(u"do-nickname"_s, [this](const QString &) { openNickname(); });
+    m_handlers.onAction(u"do-remove"_s, [this](const QString &) { m_view.bar = Bar::Remove; });
+    m_handlers.onAction(u"bar-close"_s, [this](const QString &) { m_view.bar = Bar::Actions; });
+    m_handlers.onAction(u"nickname-save"_s, [this](const QString &) {
+        m_view.bar = Bar::Actions;
+        m_saved.setNickname(m_view.selected, m_view.nickname);
+    });
+    m_handlers.onAction(u"nickname-clear"_s, [this](const QString &) {
+        m_view.bar = Bar::Actions;
+        m_saved.setNickname(m_view.selected, {});
+    });
+    m_handlers.onAction(u"remove"_s, [this](const QString &) {
+        m_view.bar = Bar::Actions;
+        m_saved.remove(m_view.selected);
+    });
+    m_handlers.onAction(u"folder-new"_s, [this](const QString &) { openTask(FolderTask::Create, {}); });
+    m_handlers.onAction(u"folder-look"_s, [this](const QString &id) { openTask(FolderTask::Look, id); });
+    m_handlers.onAction(u"folder-delete"_s, [this](const QString &id) { openTask(FolderTask::Delete, id); });
+    m_handlers.onAction(u"folder-save"_s, [this](const QString &) { saveFolder(); });
+    m_handlers.onAction(u"folder-cancel"_s, [this](const QString &) { openTask(FolderTask::None, {}); });
+    m_handlers.onAction(u"folder-icon"_s,
+                        [this](const QString &icon) { m_saved.setFolderIcon(m_view.taskFolder, icon); });
+    m_handlers.onAction(u"folder-color"_s,
+                        [this](const QString &color) { m_saved.setFolderColor(m_view.taskFolder, color); });
+    m_handlers.onAction(u"folder-delete-all"_s, [this](const QString &) { deleteFolder(false); });
+    m_handlers.onAction(u"folder-delete-keep"_s, [this](const QString &) { deleteFolder(true); });
+    m_handlers.onAction(u"add-open"_s, [this](const QString &) { openForm(); });
+    m_handlers.onAction(u"add-close"_s, [this](const QString &) { m_view.isAdding = false; });
+    m_handlers.onAction(u"add-save"_s, [this](const QString &) { addNames(); });
 }
 
-void WardrobePage::run(const QString &action)
+void WardrobePage::handleValues()
 {
-    const Action parsed = parseAction(action);
-    if (const Command command = commands().value(parsed.name)) {
-        m_view.justStarred.clear();
-        command(*this, parsed.argument);
-        showView();
-    }
-}
-
-void WardrobePage::edit(const QString &name, const QString &value)
-{
-    m_view.justStarred.clear();
-    if (name == u"search.text") {
-        m_view.search = value;
-    } else if (name == u"nickname") {
-        m_view.nickname = value;
-    } else if (name == u"folder.name") {
-        m_view.folderName = value;
-    } else if (name == u"add.text") {
-        m_view.addText = value;
-    } else if (name == u"add.folder") {
-        m_view.addFolder = value;
-    } else if (name == u"shows.taken") {
-        m_view.showsTaken = ui::isTrue(value);
-    } else if (constexpr QStringView folder = u"in-folder."; name.startsWith(folder)) {
-        toggleFolder(name.sliced(folder.size()));
-    }
-    showView();
+    m_handlers.onValue(u"search.text"_s, [this](const QString &text) { m_view.search = text; });
+    m_handlers.onValue(u"nickname"_s, [this](const QString &name) { m_view.nickname = name; });
+    m_handlers.onValue(u"folder.name"_s, [this](const QString &name) { m_view.folderName = name; });
+    m_handlers.onValue(u"add.text"_s, [this](const QString &names) { m_view.addText = names; });
+    m_handlers.onValue(u"add.folder"_s, [this](const QString &id) { m_view.addFolder = id; });
+    m_handlers.onValue(u"shows.taken"_s, [this](const QString &isOn) { m_view.showsTaken = ui::isTrue(isOn); });
+    m_handlers.onValues(u"in-folder."_s, [this](const QString &id, const QString &) { toggleFolder(id); });
 }
 
 void WardrobePage::useKey(QKeyEvent *event)
@@ -191,9 +150,8 @@ bool WardrobePage::useListKey(const QKeyEvent &event)
     default:
         break;
     }
-    const QString text = event.text();
-    const bool isCommand = (event.modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) != 0;
-    if (isTyping || isCommand || text.trimmed().isEmpty() || !text.front().isPrint()) {
+    const QString text = typedText(event);
+    if (isTyping || text.isEmpty()) {
         return false;
     }
     m_view.search += text;
@@ -219,12 +177,6 @@ bool WardrobePage::closeNearest()
     }
     m_screen.focus({});
     return true;
-}
-
-void WardrobePage::say(const QString &text)
-{
-    m_view.note = text;
-    m_noteTimer.start();
 }
 
 void WardrobePage::loadIniswaps()
@@ -342,8 +294,8 @@ void WardrobePage::use(const Item &item)
             takeOff();
         }
     } else if (const bool isTaken = isTakenByOther(item, *m_room); wear(item.character)) {
-        say(isTaken ? tr("%1 is taken, so it is worn as an iniswap.").arg(item.character)
-                    : tr("%1 is no character of this server, so it is worn as an iniswap.").arg(item.character));
+        m_note.say(isTaken ? tr("%1 is taken, so it is worn as an iniswap.").arg(item.character)
+                           : tr("%1 is no character of this server, so it is worn as an iniswap.").arg(item.character));
     }
 }
 
@@ -365,7 +317,7 @@ bool WardrobePage::wear(const QString &character)
             ++free;
         }
         if (free == m_room->characters().size()) {
-            say(tr("Every character is taken, so there is none to wear %1 over.").arg(character));
+            m_note.say(tr("Every character is taken, so there is none to wear %1 over.").arg(character));
             return false;
         }
         m_room->pickAndWear(free, character);
@@ -378,7 +330,7 @@ void WardrobePage::takeOff()
 {
     m_room->takeOff();
     if (m_room->character()) {
-        say(tr("Back to %1.").arg(m_room->characterName()));
+        m_note.say(tr("Back to %1.").arg(m_room->characterName()));
     }
 }
 
@@ -450,7 +402,7 @@ void WardrobePage::saveFolder()
     const bool isNew = m_view.folderTask == FolderTask::Create;
     if (const QString problem = folderProblem(m_saved, m_view.folderName, isNew ? QString() : m_view.taskFolder);
         !problem.isEmpty()) {
-        say(problem);
+        m_note.say(problem);
         return;
     }
     if (isNew) {
@@ -500,7 +452,7 @@ void WardrobePage::addNames()
     const qsizetype added = m_saved.add(names, m_view.addFolder);
     m_view.isAdding = false;
     m_screen.focus({});
-    say(added == 1 ? tr("Added 1 character.") : tr("Added %1 characters.").arg(added));
+    m_note.say(added == 1 ? tr("Added 1 character.") : tr("Added %1 characters.").arg(added));
 }
 
 void WardrobePage::show()
@@ -525,8 +477,10 @@ void WardrobePage::showView()
 void WardrobePage::showModel()
 {
     m_shownView = m_view;
-    m_screen.setModel(
-        wardrobeModel(m_view, m_groups, *m_room, m_saved, m_iniswaps, QDateTime::currentDateTime(), m_knownCards));
+    ui::Model model
+        = wardrobeModel(m_view, m_groups, *m_room, m_saved, m_iniswaps, QDateTime::currentDateTime(), m_knownCards);
+    model.texts.insert(u"note"_s, m_note.text());
+    m_screen.setModel(std::move(model));
 }
 
 } // namespace ao::app

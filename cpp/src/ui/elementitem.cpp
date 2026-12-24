@@ -168,10 +168,8 @@ void ElementItem::applyPointer()
     if (!m_takesPointer) {
         setUnderMouse(false);
     }
-    if (m_cursor) {
+    if (m_takesPointer && m_cursor) {
         setCursor(*m_cursor);
-    } else if (isClickable) {
-        setCursor(Qt::PointingHandCursor);
     } else {
         unsetCursor();
     }

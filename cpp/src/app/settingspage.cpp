@@ -1,5 +1,7 @@
 #include "app/settingspage.h"
 
+#include "ui/condition.h"
+
 #include <memory>
 
 namespace ao::app {
@@ -19,11 +21,6 @@ QString proxyPasswordKey()
 QString nameOf(QString key)
 {
     return key.replace(keySeparator, nameSeparator);
-}
-
-QString keyOf(QString name)
-{
-    return name.replace(nameSeparator, keySeparator);
 }
 
 network::ProxySettings proxySettingsNow(const config::Settings &settings, const passwords::PasswordStore &passwords)
@@ -72,25 +69,25 @@ SettingsPage::SettingsPage(ui::Screen &screen, config::Settings &settings, passw
     : QObject(&screen), m_screen(screen), m_settings(settings), m_passwords(passwords),
       m_proxyAddress(settings.proxyAddress())
 {
-    connect(&m_screen, &ui::Screen::valueEdited, this, &SettingsPage::edit);
+    handleValues();
     connect(&m_settings, &config::Settings::valueChanged, this, &SettingsPage::show);
     connect(&m_passwords, &passwords::PasswordStore::changed, this, &SettingsPage::show);
     m_passwords.read(proxyPasswordKey());
     show();
 }
 
-void SettingsPage::edit(const QString &name, const QString &value)
+void SettingsPage::handleValues()
 {
-    const QString key = keyOf(name);
-    if (key == proxyPasswordKey()) {
-        m_passwords.set(key, value);
-    } else if (key == m_settings.proxyAddress.key()) {
-        editProxyAddress(value);
-    } else if (isYesOrNo(m_settings, key)) {
-        m_settings.setValue(key, !value.isEmpty());
-    } else {
-        m_settings.setValue(key, value);
+    const QStringList keys = m_settings.keys();
+    for (const QString &key : keys) {
+        m_handlers.onValue(nameOf(key), [this, key, isCheckbox = isYesOrNo(m_settings, key)](const QString &value) {
+            m_settings.setValue(key, isCheckbox ? QVariant(ui::isTrue(value)) : QVariant(value));
+        });
     }
+    m_handlers.onValue(nameOf(m_settings.proxyAddress.key()),
+                       [this](const QString &address) { editProxyAddress(address); });
+    m_handlers.onValue(nameOf(proxyPasswordKey()),
+                       [this](const QString &password) { m_passwords.set(proxyPasswordKey(), password); });
 }
 
 void SettingsPage::editProxyAddress(const QString &address)
@@ -112,7 +109,7 @@ void SettingsPage::show()
 
     const bool isStored = m_passwords.storage(proxyPasswordKey()) == passwords::PasswordStore::Storage::Stored;
     m_screen.setValue(nameOf(proxyPasswordKey()), m_passwords.password(proxyPasswordKey()));
-    m_screen.setValue(u"network.proxy.password.forgotten"_s, isStored ? QString() : u"true"_s);
+    m_screen.setValue(u"network.proxy.password.forgotten"_s, ui::flag(!isStored));
 }
 
 } // namespace ao::app

@@ -7,10 +7,12 @@ qt_add_library(ao_app STATIC
     connections.cpp connections.h
     courtroom.cpp courtroom.h
     courtroompage.cpp courtroompage.h
+    handlers.cpp handlers.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
     mainwindow.cpp mainwindow.h
     media.cpp media.h
+    note.cpp note.h
     pictures.cpp pictures.h
     presence.cpp presence.h
     room.cpp room.h
@@ -19,6 +21,7 @@ qt_add_library(ao_app STATIC
     serverrows.cpp serverrows.h
     servertext.cpp servertext.h
     settingspage.cpp settingspage.h
+    typing.cpp typing.h
     updatepage.cpp updatepage.h
     updates.cpp updates.h
     wardrobepage.cpp wardrobepage.h

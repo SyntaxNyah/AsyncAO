@@ -1,0 +1,110 @@
+#include "app/handlers.h"
+
+#include "app/action.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace ao::app {
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+// Whether one of the names is this one, or can be once the theme has filled it in.
+template<typename Value> bool hasName(const QHash<QString, Value> &known, const QString &name)
+{
+    const qsizetype filled = name.indexOf(u'{');
+    if (filled < 0) {
+        return known.contains(name);
+    }
+    const QString start = name.first(filled);
+    return std::ranges::any_of(known.keyBegin(), known.keyEnd(),
+                               [&start](const QString &candidate) { return candidate.startsWith(start); });
+}
+
+} // namespace
+
+Handlers::Handlers(const ui::Screen &screen, QObject *page, Qt::ConnectionType actions) : QObject(page)
+{
+    connect(&screen, &ui::Screen::actionRequested, this, &Handlers::runAction, actions);
+    connect(&screen, &ui::Screen::valueEdited, this, &Handlers::takeValue);
+}
+
+void Handlers::onAction(const QString &name, Handler handler)
+{
+    m_actions.insert(name, std::move(handler));
+}
+
+void Handlers::onValue(const QString &name, Handler handler)
+{
+    m_values.insert(name, std::move(handler));
+}
+
+void Handlers::onValues(const QString &start, PartHandler handler)
+{
+    m_valueStarts.insert(start, std::move(handler));
+}
+
+bool Handlers::knowsAction(const QString &name) const
+{
+    return hasName(m_actions, name);
+}
+
+bool Handlers::knowsValue(const QString &name) const
+{
+    const auto isStart = [&name](const QString &start) { return name.startsWith(start); };
+    return hasName(m_values, name) || std::ranges::any_of(m_valueStarts.keyBegin(), m_valueStarts.keyEnd(), isStart);
+}
+
+void Handlers::runAction(const QString &text)
+{
+    const Action action = parseAction(text);
+    if (const Handler handler = m_actions.value(action.name)) {
+        Q_EMIT starting();
+        handler(action.argument);
+        Q_EMIT finished();
+    }
+}
+
+void Handlers::takeValue(const QString &name, const QString &value)
+{
+    if (const Handler handler = m_values.value(name)) {
+        Q_EMIT starting();
+        handler(value);
+        Q_EMIT finished();
+        return;
+    }
+    for (const auto &[start, handler] : m_valueStarts.asKeyValueRange()) {
+        if (name.startsWith(start)) {
+            Q_EMIT starting();
+            handler(name.sliced(start.size()), value);
+            Q_EMIT finished();
+            return;
+        }
+    }
+}
+
+QStringList unknownNames(const ui::Element &markup, const QList<const Handlers *> &pages)
+{
+    QStringList unknown;
+    const auto check = [&unknown, &pages](const QString &name, bool (Handlers::*knows)(const QString &) const) {
+        const bool isKnown
+            = std::ranges::any_of(pages, [&name, knows](const Handlers *page) { return (page->*knows)(name); });
+        if (!name.isEmpty() && !isKnown && !unknown.contains(name)) {
+            unknown.append(name);
+        }
+    };
+    check(parseAction(markup.attributes.value(u"on-click"_s)).name, &Handlers::knowsAction);
+    check(parseAction(markup.attributes.value(u"on-submit"_s)).name, &Handlers::knowsAction);
+    check(markup.attributes.value(u"bind"_s), &Handlers::knowsValue);
+    for (const auto &child : markup.children) {
+        unknown.append(unknownNames(*child, pages));
+    }
+    unknown.removeDuplicates();
+    return unknown;
+}
+
+} // namespace ao::app
+
+#include "moc_handlers.cpp"

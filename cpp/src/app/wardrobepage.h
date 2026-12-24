@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/handlers.h"
+#include "app/note.h"
 #include "app/pictures.h"
 #include "app/room.h"
 #include "app/wardrobeview.h"
@@ -11,7 +13,6 @@
 #include <QHash>
 #include <QKeyEvent>
 #include <QObject>
-#include <QTimer>
 
 #include <memory>
 #include <optional>
@@ -35,10 +36,8 @@ public:
     [[nodiscard]] const ui::Model &model() const { return m_screen.model(); }
 
 private:
-    using Command = void (*)(WardrobePage &page, const QString &argument);
-    [[nodiscard]] static const QHash<QString, Command> &commands();
-    void run(const QString &action);
-    void edit(const QString &name, const QString &value);
+    void handleActions();
+    void handleValues();
     void useKey(QKeyEvent *event);
     [[nodiscard]] bool useListKey(const QKeyEvent &event);
     // Closes the nearest thing that is open; false when there is none.
@@ -49,7 +48,6 @@ private:
     // After a step of the player: only the cards that look different are made again.
     void showView();
     void showModel();
-    void say(const QString &text);
     void loadIniswaps();
     void findPicture(const QString &name);
 
@@ -79,6 +77,7 @@ private:
     void addNames();
 
     ui::Screen &m_screen;
+    Handlers m_handlers{m_screen, this};
     std::shared_ptr<Room> m_room;
     wardrobe::Wardrobe &m_saved;
     media::MediaManager &m_media;
@@ -94,7 +93,7 @@ private:
     QStringList m_iniswaps;
     // Whose list that is.
     QUrl m_iniswapsAddress;
-    QTimer m_noteTimer{this};
+    Note m_note{this};
     // Tells a double click on a card from two clicks.
     QString m_lastPressed;
     QElapsedTimer m_sincePress;

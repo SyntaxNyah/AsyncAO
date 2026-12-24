@@ -1,31 +1,18 @@
 #include "app/updatepage.h"
 
-#include "app/action.h"
-
 namespace ao::app {
+
+using namespace Qt::StringLiterals;
 
 UpdatePage::UpdatePage(ui::Screen &screen, Updates &updates) : QObject(&screen), m_screen(screen), m_updates(updates)
 {
-    // An action can take away the screen that it comes from, so it is handled after that screen is done.
-    connect(&m_screen, &ui::Screen::actionRequested, this, &UpdatePage::run, Qt::QueuedConnection);
+    m_handlers.onAction(u"update.check"_s, [this](const QString &) { m_updates.check(); });
+    m_handlers.onAction(u"update.open"_s, [this](const QString &) { m_updates.openWhatsNew(); });
+    m_handlers.onAction(u"update.install"_s, [this](const QString &) { m_updates.install(); });
+    m_handlers.onAction(u"update.page"_s, [this](const QString &) { m_updates.openPage(); });
+    m_handlers.onAction(u"update.later"_s, [this](const QString &) { m_updates.later(); });
     connect(&m_updates, &Updates::changed, this, &UpdatePage::show);
     show();
-}
-
-void UpdatePage::run(const QString &action)
-{
-    const Action parsed = parseAction(action);
-    if (parsed.name == u"update.check") {
-        m_updates.check();
-    } else if (parsed.name == u"update.open") {
-        m_updates.openWhatsNew();
-    } else if (parsed.name == u"update.install") {
-        m_updates.install();
-    } else if (parsed.name == u"update.page") {
-        m_updates.openPage();
-    } else if (parsed.name == u"update.later") {
-        m_updates.later();
-    }
 }
 
 void UpdatePage::show()

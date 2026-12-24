@@ -1,23 +1,16 @@
 #include "app/updates.h"
 
 #include "app/settingspage.h"
+#include "ui/condition.h"
 
 #include <QLocale>
 
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
+using ui::flag;
 using update::Offer;
 using update::Updater;
-
-namespace {
-
-QString flag(bool value)
-{
-    return value ? u"true"_s : QString();
-}
-
-} // namespace
 
 Updates::Updates(config::Settings &settings, passwords::PasswordStore &passwords, update::UpdaterOptions options,
                  QString version, OpenPage openPage)

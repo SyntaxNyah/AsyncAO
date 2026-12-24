@@ -1,5 +1,7 @@
 #include "app/wardrobeview.h"
 
+#include "ui/condition.h"
+
 #include <QCoreApplication>
 
 #include <algorithm>
@@ -10,6 +12,7 @@
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
+using ui::flag;
 using wardrobe::Folder;
 using wardrobe::Item;
 using wardrobe::Order;
@@ -25,11 +28,6 @@ struct Text
 // What the player can choose for a folder. The theme says what each of them looks like.
 constexpr std::array folderIcons{"folder", "star", "shield", "scales", "person", "heart"};
 constexpr std::array folderColors{"blue", "green", "yellow", "orange", "red", "pink", "purple", "grey"};
-
-QString flag(bool isOn)
-{
-    return isOn ? u"true"_s : QString();
-}
 
 QString iconNameOf(const QString &icon)
 {
@@ -111,7 +109,6 @@ public:
         addCards();
         addBar();
         addForm();
-        set(u"note"_s, m_view.note);
         set(u"server"_s, m_room.server().name);
         set(u"entered"_s, flag(m_room.hasEntered()));
         set(u"can.watch"_s, flag(!m_room.hasEntered() || m_room.character()));

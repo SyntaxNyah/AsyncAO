@@ -53,6 +53,7 @@ struct Options
 {
     bool exitAfterFirstFrame = false;
     QString screen;
+    QString theme;
 };
 
 Options readCommandLine(const QCoreApplication &app)
@@ -70,11 +71,17 @@ Options readCommandLine(const QCoreApplication &app)
                                     QString(ao::app::MainWindow::firstScreen));
     parser.addOption(screen);
 
+    const QCommandLineOption theme(u"theme"_s,
+                                   u"Use the theme in this folder. Screens it does not have look as usual."_s,
+                                   u"folder"_s, QString(ao::app::MainWindow::defaultTheme));
+    parser.addOption(theme);
+
     parser.process(app);
 
     Options options;
     options.exitAfterFirstFrame = parser.isSet(exitAfterFirstFrame);
     options.screen = parser.value(screen);
+    options.theme = parser.value(theme);
     return options;
 }
 
@@ -159,7 +166,7 @@ int run(int argc, char **argv, QString &restartProgram)
                                 .pictures = &pictures,
                                 .wardrobe = &wardrobe,
                                 .player = &player},
-                               ao::network::defaultServerListAddresses());
+                               ao::network::defaultServerListAddresses(), options.theme);
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);
     }

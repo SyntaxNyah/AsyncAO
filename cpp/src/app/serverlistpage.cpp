@@ -1,7 +1,7 @@
 #include "app/serverlistpage.h"
 
-#include "app/action.h"
 #include "app/settingspage.h"
+#include "app/typing.h"
 #include "identity/hardwareid.h"
 #include "ui/condition.h"
 
@@ -18,17 +18,12 @@ namespace ao::app {
 
 using namespace Qt::StringLiterals;
 using network::ServerListEntry;
+using ui::flag;
 
 namespace {
 
-constexpr std::chrono::milliseconds noteTime{4500};
 // The second click of a double click does not stop the connection that the first one started.
 constexpr std::chrono::milliseconds stopDelay{600};
-
-QString flag(bool isSet)
-{
-    return isSet ? u"true"_s : QString();
-}
 
 // The servers write the links, so nothing but web pages is opened.
 void openWebPage(const QUrl &url)
@@ -63,14 +58,10 @@ ServerListPage::ServerListPage(ui::Screen &screen, config::Settings &settings, p
     : QObject(&screen), m_screen(screen), m_settings(settings), m_passwords(passwords), m_connections(connections),
       m_listAddresses(std::move(listAddresses)), m_saved(settings)
 {
-    m_noteTimer.setSingleShot(true);
-    m_noteTimer.setInterval(noteTime);
-    connect(&m_noteTimer, &QTimer::timeout, this, [this] {
-        m_note.clear();
-        show();
-    });
-    connect(&m_screen, &ui::Screen::valueEdited, this, &ServerListPage::edit);
-    connect(&m_screen, &ui::Screen::actionRequested, this, &ServerListPage::run);
+    handleActions();
+    handleValues();
+    connect(&m_handlers, &Handlers::finished, this, &ServerListPage::show);
+    connect(&m_note, &Note::ended, this, &ServerListPage::show);
     connect(&m_screen, &ui::Screen::keyPressed, this, &ServerListPage::useKey);
     updateSaved();
     fetch();
@@ -78,78 +69,51 @@ ServerListPage::ServerListPage(ui::Screen &screen, config::Settings &settings, p
 
 ServerListPage::~ServerListPage() = default;
 
-const QHash<QString, ServerListPage::Command> &ServerListPage::commands()
+void ServerListPage::handleActions()
 {
-    using Page = ServerListPage;
-    static const QHash<QString, Command> commands{
-        {u"press"_s, [](Page &page, const QString &id) { page.press(id); }},
-        {u"join"_s, [](Page &page, const QString &id) { page.joinServer(id); }},
-        {u"join-marked"_s, [](Page &page, const QString &) { page.joinServer(page.m_marked); }},
-        {u"join-last"_s, [](Page &page, const QString &) { page.joinLast(); }},
-        {u"join-again"_s, [](Page &page, const QString &) { page.joinAgain(); }},
-        {u"star"_s, [](Page &page, const QString &id) { page.toggleSaved(id); }},
-        {u"edit"_s, [](Page &page, const QString &id) { page.startEdit(id); }},
-        {u"edit-save"_s, [](Page &page, const QString &) { page.saveEdit(); }},
-        {u"edit-cancel"_s, [](Page &page, const QString &) { page.m_edited.clear(); }},
-        {u"edit-remove"_s,
-         [](Page &page, const QString &) { page.toggleSaved(std::exchange(page.m_edited, QString())); }},
-        {u"address-open"_s, [](Page &page, const QString &) { page.openForm(); }},
-        {u"address-close"_s, [](Page &page, const QString &) { page.closeForm(); }},
-        {u"address-join"_s, [](Page &page, const QString &) { page.connectByAddress(); }},
-        {u"address-save"_s, [](Page &page, const QString &) { page.saveAddress(); }},
-        {u"export"_s, [](Page &page, const QString &) { page.copySaved(); }},
-        {u"import"_s, [](Page &page, const QString &) { page.pasteSaved(); }},
-        {u"show-old"_s, [](Page &page, const QString &) { page.m_showsOld = true; }},
-        {u"search-clear"_s,
-         [](Page &page, const QString &) {
-             page.setSearch({});
-             page.m_screen.focus(u"search"_s);
-         }},
-        {u"reload"_s, [](Page &page, const QString &) { page.fetch(); }},
-        {u"browse"_s, [](Page &, const QString &link) { openWebPage(QUrl(link)); }},
-        {u"problem-close"_s,
-         [](Page &page, const QString &) {
-             page.m_joinProblem.clear();
-             page.m_form.isWrong = false;
-             page.m_edit.isWrong = false;
-         }},
-        {u"fanat"_s,
-         [](Page &page, const QString &) {
-             page.say(QRandomGenerator::global()->bounded(2) == 0 ? u"don't forget FantaCrypt!"_s : u"SERGEI!!!!"_s);
-         }},
-    };
-    return commands;
+    m_handlers.onAction(u"press"_s, [this](const QString &id) { press(id); });
+    m_handlers.onAction(u"join"_s, [this](const QString &id) { joinServer(id); });
+    m_handlers.onAction(u"join-marked"_s, [this](const QString &) { joinServer(m_marked); });
+    m_handlers.onAction(u"join-last"_s, [this](const QString &) { joinLast(); });
+    m_handlers.onAction(u"join-again"_s, [this](const QString &) { joinAgain(); });
+    m_handlers.onAction(u"star"_s, [this](const QString &id) { toggleSaved(id); });
+    m_handlers.onAction(u"edit"_s, [this](const QString &id) { startEdit(id); });
+    m_handlers.onAction(u"edit-save"_s, [this](const QString &) { saveEdit(); });
+    m_handlers.onAction(u"edit-cancel"_s, [this](const QString &) { m_edited.clear(); });
+    m_handlers.onAction(u"edit-remove"_s, [this](const QString &) { toggleSaved(std::exchange(m_edited, QString())); });
+    m_handlers.onAction(u"address-open"_s, [this](const QString &) { openForm(); });
+    m_handlers.onAction(u"address-close"_s, [this](const QString &) { closeForm(); });
+    m_handlers.onAction(u"address-join"_s, [this](const QString &) { connectByAddress(); });
+    m_handlers.onAction(u"address-save"_s, [this](const QString &) { saveAddress(); });
+    m_handlers.onAction(u"export"_s, [this](const QString &) { copySaved(); });
+    m_handlers.onAction(u"import"_s, [this](const QString &) { pasteSaved(); });
+    m_handlers.onAction(u"show-old"_s, [this](const QString &) { m_showsOld = true; });
+    m_handlers.onAction(u"search-clear"_s, [this](const QString &) {
+        setSearch({});
+        m_screen.focus(u"search"_s);
+    });
+    m_handlers.onAction(u"reload"_s, [this](const QString &) { fetch(); });
+    m_handlers.onAction(u"browse"_s, [](const QString &link) { openWebPage(QUrl(link)); });
+    m_handlers.onAction(u"problem-close"_s, [this](const QString &) {
+        m_joinProblem.clear();
+        m_form.isWrong = false;
+        m_edit.isWrong = false;
+    });
+    m_handlers.onAction(u"fanat"_s, [this](const QString &) {
+        m_note.say(QRandomGenerator::global()->bounded(2) == 0 ? u"don't forget FantaCrypt!"_s : u"SERGEI!!!!"_s);
+    });
 }
 
-void ServerListPage::run(const QString &action)
+void ServerListPage::handleValues()
 {
-    const Action parsed = parseAction(action);
-    if (const Command command = commands().value(parsed.name)) {
-        command(*this, parsed.argument);
-        show();
-    }
-}
-
-void ServerListPage::edit(const QString &name, const QString &value)
-{
-    if (name == u"search.text") {
-        setSearch(value);
-    } else if (name == u"address.text") {
-        m_form.setAddress(value);
-    } else if (name == u"address.name") {
-        m_form.name = value;
-    } else if (name == u"edit.text") {
-        m_edit.setAddress(value);
-    } else if (name == u"edit.name") {
-        m_edit.name = value;
-    } else if (name == u"address.secure") {
-        m_form.isSecure = ui::isTrue(value);
-    } else if (name == u"edit.secure") {
-        m_edit.isSecure = ui::isTrue(value);
-    } else if (name == u"list.showsold") {
-        m_showsOld = ui::isTrue(value);
-    }
-    show();
+    m_handlers.onValue(u"search.text"_s, [this](const QString &text) { setSearch(text); });
+    m_handlers.onValue(u"address.text"_s, [this](const QString &text) { m_form.setAddress(text); });
+    m_handlers.onValue(u"address.name"_s, [this](const QString &name) { m_form.name = name; });
+    m_handlers.onValue(u"address.secure"_s, [this](const QString &isOn) { m_form.isSecure = ui::isTrue(isOn); });
+    m_handlers.onValue(u"edit.text"_s, [this](const QString &text) { m_edit.setAddress(text); });
+    m_handlers.onValue(u"edit.name"_s, [this](const QString &name) { m_edit.name = name; });
+    m_handlers.onValue(u"edit.secure"_s, [this](const QString &isOn) { m_edit.isSecure = ui::isTrue(isOn); });
+    m_handlers.onValue(u"list.showsold"_s, [this](const QString &isOn) { m_showsOld = ui::isTrue(isOn); });
 }
 
 void ServerListPage::useKey(QKeyEvent *event)
@@ -182,9 +146,8 @@ bool ServerListPage::useListKey(const QKeyEvent &event)
     default:
         break;
     }
-    const QString text = event.text();
-    const bool isCommand = (event.modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) != 0;
-    if (isCommand || text.trimmed().isEmpty() || !text.front().isPrint()) {
+    const QString text = typedText(event);
+    if (text.isEmpty()) {
         return false;
     }
     setSearch(m_search + text);
@@ -277,7 +240,7 @@ void ServerListPage::onFailed(const QString &error)
     m_isLoading = false;
     m_loadError = error;
     if (m_rows.hasPublic()) {
-        say(tr("The list could not be loaded again: %1").arg(error));
+        m_note.say(tr("The list could not be loaded again: %1").arg(error));
     }
     markFirst();
     show();
@@ -356,12 +319,6 @@ void ServerListPage::setSearch(const QString &search)
     m_screen.reveal(u"marked"_s);
 }
 
-void ServerListPage::say(const QString &text)
-{
-    m_note = text;
-    m_noteTimer.start();
-}
-
 void ServerListPage::toggleSaved(const QString &id)
 {
     const ShownServer *server = m_rows.find(id);
@@ -371,10 +328,10 @@ void ServerListPage::toggleSaved(const QString &id)
     const QString name = server->entry.name;
     if (server->savedAs.isEmpty()) {
         m_saved.save({.name = name, .url = server->url, .description = server->entry.description});
-        say(tr("%1 is saved and stays on top.").arg(name));
+        m_note.say(tr("%1 is saved and stays on top.").arg(name));
     } else {
         m_saved.remove(server->savedAs);
-        say(tr("%1 is no longer saved.").arg(name));
+        m_note.say(tr("%1 is no longer saved.").arg(name));
     }
     updateSaved();
 }
@@ -421,7 +378,7 @@ void ServerListPage::saveAddress()
     closeForm();
     mark(url->toString());
     m_screen.reveal(u"marked"_s);
-    say(tr("%1 is saved and stays on top.").arg(name));
+    m_note.say(tr("%1 is saved and stays on top.").arg(name));
 }
 
 QString ServerListPage::keep(const QUrl &url, const QString &name)
@@ -462,20 +419,20 @@ void ServerListPage::saveEdit()
     }
     const QString name = m_edit.name.trimmed().isEmpty() ? url->authority() : m_edit.name.trimmed();
     if (!m_saved.change(server->savedAs, {.name = name, .url = *url, .description = server->entry.description})) {
-        say(tr("You already saved a server with that address."));
+        m_note.say(tr("You already saved a server with that address."));
         return;
     }
     updateSaved();
     m_edited.clear();
     mark(url->toString());
     m_screen.focus({});
-    say(tr("%1 is saved.").arg(name));
+    m_note.say(tr("%1 is saved.").arg(name));
 }
 
 void ServerListPage::copySaved()
 {
     QGuiApplication::clipboard()->setText(QString::fromUtf8(m_saved.asText()));
-    say(tr("Copied %n saved server(s) as text.", nullptr, static_cast<int>(m_saved.saved().size())));
+    m_note.say(tr("Copied %n saved server(s) as text.", nullptr, static_cast<int>(m_saved.saved().size())));
 }
 
 void ServerListPage::pasteSaved()
@@ -484,16 +441,16 @@ void ServerListPage::pasteSaved()
     constexpr qsizetype longestText = qsizetype{1024} * 1024;
     const QString text = QGuiApplication::clipboard()->text();
     if (text.trimmed().isEmpty()) {
-        say(tr("The clipboard is empty. Copy the text of the servers first."));
+        m_note.say(tr("The clipboard is empty. Copy the text of the servers first."));
         return;
     }
     const auto added = text.size() > longestText ? std::nullopt : m_saved.addFromText(text.toUtf8());
     if (!added) {
-        say(tr("There are no servers on the clipboard."));
+        m_note.say(tr("There are no servers on the clipboard."));
     } else if (*added == 0) {
-        say(tr("Nothing new, all of them are saved already."));
+        m_note.say(tr("Nothing new, all of them are saved already."));
     } else {
-        say(tr("Added %1 from the clipboard.").arg(*added));
+        m_note.say(tr("Added %1 from the clipboard.").arg(*added));
     }
     updateSaved();
 }
@@ -506,7 +463,7 @@ void ServerListPage::joinServer(const QString &id)
     }
     mark(id);
     if (!server->isJoinable()) {
-        say(tr("This server is incompatible. Only its owner can change that."));
+        m_note.say(tr("This server is incompatible. Only its owner can change that."));
         return;
     }
     if (m_isJoining && m_target.url == server->url) {
@@ -594,7 +551,7 @@ void ServerListPage::stop()
     m_attempt.reset();
     m_room.reset();
     m_isJoining = false;
-    say(tr("Stopped connecting."));
+    m_note.say(tr("Stopped connecting."));
 }
 
 ListState ServerListPage::state() const
@@ -628,8 +585,8 @@ QString ServerListPage::countText() const
 
 QString ServerListPage::hint() const
 {
-    if (!m_note.isEmpty()) {
-        return m_note;
+    if (!m_note.text().isEmpty()) {
+        return m_note.text();
     }
     if (m_isJoining) {
         return tr("Connecting to %1…").arg(m_target.name);
@@ -699,7 +656,7 @@ ui::Model ServerListPage::model() const
     const bool showsLast = !visits.isEmpty() && !m_isJoining && m_joinProblem.isEmpty();
     texts.insert(u"last.name"_s, showsLast ? visits.constFirst().name : QString());
     texts.insert(u"hint"_s, hint());
-    texts.insert(u"hint.isnote"_s, flag(!m_note.isEmpty()));
+    texts.insert(u"hint.isnote"_s, flag(!m_note.text().isEmpty()));
     addStrip(model);
     addForms(model);
     return model;

@@ -3,6 +3,8 @@
 #include "stubs.h"
 #include "ui/screen.h"
 
+#include <QFile>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -48,8 +50,14 @@ private Q_SLOTS:
     void backLeadsToTheServerList();
     void joiningOpensTheWardrobe();
     void aLostConnectionLeadsBackToTheServerList();
+    void whatAThemeDoesNotHaveComesFromTheClient();
+    void aThemeWithAMistakeIsNotUsed();
+    void namesThatDoNothingAreReported();
 
 private:
+    void makeWindow(const QString &theme);
+    // A theme with these screens, in the test's folder.
+    [[nodiscard]] QString writeTheme(const QString &screens) const;
     void openAndWait(const QString &screenName);
     // Joins the server of the list, and waits until the Wardrobe is open.
     void join();
@@ -98,6 +106,12 @@ void MainWindowTest::init()
     m_pictures = std::make_unique<Pictures>(m_media->manager());
     m_wardrobe = std::make_unique<Wardrobe>(m_folder->filePath(u"wardrobe.json"_s));
     m_sound = std::make_unique<ao::audio::Player>(ao::audio::Player::Device::None);
+    QTest::failOnWarning(QRegularExpression(u"names that do nothing"_s));
+    makeWindow(MainWindow::defaultTheme);
+}
+
+void MainWindowTest::makeWindow(const QString &theme)
+{
     m_window = std::make_unique<MainWindow>(Services{.settings = m_settings.get(),
                                                      .passwords = m_passwords.get(),
                                                      .connections = m_connections.get(),
@@ -107,7 +121,7 @@ void MainWindowTest::init()
                                                      .pictures = m_pictures.get(),
                                                      .wardrobe = m_wardrobe.get(),
                                                      .player = m_sound.get()},
-                                            QList<QUrl>{m_web->url()});
+                                            QList<QUrl>{m_web->url()}, theme);
 }
 
 void MainWindowTest::cleanup()
@@ -317,6 +331,48 @@ void MainWindowTest::aLostConnectionLeadsBackToTheServerList()
     QTRY_VERIFY(current() != nullptr && current()->item(u"by-address"_s) != nullptr);
     current()->ensurePolished();
     QVERIFY(current()->item(u"join-again"_s) != nullptr);
+}
+
+QString MainWindowTest::writeTheme(const QString &screens) const
+{
+    QFile file(m_folder->filePath(u"layout.html"_s));
+    const bool isWritten = file.open(QIODevice::WriteOnly)
+        && file.write(u"<html><head></head><body>%1</body></html>"_s.arg(screens).toUtf8()) > 0;
+    return isWritten ? m_folder->path() : QString();
+}
+
+void MainWindowTest::whatAThemeDoesNotHaveComesFromTheClient()
+{
+    makeWindow(writeTheme(u"<screen name=\"settings\"><div id=\"mine\" on-click=\"back\">Back</div></screen>"_s));
+    openAndWait(u"settings"_s);
+    QVERIFY(current()->item(u"mine"_s) != nullptr);
+
+    click(u"mine"_s);
+
+    QTRY_VERIFY(current() != nullptr && current()->item(u"by-address"_s) != nullptr);
+    m_window->open(u"settings"_s);
+    QVERIFY(current()->item(u"mine"_s) != nullptr);
+}
+
+void MainWindowTest::aThemeWithAMistakeIsNotUsed()
+{
+    makeWindow(writeTheme(u"<screen name=\"settings\"><div></screen>"_s));
+    QTest::ignoreMessage(QtCriticalMsg, QRegularExpression(u"layout.html:1: "_s));
+
+    openAndWait(u"settings"_s);
+
+    QVERIFY(current()->item(u"proxy-mode"_s) != nullptr);
+}
+
+void MainWindowTest::namesThatDoNothingAreReported()
+{
+    makeWindow(writeTheme(u"<screen name=\"settings\"><div on-click=\"bakc\">Back</div>"
+                          "<input bind=\"network.proxy.user\"><input bind=\"network.proxy.usr\"></screen>"_s));
+    QTest::ignoreMessage(
+        QtWarningMsg,
+        QRegularExpression(u"the screen settings uses names that do nothing: bakc, network.proxy.usr$"_s));
+
+    openAndWait(u"settings"_s);
 }
 
 QTEST_MAIN(MainWindowTest)

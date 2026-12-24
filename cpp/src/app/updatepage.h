@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/handlers.h"
 #include "app/updates.h"
 #include "ui/screen.h"
 
@@ -16,13 +17,12 @@ public:
     // It belongs to the screen.
     UpdatePage(ui::Screen &screen, Updates &updates);
 
-private Q_SLOTS:
-    void run(const QString &action);
-
 private:
     void show();
 
     ui::Screen &m_screen;
+    // Queued, because closing "What's new" takes its screen away.
+    Handlers m_handlers{m_screen, this, Qt::QueuedConnection};
     Updates &m_updates;
 };
 

@@ -57,9 +57,6 @@ struct WardrobeView
     bool isAdding = false;
     QString addText;
     QString addFolder;
-
-    // The message at the top, until its time is over.
-    QString note;
 };
 
 // Whether the same cards are shown in the same order, whatever is selected.

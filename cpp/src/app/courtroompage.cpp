@@ -1,6 +1,5 @@
 #include "app/courtroompage.h"
 
-#include "app/action.h"
 #include "ui/condition.h"
 
 #include <QUrl>
@@ -10,32 +9,12 @@
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
-
-namespace {
-
-QString flag(bool isOn)
-{
-    return isOn ? u"true"_s : QString();
-}
-
-} // namespace
+using ui::flag;
 
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom))
 {
-    connect(&m_screen, &ui::Screen::actionRequested, this, &CourtroomPage::run);
-    connect(&m_screen, &ui::Screen::valueEdited, this, [this](const QString &name, const QString &value) {
-        if (name == u"say") {
-            m_courtroom->write(value);
-        } else if (name == u"ooc.text") {
-            m_courtroom->writeOoc(value);
-        } else if (name == u"ooc.name") {
-            m_courtroom->setOocName(value);
-        } else if (name == u"preanimation") {
-            m_courtroom->setPlaysPreanimation(ui::isTrue(value));
-            m_screen.focus(u"say"_s);
-        }
-    });
+    handleInput();
     connect(&m_screen, &ui::Screen::assetWanted, this, [this, &pictures](const QString &name) {
         pictures.show(m_screen, name, QUrl(name), media::Group::EmoteButton);
     });
@@ -51,17 +30,23 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
 
 CourtroomPage::~CourtroomPage() = default;
 
-void CourtroomPage::run(const QString &text)
+void CourtroomPage::handleInput()
 {
-    const Action action = parseAction(text);
-    if (action.name == u"emote") {
-        m_courtroom->chooseEmote(action.argument.toInt() - 1);
+    m_handlers.onAction(u"emote"_s, [this](const QString &number) {
+        m_courtroom->chooseEmote(number.toInt() - 1);
         m_screen.focus(u"say"_s);
-    } else if (action.name == u"say") {
-        m_courtroom->say();
-    } else if (action.name == u"ooc-say") {
+    });
+    m_handlers.onAction(u"say"_s, [this](const QString &) { m_courtroom->say(); });
+    m_handlers.onAction(u"ooc-say"_s, [this](const QString &) {
         m_screen.focus(m_courtroom->sayOoc() ? u"ooc-text"_s : u"ooc-name"_s);
-    }
+    });
+    m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom->write(text); });
+    m_handlers.onValue(u"ooc.text"_s, [this](const QString &text) { m_courtroom->writeOoc(text); });
+    m_handlers.onValue(u"ooc.name"_s, [this](const QString &name) { m_courtroom->setOocName(name); });
+    m_handlers.onValue(u"preanimation"_s, [this](const QString &isOn) {
+        m_courtroom->setPlaysPreanimation(ui::isTrue(isOn));
+        m_screen.focus(u"say"_s);
+    });
 }
 
 ui::Model CourtroomPage::model() const
