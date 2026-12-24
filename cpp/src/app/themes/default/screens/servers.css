@@ -83,10 +83,9 @@
   .server .about { grid-column: 3; grid-row: 1; margin-right: 10px; color: var(--dim); }
   .server.marked .about { color: var(--soft); }
   .server.open .about { display: none; }
-  .server .shield { position: relative; grid-column: 4; grid-row: 1; height: var(--row); text-align: center; color: var(--yellow); }
+  .server .shield { grid-column: 4; grid-row: 1; height: var(--row); text-align: center; color: var(--yellow); }
   .server .shield .icon { font-size: 16px; line-height: var(--row); }
   .server.secure .shield { color: var(--green); }
-  .shield .icon-check { position: absolute; left: 0; right: 0; top: 0; font-size: 8px; color: var(--panel); }
   .server .players { grid-column: 5; grid-row: 1; text-align: right; color: var(--dim); }
   .server.busy .players { font-weight: 700; color: var(--accent); }
   .server .join {

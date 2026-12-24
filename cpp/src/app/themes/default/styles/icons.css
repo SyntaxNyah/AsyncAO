@@ -18,6 +18,7 @@
 .icon-scales::before { content: "b"; }
 .icon-share::before { content: "t"; }
 .icon-shield::before { content: "E"; }
+.icon-shield-checked::before { content: "v"; }
 .icon-shield-empty::before { content: "e"; }
 .icon-star::before { content: "S"; }
 .icon-up::before { content: "u"; }

@@ -46,7 +46,7 @@
         <div id="{row.element}-star" class="star" class.on="{row.saved}" if="!row.old" on-click="star({row.id})"><div class="icon"></div></div>
         <div class="label">{row.name}</div>
         <div class="about">{row.about}</div>
-        <div class="shield" if="!row.old"><div class="icon icon-shield-empty" if="row.plain"></div><div class="icon icon-shield" if="row.secure"></div><div class="icon icon-check" if="row.secure"></div></div>
+        <div class="shield" if="!row.old"><div class="icon icon-shield-empty" if="row.plain"></div><div class="icon icon-shield-checked" if="row.secure"></div></div>
         <div class="players">{row.players}</div>
         <button id="{row.element}-join" class="join" if="!row.old" on-click="join({row.id})">{row.label}</button>
         <div class="opened" if="row.open">

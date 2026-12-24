@@ -14,6 +14,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 OUTPUT = "src/app/themes/default/fonts/icons.ttf"
 UNITS = 1024
 LINE = 1.5  # in units of the square
+CUT = 1.2  # the same, for lines that are taken out
 STEPS = 24
 ERROR = 1.0
 
@@ -41,12 +42,14 @@ FOLDER = [(2, 4), (6.2, 4), (7.8, 5.8), (14, 5.8), (14, 12.8), (2, 12.8)]
 HEART = (curve((8, 13.6), (2, 9.6), (1.4, 6.6), (2.6, 4.6)) + curve((2.6, 4.6), (4, 2.6), (7, 2.8), (8, 5.2))
          + curve((8, 5.2), (9, 2.8), (12, 2.6), (13.4, 4.6)) + curve((13.4, 4.6), (14.6, 6.6), (14, 9.6), (8, 13.6)))
 
-# letter: (name, side of the square, [(kind, points)]); a kind is "line", "loop" (a closed line) or "fill".
+# letter: (name, side of the square, [(kind, points)]); a kind is "line", "loop" (a closed line), "fill" or "cut" (a
+# line that is taken out of what is there).
 ICONS = {
     "s": ("star", 16, [("loop", STAR)]),
     "S": ("star-full", 16, [("fill", STAR), ("loop", STAR)]),
     "e": ("shield", 16, [("loop", SHIELD)]),
     "E": ("shield-full", 16, [("fill", SHIELD), ("loop", SHIELD)]),
+    "v": ("shield-checked", 16, [("fill", SHIELD), ("loop", SHIELD), ("cut", [(5.6, 8.2), (7.2, 9.8), (10.4, 6.2)])]),
     "c": ("check", 10, [("line", [(2, 5.2), (4, 7.2), (8, 2.8)])]),
     "x": ("cross", 12, [("line", [(2.5, 2.5), (9.5, 9.5)]), ("line", [(9.5, 2.5), (2.5, 9.5)])]),
     "p": ("plus", 14, [("line", [(7, 2), (7, 12)]), ("line", [(2, 7), (12, 7)])]),
@@ -89,14 +92,14 @@ def outline(side, shapes):
         pen.moveTo(placed[0])
         for point in placed[1:]:
             pen.lineTo(point)
-        if kind == "line":
+        if kind in ("line", "cut"):
             pen.endPath()
         else:
             pen.closePath()
         if kind != "fill":
-            path.stroke(LINE * scale, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4)
+            path.stroke((CUT if kind == "cut" else LINE) * scale, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4)
             path.convertConicsToQuads()
-        whole = pathops.op(whole, path, pathops.PathOp.UNION)
+        whole = pathops.op(whole, path, pathops.PathOp.DIFFERENCE if kind == "cut" else pathops.PathOp.UNION)
     glyph = TTGlyphPen(None)
     whole.draw(Cu2QuPen(glyph, ERROR, reverse_direction=True))
     return glyph.glyph()
