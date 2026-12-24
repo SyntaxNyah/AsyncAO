@@ -213,7 +213,9 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &rec
     }
     m_stage.add(message);
     if (m_room->character() == message->characterId) {
-        write({});
+        if (!std::exchange(m_wasSaidApart, false)) {
+            write({});
+        }
         m_shout = ao2::ShoutModifier::none;
         m_playsPreanimation = false;
         m_evidence.setPresented(false);
@@ -392,6 +394,15 @@ bool Courtroom::sayOoc()
         m_oocText.clear();
         Q_EMIT oocChanged();
     }
+    return true;
+}
+
+bool Courtroom::sayOoc(const QString &text)
+{
+    if (oocName().trimmed().isEmpty()) {
+        return false;
+    }
+    m_room->sayOoc(oocName(), text);
     return true;
 }
 
@@ -578,13 +589,27 @@ void Courtroom::stopSong(const ao2::MusicEffects &effects)
 
 void Courtroom::say()
 {
+    if (send(m_text, m_wordEffects)) {
+        m_wasSaidApart = false;
+    }
+}
+
+void Courtroom::say(const QString &text)
+{
+    if (send(text, {})) {
+        m_wasSaidApart = true;
+    }
+}
+
+bool Courtroom::send(const QString &text, const QList<look::EffectRange> &wordEffects)
+{
     if (m_emotes.isEmpty() || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {
-        return;
+        return false;
     }
     m_sinceSaid.start();
     courtroom::OutgoingChatMessage message = courtroom::messageWith(m_emotes.at(m_emote), m_playsPreanimation);
     message.character = m_character;
-    message.text = m_text;
+    message.text = text;
     message.position = position();
     message.shout = m_shout;
     if (m_shout == ao2::ShoutModifier::custom) {
@@ -618,11 +643,12 @@ void Courtroom::say()
     message.look = look();
     // The first one that covers a letter counts.
     message.letterEffects
-        = m_wordEffects + QList<look::EffectRange>{{.start = 0, .length = m_text.size(), .effect = letterEffect()}};
+        = wordEffects + QList<look::EffectRange>{{.start = 0, .length = text.size(), .effect = letterEffect()}};
     if (m_shout == ao2::ShoutModifier::objection && m_settings.objectionStopsMusic()) {
         stopSong({});
     }
     m_room->say(message);
+    return true;
 }
 
 } // namespace ao::app

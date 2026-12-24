@@ -27,6 +27,12 @@ PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *
         Q_EMIT changed();
         m_screen.focus(u"say"_s);
     });
+    m_handlers.onAction(u"position.use"_s, [this](const QString &name) {
+        if (m_courtroom.room().character()) {
+            m_courtroom.moveTo(name.trimmed());
+            Q_EMIT changed();
+        }
+    });
     m_handlers.onAction(u"position.next"_s, [this](const QString &) {
         if (m_courtroom.room().character()) {
             m_wantsNext = true;

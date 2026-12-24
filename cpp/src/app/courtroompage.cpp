@@ -3,6 +3,8 @@
 #include "app/chatboxvalues.h"
 #include "ui/condition.h"
 
+#include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace ao::app {
@@ -47,6 +49,18 @@ void CourtroomPage::handleInput()
     });
     m_places->handleActions(m_handlers);
     // From the stage to the panel.
+    m_handlers.onAction(u"emote.use"_s, [this](const QString &which) {
+        const auto emotes = m_courtroom->emotes();
+        const auto named = std::ranges::find_if(emotes, [&which](const courtroom::Emote &emote) {
+            return emote.name.compare(which.trimmed(), Qt::CaseInsensitive) == 0;
+        });
+        const qsizetype emote = named != emotes.end() ? std::distance(emotes.begin(), named) : which.toInt() - 1;
+        if (emote >= 0 && emote < emotes.size()) {
+            m_courtroom->chooseEmote(emote);
+            // Choosing the same one again would turn it around.
+            m_courtroom->setPlaysPreanimation(emotes.at(emote).wantsPreanimation());
+        }
+    });
     m_handlers.onAction(u"emote.next"_s, [this](const QString &) {
         if (const qsizetype count = m_courtroom->emotes().size(); count > 0) {
             m_courtroom->chooseEmote((m_courtroom->emote() + 1) % count);
@@ -58,7 +72,13 @@ void CourtroomPage::handleInput()
         m_courtroom->evidence().open();
         m_places->show(u"evidence"_s);
     });
-    m_handlers.onAction(u"say"_s, [this](const QString &) { m_courtroom->say(); });
+    m_handlers.onAction(u"say"_s, [this](const QString &text) {
+        if (text.isEmpty()) {
+            m_courtroom->say();
+        } else {
+            m_courtroom->say(text);
+        }
+    });
     m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom->write(text); });
     connect(&m_screen, &ui::Screen::textSelected, this, [this](const QString &name, qsizetype start, qsizetype length) {
         if (name == u"say") {

@@ -2,6 +2,7 @@
 #include "app/connections.h"
 #include "app/courtroom.h"
 #include "app/courtroompage.h"
+#include "app/hotkeys.h"
 #include "app/media.h"
 #include "app/pictures.h"
 #include "app/room.h"
@@ -54,6 +55,8 @@ private Q_SLOTS:
     void aMessageFollowsItsWholeStyle();
     void anEmptyThemeWorks();
     void theChosenEmoteIsSent();
+    void hotkeysLeaveTheDraftAlone();
+    void hotkeysCanDoAllThatTheyOffer();
     void emotesAreChosenByTheirButtons();
     void anotherCharacterBringsItsEmotes();
     void whoWatchesCannotSpeak();
@@ -313,6 +316,37 @@ void CourtroomPageTest::anEmptyThemeWorks()
         m_screen->ensurePolished();
     }
     (void)m_window->grabWindow();
+}
+
+void CourtroomPageTest::hotkeysLeaveTheDraftAlone()
+{
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(chosen(), u"*Normal Point"_s);
+    m_courtroom->write(u"My draft"_s);
+    Q_EMIT m_screen->actionRequested(u"emote.use(point)"_s);
+    Q_EMIT m_screen->actionRequested(u"emote.use(2)"_s);
+    QCOMPARE(chosen(), u"Normal *Point"_s);
+    Q_EMIT m_screen->actionRequested(u"shouts.use(objection)"_s);
+    Q_EMIT m_screen->actionRequested(u"shouts.use(objection)"_s);
+    Q_EMIT m_screen->actionRequested(u"say(Take (that))"_s);
+    QTRY_VERIFY(!lastSaid().isEmpty());
+    QCOMPARE(lastSaid().first(11).join(u'|'), u"1|pointing|Phoenix|point|Take (that)|def|sfx-objection|1|0|3|2"_s);
+    send(u"MS#1#pointing#Phoenix#point#Take (that)#def#sfx-objection#1#0#3#2#0#0#0#0#Nick#-1#0#0#%"_s);
+    QTRY_COMPARE(m_courtroom->shout(), ao2::ShoutModifier::none);
+    QCOMPARE(m_courtroom->text(), u"My draft"_s);
+}
+
+void CourtroomPageTest::hotkeysCanDoAllThatTheyOffer()
+{
+    const QList<const ao::app::Handlers *> pages = m_page->findChildren<const ao::app::Handlers *>();
+    for (const ao::app::Hotkeys::Action &action : ao::app::Hotkeys::actions()) {
+        const QString name = action.id.section(u'(', 0, 0);
+        // These belong to the hotkeys themselves and to the window.
+        if (name != u"wait" && name != u"open") {
+            QVERIFY2(std::ranges::any_of(pages, [&name](const auto *page) { return page->knowsAction(name); }),
+                     qPrintable(name));
+        }
+    }
 }
 
 void CourtroomPageTest::theChosenEmoteIsSent()

@@ -82,7 +82,7 @@ set(theme_files
     modules/effects.html
     modules/evidence.html
     modules/face.html
-    modules/hotkey.html
+    modules/hotkeys.html
     modules/folder-name.html
     modules/judge.html
     modules/log.html
@@ -115,6 +115,7 @@ set(theme_files
     styles/controls.css
     styles/court-state.css
     styles/evidence.css
+    styles/hotkeys.css
     styles/icons.css
     styles/judge.css
     styles/log.css

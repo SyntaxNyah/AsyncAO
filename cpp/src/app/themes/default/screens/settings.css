@@ -27,9 +27,6 @@
   .slider .number { width: 60px; flex-shrink: 0; text-align: right; color: var(--text); }
   .slider + .tick { margin-top: 4px; }
   .manual { animation: appear 220ms ease-out; }
-  .hotkey { display: flex; align-items: center; gap: 6px; }
-  .hotkey button { width: 160px; }
-  .hotkey button.waiting { border-color: var(--accent); color: var(--accent); }
   /* What the search leaves out can be all of it. */
   .content:not(:has(.box))::before { content: "No setting is called that."; display: block; padding: 24px; color: var(--dim); }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; }

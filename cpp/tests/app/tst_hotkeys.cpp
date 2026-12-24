@@ -1,12 +1,13 @@
 #include "app/hotkeys.h"
 
+#include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWindow>
 
-#include <algorithm>
 #include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using ao::app::Hotkeys;
@@ -22,76 +23,148 @@ public:
 private Q_SLOTS:
     void init();
 
-    void aKeyRequestsItsAction();
+    void thereAreNoneAtFirst();
+    void aKeyDoesItsSteps();
+    void aStepCanWait();
+    void whatIsLeftCanBeStopped();
     void aKeyCanBeChanged();
-    void aKeyOnlyDoesOneThing();
+    void aKeyBelongsToOneOnly();
     void keysForWritingAreRefused_data();
     void keysForWritingAreRefused();
-    void aHotkeyCanGo();
-    void theUsualKeysAreAllDifferent();
+    void stepsCanBeMovedAndRemoved();
+    void theyAreKept();
 
 private:
+    // The first step of a new one.
+    void add(Qt::Key key, const QString &action, const QString &text = {});
+    // What was asked for since the last call.
+    [[nodiscard]] QStringList requested();
+
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<Settings> m_settings;
     std::unique_ptr<Hotkeys> m_hotkeys;
-    std::unique_ptr<QSignalSpy> m_pressed;
+    std::unique_ptr<QSignalSpy> m_requested;
     QWindow m_window;
 };
 
 void HotkeysTest::init()
 {
-    m_pressed.reset();
+    m_requested.reset();
     m_hotkeys.reset();
     m_settings.reset();
     m_folder = std::make_unique<QTemporaryDir>();
     m_settings = std::make_unique<Settings>(m_folder->filePath(u"settings.json"_s));
     m_hotkeys = std::make_unique<Hotkeys>(*m_settings);
-    m_pressed = std::make_unique<QSignalSpy>(m_hotkeys.get(), &Hotkeys::pressed);
+    m_requested = std::make_unique<QSignalSpy>(m_hotkeys.get(), &Hotkeys::requested);
     m_window.show();
 }
 
-void HotkeysTest::aKeyRequestsItsAction()
+void HotkeysTest::add(Qt::Key key, const QString &action, const QString &text)
 {
+    m_hotkeys->add();
+    QTest::keyClick(&m_window, key, Qt::ControlModifier);
+    const qsizetype hotkey = m_hotkeys->list().size() - 1;
+    m_hotkeys->setAction(hotkey, 0, action);
+    m_hotkeys->setText(hotkey, 0, text);
+}
+
+QStringList HotkeysTest::requested()
+{
+    QStringList actions;
+    for (const QList<QVariant> &arguments : std::as_const(*m_requested)) {
+        actions.append(arguments.constFirst().toString());
+    }
+    m_requested->clear();
+    return actions;
+}
+
+void HotkeysTest::thereAreNoneAtFirst()
+{
+    QVERIFY(m_hotkeys->list().isEmpty());
+    for (int key = Qt::Key_0; key <= Qt::Key_Z; ++key) {
+        QTest::keyClick(&m_window, static_cast<Qt::Key>(key), Qt::ControlModifier);
+    }
+    QCOMPARE(requested(), QStringList());
+}
+
+void HotkeysTest::aKeyDoesItsSteps()
+{
+    add(Qt::Key_1, u"emote.use"_s, u"3"_s);
+    m_hotkeys->addStep(0);
+    m_hotkeys->setAction(0, 1, u"shouts.use(objection)"_s);
+    // Nothing was chosen for this one.
+    m_hotkeys->addStep(0);
+    m_hotkeys->addStep(0);
+    m_hotkeys->setAction(0, 3, u"say"_s);
+    m_hotkeys->setText(0, 3, u"Look (here)!"_s);
+    QCOMPARE(requested(), QStringList());
+
     QTest::keyClick(&m_window, Qt::Key_1);
-    QCOMPARE(m_pressed->count(), 0);
+    QCOMPARE(requested(), QStringList());
+    const QStringList all{u"emote.use(3)"_s, u"shouts.use(objection)"_s, u"say(Look (here)!)"_s};
     QTest::keyClick(&m_window, Qt::Key_1, Qt::ControlModifier);
-    QCOMPARE(m_pressed->takeFirst().constFirst().toString(), u"shouts.choose(holdit)"_s);
+    QCOMPARE(requested(), all);
     QTest::keyClick(&m_window, Qt::Key_1, Qt::ControlModifier | Qt::KeypadModifier);
-    QCOMPARE(m_pressed->count(), 1);
+    QCOMPARE(requested(), all);
+}
+
+void HotkeysTest::aStepCanWait()
+{
+    add(Qt::Key_1, u"music.stop"_s);
+    m_hotkeys->addStep(0);
+    m_hotkeys->setAction(0, 1, u"wait"_s);
+    m_hotkeys->setText(0, 1, u"0,1"_s);
+    m_hotkeys->addStep(0);
+    m_hotkeys->setAction(0, 2, u"music.any"_s);
+
+    QElapsedTimer timer;
+    timer.start();
+    QTest::keyClick(&m_window, Qt::Key_1, Qt::ControlModifier);
+    QCOMPARE(requested(), QStringList{u"music.stop"_s});
+    QTRY_COMPARE(m_requested->count(), 1);
+    QCOMPARE(requested(), QStringList{u"music.any"_s});
+    QCOMPARE_GE(timer.elapsed(), 90);
+}
+
+void HotkeysTest::whatIsLeftCanBeStopped()
+{
+    add(Qt::Key_1, u"wait"_s, u"0.05"_s);
+    m_hotkeys->addStep(0);
+    m_hotkeys->setAction(0, 1, u"say"_s);
+    QTest::keyClick(&m_window, Qt::Key_1, Qt::ControlModifier);
+    m_hotkeys->stop();
+    QTest::qWait(150);
+    QCOMPARE(requested(), QStringList());
 }
 
 void HotkeysTest::aKeyCanBeChanged()
 {
-    m_hotkeys->change(u"silence"_s);
-    QCOMPARE(m_hotkeys->changing(), u"silence"_s);
+    add(Qt::Key_1, u"music.stop"_s);
+    m_hotkeys->change(0);
     // The modifier comes first.
     QTest::keyClick(&m_window, Qt::Key_Control, Qt::ControlModifier);
+    QVERIFY(m_hotkeys->changing().has_value());
     QTest::keyClick(&m_window, Qt::Key_F7);
-    QCOMPARE(m_hotkeys->changing(), QString());
-    QCOMPARE(m_hotkeys->keyOf(u"silence"_s), u"F7"_s);
-    QCOMPARE(m_pressed->count(), 0);
-    QTest::keyClick(&m_window, Qt::Key_M, Qt::ControlModifier);
-    QCOMPARE(m_pressed->count(), 0);
+    QVERIFY(!m_hotkeys->changing().has_value());
+    QCOMPARE(Hotkeys::textOf(m_hotkeys->list().constFirst().keys), u"F7"_s);
+    QTest::keyClick(&m_window, Qt::Key_1, Qt::ControlModifier);
+    QCOMPARE(requested(), QStringList());
     QTest::keyClick(&m_window, Qt::Key_F7);
-    QCOMPARE(m_pressed->takeFirst().constFirst().toString(), u"music.stop"_s);
+    QCOMPARE(requested(), QStringList{u"music.stop"_s});
 
-    m_hotkeys->change(u"silence"_s);
+    m_hotkeys->change(0);
     QTest::keyClick(&m_window, Qt::Key_Escape);
-    QCOMPARE(m_hotkeys->changing(), QString());
-    QCOMPARE(m_hotkeys->keyOf(u"silence"_s), u"F7"_s);
-    m_hotkeys->reset();
-    QTest::keyClick(&m_window, Qt::Key_M, Qt::ControlModifier);
-    QCOMPARE(m_pressed->count(), 1);
+    QVERIFY(!m_hotkeys->changing().has_value());
+    QCOMPARE(Hotkeys::textOf(m_hotkeys->list().constFirst().keys), u"F7"_s);
 }
 
-void HotkeysTest::aKeyOnlyDoesOneThing()
+void HotkeysTest::aKeyBelongsToOneOnly()
 {
-    m_hotkeys->change(u"silence"_s);
+    add(Qt::Key_1, u"music.stop"_s);
+    add(Qt::Key_1, u"music.any"_s);
+    QCOMPARE(Hotkeys::textOf(m_hotkeys->list().constFirst().keys), QString());
     QTest::keyClick(&m_window, Qt::Key_1, Qt::ControlModifier);
-    QCOMPARE(m_hotkeys->keyOf(u"holdit"_s), QString());
-    QTest::keyClick(&m_window, Qt::Key_1, Qt::ControlModifier);
-    QCOMPARE(m_pressed->count(), 1);
-    QCOMPARE(m_pressed->takeFirst().constFirst().toString(), u"music.stop"_s);
+    QCOMPARE(requested(), QStringList{u"music.any"_s});
 }
 
 void HotkeysTest::keysForWritingAreRefused_data()
@@ -108,28 +181,43 @@ void HotkeysTest::keysForWritingAreRefused()
 {
     QFETCH(const Qt::Key, key);
     QFETCH(const Qt::KeyboardModifiers, modifiers);
-    m_hotkeys->change(u"silence"_s);
+    m_hotkeys->add();
     QTest::keyClick(&m_window, key, modifiers);
-    QCOMPARE(m_hotkeys->changing(), u"silence"_s);
-    QVERIFY(m_settings->hotkeys().isEmpty());
+    QVERIFY(m_hotkeys->changing().has_value());
+    QVERIFY(m_hotkeys->wasRefused());
+    QCOMPARE(Hotkeys::textOf(m_hotkeys->list().constFirst().keys), QString());
+    QTest::keyClick(&m_window, Qt::Key_F1);
+    QVERIFY(!m_hotkeys->wasRefused());
+    QCOMPARE(Hotkeys::textOf(m_hotkeys->list().constFirst().keys), u"F1"_s);
 }
 
-void HotkeysTest::aHotkeyCanGo()
+void HotkeysTest::stepsCanBeMovedAndRemoved()
 {
-    m_hotkeys->clear(u"holdit"_s);
-    QCOMPARE(m_hotkeys->keyOf(u"holdit"_s), QString());
+    add(Qt::Key_1, u"music.stop"_s);
+    m_hotkeys->addStep(0);
+    m_hotkeys->setAction(0, 1, u"music.any"_s);
+    m_hotkeys->moveStepUp(0, 1);
+    m_hotkeys->moveStepUp(0, 0);
+    QCOMPARE(m_hotkeys->list().constFirst().steps.constFirst().action, u"music.any"_s);
+    m_hotkeys->removeStep(0, 0);
+    QCOMPARE(m_hotkeys->list().constFirst().steps, (QList<Hotkeys::Step>{{.action = u"music.stop"_s, .text = {}}}));
+    // There is no such one.
+    m_hotkeys->removeStep(0, 5);
+    m_hotkeys->setText(7, 0, u"text"_s);
+    m_hotkeys->remove(7);
+    QCOMPARE(m_hotkeys->list().size(), 1);
+    m_hotkeys->remove(0);
+    QVERIFY(m_hotkeys->list().isEmpty());
+}
+
+void HotkeysTest::theyAreKept()
+{
+    add(Qt::Key_1, u"say"_s, u"Hello"_s);
+    m_requested.reset();
+    m_hotkeys = std::make_unique<Hotkeys>(*m_settings);
+    m_requested = std::make_unique<QSignalSpy>(m_hotkeys.get(), &Hotkeys::requested);
     QTest::keyClick(&m_window, Qt::Key_1, Qt::ControlModifier);
-    QCOMPARE(m_pressed->count(), 0);
-}
-
-void HotkeysTest::theUsualKeysAreAllDifferent()
-{
-    QStringList keys;
-    for (const Hotkeys::Hotkey &hotkey : Hotkeys::all) {
-        QVERIFY(!m_hotkeys->keyOf(hotkey.name).isEmpty());
-        keys.append(m_hotkeys->keyOf(hotkey.name));
-    }
-    QCOMPARE(keys.removeDuplicates(), 0);
+    QCOMPARE(requested(), QStringList{u"say(Hello)"_s});
 }
 
 QTEST_MAIN(HotkeysTest)

@@ -163,8 +163,8 @@ public:
     Setting<bool> mediaUsesPackages{this, QStringLiteral("media/usePackages"), true};
     Setting<bool> mediaUsesWeb{this, QStringLiteral("media/useWeb"), true};
     // The part of the settings that the player had open last. The theme names them.
-    // The keys of those that the player has changed, by name. Without a text there is none.
-    Setting<QVariantMap> hotkeys{this, QStringLiteral("hotkeys"), QVariantMap()};
+    // Each with its keys and steps (app/hotkeys.cpp).
+    Setting<QVariantList> hotkeys{this, QStringLiteral("hotkeys"), QVariantList()};
     Setting<QString> settingsTab{this, QStringLiteral("settings/tab"), QStringLiteral("general")};
     // Which theme, as app::Themes names them, and which of its subthemes; empty to leave that to the server.
     Setting<QString> themeName{this, QStringLiteral("theme/name"), QStringLiteral("default")};

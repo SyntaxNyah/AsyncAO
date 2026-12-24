@@ -1,0 +1,27 @@
+<link rel="stylesheet" href="styles/hotkeys.css">
+<div class="hotkeys">
+  <div class="hint">A hotkey does one thing, or several one after the other. It also works while you write. What belongs to the courtroom only happens while you are there.</div>
+  <repeat model="hotkeys" as="h">
+    <div class="hotkey" class.waiting="{h.waiting}">
+      <div class="hotkey-head">
+        <button id="hotkey-{h.id}" class="hotkey-key" on-click="hotkey.change({h.id})"><span if="h.waiting">Press the keys…</span><span if="!h.waiting && h.key">{h.key}</span><span if="!h.waiting && !h.key">No key yet</span></button>
+        <div class="hotkey-problem" if="h.refused">You need that one for writing. Take one with Ctrl or Alt, or F1 to F12.</div>
+        <div id="hotkey-{h.id}-remove" class="close" on-click="hotkey.remove({h.id})"><div class="icon icon-delete"></div></div>
+      </div>
+      <repeat model="hotkey.{h.id}" as="s">
+        <div class="hotkey-step">
+          <div class="hotkey-number">{s.number}</div>
+          <select id="hotkey-{h.id}-{s.id}" bind="hotkey.{h.id}.{s.id}.do">
+            <option value="">Choose what it does</option>
+            <repeat model="hotkey.actions" as="a"><option value="{a.id}">{a.title}</option></repeat>
+          </select>
+          <div class="hotkey-text"><input id="hotkey-{h.id}-{s.id}-text" if="s.hint" bind="hotkey.{h.id}.{s.id}.text" placeholder="{s.hint}"></div>
+          <div id="hotkey-{h.id}-{s.id}-up" class="close" class.off="{s.first}" on-click="hotkey.step.up({h.id}.{s.id})"><div class="icon icon-up"></div></div>
+          <div id="hotkey-{h.id}-{s.id}-remove" class="close" on-click="hotkey.step.remove({h.id}.{s.id})"><div class="icon icon-close"></div></div>
+        </div>
+      </repeat>
+      <button id="hotkey-{h.id}-add" class="hotkey-more" on-click="hotkey.step.add({h.id})">Add a step</button>
+    </div>
+  </repeat>
+  <button id="hotkey-add" on-click="hotkey.add">Add a hotkey</button>
+</div>

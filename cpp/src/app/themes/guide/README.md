@@ -485,7 +485,9 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `audio.master`, `audio.music`, `audio.sounds`, `audio.blips` (bind) | |
 | `audio.device` (bind), `audio.device.missing`; list `audio.devices`: `id`, `name` | What plays the sound; empty for the system's own. The chosen one can be missing |
 | `settings.search` (bind); action `settings.search.clear` | What the player looks for. No part of the settings is on meanwhile |
-| `hotkey.<name>`, `hotkey.<name>.waiting`; actions `hotkey.change(name)`, `hotkey.clear(name)`, `hotkey.reset` | The key of it, and whether the next key becomes it. The names: `holdit`, `objection`, `takethat`, `custom`, `emote`, `position`, `silence`, `log`, `ooc`, `players`, `music`, `evidence`, `pairing`, `wardrobe`, `settings` |
+| list `hotkeys`: `id`, `key`, `waiting`, `refused`; `hotkeys.any`; actions `hotkey.add`, `hotkey.change(id)`, `hotkey.remove(id)` | The keys that the player has given something to do. While one is waiting, the next key becomes its key; one that is needed for writing is refused |
+| list `hotkey.<id>`: `id`, `number`, `first`, `hint`; `hotkey.<id>.<step>.do`, `hotkey.<id>.<step>.text` (bind); actions `hotkey.step.add(id)`, `hotkey.step.remove(id.step)`, `hotkey.step.up(id.step)` | What one does, step by step. With a `hint`, the step needs a text |
+| list `hotkey.actions`: `id`, `title` | What a step can do. This comes from the program and is the same in every theme |
 | `chat.showname`, `chat.oocName` (bind) | The names that the player goes by |
 | `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
 | list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)`, `media.folder.browse` | The player's folders; the path that is typed in. With `media.folder.browsable`, the system has a dialog for it |

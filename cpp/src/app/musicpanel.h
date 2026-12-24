@@ -38,6 +38,8 @@ private:
     [[nodiscard]] QStringList favorites() const;
     void toggleFavorite(const QString &song);
     void playAny();
+    // The first one with this in its name.
+    void playNamed(const QString &name);
 
     ui::Screen &m_screen;
     Courtroom &m_courtroom;

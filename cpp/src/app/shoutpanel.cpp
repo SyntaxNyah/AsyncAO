@@ -32,6 +32,15 @@ ShoutPanel::ShoutPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
             m_screen.focus(u"say"_s);
         }
     });
+    // The same one again stays, and any other name takes it away.
+    m_handlers.onAction(u"shouts.use"_s, [this](const QString &name) {
+        const auto *button = std::ranges::find(buttons, name, [](const auto &entry) { return QString(entry.first); });
+        const ao2::ShoutModifier now = m_courtroom.shout();
+        const ao2::ShoutModifier wanted = button != buttons.end() ? button->second : ao2::ShoutModifier::none;
+        if (now != wanted) {
+            m_courtroom.chooseShout(wanted == ao2::ShoutModifier::none ? now : wanted);
+        }
+    });
     m_handlers.onAction(u"shouts.list"_s, [this](const QString &) {
         m_isListOpen = !m_isListOpen;
         Q_EMIT changed();

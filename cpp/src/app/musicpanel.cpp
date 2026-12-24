@@ -86,6 +86,7 @@ void MusicPanel::handleInput()
             m_courtroom.playSong(song);
         }
     });
+    m_handlers.onAction(u"music.song"_s, [this](const QString &name) { playNamed(name.trimmed()); });
     m_handlers.onAction(u"music.stop"_s, [this](const QString &) { m_courtroom.stopSong(m_courtroom.songEffects()); });
     m_handlers.onAction(u"music.any"_s, [this](const QString &) { playAny(); });
     m_handlers.onAction(u"music.favorite"_s, [this](const QString &id) {
@@ -153,6 +154,20 @@ void MusicPanel::toggleFavorite(const QString &song)
 }
 
 // One of those that are listed right now, as in AO2-Client.
+void MusicPanel::playNamed(const QString &name)
+{
+    if (name.isEmpty()) {
+        return;
+    }
+    const QStringList &music = m_courtroom.room().musicList();
+    const auto song = std::ranges::find_if(music, [&name](const QString &entry) {
+        return !isHeading(entry) && entry.contains(name, Qt::CaseInsensitive);
+    });
+    if (song != music.end()) {
+        m_courtroom.playSong(*song);
+    }
+}
+
 void MusicPanel::playAny()
 {
     QStringList songs;

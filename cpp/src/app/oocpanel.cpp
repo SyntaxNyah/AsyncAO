@@ -12,7 +12,10 @@ using namespace Qt::StringLiterals;
 OocPanel::OocPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     : QObject(page), m_screen(screen), m_courtroom(courtroom)
 {
-    m_handlers.onAction(u"ooc-say"_s, [this](const QString &) {
+    m_handlers.onAction(u"ooc-say"_s, [this](const QString &text) {
+        if (!text.isEmpty() && m_courtroom.sayOoc(text)) {
+            return;
+        }
         m_screen.focus(m_courtroom.sayOoc() ? u"ooc-text"_s : u"ooc-name"_s);
     });
     m_handlers.onValue(u"ooc.text"_s, [this](const QString &text) { m_courtroom.writeOoc(text); });

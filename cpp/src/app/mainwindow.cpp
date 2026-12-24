@@ -58,7 +58,7 @@ MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses)
     resize(defaultWidth, defaultHeight);
     connect(m_services.themes, &Themes::changed, this, &MainWindow::followTheme);
     connect(m_services.updates, &Updates::changed, this, &MainWindow::showUpdate);
-    connect(&m_hotkeys, &Hotkeys::pressed, this, [this](const QString &action) {
+    connect(&m_hotkeys, &Hotkeys::requested, this, [this](const QString &action) {
         if (m_screen != nullptr && m_overlay == nullptr) {
             Q_EMIT m_screen->actionRequested(action);
         }
@@ -111,6 +111,8 @@ void MainWindow::openPlaceOf(const Session *session)
 void MainWindow::bringToFront(Session *session)
 {
     if (session != m_session) {
+        // The rest of it was meant for the other server.
+        m_hotkeys.stop();
         if (m_session != nullptr) {
             m_session->setInFront(false);
         }

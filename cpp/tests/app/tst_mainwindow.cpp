@@ -47,7 +47,7 @@ private Q_SLOTS:
     void aScreenThatDoesNotExistChangesNothing();
     void theWindowOpensWithTheFirstScreen();
     void buttonsLeadToTheOtherScreens();
-    void hotkeysWorkAndCanBeChanged();
+    void hotkeysAreMadeInTheSettings();
     void aLoadedThemeIsNotLoadedAgain();
     void aNewScreenIsReadyBeforeItShows();
     void leavingTheServerListEndsItsConnection();
@@ -267,21 +267,31 @@ void MainWindowTest::buttonsLeadToTheOtherScreens()
     QTRY_COMPARE(screens().size(), 1);
 }
 
-void MainWindowTest::hotkeysWorkAndCanBeChanged()
+void MainWindowTest::hotkeysAreMadeInTheSettings()
 {
-    openAndWait(u"servers"_s);
-    QTest::keyClick(m_window.get(), Qt::Key_Comma, Qt::ControlModifier);
-    QTRY_VERIFY(current() != nullptr && current()->item(u"settings-showname"_s) != nullptr);
-
     m_settings->settingsTab.set(u"hotkeys"_s);
-    QTRY_VERIFY(current()->item(u"hotkey-holdit"_s) != nullptr);
-    click(u"hotkey-holdit"_s);
-    QCOMPARE(current()->model().texts.value(u"hotkey.holdit.waiting"_s), u"true"_s);
+    openAndWait(u"settings"_s);
+    click(u"hotkey-add"_s);
+    QTRY_VERIFY(current()->item(u"hotkey-0-0"_s) != nullptr);
     QTest::keyClick(m_window.get(), Qt::Key_F2);
-    QCOMPARE(current()->model().texts.value(u"hotkey.holdit"_s), u"F2"_s);
-    QCOMPARE(current()->model().texts.value(u"hotkey.holdit.waiting"_s), QString());
-    click(u"hotkey-holdit-clear"_s);
-    QCOMPARE(current()->model().texts.value(u"hotkey.holdit"_s), QString());
+    QCOMPARE(current()->model().lists.value(u"hotkeys"_s).constFirst().value(u"key"_s), u"F2"_s);
+
+    QVERIFY(current()->item(u"hotkey-0-0-text"_s) == nullptr);
+    Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, u"say"_s);
+    QTRY_VERIFY(current()->item(u"hotkey-0-0-text"_s) != nullptr);
+    click(u"hotkey-0-0-text"_s);
+    for (const char letter : QByteArray("Hi")) {
+        QTest::keyClick(m_window.get(), letter);
+    }
+    QCOMPARE(current()->model().texts.value(u"hotkey.0.0.text"_s), u"Hi"_s);
+
+    click(u"hotkey-0-add"_s);
+    QTRY_VERIFY(current()->item(u"hotkey-0-1"_s) != nullptr);
+    click(u"hotkey-0-0-remove"_s);
+    QTRY_VERIFY(current()->item(u"hotkey-0-1"_s) == nullptr);
+    Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, u"open(servers)"_s);
+    QTest::keyClick(m_window.get(), Qt::Key_F2);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"search"_s) != nullptr);
 }
 
 void MainWindowTest::backLeadsToTheServerList()

@@ -241,9 +241,12 @@ public:
     void writeOoc(const QString &text) { m_oocText = text; }
     // False without a name, which servers want.
     [[nodiscard]] bool sayOoc();
+    // Leaves what the player is writing as it is, as say(text) does.
+    [[nodiscard]] bool sayOoc(const QString &text);
 
     // The text stays until the server has sent the message to everyone.
     void say();
+    void say(const QString &text);
 
 Q_SIGNALS:
     void changed();
@@ -260,6 +263,8 @@ private:
     };
 
     void followRoom();
+    // False when it is too early, or without a character.
+    bool send(const QString &text, const QList<look::EffectRange> &wordEffects);
     void useSettings();
     // What the player wants to see of a message.
     [[nodiscard]] std::shared_ptr<const courtroom::ChatMessage>
@@ -321,6 +326,8 @@ private:
     look::EffectRange m_selection;
     QList<look::EffectRange> m_wordEffects;
     QElapsedTimer m_sinceSaid;
+    // The last message was not the text that the player is writing.
+    bool m_wasSaidApart = false;
     QList<LogLine> m_log;
     // One for each message of the player that the stage has not begun.
     QList<WaitingLine> m_waiting;

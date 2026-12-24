@@ -2,8 +2,11 @@
 
 #include <QGuiApplication>
 #include <QKeySequence>
+#include <QVariantMap>
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 
 namespace ao::app {
 
@@ -12,6 +15,9 @@ using namespace Qt::StringLiterals;
 namespace {
 
 const QKeyCombination noKeys{Qt::Key_unknown};
+// Not for the screen: the steps after it come later.
+constexpr QLatin1StringView waitAction{"wait"};
+constexpr double longestWaitSeconds = 60;
 
 // The number pad has the same keys once more.
 QKeyCombination keysIn(const QKeyEvent &event)
@@ -39,106 +45,238 @@ bool isFree(const QKeyEvent &event)
         && std::ranges::none_of(edits, [&event](QKeySequence::StandardKey edit) { return event.matches(edit); });
 }
 
-QKeyCombination readKeys(const QString &text)
+bool has(const auto &list, qsizetype index)
 {
-    const QKeySequence keys = QKeySequence::fromString(text, QKeySequence::PortableText);
-    return keys.isEmpty() ? noKeys : keys[0];
+    return index >= 0 && index < list.size();
 }
 
-const Hotkeys::Hotkey *hotkeyNamed(const QString &name)
+std::chrono::milliseconds waitTime(QString seconds)
 {
-    const auto *hotkey
-        = std::ranges::find(Hotkeys::all, name, [](const Hotkeys::Hotkey &each) { return QString(each.name); });
-    return hotkey != Hotkeys::all.end() ? hotkey : nullptr;
+    const double wanted = seconds.replace(u',', u'.').toDouble();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::duration<double>(std::clamp(wanted, 0.0, longestWaitSeconds)));
 }
 
 } // namespace
 
-const std::array<Hotkeys::Hotkey, 15> Hotkeys::all{{
-    {.name = "holdit"_L1, .action = "shouts.choose(holdit)"_L1, .usualKey = "Ctrl+1"_L1},
-    {.name = "objection"_L1, .action = "shouts.choose(objection)"_L1, .usualKey = "Ctrl+2"_L1},
-    {.name = "takethat"_L1, .action = "shouts.choose(takethat)"_L1, .usualKey = "Ctrl+3"_L1},
-    {.name = "custom"_L1, .action = "shouts.choose(custom)"_L1, .usualKey = "Ctrl+4"_L1},
-    {.name = "emote"_L1, .action = "emote.next"_L1, .usualKey = "Ctrl+E"_L1},
-    {.name = "position"_L1, .action = "position.next"_L1, .usualKey = "Ctrl+P"_L1},
-    {.name = "silence"_L1, .action = "music.stop"_L1, .usualKey = "Ctrl+M"_L1},
-    {.name = "log"_L1, .action = "panel(log)"_L1, .usualKey = "Ctrl+L"_L1},
-    {.name = "ooc"_L1, .action = "panel(ooc)"_L1, .usualKey = "Ctrl+O"_L1},
-    {.name = "players"_L1, .action = "panel(players)"_L1, .usualKey = "Ctrl+7"_L1},
-    {.name = "music"_L1, .action = "panel(music)"_L1, .usualKey = "Ctrl+8"_L1},
-    {.name = "evidence"_L1, .action = "over(evidence)"_L1, .usualKey = "Ctrl+9"_L1},
-    {.name = "pairing"_L1, .action = "window(pairing)"_L1, .usualKey = "Ctrl+0"_L1},
-    {.name = "wardrobe"_L1, .action = "open(wardrobe)"_L1, .usualKey = "Ctrl+6"_L1},
-    {.name = "settings"_L1, .action = "open(settings)"_L1, .usualKey = "Ctrl+,"_L1},
-}};
-
-Hotkeys::Hotkeys(config::Settings &settings) : m_settings(settings)
+Hotkeys::Hotkeys(config::Settings &settings) : m_settings(settings), m_wait(this)
 {
+    m_wait.setSingleShot(true);
+    connect(&m_wait, &QTimer::timeout, this, &Hotkeys::goOn);
     qApp->installEventFilter(this);
 }
 
 Hotkeys::~Hotkeys() = default;
 
-QKeyCombination Hotkeys::keysOf(const Hotkey &hotkey) const
+QList<Hotkeys::Action> Hotkeys::actions()
 {
-    const QVariantMap own = m_settings.hotkeys();
-    const auto chosen = own.constFind(hotkey.name);
-    return readKeys(chosen != own.constEnd() ? chosen->toString() : QString(hotkey.usualKey));
+    return {
+        {.id = u"say"_s, .title = tr("Say"), .hint = tr("Your message; empty sends what you have written")},
+        {.id = u"ooc-say"_s,
+         .title = tr("Write in the OOC chat"),
+         .hint = tr("Your message, or a command like /pos wit")},
+        {.id = waitAction, .title = tr("Wait"), .hint = tr("Seconds, for example 2")},
+        {.id = u"emote.use"_s, .title = tr("Use an emote"), .hint = tr("Its name or its number")},
+        {.id = u"emote.next"_s, .title = tr("Next emote"), .hint = {}},
+        {.id = u"position.use"_s, .title = tr("Go to a position"), .hint = tr("Its name, for example wit")},
+        {.id = u"position.next"_s, .title = tr("Next position"), .hint = {}},
+        {.id = u"shouts.use(holdit)"_s, .title = tr("Shout: Hold it!"), .hint = {}},
+        {.id = u"shouts.use(objection)"_s, .title = tr("Shout: Objection!"), .hint = {}},
+        {.id = u"shouts.use(takethat)"_s, .title = tr("Shout: Take that!"), .hint = {}},
+        {.id = u"shouts.use(custom)"_s, .title = tr("Shout: the character's own"), .hint = {}},
+        {.id = u"shouts.use(none)"_s, .title = tr("No shout"), .hint = {}},
+        {.id = u"music.song"_s, .title = tr("Play a song"), .hint = tr("Its name, or a part of it")},
+        {.id = u"music.any"_s, .title = tr("Play any song"), .hint = {}},
+        {.id = u"music.stop"_s, .title = tr("Stop the music"), .hint = {}},
+        {.id = u"judge.testimony"_s, .title = tr("Judge: Testimony"), .hint = {}},
+        {.id = u"judge.examination"_s, .title = tr("Judge: Cross-examination"), .hint = {}},
+        {.id = u"judge.notguilty"_s, .title = tr("Judge: Not guilty"), .hint = {}},
+        {.id = u"judge.guilty"_s, .title = tr("Judge: Guilty"), .hint = {}},
+        {.id = u"panel(log)"_s, .title = tr("Show the log"), .hint = {}},
+        {.id = u"panel(ooc)"_s, .title = tr("Show the OOC chat"), .hint = {}},
+        {.id = u"panel(areas)"_s, .title = tr("Show the areas"), .hint = {}},
+        {.id = u"panel(players)"_s, .title = tr("Show the players"), .hint = {}},
+        {.id = u"panel(music)"_s, .title = tr("Show the music"), .hint = {}},
+        {.id = u"over(evidence)"_s, .title = tr("Evidence on or off"), .hint = {}},
+        {.id = u"window(pairing)"_s, .title = tr("Pairing on or off"), .hint = {}},
+        {.id = u"window(style)"_s, .title = tr("Style on or off"), .hint = {}},
+        {.id = u"open(wardrobe)"_s, .title = tr("Open the wardrobe"), .hint = {}},
+        {.id = u"open(settings)"_s, .title = tr("Open the settings"), .hint = {}},
+    };
 }
 
-QString Hotkeys::keyOf(const QString &name) const
+QList<Hotkeys::Hotkey> Hotkeys::list() const
 {
-    const Hotkey *hotkey = hotkeyNamed(name);
-    const QKeyCombination keys = hotkey != nullptr ? keysOf(*hotkey) : noKeys;
-    return keys == noKeys ? QString() : QKeySequence(keys).toString(QKeySequence::NativeText);
+    QList<Hotkey> hotkeys;
+    const QVariantList saved = m_settings.hotkeys();
+    for (const QVariant &entry : saved) {
+        const QVariantMap map = entry.toMap();
+        const QKeySequence keys = QKeySequence::fromString(map.value(u"keys"_s).toString(), QKeySequence::PortableText);
+        Hotkey hotkey{.keys = keys.isEmpty() ? noKeys : keys[0], .steps = {}};
+        const QVariantList steps = map.value(u"steps"_s).toList();
+        for (const QVariant &step : steps) {
+            const QVariantMap parts = step.toMap();
+            hotkey.steps.append({.action = parts.value(u"do"_s).toString(), .text = parts.value(u"text"_s).toString()});
+        }
+        hotkeys.append(hotkey);
+    }
+    return hotkeys;
 }
 
-void Hotkeys::change(const QString &name)
+void Hotkeys::save(const QList<Hotkey> &hotkeys)
 {
-    m_changing = hotkeyNamed(name) == nullptr || name == m_changing ? QString() : name;
+    QVariantList saved;
+    for (const Hotkey &hotkey : hotkeys) {
+        QVariantList steps;
+        for (const Step &step : hotkey.steps) {
+            steps.append(QVariantMap{{u"do"_s, step.action}, {u"text"_s, step.text}});
+        }
+        const QString keys
+            = hotkey.keys == noKeys ? QString() : QKeySequence(hotkey.keys).toString(QKeySequence::PortableText);
+        saved.append(QVariantMap{{u"keys"_s, keys}, {u"steps"_s, steps}});
+    }
+    m_settings.hotkeys.set(saved);
     Q_EMIT changed();
 }
 
-void Hotkeys::clear(const QString &name)
+QString Hotkeys::textOf(QKeyCombination keys)
 {
-    if (hotkeyNamed(name) != nullptr) {
-        m_changing.clear();
-        save(name, noKeys);
+    return keys == noKeys ? QString() : QKeySequence(keys).toString(QKeySequence::NativeText);
+}
+
+void Hotkeys::add()
+{
+    QList<Hotkey> hotkeys = list();
+    if (hotkeys.size() < mostHotkeys) {
+        hotkeys.append({.steps = {Step()}});
+        m_changing = hotkeys.size() - 1;
+        m_wasRefused = false;
+        save(hotkeys);
+    }
+}
+
+void Hotkeys::remove(qsizetype hotkey)
+{
+    QList<Hotkey> hotkeys = list();
+    if (has(hotkeys, hotkey)) {
+        hotkeys.removeAt(hotkey);
+        m_changing.reset();
+        save(hotkeys);
+    }
+}
+
+void Hotkeys::change(qsizetype hotkey)
+{
+    if (has(list(), hotkey) && m_changing != hotkey) {
+        m_changing = hotkey;
+        m_wasRefused = false;
+        Q_EMIT changed();
+    } else {
+        stopChanging();
+    }
+}
+
+void Hotkeys::stopChanging()
+{
+    if (m_changing) {
+        m_changing.reset();
+        m_wasRefused = false;
         Q_EMIT changed();
     }
 }
 
-void Hotkeys::reset()
+void Hotkeys::addStep(qsizetype hotkey)
 {
-    m_changing.clear();
-    m_settings.hotkeys.set(QVariantMap());
-    Q_EMIT changed();
+    QList<Hotkey> hotkeys = list();
+    if (has(hotkeys, hotkey) && hotkeys[hotkey].steps.size() < mostSteps) {
+        hotkeys[hotkey].steps.append(Step());
+        save(hotkeys);
+    }
 }
 
-void Hotkeys::save(const QString &name, QKeyCombination keys)
+void Hotkeys::removeStep(qsizetype hotkey, qsizetype step)
 {
-    QVariantMap own = m_settings.hotkeys();
-    own.insert(name, keys == noKeys ? QString() : QKeySequence(keys).toString(QKeySequence::PortableText));
-    m_settings.hotkeys.set(own);
+    QList<Hotkey> hotkeys = list();
+    if (has(hotkeys, hotkey) && has(hotkeys[hotkey].steps, step)) {
+        hotkeys[hotkey].steps.removeAt(step);
+        save(hotkeys);
+    }
+}
+
+void Hotkeys::moveStepUp(qsizetype hotkey, qsizetype step)
+{
+    QList<Hotkey> hotkeys = list();
+    if (step > 0 && has(hotkeys, hotkey) && has(hotkeys[hotkey].steps, step)) {
+        hotkeys[hotkey].steps.swapItemsAt(step - 1, step);
+        save(hotkeys);
+    }
+}
+
+void Hotkeys::setAction(qsizetype hotkey, qsizetype step, const QString &action)
+{
+    QList<Hotkey> hotkeys = list();
+    if (has(hotkeys, hotkey) && has(hotkeys[hotkey].steps, step)) {
+        // A text for one action says nothing to another.
+        hotkeys[hotkey].steps[step] = {.action = action, .text = {}};
+        save(hotkeys);
+    }
+}
+
+void Hotkeys::setText(qsizetype hotkey, qsizetype step, const QString &text)
+{
+    QList<Hotkey> hotkeys = list();
+    if (has(hotkeys, hotkey) && has(hotkeys[hotkey].steps, step)) {
+        hotkeys[hotkey].steps[step].text = text;
+        save(hotkeys);
+    }
 }
 
 void Hotkeys::take(const QKeyEvent &event)
 {
-    if (event.key() != Qt::Key_Escape) {
-        if (!isFree(event)) {
+    if (event.key() == Qt::Key_Escape) {
+        stopChanging();
+        return;
+    }
+    if (!isFree(event)) {
+        m_wasRefused = true;
+        Q_EMIT changed();
+        return;
+    }
+    const QKeyCombination keys = keysIn(event);
+    QList<Hotkey> hotkeys = list();
+    // A key belongs to one only.
+    for (Hotkey &other : hotkeys) {
+        if (other.keys == keys) {
+            other.keys = noKeys;
+        }
+    }
+    if (const qsizetype hotkey = m_changing.value_or(-1); has(hotkeys, hotkey)) {
+        hotkeys[hotkey].keys = keys;
+    }
+    m_changing.reset();
+    m_wasRefused = false;
+    save(hotkeys);
+}
+
+void Hotkeys::stop()
+{
+    m_wait.stop();
+    m_left.clear();
+}
+
+void Hotkeys::goOn()
+{
+    while (!m_left.isEmpty()) {
+        const Step step = m_left.takeFirst();
+        if (step.action == waitAction) {
+            m_wait.start(waitTime(step.text));
             return;
         }
-        const QKeyCombination keys = keysIn(event);
-        // A key only does one thing.
-        for (const Hotkey &other : all) {
-            if (keysOf(other) == keys) {
-                save(other.name, noKeys);
-            }
+        if (!step.action.isEmpty()) {
+            const bool takesText = !step.action.endsWith(u')') && !step.text.isEmpty();
+            Q_EMIT requested(takesText ? step.action + u'(' + step.text + u')' : step.action);
         }
-        save(m_changing, keys);
     }
-    m_changing.clear();
-    Q_EMIT changed();
 }
 
 bool Hotkeys::eventFilter(QObject *watched, QEvent *event)
@@ -150,17 +288,20 @@ bool Hotkeys::eventFilter(QObject *watched, QEvent *event)
     if (isModifier(key.key())) {
         return false;
     }
-    if (!m_changing.isEmpty()) {
+    if (m_changing) {
         take(key);
         return true;
     }
-    const QKeyCombination keys = keysIn(key);
-    const auto *hotkey = std::ranges::find_if(all, [this, keys](const Hotkey &each) { return keysOf(each) == keys; });
-    if (hotkey == all.end()) {
+    const QList<Hotkey> hotkeys = list();
+    const auto hotkey = std::ranges::find(hotkeys, keysIn(key), &Hotkey::keys);
+    if (hotkey == hotkeys.end()) {
         return false;
     }
     if (!key.isAutoRepeat()) {
-        Q_EMIT pressed(hotkey->action);
+        // Again from the start, if it still runs.
+        stop();
+        m_left = hotkey->steps;
+        goOn();
     }
     return true;
 }

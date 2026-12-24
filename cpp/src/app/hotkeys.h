@@ -4,55 +4,91 @@
 
 #include <QKeyCombination>
 #include <QKeyEvent>
+#include <QList>
 #include <QObject>
 #include <QString>
+#include <QTimer>
 
-#include <array>
+#include <optional>
 
 namespace ao::app {
 
-// Keys that do what a click in the theme does, in every window and while the player writes.
+// Keys that the player has given something to do. They work in every window and while the player writes.
 class Hotkeys : public QObject
 {
     Q_OBJECT
 
 public:
+    struct Action
+    {
+        // As in an on-click of a theme.
+        QString id;
+        QString title;
+        // What the player has to write for it; empty when nothing.
+        QString hint;
+    };
+    // One thing after the other.
+    struct Step
+    {
+        QString action;
+        QString text;
+        bool operator==(const Step &) const = default;
+    };
     struct Hotkey
     {
-        QLatin1StringView name;
-        // As in an on-click of a theme.
-        QLatin1StringView action;
-        QLatin1StringView usualKey;
+        // Qt::Key_unknown for none.
+        QKeyCombination keys{Qt::Key_unknown};
+        QList<Step> steps;
     };
-    static const std::array<Hotkey, 15> all;
+    static constexpr qsizetype mostHotkeys = 100;
+    static constexpr qsizetype mostSteps = 20;
 
     explicit Hotkeys(config::Settings &settings);
     Q_DISABLE_COPY_MOVE(Hotkeys)
     ~Hotkeys() override;
 
+    // Everything that a step can do.
+    [[nodiscard]] static QList<Action> actions();
+    [[nodiscard]] QList<Hotkey> list() const;
     // For the player to read; empty for none.
-    [[nodiscard]] QString keyOf(const QString &name) const;
+    [[nodiscard]] static QString textOf(QKeyCombination keys);
+
+    // Asks for its key at once.
+    void add();
+    void remove(qsizetype hotkey);
     // The next key belongs to it, instead of doing something. Escape leaves everything as it is.
-    void change(const QString &name);
-    [[nodiscard]] const QString &changing() const { return m_changing; }
-    void clear(const QString &name);
-    void reset();
+    void change(qsizetype hotkey);
+    void stopChanging();
+    [[nodiscard]] std::optional<qsizetype> changing() const { return m_changing; }
+    // The key that was pressed for it is needed for writing.
+    [[nodiscard]] bool wasRefused() const { return m_wasRefused; }
+
+    void addStep(qsizetype hotkey);
+    void removeStep(qsizetype hotkey, qsizetype step);
+    void moveStepUp(qsizetype hotkey, qsizetype step);
+    void setAction(qsizetype hotkey, qsizetype step, const QString &action);
+    void setText(qsizetype hotkey, qsizetype step, const QString &text);
+
+    // What is left of the one that runs is not done.
+    void stop();
 
 Q_SIGNALS:
     void changed();
-    void pressed(const QString &action);
+    void requested(const QString &action);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    [[nodiscard]] QKeyCombination keysOf(const Hotkey &hotkey) const;
     void take(const QKeyEvent &event);
-    void save(const QString &name, QKeyCombination keys);
+    void save(const QList<Hotkey> &hotkeys);
+    void goOn();
 
     config::Settings &m_settings;
-    // Its name; empty while no key is asked for.
-    QString m_changing;
+    std::optional<qsizetype> m_changing;
+    bool m_wasRefused = false;
+    QList<Step> m_left;
+    QTimer m_wait;
 };
 
 } // namespace ao::app

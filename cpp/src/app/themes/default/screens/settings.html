@@ -253,32 +253,8 @@
     </div>
     <div class="page" if="settings.search || settings.tab == 'hotkeys'">
       <div class="box" found-by="{settings.search}">
-        <div class="box-title">In the courtroom</div>
-        <module src="modules/hotkey.html" name="holdit" title="Hold it!" key="{hotkey.holdit}" waiting="hotkey.holdit.waiting"></module>
-        <module src="modules/hotkey.html" name="objection" title="Objection!" key="{hotkey.objection}" waiting="hotkey.objection.waiting"></module>
-        <module src="modules/hotkey.html" name="takethat" title="Take that!" key="{hotkey.takethat}" waiting="hotkey.takethat.waiting"></module>
-        <module src="modules/hotkey.html" name="custom" title="Custom shout" key="{hotkey.custom}" waiting="hotkey.custom.waiting"></module>
-        <module src="modules/hotkey.html" name="emote" title="Next emote" key="{hotkey.emote}" waiting="hotkey.emote.waiting"></module>
-        <module src="modules/hotkey.html" name="position" title="Next position" key="{hotkey.position}" waiting="hotkey.position.waiting"></module>
-        <module src="modules/hotkey.html" name="silence" title="Stop the music" key="{hotkey.silence}" waiting="hotkey.silence.waiting"></module>
-      </div>
-      <div class="box" found-by="{settings.search}">
-        <div class="box-title">Windows and panels</div>
-        <module src="modules/hotkey.html" name="log" title="Log" key="{hotkey.log}" waiting="hotkey.log.waiting"></module>
-        <module src="modules/hotkey.html" name="ooc" title="OOC chat" key="{hotkey.ooc}" waiting="hotkey.ooc.waiting"></module>
-        <module src="modules/hotkey.html" name="players" title="Players" key="{hotkey.players}" waiting="hotkey.players.waiting"></module>
-        <module src="modules/hotkey.html" name="music" title="Music" key="{hotkey.music}" waiting="hotkey.music.waiting"></module>
-        <module src="modules/hotkey.html" name="evidence" title="Evidence" key="{hotkey.evidence}" waiting="hotkey.evidence.waiting"></module>
-        <module src="modules/hotkey.html" name="pairing" title="Pairing" key="{hotkey.pairing}" waiting="hotkey.pairing.waiting"></module>
-        <module src="modules/hotkey.html" name="wardrobe" title="Wardrobe" key="{hotkey.wardrobe}" waiting="hotkey.wardrobe.waiting"></module>
-        <module src="modules/hotkey.html" name="settings" title="Settings" key="{hotkey.settings}" waiting="hotkey.settings.waiting"></module>
-        <div class="line">
-          <div class="name"></div>
-          <div class="value">
-            <div class="buttons"><button id="hotkey-reset" on-click="hotkey.reset">Reset all hotkeys</button></div>
-            <div class="hint">Click a key to change it, then press the new one: with Ctrl or Alt, or one from F1 on. They also work while you write.</div>
-          </div>
-        </div>
+        <div class="box-title">Hotkeys</div>
+        <module src="modules/hotkeys.html"></module>
       </div>
     </div>
     <div class="page" if="settings.search || settings.tab == 'network'">
