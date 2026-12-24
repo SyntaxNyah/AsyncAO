@@ -1,13 +1,16 @@
 #pragma once
 
+#include "app/folderdialog.h"
 #include "app/handlers.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
 #include "ui/screen.h"
 
+#include <QMediaDevices>
 #include <QObject>
 
 #include <functional>
+#include <memory>
 
 namespace ao::app {
 
@@ -34,6 +37,7 @@ private:
     [[nodiscard]] QString newFolder() const;
     void addFolder();
     void showFolders();
+    void showDevices();
     void show();
 
     ui::Screen &m_screen;
@@ -44,6 +48,10 @@ private:
     QString m_proxyAddress;
     QString m_shownTab;
     QString m_folder;
+    FolderDialog m_folderDialog{this};
+    // Only once they are to be seen, because asking the system for them takes a moment.
+    std::unique_ptr<QMediaDevices> m_devices;
+    QString m_search;
 };
 
 } // namespace ao::app

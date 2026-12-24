@@ -25,10 +25,14 @@ Q_SIGNALS:
     void changed();
 
 private:
+    // Once it is known which positions there are.
+    void moveOn();
+
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
     bool m_isListOpen = false;
+    bool m_wantsNext = false;
 };
 
 } // namespace ao::app

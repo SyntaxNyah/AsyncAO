@@ -2,6 +2,9 @@
 
 #include "ui/condition.h"
 
+#include <algorithm>
+#include <iterator>
+
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
@@ -24,18 +27,45 @@ PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *
         Q_EMIT changed();
         m_screen.focus(u"say"_s);
     });
+    m_handlers.onAction(u"position.next"_s, [this](const QString &) {
+        if (m_courtroom.room().character()) {
+            m_wantsNext = true;
+            m_courtroom.positions().find();
+            moveOn();
+        }
+    });
     // There are other places then.
-    connect(&courtroom.room(), &Room::backgroundChanged, this, [this] { m_isListOpen = false; });
+    connect(&courtroom.room(), &Room::backgroundChanged, this, [this] {
+        m_isListOpen = false;
+        m_wantsNext = false;
+    });
     connect(&courtroom.positions(), &Positions::changed, this, [this] {
         // The background's file can come while the list is open.
         if (m_isListOpen) {
             m_courtroom.positions().find();
         }
+        moveOn();
         Q_EMIT changed();
     });
 }
 
 PositionPanel::~PositionPanel() = default;
+
+void PositionPanel::moveOn()
+{
+    if (!m_wantsNext || !m_courtroom.positions().isComplete()) {
+        return;
+    }
+    m_wantsNext = false;
+    const QList<Position> positions = m_courtroom.positions().list();
+    if (positions.isEmpty()) {
+        return;
+    }
+    const auto current = std::ranges::find(positions, m_courtroom.position(), &Position::name);
+    const bool isLast = current == positions.end() || std::next(current) == positions.end();
+    m_courtroom.moveTo(isLast ? positions.constFirst().name : std::next(current)->name);
+    Q_EMIT changed();
+}
 
 void PositionPanel::addTo(ui::Model &model) const
 {

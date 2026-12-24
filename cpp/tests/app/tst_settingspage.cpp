@@ -60,6 +60,8 @@ private Q_SLOTS:
     void nobodyIsCalledWhenTheContextIsGone();
     void checkboxesTurnTheirSettingOnAndOff();
     void foldersCanBeAddedAndRemoved();
+    void theSearchFindsSettings();
+    void aMissingDeviceStaysChosen();
     void anEmptyThemeWorks();
 
 private:
@@ -283,6 +285,30 @@ void SettingsPageTest::checkboxesTurnTheirSettingOnAndOff()
     m_screen->ensurePolished();
     QVERIFY(!m_settings->discordPresence());
     QVERIFY(m_screen->item(u"discord-server"_s) == nullptr);
+}
+
+void SettingsPageTest::theSearchFindsSettings()
+{
+    type(u"settings-search"_s, u"BLIPS spaces"_s);
+    m_screen->ensurePolished();
+    // From another part than the one that is open.
+    QVERIFY(m_screen->item(u"audio-blips-on-spaces"_s) != nullptr);
+    QVERIFY(m_screen->item(u"proxy-mode"_s) == nullptr);
+    QVERIFY(m_screen->item(u"audio-device"_s) == nullptr);
+    Q_EMIT m_screen->actionRequested(u"settings.tab(network)"_s);
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"proxy-mode"_s) != nullptr);
+    QVERIFY(m_screen->item(u"audio-blips-on-spaces"_s) == nullptr);
+}
+
+void SettingsPageTest::aMissingDeviceStaysChosen()
+{
+    m_settings->audioDevice.set(u"gone"_s);
+    m_settings->settingsTab.set(u"audio"_s);
+    QCOMPARE(m_screen->model().texts.value(u"audio.device.missing"_s), u"true"_s);
+    QCOMPARE(m_screen->model().texts.value(u"audio.device"_s), u"gone"_s);
+    m_settings->audioDevice.set(QString());
+    QCOMPARE(m_screen->model().texts.value(u"audio.device.missing"_s), QString());
 }
 
 void SettingsPageTest::foldersCanBeAddedAndRemoved()

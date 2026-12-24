@@ -2,6 +2,7 @@
 
 #include "ui/condition.h"
 
+#include <QAudioDevice>
 #include <QDir>
 #include <QFileInfo>
 
@@ -87,11 +88,30 @@ void SettingsPage::handleValues()
             m_settings.setValue(key, isCheckbox ? QVariant(ui::isTrue(value)) : QVariant(value));
         });
     }
-    m_handlers.onAction(nameOf(m_settings.settingsTab.key()),
-                        [this](const QString &tab) { m_settings.settingsTab.set(tab); });
+    m_handlers.onAction(nameOf(m_settings.settingsTab.key()), [this](const QString &tab) {
+        m_search.clear();
+        m_settings.settingsTab.set(tab);
+        show();
+    });
     m_handlers.onValue(u"media.folder"_s, [this](const QString &path) {
         m_folder = path;
         show();
+    });
+    // The dialog can start somewhere else, but what it gives is added like a path that was typed in.
+    m_handlers.onAction(u"media.folder.browse"_s, [this](const QString &) { m_folderDialog.open(m_screen.window()); });
+    connect(&m_folderDialog, &FolderDialog::chosen, this, [this](const QString &folder) {
+        m_folder = folder;
+        addFolder();
+        show();
+    });
+    m_handlers.onValue(u"settings.search"_s, [this](const QString &text) {
+        m_search = text;
+        show();
+    });
+    m_handlers.onAction(u"settings.search.clear"_s, [this](const QString &) {
+        m_search.clear();
+        show();
+        m_screen.focus(u"settings-search"_s);
     });
     m_handlers.onAction(u"media.folder.add"_s, [this](const QString &) { addFolder(); });
     m_handlers.onAction(u"media.folder.remove"_s, [this](const QString &number) {
@@ -136,7 +156,31 @@ void SettingsPage::showFolders()
     model.lists.insert(u"media.folders"_s, entries);
     model.texts.insert(u"media.folders.none"_s, ui::flag(entries.isEmpty()));
     model.texts.insert(u"media.folder"_s, m_folder);
+    model.texts.insert(u"media.folder.browsable"_s, ui::flag(FolderDialog::isAvailable()));
     model.texts.insert(u"media.folder.unusable"_s, ui::flag(newFolder().isEmpty()));
+    m_screen.setModel(model);
+}
+
+void SettingsPage::showDevices()
+{
+    if (m_devices == nullptr) {
+        if (m_settings.settingsTab() != u"audio" && m_search.isEmpty()) {
+            return;
+        }
+        m_devices = std::make_unique<QMediaDevices>();
+        connect(m_devices.get(), &QMediaDevices::audioOutputsChanged, this, &SettingsPage::show);
+    }
+    QList<ui::Model::Entry> entries;
+    bool isThere = m_settings.audioDevice().isEmpty();
+    const QList<QAudioDevice> devices = QMediaDevices::audioOutputs();
+    for (const QAudioDevice &device : devices) {
+        const QString id = QString::fromUtf8(device.id());
+        entries.append(ui::Model::Entry{{u"id"_s, id}, {u"name"_s, device.description()}});
+        isThere = isThere || id == m_settings.audioDevice();
+    }
+    ui::Model model = m_screen.model();
+    model.lists.insert(u"audio.devices"_s, entries);
+    model.texts.insert(u"audio.device.missing"_s, ui::flag(!isThere));
     m_screen.setModel(model);
 }
 
@@ -155,13 +199,15 @@ void SettingsPage::show()
         m_screen.setValue(nameOf(key), m_settings.value(key).toString());
     }
     m_screen.setValue(nameOf(m_settings.proxyAddress.key()), m_proxyAddress);
+    m_screen.setValue(u"settings.search"_s, m_search);
     showFolders();
+    showDevices();
     const auto showTab = [this](bool isOn) {
         m_screen.setValue(nameOf(m_settings.settingsTab.key()) + nameSeparator + m_shownTab, ui::flag(isOn));
     };
     showTab(false);
     m_shownTab = m_settings.settingsTab();
-    showTab(true);
+    showTab(m_search.isEmpty());
     m_screen.setValue(u"network.proxy.problem"_s, problemWith(m_proxyAddress));
 
     const bool isStored = m_passwords.storage(proxyPasswordKey()) == passwords::PasswordStore::Storage::Stored;

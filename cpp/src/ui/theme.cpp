@@ -741,9 +741,35 @@ std::shared_ptr<RepeatEntry> entryOf(const Element &repeat, const Model::Entry &
         .repeat = &repeat, .prefix = repeat.attributes.value(u"as"_s) + u'.', .values = entry, .around = around});
 }
 
+// What the theme itself says in it, no matter which conditions hold.
+void addWords(const Element &element, QString &words)
+{
+    words += element.text + u' ' + element.attributes.value(u"placeholder"_s) + u' ';
+    for (const auto &child : element.children) {
+        addWords(*child, words);
+    }
+}
+
+// Every word of the search has to be somewhere in an element with found-by=.
+bool isFound(const Element &element, const Values &values)
+{
+    const auto search = element.attributes.constFind(u"found-by"_s);
+    if (search == element.attributes.cend()) {
+        return true;
+    }
+    const QStringList wanted = withValues(*search, values).split(u' ', Qt::SkipEmptyParts);
+    if (wanted.isEmpty()) {
+        return true;
+    }
+    QString words;
+    addWords(element, words);
+    return std::ranges::all_of(wanted,
+                               [&words](const QString &word) { return words.contains(word, Qt::CaseInsensitive); });
+}
+
 void fillInChild(const Element &child, const Values &values, Element &to)
 {
-    if (!isShown(child, values)) {
+    if (!isShown(child, values) || !isFound(child, values)) {
         return;
     }
     if (child.tag == u"module") {

@@ -1,0 +1,7 @@
+<div class="line">
+  <div class="name">{module.title}</div>
+  <div class="value hotkey">
+    <button id="hotkey-{module.name}" class.waiting="{{module.waiting}}" on-click="hotkey.change({module.name})"><span if="{module.waiting}">Press the keys…</span><span if="!{module.waiting}">{module.key}</span></button>
+    <div id="hotkey-{module.name}-clear" class="close" on-click="hotkey.clear({module.name})"><div class="icon icon-close"></div></div>
+  </div>
+</div>

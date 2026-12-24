@@ -21,6 +21,10 @@ void Volumes::setSilent(bool isSilent)
 
 void Volumes::apply()
 {
+    if (const QString device = m_settings.audioDevice(); device != m_device) {
+        m_device = device;
+        m_player.setDevice(device.toUtf8());
+    }
     const auto part = [this](int percent) {
         constexpr double full = 100;
         return m_isSilent ? 0 : percent / full;

@@ -26,6 +26,7 @@ private:
     const config::Settings &m_settings;
     audio::Player &m_player;
     bool m_isSilent = false;
+    QString m_device;
 };
 
 } // namespace ao::app

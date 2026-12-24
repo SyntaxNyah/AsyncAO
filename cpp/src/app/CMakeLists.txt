@@ -10,6 +10,9 @@ qt_add_library(ao_app STATIC
     courtroompage.cpp courtroompage.h
     chatboxvalues.cpp chatboxvalues.h
     effectpanel.cpp effectpanel.h
+    folderdialog.cpp folderdialog.h
+    hotkeypage.cpp hotkeypage.h
+    hotkeys.cpp hotkeys.h
     evidence.cpp evidence.h
     inventory.cpp inventory.h
     announcements.cpp announcements.h
@@ -61,7 +64,7 @@ qt_add_library(ao_app STATIC
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
     PUBLIC ao_audio ao_config ao_courtroom ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
-    PRIVATE asyncao_options Qt6::Concurrent)
+    PRIVATE asyncao_options Qt6::Concurrent Qt6::GuiPrivate)
 
 # The themes. Each one in the program is complete; here the others only have the files in which they differ from the
 # default theme.
@@ -79,6 +82,7 @@ set(theme_files
     modules/effects.html
     modules/evidence.html
     modules/face.html
+    modules/hotkey.html
     modules/folder-name.html
     modules/judge.html
     modules/log.html

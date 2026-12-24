@@ -7,17 +7,23 @@
   </div>
   <div class="tabs">
     <div class="title">Settings</div>
+    <div class="search">
+      <div class="icon icon-find"></div>
+      <input id="settings-search" bind="settings.search" placeholder="Search">
+      <div id="settings-search-clear" class="close" if="settings.search" on-click="settings.search.clear"><div class="icon icon-close"></div></div>
+    </div>
     <div id="tab-general" class="tab" class.on="{settings.tab.general}" on-click="settings.tab(general)">General</div>
     <div id="tab-theme" class="tab" class.on="{settings.tab.theme}" on-click="settings.tab(theme)">Theme</div>
     <div id="tab-assets" class="tab" class.on="{settings.tab.assets}" on-click="settings.tab(assets)">Assets</div>
     <div id="tab-audio" class="tab" class.on="{settings.tab.audio}" on-click="settings.tab(audio)">Audio</div>
     <div id="tab-chat" class="tab" class.on="{settings.tab.chat}" on-click="settings.tab(chat)">Chat</div>
+    <div id="tab-hotkeys" class="tab" class.on="{settings.tab.hotkeys}" on-click="settings.tab(hotkeys)">Hotkeys</div>
     <div id="tab-network" class="tab" class.on="{settings.tab.network}" on-click="settings.tab(network)">Network</div>
     <div id="tab-updates" class="tab" class.on="{settings.tab.updates}" on-click="settings.tab(updates)">Updates</div>
   </div>
   <div id="settings-content" class="content" key="{settings.tab}">
-    <div class="page" if="settings.tab == 'general'">
-      <div class="box">
+    <div class="page" if="settings.search || settings.tab == 'general'">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Identity</div>
         <div class="line">
           <div class="name">Showname</div>
@@ -33,7 +39,7 @@
           </div>
         </div>
       </div>
-      <div class="box">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Discord</div>
         <div class="line">
           <div class="name">Presence</div>
@@ -51,8 +57,8 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.tab == 'theme'">
-      <div class="box">
+    <div class="page" if="settings.search || settings.tab == 'theme'">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Theme</div>
         <div class="line">
           <div class="name">Theme</div>
@@ -71,7 +77,7 @@
           </div>
         </div>
       </div>
-      <div class="box">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Your own</div>
         <div class="line">
           <div class="name">Themes</div>
@@ -92,8 +98,8 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.tab == 'assets'">
-      <div class="box">
+    <div class="page" if="settings.search || settings.tab == 'assets'">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Where pictures and sounds come from</div>
         <div class="line">
           <div class="name">On this computer</div>
@@ -110,7 +116,7 @@
           </div>
         </div>
       </div>
-      <div class="box">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">My folders</div>
         <div class="folder-line" if="media.folders.none"><div class="hint">None yet. A folder of AO2, such as C:\AO2\base, can be used as it is.</div></div>
         <repeat model="media.folders" as="f">
@@ -122,17 +128,32 @@
         </repeat>
         <div class="folder-line">
           <input id="media-folder" bind="media.folder" placeholder="The path of a folder" on-submit="media.folder.add">
+          <button id="media-folder-browse" if="media.folder.browsable" on-click="media.folder.browse">Browse…</button>
           <button id="media-folder-add" on-click="media.folder.add" disabled="{media.folder.unusable}">Add</button>
         </div>
         <div class="hint">The first folder that has a file wins.</div>
       </div>
     </div>
-    <div class="page" if="settings.tab == 'audio'">
-      <div class="box">
+    <div class="page" if="settings.search || settings.tab == 'audio'">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Volume</div>
         <module src="modules/volume.html"></module>
       </div>
-      <div class="box">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Output</div>
+        <div class="line">
+          <div class="name">Device</div>
+          <div class="value">
+            <select id="audio-device" bind="audio.device">
+              <option value="">As the system has it</option>
+              <option value="{audio.device}" if="audio.device.missing">Not connected</option>
+              <repeat model="audio.devices" as="d"><option value="{d.id}">{d.name}</option></repeat>
+            </select>
+            <div class="hint">While the chosen one is not connected, the system's own plays.</div>
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Blips</div>
         <div class="line">
           <div class="name">How often</div>
@@ -144,8 +165,8 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.tab == 'chat'">
-      <div class="box">
+    <div class="page" if="settings.search || settings.tab == 'chat'">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Messages</div>
         <div class="line">
           <div class="name">Styles</div>
@@ -182,7 +203,7 @@
           </div>
         </div>
       </div>
-      <div class="box">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Alerts</div>
         <div class="line">
           <div class="name">Call words</div>
@@ -210,7 +231,7 @@
           </div>
         </div>
       </div>
-      <div class="box">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Effects</div>
         <div class="line">
           <div class="name">Scene</div>
@@ -230,8 +251,38 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.tab == 'network'">
-      <div class="box">
+    <div class="page" if="settings.search || settings.tab == 'hotkeys'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">In the courtroom</div>
+        <module src="modules/hotkey.html" name="holdit" title="Hold it!" key="{hotkey.holdit}" waiting="hotkey.holdit.waiting"></module>
+        <module src="modules/hotkey.html" name="objection" title="Objection!" key="{hotkey.objection}" waiting="hotkey.objection.waiting"></module>
+        <module src="modules/hotkey.html" name="takethat" title="Take that!" key="{hotkey.takethat}" waiting="hotkey.takethat.waiting"></module>
+        <module src="modules/hotkey.html" name="custom" title="Custom shout" key="{hotkey.custom}" waiting="hotkey.custom.waiting"></module>
+        <module src="modules/hotkey.html" name="emote" title="Next emote" key="{hotkey.emote}" waiting="hotkey.emote.waiting"></module>
+        <module src="modules/hotkey.html" name="position" title="Next position" key="{hotkey.position}" waiting="hotkey.position.waiting"></module>
+        <module src="modules/hotkey.html" name="silence" title="Stop the music" key="{hotkey.silence}" waiting="hotkey.silence.waiting"></module>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Windows and panels</div>
+        <module src="modules/hotkey.html" name="log" title="Log" key="{hotkey.log}" waiting="hotkey.log.waiting"></module>
+        <module src="modules/hotkey.html" name="ooc" title="OOC chat" key="{hotkey.ooc}" waiting="hotkey.ooc.waiting"></module>
+        <module src="modules/hotkey.html" name="players" title="Players" key="{hotkey.players}" waiting="hotkey.players.waiting"></module>
+        <module src="modules/hotkey.html" name="music" title="Music" key="{hotkey.music}" waiting="hotkey.music.waiting"></module>
+        <module src="modules/hotkey.html" name="evidence" title="Evidence" key="{hotkey.evidence}" waiting="hotkey.evidence.waiting"></module>
+        <module src="modules/hotkey.html" name="pairing" title="Pairing" key="{hotkey.pairing}" waiting="hotkey.pairing.waiting"></module>
+        <module src="modules/hotkey.html" name="wardrobe" title="Wardrobe" key="{hotkey.wardrobe}" waiting="hotkey.wardrobe.waiting"></module>
+        <module src="modules/hotkey.html" name="settings" title="Settings" key="{hotkey.settings}" waiting="hotkey.settings.waiting"></module>
+        <div class="line">
+          <div class="name"></div>
+          <div class="value">
+            <div class="buttons"><button id="hotkey-reset" on-click="hotkey.reset">Reset all hotkeys</button></div>
+            <div class="hint">Click a key to change it, then press the new one: with Ctrl or Alt, or one from F1 on. They also work while you write.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.search || settings.tab == 'network'">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Proxy</div>
         <div class="line">
           <div class="name">Connect</div>
@@ -275,8 +326,8 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.tab == 'updates'">
-      <div class="box">
+    <div class="page" if="settings.search || settings.tab == 'updates'">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">This version</div>
         <div class="version-line">
           <div id="update-version" class="version">{update.version}</div>
@@ -293,7 +344,7 @@
           <button id="update-open" class="strong" on-click="update.open">Patch notes &amp; install…</button>
         </div>
       </div>
-      <div class="box">
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Options</div>
         <div class="line">
           <div class="name">Check</div>

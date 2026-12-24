@@ -151,6 +151,8 @@ public:
     Setting<int> soundVolume{this, QStringLiteral("audio/sounds"), usualVolume, values::inRange(0, fullVolume)};
     Setting<int> blipVolume{this, QStringLiteral("audio/blips"), usualVolume, values::inRange(0, fullVolume)};
     // Off, because it tells others what the player does.
+    // The id that the system has for it; empty for the one the system uses.
+    Setting<QString> audioDevice{this, QStringLiteral("audio/device"), QString()};
     Setting<bool> discordPresence{this, QStringLiteral("discord/presence"), false};
     Setting<bool> discordServer{this, QStringLiteral("discord/server"), true};
     // Where pictures and sounds are searched for. The folders and zip packs are the player's own.
@@ -159,6 +161,8 @@ public:
     Setting<bool> mediaUsesPackages{this, QStringLiteral("media/usePackages"), true};
     Setting<bool> mediaUsesWeb{this, QStringLiteral("media/useWeb"), true};
     // The part of the settings that the player had open last. The theme names them.
+    // The keys of those that the player has changed, by name. Without a text there is none.
+    Setting<QVariantMap> hotkeys{this, QStringLiteral("hotkeys"), QVariantMap()};
     Setting<QString> settingsTab{this, QStringLiteral("settings/tab"), QStringLiteral("general")};
     // Which theme, as app::Themes names them, and which of its subthemes; empty to leave that to the server.
     Setting<QString> themeName{this, QStringLiteral("theme/name"), QStringLiteral("default")};

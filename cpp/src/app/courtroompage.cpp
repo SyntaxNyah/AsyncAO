@@ -47,6 +47,11 @@ void CourtroomPage::handleInput()
     });
     m_places->handleActions(m_handlers);
     // From the stage to the panel.
+    m_handlers.onAction(u"emote.next"_s, [this](const QString &) {
+        if (const qsizetype count = m_courtroom->emotes().size(); count > 0) {
+            m_courtroom->chooseEmote((m_courtroom->emote() + 1) % count);
+        }
+    });
     m_handlers.onAction(u"evidence.open"_s, [this](const QString &id) {
         m_courtroom->evidence().setOwn(false);
         m_courtroom->evidence().choose(id.toLongLong());

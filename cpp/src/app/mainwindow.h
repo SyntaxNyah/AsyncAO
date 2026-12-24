@@ -2,6 +2,7 @@
 
 #include "app/connections.h"
 #include "app/courtroom.h"
+#include "app/hotkeys.h"
 #include "app/media.h"
 #include "app/pictures.h"
 #include "app/presence.h"
@@ -116,6 +117,7 @@ private:
     void openPlaceOf(const Session *session);
 
     Services m_services;
+    Hotkeys m_hotkeys{*m_services.settings};
     QList<QUrl> m_serverListAddresses;
     ThemeNotice m_notice;
     // The screen the player asked for last.

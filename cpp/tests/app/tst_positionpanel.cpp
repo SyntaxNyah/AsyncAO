@@ -20,6 +20,7 @@ private Q_SLOTS:
 
     void theBackgroundSaysWhichThereAre();
     void theServerCanSayWhichThereAre();
+    void theNextOneComesAfterTheLast();
     void thePlayerCanGoBack();
     void theServerMovesThePlayer();
     void theServerIsToldAtOnce();
@@ -105,6 +106,20 @@ void PositionPanelTest::theServerCanSayWhichThereAre()
     // Until the background is another one.
     send(u"BN#court#%"_s);
     QTRY_VERIFY(m_room->positions().isEmpty());
+}
+
+void PositionPanelTest::theNextOneComesAfterTheLast()
+{
+    play();
+    m_web->serve(u"/base/background/hall/defenseempty.png"_s, picture(Qt::blue));
+    m_web->serve(u"/base/background/hall/wit.png"_s, picture(Qt::red));
+    send(u"BN#hall#%"_s);
+    QTRY_COMPARE(m_room->background().name, u"hall"_s);
+    // Nobody has asked yet which there are.
+    Q_EMIT m_screen->actionRequested(u"position.next"_s);
+    QTRY_COMPARE(text(u"position"_s), u"wit"_s);
+    Q_EMIT m_screen->actionRequested(u"position.next"_s);
+    QTRY_COMPARE(text(u"position"_s), u"def"_s);
 }
 
 void PositionPanelTest::thePlayerCanGoBack()

@@ -47,6 +47,7 @@ private Q_SLOTS:
     void aScreenThatDoesNotExistChangesNothing();
     void theWindowOpensWithTheFirstScreen();
     void buttonsLeadToTheOtherScreens();
+    void hotkeysWorkAndCanBeChanged();
     void aLoadedThemeIsNotLoadedAgain();
     void aNewScreenIsReadyBeforeItShows();
     void leavingTheServerListEndsItsConnection();
@@ -264,6 +265,23 @@ void MainWindowTest::buttonsLeadToTheOtherScreens()
     click(u"open-about"_s);
     QTRY_VERIFY(current() != nullptr && current()->item(u"mayo"_s) != nullptr);
     QTRY_COMPARE(screens().size(), 1);
+}
+
+void MainWindowTest::hotkeysWorkAndCanBeChanged()
+{
+    openAndWait(u"servers"_s);
+    QTest::keyClick(m_window.get(), Qt::Key_Comma, Qt::ControlModifier);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"settings-showname"_s) != nullptr);
+
+    m_settings->settingsTab.set(u"hotkeys"_s);
+    QTRY_VERIFY(current()->item(u"hotkey-holdit"_s) != nullptr);
+    click(u"hotkey-holdit"_s);
+    QCOMPARE(current()->model().texts.value(u"hotkey.holdit.waiting"_s), u"true"_s);
+    QTest::keyClick(m_window.get(), Qt::Key_F2);
+    QCOMPARE(current()->model().texts.value(u"hotkey.holdit"_s), u"F2"_s);
+    QCOMPARE(current()->model().texts.value(u"hotkey.holdit.waiting"_s), QString());
+    click(u"hotkey-holdit-clear"_s);
+    QCOMPARE(current()->model().texts.value(u"hotkey.holdit"_s), QString());
 }
 
 void MainWindowTest::backLeadsToTheServerList()

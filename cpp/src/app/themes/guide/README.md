@@ -134,6 +134,9 @@ A value that counts as *on* is `true`, or any other text. *Off* is empty.
 
 `&&`, `||`, `!`, `==`, `!=` and parentheses work. `if=` also works on `<module>` and `<repeat>`.
 
+`found-by="{settings.search}"` leaves an element out unless every word of that value is somewhere in the text that your
+theme gives it. An empty value finds everything.
+
 ### Classes that come and go
 
 ```html
@@ -330,7 +333,7 @@ and color:
 | `say` (bind), action `say` | What the player writes; sends it |
 | `showname` (bind), `showname.usual`, `shownames` | The name over the message; the usual one; whether the server allows it |
 | `preanimation` (bind) | |
-| list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; action `emote(id)` | |
+| list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; actions `emote(id)`, `emote.next` | |
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
 | `box` | The picture of the chatbox that the speaker's character brings, for `asset`; empty for the theme's own |
 | `box.left`, `.top`, `.width`, `.height`; `box.name.left` … and `box.text.left` … | Where it belongs on the scene, and the name and the text in it: numbers, in percent |
@@ -372,7 +375,7 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 | `effects.flash`, `effects.shake`, `effects.slide` (bind), `effects.can.shake`, `effects.can.slide` | What the next message does to the scene, and whether the server takes it |
 | list `effects.list`: `id`, `name`, `on`; `effects.chosen`, `effects.any`, `effects.off`, `effects.open`; actions `effects.list`, `effects.pick(id)` | Effects of the character and the server |
 | `position`, `position.usual`, `position.changed`, `position.any`, `position.off`, `position.open`, `position.searching` | |
-| list `position.list`: `name`, `picture`, `on`; actions `position.list`, `position.pick(name)` | |
+| list `position.list`: `name`, `picture`, `on`; actions `position.list`, `position.pick(name)`, `position.next` | |
 
 **Log and out-of-character chat.**
 
@@ -480,9 +483,12 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `theme.name`, `theme.subtheme` (bind); list `themes`: `id`, `title`, `problem`; list `theme.subthemes`: `id`, `title` | |
 | `theme.author`, `theme.version`, `theme.license`, `theme.description`, `theme.subthemes.any`; actions `theme.copy`, `theme.folder` | |
 | `audio.music`, `audio.sounds`, `audio.blips` (bind) | |
+| `audio.device` (bind), `audio.device.missing`; list `audio.devices`: `id`, `name` | What plays the sound; empty for the system's own. The chosen one can be missing |
+| `settings.search` (bind); action `settings.search.clear` | What the player looks for. No part of the settings is on meanwhile |
+| `hotkey.<name>`, `hotkey.<name>.waiting`; actions `hotkey.change(name)`, `hotkey.clear(name)`, `hotkey.reset` | The key of it, and whether the next key becomes it. The names: `holdit`, `objection`, `takethat`, `custom`, `emote`, `position`, `silence`, `log`, `ooc`, `players`, `music`, `evidence`, `pairing`, `wardrobe`, `settings` |
 | `chat.showname`, `chat.oocName` (bind) | The names that the player goes by |
 | `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
-| list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)` | The player's folders; the path that is typed in |
+| list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)`, `media.folder.browse` | The player's folders; the path that is typed in. With `media.folder.browsable`, the system has a dialog for it |
 | `chat.shakes`, `chat.effects`, `chat.frameEffects`, `chat.slides` (bind) | Whether the scene shakes, flashes and shows effects; effects on single frames; slides |
 | `alerts.words`, `alerts.wordSound` (bind) | Words that call the player, with commas between them, and their sound |
 | `alerts.moderatorCalls`, `alerts.moderatorCallSound` (bind) | Whether a call for a moderator does so too, and its sound |

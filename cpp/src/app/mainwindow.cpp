@@ -3,6 +3,7 @@
 #include "app/aboutmodel.h"
 #include "app/courtroompage.h"
 #include "app/handlers.h"
+#include "app/hotkeypage.h"
 #include "app/serverlistpage.h"
 #include "app/settingspage.h"
 #include "app/themespage.h"
@@ -57,6 +58,11 @@ MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses)
     resize(defaultWidth, defaultHeight);
     connect(m_services.themes, &Themes::changed, this, &MainWindow::followTheme);
     connect(m_services.updates, &Updates::changed, this, &MainWindow::showUpdate);
+    connect(&m_hotkeys, &Hotkeys::pressed, this, [this](const QString &action) {
+        if (m_screen != nullptr && m_overlay == nullptr) {
+            Q_EMIT m_screen->actionRequested(action);
+        }
+    });
     // Queued, because a connection can end while its screen goes.
     connect(m_services.connections, &Connections::openChanged, this, &MainWindow::showUpdate, Qt::QueuedConnection);
 }
@@ -263,6 +269,7 @@ void MainWindow::addSettings(ui::Screen &screen)
 {
     new SettingsPage(screen, *m_services.settings, *m_services.passwords);
     new UpdatePage(screen, *m_services.updates);
+    new HotkeyPage(screen, m_hotkeys);
     new ThemesPage(screen, *m_services.settings, *m_services.themes);
 }
 
