@@ -157,6 +157,13 @@ int run(int argc, char **argv, QString &restartProgram)
     ao::app::Pictures pictures(media.manager());
     ao::wardrobe::Wardrobe wardrobe(folder.filePath(wardrobeFileName));
     ao::audio::Player player;
+    QObject::connect(&player, &ao::audio::Player::outputFailed, &app, [](const QString &problem) {
+        if (problem.isEmpty()) {
+            qCInfo(lcApp) << "sound is on";
+        } else {
+            qCWarning(lcApp).noquote() << "no sound:" << problem;
+        }
+    });
     ao::app::MainWindow window({.settings = &settings,
                                 .passwords = &passwords,
                                 .connections = &connections,

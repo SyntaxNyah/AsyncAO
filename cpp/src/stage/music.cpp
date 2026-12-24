@@ -85,6 +85,7 @@ void Music::play(const courtroom::Song &song, const courtroom::AssetAddresses &a
             if (found) {
                 start(index, song, *found);
             } else {
+                qCInfo(lcMusic) << "a song is missing:" << song.track;
                 stop(index, State::Missing);
             }
         });

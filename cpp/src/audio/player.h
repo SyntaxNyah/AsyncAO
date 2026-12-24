@@ -48,7 +48,7 @@ class Player : public QObject
     Q_OBJECT
 
 public:
-    // Without a device it does everything but be heard.
+    // It opens the system's default device. Without one it does everything but be heard.
     enum class Device { Open, None };
 
     explicit Player(Device device = Device::Open, QObject *parent = nullptr);

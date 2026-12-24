@@ -238,6 +238,16 @@ private Q_SLOTS:
         }
         QCOMPARE(listen(player, mixRate).back().left, 0.5F);
     }
+
+    void itOpensTheDefaultDeviceByItself()
+    {
+        const Player player;
+        const QSignalSpy devices(&player, &Player::devicesChanged);
+        const QSignalSpy answered(&player, &Player::outputFailed);
+        // A computer without a device says that there is none.
+        QTRY_VERIFY(!devices.isEmpty());
+        QTRY_VERIFY(!answered.isEmpty());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestPlayer)

@@ -48,6 +48,7 @@ Player::Player(Device device, QObject *parent) : QObject(parent), m_mixer(std::m
     connect(output, &Output::devicesChanged, this, &Player::devicesChanged, Qt::QueuedConnection);
     connect(output, &Output::failed, this, &Player::outputFailed, Qt::QueuedConnection);
     m_outputThread.start();
+    setDevice({});
 }
 
 Player::~Player()
