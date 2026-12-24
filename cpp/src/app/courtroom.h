@@ -162,6 +162,8 @@ public:
     [[nodiscard]] QString usualPosition() const { return m_characterFile.position(); }
     // Empty for the usual one.
     void stand(const QString &position);
+    // Also tells the server, which otherwise only learns of it with the next message.
+    void moveTo(const QString &position);
     [[nodiscard]] Inventory &inventory() { return m_inventory; }
     [[nodiscard]] Positions &positions() { return m_positions; }
     [[nodiscard]] stage::Sprites &sprites() { return m_sprites; }
@@ -281,6 +283,8 @@ private:
     QList<OocLine> m_oocLines;
     int m_oocCount = 0;
     QString m_oocText;
+    // For commands of the program while the player has no OOC name.
+    QString m_spareOocName;
 };
 
 } // namespace ao::app

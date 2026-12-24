@@ -20,7 +20,7 @@ PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *
     // Without a name, the usual one of the character.
     m_handlers.onAction(u"position.pick"_s, [this](const QString &name) {
         m_isListOpen = false;
-        m_courtroom.stand(name);
+        m_courtroom.moveTo(name);
         Q_EMIT changed();
         m_screen.focus(u"say"_s);
     });

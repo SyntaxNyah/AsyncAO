@@ -1,5 +1,6 @@
 #include "courtroomserver.h"
 
+#include <QRegularExpression>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -21,6 +22,7 @@ private Q_SLOTS:
     void theServerCanSayWhichThereAre();
     void thePlayerCanGoBack();
     void theServerMovesThePlayer();
+    void theServerIsToldAtOnce();
     void aNewBackgroundHasOtherPlaces();
 
 private:
@@ -129,6 +131,45 @@ void PositionPanelTest::theServerMovesThePlayer()
     // Another character stands where it usually does.
     send(u"PV#1#CID#1#%"_s);
     QTRY_VERIFY(text(u"position.changed"_s).isEmpty());
+}
+
+void PositionPanelTest::theServerIsToldAtOnce()
+{
+    const auto commands = [this] {
+        QStringList texts;
+        for (const QList<QVariant> &frame : std::as_const(*m_received)) {
+            if (const QString text = frame.constFirst().toString(); text.startsWith(u"CT#")) {
+                texts.append(text);
+            }
+        }
+        return texts;
+    };
+    play();
+    m_web->serve(u"/base/background/hall/wit.png"_s, picture(Qt::red));
+    send(u"BN#hall#%"_s);
+    QTRY_COMPARE(m_room->background().name, u"hall"_s);
+    m_courtroom->setOocName(u"Nick"_s);
+    openList();
+    QTRY_VERIFY(m_screen->item(u"position-wit"_s) != nullptr);
+    m_received->clear();
+    click(u"position-wit"_s);
+    QTRY_COMPARE(commands(), QStringList{u"CT#Nick#/pos wit#%"_s});
+    // The server can have another one, so the same one again counts as well.
+    openList();
+    click(u"position-wit"_s);
+    QTRY_COMPARE(commands().size(), 2);
+
+    // The server knows where it has moved the player itself.
+    send(u"SP#pro#%"_s);
+    QTRY_COMPARE(text(u"position"_s), u"pro"_s);
+    m_courtroom->setOocName({});
+    m_received->clear();
+    openList();
+    click(u"position-usual"_s);
+    QTRY_COMPARE(commands().size(), 1);
+    // Servers want a name.
+    static const QRegularExpression named(u"^CT#AsyncAO\\d+#/pos def#%$"_s);
+    QVERIFY2(named.match(commands().constFirst()).hasMatch(), qPrintable(commands().constFirst()));
 }
 
 void PositionPanelTest::aNewBackgroundHasOtherPlaces()

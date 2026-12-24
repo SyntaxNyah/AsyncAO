@@ -1,10 +1,14 @@
 #include "app/courtroom.h"
 
+#include <QRandomGenerator>
+
 #include <algorithm>
 #include <chrono>
 #include <utility>
 
 namespace ao::app {
+
+using namespace Qt::StringLiterals;
 
 namespace {
 
@@ -13,6 +17,8 @@ constexpr std::chrono::milliseconds shortestPause{300};
 // AO2-Client's wtce_max_time and verdict_max_time.
 constexpr std::chrono::seconds healthChangeTime{2};
 constexpr qsizetype mostOocLines = 200;
+// Two players on a server should not get the same spare name.
+constexpr int spareNames = 10000;
 // AO2-Client's log_maximum.
 constexpr qsizetype mostLogLines = 200;
 // As far as AO2-Client lets a character be moved, in percent of the stage.
@@ -31,7 +37,8 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
       m_music(media, player), m_stage(m_viewport, media, m_sprites, m_sounds, player), m_inventory(inventory),
       m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media), m_positions(*m_room, m_stage, media),
-      m_announcements(*m_room, m_stage, m_sprites, m_sounds, media, player), m_player(player)
+      m_announcements(*m_room, m_stage, m_sprites, m_sounds, media, player), m_player(player),
+      m_spareOocName(u"AsyncAO%1"_s.arg(QRandomGenerator::global()->bounded(spareNames)))
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
@@ -387,6 +394,16 @@ void Courtroom::stand(const QString &position)
 {
     m_position = position;
     Q_EMIT changed();
+}
+
+void Courtroom::moveTo(const QString &position)
+{
+    stand(position);
+    // Also when it stays the same here, as the server can have another one.
+    if (const QString now = this->position(); !now.isEmpty()) {
+        const QString name = oocName().trimmed();
+        m_room->sayOoc(name.isEmpty() ? m_spareOocName : name, u"/pos %1"_s.arg(now));
+    }
 }
 
 void Courtroom::write(const QString &text)
