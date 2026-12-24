@@ -67,6 +67,7 @@ private Q_SLOTS:
     void onlyChangedEntriesAreMadeAgain();
     void entriesFollowValuesFromOutside();
     void entriesFollowListsInsideThem();
+    void entriesHaveListsOfTheirOwn();
     void listsInsideNewElementsAreFilled();
     void aChangedEntryRestylesItsNeighbours();
     void anEmptyListRestylesItsNeighbours();
@@ -109,6 +110,7 @@ private Q_SLOTS:
     void lazyElementsWithoutAHeightWork();
     void aPictureOfTheProgramTakesThePlaceOfItsPlaceholder();
     void aSecondListScrollsUnderTheMouse();
+    void aLogStaysAtItsEnd();
     void hasFollowsWhatIsInside();
     void hasFollowsStatesInside();
     void containerRulesFollowTheSize();
@@ -369,6 +371,24 @@ void LiveTest::entriesFollowListsInsideThem()
     update();
     QVERIFY(m_screen->item(u"a-y"_s) != nullptr);
     QVERIFY(m_screen->item(u"b-y"_s) != nullptr);
+}
+
+void LiveTest::entriesHaveListsOfTheirOwn()
+{
+    Model model = withNames({u"a"_s, u"b"_s});
+    model.lists[u"marks.a"_s] = {{{u"id"_s, u"x"_s}}};
+    show(u"<repeat model=\"players\" as=\"p\"><div id=\"{p.name}\"><repeat model=\"marks.{p.name}\" as=\"m\">"
+         "<div id=\"{p.name}-{m.id}\"></div></repeat></div></repeat>"_s,
+         model);
+    QVERIFY(m_screen->item(u"a-x"_s) != nullptr);
+    QVERIFY(m_screen->item(u"b-x"_s) == nullptr);
+    const auto *kept = m_screen->item(u"a"_s);
+    model.lists[u"marks.b"_s].append({{u"id"_s, u"y"_s}});
+    m_screen->setModel(model);
+    update();
+    QVERIFY(m_screen->item(u"b-y"_s) != nullptr);
+    QVERIFY(m_screen->item(u"a-y"_s) == nullptr);
+    QCOMPARE(m_screen->item(u"a"_s), kept);
 }
 
 void LiveTest::listsInsideNewElementsAreFilled()
@@ -1378,6 +1398,44 @@ void LiveTest::aSecondListScrollsUnderTheMouse()
 
     QTest::wheelEvent(m_window.get(), QPointF(50, 50), QPoint(0, -120));
     QTRY_VERIFY(topOf(u"first"_s) < 0);
+}
+
+void LiveTest::aLogStaysAtItsEnd()
+{
+    QStringList names;
+    const auto add = [&names](int count) {
+        for (int i = 0; i < count; ++i) {
+            names.append(QString::number(names.size()));
+        }
+    };
+    add(10);
+    show(u"<div id=\"page\" class=\"list\"></div><div id=\"side\" class=\"list\" stays-at-end=\"yes\">"
+         "<repeat model=\"players\" as=\"p\"><div id=\"line-{p.name}\"></div></repeat></div>"_s,
+         withNames(names), u".list { overflow: auto; height: 100px; } .list > div { height: 40px; }"_s);
+    const auto endOf = [this](int line) {
+        const auto *item = m_screen->item(u"line-%1"_s.arg(line));
+        return item->mapToItem(m_screen, QPointF(0, item->height())).y();
+    };
+    QCOMPARE(endOf(9), 200.0);
+    add(5);
+    m_screen->setModel(withNames(names));
+    update();
+    QCOMPARE(endOf(14), 200.0);
+
+    // Whoever reads further up is left alone.
+    QTest::wheelEvent(m_window.get(), QPointF(50, 150), QPoint(0, 120));
+    QTRY_COMPARE(endOf(14), 300.0);
+    add(1);
+    m_screen->setModel(withNames(names));
+    update();
+    QCOMPARE(endOf(14), 300.0);
+
+    QTest::wheelEvent(m_window.get(), QPointF(50, 150), QPoint(0, -240));
+    QTRY_COMPARE(endOf(15), 200.0);
+    add(1);
+    m_screen->setModel(withNames(names));
+    update();
+    QCOMPARE(endOf(16), 200.0);
 }
 
 void LiveTest::hasFollowsWhatIsInside()

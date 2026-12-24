@@ -578,7 +578,7 @@ void fillInChild(const Element &child, const Values &values, Element &to)
             to.append(std::move(outline));
             return;
         }
-        const auto entries = values.model().lists.value(child.attributes.value(u"model"_s));
+        const auto entries = values.model().lists.value(withValues(child.attributes.value(u"model"_s), values));
         for (const Model::Entry &entry : entries) {
             fillInChildren(child, Values(values.model(), entryOf(child, entry, values.entry())), to);
         }
@@ -637,6 +637,17 @@ std::unique_ptr<Element> fillInElement(const Element &element, const Values &val
         copy->append(std::move(options));
     }
     return copy;
+}
+
+// Of every <repeat> inside this one.
+void addListsWithValues(const Element &element, QStringList &names)
+{
+    for (const auto &child : element.children) {
+        if (const QString name = child->attributes.value(u"model"_s); child->tag == u"repeat" && name.contains(u'{')) {
+            names.append(name);
+        }
+        addListsWithValues(*child, names);
+    }
 }
 
 const Element *findScreen(const Element &element, const QString &name)
@@ -712,6 +723,32 @@ bool ModelChanges::reach(const Element &repeat)
     const bool isReached = std::ranges::any_of(repeat.children, [this](const auto &child) { return isUsedIn(*child); });
     m_known.insert(&repeat, isReached);
     return isReached;
+}
+
+bool ModelChanges::reach(const Element &repeat, const RepeatEntry &entry)
+{
+    const QStringList lists = ownLists(repeat);
+    if (reach(repeat) || lists.isEmpty()) {
+        return reach(repeat);
+    }
+    const auto shared = std::make_shared<RepeatEntry>(entry);
+    const Values before(*m_before, shared);
+    const Values after(*m_after, shared);
+    return std::ranges::any_of(lists, [&](const QString &name) {
+        return m_before->lists.value(withValues(name, before)) != m_after->lists.value(withValues(name, after));
+    });
+}
+
+QStringList ModelChanges::ownLists(const Element &repeat)
+{
+    const auto known = m_ownLists.constFind(&repeat);
+    if (known != m_ownLists.cend()) {
+        return *known;
+    }
+    QStringList lists;
+    addListsWithValues(repeat, lists);
+    m_ownLists.insert(&repeat, lists);
+    return lists;
 }
 
 bool ModelChanges::isUsedIn(const Element &source) const

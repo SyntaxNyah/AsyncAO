@@ -53,6 +53,12 @@ A click on a `<label>` is a click on the control inside it.
 A class can come from the model, as in `class="folder {f.color}"`; `class.open="{f.open}"` adds one while the value is not
 empty.
 
+The name of a list can contain values of the entry around it, so `<repeat model="log.{l.id}" as="p">` inside a
+`<repeat model="log" as="l">` gives every line parts of its own.
+
+An element with `stays-at-end="yes"` that scrolls begins at its end and stays there when more is added, unless somebody has
+scrolled away from it.
+
 `<img asset="{a.value}">` shows a picture that the program finds, such as a character's icon, instead of one of the
 theme. It is only asked for once it is in view. Until it comes, and when there is none, the element is
 `:placeholder-shown`, so `img:placeholder-shown + .initials` can show something in its place.

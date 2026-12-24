@@ -97,7 +97,6 @@ std::size_t PageUpdate::updateRepeat(Node &node, std::size_t index, const Elemen
         ++shown.back().elements;
     }
 
-    const bool isReached = changes.reach(repeat);
     const auto entries = m_page.model.lists.value(repeat.attributes.value(u"model"_s));
     const std::vector<std::optional<std::size_t>> kept = matchEntries(before, entries);
     // Old entries that stay for none of the new ones are filled with those that come at the same place.
@@ -143,7 +142,7 @@ std::size_t PageUpdate::updateRepeat(Node &node, std::size_t index, const Elemen
         if (old) {
             addWaiting();
         }
-        if (old && kept.at(i) && !isReached) {
+        if (old && kept.at(i) && !changes.reach(repeat, *shown.at(*old).entry)) {
             // The next comparison is quick when both share the same values.
             shown.at(*old).entry->values = entry;
             index += shown.at(*old).elements;

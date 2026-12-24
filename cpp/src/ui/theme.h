@@ -63,14 +63,19 @@ public:
 
     // Whether something inside this <repeat> can use what changed. Its own entries do not count.
     [[nodiscard]] bool reach(const Element &repeat);
+    // The same for one of its entries, which can have lists of its own, as in model="log.{l.id}".
+    [[nodiscard]] bool reach(const Element &repeat, const RepeatEntry &entry);
 
 private:
     [[nodiscard]] bool isUsedIn(const Element &source) const;
+    [[nodiscard]] QStringList ownLists(const Element &repeat);
 
     const Model *m_before;
     const Model *m_after;
     QStringList m_texts;
     QHash<const Element *, bool> m_known;
+    // Their names as the theme writes them.
+    QHash<const Element *, QStringList> m_ownLists;
 };
 
 } // namespace ao::ui

@@ -91,8 +91,14 @@ void ScrollAxis::advance(ScreenTime now)
 
 void ScrollAxis::stayInRange()
 {
-    m_target = std::min(m_target, farthest());
-    m_position = std::min(m_position, farthest());
+    const bool wasAtEnd = m_target >= m_lastFarthest;
+    m_lastFarthest = farthest();
+    if (m_staysAtEnd && wasAtEnd) {
+        jumpTo(m_lastFarthest);
+        return;
+    }
+    m_target = std::min(m_target, m_lastFarthest);
+    m_position = std::min(m_position, m_lastFarthest);
 }
 
 QRectF ScrollAxis::trackArea() const

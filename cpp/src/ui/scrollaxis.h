@@ -38,6 +38,8 @@ public:
 
     // After a layout, which can leave less to scroll.
     void stayInRange();
+    // Whoever is at the end stays there when more is added.
+    void stayAtEnd() { m_staysAtEnd = true; }
     // Makes the thumb as long as the part that is shown, after a layout and before anything is shown.
     void sizeThumb();
     void placeScrollbar();
@@ -61,6 +63,9 @@ private:
     double m_target = 0;
     ScreenTime m_startTime{0};
     bool m_isMoving = false;
+    bool m_staysAtEnd = false;
+    // After the last layout.
+    double m_lastFarthest = 0;
 };
 
 } // namespace ao::ui

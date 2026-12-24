@@ -5,6 +5,8 @@
 
 namespace ao::ui {
 
+using namespace Qt::StringLiterals;
+
 namespace {
 
 // How much is drawn around the visible part, in sizes of the area.
@@ -18,6 +20,9 @@ Scroller::Scroller(Node &area)
       m_across(*area.box, Qt::Horizontal)
 {
     area.scrolledContent = m_content;
+    if (area.element->attributes.contains("stays-at-end"_L1)) {
+        m_down.stayAtEnd();
+    }
 }
 
 Qt::Orientations Scroller::directions() const
