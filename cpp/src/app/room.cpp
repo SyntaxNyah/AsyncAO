@@ -57,6 +57,17 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
     connect(player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
     connect(player, &courtroom::PlayerSession::ready, this, &Room::ready);
     connect(player, &courtroom::PlayerSession::areasChanged, this, &Room::takeAreas);
+    connect(player, &courtroom::PlayerSession::evidenceChanged, this,
+            [this](const QList<ao2::LEEvidenceItem> &evidence) {
+                m_evidence = evidence;
+                Q_EMIT evidenceChanged();
+            });
+    connect(this, &Room::addEvidenceRequested, m_connection->firstPlayer().get(),
+            &courtroom::PlayerSession::addEvidence);
+    connect(this, &Room::editEvidenceRequested, m_connection->firstPlayer().get(),
+            &courtroom::PlayerSession::editEvidence);
+    connect(this, &Room::removeEvidenceRequested, m_connection->firstPlayer().get(),
+            &courtroom::PlayerSession::removeEvidence);
     connect(this, &Room::goToAreaRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::goToArea);
     connect(player, &courtroom::PlayerSession::refused, this,
             [this](const QString &reason) { end(tr("%1 refused you: %2").arg(m_server.name, reason)); });
@@ -107,6 +118,21 @@ void Room::takeAreas(const QList<courtroom::Area> &areas)
 void Room::goToArea(const QString &area)
 {
     Q_EMIT goToAreaRequested(area, QPrivateSignal());
+}
+
+void Room::addEvidence(const ao2::LEEvidenceItem &item)
+{
+    Q_EMIT addEvidenceRequested(item, QPrivateSignal());
+}
+
+void Room::editEvidence(qsizetype index, const ao2::LEEvidenceItem &item)
+{
+    Q_EMIT editEvidenceRequested(static_cast<int>(index), item, QPrivateSignal());
+}
+
+void Room::removeEvidence(qsizetype index)
+{
+    Q_EMIT removeEvidenceRequested(static_cast<int>(index), QPrivateSignal());
 }
 
 void Room::pick(int character)

@@ -6,6 +6,8 @@
       <repeat model="log.{l.id}" as="p"><span class="log-words" class.bold="{p.bold}" class.italic="{p.italic}" style="color: {p.color}">{p.text}</span></repeat>
       <span class="log-did" if="l.shout"> shouts </span>
       <span class="log-shout" if="l.shout">{l.text}</span>
+      <span class="log-did" if="l.evidence"> has presented evidence: </span>
+      <span class="log-evidence" if="l.evidence">{l.text}</span>
       <span class="log-did" if="l.song"> has played a song: </span>
       <span class="log-song" if="l.song">{l.text}</span>
       <span class="log-did" if="l.silence"> has stopped the music.</span>

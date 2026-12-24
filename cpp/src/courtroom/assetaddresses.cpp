@@ -105,6 +105,11 @@ QUrl AssetAddresses::sound(const QString &name) const
     return file(u"sounds/general/"_s + name);
 }
 
+QUrl AssetAddresses::evidence(const QString &picture) const
+{
+    return picture.isEmpty() ? QUrl() : file(u"evidence/"_s + picture);
+}
+
 QUrl AssetAddresses::music(const QString &name) const
 {
     return file(u"sounds/music/"_s + name);

@@ -65,6 +65,12 @@ public:
     [[nodiscard]] int areaList() const { return m_areaList; }
     void goToArea(const QString &area);
 
+    // Of the area the player is in.
+    [[nodiscard]] const QList<ao2::LEEvidenceItem> &evidence() const { return m_evidence; }
+    void addEvidence(const ao2::LEEvidenceItem &item);
+    void editEvidence(qsizetype index, const ao2::LEEvidenceItem &item);
+    void removeEvidence(qsizetype index);
+
     // As the server lists them, headings of categories among them.
     [[nodiscard]] const QStringList &musicList() const { return m_musicList; }
     // The last one the server asked for on this channel.
@@ -100,10 +106,14 @@ Q_SIGNALS:
 
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
     void areasChanged();
+    void evidenceChanged();
     void musicListChanged();
     void songChanged(const ao::courtroom::Song &song);
 
     void goToAreaRequested(const QString &area, QPrivateSignal);
+    void addEvidenceRequested(const ao2::LEEvidenceItem &item, QPrivateSignal);
+    void editEvidenceRequested(int index, const ao2::LEEvidenceItem &item, QPrivateSignal);
+    void removeEvidenceRequested(int index, QPrivateSignal);
     void playSongRequested(const QString &track, const QString &showname, const ao2::MusicEffects &effects,
                            QPrivateSignal);
     void sayOocRequested(const QString &name, const QString &text, QPrivateSignal);
@@ -131,6 +141,7 @@ private:
     courtroom::Background m_background;
     QList<courtroom::Area> m_areas;
     int m_areaList = 0;
+    QList<ao2::LEEvidenceItem> m_evidence;
     // What to wear once the server gives the player this character.
     std::optional<std::pair<int, QString>> m_wearNext;
 };

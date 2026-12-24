@@ -1,3 +1,5 @@
+@keyframes evidence-comes { from { opacity: 0; scale: 0.3; } to { opacity: 1; scale: 1; } }
+
 .courtroom-screen {
   display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 46px minmax(0, 1fr) 54px;
 
@@ -13,10 +15,21 @@
     position: absolute; left: 16px; right: 16px; top: 10px; bottom: 10px; overflow: hidden; font-size: 20px; color: #f7f7f7;
   }
   .chatbox .more { position: absolute; right: 10px; bottom: 8px; width: 10px; height: 10px; background-color: #ffffffb0; border-radius: 5px; }
+  .shown-evidence {
+    position: absolute; right: 4%; top: 6%; width: 19%; aspect-ratio: 1; padding: 3px; overflow: hidden;
+    background-color: #f0f0e8; border: 2px solid #303030; border-radius: 4px; box-shadow: 0 4px 14px #00000090;
+    transform-origin: 100% 0; animation: evidence-comes 260ms ease-out;
+    img { position: absolute; left: 3px; right: 3px; top: 3px; bottom: 3px; object-fit: contain; }
+  }
+  .shown-evidence.left { right: auto; left: 4%; transform-origin: 0 0; }
+  .shown-evidence.again { animation: none; }
+  .shown-evidence:hover { border-color: var(--accent); }
+  .shown-name { visibility: hidden; padding: 4px; text-align: center; font-size: 13px; overflow-wrap: anywhere; color: #303030; }
+  .shown-evidence img:placeholder-shown + .shown-name { visibility: visible; }
   .side { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
   .emotes { flex: 0 1 auto; min-height: 0; max-height: 45%; display: grid; grid-template-columns: repeat(auto-fill, 56px); gap: 6px; align-content: start; justify-content: center; padding: 10px; overflow: auto; }
   .panels { margin: 0 10px 8px; }
-  .panels .pill { flex: 1; justify-content: center; padding: 0 8px; }
+  .panels .pill { flex: 1 1 auto; justify-content: center; padding: 0 4px; font-size: 13px; }
   .tabbed { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .all-out { flex: 1; text-align: center; color: var(--dim); }
   .tabbed.over .panels { border-color: var(--accent); background-color: var(--chosen); }

@@ -2,8 +2,6 @@
 
 #include "ui/condition.h"
 
-#include <QUrl>
-
 #include <utility>
 
 namespace ao::app {
@@ -18,11 +16,9 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
     connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
-    connect(&m_screen, &ui::Screen::assetWanted, this, [this, &pictures](const QString &name) {
-        const bool isCharacterIcon = name.endsWith(u"/char_icon");
-        const media::Group group = isCharacterIcon ? media::Group::CharacterIcon : media::Group::EmoteButton;
-        pictures.show(m_screen, name, QUrl(name), group);
-    });
+    connect(&m_screen, &ui::Screen::assetWanted, this,
+            [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
+    connect(&m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->places(), &PanelPlaces::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::textChanged, this, &CourtroomPage::showText);
@@ -42,6 +38,11 @@ void CourtroomPage::handleInput()
         m_screen.focus(u"say"_s);
     });
     m_handlers.onAction(u"panel"_s, [this](const QString &name) { m_courtroom->places().choose(name); });
+    // From the stage to the panel.
+    m_handlers.onAction(u"evidence.open"_s, [this](const QString &id) {
+        m_courtroom->evidence().choose(id.toLongLong());
+        m_courtroom->places().choose(u"evidence"_s);
+    });
     m_handlers.onAction(u"window"_s, [this](const QString &name) {
         PanelPlaces &places = m_courtroom->places();
         if (places.of(name) == PanelPlaces::Place::Window) {
@@ -80,6 +81,14 @@ ui::Model CourtroomPage::model() const
                    {u"chat.name"_s, shown.isVisible ? shown.showname : QString()},
                    {u"chat.finished"_s, flag(shown.isVisible && shown.isFinished)}};
     m_courtroom->places().addTo(model);
+    if (const auto &evidence = m_courtroom->shownEvidence()) {
+        model.texts.insert(
+            {{u"shown.evidence"_s, QString::number(evidence->index)},
+             {u"shown.name"_s, evidence->item.name},
+             {u"shown.picture"_s, m_courtroom->room().assets().evidence(evidence->item.image).toString()},
+             {u"shown.left"_s, flag(evidence->isOnTheLeft)},
+             {u"shown.again"_s, flag(evidence->isAgain)}});
+    }
     QList<ui::Model::Entry> &emotes = model.lists[u"emotes"_s];
     qsizetype number = 0;
     for (const courtroom::Emote &emote : m_courtroom->emotes()) {

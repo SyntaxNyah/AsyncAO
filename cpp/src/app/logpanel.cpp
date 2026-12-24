@@ -32,6 +32,7 @@ ui::Model::Entry entryOf(const LogLine &line)
             {u"text"_s, line.text},
             {u"message"_s, flag(line.kind == LogLine::Kind::Message)},
             {u"shout"_s, flag(line.kind == LogLine::Kind::Shout)},
+            {u"evidence"_s, flag(line.kind == LogLine::Kind::Evidence)},
             {u"song"_s, flag(line.kind == LogLine::Kind::Song)},
             {u"silence"_s, flag(line.kind == LogLine::Kind::Silence)},
             {u"own"_s, flag(line.isOwn)},

@@ -1,0 +1,43 @@
+<link rel="stylesheet" href="styles/evidence.css">
+<div class="evidence">
+  <div class="evidence-tools" if="!evidence.chosen && !evidence.writing">
+    <button id="evidence-add" on-click="evidence.add">Add evidence</button>
+  </div>
+  <div class="evidence-list" if="!evidence.chosen && !evidence.writing">
+    <div class="evidence-none" if="evidence.none">There is no evidence in this area.</div>
+    <repeat model="evidence" as="e">
+      <div lazy="yes" id="evidence-{e.id}" class="evidence-item" on-click="evidence.choose({e.id})">
+        <div class="evidence-picture"><img asset="{e.picture}"><div class="evidence-blank">?</div></div>
+        <div class="evidence-title">{e.name}</div>
+      </div>
+    </repeat>
+  </div>
+  <div class="evidence-page" if="evidence.chosen && !evidence.writing">
+    <div class="evidence-head">
+      <div class="evidence-picture"><img id="evidence-picture" asset="{evidence.picture}"><div class="evidence-blank">?</div></div>
+      <div id="evidence-title" class="evidence-title">{evidence.name}</div>
+    </div>
+    <div class="evidence-text">{evidence.description}</div>
+    <div class="evidence-buttons">
+      <button id="evidence-present" class.strong="{evidence.presented}" if="evidence.playing" on-click="evidence.present">Present</button>
+      <button id="evidence-edit" on-click="evidence.edit">Edit</button>
+      <button id="evidence-delete" class="danger" on-click="evidence.delete">Delete</button>
+      <div class="space"></div>
+      <button id="evidence-close" on-click="evidence.close">Back</button>
+    </div>
+  </div>
+  <div class="evidence-page" if="evidence.writing">
+    <div class="problem" if="evidence.changed">Somebody else has changed this evidence.</div>
+    <button id="evidence-newer" if="evidence.changed" on-click="evidence.newer">Show their version</button>
+    <div class="evidence-label">Name</div>
+    <input id="evidence-name" bind="evidence.draft.name" on-submit="evidence.save">
+    <div class="evidence-label">Picture</div>
+    <input id="evidence-image" bind="evidence.draft.image" placeholder="empty.png" on-submit="evidence.save">
+    <div class="evidence-label">Description</div>
+    <textarea id="evidence-description" bind="evidence.draft.description"></textarea>
+    <div class="evidence-buttons">
+      <button id="evidence-save" class="strong" on-click="evidence.save"><span if="evidence.new">Add</span><span if="!evidence.new">Save</span></button>
+      <button id="evidence-cancel" on-click="evidence.cancel">Cancel</button>
+    </div>
+  </div>
+</div>

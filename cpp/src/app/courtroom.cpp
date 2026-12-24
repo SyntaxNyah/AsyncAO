@@ -27,7 +27,8 @@ LogLine lineOf(const courtroom::ChatMessage &message, const QString &name)
 Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, media::MediaManager &media,
                      audio::Player &player)
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
-      m_music(media, player), m_stage(m_viewport, media, m_sprites, m_sounds, player)
+      m_music(media, player), m_stage(m_viewport, media, m_sprites, m_sounds, player), m_evidence(*m_room),
+      m_player(player)
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
@@ -38,6 +39,7 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, med
             [this](const stage::PreparedMessage &message) { logMessage(message.message(), message.speakerFile()); });
     connect(&m_stage, &stage::Stage::skipped, this,
             [this](const courtroom::ChatMessage &message) { logMessage(message, {}); });
+    connect(&m_stage, &stage::Stage::evidenceChanged, this, &Courtroom::followShownEvidence);
     connect(m_room.get(), &Room::songChanged, this, [this](const courtroom::Song &song) {
         m_music.play(song, m_room->assets());
         logSong(song);
@@ -113,8 +115,33 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &mes
         m_text.clear();
         m_shout = ao2::ShoutModifier::none;
         m_playsPreanimation = false;
+        m_evidence.setPresented(false);
         Q_EMIT changed();
     }
+}
+
+void Courtroom::followShownEvidence()
+{
+    m_shownEvidence.reset();
+    const auto &evidence = m_stage.evidence();
+    if (evidence && evidence->index < m_room->evidence().size()) {
+        m_shownEvidence = {.index = evidence->index,
+                           .item = m_room->evidence().at(evidence->index),
+                           .isOnTheLeft = evidence->isOnTheLeft,
+                           .isAgain = m_lastPresented == evidence->index};
+        m_lastPresented = evidence->index;
+    }
+    Q_EMIT changed();
+}
+
+void Courtroom::playSound(const QString &name)
+{
+    m_sounds.get({m_room->assets().sound(name)}, media::Group::Sound)
+        .then(this, [this](const audio::SoundPointer &sound) {
+            if (sound != nullptr) {
+                m_player.play(audio::Group::Effects, sound);
+            }
+        });
 }
 
 QList<LogLine> Courtroom::log() const
@@ -150,6 +177,15 @@ void Courtroom::logMessage(const courtroom::ChatMessage &message, const courtroo
                   .text = speaker.shoutText(message.shout, message.customShout),
                   .styles = {},
                   .isOwn = isOwn});
+    }
+    if (message.evidence && *message.evidence < m_room->evidence().size()) {
+        addToLog({.kind = LogLine::Kind::Evidence,
+                  .name = name,
+                  .text = m_room->evidence().at(*message.evidence).name,
+                  .styles = {},
+                  .isOwn = isOwn});
+    } else {
+        m_lastPresented.reset();
     }
     LogLine line = lineOf(message, name);
     line.isOwn = isOwn;
@@ -308,6 +344,9 @@ void Courtroom::say()
     message.shout = m_shout;
     if (m_shout == ao2::ShoutModifier::custom) {
         message.customShout = m_customShout;
+    }
+    if (const auto presented = m_evidence.presented()) {
+        message.evidence = static_cast<int>(*presented);
     }
     message.showname = showname().isEmpty() ? usualShowname() : showname();
     message.partnerId = m_pairing.partner;

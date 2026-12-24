@@ -4,7 +4,6 @@
 
 #include <QCursor>
 #include <QGuiApplication>
-#include <QUrl>
 
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
@@ -36,9 +35,9 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
     resize(usualSize);
     connect(m_panels, &Panels::changed, this, &PanelWindow::showPanel);
     connect(m_courtroom.get(), &Courtroom::changed, this, &PanelWindow::showPanel);
-    connect(m_screen, &ui::Screen::assetWanted, this, [this, &pictures](const QString &name) {
-        pictures.show(*m_screen, name, QUrl(name), media::Group::CharacterIcon);
-    });
+    connect(m_screen, &ui::Screen::assetWanted, this,
+            [this, &pictures](const QString &name) { pictures.showOfCourtroom(*m_screen, name); });
+    connect(m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
     connect(&m_courtroom->places(), &PanelPlaces::changed, this, &PanelWindow::showPanel);
     showPanel();
     m_screen->setSize(size());

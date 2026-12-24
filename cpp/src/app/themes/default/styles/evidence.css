@@ -1,0 +1,31 @@
+.evidence {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--line);
+
+  .evidence-tools { flex-shrink: 0; padding: 8px 10px; }
+  .evidence-list {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; align-content: start;
+    flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 10px;
+  }
+  .evidence-none { grid-column: 1 / -1; padding: 16px 0; text-align: center; color: var(--dim); }
+  .evidence-item {
+    height: 104px; padding: 5px; text-align: center; background-color: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    .evidence-picture { width: 100%; height: 64px; }
+    .evidence-title { font-size: 12px; line-height: 14px; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; margin-top: 2px; }
+  }
+  .evidence-item:hover { background-color: var(--hover); border-color: var(--line-strong); color: var(--text); }
+  .evidence-picture {
+    position: relative; flex-shrink: 0; overflow: hidden; border-radius: 4px;
+    img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; }
+  }
+  .evidence-blank { visibility: hidden; text-align: center; line-height: 64px; font-size: 24px; color: var(--faint); }
+  img:placeholder-shown + .evidence-blank { visibility: visible; }
+
+  .evidence-page { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 6px; padding: 10px; }
+  .evidence-head { display: flex; align-items: center; gap: 10px; flex-shrink: 0; .evidence-picture { width: 64px; height: 64px; } }
+  .evidence-head .evidence-title { flex: 1; min-width: 0; font-weight: 700; color: var(--text); line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+  .evidence-text { flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .evidence-buttons { display: flex; gap: 6px; flex-shrink: 0; }
+  .evidence-label { flex-shrink: 0; font-size: 13px; color: var(--dim); }
+  .evidence-page input, .evidence-page #evidence-newer { flex: none; }
+  .evidence-page textarea { flex: 1; min-height: 60px; }
+}

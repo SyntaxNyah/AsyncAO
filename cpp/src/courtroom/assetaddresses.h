@@ -37,6 +37,8 @@ public:
     [[nodiscard]] QUrl backgroundFile(const QString &background) const;
     [[nodiscard]] QUrl backgroundPicture(const QString &background, const QString &picture) const;
     [[nodiscard]] QUrl sound(const QString &name) const;
+    // The name of the picture has its format.
+    [[nodiscard]] QUrl evidence(const QString &picture) const;
     // The name of a song has its format.
     [[nodiscard]] QUrl music(const QString &name) const;
 

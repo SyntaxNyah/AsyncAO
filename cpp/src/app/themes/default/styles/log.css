@@ -6,6 +6,6 @@
   .own .log-from { color: var(--note); }
   .waiting { opacity: 0.5; }
   .log-words { white-space: pre-wrap; }
-  .log-words.bold, .log-shout { font-weight: 700; }
+  .log-words.bold, .log-shout, .log-evidence { font-weight: 700; }
   .log-words.italic, .log-song { font-style: italic; }
 }

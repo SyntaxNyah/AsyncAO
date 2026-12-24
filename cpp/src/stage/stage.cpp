@@ -121,6 +121,7 @@ void Stage::setBackground(const courtroom::Background &background)
         m_figures = {};
         m_text = {};
         Q_EMIT textChanged();
+        showEvidence(std::nullopt);
         if (!background.position->isEmpty()) {
             m_position = *background.position;
         }
@@ -312,6 +313,7 @@ void Stage::play(const MessagePointer &message, Time now)
     if (content.isAdditive && m_text.before.text.size() < longestBefore) {
         before = {.text = m_text.before.text + m_text.text.text, .styles = m_text.before.styles + m_text.text.styles};
     }
+    showEvidence(std::nullopt);
     m_text = {.isVisible = false, .showname = message->showname(), .before = before, .text = playing.plan.text};
     Q_EMIT textChanged();
     Q_EMIT began(*message);
@@ -351,6 +353,14 @@ void Stage::follow(Time now)
         showMoment(playing, *moment);
     }
     followText(playing.plan, time);
+    if (time >= playing.plan.textStart && !std::exchange(playing.hasShownEvidence, true)) {
+        const courtroom::ChatMessage &message = playing.message->message();
+        if (message.evidence) {
+            // As in AO2-Client, away from the one who speaks.
+            const bool isOnTheRight = message.position.startsWith(u"def") || message.position == u"hlp";
+            showEvidence(PresentedEvidence{.index = *message.evidence, .isOnTheLeft = !isOnTheRight});
+        }
+    }
     sendBlips(playing, time);
 }
 
@@ -404,6 +414,14 @@ void Stage::followText(const courtroom::MessagePlan &plan, milliseconds time)
     }
 }
 
+void Stage::showEvidence(const std::optional<PresentedEvidence> &evidence)
+{
+    if (evidence || m_evidence) {
+        m_evidence = evidence;
+        Q_EMIT evidenceChanged();
+    }
+}
+
 void Stage::sendBlips(Playing &playing, milliseconds time)
 {
     const courtroom::MessagePlan &plan = playing.plan;
@@ -445,6 +463,7 @@ void Stage::wakeForNext(Time now)
         if (m_playing->sentBlips < plan.text.blips.size()) {
             wakeAt(start + plan.textStart + plan.text.blips.at(m_playing->sentBlips) - blipLead);
         }
+        wakeAt(start + plan.textStart);
         wakeAt(start + plan.end);
     }
     if (!m_queue.empty()) {

@@ -2,6 +2,7 @@
 
 #include "app/areapanel.h"
 #include "app/courtroom.h"
+#include "app/evidencepanel.h"
 #include "app/logpanel.h"
 #include "app/musicpanel.h"
 #include "app/oocpanel.h"
@@ -32,6 +33,7 @@ private:
     LogPanel m_log;
     OocPanel m_ooc;
     AreaPanel m_areas;
+    EvidencePanel m_evidence;
     MusicPanel m_music;
     PairPanel m_pairing;
     SoundPanel m_sound;

@@ -53,6 +53,14 @@ void Pictures::show(ui::Screen &screen, const QString &name, const QUrl &address
     ++m_together;
 }
 
+void Pictures::showOfCourtroom(ui::Screen &screen, const QString &name)
+{
+    const media::Group group = name.endsWith(u"/char_icon") ? media::Group::CharacterIcon
+        : name.contains(u"/evidence/")                      ? media::Group::Exact
+                                                            : media::Group::EmoteButton;
+    show(screen, name, QUrl(name), group);
+}
+
 void Pictures::findNext()
 {
     m_together = 0;

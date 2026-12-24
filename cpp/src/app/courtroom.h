@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/evidence.h"
 #include "app/panelplaces.h"
 #include "app/room.h"
 #include "audio/player.h"
@@ -39,6 +40,8 @@ struct LogLine
     enum class Kind {
         Message,
         Shout,
+        // The text is its name.
+        Evidence,
         Song,
         // Somebody stopped the music.
         Silence,
@@ -54,6 +57,16 @@ struct LogLine
     bool isOwn = false;
     // The player's own message, before its turn on the stage.
     bool isWaiting = false;
+};
+
+// The evidence that a message has brought on the stage, as it was then.
+struct ShownEvidence
+{
+    qsizetype index = 0;
+    Evidence::Item item;
+    bool isOnTheLeft = true;
+    // The message before has presented it too.
+    bool isAgain = false;
 };
 
 // Who stands next to the player, and where both of them stand. It stays until the player changes it.
@@ -121,6 +134,12 @@ public:
 
     [[nodiscard]] PanelPlaces &places() { return m_places; }
 
+    [[nodiscard]] Evidence &evidence() { return m_evidence; }
+    [[nodiscard]] const std::optional<ShownEvidence> &shownEvidence() const { return m_shownEvidence; }
+
+    // A sound of the server, by its name.
+    void playSound(const QString &name);
+
     // The same emote again turns its preanimation on or off.
     void chooseEmote(qsizetype emote);
     void setPlaysPreanimation(bool plays);
@@ -164,6 +183,7 @@ private:
     void logMessage(const courtroom::ChatMessage &message, const courtroom::CharacterFile &speaker);
     void logSong(const courtroom::Song &song);
     void addToLog(LogLine line);
+    void followShownEvidence();
 
     std::shared_ptr<Room> m_room;
     config::Settings &m_settings;
@@ -187,6 +207,11 @@ private:
     QString m_customShout;
     Pairing m_pairing;
     PanelPlaces m_places;
+    Evidence m_evidence;
+    std::optional<ShownEvidence> m_shownEvidence;
+    // What the last message has presented.
+    std::optional<qsizetype> m_lastPresented;
+    audio::Player &m_player;
     QString m_text;
     QElapsedTimer m_sinceSaid;
     QList<LogLine> m_log;

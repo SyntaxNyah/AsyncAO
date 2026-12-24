@@ -16,6 +16,10 @@
         <div id="message" class="message"></div>
         <div class="more" if="chat.finished"></div>
       </div>
+      <div if="shown.evidence && !shown.again" sound="sfx-evidenceshoop"></div>
+      <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.again="{shown.again}" if="shown.evidence" on-click="evidence.open({shown.evidence})">
+        <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>
+      </div>
     </div>
   </div>
   <div class="side">
@@ -28,11 +32,12 @@
         </div>
       </repeat>
     </div>
-    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.music}{dropping.sound}{dropping.pairing}" drop="log ooc areas music sound pairing">
+    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.evidence}{dropping.music}{dropping.sound}{dropping.pairing}" drop="log ooc areas evidence music sound pairing">
       <div class="pills panels">
         <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
         <div id="panel-ooc" class="pill" class.on="{panel.ooc}" if="!window.ooc" on-click="panel(ooc)" drag="ooc">OOC</div>
         <div id="panel-areas" class="pill" class.on="{panel.areas}" if="!window.areas" on-click="panel(areas)" drag="areas">Areas</div>
+        <div id="panel-evidence" class="pill" class.on="{panel.evidence}" if="!window.evidence" on-click="panel(evidence)" drag="evidence">Evidence</div>
         <div id="panel-music" class="pill" class.on="{panel.music}" if="!window.music" on-click="panel(music)" drag="music">Music</div>
         <div id="panel-sound" class="pill" class.on="{panel.sound}" if="!window.sound" on-click="panel(sound)" drag="sound">Sound</div>
         <div id="panel-pairing" class="pill" class.on="{panel.pairing}" if="!window.pairing && !closed.pairing" on-click="panel(pairing)" drag="pairing">Pairing</div>
@@ -41,6 +46,7 @@
       <module src="modules/log.html" if="panel.log"></module>
       <module src="modules/ooc.html" if="panel.ooc"></module>
       <module src="modules/areas.html" if="panel.areas"></module>
+      <module src="modules/evidence.html" if="panel.evidence"></module>
       <module src="modules/music.html" if="panel.music"></module>
       <module src="modules/volume.html" if="panel.sound"></module>
       <module src="modules/pairing.html" if="panel.pairing"></module>

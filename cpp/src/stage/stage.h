@@ -42,6 +42,14 @@ struct ShownText
     bool isFinished = false;
 };
 
+// The evidence that a message presents. It is shown from the start of its text until the next message.
+struct PresentedEvidence
+{
+    // Its place in the list of the area.
+    int index = 0;
+    bool isOnTheLeft = true;
+};
+
 // Plays the messages of a courtroom one after the other: pictures in the viewport, sounds in the player, and the text
 // for whoever shows the chatbox. It follows AO2-Client (courtroom.cpp).
 class Stage : public QObject
@@ -59,6 +67,7 @@ public:
     void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
 
     [[nodiscard]] const ShownText &text() const { return m_text; }
+    [[nodiscard]] const std::optional<PresentedEvidence> &evidence() const { return m_evidence; }
     // Messages that wait for their turn.
     [[nodiscard]] std::size_t waiting() const { return m_queue.size(); }
 
@@ -68,6 +77,7 @@ Q_SIGNALS:
     // It never plays, because too many wait.
     void skipped(const ao::courtroom::ChatMessage &message);
     void textChanged();
+    void evidenceChanged();
 
 private:
     using Time = images::Time;
@@ -83,6 +93,7 @@ private:
         Time start{0};
         audio::Clock::time_point soundStart;
         qsizetype sentBlips = 0;
+        bool hasShownEvidence = false;
         // A shout behind it in the queue ends it then.
         std::optional<Time> cut;
     };
@@ -132,6 +143,7 @@ private:
     void follow(Time now);
     void showMoment(const Playing &playing, const courtroom::StageMoment &moment);
     void followText(const courtroom::MessagePlan &plan, std::chrono::milliseconds time);
+    void showEvidence(const std::optional<PresentedEvidence> &evidence);
     void sendBlips(Playing &playing, std::chrono::milliseconds time);
     void wakeForNext(Time now);
 
@@ -170,6 +182,7 @@ private:
     Figures m_figures;
     std::optional<std::chrono::milliseconds> m_shownMoment;
     ShownText m_text;
+    std::optional<PresentedEvidence> m_evidence;
     QTimer m_timer{this};
 };
 
