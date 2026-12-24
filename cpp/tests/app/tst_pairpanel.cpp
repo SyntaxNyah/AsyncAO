@@ -62,8 +62,8 @@ void PairPanelTest::openPairing(const QString &features)
     enter(features);
     send(u"PV#1#CID#0#%"_s);
     QTRY_VERIFY(!m_courtroom->emotes().isEmpty());
-    m_courtroom->places().put(u"pairing"_s, ao::app::PanelPlaces::Place::Tab);
-    m_courtroom->places().choose(u"pairing"_s);
+    m_places->put(u"pairing"_s, ao::app::PanelPlaces::Place::Tab);
+    m_places->choose(u"pairing"_s);
     m_screen->ensurePolished();
 }
 
@@ -293,7 +293,7 @@ void PairPanelTest::anEmptyThemeWorks()
     const auto theme = ao::app::stubs::emptyTheme(folder, u"courtroom"_s);
     QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
     m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
-    m_page = new CourtroomPage(*m_screen, m_courtroom, *m_pictures);
+    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
     m_screen->setSize(windowSize);
     for (const QString &action : {u"pairing.choose(1)"_s, u"pairing.clear"_s, u"pairing.center"_s}) {
         Q_EMIT m_screen->actionRequested(action);

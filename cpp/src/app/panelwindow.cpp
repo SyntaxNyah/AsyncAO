@@ -23,8 +23,9 @@ constexpr QSize smallestSize{240, 160};
 } // namespace
 
 PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QString &panel,
-                         std::shared_ptr<Courtroom> courtroom, Pictures &pictures)
-    : m_panel(panel), m_courtroom(std::move(courtroom)), m_screen(new ui::Screen(theme, screenName, {}, contentItem())),
+                         std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures)
+    : m_panel(panel), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
+      m_screen(new ui::Screen(theme, screenName, {}, contentItem())),
       m_panels(new Panels(*m_screen, *m_courtroom, m_screen))
 {
     setTitle(u"%1 – %2"_s.arg(panel.first(1).toUpper() + panel.sliced(1), QGuiApplication::applicationName()));
@@ -38,7 +39,7 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
     connect(m_screen, &ui::Screen::assetWanted, this,
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(*m_screen, name); });
     connect(m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
-    connect(&m_courtroom->places(), &PanelPlaces::changed, this, &PanelWindow::showPanel);
+    connect(m_places.get(), &PanelPlaces::changed, this, &PanelWindow::showPanel);
     showPanel();
     m_screen->setSize(size());
     m_screen->ensurePolished();
@@ -50,7 +51,7 @@ void PanelWindow::showPanel()
 {
     ui::Model model;
     model.texts = {{u"panel"_s, m_panel}, {u"panel.%1"_s.arg(m_panel), ui::flag(true)}};
-    m_courtroom->places().addTo(model);
+    m_places->addTo(model);
     m_panels->addTo(model);
     m_screen->setModel(model);
 }

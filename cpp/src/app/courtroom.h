@@ -1,7 +1,6 @@
 #pragma once
 
 #include "app/evidence.h"
-#include "app/panelplaces.h"
 #include "app/room.h"
 #include "audio/player.h"
 #include "config/settings.h"
@@ -132,8 +131,6 @@ public:
     void setOffset(ao2::Offset offset);
     void setFlipped(bool isFlipped);
 
-    [[nodiscard]] PanelPlaces &places() { return m_places; }
-
     [[nodiscard]] Evidence &evidence() { return m_evidence; }
     [[nodiscard]] const std::optional<ShownEvidence> &shownEvidence() const { return m_shownEvidence; }
 
@@ -206,7 +203,6 @@ private:
     // The file of the custom shout that was chosen last.
     QString m_customShout;
     Pairing m_pairing;
-    PanelPlaces m_places;
     Evidence m_evidence;
     std::optional<ShownEvidence> m_shownEvidence;
     // What the last message has presented.

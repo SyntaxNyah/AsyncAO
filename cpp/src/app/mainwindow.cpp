@@ -54,6 +54,7 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
     m_services.presence->enterServer(room->server().listedName);
     m_courtroom
         = std::make_shared<Courtroom>(room, *m_services.settings, m_services.media->manager(), *m_services.player);
+    m_places = std::make_shared<PanelPlaces>();
     connect(room.get(), &Room::entered, this, [this] { open(u"courtroom"_s); });
     connect(room.get(), &Room::changed, this, [this] { m_services.media->useServer(m_room->assets().base()); });
     // Queued, because the room goes with it.
@@ -80,6 +81,7 @@ void MainWindow::leaveServer()
     m_panels.reset();
     m_room.reset();
     m_courtroom.reset();
+    m_places.reset();
     open(QString(firstScreen));
     m_services.presence->leaveServer();
 }
@@ -172,7 +174,7 @@ void MainWindow::addWardrobe(ui::Screen &screen)
 
 void MainWindow::addCourtroom(ui::Screen &screen)
 {
-    new CourtroomPage(screen, m_courtroom, *m_services.pictures);
+    new CourtroomPage(screen, m_courtroom, m_places, *m_services.pictures);
 }
 
 void MainWindow::addActions(ui::Screen &screen)
@@ -241,7 +243,8 @@ void MainWindow::followPanels()
         return;
     }
     if (m_panels == nullptr) {
-        m_panels = std::make_unique<PanelWindows>(m_themes.value(folder), m_courtroom, *m_services.pictures, *this);
+        m_panels = std::make_unique<PanelWindows>(m_themes.value(folder), m_courtroom, m_places, *m_services.pictures,
+                                                  *this);
         connect(m_panels.get(), &PanelWindows::opened, this, [this, folder](const ui::Screen &screen) {
             reportUnknownNames(screen, PanelWindow::screenName, folder);
         });

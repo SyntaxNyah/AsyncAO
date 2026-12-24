@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/courtroom.h"
+#include "app/panelplaces.h"
 #include "app/panelwindow.h"
 #include "app/pictures.h"
 #include "ui/screen.h"
@@ -22,8 +23,8 @@ class PanelWindows : public QObject
     Q_OBJECT
 
 public:
-    PanelWindows(std::shared_ptr<const ui::Theme> theme, std::shared_ptr<Courtroom> courtroom, Pictures &pictures,
-                 QQuickWindow &mainWindow);
+    PanelWindows(std::shared_ptr<const ui::Theme> theme, std::shared_ptr<Courtroom> courtroom,
+                 std::shared_ptr<PanelPlaces> places, Pictures &pictures, QQuickWindow &mainWindow);
     Q_DISABLE_COPY_MOVE(PanelWindows)
     ~PanelWindows() override;
 
@@ -43,6 +44,7 @@ private:
 
     std::shared_ptr<const ui::Theme> m_theme;
     std::shared_ptr<Courtroom> m_courtroom;
+    std::shared_ptr<PanelPlaces> m_places;
     Pictures &m_pictures;
     QQuickWindow &m_mainWindow;
     QPointer<ui::Screen> m_home;

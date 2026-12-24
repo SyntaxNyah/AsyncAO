@@ -110,6 +110,8 @@ private:
     // The server the player is on.
     std::shared_ptr<Room> m_room;
     std::shared_ptr<Courtroom> m_courtroom;
+    // Where the player has its panels.
+    std::shared_ptr<PanelPlaces> m_places;
     // "What's new", while it is shown.
     ui::Screen *m_overlay = nullptr;
     std::unique_ptr<PanelWindows> m_panels;

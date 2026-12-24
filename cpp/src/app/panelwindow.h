@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/courtroom.h"
+#include "app/panelplaces.h"
 #include "app/panels.h"
 #include "app/pictures.h"
 #include "ui/screen.h"
@@ -23,7 +24,7 @@ public:
 
     // The panel has the name that the theme gives it.
     PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QString &panel,
-                std::shared_ptr<Courtroom> courtroom, Pictures &pictures);
+                std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures);
     Q_DISABLE_COPY_MOVE(PanelWindow)
     ~PanelWindow() override;
 
@@ -44,6 +45,7 @@ private:
     QString m_panel;
     bool m_isMoved = false;
     std::shared_ptr<Courtroom> m_courtroom;
+    std::shared_ptr<PanelPlaces> m_places;
     // Belongs to the window, and the panels to it.
     ui::Screen *m_screen = nullptr;
     Panels *m_panels = nullptr;

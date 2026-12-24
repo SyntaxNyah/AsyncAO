@@ -3,6 +3,7 @@
 #include "app/chattext.h"
 #include "app/courtroom.h"
 #include "app/handlers.h"
+#include "app/panelplaces.h"
 #include "app/panels.h"
 #include "app/pictures.h"
 #include "app/shoutpanel.h"
@@ -22,7 +23,8 @@ class CourtroomPage : public QObject
 
 public:
     // It belongs to the screen.
-    CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom, Pictures &pictures);
+    CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places,
+                  Pictures &pictures);
     Q_DISABLE_COPY_MOVE(CourtroomPage)
     ~CourtroomPage() override;
 
@@ -37,6 +39,7 @@ private:
     ui::Screen &m_screen;
     Handlers m_handlers{m_screen, this};
     std::shared_ptr<Courtroom> m_courtroom;
+    std::shared_ptr<PanelPlaces> m_places;
     Panels m_panels;
     ShoutPanel m_shouts;
     ChatText m_text;

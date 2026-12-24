@@ -14,10 +14,11 @@ constexpr QPointF usualHold{70, 14};
 } // namespace
 
 PanelWindows::PanelWindows(std::shared_ptr<const ui::Theme> theme, std::shared_ptr<Courtroom> courtroom,
-                           Pictures &pictures, QQuickWindow &mainWindow)
-    : m_theme(std::move(theme)), m_courtroom(std::move(courtroom)), m_pictures(pictures), m_mainWindow(mainWindow)
+                           std::shared_ptr<PanelPlaces> places, Pictures &pictures, QQuickWindow &mainWindow)
+    : m_theme(std::move(theme)), m_courtroom(std::move(courtroom)), m_places(std::move(places)), m_pictures(pictures),
+      m_mainWindow(mainWindow)
 {
-    connect(&m_courtroom->places(), &PanelPlaces::changed, this, &PanelWindows::follow);
+    connect(m_places.get(), &PanelPlaces::changed, this, &PanelWindows::follow);
     follow();
 }
 
@@ -40,7 +41,7 @@ void PanelWindows::setHome(ui::Screen &screen)
 
 void PanelWindows::follow()
 {
-    const QStringList wanted = m_courtroom->places().inWindows();
+    const QStringList wanted = m_places->inWindows();
     for (const QString &panel : wanted) {
         if (!m_windows.contains(panel)) {
             add(panel);
@@ -60,18 +61,18 @@ void PanelWindows::follow()
 
 void PanelWindows::add(const QString &panel)
 {
-    auto *window = new PanelWindow(m_theme, panel, m_courtroom, m_pictures);
+    auto *window = new PanelWindow(m_theme, panel, m_courtroom, m_places, m_pictures);
     m_windows.insert(panel, window);
     Q_EMIT opened(window->page());
     // The program ends with the main window, whatever else is open.
     window->setTransientParent(&m_mainWindow);
     followDrags(window->page());
     connect(window, &PanelWindow::titleDragged, this,
-            [this, panel](QPointF pointer) { m_courtroom->places().drag(panel, isOverPlace(panel, pointer)); });
+            [this, panel](QPointF pointer) { m_places->drag(panel, isOverPlace(panel, pointer)); });
     connect(window, &PanelWindow::titleDropped, this, &PanelWindows::drop);
     connect(window, &QWindow::visibleChanged, this, [this, panel](bool isVisible) {
         if (!isVisible) {
-            m_courtroom->places().close(panel);
+            m_places->close(panel);
         }
     });
     if (m_dragged == panel) {
@@ -97,23 +98,22 @@ void PanelWindows::drag(const QString &panel, QPointF pointer)
         m_dragged = panel;
         const PanelWindow *known = m_windows.value(panel);
         m_hold = known != nullptr ? pointer - QPointF(known->framePosition()) : usualHold;
-        m_courtroom->places().put(panel, Place::Window);
+        m_places->put(panel, Place::Window);
     }
     if (PanelWindow *window = m_windows.value(panel)) {
         window->setFramePosition((pointer - m_hold).toPoint());
     }
-    m_courtroom->places().drag(panel, isOverPlace(panel, pointer));
+    m_places->drag(panel, isOverPlace(panel, pointer));
 }
 
 void PanelWindows::drop(const QString &panel, QPointF pointer)
 {
     m_dragged.clear();
-    PanelPlaces &places = m_courtroom->places();
     const bool isBack = isOverPlace(panel, pointer);
-    places.endDrag();
+    m_places->endDrag();
     if (isBack) {
-        places.put(panel, Place::Tab);
-        places.choose(panel);
+        m_places->put(panel, Place::Tab);
+        m_places->choose(panel);
     } else if (PanelWindow *window = m_windows.value(panel)) {
         window->requestActivate();
     }

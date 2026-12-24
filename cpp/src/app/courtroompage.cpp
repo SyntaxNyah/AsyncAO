@@ -9,9 +9,10 @@ namespace ao::app {
 using namespace Qt::StringLiterals;
 using ui::flag;
 
-CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom, Pictures &pictures)
-    : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_panels(screen, *m_courtroom, this),
-      m_shouts(screen, *m_courtroom, this)
+CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom,
+                             std::shared_ptr<PanelPlaces> places, Pictures &pictures)
+    : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
+      m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
@@ -20,7 +21,7 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
     connect(&m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
-    connect(&m_courtroom->places(), &PanelPlaces::changed, this, &CourtroomPage::show);
+    connect(m_places.get(), &PanelPlaces::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::textChanged, this, &CourtroomPage::showText);
     m_screen.embed(u"viewport"_s, m_courtroom->viewport());
     m_screen.embed(u"message"_s, m_text);
@@ -37,18 +38,17 @@ void CourtroomPage::handleInput()
         m_courtroom->chooseEmote(number.toInt() - 1);
         m_screen.focus(u"say"_s);
     });
-    m_handlers.onAction(u"panel"_s, [this](const QString &name) { m_courtroom->places().choose(name); });
+    m_handlers.onAction(u"panel"_s, [this](const QString &name) { m_places->choose(name); });
     // From the stage to the panel.
     m_handlers.onAction(u"evidence.open"_s, [this](const QString &id) {
         m_courtroom->evidence().choose(id.toLongLong());
-        m_courtroom->places().choose(u"evidence"_s);
+        m_places->choose(u"evidence"_s);
     });
     m_handlers.onAction(u"window"_s, [this](const QString &name) {
-        PanelPlaces &places = m_courtroom->places();
-        if (places.of(name) == PanelPlaces::Place::Window) {
-            places.close(name);
+        if (m_places->of(name) == PanelPlaces::Place::Window) {
+            m_places->close(name);
         } else {
-            places.put(name, PanelPlaces::Place::Window);
+            m_places->put(name, PanelPlaces::Place::Window);
         }
     });
     m_handlers.onAction(u"say"_s, [this](const QString &) { m_courtroom->say(); });
@@ -65,7 +65,7 @@ ui::Model CourtroomPage::model() const
     const stage::ShownText &shown = m_courtroom->stage().text();
     const bool isPlaying = m_courtroom->room().character().has_value();
     const QString &character = m_courtroom->character();
-    const QString panel = m_courtroom->places().open(m_screen.droppedWith(u"log"_s));
+    const QString panel = m_places->open(m_screen.droppedWith(u"log"_s));
     ui::Model model;
     model.texts = {{u"server"_s, m_courtroom->room().server().name},
                    {u"character"_s, character},
@@ -80,7 +80,7 @@ ui::Model CourtroomPage::model() const
                    {u"chat.shown"_s, flag(shown.isVisible)},
                    {u"chat.name"_s, shown.isVisible ? shown.showname : QString()},
                    {u"chat.finished"_s, flag(shown.isVisible && shown.isFinished)}};
-    m_courtroom->places().addTo(model);
+    m_places->addTo(model);
     if (const auto &evidence = m_courtroom->shownEvidence()) {
         model.texts.insert(
             {{u"shown.evidence"_s, QString::number(evidence->index)},
