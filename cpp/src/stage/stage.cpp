@@ -116,46 +116,92 @@ void Stage::setAssets(const courtroom::AssetAddresses &assets)
 void Stage::setBackground(const courtroom::Background &background)
 {
     m_background = background;
-    m_backgroundFile = {};
     if (background.position) {
         // The stage starts over.
         m_figures = {};
         m_text = {};
         Q_EMIT textChanged();
+        if (!background.position->isEmpty()) {
+            m_position = *background.position;
+        }
     }
-    usePosition(background.position && !background.position->isEmpty() ? *background.position : m_position);
     if (m_assets.isEmpty() || background.name.isEmpty()) {
+        useBackgroundFile({});
         return;
     }
+    m_backgroundFile.reset();
+    m_nextScenery.reset();
+    for (Queued &queued : m_queue) {
+        queued.scenery.reset();
+    }
+    showLayers();
     m_media
         .get({.name = m_assets.backgroundFile(background.name), .otherSpellings = {}, .group = media::Group::Exact},
              media::Urgency::Now)
         .then(this, [this, name = background.name](const media::MediaResult &found) {
-            if (found && name == m_background.name) {
-                m_backgroundFile = courtroom::BackgroundFile(found->bytes);
-                usePosition(m_position);
+            if (name == m_background.name) {
+                useBackgroundFile(found ? courtroom::BackgroundFile(found->bytes) : courtroom::BackgroundFile());
             }
         });
+}
+
+void Stage::useBackgroundFile(const courtroom::BackgroundFile &file)
+{
+    m_backgroundFile = file;
+    for (Queued &queued : m_queue) {
+        queued.scenery.reset();
+    }
+    usePosition(m_position);
+    prepareNext();
+    advance();
 }
 
 void Stage::usePosition(const QString &position)
 {
     m_position = position;
+    // Otherwise it comes with the file.
+    if (m_backgroundFile) {
+        m_nextScenery = sceneryAt(position);
+    }
+    showLayers();
+}
+
+Stage::Scenery Stage::sceneryAt(const QString &position)
+{
     QList<QUrl> names;
     if (!m_assets.isEmpty() && !m_background.name.isEmpty()) {
-        const QStringList pictures = m_backgroundFile.pictures(position);
+        const QStringList pictures = m_backgroundFile->pictures(position);
         for (const QString &picture : pictures) {
             names.append(m_assets.backgroundPicture(m_background.name, picture));
         }
     }
-    const SpritePointer scenery = m_sprites.get(names, media::Group::Background);
-    if (scenery != m_scenery) {
-        m_scenery = scenery;
-        m_sceneryStart = m_viewport.now();
-        m_deskOf.clear();
-        m_desk.reset();
+    return {.file = *m_backgroundFile,
+            .position = position,
+            .picture = m_sprites.get(names, media::Group::Background),
+            .desk = nullptr};
+}
+
+bool Stage::isReady(Scenery &scenery)
+{
+    if (!hasPicture(scenery.picture)) {
+        return scenery.picture->isDone;
     }
-    showLayers();
+    if (scenery.desk == nullptr) {
+        const QString picture = QFileInfo(scenery.picture->url.path(QUrl::FullyDecoded)).completeBaseName();
+        scenery.desk = m_sprites.get({m_assets.backgroundPicture(m_background.name, scenery.file.desk(picture))},
+                                     media::Group::Background);
+    }
+    return hasPicture(scenery.desk) || scenery.desk->isDone;
+}
+
+void Stage::changeScenery()
+{
+    if (!m_nextScenery || !isReady(*m_nextScenery)) {
+        return;
+    }
+    const bool isSame = m_nextScenery->picture == m_scenery.picture;
+    m_nextScenery->start = isSame ? m_scenery.start : m_viewport.now();
+    m_scenery = *std::exchange(m_nextScenery, std::nullopt);
 }
 
 void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
@@ -165,7 +211,7 @@ void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
         m_queue.pop_front();
         Q_EMIT skipped(*oldest);
     }
-    m_queue.push_back({.message = message, .prepared = nullptr});
+    m_queue.push_back({.message = message, .prepared = nullptr, .scenery = std::nullopt});
     prepareNext();
     advance();
 }
@@ -178,6 +224,9 @@ void Stage::prepareNext()
         if (queued.prepared == nullptr) {
             queued.prepared = std::make_shared<PreparedMessage>(queued.message, m_assets, m_media, m_sprites, m_sounds);
             connect(queued.prepared.get(), &PreparedMessage::changed, this, &Stage::advance, Qt::QueuedConnection);
+        }
+        if (!queued.scenery && m_backgroundFile) {
+            queued.scenery = sceneryAt(queued.message->position);
         }
     }
 }
@@ -216,11 +265,13 @@ bool Stage::beginNext(Time now)
         return false;
     }
     m_waitingSince = m_waitingSince.value_or(now);
-    if (!m_queue.front().prepared->isReady() && now < *m_waitingSince + longestWait) {
+    Queued &first = m_queue.front();
+    const bool hasScenery = first.scenery && isReady(*first.scenery);
+    if ((!hasScenery || !first.prepared->isReady()) && now < *m_waitingSince + longestWait) {
         return false;
     }
     m_waitingSince.reset();
-    const MessagePointer next = m_queue.front().prepared;
+    const MessagePointer next = first.prepared;
     m_queue.pop_front();
     prepareNext();
     play(next, now);
@@ -412,13 +463,7 @@ void Stage::wakeForNext(Time now)
 
 void Stage::showLayers()
 {
-    // Which desk belongs to the background is known once one of its names is found.
-    if (hasPicture(m_scenery) && m_deskOf != m_scenery->url) {
-        m_deskOf = m_scenery->url;
-        const QString picture = QFileInfo(m_scenery->url.path(QUrl::FullyDecoded)).completeBaseName();
-        m_desk = m_sprites.get({m_assets.backgroundPicture(m_background.name, m_backgroundFile.desk(picture))},
-                               media::Group::Background);
-    }
+    changeScenery();
     QList<viewport::Layer> shown = layers(m_figures);
     if (m_playing && !m_shownMoment && hasPicture(m_playing->message->pictures().shout)) {
         shown.append({.picture = m_playing->message->pictures().shout->picture.playing(1), .start = m_playing->start});
@@ -444,10 +489,10 @@ void Stage::showLayers()
 QList<viewport::Layer> Stage::layers(const Figures &figures) const
 {
     QList<viewport::Layer> layers;
-    addScenery(layers, m_scenery);
+    addScenery(layers, m_scenery.picture);
     addFigures(layers, figures);
     if (m_hasDesk) {
-        addScenery(layers, m_desk);
+        addScenery(layers, m_scenery.desk);
     }
     return layers;
 }
@@ -458,11 +503,11 @@ void Stage::addScenery(QList<viewport::Layer> &layers, const SpritePointer &pict
         return;
     }
     viewport::Layer layer{.picture = picture->picture.playing(0),
-                          .start = m_sceneryStart,
-                          .fit = fitOf(m_backgroundFile.isStretched()),
-                          .scaling = scalingOf(m_backgroundFile.scaling())};
-    const auto origin = m_backgroundFile.origin(m_position);
-    const QSizeF size = m_scenery->picture.image(0).size();
+                          .start = m_scenery.start,
+                          .fit = fitOf(m_scenery.file.isStretched()),
+                          .scaling = scalingOf(m_scenery.file.scaling())};
+    const auto origin = m_scenery.file.origin(m_scenery.position);
+    const QSizeF size = m_scenery.picture->picture.image(0).size();
     if (origin && !size.isEmpty() && m_viewport.width() > 0) {
         // Brings that part of a wide picture to the middle of the stage.
         const double fromMiddle = (size.width() / 2) - *origin;

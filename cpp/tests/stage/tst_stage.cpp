@@ -57,6 +57,7 @@ private Q_SLOTS:
     void aMessageShowsItsScene();
     void theTextAppearsLetterByLetter();
     void thePositionDecidesTheScenery();
+    void theBackgroundNeverGoesInBetween();
     void aPreanimationPlaysBeforeTheText();
     void aShoutLiesOverTheLastScene();
     void thePartnerStandsBehindOrInFront();
@@ -197,6 +198,44 @@ void StageTest::thePositionDecidesTheScenery()
     message.desk = ao2::DeskModifier::hidden;
     add(message);
     QTRY_COMPARE(layers(), (QStringList{u"witnessempty"_s, u"(a)normal"_s}));
+}
+
+// The stage goes from one position or background to the next at once, with its desk.
+void StageTest::theBackgroundNeverGoesInBetween()
+{
+    addPicture(u"background/office/defenseempty"_s, Qt::white);
+    addPicture(u"background/office/defensedesk"_s, Qt::black);
+    add(says(u"a"_s));
+    QTRY_VERIFY(m_stage->text().isFinished);
+
+    const auto showsUntil = [this](const QStringList &last) {
+        QList<QStringList> seen;
+        const auto look = [&] {
+            QStringList scenery = layers();
+            scenery.removeIf([](const QString &name) { return name.contains(u"normal"); });
+            if (seen.isEmpty() || seen.constLast() != scenery) {
+                seen.append(scenery);
+            }
+            return scenery == last;
+        };
+        (void)QTest::qWaitFor([&] { return look(); });
+        return seen;
+    };
+    const QStringList defense{u"defenseempty"_s, u"defensedesk"_s};
+    const QStringList witness{u"witnessempty"_s, u"stand"_s};
+    ChatMessage message = says(u"b"_s);
+    message.position = u"wit"_s;
+    add(message);
+    QCOMPARE(showsUntil(witness), (QList<QStringList>{defense, witness}));
+    QTRY_VERIFY(m_stage->text().isFinished);
+
+    m_stage->setBackground({.name = u"office"_s, .position = u"def"_s});
+    QCOMPARE(showsUntil(defense), (QList<QStringList>{witness, defense}));
+    QCOMPARE(m_viewport->layers().constFirst().picture.image(0).pixelColor(0, 0), QColor(Qt::white));
+
+    // The same one again changes nothing.
+    m_stage->setBackground({.name = u"office"_s, .position = std::nullopt});
+    QCOMPARE(layers(), defense);
 }
 
 void StageTest::aPreanimationPlaysBeforeTheText()

@@ -98,11 +98,23 @@ private:
         Time poseStart{0};
     };
 
+    // What a position of the background looks like.
+    struct Scenery
+    {
+        courtroom::BackgroundFile file;
+        QString position;
+        SpritePointer picture;
+        // Which one it is, is known once the picture is found.
+        SpritePointer desk;
+        Time start{0};
+    };
+
     struct Queued
     {
         std::shared_ptr<const courtroom::ChatMessage> message;
-        // Made for the first few.
+        // Both are made for the first few.
         MessagePointer prepared;
+        std::optional<Scenery> scenery;
     };
 
     void prepareNext();
@@ -123,7 +135,12 @@ private:
     void sendBlips(Playing &playing, std::chrono::milliseconds time);
     void wakeForNext(Time now);
 
+    void useBackgroundFile(const courtroom::BackgroundFile &file);
     void usePosition(const QString &position);
+    [[nodiscard]] Scenery sceneryAt(const QString &position);
+    // Whether there is something to show, or nothing to wait for.
+    [[nodiscard]] bool isReady(Scenery &scenery);
+    void changeScenery();
     void showLayers();
     [[nodiscard]] QList<viewport::Layer> layers(const Figures &figures) const;
     void addScenery(QList<viewport::Layer> &layers, const SpritePointer &picture) const;
@@ -138,13 +155,12 @@ private:
 
     courtroom::AssetAddresses m_assets;
     courtroom::Background m_background;
-    courtroom::BackgroundFile m_backgroundFile;
+    // Nothing while it is on its way.
+    std::optional<courtroom::BackgroundFile> m_backgroundFile = courtroom::BackgroundFile();
     QString m_position;
-    Time m_sceneryStart{0};
-    SpritePointer m_scenery;
-    SpritePointer m_desk;
-    // Which scenery the desk was asked for with.
-    QUrl m_deskOf;
+    Scenery m_scenery;
+    // Takes its place when it is ready, so that the stage is never without a background in between.
+    std::optional<Scenery> m_nextScenery;
     bool m_hasDesk = true;
 
     std::deque<Queued> m_queue;
