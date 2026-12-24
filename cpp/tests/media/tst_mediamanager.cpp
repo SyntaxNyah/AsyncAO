@@ -46,6 +46,7 @@ private Q_SLOTS:
     void aSongFromElsewhere();
     void aSongIsHandedOutWhileItArrives();
     void aStreamedSongIsKept();
+    void aSongAnywhereKeepsItsQuery();
     void aServerThatIsNotThereDoesNotHoldUpFolders();
     void aProxyThatCannotBeUsed();
     void deletingItCancelsItsFutures();
@@ -411,6 +412,20 @@ void MediaManagerTest::aStreamedSongIsKept()
     QVERIFY(again && *again && (*again)->stream);
     QCOMPARE((*again)->stream->bytes(), bytes);
     QCOMPARE(requests().size(), 1);
+}
+
+void MediaManagerTest::aSongAnywhereKeepsItsQuery()
+{
+    m_web->on("/files/a%20b.opus?ex=1&hm=2%2F3", {.body = "song", .header = {}});
+    const QUrl address = m_web->url(u"/files/"_s).resolved(QUrl(u"a%20b.opus?ex=1&hm=2%2F3"_s));
+
+    QCOMPARE(bytesOf(find({.name = address, .otherSpellings = {}})), "song");
+    // It is kept, and another query is another file.
+    QCOMPARE(bytesOf(find({.name = address, .otherSpellings = {}})), "song");
+    QCOMPARE(requests(), QList<QByteArray>{"/files/a%20b.opus?ex=1&hm=2%2F3"});
+    QUrl other = address;
+    other.setQuery(u"ex=2"_s);
+    QVERIFY(isKind(find({.name = other, .otherSpellings = {}}), MediaError::Kind::Missing));
 }
 
 void MediaManagerTest::aServerThatIsNotThereDoesNotHoldUpFolders()

@@ -38,7 +38,7 @@ QUrl below(const QUrl &address, const QString &path)
 // The part of an address after another one, decoded; nothing when it is not below it.
 std::optional<QString> pathBelow(const QUrl &address, const QUrl &url)
 {
-    if (url.scheme() != address.scheme() || url.authority() != address.authority() || url.hasQuery()
+    if (url.scheme() != address.scheme() || url.authority() != address.authority() || url.query() != address.query()
         || url.hasFragment()) {
         return std::nullopt;
     }
@@ -313,8 +313,8 @@ QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, Group group)
         hosts = server->hosts;
         path = pathBelow(hosts.front()->address, name);
     } else if (group == Group::Exact) {
-        // A song can be anywhere on the web.
-        QUrl address = name.adjusted(QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment);
+        // A song can be anywhere on the web. Some addresses, as those of Discord, only work with their query.
+        QUrl address = name.adjusted(QUrl::RemovePath | QUrl::RemoveFragment);
         address.setPath(u"/"_s);
         hosts = {hostOf(address, false)};
         path = pathBelow(address, name);

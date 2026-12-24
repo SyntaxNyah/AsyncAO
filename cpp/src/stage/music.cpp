@@ -21,7 +21,7 @@ QUrl addressOf(const QString &track, const courtroom::AssetAddresses &assets)
 {
     const bool isWebAddress
         = track.startsWith(u"http://", Qt::CaseInsensitive) || track.startsWith(u"https://", Qt::CaseInsensitive);
-    return isWebAddress ? QUrl(track) : assets.music(track);
+    return isWebAddress ? QUrl(track).adjusted(QUrl::RemoveFragment) : assets.music(track);
 }
 
 } // namespace
