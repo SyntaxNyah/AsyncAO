@@ -46,6 +46,8 @@ private Q_SLOTS:
     void aMessageIsShown();
     void aMessageHasItsColor();
     void stylesCanBeTurnedOff();
+    void chosenNamesCanBeTurnedOff();
+    void anOwnMessageIsLoggedOnceHoweverItShows();
     void aMessageFollowsItsWholeStyle();
     void anEmptyThemeWorks();
     void theChosenEmoteIsSent();
@@ -152,6 +154,30 @@ void CourtroomPageTest::stylesCanBeTurnedOff()
     send(message.arg(u"Two"));
     QTRY_COMPARE(m_courtroom->stage().text().text.text, u"Two"_s);
     QTRY_VERIFY(isUsual());
+}
+
+void CourtroomPageTest::chosenNamesCanBeTurnedOff()
+{
+    const QString message = u"MS#1#-#Phoenix#normal#%1#def#1#0#0#0#0#0#0#0#0#Nicky#-1#0#0#%"_s;
+    send(message.arg(u"One"));
+    QTRY_COMPARE(text(u"chat.name"_s), u"Nicky"_s);
+    m_settings->showsShownames.set(false);
+    send(message.arg(u"Two"));
+    QTRY_COMPARE(text(u"chat.name"_s), u"Nick"_s);
+    QCOMPARE(m_courtroom->log().constLast().name, u"Nick"_s);
+}
+
+void CourtroomPageTest::anOwnMessageIsLoggedOnceHoweverItShows()
+{
+    m_settings->showsStyles.set(false);
+    m_settings->showsShownames.set(false);
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(!m_courtroom->emotes().isEmpty());
+    send(u"MS#1#-#Phoenix#normal#Mine#def#1#0#0#0#0#0#0#0#0#Nicky#-1#0#0#%"_s);
+    QTRY_COMPARE(m_courtroom->stage().text().text.text, u"Mine"_s);
+    QCOMPARE(m_courtroom->log().size(), 1);
+    QVERIFY(!m_courtroom->log().constFirst().isWaiting);
+    QVERIFY(m_courtroom->log().constFirst().isOwn);
 }
 
 void CourtroomPageTest::aMessageFollowsItsWholeStyle()

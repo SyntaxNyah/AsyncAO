@@ -19,7 +19,6 @@ namespace {
 
 // How long a text stays before the next message (stay_time), and how long a message lasts that a shout interrupts
 // (objection_threshold), as in AO2-Client.
-constexpr milliseconds textStay{200};
 constexpr milliseconds beforeInterruption{1500};
 // A message whose files take longer than this plays without them.
 constexpr milliseconds longestWait{5000};
@@ -265,8 +264,11 @@ Stage::Time Stage::nextStart() const
     if (!m_playing) {
         return Time(0);
     }
+    if (m_options.textStay == milliseconds(0)) {
+        return m_playing->start;
+    }
     const Time end = m_playing->start + m_playing->plan.end;
-    const Time start = isNextShout() ? end : end + textStay;
+    const Time start = isNextShout() ? end : end + m_options.textStay;
     return m_playing->cut ? std::min(start, *m_playing->cut) : start;
 }
 
@@ -316,7 +318,8 @@ void Stage::play(const MessagePointer &message, Time now)
     const courtroom::ChatMessage &content = message->message();
     Playing playing{.message = message,
                     .lengths = message->lengths(),
-                    .plan = planOf(*message, message->lengths(), slideTimeOf(content)),
+                    .textSpeed = m_options.textSpeed,
+                    .plan = planOf(*message, message->lengths(), m_options.textSpeed, slideTimeOf(content)),
                     .start = now,
                     .soundStart = audio::Clock::now(),
                     .cut = std::nullopt};
@@ -356,12 +359,12 @@ void Stage::play(const MessagePointer &message, Time now)
 }
 
 courtroom::MessagePlan Stage::planOf(const PreparedMessage &message, const courtroom::PictureLengths &lengths,
-                                     std::optional<milliseconds> slideTime)
+                                     const courtroom::TextSpeed &textSpeed, std::optional<milliseconds> slideTime)
 {
     const courtroom::ChatMessage &content = message.message();
     const auto textDelay
         = content.preanimation ? message.speakerFile().textDelay(content.preanimation->name) : std::nullopt;
-    return courtroom::planMessage(content, lengths, textDelay, {}, slideTime);
+    return courtroom::planMessage(content, lengths, textDelay, textSpeed, slideTime);
 }
 
 void Stage::updatePlan(Time now)
@@ -376,8 +379,8 @@ void Stage::updatePlan(Time now)
     // Only what follows the text becomes different.
     m_playing->lengths.afterText = afterText;
     const auto &slide = m_playing->plan.slide;
-    m_playing->plan
-        = planOf(*m_playing->message, m_playing->lengths, slide ? std::optional(slide->length) : std::nullopt);
+    m_playing->plan = planOf(*m_playing->message, m_playing->lengths, m_playing->textSpeed,
+                             slide ? std::optional(slide->length) : std::nullopt);
 }
 
 void Stage::follow(Time now)

@@ -73,6 +73,8 @@ private Q_SLOTS:
     void framesDoSomethingEachTimeTheyShow();
     void theStageSlidesToTheSpeaker();
     void thePlayerDecidesWhatShows();
+    void thePlayerDecidesHowFastItGoes();
+    void messagesCanInterruptEachOther();
 
 private:
     // Each picture has a colour of its own, by which the layers are told apart.
@@ -484,6 +486,25 @@ void StageTest::thePlayerDecidesWhatShows()
     QTRY_VERIFY(m_stage->text().isFinished);
     QCOMPARE(m_stage->flashes(), 0);
     QVERIFY(!isAnythingShown);
+}
+
+void StageTest::thePlayerDecidesHowFastItGoes()
+{
+    m_stage->setOptions({.textSpeed = {.letterTime = milliseconds(30), .lettersPerBlip = 0}});
+    add(says(QString(40, u'a')));
+    QTRY_VERIFY(m_stage->text().isFinished);
+    QCOMPARE(m_stage->text().text.letters.at(10).time, milliseconds(300));
+    QCOMPARE(m_stage->text().text.blips.size(), 1);
+}
+
+void StageTest::messagesCanInterruptEachOther()
+{
+    m_stage->setOptions({.textStay = milliseconds(0)});
+    add(says(QString(200, u'a')));
+    QTRY_VERIFY(m_stage->text().shown > 0);
+    add(says(u"Stop"_s));
+    // The first one would take eight seconds.
+    QTRY_COMPARE_WITH_TIMEOUT(m_stage->text().text.text, u"Stop"_s, 2000);
 }
 
 QTEST_MAIN(StageTest)

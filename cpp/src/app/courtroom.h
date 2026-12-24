@@ -222,7 +222,10 @@ public:
     [[nodiscard]] QString showname() const { return m_settings.showname(); }
     void setShowname(const QString &name) { m_settings.showname.set(name); }
     // What char.ini calls the character.
-    [[nodiscard]] QString usualShowname() const { return m_characterFile.showname(m_character); }
+    [[nodiscard]] QString usualShowname() const
+    {
+        return m_characterFile.showname(m_character, m_emotes.value(m_emote));
+    }
     // What has begun to play, and after it the player's messages that wait for their turn.
     [[nodiscard]] QList<LogLine> log() const;
     [[nodiscard]] const QList<OocLine> &oocLines() const { return m_oocLines; }
@@ -251,10 +254,13 @@ private:
 
     void followRoom();
     void useSettings();
+    // What the player wants to see of a message.
+    [[nodiscard]] std::shared_ptr<const courtroom::ChatMessage>
+    asWanted(const std::shared_ptr<const courtroom::ChatMessage> &message) const;
     void findEffects();
     void useCharacterFile(const courtroom::CharacterFile &file);
     void receiveOoc(const QString &name, const QString &text, bool isFromServer);
-    void receive(const std::shared_ptr<const courtroom::ChatMessage> &message);
+    void receive(const std::shared_ptr<const courtroom::ChatMessage> &received);
     void logWaiting(const std::shared_ptr<const courtroom::ChatMessage> &message);
     void logMessage(const courtroom::ChatMessage &message, const courtroom::CharacterFile &speaker);
     void logSong(const courtroom::Song &song);

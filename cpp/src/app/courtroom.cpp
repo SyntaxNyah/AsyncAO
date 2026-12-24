@@ -131,7 +131,11 @@ void Courtroom::useSettings()
     m_stage.setOptions({.shakes = m_settings.shakes() && !isStill,
                         .effects = m_settings.effects(),
                         .frameEffects = m_settings.frameEffects(),
-                        .slides = m_settings.slides() && !isStill});
+                        .slides = m_settings.slides() && !isStill,
+                        .textSpeed = {.letterTime = std::chrono::milliseconds(m_settings.letterTime()),
+                                      .lettersPerBlip = m_settings.lettersPerBlip(),
+                                      .hasBlipsOnSpaces = m_settings.hasBlipsOnSpaces()},
+                        .textStay = std::chrono::milliseconds(m_settings.textStay())});
 }
 
 void Courtroom::findEffects()
@@ -182,12 +186,25 @@ void Courtroom::useCharacterFile(const courtroom::CharacterFile &file)
     Q_EMIT changed();
 }
 
-void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &message)
+std::shared_ptr<const courtroom::ChatMessage>
+Courtroom::asWanted(const std::shared_ptr<const courtroom::ChatMessage> &message) const
 {
+    auto styled = m_settings.showsStyles() ? message : courtroom::withoutStyles(*message);
+    if (m_settings.showsShownames() || styled->showname.isEmpty()) {
+        return styled;
+    }
+    auto unnamed = std::make_shared<courtroom::ChatMessage>(*styled);
+    unnamed->showname.clear();
+    return unnamed;
+}
+
+void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &received)
+{
+    const auto message = asWanted(received);
     if (message->characterId >= 0 && m_room->character() == message->characterId) {
         logWaiting(message);
     }
-    m_stage.add(m_settings.showsStyles() ? message : courtroom::withoutStyles(*message));
+    m_stage.add(message);
     if (m_room->character() == message->characterId) {
         write({});
         m_shout = ao2::ShoutModifier::none;
@@ -309,7 +326,9 @@ void Courtroom::logSong(const courtroom::Song &song)
         return;
     }
     addToLog({.kind = song.track.isEmpty() ? LogLine::Kind::Silence : LogLine::Kind::Song,
-              .name = song.showname.isEmpty() ? m_room->characters().at(song.characterId) : song.showname,
+              .name = song.showname.isEmpty() || !m_settings.showsShownames()
+                  ? m_room->characters().at(song.characterId)
+                  : song.showname,
               .text = courtroom::songName(song.track),
               .styles = {},
               .isOwn = m_room->character() == song.characterId});
@@ -531,6 +550,7 @@ void Courtroom::say()
     if (const auto presented = m_evidence.presented()) {
         message.evidence = static_cast<int>(*presented);
     }
+    message.blipName = m_characterFile.blips(m_emotes.at(m_emote));
     message.showname = showname().isEmpty() ? usualShowname() : showname();
     message.partnerId = m_pairing.partner;
     message.isSpeakerInFront = m_pairing.isSpeakerInFront;

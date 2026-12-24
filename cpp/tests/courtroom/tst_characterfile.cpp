@@ -16,6 +16,7 @@ private Q_SLOTS:
     void anEmptyFileGivesTheUsualAnswers();
     void theFileDecides();
     void emotesHaveTheirOwnSettings();
+    void emotesHaveTheirOwnNamesAndBlips();
     void timesAreLimited();
     void emotesAreListed();
     void aListCannotBeEndless();
@@ -59,6 +60,19 @@ void CharacterFileTest::theFileDecides()
     QCOMPARE(file.realizationSound(), u"boom"_s);
     QCOMPARE(CharacterFile("[Options]\ngender=female\n").blips(), u"female"_s);
     QCOMPARE(CharacterFile("[Options]\nshowname=Nick\nneeds_showname=false\n").showname(u"Phoenix"_s), QString());
+}
+
+void CharacterFileTest::emotesHaveTheirOwnNamesAndBlips()
+{
+    const CharacterFile file("[Options]\nshowname=Nick\nblips=male\n[Emotions]\nnumber=3\n1=A#-#a#0\n2=B#-#b#0\n"
+                             "3=C#-#c#0\n[OptionsN]\n2=1\n3=7\n[Options1]\nshowname=Larry\nblips=typewriter\n");
+    const QList<Emote> emotes = file.emotes();
+    QCOMPARE(file.showname(u"Phoenix"_s, emotes.at(0)), u"Nick"_s);
+    QCOMPARE(file.showname(u"Phoenix"_s, emotes.at(1)), u"Larry"_s);
+    QCOMPARE(file.blips(emotes.at(1)), u"typewriter"_s);
+    // There is no [Options7].
+    QCOMPARE(file.showname(u"Phoenix"_s, emotes.at(2)), u"Nick"_s);
+    QCOMPARE(file.blips(emotes.at(2)), u"male"_s);
 }
 
 void CharacterFileTest::emotesHaveTheirOwnSettings()

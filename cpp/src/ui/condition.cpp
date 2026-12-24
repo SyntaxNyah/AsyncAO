@@ -127,8 +127,8 @@ QString flag(bool isOn)
 
 std::expected<Condition, QString> Condition::read(const QString &text)
 {
-    static const QRegularExpression piece(u"\\s*('[^']*'|&&|\\|\\||==|!=|!|\\(|\\)|-?[0-9]+(?![a-z0-9_.])"
-                                          "|[a-z_][a-z0-9_.]*)"_s);
+    static const QRegularExpression piece(u"\\s*('[^']*'|&&|\\|\\||==|!=|!|\\(|\\)|-?[0-9]+(?![A-Za-z0-9_.])"
+                                          "|[A-Za-z_][A-Za-z0-9_.]*)"_s);
     Condition condition;
     qsizetype end = 0;
     for (const QRegularExpressionMatch &match : piece.globalMatch(text)) {

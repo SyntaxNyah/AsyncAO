@@ -30,8 +30,8 @@ public:
     explicit CharacterFile(const QByteArray &file) : m_file(file) { }
 
     // Empty for a character that wants no name shown; the folder's name when the file says nothing.
-    [[nodiscard]] QString showname(const QString &folder) const;
-    [[nodiscard]] QString blips() const;
+    [[nodiscard]] QString showname(const QString &folder, const Emote &emote = {}) const;
+    [[nodiscard]] QString blips(const Emote &emote = {}) const;
     // Where it stands if nobody says otherwise.
     [[nodiscard]] QString position() const;
     [[nodiscard]] QList<Emote> emotes() const { return readEmotes(m_file); }

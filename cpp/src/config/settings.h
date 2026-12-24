@@ -89,6 +89,13 @@ private:
 
     static constexpr int usualVolume = 50;
     static constexpr int fullVolume = 100;
+    // Those of AO2-Client.
+    static constexpr int usualLetterTime = 40;
+    static constexpr int longestLetterTime = 500;
+    static constexpr int usualLettersPerBlip = 2;
+    static constexpr int mostLettersPerBlip = 100;
+    static constexpr int usualTextStay = 200;
+    static constexpr int longestTextStay = 10000;
 
     Store m_store;
     QHash<QString, Declaration> m_declarations;
@@ -113,6 +120,16 @@ public:
     Setting<bool> effects{this, QStringLiteral("chat/effects"), true};
     Setting<bool> frameEffects{this, QStringLiteral("chat/frameEffects"), true};
     Setting<bool> slides{this, QStringLiteral("chat/slides"), true};
+    // In milliseconds: for one letter, and before the next message, where 0 lets messages interrupt each other.
+    Setting<int> letterTime{this, QStringLiteral("chat/letterTime"), usualLetterTime,
+                            values::inRange(0, longestLetterTime)};
+    Setting<int> textStay{this, QStringLiteral("chat/textStay"), usualTextStay, values::inRange(0, longestTextStay)};
+    // 0 for a single one at the start of a message.
+    Setting<int> lettersPerBlip{this, QStringLiteral("audio/lettersPerBlip"), usualLettersPerBlip,
+                                values::inRange(0, mostLettersPerBlip)};
+    Setting<bool> hasBlipsOnSpaces{this, QStringLiteral("audio/blipsOnSpaces"), false};
+    // Whether others show the names they have chosen, or those of their characters.
+    Setting<bool> showsShownames{this, QStringLiteral("chat/shownames"), true};
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.

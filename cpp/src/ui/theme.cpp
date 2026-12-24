@@ -690,7 +690,8 @@ private:
 
 bool isInName(QChar letter)
 {
-    return (letter >= u'a' && letter <= u'z') || (letter >= u'0' && letter <= u'9') || letter == u'_' || letter == u'.';
+    return (letter >= u'a' && letter <= u'z') || (letter >= u'A' && letter <= u'Z')
+        || (letter >= u'0' && letter <= u'9') || letter == u'_' || letter == u'.';
 }
 
 // As a whole: "c.selected" does not mention "selected".

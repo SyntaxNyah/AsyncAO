@@ -26,6 +26,9 @@ struct Emote
     std::optional<QString> sound;
     std::chrono::milliseconds soundDelay{0};
     bool soundLoops = false;
+    // The name and the blips that it has instead of the character's; empty for those.
+    QString showname{}; // NOLINT(readability-redundant-member-init)
+    QString blips{}; // NOLINT(readability-redundant-member-init)
 
     // Whether choosing it also chooses to play its preanimation.
     [[nodiscard]] bool wantsPreanimation() const

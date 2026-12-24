@@ -209,6 +209,7 @@ void LiveTest::conditions_data()
     QTest::newRow("other text") << u"mode != 'shout'"_s << false;
     QTest::newRow("number") << u"count==3"_s << true;
     QTest::newRow("empty text") << u"no == ''"_s << true;
+    QTest::newRow("capital letters") << u"chat.letterTime == 40"_s << true;
     QTest::newRow("mixed") << u"!no && (mode == 'talk' || count != 4)"_s << true;
 }
 
@@ -216,7 +217,8 @@ void LiveTest::conditions()
 {
     QFETCH(QString, condition);
     QFETCH(bool, result);
-    const QHash<QString, QString> values{{u"yes"_s, u"true"_s}, {u"mode"_s, u"shout"_s}, {u"count"_s, u"3"_s}};
+    const QHash<QString, QString> values{
+        {u"yes"_s, u"true"_s}, {u"mode"_s, u"shout"_s}, {u"count"_s, u"3"_s}, {u"chat.letterTime"_s, u"40"_s}};
 
     const auto read = Condition::read(condition);
 

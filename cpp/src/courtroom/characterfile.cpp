@@ -21,18 +21,18 @@ QString CharacterFile::emoteOption(const QString &emote, const QString &name) co
     return own.isEmpty() ? option(name) : own;
 }
 
-QString CharacterFile::showname(const QString &folder) const
+QString CharacterFile::showname(const QString &folder, const Emote &emote) const
 {
     if (option(u"needs_showname"_s).startsWith(u"false")) {
         return {};
     }
-    const QString name = option(u"showname"_s);
+    const QString name = emote.showname.isEmpty() ? option(u"showname"_s) : emote.showname;
     return name.isEmpty() ? folder : name;
 }
 
-QString CharacterFile::blips() const
+QString CharacterFile::blips(const Emote &emote) const
 {
-    for (const QString &name : {option(u"blips"_s), option(u"gender"_s)}) {
+    for (const QString &name : {emote.blips, option(u"blips"_s), option(u"gender"_s)}) {
         if (!name.isEmpty()) {
             return name;
         }

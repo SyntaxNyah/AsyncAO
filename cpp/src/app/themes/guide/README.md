@@ -479,6 +479,9 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
 | list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)` | The player's folders; the path that is typed in |
 | `chat.shakes`, `chat.effects`, `chat.frameEffects`, `chat.slides` (bind) | Whether the scene shakes, flashes and shows effects; effects on single frames; slides |
+| `chat.shownames` (bind) | Whether the names that others have chosen show |
+| `chat.letterTime`, `chat.textStay` (bind) | Milliseconds for one letter, and before the next message |
+| `audio.lettersPerBlip`, `audio.blipsOnSpaces` (bind) | How often blips are heard |
 | `chat.styles` (bind) | Off: the styles that others give their characters and letters (MEX) do not show |
 | `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
 | `network.proxy.problem`, `network.proxy.password.forgotten` | |

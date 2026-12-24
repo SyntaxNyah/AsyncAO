@@ -61,6 +61,11 @@ struct StageOptions
     // What others say to do on single frames of their characters.
     bool frameEffects = true;
     bool slides = true;
+    // From the next message on.
+    courtroom::TextSpeed textSpeed{};
+    // How long a text stays before the next message; 0 lets messages interrupt each other.
+    static constexpr std::chrono::milliseconds usualTextStay{200};
+    std::chrono::milliseconds textStay = usualTextStay;
 };
 
 // Plays the messages of a courtroom one after the other: pictures in the viewport, sounds in the player, and the text
@@ -119,6 +124,7 @@ private:
     {
         MessagePointer message;
         courtroom::PictureLengths lengths;
+        courtroom::TextSpeed textSpeed;
         courtroom::MessagePlan plan;
         // On the viewport's clock and on the player's.
         Time start{0};
@@ -174,6 +180,7 @@ private:
     void play(const MessagePointer &message, Time now);
     [[nodiscard]] static courtroom::MessagePlan planOf(const PreparedMessage &message,
                                                        const courtroom::PictureLengths &lengths,
+                                                       const courtroom::TextSpeed &textSpeed,
                                                        std::optional<std::chrono::milliseconds> slideTime);
     // Nothing when the stage does not slide to the speaker.
     [[nodiscard]] std::optional<std::chrono::milliseconds> slideTimeOf(const courtroom::ChatMessage &message) const;

@@ -20,6 +20,11 @@
   .value .tick { min-height: var(--control); }
   .value .hint, .value .problem { margin-top: 4px; }
   .value .tick + .hint { margin-top: 0; }
+  .slider { display: flex; align-items: center; gap: 12px; height: var(--control); }
+  .slider .label { width: 110px; flex-shrink: 0; color: var(--dim); }
+  .slider input { flex: 1; min-width: 0; }
+  .slider .number { width: 60px; flex-shrink: 0; text-align: right; color: var(--text); }
+  .slider + .tick { margin-top: 4px; }
   .manual { animation: appear 220ms ease-out; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
   .volume { max-width: 648px; padding: 12px 0 0; }

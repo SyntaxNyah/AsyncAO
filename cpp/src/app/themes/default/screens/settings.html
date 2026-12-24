@@ -132,6 +132,17 @@
         <div class="box-title">Volume</div>
         <module src="modules/volume.html"></module>
       </div>
+      <div class="box">
+        <div class="box-title">Blips</div>
+        <div class="line">
+          <div class="name">How often</div>
+          <div class="value">
+            <div class="slider"><div class="label">Letters for one</div><input type="range" id="audio-letters-per-blip" bind="audio.lettersPerBlip" min="0" max="10"><div class="number">{audio.lettersPerBlip}</div></div>
+            <div class="hint">0 plays a single blip at the start of a message.</div>
+            <label class="tick"><input type="checkbox" id="audio-blips-on-spaces" bind="audio.blipsOnSpaces">Also on spaces</label>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="page" if="settings.tab == 'chat'">
       <div class="box">
@@ -141,6 +152,21 @@
           <div class="value">
             <label class="tick"><input type="checkbox" id="chat-styles" bind="chat.styles">Show how others style their characters and letters</label>
             <div class="hint">Off shows every message as in AO2. It counts from the next message on.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Names</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-shownames" bind="chat.shownames">Show the names that others have chosen</label>
+            <div class="hint">Off shows the names of their characters.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Text</div>
+          <div class="value">
+            <div class="slider"><div class="label">Each letter</div><input type="range" id="chat-letter-time" bind="chat.letterTime" min="0" max="150"><div class="number">{chat.letterTime} ms</div></div>
+            <div class="slider"><div class="label">Next message</div><input type="range" id="chat-text-stay" bind="chat.textStay" min="0" max="3000" step="50"><div class="number">{chat.textStay} ms</div></div>
+            <div class="hint">AO2 takes 40 ms for a letter and waits 200 ms before the next message. With 0 there, messages interrupt each other.</div>
           </div>
         </div>
       </div>

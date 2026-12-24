@@ -55,6 +55,11 @@ Emote readEmote(const IniFile &file, const QString &number)
     const QString delay = file.value(u"SoundT"_s, number);
     emote.soundDelay = soundDelayStep * (delay.isEmpty() ? 1 : std::max(delay.toInt(), 0));
     emote.soundLoops = file.value(u"SoundL"_s, number) == u"1";
+    if (const int options = file.value(u"OptionsN"_s, number).toInt(); options > 0) {
+        const QString section = u"Options%1"_s.arg(options);
+        emote.showname = file.value(section, u"showname"_s);
+        emote.blips = file.value(section, u"blips"_s);
+    }
     return emote;
 }
 
