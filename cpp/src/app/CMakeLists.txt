@@ -8,6 +8,7 @@ qt_add_library(ao_app STATIC
     connections.cpp connections.h
     courtroom.cpp courtroom.h
     courtroompage.cpp courtroompage.h
+    chatboxvalues.cpp chatboxvalues.h
     effectpanel.cpp effectpanel.h
     evidence.cpp evidence.h
     inventory.cpp inventory.h

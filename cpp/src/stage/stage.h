@@ -36,6 +36,8 @@ struct ShownText
 {
     bool isVisible = false;
     QString showname;
+    // Nothing for the theme's own.
+    std::optional<PreparedChatbox> chatbox{}; // NOLINT(readability-redundant-member-init)
     PastText before;
     courtroom::MessageText text;
     // How much of the text has appeared.
@@ -61,6 +63,8 @@ struct StageOptions
     // What others say to do on single frames of their characters.
     bool frameEffects = true;
     bool slides = true;
+    // Those that characters bring.
+    bool ownChatboxes = true;
     // From the next message on.
     courtroom::TextSpeed textSpeed{};
     // How long a text stays before the next message; 0 lets messages interrupt each other.

@@ -171,6 +171,22 @@ QList<QUrl> AssetAddresses::effect(const QString &folder, const QString &name) c
     return urls;
 }
 
+// AO2-Client's initialize_chatbox (courtroom.cpp).
+QList<QUrl> AssetAddresses::chatbox(const QString &folder, ChatboxPicture picture) const
+{
+    switch (picture) {
+    case ChatboxPicture::Usual:
+        break;
+    case ChatboxPicture::Nameless:
+        return {shared(folder, u"chatblank"_s), shared(folder, u"chat"_s), shared(folder, u"chatbox"_s)};
+    case ChatboxPicture::Wide:
+        return {shared(folder, u"chatmed"_s), shared(folder, u"chatboxmed"_s)};
+    case ChatboxPicture::Widest:
+        return {shared(folder, u"chatbig"_s), shared(folder, u"chatboxbig"_s)};
+    }
+    return {shared(folder, u"chat"_s), shared(folder, u"chatbox"_s)};
+}
+
 QList<QUrl> AssetAddresses::blips(const QString &name) const
 {
     return {file(u"sounds/blips/"_s + name), file(u"sounds/general/sfx-blip"_s + name), sound(name)};

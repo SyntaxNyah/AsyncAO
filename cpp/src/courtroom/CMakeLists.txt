@@ -3,6 +3,7 @@ qt_add_library(ao_courtroom STATIC
     backgroundfile.cpp backgroundfile.h
     characterfile.cpp characterfile.h
     chatmessage.cpp chatmessage.h
+    chatboxlook.cpp chatboxlook.h
     effectfile.cpp effectfile.h
     emote.cpp emote.h
     frameevents.cpp frameevents.h

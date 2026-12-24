@@ -1,5 +1,6 @@
 #include "app/courtroompage.h"
 
+#include "app/chatboxvalues.h"
 #include "ui/condition.h"
 
 #include <utility>
@@ -26,6 +27,7 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
     connect(m_places.get(), &PanelPlaces::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::textChanged, this, &CourtroomPage::showText);
+    connect(&m_courtroom->stage(), &stage::Stage::began, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::effectsChanged, this, &CourtroomPage::show);
     m_screen.embed(u"viewport"_s, m_courtroom->viewport());
     m_screen.embed(u"effect"_s, m_courtroom->overChatbox());
@@ -89,6 +91,7 @@ ui::Model CourtroomPage::model() const
                    {u"effect"_s, flag(m_courtroom->stage().hasEffectOverChatbox())},
                    {u"flash"_s, flashes > 0 ? QString::number(flashes) : QString()},
                    {u"chat.finished"_s, flag(shown.isVisible && shown.isFinished)}};
+    model.texts.insert(chatboxValues(shown.chatbox));
     m_places->addTo(model);
     if (const auto &evidence = m_courtroom->shownEvidence()) {
         model.texts.insert(

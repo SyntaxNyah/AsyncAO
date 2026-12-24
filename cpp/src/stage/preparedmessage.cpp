@@ -1,5 +1,8 @@
 #include "stage/preparedmessage.h"
 
+#include <QFont>
+#include <QFontMetricsF>
+
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -103,6 +106,7 @@ void PreparedMessage::useSpeakerFile()
     const courtroom::ChatMessage &message = *m_message;
     const QString chatbox = m_speakerFile.chatbox();
     askForEffects();
+    askForChatbox();
     if (message.shout != ao2::ShoutModifier::none) {
         m_pictures.shout
             = m_sprites.get(m_assets.shoutPicture(message.character, chatbox, message.shout, message.customShout),
@@ -207,11 +211,88 @@ QString PreparedMessage::showname() const
     return m_message->showname.isEmpty() ? m_speakerFile.showname(m_message->character) : m_message->showname;
 }
 
+void PreparedMessage::askForChatbox()
+{
+    const QString folder = m_speakerFile.chatbox();
+    // That one is of the theme.
+    if (folder.isEmpty() || folder.compare(u"default", Qt::CaseInsensitive) == 0 || m_message->text.isEmpty()) {
+        return;
+    }
+    using Picture = courtroom::AssetAddresses::ChatboxPicture;
+    const bool hasName = !showname().trimmed().isEmpty();
+    m_chatbox.usual
+        = m_sprites.get(m_assets.chatbox(folder, hasName ? Picture::Usual : Picture::Nameless), media::Group::Picture);
+    askForChatboxFile(&courtroom::ChatboxFiles::design, {m_assets.shared(folder, u"courtroom_design.ini"_s)});
+    askForChatboxFile(&courtroom::ChatboxFiles::fonts, {m_assets.shared(folder, u"courtroom_fonts.ini"_s)});
+    askForChatboxFile(&courtroom::ChatboxFiles::colors,
+                      {m_assets.shared(folder, u"chat_config.ini"_s), m_assets.shared(folder, u"config.ini"_s)});
+}
+
+void PreparedMessage::askForChatboxFile(QByteArray courtroom::ChatboxFiles::*target, const QList<QUrl> &names)
+{
+    ++m_missing;
+    ++m_chatbox.missingFiles;
+    m_media
+        .get({.name = names.constFirst(), .otherSpellings = names.sliced(1), .group = media::Group::Exact},
+             media::Urgency::Now)
+        .then(this, [this, target](const media::MediaResult &found) {
+            if (found) {
+                m_chatbox.files.*target = found->bytes;
+            }
+            if (--m_chatbox.missingFiles == 0) {
+                useChatboxFiles();
+            }
+            finishOne();
+        });
+}
+
+void PreparedMessage::useChatboxFiles()
+{
+    using Picture = courtroom::AssetAddresses::ChatboxPicture;
+    m_chatbox.look = courtroom::readChatboxLook(m_chatbox.files);
+    m_chatbox.files = {};
+    const courtroom::ChatboxLook &look = m_chatbox.look;
+    QFont font;
+    if (!look.nameLetters.font.isEmpty()) {
+        font.setFamily(look.nameLetters.font);
+    }
+    font.setBold(look.nameLetters.isBold);
+    font.setPixelSize(std::max(qRound(look.nameLetters.size), 1));
+    const double needed = QFontMetricsF(font).horizontalAdvance(showname());
+    if (look.extraNameWidth > 0 && needed > look.name.width()) {
+        m_chatbox.wide = m_sprites.get(m_assets.chatbox(m_speakerFile.chatbox(), Picture::Wide), media::Group::Picture);
+        if (needed > look.name.width() + look.extraNameWidth) {
+            m_chatbox.widest
+                = m_sprites.get(m_assets.chatbox(m_speakerFile.chatbox(), Picture::Widest), media::Group::Picture);
+        }
+    }
+}
+
+std::optional<PreparedChatbox> PreparedMessage::chatbox() const
+{
+    const auto isThere = [](const SpritePointer &sprite) { return sprite != nullptr && !sprite->picture.isEmpty(); };
+    PreparedChatbox chatbox{.picture = {}, .look = m_chatbox.look};
+    const SpritePointer *picture = &m_chatbox.usual;
+    for (const SpritePointer *wider : {&m_chatbox.wide, &m_chatbox.widest}) {
+        if (!isThere(*wider)) {
+            break;
+        }
+        picture = wider;
+        chatbox.look.name.setWidth(chatbox.look.name.width() + chatbox.look.extraNameWidth);
+    }
+    if (!isThere(*picture)) {
+        return std::nullopt;
+    }
+    chatbox.picture = (*picture)->url;
+    return chatbox;
+}
+
 bool PreparedMessage::isReady() const
 {
     const std::array complete{&m_pictures.shout, &m_pictures.preanimation};
     const std::array begun{&m_pictures.idle,       &m_pictures.talking, &m_pictures.partner,
-                           &m_pictures.speedLines, &m_effect.picture,   &m_flash.picture};
+                           &m_pictures.speedLines, &m_effect.picture,   &m_flash.picture,
+                           &m_chatbox.usual,       &m_chatbox.wide,     &m_chatbox.widest};
     return m_missing == 0 && std::ranges::all_of(complete, [](const auto *sprite) { return isComplete(*sprite); })
         && std::ranges::all_of(begun, [](const auto *sprite) { return canBeShown(*sprite); });
 }

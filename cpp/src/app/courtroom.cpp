@@ -132,6 +132,7 @@ void Courtroom::useSettings()
                         .effects = m_settings.effects(),
                         .frameEffects = m_settings.frameEffects(),
                         .slides = m_settings.slides() && !isStill,
+                        .ownChatboxes = m_settings.ownChatboxes(),
                         .textSpeed = {.letterTime = std::chrono::milliseconds(m_settings.letterTime()),
                                       .lettersPerBlip = m_settings.lettersPerBlip(),
                                       .hasBlipsOnSpaces = m_settings.hasBlipsOnSpaces()},

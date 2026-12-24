@@ -384,6 +384,9 @@ QString familyNamed(const QString &name)
 
 bool readFontFamily(const QString &text, const Units & /*units*/, ComputedStyle &style)
 {
+    if (text.trimmed().isEmpty()) {
+        return false;
+    }
     QStringList families;
     const auto familyNames = splitValue(text, u',');
     for (const QString &family : familyNames) {

@@ -16,6 +16,8 @@
 
 namespace ao::app {
 
+// What the theme calls a color, empty for one that it does not decide on.
+[[nodiscard]] QString variableOf(ao2::TextColor color);
 // The color as a value for CSS: the theme's variable for it, or an exact one.
 [[nodiscard]] QString colorInTheme(const courtroom::LetterColor &color);
 

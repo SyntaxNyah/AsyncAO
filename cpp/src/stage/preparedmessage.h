@@ -2,6 +2,7 @@
 
 #include "courtroom/assetaddresses.h"
 #include "courtroom/characterfile.h"
+#include "courtroom/chatboxlook.h"
 #include "courtroom/chatmessage.h"
 #include "courtroom/frameevents.h"
 #include "courtroom/messageplan.h"
@@ -16,6 +17,14 @@
 #include <memory>
 
 namespace ao::stage {
+
+// The chatbox that a character brings.
+struct PreparedChatbox
+{
+    // Where its picture is, with the format.
+    QUrl picture;
+    courtroom::ChatboxLook look;
+};
 
 // One message with every file it needs. They are asked for as soon as it is made, so that it can play without a pause
 // when its turn comes.
@@ -60,6 +69,8 @@ public:
     [[nodiscard]] const QList<courtroom::FrameEvent> &frameEvents() const { return m_frameEvents; }
     [[nodiscard]] audio::SoundPointer frameSound(const QString &name) const { return m_frameSounds.value(name); }
     [[nodiscard]] QString showname() const;
+    // Nothing when the character brings none.
+    [[nodiscard]] std::optional<PreparedChatbox> chatbox() const;
 
     // Everything is there that it cannot start without, or is known to be missing.
     [[nodiscard]] bool isReady() const;
@@ -79,6 +90,10 @@ private:
     void askForEffects();
     void askForEffect(PreparedEffect &target, const QString &folder, const QString &name);
     void askForFrameSounds();
+    void askForChatbox();
+    void askForChatboxFile(QByteArray courtroom::ChatboxFiles::*target, const QList<QUrl> &names);
+    // Once its files are there.
+    void useChatboxFiles();
     void finishOne();
 
     std::shared_ptr<const courtroom::ChatMessage> m_message;
@@ -94,6 +109,17 @@ private:
     PreparedEffect m_flash;
     QList<courtroom::FrameEvent> m_frameEvents;
     QHash<QString, audio::SoundPointer> m_frameSounds;
+    struct Chatbox
+    {
+        courtroom::ChatboxFiles files;
+        int missingFiles = 0;
+        courtroom::ChatboxLook look;
+        SpritePointer usual;
+        // Only for names that need them.
+        SpritePointer wide;
+        SpritePointer widest;
+    };
+    Chatbox m_chatbox;
     // Files and sounds that have not been answered yet.
     int m_missing = 0;
 };

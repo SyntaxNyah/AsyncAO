@@ -120,6 +120,8 @@ public:
     Setting<bool> effects{this, QStringLiteral("chat/effects"), true};
     Setting<bool> frameEffects{this, QStringLiteral("chat/frameEffects"), true};
     Setting<bool> slides{this, QStringLiteral("chat/slides"), true};
+    // The chatboxes that characters bring.
+    Setting<bool> ownChatboxes{this, QStringLiteral("chat/ownChatboxes"), true};
     // In milliseconds: for one letter, and before the next message, where 0 lets messages interrupt each other.
     Setting<int> letterTime{this, QStringLiteral("chat/letterTime"), usualLetterTime,
                             values::inRange(0, longestLetterTime)};

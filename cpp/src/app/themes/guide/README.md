@@ -332,6 +332,10 @@ and color:
 | `preanimation` (bind) | |
 | list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; action `emote(id)` | |
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
+| `box` | The picture of the chatbox that the speaker's character brings, for `asset`; empty for the theme's own |
+| `box.left`, `.top`, `.width`, `.height`; `box.name.left` … and `box.text.left` … | Where it belongs on the scene, and the name and the text in it: numbers, in percent |
+| `box.name.size`, `.color`, `.weight`, `.font` and the same for `box.text`; `box.name.align`, `box.name.outline` | How its letters look. The size is in percent of the height of the scene |
+| `box.green`, `.red`, `.orange`, `.blue`, `.yellow`, `.pink`, `.cyan`, `.grey` | Its colours for `--chat-green` and so on; `inherit` for those of the theme |
 | `chat.shaking` | The scene shakes. The program moves the pictures; the chatbox is yours |
 | `flash` | A flash that nobody has a picture for. It is a number that counts up: use it as `key` so that it starts again |
 | `effect`; element `effect` | There is an effect that belongs before the chatbox; the program shows it in the element with this id |
@@ -479,6 +483,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
 | list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)` | The player's folders; the path that is typed in |
 | `chat.shakes`, `chat.effects`, `chat.frameEffects`, `chat.slides` (bind) | Whether the scene shakes, flashes and shows effects; effects on single frames; slides |
+| `chat.ownChatboxes` (bind) | Whether the chatboxes that characters bring show |
 | `chat.shownames` (bind) | Whether the names that others have chosen show |
 | `chat.letterTime`, `chat.textStay` (bind) | Milliseconds for one letter, and before the next message |
 | `audio.lettersPerBlip`, `audio.blipsOnSpaces` (bind) | How often blips are heard |
@@ -605,7 +610,9 @@ help with that or stand in its way.
 
 - **Themes of AO2 and of the older AsyncAO** (`courtroom_design.ini`, `asyncao_theme.ini`) do not work. Their pictures can
   be used in a new theme.
-- **Chatboxes of characters** are not a part of a theme.
+- **Chatboxes of characters** come with the character (`misc/` in AO2), so a theme only says how they fit into the scene:
+  `.chatbox.own` in `styles` of the courtroom does it with the values `box.…`. Leave the class out and all chatboxes are
+  yours; players can also turn them off.
 - **A newer AsyncAO** may bring new parts of screens. Your theme goes on working without them, since it is whole; players
   just do not see them. To add them, copy the new files over yours and keep `my/`, or take over the module that you miss.
   The list of changes in each release names new values and actions.

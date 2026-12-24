@@ -353,7 +353,11 @@ void Stage::play(const MessagePointer &message, Time now)
         before = {.text = m_text.before.text + m_text.text.text, .styles = m_text.before.styles + m_text.text.styles};
     }
     showEvidence(std::nullopt);
-    m_text = {.isVisible = false, .showname = message->showname(), .before = before, .text = playing.plan.text};
+    m_text = {.isVisible = false,
+              .showname = message->showname(),
+              .chatbox = m_options.ownChatboxes ? message->chatbox() : std::nullopt,
+              .before = before,
+              .text = playing.plan.text};
     Q_EMIT textChanged();
     Q_EMIT began(*message);
 }

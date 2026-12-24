@@ -67,6 +67,9 @@ public:
     {
         return file(QStringLiteral("misc/%1/%2").arg(folder, name));
     }
+    // The pictures of a chatbox: with room for a name, without, and wider ones for longer names.
+    enum class ChatboxPicture { Usual, Nameless, Wide, Widest };
+    [[nodiscard]] QList<QUrl> chatbox(const QString &folder, ChatboxPicture picture) const;
     // Next to all folders.
     [[nodiscard]] QUrl unsorted(const QString &name) const { return file(name); }
 

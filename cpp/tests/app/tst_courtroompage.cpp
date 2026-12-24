@@ -11,6 +11,7 @@
 
 #include <QBuffer>
 #include <QDesktopServices>
+#include <QFontMetricsF>
 #include <QImage>
 #include <QQuickWindow>
 #include <QScopeGuard>
@@ -46,6 +47,8 @@ private Q_SLOTS:
     void aMessageIsShown();
     void aMessageHasItsColor();
     void stylesCanBeTurnedOff();
+    void aCharacterBringsItsChatbox();
+    void longNamesGetAWiderChatbox();
     void chosenNamesCanBeTurnedOff();
     void anOwnMessageIsLoggedOnceHoweverItShows();
     void aMessageFollowsItsWholeStyle();
@@ -135,6 +138,85 @@ void CourtroomPageTest::aMessageHasItsColor()
         return false;
     };
     QTRY_VERIFY(isRedThere());
+}
+
+void CourtroomPageTest::aCharacterBringsItsChatbox()
+{
+    m_web->serve(u"/base/characters/maya/char.ini"_s, "[Options]\nchat=Kurain\n[Emotions]\nnumber=1\n1=A#-#a#0\n");
+    m_web->serve(u"/base/misc/kurain/chatbox.png"_s, ao::app::stubs::picture(QColor(120, 0, 90)));
+    m_web->serve(u"/base/misc/kurain/courtroom_design.ini"_s,
+                 "ao2_chatbox = 64, 96, 128, 48\nshowname = 32, 0, 64, 12\nmessage = 0, 24, 128, 24\n");
+    m_web->serve(u"/base/misc/kurain/chat_config.ini"_s, "c0 = 0, 255, 0\nc2 = 1, 2, 3\n");
+    const QString message = u"MS#1#-#%1#a#Hello#def#1#0#0#0#0#0#0#0#0#Someone#-1#0#0#%"_s;
+    send(message.arg(u"Maya"));
+    QTRY_COMPARE(text(u"chat.shown"_s), u"true"_s);
+    m_screen->ensurePolished();
+    QVERIFY(text(u"box"_s).endsWith(u"/misc/kurain/chatbox.png"));
+
+    const auto placeOf = [this](const QString &id) {
+        const ao::ui::ElementItem *item = m_screen->item(id);
+        return item->mapRectToScene(item->boundingRect());
+    };
+    const QRectF stage = placeOf(u"viewport"_s);
+    const auto isAt = [&stage](const QRectF &place, double left, double top, double width, double height) {
+        constexpr double tolerance = 1;
+        return std::abs(place.left() - stage.left() - left * stage.width()) < tolerance
+            && std::abs(place.top() - stage.top() - top * stage.height()) < tolerance
+            && std::abs(place.width() - width * stage.width()) < tolerance
+            && std::abs(place.height() - height * stage.height()) < tolerance;
+    };
+    QVERIFY(isAt(placeOf(u"chatbox"_s), 0.25, 0.5, 0.5, 0.25));
+    QVERIFY(isAt(placeOf(u"chat-name"_s), 0.375, 0.5, 0.25, 0.0625));
+    QVERIFY(isAt(placeOf(u"message"_s), 0.25, 0.625, 0.5, 0.125));
+    QCOMPARE(text(u"box.red"_s), u"#010203"_s);
+    QCOMPARE(text(u"box.blue"_s), u"inherit"_s);
+    const auto isGreenThere = [this] {
+        const QImage shown = m_window->grabWindow();
+        for (int y = 0; y < shown.height(); ++y) {
+            for (int x = 0; x < shown.width(); ++x) {
+                if (shown.pixelColor(x, y) == QColor(0, 255, 0)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    QTRY_VERIFY(isGreenThere());
+
+    // Whoever brings none has that of the theme, and so does everyone when the player wants that.
+    send(message.arg(u"Phoenix"));
+    QTRY_COMPARE(text(u"box"_s), QString());
+    m_screen->ensurePolished();
+    QVERIFY(!isAt(placeOf(u"chatbox"_s), 0.25, 0.5, 0.5, 0.25));
+    m_settings->ownChatboxes.set(false);
+    QSignalSpy began(&m_courtroom->stage(), &ao::stage::Stage::began);
+    send(message.arg(u"Maya"));
+    QTRY_COMPARE(began.count(), 1);
+    QCOMPARE(text(u"box"_s), QString());
+}
+
+void CourtroomPageTest::longNamesGetAWiderChatbox()
+{
+    m_web->serve(u"/base/characters/maya/char.ini"_s, "[Options]\nchat=kurain\n");
+    for (const QString &name : {u"chat"_s, u"chatmed"_s, u"chatbig"_s, u"chatblank"_s}) {
+        m_web->serve(u"/base/misc/kurain/%1.png"_s.arg(name), ao::app::stubs::picture(Qt::red));
+    }
+    // What a name needs depends on the fonts of the computer.
+    QFont font;
+    font.setPixelSize(12);
+    const int width = qCeil(QFontMetricsF(font).horizontalAdvance(u"Phoenix"_s)) - 3;
+    m_web->serve(u"/base/misc/kurain/courtroom_design.ini"_s,
+                 "showname = 0, 0, " + QByteArray::number(width) + ", 15\nshowname_extra_width = 5\n");
+    m_web->serve(u"/base/misc/kurain/courtroom_fonts.ini"_s, "showname = 9\n");
+    const QString message = u"MS#1#-#Maya#a#Hello#def#1#0#0#0#0#0#0#0#0#%1#-1#0#0#%"_s;
+    const QList<std::pair<QString, QString>> expected{{u"Al"_s, u"chat.png"_s},
+                                                      {u"Phoenix"_s, u"chatmed.png"_s},
+                                                      {u"The Judge of the District Court"_s, u"chatbig.png"_s},
+                                                      {u" "_s, u"chatblank.png"_s}};
+    for (const auto &[name, file] : expected) {
+        send(message.arg(name));
+        QTRY_COMPARE(text(u"box"_s).section(u'/', -1), file);
+    }
 }
 
 void CourtroomPageTest::stylesCanBeTurnedOff()

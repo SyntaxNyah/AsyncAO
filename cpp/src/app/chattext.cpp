@@ -37,12 +37,6 @@ constexpr std::array colorNames{
     ColorName{.color = ao2::TextColor::grey, .variable = u"--chat-grey"},
 };
 
-QString variableOf(ao2::TextColor color)
-{
-    const auto name = std::ranges::find(colorNames, color, &ColorName::color);
-    return name != colorNames.end() ? name->variable.toString() : QString();
-}
-
 // How often letters move.
 constexpr std::chrono::milliseconds letterStep{16};
 
@@ -59,6 +53,12 @@ bool isMotionReduced()
 }
 
 } // namespace
+
+QString variableOf(ao2::TextColor color)
+{
+    const auto name = std::ranges::find(colorNames, color, &ColorName::color);
+    return name != colorNames.end() ? name->variable.toString() : QString();
+}
 
 QString colorInTheme(const courtroom::LetterColor &color)
 {
