@@ -1,0 +1,496 @@
+#include "ui/pagecontrols.h"
+
+#include "ui/controls.h"
+#include "ui/range.h"
+#include "ui/scroller.h"
+
+#include <QFontMetricsF>
+#include <QLoggingCategory>
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace ao::ui {
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+Q_STATIC_LOGGING_CATEGORY(lcUi, "ao.ui", QtInfoMsg)
+
+QString valueOf(const Element &option)
+{
+    const QString text = option.children.empty() ? QString() : option.children.front()->text;
+    return option.attributes.value(u"value"_s, text);
+}
+
+bool hasControl(const Element &element)
+{
+    return std::ranges::any_of(element.children,
+                               [](const auto &child) { return isControl(*child) || hasControl(*child); });
+}
+
+// The options of a <select>.
+const std::vector<std::unique_ptr<Element>> &optionsOf(const Element &select)
+{
+    return select.children.front()->children;
+}
+
+} // namespace
+
+bool isControl(const Element &element)
+{
+    return element.tag == u"input" || element.tag == u"select" || element.tag == u"textarea";
+}
+
+bool isLabel(const Element &element)
+{
+    return element.tag == u"label" && hasControl(element);
+}
+
+bool isOption(const Element &element)
+{
+    return element.tag == u"option" && element.parent != nullptr && element.parent->tag == u"options";
+}
+
+bool isRange(const Element &element)
+{
+    return element.tag == u"input" && element.attributes.value(u"type"_s) == u"range";
+}
+
+bool isTextArea(const Element &element)
+{
+    return element.tag == u"textarea";
+}
+
+QSizeF controlSizeOf(const Node &node)
+{
+    if (!node.box->generatedBox.isEmpty()) {
+        return {};
+    }
+    const ComputedStyle &style = node.box->style;
+    if (isTextArea(*node.element)) {
+        return TextArea::preferredSize(style);
+    }
+    if (node.editor != nullptr) {
+        return TextField::preferredSize(style);
+    }
+    if (node.element->tag == u"select") {
+        // As wide as the widest option, so that it stays the same whatever is picked.
+        const QFontMetricsF metrics(style.font);
+        double widest = 0;
+        for (const auto &option : optionsOf(*node.element)) {
+            const QString text = option->children.empty() ? QString() : option->children.front()->text;
+            widest = std::max(widest, metrics.horizontalAdvance(text));
+        }
+        return {std::ceil(widest), lineHeightOf(style)};
+    }
+    return {};
+}
+
+void PageControls::add(Node &node)
+{
+    connect(node.item, &ElementItem::clicked, &m_page.screen, [this, &node] {
+        if (const QString action = node.element->attributes.value(u"on-click"_s); !action.isEmpty()) {
+            Q_EMIT actionRequested(action);
+        }
+    });
+    const Element &element = *node.element;
+    const QString type = element.attributes.value(u"type"_s, u"text"_s);
+    const bool isCheckbox = element.tag == u"input" && type == u"checkbox";
+    const bool isSelect = element.tag == u"select";
+    node.isOverlay = element.tag == u"options";
+    node.box->anchor = node.isOverlay ? Box::Anchor::BorderBox : Box::Anchor::Positioned;
+    if (node.isOverlay) {
+        node.item->setParentItem(&m_page.screen);
+    }
+    if (isTextArea(element)) {
+        addTextArea(node);
+    } else if (isRange(element)) {
+        addSlider(node);
+    } else if (element.tag == u"input" && !isCheckbox) {
+        addTextField(node, type == u"password");
+    } else if (isCheckbox || isSelect || isOption(element)) {
+        node.item->setInteractive(true, true);
+        connect(node.item, &ElementItem::clicked, &m_page.screen, [this, &node, isCheckbox, isSelect] {
+            if (isCheckbox) {
+                edit(node, node.element->states.testFlag(State::Checked) ? QString() : u"true"_s);
+            } else if (isSelect) {
+                toggleList(node);
+            } else {
+                const Node &select = *m_page.nodes.find(node.box->parent->parent);
+                closeList();
+                edit(select, valueOf(*node.element));
+            }
+        });
+    } else if (isLabel(element)) {
+        connect(node.item, &ElementItem::clicked, &m_page.screen, [this, &node] { clickLabel(node); });
+    }
+}
+
+void PageControls::clickLabel(const Node &label)
+{
+    const auto control = std::ranges::find_if(m_page.nodes, [&label](const auto &node) {
+        return isControl(*node->element) && node->box->generatedBox.isEmpty() && label.item->isAncestorOf(node->item);
+    });
+    if (control != m_page.nodes.end()) {
+        (*control)->item->click();
+    }
+}
+
+// What fields and areas have in common: the keyboard goes to the text, which shows the focus of the element around it.
+void PageControls::addEditor(Node &node, TextEditor &editor)
+{
+    node.editor = &editor;
+    QQuickItem &item = editor.item();
+    node.item->setInteractive(true, true);
+    node.item->setActiveFocusOnTab(false);
+    connect(node.item, &ElementItem::clicked, &item, [&item] { item.forceActiveFocus(Qt::MouseFocusReason); });
+    connect(&item, &QQuickItem::activeFocusChanged, &m_page.screen,
+            [&node](bool hasFocus) { node.item->setFocus(hasFocus, true); });
+}
+
+void PageControls::addTextField(Node &node, bool isPassword)
+{
+    auto *field = new TextField(isPassword, node.item);
+    addEditor(node, *field);
+    connect(field, &TextField::textEdited, &m_page.screen, [this, &node] { edit(node, node.editor->content()); });
+    connect(field, &TextField::textChanged, &m_page.screen,
+            [&node] { node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty()); });
+    connect(field, &TextField::accepted, &m_page.screen, [this, &node] {
+        if (const QString action = node.element->attributes.value(u"on-submit"_s); !action.isEmpty()) {
+            Q_EMIT actionRequested(action);
+        }
+    });
+}
+
+void PageControls::addTextArea(Node &node)
+{
+    auto *area = new TextArea(node.item);
+    addEditor(node, *area);
+    connect(area, &TextArea::textChanged, &m_page.screen, [this, &node] {
+        node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty());
+        edit(node, node.editor->content());
+    });
+}
+
+void PageControls::addSlider(Node &node)
+{
+    node.item->setInteractive(true, true);
+    node.item->setTracksPointer(true);
+    connect(node.item, &ElementItem::pointerMoved, &m_page.screen,
+            [this, &node](QPointF position) { slideTo(node, position); });
+}
+
+void PageControls::addThumb(Node &slider, Node &thumb)
+{
+    // The thumb sticks out of the track, so it takes the mouse for the slider.
+    connect(thumb.item, &ElementItem::pointerMoved, &m_page.screen,
+            [this, &slider](QPointF position) { slideTo(slider, position); });
+}
+
+void PageControls::edit(const Node &node, const QString &value)
+{
+    const QString name = node.element->attributes.value(u"bind"_s);
+    if (name.isEmpty()) {
+        qCWarning(lcUi) << "a control without bind= cannot be changed";
+        return;
+    }
+    if (m_page.model.texts.value(name) != value) {
+        setValue(name, value);
+        Q_EMIT valueEdited(name, value);
+    }
+}
+
+void PageControls::setValue(const QString &name, const QString &value)
+{
+    if (m_page.model.texts.contains(name) && m_page.model.texts.value(name) == value) {
+        return;
+    }
+    m_page.model.texts.insert(name, value);
+    m_page.needsRefresh = true;
+    m_page.screen.polish();
+    for (const auto &node : m_page.nodes) {
+        if (node->element->attributes.value(u"bind"_s) == name && node->box->generatedBox.isEmpty()) {
+            showValue(*node);
+        }
+    }
+}
+
+void PageControls::showValue(Node &node)
+{
+    const QString value = m_page.valueOf(node);
+    if (node.editor != nullptr) {
+        // Setting the same text again would move the cursor.
+        if (node.editor->content() != value) {
+            node.editor->setContent(value);
+        }
+    } else if (node.element->tag == u"select") {
+        for (const auto &child : listOf(node)->box->children) {
+            const Node *option = m_page.nodes.find(child.get());
+            if (option != nullptr && child->generatedBox.isEmpty() && isOption(*option->element)) {
+                option->item->setState(State::Checked, valueOf(*option->element) == value);
+            }
+        }
+        showLabel(node);
+    } else if (isRange(*node.element)) {
+        // The thumb is placed with the other parts after the layout, which has nothing to do but notice that.
+        m_page.needsLayout = true;
+        m_page.screen.polish();
+    } else {
+        node.item->setState(State::Checked, !value.isEmpty() && value != u"false");
+    }
+}
+
+void PageControls::showValues()
+{
+    for (const auto &node : m_page.nodes) {
+        if (node->element->attributes.contains(u"bind"_s) && node->box->generatedBox.isEmpty()) {
+            showValue(*node);
+        }
+    }
+}
+
+void PageControls::showLabel(Node &select)
+{
+    const QString value = m_page.valueOf(select);
+    const auto &options = optionsOf(*select.element);
+    const auto picked
+        = std::ranges::find_if(options, [&value](const auto &option) { return valueOf(*option) == value; });
+    const bool hasText = picked != options.end() && !(*picked)->children.empty();
+    m_page.setText(*select.box->children.front(), hasText ? (*picked)->children.front()->text : QString());
+}
+
+Node *PageControls::listOf(const Node &select) const
+{
+    const auto list = std::ranges::find_if(select.box->children, [this](const auto &child) {
+        const Node *node = m_page.nodes.find(child.get());
+        return node != nullptr && node->isOverlay;
+    });
+    return list != select.box->children.end() ? m_page.nodes.find(list->get()) : nullptr;
+}
+
+void PageControls::toggleList(Node &select)
+{
+    const bool opens = m_openSelect != &select;
+    closeList();
+    if (!opens) {
+        return;
+    }
+    m_openSelect = &select;
+    // The list takes the room above or below the element, whichever has more.
+    const QRectF anchor = select.item->mapRectToItem(&m_page.screen, QRectF({0, 0}, select.item->size()));
+    const Node &list = *listOf(select);
+    list.box->heightLimit = std::max(anchor.top(), m_page.screen.height() - anchor.bottom());
+    forgetLayout(*list.box);
+    m_page.needsLayout = true;
+    m_showsPicked = true;
+    select.item->setState(State::Open, true);
+    if (m_catcher == nullptr) {
+        m_catcher = new ClickCatcher(&m_page.screen);
+        connect(m_catcher, &ClickCatcher::clicked, this, &PageControls::closeList);
+        constexpr double belowTheList = 999;
+        m_catcher->setZ(belowTheList);
+    }
+    m_catcher->setSize(m_page.screen.size());
+    m_catcher->setVisible(true);
+}
+
+void PageControls::closeList()
+{
+    if (Node *select = std::exchange(m_openSelect, nullptr)) {
+        select->item->setState(State::Open, false);
+        m_catcher->setVisible(false);
+    }
+}
+
+void PageControls::pickOption(const Node &select, qsizetype index)
+{
+    const auto &options = optionsOf(*select.element);
+    if (index >= 0 && std::cmp_less(index, options.size())) {
+        edit(select, valueOf(*options.at(static_cast<std::size_t>(index))));
+        revealPicked(select, false);
+    }
+}
+
+bool PageControls::pickByKey(const Node &select, int key)
+{
+    const QString value = m_page.valueOf(select);
+    const auto &options = optionsOf(*select.element);
+    const auto picked
+        = std::ranges::find_if(options, [&value](const auto &option) { return valueOf(*option) == value; });
+    const auto current = picked != options.end() ? std::distance(options.begin(), picked) : -1;
+    // A page of the list that is open, and a single option for a list that is not.
+    const Box &list = *listOf(select)->box;
+    const double optionHeight = list.children.empty() ? 0 : list.children.front()->rect.height();
+    const qsizetype page
+        = optionHeight > 0 ? std::max<qsizetype>(1, static_cast<qsizetype>(list.rect.height() / optionHeight)) : 1;
+    switch (key) {
+    case Qt::Key_Up:
+        pickOption(select, current < 0 ? 0 : current - 1);
+        break;
+    case Qt::Key_Down:
+        pickOption(select, current + 1);
+        break;
+    case Qt::Key_PageUp:
+        pickOption(select, std::max<qsizetype>(0, current - page));
+        break;
+    case Qt::Key_PageDown:
+        pickOption(select, std::min<qsizetype>(static_cast<qsizetype>(options.size()) - 1, current + page));
+        break;
+    case Qt::Key_Home:
+        pickOption(select, 0);
+        break;
+    case Qt::Key_End:
+        pickOption(select, static_cast<qsizetype>(options.size()) - 1);
+        break;
+    default:
+        return false;
+    }
+    return true;
+}
+
+void PageControls::revealPicked(const Node &select, bool atOnce)
+{
+    Node *list = listOf(select);
+    if (list == nullptr || list->scroller == nullptr || &select != m_openSelect) {
+        return;
+    }
+    const auto picked = std::ranges::find_if(list->box->children, [this](const auto &child) {
+        const Node *option = m_page.nodes.find(child.get());
+        return option != nullptr && option->element->states.testFlag(State::Checked);
+    });
+    if (picked == list->box->children.end()) {
+        return;
+    }
+    const QRectF place = (*picked)->rect;
+    if (atOnce) {
+        list->scroller->jumpTo({0, place.center().y() - (list->box->rect.height() / 2)});
+    } else {
+        list->scroller->reveal(place, m_page.now());
+        m_page.requestFrame();
+    }
+}
+
+// Below its element, or above it where there is no room.
+void PageControls::placeLists()
+{
+    for (const auto &node : m_page.nodes) {
+        if (!node->isOverlay || !node->item->isVisible()) {
+            continue;
+        }
+        const ElementItem &select = *m_page.nodes.find(node->box->parent)->item;
+        const QRectF anchor = select.mapRectToItem(&m_page.screen, QRectF({0, 0}, select.size()));
+        const double listHeight = node->item->height();
+        const bool fitsBelow = anchor.bottom() + listHeight <= m_page.screen.height();
+        const double left = std::max(0.0, std::min(anchor.left(), m_page.screen.width() - node->item->width()));
+        const double top = fitsBelow ? anchor.bottom() : std::max(0.0, anchor.top() - listHeight);
+        node->item->setPosition({left, top});
+    }
+    if (std::exchange(m_showsPicked, false) && m_openSelect != nullptr) {
+        revealPicked(*m_openSelect, true);
+    }
+}
+
+void PageControls::placeParts()
+{
+    for (const auto &node : m_page.nodes) {
+        const Box &box = *node->box;
+        if (box.generatedBox == thumbBox) {
+            const Node &slider = *m_page.nodes.find(box.parent);
+            const RangeValues values = RangeValues::of(*slider.element);
+            const double value = values.valueOf(m_page.valueOf(slider));
+            const QSizeF track = slider.box->rect.size();
+            node->box->rect.moveTopLeft({(track.width() - box.rect.width()) * values.fractionOf(value),
+                                         (track.height() - box.rect.height()) / 2});
+        } else if (box.generatedBox == placeholderBox && !isTextArea(*node->element)) {
+            // A field's text is in the middle of the field.
+            const QRectF area = contentAreaOf(*box.parent);
+            node->box->rect.moveTop(area.center().y() - (box.rect.height() / 2));
+        }
+    }
+}
+
+void PageControls::slideTo(Node &slider, QPointF position)
+{
+    // Pressing the thumb gave the focus to the thumb.
+    if (!slider.item->hasActiveFocus()) {
+        slider.item->forceActiveFocus(Qt::MouseFocusReason);
+    }
+    const Node *thumb = m_page.partOf(slider, thumbBox);
+    const double thumbWidth = thumb != nullptr ? thumb->box->rect.width() : 0;
+    const double usable = slider.item->width() - thumbWidth;
+    if (usable <= 0) {
+        return;
+    }
+    // The middle of the thumb follows the mouse.
+    const double fraction = (slider.item->mapFromScene(position).x() - (thumbWidth / 2)) / usable;
+    const RangeValues values = RangeValues::of(*slider.element);
+    edit(slider, values.textOf(values.atFraction(fraction)));
+}
+
+bool PageControls::slideByKey(const Node &slider, int key)
+{
+    constexpr double page = 10;
+    const RangeValues values = RangeValues::of(*slider.element);
+    const double value = values.valueOf(m_page.valueOf(slider));
+    const double pageStep = std::max(values.step, (values.maximum - values.minimum) / page);
+    double wanted = value;
+    switch (key) {
+    case Qt::Key_Left:
+    case Qt::Key_Down:
+        wanted -= values.step;
+        break;
+    case Qt::Key_Right:
+    case Qt::Key_Up:
+        wanted += values.step;
+        break;
+    case Qt::Key_PageDown:
+        wanted -= pageStep;
+        break;
+    case Qt::Key_PageUp:
+        wanted += pageStep;
+        break;
+    case Qt::Key_Home:
+        wanted = values.minimum;
+        break;
+    case Qt::Key_End:
+        wanted = values.maximum;
+        break;
+    default:
+        return false;
+    }
+    edit(slider, values.textOf(values.snapped(wanted)));
+    return true;
+}
+
+bool PageControls::useKey(int key)
+{
+    const auto focused = std::ranges::find_if(m_page.nodes, [](const auto &node) {
+        const Element &element = *node->element;
+        return (element.tag == u"select" || isRange(element)) && element.states.testFlag(State::Focus);
+    });
+    if (focused != m_page.nodes.end()) {
+        const Node &control = **focused;
+        if (isRange(*control.element) ? slideByKey(control, key) : pickByKey(control, key)) {
+            return true;
+        }
+    }
+    if (m_openSelect != nullptr && key == Qt::Key_Escape) {
+        closeList();
+        return true;
+    }
+    return false;
+}
+
+void PageControls::forget(const NodeSet &gone)
+{
+    if (gone.contains(m_openSelect)) {
+        closeList();
+    }
+}
+
+} // namespace ao::ui
+
+#include "moc_pagecontrols.cpp"

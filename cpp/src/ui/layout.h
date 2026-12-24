@@ -13,9 +13,9 @@
 
 namespace ao::ui {
 
-// What an element looks like on screen, or one paragraph of text inside it.
 class InlineText;
 
+// What an element looks like on screen, or one paragraph of text inside it.
 struct Box
 {
     Box();

@@ -11,11 +11,11 @@
 
 namespace ao::ui {
 
-// Gives one element its place on screen and its input. It draws nothing until it is told what, which can be many
-// elements inside it at once.
 // In steps of the scroll wheel, positive for right and down. Shift turns down into right.
 [[nodiscard]] QPointF scrollStepsOf(const QWheelEvent &event);
 
+// Gives one element its place on screen and its input. It draws nothing until it is told what, which can be many
+// elements inside it at once.
 class ElementItem : public StyledItem
 {
     Q_OBJECT

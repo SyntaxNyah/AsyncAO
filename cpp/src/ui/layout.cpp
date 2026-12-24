@@ -1396,13 +1396,13 @@ std::size_t textStampOf(const Box &box)
     return stamp;
 }
 
-// What was worked out for the box is wrong now, and so is everything around it. Boxes beside and inside it keep theirs.
 QSizeF innerSizeOf(const Box &box)
 {
     const QMarginsF edges = edgesOf(box, box.parent != nullptr ? box.parent->rect.width() : 0);
     return box.rect.marginsRemoved(edges).size();
 }
 
+// What was worked out for the box is wrong now, and so is everything around it. Boxes beside and inside it keep theirs.
 void forgetLayout(Box &box)
 {
     for (Box *changed = &box; changed != nullptr; changed = changed->parent) {

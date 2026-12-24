@@ -10,8 +10,7 @@ qt_add_library(ao_ui STATIC
     effectlayer.cpp effectlayer.h
     elementitem.cpp elementitem.h
     embeddeditem.cpp embeddeditem.h
-    entrymatch.cpp
-    entrymatch.h
+    entrymatch.cpp entrymatch.h
     fonts.cpp fonts.h
     layernode.cpp layernode.h
     layers.cpp layers.h
@@ -24,6 +23,15 @@ qt_add_library(ao_ui STATIC
     motion.cpp motion.h
     movingpictures.cpp movingpictures.h
     nodelist.cpp nodelist.h
+    page.cpp page.h
+    pageassets.cpp pageassets.h
+    pagecontrols.cpp pagecontrols.h
+    pageelements.cpp pageelements.h
+    pagelazy.cpp pagelazy.h
+    pagescrolling.cpp pagescrolling.h
+    pagestates.cpp pagestates.h
+    pagestyles.cpp pagestyles.h
+    pageupdate.cpp pageupdate.h
     picturenode.cpp picturenode.h
     range.cpp range.h
     screen.cpp screen.h

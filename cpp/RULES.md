@@ -62,6 +62,10 @@
   no colors, sizes, spacing, opacity, fonts or pictures.
 - No window comes with an item that a theme cannot remove, move or change. A page works without any element that the
   program looks for by its id, and never blocks the player because one is missing.
+- A page ties the names of a theme's actions and values to functions with `Handlers`. The log warns about names in a
+  theme that no page knows.
+- Screens that a theme does not have come from the client's own themes, and so does everything when the theme has a
+  mistake. `--theme <folder>` tries one out.
 - In long lists, give each entry `lazy="yes"` and a height in CSS. Far from the view it then only has its place and its
   style, and an animation of the entry starts when it comes close again.
 - The test `speed` does everything that can happen to a list with each kind of element. Run it with
