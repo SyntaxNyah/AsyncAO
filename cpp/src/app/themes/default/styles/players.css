@@ -1,4 +1,4 @@
-.players {
+.player-panel {
   display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; --icon: 38px;
 
   .search { width: auto; min-width: 0; flex: none; margin: 0 10px; }

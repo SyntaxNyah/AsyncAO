@@ -266,6 +266,15 @@ void ServerListPageTest::rowsShowTheirServer()
     QCOMPARE(row.value(u"about"_s), u"Trials every evening"_s);
     QCOMPARE(row.value(u"security"_s), u"Not encrypted"_s);
     QCOMPARE(text(u"list.count"_s), u"2 servers, 15 players"_s);
+
+    // Nothing in the row makes it taller than its star, which is as tall as a row should be.
+    m_screen->ensurePolished();
+    const QString element = row.value(u"element"_s);
+    const auto place = m_screen->placeOf(element);
+    const auto star = m_screen->placeOf(element + u"-star"_s);
+    QVERIFY(place.has_value() && star.has_value());
+    constexpr double borders = 2;
+    QCOMPARE_LE(place->height(), star->height() + borders);
 }
 
 void ServerListPageTest::theSecondClickJoins()
