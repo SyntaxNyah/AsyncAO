@@ -40,8 +40,8 @@ PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *
         m_wantsNext = false;
     });
     connect(&courtroom.positions(), &Positions::changed, this, [this] {
-        // The background's file can come while the list is open.
-        if (m_isListOpen) {
+        // The background's file can come meanwhile, and then it all starts again.
+        if (m_isListOpen || m_wantsNext) {
             m_courtroom.positions().find();
         }
         moveOn();
