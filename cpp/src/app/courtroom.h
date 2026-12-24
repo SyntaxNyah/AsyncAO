@@ -6,6 +6,8 @@
 #include "config/settings.h"
 #include "courtroom/characterfile.h"
 #include "courtroom/emote.h"
+#include "look/look.h"
+#include "look/texteffects.h"
 #include "media/mediamanager.h"
 #include "stage/music.h"
 #include "stage/sounds.h"
@@ -150,6 +152,13 @@ public:
     void setSpeakerInFront(bool isInFront);
     void setOffset(ao2::Offset offset);
     void setFlipped(bool isFlipped);
+
+    [[nodiscard]] look::Look look() const { return look::readLook(m_settings.look()); }
+    void setLook(const look::Look &look);
+    // Of the whole text.
+    [[nodiscard]] look::LetterEffect letterEffect() const { return look::letterEffectNamed(m_settings.letterEffect()); }
+    void setLetterEffect(look::LetterEffect effect);
+    [[nodiscard]] stage::Sprites &sprites() { return m_sprites; }
 
     [[nodiscard]] Evidence &evidence() { return m_evidence; }
     [[nodiscard]] const std::optional<ShownEvidence> &shownEvidence() const { return m_shownEvidence; }

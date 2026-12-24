@@ -387,6 +387,18 @@ void Courtroom::setFlipped(bool isFlipped)
     Q_EMIT changed();
 }
 
+void Courtroom::setLook(const look::Look &look)
+{
+    m_settings.look.set(look::writeLook(look));
+    Q_EMIT changed();
+}
+
+void Courtroom::setLetterEffect(look::LetterEffect effect)
+{
+    m_settings.letterEffect.set(look::nameOf(effect));
+    Q_EMIT changed();
+}
+
 void Courtroom::say()
 {
     if (m_emotes.isEmpty() || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {
@@ -409,6 +421,8 @@ void Courtroom::say()
     message.isSpeakerInFront = m_pairing.isSpeakerInFront;
     message.offset = m_pairing.offset;
     message.isFlipped = m_pairing.isFlipped;
+    message.look = look();
+    message.letterEffects = {{.start = 0, .length = m_text.size(), .effect = letterEffect()}};
     m_room->say(message);
 }
 

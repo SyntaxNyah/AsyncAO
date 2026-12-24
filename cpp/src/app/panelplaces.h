@@ -41,7 +41,8 @@ Q_SIGNALS:
     void changed();
 
 private:
-    QHash<QString, Place> m_places{{QStringLiteral("pairing"), Place::Closed}};
+    QHash<QString, Place> m_places{{QStringLiteral("pairing"), Place::Closed},
+                                   {QStringLiteral("style"), Place::Closed}};
     // Those that the player has opened from nothing.
     QStringList m_opened;
     QString m_chosen = QStringLiteral("log");

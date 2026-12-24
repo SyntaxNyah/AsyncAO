@@ -2,12 +2,17 @@
 
 #include "ui/layout.h"
 
+#include <QAccessibilityHints>
+#include <QGuiApplication>
+#include <QMatrix4x4>
 #include <QQuickWindow>
 #include <QSGTextNode>
+#include <QStyleHints>
 
 #include <algorithm>
 #include <array>
 #include <ranges>
+#include <utility>
 
 namespace ao::app {
 
@@ -38,6 +43,21 @@ QString variableOf(ao2::TextColor color)
     return name != colorNames.end() ? name->variable.toString() : QString();
 }
 
+// How often letters move.
+constexpr std::chrono::milliseconds letterStep{16};
+
+// Keeps the nodes that move the letters, in their order.
+class TextNode : public QSGNode
+{
+public:
+    QList<QSGTransformNode *> letters;
+};
+
+bool isMotionReduced()
+{
+    return QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
+}
+
 } // namespace
 
 QString colorInTheme(const courtroom::LetterColor &color)
@@ -52,6 +72,10 @@ QString colorInTheme(const courtroom::LetterColor &color)
 ChatText::ChatText(QQuickItem *parent) : EmbeddedItem(parent)
 {
     setFlag(ItemHasContents);
+    m_clock.start();
+    m_nextStep.setInterval(letterStep);
+    m_nextStep.setTimerType(Qt::PreciseTimer);
+    connect(&m_nextStep, &QTimer::timeout, this, &ChatText::moveLetters);
 }
 
 void ChatText::followStyle(const ui::ComputedStyle &style)
@@ -90,20 +114,66 @@ void ChatText::geometryChange(const QRectF &newGeometry, const QRectF &oldGeomet
     }
 }
 
+void ChatText::itemChange(ItemChange change, const ItemChangeData &data)
+{
+    if (change == ItemDevicePixelRatioHasChanged) {
+        m_isNew = true;
+        update();
+    }
+    EmbeddedItem::itemChange(change, data);
+}
+
+LetterTime ChatText::time() const
+{
+    return isMotionReduced() ? LetterTime(0) : std::chrono::duration_cast<LetterTime>(m_clock.durationElapsed());
+}
+
+void ChatText::moveLetters()
+{
+    const bool hasColors = std::ranges::any_of(m_styles, [](const courtroom::StyledPart &part) {
+        return changesInTime(part.style.effect) && !movesLetters(part.style.effect);
+    });
+    if (hasColors) {
+        breakLines();
+    } else {
+        update();
+    }
+}
+
+QTextCharFormat ChatText::formatOf(const courtroom::LetterStyle &style, bool hasColors) const
+{
+    QTextCharFormat format;
+    if (hasColors) {
+        format.setForeground(colorOf(style.color));
+    }
+    if (style.isBold) {
+        format.setFontWeight(QFont::Bold);
+    }
+    if (style.isItalic) {
+        format.setFontItalic(true);
+    }
+    return format;
+}
+
 std::shared_ptr<QTextLayout> ChatText::makeLayout(bool hasColors) const
 {
+    const LetterTime now = time();
     QList<QTextLayout::FormatRange> formats;
     qsizetype start = 0;
     for (const courtroom::StyledPart &part : m_styles) {
-        QTextCharFormat format;
-        if (hasColors) {
-            format.setForeground(colorOf(part.style.color));
-        }
-        if (part.style.isBold) {
-            format.setFontWeight(QFont::Bold);
-        }
-        if (part.style.isItalic) {
-            format.setFontItalic(true);
+        QTextCharFormat format = formatOf(part.style, hasColors);
+        const look::LetterEffect effect = part.style.effect;
+        if (movesLetters(effect)) {
+            // They only keep their place here.
+            format.setForeground(Qt::transparent);
+        } else if (effect != look::LetterEffect::None && hasColors) {
+            const QColor usual = colorOf(part.style.color);
+            for (qsizetype i = start; i < start + part.length; ++i) {
+                format.setForeground(letterColor(effect, usual, now, i));
+                formats.append({.start = static_cast<int>(i), .length = 1, .format = format});
+            }
+            start += part.length;
+            continue;
         }
         formats.append({.start = static_cast<int>(start), .length = static_cast<int>(part.length), .format = format});
         start += part.length;
@@ -132,31 +202,99 @@ void ChatText::breakLines()
 {
     m_layout = makeLayout(true);
     m_shadowLayout = m_style.textShadows.isEmpty() ? nullptr : makeLayout(false);
+    takeMovingLetters();
+    m_isNew = true;
     update();
+    const bool changes = !m_text.isEmpty() && !isMotionReduced()
+        && std::ranges::any_of(m_styles,
+                               [](const courtroom::StyledPart &part) { return changesInTime(part.style.effect); });
+    if (!changes) {
+        m_nextStep.stop();
+    } else if (!m_nextStep.isActive()) {
+        m_nextStep.start();
+    }
+}
+
+void ChatText::takeMovingLetters()
+{
+    m_moving.clear();
+    qsizetype start = 0;
+    for (const courtroom::StyledPart &part : std::as_const(m_styles)) {
+        const qsizetype end = std::min(start + part.length, m_text.size());
+        for (qsizetype i = start; movesLetters(part.style.effect) && i < end;) {
+            const qsizetype next = m_layout->nextCursorPosition(static_cast<int>(i));
+            const QString letter = m_text.sliced(i, next - i);
+            const QTextLine line = m_layout->lineForTextPosition(static_cast<int>(i));
+            if (!letter.trimmed().isEmpty() && line.isValid()) {
+                const auto single = [&](bool hasColors) {
+                    auto layout = std::make_shared<QTextLayout>(letter, m_style.font);
+                    layout->setFormats({{.start = 0,
+                                         .length = static_cast<int>(letter.size()),
+                                         .format = formatOf(part.style, hasColors)}});
+                    layout->beginLayout();
+                    QTextLine own = layout->createLine();
+                    own.setPosition({0, line.ascent() - own.ascent()});
+                    layout->endLayout();
+                    return layout;
+                };
+                m_moving.append({.effect = part.style.effect,
+                                 .number = i,
+                                 .place = m_layout->position() + QPointF(line.cursorToX(static_cast<int>(i)), line.y()),
+                                 .layout = single(true),
+                                 .shadowLayout = m_shadowLayout != nullptr ? single(false) : nullptr});
+            }
+            i = next;
+        }
+        start += part.length;
+    }
 }
 
 QSGNode *ChatText::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*data*/)
 {
-    // The new node owns those that are added to it.
-    delete oldNode;
-    auto *node = new QSGNode;
-    const auto add = [this, node](QTextLayout &layout, const QColor &color, QPointF offset) {
+    auto *node = static_cast<TextNode *>(oldNode); // NOLINT(cppcoreguidelines-pro-type-static-cast-downcast)
+    if (node == nullptr || m_isNew) {
+        delete node;
+        // It owns those that are added to it.
+        node = new TextNode;
+        addText(*node, m_layout.get(), m_shadowLayout.get(), m_layout != nullptr ? m_layout->position() : QPointF());
+        for (const MovingLetter &letter : std::as_const(m_moving)) {
+            auto *place = new QSGTransformNode;
+            addText(*place, letter.layout.get(), letter.shadowLayout.get(), {});
+            node->appendChildNode(place);
+            node->letters.append(place);
+        }
+        m_isNew = false;
+    }
+    const LetterTime now = time();
+    for (qsizetype i = 0; i < m_moving.size(); ++i) {
+        const MovingLetter &letter = m_moving.at(i);
+        const QPointF place
+            = letter.place + (isMotionReduced() ? QPointF() : letterOffset(letter.effect, now, letter.number));
+        QMatrix4x4 matrix;
+        matrix.translate(static_cast<float>(place.x()), static_cast<float>(place.y()));
+        node->letters.at(i)->setMatrix(matrix);
+    }
+    return node;
+}
+
+void ChatText::addText(QSGNode &node, QTextLayout *layout, QTextLayout *shadowLayout, QPointF place) const
+{
+    const auto add = [this, &node, place](QTextLayout &added, const QColor &color, QPointF offset) {
         QSGTextNode *text = window()->createTextNode();
         text->setRenderType(QSGTextNode::NativeRendering);
         text->setColor(color);
-        text->addTextLayout(layout.position() + offset, &layout);
-        node->appendChildNode(text);
+        text->addTextLayout(place + offset, &added);
+        node.appendChildNode(text);
     };
-    if (m_shadowLayout != nullptr) {
+    if (shadowLayout != nullptr) {
         // The first shadow in the list lies on top of the others.
         for (const ui::Shadow &shadow : m_style.textShadows | std::views::reverse) {
-            add(*m_shadowLayout, shadow.color, shadow.offset);
+            add(*shadowLayout, shadow.color, shadow.offset);
         }
     }
-    if (m_layout != nullptr) {
-        add(*m_layout, m_style.color, {});
+    if (layout != nullptr) {
+        add(*layout, m_style.color, {});
     }
-    return node;
 }
 
 } // namespace ao::app

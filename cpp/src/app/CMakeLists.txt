@@ -12,6 +12,7 @@ qt_add_library(ao_app STATIC
     evidencepanel.cpp evidencepanel.h
     judgepanel.cpp judgepanel.h
     handlers.cpp handlers.h
+    lettermotion.cpp lettermotion.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
     logpanel.cpp logpanel.h
@@ -37,13 +38,14 @@ qt_add_library(ao_app STATIC
     soundpanel.cpp soundpanel.h
     typing.cpp typing.h
     updatepage.cpp updatepage.h
+    stylepanel.cpp stylepanel.h
     updates.cpp updates.h
     volumes.cpp volumes.h
     wardrobepage.cpp wardrobepage.h
     wardrobeview.cpp wardrobeview.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
-    PUBLIC ao_audio ao_config ao_courtroom ao_identity ao_images ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
+    PUBLIC ao_audio ao_config ao_courtroom ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent)
 qt_add_resources(ao_app about_theme
     PREFIX /themes/about
@@ -76,6 +78,7 @@ qt_add_resources(ao_app default_theme
         themes/default/modules/pairing.html
         themes/default/modules/search.html
         themes/default/modules/shouts.html
+        themes/default/modules/style.html
         themes/default/modules/volume.html
         themes/default/modules/waiting-server.html
         themes/default/screens/courtroom.css
@@ -101,6 +104,7 @@ qt_add_resources(ao_app default_theme
         themes/default/styles/ooc.css
         themes/default/styles/pairing.css
         themes/default/styles/shouts.css
+        themes/default/styles/style.css
         themes/default/styles/tokens.css
         themes/default/styles/volume.css)
 # A window is not made with a parent.

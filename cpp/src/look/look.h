@@ -106,6 +106,11 @@ struct Look
 // Empty for the usual look.
 [[nodiscard]] QString writeLook(const Look &look);
 
+// One option by its name in the format, with its value; nothing or "false" takes it back.
+[[nodiscard]] Look withOption(const Look &look, const QString &name, const QString &value);
+// "true" for one without a value, and empty for one that is not set. Numbers always have a value.
+[[nodiscard]] QString optionOf(const Look &look, const QString &name);
+
 // The same without anything that moves or flickers.
 [[nodiscard]] Look atRest(Look look);
 

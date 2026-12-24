@@ -1,0 +1,167 @@
+#include "app/stylepanel.h"
+
+#include "ui/condition.h"
+
+#include <algorithm>
+#include <array>
+
+namespace ao::app {
+
+using namespace Qt::StringLiterals;
+using ui::flag;
+
+namespace {
+
+// The options of the format that the theme can set as they are.
+constexpr std::array options{u"tint",   u"filter",  u"outline", u"motion", u"opacity", u"brightness", u"scale",
+                             u"rotate", u"rainbow", u"mirror",  u"glow",   u"wobble",  u"spin",       u"shadow"};
+
+// Where the second color of a painted character begins, in percent from the top: usually below the head.
+constexpr int usualSplit = 30;
+
+QString hueOf(const QString &color)
+{
+    const auto known = look::colorNamed(color);
+    return QString::number(known ? std::max(known->hsvHue(), 0) : 0);
+}
+
+QString withHue(const QString &degrees)
+{
+    constexpr int full = 255;
+    constexpr int most = 359;
+    return QColor::fromHsv(std::clamp(degrees.toInt(), 0, most), full, full).name().sliced(1);
+}
+
+} // namespace
+
+StylePanel::StylePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
+    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+{
+    handleInput();
+    m_screen.embed(u"style-preview"_s, m_preview);
+    connect(&m_courtroom, &Courtroom::changed, this, &StylePanel::showPreview);
+    // Nothing is loaded for it before the theme shows it.
+    connect(&m_preview, &QQuickItem::windowChanged, this, &StylePanel::showPreview);
+    connect(&m_courtroom.sprites(), &stage::Sprites::changed, this, [this](const stage::SpritePointer &sprite) {
+        if (sprite == m_sprite) {
+            showPreview();
+        }
+    });
+    showPreview();
+}
+
+StylePanel::~StylePanel() = default;
+
+void StylePanel::handleInput()
+{
+    for (const auto *name : options) {
+        const QString option(name);
+        const auto set = [this, option](const QString &value) { setOption(option, value); };
+        // A click on a color, or a control with a value.
+        m_handlers.onAction(u"look."_s + option, set);
+        m_handlers.onValue(u"look."_s + option, set);
+    }
+    // The kind stays with other colors, and the colors with another kind.
+    const auto setGlitch = [this](const QString &kind, const QString &colors) {
+        setOption(u"glitch"_s, kind.isEmpty() || colors.isEmpty() ? kind : kind + u'.' + colors);
+    };
+    const auto glitch = [this] { return look::optionOf(m_courtroom.look(), u"glitch"_s); };
+    m_handlers.onValue(u"look.glitch"_s,
+                       [setGlitch, glitch](const QString &kind) { setGlitch(kind, glitch().section(u'.', 1)); });
+    m_handlers.onAction(u"look.glitch-colors"_s, [setGlitch, glitch](const QString &colors) {
+        setGlitch(glitch().section(u'.', 0, 0), colors);
+    });
+
+    // Together with a tint this one paints the character.
+    m_handlers.onValue(u"look.paint"_s, [this](const QString &isOn) {
+        setOption(u"filter"_s, ui::isTrue(isOn) ? look::nameOf(look::Filter::Grayscale) : QString());
+    });
+    const auto split
+        = [this] { return m_courtroom.look().split.value_or(look::Split{.from = usualSplit, .color = Qt::white}); };
+    const auto setSplit = [this](const look::Split &value) {
+        look::Look look = m_courtroom.look();
+        look.split = value;
+        m_courtroom.setLook(look);
+    };
+    m_handlers.onValue(u"look.split"_s, [this, split, setSplit](const QString &isOn) {
+        if (ui::isTrue(isOn)) {
+            setSplit(split());
+        } else {
+            setOption(u"split"_s, {});
+        }
+    });
+    m_handlers.onValue(u"look.split.from"_s, [split, setSplit](const QString &percent) {
+        setSplit({.from = percent.toInt(), .color = split().color});
+    });
+    const auto setSplitColor = [split, setSplit](const QString &color) {
+        if (const auto known = look::colorNamed(color)) {
+            setSplit({.from = split().from, .color = *known});
+        }
+    };
+    m_handlers.onAction(u"look.split.color"_s, setSplitColor);
+    m_handlers.onValue(u"look.split.hue"_s,
+                       [setSplitColor](const QString &degrees) { setSplitColor(withHue(degrees)); });
+    m_handlers.onValue(u"look.tint.hue"_s, [this](const QString &degrees) { setOption(u"tint"_s, withHue(degrees)); });
+    m_handlers.onValue(u"look.outline.hue"_s,
+                       [this](const QString &degrees) { setOption(u"outline"_s, withHue(degrees)); });
+
+    m_handlers.onValue(u"look.letters"_s,
+                       [this](const QString &effect) { m_courtroom.setLetterEffect(look::letterEffectNamed(effect)); });
+    m_handlers.onAction(u"look.reset"_s, [this](const QString &) {
+        m_courtroom.setLetterEffect(look::LetterEffect::None);
+        m_courtroom.setLook({});
+    });
+}
+
+void StylePanel::setOption(const QString &name, const QString &value)
+{
+    m_courtroom.setLook(look::withOption(m_courtroom.look(), name, value));
+}
+
+void StylePanel::showPreview()
+{
+    const QList<courtroom::Emote> &emotes = m_courtroom.emotes();
+    if (m_preview.window() == nullptr || emotes.isEmpty()) {
+        m_sprite.reset();
+        m_preview.setLayers({});
+        return;
+    }
+    const courtroom::AssetAddresses &assets = m_courtroom.room().assets();
+    m_sprite = m_courtroom.sprites().get(
+        assets.emote(m_courtroom.character(), emotes.at(m_courtroom.emote()).picture, courtroom::EmotePicture::Idle),
+        media::Group::Sprite);
+    m_preview.setLayers({{.picture = m_sprite->picture, .look = m_courtroom.look()}});
+}
+
+void StylePanel::addTo(ui::Model &model) const
+{
+    const look::Look look = m_courtroom.look();
+    for (const auto *name : options) {
+        const QString option(name);
+        const QString value = look::optionOf(look, option);
+        model.texts.insert(u"look."_s + option, value);
+        model.texts.insert(u"look.%1.%2"_s.arg(option, value.isEmpty() ? u"none"_s : value), flag(true));
+    }
+    const QString glitch = look::optionOf(look, u"glitch"_s);
+    const QString colors = glitch.section(u'.', 1);
+    const QString split = look.split ? look.split->color.name().sliced(1) : QString();
+    const bool isPainted = look.filter == look::Filter::Grayscale && look.tint;
+    model.texts.insert(
+        {{u"look.known"_s, flag(m_courtroom.room().features().has(courtroom::feature::messageExtras))},
+         {u"look.glitch"_s, glitch.section(u'.', 0, 0)},
+         {u"look.glitch-colors.%1"_s.arg(colors.isEmpty() ? u"none"_s : colors), flag(true)},
+         {u"look.tint.hue"_s, hueOf(look::optionOf(look, u"tint"_s))},
+         {u"look.outline.hue"_s, hueOf(look::optionOf(look, u"outline"_s))},
+         {u"look.paint"_s, flag(look.filter == look::Filter::Grayscale)},
+         {u"look.painted"_s, flag(isPainted)},
+         {u"look.split"_s, flag(look.split.has_value())},
+         {u"look.split.from"_s, QString::number(look.split ? look.split->from : usualSplit)},
+         {u"look.split.color.%1"_s.arg(split), flag(true)},
+         {u"look.split.hue"_s, hueOf(split)},
+         {u"look.letters"_s, look::nameOf(m_courtroom.letterEffect())},
+         {u"look.usual"_s, flag(look.isUsual() && m_courtroom.letterEffect() == look::LetterEffect::None)}});
+}
+
+} // namespace ao::app
+
+#include "moc_stylepanel.cpp"

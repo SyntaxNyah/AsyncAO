@@ -1,0 +1,85 @@
+<link rel="stylesheet" href="styles/style.css">
+<div class="style">
+  <div class="top">
+    <div id="style-preview" class="preview"></div>
+    <div class="note" if="!look.known">This server does not pass looks on, so nobody will see this one.</div>
+    <button id="style-reset" if="!look.usual" on-click="look.reset">Look as usual</button>
+  </div>
+  <div class="options">
+  <div class="title">Color</div>
+  <div class="swatches">
+    <div id="style-tint-none" class="swatch none" class.on="{look.tint.none}" on-click="look.tint()"><div class="icon icon-close"></div></div>
+    <div id="style-tint-ff4646" class="swatch" style="background-color: #ff4646" class.on="{look.tint.ff4646}" on-click="look.tint(ff4646)"></div>
+    <div id="style-tint-ff8c28" class="swatch" style="background-color: #ff8c28" class.on="{look.tint.ff8c28}" on-click="look.tint(ff8c28)"></div>
+    <div id="style-tint-ffcd32" class="swatch" style="background-color: #ffcd32" class.on="{look.tint.ffcd32}" on-click="look.tint(ffcd32)"></div>
+    <div id="style-tint-96f046" class="swatch" style="background-color: #96f046" class.on="{look.tint.96f046}" on-click="look.tint(96f046)"></div>
+    <div id="style-tint-3cdc5a" class="swatch" style="background-color: #3cdc5a" class.on="{look.tint.3cdc5a}" on-click="look.tint(3cdc5a)"></div>
+    <div id="style-tint-3cdce6" class="swatch" style="background-color: #3cdce6" class.on="{look.tint.3cdce6}" on-click="look.tint(3cdce6)"></div>
+    <div id="style-tint-508cff" class="swatch" style="background-color: #508cff" class.on="{look.tint.508cff}" on-click="look.tint(508cff)"></div>
+    <div id="style-tint-b45af5" class="swatch" style="background-color: #b45af5" class.on="{look.tint.b45af5}" on-click="look.tint(b45af5)"></div>
+    <div id="style-tint-ff6edc" class="swatch" style="background-color: #ff6edc" class.on="{look.tint.ff6edc}" on-click="look.tint(ff6edc)"></div>
+    <div id="style-tint-96643c" class="swatch" style="background-color: #96643c" class.on="{look.tint.96643c}" on-click="look.tint(96643c)"></div>
+    <div id="style-tint-6e7d96" class="swatch" style="background-color: #6e7d96" class.on="{look.tint.6e7d96}" on-click="look.tint(6e7d96)"></div>
+    <div id="style-tint-46465f" class="swatch" style="background-color: #46465f" class.on="{look.tint.46465f}" on-click="look.tint(46465f)"></div>
+  </div>
+  <div class="line"><div class="label">Hue</div><input type="range" class="hue" id="style-tint-hue" bind="look.tint.hue" min="0" max="359"></div>
+  <div class="ticks"><label class="tick"><input type="checkbox" id="style-paint" bind="look.paint">Paint over</label><div if="look.painted"><label class="tick"><input type="checkbox" id="style-split" bind="look.split">Second color below</label></div></div>
+  <div class="second" if="look.painted && look.split">
+  <div class="swatches">
+    <div id="style-split-ffffff" class="swatch" style="background-color: #ffffff" class.on="{look.split.color.ffffff}" on-click="look.split.color(ffffff)"></div>
+    <div id="style-split-ff4646" class="swatch" style="background-color: #ff4646" class.on="{look.split.color.ff4646}" on-click="look.split.color(ff4646)"></div>
+    <div id="style-split-ff8c28" class="swatch" style="background-color: #ff8c28" class.on="{look.split.color.ff8c28}" on-click="look.split.color(ff8c28)"></div>
+    <div id="style-split-ffcd32" class="swatch" style="background-color: #ffcd32" class.on="{look.split.color.ffcd32}" on-click="look.split.color(ffcd32)"></div>
+    <div id="style-split-96f046" class="swatch" style="background-color: #96f046" class.on="{look.split.color.96f046}" on-click="look.split.color(96f046)"></div>
+    <div id="style-split-3cdc5a" class="swatch" style="background-color: #3cdc5a" class.on="{look.split.color.3cdc5a}" on-click="look.split.color(3cdc5a)"></div>
+    <div id="style-split-3cdce6" class="swatch" style="background-color: #3cdce6" class.on="{look.split.color.3cdce6}" on-click="look.split.color(3cdce6)"></div>
+    <div id="style-split-508cff" class="swatch" style="background-color: #508cff" class.on="{look.split.color.508cff}" on-click="look.split.color(508cff)"></div>
+    <div id="style-split-b45af5" class="swatch" style="background-color: #b45af5" class.on="{look.split.color.b45af5}" on-click="look.split.color(b45af5)"></div>
+    <div id="style-split-ff6edc" class="swatch" style="background-color: #ff6edc" class.on="{look.split.color.ff6edc}" on-click="look.split.color(ff6edc)"></div>
+    <div id="style-split-96643c" class="swatch" style="background-color: #96643c" class.on="{look.split.color.96643c}" on-click="look.split.color(96643c)"></div>
+    <div id="style-split-6e7d96" class="swatch" style="background-color: #6e7d96" class.on="{look.split.color.6e7d96}" on-click="look.split.color(6e7d96)"></div>
+    <div id="style-split-46465f" class="swatch" style="background-color: #46465f" class.on="{look.split.color.46465f}" on-click="look.split.color(46465f)"></div>
+  </div>
+  <div class="line"><div class="label">Hue</div><input type="range" class="hue" id="style-split-hue" bind="look.split.hue" min="0" max="359"></div>
+  <div class="line"><div class="label">Begins at</div><input type="range" id="style-split-from" bind="look.split.from" min="1" max="99"><div class="number">{look.split.from}%</div></div>
+  </div>
+  <div class="line"><div class="label">Filter</div><select id="style-filter" bind="look.filter"><option value="">None</option><option value="grayscale">Greys</option><option value="sepia">Sepia</option><option value="invert">Inverted</option><option value="posterize">Posterized</option><option value="red">Reds</option><option value="green">Greens</option><option value="blue">Blues</option><option value="solarize">Solarized</option><option value="threshold">Black and white</option><option value="duotone">Two colors</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="neon">Neon</option><option value="infrared">Infrared</option><option value="pixelart">Pixel art</option></select></div>
+  <div class="line"><div class="label">Brightness</div><input type="range" id="style-brightness" bind="look.brightness" min="20" max="200"><div class="number">{look.brightness}%</div></div>
+  <div class="line"><div class="label">Opacity</div><input type="range" id="style-opacity" bind="look.opacity" min="25" max="100"><div class="number">{look.opacity}%</div></div>
+  <div class="ticks"><label class="tick"><input type="checkbox" id="style-rainbow" bind="look.rainbow">Rainbow</label><label class="tick"><input type="checkbox" id="style-glow" bind="look.glow">Glow</label><label class="tick"><input type="checkbox" id="style-shadow" bind="look.shadow">Shadow</label></div>
+  <div class="title">Outline</div>
+  <div class="swatches">
+    <div id="style-outline-none" class="swatch none" class.on="{look.outline.none}" on-click="look.outline()"><div class="icon icon-close"></div></div>
+    <div id="style-outline-ffffff" class="swatch" style="background-color: #ffffff" class.on="{look.outline.ffffff}" on-click="look.outline(ffffff)"></div>
+    <div id="style-outline-ff4646" class="swatch" style="background-color: #ff4646" class.on="{look.outline.ff4646}" on-click="look.outline(ff4646)"></div>
+    <div id="style-outline-ff8c28" class="swatch" style="background-color: #ff8c28" class.on="{look.outline.ff8c28}" on-click="look.outline(ff8c28)"></div>
+    <div id="style-outline-ffcd32" class="swatch" style="background-color: #ffcd32" class.on="{look.outline.ffcd32}" on-click="look.outline(ffcd32)"></div>
+    <div id="style-outline-96f046" class="swatch" style="background-color: #96f046" class.on="{look.outline.96f046}" on-click="look.outline(96f046)"></div>
+    <div id="style-outline-3cdc5a" class="swatch" style="background-color: #3cdc5a" class.on="{look.outline.3cdc5a}" on-click="look.outline(3cdc5a)"></div>
+    <div id="style-outline-3cdce6" class="swatch" style="background-color: #3cdce6" class.on="{look.outline.3cdce6}" on-click="look.outline(3cdce6)"></div>
+    <div id="style-outline-508cff" class="swatch" style="background-color: #508cff" class.on="{look.outline.508cff}" on-click="look.outline(508cff)"></div>
+    <div id="style-outline-b45af5" class="swatch" style="background-color: #b45af5" class.on="{look.outline.b45af5}" on-click="look.outline(b45af5)"></div>
+    <div id="style-outline-ff6edc" class="swatch" style="background-color: #ff6edc" class.on="{look.outline.ff6edc}" on-click="look.outline(ff6edc)"></div>
+    <div id="style-outline-96643c" class="swatch" style="background-color: #96643c" class.on="{look.outline.96643c}" on-click="look.outline(96643c)"></div>
+    <div id="style-outline-6e7d96" class="swatch" style="background-color: #6e7d96" class.on="{look.outline.6e7d96}" on-click="look.outline(6e7d96)"></div>
+    <div id="style-outline-46465f" class="swatch" style="background-color: #46465f" class.on="{look.outline.46465f}" on-click="look.outline(46465f)"></div>
+  </div>
+  <div class="title">Shape and movement</div>
+  <div class="line"><div class="label">Size</div><input type="range" id="style-scale" bind="look.scale" min="50" max="150"><div class="number">{look.scale}%</div></div>
+  <div class="line"><div class="label">Turn</div><input type="range" id="style-rotate" bind="look.rotate" min="0" max="359"><div class="number">{look.rotate}°</div></div>
+  <div class="line"><div class="label">Movement</div><select id="style-motion" bind="look.motion"><option value="">None</option><option value="orbit">Orbit</option><option value="bounce">Bounce</option><option value="sway">Sway</option><option value="drift">Drift</option><option value="shake">Shake</option><option value="spiral">Spiral</option><option value="pendulum">Pendulum</option></select></div>
+  <div class="ticks"><label class="tick"><input type="checkbox" id="style-mirror" bind="look.mirror">Mirror</label><label class="tick"><input type="checkbox" id="style-wobble" bind="look.wobble">Wobble</label><label class="tick"><input type="checkbox" id="style-spin" bind="look.spin">Spin</label></div>
+  <div class="title">Glitch</div>
+  <div class="line"><div class="label">Kind</div><select id="style-glitch" bind="look.glitch"><option value="">None</option><option value="classic">Classic</option><option value="heavy">Heavy</option><option value="torn">Torn</option><option value="static">Static</option><option value="echo">Echo</option></select></div>
+  <div class="swatches" if="look.glitch">
+      <div id="style-glitch-0" class="swatch two" class.on="{look.glitch-colors.none}" on-click="look.glitch-colors()"><div class="half" style="background-color: #ff0000"></div><div class="half" style="background-color: #0000ff"></div></div>
+      <div id="style-glitch-1" class="swatch two" class.on="{look.glitch-colors.3cff3c.ff28dc}" on-click="look.glitch-colors(3cff3c.ff28dc)"><div class="half" style="background-color: #3cff3c"></div><div class="half" style="background-color: #ff28dc"></div></div>
+      <div id="style-glitch-2" class="swatch two" class.on="{look.glitch-colors.3ce6ff.ff8c28}" on-click="look.glitch-colors(3ce6ff.ff8c28)"><div class="half" style="background-color: #3ce6ff"></div><div class="half" style="background-color: #ff8c28"></div></div>
+      <div id="style-glitch-3" class="swatch two" class.on="{look.glitch-colors.aa3cff.ffd73c}" on-click="look.glitch-colors(aa3cff.ffd73c)"><div class="half" style="background-color: #aa3cff"></div><div class="half" style="background-color: #ffd73c"></div></div>
+      <div id="style-glitch-4" class="swatch two" class.on="{look.glitch-colors.f5f5f5.787878}" on-click="look.glitch-colors(f5f5f5.787878)"><div class="half" style="background-color: #f5f5f5"></div><div class="half" style="background-color: #787878"></div></div>
+      <div id="style-glitch-5" class="swatch two" class.on="{look.glitch-colors.ff3c28.780a0a}" on-click="look.glitch-colors(ff3c28.780a0a)"><div class="half" style="background-color: #ff3c28"></div><div class="half" style="background-color: #780a0a"></div></div>
+  </div>
+  <div class="title">Text</div>
+  <div class="line"><div class="label">Letters</div><select id="style-letters" bind="look.letters"><option value="">None</option><option value="shake">Shake</option><option value="wave">Wave</option><option value="bounce">Bounce</option><option value="sway">Sway</option><option value="shiver">Shiver</option><option value="wobble">Wobble</option><option value="tremble">Tremble</option><option value="float">Float</option><option value="rainbow">Rainbow</option><option value="gradient">Gradient</option><option value="pulse">Pulse</option><option value="blink">Blink</option><option value="sparkle">Sparkle</option></select></div>
+  </div>
+</div>

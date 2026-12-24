@@ -169,7 +169,7 @@ QString writeLook(const Look &look)
         }
     }
     if (look.outline) {
-        options.append(*look.outline == QColor(Qt::white) ? u"outline"_s : u"outline="_s + digitsOf(*look.outline));
+        options.append(u"outline="_s + digitsOf(*look.outline));
     }
     if (!look.path.isEmpty()) {
         options.append(u"path="_s + writePath(look.path));
@@ -184,6 +184,31 @@ QString writeLook(const Look &look)
         options.append(option);
     }
     return options.join(u';');
+}
+
+Look withOption(const Look &look, const QString &name, const QString &value)
+{
+    QStringList options = writeLook(look).split(u';', Qt::SkipEmptyParts);
+    options.removeIf([&name](const QString &option) { return option.section(u'=', 0, 0) == name; });
+    Look changed = readLook(options.join(u';'));
+    if (!value.isEmpty() && value != u"false") {
+        readOption(changed, name, value);
+    }
+    return changed;
+}
+
+QString optionOf(const Look &look, const QString &name)
+{
+    if (const auto *known = std::ranges::find(numbers, name, &Number::name); known != numbers.end()) {
+        return QString::number(look.*known->member);
+    }
+    const QStringList options = writeLook(look).split(u';');
+    for (const QString &option : options) {
+        if (option.section(u'=', 0, 0) == name) {
+            return option.contains(u'=') ? option.section(u'=', 1) : u"true"_s;
+        }
+    }
+    return {};
 }
 
 Look atRest(Look look)

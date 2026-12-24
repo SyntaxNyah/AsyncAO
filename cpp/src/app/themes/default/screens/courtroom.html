@@ -34,7 +34,7 @@
         </div>
       </repeat>
     </div>
-    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.evidence}{dropping.music}{dropping.sound}{dropping.pairing}" drop="log ooc areas evidence music sound pairing">
+    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.evidence}{dropping.music}{dropping.sound}{dropping.pairing}{dropping.style}" drop="log ooc areas evidence music sound pairing style">
       <div class="pills panels">
         <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
         <div id="panel-ooc" class="pill" class.on="{panel.ooc}" if="!window.ooc" on-click="panel(ooc)" drag="ooc">OOC</div>
@@ -43,6 +43,7 @@
         <div id="panel-music" class="pill" class.on="{panel.music}" if="!window.music" on-click="panel(music)" drag="music">Music</div>
         <div id="panel-sound" class="pill" class.on="{panel.sound}" if="!window.sound" on-click="panel(sound)" drag="sound">Sound</div>
         <div id="panel-pairing" class="pill" class.on="{panel.pairing}" if="!window.pairing && !closed.pairing" on-click="panel(pairing)" drag="pairing">Pairing</div>
+        <div id="panel-style" class="pill" class.on="{panel.style}" if="!window.style && !closed.style" on-click="panel(style)" drag="style">Style</div>
         <div class="all-out" if="!panel">Drop a panel here</div>
       </div>
       <module src="modules/log.html" if="panel.log"></module>
@@ -52,6 +53,7 @@
       <module src="modules/music.html" if="panel.music"></module>
       <module src="modules/volume.html" if="panel.sound"></module>
       <module src="modules/pairing.html" if="panel.pairing"></module>
+      <module src="modules/style.html" if="panel.style"></module>
     </div>
   </div>
   <div class="write">
@@ -60,6 +62,7 @@
     <input id="say" bind="say" placeholder="Say something" on-submit="say">
     <label class="tick"><input type="checkbox" id="preanimation" bind="preanimation">Preanimation</label>
     <button id="open-pairing" class.on="{window.pairing}" on-click="window(pairing)">Pairing</button>
+    <button id="open-style" class.on="{window.style}" on-click="window(style)">Style</button>
     <button id="send" on-click="say">Send</button>
   </div>
 </screen>

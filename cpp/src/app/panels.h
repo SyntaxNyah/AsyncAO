@@ -9,6 +9,7 @@
 #include "app/oocpanel.h"
 #include "app/pairpanel.h"
 #include "app/soundpanel.h"
+#include "app/stylepanel.h"
 #include "ui/screen.h"
 
 #include <QObject>
@@ -37,6 +38,7 @@ private:
     EvidencePanel m_evidence;
     MusicPanel m_music;
     PairPanel m_pairing;
+    StylePanel m_style;
     SoundPanel m_sound;
     JudgePanel m_judge;
 };

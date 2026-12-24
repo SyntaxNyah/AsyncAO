@@ -15,6 +15,7 @@ private Q_SLOTS:
     void looksAreReadAndWritten();
     void whatIsNotKnownIsLeftOut_data();
     void whatIsNotKnownIsLeftOut();
+    void optionsAreSetOneByOne();
     void effectsCountWholeCharacters();
     void badEffectsAreLeftOut();
 };
@@ -25,7 +26,7 @@ void LookTest::looksAreReadAndWritten_data()
     QTest::newRow("usual") << QString();
     QTest::newRow("painted") << u"tint=ff8800;filter=grayscale;split=40.0000ff"_s;
     QTest::newRow("numbers") << u"opacity=80;brightness=150;scale=60;rotate=359"_s;
-    QTest::newRow("switches") << u"rainbow;mirror;glow;wobble;spin;shadow;outline"_s;
+    QTest::newRow("switches") << u"rainbow;mirror;glow;wobble;spin;shadow"_s;
     QTest::newRow("colored outline") << u"outline=00ff00"_s;
     QTest::newRow("motion") << u"motion=pendulum"_s;
     QTest::newRow("path") << u"path=4888c800ff"_s;
@@ -47,7 +48,7 @@ void LookTest::whatIsNotKnownIsLeftOut_data()
     QTest::addColumn<QString>("known");
     QTest::newRow("options") << u"hologram;spin;size=3"_s << u"spin"_s;
     QTest::newRow("empty ones") << u";;=;tint;tint=;spin;"_s << u"spin"_s;
-    QTest::newRow("colors") << u"tint=red;split=40.12345g;outline=nonsense"_s << u"outline"_s;
+    QTest::newRow("colors") << u"tint=red;split=40.12345g;outline=nonsense"_s << u"outline=ffffff"_s;
     QTest::newRow("numbers out of range")
         << u"opacity=0;brightness=999;scale=-5;rotate=999999999999"_s << u"opacity=25;brightness=200;scale=50"_s;
     QTest::newRow("names") << u"filter=;motion=fly;glitch=new"_s << u"glitch=classic"_s;
@@ -62,6 +63,20 @@ void LookTest::whatIsNotKnownIsLeftOut()
     QFETCH(const QString, text);
     QFETCH(const QString, known);
     QCOMPARE(writeLook(readLook(text)), known);
+}
+
+void LookTest::optionsAreSetOneByOne()
+{
+    Look look = readLook(u"tint=ff8800;glow;scale=60"_s);
+    QCOMPARE(optionOf(look, u"tint"_s), u"ff8800"_s);
+    QCOMPARE(optionOf(look, u"glow"_s), u"true"_s);
+    QCOMPARE(optionOf(look, u"spin"_s), QString());
+    QCOMPARE(optionOf(look, u"opacity"_s), u"100"_s);
+    look = withOption(look, u"glow"_s, u"false"_s);
+    look = withOption(look, u"spin"_s, u"true"_s);
+    look = withOption(look, u"scale"_s, u"70"_s);
+    look = withOption(look, u"tint"_s, {});
+    QCOMPARE(writeLook(look), u"spin;scale=70"_s);
 }
 
 void LookTest::effectsCountWholeCharacters()

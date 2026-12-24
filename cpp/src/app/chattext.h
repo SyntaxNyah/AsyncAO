@@ -1,15 +1,18 @@
 #pragma once
 
+#include "app/lettermotion.h"
 #include "courtroom/messagetext.h"
 #include "stage/stage.h"
 #include "ui/embeddeditem.h"
 
 #include <QColor>
+#include <QElapsedTimer>
 #include <QFont>
 #include <QHash>
 #include <QList>
 #include <QQuickItem>
 #include <QTextLayout>
+#include <QTimer>
 
 namespace ao::app {
 
@@ -31,11 +34,27 @@ public:
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
+    void itemChange(ItemChange change, const ItemChangeData &data) override;
 
 private:
+    // It stands by itself, so that it can move without the others.
+    struct MovingLetter
+    {
+        look::LetterEffect effect = look::LetterEffect::None;
+        qsizetype number = 0;
+        QPointF place;
+        std::shared_ptr<QTextLayout> layout;
+        std::shared_ptr<QTextLayout> shadowLayout;
+    };
+
     [[nodiscard]] QColor colorOf(const courtroom::LetterColor &color) const;
     void breakLines();
     [[nodiscard]] std::shared_ptr<QTextLayout> makeLayout(bool hasColors) const;
+    [[nodiscard]] QTextCharFormat formatOf(const courtroom::LetterStyle &style, bool hasColors) const;
+    void takeMovingLetters();
+    [[nodiscard]] LetterTime time() const;
+    void moveLetters();
+    void addText(QSGNode &node, QTextLayout *layout, QTextLayout *shadowLayout, QPointF place) const;
 
     ui::ComputedStyle m_style;
     QString m_text;
@@ -44,6 +63,11 @@ private:
     // Never changed once the scene has them. The second is in one color, for shadows.
     std::shared_ptr<QTextLayout> m_layout;
     std::shared_ptr<QTextLayout> m_shadowLayout;
+    QList<MovingLetter> m_moving;
+    // Until the scene has the text as it is now.
+    bool m_isNew = true;
+    QElapsedTimer m_clock;
+    QTimer m_nextStep{this};
 };
 
 } // namespace ao::app
