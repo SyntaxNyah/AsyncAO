@@ -1,10 +1,12 @@
 #include "app/buildconfig.h"
 #include "app/chatlogs.h"
 #include "app/connections.h"
+#include "app/desktopnotifier.h"
 #include "app/logfile.h"
 #include "app/loghandler.h"
 #include "app/mainwindow.h"
 #include "app/media.h"
+#include "app/notifications.h"
 #include "app/pictures.h"
 #include "app/presence.h"
 #include "app/themes.h"
@@ -152,6 +154,10 @@ int run(int argc, char **argv, QString &restartProgram)
     // Before the window, which holds the connections' players until it is gone.
     ao::app::Connections connections;
     ao::app::Presence presence(settings, ao::presence::discordAddresses());
+    // Not the id of the Go client, which has a name of its own.
+    ao::app::DesktopNotifier notifier(u"io.github.SyntaxNyah.AsyncAO.Qt"_s, QGuiApplication::applicationName());
+    ao::app::Notifications notifications(
+        settings, [&notifier](const QString &title, const QString &text) { notifier.show(title, text); });
     ao::app::Updates updates(settings, passwords, updaterOptions(), ao::app::build::version,
                              [](const QUrl &page) { QDesktopServices::openUrl(page); });
     // Quits as usual, so that everything is saved.
@@ -170,6 +176,7 @@ int run(int argc, char **argv, QString &restartProgram)
                                 .passwords = &passwords,
                                 .connections = &connections,
                                 .presence = &presence,
+                                .notifications = &notifications,
                                 .updates = &updates,
                                 .media = &media,
                                 .pictures = &pictures,

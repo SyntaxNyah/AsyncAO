@@ -19,6 +19,8 @@ public:
 
     // Everything goes on, but is not heard.
     void setSilent(bool isSilent);
+    // The player does something else. Alerts stay as loud as they are, as in AO2-Client.
+    void setInBackground(bool isInBackground);
 
 private:
     void apply();
@@ -26,6 +28,7 @@ private:
     const config::Settings &m_settings;
     audio::Player &m_player;
     bool m_isSilent = false;
+    bool m_isInBackground = false;
     QString m_device;
 };
 

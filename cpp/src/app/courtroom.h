@@ -289,7 +289,7 @@ Q_SIGNALS:
     void mutedCharactersChanged();
     void noticesChanged();
     // The window should show that something waits for the player.
-    void playerCalled();
+    void playerCalled(const QString &text);
     void logChanged();
 
 private:
@@ -317,7 +317,7 @@ private:
     void shortenLogs();
     [[nodiscard]] bool hasCallword(const QString &text) const;
     // Gets the player's attention.
-    void call(const QString &sound);
+    void call(const QString &sound, const QString &text);
     void followShownEvidence();
     [[nodiscard]] bool isUnwanted(int character) const;
     // False when they are the same as before.

@@ -493,6 +493,7 @@ void CourtroomPageTest::wordsCallThePlayer()
     QVERIFY(lines.at(0).value(u"called"_s).isEmpty());
     QVERIFY(!lines.at(1).value(u"called"_s).isEmpty());
     QCOMPARE(called.count(), 1);
+    QCOMPARE(called.constFirst().constFirst().toString(), u"N: Mr. WRIGHT and nick"_s);
     QTRY_VERIFY(m_web->asked().join(u' ').contains(u"sfx-gallery"));
 }
 

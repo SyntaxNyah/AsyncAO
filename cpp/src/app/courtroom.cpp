@@ -66,7 +66,7 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
     connect(m_room.get(), &Room::moderatorCalled, this, [this](const QString &text) {
         receiveOoc({}, text, true);
         if (m_settings.moderatorCalls()) {
-            call(m_settings.moderatorCallSound());
+            call(m_settings.moderatorCallSound(), text);
         }
     });
     connect(m_room.get(), &Room::noticeReceived, this, [this](const QString &text) {
@@ -74,7 +74,7 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
         if (m_notices.size() < mostNotices) {
             m_notices.append(text);
             Q_EMIT noticesChanged();
-            Q_EMIT playerCalled();
+            Q_EMIT playerCalled(text);
         }
     });
     connect(&m_stage, &stage::Stage::began, this,
@@ -338,7 +338,7 @@ void Courtroom::logMessage(const courtroom::ChatMessage &message, const courtroo
     line.isOwn = isOwn;
     line.hasCallword = hasCallword(message.text);
     if (line.hasCallword) {
-        call(m_settings.callwordSound());
+        call(m_settings.callwordSound(), u"%1: %2"_s.arg(name, line.text));
     }
     // Somebody who only changes their pose is there once.
     const bool isRepeated = !m_log.isEmpty() && line.text.trimmed().isEmpty() && m_log.constLast().name == name
@@ -359,12 +359,12 @@ bool Courtroom::hasCallword(const QString &text) const
     });
 }
 
-void Courtroom::call(const QString &sound)
+void Courtroom::call(const QString &sound, const QString &text)
 {
     if (!sound.isEmpty()) {
         playSound(sound);
     }
-    Q_EMIT playerCalled();
+    Q_EMIT playerCalled(text);
 }
 
 void Courtroom::logSong(const courtroom::Song &song)

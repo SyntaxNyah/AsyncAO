@@ -20,5 +20,10 @@
     <input type="range" id="volume-blips" bind="audio.blips" min="0" max="100">
     <div class="number">{audio.blips}%</div>
   </div>
-  <div class="hint">Shouts and ambience follow the sounds.</div>
+  <div class="volume-line">
+    <div class="label">Background</div>
+    <input type="range" id="volume-background" bind="audio.background" min="0" max="100">
+    <div class="number">{audio.background}%</div>
+  </div>
+  <div class="hint">Shouts and ambience follow the sounds. Background is how much is left while you do something else; alerts stay as loud.</div>
 </div>

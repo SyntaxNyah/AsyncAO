@@ -19,6 +19,7 @@ constexpr std::array volumes{
     Volume{.name = "audio.music"_L1, .setting = &config::Settings::musicVolume},
     Volume{.name = "audio.sounds"_L1, .setting = &config::Settings::soundVolume},
     Volume{.name = "audio.blips"_L1, .setting = &config::Settings::blipVolume},
+    Volume{.name = "audio.background"_L1, .setting = &config::Settings::backgroundVolume},
 };
 
 } // namespace

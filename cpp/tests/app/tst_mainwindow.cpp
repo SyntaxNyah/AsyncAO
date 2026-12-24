@@ -94,6 +94,8 @@ private:
     std::unique_ptr<QWebSocket> m_player;
     std::unique_ptr<Connections> m_connections;
     std::unique_ptr<Presence> m_presence;
+    std::unique_ptr<ao::app::Notifications> m_notifications;
+    QStringList m_notified;
     std::unique_ptr<Updates> m_updates;
     std::unique_ptr<Media> m_media;
     std::unique_ptr<Pictures> m_pictures;
@@ -121,6 +123,9 @@ void MainWindowTest::init()
     m_connections = std::make_unique<Connections>();
     // Nowhere to find Discord, so that no test shows up on a profile.
     m_presence = std::make_unique<Presence>(*m_settings, QStringList());
+    m_notified.clear();
+    m_notifications = std::make_unique<ao::app::Notifications>(
+        *m_settings, [this](const QString &title, const QString &text) { m_notified.append(title + u": "_s + text); });
     // A development build, which never looks for updates.
     m_updates = std::make_unique<Updates>(*m_settings, *m_passwords, ao::update::UpdaterOptions(), u"0.1.0"_s,
                                           [](const QUrl &) { });
@@ -142,6 +147,7 @@ void MainWindowTest::makeWindow(const QString &theme)
                                                      .passwords = m_passwords.get(),
                                                      .connections = m_connections.get(),
                                                      .presence = m_presence.get(),
+                                                     .notifications = m_notifications.get(),
                                                      .updates = m_updates.get(),
                                                      .media = m_media.get(),
                                                      .pictures = m_pictures.get(),
@@ -163,6 +169,7 @@ void MainWindowTest::cleanup()
     m_pictures.reset();
     m_media.reset();
     m_updates.reset();
+    m_notifications.reset();
     m_presence.reset();
     m_connections.reset();
     m_player.reset();

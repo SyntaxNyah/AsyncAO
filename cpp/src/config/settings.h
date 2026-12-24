@@ -90,6 +90,8 @@ private:
 
     static constexpr int usualVolume = 50;
     static constexpr int fullVolume = 100;
+    // As in AO2-Client.
+    static constexpr int usualBackgroundVolume = 50;
     // Those of AO2-Client.
     static constexpr int usualLetterTime = 40;
     static constexpr int longestLetterTime = 500;
@@ -134,6 +136,8 @@ public:
     Setting<QVariantMap> favoriteSongs{this, QStringLiteral("music/favorites"), QVariantMap()};
     // Words that call the player when somebody says them, with commas between them.
     Setting<QString> callwords{this, QStringLiteral("alerts/words"), QString()};
+    // Whether that shows on the desktop, while the player does something else.
+    Setting<bool> showsNotifications{this, QStringLiteral("alerts/notifications"), true};
     Setting<bool> moderatorCalls{this, QStringLiteral("alerts/moderatorCalls"), true};
     // Sounds of the server.
     Setting<QString> callwordSound{this, QStringLiteral("alerts/wordSound"), QStringLiteral("sfx-gallery")};
@@ -149,6 +153,9 @@ public:
     Setting<bool> hasBlipsOnSpaces{this, QStringLiteral("audio/blipsOnSpaces"), false};
     // Whether others show the names they have chosen, or those of their characters.
     Setting<bool> showsShownames{this, QStringLiteral("chat/shownames"), true};
+    // The main window: x, y, width and height, when it is not maximised.
+    Setting<QVariantMap> windowPlace{this, QStringLiteral("window/place"), QVariantMap()};
+    Setting<bool> windowIsMaximized{this, QStringLiteral("window/maximized"), false};
     // The logs of both chats: how many lines they keep, whether each has its time and in which format, whether the
     // newest line is at the top, and whether they are saved to files.
     Setting<int> logLength{this, QStringLiteral("log/length"), usualLogLength,
@@ -162,6 +169,9 @@ public:
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.
     // Of everything; the others are parts of it.
     Setting<int> masterVolume{this, QStringLiteral("audio/master"), fullVolume, values::inRange(0, fullVolume)};
+    // While the player does something else: how much of the volume is left.
+    Setting<int> backgroundVolume{this, QStringLiteral("audio/background"), usualBackgroundVolume,
+                                  values::inRange(0, fullVolume)};
     Setting<int> musicVolume{this, QStringLiteral("audio/music"), usualVolume, values::inRange(0, fullVolume)};
     Setting<int> soundVolume{this, QStringLiteral("audio/sounds"), usualVolume, values::inRange(0, fullVolume)};
     Setting<int> blipVolume{this, QStringLiteral("audio/blips"), usualVolume, values::inRange(0, fullVolume)};

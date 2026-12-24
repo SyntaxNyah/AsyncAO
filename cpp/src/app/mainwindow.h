@@ -4,6 +4,7 @@
 #include "app/courtroom.h"
 #include "app/hotkeys.h"
 #include "app/media.h"
+#include "app/notifications.h"
 #include "app/pictures.h"
 #include "app/presence.h"
 #include "app/room.h"
@@ -12,6 +13,7 @@
 #include "app/themes.h"
 #include "app/updates.h"
 #include "app/userstyle.h"
+#include "app/windowplace.h"
 #include "audio/player.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
@@ -40,6 +42,7 @@ struct Services
     passwords::PasswordStore *passwords = nullptr;
     Connections *connections = nullptr;
     Presence *presence = nullptr;
+    Notifications *notifications = nullptr;
     Updates *updates = nullptr;
     Media *media = nullptr;
     Pictures *pictures = nullptr;
@@ -122,6 +125,8 @@ private:
     Hotkeys m_hotkeys{*m_services.settings};
     QList<QUrl> m_serverListAddresses;
     ThemeNotice m_notice;
+    // Made once the window has its usual size.
+    std::unique_ptr<WindowPlace> m_place;
     // The screen the player asked for last.
     QString m_wanted;
     QString m_screenName;

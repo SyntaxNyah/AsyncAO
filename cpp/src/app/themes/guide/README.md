@@ -423,7 +423,7 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 | `music.song`, `music.by`, `music.loading`, `music.missing`, `music.none`, `music.unfound` | |
 | `music.search`, `music.fadein`, `music.fadeout`, `music.sync`, `music.once` (bind) | |
 | actions `music.stop`, `music.any`, `music.open`, `music.close`, `music.clear`, `music.submit` | `music.any` plays one of the songs listed right now. Open and close mean all folders |
-| `audio.master`, `audio.music`, `audio.sounds`, `audio.blips` (bind) | From 0 to 100. The first one is for everything, on top of the others |
+| `audio.master`, `audio.music`, `audio.sounds`, `audio.blips`, `audio.background` (bind) | From 0 to 100. The first one is for everything, on top of the others, and the last one is what is left of all that while the player does something else |
 
 **Evidence.**
 
@@ -497,7 +497,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 |---|---|
 | `theme.name`, `theme.subtheme` (bind); list `themes`: `id`, `title`, `problem`; list `theme.subthemes`: `id`, `title` | |
 | `theme.author`, `theme.version`, `theme.license`, `theme.description`, `theme.subthemes.any`; actions `theme.copy`, `theme.folder` | |
-| `audio.master`, `audio.music`, `audio.sounds`, `audio.blips` (bind) | |
+| `audio.master`, `audio.music`, `audio.sounds`, `audio.blips`, `audio.background` (bind) | |
 | `audio.device` (bind), `audio.device.missing`; list `audio.devices`: `id`, `name` | What plays the sound; empty for the system's own. The chosen one can be missing |
 | `settings.search` (bind); action `settings.search.clear` | What the player looks for. No part of the settings is on meanwhile |
 | list `hotkeys`: `id`, `key`, `waiting`, `refused`; `hotkeys.any`; actions `hotkey.add`, `hotkey.change(id)`, `hotkey.remove(id)` | The keys that the player has given something to do. While one is waiting, the next key becomes its key; one that is needed for writing is refused |
@@ -508,6 +508,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)`, `media.folder.browse` | The player's folders; the path that is typed in. With `media.folder.browsable`, the system has a dialog for it |
 | `chat.shakes`, `chat.effects`, `chat.frameEffects`, `chat.slides` (bind) | Whether the scene shakes, flashes and shows effects; effects on single frames; slides |
 | `alerts.words`, `alerts.wordSound` (bind) | Words that call the player, with commas between them, and their sound |
+| `alerts.notifications` (bind) | Whether calls also show on the desktop |
 | `alerts.moderatorCalls`, `alerts.moderatorCallSound` (bind) | Whether a call for a moderator does so too, and its sound |
 | `chat.objectionStopsMusic` (bind) | Whether the player's own "Objection!" stops the music |
 | `chat.ownChatboxes` (bind) | Whether the chatboxes that characters bring show |

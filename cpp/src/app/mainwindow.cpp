@@ -57,6 +57,7 @@ MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses)
 {
     setTitle(QGuiApplication::applicationName());
     resize(defaultWidth, defaultHeight);
+    m_place = std::make_unique<WindowPlace>(*this, *m_services.settings);
     connect(m_services.themes, &Themes::changed, this, &MainWindow::followTheme);
     connect(m_services.updates, &Updates::changed, this, &MainWindow::showUpdate);
     connect(&m_hotkeys, &Hotkeys::requested, this, [this](const QString &action) {
@@ -78,7 +79,10 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
                            .get();
     connect(session, &Session::changed, this, &MainWindow::showSessions);
     // Until the player comes back to it; a window in use does not blink.
-    connect(session->courtroom().get(), &Courtroom::playerCalled, this, [this] { alert(0); });
+    connect(session->courtroom().get(), &Courtroom::playerCalled, session, [this, session](const QString &text) {
+        alert(0);
+        m_services.notifications->tell(session->room()->server().name, text);
+    });
     connect(room.get(), &Room::entered, session, [this, session] {
         if (session == m_session) {
             openPlaceOf(session);
@@ -238,7 +242,8 @@ void MainWindow::followTheme()
         openPlaceOf(m_session);
     }
     if (!isVisible()) {
-        show();
+        // Not show(), which would forget that it is maximised.
+        setVisible(true);
     }
 }
 

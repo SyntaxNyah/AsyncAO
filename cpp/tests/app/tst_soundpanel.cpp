@@ -84,6 +84,7 @@ void SoundPanelTest::eachSoundHasItsVolume_data()
     QTest::newRow("blips") << Group::Blips << u"audio/blips"_s;
     QTest::newRow("shouts") << Group::Shouts << u"audio/sounds"_s;
     QTest::newRow("effects") << Group::Effects << u"audio/sounds"_s;
+    QTest::newRow("alerts") << Group::Alerts << u"audio/sounds"_s;
 }
 
 void SoundPanelTest::eachSoundHasItsVolume()
@@ -108,6 +109,13 @@ void SoundPanelTest::eachSoundHasItsVolume()
     (void)loudest(player);
     QCOMPARE(loudest(player), 0.F);
     volumes.setSilent(false);
+
+    m_settings->setValue(setting, 100);
+    m_settings->backgroundVolume.set(0);
+    volumes.setInBackground(true);
+    (void)loudest(player);
+    QCOMPARE(loudest(player), group == Group::Alerts ? height : 0.F);
+    volumes.setInBackground(false);
 
     m_settings->setValue(setting, 50);
     (void)loudest(player);

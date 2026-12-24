@@ -8,6 +8,7 @@ qt_add_library(ao_app STATIC
     chatlogs.cpp chatlogs.h
     clockpanel.cpp clockpanel.h
     connections.cpp connections.h
+    desktopnotifier.cpp desktopnotifier.h
     courtroom.cpp courtroom.h
     courtroompage.cpp courtroompage.h
     chatboxvalues.cpp chatboxvalues.h
@@ -32,6 +33,7 @@ qt_add_library(ao_app STATIC
     media.cpp media.h
     musicpanel.cpp musicpanel.h
     note.cpp note.h
+    notifications.cpp notifications.h
     oocpanel.cpp oocpanel.h
     pairpanel.cpp pairpanel.h
     pathinput.cpp pathinput.h
@@ -39,6 +41,7 @@ qt_add_library(ao_app STATIC
     positionpanel.cpp positionpanel.h
     positions.cpp positions.h
     panels.cpp panels.h
+    windowplace.cpp windowplace.h
     panelplaces.cpp panelplaces.h
     panelwindow.cpp panelwindow.h
     panelwindows.cpp panelwindows.h
@@ -69,6 +72,10 @@ target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
     PUBLIC ao_audio ao_config ao_courtroom ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent Qt6::GuiPrivate)
+if(WIN32)
+    # The notifications of Windows.
+    target_link_libraries(ao_app PRIVATE runtimeobject)
+endif()
 
 # The themes. Each one in the program is complete; here the others only have the files in which they differ from the
 # default theme.

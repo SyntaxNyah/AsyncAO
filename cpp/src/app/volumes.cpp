@@ -19,6 +19,12 @@ void Volumes::setSilent(bool isSilent)
     apply();
 }
 
+void Volumes::setInBackground(bool isInBackground)
+{
+    m_isInBackground = isInBackground;
+    apply();
+}
+
 void Volumes::apply()
 {
     if (const QString device = m_settings.audioDevice(); device != m_device) {
@@ -27,12 +33,13 @@ void Volumes::apply()
     }
     constexpr double full = 100;
     const double master = m_isSilent ? 0 : m_settings.masterVolume() / full;
-    const auto part = [master](int percent) { return master * percent / full; };
+    const double heard = m_isInBackground ? master * m_settings.backgroundVolume() / full : master;
+    const auto part = [heard](int percent) { return heard * percent / full; };
     const double sounds = part(m_settings.soundVolume());
     m_player.setVolume(audio::Group::Blips, part(m_settings.blipVolume()));
     m_player.setVolume(audio::Group::Shouts, sounds);
     m_player.setVolume(audio::Group::Effects, sounds);
-    m_player.setVolume(audio::Group::Alerts, sounds);
+    m_player.setVolume(audio::Group::Alerts, master * m_settings.soundVolume() / full);
     m_player.setMusicVolume(static_cast<std::size_t>(ao2::MusicChannel::music), part(m_settings.musicVolume()));
     // As in AO2-Client, where ambience belongs to the sounds.
     m_player.setMusicVolume(static_cast<std::size_t>(ao2::MusicChannel::ambience), sounds);

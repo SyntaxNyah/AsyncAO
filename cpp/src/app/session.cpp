@@ -3,6 +3,7 @@
 #include "app/volumes.h"
 #include "ui/condition.h"
 
+#include <QGuiApplication>
 #include <QLoggingCategory>
 
 #include <utility>
@@ -46,6 +47,10 @@ Session::Session(int number, std::shared_ptr<Room> room, config::Settings &setti
             qCWarning(lcSound).noquote() << "no sound:" << problem;
         }
     });
+    const auto followApplication
+        = [this](Qt::ApplicationState state) { m_stage->volumes.setInBackground(state != Qt::ApplicationActive); };
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, followApplication);
+    followApplication(QGuiApplication::applicationState());
     connect(m_room.get(), &Room::changed, this, &Session::changed);
     connect(m_room.get(), &Room::entered, this, &Session::changed);
     connect(m_room.get(), &Room::awayChanged, this, &Session::changed);
