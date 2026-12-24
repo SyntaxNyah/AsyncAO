@@ -41,11 +41,12 @@
     </div>
       <div id="size-emotes" class="grip" resize="--emotes-height" edge="bottom"></div>
     </div>
-    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.evidence}{dropping.music}{dropping.sound}{dropping.pairing}{dropping.style}" drop="log ooc areas evidence music sound pairing style">
+    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.players}{dropping.evidence}{dropping.music}{dropping.sound}{dropping.pairing}{dropping.style}" drop="log ooc areas players evidence music sound pairing style">
       <div class="pills panels">
         <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
         <div id="panel-ooc" class="pill" class.on="{panel.ooc}" if="!window.ooc" on-click="panel(ooc)" drag="ooc">OOC</div>
         <div id="panel-areas" class="pill" class.on="{panel.areas}" if="!window.areas" on-click="panel(areas)" drag="areas">Areas</div>
+        <div id="panel-players" class="pill" class.on="{panel.players}" if="!window.players" on-click="panel(players)" drag="players">Players</div>
         <div id="panel-evidence" class="pill" class.on="{panel.evidence}" if="!window.evidence && !over.evidence && !closed.evidence" on-click="panel(evidence)" drag="evidence">Evidence</div>
         <div id="panel-music" class="pill" class.on="{panel.music}" if="!window.music" on-click="panel(music)" drag="music">Music</div>
         <div id="panel-sound" class="pill" class.on="{panel.sound}" if="!window.sound" on-click="panel(sound)" drag="sound">Sound</div>
@@ -56,6 +57,7 @@
       <module src="modules/log.html" if="panel.log"></module>
       <module src="modules/ooc.html" if="panel.ooc"></module>
       <module src="modules/areas.html" if="panel.areas"></module>
+      <module src="modules/players.html" if="panel.players"></module>
       <module src="modules/evidence.html" if="panel.evidence"></module>
       <module src="modules/music.html" if="panel.music"></module>
       <module src="modules/volume.html" if="panel.sound"></module>

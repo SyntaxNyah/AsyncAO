@@ -573,6 +573,8 @@ void SessionTest::aModeratorOnlyGetsAReasonWhereTheServerTakesIt()
     receive(u"FL#modcall_reason#%"_s);
     m_player->callModerator(u"spam"_s);
     QCOMPARE(m_sent.back(), u"ZZ#spam#-1#%"_s);
+    m_player->callModerator(u"spam"_s, 3);
+    QCOMPARE(m_sent.back(), u"ZZ#spam#3#%"_s);
 }
 
 void SessionTest::pingsCarryTheCharacter()

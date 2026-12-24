@@ -4,12 +4,14 @@ namespace ao::app {
 
 Panels::Panels(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     : QObject(page), m_log(courtroom, this), m_ooc(screen, courtroom, this), m_areas(screen, courtroom, this),
-      m_evidence(screen, courtroom, this), m_music(screen, courtroom, this), m_pairing(screen, courtroom, this),
-      m_style(screen, courtroom, this), m_sound(screen, courtroom.settings(), this), m_judge(screen, courtroom, this)
+      m_players(screen, courtroom, this), m_evidence(screen, courtroom, this), m_music(screen, courtroom, this),
+      m_pairing(screen, courtroom, this), m_style(screen, courtroom, this), m_sound(screen, courtroom.settings(), this),
+      m_judge(screen, courtroom, this)
 {
     connect(&m_log, &LogPanel::changed, this, &Panels::changed);
     connect(&m_ooc, &OocPanel::changed, this, &Panels::changed);
     connect(&m_areas, &AreaPanel::changed, this, &Panels::changed);
+    connect(&m_players, &PlayerPanel::changed, this, &Panels::changed);
     connect(&m_evidence, &EvidencePanel::changed, this, &Panels::changed);
     connect(&m_music, &MusicPanel::changed, this, &Panels::changed);
     connect(&m_pairing, &PairPanel::changed, this, &Panels::changed);
@@ -23,6 +25,7 @@ void Panels::addTo(ui::Model &model) const
     m_log.addTo(model);
     m_ooc.addTo(model);
     m_areas.addTo(model);
+    m_players.addTo(model);
     m_evidence.addTo(model);
     m_music.addTo(model);
     m_pairing.addTo(model);

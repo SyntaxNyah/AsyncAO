@@ -124,6 +124,7 @@ void ServerSession::handle(const ao2::IDToClient &packet)
 {
     m_firstNumber = packet.player_id;
     m_members.front().player->setServer(m_firstNumber, m_details);
+    Q_EMIT numberGiven(m_firstNumber);
     qCInfo(lcServer) << "server software" << packet.software << packet.version;
 
     // Servers read the start of the version as the AO2 version whose features the client has.

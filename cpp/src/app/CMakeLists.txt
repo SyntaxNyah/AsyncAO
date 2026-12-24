@@ -27,6 +27,7 @@ qt_add_library(ao_app STATIC
     oocpanel.cpp oocpanel.h
     pairpanel.cpp pairpanel.h
     pathinput.cpp pathinput.h
+    playerpanel.cpp playerpanel.h
     positionpanel.cpp positionpanel.h
     positions.cpp positions.h
     panels.cpp panels.h
@@ -85,6 +86,7 @@ qt_add_resources(ao_app default_theme
         themes/default/modules/music.html
         themes/default/modules/ooc.html
         themes/default/modules/pairing.html
+        themes/default/modules/players.html
         themes/default/modules/position.html
         themes/default/modules/search.html
         themes/default/modules/server-tabs.html
@@ -114,6 +116,7 @@ qt_add_resources(ao_app default_theme
         themes/default/styles/music.css
         themes/default/styles/ooc.css
         themes/default/styles/pairing.css
+        themes/default/styles/players.css
         themes/default/styles/position.css
         themes/default/styles/server-tabs.css
         themes/default/styles/shouts.css

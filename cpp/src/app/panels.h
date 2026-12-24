@@ -8,6 +8,7 @@
 #include "app/musicpanel.h"
 #include "app/oocpanel.h"
 #include "app/pairpanel.h"
+#include "app/playerpanel.h"
 #include "app/soundpanel.h"
 #include "app/stylepanel.h"
 #include "ui/screen.h"
@@ -35,6 +36,7 @@ private:
     LogPanel m_log;
     OocPanel m_ooc;
     AreaPanel m_areas;
+    PlayerPanel m_players;
     EvidencePanel m_evidence;
     MusicPanel m_music;
     PairPanel m_pairing;

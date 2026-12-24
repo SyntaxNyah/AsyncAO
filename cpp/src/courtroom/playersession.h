@@ -49,7 +49,12 @@ public Q_SLOTS:
     void sendChatMessage(const ao::courtroom::OutgoingChatMessage &message);
     void goToArea(const QString &area);
     void playSong(const QString &track, const QString &showname, const ao2::MusicEffects &effects);
-    void callModerator(const QString &reason);
+    // About a player, by their number on the server, or about nobody.
+    void callModerator(const QString &reason, std::optional<int> player = {});
+    // For moderators.
+    void kick(int player, const QString &reason);
+    // Without a length, for good.
+    void ban(int player, std::optional<int> minutes, const QString &reason);
     void setHealth(ao2::PenaltyBar bar, int value);
     // The name is only for animations of a server's own.
     void playAnimation(ao2::RTAnimation animation, const QString &name);

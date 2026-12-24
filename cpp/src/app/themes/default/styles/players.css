@@ -1,0 +1,38 @@
+.players {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; --icon: 38px;
+
+  .search { width: auto; min-width: 0; flex: none; margin: 0 10px; }
+  .player-count { flex-shrink: 0; padding: 0 8px; font-size: 12px; color: var(--dim); }
+  .player-list { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; gap: 4px; padding: 0 10px 10px; }
+  .no-players { padding: 12px; text-align: center; color: var(--dim); }
+  .player-entry { flex-shrink: 0; }
+  .player-area { padding: 6px 2px 4px; font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .player {
+    display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 8px 0 3px;
+    background-color: var(--card); border: 1px solid var(--line); border-radius: 6px;
+  }
+  .player:hover { background-color: var(--hover); border-color: var(--line-strong); }
+  .player.on { background-color: var(--chosen); border-color: var(--accent); border-radius: 6px 6px 0 0; }
+  .player.own { border-left: 3px solid var(--note); }
+  .player-words { flex: 1; min-width: 0; line-height: 18px; }
+  .player-name, .player-about { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player-name { color: var(--text); }
+  .player-number { color: var(--dim); }
+  .player-about { font-size: 12px; color: var(--dim); }
+  .player-character + .player-ooc::before { content: "·"; margin: 0 5px; }
+  .player-ipid { flex-shrink: 0; font-size: 11px; color: var(--dim); }
+  .player-you { flex-shrink: 0; font-size: 11px; color: var(--note); }
+
+  .player-task {
+    display: flex; flex-direction: column; gap: 6px; padding: 8px; background-color: var(--inset);
+    border: 1px solid var(--accent); border-top-width: 0; border-radius: 0 0 6px 6px;
+  }
+  .player-actions { display: flex; align-items: center; gap: 6px; }
+  .player-actions button { --control: 26px; padding: 0 12px; font-size: 13px; }
+  .player-actions button.on { background-color: var(--chosen); border-color: var(--accent); }
+  #players-reason { flex: none; }
+  #players-length { width: 56px; flex: none; }
+  #players-unit { width: 100px; }
+  .player-problem { font-size: 12px; color: var(--danger-soft); }
+}

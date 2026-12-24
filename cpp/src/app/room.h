@@ -10,6 +10,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QUrl>
 
 #include <array>
@@ -67,6 +68,17 @@ public:
     [[nodiscard]] int areaList() const { return m_areaList; }
     void goToArea(const QString &area);
 
+    // Everyone on the server, by their number; empty where the server does not tell.
+    [[nodiscard]] const QList<courtroom::Player> &players() const { return m_players; }
+    // The number of this one.
+    [[nodiscard]] int number() const { return m_number; }
+    // After a login the server has agreed to.
+    [[nodiscard]] bool isModerator() const { return m_isModerator; }
+    void report(int player, const QString &reason);
+    void kick(int player, const QString &reason);
+    // Without a length, for good.
+    void ban(int player, std::optional<int> minutes, const QString &reason);
+
     // Of the area the player is in.
     [[nodiscard]] const QList<ao2::LEEvidenceItem> &evidence() const { return m_evidence; }
     void addEvidence(const ao2::LEEvidenceItem &item);
@@ -121,6 +133,8 @@ Q_SIGNALS:
 
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
     void areasChanged();
+    // The players, bundled because servers tell every detail on its own, or what this one may do.
+    void playersChanged();
     void evidenceChanged();
     // The health, the testimony or who may judge.
     void courtChanged();
@@ -130,6 +144,9 @@ Q_SIGNALS:
     void musicListChanged();
     void songChanged(const ao::courtroom::Song &song);
 
+    void reportRequested(const QString &reason, std::optional<int> player, QPrivateSignal);
+    void kickRequested(int player, const QString &reason, QPrivateSignal);
+    void banRequested(int player, std::optional<int> minutes, const QString &reason, QPrivateSignal);
     void goToAreaRequested(const QString &area, QPrivateSignal);
     void addEvidenceRequested(const ao2::LEEvidenceItem &item, QPrivateSignal);
     void editEvidenceRequested(int index, const ao2::LEEvidenceItem &item, QPrivateSignal);
@@ -164,6 +181,10 @@ private:
     QStringList m_positions;
     QList<courtroom::Area> m_areas;
     int m_areaList = 0;
+    QList<courtroom::Player> m_players;
+    int m_number = 0;
+    bool m_isModerator = false;
+    QTimer m_playersTimer;
     QList<ao2::LEEvidenceItem> m_evidence;
     static constexpr std::size_t healthBars = 2;
     std::array<std::optional<int>, healthBars> m_health;

@@ -51,6 +51,8 @@ Q_SIGNALS:
     void assetAddressChanged(const QString &address);
     void featuresChanged(const ao::courtroom::ServerFeatures &features);
     void charactersChanged(const QList<ao::courtroom::Character> &characters);
+    // Which of the players on the server the first player of the connection is.
+    void numberGiven(int number);
     void playersChanged(const QList<ao::courtroom::Player> &players);
     // A login counts for all players of the connection.
     void moderatorStateChanged(ao2::AuthState state);

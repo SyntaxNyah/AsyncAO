@@ -344,13 +344,25 @@ void PlayerSession::playSong(const QString &track, const QString &showname, cons
         firstFields(fieldCount));
 }
 
-void PlayerSession::callModerator(const QString &reason)
+void PlayerSession::callModerator(const QString &reason, std::optional<int> player)
 {
     const bool takesReason = m_server->features.has(feature::modcallReason);
     constexpr qsizetype withReason = 2;
     constexpr qsizetype withoutReason = 0;
-    send(ao2::ZZToServer{.reason = reason, .reported_player_id = -1, .extras = {}},
+    send(ao2::ZZToServer{.reason = reason, .reported_player_id = player.value_or(-1), .extras = {}},
          firstFields(takesReason ? withReason : withoutReason));
+}
+
+void PlayerSession::kick(int player, const QString &reason)
+{
+    send(ao2::MA{.player_id = player, .duration_minutes = 0, .reason = reason, .extras = {}});
+}
+
+void PlayerSession::ban(int player, std::optional<int> minutes, const QString &reason)
+{
+    // Minutes are what servers take, although AO2-Client counts in seconds.
+    constexpr int forever = -1;
+    send(ao2::MA{.player_id = player, .duration_minutes = minutes.value_or(forever), .reason = reason, .extras = {}});
 }
 
 void PlayerSession::setHealth(ao2::PenaltyBar bar, int value)

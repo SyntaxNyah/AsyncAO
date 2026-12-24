@@ -1,6 +1,7 @@
 #include "app/room.h"
 
 #include <algorithm>
+#include <chrono>
 #include <utility>
 
 namespace ao::app {
@@ -9,6 +10,8 @@ namespace {
 
 // AO's number for watching without a character.
 constexpr int noCharacter = -1;
+// Joining a full server brings hundreds of changes.
+constexpr std::chrono::milliseconds playersPause{50};
 
 } // namespace
 
@@ -34,6 +37,26 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
                 }
                 Q_EMIT changed();
             });
+    m_playersTimer.setSingleShot(true);
+    m_playersTimer.setInterval(playersPause);
+    connect(&m_playersTimer, &QTimer::timeout, this, &Room::playersChanged);
+    connect(session, &courtroom::ServerSession::playersChanged, this, [this](const QList<courtroom::Player> &players) {
+        m_players = players;
+        if (!m_playersTimer.isActive()) {
+            m_playersTimer.start();
+        }
+    });
+    connect(session, &courtroom::ServerSession::numberGiven, this, [this](int number) {
+        m_number = number;
+        Q_EMIT playersChanged();
+    });
+    connect(session, &courtroom::ServerSession::moderatorStateChanged, this, [this](ao2::AuthState state) {
+        // A login that fails does not end an earlier one.
+        if (state != ao2::AuthState::failed) {
+            m_isModerator = state == ao2::AuthState::success;
+            Q_EMIT playersChanged();
+        }
+    });
     connect(player, &courtroom::PlayerSession::takenCharactersChanged, this, [this](const QList<bool> &taken) {
         m_taken = taken;
         Q_EMIT changed();
@@ -102,6 +125,9 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
             &courtroom::PlayerSession::editEvidence);
     connect(this, &Room::removeEvidenceRequested, m_connection->firstPlayer().get(),
             &courtroom::PlayerSession::removeEvidence);
+    connect(this, &Room::reportRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::callModerator);
+    connect(this, &Room::kickRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::kick);
+    connect(this, &Room::banRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::ban);
     connect(this, &Room::goToAreaRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::goToArea);
     connect(player, &courtroom::PlayerSession::refused, this,
             [this](const QString &reason) { end(tr("%1 refused you: %2").arg(m_server.name, reason)); });
@@ -147,6 +173,21 @@ void Room::takeAreas(const QList<courtroom::Area> &areas)
     }
     m_areas = areas;
     Q_EMIT areasChanged();
+}
+
+void Room::report(int player, const QString &reason)
+{
+    Q_EMIT reportRequested(reason, player, QPrivateSignal());
+}
+
+void Room::kick(int player, const QString &reason)
+{
+    Q_EMIT kickRequested(player, reason, QPrivateSignal());
+}
+
+void Room::ban(int player, std::optional<int> minutes, const QString &reason)
+{
+    Q_EMIT banRequested(player, minutes, reason, QPrivateSignal());
 }
 
 void Room::goToArea(const QString &area)

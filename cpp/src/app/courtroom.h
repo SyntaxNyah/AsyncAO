@@ -132,6 +132,9 @@ public:
     void chooseCustomShout(qsizetype shout);
 
     void goToArea(const QString &area) { m_room->goToArea(area); }
+    void report(int player, const QString &reason) { m_room->report(player, reason); }
+    void kick(int player, const QString &reason) { m_room->kick(player, reason); }
+    void ban(int player, std::optional<int> minutes, const QString &reason) { m_room->ban(player, minutes, reason); }
 
     [[nodiscard]] const stage::Music &music() const { return m_music; }
     // How the song the player asks for next should begin.

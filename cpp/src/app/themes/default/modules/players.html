@@ -1,0 +1,51 @@
+<link rel="stylesheet" href="styles/players.css">
+<div class="players">
+  <div class="search">
+    <div class="icon icon-find"></div>
+    <input id="players-search" bind="players.search" placeholder="Search players">
+    <div class="player-count">{players.count}</div>
+    <div id="players-clear" class="close" if="players.search" on-click="players.clear"><div class="icon icon-close"></div></div>
+  </div>
+  <div id="players-list" class="player-list">
+    <div class="no-players" if="players.none">This server does not say who is here.</div>
+    <div class="no-players" if="players.unfound">Nobody here is called that.</div>
+    <repeat model="players" as="p">
+      <div class="player-entry">
+        <div class="player-area" if="p.area">{p.area}</div>
+        <div lazy="yes" id="player-{p.id}" class="player" class.on="{p.on}" class.own="{p.own}" on-click="players.choose({p.id})">
+          <div class="picture"><module src="modules/face.html" name="player-{p.id}" icon="{p.icon}" initials="{p.initials}"></module></div>
+          <div class="player-words">
+            <div class="player-name"><span class="player-number">[{p.id}]</span> {p.name}</div>
+            <div class="player-about"><span class="player-character" if="p.character">{p.character}</span><span class="player-ooc" if="p.ooc">{p.ooc}</span></div>
+          </div>
+          <div class="player-ipid" if="p.ipid">{p.ipid}</div>
+          <div class="player-you" if="p.own">You</div>
+        </div>
+        <div class="player-task" if="p.on">
+          <div class="player-actions">
+            <button id="players-report" class.on="{players.reporting}" on-click="players.report">Report</button>
+            <button id="players-kick" class.on="{players.kicking}" if="players.moderator" on-click="players.kick">Kick</button>
+            <button id="players-ban" class.on="{players.banning}" if="players.moderator" on-click="players.ban">Ban</button>
+          </div>
+          <input id="players-reason" class.wrong="{players.reason.long}" if="players.task" bind="players.reason" placeholder="Reason" on-submit="players.send">
+          <div class="player-actions" if="players.banning">
+            <input id="players-length" class.wrong="{players.length.wrong}" bind="players.length" disabled="{players.forever}">
+            <select id="players-unit" bind="players.unit">
+              <option value="minutes">Minutes</option>
+              <option value="hours">Hours</option>
+              <option value="days">Days</option>
+            </select>
+            <label class="tick"><input type="checkbox" id="players-forever" bind="players.forever">For good</label>
+          </div>
+          <div class="player-problem" if="players.reason.long">The reason is too long.</div>
+          <div class="player-problem" if="players.sure.reason">Really without a reason?</div>
+          <div class="player-problem" if="players.sure.forever">Really for good?</div>
+          <div class="player-actions" if="players.task">
+            <button id="players-send" class="danger" class.full="{players.sure}" disabled="{players.unready}" on-click="players.send"><span if="players.reporting">Send report</span><span if="players.kicking">Kick</span><span if="players.banning">Ban</span></button>
+            <button id="players-cancel" on-click="players.cancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </repeat>
+  </div>
+</div>
