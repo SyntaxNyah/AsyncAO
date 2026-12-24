@@ -10,6 +10,8 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QStringDecoder>
+#include <QThreadPool>
+#include <QtConcurrentMap>
 
 #include <algorithm>
 #include <optional>
@@ -183,10 +185,12 @@ public:
         theme->layout = std::move(*layout);
 
         m_files.append(layoutPath);
-        const auto loaded = theme->styles.add(u"base styles"_s, baseStyles.toString()).and_then([this, &theme] {
-            theme->styles.useAsBase();
-            return loadParts(*theme->layout, *theme, 0);
-        });
+        const auto loaded = theme->styles.add(u"base styles"_s, baseStyles.toString())
+                                .and_then([this, &theme] {
+                                    theme->styles.useAsBase();
+                                    return loadParts(*theme->layout, *theme, 0);
+                                })
+                                .and_then([this, &theme] { return loadPictures(*theme); });
         if (!loaded) {
             return std::unexpected(loaded.error());
         }
@@ -228,30 +232,55 @@ private:
         return pathOf(m_folder.relativeFilePath(path));
     }
 
-    // Reads the picture once, however many times themes name it, and keeps it in the theme under the given name.
-    // The text says what is wrong with it.
-    [[nodiscard]] std::expected<void, QString> addPicture(const QString &path, const QString &name, Theme &theme)
+    // Where the theme names a picture, and what the theme calls it from then on.
+    struct Picture
     {
-        if (!m_pictures.contains(path)) {
-            const auto file = readBytes(path);
-            const auto picture = file ? images::decodeNow(*file) : std::unexpected(u"cannot be read"_s);
-            if (!picture) {
-                return std::unexpected(picture.error());
-            }
-            m_pictures.insert(path, *picture);
+        QString path;
+        QString name;
+        // For the message when something is wrong with it.
+        QString asWritten;
+        QString file;
+        int line = 0;
+    };
+
+    // Reads and decodes everything in m_pictures at the same time, each file once however often it is named.
+    [[nodiscard]] std::expected<void, LoadError> loadPictures(Theme &theme) const
+    {
+        using Read = std::expected<images::Animation, QString>;
+        QStringList paths;
+        for (const Picture &picture : m_pictures) {
+            paths.append(picture.path);
         }
-        const images::Animation picture = m_pictures.value(path);
-        theme.images.insert(name, picture.image(0));
-        if (picture.size() > 1) {
-            theme.moving.insert(name, picture);
+        paths.removeDuplicates();
+        // Its own pool: this thread is one of the global pool, which could be full of loaders that wait.
+        QThreadPool decoders;
+        const auto read = QtConcurrent::blockingMapped<QList<Read>>(&decoders, paths, [](const QString &path) -> Read {
+            const auto file = readBytes(path);
+            return file ? images::decodeNow(*file) : std::unexpected(u"cannot be read"_s);
+        });
+        QHash<QString, Read> readByPath;
+        for (qsizetype i = 0; i < paths.size(); ++i) {
+            readByPath.insert(paths.at(i), read.at(i));
+        }
+        for (const Picture &picture : m_pictures) {
+            const Read &animation = *readByPath.constFind(picture.path);
+            if (!animation) {
+                return std::unexpected(
+                    LoadError{.file = picture.file,
+                              .line = picture.line,
+                              .message = u"the image %1 %2"_s.arg(picture.asWritten, animation.error())});
+            }
+            theme.images.insert(picture.name, animation->image(0));
+            if (animation->size() > 1) {
+                theme.moving.insert(picture.name, *animation);
+            }
         }
         return {};
     }
 
-    // Loads the pictures that a style sheet or a style attribute names, and puts the full name of each file in its
+    // Notes the pictures that a style sheet or a style attribute names, and puts the full name of each file in its
     // place.
-    std::expected<QString, LoadError> loadBackgrounds(const QString &file, const QString &text, int firstLine,
-                                                      Theme &theme)
+    std::expected<QString, LoadError> findBackgrounds(const QString &file, const QString &text, int firstLine)
     {
         std::optional<LoadError> failure;
         QString named = withPictureNames(text, [&](const PictureName &name) {
@@ -264,10 +293,7 @@ private:
                               .message = u"'%1' is not a file in the theme's folder"_s.arg(name.name)});
                 return name.name;
             }
-            if (const auto added = addPicture(*path, *path, theme); !added) {
-                failure = LoadError{
-                    .file = file, .line = line, .message = u"the image %1 %2"_s.arg(name.name, added.error())};
-            }
+            m_pictures.append({.path = *path, .name = *path, .asWritten = name.name, .file = file, .line = line});
             return *path;
         });
         if (failure) {
@@ -345,7 +371,7 @@ private:
         }
         if (const auto style = element.attributes.find(u"style"_s);
             style != element.attributes.end() && style->contains(u"url("_s)) {
-            const auto named = loadBackgrounds(m_files.last(), *style, element.line, theme);
+            const auto named = findBackgrounds(m_files.last(), *style, element.line);
             if (!named) {
                 return std::unexpected(named.error());
             }
@@ -368,9 +394,8 @@ private:
             return errorAt(element, u"'%1' is not a file in the theme's folder"_s.arg(source));
         }
         if (element.tag == u"img") {
-            if (const auto added = addPicture(*path, source, theme); !added) {
-                return errorAt(element, u"the image %1 %2"_s.arg(source, added.error()));
-            }
+            m_pictures.append(
+                {.path = *path, .name = source, .asWritten = source, .file = m_files.last(), .line = element.line});
             return {};
         }
         const auto text = readFile(*path);
@@ -379,7 +404,7 @@ private:
         }
         if (element.tag == u"link") {
             const auto faces = theme.styles.fontFaces().size();
-            const auto named = loadBackgrounds(*path, *text, 1, theme);
+            const auto named = findBackgrounds(*path, *text, 1);
             const auto added = named ? theme.styles.add(*path, *named) : std::unexpected(named.error());
             return added.and_then([&] { return loadFaces(*path, theme.styles.fontFaces().sliced(faces)); });
         }
@@ -446,8 +471,8 @@ private:
     }
 
     QDir m_folder;
-    // What has been read of the pictures, by the full name of the file.
-    QHash<QString, images::Animation> m_pictures;
+    // In the order in which the theme names them, so that the first one with a mistake is always the same.
+    QList<Picture> m_pictures;
     QList<FontFace> m_faces;
     // The files that are being read right now: the layout, and modules inside each other.
     QStringList m_files;

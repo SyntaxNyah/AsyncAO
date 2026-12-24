@@ -1,11 +1,14 @@
 #include "ui/screen.h"
 #include "ui/theme.h"
 
+#include <QBuffer>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThreadPool>
+#include <QtConcurrentRun>
 
 #include <cmath>
 #include <memory>
@@ -26,6 +29,18 @@ QString page(const QString &content, const QString &links = {})
            "</screen></body></html>"_s.arg(links, content);
 }
 
+// A PNG of this width.
+QByteArray picture(int width)
+{
+    QImage image(width, 1, QImage::Format_ARGB32);
+    image.fill(Qt::red);
+    QByteArray file;
+    QBuffer buffer(&file);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "png");
+    return file;
+}
+
 } // namespace
 
 // Themes come from other players, so nothing in them may crash, freeze or reach anything outside their folder.
@@ -39,6 +54,8 @@ private Q_SLOTS:
     void brokenThemesNameFileAndLine_data();
     void brokenThemesNameFileAndLine();
     void filesInFoldersAreFound();
+    void everyPictureGetsItsName();
+    void picturesLoadWhileThePoolIsFull();
     void aModuleCanBeUsedTwice();
     void aPageGivesAModuleItsValues();
     void aModuleCanBeHidden();
@@ -128,6 +145,8 @@ void ThemeTest::brokenThemesNameFileAndLine_data()
     css("area with a corner", u"a {\n  grid-template-areas: 'x x' 'x .';\n}"_s, 2);
     css("uneven areas", u"a {\n  grid-template-areas: 'x x' 'x';\n}"_s, 2);
     css("repeat in repeat", u"a {\n  grid-template-columns: repeat(1000, repeat(1000, 1fr));\n}"_s, 2);
+    css("broken picture", u"a {\n  background-image: url(broken.png);\n}"_s, 2);
+    css("missing picture", u"a {\n  background-image: url(none.png);\n}"_s, 2);
     css("only names repeated", u"a {\n  grid-template-columns: repeat(2, [a]);\n}"_s, 2);
 
     const auto markup = [](const char *name, const QString &content) {
@@ -137,6 +156,10 @@ void ThemeTest::brokenThemesNameFileAndLine_data()
     markup("image outside the folder", u"<img src=\"../secret.png\">"_s);
     markup("image from anywhere", u"<img src=\"C:/secret.png\">"_s);
     markup("image of the program", u"<img src=\":/themes/about/images/mayo.png\">"_s);
+    markup("broken image", u"<img src=\"broken.png\">"_s);
+    markup("missing image", u"<img src=\"none.png\">"_s);
+    QTest::newRow("the first of several broken ones")
+        << u"a {\n  background-image: url(broken.png);\n}"_s << u"<img src=\"none.png\">"_s << u"style.css"_s << 2;
     markup("module outside the folder", u"<module src=\"modules/../../secret.html\"></module>"_s);
     markup("missing module", u"<module src=\"modules/none.html\"></module>"_s);
     markup("wrong inline style", u"<div style=\"width: banana\"></div>"_s);
@@ -160,6 +183,7 @@ void ThemeTest::brokenThemesNameFileAndLine()
     QVERIFY(secret.open(QIODevice::WriteOnly));
     write(u"style.css"_s, css.toUtf8());
     write(u"layout.html"_s, page(content).toUtf8());
+    write(u"broken.png"_s, "\x89PNG\r\n\x1a\nand nothing more");
     write(u"modules/self.html"_s, "<div>\n<module src=\"modules/self.html\"></module></div>");
     write(u"modules/wants.html"_s, "<div>\n<div>{module.label}</div></div>");
     write(u"modules/one.html"_s, "<module src=\"modules/two.html\"></module>");
@@ -180,6 +204,47 @@ void ThemeTest::filesInFoldersAreFound()
     write(u"layout.html"_s, page({}, u"<link href=\"./modules/../modules/more.css\">"_s).toUtf8());
 
     QVERIFY(loadTheme(m_folder->filePath(u"theme"_s)).has_value());
+}
+
+void ThemeTest::everyPictureGetsItsName()
+{
+    constexpr int count = 40;
+    QString content;
+    for (int i = 1; i <= count; ++i) {
+        const QString name = u"%1.png"_s.arg(i);
+        write(name, picture(i));
+        content += u"<img src=\"%1\"><img src=\"%1\">"_s.arg(name);
+    }
+    write(u"style.css"_s, "a { background-image: url(7.png); }");
+    write(u"layout.html"_s, page(content).toUtf8());
+
+    const auto theme = loadTheme(m_folder->filePath(u"theme"_s));
+
+    QVERIFY(theme.has_value());
+    for (int i = 1; i <= count; ++i) {
+        QCOMPARE((*theme)->images.value(u"%1.png"_s.arg(i)).width(), i);
+    }
+    constexpr int inStyles = 7;
+    QCOMPARE((*theme)->images.value(m_folder->filePath(u"theme/7.png"_s)).width(), inStyles);
+}
+
+// The loader itself takes its only thread.
+void ThemeTest::picturesLoadWhileThePoolIsFull()
+{
+    write(u"style.css"_s, {});
+    write(u"a.png"_s, picture(1));
+    write(u"b.png"_s, picture(2));
+    write(u"layout.html"_s, page(u"<img src=\"a.png\"><img src=\"b.png\">"_s).toUtf8());
+    QThreadPool &pool = *QThreadPool::globalInstance();
+    const int threads = pool.maxThreadCount();
+    const auto restore = qScopeGuard([&pool, threads] { pool.setMaxThreadCount(threads); });
+    pool.setMaxThreadCount(1);
+
+    const auto theme = QtConcurrent::run(loadTheme, m_folder->filePath(u"theme"_s));
+
+    QTRY_VERIFY(theme.isFinished());
+    QVERIFY(theme.result().has_value());
+    QCOMPARE(theme.result().value()->images.size(), 2);
 }
 
 void ThemeTest::aModuleCanBeUsedTwice()
