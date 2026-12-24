@@ -1,5 +1,6 @@
 #include "app/connections.h"
 #include "app/mainwindow.h"
+#include "app/panelwindow.h"
 #include "stubs.h"
 #include "ui/screen.h"
 
@@ -50,6 +51,7 @@ private Q_SLOTS:
     void backLeadsToTheServerList();
     void joiningOpensTheWardrobe();
     void aLostConnectionLeadsBackToTheServerList();
+    void panelsMoveIntoTheirOwnWindows();
     void whatAThemeDoesNotHaveComesFromTheClient();
     void aThemeWithAMistakeIsNotUsed();
     void namesThatDoNothingAreReported();
@@ -320,6 +322,52 @@ void MainWindowTest::joiningOpensTheWardrobe()
     QTRY_VERIFY(current() != nullptr && current()->item(u"by-address"_s) != nullptr);
     QTRY_COMPARE(closed.size(), 1);
     QCOMPARE(shownOnDiscord(), u"In the lobby"_s);
+}
+
+void MainWindowTest::panelsMoveIntoTheirOwnWindows()
+{
+    join();
+    m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"dock-pairing"_s) != nullptr);
+    const auto panels = [] {
+        QList<ao::app::PanelWindow *> found;
+        for (QWindow *window : QGuiApplication::allWindows()) {
+            if (auto *panel = qobject_cast<ao::app::PanelWindow *>(window); panel != nullptr && panel->isVisible()) {
+                found.append(panel);
+            }
+        }
+        return found;
+    };
+    const auto isDocked = [this] {
+        current()->ensurePolished();
+        return current()->item(u"pairing-dock"_s) != nullptr;
+    };
+
+    click(u"dock-pairing"_s);
+    QTRY_VERIFY(isDocked());
+    click(u"pop-out-pairing"_s);
+    QTRY_COMPARE(panels().size(), 1);
+    QTRY_VERIFY(!isDocked());
+    ao::app::PanelWindow *window = panels().constFirst();
+    QCOMPARE(window->transientParent(), m_window.get());
+    const auto *button = window->screen().item(u"dock-back"_s);
+    QVERIFY(button != nullptr && button->width() > 100);
+
+    // The same panel again is the same window, another one has its own, and they stay while another screen is open.
+    Q_EMIT current()->actionRequested(u"pop-out(pairing)"_s);
+    Q_EMIT current()->actionRequested(u"pop-out(ooc)"_s);
+    QTRY_COMPARE(panels().size(), 2);
+    m_window->open(u"wardrobe"_s);
+    QCOMPARE(panels().size(), 2);
+    m_window->open(u"courtroom"_s);
+
+    Q_EMIT window->screen().actionRequested(u"dock-back(pairing)"_s);
+    QTRY_COMPARE(panels().size(), 1);
+    QTRY_VERIFY(isDocked());
+
+    // They belong to the server.
+    Q_EMIT current()->actionRequested(u"leave"_s);
+    QTRY_COMPARE(panels().size(), 0);
 }
 
 void MainWindowTest::aLostConnectionLeadsBackToTheServerList()

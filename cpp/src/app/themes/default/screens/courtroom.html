@@ -21,6 +21,7 @@
   <div id="pairing-dock" class="dock" if="docked.pairing">
     <div class="dock-head">
       <div class="dock-title">Pairing</div>
+      <button id="pop-out-pairing" on-click="pop-out(pairing)">Own window</button>
       <div id="pairing-close" class="close" on-click="dock(pairing)"><div class="icon icon-close"></div></div>
     </div>
     <module src="modules/pairing.html"></module>
@@ -41,22 +42,13 @@
       <div id="panel-areas" class="pill" class.on="{panel.areas}" on-click="panel(areas)">Areas</div>
       <div id="panel-music" class="pill" class.on="{panel.music}" on-click="panel(music)">Music</div>
       <div id="panel-sound" class="pill" class.on="{panel.sound}" on-click="panel(sound)">Sound</div>
+      <div id="pop-out" class="pill out" on-click="pop-out({panel})"><div class="own-window"></div></div>
     </div>
     <module src="modules/log.html" if="panel.log"></module>
+    <module src="modules/ooc.html" if="panel.ooc"></module>
     <module src="modules/areas.html" if="panel.areas"></module>
     <module src="modules/music.html" if="panel.music"></module>
     <module src="modules/volume.html" if="panel.sound"></module>
-    <div class="ooc" if="panel.ooc">
-      <div class="ooc-lines" stays-at-end="yes">
-        <repeat model="ooc" as="o">
-          <div id="ooc-{o.id}" class="ooc-line" class.server="{o.server}"><div class="ooc-from">{o.name}</div><div class="ooc-words">{o.text}</div></div>
-        </repeat>
-      </div>
-      <div class="ooc-write">
-        <input id="ooc-name" bind="ooc.name" placeholder="OOC name">
-        <input id="ooc-text" bind="ooc.text" placeholder="OOC chat or /command" on-submit="ooc-say">
-      </div>
-    </div>
   </div>
   <div class="write">
     <module src="modules/shouts.html"></module>

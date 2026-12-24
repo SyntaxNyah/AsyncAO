@@ -156,7 +156,7 @@ void PairPanelTest::theChoicesStay()
     delete m_screen;
     openPage();
     QCOMPARE(text(u"pairing.partner"_s), u"Maya"_s);
-    click(u"dock-pairing"_s);
+    // It is still open.
     click(u"pairing-center"_s);
     QCOMPARE(text(u"pairing.x"_s), u"0"_s);
     // Choosing the partner again ends it.

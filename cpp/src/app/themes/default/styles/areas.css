@@ -1,7 +1,7 @@
-.courtroom-screen .areas {
+.areas {
   display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px;
 
-  .search { width: auto; min-width: 0; flex-shrink: 0; margin: 0 10px; }
+  .search { width: auto; min-width: 0; flex: none; margin: 0 10px; }
   .area-list { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; gap: 4px; padding: 0 10px 10px; }
   .no-areas { padding: 12px; text-align: center; color: var(--dim); }
 

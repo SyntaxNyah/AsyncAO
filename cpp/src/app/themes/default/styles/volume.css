@@ -6,4 +6,4 @@
   input { flex: 1; min-width: 0; }
   .number { width: 44px; flex-shrink: 0; text-align: right; color: var(--text); }
 }
-.courtroom-screen .volume { flex: 1; min-height: 0; max-width: none; overflow: auto; padding: 10px 12px; border-top: 1px solid var(--line); }
+:is(.courtroom-screen, .panel-screen) .volume { flex: 1; min-height: 0; max-width: none; overflow: auto; padding: 10px 12px; border-top: 1px solid var(--line); }

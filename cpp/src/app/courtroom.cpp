@@ -288,6 +288,16 @@ void Courtroom::setFlipped(bool isFlipped)
     Q_EMIT changed();
 }
 
+void Courtroom::setDocked(const QString &panel, bool isDocked)
+{
+    if (isDocked) {
+        m_docked.insert(panel);
+    } else {
+        m_docked.remove(panel);
+    }
+    Q_EMIT changed();
+}
+
 void Courtroom::say()
 {
     if (m_emotes.isEmpty() || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {

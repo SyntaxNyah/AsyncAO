@@ -1,4 +1,4 @@
-.courtroom-screen .music {
+.music {
   display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--line);
 
   .music-now { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 10px; flex-shrink: 0; }

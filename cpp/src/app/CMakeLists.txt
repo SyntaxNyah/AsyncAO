@@ -16,7 +16,10 @@ qt_add_library(ao_app STATIC
     media.cpp media.h
     musicpanel.cpp musicpanel.h
     note.cpp note.h
+    oocpanel.cpp oocpanel.h
     pairpanel.cpp pairpanel.h
+    panels.cpp panels.h
+    panelwindow.cpp panelwindow.h
     pictures.cpp pictures.h
     presence.cpp presence.h
     room.cpp room.h
@@ -61,6 +64,7 @@ qt_add_resources(ao_app default_theme
         themes/default/modules/folder-name.html
         themes/default/modules/log.html
         themes/default/modules/music.html
+        themes/default/modules/ooc.html
         themes/default/modules/pairing.html
         themes/default/modules/search.html
         themes/default/modules/shouts.html
@@ -68,6 +72,8 @@ qt_add_resources(ao_app default_theme
         themes/default/modules/waiting-server.html
         themes/default/screens/courtroom.css
         themes/default/screens/courtroom.html
+        themes/default/screens/panel.css
+        themes/default/screens/panel.html
         themes/default/screens/servers.css
         themes/default/screens/servers.html
         themes/default/screens/settings.css
@@ -81,6 +87,7 @@ qt_add_resources(ao_app default_theme
         themes/default/styles/icons.css
         themes/default/styles/log.css
         themes/default/styles/music.css
+        themes/default/styles/ooc.css
         themes/default/styles/pairing.css
         themes/default/styles/shouts.css
         themes/default/styles/tokens.css

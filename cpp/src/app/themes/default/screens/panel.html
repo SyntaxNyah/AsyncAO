@@ -1,0 +1,13 @@
+<!-- One panel of the courtroom in a window of its own. -->
+<link rel="stylesheet" href="screens/panel.css">
+<screen name="panel" class="panel-screen">
+  <module src="modules/log.html" if="panel.log"></module>
+  <module src="modules/ooc.html" if="panel.ooc"></module>
+  <module src="modules/areas.html" if="panel.areas"></module>
+  <module src="modules/music.html" if="panel.music"></module>
+  <div class="panel-tools" if="panel.pairing">
+    <button id="dock-back" on-click="dock-back(pairing)">Move back beside the stage</button>
+  </div>
+  <module src="modules/pairing.html" if="panel.pairing"></module>
+  <module src="modules/volume.html" if="panel.sound"></module>
+</screen>

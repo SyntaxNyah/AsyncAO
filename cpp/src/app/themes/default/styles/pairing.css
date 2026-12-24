@@ -1,4 +1,4 @@
-.courtroom-screen .pairing {
+.pairing {
   display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--line); --icon: 32px;
 
   .note { padding: 16px 12px; text-align: center; color: var(--dim); }
@@ -10,7 +10,7 @@
   .options { display: flex; align-items: center; gap: 12px; height: 32px; }
 
   .choice { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 6px; padding: 8px 10px 0; }
-  .search { width: auto; flex-shrink: 0; }
+  .search { width: auto; flex: none; }
   .status { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .with { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tinted-text); }
   .status button { height: 24px; line-height: 22px; }

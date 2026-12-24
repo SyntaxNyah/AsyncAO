@@ -1,0 +1,6 @@
+.panel-screen {
+  display: flex; flex-direction: column; background-color: var(--drawer);
+
+  .panel-tools { display: flex; flex-shrink: 0; padding: 8px 10px; }
+  .panel-tools button { flex: 1; }
+}

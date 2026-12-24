@@ -15,6 +15,7 @@
 #include <QElapsedTimer>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 #include <memory>
@@ -118,6 +119,10 @@ public:
     void setOffset(ao2::Offset offset);
     void setFlipped(bool isFlipped);
 
+    // Panels beside the others, by the names of the theme.
+    [[nodiscard]] const QSet<QString> &docked() const { return m_docked; }
+    void setDocked(const QString &panel, bool isDocked);
+
     // The same emote again turns its preanimation on or off.
     void chooseEmote(qsizetype emote);
     void setPlaysPreanimation(bool plays);
@@ -177,6 +182,7 @@ private:
     // The file of the custom shout that was chosen last.
     QString m_customShout;
     Pairing m_pairing;
+    QSet<QString> m_docked;
     QString m_text;
     QElapsedTimer m_sinceSaid;
     QList<LogLine> m_log;

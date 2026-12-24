@@ -1,8 +1,6 @@
 .courtroom-screen {
   display: grid; grid-template-columns: minmax(0, 1fr) var(--dock) 360px; grid-template-rows: 46px minmax(0, 1fr) 54px;
   --dock: 0px;
-  --chat-green: #00f700; --chat-red: #f70039; --chat-orange: #f77339; --chat-blue: #6bc6f7;
-  --chat-yellow: #f7f700; --chat-pink: #f773f7; --chat-cyan: #80f7f7; --chat-grey: #a0b5cd;
 
   .banner { grid-column: 1 / 4; grid-row: 1; }
   .as { color: var(--dim); white-space: nowrap; }
@@ -18,19 +16,15 @@
   .chatbox .more { position: absolute; right: 10px; bottom: 8px; width: 10px; height: 10px; background-color: #ffffffb0; border-radius: 5px; }
   .dock { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
   .dock-head { display: flex; align-items: center; flex-shrink: 0; height: 40px; padding: 0 6px 0 12px; }
+  .dock-head button { height: 26px; line-height: 24px; }
   .dock-title { flex: 1; font-weight: 700; color: var(--text); }
   .side { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
   .emotes { flex: 0 1 auto; min-height: 0; max-height: 45%; display: grid; grid-template-columns: repeat(auto-fill, 56px); gap: 6px; align-content: start; justify-content: center; padding: 10px; overflow: auto; }
   .panels { margin: 0 10px 8px; }
   .panels .pill { flex: 1; justify-content: center; padding: 0 8px; }
-  .ooc { display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--line); }
-  .ooc-lines { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; gap: 4px; padding: 8px 12px; }
-  .ooc-line { flex-shrink: 0; }
-  .ooc-from { font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
-  .server .ooc-from { color: var(--note); }
-  .ooc-words { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); }
-  .ooc-write { display: flex; gap: 6px; padding: 8px 10px; flex-shrink: 0; }
-  .ooc-write #ooc-name { width: 96px; flex: none; }
+  .panels .pill.out { flex: none; }
+  .own-window { width: 12px; height: 10px; border: 1px solid var(--dim); border-top-width: 3px; border-radius: 2px; }
+  .pill:hover .own-window { border-color: var(--text); }
   .emote { position: relative; width: 56px; height: 56px; overflow: hidden; background-color: var(--card); border: 2px solid var(--line); border-radius: 6px; }
   .emote:hover { border-color: var(--dim); }
   .emote.on { border-color: var(--accent); }

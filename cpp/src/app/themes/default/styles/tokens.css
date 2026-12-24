@@ -18,6 +18,10 @@ screen {
   /* The height and the corners of buttons and fields, and the size of a character's icon. */
   --control: 30px; --radius: 6px; --icon: 64px;
 
+  /* Colored words of messages. */
+  --chat-green: #00f700; --chat-red: #f70039; --chat-orange: #f77339; --chat-blue: #6bc6f7;
+  --chat-yellow: #f7f700; --chat-pink: #f773f7; --chat-cyan: #80f7f7; --chat-grey: #a0b5cd;
+
   display: block; height: 100vh; background-color: var(--panel); color: var(--soft);
   font-family: "Go"; font-size: 14px; --selection-bg: #3d5f9e;
 }

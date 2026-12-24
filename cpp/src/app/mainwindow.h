@@ -3,6 +3,7 @@
 #include "app/connections.h"
 #include "app/courtroom.h"
 #include "app/media.h"
+#include "app/panelwindow.h"
 #include "app/pictures.h"
 #include "app/presence.h"
 #include "app/room.h"
@@ -19,6 +20,7 @@
 #include <QSet>
 #include <QUrl>
 
+#include <map>
 #include <memory>
 
 namespace ao::ui {
@@ -88,6 +90,8 @@ private:
     void reportUnknownNames(const ui::Screen &screen, const QString &screenName, const QString &folder);
     // Lays "What's new" over the screen or takes it away, as the updates ask for.
     void showUpdate();
+    // Gives a panel of the courtroom a window, or brings the one it has to the front.
+    void popOut(const QString &panel);
     void enter(const std::shared_ptr<Room> &room);
     void leaveServer();
 
@@ -109,6 +113,9 @@ private:
     std::shared_ptr<Courtroom> m_courtroom;
     // "What's new", while it is shown.
     ui::Screen *m_overlay = nullptr;
+    // Waits for the theme it is in.
+    QString m_wantedPanel;
+    std::map<QString, std::unique_ptr<PanelWindow>> m_panels;
 };
 
 } // namespace ao::app

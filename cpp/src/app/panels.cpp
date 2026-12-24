@@ -1,0 +1,31 @@
+#include "app/panels.h"
+
+namespace ao::app {
+
+Panels::Panels(ui::Screen &screen, Courtroom &courtroom, QObject *page)
+    : QObject(page), m_log(courtroom, this), m_ooc(screen, courtroom, this), m_areas(screen, courtroom, this),
+      m_music(screen, courtroom, this), m_pairing(screen, courtroom, this), m_sound(screen, courtroom.settings(), this)
+{
+    connect(&m_log, &LogPanel::changed, this, &Panels::changed);
+    connect(&m_ooc, &OocPanel::changed, this, &Panels::changed);
+    connect(&m_areas, &AreaPanel::changed, this, &Panels::changed);
+    connect(&m_music, &MusicPanel::changed, this, &Panels::changed);
+    connect(&m_pairing, &PairPanel::changed, this, &Panels::changed);
+    connect(&m_sound, &SoundPanel::changed, this, &Panels::changed);
+}
+
+Panels::~Panels() = default;
+
+void Panels::addTo(ui::Model &model) const
+{
+    m_log.addTo(model);
+    m_ooc.addTo(model);
+    m_areas.addTo(model);
+    m_music.addTo(model);
+    m_pairing.addTo(model);
+    m_sound.addTo(model);
+}
+
+} // namespace ao::app
+
+#include "moc_panels.cpp"

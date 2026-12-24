@@ -1,0 +1,12 @@
+<link rel="stylesheet" href="styles/ooc.css">
+<div class="ooc">
+  <div class="ooc-lines" stays-at-end="yes">
+    <repeat model="ooc" as="o">
+      <div id="ooc-{o.id}" class="ooc-line" class.server="{o.server}"><div class="ooc-from">{o.name}</div><div class="ooc-words">{o.text}</div></div>
+    </repeat>
+  </div>
+  <div class="ooc-write">
+    <input id="ooc-name" bind="ooc.name" placeholder="OOC name">
+    <input id="ooc-text" bind="ooc.text" placeholder="OOC chat or /command" on-submit="ooc-say">
+  </div>
+</div>

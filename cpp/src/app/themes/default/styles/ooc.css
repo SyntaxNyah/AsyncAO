@@ -1,0 +1,12 @@
+.ooc {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--line);
+
+  .ooc-lines { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; gap: 4px; padding: 8px 12px; }
+  .ooc-line { flex-shrink: 0; }
+  .ooc-from { font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
+  .server .ooc-from { color: var(--note); }
+  .ooc-words { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); }
+  .ooc-write { display: flex; gap: 6px; padding: 8px 10px; flex-shrink: 0; }
+  .ooc-write input { flex: 1; min-width: 0; }
+  .ooc-write #ooc-name { width: 96px; flex: none; }
+}
