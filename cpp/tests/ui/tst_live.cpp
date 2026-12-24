@@ -99,6 +99,7 @@ private Q_SLOTS:
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
     void picturesOfTheProgramAreAskedForInView();
+    void aLongListOpensWithoutWhatIsFar();
     void lazyElementsAreFilledCloseToTheView();
     void lazyElementsFollowTheirValues();
     void farLazyElementsFollowTheirStyle();
@@ -1051,6 +1052,14 @@ QStringList manyNames()
 }
 
 } // namespace
+
+void LiveTest::aLongListOpensWithoutWhatIsFar()
+{
+    show(lazyList, withNames(manyNames()), lazyStyle);
+    QVERIFY(m_screen->item(u"in-n0"_s) != nullptr);
+    QVERIFY(m_screen->item(u"n199"_s) == nullptr);
+    QCOMPARE(m_screen->placeOf(u"n199"_s).value_or(QRectF()), QRectF(0, 199 * 30.0, windowSize.width(), 30));
+}
 
 void LiveTest::lazyElementsAreFilledCloseToTheView()
 {

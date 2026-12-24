@@ -105,6 +105,7 @@ private:
     std::size_t updateChild(Node &node, std::size_t index, std::unique_ptr<Element> wanted, ModelChanges &changes,
                             std::size_t end);
     void addChildren(Node &node, std::size_t index, std::vector<std::unique_ptr<Element>> added);
+    void addBoxes(Node &node, std::size_t index, std::size_t end);
     std::size_t addUnfilled(Node &node, std::size_t index, std::size_t end);
     void removeChildren(Node &node, std::size_t index, std::size_t count);
     // The element is another one, and with it what is inside; or everything beside it as well.

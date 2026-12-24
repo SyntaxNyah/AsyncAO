@@ -363,14 +363,20 @@ void Screen::addChildren(Node &node, std::size_t index, std::vector<std::unique_
     }
     const std::size_t end = index + added.size();
     node.element->insert(index, std::move(added));
+    addBoxes(node, index, end);
+    restyleAfterChangeInside(node);
+}
+
+// For the elements from the index up to the end, which are in their list already.
+void Screen::addBoxes(Node &node, std::size_t index, std::size_t end)
+{
     while (index < end) {
-        const auto unfilled = addUnfilled(node, index, end);
+        const std::size_t unfilled = addUnfilled(node, index, end);
         if (unfilled == 0) {
             insertChild(node, index);
         }
         index += std::max<std::size_t>(unfilled, 1);
     }
-    restyleAfterChangeInside(node);
 }
 
 // Those that come next up to the end; returns how many there are. They get no items yet, only boxes.
@@ -1689,14 +1695,7 @@ void Screen::addNodes(Node &node)
         box.append(makeTextBox({}, box.style));
     }
     addGeneratedBox(node, beforeBox);
-    for (std::size_t i = 0; i < element.children.size(); ++i) {
-        insertChild(node, i);
-    }
-    for (const auto &child : box.children) {
-        if (child->element != nullptr && child->element->isUnfilled) {
-            styleUnfilled(*child);
-        }
-    }
+    addBoxes(node, 0, element.children.size());
     addGeneratedBox(node, afterBox);
     addGeneratedBox(node, placeholderBox);
     addGeneratedBox(node, thumbBox);
