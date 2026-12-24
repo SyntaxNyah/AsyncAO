@@ -41,6 +41,8 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
     connect(player, &courtroom::PlayerSession::positionForced, this, &Room::positionForced);
     connect(player, &courtroom::PlayerSession::chatMessageReceived, this, &Room::chatMessageReceived);
     connect(player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
+    connect(player, &courtroom::PlayerSession::featuresChanged, this,
+            [this](const courtroom::ServerFeatures &features) { m_features = features; });
     connect(player, &courtroom::PlayerSession::ready, this, &Room::ready);
     connect(player, &courtroom::PlayerSession::refused, this,
             [this](const QString &reason) { end(tr("%1 refused you: %2").arg(m_server.name, reason)); });

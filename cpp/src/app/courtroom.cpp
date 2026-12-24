@@ -1,5 +1,6 @@
 #include "app/courtroom.h"
 
+#include <algorithm>
 #include <chrono>
 #include <utility>
 
@@ -32,6 +33,9 @@ Courtroom::~Courtroom() = default;
 void Courtroom::followRoom()
 {
     m_stage.setAssets(m_room->assets());
+    if (!m_room->character()) {
+        m_shout = ao2::ShoutModifier::none;
+    }
     const QString character = m_room->worn().isEmpty() ? m_room->characterName() : m_room->worn();
     if (character == m_character) {
         return;
@@ -45,8 +49,16 @@ void Courtroom::followRoom()
         .get({.name = m_room->assets().characterFile(character), .otherSpellings = {}, .group = media::Group::Exact},
              media::Urgency::Now)
         .then(this, [this, character](const media::MediaResult &found) {
-            if (found && character == m_character) {
+            if (character != m_character) {
+                return;
+            }
+            if (found) {
                 useCharacterFile(courtroom::CharacterFile(found->bytes));
+            }
+            const bool hasShout = std::ranges::contains(customShouts(), m_customShout, &courtroom::CustomShout::file);
+            if (m_shout == ao2::ShoutModifier::custom && !hasShout) {
+                m_shout = ao2::ShoutModifier::none;
+                Q_EMIT changed();
             }
         });
 }
@@ -66,6 +78,7 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &mes
     m_stage.add(message);
     if (m_room->character() == message->characterId) {
         m_text.clear();
+        m_shout = ao2::ShoutModifier::none;
         m_playsPreanimation = false;
         Q_EMIT changed();
     }
@@ -103,6 +116,48 @@ void Courtroom::chooseEmote(qsizetype emote)
     Q_EMIT changed();
 }
 
+QList<courtroom::CustomShout> Courtroom::customShouts() const
+{
+    if (!m_room->features().has(courtroom::feature::customShouts)) {
+        return {};
+    }
+    return m_characterFile.customShouts();
+}
+
+qsizetype Courtroom::customShout() const
+{
+    const QList<courtroom::CustomShout> shouts = customShouts();
+    const auto chosen = std::ranges::find(shouts, m_customShout, &courtroom::CustomShout::file);
+    return chosen != shouts.end() ? std::distance(shouts.begin(), chosen) : 0;
+}
+
+void Courtroom::chooseShout(ao2::ShoutModifier shout)
+{
+    if (!m_room->character()) {
+        return;
+    }
+    if (shout == m_shout) {
+        m_shout = ao2::ShoutModifier::none;
+    } else if (shout == ao2::ShoutModifier::custom) {
+        chooseCustomShout(customShout());
+        return;
+    } else {
+        m_shout = shout;
+    }
+    Q_EMIT changed();
+}
+
+void Courtroom::chooseCustomShout(qsizetype shout)
+{
+    const QList<courtroom::CustomShout> shouts = customShouts();
+    if (!m_room->character() || shout < 0 || shout >= shouts.size()) {
+        return;
+    }
+    m_customShout = shouts.at(shout).file;
+    m_shout = ao2::ShoutModifier::custom;
+    Q_EMIT changed();
+}
+
 void Courtroom::setPlaysPreanimation(bool plays)
 {
     m_playsPreanimation = plays;
@@ -119,6 +174,10 @@ void Courtroom::say()
     message.character = m_character;
     message.text = m_text;
     message.position = m_position;
+    message.shout = m_shout;
+    if (m_shout == ao2::ShoutModifier::custom) {
+        message.customShout = m_customShout;
+    }
     message.showname = m_characterFile.showname(m_character);
     m_room->say(message);
 }

@@ -12,6 +12,15 @@
 
 namespace ao::courtroom {
 
+// A shout of a character beside the usual ones.
+struct CustomShout
+{
+    // The name of its files without their ending; empty for the one that is just "custom".
+    QString file;
+    // Empty when char.ini gives none.
+    QString name;
+};
+
 // What a character's char.ini says about playing its messages. One that could not be read gives the usual answers.
 class CharacterFile
 {
@@ -25,6 +34,8 @@ public:
     // Where it stands if nobody says otherwise.
     [[nodiscard]] QString position() const;
     [[nodiscard]] QList<Emote> emotes() const { return readEmotes(m_file); }
+    // The one that is just "custom" first, the others by their files.
+    [[nodiscard]] QList<CustomShout> customShouts() const;
     // The folder of the chatbox it brings, empty for the theme's.
     [[nodiscard]] QString chatbox() const;
     // The sound of its flash, empty for the theme's.

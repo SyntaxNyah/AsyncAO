@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QHash>
 #include <QString>
+#include <QStringList>
 
 #include <utility>
 
@@ -18,10 +19,13 @@ public:
 
     // Empty when it is not there. The first keys of a file belong to the section without a name.
     [[nodiscard]] QString value(const QString &section, const QString &key) const;
+    // Those of a section as they are written, each once, in the order of the file.
+    [[nodiscard]] QStringList keys(const QString &section) const { return m_keys.value(section.toLower()); }
 
 private:
     // By section and key, in small letters. Of a key that is there twice, the last one counts.
     QHash<std::pair<QString, QString>, QString> m_values;
+    QHash<QString, QStringList> m_keys;
 };
 
 } // namespace ao::courtroom

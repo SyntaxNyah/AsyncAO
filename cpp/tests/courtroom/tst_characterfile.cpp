@@ -21,6 +21,8 @@ private Q_SLOTS:
     void aListCannotBeEndless();
     void anEmoteDecidesAboutItsMessage_data();
     void anEmoteDecidesAboutItsMessage();
+    void customShoutsAreListed();
+    void customShoutsHaveLimits();
     void anyFileIsRead();
 };
 
@@ -146,6 +148,34 @@ void CharacterFileTest::timesAreLimited()
     QCOMPARE(file.textDelay(u"bow"_s), milliseconds(0));
     QVERIFY(!file.textDelay(u"nod"_s));
     QCOMPARE(file.textDelay(u"run"_s), milliseconds(60000));
+}
+
+void CharacterFileTest::customShoutsAreListed()
+{
+    const auto list = [](const QByteArray &file) {
+        QStringList shouts;
+        for (const CustomShout &shout : CharacterFile(file).customShouts()) {
+            shouts.append(shout.file + u':' + shout.name);
+        }
+        return shouts.join(u' ');
+    };
+    QCOMPARE(list("[Shouts]\nnot so_name=Not so fast\nHoldIt_name=a\nobjection_name=b\ntakethat_name=c\n"
+                  "Bang_NAME=\ncustom_message=hey\ncustom_Name=Gotcha\nbang_name=Boom\n[Other]\nx_name=y\n"),
+             u":Gotcha Bang:Boom not so:Not so fast"_s);
+    QCOMPARE(list("[shouts]\ncustom_message=hey\n"), u":"_s);
+    QCOMPARE(list("[Shouts]\nwhy_name=Why\n"), u"why:Why"_s);
+    QCOMPARE(list("[Shouts]\nholdit_message=hey\n"), QString());
+    QCOMPARE(list(""), QString());
+}
+
+void CharacterFileTest::customShoutsHaveLimits()
+{
+    QVERIFY(CharacterFile("[Shouts]\n_name=a\n../up_name=b\na\\b_name=c\n").customShouts().isEmpty());
+    QByteArray file = "[Shouts]\n";
+    for (int i = 0; i < 500; ++i) {
+        file += QByteArray::number(i) + "_name=x\n";
+    }
+    QCOMPARE(CharacterFile(file).customShouts().size(), 100);
 }
 
 void CharacterFileTest::anyFileIsRead()

@@ -54,6 +54,16 @@ public:
     // What is written so far.
     [[nodiscard]] const QString &text() const { return m_text; }
 
+    // The shout that the next message begins with.
+    [[nodiscard]] ao2::ShoutModifier shout() const { return m_shout; }
+    // The character's, none where the server does not have them.
+    [[nodiscard]] QList<courtroom::CustomShout> customShouts() const;
+    // Which of them a custom shout is.
+    [[nodiscard]] qsizetype customShout() const;
+    // The same shout again turns it off.
+    void chooseShout(ao2::ShoutModifier shout);
+    void chooseCustomShout(qsizetype shout);
+
     // The same emote again turns its preanimation on or off.
     void chooseEmote(qsizetype emote);
     void setPlaysPreanimation(bool plays);
@@ -93,6 +103,9 @@ private:
     qsizetype m_emote = 0;
     bool m_playsPreanimation = false;
     QString m_position;
+    ao2::ShoutModifier m_shout = ao2::ShoutModifier::none;
+    // The file of the custom shout that was chosen last.
+    QString m_customShout;
     QString m_text;
     QElapsedTimer m_sinceSaid;
     QList<OocLine> m_oocLines;

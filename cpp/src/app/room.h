@@ -41,6 +41,7 @@ public:
     [[nodiscard]] const RoomServer &server() const { return m_server; }
     [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
 
+    [[nodiscard]] const courtroom::ServerFeatures &features() const { return m_features; }
     // The server's, by the number it has for each.
     [[nodiscard]] const QStringList &characters() const { return m_characters; }
     // Somebody has it, which can be this player.
@@ -91,6 +92,7 @@ private:
     RoomServer m_server;
     std::unique_ptr<Connection> m_connection;
     courtroom::AssetAddresses m_assets;
+    courtroom::ServerFeatures m_features;
     QStringList m_characters;
     QList<bool> m_taken;
     std::optional<int> m_character;

@@ -1,2 +1,20 @@
 <link rel="stylesheet" href="styles/shouts.css">
-<div class="shouts"></div>
+<div class="shouts pills">
+  <div id="shout-holdit" class="pill" class.on="{shouts.holdit}" disabled="{shouts.off}" on-click="shouts.choose(holdit)">Hold it</div>
+  <div id="shout-objection" class="pill" class.on="{shouts.objection}" disabled="{shouts.off}" on-click="shouts.choose(objection)">Objection</div>
+  <div id="shout-takethat" class="pill" class.on="{shouts.takethat}" disabled="{shouts.off}" on-click="shouts.choose(takethat)">Take that</div>
+  <div id="shout-custom" class="pill" class.on="{shouts.custom}" if="shouts.any" disabled="{shouts.off}" on-click="shouts.choose(custom)">
+    <div class="name" if="shouts.name">{shouts.name}</div>
+    <div class="name" if="!shouts.name">Custom</div>
+  </div>
+  <div id="shout-more" class="pill more" class.open="{shouts.open}" if="shouts.several" disabled="{shouts.off}" on-click="shouts.list"></div>
+  <div id="shout-cover" class="cover-all" if="shouts.open" on-click="shouts.list"></div>
+  <div class="menu" if="shouts.open">
+    <repeat model="shouts.list" as="s">
+      <div id="shout-pick-{s.id}" class="entry" class.on="{s.on}" lazy="yes" on-click="shouts.pick({s.id})">
+        <div if="s.name">{s.name}</div>
+        <div if="!s.name">Custom</div>
+      </div>
+    </repeat>
+  </div>
+</div>

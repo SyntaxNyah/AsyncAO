@@ -67,6 +67,7 @@ void PlayerSession::send(ao2::PacketToServer packet, protocol::LegacyFields lega
 
 void PlayerSession::handle(const ao2::DONE & /*packet*/)
 {
+    Q_EMIT featuresChanged(m_server->features);
     Q_EMIT ready();
 }
 

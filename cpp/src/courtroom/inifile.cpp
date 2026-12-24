@@ -27,7 +27,12 @@ IniFile::IniFile(const QByteArray &file)
         if (value.size() > 1 && value.startsWith(u'"') && value.endsWith(u'"')) {
             value = value.sliced(1).chopped(1);
         }
-        m_values.insert({section, line.first(equals).trimmed().toString().toLower()}, value.toString());
+        const QString key = line.first(equals).trimmed().toString();
+        const std::pair place{section, key.toLower()};
+        if (!m_values.contains(place)) {
+            m_keys[section].append(key);
+        }
+        m_values.insert(place, value.toString());
     }
 }
 

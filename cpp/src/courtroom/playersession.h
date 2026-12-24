@@ -60,6 +60,8 @@ public Q_SLOTS:
 Q_SIGNALS:
     void packetReady(const ao::protocol::OutgoingPacket &packet);
 
+    // What the server can do; before ready().
+    void featuresChanged(const ao::courtroom::ServerFeatures &features);
     // Everything needed to pick a character is there.
     void ready();
     // The server does not want this player.

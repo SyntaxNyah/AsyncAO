@@ -28,6 +28,8 @@ private:
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
+    // The list of the custom shouts.
+    bool m_isListOpen = false;
 };
 
 } // namespace ao::app

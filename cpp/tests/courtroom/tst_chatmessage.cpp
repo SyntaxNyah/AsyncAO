@@ -784,6 +784,20 @@ void ChatMessageTest::aMessageIsSentAsTheServerExpects_data()
     QTest::newRow("a shout the server knows")
         << u""_s << Change([](OutgoingChatMessage &message) { message.shout = ao2::ShoutModifier::take_that; })
         << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#3#0#2#0#0#%"_s;
+    QTest::newRow("the character's own custom shout")
+        << u"customobjections"_s
+        << Change([](OutgoingChatMessage &message) { message.shout = ao2::ShoutModifier::custom; })
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#4#0#2#0#0#%"_s;
+    QTest::newRow("a custom shout with a name that needs escaping")
+        << u"customobjections"_s << Change([](OutgoingChatMessage &message) {
+               message.shout = ao2::ShoutModifier::custom;
+               message.customShout = u"No & #2"_s;
+           })
+        << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#4&No <and> <num>2#0#2#0#0#%"_s;
+    QTest::newRow("a name without a custom shout") << u"customobjections"_s << Change([](OutgoingChatMessage &message) {
+        message.shout = ao2::ShoutModifier::objection;
+        message.customShout = u"holdit"_s;
+    }) << u"MS#1##Phoenix#normal#Hello#def#1#0#2#0#2#0#2#0#0#%"_s;
     QTest::newRow("a sound is waited for in steps") << u""_s << Change([](OutgoingChatMessage &message) {
         message.sound = u"gavel"_s;
         message.soundDelay = std::chrono::milliseconds(119);

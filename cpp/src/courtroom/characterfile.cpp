@@ -3,6 +3,7 @@
 #include "courtroom/chatmessage.h"
 
 #include <algorithm>
+#include <array>
 
 namespace ao::courtroom {
 
@@ -42,6 +43,46 @@ QString CharacterFile::position() const
 {
     const QString position = option(u"side"_s);
     return position.isEmpty() ? u"wit"_s : position;
+}
+
+QList<CustomShout> CharacterFile::customShouts() const
+{
+    // No character has as many, but a file can claim anything.
+    constexpr qsizetype mostShouts = 100;
+    constexpr QLatin1StringView nameEnding{"_name"};
+    constexpr std::array usual{"holdit"_L1, "objection"_L1, "takethat"_L1};
+    const QString section = u"Shouts"_s;
+    const QStringList keys = m_file.keys(section);
+
+    QList<CustomShout> shouts;
+    for (const QString &key : keys) {
+        if (!key.endsWith(nameEnding, Qt::CaseInsensitive)) {
+            continue;
+        }
+        const QString file = key.chopped(nameEnding.size());
+        const auto isThis = [&file](QLatin1StringView other) { return file.compare(other, Qt::CaseInsensitive) == 0; };
+        // A file is in one folder, so a name with a path in it is none.
+        if (file.isEmpty() || file.contains(u'/') || file.contains(u'\\') || isThis("custom"_L1)
+            || std::ranges::any_of(usual, isThis)) {
+            continue;
+        }
+        const QString name = m_file.value(section, key);
+        shouts.append({.file = file, .name = name.isEmpty() ? file : name});
+        if (shouts.size() == mostShouts) {
+            break;
+        }
+    }
+    std::ranges::sort(shouts, [](const CustomShout &first, const CustomShout &second) {
+        return first.file.compare(second.file, Qt::CaseInsensitive) < 0;
+    });
+    const auto isOwn = [](const QString &key) {
+        return key.compare("custom_name"_L1, Qt::CaseInsensitive) == 0
+            || key.compare("custom_message"_L1, Qt::CaseInsensitive) == 0;
+    };
+    if (std::ranges::any_of(keys, isOwn)) {
+        shouts.prepend({.file = {}, .name = m_file.value(section, u"custom_name"_s)});
+    }
+    return shouts;
 }
 
 QString CharacterFile::chatbox() const
