@@ -25,10 +25,9 @@ void Volumes::apply()
         m_device = device;
         m_player.setDevice(device.toUtf8());
     }
-    const auto part = [this](int percent) {
-        constexpr double full = 100;
-        return m_isSilent ? 0 : percent / full;
-    };
+    constexpr double full = 100;
+    const double master = m_isSilent ? 0 : m_settings.masterVolume() / full;
+    const auto part = [master](int percent) { return master * percent / full; };
     const double sounds = part(m_settings.soundVolume());
     m_player.setVolume(audio::Group::Blips, part(m_settings.blipVolume()));
     m_player.setVolume(audio::Group::Shouts, sounds);

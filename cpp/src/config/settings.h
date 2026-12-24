@@ -147,6 +147,8 @@ public:
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.
+    // Of everything; the others are parts of it.
+    Setting<int> masterVolume{this, QStringLiteral("audio/master"), fullVolume, values::inRange(0, fullVolume)};
     Setting<int> musicVolume{this, QStringLiteral("audio/music"), usualVolume, values::inRange(0, fullVolume)};
     Setting<int> soundVolume{this, QStringLiteral("audio/sounds"), usualVolume, values::inRange(0, fullVolume)};
     Setting<int> blipVolume{this, QStringLiteral("audio/blips"), usualVolume, values::inRange(0, fullVolume)};

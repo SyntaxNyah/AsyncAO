@@ -61,6 +61,9 @@ void SoundPanelTest::theSlidersChangeTheSettings()
         click(slider);
         QTest::keyClick(m_window.get(), key);
     };
+    QCOMPARE(text(u"audio.master"_s), u"100"_s);
+    press(u"volume-master"_s, Qt::Key_Home);
+    QCOMPARE(m_settings->masterVolume(), 0);
     press(u"volume-music"_s, Qt::Key_Home);
     press(u"volume-sounds"_s, Qt::Key_End);
     press(u"volume-blips"_s, Qt::Key_Home);
@@ -110,6 +113,12 @@ void SoundPanelTest::eachSoundHasItsVolume()
     (void)loudest(player);
     const float half = loudest(player);
     QVERIFY(half > 0 && half < height);
+    m_settings->masterVolume.set(0);
+    (void)loudest(player);
+    QCOMPARE(loudest(player), 0.F);
+    m_settings->masterVolume.set(100);
+    (void)loudest(player);
+    QCOMPARE(loudest(player), half);
     m_settings->setValue(setting, 0);
     (void)loudest(player);
     QCOMPARE(loudest(player), 0.F);
@@ -138,6 +147,11 @@ void SoundPanelTest::eachMusicChannelHasItsVolume()
     player.playSong(static_cast<std::size_t>(channel),
                     {.file = std::make_shared<ao::media::GrowingFile>(wavFile(steady, rate)), .isLooping = true});
     // Each look uses up what it hears, and QTRY_VERIFY would look twice.
+    QVERIFY(QTest::qWaitFor([&player] { return loudest(player) > height / 2; }));
+    m_settings->masterVolume.set(0);
+    (void)loudest(player);
+    QCOMPARE(loudest(player), 0.F);
+    m_settings->masterVolume.set(100);
     QVERIFY(QTest::qWaitFor([&player] { return loudest(player) > height / 2; }));
     m_settings->setValue(setting, 0);
     (void)loudest(player);

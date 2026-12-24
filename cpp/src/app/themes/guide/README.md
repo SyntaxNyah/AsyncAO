@@ -408,7 +408,7 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 | `music.song`, `music.by`, `music.loading`, `music.missing`, `music.none`, `music.unfound` | |
 | `music.search`, `music.fadein`, `music.fadeout`, `music.sync`, `music.once` (bind) | |
 | actions `music.stop`, `music.any`, `music.open`, `music.close`, `music.clear`, `music.submit` | `music.any` plays one of the songs listed right now. Open and close mean all folders |
-| `audio.music`, `audio.sounds`, `audio.blips` (bind) | From 0 to 100 |
+| `audio.master`, `audio.music`, `audio.sounds`, `audio.blips` (bind) | From 0 to 100. The first one is for everything, on top of the others |
 
 **Evidence.**
 
@@ -482,7 +482,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 |---|---|
 | `theme.name`, `theme.subtheme` (bind); list `themes`: `id`, `title`, `problem`; list `theme.subthemes`: `id`, `title` | |
 | `theme.author`, `theme.version`, `theme.license`, `theme.description`, `theme.subthemes.any`; actions `theme.copy`, `theme.folder` | |
-| `audio.music`, `audio.sounds`, `audio.blips` (bind) | |
+| `audio.master`, `audio.music`, `audio.sounds`, `audio.blips` (bind) | |
 | `audio.device` (bind), `audio.device.missing`; list `audio.devices`: `id`, `name` | What plays the sound; empty for the system's own. The chosen one can be missing |
 | `settings.search` (bind); action `settings.search.clear` | What the player looks for. No part of the settings is on meanwhile |
 | `hotkey.<name>`, `hotkey.<name>.waiting`; actions `hotkey.change(name)`, `hotkey.clear(name)`, `hotkey.reset` | The key of it, and whether the next key becomes it. The names: `holdit`, `objection`, `takethat`, `custom`, `emote`, `position`, `silence`, `log`, `ooc`, `players`, `music`, `evidence`, `pairing`, `wardrobe`, `settings` |

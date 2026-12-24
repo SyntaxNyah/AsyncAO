@@ -15,6 +15,7 @@ struct Volume
 };
 
 constexpr std::array volumes{
+    Volume{.name = "audio.master"_L1, .setting = &config::Settings::masterVolume},
     Volume{.name = "audio.music"_L1, .setting = &config::Settings::musicVolume},
     Volume{.name = "audio.sounds"_L1, .setting = &config::Settings::soundVolume},
     Volume{.name = "audio.blips"_L1, .setting = &config::Settings::blipVolume},

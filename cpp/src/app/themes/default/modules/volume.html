@@ -1,6 +1,11 @@
 <link rel="stylesheet" href="styles/volume.css">
 <div class="volume">
   <div class="volume-line">
+    <div class="label">Master</div>
+    <input type="range" id="volume-master" bind="audio.master" min="0" max="100">
+    <div class="number">{audio.master}%</div>
+  </div>
+  <div class="volume-line">
     <div class="label">Music</div>
     <input type="range" id="volume-music" bind="audio.music" min="0" max="100">
     <div class="number">{audio.music}%</div>
