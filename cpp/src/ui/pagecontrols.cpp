@@ -247,6 +247,7 @@ void PageControls::showValue(Node &node)
         if (node.editor->content() != value) {
             node.editor->setContent(value);
         }
+        showColors(node);
     } else if (node.element->tag == u"select") {
         for (const auto &child : listOf(node)->box->children) {
             const Node *option = m_page.nodes.find(child.get());
@@ -262,6 +263,20 @@ void PageControls::showValue(Node &node)
     } else {
         node.item->setState(State::Checked, !value.isEmpty() && value != u"false");
     }
+}
+
+void PageControls::showColors(const Node &field) const
+{
+    const QString list = field.element->attributes.value(u"colors"_s);
+    if (list.isEmpty()) {
+        return;
+    }
+    QList<ColoredText> colors;
+    const QList<Model::Entry> entries = m_page.model.lists.value(list);
+    for (const Model::Entry &entry : entries) {
+        colors.append({.length = entry.value(u"length"_s).toLongLong(), .color = entry.value(u"color"_s)});
+    }
+    field.editor->setColors(colors);
 }
 
 void PageControls::showValues()

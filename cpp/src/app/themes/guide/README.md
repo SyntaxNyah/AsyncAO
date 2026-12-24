@@ -184,6 +184,7 @@ Each has the name of an action, some with something in parentheses: `on-click="o
 | Attribute | What it does |
 |---|---|
 | `placeholder="…"` | Text in an empty field |
+| `colors="say.colors"` | Colors the text in an `<input>` as the list says: each entry colors the next `length` letters in its `color` |
 | `sound="sfx-guilty"` | Plays that sound of the server when the element comes |
 | `click-sound="sfx-selectblip"` | Plays with every click on it |
 | `key="{…}"` | With another key it is a new element: its animations begin again and its sound plays again |
@@ -325,6 +326,7 @@ and color:
 |---|---|
 | `viewport` | The scene. It should be 4 by 3: `aspect-ratio: 4 / 3` |
 | `message` | The text of the message, while it is written letter by letter |
+| `clock-0` … `clock-4` | The time on the clocks of the server |
 | `announcement-picture`, `testimony-picture` | Pictures of the server for *Witness testimony* and the like |
 
 | Values | |
@@ -333,6 +335,13 @@ and color:
 | `say` (bind), action `say` | What the player writes; sends it |
 | `showname` (bind), `showname.usual`, `shownames` | The name over the message; the usual one; whether the server allows it |
 | `preanimation` (bind) | |
+| `immediate` (bind), `immediate.can`, `immediate.off` | The text appears while the preanimation plays; whether the server knows that; there is no preanimation to play |
+| `additive` (bind), `additive.can` | The text goes on after that of the player's last message; whether the server knows that |
+| `color`, `color.<name>`, `color.open`, `color.selected`; actions `color.pick(name)`, `color.list` | The color of the text: `white` for the usual one, `green`, `red`, `orange`, `blue`, `yellow`, `pink`, `cyan`, `grey`. While words are selected, picking one colors only them |
+| list `say.colors`: `length`, `color` | The colors of what is written so far, for `colors` of the field |
+| `muted` | The server takes nothing from the player |
+| `notice`; action `notice.close` | What the server has to tell the player; closing it brings the next one |
+| `clock.0` … `clock.4`, `clock.0.running` …, `clocks.any` | Which clocks the server shows, and which of them run |
 | list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; actions `emote(id)`, `emote.next` | |
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
 | `box` | The picture of the chatbox that the speaker's character brings, for `asset`; empty for the theme's own |
@@ -394,6 +403,9 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 | `areas.search` (bind), `areas.none`, `areas.unfound`; action `areas.clear` | |
 | list `players`: `id`, `name`, `character`, `ooc`, `area`, `icon`, `initials`, `ipid`, `own`, `on`; action `players.choose(id)` | |
 | `players.count`, `players.none`, `players.unfound`, `players.search` (bind); action `players.clear` | |
+| list `players`: `mutable`, `muted`; action `players.mute` | Whether the chosen player has a character to mute, and is muted. Their messages do not show then |
+| list `players.muted`: `id`, `name`; `players.muted.any`; action `players.unmute(id)` | The muted characters |
+| `players.mute.name` (bind), `players.mute.unknown`; action `players.mute.add` | Muting a character by its name, for servers that do not tell who is there |
 | `players.moderator`, `players.task`, `players.reporting`, `players.kicking`, `players.banning` | What the player may do, and is about to do |
 | `players.reason`, `players.length`, `players.unit`, `players.forever` (bind) | The form for it |
 | `players.reason.long`, `players.length.wrong`, `players.unready`, `players.sure`, `players.sure.reason`, `players.sure.forever` | What is wrong with the form; the last question before it is sent |

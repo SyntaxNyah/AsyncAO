@@ -1,0 +1,29 @@
+.courtroom-screen .text-color {
+  position: relative; flex-shrink: 0;
+  .dot { width: 14px; height: 14px; flex-shrink: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-round); }
+  .current { gap: 6px; background-color: var(--card); border: 1px solid var(--line-strong); }
+  .current:hover, .current.open { background-color: var(--raised); color: var(--text); }
+  .current::after { content: "n"; font-family: "AsyncAO Icons"; font-size: 9px; rotate: 180deg; }
+  .cover-all { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 10; }
+  .menu {
+    position: absolute; left: 0; bottom: 40px; z-index: 11; width: 210px; padding: 5px;
+    background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-large); box-shadow: 0 -8px 24px #00000088;
+    animation: appear 160ms ease-out;
+  }
+  .title { padding: 4px 8px; font-size: 13px; font-weight: 700; color: var(--dim); }
+  .entry { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 8px; border-radius: var(--radius-inner); }
+  .entry:hover { background-color: var(--raised); color: var(--text); }
+  .entry.on { background-color: var(--chosen); color: var(--text); }
+}
+.courtroom-screen .message-options {
+  display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 0 18px; padding: 0 12px 4px;
+  .tick { height: 26px; font-size: 13px; }
+  .tick:disabled, .tick:disabled:hover { color: var(--faint); }
+}
+.courtroom-screen .line-to-say {
+  position: relative; display: flex; flex: 1; min-width: 0;
+  .muted {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; padding: 0 10px; white-space: nowrap; overflow: hidden;
+    color: var(--danger-soft); background-color: var(--inset); border: 1px solid var(--danger-soft); border-radius: var(--radius);
+  }
+}

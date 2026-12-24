@@ -11,6 +11,7 @@
 #include "courtroom/characterfile.h"
 #include "courtroom/effectfile.h"
 #include "courtroom/emote.h"
+#include "courtroom/messagetext.h"
 #include "look/look.h"
 #include "look/texteffects.h"
 #include "media/mediamanager.h"
@@ -23,7 +24,9 @@
 #include <QElapsedTimer>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 
 #include <array>
@@ -134,6 +137,21 @@ public:
     [[nodiscard]] const QList<courtroom::Emote> &emotes() const { return m_emotes; }
     [[nodiscard]] qsizetype emote() const { return m_emote; }
     [[nodiscard]] bool playsPreanimation() const { return m_playsPreanimation; }
+    // The text appears while the preanimation plays instead of after it.
+    [[nodiscard]] bool isImmediate() const { return m_isImmediate; }
+    void setImmediate(bool isImmediate);
+    // The text goes on after that of the player's last message.
+    [[nodiscard]] bool isAdditive() const
+    {
+        return m_isAdditive && m_room->features().has(courtroom::feature::additiveText);
+    }
+    void setAdditive(bool isAdditive);
+    // Of the whole message.
+    [[nodiscard]] ao2::TextColor textColor() const { return m_textColor; }
+    // For what is selected, or else for the whole message.
+    void pickColor(ao2::TextColor color);
+    // Those of what is written so far; empty while all of it has the usual one.
+    [[nodiscard]] const QList<courtroom::ColoredPart> &writtenColors() const { return m_writtenColors; }
     // What is written so far.
     [[nodiscard]] const QString &text() const { return m_text; }
 
@@ -163,9 +181,18 @@ public:
     [[nodiscard]] const ao2::MusicEffects &songEffects() const { return m_songEffects; }
     void setSongEffects(const ao2::MusicEffects &effects) { m_songEffects = effects; }
     // Asks the server to play it for everyone.
-    void playSong(const QString &track) { m_room->playSong(track, showname(), m_songEffects); }
+    void playSong(const QString &track);
     // For everyone too.
     void stopSong(const ao2::MusicEffects &effects);
+
+    // The characters whose messages the player does not want, by their places in the list. It is over with the visit.
+    [[nodiscard]] const QSet<int> &mutedCharacters() const { return m_mutedCharacters; }
+    // The player's own cannot be muted.
+    void muteCharacter(int character, bool isMuted);
+
+    // What the server has told the player, the oldest first, until they have read it.
+    [[nodiscard]] const QStringList &notices() const { return m_notices; }
+    void closeNotice();
 
     [[nodiscard]] const Pairing &pairing() const { return m_pairing; }
     // The same partner again ends pairing.
@@ -203,7 +230,7 @@ public:
     [[nodiscard]] bool isJudge() const;
     // Asks the server to change it for everyone.
     void changeHealth(ao2::PenaltyBar bar, int by);
-    void announce(ao2::RTAnimation animation) { m_room->playAnimation(animation); }
+    void announce(ao2::RTAnimation animation);
     // For a few seconds after it came.
     [[nodiscard]] const Announcements &announcements() const { return m_announcements; }
 
@@ -251,6 +278,8 @@ public:
 Q_SIGNALS:
     void changed();
     void oocChanged();
+    void mutedCharactersChanged();
+    void noticesChanged();
     // The window should show that something waits for the player.
     void playerCalled();
     void logChanged();
@@ -281,6 +310,9 @@ private:
     // Gets the player's attention.
     void call(const QString &sound);
     void followShownEvidence();
+    [[nodiscard]] bool isUnwanted(int character) const;
+    // False when they are the same as before.
+    bool colorWritten();
 
     std::shared_ptr<Room> m_room;
     config::Settings &m_settings;
@@ -299,6 +331,12 @@ private:
     QList<courtroom::Emote> m_emotes;
     qsizetype m_emote = 0;
     bool m_playsPreanimation = false;
+    bool m_isImmediate = false;
+    bool m_isAdditive = false;
+    ao2::TextColor m_textColor = ao2::TextColor::white;
+    QList<courtroom::ColoredPart> m_writtenColors;
+    QSet<int> m_mutedCharacters;
+    QStringList m_notices;
     // Picked by the player or the server since the player has this character; otherwise it is the usual one.
     QString m_position;
     ao2::ShoutModifier m_shout = ao2::ShoutModifier::none;

@@ -67,6 +67,14 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
             call(m_settings.moderatorCallSound());
         }
     });
+    connect(m_room.get(), &Room::noticeReceived, this, [this](const QString &text) {
+        constexpr qsizetype mostNotices = 20;
+        if (m_notices.size() < mostNotices) {
+            m_notices.append(text);
+            Q_EMIT noticesChanged();
+            Q_EMIT playerCalled();
+        }
+    });
     connect(&m_stage, &stage::Stage::began, this,
             [this](const stage::PreparedMessage &message) { logMessage(message.message(), message.speakerFile()); });
     connect(&m_stage, &stage::Stage::skipped, this,
@@ -207,6 +215,9 @@ Courtroom::asWanted(const std::shared_ptr<const courtroom::ChatMessage> &message
 
 void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &received)
 {
+    if (isUnwanted(received->characterId)) {
+        return;
+    }
     const auto message = asWanted(received);
     if (message->characterId >= 0 && m_room->character() == message->characterId) {
         logWaiting(message);
@@ -214,7 +225,8 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &rec
     m_stage.add(message);
     if (m_room->character() == message->characterId) {
         if (!std::exchange(m_wasSaidApart, false)) {
-            write({});
+            // As in AO2-Client, so that the next text does not stick to this one.
+            write(isAdditive() ? u" "_s : QString());
         }
         m_shout = ao2::ShoutModifier::none;
         m_playsPreanimation = false;
@@ -353,7 +365,7 @@ void Courtroom::call(const QString &sound)
 void Courtroom::logSong(const courtroom::Song &song)
 {
     // The server's own songs have nobody.
-    if (song.characterId < 0 || song.characterId >= m_room->characters().size()) {
+    if (song.characterId < 0 || song.characterId >= m_room->characters().size() || isUnwanted(song.characterId)) {
         return;
     }
     addToLog({.kind = song.track.isEmpty() ? LogLine::Kind::Silence : LogLine::Kind::Song,
@@ -464,6 +476,90 @@ void Courtroom::setPlaysPreanimation(bool plays)
     Q_EMIT changed();
 }
 
+void Courtroom::setImmediate(bool isImmediate)
+{
+    m_isImmediate = isImmediate;
+    Q_EMIT changed();
+}
+
+void Courtroom::setAdditive(bool isAdditive)
+{
+    m_isAdditive = isAdditive;
+    if (isAdditive) {
+        write(u' ' + m_text);
+    }
+    Q_EMIT changed();
+}
+
+void Courtroom::pickColor(ao2::TextColor color)
+{
+    if (selectedText().isEmpty()) {
+        m_textColor = color;
+    } else if (const auto marks = courtroom::colorMarksOf(color)) {
+        const qsizetype start = m_selection.start;
+        const qsizetype end = start + m_selection.length;
+        // One after the other, so that the effects of words stay with their words.
+        write(QString(m_text).insert(end, marks->second));
+        write(QString(m_text).insert(start, marks->first));
+        // As in AO2-Client.
+        m_textColor = ao2::TextColor::white;
+    }
+    static_cast<void>(colorWritten());
+    Q_EMIT changed();
+}
+
+bool Courtroom::colorWritten()
+{
+    QList<courtroom::ColoredPart> colors = courtroom::readMessageText(m_text, m_textColor, {}).writtenColors;
+    const auto isUsual = [](const courtroom::ColoredPart &part) {
+        return part.color == courtroom::LetterColor(ao2::TextColor::white);
+    };
+    if (std::ranges::all_of(colors, isUsual)) {
+        colors.clear();
+    }
+    return std::exchange(m_writtenColors, colors) != colors;
+}
+
+bool Courtroom::isUnwanted(int character) const
+{
+    return m_mutedCharacters.contains(character) && m_room->character() != character;
+}
+
+void Courtroom::muteCharacter(int character, bool isMuted)
+{
+    if (character < 0 || character >= m_room->characters().size() || (isMuted && m_room->character() == character)) {
+        return;
+    }
+    if (isMuted) {
+        m_mutedCharacters.insert(character);
+    } else {
+        m_mutedCharacters.remove(character);
+    }
+    Q_EMIT mutedCharactersChanged();
+}
+
+void Courtroom::closeNotice()
+{
+    if (!m_notices.isEmpty()) {
+        m_notices.removeFirst();
+        Q_EMIT noticesChanged();
+    }
+}
+
+void Courtroom::announce(ao2::RTAnimation animation)
+{
+    if (!m_room->isMuted()) {
+        m_room->playAnimation(animation);
+    }
+}
+
+void Courtroom::playSong(const QString &track)
+{
+    if (!m_room->isMuted()) {
+        m_room->playSong(track, showname(), m_songEffects);
+    }
+}
+
 void Courtroom::choosePartner(int character)
 {
     if (character < 0 || character >= m_room->characters().size()) {
@@ -527,7 +623,7 @@ void Courtroom::write(const QString &text)
     const bool hasEffects = !m_wordEffects.isEmpty();
     m_wordEffects = look::afterEdit(m_wordEffects, m_text, text);
     m_text = text;
-    if (hasEffects) {
+    if (colorWritten() || hasEffects) {
         Q_EMIT changed();
     }
 }
@@ -576,6 +672,9 @@ void Courtroom::removeWordEffect(qsizetype index)
 // AO2-Client takes a heading for silence when the list has no song for it.
 void Courtroom::stopSong(const ao2::MusicEffects &effects)
 {
+    if (m_room->isMuted()) {
+        return;
+    }
     const QStringList &music = m_room->musicList();
     QString silence = courtroom::stopSong;
     if (!music.contains(silence)) {
@@ -603,11 +702,19 @@ void Courtroom::say(const QString &text)
 
 bool Courtroom::send(const QString &text, const QList<look::EffectRange> &wordEffects)
 {
-    if (m_emotes.isEmpty() || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {
+    if (m_room->isMuted() || m_emotes.isEmpty()
+        || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {
         return false;
     }
     m_sinceSaid.start();
-    courtroom::OutgoingChatMessage message = courtroom::messageWith(m_emotes.at(m_emote), m_playsPreanimation);
+    // Servers learn of the second one in the same field as of the showname.
+    const bool isAtOnce = m_isImmediate && m_room->features().has(courtroom::feature::shownames);
+    const auto preanimation = !m_playsPreanimation ? courtroom::PreanimationUse::None
+        : isAtOnce                                 ? courtroom::PreanimationUse::WithText
+                                                   : courtroom::PreanimationUse::BeforeText;
+    courtroom::OutgoingChatMessage message = courtroom::messageWith(m_emotes.at(m_emote), preanimation);
+    message.textColor = m_textColor;
+    message.isAdditive = isAdditive();
     message.character = m_character;
     message.text = text;
     message.position = position();

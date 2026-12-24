@@ -56,6 +56,9 @@ class MessageTextTest : public QObject
 private Q_SLOTS:
     void markupIsTakenOut_data();
     void markupIsTakenOut();
+    void writtenTextKeepsItsColors_data();
+    void writtenTextKeepsItsColors();
+    void colorsCanBeWritten();
     void colorsNest_data();
     void colorsNest();
     void alignmentIsReadFromTheStart();
@@ -243,6 +246,46 @@ void MessageTextTest::anyTextIsRead()
         QVERIFY(text.length >= last.time);
         QVERIFY(text.blips.size() <= text.letters.size());
     }
+}
+
+void MessageTextTest::writtenTextKeepsItsColors_data()
+{
+    QTest::addColumn<QString>("message");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("nothing") << QString() << QString();
+    QTest::newRow("plain") << u"Hello"_s << u"<0>Hello"_s;
+    QTest::newRow("the characters around it") << u"a ~b~ c"_s << u"<0>a <2>~b~<0> c"_s;
+    QTest::newRow("one in another") << u"(a `b` c)"_s << u"<4>(a <1>`b`<4> c)"_s;
+    QTest::newRow("open") << u"a |b"_s << u"<0>a <3>|b"_s;
+    QTest::newRow("alignment and speed") << u"~~{a}\\s"_s << u"<0>~~{a}\\s"_s;
+    QTest::newRow("from there on") << u"a\\c2b"_s << u"<0>a<2>\\c2b"_s;
+}
+
+void MessageTextTest::writtenTextKeepsItsColors()
+{
+    QFETCH(QString, message);
+    QString result;
+    qsizetype start = 0;
+    for (const ColoredPart &part : read(message).writtenColors) {
+        result += u'<' + QString::number(static_cast<int>(std::get<TextColor>(part.color))) + u'>'
+            + message.sliced(start, part.length);
+        start += part.length;
+    }
+    QCOMPARE(start, message.size());
+    QTEST(result, "expected");
+}
+
+void MessageTextTest::colorsCanBeWritten()
+{
+    for (int number = 1; number <= static_cast<int>(TextColor::grey); ++number) {
+        const auto color = static_cast<TextColor>(number);
+        const auto marks = colorMarksOf(color);
+        QVERIFY(marks.has_value());
+        const QList<StyledPart> styles = read(marks->first + u"word"_s + marks->second).styles;
+        QCOMPARE(styles.size(), 1);
+        QCOMPARE(styles.constFirst().style.color, LetterColor(color));
+    }
+    QVERIFY(!colorMarksOf(TextColor::white));
 }
 
 QTEST_GUILESS_MAIN(MessageTextTest)

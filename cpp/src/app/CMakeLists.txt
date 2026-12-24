@@ -5,6 +5,7 @@ qt_add_library(ao_app STATIC
     action.cpp action.h
     areapanel.cpp areapanel.h
     chattext.cpp chattext.h
+    clockpanel.cpp clockpanel.h
     connections.cpp connections.h
     courtroom.cpp courtroom.h
     courtroompage.cpp courtroompage.h
@@ -55,6 +56,7 @@ qt_add_library(ao_app STATIC
     themespage.cpp themespage.h
     typing.cpp typing.h
     updatepage.cpp updatepage.h
+    writingpanel.cpp writingpanel.h
     stylepanel.cpp stylepanel.h
     updates.cpp updates.h
     userstyle.cpp userstyle.h
@@ -90,7 +92,9 @@ set(theme_files
     modules/ooc.html
     modules/pairing.html
     modules/players.html
+    modules/notice.html
     modules/position.html
+    modules/text-color.html
     modules/search.html
     modules/server-tabs.html
     modules/shouts.html
@@ -123,7 +127,9 @@ set(theme_files
     styles/ooc.css
     styles/pairing.css
     styles/players.css
+    styles/notice.css
     styles/position.css
+    styles/writing.css
     styles/server-tabs.css
     styles/shouts.css
     styles/style.css

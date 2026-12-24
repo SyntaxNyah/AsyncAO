@@ -68,6 +68,7 @@ private:
     void addTextArea(Node &node);
     void addSlider(Node &node);
     void edit(const Node &node, const QString &value);
+    void showColors(const Node &field) const;
     void showLabel(Node &select);
     void toggleList(Node &select);
     void pickOption(const Node &select, qsizetype index);

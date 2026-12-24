@@ -17,6 +17,7 @@ private Q_SLOTS:
     void theFileDecides();
     void emotesHaveTheirOwnSettings();
     void emotesHaveTheirOwnNamesAndBlips();
+    void textCanComeWithThePreanimation();
     void timesAreLimited();
     void emotesAreListed();
     void aListCannotBeEndless();
@@ -149,11 +150,25 @@ void CharacterFileTest::anEmoteDecidesAboutItsMessage()
     QFETCH(bool, playsPreanimation);
     QFETCH(bool, hasSound);
     const CharacterFile file("[Emotions]\nnumber=1\n1=" + line + "\n[SoundN]\n1=whack\n");
-    const OutgoingChatMessage message = messageWith(file.emotes().constFirst(), playsPreanimation);
+    const OutgoingChatMessage message = messageWith(
+        file.emotes().constFirst(), playsPreanimation ? PreanimationUse::BeforeText : PreanimationUse::None);
     QCOMPARE(message.emote, u"a"_s);
     QTEST(message.emoteModifier, "modifier");
     QTEST(message.desk, "desk");
     QCOMPARE(message.sound.has_value(), hasSound);
+}
+
+void CharacterFileTest::textCanComeWithThePreanimation()
+{
+    using ao2::EmoteModifier;
+    const CharacterFile file("[Emotions]\nnumber=2\n1=a#p#a#1#1\n2=b#p#b#5#1\n[SoundN]\n1=whack\n");
+    const OutgoingChatMessage message = messageWith(file.emotes().constFirst(), PreanimationUse::WithText);
+    // Any other modifier would make the text wait.
+    QCOMPARE(message.emoteModifier, EmoteModifier::no_preanim);
+    QCOMPARE(message.preanimation, u"p"_s);
+    QCOMPARE(message.sound, u"whack"_s);
+    QVERIFY(message.preanimationDoesNotWait);
+    QCOMPARE(messageWith(file.emotes().constLast(), PreanimationUse::WithText).emoteModifier, EmoteModifier::zoom);
 }
 
 void CharacterFileTest::timesAreLimited()

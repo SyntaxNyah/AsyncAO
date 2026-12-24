@@ -1315,6 +1315,8 @@ qsizetype closingBracket(QStringView text, qsizetype from)
     return -1;
 }
 
+} // namespace
+
 QString withVariables(QString value, const QHash<QString, QString> &variables)
 {
     constexpr QStringView use = u"var(";
@@ -1335,6 +1337,8 @@ QString withVariables(QString value, const QHash<QString, QString> &variables)
     }
     return value;
 }
+
+namespace {
 
 // Which colour counts is known before anything else, so light-dark() is replaced like a variable.
 QString withScheme(QString value, bool isDark)

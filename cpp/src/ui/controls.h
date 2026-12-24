@@ -11,6 +11,14 @@
 
 namespace ao::ui {
 
+// A stretch of the text in a field. The color is a value for CSS.
+struct ColoredText
+{
+    qsizetype length = 0;
+    QString color;
+    bool operator==(const ColoredText &) const = default;
+};
+
 // What the screen needs from a place where the player writes text.
 class TextEditor
 {
@@ -26,6 +34,8 @@ public:
     virtual void show(const Box &box, bool usesOwnLetters) = 0;
     // Whether the letters are drawn from their curves, as last shown.
     [[nodiscard]] virtual bool usesOwnLetters() const = 0;
+    // From the start of the text on. What is not covered has the color of the element.
+    virtual void setColors(const QList<ColoredText> & /*colors*/) { }
 };
 
 // The cursor, drawn as the style asks for instead of in the colour of the text. It shows while its editor has
@@ -67,11 +77,20 @@ public:
     void setContent(const QString &text) override { setText(text); }
     void show(const Box &box, bool usesOwnLetters) override;
     [[nodiscard]] bool usesOwnLetters() const override { return renderType() == CurveRendering; }
+    void setColors(const QList<ColoredText> &colors) override;
     // How large it wants to be, whatever is written in it.
     [[nodiscard]] static QSizeF preferredSize(const ComputedStyle &style);
 
+protected:
+    void inputMethodEvent(QInputMethodEvent *event) override;
+
 private:
+    void colorLetters();
+
     Caret *m_caret = nullptr;
+    QList<ColoredText> m_colors;
+    // Of the element, for the colors.
+    QHash<QString, QString> m_variables;
 };
 
 // Qt's multi-line editor, except that Tab goes to the next control as in browsers.

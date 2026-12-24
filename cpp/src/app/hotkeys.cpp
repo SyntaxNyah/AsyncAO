@@ -80,6 +80,7 @@ QList<Hotkeys::Action> Hotkeys::actions()
         {.id = u"emote.next"_s, .title = tr("Next emote"), .hint = {}},
         {.id = u"position.use"_s, .title = tr("Go to a position"), .hint = tr("Its name, for example wit")},
         {.id = u"position.next"_s, .title = tr("Next position"), .hint = {}},
+        {.id = u"color.pick"_s, .title = tr("Text color"), .hint = tr("Its name, for example red; white for none")},
         {.id = u"shouts.use(holdit)"_s, .title = tr("Shout: Hold it!"), .hint = {}},
         {.id = u"shouts.use(objection)"_s, .title = tr("Shout: Objection!"), .hint = {}},
         {.id = u"shouts.use(takethat)"_s, .title = tr("Shout: Take that!"), .hint = {}},

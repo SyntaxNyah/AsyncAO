@@ -1,0 +1,18 @@
+<link rel="stylesheet" href="styles/writing.css">
+<div class="text-color">
+  <div id="color" class="pill current" class.open="{color.open}" on-click="color.list"><div class="dot" style="background-color: var(--chat-{color}, #f7f7f7)"></div></div>
+  <div id="color-cover" class="cover-all" if="color.open" on-click="color.list"></div>
+  <div class="menu" if="color.open">
+    <div class="title" if="!color.selected">Color of the text</div>
+    <div class="title" if="color.selected">Color of the selected words</div>
+    <div id="color-white" class="entry" class.on="{color.white}" on-click="color.pick(white)"><div class="dot" style="background-color: #f7f7f7"></div>Default</div>
+    <div id="color-green" class="entry" class.on="{color.green}" on-click="color.pick(green)"><div class="dot" style="background-color: var(--chat-green)"></div>Green</div>
+    <div id="color-red" class="entry" class.on="{color.red}" on-click="color.pick(red)"><div class="dot" style="background-color: var(--chat-red)"></div>Red</div>
+    <div id="color-orange" class="entry" class.on="{color.orange}" on-click="color.pick(orange)"><div class="dot" style="background-color: var(--chat-orange)"></div>Orange</div>
+    <div id="color-blue" class="entry" class.on="{color.blue}" on-click="color.pick(blue)"><div class="dot" style="background-color: var(--chat-blue)"></div>Blue: only thought</div>
+    <div id="color-yellow" class="entry" class.on="{color.yellow}" on-click="color.pick(yellow)"><div class="dot" style="background-color: var(--chat-yellow)"></div>Yellow</div>
+    <div id="color-pink" class="entry" class.on="{color.pink}" on-click="color.pick(pink)"><div class="dot" style="background-color: var(--chat-pink)"></div>Pink</div>
+    <div id="color-cyan" class="entry" class.on="{color.cyan}" on-click="color.pick(cyan)"><div class="dot" style="background-color: var(--chat-cyan)"></div>Cyan</div>
+    <div id="color-grey" class="entry" class.on="{color.grey}" on-click="color.pick(grey)"><div class="dot" style="background-color: var(--chat-grey)"></div>Grey</div>
+  </div>
+</div>

@@ -27,6 +27,21 @@ namespace {
 
 constexpr QSize windowSize(400, 300);
 
+bool hasPixelOf(const QImage &picture, const QRect &area, const QColor &color)
+{
+    constexpr int close = 12;
+    for (int y = area.top(); y <= area.bottom(); ++y) {
+        for (int x = area.left(); x <= area.right(); ++x) {
+            const QColor pixel = picture.pixelColor(x, y);
+            if (std::abs(pixel.red() - color.red()) < close && std::abs(pixel.green() - color.green()) < close
+                && std::abs(pixel.blue() - color.blue()) < close) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 // Mouse and keyboard as a player uses them. No window appears on the desktop.
@@ -40,6 +55,7 @@ public:
 private Q_SLOTS:
     void typingEditsTheValue();
     void inputMethodsWork();
+    void aFieldColorsItsText();
     void copyAndUndoWork();
     void aPasswordIsHiddenButKept();
     void enterSubmits();
@@ -252,6 +268,46 @@ void ControlsTest::inputMethodsWork()
     done.setCommitString(u"日本"_s);
     QCoreApplication::sendEvent(field, &done);
     QCOMPARE(lastEdit(edits), u"ooc.name=日本"_s);
+}
+
+void ControlsTest::aFieldColorsItsText()
+{
+    const auto list = [](const QString &first, const QString &second) {
+        return Model{.texts = {{u"a"_s, u"HHHHHH"_s}},
+                     .lists = {{u"colors"_s,
+                                {{{u"length"_s, u"2"_s}, {u"color"_s, first}},
+                                 {{u"length"_s, u"99"_s}, {u"color"_s, second}}}}}};
+    };
+    show(u"<div><input id=\"a\" bind=\"a\" colors=\"colors\"></div>"_s, list(u"inherit"_s, u"var(--b)"_s),
+         u"screen { background: #000; } input { border: none; color: #0f0; --b: #00f; caret-color: #fff; }"_s);
+    QVERIFY(m_screen != nullptr);
+    const auto has = [this](const QColor &color) { return hasPixelOf(picture(), rectOf(u"a"_s), color); };
+    QTRY_VERIFY(has(Qt::blue));
+    QVERIFY(has(Qt::green));
+
+    // The same text in other colors.
+    m_screen->setModel(list(u"#f00"_s, u"#ff0"_s));
+    QTRY_VERIFY(has(Qt::red));
+    QVERIFY(has(Qt::yellow));
+    QVERIFY(!has(Qt::green) && !has(Qt::blue));
+
+    // An input method writes without them, and they are back when it gives up.
+    click(u"a"_s);
+    QObject *field = m_window->activeFocusItem();
+    QInputMethodEvent draft(u"xx"_s, {});
+    QCoreApplication::sendEvent(field, &draft);
+    QInputMethodEvent nothing;
+    QCoreApplication::sendEvent(field, &nothing);
+    QTRY_VERIFY(has(Qt::red) && has(Qt::yellow));
+
+    QInputMethodEvent done;
+    done.setCommitString(u"HH"_s);
+    QCoreApplication::sendEvent(field, &done);
+    QTRY_VERIFY(has(Qt::red) && has(Qt::yellow));
+
+    m_screen->setModel({.texts = {{u"a"_s, u"HHHHHH"_s}}, .lists = {}});
+    QTRY_VERIFY(has(Qt::green));
+    QVERIFY(!has(Qt::red) && !has(Qt::yellow));
 }
 
 void ControlsTest::copyAndUndoWork()
@@ -624,21 +680,6 @@ int litWidth(const QImage &picture, const QRect &area)
         }
     }
     return right;
-}
-
-bool hasPixelOf(const QImage &picture, const QRect &area, const QColor &color)
-{
-    constexpr int close = 12;
-    for (int y = area.top(); y <= area.bottom(); ++y) {
-        for (int x = area.left(); x <= area.right(); ++x) {
-            const QColor pixel = picture.pixelColor(x, y);
-            if (std::abs(pixel.red() - color.red()) < close && std::abs(pixel.green() - color.green()) < close
-                && std::abs(pixel.blue() - color.blue()) < close) {
-                return true;
-            }
-        }
-    }
-    return false;
 }
 
 // White letters on black, so that every change of the look of the letters shows in the brightness.

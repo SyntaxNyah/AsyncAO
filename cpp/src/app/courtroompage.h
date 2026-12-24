@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/chattext.h"
+#include "app/clockpanel.h"
 #include "app/courtroom.h"
 #include "app/effectpanel.h"
 #include "app/handlers.h"
@@ -9,6 +10,7 @@
 #include "app/pictures.h"
 #include "app/positionpanel.h"
 #include "app/shoutpanel.h"
+#include "app/writingpanel.h"
 #include "ui/screen.h"
 
 #include <QObject>
@@ -46,6 +48,8 @@ private:
     ShoutPanel m_shouts;
     EffectPanel m_effects;
     PositionPanel m_position;
+    WritingPanel m_writing;
+    ClockPanel m_clocks;
     ChatText m_text;
 };
 

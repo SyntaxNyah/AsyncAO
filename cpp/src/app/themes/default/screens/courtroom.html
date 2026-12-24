@@ -45,6 +45,11 @@
     </div>
       <div id="size-emotes" class="grip" resize="--emotes-height" edge="bottom"></div>
     </div>
+    <div class="message-options" if="playing">
+      <label class="tick"><input type="checkbox" id="preanimation" bind="preanimation">Preanimation</label>
+      <label class="tick" if="immediate.can" disabled="{immediate.off}"><input type="checkbox" id="immediate" bind="immediate" disabled="{immediate.off}">Immediate</label>
+      <label class="tick" if="additive.can"><input type="checkbox" id="additive" bind="additive">Additive</label>
+    </div>
     <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.players}{dropping.evidence}{dropping.music}{dropping.sound}{dropping.pairing}{dropping.style}" drop="log ooc areas players evidence music sound pairing style">
       <div class="pills panels">
         <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
@@ -74,8 +79,12 @@
     <module src="modules/effects.html"></module>
     <input id="showname" bind="showname" placeholder="{showname.usual}" if="shownames">
     <module src="modules/position.html"></module>
-    <input id="say" bind="say" placeholder="Say something" on-submit="say">
-    <label class="tick"><input type="checkbox" id="preanimation" bind="preanimation">Preanimation</label>
-    <button id="send" on-click="say">Send</button>
+    <module src="modules/text-color.html"></module>
+    <div class="line-to-say">
+      <input id="say" bind="say" colors="say.colors" disabled="{muted}" placeholder="Say something" on-submit="say">
+      <div id="muted" class="muted" if="muted">The server has muted you.</div>
+    </div>
+    <button id="send" disabled="{muted}" on-click="say">Send</button>
   </div>
+  <module src="modules/notice.html"></module>
 </screen>

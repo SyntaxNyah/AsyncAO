@@ -303,9 +303,22 @@ void PlayerSession::handle(const ao2::BB &packet)
     }
 }
 
-void PlayerSession::handle(const ao2::CASEAToClient &packet)
+void PlayerSession::handle(const ao2::MU &packet)
 {
-    Q_EMIT caseAnnounced(packet);
+    setMuted(packet.char_id, true);
+}
+
+void PlayerSession::handle(const ao2::UM &packet)
+{
+    setMuted(packet.char_id, false);
+}
+
+void PlayerSession::setMuted(int characterId, bool isMuted)
+{
+    constexpr int everyone = -1;
+    if (characterId == everyone || characterId == this->characterId()) {
+        Q_EMIT mutedChanged(isMuted);
+    }
 }
 
 // What the player does.

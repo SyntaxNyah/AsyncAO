@@ -28,6 +28,9 @@
     background-image: radial-gradient(circle, #ffffff 0%, #ffd24a 30%, #ff5a2080 55%, #ff5a2000 70%); animation: bursts 520ms ease-out both;
   }
   .prosecution .health-burst { translate: 50% -50%; }
+  .clocks { position: absolute; left: 30%; right: 30%; top: 7%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
+  .clock { width: 122px; height: 28px; padding: 3px 0; font-size: 16px; line-height: 20px; font-weight: 700; text-align: center; white-space: nowrap; color: #c8c8c8; background-color: #000000a0; border: 1px solid #ffffff60; border-radius: var(--radius); }
+  .clock.running { color: #ffffff; }
   .testimony {
     position: absolute; left: 50%; top: 2%; translate: -50% 0; padding: 2px 10px; font-size: 13px; font-weight: 700;
     color: #ffffff; background-color: #2e8b57d0; border-radius: var(--radius); animation: recording 1600ms ease-in-out infinite;

@@ -45,6 +45,9 @@ private:
     [[nodiscard]] ui::Model::Entry entryOf(const courtroom::Player &player) const;
     [[nodiscard]] QString areaName(int area) const;
     [[nodiscard]] bool isThere(int player) const;
+    // Its place in the server's list, -1 for none of that name.
+    [[nodiscard]] int characterNamed(const QString &name) const;
+    void muteByName();
     void choose(const QString &player);
     void begin(Task task);
     void forgetTask();
@@ -61,6 +64,8 @@ private:
     QList<ui::Model::Entry> m_entries;
 
     std::optional<int> m_chosen;
+    QString m_nameToMute;
+    bool m_isNameUnknown = false;
     Task m_task = Task::None;
     QString m_reason;
     QString m_length;

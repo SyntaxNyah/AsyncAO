@@ -16,13 +16,17 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_effects(screen, *m_courtroom, this),
-      m_position(screen, *m_courtroom, this)
+      m_position(screen, *m_courtroom, this), m_writing(screen, *m_courtroom, this),
+      m_clocks(screen, m_courtroom->room(), this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
     connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
     connect(&m_effects, &EffectPanel::changed, this, &CourtroomPage::show);
     connect(&m_position, &PositionPanel::changed, this, &CourtroomPage::show);
+    connect(&m_writing, &WritingPanel::changed, this, &CourtroomPage::show);
+    connect(&m_clocks, &ClockPanel::changed, this, &CourtroomPage::show);
+    connect(m_courtroom.get(), &Courtroom::noticesChanged, this, &CourtroomPage::show);
     connect(&m_screen, &ui::Screen::assetWanted, this,
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
     connect(&m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
@@ -79,6 +83,7 @@ void CourtroomPage::handleInput()
             m_courtroom->say(text);
         }
     });
+    m_handlers.onAction(u"notice.close"_s, [this](const QString &) { m_courtroom->closeNotice(); });
     m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom->write(text); });
     connect(&m_screen, &ui::Screen::textSelected, this, [this](const QString &name, qsizetype start, qsizetype length) {
         if (name == u"say") {
@@ -117,6 +122,9 @@ ui::Model CourtroomPage::model() const
                    {u"flash"_s, flashes > 0 ? QString::number(flashes) : QString()},
                    {u"chat.finished"_s, flag(shown.isVisible && shown.isFinished)}};
     model.texts.insert(chatboxValues(shown.chatbox));
+    if (!m_courtroom->notices().isEmpty()) {
+        model.texts.insert(u"notice"_s, m_courtroom->notices().constFirst());
+    }
     m_places->addTo(model);
     if (const auto &evidence = m_courtroom->shownEvidence()) {
         model.texts.insert(
@@ -141,6 +149,8 @@ ui::Model CourtroomPage::model() const
     m_shouts.addTo(model);
     m_effects.addTo(model);
     m_position.addTo(model);
+    m_writing.addTo(model);
+    m_clocks.addTo(model);
     return model;
 }
 

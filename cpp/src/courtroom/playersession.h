@@ -95,7 +95,8 @@ Q_SIGNALS:
     void noticeReceived(const QString &text);
     // Another look that the server asks for; empty for none.
     void subthemeWanted(const QString &name);
-    void caseAnnounced(const ao2::CASEAToClient &announcement);
+    // Whether the server takes nothing from this player.
+    void mutedChanged(bool isMuted);
 
 private:
     PlayerSession() = default;
@@ -121,7 +122,8 @@ private:
     void handle(const ao2::CTToClient &packet);
     void handle(const ao2::ZZToClient &packet);
     void handle(const ao2::BB &packet);
-    void handle(const ao2::CASEAToClient &packet);
+    void handle(const ao2::MU &packet);
+    void handle(const ao2::UM &packet);
     void handle(const ao2::ST &packet);
     // For packets of the old way to load, and those without anyone to use them yet.
     template<typename Packet> void handle(const Packet &packet);
@@ -129,13 +131,13 @@ private:
     void send(ao2::PacketToServer packet, protocol::LegacyFields legacy = {});
     void setAreas(const QStringList &names);
     void setTestimony(bool isRecording);
+    // For a character, or for everyone.
+    void setMuted(int characterId, bool isMuted);
 
     int m_number = 0;
     std::shared_ptr<const ServerDetails> m_server = std::make_shared<const ServerDetails>();
     std::optional<int> m_characterId;
     QList<Area> m_areas;
-    // AO2-Client has as many.
-    static constexpr std::size_t clockCount = 5;
     std::array<ServerClock, clockCount> m_clocks;
     bool m_recordsTestimony = false;
     // They belong to the packet that comes right after them.

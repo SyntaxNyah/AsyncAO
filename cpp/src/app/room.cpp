@@ -120,6 +120,16 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
         m_recordsTestimony = isRecording;
         Q_EMIT courtChanged();
     });
+    connect(player, &courtroom::PlayerSession::clockChanged, this,
+            [this](int index, const courtroom::ServerClock &clock) {
+                m_clocks.at(static_cast<std::size_t>(index)) = clock;
+                Q_EMIT clocksChanged();
+            });
+    connect(player, &courtroom::PlayerSession::mutedChanged, this, [this](bool isMuted) {
+        m_isMuted = isMuted;
+        Q_EMIT mutedChanged();
+    });
+    connect(player, &courtroom::PlayerSession::noticeReceived, this, &Room::noticeReceived);
     connect(player, &courtroom::PlayerSession::animationPlayed, this, &Room::animationPlayed);
     connect(this, &Room::setHealthRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::setHealth);
     connect(this, &Room::playAnimationRequested, m_connection->firstPlayer().get(),

@@ -60,6 +60,7 @@ private Q_SLOTS:
     void damagedFramesNeverReachTheSession();
     void healthStaysInItsRange();
     void clocksRunByThemselves();
+    void theServerMutes();
     void aStartedClockCountsTheTimeOnTheWay();
     void onlySongsChangeTheMusic_data();
     void onlySongsChangeTheMusic();
@@ -322,6 +323,18 @@ void SessionTest::clocksRunByThemselves()
     const auto changes = clocks.size();
     receive(u"TI#7#0#1000#%"_s);
     QCOMPARE(clocks.size(), changes);
+}
+
+void SessionTest::theServerMutes()
+{
+    const QSignalSpy muted(m_player.get(), &PlayerSession::mutedChanged);
+    const int own = m_player->characterId();
+    receive(u"MU#%1#%"_s.arg(own + 1));
+    QCOMPARE(muted.size(), 0);
+    receive(u"MU#%1#%"_s.arg(own));
+    QCOMPARE(last<bool>(muted), true);
+    receive(u"UM#-1#%"_s);
+    QCOMPARE(last<bool>(muted), false);
 }
 
 void SessionTest::aStartedClockCountsTheTimeOnTheWay()

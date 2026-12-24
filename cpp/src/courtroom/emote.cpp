@@ -77,7 +77,7 @@ QList<Emote> readEmotes(const IniFile &file)
 }
 
 // As AO2-Client does it (courtroom.cpp, on_chat_return_pressed).
-OutgoingChatMessage messageWith(const Emote &emote, bool playsPreanimation)
+OutgoingChatMessage messageWith(const Emote &emote, PreanimationUse use)
 {
     const bool usuallyZooms
         = emote.modifier == ao2::EmoteModifier::zoom || emote.modifier == ao2::EmoteModifier::objection_zoom;
@@ -88,12 +88,16 @@ OutgoingChatMessage messageWith(const Emote &emote, bool playsPreanimation)
     message.preanimation = emote.preanimation;
     // Characters from before there was a desk modifier hide the desk by zooming.
     message.desk = emote.desk.value_or(usuallyZooms ? ao2::DeskModifier::hidden : ao2::DeskModifier::shown);
-    if (playsPreanimation) {
+    if (use == PreanimationUse::BeforeText) {
         message.emoteModifier = zooms ? ao2::EmoteModifier::objection_zoom : ao2::EmoteModifier::preanim;
         message.addsPreanimationToZoom = zooms && emote.modifier != ao2::EmoteModifier::objection_zoom;
-        message.sound = emote.sound;
     } else {
         message.emoteModifier = zooms ? ao2::EmoteModifier::zoom : ao2::EmoteModifier::no_preanim;
+    }
+    // The modifier would make the text wait, so AO2-Client leaves it out here.
+    message.preanimationDoesNotWait = use == PreanimationUse::WithText;
+    if (use != PreanimationUse::None) {
+        message.sound = emote.sound;
     }
     message.soundDelay = emote.soundDelay;
     message.soundLoops = emote.soundLoops;

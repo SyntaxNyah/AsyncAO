@@ -33,6 +33,7 @@ PlayerPanel::PlayerPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page
     connect(&m_courtroom.room(), &Room::playersChanged, this, &PlayerPanel::follow);
     // For the names of the areas.
     connect(&m_courtroom.room(), &Room::areasChanged, this, &PlayerPanel::follow);
+    connect(&m_courtroom, &Courtroom::mutedCharactersChanged, this, &PlayerPanel::follow);
     list();
 }
 
@@ -48,6 +49,26 @@ void PlayerPanel::handleInput()
     m_handlers.onAction(u"players.report"_s, [this](const QString &) { begin(Task::Report); });
     m_handlers.onAction(u"players.kick"_s, [this](const QString &) { begin(Task::Kick); });
     m_handlers.onAction(u"players.ban"_s, [this](const QString &) { begin(Task::Ban); });
+    // One that is chosen, or every message of its character.
+    m_handlers.onAction(u"players.mute"_s, [this](const QString &) {
+        const auto &players = m_courtroom.room().players();
+        const auto chosen = std::ranges::find(players, m_chosen.value_or(-1), &courtroom::Player::id);
+        if (const int character = chosen != players.end() ? characterNamed(chosen->character) : -1; character >= 0) {
+            m_courtroom.muteCharacter(character, !m_courtroom.mutedCharacters().contains(character));
+        }
+    });
+    m_handlers.onAction(u"players.mute.add"_s, [this](const QString &) { muteByName(); });
+    m_handlers.onAction(u"players.unmute"_s, [this](const QString &character) {
+        bool isNumber = false;
+        if (const int number = character.toInt(&isNumber); isNumber) {
+            m_courtroom.muteCharacter(number, false);
+        }
+    });
+    m_handlers.onValue(u"players.mute.name"_s, [this](const QString &name) {
+        m_nameToMute = name;
+        m_isNameUnknown = false;
+        Q_EMIT changed();
+    });
     m_handlers.onAction(u"players.cancel"_s, [this](const QString &) {
         forgetTask();
         Q_EMIT changed();
@@ -79,6 +100,32 @@ void PlayerPanel::handleInput()
         m_isAsked = false;
         Q_EMIT changed();
     });
+}
+
+int PlayerPanel::characterNamed(const QString &name) const
+{
+    const QStringList &characters = m_courtroom.room().characters();
+    return name.isEmpty() ? -1 : static_cast<int>(characters.indexOf(name, 0, Qt::CaseInsensitive));
+}
+
+void PlayerPanel::muteByName()
+{
+    const QString name = m_nameToMute.trimmed();
+    if (name.isEmpty()) {
+        return;
+    }
+    int character = characterNamed(name);
+    // A part of the name does when only one has it.
+    const QStringList parts = m_courtroom.room().characters().filter(name, Qt::CaseInsensitive);
+    if (character < 0 && parts.size() == 1) {
+        character = characterNamed(parts.constFirst());
+    }
+    m_isNameUnknown = character < 0 || character == m_courtroom.room().character();
+    if (!m_isNameUnknown) {
+        m_nameToMute.clear();
+        m_courtroom.muteCharacter(character, true);
+    }
+    Q_EMIT changed();
 }
 
 void PlayerPanel::follow()
@@ -113,8 +160,11 @@ ui::Model::Entry PlayerPanel::entryOf(const courtroom::Player &player) const
     const QString name = known != names.end() ? *known : QString();
     // What the name already says is not said again.
     const auto unlessNamed = [&name](const QString &other) { return other == name ? QString() : other; };
+    const int character = characterNamed(player.character);
     return {
         {u"id"_s, QString::number(player.id)},
+        {u"mutable"_s, flag(character >= 0)},
+        {u"muted"_s, flag(m_courtroom.mutedCharacters().contains(character))},
         {u"name"_s, name},
         {u"character"_s, unlessNamed(player.character)},
         {u"ooc"_s, unlessNamed(player.oocName)},
@@ -270,7 +320,16 @@ void PlayerPanel::addTo(ui::Model &model) const
         }
     }
     model.lists.insert(u"players"_s, entries);
+    QList<ui::Model::Entry> muted;
+    for (const int character : m_courtroom.mutedCharacters()) {
+        muted.append({{u"id"_s, QString::number(character)}, {u"name"_s, room.characters().value(character)}});
+    }
+    std::ranges::sort(muted, {}, [](const ui::Model::Entry &entry) { return entry.value(u"name"_s).toLower(); });
+    model.lists.insert(u"players.muted"_s, muted);
     model.texts.insert({{u"players.search"_s, m_search},
+                        {u"players.muted.any"_s, flag(!muted.isEmpty())},
+                        {u"players.mute.name"_s, m_nameToMute},
+                        {u"players.mute.unknown"_s, flag(m_isNameUnknown)},
                         {u"players.count"_s, QString::number(m_entries.size())},
                         {u"players.none"_s, flag(room.players().isEmpty())},
                         {u"players.unfound"_s, flag(!m_search.isEmpty() && m_entries.isEmpty())},

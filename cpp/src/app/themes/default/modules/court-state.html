@@ -19,6 +19,13 @@
 </div>
 <div if="health.prosecution.lost" key="{health.prosecution.change}" sound="sfx-stab"></div>
 <div if="health.prosecution.gained" key="{health.prosecution.change}" sound="sfx-realization"></div>
+<div class="clocks" if="clocks.any">
+  <div id="clock-0" class="clock" class.running="{clock.0.running}" if="clock.0"></div>
+  <div id="clock-1" class="clock" class.running="{clock.1.running}" if="clock.1"></div>
+  <div id="clock-2" class="clock" class.running="{clock.2.running}" if="clock.2"></div>
+  <div id="clock-3" class="clock" class.running="{clock.3.running}" if="clock.3"></div>
+  <div id="clock-4" class="clock" class.running="{clock.4.running}" if="clock.4"></div>
+</div>
 <div id="testimony-picture" class="court-picture" if="testimony.picture"></div>
 <div id="testimony" class="testimony" if="testimony && !testimony.picture">Testimony</div>
 <div id="announcement-picture" class="court-picture" if="announced.picture"></div>

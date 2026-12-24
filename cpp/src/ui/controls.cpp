@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <private/qquicktextinput_p_p.h>
 
 namespace ao::ui {
 
@@ -126,6 +127,44 @@ void TextField::show(const Box &box, bool usesOwnLetters)
     setPosition(onPixels(letters, pixelRatioOf(*this)) - QPointF(0, baselineOffset()));
     setSize({area.width(), std::ceil(contentHeight())});
     m_caret->followStyle(box.style);
+    m_variables = box.style.variables;
+    colorLetters();
+}
+
+void TextField::inputMethodEvent(QInputMethodEvent *event)
+{
+    QQuickTextInput::inputMethodEvent(event);
+    // It has colors of its own while it writes, and leaves none behind.
+    colorLetters();
+}
+
+void TextField::setColors(const QList<ColoredText> &colors)
+{
+    m_colors = colors;
+    colorLetters();
+}
+
+void TextField::colorLetters()
+{
+    auto *field = static_cast<QQuickTextInputPrivate *>(QQuickTextInputPrivate::get(this));
+    if (field->composeMode() || echoMode() != Normal) {
+        return;
+    }
+    QList<QTextLayout::FormatRange> formats;
+    qsizetype start = 0;
+    for (const ColoredText &part : std::as_const(m_colors)) {
+        const qsizetype length = std::min(part.length, text().size() - start);
+        if (const auto color = readColor(withVariables(part.color, m_variables)); color && length > 0) {
+            QTextCharFormat format;
+            format.setForeground(*color);
+            formats.append({.start = static_cast<int>(start), .length = static_cast<int>(length), .format = format});
+        }
+        start += std::max<qsizetype>(length, 0);
+    }
+    if (field->m_textLayout.formats() != formats) {
+        field->m_textLayout.setFormats(formats);
+        field->updateLayout();
+    }
 }
 
 QSizeF TextField::preferredSize(const ComputedStyle &style)

@@ -39,7 +39,14 @@ struct Emote
 
 [[nodiscard]] QList<Emote> readEmotes(const IniFile &file);
 
+enum class PreanimationUse {
+    None,
+    BeforeText,
+    // The text does not wait for it.
+    WithText,
+};
+
 // What the emote decides about a message. The rest is left as it is by default.
-[[nodiscard]] OutgoingChatMessage messageWith(const Emote &emote, bool playsPreanimation);
+[[nodiscard]] OutgoingChatMessage messageWith(const Emote &emote, PreanimationUse use);
 
 } // namespace ao::courtroom

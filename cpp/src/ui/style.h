@@ -399,6 +399,9 @@ struct ComputedStyle
     }
 };
 
+// The value with every var() in it replaced.
+[[nodiscard]] QString withVariables(QString value, const QHash<QString, QString> &variables);
+
 // "inherit", "initial", "unset" or "revert", which every property takes.
 [[nodiscard]] bool isWideKeyword(QStringView value);
 

@@ -27,6 +27,7 @@ private Q_SLOTS:
     void moderatorsBan();
     void nothingIsSentByMistake();
     void whoLeavesIsForgotten();
+    void playersAreMuted();
     void aServerCanSayNothing();
     void aJoinIsOneChange();
 
@@ -267,6 +268,25 @@ void PlayerPanelTest::whoLeavesIsForgotten()
     add(2, u"Other"_s, {}, {}, 1);
     QTRY_COMPARE(values(u"name"_s), (QStringList{u"Nick"_s, u"Other"_s}));
     QCOMPARE(values(u"on"_s), (QStringList{QString(), QString()}));
+}
+
+void PlayerPanelTest::playersAreMuted()
+{
+    const QString words = u"MS#1#-#Maya#normal#%1#def#1#0#1#0#0#0#0#0#0#Mia#-1#0#0#%"_s;
+    click(u"player-2"_s);
+    click(u"players-mute"_s);
+    QCOMPARE(values(u"muted"_s), (QStringList{QString(), u"true"_s}));
+    send(words.arg(u"One"_s));
+    send(u"MC#a.mp3#1#%"_s);
+    send(u"CT#Someone#Hi#%"_s);
+    QTRY_COMPARE(m_courtroom->oocLines().size(), 1);
+    QVERIFY(m_courtroom->log().isEmpty());
+
+    click(u"unmute-1"_s);
+    QCOMPARE(values(u"muted"_s), (QStringList{QString(), QString()}));
+    send(words.arg(u"Two"_s));
+    QTRY_COMPARE(m_courtroom->log().size(), 1);
+    QCOMPARE(m_courtroom->log().constFirst().text, u"Two"_s);
 }
 
 void PlayerPanelTest::aServerCanSayNothing()

@@ -37,5 +37,13 @@
   #players-reason { flex: none; }
   #players-length { width: 56px; flex: none; }
   #players-unit { width: 100px; }
+  .player-muted { flex-shrink: 0; font-size: 11px; color: var(--danger-soft); }
+  .player-mutes { display: flex; flex-direction: column; flex: none; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+  .mutes-title { font-size: 12px; font-weight: 700; color: var(--dim); }
+  #players-mute-name { flex: 1; min-width: 0; }
+  .mutes { display: flex; flex-wrap: wrap; gap: 6px; max-height: 96px; overflow: auto; }
+  .mute { display: flex; align-items: center; gap: 4px; max-width: 100%; height: 26px; padding: 0 2px 0 10px; font-size: 13px; background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+  .mute .close { width: 20px; height: 20px; }
+  .mute-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .player-problem { font-size: 12px; color: var(--danger-soft); }
 }

@@ -31,10 +31,12 @@
           </div>
           <div class="player-ipid" if="p.ipid">{p.ipid}</div>
           <div class="player-you" if="p.own">You</div>
+          <div class="player-muted" if="p.muted">Muted</div>
         </div>
         <div class="player-task" if="p.on">
           <div class="player-actions">
             <button id="players-report" class.on="{players.reporting}" on-click="players.report">Report</button>
+            <button id="players-mute" class.on="{p.muted}" if="p.mutable" on-click="players.mute"><span if="!p.muted">Mute</span><span if="p.muted">Unmute</span></button>
             <button id="players-kick" class.on="{players.kicking}" if="players.moderator" on-click="players.kick">Kick</button>
             <button id="players-ban" class.on="{players.banning}" if="players.moderator" on-click="players.ban">Ban</button>
           </div>
@@ -58,5 +60,18 @@
         </div>
       </div>
     </repeat>
+  </div>
+  <div class="player-mutes" if="players.none || players.muted.any">
+    <div class="mutes-title">Muted characters</div>
+    <div class="player-actions">
+      <input id="players-mute-name" class.wrong="{players.mute.unknown}" bind="players.mute.name" placeholder="Mute a character by its name" on-submit="players.mute.add">
+      <button id="players-mute-add" on-click="players.mute.add">Mute</button>
+    </div>
+    <div class="player-problem" if="players.mute.unknown">No other character has that name.</div>
+    <div class="mutes">
+      <repeat model="players.muted" as="m">
+        <div id="muted-{m.id}" class="mute"><div class="mute-name">{m.name}</div><div id="unmute-{m.id}" class="close" on-click="players.unmute({m.id})"><div class="icon icon-close"></div></div></div>
+      </repeat>
+    </div>
   </div>
 </div>

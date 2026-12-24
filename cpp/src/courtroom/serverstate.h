@@ -83,6 +83,9 @@ struct ServerClock
     [[nodiscard]] std::chrono::milliseconds remaining(Clock::time_point now) const;
 };
 
+// AO2-Client has as many.
+inline constexpr std::size_t clockCount = 5;
+
 enum class RemovalKind {
     Kicked,
     Banned,

@@ -74,6 +74,10 @@ private:
     [[nodiscard]] bool readColor();
     [[nodiscard]] bool readColorMark(const QString &character);
 
+    void readNext();
+    // Since the last call.
+    void addWritten(const LetterColor &color);
+
     void addLetter(const QString &character);
     void addLineBreak();
     void append(const QString &character);
@@ -87,6 +91,8 @@ private:
     QList<look::EffectRange> m_effects;
     MessageText m_result;
     qsizetype m_place = 0;
+    // How much of the message has its color among the written ones.
+    qsizetype m_writtenEnd = 0;
     // When the next letter appears.
     Time m_time{0};
     std::size_t m_step = usualSpeed;
@@ -126,22 +132,44 @@ QString Reader::takeCharacter()
 MessageText Reader::read()
 {
     readAlignment();
+    addWritten(m_colors.constLast());
     while (!rest().isEmpty()) {
-        const QString character = takeCharacter();
-        if (character == u'\\') {
-            if (!rest().isEmpty()) {
-                readEscaped(takeCharacter());
-            }
-        } else if (character == u'{') {
-            m_step = std::min(m_step + 1, speeds.size() - 1);
-        } else if (character == u'}') {
-            m_step = m_step > 0 ? m_step - 1 : 0;
-        } else if (!readColorMark(character)) {
-            addLetter(character);
-        }
+        const LetterColor before = m_colors.constLast();
+        const qsizetype depth = m_colors.size();
+        readNext();
+        // The character that ends a color still has it.
+        addWritten(m_colors.size() < depth ? before : m_colors.constLast());
     }
     m_result.length = std::chrono::round<milliseconds>(m_time);
     return std::move(m_result);
+}
+
+void Reader::readNext()
+{
+    const QString character = takeCharacter();
+    if (character == u'\\') {
+        if (!rest().isEmpty()) {
+            readEscaped(takeCharacter());
+        }
+    } else if (character == u'{') {
+        m_step = std::min(m_step + 1, speeds.size() - 1);
+    } else if (character == u'}') {
+        m_step = m_step > 0 ? m_step - 1 : 0;
+    } else if (!readColorMark(character)) {
+        addLetter(character);
+    }
+}
+
+void Reader::addWritten(const LetterColor &color)
+{
+    const qsizetype length = m_place - std::exchange(m_writtenEnd, m_place);
+    if (length == 0) {
+        return;
+    }
+    if (m_result.writtenColors.isEmpty() || m_result.writtenColors.constLast().color != color) {
+        m_result.writtenColors.append({.length = 0, .color = color});
+    }
+    m_result.writtenColors.last().length += length;
 }
 
 void Reader::readEscaped(const QString &character)
@@ -313,6 +341,12 @@ MessageText readMessageText(const QString &message, ao2::TextColor color, const 
                             const QList<look::EffectRange> &effects)
 {
     return Reader(message, color, speed, effects).read();
+}
+
+std::optional<std::pair<QChar, QChar>> colorMarksOf(ao2::TextColor color)
+{
+    const auto *mark = std::ranges::find(colorMarks, color, &ColorMark::color);
+    return mark != colorMarks.end() ? std::optional(std::pair(mark->start, mark->end)) : std::nullopt;
 }
 
 } // namespace ao::courtroom
