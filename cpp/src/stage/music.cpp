@@ -48,10 +48,12 @@ Music::Music(media::MediaManager &media, audio::Player &player, QObject *parent)
 
 Music::~Music()
 {
-    for (std::size_t index = 0; index < m_channels.size(); ++index) {
-        if (m_channels.at(index).given != 0) {
+    std::size_t index = 0;
+    for (const Channel &channel : m_channels) {
+        if (channel.given != 0) {
             m_player.stopSong(index);
         }
+        ++index;
     }
 }
 
