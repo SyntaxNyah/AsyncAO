@@ -188,6 +188,8 @@ public:
     Setting<bool> discordPresence{this, QStringLiteral("discord/presence"), false};
     Setting<bool> discordServer{this, QStringLiteral("discord/server"), true};
     // Where pictures and sounds are searched for. The folders and zip packs are the player's own.
+    // More addresses for the files of a server, by the address that it gives itself.
+    Setting<QVariantMap> extraHosts{this, QStringLiteral("media/extraHosts"), QVariantMap()};
     Setting<QStringList> mediaFolders{this, QStringLiteral("media/folders"), QStringList()};
     Setting<bool> mediaUsesFolders{this, QStringLiteral("media/useFolders"), true};
     Setting<bool> mediaUsesPackages{this, QStringLiteral("media/usePackages"), true};

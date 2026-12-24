@@ -2,6 +2,7 @@
 
 #include "app/aboutmodel.h"
 #include "app/courtroompage.h"
+#include "app/extrahosts.h"
 #include "app/handlers.h"
 #include "app/hotkeypage.h"
 #include "app/logspage.h"
@@ -71,7 +72,7 @@ MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses)
 
 void MainWindow::enter(const std::shared_ptr<Room> &room)
 {
-    m_services.media->useServer(room->assets().base());
+    m_services.media->useServer(room->assets().base(), room->server().name);
     Session *session = m_sessions
                            .emplace_back(std::make_unique<Session>(++m_lastSession, room, *m_services.settings,
                                                                    *m_services.inventory, *m_services.chatLogs,
@@ -88,8 +89,9 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
             openPlaceOf(session);
         }
     });
-    connect(room.get(), &Room::changed, session,
-            [this, session] { m_services.media->useServer(session->room()->assets().base()); });
+    connect(room.get(), &Room::changed, session, [this, session] {
+        m_services.media->useServer(session->room()->assets().base(), session->room()->server().name);
+    });
     connect(room.get(), &Room::subthemeChanged, session, [this, session] {
         if (session == m_session) {
             m_services.themes->setServerSubtheme(session->room()->subtheme());
@@ -281,6 +283,7 @@ void MainWindow::addServerList(ui::Screen &screen)
 void MainWindow::addSettings(ui::Screen &screen)
 {
     new SettingsPage(screen, *m_services.settings, *m_services.passwords);
+    new ExtraHosts(screen, *m_services.settings, *m_services.media);
     new UpdatePage(screen, *m_services.updates);
     new HotkeyPage(screen, m_hotkeys);
     new ThemesPage(screen, *m_services.settings, *m_services.themes);

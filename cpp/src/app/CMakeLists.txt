@@ -36,6 +36,7 @@ qt_add_library(ao_app STATIC
     notifications.cpp notifications.h
     commandhints.cpp commandhints.h
     commandpanel.cpp commandpanel.h
+    extrahosts.cpp extrahosts.h
     knownvalues.cpp knownvalues.h
     oocpanel.cpp oocpanel.h
     pairpanel.cpp pairpanel.h

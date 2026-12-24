@@ -522,6 +522,8 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.showname`, `chat.oocName` (bind) | The names that the player goes by |
 | `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
 | list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)`, `media.folder.browse` | The player's folders; the path that is typed in. With `media.folder.browsable`, the system has a dialog for it |
+| `media.hosts.server` (bind), list `media.hosts.servers`: `id`, `title`; list `media.hosts`: `id`, `address`, `first`; actions `media.host.up(id)`, `media.host.remove(id)` | More addresses for the files of a server; empty while no server is known |
+| `media.host` (bind), `media.host.unusable`, `media.host.problem`; action `media.host.add` | The address that is typed in. The problem is empty, `address`, `known` or `full` |
 | `chat.shakes`, `chat.effects`, `chat.frameEffects`, `chat.slides` (bind) | Whether the scene shakes, flashes and shows effects; effects on single frames; slides |
 | `alerts.words`, `alerts.wordSound` (bind) | Words that call the player, with commas between them, and their sound |
 | `alerts.notifications` (bind) | Whether calls also show on the desktop |

@@ -126,7 +126,7 @@ inline void CourtroomTest::enter(const QString &features, const QString &areasAn
         send(frame);
     }
     QTRY_COMPARE(ready.size(), 1);
-    m_media->useServer(m_room->assets().base());
+    m_media->useServer(m_room->assets().base(), m_room->server().name);
     m_inventory = std::make_unique<Inventory>(m_folder->filePath(u"inventories"_s));
     m_courtroom = std::make_shared<Courtroom>(m_room, *m_settings, *m_inventory, m_media->manager(), *m_sound);
     m_places = std::make_shared<PanelPlaces>();

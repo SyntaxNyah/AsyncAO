@@ -165,6 +165,11 @@ void CommandPanelTest::escapeAndTheSettingEndTheHints()
     QCOMPARE(text(u"ooc.hints.any"_s), u"true"_s);
     press(Qt::Key_Escape);
     QVERIFY(text(u"ooc.hints.any"_s).isEmpty());
+    // They stay away when somebody comes in.
+    send(u"PR#4#0#%"_s);
+    QTRY_COMPARE(m_room->players().size(), 4);
+    m_screen->ensurePolished();
+    QVERIFY(text(u"ooc.hints.any"_s).isEmpty());
     change(u"ooc.text"_s, u"/ba"_s);
     QCOMPARE(text(u"ooc.hints.any"_s), u"true"_s);
     m_settings->commandHints.set(false);

@@ -29,6 +29,7 @@ private Q_SLOTS:
 
     void packagesFollowTheirSortingFile();
     void theSettingsDecideWhereItSearches();
+    void extraHostsHaveWhatTheServerLacks();
 
 private:
     void write(const QString &file, const QByteArray &bytes) const;
@@ -108,7 +109,7 @@ void MediaTest::theSettingsDecideWhereItSearches()
     write(u"mine/one.txt"_s, "own");
     m_web->serve(u"/base/one.txt"_s, "web");
     m_web->serve(u"/base/two.txt"_s, "web two");
-    m_media->useServer(QUrl(u"http://127.0.0.1:%1/base/"_s.arg(m_web->port())));
+    m_media->useServer(QUrl(u"http://127.0.0.1:%1/base/"_s.arg(m_web->port())), u"Court"_s);
     m_settings->mediaFolders.set(QStringList{m_folder->filePath(u"mine"_s)});
 
     QCOMPARE(find(u"one.txt"_s), "own");
@@ -121,6 +122,28 @@ void MediaTest::theSettingsDecideWhereItSearches()
     m_settings->mediaUsesWeb.set(false);
     m_web->serve(u"/base/three.txt"_s, "web three");
     QCOMPARE(find(u"three.txt"_s), "-");
+}
+
+void MediaTest::extraHostsHaveWhatTheServerLacks()
+{
+    const QString address = u"http://127.0.0.1:%1/"_s.arg(m_web->port());
+    m_web->serve(u"/base/one.txt"_s, "server");
+    m_web->serve(u"/copy/one.txt"_s, "copy");
+    m_web->serve(u"/copy/two.txt"_s, "copy two");
+    m_web->serve(u"/late/three.txt"_s, "late");
+    const auto use = [&](const QStringList &hosts) {
+        m_settings->extraHosts.set(
+            QVariantMap{{address + u"base/"_s, hosts}, {u"http://elsewhere/"_s, QStringList{address}}});
+    };
+    use({address + u"copy/"_s});
+    m_media->useServer(QUrl(address + u"base/"_s), u"Court"_s);
+
+    QCOMPARE(find(u"one.txt"_s), "server");
+    QCOMPARE(find(u"two.txt"_s), "copy two");
+    QCOMPARE(find(u"three.txt"_s), "-");
+    // Works at once for a server that is joined.
+    use({address + u"copy/"_s, address + u"late/"_s});
+    QCOMPARE(find(u"three.txt"_s), "late");
 }
 
 QTEST_GUILESS_MAIN(MediaTest)

@@ -165,7 +165,7 @@ void WardrobePageTest::open(const QStringList &characters)
         send(frame);
     }
     QTRY_COMPARE(ready.size(), 1);
-    m_media->useServer(m_room->assets().base());
+    m_media->useServer(m_room->assets().base(), m_room->server().name);
 
     m_window = std::make_unique<QQuickWindow>();
     m_window->resize(windowSize);

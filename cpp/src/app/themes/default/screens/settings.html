@@ -133,6 +133,29 @@
         </div>
         <div class="hint">The first folder that has a file wins.</div>
       </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Extra asset hosts</div>
+        <div class="folder-line" if="!media.hosts.server"><div class="hint">Join a server first. Each has its own.</div></div>
+        <div class="line" if="media.hosts.server">
+          <div class="name">For the server</div>
+          <div class="value"><select id="media-hosts-server" bind="media.hosts.server"><repeat model="media.hosts.servers" as="s"><option value="{s.id}">{s.title}</option></repeat></select></div>
+        </div>
+        <repeat model="media.hosts" as="h">
+          <div class="folder-line">
+            <div class="path">{h.address}</div>
+            <button id="media-host-{h.id}-up" if="!h.first" on-click="media.host.up({h.id})">Up</button>
+            <button id="media-host-{h.id}-remove" on-click="media.host.remove({h.id})">Remove</button>
+          </div>
+        </repeat>
+        <div class="folder-line" if="media.hosts.server">
+          <input id="media-host" bind="media.host" placeholder="https://…" on-submit="media.host.add">
+          <button id="media-host-add" on-click="media.host.add" disabled="{media.host.unusable}">Add</button>
+        </div>
+        <div class="problem" if="media.host.problem == 'address'">It has to begin with http:// or https://.</div>
+        <div class="problem" if="media.host.problem == 'known'">This address is already asked.</div>
+        <div class="problem" if="media.host.problem == 'full'">No more fit. Remove one first.</div>
+        <div class="hint">Asked in this order for files that the server does not have.</div>
+      </div>
     </div>
     <div class="page" if="settings.search || settings.tab == 'audio'">
       <div class="box" found-by="{settings.search}">

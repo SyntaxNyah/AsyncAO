@@ -4,8 +4,8 @@
 #include "media/mediamanager.h"
 #include "passwords/passwordstore.h"
 
+#include <QList>
 #include <QObject>
-#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QThread>
@@ -27,9 +27,18 @@ public:
     Q_DISABLE_COPY_MOVE(Media)
     ~Media() override;
 
+    struct Server
+    {
+        // The address of its files.
+        QUrl assets;
+        QString name;
+    };
+
     [[nodiscard]] media::MediaManager &manager() { return *m_manager; }
     // Besides those it has. Does nothing without an address.
-    void useServer(const QUrl &assets);
+    void useServer(const QUrl &assets, const QString &name);
+    // In the order in which they were joined.
+    [[nodiscard]] const QList<Server> &servers() const { return m_servers; }
 
 Q_SIGNALS:
     void serverChanged(const QUrl &assets, const QList<QUrl> &mirrors);
@@ -40,13 +49,15 @@ Q_SIGNALS:
 private:
     void follow(const QString &key);
     void sendFolders();
+    // With the extra hosts that the player has given it.
+    void sendServer(const QUrl &assets);
     void sendSources();
     void sendProxy();
 
     config::Settings &m_settings;
     passwords::PasswordStore &m_passwords;
     QStringList m_packages;
-    QSet<QUrl> m_servers;
+    QList<Server> m_servers;
     QThread m_thread;
     // Deleted on its thread.
     media::MediaManager *m_manager;

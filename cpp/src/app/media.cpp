@@ -6,6 +6,10 @@
 #include <QFile>
 #include <QtConcurrentRun>
 
+#include <algorithm>
+#include <iterator>
+#include <utility>
+
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
@@ -63,12 +67,20 @@ Media::~Media()
     m_thread.wait();
 }
 
-void Media::useServer(const QUrl &assets)
+void Media::useServer(const QUrl &assets, const QString &name)
 {
-    if (!assets.isEmpty() && !m_servers.contains(assets)) {
-        m_servers.insert(assets);
-        Q_EMIT serverChanged(assets, {});
+    if (!assets.isEmpty() && !std::ranges::contains(m_servers, assets, &Server::assets)) {
+        m_servers.append({.assets = assets, .name = name});
+        sendServer(assets);
     }
+}
+
+void Media::sendServer(const QUrl &assets)
+{
+    const QStringList hosts = m_settings.extraHosts().value(assets.toString()).toStringList();
+    QList<QUrl> mirrors;
+    std::ranges::transform(hosts, std::back_inserter(mirrors), [](const QString &host) { return QUrl(host); });
+    Q_EMIT serverChanged(assets, mirrors);
 }
 
 void Media::follow(const QString &key)
@@ -77,6 +89,10 @@ void Media::follow(const QString &key)
         sendProxy();
     } else if (key == m_settings.mediaFolders.key()) {
         sendFolders();
+    } else if (key == m_settings.extraHosts.key()) {
+        for (const Server &server : std::as_const(m_servers)) {
+            sendServer(server.assets);
+        }
     } else if (key.startsWith(u"media/")) {
         sendSources();
     }

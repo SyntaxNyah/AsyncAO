@@ -33,7 +33,7 @@ private:
     void useKey(QKeyEvent *event);
     void mark(qsizetype hint);
     void take(qsizetype hint);
-    void clear();
+    void close();
 
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
@@ -43,6 +43,8 @@ private:
     QList<courtroom::CommandHint> m_usages;
     QString m_line;
     qsizetype m_marked = 0;
+    // The player has closed them for this line.
+    bool m_isClosed = false;
 };
 
 } // namespace ao::app

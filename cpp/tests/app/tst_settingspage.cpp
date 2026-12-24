@@ -1,3 +1,5 @@
+#include "app/extrahosts.h"
+#include "app/media.h"
 #include "app/settingspage.h"
 #include "stubs.h"
 #include "ui/theme.h"
@@ -60,6 +62,7 @@ private Q_SLOTS:
     void nobodyIsCalledWhenTheContextIsGone();
     void checkboxesTurnTheirSettingOnAndOff();
     void foldersCanBeAddedAndRemoved();
+    void extraHostsCanBeAddedAndMoved();
     void theSearchFindsSettings();
     void aMissingDeviceStaysChosen();
     void anEmptyThemeWorks();
@@ -337,6 +340,50 @@ void SettingsPageTest::foldersCanBeAddedAndRemoved()
     Q_EMIT m_screen->actionRequested(u"media.folder.remove(0)"_s);
     QCOMPARE(m_settings->mediaFolders(), QStringList{second});
     QCOMPARE(m_screen->model().lists.value(u"media.folders"_s).size(), 1);
+}
+
+void SettingsPageTest::extraHostsCanBeAddedAndMoved()
+{
+    ao::app::Media media(*m_settings, *m_passwords, {}, QString());
+    new ao::app::ExtraHosts(*m_screen, *m_settings, media);
+    m_settings->settingsTab.set(u"assets"_s);
+    m_screen->ensurePolished();
+    const auto text = [this](const QString &name) { return m_screen->model().texts.value(name); };
+    const auto add = [this](const QString &address) {
+        Q_EMIT m_screen->valueEdited(u"media.host"_s, address);
+        m_screen->ensurePolished();
+        Q_EMIT m_screen->actionRequested(u"media.host.add"_s);
+        m_screen->ensurePolished();
+    };
+    const auto hosts = [this](const QString &server) { return m_settings->extraHosts().value(server).toStringList(); };
+
+    // Nothing to add them to.
+    add(u"https://a.example"_s);
+    QVERIFY(m_settings->extraHosts().isEmpty());
+
+    media.useServer(QUrl(u"https://first.example/base/"_s), u"First"_s);
+    media.useServer(QUrl(u"https://second.example/base/"_s), u"Second"_s);
+    const QString second = u"https://second.example/base/"_s;
+    QCOMPARE(text(u"media.hosts.server"_s), second);
+    add(u" https://a.example/files?x=1#y "_s);
+    add(u"http://b.example"_s);
+    QCOMPARE(hosts(second), (QStringList{u"https://a.example/files/"_s, u"http://b.example/"_s}));
+    QCOMPARE(text(u"media.host"_s), QString());
+    add(second);
+    QCOMPARE(text(u"media.host.problem"_s), u"known"_s);
+    add(u"ftp://c.example/"_s);
+    QCOMPARE(text(u"media.host.problem"_s), u"address"_s);
+    QCOMPARE(hosts(second).size(), 2);
+
+    Q_EMIT m_screen->actionRequested(u"media.host.up(1)"_s);
+    Q_EMIT m_screen->actionRequested(u"media.host.up(0)"_s);
+    QCOMPARE(hosts(second), (QStringList{u"http://b.example/"_s, u"https://a.example/files/"_s}));
+    Q_EMIT m_screen->valueEdited(u"media.hosts.server"_s, u"https://first.example/base/"_s);
+    QVERIFY(m_screen->model().lists.value(u"media.hosts"_s).isEmpty());
+    Q_EMIT m_screen->valueEdited(u"media.hosts.server"_s, second);
+    Q_EMIT m_screen->actionRequested(u"media.host.remove(0)"_s);
+    Q_EMIT m_screen->actionRequested(u"media.host.remove(0)"_s);
+    QVERIFY(m_settings->extraHosts().isEmpty());
 }
 
 void SettingsPageTest::anEmptyThemeWorks()

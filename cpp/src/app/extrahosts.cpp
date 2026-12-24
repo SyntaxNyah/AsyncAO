@@ -1,0 +1,144 @@
+#include "app/extrahosts.h"
+
+#include "ui/condition.h"
+
+#include <algorithm>
+
+namespace ao::app {
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+constexpr qsizetype mostHosts = 8;
+
+} // namespace
+
+ExtraHosts::ExtraHosts(ui::Screen &screen, config::Settings &settings, Media &media)
+    : QObject(&screen), m_screen(screen), m_settings(settings), m_media(media)
+{
+    m_handlers.onValue(u"media.hosts.server"_s, [this](const QString &server) {
+        m_chosen = server;
+        show();
+    });
+    m_handlers.onValue(u"media.host"_s, [this](const QString &address) {
+        m_typed = address;
+        show();
+    });
+    m_handlers.onAction(u"media.host.add"_s, [this](const QString &) { add(); });
+    m_handlers.onAction(u"media.host.remove"_s, [this](const QString &number) {
+        QStringList all = hosts();
+        all.remove(number.toInt());
+        set(all);
+    });
+    m_handlers.onAction(u"media.host.up"_s, [this](const QString &number) {
+        QStringList all = hosts();
+        if (const int host = number.toInt(); host > 0 && host < all.size()) {
+            all.swapItemsAt(host, host - 1);
+            set(all);
+        }
+    });
+    connect(&m_settings, &config::Settings::valueChanged, this, [this](const QString &key) {
+        if (key == m_settings.extraHosts.key()) {
+            show();
+        }
+    });
+    connect(&m_media, &Media::serverChanged, this, &ExtraHosts::show);
+    show();
+}
+
+QUrl ExtraHosts::cleaned(const QString &address)
+{
+    QUrl url(address.trimmed(), QUrl::StrictMode);
+    if ((url.scheme() != u"http" && url.scheme() != u"https") || url.host().isEmpty()) {
+        return {};
+    }
+    url = url.adjusted(QUrl::RemoveQuery | QUrl::RemoveFragment | QUrl::RemoveUserInfo);
+    if (!url.path().endsWith(u'/')) {
+        url.setPath(url.path() + u'/');
+    }
+    return url;
+}
+
+QString ExtraHosts::server() const
+{
+    if (!m_chosen.isEmpty()) {
+        return m_chosen;
+    }
+    const QList<Media::Server> &joined = m_media.servers();
+    return joined.isEmpty() ? m_settings.extraHosts().keys().value(0) : joined.constLast().assets.toString();
+}
+
+QStringList ExtraHosts::hosts() const
+{
+    return m_settings.extraHosts().value(server()).toStringList();
+}
+
+QString ExtraHosts::problem() const
+{
+    const QString address = cleaned(m_typed).toString();
+    if (address.isEmpty()) {
+        return u"address"_s;
+    }
+    if (address == server() || hosts().contains(address)) {
+        return u"known"_s;
+    }
+    return hosts().size() < mostHosts ? QString() : u"full"_s;
+}
+
+void ExtraHosts::add()
+{
+    if (server().isEmpty() || !problem().isEmpty()) {
+        return;
+    }
+    const QString address = cleaned(m_typed).toString();
+    m_typed.clear();
+    set(hosts() + QStringList{address});
+}
+
+void ExtraHosts::set(const QStringList &hosts)
+{
+    QVariantMap all = m_settings.extraHosts();
+    if (hosts.isEmpty()) {
+        all.remove(server());
+    } else {
+        all.insert(server(), hosts);
+    }
+    m_settings.extraHosts.set(all);
+}
+
+void ExtraHosts::show()
+{
+    QList<ui::Model::Entry> servers;
+    for (const Media::Server &joined : m_media.servers()) {
+        servers.prepend({{u"id"_s, joined.assets.toString()}, {u"title"_s, joined.name}});
+    }
+    // Those of earlier times have no name any more.
+    const QStringList saved = m_settings.extraHosts().keys();
+    for (const QString &address : saved) {
+        if (!std::ranges::contains(m_media.servers(), QUrl(address), &Media::Server::assets)) {
+            servers.append({{u"id"_s, address}, {u"title"_s, address}});
+        }
+    }
+    QList<ui::Model::Entry> entries;
+    const QStringList shown = hosts();
+    for (const QString &address : shown) {
+        entries.append({{u"id"_s, QString::number(entries.size())},
+                        {u"address"_s, address},
+                        {u"first"_s, ui::flag(entries.isEmpty())}});
+    }
+    const QString reason = problem();
+    // The screen has other pages with values of their own.
+    ui::Model model = m_screen.model();
+    model.lists.insert(u"media.hosts.servers"_s, servers);
+    model.lists.insert(u"media.hosts"_s, entries);
+    model.texts.insert(u"media.hosts.server"_s, server());
+    model.texts.insert(u"media.host"_s, m_typed);
+    model.texts.insert(u"media.host.unusable"_s, ui::flag(!reason.isEmpty()));
+    model.texts.insert(u"media.host.problem"_s, m_typed.trimmed().isEmpty() ? QString() : reason);
+    m_screen.setModel(model);
+}
+
+} // namespace ao::app
+
+#include "moc_extrahosts.cpp"

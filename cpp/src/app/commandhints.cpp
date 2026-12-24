@@ -41,11 +41,12 @@ void CommandHints::follow()
     const bool hadAny = !m_hints.isEmpty() || !m_usages.isEmpty();
     if (line != m_line) {
         m_marked = 0;
+        m_isClosed = false;
     }
     m_line = line;
     m_hints.clear();
     m_usages.clear();
-    if (m_courtroom.settings().commandHints()) {
+    if (m_courtroom.settings().commandHints() && !m_isClosed) {
         const auto known = [&room](const QString &list) { return knownValues(room, list); };
         const QList<courtroom::CommandHint> hints = room.commands().hints(line, known);
         for (const courtroom::CommandHint &hint : hints) {
@@ -68,7 +69,7 @@ void CommandHints::useKey(QKeyEvent *event)
     }
     switch (event->key()) {
     case Qt::Key_Escape:
-        clear();
+        close();
         break;
     case Qt::Key_Up:
         mark(m_marked - 1);
@@ -107,11 +108,10 @@ void CommandHints::take(qsizetype hint)
     follow();
 }
 
-void CommandHints::clear()
+void CommandHints::close()
 {
-    m_hints.clear();
-    m_usages.clear();
-    Q_EMIT changed();
+    m_isClosed = true;
+    follow();
 }
 
 void CommandHints::addTo(ui::Model &model) const
