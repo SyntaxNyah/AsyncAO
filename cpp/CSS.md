@@ -42,6 +42,14 @@ Animated GIF, WebP and PNG pictures move in `<img>`, backgrounds and border pict
 seen. All frames are read with the theme, and the frames of one picture may take as much memory as the largest still
 picture.
 
+A `<module src="modules/search.html" name="search" value="search.text">` puts the elements of that file in its place.
+Its other attributes are the values of the module: `{module.name}` there becomes `search` when the theme is read. A
+value can be the name of something in the model, so `bind="{module.value}"` and `{{module.value}}` both work. A value the
+module asks for and does not get is a load error, and so is one it has no use for. `if=` works on a module and on a
+`<repeat>` too.
+
+A click on a `<label>` is a click on the control inside it.
+
 A class can come from the model, as in `class="folder {f.color}"`; `class.open="{f.open}"` adds one while the value is not
 empty.
 

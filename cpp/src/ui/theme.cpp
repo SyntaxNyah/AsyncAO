@@ -7,6 +7,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
+#include <QSet>
 #include <QStringDecoder>
 
 #include <algorithm>
@@ -86,6 +88,77 @@ std::expected<QByteArray, QString> readBytes(const QString &path)
     }
     return file.readAll();
 }
+
+// What a page gives a module: <module src="…" label="Save"> puts "Save" where the module says {module.label}. The text
+// can itself be the name of a value, or have one in braces.
+class ModuleValues
+{
+public:
+    struct Missing
+    {
+        int line = 0;
+        QString message;
+    };
+
+    explicit ModuleValues(QHash<QString, QString> attributes) : m_values(std::move(attributes))
+    {
+        m_values.remove(u"src"_s);
+        m_values.remove(u"if"_s);
+    }
+
+    void putInto(Element &element)
+    {
+        put(element.id, element.line);
+        QString classes = element.classes.join(u' ');
+        put(classes, element.line);
+        element.classes = classes.split(u' ', Qt::SkipEmptyParts);
+        for (QString &value : element.attributes) {
+            put(value, element.line);
+        }
+        for (const auto &child : element.children) {
+            // A text knows no line of its own.
+            put(child->text, element.line);
+            put(child->asWritten, element.line);
+            putInto(*child);
+        }
+    }
+
+    // The first that the module asks for and the page does not give.
+    [[nodiscard]] const std::optional<Missing> &missing() const { return m_missing; }
+
+    [[nodiscard]] QStringList unused() const
+    {
+        QStringList names = m_values.keys();
+        names.removeIf([this](const QString &name) { return m_used.contains(name); });
+        names.sort();
+        return names;
+    }
+
+private:
+    void put(QString &text, int line)
+    {
+        static const QRegularExpression pattern(u"\\{module\\.([a-z0-9_-]+)\\}"_s);
+        QString result;
+        qsizetype end = 0;
+        for (const QRegularExpressionMatch &match : pattern.globalMatch(text)) {
+            const QString name = match.captured(1);
+            m_used.insert(name);
+            if (!m_values.contains(name) && !m_missing) {
+                m_missing = Missing{.line = line, .message = u"the page gives this module no %1="_s.arg(name)};
+            }
+            result += QStringView(text).sliced(end, match.capturedStart() - end);
+            result += m_values.value(name);
+            end = match.capturedEnd();
+        }
+        if (end > 0) {
+            text = result + QStringView(text).sliced(end);
+        }
+    }
+
+    QHash<QString, QString> m_values;
+    QSet<QString> m_used;
+    std::optional<Missing> m_missing;
+};
 
 class Loader
 {
@@ -326,11 +399,22 @@ private:
         if (m_files.contains(path)) {
             return errorAt(element, u"this module contains itself"_s);
         }
-        return parseMarkup(path, text).transform([&element](const std::unique_ptr<Element> &content) {
-            for (auto &child : content->children) {
-                element.append(std::move(child));
-            }
-        });
+        const auto content = parseMarkup(path, text);
+        if (!content) {
+            return std::unexpected(content.error());
+        }
+        ModuleValues values(element.attributes);
+        values.putInto(**content);
+        if (const auto &missing = values.missing()) {
+            return std::unexpected(LoadError{.file = path, .line = missing->line, .message = missing->message});
+        }
+        if (const QStringList unused = values.unused(); !unused.isEmpty()) {
+            return errorAt(element, u"this module has no use for %1="_s.arg(unused.constFirst()));
+        }
+        for (auto &child : (*content)->children) {
+            element.append(std::move(child));
+        }
+        return {};
     }
 
     std::expected<void, LoadError> loadModule(const Element &element, Theme &theme, const QString &path, int depth)
@@ -451,6 +535,9 @@ std::shared_ptr<RepeatEntry> entryOf(const Element &repeat, const Model::Entry &
 
 void fillInChild(const Element &child, const Values &values, Element &to)
 {
+    if (!isShown(child, values)) {
+        return;
+    }
     if (child.tag == u"module") {
         fillInChildren(child, values, to);
         return;
@@ -467,9 +554,6 @@ void fillInChild(const Element &child, const Values &values, Element &to)
         for (const Model::Entry &entry : entries) {
             fillInChildren(child, Values(values.model(), entryOf(child, entry, values.entry())), to);
         }
-        return;
-    }
-    if (!isShown(child, values)) {
         return;
     }
     to.append(fillInElement(child, values));

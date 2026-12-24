@@ -130,6 +130,8 @@ private:
     void updateHover();
     void letGo(const Node &node);
     void addControl(Node &node);
+    // Clicks the control inside, as in browsers.
+    void clickLabel(const Node &label);
     void addEditor(Node &node, TextEditor &editor);
     void addTextField(Node &node, bool isPassword);
     void addTextArea(Node &node);

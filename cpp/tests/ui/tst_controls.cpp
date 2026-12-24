@@ -46,6 +46,7 @@ private Q_SLOTS:
     void valuesFromOutsideAreShown();
     void aCheckboxIsToggled_data();
     void aCheckboxIsToggled();
+    void aLabelClicksItsControl();
     void aListOpensAndPicks();
     void aListClosesWithoutPicking_data();
     void aListClosesWithoutPicking();
@@ -340,6 +341,28 @@ void ControlsTest::aCheckboxIsToggled()
     toggle();
     QCOMPARE(lastEdit(edits), u"log.times="_s);
     QCOMPARE(m_screen->item(u"box"_s)->width(), uncheckedWidth);
+}
+
+void ControlsTest::aLabelClicksItsControl()
+{
+    show(u"<label><input type=\"checkbox\" id=\"box\" bind=\"times\"><div id=\"words\">Show times</div></label>"
+         "<label><input id=\"field\" bind=\"name\"><div id=\"name\">Name</div></label>"
+         "<label><input type=\"checkbox\" bind=\"off\" disabled=\"true\"><div id=\"no\">Never</div></label>"_s);
+    QVERIFY(m_screen != nullptr);
+    const QSignalSpy edits(m_screen, &Screen::valueEdited);
+
+    click(u"words"_s);
+    QCOMPARE(lastEdit(edits), u"times=true"_s);
+    QCOMPARE(m_screen->focusedId(), u"box"_s);
+    click(u"box"_s);
+    QCOMPARE(lastEdit(edits), u"times="_s);
+
+    click(u"name"_s);
+    QCOMPARE(m_screen->focusedId(), u"field"_s);
+
+    const qsizetype before = edits.size();
+    click(u"no"_s);
+    QCOMPARE(edits.size(), before);
 }
 
 namespace {

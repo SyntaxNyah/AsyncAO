@@ -58,6 +58,8 @@ public:
     void setTracksPointer(bool tracks) { m_tracksPointer = tracks; }
     // Whether a click gives it the keyboard.
     void setTakesFocus(bool takes) { m_takesFocus = takes; }
+    // As if the mouse had clicked it.
+    void click();
     // Takes scrolling in these directions for itself instead of passing it on.
     void setTakesScrolling(Qt::Orientations directions) { m_scrolling = directions; }
     // Both at once, for one change of states. Focus from the keyboard shows, focus from the mouse only on text.
@@ -90,6 +92,7 @@ private:
     [[nodiscard]] std::size_t framesOf(const QHash<QString, images::Animation> &moving) const;
 
     void applyPointer();
+    void takeFocus();
     void setUnderMouse(bool isUnder);
     std::vector<Painted> m_painted;
     std::size_t m_drawnFrames = 0;

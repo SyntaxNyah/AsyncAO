@@ -792,6 +792,23 @@ QString valueOf(const Element &option)
     return option.attributes.value(u"value"_s, text);
 }
 
+bool isControl(const Element &element)
+{
+    return element.tag == u"input" || element.tag == u"select" || element.tag == u"textarea";
+}
+
+bool hasControl(const Element &element)
+{
+    return std::ranges::any_of(element.children,
+                               [](const auto &child) { return isControl(*child) || hasControl(*child); });
+}
+
+// Without a control it is a text like any other.
+bool isLabel(const Element &element)
+{
+    return element.tag == u"label" && hasControl(element);
+}
+
 bool isOption(const Element &element)
 {
     return element.tag == u"option" && element.parent != nullptr && element.parent->tag == u"options";
@@ -824,6 +841,16 @@ QString generatedTextOf(const Node &node)
 
 } // namespace
 
+void Screen::clickLabel(const Node &label)
+{
+    const auto control = std::ranges::find_if(m_nodes, [&label](const auto &node) {
+        return isControl(*node->element) && node->box->generatedBox.isEmpty() && label.item->isAncestorOf(node->item);
+    });
+    if (control != m_nodes.end()) {
+        (*control)->item->click();
+    }
+}
+
 void Screen::addControl(Node &node)
 {
     const Element &element = *node.element;
@@ -854,6 +881,8 @@ void Screen::addControl(Node &node)
                 edit(select, valueOf(*node.element));
             }
         });
+    } else if (isLabel(element)) {
+        connect(node.item, &ElementItem::clicked, this, [this, &node] { clickLabel(node); });
     }
 }
 
@@ -873,9 +902,12 @@ void Screen::applyAttributes(Node &node)
     }
     node.item->setPictures(&m_pictures.current());
 
-    const bool isControl = node.editor != nullptr || element.tag == u"input" || element.tag == u"select"
-        || isTextArea(element) || isOption(element);
-    if (!isControl) {
+    if (isLabel(element)) {
+        // The keyboard goes to the control inside.
+        node.item->setInteractive(m_theme->styles.hasStateRules(element), true);
+        node.item->setActiveFocusOnTab(false);
+        node.item->setTakesFocus(false);
+    } else if (!isControl(element) && !isOption(element)) {
         const bool isClickable = !element.attributes.value(u"on-click"_s).isEmpty();
         node.item->setInteractive(m_theme->styles.hasStateRules(element), isClickable);
     }

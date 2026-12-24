@@ -40,6 +40,8 @@ private Q_SLOTS:
     void brokenThemesNameFileAndLine();
     void filesInFoldersAreFound();
     void aModuleCanBeUsedTwice();
+    void aPageGivesAModuleItsValues();
+    void aModuleCanBeHidden();
     void unusualGridsAreLaidOut_data();
     void unusualGridsAreLaidOut();
     void aGridItemThatHidesItsOverflowShrinks();
@@ -143,6 +145,9 @@ void ThemeTest::brokenThemesNameFileAndLine_data()
                                       << 2;
     QTest::newRow("modules in a circle") << QString() << u"<module src=\"modules/one.html\"></module>"_s
                                          << u"two.html"_s << 1;
+    QTest::newRow("module without its value")
+        << QString() << u"<module src=\"modules/wants.html\"></module>"_s << u"wants.html"_s << 2;
+    markup("value without a use", u"<module src=\"modules/wants.html\" label=\"Save\" other=\"x\"></module>"_s);
 }
 
 void ThemeTest::brokenThemesNameFileAndLine()
@@ -156,6 +161,7 @@ void ThemeTest::brokenThemesNameFileAndLine()
     write(u"style.css"_s, css.toUtf8());
     write(u"layout.html"_s, page(content).toUtf8());
     write(u"modules/self.html"_s, "<div>\n<module src=\"modules/self.html\"></module></div>");
+    write(u"modules/wants.html"_s, "<div>\n<div>{module.label}</div></div>");
     write(u"modules/one.html"_s, "<module src=\"modules/two.html\"></module>");
     write(u"modules/two.html"_s, "<module src=\"modules/one.html\"></module>");
 
@@ -185,6 +191,44 @@ void ThemeTest::aModuleCanBeUsedTwice()
 
     constexpr qsizetype screenAndBothParts = 3;
     QCOMPARE(m_screen->findChildren<ElementItem *>().size(), screenAndBothParts);
+}
+
+void ThemeTest::aPageGivesAModuleItsValues()
+{
+    write(u"modules/inner.html"_s, "<div id=\"{module.name}-text\">{module.text}</div>");
+    write(u"modules/part.html"_s,
+          "<div id=\"{module.name}\" class=\"part {module.look}\" class.on=\"{{module.value}}\" "
+          "if=\"{module.value} != 'none'\">"
+          "<module src=\"modules/inner.html\" name=\"{module.name}\" text=\"It is {{module.value}}\"></module></div>");
+
+    show(u".strong { width: 10px; } .big.on { height: 20px; }"_s,
+         u"<module src=\"modules/part.html\" name=\"a\" look=\"strong big\" value=\"mode\"></module>"
+         "<module src=\"modules/part.html\" name=\"b\" look=\"\" value=\"mode\"></module>"_s);
+    QVERIFY(m_screen != nullptr);
+    m_screen->setValue(u"mode"_s, u"ready"_s);
+    m_screen->ensurePolished();
+
+    constexpr QSizeF styled(10, 20);
+    QCOMPARE(m_screen->item(u"a"_s)->size(), styled);
+    QVERIFY(m_screen->item(u"b"_s)->width() != styled.width());
+    QVERIFY(m_screen->item(u"b-text"_s) != nullptr);
+
+    m_screen->setValue(u"mode"_s, u"none"_s);
+    m_screen->ensurePolished();
+    QCOMPARE(m_screen->item(u"a"_s), nullptr);
+}
+
+void ThemeTest::aModuleCanBeHidden()
+{
+    write(u"modules/part.html"_s, "<div id=\"part\"></div>");
+
+    show({}, u"<module src=\"modules/part.html\" if=\"shown\"></module>"_s);
+    QVERIFY(m_screen != nullptr);
+    QCOMPARE(m_screen->item(u"part"_s), nullptr);
+
+    m_screen->setValue(u"shown"_s, u"true"_s);
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"part"_s) != nullptr);
 }
 
 void ThemeTest::unusualGridsAreLaidOut_data()

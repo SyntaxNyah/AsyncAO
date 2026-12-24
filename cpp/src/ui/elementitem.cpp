@@ -228,13 +228,26 @@ void ElementItem::setUnderMouse(bool isUnder)
     }
 }
 
-void ElementItem::mousePressEvent(QMouseEvent *event)
+void ElementItem::takeFocus()
 {
     if (m_takesFocus) {
         m_isClickedOn = true;
         forceActiveFocus(Qt::MouseFocusReason);
         m_isClickedOn = false;
     }
+}
+
+void ElementItem::click()
+{
+    if (isEnabled()) {
+        takeFocus();
+        Q_EMIT clicked();
+    }
+}
+
+void ElementItem::mousePressEvent(QMouseEvent *event)
+{
+    takeFocus();
     setState(State::Active, true);
     if (m_tracksPointer) {
         Q_EMIT pointerPressed(event->scenePosition());
