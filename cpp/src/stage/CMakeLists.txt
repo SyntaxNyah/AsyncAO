@@ -9,5 +9,5 @@ qt_add_library(ao_stage STATIC
 target_include_directories(ao_stage PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_stage
     PUBLIC ao_audio ao_courtroom ao_images ao_media ao_viewport Qt6::Core
-    PRIVATE asyncao_options)
+    PRIVATE asyncao_options Qt6::Concurrent)
 asyncao_clazy(ao_stage)

@@ -53,6 +53,7 @@ public:
 private Q_SLOTS:
     void init();
     void cleanup();
+    void aLateSoundFindsNobody();
 
     void aMessageShowsItsScene();
     void theTextAppearsLetterByLetter();
@@ -505,6 +506,24 @@ void StageTest::messagesCanInterruptEachOther()
     add(says(u"Stop"_s));
     // The first one would take eight seconds.
     QTRY_COMPARE_WITH_TIMEOUT(m_stage->text().text.text, u"Stop"_s, 2000);
+}
+
+// Whoever wanted it can be gone when its file is there: the player has left the server.
+void StageTest::aLateSoundFindsNobody()
+{
+    constexpr int often = 50;
+    for (int i = 0; i < often; ++i) {
+        const ao::media::Key key{.name = QUrl(u"http://127.0.0.1:1/base/sounds/general/%1"_s.arg(i)),
+                                 .otherSpellings = {},
+                                 .group = ao::media::Group::Sound};
+        auto sounds = std::make_unique<Sounds>(*m_media);
+        const auto sound = sounds->get({key.name}, key.group);
+        const auto file = m_media->get(key);
+        sounds.reset();
+        QVERIFY(!file.isFinished());
+        QTRY_VERIFY(file.isFinished());
+        QVERIFY(sound.isCanceled());
+    }
 }
 
 QTEST_MAIN(StageTest)

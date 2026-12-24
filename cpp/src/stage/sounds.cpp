@@ -3,6 +3,7 @@
 #include "audio/soundfile.h"
 
 #include <QLoggingCategory>
+#include <QtConcurrentRun>
 
 #include <algorithm>
 
@@ -53,11 +54,15 @@ QFuture<audio::SoundPointer> Sounds::get(const QList<QUrl> &names, media::Group 
     return m_media
         .get({.name = name, .otherSpellings = names.sliced(1), .group = hasFormat ? media::Group::Exact : group},
              media::Urgency::Now)
-        .then(&m_decoders,
-              [](const media::MediaResult &found) {
-                  return found ? Decoded{.file = *found, .sound = audio::decodeSound(found->bytes)}
-                               : Decoded{.file = {}, .sound = audio::SoundPointer()};
+        // Not with the decoders at once: they can be gone when the file is there, which only an object notices.
+        .then(this,
+              [this](const media::MediaResult &found) {
+                  return QtConcurrent::run(&m_decoders, [found] {
+                      return found ? Decoded{.file = *found, .sound = audio::decodeSound(found->bytes)}
+                                   : Decoded{.file = {}, .sound = audio::SoundPointer()};
+                  });
               })
+        .unwrap()
         .then(this, [this, name](const Decoded &decoded) { return keep(name, decoded); });
 }
 
