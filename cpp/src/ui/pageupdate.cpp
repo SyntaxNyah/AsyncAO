@@ -15,7 +15,8 @@ namespace {
 
 bool isSame(const Element &element, const Element &fresh)
 {
-    return element.source == fresh.source && element.tag == fresh.tag;
+    return element.source == fresh.source && element.tag == fresh.tag
+        && element.attributes.value(u"key"_s) == fresh.attributes.value(u"key"_s);
 }
 
 // Of the outermost <repeat> around the element.
@@ -83,6 +84,15 @@ std::size_t PageUpdate::updateRepeat(Node &node, std::size_t index, const Elemen
         std::size_t elements = 0;
     };
     Element &element = *node.element;
+    const auto isOfRepeat = [&repeat](const std::unique_ptr<Element> &child) {
+        const RepeatEntry *entry = outermostEntry(*child);
+        return entry != nullptr && entry->repeat == &repeat;
+    };
+    // What still stands before the list belongs to something that is gone.
+    const auto start = element.children.begin() + static_cast<std::ptrdiff_t>(index);
+    if (const auto first = std::find_if(start, element.children.end(), isOfRepeat); first != element.children.end()) {
+        m_elements.removeChildren(node, index, static_cast<std::size_t>(std::distance(start, first)));
+    }
     std::vector<Shown> shown;
     QList<Model::Entry> before;
     for (std::size_t i = index; i < element.children.size(); ++i) {

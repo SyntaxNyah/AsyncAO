@@ -83,6 +83,7 @@ void Screen::build()
     m_page.content = fillIn(*screen, m_page.model);
     m_update.start();
     m_elements.build();
+    // What is there from the start is not heard.
     collect();
     m_styles.readAnswersInside();
 }
@@ -91,19 +92,33 @@ void Screen::refresh()
 {
     m_update.followModel();
     deleteRemoved();
-    collect();
+    collectAndSound();
     m_controls.showValues();
 }
 
-void Screen::collect()
+QStringList Screen::collect()
 {
     m_lazy.clear();
     m_assets.clear();
+    QStringList sounds;
     for (const auto &node : m_page.nodes) {
         m_lazy.addInside(*node);
         m_assets.add(*node);
+        const QString sound = node->element->attributes.value(u"sound"_s);
+        if (!sound.isEmpty() && node->box->generatedBox.isEmpty() && m_sounding.insert(node.get()).second) {
+            sounds.append(sound);
+        }
     }
     m_assets.dropUnused();
+    return sounds;
+}
+
+void Screen::collectAndSound()
+{
+    const QStringList sounds = collect();
+    for (const QString &sound : sounds) {
+        Q_EMIT soundWanted(sound);
+    }
 }
 
 void Screen::deleteRemoved()
@@ -116,6 +131,7 @@ void Screen::deleteRemoved()
         m_scrolling.forget(gone);
         m_states.forget(gone);
         m_assets.forget(gone);
+        std::erase_if(m_sounding, [&gone](const Node *node) { return gone.contains(node); });
         std::erase_if(m_withEffects, [&gone](const Node *node) { return gone.contains(node); });
     }
     m_elements.deleteRemoved(gone);
@@ -174,7 +190,7 @@ void Screen::changeLazyElements(const std::vector<Box *> &filled, const std::vec
     for (Node *node : changed) {
         showNode(*node);
     }
-    collect();
+    collectAndSound();
     cullLooks(m_page.nodes);
     showNewLooks(changed);
 }

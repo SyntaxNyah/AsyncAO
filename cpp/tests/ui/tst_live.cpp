@@ -100,6 +100,8 @@ private Q_SLOTS:
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
     void picturesOfTheProgramAreAskedForInView();
+    void whatComesIsHeard();
+    void aListStaysWhenWhatIsBeforeItGoes();
     void aLongListOpensWithoutWhatIsFar();
     void lazyElementsAreFilledCloseToTheView();
     void lazyElementsFollowTheirValues();
@@ -1072,6 +1074,51 @@ QStringList manyNames()
 }
 
 } // namespace
+
+void LiveTest::aListStaysWhenWhatIsBeforeItGoes()
+{
+    const QList<Model::Entry> names{{{u"id"_s, u"one"_s}}, {{u"id"_s, u"two"_s}}};
+    show(u"<div if=\"note\">Note</div><repeat model=\"names\" as=\"n\"><div id=\"{n.id}\">x</div></repeat>"_s,
+         {.texts = {{u"note"_s, u"yes"_s}}, .lists = {{u"names"_s, names}}}, {});
+    const auto *one = m_screen->item(u"one"_s);
+    const auto *two = m_screen->item(u"two"_s);
+    m_screen->setModel({.texts = {}, .lists = {{u"names"_s, names}}});
+    update();
+    QCOMPARE(m_screen->item(u"one"_s), one);
+    QCOMPARE(m_screen->item(u"two"_s), two);
+    QCOMPARE(one->y(), 0);
+}
+
+void LiveTest::whatComesIsHeard()
+{
+    show(u"<div id=\"a\" if=\"verdict\" key=\"{verdict}\" sound=\"gavel\"></div>"
+         "<repeat model=\"notes\" as=\"n\"><div sound=\"{n.sound}\">x</div></repeat>"_s,
+         {.texts = {}, .lists = {{u"notes"_s, {{{u"sound"_s, u"there"_s}}}}}}, u"#a { height: 9px; }"_s);
+    QSignalSpy heard(m_screen, &Screen::soundWanted);
+    const auto change = [this, &heard](const QString &verdict, const QStringList &notes) {
+        Model model;
+        model.texts.insert(u"verdict"_s, verdict);
+        for (const QString &sound : notes) {
+            model.lists[u"notes"_s].append({{u"sound"_s, sound}});
+        }
+        heard.clear();
+        m_screen->setModel(model);
+        update();
+        QStringList names;
+        for (const QList<QVariant> &sound : std::as_const(heard)) {
+            names.append(sound.constFirst().toString());
+        }
+        return names;
+    };
+    QCOMPARE(change(u"1"_s, {u"there"_s}), QStringList{u"gavel"_s});
+    const auto *first = m_screen->item(u"a"_s);
+    QCOMPARE(change(u"1"_s, {u"there"_s, u"new"_s, QString()}), QStringList{u"new"_s});
+    QCOMPARE(m_screen->item(u"a"_s), first);
+    // Another key is another element.
+    QCOMPARE(change(u"2"_s, {u"there"_s}), QStringList{u"gavel"_s});
+    QCOMPARE(change({}, {}), QStringList());
+    QCOMPARE(change(u"2"_s, {}), QStringList{u"gavel"_s});
+}
 
 void LiveTest::aLongListOpensWithoutWhatIsFar()
 {

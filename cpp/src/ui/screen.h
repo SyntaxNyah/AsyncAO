@@ -68,6 +68,8 @@ Q_SIGNALS:
     void valueEdited(const QString &name, const QString &value);
     // An <img asset="…"> is in view or close to it. Asked once for each name, for as long as the page has it.
     void assetWanted(const QString &name);
+    // An element with sound="…" came while the page was open.
+    void soundWanted(const QString &name);
 
 protected:
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
@@ -80,8 +82,9 @@ private:
     void build();
     // Makes the page look like the model again.
     void refresh();
-    // Lists the elements that are lazy or show assets, after some came or went.
-    void collect();
+    // Lists the elements that are lazy, show assets or have a sound, after some came or went. Returns the new sounds.
+    QStringList collect();
+    void collectAndSound();
     void deleteRemoved();
     void askForAssets();
     void fillLazyElements();
@@ -114,6 +117,8 @@ private:
     PageUpdate m_update{m_page, m_styles, m_elements};
 
     std::vector<Node *> m_withEffects;
+    // Those whose sound was asked for.
+    NodeSet m_sounding;
     QMetaObject::Connection m_frames;
     // Waiting for the page to be laid out.
     std::optional<QString> m_revealed;

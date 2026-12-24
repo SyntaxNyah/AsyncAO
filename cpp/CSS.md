@@ -59,6 +59,10 @@ The name of a list can contain values of the entry around it, so `<repeat model=
 An element with `stays-at-end="yes"` that scrolls begins at its end and stays there when more is added, unless somebody has
 scrolled away from it.
 
+An element with `sound="sfx-guilty"` plays that sound of the server when it comes while the page is open, so an `if=` or a
+new entry of a `<repeat>` can be heard. With `key="{a.number}"`, another key makes it a new element: its animations begin
+again, and its sound plays again.
+
 The mouse can pull an element with `drag="log"` away, and drop it on one that has the name in its `drop="log ooc"`. The
 program decides what that does: in the courtroom, a panel gets a window of its own and comes back. A click on the element
 stays a click.
