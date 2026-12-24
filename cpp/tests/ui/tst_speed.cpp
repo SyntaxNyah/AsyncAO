@@ -1,18 +1,15 @@
+#include "../texturewindow.h"
 #include "ui/screen.h"
 #include "ui/theme.h"
 
 #include <QElapsedTimer>
 #include <QFile>
 #include <QMouseEvent>
-#include <QQuickRenderControl>
-#include <QQuickRenderTarget>
-#include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include <algorithm>
 #include <memory>
-#include <rhi/qrhi.h>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -52,71 +49,31 @@ private Q_SLOTS:
 
 private:
     void show(const QString &content, const QString &css, const Model &model);
-    // Everything that happens for one frame, until the graphics card has it.
-    void frame();
     void movePointer(QPointF position);
     template<typename Step> void time(const char *what, Step step);
 
     std::unique_ptr<QTemporaryDir> m_folder;
     ao::ui::LoadedTheme m_theme;
-    std::unique_ptr<QQuickRenderControl> m_control;
-    std::unique_ptr<QQuickWindow> m_window;
-    std::unique_ptr<QRhiTexture> m_texture;
-    std::unique_ptr<QRhiRenderBuffer> m_depth;
-    std::unique_ptr<QRhiRenderPassDescriptor> m_pass;
-    std::unique_ptr<QRhiTextureRenderTarget> m_target;
-    QImage m_image;
+    std::unique_ptr<TextureWindow> m_window;
     // Belongs to the window.
     Screen *m_screen = nullptr;
 };
 
 void SpeedTest::init()
 {
-    m_control = std::make_unique<QQuickRenderControl>();
-    m_window = std::make_unique<QQuickWindow>(m_control.get());
-    m_window->setGeometry(QRect({0, 0}, windowSize));
-    m_window->contentItem()->setSize(windowSize);
-    if (!m_control->initialize()) {
-        m_image = QImage(windowSize, QImage::Format_ARGB32_Premultiplied);
-        m_window->setRenderTarget(QQuickRenderTarget::fromPaintDevice(&m_image));
-        return;
-    }
-    QRhi *rhi = m_control->rhi();
-    m_texture.reset(rhi->newTexture(QRhiTexture::RGBA8, windowSize, 1, QRhiTexture::RenderTarget));
-    m_depth.reset(rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, windowSize));
-    QVERIFY(m_texture->create() && m_depth->create());
-    m_target.reset(rhi->newTextureRenderTarget({QRhiColorAttachment(m_texture.get()), m_depth.get()}));
-    m_pass.reset(m_target->newCompatibleRenderPassDescriptor());
-    m_target->setRenderPassDescriptor(m_pass.get());
-    QVERIFY(m_target->create());
-    m_window->setRenderTarget(QQuickRenderTarget::fromRhiRenderTarget(m_target.get()));
+    m_window = std::make_unique<TextureWindow>(windowSize);
 }
 
 void SpeedTest::cleanup()
 {
-    m_target.reset();
-    m_pass.reset();
-    m_depth.reset();
-    m_texture.reset();
     m_window.reset();
-    m_control.reset();
     m_screen = nullptr;
-}
-
-void SpeedTest::frame()
-{
-    Q_EMIT m_window->afterAnimating();
-    m_control->polishItems();
-    m_control->beginFrame();
-    m_control->sync();
-    m_control->render();
-    m_control->endFrame();
 }
 
 void SpeedTest::movePointer(QPointF position)
 {
     QMouseEvent event(QEvent::MouseMove, position, position, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(m_window.get(), &event);
+    QCoreApplication::sendEvent(&m_window->window(), &event);
 }
 
 template<typename Step> void SpeedTest::time(const char *what, Step step)
@@ -148,9 +105,9 @@ void SpeedTest::show(const QString &content, const QString &css, const Model &mo
         m_screen->setSize(windowSize);
         m_screen->ensurePolished();
     });
-    time("first frame", [this] { frame(); });
-    frame();
-    time("idle frame", [this] { frame(); });
+    time("first frame", [this] { m_window->drawFrame(); });
+    m_window->drawFrame();
+    time("idle frame", [this] { m_window->drawFrame(); });
 }
 
 void SpeedTest::lists_data()
@@ -243,14 +200,14 @@ void SpeedTest::lists()
          u"#list { height: 800px; overflow-y: auto } #list.wide { letter-spacing: 1px } "_s + css, model);
     const auto follow = [this, &model] {
         m_screen->setModel(model);
-        frame();
+        m_window->drawFrame();
     };
 
     movePointer(QPointF(20, 20));
-    frame();
+    m_window->drawFrame();
     time("pointer to another entry", [this] {
         movePointer(QPointF(20, 100));
-        frame();
+        m_window->drawFrame();
     });
     // As far as a page has to go for the last entry.
     time("twenty frames of scrolling", [this] {
@@ -258,7 +215,7 @@ void SpeedTest::lists()
         constexpr double step = 120;
         for (int i = 0; i < frames; ++i) {
             m_screen->scrollBy(step);
-            frame();
+            m_window->drawFrame();
         }
     });
     time("jump to the middle", [this, count] {
@@ -266,9 +223,9 @@ void SpeedTest::lists()
         m_screen->scrollBy(count * entryHeight);
         constexpr int longerThanScrolling = 250;
         QTest::qWait(longerThanScrolling);
-        frame();
+        m_window->drawFrame();
     });
-    frame();
+    m_window->drawFrame();
     entries[1].insert(u"name"_s, u"Another"_s);
     time("another text", follow);
     entries[2].insert(u"on"_s, u"true"_s);
@@ -287,7 +244,7 @@ void SpeedTest::lists()
     time("the other way round", follow);
     time("another width", [this] {
         m_screen->setSize(windowSize - QSize(100, 0));
-        frame();
+        m_window->drawFrame();
     });
     entries.remove(count / 2, count - (count / 2));
     time("half of them go", follow);
@@ -298,7 +255,7 @@ void SpeedTest::lists()
     time("close", [this] {
         delete m_screen;
         m_screen = nullptr;
-        frame();
+        m_window->drawFrame();
     });
 }
 
@@ -328,16 +285,16 @@ void SpeedTest::longTexts()
         constexpr double step = 120;
         for (int i = 0; i < frames; ++i) {
             m_screen->scrollBy(step);
-            frame();
+            m_window->drawFrame();
         }
     });
     time("another colour", [this] {
         m_screen->setModel({.texts = {{u"wide"_s, u"true"_s}}, .lists = {}});
-        frame();
+        m_window->drawFrame();
     });
     time("another width", [this] {
         m_screen->setSize(windowSize - QSize(100, 0));
-        frame();
+        m_window->drawFrame();
     });
 }
 
@@ -357,21 +314,21 @@ void SpeedTest::longSelect()
         for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
             const auto held = type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton;
             QMouseEvent event(type, place, place, Qt::LeftButton, held, Qt::NoModifier);
-            QCoreApplication::sendEvent(m_window.get(), &event);
+            QCoreApplication::sendEvent(&m_window->window(), &event);
         }
-        frame();
+        m_window->drawFrame();
     };
     time("list opens", [&click] { click(QPointF(20, 15)); });
     time("pointer to another entry", [this] {
         movePointer(QPointF(20, 100));
-        frame();
+        m_window->drawFrame();
     });
     time("picking", [&click] { click(QPointF(20, 100)); });
     time("list opens again", [&click] { click(QPointF(20, 15)); });
     model.texts.insert(u"picked"_s, u"k%1"_s.arg(entryCount() - 1));
     time("another value", [this, &model] {
         m_screen->setModel(model);
-        frame();
+        m_window->drawFrame();
     });
 }
 
@@ -389,7 +346,7 @@ void SpeedTest::manyRules()
     show(u"<div class=\"p\" class.wide=\"{wide}\">"_s + content + u"</div>"_s, css, {});
     time("a class on the list", [this] {
         m_screen->setModel({.texts = {{u"wide"_s, u"true"_s}}, .lists = {}});
-        frame();
+        m_window->drawFrame();
     });
 }
 

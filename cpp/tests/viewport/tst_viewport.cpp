@@ -1,16 +1,17 @@
+#include "../texturewindow.h"
 #include "images/areas.h"
 #include "viewport/viewport.h"
 
+#include <QDeadlineTimer>
 #include <QPainter>
-#include <QQuickWindow>
 #include <QRandomGenerator>
 #include <QTest>
 
 #include <algorithm>
-#include <atomic>
-#include <memory>
+#include <chrono>
 
 using namespace ao::viewport;
+using namespace std::chrono_literals;
 using ao::images::Animation;
 using ao::images::Time;
 
@@ -52,10 +53,18 @@ QImage withPart(QSize size, const QRect &part, const QColor &color)
     return image;
 }
 
-// In the coordinates of the stage, whatever the scaling of the display.
-QImage draw(QQuickWindow &window)
+// Draws whenever a frame is asked for, as a window on a screen would. Returns how often.
+int drawsWithin(TextureWindow &window, std::chrono::milliseconds time)
 {
-    return window.grabWindow().scaled(window.size());
+    int draws = 0;
+    for (const QDeadlineTimer end(time); !end.hasExpired();) {
+        QTest::qWait(1);
+        if (window.isFrameWanted()) {
+            window.drawFrame();
+            ++draws;
+        }
+    }
+    return draws;
 }
 
 // Of any color in any pixel.
@@ -113,40 +122,38 @@ private Q_SLOTS:
 
 void ViewportTest::layersAreDrawnInOrder()
 {
-    QQuickWindow window;
-    window.resize(stage);
+    TextureWindow window(stage);
     Viewport viewport(window.contentItem());
     viewport.setSize(stage);
-    QCOMPARE(draw(window).pixelColor(80, 60), QColor(Qt::black));
+    QCOMPARE(window.picture().pixelColor(80, 60), QColor(Qt::black));
 
     const Layer background{.picture = animationOf({filled(stage, Qt::blue)}, still), .fit = Fit::Stretch};
     const Layer person{.picture = animationOf({withPart({120, 120}, {40, 40, 40, 40}, Qt::red)}, still)};
     viewport.setLayers({background, person});
-    const QImage drawn = draw(window);
+    const QImage drawn = window.picture();
     QCOMPARE(drawn.pixelColor(80, 60), QColor(Qt::red));
     QCOMPARE(drawn.pixelColor(30, 60), QColor(Qt::blue));
 
     viewport.setLayers({person, background});
-    QCOMPARE(draw(window).pixelColor(80, 60), QColor(Qt::blue));
+    QCOMPARE(window.picture().pixelColor(80, 60), QColor(Qt::blue));
 }
 
 void ViewportTest::layersAreMirroredAndMoved()
 {
-    QQuickWindow window;
-    window.resize(stage);
+    TextureWindow window(stage);
     Viewport viewport(window.contentItem());
     viewport.setSize(stage);
     // In the top left corner of a picture that begins at 20.
     Layer layer{.picture = animationOf({withPart({120, 120}, {0, 0, 20, 20}, Qt::red)}, still)};
     viewport.setLayers({layer});
-    QImage drawn = draw(window);
+    QImage drawn = window.picture();
     QCOMPARE(drawn.pixelColor(30, 10), QColor(Qt::red));
     QCOMPARE(drawn.pixelColor(30, 110), QColor(Qt::black));
 
     layer.isMirrored = true;
     layer.offset = QPointF(0, 0.5);
     viewport.setLayers({layer});
-    drawn = draw(window);
+    drawn = window.picture();
     QCOMPARE(drawn.pixelColor(30, 10), QColor(Qt::black));
     QCOMPARE(drawn.pixelColor(130, 70), QColor(Qt::red));
 }
@@ -166,14 +173,13 @@ void ViewportTest::pictureEdgesAreCutOffWithoutATrace()
         marked.setPixelColor(corner, QColor(0, 0, 0, 1));
     }
 
-    QQuickWindow window;
-    window.resize(stage);
+    TextureWindow window(stage);
     Viewport viewport(window.contentItem());
     viewport.setSize(stage);
     viewport.setLayers({{.picture = animationOf({plain}, still), .scaling = Scaling::Smooth}});
-    const QImage cut = window.grabWindow();
+    const QImage cut = window.picture();
     viewport.setLayers({{.picture = animationOf({marked}, still), .scaling = Scaling::Smooth}});
-    const QImage whole = window.grabWindow();
+    const QImage whole = window.picture();
     QCOMPARE_LE(largestDifference(cut, whole), rounding);
 }
 
@@ -187,16 +193,13 @@ void ViewportTest::onlyWhatChangesIsDrawnAgain()
     picture.append({.image = filled(stage, Qt::blue), .duration = still, .visible = all, .changed = left});
     picture.finish(0);
 
-    QQuickWindow window;
-    window.resize(stage);
+    TextureWindow window(stage);
     Viewport viewport(window.contentItem());
     viewport.setSize(stage);
-    window.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&window));
     viewport.setLayers({{.picture = picture, .start = viewport.now()}});
-    QCOMPARE(draw(window).pixelColor(40, 60), QColor(Qt::red));
+    QCOMPARE(window.picture().pixelColor(40, 60), QColor(Qt::red));
     viewport.setLayers({{.picture = picture, .start = viewport.now() - (still * 1.5)}});
-    const QImage drawn = draw(window);
+    const QImage drawn = window.picture();
     QCOMPARE(drawn.pixelColor(40, 60), QColor(Qt::blue));
     QCOMPARE(drawn.pixelColor(120, 60), QColor(Qt::red));
 }
@@ -213,13 +216,9 @@ void ViewportTest::partialRedrawsLookLikeWholeOnes()
     for (int i = 0; i < pictures; ++i) {
         known.append(randomPicture(random));
     }
-    QQuickWindow window;
-    window.resize(stage.width() * 2, stage.height());
+    TextureWindow window(QSize(stage.width() * 2, stage.height()));
     Viewport viewport(window.contentItem());
     viewport.setSize(stage);
-    // Drawing is slower for a window that was never shown.
-    window.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&window));
     QList<Layer> layers;
     for (int scene = 0; scene < scenes; ++scene) {
         const auto change = random.bounded(kindsOfChange);
@@ -249,7 +248,7 @@ void ViewportTest::partialRedrawsLookLikeWholeOnes()
             layer.start += fresh.now() - viewport.now();
         }
         fresh.setLayers(same);
-        const QImage drawn = window.grabWindow();
+        const QImage drawn = window.picture();
         const QRect half(QPoint(), QSize(drawn.width() / 2, drawn.height()));
         const QImage changed = drawn.copy(half);
         const QImage whole = drawn.copy(half.translated(half.width(), 0));
@@ -261,51 +260,34 @@ void ViewportTest::partialRedrawsLookLikeWholeOnes()
 
 void ViewportTest::nothingIsDrawnWhileNothingChanges()
 {
-    QQuickWindow window;
-    window.resize(stage);
+    TextureWindow window(stage);
     Viewport viewport(window.contentItem());
     viewport.setSize(stage);
     viewport.setLayers({{.picture = animationOf({filled(stage, Qt::red), filled(stage, Qt::blue)}, still)}});
-    std::atomic_int draws = 0;
-    connect(&window, &QQuickWindow::afterRendering, &window, [&draws] { ++draws; }, Qt::DirectConnection);
-    window.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&window));
-    constexpr int settling = 300;
-    constexpr int watched = 500;
-    QTest::qWait(settling);
-    QVERIFY(draws > 0);
-    draws = 0;
-    QTest::qWait(watched);
-    QCOMPARE(draws.load(), 0);
+    QVERIFY(drawsWithin(window, 300ms) > 0);
+    QCOMPARE(drawsWithin(window, 500ms), 0);
 }
 
 void ViewportTest::framesThatFollowAreShownInTime()
 {
     constexpr Time frameTime(100);
-    constexpr int watched = 1050;
+    constexpr std::chrono::milliseconds watched(1050);
     constexpr int fewest = 7;
     constexpr int most = 12;
-    QQuickWindow window;
-    window.resize(stage);
+    TextureWindow window(stage);
     Viewport viewport(window.contentItem());
     viewport.setSize(stage);
-    std::atomic_int draws = 0;
-    connect(&window, &QQuickWindow::afterRendering, &window, [&draws] { ++draws; }, Qt::DirectConnection);
-    window.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&window));
     const Animation picture = animationOf({filled(stage, Qt::red), filled(stage, Qt::blue)}, frameTime);
     // Two that change together are one draw.
     viewport.setLayers({{.picture = picture, .start = viewport.now()}, {.picture = picture, .start = viewport.now()}});
-    QTest::qWait(static_cast<int>(frameTime.count()));
-    draws = 0;
-    QTest::qWait(watched);
+    QVERIFY(drawsWithin(window, std::chrono::ceil<std::chrono::milliseconds>(frameTime)) > 0);
+    const int draws = drawsWithin(window, watched);
     QVERIFY2(draws >= fewest && draws <= most, qPrintable(QString::number(draws)));
 
     viewport.setVisible(false);
-    QTest::qWait(static_cast<int>(frameTime.count()) * 2);
-    draws = 0;
-    QTest::qWait(static_cast<int>(frameTime.count()) * 4);
-    QCOMPARE(draws.load(), 0);
+    // The frame that was due already may still come.
+    QVERIFY(drawsWithin(window, 200ms) <= 2);
+    QCOMPARE(drawsWithin(window, 400ms), 0);
 }
 
 QTEST_MAIN(ViewportTest)
