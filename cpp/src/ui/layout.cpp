@@ -330,9 +330,8 @@ NaturalWidths measureText(Box &box)
         return {.preferred = width, .smallest = width};
     }
     restoreText(box);
-    box.text->beginLayout();
-    box.text->createLine().setLineWidth(unlimitedWidth);
-    box.text->endLayout();
+    // The text can have line breaks of its own.
+    breakLines(*box.text, unlimitedWidth, 0, 0);
     const double preferred = roundedUp(box.text->maximumWidth() + style.textIndent.resolveOrZero(0));
     return {.preferred = preferred, .smallest = style.wrapsText ? roundedUp(box.text->minimumWidth()) : preferred};
 }

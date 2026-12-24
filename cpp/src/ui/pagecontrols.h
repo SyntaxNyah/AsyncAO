@@ -35,6 +35,8 @@ public:
     // Makes the control look like its value in the model.
     void showValue(Node &node);
     void showValues();
+    // Without waiting for the next frame, as the player can go on typing before that.
+    void showTexts();
 
     // Puts the thumbs of sliders and the placeholders of fields where they belong.
     void placeParts();

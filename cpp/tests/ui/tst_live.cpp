@@ -88,6 +88,7 @@ private Q_SLOTS:
     void whatIsInheritedOnRequestFollowsTheParent();
     void textFollowsHowItIsWritten_data();
     void textFollowsHowItIsWritten();
+    void shortTextsKeepTheirLines();
     void sizesFollowBoxSizingAndAspectRatio_data();
     void sizesFollowBoxSizingAndAspectRatio();
     void thePointerFollowsTheStyle();
@@ -789,6 +790,18 @@ void LiveTest::textFollowsHowItIsWritten()
     constexpr double lineHeight = 20;
 
     QCOMPARE(m_screen->item(u"a"_s)->height(), lines * lineHeight);
+}
+
+// A row measures how wide the text would like to be before it places it.
+void LiveTest::shortTextsKeepTheirLines()
+{
+    show(u"<div id=\"row\"><div id=\"a\">\n\nlonger line\nend</div></div>"_s, {},
+         u"#row { display: flex; width: 300px } #a { white-space: pre-wrap; line-height: 20px; font-size: 16px }"_s);
+    QVERIFY(m_screen != nullptr);
+    constexpr double lineHeight = 20;
+    QCOMPARE(m_screen->item(u"a"_s)->height(), 4 * lineHeight);
+    QCOMPARE_GT(m_screen->item(u"a"_s)->width(), 50);
+    QCOMPARE_LT(m_screen->item(u"a"_s)->width(), 200);
 }
 
 // Edge gave the same sizes, with "border-box" as the default there too.

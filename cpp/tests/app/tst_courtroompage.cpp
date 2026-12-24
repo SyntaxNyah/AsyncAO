@@ -49,6 +49,7 @@ private Q_SLOTS:
     void whoWatchesCannotSpeak();
     void theStageGoesOnWithoutItsScreen();
     void oocIsReadAndWritten();
+    void theNextCommandStartsAnew();
     void theLogTellsWhatHappened();
     void ownMessagesWaitInTheLog();
     void noOwnMessageKeepsWaitingInTheLog();
@@ -284,6 +285,29 @@ void CourtroomPageTest::oocIsReadAndWritten()
     }
     QTRY_COMPARE(m_courtroom->oocLines().constLast().text, u"299"_s);
     QCOMPARE(m_courtroom->oocLines().size(), 200);
+}
+
+// While the program is busy, keys arrive before the page is drawn again.
+void CourtroomPageTest::theNextCommandStartsAnew()
+{
+    m_courtroom->setOocName(u"Nick"_s);
+    click(u"panel-ooc"_s);
+    click(u"ooc-text"_s);
+    for (const char letter : QByteArray("/login\r/gas\r")) {
+        QTest::sendKeyEvent(QTest::Click, m_window.get(), letter == '\r' ? Qt::Key_Return : Qt::Key_unknown,
+                            letter == '\r' ? QString() : QString(QLatin1Char(letter)), Qt::NoModifier);
+    }
+    const auto sent = [this] {
+        QStringList texts;
+        for (const QList<QVariant> &frame : std::as_const(*m_received)) {
+            if (frame.constFirst().toString().startsWith(u"CT#")) {
+                texts.append(frame.constFirst().toString());
+            }
+        }
+        return texts;
+    };
+    QTRY_COMPARE(sent().size(), 2);
+    QCOMPARE(sent(), (QStringList{u"CT#Nick#/login#%"_s, u"CT#Nick#/gas#%"_s}));
 }
 
 void CourtroomPageTest::theLogTellsWhatHappened()

@@ -273,6 +273,16 @@ void PageControls::showValues()
     }
 }
 
+void PageControls::showTexts()
+{
+    for (const auto &node : m_page.nodes) {
+        // One without a value is about to go.
+        if (node->editor != nullptr && m_page.model.texts.contains(node->element->attributes.value(u"bind"_s))) {
+            showValue(*node);
+        }
+    }
+}
+
 void PageControls::showLabel(Node &select)
 {
     const QString value = m_page.valueOf(select);

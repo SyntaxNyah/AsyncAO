@@ -216,6 +216,7 @@ void Screen::addCommonModel()
 {
     m_page.model.texts.insert(m_commonModel.texts);
     m_page.model.lists.insert(m_commonModel.lists);
+    m_controls.showTexts();
     m_page.needsRefresh = true;
     polish();
 }
