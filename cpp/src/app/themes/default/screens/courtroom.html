@@ -4,7 +4,7 @@
     <div class="server-name">{server}</div>
     <div class="as" if="character">as {character}</div>
     <div class="space"></div>
-    <button id="open-evidence" class.on="{window.evidence}" on-click="window(evidence)">Evidence</button>
+    <button id="open-evidence" click-sound="sfx-pageturn" class.on="{over.evidence}" on-click="over(evidence)">Evidence</button>
     <button id="open-pairing" class.on="{window.pairing}" on-click="window(pairing)">Pairing</button>
     <button id="open-style" class.on="{window.style}" on-click="window(style)">Style</button>
     <div class="line-between"></div>
@@ -25,6 +25,7 @@
       <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.again="{shown.again}" if="shown.evidence" on-click="evidence.open({shown.evidence})">
         <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>
       </div>
+      <div class="over-stage" if="over.evidence"><module src="modules/evidence.html"></module></div>
     </div>
   </div>
   <div class="side">
@@ -43,7 +44,7 @@
         <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
         <div id="panel-ooc" class="pill" class.on="{panel.ooc}" if="!window.ooc" on-click="panel(ooc)" drag="ooc">OOC</div>
         <div id="panel-areas" class="pill" class.on="{panel.areas}" if="!window.areas" on-click="panel(areas)" drag="areas">Areas</div>
-        <div id="panel-evidence" class="pill" class.on="{panel.evidence}" if="!window.evidence && !closed.evidence" on-click="panel(evidence)" drag="evidence">Evidence</div>
+        <div id="panel-evidence" class="pill" class.on="{panel.evidence}" if="!window.evidence && !over.evidence && !closed.evidence" on-click="panel(evidence)" drag="evidence">Evidence</div>
         <div id="panel-music" class="pill" class.on="{panel.music}" if="!window.music" on-click="panel(music)" drag="music">Music</div>
         <div id="panel-sound" class="pill" class.on="{panel.sound}" if="!window.sound" on-click="panel(sound)" drag="sound">Sound</div>
         <div id="panel-pairing" class="pill" class.on="{panel.pairing}" if="!window.pairing && !closed.pairing" on-click="panel(pairing)" drag="pairing">Pairing</div>

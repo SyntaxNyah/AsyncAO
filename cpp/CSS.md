@@ -65,7 +65,8 @@ scrolled away from it.
 
 An element with `sound="sfx-guilty"` plays that sound of the server when it comes while the page is open, so an `if=` or a
 new entry of a `<repeat>` can be heard. With `key="{a.number}"`, another key makes it a new element: its animations begin
-again, and its sound plays again.
+again, and its sound plays again. `click-sound="sfx-selectblip"` plays with every click on an element that has an
+`on-click`.
 
 The mouse can pull an element with `drag="log"` away, and drop it on one that has the name in its `drop="log ooc"`. The
 program decides what that does: in the courtroom, a panel gets a window of its own and comes back. A click on the element

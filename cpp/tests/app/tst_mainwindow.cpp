@@ -408,6 +408,20 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
     QCOMPARE(panels().size(), 0);
     QTRY_VERIFY(isShown(u"panel-ooc"_s) && isShown(u"ooc-text"_s));
 
+    // The evidence lies over the stage, and can be pulled out of there.
+    Q_EMIT current()->actionRequested(u"over(evidence)"_s);
+    QTRY_VERIFY(isShown(u"evidence-heading"_s));
+    QVERIFY(!isShown(u"panel-evidence"_s));
+    QCOMPARE(panels().size(), 0);
+    drag(*current(), u"evidence-heading"_s, {outside});
+    QCOMPARE(panels().size(), 1);
+    QTRY_VERIFY(!isShown(u"evidence-heading"_s));
+    Q_EMIT current()->actionRequested(u"over(evidence)"_s);
+    QCOMPARE(panels().size(), 0);
+    QTRY_VERIFY(isShown(u"evidence-put-away"_s));
+    Q_EMIT current()->actionRequested(u"over(evidence)"_s);
+    QTRY_VERIFY(!isShown(u"evidence-put-away"_s) && !isShown(u"panel-evidence"_s));
+
     // The pairing panel begins with a window.
     QVERIFY(!isShown(u"panel-pairing"_s));
     click(u"open-pairing"_s);

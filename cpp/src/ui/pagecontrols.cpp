@@ -96,7 +96,13 @@ void PageControls::add(Node &node)
             Q_EMIT actionRequested(action);
         }
     };
-    connect(node.item, &ElementItem::clicked, &m_page.screen, [act] { act(u"on-click"_s); });
+    connect(node.item, &ElementItem::clicked, &m_page.screen, [this, act, &node] {
+        // The action can take the element away.
+        if (const QString sound = node.element->attributes.value(u"click-sound"_s); !sound.isEmpty()) {
+            Q_EMIT soundWanted(sound);
+        }
+        act(u"on-click"_s);
+    });
     connect(node.item, &ElementItem::doubleClicked, &m_page.screen, [act] { act(u"on-double-click"_s); });
     connect(node.item, &ElementItem::pulledAway, &m_page.screen, [this, &node](QPointF start, QPointF pointer) {
         Q_EMIT pulledAway(node.element->attributes.value(u"drag"_s), start, pointer);

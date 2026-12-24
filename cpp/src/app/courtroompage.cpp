@@ -39,20 +39,13 @@ void CourtroomPage::handleInput()
         m_courtroom->chooseEmote(number.toInt() - 1);
         m_screen.focus(u"say"_s);
     });
-    m_handlers.onAction(u"panel"_s, [this](const QString &name) { m_places->choose(name); });
+    m_places->handleActions(m_handlers);
     // From the stage to the panel.
     m_handlers.onAction(u"evidence.open"_s, [this](const QString &id) {
         m_courtroom->evidence().setOwn(false);
         m_courtroom->evidence().choose(id.toLongLong());
         m_courtroom->evidence().open();
         m_places->show(u"evidence"_s);
-    });
-    m_handlers.onAction(u"window"_s, [this](const QString &name) {
-        if (m_places->of(name) == PanelPlaces::Place::Window) {
-            m_places->close(name);
-        } else {
-            m_places->put(name, PanelPlaces::Place::Window);
-        }
     });
     m_handlers.onAction(u"say"_s, [this](const QString &) { m_courtroom->say(); });
     m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom->write(text); });

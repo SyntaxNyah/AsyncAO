@@ -1,5 +1,6 @@
 #include "app/panelwindow.h"
 
+#include "app/handlers.h"
 #include "ui/condition.h"
 
 #include <QCursor>
@@ -40,6 +41,7 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(*m_screen, name); });
     connect(m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
     connect(m_places.get(), &PanelPlaces::changed, this, &PanelWindow::showPanel);
+    m_places->handleActions(*new Handlers(*m_screen, m_screen));
     showPanel();
     m_screen->setSize(size());
     m_screen->ensurePolished();

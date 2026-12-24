@@ -1,5 +1,6 @@
 #include "app/panelplaces.h"
 
+#include "app/handlers.h"
 #include "ui/condition.h"
 
 #include <algorithm>
@@ -30,6 +31,15 @@ void PanelPlaces::close(const QString &panel)
     put(panel, m_opened.removeAll(panel) > 0 ? Place::Closed : Place::Tab);
 }
 
+void PanelPlaces::toggle(const QString &panel, Place place)
+{
+    if (of(panel) == place) {
+        close(panel);
+    } else {
+        put(panel, place);
+    }
+}
+
 QString PanelPlaces::open(const QStringList &tabs) const
 {
     const auto isThere = [this](const QString &tab) { return of(tab) == Place::Tab; };
@@ -55,7 +65,7 @@ void PanelPlaces::choose(const QString &tab)
 void PanelPlaces::show(const QString &panel)
 {
     if (of(panel) == Place::Closed) {
-        put(panel, Place::Window);
+        put(panel, Place::Over);
     } else if (of(panel) == Place::Tab) {
         choose(panel);
     }
@@ -70,11 +80,19 @@ void PanelPlaces::drag(const QString &panel, bool isOverPlace)
     }
 }
 
+void PanelPlaces::handleActions(Handlers &handlers)
+{
+    handlers.onAction(u"panel"_s, [this](const QString &panel) { choose(panel); });
+    handlers.onAction(u"window"_s, [this](const QString &panel) { toggle(panel, Place::Window); });
+    handlers.onAction(u"over"_s, [this](const QString &panel) { toggle(panel, Place::Over); });
+}
+
 void PanelPlaces::addTo(ui::Model &model) const
 {
     for (const auto &[panel, place] : m_places.asKeyValueRange()) {
         model.texts.insert(u"closed.%1"_s.arg(panel), ui::flag(place == Place::Closed));
         model.texts.insert(u"window.%1"_s.arg(panel), ui::flag(place == Place::Window));
+        model.texts.insert(u"over.%1"_s.arg(panel), ui::flag(place == Place::Over));
     }
     if (!m_dragged.isEmpty()) {
         model.texts.insert(u"dragged"_s, m_dragged);

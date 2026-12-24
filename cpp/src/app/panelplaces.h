@@ -9,6 +9,8 @@
 
 namespace ao::app {
 
+class Handlers;
+
 // Where the player has put the panels of the courtroom, by the names that the theme gives them.
 class PanelPlaces : public QObject
 {
@@ -18,14 +20,18 @@ public:
     enum class Place {
         Tab,
         Window,
+        // Over the stage.
+        Over,
         Closed,
     };
 
     [[nodiscard]] Place of(const QString &panel) const { return m_places.value(panel, Place::Tab); }
     [[nodiscard]] QStringList inWindows() const;
     void put(const QString &panel, Place place);
-    // Back to where it was before the player opened a window for it.
+    // Back to where it was before the player opened it there.
     void close(const QString &panel);
+    // Puts it there, or closes it when it is there.
+    void toggle(const QString &panel, Place place);
 
     // The tab that is open. While the chosen one is in a window, it is the one beside it.
     [[nodiscard]] QString open(const QStringList &tabs) const;
@@ -38,6 +44,8 @@ public:
     void endDrag() { drag({}, false); }
 
     void addTo(ui::Model &model) const;
+    // What themes can do with panels, on any page.
+    void handleActions(Handlers &handlers);
 
 Q_SIGNALS:
     void changed();

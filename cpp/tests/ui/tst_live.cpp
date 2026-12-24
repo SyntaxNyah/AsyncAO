@@ -98,6 +98,7 @@ private Q_SLOTS:
     void hiddenOverflowIsCutOff();
     void theMouseComesAndGoes();
     void aDoubleClickIsNoSecondClick();
+    void aClickIsHeard();
     void theScrollbarFollowsTheMouse();
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
@@ -971,6 +972,21 @@ void LiveTest::aDoubleClickIsNoSecondClick()
     actions.clear();
     QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, placeOf(u"single"_s));
     QCOMPARE(actions, QStringList({u"one"_s, u"one"_s}));
+}
+
+void LiveTest::aClickIsHeard()
+{
+    show(u"<div id=\"a\" if=\"!gone\" on-click=\"go\" click-sound=\"blip\">a</div><button id=\"b\" on-click=\"x\" "
+         u"disabled=\"yes\" "
+         "click-sound=\"blip\">b</button>"_s);
+    const QSignalSpy heard(m_screen, &Screen::soundWanted);
+    connect(m_screen, &Screen::actionRequested, this,
+            [this] { m_screen->setModel({.texts = {{u"gone"_s, u"1"_s}}, .lists = {}}); });
+    click(u"b"_s);
+    QCOMPARE(heard.size(), 0);
+    click(u"a"_s);
+    QCOMPARE(heard.size(), 1);
+    QCOMPARE(heard.constFirst().constFirst().toString(), u"blip"_s);
 }
 
 void LiveTest::theScrollbarFollowsTheMouse()

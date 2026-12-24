@@ -1,5 +1,7 @@
 @keyframes evidence-comes { from { opacity: 0; scale: 0.3; } to { opacity: 1; scale: 1; } }
 
+@keyframes record-comes { from { opacity: 0; translate: 0 -24px; } to { opacity: 1; translate: 0 0; } }
+
 .courtroom-screen {
   display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 46px minmax(0, 1fr) 54px;
 
@@ -26,6 +28,11 @@
   .shown-evidence:hover { border-color: var(--accent); }
   .shown-name { visibility: hidden; padding: 4px; text-align: center; font-size: 13px; overflow-wrap: anywhere; color: #303030; }
   .shown-evidence img:placeholder-shown + .shown-name { visibility: visible; }
+  /* It ends above the name on the chatbox. */
+  .over-stage {
+    position: absolute; left: 1.5%; right: 1.5%; top: 1.5%; height: calc(68.5% - 34px); min-height: 330px; z-index: 5; display: flex; flex-direction: column; overflow: hidden;
+    border: 3px double #e0b050; border-radius: 6px; box-shadow: 0 6px 22px #000000c0; animation: record-comes 160ms ease-out;
+  }
   .side { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
   /* Evidence needs the room when it is a tab. */
   .side:has(.evidence) .emotes { max-height: 138px; }
