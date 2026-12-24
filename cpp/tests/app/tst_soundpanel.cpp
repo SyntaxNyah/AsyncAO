@@ -130,7 +130,8 @@ void SoundPanelTest::eachMusicChannelHasItsVolume()
     const Frames steady(rate, ao::audio::Frame{.left = height, .right = height});
     player.playSong(static_cast<std::size_t>(channel),
                     {.file = std::make_shared<ao::media::GrowingFile>(wavFile(steady, rate)), .isLooping = true});
-    QTRY_VERIFY(loudest(player) > height / 2);
+    // Each look uses up what it hears, and QTRY_VERIFY would look twice.
+    QVERIFY(QTest::qWaitFor([&player] { return loudest(player) > height / 2; }));
     m_settings->setValue(setting, 0);
     (void)loudest(player);
     QCOMPARE(loudest(player), 0.F);

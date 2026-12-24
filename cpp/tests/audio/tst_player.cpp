@@ -236,7 +236,8 @@ private Q_SLOTS:
         while (started.size() < 2) {
             QVERIFY(!listen(player, block).empty());
         }
-        QCOMPARE(listen(player, mixRate).back().left, 0.5F);
+        // This listens faster than a song plays, so one of them can run out for a moment.
+        QVERIFY(QTest::qWaitFor([&] { return listen(player, mixRate).back().left == 0.5F; }));
     }
 
     void itOpensTheDefaultDeviceByItself()
