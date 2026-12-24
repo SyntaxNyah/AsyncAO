@@ -44,6 +44,7 @@ StylePanel::StylePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     m_screen.embed(u"style-path"_s, m_path);
     connect(&m_path, &PathInput::drawn, this, &StylePanel::setPath);
     connect(&m_courtroom, &Courtroom::changed, this, &StylePanel::showPreview);
+    connect(&m_courtroom.stage(), &stage::Stage::sceneryChanged, this, &StylePanel::showPreview);
     // Nothing is loaded for it before the theme shows it.
     connect(&m_preview, &QQuickItem::windowChanged, this, &StylePanel::showPreview);
     connect(&m_courtroom.sprites(), &stage::Sprites::changed, this, [this](const stage::SpritePointer &sprite) {
@@ -155,7 +156,14 @@ void StylePanel::showPreview()
     m_sprite = m_courtroom.sprites().get(
         assets.emote(m_courtroom.character(), emotes.at(m_courtroom.emote()).picture, courtroom::EmotePicture::Idle),
         media::Group::Sprite);
-    m_preview.setLayers({{.picture = m_sprite->picture, .look = m_courtroom.look()}});
+    const viewport::Layer character{.picture = m_sprite->picture, .look = m_courtroom.look()};
+    QList<viewport::Layer> layers
+        = m_courtroom.stage().background() + QList<viewport::Layer>{character} + m_courtroom.stage().desk();
+    for (viewport::Layer &layer : layers) {
+        // The stage counts from another moment.
+        layer.start = {};
+    }
+    m_preview.setLayers(layers);
 }
 
 namespace {

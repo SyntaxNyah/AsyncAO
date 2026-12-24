@@ -3,6 +3,7 @@
 #include "ui/condition.h"
 
 #include <QDesktopServices>
+#include <QDir>
 #include <QUrl>
 
 namespace ao::app {
@@ -93,6 +94,8 @@ void EvidencePanel::handleFiles()
         Q_EMIT changed();
     });
     m_handlers.onAction(u"evidence.files.folder"_s, [&inventory](const QString &) {
+        // Nothing has been saved in it before the first time.
+        QDir().mkpath(inventory.folder());
         QDesktopServices::openUrl(QUrl::fromLocalFile(inventory.folder()));
     });
 }

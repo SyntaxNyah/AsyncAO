@@ -2,7 +2,7 @@
   display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--line);
 
   .top { display: flex; flex-direction: column; flex-shrink: 0; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); }
-  .preview { width: 100%; aspect-ratio: 4 / 3; max-height: 200px; border-radius: var(--radius); overflow: hidden; background-color: var(--inset); }
+  .preview { height: 200px; aspect-ratio: 4 / 3; align-self: center; border-radius: var(--radius); overflow: hidden; background-color: var(--inset); }
   .note { text-align: center; font-size: 13px; color: var(--note); }
 
   .options { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; padding: 10px; overflow-y: auto; }

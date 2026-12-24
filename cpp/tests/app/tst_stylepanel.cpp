@@ -22,7 +22,7 @@ private Q_SLOTS:
     void glitchesKeepTheirColors();
     void theLookCanBeTakenBack();
     void aServerWithoutLooksGetsNone();
-    void thePreviewShowsTheCharacter();
+    void thePreviewShowsTheCharacterOnTheStage();
     void aWayIsDrawn();
     void onlyTheSelectedWordsMove();
     void badInputDoesNoHarm();
@@ -144,15 +144,19 @@ void StylePanelTest::aServerWithoutLooksGetsNone()
     QCOMPARE(say(), QString());
 }
 
-void StylePanelTest::thePreviewShowsTheCharacter()
+void StylePanelTest::thePreviewShowsTheCharacterOnTheStage()
 {
     openStyle();
+    // The only place with a picture.
+    send(u"BN#court#def#%"_s);
     const auto *place = m_screen->item(u"style-preview"_s);
     QVERIFY(place != nullptr);
     const auto shows = [&place](const QString &look) {
         const auto *view = qobject_cast<ao::viewport::Viewport *>(place->childItems().value(0));
-        return view != nullptr && view->layers().size() == 1 && !view->layers().constFirst().picture.isEmpty()
-            && ao::look::writeLook(view->layers().constFirst().look) == look;
+        // The background is behind the character, and keeps its look.
+        return view != nullptr && view->layers().size() == 2 && !view->layers().constFirst().picture.isEmpty()
+            && view->layers().constFirst().look.isUsual() && !view->layers().constLast().picture.isEmpty()
+            && ao::look::writeLook(view->layers().constLast().look) == look;
     };
     QTRY_VERIFY(shows({}));
     change(u"look.shadow"_s, u"true"_s);

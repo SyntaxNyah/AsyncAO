@@ -73,6 +73,9 @@ public:
     {
         return m_backgroundFile.value_or(courtroom::BackgroundFile());
     }
+    // The background as it is on the stage now, for another viewport: what is behind the characters, and before them.
+    [[nodiscard]] QList<viewport::Layer> background() const;
+    [[nodiscard]] QList<viewport::Layer> desk() const;
     // Messages that wait for their turn.
     [[nodiscard]] std::size_t waiting() const { return m_queue.size(); }
 
@@ -84,6 +87,7 @@ Q_SIGNALS:
     void textChanged();
     void evidenceChanged();
     void backgroundFileChanged();
+    void sceneryChanged();
 
 private:
     using Time = images::Time;

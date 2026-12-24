@@ -196,6 +196,23 @@ void Stage::changeScenery()
     next.start = next.picture == m_scenery.picture ? m_scenery.start : m_viewport.now();
     m_scenery = std::move(next);
     m_nextScenery.reset();
+    Q_EMIT sceneryChanged();
+}
+
+QList<viewport::Layer> Stage::background() const
+{
+    QList<viewport::Layer> layers;
+    addScenery(layers, m_scenery.picture);
+    return layers;
+}
+
+QList<viewport::Layer> Stage::desk() const
+{
+    QList<viewport::Layer> layers;
+    if (m_hasDesk) {
+        addScenery(layers, m_scenery.desk);
+    }
+    return layers;
 }
 
 void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)

@@ -55,6 +55,7 @@ private Q_SLOTS:
     void serversOfOldGetFewerFields_data();
     void serversOfOldGetFewerFields();
     void jsonIgnoresWhatServersOfOldNeed();
+    void looksAreAlwaysText();
     void badFramesAreErrors_data();
     void badFramesAreErrors();
     void errorsNameTheirPacket();
@@ -301,6 +302,19 @@ void ServerProtocolTest::jsonIgnoresWhatServersOfOldNeed()
 
     QCOMPARE(json[u"name"].toString(), u"Phoenix"_s);
     QCOMPARE(json[u"message"].toString(), u"hello"_s);
+}
+
+void ServerProtocolTest::looksAreAlwaysText()
+{
+    ServerProtocol protocol;
+    QVERIFY(protocol.receive(u"decryptor#json#%"_s).has_value());
+    const OutgoingPacket looks{.player = {},
+                               .packet
+                               = ao2::MEXToServer{.look = u"glow"_s, .text_effects = u"0.3.wave"_s, .extras = {}},
+                               .legacy = {}};
+    QCOMPARE(protocol.encode(looks).value(), u"MEX#glow#0.3.wave#%"_s);
+    const OutgoingPacket request{.player = {}, .packet = ao2::MEXToServer{}, .legacy = {}};
+    QVERIFY(protocol.encode(request).value().startsWith(u"MEX#"));
 }
 
 void ServerProtocolTest::badFramesAreErrors_data()

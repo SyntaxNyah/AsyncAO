@@ -64,12 +64,14 @@ std::expected<ReceivedPacket, ProtocolError> ServerProtocol::receive(QStringView
 
 std::expected<QString, ProtocolError> ServerProtocol::encode(const OutgoingPacket &packet) const
 {
-    const auto format = m_usesJson ? ao2::WireFormat::Json : ao2::WireFormat::Text;
+    // Servers read this one only as text, whatever they speak otherwise.
+    const bool isJson = m_usesJson && !std::holds_alternative<ao2::MEXToServer>(packet.packet);
+    const auto format = isJson ? ao2::WireFormat::Json : ao2::WireFormat::Text;
     auto frame = ao2::writePacket(packet.packet, format);
     if (!frame) {
         return std::unexpected(ProtocolError{.header = frame.error().header, .reason = frame.error().reason});
     }
-    if (!m_usesJson) {
+    if (!isJson) {
         *frame = withLegacyFields(*frame, packet.legacy);
     }
     if (!packet.player) {
