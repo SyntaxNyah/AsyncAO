@@ -97,6 +97,7 @@ void UpdatesTest::init()
     m_folder = std::make_unique<QTemporaryDir>();
     m_settings = std::make_unique<Settings>(m_folder->filePath(u"settings.json"_s));
     m_settings->proxyMode.set(ProxyMode::Direct);
+    m_settings->settingsTab.set(u"updates"_s);
     m_passwords = std::make_unique<PasswordStore>(std::make_unique<PasswordStub>());
     m_web = std::make_unique<WebServer>();
     m_web->on("/list", {.body = "[]", .header = {}});

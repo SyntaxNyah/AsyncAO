@@ -2,133 +2,228 @@
 <screen name="settings" class="settings-screen">
   <div class="banner">
     <module src="modules/server-tabs.html"></module>
-    <div class="server-name">Settings</div>
     <div class="space"></div>
     <button id="back" on-click="back">Back</button>
   </div>
   <div class="tabs">
-    <div class="pills">
-      <div id="tab-general" class="pill" class.on="{settings.tab.general}" on-click="settings.tab(general)">General</div>
-      <div id="tab-theme" class="pill" class.on="{settings.tab.theme}" on-click="settings.tab(theme)">Theme</div>
-      <div id="tab-courtroom" class="pill" class.on="{settings.tab.courtroom}" on-click="settings.tab(courtroom)">Courtroom</div>
-      <div id="tab-sound" class="pill" class.on="{settings.tab.sound}" on-click="settings.tab(sound)">Sound</div>
-      <div id="tab-network" class="pill" class.on="{settings.tab.network}" on-click="settings.tab(network)">Network</div>
-    </div>
+    <div class="title">Settings</div>
+    <div id="tab-general" class="tab" class.on="{settings.tab.general}" on-click="settings.tab(general)">General</div>
+    <div id="tab-theme" class="tab" class.on="{settings.tab.theme}" on-click="settings.tab(theme)">Theme</div>
+    <div id="tab-assets" class="tab" class.on="{settings.tab.assets}" on-click="settings.tab(assets)">Assets</div>
+    <div id="tab-audio" class="tab" class.on="{settings.tab.audio}" on-click="settings.tab(audio)">Audio</div>
+    <div id="tab-chat" class="tab" class.on="{settings.tab.chat}" on-click="settings.tab(chat)">Chat</div>
+    <div id="tab-network" class="tab" class.on="{settings.tab.network}" on-click="settings.tab(network)">Network</div>
+    <div id="tab-updates" class="tab" class.on="{settings.tab.updates}" on-click="settings.tab(updates)">Updates</div>
   </div>
   <div id="settings-content" class="content" key="{settings.tab}">
-    <div class="tab" if="settings.tab == 'general'">
-      <div class="section">Updates</div>
-      <div class="version-line">
-        <div id="update-version" class="version">{update.version}</div>
-        <div class="badge" class.early="{update.prerelease}" if="update.kind">{update.kind}</div>
+    <div class="page" if="settings.tab == 'general'">
+      <div class="box">
+        <div class="box-title">Identity</div>
+        <div class="line">
+          <div class="name">Showname</div>
+          <div class="value">
+            <input id="settings-showname" bind="chat.showname" placeholder="The name of your character">
+            <div class="hint">The name over your messages, on servers that allow one of your own.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">OOC name</div>
+          <div class="value">
+            <input id="settings-ooc-name" bind="chat.oocName" placeholder="Your name out of character">
+          </div>
+        </div>
       </div>
-      <div id="update-status" class="update-status hint" class.problem="{update.status.failed}" if="update.status">{update.status}</div>
-      <div class="update-actions" if="!update.development">
-        <button id="update-check" on-click="update.check" disabled="{update.checking}">{update.check.label}</button>
+      <div class="box">
+        <div class="box-title">Discord</div>
+        <div class="line">
+          <div class="name">Presence</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="discord-presence" bind="discord.presence">Show on my profile that I play</label>
+            <div class="hint">While the Discord app runs on this computer.</div>
+          </div>
+        </div>
+        <div class="line" if="discord.presence">
+          <div class="name"></div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="discord-server" bind="discord.server">With the name of the server</label>
+            <div class="hint">A server you joined by its address is never named.</div>
+          </div>
+        </div>
       </div>
-      <div id="update-offer" class="offer" if="update.offer">
+    </div>
+    <div class="page" if="settings.tab == 'theme'">
+      <div class="box">
+        <div class="box-title">Theme</div>
+        <div class="line">
+          <div class="name">Theme</div>
+          <div class="value">
+            <select id="theme-name" bind="theme.name"><repeat model="themes" as="t"><option value="{t.id}">{t.title}</option></repeat></select>
+            <div class="hint" if="theme.author">{theme.description} By {theme.author}, version {theme.version}</div>
+          </div>
+        </div>
+        <div class="line" if="theme.subthemes.any">
+          <div class="name">Variant</div>
+          <div class="value">
+            <select id="theme-subtheme" bind="theme.subtheme">
+              <option value="">As the server asks</option>
+              <repeat model="theme.subthemes" as="s"><option value="{s.id}">{s.title}</option></repeat>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="box">
+        <div class="box-title">Your own</div>
+        <div class="line">
+          <div class="name">Themes</div>
+          <div class="value">
+            <div class="buttons">
+              <button id="theme-copy" on-click="theme.copy">Copy this theme</button>
+              <button id="theme-folder" on-click="theme.folder">Show my themes</button>
+            </div>
+            <div class="hint">What you save in the files of the copy shows here at once. Its README.md says how themes work.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Sizes</div>
+          <div class="value">
+            <div class="buttons"><button id="reset-sizes" on-click="sizes.reset">Reset UI</button></div>
+            <div class="hint">Everything you have pulled to another size goes back to how the theme has it.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.tab == 'assets'">
+      <div class="box">
+        <div class="box-title">Where pictures and sounds come from</div>
+        <div class="line">
+          <div class="name">On this computer</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="media-folders" bind="media.useFolders">My folders</label>
+            <label class="tick"><input type="checkbox" id="media-packages" bind="media.usePackages">Packages</label>
+            <div class="hint">What is found here is not downloaded.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Internet</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="media-web" bind="media.useWeb">The address that the server gives</label>
+          </div>
+        </div>
+      </div>
+      <div class="box">
+        <div class="box-title">My folders</div>
+        <div class="folder-line" if="media.folders.none"><div class="hint">None yet. A folder of AO2, such as C:\AO2\base, can be used as it is.</div></div>
+        <repeat model="media.folders" as="f">
+          <div class="folder-line">
+            <div class="path">{f.path}</div>
+            <div class="problem" if="f.missing">Not found</div>
+            <button id="media-folder-{f.id}-remove" on-click="media.folder.remove({f.id})">Remove</button>
+          </div>
+        </repeat>
+        <div class="folder-line">
+          <input id="media-folder" bind="media.folder" placeholder="The path of a folder" on-submit="media.folder.add">
+          <button id="media-folder-add" on-click="media.folder.add" disabled="{media.folder.unusable}">Add</button>
+        </div>
+        <div class="hint">The first folder that has a file wins.</div>
+      </div>
+    </div>
+    <div class="page" if="settings.tab == 'audio'">
+      <div class="box">
+        <div class="box-title">Volume</div>
+        <module src="modules/volume.html"></module>
+      </div>
+    </div>
+    <div class="page" if="settings.tab == 'chat'">
+      <div class="box">
+        <div class="box-title">Messages</div>
+        <div class="line">
+          <div class="name">Styles</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-styles" bind="chat.styles">Show how others style their characters and letters</label>
+            <div class="hint">Off shows every message as in AO2. It counts from the next message on.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.tab == 'network'">
+      <div class="box">
+        <div class="box-title">Proxy</div>
+        <div class="line">
+          <div class="name">Connect</div>
+          <div class="value">
+            <select id="proxy-mode" bind="network.proxy.mode">
+              <option value="System">Use the system's settings</option>
+              <option value="Direct">No proxy</option>
+              <option value="Manual">Manual</option>
+            </select>
+            <div class="hint">New connections use the proxy. Those already open stay as they are.</div>
+          </div>
+        </div>
+        <div class="manual" if="network.proxy.mode == 'Manual'">
+          <div class="line">
+            <div class="name">Address</div>
+            <div class="value">
+              <input id="proxy-address" bind="network.proxy.address" class.wrong="{network.proxy.problem}">
+              <div id="proxy-problem" class="problem" if="network.proxy.problem">{network.proxy.problem}</div>
+            </div>
+          </div>
+          <div class="line">
+            <div class="name">User name</div>
+            <div class="value">
+              <input id="proxy-user" bind="network.proxy.user">
+            </div>
+          </div>
+          <div class="line">
+            <div class="name">Password</div>
+            <div class="value">
+              <input id="proxy-password" type="password" bind="network.proxy.password">
+              <div id="password-forgotten" class="problem" if="network.proxy.password.forgotten">This system has no password store that can be used, so the password is forgotten when AsyncAO closes.</div>
+            </div>
+          </div>
+          <div class="line">
+            <div class="name">Not used for</div>
+            <div class="value">
+              <input id="proxy-bypass" bind="network.proxy.bypass">
+              <div class="hint">Addresses with commas between them, such as localhost, .lan</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.tab == 'updates'">
+      <div class="box">
+        <div class="box-title">This version</div>
         <div class="version-line">
+          <div id="update-version" class="version">{update.version}</div>
+          <div class="badge" class.early="{update.prerelease}" if="update.kind">{update.kind}</div>
+          <div class="space"></div>
+          <button id="update-check" on-click="update.check" disabled="{update.checking}" if="!update.development">{update.check.label}</button>
+        </div>
+        <div id="update-status" class="hint" class.problem="{update.status.failed}" if="update.status">{update.status}</div>
+        <div id="update-offer" class="version-line offer" if="update.offer">
           <div class="version">{update.offer.version}</div>
           <div class="badge" class.early="{update.offer.prerelease}">{update.offer.kind}</div>
-        </div>
-        <div class="update-status hint">New version available</div>
-        <div class="update-actions">
-          <button id="update-open" on-click="update.open">Patch notes &amp; install…</button>
-        </div>
-      </div>
-      <div class="form options">
-        <div class="name">Check on start</div>
-        <input type="checkbox" id="updates-check" bind="updates.check">
-        <div class="name">Pre-releases</div>
-        <div>
-          <input type="checkbox" id="updates-prereleases" bind="updates.prereleases">
-          <div class="hint">Off: stable releases only.</div>
+          <div class="hint">New version available</div>
+          <div class="space"></div>
+          <button id="update-open" class="strong" on-click="update.open">Patch notes &amp; install…</button>
         </div>
       </div>
-      <div class="section">Discord</div>
-      <div class="form">
-        <div class="name">Show that I play</div>
-        <div>
-          <input type="checkbox" id="discord-presence" bind="discord.presence">
-          <div class="hint">Others see it on your Discord profile while the Discord app runs on this computer.</div>
-        </div>
-      </div>
-      <div class="form manual" if="discord.presence">
-        <div class="name">Name the server</div>
-        <div>
-          <input type="checkbox" id="discord-server" bind="discord.server">
-          <div class="hint">A server you joined by its address is never named.</div>
-        </div>
-      </div>
-    </div>
-    <div class="tab" if="settings.tab == 'theme'">
-      <div class="form">
-        <div class="name">Theme</div>
-        <div>
-          <select id="theme-name" bind="theme.name"><repeat model="themes" as="t"><option value="{t.id}">{t.title}</option></repeat></select>
-          <div class="hint" if="theme.author">{theme.description} By {theme.author}, version {theme.version}</div>
-        </div>
-        <div class="name" if="theme.subthemes.any">Variant</div>
-        <select id="theme-subtheme" if="theme.subthemes.any" bind="theme.subtheme">
-          <option value="">As the server asks</option>
-          <repeat model="theme.subthemes" as="s"><option value="{s.id}">{s.title}</option></repeat>
-        </select>
-        <div class="name">Your own</div>
-        <div>
-          <div class="buttons">
-            <button id="theme-copy" on-click="theme.copy">Copy this theme</button>
-            <button id="theme-folder" on-click="theme.folder">Show my themes</button>
+      <div class="box">
+        <div class="box-title">Options</div>
+        <div class="line">
+          <div class="name">Check</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="updates-check" bind="updates.check">When AsyncAO starts</label>
           </div>
-          <div class="hint">What you save in the files of the copy shows here at once. Its README.md says how themes work.</div>
         </div>
-        <div class="name">Sizes</div>
-        <div>
-          <div class="buttons"><button id="reset-sizes" on-click="sizes.reset">Reset UI</button></div>
-          <div class="hint">Everything you have pulled to another size goes back to how the theme has it.</div>
-        </div>
-      </div>
-    </div>
-    <div class="tab" if="settings.tab == 'courtroom'">
-      <div class="form">
-        <div class="name">Styles</div>
-        <div>
-          <label class="tick"><input type="checkbox" id="chat-styles" bind="chat.styles">Show how others style their characters and letters</label>
-          <div class="hint">Off shows every message as in AO2. It counts from the next message on.</div>
+        <div class="line">
+          <div class="name">Pre-releases</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="updates-prereleases" bind="updates.prereleases">Offer them too</label>
+            <div class="hint">Off: stable releases only.</div>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="tab" if="settings.tab == 'sound'">
-      <module src="modules/volume.html"></module>
-    </div>
-    <div class="tab" if="settings.tab == 'network'">
-      <div class="form">
-        <div class="name">Proxy</div>
-        <select id="proxy-mode" bind="network.proxy.mode">
-          <option value="System">Use the system's settings</option>
-          <option value="Direct">No proxy</option>
-          <option value="Manual">Manual</option>
-        </select>
-      </div>
-      <div class="form manual" if="network.proxy.mode == 'Manual'">
-        <div class="name">Address</div>
-        <div>
-          <input id="proxy-address" bind="network.proxy.address" class.wrong="{network.proxy.problem}">
-          <div id="proxy-problem" class="problem" if="network.proxy.problem">{network.proxy.problem}</div>
-        </div>
-        <div class="name">User name</div>
-        <input id="proxy-user" bind="network.proxy.user">
-        <div class="name">Password</div>
-        <div>
-          <input id="proxy-password" type="password" bind="network.proxy.password">
-          <div id="password-forgotten" class="problem" if="network.proxy.password.forgotten">This system has no password store that can be used, so the password is forgotten when AsyncAO closes.</div>
-        </div>
-        <div class="name">Not used for</div>
-        <div>
-          <input id="proxy-bypass" bind="network.proxy.bypass">
-          <div class="hint">Addresses with commas between them, such as localhost, .lan</div>
-        </div>
-      </div>
-      <div class="note hint">New connections use the proxy. Those already open stay as they are.</div>
     </div>
   </div>
 </screen>

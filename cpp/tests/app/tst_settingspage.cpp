@@ -2,6 +2,7 @@
 #include "stubs.h"
 #include "ui/theme.h"
 
+#include <QDir>
 #include <QFile>
 #include <QQuickWindow>
 #include <QTemporaryDir>
@@ -58,6 +59,7 @@ private Q_SLOTS:
     void aProxyWithAUserWaitsForItsPassword();
     void nobodyIsCalledWhenTheContextIsGone();
     void checkboxesTurnTheirSettingOnAndOff();
+    void foldersCanBeAddedAndRemoved();
     void anEmptyThemeWorks();
 
 private:
@@ -281,6 +283,34 @@ void SettingsPageTest::checkboxesTurnTheirSettingOnAndOff()
     m_screen->ensurePolished();
     QVERIFY(!m_settings->discordPresence());
     QVERIFY(m_screen->item(u"discord-server"_s) == nullptr);
+}
+
+void SettingsPageTest::foldersCanBeAddedAndRemoved()
+{
+    m_settings->settingsTab.set(u"assets"_s);
+    m_screen->ensurePolished();
+    const QString first = m_folder->path();
+    const QString second = m_folder->filePath(u"base"_s);
+    QVERIFY(QDir().mkpath(second));
+    const auto add = [this](const QString &path) {
+        Q_EMIT m_screen->valueEdited(u"media.folder"_s, path);
+        Q_EMIT m_screen->actionRequested(u"media.folder.add"_s);
+    };
+
+    add(first);
+    // Windows puts a copied path in quotes.
+    add(u'"' + QDir::toNativeSeparators(second) + u'"');
+    QCOMPARE(m_settings->mediaFolders(), (QStringList{first, second}));
+    QCOMPARE(m_screen->model().texts.value(u"media.folder"_s), QString());
+
+    add(second);
+    add(u"base"_s);
+    add(m_folder->filePath(u"missing"_s));
+    QCOMPARE(m_settings->mediaFolders().size(), 2);
+
+    Q_EMIT m_screen->actionRequested(u"media.folder.remove(0)"_s);
+    QCOMPARE(m_settings->mediaFolders(), QStringList{second});
+    QCOMPARE(m_screen->model().lists.value(u"media.folders"_s).size(), 1);
 }
 
 void SettingsPageTest::anEmptyThemeWorks()

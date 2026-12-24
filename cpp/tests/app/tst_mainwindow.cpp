@@ -211,7 +211,7 @@ void MainWindowTest::everyScreenOpens_data()
     QTest::addColumn<QString>("screenName");
     QTest::addColumn<QString>("idOnIt");
     QTest::newRow("servers") << u"servers"_s << u"search"_s;
-    QTest::newRow("settings") << u"settings"_s << u"updates-check"_s;
+    QTest::newRow("settings") << u"settings"_s << u"settings-showname"_s;
     QTest::newRow("about") << u"about"_s << u"mayo"_s;
 }
 
@@ -234,7 +234,7 @@ void MainWindowTest::aScreenThatDoesNotExistChangesNothing()
     m_window->open(u"courtroom"_s);
 
     QCOMPARE(screens().size(), 1);
-    QVERIFY(current()->item(u"updates-check"_s) != nullptr);
+    QVERIFY(current()->item(u"settings-showname"_s) != nullptr);
 }
 
 void MainWindowTest::theWindowOpensWithTheFirstScreen()
@@ -254,7 +254,7 @@ void MainWindowTest::buttonsLeadToTheOtherScreens()
     openAndWait(u"servers"_s);
 
     click(u"open-settings"_s);
-    QTRY_VERIFY(current() != nullptr && current()->item(u"updates-check"_s) != nullptr);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"settings-showname"_s) != nullptr);
     QTRY_COMPARE(screens().size(), 1);
 
     click(u"back"_s);
@@ -281,7 +281,7 @@ void MainWindowTest::aLoadedThemeIsNotLoadedAgain()
     openAndWait(u"servers"_s);
 
     m_window->open(u"settings"_s);
-    QVERIFY(current()->item(u"updates-check"_s) != nullptr);
+    QVERIFY(current()->item(u"settings-showname"_s) != nullptr);
     m_window->open(u"servers"_s);
     QVERIFY(current()->item(u"search"_s) != nullptr);
 }
@@ -299,7 +299,7 @@ void MainWindowTest::aNewScreenIsReadyBeforeItShows()
     QVERIFY(after != nullptr);
     QVERIFY(after != before);
     QVERIFY(before != nullptr && !before->isVisible());
-    const auto *field = after->item(u"updates-check"_s);
+    const auto *field = after->item(u"settings-showname"_s);
     QVERIFY(field != nullptr && field->width() > 0 && field->height() > 0);
     QCOMPARE(after->size(), m_window->size());
 }
@@ -362,7 +362,7 @@ void MainWindowTest::joiningOpensTheWardrobe()
 
     // The settings do not end the connection, and lead back.
     click(u"open-settings"_s);
-    QTRY_VERIFY(current() != nullptr && current()->item(u"updates-check"_s) != nullptr);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"settings-showname"_s) != nullptr);
     click(u"back"_s);
     QTRY_VERIFY(current() != nullptr && current()->item(u"cards"_s) != nullptr);
     QCOMPARE(closed.size(), 0);

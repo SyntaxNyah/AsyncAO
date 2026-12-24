@@ -30,6 +30,10 @@ public:
 private:
     void handleValues();
     void editProxyAddress(const QString &address);
+    // The folder that is typed in; empty while it cannot be added.
+    [[nodiscard]] QString newFolder() const;
+    void addFolder();
+    void showFolders();
     void show();
 
     ui::Screen &m_screen;
@@ -39,6 +43,7 @@ private:
     // As typed. Only an address that can be used becomes the setting.
     QString m_proxyAddress;
     QString m_shownTab;
+    QString m_folder;
 };
 
 } // namespace ao::app

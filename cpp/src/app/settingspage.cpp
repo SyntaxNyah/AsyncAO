@@ -2,6 +2,9 @@
 
 #include "ui/condition.h"
 
+#include <QDir>
+#include <QFileInfo>
+
 #include <memory>
 
 namespace ao::app {
@@ -86,10 +89,55 @@ void SettingsPage::handleValues()
     }
     m_handlers.onAction(nameOf(m_settings.settingsTab.key()),
                         [this](const QString &tab) { m_settings.settingsTab.set(tab); });
+    m_handlers.onValue(u"media.folder"_s, [this](const QString &path) {
+        m_folder = path;
+        show();
+    });
+    m_handlers.onAction(u"media.folder.add"_s, [this](const QString &) { addFolder(); });
+    m_handlers.onAction(u"media.folder.remove"_s, [this](const QString &number) {
+        QStringList folders = m_settings.mediaFolders();
+        folders.remove(number.toInt());
+        m_settings.mediaFolders.set(folders);
+    });
     m_handlers.onValue(nameOf(m_settings.proxyAddress.key()),
                        [this](const QString &address) { editProxyAddress(address); });
     m_handlers.onValue(nameOf(proxyPasswordKey()),
                        [this](const QString &password) { m_passwords.set(proxyPasswordKey(), password); });
+}
+
+QString SettingsPage::newFolder() const
+{
+    // As Windows copies it, in quotes.
+    const QString path = QDir::cleanPath(QDir::fromNativeSeparators(m_folder.trimmed().remove(u'"')));
+    const bool isNew
+        = QDir::isAbsolutePath(path) && QFileInfo(path).isDir() && !m_settings.mediaFolders().contains(path);
+    return isNew ? path : QString();
+}
+
+void SettingsPage::addFolder()
+{
+    if (const QString path = newFolder(); !path.isEmpty()) {
+        m_folder.clear();
+        m_settings.mediaFolders.set(m_settings.mediaFolders() + QStringList{path});
+    }
+}
+
+void SettingsPage::showFolders()
+{
+    const QStringList folders = m_settings.mediaFolders();
+    QList<ui::Model::Entry> entries;
+    for (const QString &folder : folders) {
+        entries.append({{u"id"_s, QString::number(entries.size())},
+                        {u"path"_s, QDir::toNativeSeparators(folder)},
+                        {u"missing"_s, ui::flag(!QFileInfo(folder).isDir())}});
+    }
+    // The screen has other pages with values of their own.
+    ui::Model model = m_screen.model();
+    model.lists.insert(u"media.folders"_s, entries);
+    model.texts.insert(u"media.folders.none"_s, ui::flag(entries.isEmpty()));
+    model.texts.insert(u"media.folder"_s, m_folder);
+    model.texts.insert(u"media.folder.unusable"_s, ui::flag(newFolder().isEmpty()));
+    m_screen.setModel(model);
 }
 
 void SettingsPage::editProxyAddress(const QString &address)
@@ -107,6 +155,7 @@ void SettingsPage::show()
         m_screen.setValue(nameOf(key), m_settings.value(key).toString());
     }
     m_screen.setValue(nameOf(m_settings.proxyAddress.key()), m_proxyAddress);
+    showFolders();
     const auto showTab = [this](bool isOn) {
         m_screen.setValue(nameOf(m_settings.settingsTab.key()) + nameSeparator + m_shownTab, ui::flag(isOn));
     };

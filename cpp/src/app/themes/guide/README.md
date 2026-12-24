@@ -470,6 +470,9 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `theme.name`, `theme.subtheme` (bind); list `themes`: `id`, `title`, `problem`; list `theme.subthemes`: `id`, `title` | |
 | `theme.author`, `theme.version`, `theme.license`, `theme.description`, `theme.subthemes.any`; actions `theme.copy`, `theme.folder` | |
 | `audio.music`, `audio.sounds`, `audio.blips` (bind) | |
+| `chat.showname`, `chat.oocName` (bind) | The names that the player goes by |
+| `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
+| list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)` | The player's folders; the path that is typed in |
 | `chat.styles` (bind) | Off: the styles that others give their characters and letters (MEX) do not show |
 | `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
 | `network.proxy.problem`, `network.proxy.password.forgotten` | |

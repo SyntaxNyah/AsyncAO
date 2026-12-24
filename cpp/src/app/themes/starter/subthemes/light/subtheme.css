@@ -17,6 +17,7 @@ screen {
   --chat-green: #0a7a1f; --chat-red: #c4002d; --chat-orange: #b84a10; --chat-blue: #1464a8;
   --chat-yellow: #7a6a00; --chat-pink: #a8248f; --chat-cyan: #0a7272; --chat-grey: #56687c;
 }
+.settings-screen { background-color: var(--drawer); }
 .servers-screen { --green: #1f8a35; --yellow: #a07a00; }
 .about-screen {
   --color-page: #f4f5f8; --color-surface: #ffffff; --color-surface-raised: #e9edf4; --color-control-hover: #d5dbe7;
