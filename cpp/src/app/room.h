@@ -3,6 +3,7 @@
 #include "app/connections.h"
 #include "courtroom/assetaddresses.h"
 #include "courtroom/chatmessage.h"
+#include "courtroom/serverfeatures.h"
 #include "courtroom/serverstate.h"
 
 #include <QList>
@@ -43,6 +44,7 @@ public:
     [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
 
     [[nodiscard]] const courtroom::ServerFeatures &features() const { return m_features; }
+
     // The server's, by the number it has for each.
     [[nodiscard]] const QStringList &characters() const { return m_characters; }
     // Somebody has it, which can be this player.

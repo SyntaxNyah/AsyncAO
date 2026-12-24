@@ -21,6 +21,11 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
         m_assets = courtroom::AssetAddresses(address);
         Q_EMIT changed();
     });
+    connect(session, &courtroom::ServerSession::featuresChanged, this,
+            [this](const courtroom::ServerFeatures &features) {
+                m_features = features;
+                Q_EMIT changed();
+            });
     connect(session, &courtroom::ServerSession::charactersChanged, this,
             [this](const QList<courtroom::Character> &characters) {
                 m_characters.clear();
@@ -50,8 +55,6 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
     connect(player, &courtroom::PlayerSession::positionForced, this, &Room::positionForced);
     connect(player, &courtroom::PlayerSession::chatMessageReceived, this, &Room::chatMessageReceived);
     connect(player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
-    connect(player, &courtroom::PlayerSession::featuresChanged, this,
-            [this](const courtroom::ServerFeatures &features) { m_features = features; });
     connect(player, &courtroom::PlayerSession::ready, this, &Room::ready);
     connect(player, &courtroom::PlayerSession::areasChanged, this, &Room::takeAreas);
     connect(this, &Room::goToAreaRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::goToArea);

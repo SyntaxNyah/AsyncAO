@@ -18,6 +18,7 @@
 #include <QString>
 
 #include <memory>
+#include <optional>
 
 namespace ao::app {
 
@@ -29,6 +30,19 @@ struct OocLine
     QString name;
     QString text;
     bool isFromServer = false;
+};
+
+// Who stands next to the player, and where both of them stand. It stays until the player changes it.
+struct Pairing
+{
+    // The partner's place in the list of characters.
+    std::optional<int> partner;
+    // Tells whether that place still means the same character.
+    QString partnerName;
+    bool isSpeakerInFront = true;
+    // In percent of the stage, as servers take it: y grows downwards.
+    ao2::Offset offset;
+    bool isFlipped = false;
 };
 
 // The courtroom of a room: its stage, and what the player is about to say. It goes on while another screen is open.
@@ -73,6 +87,13 @@ public:
     void setSongEffects(const ao2::MusicEffects &effects) { m_songEffects = effects; }
     // Asks the server to play it for everyone.
     void playSong(const QString &track) { m_room->playSong(track, m_songEffects); }
+
+    [[nodiscard]] const Pairing &pairing() const { return m_pairing; }
+    // The same partner again ends pairing.
+    void choosePartner(int character);
+    void setSpeakerInFront(bool isInFront);
+    void setOffset(ao2::Offset offset);
+    void setFlipped(bool isFlipped);
 
     // The same emote again turns its preanimation on or off.
     void chooseEmote(qsizetype emote);
@@ -119,6 +140,7 @@ private:
     ao2::ShoutModifier m_shout = ao2::ShoutModifier::none;
     // The file of the custom shout that was chosen last.
     QString m_customShout;
+    Pairing m_pairing;
     QString m_text;
     QElapsedTimer m_sinceSaid;
     QList<OocLine> m_oocLines;

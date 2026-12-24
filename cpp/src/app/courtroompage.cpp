@@ -21,7 +21,9 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
     connect(&m_pairing, &PairPanel::changed, this, &CourtroomPage::show);
     connect(&m_screen, &ui::Screen::assetWanted, this, [this, &pictures](const QString &name) {
-        pictures.show(m_screen, name, QUrl(name), media::Group::EmoteButton);
+        const bool isCharacterIcon = name.endsWith(u"/char_icon");
+        const media::Group group = isCharacterIcon ? media::Group::CharacterIcon : media::Group::EmoteButton;
+        pictures.show(m_screen, name, QUrl(name), group);
     });
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
     connect(m_courtroom.get(), &Courtroom::oocChanged, this, &CourtroomPage::showOoc);

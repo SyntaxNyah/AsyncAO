@@ -136,6 +136,7 @@ void ServerSession::handle(const ao2::FL &packet)
     replaceDetails({.hardwareId = m_details->hardwareId,
                     .features = ServerFeatures(packet.features),
                     .characterCount = m_details->characterCount});
+    Q_EMIT featuresChanged(m_details->features);
 }
 
 void ServerSession::replaceDetails(ServerDetails details)

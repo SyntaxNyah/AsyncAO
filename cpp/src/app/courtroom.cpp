@@ -11,6 +11,8 @@ namespace {
 // AO2-Client's chat_ratelimit: a second Enter within this time is the same one.
 constexpr std::chrono::milliseconds shortestPause{300};
 constexpr qsizetype mostOocLines = 200;
+// As far as AO2-Client lets a character be moved, in percent of the stage.
+constexpr int farthestOffset = 100;
 
 } // namespace
 
@@ -43,6 +45,11 @@ void Courtroom::followRoom()
     m_stage.setAssets(m_room->assets());
     if (!m_room->character()) {
         m_shout = ao2::ShoutModifier::none;
+    }
+    if (m_pairing.partner && m_room->characters().value(*m_pairing.partner) != m_pairing.partnerName) {
+        m_pairing.partner.reset();
+        m_pairing.partnerName.clear();
+        Q_EMIT changed();
     }
     const QString character = m_room->worn().isEmpty() ? m_room->characterName() : m_room->worn();
     if (character == m_character) {
@@ -172,6 +179,36 @@ void Courtroom::setPlaysPreanimation(bool plays)
     Q_EMIT changed();
 }
 
+void Courtroom::choosePartner(int character)
+{
+    if (character < 0 || character >= m_room->characters().size()) {
+        return;
+    }
+    const bool endsPairing = m_pairing.partner == character;
+    m_pairing.partner = endsPairing ? std::nullopt : std::optional(character);
+    m_pairing.partnerName = endsPairing ? QString() : m_room->characters().at(character);
+    Q_EMIT changed();
+}
+
+void Courtroom::setSpeakerInFront(bool isInFront)
+{
+    m_pairing.isSpeakerInFront = isInFront;
+    Q_EMIT changed();
+}
+
+void Courtroom::setOffset(ao2::Offset offset)
+{
+    m_pairing.offset = {.x = std::clamp(offset.x, -farthestOffset, farthestOffset),
+                        .y = std::clamp(offset.y, -farthestOffset, farthestOffset)};
+    Q_EMIT changed();
+}
+
+void Courtroom::setFlipped(bool isFlipped)
+{
+    m_pairing.isFlipped = isFlipped;
+    Q_EMIT changed();
+}
+
 void Courtroom::say()
 {
     if (m_emotes.isEmpty() || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {
@@ -187,6 +224,10 @@ void Courtroom::say()
         message.customShout = m_customShout;
     }
     message.showname = m_characterFile.showname(m_character);
+    message.partnerId = m_pairing.partner;
+    message.isSpeakerInFront = m_pairing.isSpeakerInFront;
+    message.offset = m_pairing.offset;
+    message.isFlipped = m_pairing.isFlipped;
     m_room->say(message);
 }
 

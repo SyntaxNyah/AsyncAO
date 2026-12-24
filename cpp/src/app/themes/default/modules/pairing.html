@@ -1,2 +1,50 @@
 <link rel="stylesheet" href="styles/pairing.css">
-<div class="pairing"></div>
+<div class="pairing">
+  <div class="note" if="pairing.none">This server has no pairing.</div>
+  <div class="place" if="pairing.place">
+    <div class="offset" if="pairing.offsets">
+      <div class="label">Sideways</div>
+      <input type="range" id="pairing-x" bind="pairing.x" min="-100" max="100">
+      <div class="number">{pairing.x}%</div>
+    </div>
+    <div class="offset" if="pairing.vertical">
+      <div class="label">Up</div>
+      <input type="range" id="pairing-y" bind="pairing.y" min="-100" max="100">
+      <div class="number">{pairing.y}%</div>
+    </div>
+    <div class="options">
+      <div class="pills" if="pairing.order">
+        <div id="pairing-front" class="pill" class.on="{pairing.front}" on-click="pairing.order(front)">In front</div>
+        <div id="pairing-behind" class="pill" class.on="{pairing.behind}" on-click="pairing.order(behind)">Behind</div>
+      </div>
+      <label class="tick" if="pairing.flip"><input type="checkbox" id="pairing-flip" bind="pairing.flipped">Flip</label>
+      <div class="space"></div>
+      <button id="pairing-center" if="pairing.offsets" on-click="pairing.center">Center</button>
+    </div>
+  </div>
+  <div class="choice" if="pairing.partners">
+    <div class="search">
+      <div class="icon icon-find"></div>
+      <input id="pairing-search" bind="pairing.search" placeholder="Search characters to pair with">
+      <div id="pairing-search-clear" class="close" if="pairing.search" on-click="pairing.clear"><div class="icon icon-close"></div></div>
+    </div>
+    <div class="status" if="pairing.partner">
+      <div class="with" if="!pairing.self">Paired with {pairing.partner}</div>
+      <div class="with" if="pairing.self">That is you, so you are not paired.</div>
+      <button id="pairing-stop" on-click="pairing.stop">Stop</button>
+    </div>
+    <div class="partners">
+      <div class="empty" if="pairing.empty">No character has that name.</div>
+      <repeat model="pairing" as="c">
+        <div lazy="yes" id="pairing-{c.id}" class="partner" class.on="{c.on}" class.own="{c.own}" on-click="pairing.choose({c.id})">
+          <div class="picture">
+            <module src="modules/face.html" name="pairing-{c.id}" icon="{c.icon}" initials="{c.initials}"></module>
+          </div>
+          <div class="name">{c.name}</div>
+          <div class="you" if="c.own">You</div>
+          <div class="mark" if="c.on"><div class="icon icon-check"></div></div>
+        </div>
+      </repeat>
+    </div>
+  </div>
+</div>

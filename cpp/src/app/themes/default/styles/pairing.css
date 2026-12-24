@@ -1,2 +1,34 @@
 .courtroom-screen .pairing {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--line); --icon: 32px;
+
+  .note { padding: 16px 12px; text-align: center; color: var(--dim); }
+  .place { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; padding: 8px 10px 0; }
+  .offset { display: flex; align-items: center; gap: 10px; height: 22px; }
+  .label { width: 62px; flex-shrink: 0; color: var(--dim); }
+  .offset input { flex: 1; min-width: 0; }
+  input[type=range]::thumb { width: 14px; height: 14px; border-radius: 7px; background-color: var(--accent); }
+  input[type=range]:focus::thumb { border: 2px solid var(--text); }
+  .number { width: 44px; flex-shrink: 0; text-align: right; color: var(--text); }
+  .options { display: flex; align-items: center; gap: 12px; height: 32px; }
+
+  .choice { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 6px; padding: 8px 10px 0; }
+  .search { width: auto; flex-shrink: 0; }
+  .status { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .with { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tinted-text); }
+  .status button { height: 24px; line-height: 22px; }
+
+  .partners {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 40px; gap: 4px; align-content: start;
+    flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 8px;
+  }
+  .empty { grid-column: 1 / -1; text-align: center; line-height: 40px; color: var(--dim); }
+  .partner {
+    display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 3px;
+    background-color: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .partner:hover { background-color: var(--hover); border-color: var(--line-strong); color: var(--text); }
+  .partner.on { background-color: var(--chosen); border-color: var(--accent); color: var(--text); }
+  .name { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .you { flex-shrink: 0; font-size: 11px; color: var(--note); }
+  .mark { flex-shrink: 0; font-size: 11px; color: var(--accent); }
 }

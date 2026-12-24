@@ -1,15 +1,150 @@
 #include "app/pairpanel.h"
 
+#include "ui/condition.h"
+#include "values/search.h"
+
+#include <algorithm>
+
 namespace ao::app {
+
+using namespace Qt::StringLiterals;
+using ui::flag;
+namespace feature = courtroom::feature;
 
 PairPanel::PairPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     : QObject(page), m_screen(screen), m_courtroom(courtroom)
 {
+    handleInput();
+    const auto follow = [this] {
+        if (updateList()) {
+            Q_EMIT changed();
+        }
+    };
+    connect(&m_courtroom.room(), &Room::changed, this, follow);
+    // The page shows itself for this one, so it only has to be connected before the page is.
+    connect(&m_courtroom, &Courtroom::changed, this, &PairPanel::updateList);
+    updateList();
 }
 
 PairPanel::~PairPanel() = default;
 
-void PairPanel::addTo(ui::Model & /*model*/) const { }
+void PairPanel::handleInput()
+{
+    m_handlers.onAction(u"pairing.choose"_s, [this](const QString &character) {
+        bool isNumber = false;
+        const int number = character.toInt(&isNumber);
+        if (isNumber) {
+            m_courtroom.choosePartner(number);
+        }
+    });
+    m_handlers.onAction(u"pairing.stop"_s, [this](const QString &) {
+        if (const std::optional<int> partner = m_courtroom.pairing().partner) {
+            m_courtroom.choosePartner(*partner);
+        }
+    });
+    m_handlers.onAction(u"pairing.order"_s,
+                        [this](const QString &order) { m_courtroom.setSpeakerInFront(order != u"behind"); });
+    m_handlers.onAction(u"pairing.center"_s, [this](const QString &) { m_courtroom.setOffset({.x = 0, .y = 0}); });
+    m_handlers.onAction(u"pairing.clear"_s, [this](const QString &) {
+        m_search.clear();
+        updateList();
+        Q_EMIT changed();
+        m_screen.focus(u"pairing-search"_s);
+    });
+    m_handlers.onValue(u"pairing.search"_s, [this](const QString &text) {
+        m_search = text;
+        updateList();
+        Q_EMIT changed();
+    });
+    m_handlers.onValue(u"pairing.x"_s, [this](const QString &value) {
+        m_courtroom.setOffset({.x = value.toInt(), .y = m_courtroom.pairing().offset.y});
+    });
+    // The player counts upwards, the server downwards.
+    m_handlers.onValue(u"pairing.y"_s, [this](const QString &value) {
+        m_courtroom.setOffset({.x = m_courtroom.pairing().offset.x, .y = -value.toInt()});
+    });
+    m_handlers.onValue(u"pairing.flipped"_s, [this](const QString &isOn) { m_courtroom.setFlipped(ui::isTrue(isOn)); });
+}
+
+void PairPanel::sortCharacters()
+{
+    const courtroom::AssetAddresses &assets = m_courtroom.room().assets();
+    m_sorted.clear();
+    m_sorted.reserve(m_characters.size());
+    for (qsizetype number = 0; number < m_characters.size(); ++number) {
+        const QString &name = m_characters.at(number);
+        m_sorted.append({{u"id"_s, QString::number(number)},
+                         {u"name"_s, name},
+                         {u"initials"_s, name.left(2)},
+                         {u"icon"_s, assets.characterIcon(name).toString()}});
+    }
+    std::ranges::stable_sort(m_sorted, [](const ui::Model::Entry &one, const ui::Model::Entry &other) {
+        return one.value(u"name"_s).compare(other.value(u"name"_s), Qt::CaseInsensitive) < 0;
+    });
+}
+
+bool PairPanel::updateList()
+{
+    const Room &room = m_courtroom.room();
+    const View view{.partner = m_courtroom.pairing().partner, .own = room.character(), .search = m_search};
+    const bool isNewList = room.characters() != m_characters || room.assets().base() != m_assetBase;
+    if (!isNewList && view == m_view) {
+        return false;
+    }
+    m_view = view;
+    if (isNewList) {
+        m_characters = room.characters();
+        m_assetBase = room.assets().base();
+        sortCharacters();
+    }
+
+    const values::Search search(m_search);
+    m_shown = m_sorted;
+    if (!search.isEmpty()) {
+        m_shown.removeIf([&search](const ui::Model::Entry &entry) { return !search.finds(entry.value(u"name"_s)); });
+        std::ranges::stable_partition(
+            m_shown, [&search](const ui::Model::Entry &entry) { return search.isStartOf(entry.value(u"name"_s)); });
+    }
+    const QString partner = view.partner ? QString::number(*view.partner) : QString();
+    const QString own = view.own ? QString::number(*view.own) : QString();
+    for (ui::Model::Entry &entry : m_shown) {
+        const QString id = entry.value(u"id"_s);
+        if (id == partner) {
+            entry.insert(u"on"_s, flag(true));
+        }
+        if (id == own) {
+            entry.insert(u"own"_s, flag(true));
+        }
+    }
+    return true;
+}
+
+void PairPanel::addTo(ui::Model &model) const
+{
+    const Room &room = m_courtroom.room();
+    const Pairing &pairing = m_courtroom.pairing();
+    const courtroom::ServerFeatures &features = room.features();
+    // Partner and offsets travel with the shownames.
+    const bool hasPartners = features.has(feature::shownames);
+    const bool hasFlip = features.has(feature::flipping);
+    model.texts.insert({{u"pairing.partners"_s, flag(hasPartners)},
+                        {u"pairing.offsets"_s, flag(hasPartners)},
+                        {u"pairing.vertical"_s, flag(hasPartners && features.has(feature::verticalOffsets))},
+                        {u"pairing.order"_s, flag(hasPartners && features.has(feature::effects))},
+                        {u"pairing.flip"_s, flag(hasFlip)},
+                        {u"pairing.place"_s, flag(hasPartners || hasFlip)},
+                        {u"pairing.none"_s, flag(!hasPartners && !hasFlip)},
+                        {u"pairing.x"_s, QString::number(pairing.offset.x)},
+                        {u"pairing.y"_s, QString::number(-pairing.offset.y)},
+                        {u"pairing.front"_s, flag(pairing.isSpeakerInFront)},
+                        {u"pairing.behind"_s, flag(!pairing.isSpeakerInFront)},
+                        {u"pairing.flipped"_s, flag(pairing.isFlipped)},
+                        {u"pairing.partner"_s, pairing.partnerName},
+                        {u"pairing.self"_s, flag(pairing.partner && pairing.partner == room.character())},
+                        {u"pairing.search"_s, m_search},
+                        {u"pairing.empty"_s, flag(m_shown.isEmpty() && !m_search.isEmpty())}});
+    model.lists.insert(u"pairing"_s, m_shown);
+}
 
 } // namespace ao::app
 

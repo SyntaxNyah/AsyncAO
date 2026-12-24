@@ -49,6 +49,7 @@ Q_SIGNALS:
     void ended(const QString &error);
 
     void assetAddressChanged(const QString &address);
+    void featuresChanged(const ao::courtroom::ServerFeatures &features);
     void charactersChanged(const QList<ao::courtroom::Character> &characters);
     void playersChanged(const QList<ao::courtroom::Player> &players);
     // A login counts for all players of the connection.

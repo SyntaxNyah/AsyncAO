@@ -4,7 +4,13 @@
 #include "app/handlers.h"
 #include "ui/screen.h"
 
+#include <QList>
 #include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QUrl>
+
+#include <optional>
 
 namespace ao::app {
 
@@ -25,9 +31,31 @@ Q_SIGNALS:
     void changed();
 
 private:
+    // What the list shown depends on, apart from the characters themselves.
+    struct View
+    {
+        std::optional<int> partner;
+        std::optional<int> own;
+        QString search;
+
+        bool operator==(const View &) const = default;
+    };
+
+    void handleInput();
+    // False when the list stays as it is.
+    bool updateList();
+    void sortCharacters();
+
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
+    QString m_search;
+    // Every character by name, made once for each list of the server.
+    QList<ui::Model::Entry> m_sorted;
+    QStringList m_characters;
+    QUrl m_assetBase;
+    QList<ui::Model::Entry> m_shown;
+    View m_view;
 };
 
 } // namespace ao::app
