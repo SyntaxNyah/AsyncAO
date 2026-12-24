@@ -165,13 +165,14 @@ QList<ui::Model::Entry> linesOf(const QList<QPoint> &path)
 {
     constexpr double wholeField = 100;
     constexpr double percent = wholeField / look::pathGrid;
+    constexpr int middle = look::pathGrid / 2;
     QList<ui::Model::Entry> lines;
     for (qsizetype i = 0; i < path.size(); ++i) {
         const QPoint point = path.at(i);
         const QLineF line(point, path.at((i + 1) % path.size()));
         lines.append({{u"id"_s, QString::number(i)},
-                      {u"x"_s, QString::number((point.x() + (look::pathGrid / 2)) * percent)},
-                      {u"y"_s, QString::number((point.y() + (look::pathGrid / 2)) * percent)},
+                      {u"x"_s, QString::number((point.x() + middle) * percent)},
+                      {u"y"_s, QString::number((point.y() + middle) * percent)},
                       {u"length"_s, QString::number(line.length() * percent)},
                       // It counts against the clock, and the theme with it.
                       {u"angle"_s, QString::number(-line.angle())}});

@@ -278,7 +278,8 @@ void addShapes(QList<Copy> &copies, const look::Look &look, QSizeF stage)
 ShownLook lookAt(const look::Look &look, images::Time time, QSizeF stage)
 {
     constexpr double percent = 100;
-    ShownLook shown{.angle = double(look.rotation), .filter = look.filter, .paint = std::nullopt, .copies = {}};
+    ShownLook shown{
+        .angle = static_cast<double>(look.rotation), .filter = look.filter, .paint = std::nullopt, .copies = {}};
     if (look.spins) {
         constexpr milliseconds turnTime{4000};
         shown.angle = std::fmod(shown.angle + (shareOf(time, turnTime) * wholeTurn), wholeTurn);

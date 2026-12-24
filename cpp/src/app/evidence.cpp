@@ -119,10 +119,11 @@ bool Evidence::save()
     if (!m_draft || m_draft->name.trimmed().isEmpty()) {
         return false;
     }
-    if (m_draft->image.trimmed().isEmpty()) {
-        m_draft->image = noPicture;
+    Item item = *m_draft;
+    if (item.image.trimmed().isEmpty()) {
+        item.image = noPicture;
     }
-    const Item item = *std::exchange(m_draft, std::nullopt);
+    m_draft.reset();
     m_hasNewer = false;
     if (m_chosen) {
         // Known like this from now on, as the server sends it back.

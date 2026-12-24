@@ -65,7 +65,7 @@ void InlineTest::show(const QString &css, const QString &markup, const ao::ui::M
     m_screen = new Screen(*theme, u"test"_s, model, m_window->contentItem());
     m_screen->setSize(m_window->size());
     m_window->show();
-    QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+    // Not waited for: remote sessions show no windows, and the places are known without.
     m_screen->ensurePolished();
 }
 

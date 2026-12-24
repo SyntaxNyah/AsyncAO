@@ -185,12 +185,17 @@ bool Stage::isReady(Scenery &scenery)
 
 void Stage::changeScenery()
 {
-    if (!m_nextScenery || !isReady(*m_nextScenery)) {
+    if (!m_nextScenery) {
         return;
     }
-    const bool isSame = m_nextScenery->picture == m_scenery.picture;
-    m_nextScenery->start = isSame ? m_scenery.start : m_viewport.now();
-    m_scenery = *std::exchange(m_nextScenery, std::nullopt);
+    Scenery next = *m_nextScenery;
+    if (!isReady(next)) {
+        m_nextScenery = std::move(next);
+        return;
+    }
+    next.start = next.picture == m_scenery.picture ? m_scenery.start : m_viewport.now();
+    m_scenery = std::move(next);
+    m_nextScenery.reset();
 }
 
 void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)

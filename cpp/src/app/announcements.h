@@ -56,7 +56,7 @@ private:
     void followTestimony();
     void prepare(ao2::RTAnimation animation, const QString &name);
     // Once it is known whether there is a picture.
-    void show();
+    void show(Announcement announcement);
     [[nodiscard]] QString soundOf(ao2::RTAnimation animation, const QString &name) const;
 
     const Room &m_room;

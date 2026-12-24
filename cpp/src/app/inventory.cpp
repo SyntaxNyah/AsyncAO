@@ -33,7 +33,7 @@ using Loaded = std::expected<QList<Inventory::Item>, QSettings::Status>;
 
 Loaded read(const QString &path)
 {
-    QSettings file(path, QSettings::IniFormat);
+    const QSettings file(path, QSettings::IniFormat);
     QStringList groups = file.childGroups();
     if (file.status() != QSettings::NoError) {
         return std::unexpected(file.status());
@@ -78,7 +78,7 @@ bool canNameFile(const QString &name)
 
 } // namespace
 
-Inventory::Inventory(const QString &folder) : m_folder(folder)
+Inventory::Inventory(QString folder) : m_folder(std::move(folder))
 {
     m_files.setMaxThreadCount(1);
     m_files.setObjectName(u"inventory"_s);

@@ -20,7 +20,7 @@ public:
     using Item = ao2::LEEvidenceItem;
 
     // Reads what was there last time.
-    explicit Inventory(const QString &folder);
+    explicit Inventory(QString folder);
     Q_DISABLE_COPY_MOVE(Inventory)
     // Waits until everything is saved.
     ~Inventory() override;

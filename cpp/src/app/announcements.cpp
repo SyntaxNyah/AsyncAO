@@ -52,7 +52,7 @@ Announcements::Announcements(const Room &room, const stage::Stage &stage, stage:
     connect(&stage, &stage::Stage::backgroundFileChanged, this, &Announcements::followBackground);
     connect(&sprites, &stage::Sprites::changed, this, [this](const stage::SpritePointer &sprite) {
         if (m_waiting && sprite == m_waiting->picture && sprite->isDone) {
-            show();
+            show(*std::exchange(m_waiting, std::nullopt));
         } else if (sprite == m_testimony && sprite->isDone) {
             Q_EMIT changed();
         }
@@ -134,7 +134,8 @@ QString Announcements::soundOf(ao2::RTAnimation animation, const QString &name) 
 
 void Announcements::prepare(ao2::RTAnimation animation, const QString &name)
 {
-    m_waiting = {.number = ++m_count, .animation = animation, .name = name, .picture = nullptr, .hasSound = false};
+    Announcement next{.number = ++m_count, .animation = animation, .name = name, .picture = nullptr, .hasSound = false};
+    m_waiting.reset();
     QList<QUrl> pictures;
     const auto *const known = std::ranges::find(files, animation, &Files::animation);
     const QString picture = known != files.end() ? QString(known->picture) : name;
@@ -147,26 +148,26 @@ void Announcements::prepare(ao2::RTAnimation animation, const QString &name)
         pictures.append(assets.unsorted(picture));
     }
     if (!pictures.isEmpty()) {
-        m_waiting->picture = m_sprites.get(pictures, media::Group::Picture);
-        if (!m_waiting->picture->isDone) {
+        next.picture = m_sprites.get(pictures, media::Group::Picture);
+        if (!next.picture->isDone) {
+            m_waiting = next;
             return;
         }
     }
-    show();
+    show(next);
 }
 
-void Announcements::show()
+void Announcements::show(Announcement announcement)
 {
-    m_current = std::exchange(m_waiting, std::nullopt);
     std::chrono::milliseconds time = usualTime;
-    if (!hasPicture(m_current->picture)) {
-        m_current->picture.reset();
-    } else if (m_current->picture->picture.size() > 1) {
-        time
-            = std::min(std::chrono::ceil<std::chrono::milliseconds>(m_current->picture->picture.length()), longestTime);
+    if (!hasPicture(announcement.picture)) {
+        announcement.picture.reset();
+    } else if (announcement.picture->picture.size() > 1) {
+        time = std::min(std::chrono::ceil<std::chrono::milliseconds>(announcement.picture->picture.length()),
+                        longestTime);
     }
-    if (const QString sound = soundOf(m_current->animation, m_current->name); !sound.isEmpty()) {
-        m_current->hasSound = true;
+    if (const QString sound = soundOf(announcement.animation, announcement.name); !sound.isEmpty()) {
+        announcement.hasSound = true;
         m_sounds.get({m_room.assets().sound(sound)}, media::Group::Sound)
             .then(this, [this](const audio::SoundPointer &found) {
                 if (found != nullptr) {
@@ -174,6 +175,7 @@ void Announcements::show()
                 }
             });
     }
+    m_current = std::move(announcement);
     m_end.start(time);
     Q_EMIT changed();
 }

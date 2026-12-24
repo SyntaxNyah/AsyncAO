@@ -82,7 +82,8 @@ QRectF bandOf(const Copy &copy, const QRect &part, int height)
         QRectF(part.left(), copy.top * height, part.width(), (copy.bottom - copy.top) * height));
 }
 
-void addCopy(std::vector<LookVertex> &vertices, const ShownLayer &layer, const Copy &copy, QSize stage, bool isYUp)
+void addCopy(std::vector<LookVertex> &vertices, const ShownLayer &layer, const ShownLook &look, const Copy &copy,
+             QSize stage, bool isYUp)
 {
     const QRect part = keptPart(layer.picture, layer.frame);
     const QRectF band = bandOf(copy, part, layer.image().height());
@@ -96,8 +97,8 @@ void addCopy(std::vector<LookVertex> &vertices, const ShownLayer &layer, const C
                       .part = {static_cast<float>(part.x()), static_cast<float>(part.y()),
                                static_cast<float>(part.width()), static_cast<float>(part.height())},
                       .kind = static_cast<float>(copy.kind),
-                      .filter = static_cast<float>(layer.look->filter)};
-    if (const auto &paint = layer.look->paint) {
+                      .filter = static_cast<float>(look.filter)};
+    if (const auto &paint = look.paint) {
         constexpr int softShares = 32;
         constexpr int leastSoft = 2;
         const int height = layer.image().height();
@@ -107,7 +108,7 @@ void addCopy(std::vector<LookVertex> &vertices, const ShownLayer &layer, const C
                         static_cast<float>(std::max(height / softShares, leastSoft))};
     }
     // Around the middle of the stage's square pixels, and back.
-    const QTransform turn = QTransform().rotate(layer.look->angle);
+    const QTransform turn = QTransform().rotate(look.angle);
     const QSizeF half = QSizeF(stage) / 2;
     const double up = isYUp ? -1 : 1;
     const QPointF center = layer.place.center();
@@ -263,8 +264,9 @@ void SceneRenderer::writeCopies(const Shown &layers, QRhiResourceUpdateBatch &up
     std::vector<LookVertex> vertices;
     for (const ShownLayer &layer : layers) {
         if (layer.look) {
-            for (const Copy &copy : layer.look->copies) {
-                addCopy(vertices, layer, copy, m_stage, m_rhi->isYUpInNDC());
+            const ShownLook &look = *layer.look;
+            for (const Copy &copy : look.copies) {
+                addCopy(vertices, layer, look, copy, m_stage, m_rhi->isYUpInNDC());
             }
         }
     }
