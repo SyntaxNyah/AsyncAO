@@ -6,8 +6,6 @@
   .offset { display: flex; align-items: center; gap: 10px; height: 22px; }
   .label { width: 62px; flex-shrink: 0; color: var(--dim); }
   .offset input { flex: 1; min-width: 0; }
-  input[type=range]::thumb { width: 14px; height: 14px; border-radius: 7px; background-color: var(--accent); }
-  input[type=range]:focus::thumb { border: 2px solid var(--text); }
   .number { width: 44px; flex-shrink: 0; text-align: right; color: var(--text); }
   .options { display: flex; align-items: center; gap: 12px; height: 32px; }
 

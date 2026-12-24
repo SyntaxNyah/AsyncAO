@@ -33,10 +33,12 @@
       <div id="panel-areas" class="pill" class.on="{panel.areas}" on-click="panel(areas)">Areas</div>
       <div id="panel-music" class="pill" class.on="{panel.music}" on-click="panel(music)">Music</div>
       <div id="panel-pairing" class="pill" class.on="{panel.pairing}" on-click="panel(pairing)">Pairing</div>
+      <div id="panel-sound" class="pill" class.on="{panel.sound}" on-click="panel(sound)">Sound</div>
     </div>
     <module src="modules/areas.html" if="panel.areas"></module>
     <module src="modules/music.html" if="panel.music"></module>
     <module src="modules/pairing.html" if="panel.pairing"></module>
+    <module src="modules/volume.html" if="panel.sound"></module>
     <div class="ooc" if="panel.ooc">
       <div class="ooc-lines">
         <repeat model="ooc" as="o">

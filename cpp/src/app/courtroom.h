@@ -100,6 +100,7 @@ public:
     void setPlaysPreanimation(bool plays);
     void write(const QString &text) { m_text = text; }
     [[nodiscard]] const QList<OocLine> &oocLines() const { return m_oocLines; }
+    [[nodiscard]] config::Settings &settings() const { return m_settings; }
     [[nodiscard]] QString oocName() const { return m_settings.oocName(); }
     [[nodiscard]] const QString &oocText() const { return m_oocText; }
     void setOocName(const QString &name) { m_settings.oocName.set(name); }

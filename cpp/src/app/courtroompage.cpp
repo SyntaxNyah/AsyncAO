@@ -13,13 +13,15 @@ using ui::flag;
 
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_areas(screen, *m_courtroom, this),
-      m_music(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_pairing(screen, *m_courtroom, this)
+      m_music(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_pairing(screen, *m_courtroom, this),
+      m_sound(screen, m_courtroom->settings(), this)
 {
     handleInput();
     connect(&m_areas, &AreaPanel::changed, this, &CourtroomPage::show);
     connect(&m_music, &MusicPanel::changed, this, &CourtroomPage::show);
     connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
     connect(&m_pairing, &PairPanel::changed, this, &CourtroomPage::show);
+    connect(&m_sound, &SoundPanel::changed, this, &CourtroomPage::show);
     connect(&m_screen, &ui::Screen::assetWanted, this, [this, &pictures](const QString &name) {
         const bool isCharacterIcon = name.endsWith(u"/char_icon");
         const media::Group group = isCharacterIcon ? media::Group::CharacterIcon : media::Group::EmoteButton;
@@ -100,6 +102,7 @@ ui::Model CourtroomPage::model() const
     m_music.addTo(model);
     m_shouts.addTo(model);
     m_pairing.addTo(model);
+    m_sound.addTo(model);
     return model;
 }
 

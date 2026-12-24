@@ -7,6 +7,7 @@
 #include "app/pictures.h"
 #include "app/presence.h"
 #include "app/updates.h"
+#include "app/volumes.h"
 #include "audio/player.h"
 #include "config/settings.h"
 #include "network/serverlist.h"
@@ -157,6 +158,7 @@ int run(int argc, char **argv, QString &restartProgram)
     ao::app::Pictures pictures(media.manager());
     ao::wardrobe::Wardrobe wardrobe(folder.filePath(wardrobeFileName));
     ao::audio::Player player;
+    ao::app::followVolumes(settings, player);
     QObject::connect(&player, &ao::audio::Player::outputFailed, &app, [](const QString &problem) {
         if (problem.isEmpty()) {
             qCInfo(lcApp) << "sound is on";

@@ -8,6 +8,7 @@
 #include "app/pairpanel.h"
 #include "app/pictures.h"
 #include "app/shoutpanel.h"
+#include "app/soundpanel.h"
 #include "ui/screen.h"
 
 #include <QObject>
@@ -44,6 +45,7 @@ private:
     MusicPanel m_music;
     ShoutPanel m_shouts;
     PairPanel m_pairing;
+    SoundPanel m_sound;
     // Which of the theme's panels is open, by the theme's own name for it.
     QString m_panel = QStringLiteral("ooc");
     ChatText m_text;

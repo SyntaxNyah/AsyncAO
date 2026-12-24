@@ -25,9 +25,11 @@ qt_add_library(ao_app STATIC
     servertext.cpp servertext.h
     settingspage.cpp settingspage.h
     shoutpanel.cpp shoutpanel.h
+    soundpanel.cpp soundpanel.h
     typing.cpp typing.h
     updatepage.cpp updatepage.h
     updates.cpp updates.h
+    volumes.cpp volumes.h
     wardrobepage.cpp wardrobepage.h
     wardrobeview.cpp wardrobeview.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
@@ -60,6 +62,7 @@ qt_add_resources(ao_app default_theme
         themes/default/modules/pairing.html
         themes/default/modules/search.html
         themes/default/modules/shouts.html
+        themes/default/modules/volume.html
         themes/default/modules/waiting-server.html
         themes/default/screens/courtroom.css
         themes/default/screens/courtroom.html
@@ -77,7 +80,8 @@ qt_add_resources(ao_app default_theme
         themes/default/styles/music.css
         themes/default/styles/pairing.css
         themes/default/styles/shouts.css
-        themes/default/styles/tokens.css)
+        themes/default/styles/tokens.css
+        themes/default/styles/volume.css)
 # A window is not made with a parent.
 asyncao_clazy(ao_app DISABLE ctor-missing-parent-argument)
 

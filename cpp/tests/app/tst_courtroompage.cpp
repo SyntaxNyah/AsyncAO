@@ -22,16 +22,9 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using ao::app::Connections;
-using ao::app::Courtroom;
 using ao::app::CourtroomPage;
-using ao::app::Media;
-using ao::app::Pictures;
-using ao::app::Room;
 using ao::app::stubs::CourtroomTest;
 using ao::app::stubs::windowSize;
-using ao::config::Settings;
-using ao::passwords::PasswordStore;
 using ao::ui::Screen;
 
 class CourtroomPageTest : public CourtroomTest

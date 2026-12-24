@@ -46,6 +46,8 @@ input[type=checkbox] {
 input[type=checkbox]:checked { background-color: var(--accent); border-color: var(--accent); }
 input[type=checkbox]:checked::before { content: "c"; }
 input[type=range] { height: 4px; padding: 0; border: none; border-radius: 2px; background-color: var(--line-strong); color: var(--accent); }
+input[type=range]::thumb { width: 14px; height: 14px; border-radius: 7px; background-color: var(--accent); }
+input[type=range]:focus::thumb { border: 2px solid var(--text); }
 .tick { display: flex; align-items: center; gap: 8px; height: var(--control); flex-shrink: 0; white-space: nowrap; }
 .tick:hover { color: var(--text); }
 

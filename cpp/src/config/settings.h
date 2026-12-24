@@ -87,6 +87,9 @@ private:
 
     void declare(const QString &key, const Declaration &declaration);
 
+    static constexpr int usualVolume = 50;
+    static constexpr int fullVolume = 100;
+
     Store m_store;
     QHash<QString, Declaration> m_declarations;
     QTimer m_saveTimer{this};
@@ -100,6 +103,10 @@ public:
     Setting<QString> proxyBypass{this, QStringLiteral("network/proxy/bypass"), QString()};
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
+    // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.
+    Setting<int> musicVolume{this, QStringLiteral("audio/music"), usualVolume, values::inRange(0, fullVolume)};
+    Setting<int> soundVolume{this, QStringLiteral("audio/sounds"), usualVolume, values::inRange(0, fullVolume)};
+    Setting<int> blipVolume{this, QStringLiteral("audio/blips"), usualVolume, values::inRange(0, fullVolume)};
     // Off, because it tells others what the player does.
     Setting<bool> discordPresence{this, QStringLiteral("discord/presence"), false};
     Setting<bool> discordServer{this, QStringLiteral("discord/server"), true};
