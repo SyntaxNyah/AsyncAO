@@ -55,13 +55,14 @@ void LogPanel::list()
 {
     m_lists = {};
     const QList<LogLine> lines = m_courtroom.log();
-    QList<ui::Model::Entry> &entries = m_lists.lists[u"log"_s];
+    QList<ui::Model::Entry> entries;
     for (const LogLine &line : lines) {
         entries.append(entryOf(line));
         if (line.kind == LogLine::Kind::Message) {
             m_lists.lists.insert(u"log.%1"_s.arg(line.number), partsOf(line));
         }
     }
+    m_lists.lists.insert(u"log"_s, entries);
 }
 
 void LogPanel::addTo(ui::Model &model) const

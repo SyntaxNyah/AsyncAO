@@ -51,6 +51,7 @@ private Q_SLOTS:
     void oocIsReadAndWritten();
     void theLogTellsWhatHappened();
     void ownMessagesWaitInTheLog();
+    void theLogTakesManyMessages();
     void theShownameIsThePlayers();
     void pairingStandsBesideTheStage();
 
@@ -319,6 +320,23 @@ void CourtroomPageTest::theLogTellsWhatHappened()
     QVERIFY(isInView(u"log-"_s + newest));
     // In its own part of the page.
     QVERIFY(m_screen->item(u"log"_s)->mapToScene({}).x() > m_courtroom->viewport().mapToScene({}).x());
+}
+
+// Every message has a list of its own beside the list of lines. One's own are listed before they play.
+void CourtroomPageTest::theLogTakesManyMessages()
+{
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(text(u"showname.usual"_s), u"Nick"_s);
+    constexpr int many = 250;
+    for (int i = 0; i < many; ++i) {
+        send(u"MS#1#-#Phoenix#normal#message %1#def#1#0#0#0#0#0#0#0#0##-1#0#0#%"_s.arg(i));
+    }
+    const auto lines = [this] { return m_page->model().lists.value(u"log"_s); };
+    QTRY_VERIFY(!lines().isEmpty() && lines().constLast().value(u"text"_s) == u"message 249"_s);
+    QCOMPARE(lines().size(), m_courtroom->log().size());
+    for (const ao::ui::Model::Entry &line : lines()) {
+        QVERIFY(m_page->model().lists.contains(u"log."_s + line.value(u"id"_s)));
+    }
 }
 
 void CourtroomPageTest::ownMessagesWaitInTheLog()
