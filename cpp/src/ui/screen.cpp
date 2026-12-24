@@ -107,7 +107,7 @@ QStringList Screen::collect()
         m_lazy.addInside(*node);
         m_assets.add(*node);
         const QString sound = node->element->attributes.value(u"sound"_s);
-        if (!sound.isEmpty() && node->box->generatedBox.isEmpty() && m_sounding.insert(node.get()).second) {
+        if (!sound.isEmpty() && node->box->generatedBox.isEmpty() && m_soundPlayed.insert(node.get()).second) {
             sounds.append(sound);
         }
     }
@@ -133,7 +133,7 @@ void Screen::deleteRemoved()
         m_scrolling.forget(gone);
         m_states.forget(gone);
         m_assets.forget(gone);
-        std::erase_if(m_sounding, [&gone](const Node *node) { return gone.contains(node); });
+        std::erase_if(m_soundPlayed, [&gone](const Node *node) { return gone.contains(node); });
         std::erase_if(m_withEffects, [&gone](const Node *node) { return gone.contains(node); });
     }
     m_elements.deleteRemoved(gone);

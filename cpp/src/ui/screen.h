@@ -120,8 +120,8 @@ private:
     PageUpdate m_update{m_page, m_styles, m_elements};
 
     std::vector<Node *> m_withEffects;
-    // Those whose sound was asked for.
-    NodeSet m_sounding;
+    // Elements whose sound="…" has played, so that it plays only once.
+    NodeSet m_soundPlayed;
     QMetaObject::Connection m_frames;
     // Waiting for the page to be laid out.
     std::optional<QString> m_revealed;
