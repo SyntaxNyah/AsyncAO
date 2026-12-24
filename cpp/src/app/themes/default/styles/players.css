@@ -3,6 +3,9 @@
 
   .search { width: auto; min-width: 0; flex: none; margin: 0 10px; }
   .player-count { flex-shrink: 0; padding: 0 8px; font-size: 12px; color: var(--dim); }
+  .call-moderator { flex: none; padding: 0 10px; }
+  .call-moderator > button { width: 100%; }
+  .call-moderator .player-task { border-top-width: 1px; border-radius: var(--radius); }
   .player-list { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; gap: 4px; padding: 0 10px 10px; }
   .no-players { padding: 12px; text-align: center; color: var(--dim); }
   .player-entry { flex-shrink: 0; }

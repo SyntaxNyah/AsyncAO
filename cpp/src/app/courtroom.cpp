@@ -61,6 +61,12 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
     connect(&m_stage, &stage::Stage::backgroundFileChanged, this, &Courtroom::changed);
     connect(m_room.get(), &Room::chatMessageReceived, this, &Courtroom::receive);
     connect(m_room.get(), &Room::oocReceived, this, &Courtroom::receiveOoc);
+    connect(m_room.get(), &Room::moderatorCalled, this, [this](const QString &text) {
+        receiveOoc({}, text, true);
+        if (m_settings.moderatorCalls()) {
+            call(m_settings.moderatorCallSound());
+        }
+    });
     connect(&m_stage, &stage::Stage::began, this,
             [this](const stage::PreparedMessage &message) { logMessage(message.message(), message.speakerFile()); });
     connect(&m_stage, &stage::Stage::skipped, this,
@@ -311,6 +317,10 @@ void Courtroom::logMessage(const courtroom::ChatMessage &message, const courtroo
     }
     LogLine line = lineOf(message, name);
     line.isOwn = isOwn;
+    line.hasCallword = hasCallword(message.text);
+    if (line.hasCallword) {
+        call(m_settings.callwordSound());
+    }
     // Somebody who only changes their pose is there once.
     const bool isRepeated = !m_log.isEmpty() && line.text.trimmed().isEmpty() && m_log.constLast().name == name
         && m_log.constLast().kind == LogLine::Kind::Message && m_log.constLast().text.trimmed().isEmpty();
@@ -318,6 +328,24 @@ void Courtroom::logMessage(const courtroom::ChatMessage &message, const courtroo
         addToLog(line);
     }
     Q_EMIT logChanged();
+}
+
+// Any part of the text counts, as in AO2-Client.
+bool Courtroom::hasCallword(const QString &text) const
+{
+    const QStringList words = m_settings.callwords().split(u',', Qt::SkipEmptyParts);
+    return std::ranges::any_of(words, [&text](const QString &word) {
+        const QString wanted = word.trimmed();
+        return !wanted.isEmpty() && text.contains(wanted, Qt::CaseInsensitive);
+    });
+}
+
+void Courtroom::call(const QString &sound)
+{
+    if (!sound.isEmpty()) {
+        playSound(sound);
+    }
+    Q_EMIT playerCalled();
 }
 
 void Courtroom::logSong(const courtroom::Song &song)

@@ -183,6 +183,34 @@
         </div>
       </div>
       <div class="box">
+        <div class="box-title">Alerts</div>
+        <div class="line">
+          <div class="name">Call words</div>
+          <div class="value">
+            <input id="alerts-words" bind="alerts.words" placeholder="Phoenix, Nick">
+            <div class="hint">When somebody says one of them, a sound plays, the window blinks and the log marks the line. Commas go between them.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Their sound</div>
+          <div class="value"><input id="alerts-word-sound" bind="alerts.wordSound"></div>
+        </div>
+        <div class="line">
+          <div class="name">Moderators</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="alerts-moderator-calls" bind="alerts.moderatorCalls">Tell me when somebody calls a moderator</label>
+            <div class="hint">Servers only tell their moderators.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Their sound</div>
+          <div class="value">
+            <input id="alerts-moderator-call-sound" bind="alerts.moderatorCallSound">
+            <div class="hint">Names of sounds that the server has, like in a character's files.</div>
+          </div>
+        </div>
+      </div>
+      <div class="box">
         <div class="box-title">Effects</div>
         <div class="line">
           <div class="name">Scene</div>

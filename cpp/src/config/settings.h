@@ -127,6 +127,13 @@ public:
     Setting<bool> objectionStopsMusic{this, QStringLiteral("chat/objectionStopsMusic"), false};
     // Lists of songs by the name of the server.
     Setting<QVariantMap> favoriteSongs{this, QStringLiteral("music/favorites"), QVariantMap()};
+    // Words that call the player when somebody says them, with commas between them.
+    Setting<QString> callwords{this, QStringLiteral("alerts/words"), QString()};
+    Setting<bool> moderatorCalls{this, QStringLiteral("alerts/moderatorCalls"), true};
+    // Sounds of the server.
+    Setting<QString> callwordSound{this, QStringLiteral("alerts/wordSound"), QStringLiteral("sfx-gallery")};
+    Setting<QString> moderatorCallSound{this, QStringLiteral("alerts/moderatorCallSound"),
+                                        QStringLiteral("sfx-gallery")};
     // In milliseconds: for one letter, and before the next message, where 0 lets messages interrupt each other.
     Setting<int> letterTime{this, QStringLiteral("chat/letterTime"), usualLetterTime,
                             values::inRange(0, longestLetterTime)};

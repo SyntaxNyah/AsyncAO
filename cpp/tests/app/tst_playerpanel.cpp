@@ -21,6 +21,7 @@ private Q_SLOTS:
     void moderatorsSeeEveryArea();
     void namesAreFound();
     void playersAreReported();
+    void aModeratorIsCalled();
     void moderatorsKick();
     void moderatorsBan_data();
     void moderatorsBan();
@@ -158,6 +159,22 @@ void PlayerPanelTest::playersAreReported()
     QTRY_COMPARE(sent(u"ZZ"_s), QStringList{u"ZZ#spam#2#%"_s});
     m_screen->ensurePolished();
     QVERIFY(m_screen->item(u"players-report"_s) == nullptr);
+}
+
+void PlayerPanelTest::aModeratorIsCalled()
+{
+    click(u"players-call"_s);
+    // Not without a reason, where the server wants one.
+    click(u"players-send"_s);
+    type(u"players-reason"_s, "help");
+    click(u"players-send"_s);
+    QTRY_COMPARE(sent(u"ZZ"_s), QStringList{u"ZZ#help#-1#%"_s});
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"players-call"_s) != nullptr);
+    click(u"players-call"_s);
+    click(u"players-cancel"_s);
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"players-send"_s) == nullptr);
 }
 
 void PlayerPanelTest::moderatorsKick()

@@ -5,6 +5,9 @@
   .log-from { font-weight: 700; color: var(--accent); }
   .own .log-from { color: var(--note); }
   .waiting { opacity: 0.5; }
+  .called { margin: 0 -12px; padding: 0 12px; background-color: var(--chosen); }
+  .link { color: var(--accent); cursor: pointer; }
+  .link:hover, .link:focus-visible { color: var(--accent-light); text-decoration: underline; }
   .log-words { white-space: pre-wrap; }
   .log-words.bold, .log-shout, .log-evidence { font-weight: 700; }
   .log-words.italic, .log-song { font-style: italic; }

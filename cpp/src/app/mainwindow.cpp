@@ -70,6 +70,8 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
                                                                    m_services.sound))
                            .get();
     connect(session, &Session::changed, this, &MainWindow::showSessions);
+    // Until the player comes back to it; a window in use does not blink.
+    connect(session->courtroom().get(), &Courtroom::playerCalled, this, [this] { alert(0); });
     connect(room.get(), &Room::entered, session, [this, session] {
         if (session == m_session) {
             openPlaceOf(session);

@@ -32,6 +32,8 @@ Q_SIGNALS:
 private:
     enum class Task {
         None,
+        // About nobody in the list.
+        CallModerator,
         Report,
         Kick,
         Ban,
@@ -46,6 +48,8 @@ private:
     void choose(const QString &player);
     void begin(Task task);
     void forgetTask();
+    // Whether the server wants to know why a moderator is called.
+    [[nodiscard]] bool takesReason() const;
     void send();
     // Nothing when what is written is no length.
     [[nodiscard]] std::optional<int> banMinutes() const;

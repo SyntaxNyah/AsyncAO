@@ -41,6 +41,10 @@ PlayerPanel::~PlayerPanel() = default;
 void PlayerPanel::handleInput()
 {
     m_handlers.onAction(u"players.choose"_s, [this](const QString &player) { choose(player); });
+    m_handlers.onAction(u"players.call"_s, [this](const QString &) {
+        m_chosen.reset();
+        begin(Task::CallModerator);
+    });
     m_handlers.onAction(u"players.report"_s, [this](const QString &) { begin(Task::Report); });
     m_handlers.onAction(u"players.kick"_s, [this](const QString &) { begin(Task::Kick); });
     m_handlers.onAction(u"players.ban"_s, [this](const QString &) { begin(Task::Ban); });
@@ -167,8 +171,9 @@ void PlayerPanel::choose(const QString &player)
 
 void PlayerPanel::begin(Task task)
 {
-    const bool isAllowed = task == Task::Report || m_courtroom.room().isModerator();
-    if (m_chosen && isAllowed) {
+    const bool isAllowed
+        = task == Task::CallModerator || (m_chosen && (task == Task::Report || m_courtroom.room().isModerator()));
+    if (isAllowed) {
         forgetTask();
         m_task = task;
         Q_EMIT changed();
@@ -186,6 +191,11 @@ void PlayerPanel::forgetTask()
     m_isAsked = false;
 }
 
+bool PlayerPanel::takesReason() const
+{
+    return m_courtroom.room().features().has(courtroom::feature::modcallReason);
+}
+
 std::optional<int> PlayerPanel::banMinutes() const
 {
     bool isNumber = false;
@@ -201,7 +211,19 @@ std::optional<int> PlayerPanel::banMinutes() const
 void PlayerPanel::send()
 {
     const QString reason = m_reason.trimmed();
-    if (!m_chosen || m_task == Task::None || reason.size() > longestReason) {
+    if (reason.size() > longestReason) {
+        return;
+    }
+    if (m_task == Task::CallModerator) {
+        if (reason.isEmpty() && takesReason()) {
+            return;
+        }
+        m_courtroom.callModerator(reason);
+        forgetTask();
+        Q_EMIT changed();
+        return;
+    }
+    if (!m_chosen || m_task == Task::None) {
         return;
     }
     if (m_task == Task::Report) {
@@ -238,6 +260,7 @@ void PlayerPanel::addTo(ui::Model &model) const
     const QString reason = m_reason.trimmed();
     const bool isTooLong = reason.size() > longestReason;
     const bool isWrongLength = isBan && !m_isForever && !banMinutes();
+    const bool needsReason = m_task == Task::Report || (m_task == Task::CallModerator && takesReason());
     QList<ui::Model::Entry> entries = m_entries;
     if (m_chosen) {
         const auto chosen = std::ranges::find(entries, QString::number(*m_chosen),
@@ -247,26 +270,27 @@ void PlayerPanel::addTo(ui::Model &model) const
         }
     }
     model.lists.insert(u"players"_s, entries);
-    model.texts.insert(
-        {{u"players.search"_s, m_search},
-         {u"players.count"_s, QString::number(m_entries.size())},
-         {u"players.none"_s, flag(room.players().isEmpty())},
-         {u"players.unfound"_s, flag(!m_search.isEmpty() && m_entries.isEmpty())},
-         {u"players.moderator"_s, flag(room.isModerator())},
-         {u"players.task"_s, flag(m_task != Task::None)},
-         {u"players.reporting"_s, flag(m_task == Task::Report)},
-         {u"players.kicking"_s, flag(m_task == Task::Kick)},
-         {u"players.banning"_s, flag(isBan)},
-         {u"players.reason"_s, m_reason},
-         {u"players.reason.long"_s, flag(isTooLong)},
-         {u"players.length"_s, m_length},
-         {u"players.length.wrong"_s, flag(isWrongLength)},
-         {u"players.unit"_s, m_unit},
-         {u"players.forever"_s, flag(m_isForever)},
-         {u"players.unready"_s, flag(isTooLong || isWrongLength || (m_task == Task::Report && reason.isEmpty()))},
-         {u"players.sure"_s, flag(m_isAsked)},
-         {u"players.sure.reason"_s, flag(m_isAsked && reason.isEmpty())},
-         {u"players.sure.forever"_s, flag(m_isAsked && isBan && m_isForever)}});
+    model.texts.insert({{u"players.search"_s, m_search},
+                        {u"players.count"_s, QString::number(m_entries.size())},
+                        {u"players.none"_s, flag(room.players().isEmpty())},
+                        {u"players.unfound"_s, flag(!m_search.isEmpty() && m_entries.isEmpty())},
+                        {u"players.moderator"_s, flag(room.isModerator())},
+                        {u"players.task"_s, flag(m_task != Task::None && m_task != Task::CallModerator)},
+                        {u"players.calling"_s, flag(m_task == Task::CallModerator)},
+                        {u"players.calling.reason"_s, flag(takesReason())},
+                        {u"players.reporting"_s, flag(m_task == Task::Report)},
+                        {u"players.kicking"_s, flag(m_task == Task::Kick)},
+                        {u"players.banning"_s, flag(isBan)},
+                        {u"players.reason"_s, m_reason},
+                        {u"players.reason.long"_s, flag(isTooLong)},
+                        {u"players.length"_s, m_length},
+                        {u"players.length.wrong"_s, flag(isWrongLength)},
+                        {u"players.unit"_s, m_unit},
+                        {u"players.forever"_s, flag(m_isForever)},
+                        {u"players.unready"_s, flag(isTooLong || isWrongLength || (needsReason && reason.isEmpty()))},
+                        {u"players.sure"_s, flag(m_isAsked)},
+                        {u"players.sure.reason"_s, flag(m_isAsked && reason.isEmpty())},
+                        {u"players.sure.forever"_s, flag(m_isAsked && isBan && m_isForever)}});
 }
 
 } // namespace ao::app

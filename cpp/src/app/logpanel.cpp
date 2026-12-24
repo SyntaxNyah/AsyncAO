@@ -1,7 +1,10 @@
 #include "app/logpanel.h"
 
 #include "app/chattext.h"
+#include "app/links.h"
 #include "ui/condition.h"
+
+#include <algorithm>
 
 namespace ao::app {
 
@@ -10,17 +13,28 @@ using ui::flag;
 
 namespace {
 
-// Each part of the text has a look of its own.
+// Each part of the text has a look of its own, and a web address can go through several of them.
 QList<ui::Model::Entry> partsOf(const LogLine &line)
 {
     QList<ui::Model::Entry> parts;
+    const QList<TextPiece> pieces = findLinks(line.text);
+    auto piece = pieces.cbegin();
+    qsizetype pieceEnd = piece != pieces.cend() ? piece->text.size() : 0;
     qsizetype start = 0;
     for (const courtroom::StyledPart &part : line.styles) {
-        parts.append({{u"text"_s, line.text.sliced(start, part.length)},
-                      {u"color"_s, colorInTheme(part.style.color)},
-                      {u"bold"_s, flag(part.style.isBold)},
-                      {u"italic"_s, flag(part.style.isItalic)}});
-        start += part.length;
+        const qsizetype partEnd = start + part.length;
+        while (start < partEnd && piece != pieces.cend()) {
+            const qsizetype end = std::min(partEnd, pieceEnd);
+            parts.append(ui::Model::Entry{{u"text"_s, line.text.sliced(start, end - start)},
+                                          {u"link"_s, piece->page.toString(QUrl::FullyEncoded)},
+                                          {u"color"_s, colorInTheme(part.style.color)},
+                                          {u"bold"_s, flag(part.style.isBold)},
+                                          {u"italic"_s, flag(part.style.isItalic)}});
+            start = end;
+            if (start == pieceEnd && ++piece != pieces.cend()) {
+                pieceEnd += piece->text.size();
+            }
+        }
     }
     return parts;
 }
@@ -36,6 +50,7 @@ ui::Model::Entry entryOf(const LogLine &line)
             {u"song"_s, flag(line.kind == LogLine::Kind::Song)},
             {u"silence"_s, flag(line.kind == LogLine::Kind::Silence)},
             {u"own"_s, flag(line.isOwn)},
+            {u"called"_s, flag(line.hasCallword)},
             {u"waiting"_s, flag(line.isWaiting)}};
 }
 

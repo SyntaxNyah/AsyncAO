@@ -95,6 +95,7 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
     });
     connect(player, &courtroom::PlayerSession::chatMessageReceived, this, &Room::chatMessageReceived);
     connect(player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
+    connect(player, &courtroom::PlayerSession::moderatorCalled, this, &Room::moderatorCalled);
     connect(player, &courtroom::PlayerSession::ready, this, &Room::ready);
     connect(player, &courtroom::PlayerSession::areasChanged, this, &Room::takeAreas);
     connect(player, &courtroom::PlayerSession::evidenceChanged, this,
@@ -177,6 +178,11 @@ void Room::takeAreas(const QList<courtroom::Area> &areas)
     }
     m_areas = areas;
     Q_EMIT areasChanged();
+}
+
+void Room::callModerator(const QString &reason)
+{
+    Q_EMIT reportRequested(reason, std::nullopt, QPrivateSignal());
 }
 
 void Room::report(int player, const QString &reason)

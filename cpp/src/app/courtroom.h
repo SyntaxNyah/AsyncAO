@@ -65,6 +65,8 @@ struct LogLine
     bool isOwn = false;
     // The player's own message, before its turn on the stage.
     bool isWaiting = false;
+    // One of the player's words is in it.
+    bool hasCallword = false;
 };
 
 // The evidence that a message has brought on the stage, as it was then.
@@ -151,6 +153,7 @@ public:
     [[nodiscard]] QStringList effects() const;
 
     void goToArea(const QString &area) { m_room->goToArea(area); }
+    void callModerator(const QString &reason) { m_room->callModerator(reason); }
     void report(int player, const QString &reason) { m_room->report(player, reason); }
     void kick(int player, const QString &reason) { m_room->kick(player, reason); }
     void ban(int player, std::optional<int> minutes, const QString &reason) { m_room->ban(player, minutes, reason); }
@@ -245,6 +248,8 @@ public:
 Q_SIGNALS:
     void changed();
     void oocChanged();
+    // The window should show that something waits for the player.
+    void playerCalled();
     void logChanged();
 
 private:
@@ -267,6 +272,9 @@ private:
     void logMessage(const courtroom::ChatMessage &message, const courtroom::CharacterFile &speaker);
     void logSong(const courtroom::Song &song);
     void addToLog(LogLine line);
+    [[nodiscard]] bool hasCallword(const QString &text) const;
+    // Gets the player's attention.
+    void call(const QString &sound);
     void followShownEvidence();
 
     std::shared_ptr<Room> m_room;

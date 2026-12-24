@@ -60,6 +60,9 @@ private Q_SLOTS:
     void theStageGoesOnWithoutItsScreen();
     void oocIsReadAndWritten();
     void linksInOocOpen();
+    void linksInTheLogOpen();
+    void wordsCallThePlayer();
+    void moderatorsAreCalled();
     void theNextCommandStartsAnew();
     void theLogTellsWhatHappened();
     void ownMessagesWaitInTheLog();
@@ -420,6 +423,53 @@ void CourtroomPageTest::oocIsReadAndWritten()
     }
     QTRY_COMPARE(m_courtroom->oocLines().constLast().text, u"299"_s);
     QCOMPARE(m_courtroom->oocLines().size(), 200);
+}
+
+void CourtroomPageTest::linksInTheLogOpen()
+{
+    QDesktopServices::setUrlHandler(u"https"_s, this, "takePage");
+    const auto handlerGoes = qScopeGuard([] { QDesktopServices::unsetUrlHandler(u"https"_s); });
+    m_opened.clear();
+    send(u"MS#1#-#Phoenix#normal#https://example.com/\\c2red\\c0 x#def#1#0#0#0#0#0#0#0#0#N#-1#0#0#%"_s);
+    QTRY_COMPARE(log().size(), 1);
+    QStringList parts;
+    for (const ao::ui::Model::Entry &part : m_page->model().lists.value(u"log.1"_s)) {
+        parts.append(part.value(u"text"_s) + u'|' + part.value(u"link"_s));
+    }
+    const QString page = u"https://example.com/red"_s;
+    QCOMPARE(parts, QStringList({u"https://example.com/|"_s + page, u"red|"_s + page, u" x|"_s}));
+    m_screen->ensurePolished();
+    const ao::ui::ElementItem *line = m_screen->item(u"log-1"_s);
+    // After "N: ".
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, line->mapToScene({80, 8}).toPoint());
+    QCOMPARE(m_opened, QStringList{page});
+}
+
+void CourtroomPageTest::wordsCallThePlayer()
+{
+    m_settings->callwords.set(u"  , wright,Nick "_s);
+    QSignalSpy called(m_courtroom.get(), &ao::app::Courtroom::playerCalled);
+    const QString message = u"MS#1#-#Phoenix#normal#%1#def#1#0#0#0#0#0#0#0#0#N#-1#0#0#%"_s;
+    send(message.arg(u"nothing here"_s));
+    send(message.arg(u"Mr. WRIGHT and nick"_s));
+    QTRY_COMPARE_WITH_TIMEOUT(log().size(), 2, 10000);
+    const QList<ao::ui::Model::Entry> lines = m_page->model().lists.value(u"log"_s);
+    QVERIFY(lines.at(0).value(u"called"_s).isEmpty());
+    QVERIFY(!lines.at(1).value(u"called"_s).isEmpty());
+    QCOMPARE(called.count(), 1);
+    QTRY_VERIFY(m_web->asked().join(u' ').contains(u"sfx-gallery"));
+}
+
+void CourtroomPageTest::moderatorsAreCalled()
+{
+    QSignalSpy called(m_courtroom.get(), &ao::app::Courtroom::playerCalled);
+    send(u"ZZ#Somebody needs help#%"_s);
+    QTRY_COMPARE(called.count(), 1);
+    QCOMPARE(m_courtroom->oocLines().constLast().text, u"Somebody needs help"_s);
+    m_settings->moderatorCalls.set(false);
+    send(u"ZZ#Again#%"_s);
+    QTRY_COMPARE(m_courtroom->oocLines().constLast().text, u"Again"_s);
+    QCOMPARE(called.count(), 1);
 }
 
 void CourtroomPageTest::linksInOocOpen()

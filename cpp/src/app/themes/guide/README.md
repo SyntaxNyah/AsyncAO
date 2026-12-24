@@ -378,8 +378,8 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 
 | Name | |
 |---|---|
-| list `log`: `id`, `name`, `own`, `waiting`, `message`, `text`, `shout`, `song`, `silence`, `evidence` | One entry for each thing that has happened |
-| list `log.<id>`: `text`, `color`, `bold`, `italic` | The parts of its message |
+| list `log`: `id`, `name`, `own`, `waiting`, `called`, `message`, `text`, `shout`, `song`, `silence`, `evidence` | One entry for each thing that has happened; `called` when one of the player's call words is in it |
+| list `log.<id>`: `text`, `color`, `bold`, `italic`, `link`; action `link.open(address)` | The parts of its message; those of a web address have `link` |
 | list `ooc`: `id`, `name`, `server`; list `ooc.<id>`: `text`, `link` | |
 | `ooc.name`, `ooc.text` (bind); actions `ooc-say`, `link.open(address)` | |
 
@@ -394,7 +394,8 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 | `players.moderator`, `players.task`, `players.reporting`, `players.kicking`, `players.banning` | What the player may do, and is about to do |
 | `players.reason`, `players.length`, `players.unit`, `players.forever` (bind) | The form for it |
 | `players.reason.long`, `players.length.wrong`, `players.unready`, `players.sure`, `players.sure.reason`, `players.sure.forever` | What is wrong with the form; the last question before it is sent |
-| actions `players.report`, `players.kick`, `players.ban`, `players.send`, `players.cancel` | |
+| `players.calling`, `players.calling.reason` | The player is about to call a moderator; the server wants to know why |
+| actions `players.call`, `players.report`, `players.kick`, `players.ban`, `players.send`, `players.cancel` | |
 
 **Music and sound.**
 
@@ -483,6 +484,8 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
 | list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)` | The player's folders; the path that is typed in |
 | `chat.shakes`, `chat.effects`, `chat.frameEffects`, `chat.slides` (bind) | Whether the scene shakes, flashes and shows effects; effects on single frames; slides |
+| `alerts.words`, `alerts.wordSound` (bind) | Words that call the player, with commas between them, and their sound |
+| `alerts.moderatorCalls`, `alerts.moderatorCallSound` (bind) | Whether a call for a moderator does so too, and its sound |
 | `chat.objectionStopsMusic` (bind) | Whether the player's own "Objection!" stops the music |
 | `chat.ownChatboxes` (bind) | Whether the chatboxes that characters bring show |
 | `chat.shownames` (bind) | Whether the names that others have chosen show |

@@ -77,6 +77,7 @@ public:
     // After a login the server has agreed to.
     [[nodiscard]] bool isModerator() const { return m_isModerator; }
     void report(int player, const QString &reason);
+    void callModerator(const QString &reason);
     void kick(int player, const QString &reason);
     // Without a length, for good.
     void ban(int player, std::optional<int> minutes, const QString &reason);
@@ -135,6 +136,8 @@ Q_SIGNALS:
     void chatMessageReceived(const std::shared_ptr<const ao::courtroom::ChatMessage> &message);
 
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
+    // Somebody has called for one, and this player is one. The text says who and why.
+    void moderatorCalled(const QString &text);
     void areasChanged();
     // The players, bundled because servers tell every detail on its own, or what this one may do.
     void playersChanged();

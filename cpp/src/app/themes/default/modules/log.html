@@ -1,9 +1,9 @@
 <link rel="stylesheet" href="styles/log.css">
 <div id="log" class="log" stays-at-end="yes">
   <repeat model="log" as="l">
-    <div id="log-{l.id}" class="log-line" class.own="{l.own}" class.waiting="{l.waiting}">
+    <div id="log-{l.id}" class="log-line" class.own="{l.own}" class.called="{l.called}" class.waiting="{l.waiting}">
       <span class="log-from">{l.name}</span><span if="l.message">: </span>
-      <repeat model="log.{l.id}" as="p"><span class="log-words" class.bold="{p.bold}" class.italic="{p.italic}" style="color: {p.color}">{p.text}</span></repeat>
+      <repeat model="log.{l.id}" as="p"><span class="log-words" if="!p.link" class.bold="{p.bold}" class.italic="{p.italic}" style="color: {p.color}">{p.text}</span><a class="link log-words" if="p.link" class.bold="{p.bold}" class.italic="{p.italic}" on-click="link.open({p.link})">{p.text}</a></repeat>
       <span class="log-did" if="l.shout"> shouts </span>
       <span class="log-shout" if="l.shout">{l.text}</span>
       <span class="log-did" if="l.evidence"> has presented evidence: </span>
