@@ -179,6 +179,7 @@ void PageControls::addTextField(Node &node, bool isPassword)
     };
     connect(field, &TextField::selectionStartChanged, &m_page.screen, tellSelection);
     connect(field, &TextField::selectionEndChanged, &m_page.screen, tellSelection);
+    connect(field, &TextField::tabPressed, this, &PageControls::tabPressed);
     connect(field, &TextField::accepted, &m_page.screen, [this, &node] {
         if (const QString action = node.element->attributes.value(u"on-submit"_s); !action.isEmpty()) {
             Q_EMIT actionRequested(action);

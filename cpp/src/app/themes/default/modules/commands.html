@@ -1,0 +1,60 @@
+<link rel="stylesheet" href="styles/commands.css">
+<div class="commands">
+  <div class="search">
+    <div class="icon icon-find"></div>
+    <input id="commands-search" bind="commands.search" placeholder="Search all commands">
+    <div id="commands-clear" class="close" if="commands.search" on-click="commands.clear"><div class="icon icon-close"></div></div>
+  </div>
+  <div class="no-commands" if="!commands.any">This server does not say which commands it has.</div>
+  <div class="commands-body" if="commands.any">
+    <div class="command-groups">
+      <repeat model="commands.groups" as="g">
+        <div class="command-section" if="g.section">{g.section}</div>
+        <div id="command-group-{g.id}" class="command-group" class.on="{g.on}" on-click="commands.group({g.id})"><div class="icon icon-star" if="g.favorites"></div><div class="command-group-name">{g.title}</div><div class="command-count">{g.count}</div></div>
+      </repeat>
+    </div>
+    <div class="command-list">
+      <div class="no-commands" if="commands.unfound">No command matches your search.</div>
+      <div class="no-commands" if="commands.unstarred">The star of a command puts it here.</div>
+      <repeat model="commands" as="c">
+        <div class="command" class.on="{c.on}">
+          <div id="command-{c.id}" class="command-line" on-click="command.open({c.id})">
+            <div class="command-name">/{c.id}</div>
+            <div class="command-about">{c.description}</div>
+            <div class="command-of" if="c.group">{c.group}</div>
+            <button id="run-{c.id}" if="c.ready && !c.on" on-click="command.run({c.id})">Run</button>
+            <div id="star-{c.id}" class="star" class.on="{c.star}" on-click="command.star({c.id})"><div class="icon"></div></div>
+          </div>
+          <div class="command-form" if="c.on">
+            <div class="command-help">{c.description}</div>
+            <div class="command-aliases" if="command.aliases">Also: {command.aliases}</div>
+            <div class="command-usages" if="command.forms">
+              <repeat model="command.forms" as="f"><div id="command-form-{f.id}" class="chip" class.on="{f.on}" on-click="command.form({f.id})">{f.usage}</div></repeat>
+            </div>
+            <repeat model="command.arguments" as="a">
+              <div class="command-argument">
+                <div class="command-label">{a.name}<span class="command-optional" if="a.optional"> optional</span></div>
+                <input id="command-value-{a.id}" if="!a.picked && !a.secret" bind="command.value.{a.id}" placeholder="{a.usual}" on-submit="command.run">
+                <input id="command-value-{a.id}" type="password" if="!a.picked && a.secret" bind="command.value.{a.id}" on-submit="command.run">
+                <div class="command-help" if="a.description">{a.description}</div>
+                <div class="command-values">
+                  <repeat model="command.values.{a.id}" as="v"><div id="command-pick-{a.id}-{v.id}" class="chip" class.on="{v.on}" on-click="command.pick({a.id}.{v.id})">{v.text}<span class="chip-detail" if="v.detail"> {v.detail}</span></div></repeat>
+                </div>
+              </div>
+            </repeat>
+            <div class="command-end">
+              <div class="command-written">{command.line}</div>
+              <div class="command-missing" if="command.missing">Still needed: {command.missing}</div>
+              <button id="command-reset" on-click="command.reset">Clear</button>
+              <button id="command-run" class="strong" disabled="{command.missing}" on-click="command.run">Run</button>
+            </div>
+            <div class="command-answers" if="command.sent">
+              <div class="command-sent">Sent {command.sent}</div>
+              <repeat model="command.answers" as="w"><div class="command-answer">{w.text}</div></repeat>
+            </div>
+          </div>
+        </div>
+      </repeat>
+    </div>
+  </div>
+</div>

@@ -101,6 +101,7 @@ QList<Hotkeys::Action> Hotkeys::actions()
         {.id = u"over(evidence)"_s, .title = tr("Evidence on or off"), .hint = {}},
         {.id = u"window(pairing)"_s, .title = tr("Pairing on or off"), .hint = {}},
         {.id = u"window(style)"_s, .title = tr("Style on or off"), .hint = {}},
+        {.id = u"window(commands)"_s, .title = tr("Commands on or off"), .hint = {}},
         {.id = u"open(wardrobe)"_s, .title = tr("Open the wardrobe"), .hint = {}},
         {.id = u"open(settings)"_s, .title = tr("Open the settings"), .hint = {}},
     };

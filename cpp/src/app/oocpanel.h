@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/commandhints.h"
 #include "app/courtroom.h"
 #include "app/handlers.h"
 #include "ui/screen.h"
@@ -30,6 +31,7 @@ private:
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
+    CommandHints m_hints;
     // The lines and the pieces of their texts.
     QHash<QString, QList<ui::Model::Entry>> m_lists;
 };

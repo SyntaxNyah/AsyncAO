@@ -3,6 +3,7 @@
 #include <QString>
 #include <QStringList>
 #include <QUrl>
+
 #include <algorithm>
 
 namespace ao::courtroom {
@@ -43,6 +44,11 @@ QString songName(const QString &track)
     const QString file = isAddress ? QUrl(track).fileName() : track.sliced(track.lastIndexOf(u'/') + 1);
     const qsizetype dot = file.lastIndexOf(u'.');
     return dot < 0 ? file : file.first(dot);
+}
+
+bool isCategory(const QString &entry)
+{
+    return songName(entry) == entry;
 }
 
 } // namespace ao::courtroom

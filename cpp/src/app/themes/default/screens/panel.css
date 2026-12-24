@@ -2,5 +2,5 @@
   display: flex; flex-direction: column; background-color: var(--drawer);
 
   /* These lines are for the tabs above them in the courtroom. */
-  .log, .ooc, .areas, .evidence, .music, .pairing, .style, .volume { border-top: none; }
+  .log, .ooc, .areas, .evidence, .music, .pairing, .style, .volume, .commands { border-top: none; }
 }

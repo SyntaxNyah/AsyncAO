@@ -138,6 +138,16 @@ void TextField::inputMethodEvent(QInputMethodEvent *event)
     colorLetters();
 }
 
+void TextField::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() == Qt::Key_Tab || event->key() == Qt::Key_Backtab) {
+        event->ignore();
+        Q_EMIT tabPressed(event);
+        return;
+    }
+    QQuickTextInput::keyPressEvent(event);
+}
+
 void TextField::setColors(const QList<ColoredText> &colors)
 {
     m_colors = colors;

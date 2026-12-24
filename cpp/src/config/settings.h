@@ -138,6 +138,9 @@ public:
     Setting<bool> objectionStopsMusic{this, QStringLiteral("chat/objectionStopsMusic"), false};
     // Lists of songs by the name of the server.
     Setting<QVariantMap> favoriteSongs{this, QStringLiteral("music/favorites"), QVariantMap()};
+    // Help while the player writes a command, and the commands they have starred.
+    Setting<bool> commandHints{this, QStringLiteral("chat/commandHints"), true};
+    Setting<QStringList> favoriteCommands{this, QStringLiteral("commands/favorites"), QStringList()};
     // Words that call the player when somebody says them, with commas between them.
     Setting<QString> callwords{this, QStringLiteral("alerts/words"), QString()};
     // Whether that shows on the desktop, while the player does something else.

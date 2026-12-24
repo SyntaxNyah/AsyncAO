@@ -16,12 +16,6 @@ namespace {
 // Where the number of an entry would be.
 constexpr QLatin1StringView favoritesHeading{"favorites"};
 
-// What has neither a folder nor a format is the heading of a category.
-bool isHeading(const QString &entry)
-{
-    return courtroom::songName(entry) == entry;
-}
-
 // AO2-Client does not list the entries that only stop the music.
 bool isListed(const QString &entry)
 {
@@ -91,7 +85,7 @@ void MusicPanel::handleInput()
     m_handlers.onAction(u"music.any"_s, [this](const QString &) { playAny(); });
     m_handlers.onAction(u"music.favorite"_s, [this](const QString &id) {
         const QString song = entryOf(id);
-        if (!song.isEmpty() && !isHeading(song)) {
+        if (!song.isEmpty() && !courtroom::isCategory(song)) {
             toggleFavorite(song);
         }
     });
@@ -125,7 +119,8 @@ void MusicPanel::setAllOpen(bool isOpen)
     m_closed.clear();
     m_showsFavorites = isOpen;
     if (!isOpen) {
-        std::ranges::copy_if(m_courtroom.room().musicList(), std::inserter(m_closed, m_closed.end()), isHeading);
+        std::ranges::copy_if(m_courtroom.room().musicList(), std::inserter(m_closed, m_closed.end()),
+                             courtroom::isCategory);
     }
     relist();
 }
@@ -161,7 +156,7 @@ void MusicPanel::playNamed(const QString &name)
     }
     const QStringList &music = m_courtroom.room().musicList();
     const auto song = std::ranges::find_if(music, [&name](const QString &entry) {
-        return !isHeading(entry) && entry.contains(name, Qt::CaseInsensitive);
+        return !courtroom::isCategory(entry) && entry.contains(name, Qt::CaseInsensitive);
     });
     if (song != music.end()) {
         m_courtroom.playSong(*song);
@@ -227,7 +222,7 @@ void MusicPanel::list()
             continue;
         }
         const bool isFound = !isSearching || m_search.finds(name);
-        if (isHeading(name)) {
+        if (courtroom::isCategory(name)) {
             isClosed = !isSearching && m_closed.contains(name);
             unlisted = isFound ? -1 : i;
             if (isFound) {

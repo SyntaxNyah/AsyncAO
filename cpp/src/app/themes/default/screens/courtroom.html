@@ -6,6 +6,7 @@
     <button id="open-evidence" click-sound="sfx-pageturn" class.on="{over.evidence}" on-click="over(evidence)">Evidence</button>
     <button id="open-pairing" class.on="{window.pairing}" on-click="window(pairing)">Pairing</button>
     <button id="open-style" class.on="{window.style}" on-click="window(style)">Style</button>
+    <button id="open-commands" class.on="{window.commands}" if="commands.any" on-click="window(commands)">Commands</button>
     <div class="line-between"></div>
     <button id="open-wardrobe" on-click="open(wardrobe)">Wardrobe</button>
     <button id="open-settings" on-click="open(settings)">Settings</button>
@@ -51,7 +52,7 @@
       <label class="tick" if="immediate.can" disabled="{immediate.off}"><input type="checkbox" id="immediate" bind="immediate" disabled="{immediate.off}">Immediate</label>
       <label class="tick" if="additive.can"><input type="checkbox" id="additive" bind="additive">Additive</label>
     </div>
-    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.players}{dropping.evidence}{dropping.music}{dropping.sound}{dropping.pairing}{dropping.style}" drop="log ooc areas players evidence music sound pairing style">
+    <div id="tabbed" class="tabbed" class.over="{dropping.log}{dropping.ooc}{dropping.areas}{dropping.players}{dropping.evidence}{dropping.music}{dropping.sound}{dropping.pairing}{dropping.style}{dropping.commands}" drop="log ooc areas players evidence music sound pairing style commands">
       <div class="pills panels">
         <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
         <div id="panel-ooc" class="pill" class.on="{panel.ooc}" if="!window.ooc" on-click="panel(ooc)" drag="ooc">OOC</div>
@@ -62,6 +63,7 @@
         <div id="panel-sound" class="pill" class.on="{panel.sound}" if="!window.sound" on-click="panel(sound)" drag="sound">Sound</div>
         <div id="panel-pairing" class="pill" class.on="{panel.pairing}" if="!window.pairing && !closed.pairing" on-click="panel(pairing)" drag="pairing">Pairing</div>
         <div id="panel-style" class="pill" class.on="{panel.style}" if="!window.style && !closed.style" on-click="panel(style)" drag="style">Style</div>
+        <div id="panel-commands" class="pill" class.on="{panel.commands}" if="!window.commands && !closed.commands" on-click="panel(commands)" drag="commands">Commands</div>
         <div class="all-out" if="!panel">Drop a panel here</div>
       </div>
       <module src="modules/log.html" if="panel.log"></module>
@@ -73,6 +75,7 @@
       <module src="modules/volume.html" if="panel.sound"></module>
       <module src="modules/pairing.html" if="panel.pairing"></module>
       <module src="modules/style.html" if="panel.style"></module>
+      <module src="modules/commands.html" if="panel.commands"></module>
     </div>
   </div>
   <div class="write">

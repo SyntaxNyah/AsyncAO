@@ -10,6 +10,8 @@ namespace ao::courtroom {
 namespace feature {
 inline constexpr QLatin1StringView additiveText{"additive"};
 inline constexpr QLatin1StringView authPacket{"auth_packet"};
+// Slash commands in a packet of their own, and a list of them.
+inline constexpr QLatin1StringView commandPackets{"command_packets"};
 inline constexpr QLatin1StringView customBlips{"custom_blips"};
 inline constexpr QLatin1StringView customShouts{"customobjections"};
 inline constexpr QLatin1StringView deskModifiers{"deskmod"};

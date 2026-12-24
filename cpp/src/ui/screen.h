@@ -60,7 +60,8 @@ public:
     [[nodiscard]] QString focusedId() const;
 
 Q_SIGNALS:
-    // A key that no control has used. The page itself scrolls with it unless the event is accepted here.
+    // A key that no control has used, or Tab in a field. The page itself scrolls with it, or goes to the next control,
+    // unless the event is accepted here.
     void keyPressed(QKeyEvent *event);
     // The text of an element's on-click, such as "about.open(https://…)", or of another of its actions.
     void actionRequested(const QString &action);

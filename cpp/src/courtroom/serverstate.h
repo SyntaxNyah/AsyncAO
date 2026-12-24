@@ -58,6 +58,8 @@ struct Song
 
 // What to call a track: without folder and format, as in AO2-Client.
 [[nodiscard]] QString songName(const QString &track);
+// What has neither a folder nor a format in the list of music is the heading of a category.
+[[nodiscard]] bool isCategory(const QString &entry);
 // The song servers know as silence.
 inline constexpr QLatin1StringView stopSong{"~stop.mp3"};
 

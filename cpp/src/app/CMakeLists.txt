@@ -34,6 +34,9 @@ qt_add_library(ao_app STATIC
     musicpanel.cpp musicpanel.h
     note.cpp note.h
     notifications.cpp notifications.h
+    commandhints.cpp commandhints.h
+    commandpanel.cpp commandpanel.h
+    knownvalues.cpp knownvalues.h
     oocpanel.cpp oocpanel.h
     pairpanel.cpp pairpanel.h
     pathinput.cpp pathinput.h
@@ -89,6 +92,7 @@ set(theme_files
     layout.html
     modules/areas.html
     modules/close.html
+    modules/commands.html
     modules/court-state.html
     modules/effects.html
     modules/evidence.html
@@ -130,6 +134,7 @@ set(theme_files
     screens/wardrobe.css
     screens/wardrobe.html
     styles/areas.css
+    styles/commands.css
     styles/controls.css
     styles/court-state.css
     styles/evidence.css

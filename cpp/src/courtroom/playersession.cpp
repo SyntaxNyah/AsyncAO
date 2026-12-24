@@ -81,6 +81,10 @@ void PlayerSession::handle(const ao2::DONE & /*packet*/)
         // Empty, it asks for those of the others.
         send(ao2::MEXToServer{});
     }
+    if (m_server->features.has(feature::commandPackets)) {
+        // From then on the server sends every change by itself.
+        send(ao2::CMLToServer{});
+    }
     Q_EMIT ready();
 }
 
@@ -284,6 +288,11 @@ void PlayerSession::handle(const ao2::MEXToClient &packet)
     m_extras = packet;
 }
 
+void PlayerSession::handle(const ao2::CMLToClient &packet)
+{
+    Q_EMIT commandsChanged(CommandList(packet.commands));
+}
+
 void PlayerSession::handle(const ao2::CTToClient &packet)
 {
     Q_EMIT oocReceived(packet.name, packet.message, packet.is_from_server);
@@ -330,6 +339,14 @@ void PlayerSession::pickCharacter(int characterId)
 
 void PlayerSession::sendOoc(const QString &name, const QString &text)
 {
+    if (m_server->features.has(feature::commandPackets) && text.size() > 1 && text.startsWith(u'/')
+        && text.at(1) != u' ') {
+        // Empty parts stay: the server puts the line together again when it is a password that begins with a slash.
+        QStringList parts = text.sliced(1).split(u' ');
+        const QString command = parts.takeFirst();
+        send(ao2::CMD{.name = name, .command = command, .arguments = parts, .extras = {}});
+        return;
+    }
     send(ao2::CTToServer{.name = name, .message = text, .extras = {}});
 }
 

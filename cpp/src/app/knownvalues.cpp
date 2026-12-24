@@ -1,0 +1,38 @@
+#include "app/knownvalues.h"
+
+#include <algorithm>
+#include <iterator>
+
+namespace ao::app {
+
+using namespace Qt::StringLiterals;
+
+QList<courtroom::CommandValue> knownValues(const Room &room, const QString &list)
+{
+    QList<courtroom::CommandValue> values;
+    const auto addName = [&values](const QString &name) { values.append({.text = name, .detail = {}}); };
+    if (list == u"person") {
+        QList<courtroom::Player> players = room.players();
+        // Those in the player's own area come first.
+        const auto own = std::ranges::find(players, room.number(), &courtroom::Player::id);
+        if (own != players.end()) {
+            std::ranges::stable_partition(
+                players, [area = own->areaId](const courtroom::Player &player) { return player.areaId == area; });
+        }
+        std::ranges::transform(players, std::back_inserter(values), [](const courtroom::Player &player) {
+            return courtroom::CommandValue{.text = QString::number(player.id),
+                                           .detail = u"%1 %2"_s.arg(player.character, player.oocName).trimmed()};
+        });
+    } else if (list == u"character") {
+        std::ranges::for_each(room.characters(), addName);
+    } else if (list == u"song") {
+        for (const QString &entry : room.musicList()) {
+            if (!courtroom::isCategory(entry)) {
+                addName(entry);
+            }
+        }
+    }
+    return values;
+}
+
+} // namespace ao::app

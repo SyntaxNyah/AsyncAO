@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/areapanel.h"
+#include "app/commandpanel.h"
 #include "app/courtroom.h"
 #include "app/evidencepanel.h"
 #include "app/judgepanel.h"
@@ -43,6 +44,7 @@ private:
     StylePanel m_style;
     SoundPanel m_sound;
     JudgePanel m_judge;
+    CommandPanel m_commands;
 };
 
 } // namespace ao::app

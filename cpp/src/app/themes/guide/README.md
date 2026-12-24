@@ -356,8 +356,8 @@ and color:
 | `shown.evidence`, `shown.name`, `shown.picture`, `shown.left`, `shown.again`; action `evidence.open(number)` | The evidence shown with a message, on which side, and whether it has shown before |
 | `judge` | The player may use the controls of a judge |
 
-**Panels.** The courtroom has these panels: `log`, `ooc`, `areas`, `players`, `evidence`, `music`, `sound`, `pairing`
-and `style`. Each is a tab, a window of its own, over the scene, or closed.
+**Panels.** The courtroom has these panels: `log`, `ooc`, `areas`, `players`, `evidence`, `music`, `sound`, `pairing`,
+`style` and `commands`. Each is a tab, a window of its own, over the scene, or closed.
 
 | Name | |
 |---|---|
@@ -398,6 +398,21 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 | list `log.<id>`: `text`, `color`, `bold`, `italic`, `link`; action `link.open(address)` | The parts of its message; those of a web address have `link` |
 | list `ooc`: `id`, `name`, `time`, `server`; list `ooc.<id>`: `text`, `link` | |
 | `ooc.name`, `ooc.text` (bind); actions `ooc-say`, `link.open(address)` | |
+| list `ooc.hints`: `id`, `text`, `detail`, `on`; `ooc.hints.any`; action `ooc.hint.take(id)` | What can follow in the command that is being written in the field `ooc-text`. Up, Down and Tab choose one; give each the id `ooc-hint-{h.id}` so that the list scrolls to it |
+| list `ooc.usages`: `text`, `detail`; `ooc.usages.any` | How that command is used |
+
+**Commands.** Only some servers list theirs.
+
+| Name | |
+|---|---|
+| `commands.any`, `commands.unfound`, `commands.unstarred`, `commands.search` (bind); action `commands.clear` | Whether there are any; nothing matches the search; the favorites are empty |
+| list `commands.groups`: `id`, `title`, `section`, `favorites`, `count`, `on`; action `commands.group(id)` | The first one with a `section` begins it |
+| list `commands`: `id`, `description`, `group`, `star`, `ready`, `on`; actions `command.open(id)`, `command.star(id)`, `command.run(id)` | Those of the group, or all that match the search, then with their `group`. A `ready` one needs nothing filled in |
+| list `command.forms`: `id`, `usage`, `on`; action `command.form(id)` | The ways to use the open command, when there are several |
+| list `command.arguments`: `id`, `name`, `description`, `usual`, `optional`, `secret`, `picked`; `command.value.<id>` (bind) | What it needs. A `picked` one has no field, only values. The field `command-value-0` gets the keyboard |
+| list `command.values.<id>`: `id`, `text`, `detail`, `on`; action `command.pick(argument.value)` | Values for one of them |
+| `command.aliases`, `command.line`, `command.missing`; actions `command.run`, `command.reset` | Its other names, the line it makes, and what is still needed |
+| `command.sent`, list `command.answers`: `text` | The line that ran, and what the server has said since |
 
 **Areas and players.**
 
@@ -515,6 +530,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.ownChatboxes` (bind) | Whether the chatboxes that characters bring show |
 | `chat.stickers` (bind) | Whether the pictures that characters have over the chatbox show |
 | `chat.scaling` (bind) | How pictures are made larger that do not say it: empty to go by their size, `smooth`, or `pixel` |
+| `chat.commandHints` (bind) | Whether there is help while a command is written in the OOC chat |
 | `chat.shownames` (bind) | Whether the names that others have chosen show |
 | `chat.letterTime`, `chat.textStay` (bind) | Milliseconds for one letter, and before the next message |
 | `audio.lettersPerBlip`, `audio.blipsOnSpaces` (bind) | How often blips are heard |

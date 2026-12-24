@@ -2,7 +2,7 @@
   display: flex; flex-direction: column; gap: 6px; max-width: 480px;
 
   .volume-line { display: flex; align-items: center; gap: 12px; height: 28px; }
-  .label { width: 62px; flex-shrink: 0; color: var(--dim); }
+  .label { width: 80px; flex-shrink: 0; color: var(--dim); }
   input { flex: 1; min-width: 0; }
   .number { width: 44px; flex-shrink: 0; text-align: right; color: var(--text); }
 }

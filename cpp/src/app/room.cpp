@@ -90,6 +90,10 @@ void Room::followConnection()
         m_musicList = music;
         Q_EMIT musicListChanged();
     });
+    connect(player, &courtroom::PlayerSession::commandsChanged, this, [this](const courtroom::CommandList &commands) {
+        m_commands = commands;
+        Q_EMIT commandsChanged();
+    });
     connect(player, &courtroom::PlayerSession::songChanged, this, [this](const courtroom::Song &song) {
         m_songs.at(static_cast<std::size_t>(song.channel)) = song;
         Q_EMIT songChanged(song);
@@ -226,12 +230,14 @@ void Room::reconnect()
     m_isModerator = false;
     m_isMuted = false;
     m_players.clear();
+    m_commands = {};
     m_health.fill(std::nullopt);
     m_recordsTestimony = false;
     m_clocks.fill({});
     m_connection = m_dial();
     followConnection();
     Q_EMIT playersChanged();
+    Q_EMIT commandsChanged();
     Q_EMIT courtChanged();
     Q_EMIT clocksChanged();
     Q_EMIT mutedChanged();

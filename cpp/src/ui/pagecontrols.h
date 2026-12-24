@@ -59,6 +59,8 @@ Q_SIGNALS:
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const QString &value);
     void textSelected(const QString &name, qsizetype start, qsizetype length);
+    // Before it goes to the next control.
+    void tabPressed(QKeyEvent *event);
 
 private:
     // Clicks the control inside, as in browsers.

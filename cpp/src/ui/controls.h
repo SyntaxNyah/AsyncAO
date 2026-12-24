@@ -81,8 +81,13 @@ public:
     // How large it wants to be, whatever is written in it.
     [[nodiscard]] static QSizeF preferredSize(const ComputedStyle &style);
 
+Q_SIGNALS:
+    // It goes to the next control unless somebody accepts it here.
+    void tabPressed(QKeyEvent *event);
+
 protected:
     void inputMethodEvent(QInputMethodEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
 
 private:
     void colorLetters();

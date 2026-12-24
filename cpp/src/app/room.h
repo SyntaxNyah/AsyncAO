@@ -3,6 +3,7 @@
 #include "app/connections.h"
 #include "courtroom/assetaddresses.h"
 #include "courtroom/chatmessage.h"
+#include "courtroom/commands.h"
 #include "courtroom/serverfeatures.h"
 #include "courtroom/serverstate.h"
 
@@ -131,6 +132,9 @@ public:
 
     void playSong(const QString &track, const QString &showname, const ao2::MusicEffects &effects);
 
+    // The slash commands this player may use; none where the server does not tell.
+    [[nodiscard]] const courtroom::CommandList &commands() const { return m_commands; }
+
     void pick(int character);
     void watch();
     void wear(const QString &character);
@@ -176,6 +180,7 @@ Q_SIGNALS:
     void animationPlayed(ao2::RTAnimation animation, const QString &name);
     void musicListChanged();
     void songChanged(const ao::courtroom::Song &song);
+    void commandsChanged();
 
     void reportRequested(const QString &reason, std::optional<int> player, QPrivateSignal);
     void kickRequested(int player, const QString &reason, QPrivateSignal);
@@ -232,6 +237,7 @@ private:
     bool m_hasEnded = false;
     QString m_worn;
     QStringList m_musicList;
+    courtroom::CommandList m_commands;
     static constexpr std::size_t songChannels = 2;
     std::array<std::optional<courtroom::Song>, songChannels> m_songs;
     courtroom::Background m_background;

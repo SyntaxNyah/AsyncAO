@@ -1,6 +1,7 @@
 #pragma once
 
 #include "courtroom/chatmessage.h"
+#include "courtroom/commands.h"
 #include "courtroom/serverfeatures.h"
 #include "courtroom/serverstate.h"
 #include "protocol/serverprotocol.h"
@@ -89,6 +90,8 @@ Q_SIGNALS:
     // Shared, as a message can be long and more than one place wants it.
     void chatMessageReceived(const std::shared_ptr<const ao::courtroom::ChatMessage> &message);
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
+    // Those the player may use, again whenever they change.
+    void commandsChanged(const ao::courtroom::CommandList &commands);
     void animationPlayed(ao2::RTAnimation animation, const QString &name);
     void testimonyChanged(bool isRecording);
     void moderatorCalled(const QString &text);
@@ -120,6 +123,7 @@ private:
     void handle(const ao2::MSToClient &packet);
     void handle(const ao2::MEXToClient &packet);
     void handle(const ao2::CTToClient &packet);
+    void handle(const ao2::CMLToClient &packet);
     void handle(const ao2::ZZToClient &packet);
     void handle(const ao2::BB &packet);
     void handle(const ao2::MU &packet);

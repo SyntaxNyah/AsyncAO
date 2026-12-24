@@ -13,15 +13,20 @@ namespace ao::app {
 using namespace Qt::StringLiterals;
 
 OocPanel::OocPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+    : QObject(page), m_screen(screen), m_courtroom(courtroom), m_hints(screen, courtroom, this)
 {
     m_handlers.onAction(u"ooc-say"_s, [this](const QString &text) {
         if (!text.isEmpty() && m_courtroom.sayOoc(text)) {
             return;
         }
         m_screen.focus(m_courtroom.sayOoc() ? u"ooc-text"_s : u"ooc-name"_s);
+        m_hints.follow();
     });
-    m_handlers.onValue(u"ooc.text"_s, [this](const QString &text) { m_courtroom.writeOoc(text); });
+    m_handlers.onValue(u"ooc.text"_s, [this](const QString &text) {
+        m_courtroom.writeOoc(text);
+        m_hints.follow();
+    });
+    connect(&m_hints, &CommandHints::changed, this, &OocPanel::changed);
     m_handlers.onValue(u"ooc.name"_s, [this](const QString &name) { m_courtroom.setOocName(name); });
     m_handlers.onAction(u"link.open"_s, [](const QString &address) {
         if (const QUrl page(address); isWebPage(page)) {
@@ -71,6 +76,7 @@ void OocPanel::addTo(ui::Model &model) const
     model.texts.insert(u"ooc.text"_s, m_courtroom.oocText());
     model.texts.insert(u"log.reversed"_s, ui::flag(m_courtroom.settings().logNewestFirst()));
     model.lists.insert(m_lists);
+    m_hints.addTo(model);
 }
 
 } // namespace ao::app

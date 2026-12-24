@@ -1,0 +1,48 @@
+.commands {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line);
+
+  > .search { width: auto; min-width: 0; flex: none; margin: 0 10px; }
+  .no-commands { padding: 12px; text-align: center; color: var(--dim); }
+  .commands-body { display: flex; flex: 1; min-height: 0; border-top: 1px solid var(--line); }
+
+  .command-groups { width: 130px; flex: none; overflow: auto; padding: 6px; background-color: var(--drawer); border-right: 1px solid var(--line); }
+  .command-section { padding: 10px 8px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--faint); }
+  .command-group { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: var(--radius-inner); }
+  .command-group:hover { background-color: var(--hover); }
+  .command-group.on { background-color: var(--chosen); color: var(--text); }
+  .command-group .icon { font-size: 12px; color: var(--gold); }
+  .command-group-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .command-count { font-size: 11px; color: var(--faint); }
+
+  .command-list { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: auto; gap: 4px; padding: 8px; }
+  .command { flex-shrink: 0; background-color: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  .command.on { border-color: var(--accent); }
+  .command-line { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; }
+  .command-line:hover .command-name { color: var(--accent-light); }
+  .command-name { flex: none; max-width: 60%; font-weight: 700; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .command-about { flex: 1; min-width: 0; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .command.on .command-about { visibility: hidden; }
+  .command-of { flex: none; font-size: 11px; color: var(--faint); }
+  .command-line button { --control: 24px; padding: 0 10px; font-size: 12px; }
+
+  .command-form { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
+  .command-help, .command-aliases { font-size: 13px; color: var(--dim); }
+  .command-usages, .command-values { display: flex; flex-wrap: wrap; gap: 5px; }
+  .command-argument { display: flex; flex-direction: column; gap: 5px; }
+  .command-label { font-weight: 700; color: var(--text); }
+  .command-optional { font-weight: 400; font-size: 12px; color: var(--faint); }
+  .chip {
+    max-width: 100%; padding: 0 9px; font-size: 13px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background-color: var(--inset); border: 1px solid var(--line-strong); border-radius: var(--radius-small);
+  }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
+  .chip.on { background-color: var(--chosen); border-color: var(--accent); color: var(--text); }
+  .chip-detail { color: var(--dim); }
+
+  .command-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .command-written { flex: 1; min-width: 120px; overflow-wrap: anywhere; color: var(--text); }
+  .command-missing { font-size: 12px; color: var(--dim); }
+  .command-answers { padding: 8px 10px; background-color: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-small); }
+  .command-sent { color: var(--accent); overflow-wrap: anywhere; }
+  .command-answer { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+}

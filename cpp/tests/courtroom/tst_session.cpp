@@ -84,6 +84,7 @@ private Q_SLOTS:
     void looksComeWithTheirMessage();
     void onlyAReloadAsksForASubtheme();
     void looksAreOnlySentWhereTheyAreKnown();
+    void commandsHaveTheirOwnPacket();
     void itWorksOnAnotherThread();
 
 Q_SIGNALS:
@@ -711,6 +712,28 @@ void SessionTest::looksAreOnlySentWhereTheyAreKnown()
     message.letterEffects.clear();
     m_player->sendChatMessage(message);
     QCOMPARE(m_sent.size(), 1);
+}
+
+void SessionTest::commandsHaveTheirOwnPacket()
+{
+    m_player->sendOoc(u"Nick"_s, u"/ban 3"_s);
+    QCOMPARE(m_sent.constLast(), u"CT#Nick#/ban 3#%"_s);
+
+    receive(u"FL#command_packets#%"_s);
+    receive(u"DONE#%"_s);
+    QVERIFY(m_sent.contains(u"CML#%"_s));
+    const QSignalSpy lists(m_player.get(), &PlayerSession::commandsChanged);
+    receive(uR"(CML#{"name":"ban"}#{"name":"50<percent>"}#%)"_s);
+    QCOMPARE(lists.size(), 1);
+    QCOMPARE(lists.constFirst().constFirst().value<ao::courtroom::CommandList>().all().size(), 2);
+
+    m_player->sendOoc(u"Nick"_s, u"/ban 3 1d being rude"_s);
+    QCOMPARE(m_sent.constLast(), u"CMD#Nick#ban#3#1d#being#rude#%"_s);
+    // It can be a password.
+    m_player->sendOoc(u"Nick"_s, u"/my  pass "_s);
+    QCOMPARE(m_sent.constLast(), u"CMD#Nick#my##pass##%"_s);
+    m_player->sendOoc(u"Nick"_s, u"/"_s);
+    QCOMPARE(m_sent.constLast(), u"CT#Nick#/#%"_s);
 }
 
 void SessionTest::itWorksOnAnotherThread()
