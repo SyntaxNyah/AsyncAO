@@ -1,5 +1,7 @@
 #include "wardrobe/wardrobelist.h"
 
+#include "values/search.h"
+
 #include <QStringTokenizer>
 
 #include <algorithm>
@@ -42,20 +44,15 @@ bool isIn(const QStringList &folders, const QString &folder)
     return folder == noFolder ? folders.isEmpty() : folders.contains(folder);
 }
 
-bool isFound(const QString &name, const QString &search)
-{
-    return search.isEmpty() || name.contains(search, Qt::CaseInsensitive);
-}
-
 QList<Item> savedItems(const Content &saved, const Slots &characters, const Query &query)
 {
+    const values::Search search(query.search);
     QList<Item> items;
     int place = -1;
     for (const Entry &entry : saved.entries) {
         ++place;
-        const bool isShown = query.search.isEmpty()
-            ? isIn(entry.folders, query.folder)
-            : isFound(entry.nickname, query.search) || isFound(entry.character, query.search);
+        const bool isShown = search.isEmpty() ? isIn(entry.folders, query.folder)
+                                              : search.finds(entry.nickname) || search.finds(entry.character);
         if (!isShown) {
             continue;
         }
@@ -74,6 +71,7 @@ QList<Item> savedItems(const Content &saved, const Slots &characters, const Quer
 
 QList<Item> serverItems(const Content &saved, const Slots &characters, const QStringList &names, const Query &query)
 {
+    const values::Search search(query.search);
     QHash<QString, QStringList> folders;
     for (const Entry &entry : saved.entries) {
         folders.insert(entry.character.toCaseFolded(), entry.folders);
@@ -83,7 +81,7 @@ QList<Item> serverItems(const Content &saved, const Slots &characters, const QSt
     int place = -1;
     for (const QString &name : names) {
         ++place;
-        if ((isOfServer && query.hidden.contains(place)) || !isFound(name, query.search)) {
+        if ((isOfServer && query.hidden.contains(place)) || !search.finds(name)) {
             continue;
         }
         // The same name can be in the server's list more than once.
@@ -173,6 +171,11 @@ QList<Group> shownGroups(const Content &saved, const Slots &characters, const QS
     }
     if (query.isReversed) {
         std::ranges::reverse(items);
+    }
+    if (const values::Search search(query.search); !search.isEmpty()) {
+        std::ranges::stable_partition(items, [&search](const Item &item) {
+            return search.isStartOf(item.name) || search.isStartOf(item.character);
+        });
     }
     if (!isByFolder) {
         return {{.folder = std::nullopt, .items = items}};

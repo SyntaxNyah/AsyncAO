@@ -62,7 +62,7 @@ struct Query
     Source source = Source::Saved;
     // Only for what is saved. A search looks in all folders.
     QString folder = allFolders;
-    // Found in the name that is shown and in the character's own, whatever the case.
+    // Looks in the name that is shown and in the character's own. Names that start with it come first.
     QString search;
     Order order = Order::Custom;
     bool isReversed = false;

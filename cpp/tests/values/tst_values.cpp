@@ -1,5 +1,6 @@
 #include "values/check.h"
 #include "values/convert.h"
+#include "values/search.h"
 
 #include <QTest>
 
@@ -12,6 +13,7 @@ using ao::values::Check;
 using ao::values::converted;
 using ao::values::fitted;
 using ao::values::inRange;
+using ao::values::Search;
 
 class ValuesTest : public QObject
 {
@@ -25,6 +27,7 @@ public:
     Q_ENUM(Mode)
 
 private Q_SLOTS:
+    void searching();
     void conversion_data();
     void conversion();
     void limits_data();
@@ -125,6 +128,18 @@ void ValuesTest::ownCheck()
 
     QVERIFY(fitted(u"a"_s, QMetaType::fromType<QString>(), notEmpty).has_value());
     QVERIFY(!fitted(QString(), QMetaType::fromType<QString>(), notEmpty).has_value());
+}
+
+void ValuesTest::searching()
+{
+    const QString name = u"Phoenix Wright"_s;
+    QVERIFY(Search(u" wright  PHOENIX "_s).finds(name));
+    QVERIFY(Search(u"oeni"_s).finds(name));
+    QVERIFY(!Search(u"phoenix edgeworth"_s).finds(name));
+    QVERIFY(Search(u" phoenix  w"_s).isStartOf(name));
+    QVERIFY(!Search(u"wright"_s).isStartOf(name));
+    QVERIFY(Search(u"  "_s).isEmpty());
+    QVERIFY(Search(u"  "_s).finds(name));
 }
 
 QTEST_GUILESS_MAIN(ValuesTest)

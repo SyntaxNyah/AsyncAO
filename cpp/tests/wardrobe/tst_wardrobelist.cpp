@@ -16,6 +16,7 @@ private Q_SLOTS:
     void typedNames();
     void aFolderShowsItsOwn();
     void aSearchLooksEverywhere();
+    void whatStartsWithTheSearchComesFirst();
     void whatTheServerDoesNotHaveIsWorn();
     void orders();
     void idsStay();
@@ -101,6 +102,29 @@ void WardrobeListTest::aSearchLooksEverywhere()
 {
     QCOMPARE(shown({.folder = u"f2"_s, .search = u"PHOE"_s, .hidden = {}}), u"Nick"_s);
     QCOMPARE(shown({.folder = u"f2"_s, .search = u"nic"_s, .hidden = {}}), u"Nick"_s);
+}
+
+void WardrobeListTest::whatStartsWithTheSearchComesFirst()
+{
+    const Slots characters({u"Klavier Gavin"_s, u"Miles Edgeworth"_s, u"Gant"_s, u"Kristoph Gavin"_s, u"Gavinners"_s});
+    const auto namesFor = [&](const Query &query) {
+        QStringList names;
+        const QList<Group> groups = shownGroups(m_saved, characters, {}, query);
+        for (const Item &item : groups.constFirst().items) {
+            names.append(item.name);
+        }
+        return names.join(u'|');
+    };
+    Query query{.source = Source::Characters, .search = u"ga"_s, .hidden = {}};
+    QCOMPARE(namesFor(query), u"Gant|Gavinners|Klavier Gavin|Kristoph Gavin"_s);
+    query.order = Order::Name;
+    query.isReversed = true;
+    QCOMPARE(namesFor(query), u"Gavinners|Gant|Kristoph Gavin|Klavier Gavin"_s);
+    query.search = u"gavin k"_s;
+    QCOMPARE(namesFor(query), u"Kristoph Gavin|Klavier Gavin"_s);
+    // The name that the player gave counts as much as the character's own.
+    QCOMPARE(shown({.search = u"n"_s, .order = Order::Name, .hidden = {}}), u"Nick"_s);
+    QCOMPARE(shown({.search = u"p"_s, .hidden = {}}), u"Nick"_s);
 }
 
 void WardrobeListTest::whatTheServerDoesNotHaveIsWorn()
