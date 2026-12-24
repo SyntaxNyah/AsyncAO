@@ -56,6 +56,12 @@ public:
 
     [[nodiscard]] const courtroom::Background &background() const { return m_background; }
 
+    // In the server's order.
+    [[nodiscard]] const QList<courtroom::Area> &areas() const { return m_areas; }
+    // Another number whenever the names have changed, and with them which area an index means.
+    [[nodiscard]] int areaList() const { return m_areaList; }
+    void goToArea(const QString &area);
+
     void pick(int character);
     void watch();
     void wear(const QString &character);
@@ -80,7 +86,9 @@ Q_SIGNALS:
     void chatMessageReceived(const std::shared_ptr<const ao::courtroom::ChatMessage> &message);
 
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
+    void areasChanged();
 
+    void goToAreaRequested(const QString &area, QPrivateSignal);
     void sayOocRequested(const QString &name, const QString &text, QPrivateSignal);
     void pickRequested(int character, QPrivateSignal);
     void sayRequested(const ao::courtroom::OutgoingChatMessage &message, QPrivateSignal);
@@ -88,6 +96,7 @@ Q_SIGNALS:
 private:
     void end(const QString &reason);
     void onPicked(int character);
+    void takeAreas(const QList<courtroom::Area> &areas);
 
     RoomServer m_server;
     std::unique_ptr<Connection> m_connection;
@@ -100,6 +109,8 @@ private:
     bool m_hasEnded = false;
     QString m_worn;
     courtroom::Background m_background;
+    QList<courtroom::Area> m_areas;
+    int m_areaList = 0;
     // What to wear once the server gives the player this character.
     std::optional<std::pair<int, QString>> m_wearNext;
 };

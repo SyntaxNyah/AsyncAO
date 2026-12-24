@@ -64,6 +64,8 @@ public:
     void chooseShout(ao2::ShoutModifier shout);
     void chooseCustomShout(qsizetype shout);
 
+    void goToArea(const QString &area) { m_room->goToArea(area); }
+
     // The same emote again turns its preanimation on or off.
     void chooseEmote(qsizetype emote);
     void setPlaysPreanimation(bool plays);

@@ -1,5 +1,6 @@
 #include "app/room.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace ao::app {
@@ -44,6 +45,8 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
     connect(player, &courtroom::PlayerSession::featuresChanged, this,
             [this](const courtroom::ServerFeatures &features) { m_features = features; });
     connect(player, &courtroom::PlayerSession::ready, this, &Room::ready);
+    connect(player, &courtroom::PlayerSession::areasChanged, this, &Room::takeAreas);
+    connect(this, &Room::goToAreaRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::goToArea);
     connect(player, &courtroom::PlayerSession::refused, this,
             [this](const QString &reason) { end(tr("%1 refused you: %2").arg(m_server.name, reason)); });
     const Connection *closing = m_connection.get();
@@ -74,6 +77,24 @@ void Room::onPicked(int character)
     m_worn = next && next->first == character ? next->second : QString();
     Q_EMIT changed();
     Q_EMIT entered();
+}
+
+void Room::takeAreas(const QList<courtroom::Area> &areas)
+{
+    // Busy servers repeat what they have said.
+    if (areas == m_areas) {
+        return;
+    }
+    if (!std::ranges::equal(areas, m_areas, {}, &courtroom::Area::name, &courtroom::Area::name)) {
+        ++m_areaList;
+    }
+    m_areas = areas;
+    Q_EMIT areasChanged();
+}
+
+void Room::goToArea(const QString &area)
+{
+    Q_EMIT goToAreaRequested(area, QPrivateSignal());
 }
 
 void Room::pick(int character)

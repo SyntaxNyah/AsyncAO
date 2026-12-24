@@ -5,6 +5,7 @@
 #include "ui/screen.h"
 
 #include <QObject>
+#include <QString>
 
 namespace ao::app {
 
@@ -25,9 +26,13 @@ Q_SIGNALS:
     void changed();
 
 private:
+    // The id is the number of the list and the index in it.
+    void go(const QString &id);
+
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
+    QString m_search;
 };
 
 } // namespace ao::app

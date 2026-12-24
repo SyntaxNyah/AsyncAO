@@ -1,2 +1,25 @@
 <link rel="stylesheet" href="styles/areas.css">
-<div class="areas"></div>
+<div class="areas">
+  <div class="search">
+    <div class="icon icon-find"></div>
+    <input id="areas-search" bind="areas.search" placeholder="Search areas">
+    <div id="areas-clear" class="close" if="areas.search" on-click="areas.clear"><div class="icon icon-close"></div></div>
+  </div>
+  <div id="areas-list" class="area-list">
+    <div class="no-areas" if="areas.none">This server has no areas.</div>
+    <div class="no-areas" if="areas.unfound">No area has that name.</div>
+    <repeat model="areas" as="a">
+      <div lazy="yes" id="area-{a.id}" class="area status-{a.status.class} lock-{a.lock.class}" on-click="areas.go({a.id})">
+        <div class="area-head">
+          <div class="area-name">{a.name}</div>
+          <div class="area-players" if="a.players">{a.players} users</div>
+        </div>
+        <div class="area-about">
+          <div class="area-status" if="a.status">{a.status}</div>
+          <div class="area-manager" if="a.manager">CM: {a.manager}</div>
+          <div class="area-lock" if="a.lock">{a.lock}</div>
+        </div>
+      </div>
+    </repeat>
+  </div>
+</div>
