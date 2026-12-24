@@ -546,6 +546,13 @@ void MainWindowTest::edgesFollowTheMouse()
         const auto *grip = current()->item(id);
         return grip->mapToScene(grip->boundingRect().center()).toPoint();
     };
+    // The court record slides in.
+    const auto stands = [&place] {
+        const QPoint before = place();
+        QTest::qWait(50);
+        return place() == before;
+    };
+    QTRY_VERIFY(stands());
     const QPoint start = place();
 
     QTest::mousePress(m_window.get(), Qt::LeftButton, {}, start);
