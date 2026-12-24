@@ -15,6 +15,7 @@ public:
         : m_page(page), m_styles(styles), m_elements(elements)
     {
     }
+    ~PageUpdate() = default;
     Q_DISABLE_COPY_MOVE(PageUpdate)
 
     // The elements were just filled in from the model.

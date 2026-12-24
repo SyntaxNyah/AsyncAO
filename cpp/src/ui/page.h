@@ -15,6 +15,7 @@ namespace ao::ui {
 struct Page
 {
     Page(QQuickItem &item, std::shared_ptr<const Theme> usedTheme, Model values);
+    ~Page() = default;
     Q_DISABLE_COPY_MOVE(Page)
 
     [[nodiscard]] ScreenTime now() const { return clock.durationElapsed(); }

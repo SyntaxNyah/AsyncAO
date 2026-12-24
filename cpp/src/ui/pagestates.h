@@ -15,6 +15,7 @@ public:
         : m_page(page), m_styles(styles), m_scrolling(scrolling)
     {
     }
+    ~PageStates() = default;
     Q_DISABLE_COPY_MOVE(PageStates)
 
     void follow(Node &node);

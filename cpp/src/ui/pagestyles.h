@@ -12,6 +12,7 @@ class PageStyles
 {
 public:
     explicit PageStyles(Page &page);
+    ~PageStyles() = default;
     Q_DISABLE_COPY_MOVE(PageStyles)
 
     void styleNode(Node &node);

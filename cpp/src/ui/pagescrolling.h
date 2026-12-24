@@ -13,6 +13,7 @@ class PageScrolling
 {
 public:
     explicit PageScrolling(Page &page) : m_page(page) { }
+    ~PageScrolling() = default;
     Q_DISABLE_COPY_MOVE(PageScrolling)
 
     void add(Node &node);

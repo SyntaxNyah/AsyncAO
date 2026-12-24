@@ -25,6 +25,7 @@ public:
           m_assets(assets)
     {
     }
+    ~PageElements() = default;
     Q_DISABLE_COPY_MOVE(PageElements)
 
     // For the content of the page.

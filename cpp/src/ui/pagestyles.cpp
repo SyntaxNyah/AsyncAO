@@ -202,20 +202,18 @@ void PageStyles::needRestyle(Node &node, bool reachesSiblings)
 
 std::vector<Node *> PageStyles::takeRestyled()
 {
-    const std::vector<Node *> changed = std::exchange(m_restyled, {});
-    const NodeSet all(changed.begin(), changed.end());
+    std::vector<Node *> outermost = std::exchange(m_restyled, {});
+    const NodeSet all(outermost.begin(), outermost.end());
     NodeSet done;
-    std::vector<Node *> outermost;
-    for (Node *node : changed) {
-        bool isInside = false;
-        for (const Node *around = m_page.nodes.find(node->box->parent); around != nullptr && !isInside;
+    std::erase_if(outermost, [&](const Node *node) {
+        for (const Node *around = m_page.nodes.find(node->box->parent); around != nullptr;
              around = m_page.nodes.find(around->box->parent)) {
-            isInside = all.contains(around);
+            if (all.contains(around)) {
+                return true;
+            }
         }
-        if (!isInside && done.insert(node).second) {
-            outermost.push_back(node);
-        }
-    }
+        return !done.insert(node).second;
+    });
     return outermost;
 }
 

@@ -18,6 +18,7 @@ public:
         : m_page(page), m_styles(styles), m_elements(elements)
     {
     }
+    ~PageLazy() = default;
     Q_DISABLE_COPY_MOVE(PageLazy)
 
     // Lists them again: clear(), and then addInside() for every element.

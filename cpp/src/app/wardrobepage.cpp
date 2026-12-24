@@ -480,7 +480,7 @@ void WardrobePage::showModel()
     ui::Model model
         = wardrobeModel(m_view, m_groups, *m_room, m_saved, m_iniswaps, QDateTime::currentDateTime(), m_knownCards);
     model.texts.insert(u"note"_s, m_note.text());
-    m_screen.setModel(std::move(model));
+    m_screen.setModel(model);
 }
 
 } // namespace ao::app

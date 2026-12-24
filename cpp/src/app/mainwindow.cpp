@@ -108,9 +108,9 @@ QString MainWindow::folderFor(const QString &screenName) const
 void MainWindow::open(const QString &screenName)
 {
     const ScreenKind *kind = kindOf(screenName);
-    const QString folder
-        = kind != nullptr && (!kind->needsRoom || m_room != nullptr) ? folderFor(screenName) : QString();
-    if (folder.isEmpty()) {
+    const bool canOpen = kind != nullptr && (!kind->needsRoom || m_room != nullptr);
+    const QString folder = canOpen ? folderFor(screenName) : QString();
+    if (kind == nullptr || folder.isEmpty()) {
         qCWarning(lcWindow).noquote() << u"there is no screen %1"_s.arg(screenName);
         return;
     }
