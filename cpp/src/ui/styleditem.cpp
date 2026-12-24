@@ -1,5 +1,7 @@
 #include "ui/styleditem.h"
 
+#include <QQuickWindow>
+
 #include <algorithm>
 
 namespace ao::ui {
@@ -55,13 +57,18 @@ void MatrixTransform::applyTo(QMatrix4x4 *matrix) const
     *matrix *= m_matrix;
 }
 
+double pixelRatioOf(const QQuickItem &item)
+{
+    return item.window() != nullptr ? item.window()->effectiveDevicePixelRatio() : 1;
+}
+
 StyledItem::StyledItem(QQuickItem *parent) : QQuickItem(parent) { }
 
-void StyledItem::place(const Box &box, QPointF position)
+void StyledItem::place(const Box &box, const QRectF &drawn)
 {
     const ComputedStyle &style = box.style;
-    setPosition(position);
-    setSize(box.rect.size());
+    setPosition(drawn.topLeft());
+    setSize(drawn.size());
     setOpacity(std::clamp(style.opacity, 0.0, 1.0));
     setVisible(style.isVisible && style.display != Display::None);
 

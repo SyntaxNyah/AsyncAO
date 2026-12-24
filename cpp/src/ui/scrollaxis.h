@@ -15,8 +15,6 @@ public:
     // How far it can be scrolled.
     [[nodiscard]] double farthest() const;
     [[nodiscard]] double position() const { return m_position; }
-    // Whole pixels keep the text sharp.
-    [[nodiscard]] double shownPosition() const;
     // The size of the visible part.
     [[nodiscard]] double shownLength() const { return length(m_area->rect); }
 
@@ -42,7 +40,7 @@ public:
     void stayAtEnd() { m_staysAtEnd = true; }
     // Makes the thumb as long as the part that is shown, after a layout and before anything is shown.
     void sizeThumb();
-    void placeScrollbar();
+    void placeScrollbar(double pixelRatio);
 
 private:
     [[nodiscard]] double along(QPointF place) const;

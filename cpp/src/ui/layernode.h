@@ -7,6 +7,7 @@
 #include <QPointF>
 #include <QQuickWindow>
 #include <QSGNode>
+#include <QSizeF>
 
 #include <memory>
 #include <unordered_map>
@@ -24,6 +25,8 @@ struct Painted
     // Belongs to the element's item; nothing for an element without a picture.
     const QImage *image = nullptr;
     QPointF place;
+    // As it is drawn, on whole pixels.
+    QSizeF size;
     // Another number means that the element looks different.
     int revision = 0;
     // The theme's pictures by name, which backgrounds draw.

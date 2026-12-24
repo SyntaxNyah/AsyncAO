@@ -29,11 +29,6 @@ double ScrollAxis::farthest() const
     return canScroll ? std::max(0.0, whole - shownLength()) : 0;
 }
 
-double ScrollAxis::shownPosition() const
-{
-    return std::round(m_position);
-}
-
 void ScrollAxis::scrollBy(double distance, ScreenTime now)
 {
     m_start = m_position;
@@ -123,7 +118,7 @@ void ScrollAxis::sizeThumb()
     }
 }
 
-void ScrollAxis::placeScrollbar()
+void ScrollAxis::placeScrollbar(double pixelRatio)
 {
     const auto isShown = [this](const Node *part) {
         const ComputedStyle &style = part->box->style;
@@ -146,8 +141,9 @@ void ScrollAxis::placeScrollbar()
         thumb.moveLeft(place);
     }
     // Only its place is another one, so it is not drawn again.
-    m_thumb->shownRect.moveTopLeft(thumb.topLeft());
-    m_thumb->item->setPosition(thumb.topLeft());
+    m_thumb->shownRect = drawnRectOf(*m_thumb->box, pixelRatio);
+    m_thumb->item->setPosition(m_thumb->shownRect.topLeft());
+    m_thumb->item->setSize(m_thumb->shownRect.size());
     m_thumb->item->setVisible(hasTrack && isShown(m_thumb));
 }
 

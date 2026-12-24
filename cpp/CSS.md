@@ -42,6 +42,11 @@ Animated GIF, WebP and PNG pictures move in `<img>`, backgrounds and border pict
 seen. All frames are read with the theme, and the frames of one picture may take as much memory as the largest still
 picture.
 
+Everything is drawn on whole pixels of the screen: the edges of boxes, borders, outlines, backgrounds, lines of text and
+how far something is scrolled. Borders and outlines get no wider than written, but at least one pixel of the screen. The
+layout itself keeps its fractions, so lines of text break in the same places at every scale. What a transform moves,
+turns or scales is not rounded.
+
 A `<module src="modules/search.html" name="search" value="search.text">` puts the elements of that file in its place.
 Its other attributes are the values of the module: `{module.name}` there becomes `search` when the theme is read. A
 value can be the name of something in the model, so `bind="{module.value}"` and `{{module.value}}` both work. A value the

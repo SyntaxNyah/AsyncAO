@@ -11,7 +11,6 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using ao::ui::ElementItem;
 using ao::ui::Screen;
 
 // Text with elements in it that share its lines.
@@ -71,8 +70,7 @@ void InlineTest::show(const QString &css, const QString &markup, const ao::ui::M
 
 QRectF InlineTest::placeOf(const QString &id) const
 {
-    const ElementItem *item = m_screen->item(id);
-    return item != nullptr ? item->mapRectToItem(m_screen, QRectF({0, 0}, item->size())) : QRectF();
+    return m_screen->placeOf(id).value_or(QRectF());
 }
 
 void InlineTest::elementsShareALine()
@@ -178,8 +176,9 @@ void InlineTest::lettersStandHigherOrLower()
 
 void InlineTest::onlyThePartsAreClicked()
 {
-    show(u"#box { width: 120px; }"_s,
-         u"<div id=\"box\">A few <span id=\"link\" on-click=\"open\">words that go on for quite a while</span></div>"_s);
+    show(
+        u"#box { width: 120px; }"_s,
+        u"<div id=\"box\">A few <span id=\"link\" on-click=\"open\">words that go on for quite a while</span></div>"_s);
     const QSignalSpy clicks(m_screen, &Screen::actionRequested);
     const QRectF link = placeOf(u"link"_s);
     QVERIFY(link.height() > 60);

@@ -73,7 +73,8 @@ private:
     };
 
     [[nodiscard]] QPointF position() const { return {m_across.position(), m_down.position()}; }
-    [[nodiscard]] QPointF shownPosition() const { return {m_across.shownPosition(), m_down.shownPosition()}; }
+    // Whole pixels keep the text sharp.
+    [[nodiscard]] QPointF shownPosition() const;
 
     const Box *m_area = nullptr;
     // Where it was when it was last worked out what to draw.

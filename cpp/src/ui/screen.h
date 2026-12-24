@@ -82,6 +82,7 @@ Q_SIGNALS:
     void variableEdited(const QString &name, const QString &value);
 
 protected:
+    void itemChange(ItemChange change, const ItemChangeData &value) override;
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
     void updatePolish() override;
     void wheelEvent(QWheelEvent *event) override;

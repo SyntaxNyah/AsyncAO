@@ -48,6 +48,10 @@ class ThemeTest : public QObject
 {
     Q_OBJECT
 
+public:
+    // The places are the same on every computer then, because elements are drawn on whole pixels.
+    static void initMain() { qputenv("QT_ENABLE_HIGHDPI_SCALING", "0"); }
+
 private Q_SLOTS:
     void init();
 
@@ -439,9 +443,9 @@ void ThemeTest::unusualGridsAreLaidOut()
          u"<div id=\"grid\"><div id=\"item\"></div></div>"_s);
     QVERIFY(m_screen != nullptr);
 
-    const ElementItem *item = m_screen->item(u"item"_s);
-    QCOMPARE(item->width(), width);
-    QCOMPARE(item->x(), left);
+    const QRectF found = m_screen->placeOf(u"item"_s).value_or(QRectF());
+    QCOMPARE(found.width(), width);
+    QCOMPARE(found.x() - m_screen->placeOf(u"grid"_s).value_or(QRectF()).x(), left);
 }
 
 // As Edge 143 does it.
@@ -622,8 +626,7 @@ void ThemeTest::flexAndGridPlaceBoxes()
 
     const QStringList names{u"a"_s, u"b"_s, u"c"_s};
     for (qsizetype i = 0; i < names.size(); ++i) {
-        const ElementItem *item = m_screen->item(names.at(i));
-        const QRectF actual(item->position(), item->size());
+        const QRectF actual = m_screen->placeOf(names.at(i)).value_or(QRectF());
         const QRectF &wanted = expected.at(i);
         // Edge places in 64ths of a pixel.
         constexpr double tolerance = 0.05;

@@ -95,6 +95,12 @@ struct Box
 [[nodiscard]] double lineHeightOf(const ComputedStyle &style);
 [[nodiscard]] double baselineOf(const ComputedStyle &style);
 
+// The nearest place where a pixel of the screen begins. With a scale of 150 %, only every other one of ours does.
+[[nodiscard]] double onPixels(double value, double pixelRatio);
+[[nodiscard]] QPointF onPixels(QPointF point, double pixelRatio);
+// Where the box is drawn, relative to its parent: all its edges on whole pixels, going by where they are on the page.
+[[nodiscard]] QRectF drawnRectOf(const Box &box, double pixelRatio);
+
 // The box without its border and padding, in its own coordinates.
 [[nodiscard]] QRectF contentAreaOf(const Box &box);
 

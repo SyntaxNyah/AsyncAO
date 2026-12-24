@@ -633,7 +633,8 @@ help with that or stand in its way.
   only there on some systems, so name another one after it.
 - **Capital letters in file names count** on Linux, not on Windows. Write `Logo.png` the same way everywhere, or better use
   small letters only.
-- **The scale of the display** (125 %, 150 %) is taken care of: 1 `px` is then larger than a point of the screen. Pictures
+- **The scale of the display** (125 %, 150 %) is taken care of: 1 `px` is then larger than a point of the screen, and
+  every edge and border is moved to the nearest whole point. A border of `1px` stays one point wide at 150 %. Pictures
   that should stay sharp need twice the size; pixel art wants `image-rendering: pixelated`.
 - **What the ids of elements are for.** `viewport`, `message`, `announcement-picture`, `testimony-picture`,
   `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `search` and `address` get the

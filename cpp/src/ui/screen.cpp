@@ -358,6 +358,19 @@ void Screen::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry
     }
 }
 
+void Screen::itemChange(ItemChange change, const ItemChangeData &value)
+{
+    if (change == ItemDevicePixelRatioHasChanged) {
+        // Other places begin a pixel now.
+        for (const auto &node : m_page.nodes) {
+            node->isOutdated = true;
+        }
+        m_page.showsAgain = true;
+        polish();
+    }
+    QQuickItem::itemChange(change, value);
+}
+
 void Screen::followFrames(QQuickWindow *window)
 {
     disconnect(m_frames);
@@ -419,10 +432,11 @@ void Screen::showNodes()
 {
     m_scrolling.sizeThumbs();
     m_controls.placeParts();
+    const double pixelRatio = pixelRatioOf(*this);
     for (const auto &node : m_page.nodes) {
         // What is inside can reach out of it now, or not any more.
         node->item->setClip(node->box->cutsOff);
-        if (node->isOutdated || node->shownRect != node->box->rect || node->hasNewText()) {
+        if (node->isOutdated || node->shownRect != drawnRectOf(*node->box, pixelRatio) || node->hasNewText()) {
             showNode(*node);
         }
     }
@@ -455,7 +469,9 @@ void Screen::showNewLooks(const std::vector<Node *> &changed)
 
 void Screen::showNode(Node &node)
 {
-    node.item->show(*node.box, node.box->rect.topLeft());
+    const double pixelRatio = pixelRatioOf(*this);
+    const QRectF drawn = drawnRectOf(*node.box, pixelRatio);
+    node.item->show(*node.box, drawn);
     if (node.isScrollbar()) {
         // Only while there is something to scroll.
         m_page.nodes.find(node.box->parent)->scroller->place();
@@ -465,16 +481,20 @@ void Screen::showNode(Node &node)
     }
     if (node.embedded != nullptr) {
         const QRectF area = contentAreaOf(*node.box);
+        // As far from the edges of the drawn box as from those of the box itself.
+        const QPointF end = area.bottomRight() + drawn.bottomRight() - drawn.topLeft()
+            - QPointF(node.box->rect.width(), node.box->rect.height());
+        const QRectF inside(onPixels(area.topLeft(), pixelRatio), onPixels(end, pixelRatio));
         if (auto *styled = qobject_cast<EmbeddedItem *>(node.embedded.get())) {
             styled->followStyle(node.box->style);
         }
-        node.embedded->setPosition(area.topLeft());
-        node.embedded->setSize(area.size());
+        node.embedded->setPosition(inside.topLeft());
+        node.embedded->setSize(inside.size());
     }
     node.isOutdated = false;
     // Never the same twice, because a new element can get the address of one that is gone.
     node.revision = ++m_lastRevision;
-    node.shownRect = node.box->rect;
+    node.shownRect = drawn;
     node.shownText = textStampOf(*node.box);
 }
 

@@ -118,10 +118,8 @@ void AboutScreenTest::elementsAreWhereABrowserPutsThem()
     QFETCH(QRectF, expected);
     constexpr double tolerance = 0.05;
 
-    const ElementItem *item = m_screen->item(id);
-    QVERIFY(item != nullptr);
-
-    const QRectF actual(item->mapToScene({0, 0}), item->size());
+    // The items themselves lie on whole pixels.
+    const QRectF actual = m_screen->placeOf(id).value_or(QRectF());
     const QMarginsF difference(actual.left() - expected.left(), actual.top() - expected.top(),
                                actual.right() - expected.right(), actual.bottom() - expected.bottom());
     for (const double side : {difference.left(), difference.top(), difference.right(), difference.bottom()}) {

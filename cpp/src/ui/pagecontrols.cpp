@@ -417,7 +417,7 @@ void PageControls::placeLists()
         const bool fitsBelow = anchor.bottom() + listHeight <= m_page.screen.height();
         const double left = std::max(0.0, std::min(anchor.left(), m_page.screen.width() - node->item->width()));
         const double top = fitsBelow ? anchor.bottom() : std::max(0.0, anchor.top() - listHeight);
-        node->item->setPosition({left, top});
+        node->item->setPosition(onPixels(QPointF(left, top), pixelRatioOf(m_page.screen)));
     }
     if (std::exchange(m_showsPicked, false) && m_openSelect != nullptr) {
         revealPicked(*m_openSelect, true);

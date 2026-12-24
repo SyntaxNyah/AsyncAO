@@ -22,6 +22,9 @@ private:
     QMatrix4x4 m_matrix;
 };
 
+// How many pixels of the screen one of ours has; 1 outside of a window.
+[[nodiscard]] double pixelRatioOf(const QQuickItem &item);
+
 // An item whose place, size, opacity and transform follow the style of an element.
 class StyledItem : public QQuickItem
 {
@@ -36,7 +39,7 @@ public:
     [[nodiscard]] bool isDistorted() const { return m_isDistorted; }
 
 protected:
-    void place(const Box &box, QPointF position);
+    void place(const Box &box, const QRectF &drawn);
 
 private:
     MatrixTransform *m_transform = nullptr;

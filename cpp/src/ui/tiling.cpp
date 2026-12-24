@@ -93,16 +93,11 @@ Axis axisOf(const Length &position, Repeat mode, double areaStart, double areaLe
     return {.start = areaStart + position.resolveOrZero(free), .tile = tile, .gap = 0, .repeats = repeats};
 }
 
-double snapped(double value, double pixelRatio)
-{
-    return std::round(value * pixelRatio) / pixelRatio;
-}
-
 Axis snappedAxis(Axis axis, double pixelRatio)
 {
-    axis.start = snapped(axis.start, pixelRatio);
-    axis.tile = std::max(snapped(axis.tile, pixelRatio), 1 / pixelRatio);
-    axis.gap = snapped(axis.gap, pixelRatio);
+    axis.start = onPixels(axis.start, pixelRatio);
+    axis.tile = std::max(onPixels(axis.tile, pixelRatio), 1 / pixelRatio);
+    axis.gap = onPixels(axis.gap, pixelRatio);
     return axis;
 }
 
@@ -130,10 +125,9 @@ struct Place
     Corners<Radius> radii{};
 };
 
-Place placeOf(BackgroundBox which, const Box &box)
+Place placeOf(BackgroundBox which, const Box &box, QSizeF size, double pixelRatio)
 {
-    const QSizeF size = box.rect.size();
-    const PaddingBox padding = paddingBoxOf(box.style, size);
+    const PaddingBox padding = paddingBoxOf(box.style, size, pixelRatio);
     switch (which) {
     case BackgroundBox::BorderBox:
     case BackgroundBox::Text:
@@ -143,7 +137,8 @@ Place placeOf(BackgroundBox which, const Box &box)
     case BackgroundBox::ContentBox:
         break;
     }
-    const QRectF content = contentAreaOf(box);
+    const QRectF exact = contentAreaOf(box);
+    const QRectF content(onPixels(exact.topLeft(), pixelRatio), onPixels(exact.bottomRight(), pixelRatio));
     const QRectF &outer = padding.rect;
     const Sides<double> edges{.top = content.top() - outer.top(),
                               .right = outer.right() - content.right(),
@@ -202,7 +197,7 @@ std::optional<Run> runOf(const Strip &strip, double pixelRatio)
         break;
     }
     const double centered = strip.start + ((strip.length - strip.tile) / 2);
-    return Run{.origin = snapped(centered, pixelRatio), .tile = strip.tile, .gap = 0, .repeats = true};
+    return Run{.origin = onPixels(centered, pixelRatio), .tile = strip.tile, .gap = 0, .repeats = true};
 }
 
 double sizeOfSide(const BorderImageSize &size, double borderWidth, double area, double slice)
@@ -259,13 +254,13 @@ QList<BackgroundLayer> backgroundLayersOf(const ComputedStyle &style)
     return layers;
 }
 
-BackgroundAreas backgroundAreasOf(const Box &box, const BackgroundLayer &layer)
+BackgroundAreas backgroundAreasOf(const Box &box, const BackgroundLayer &layer, QSizeF size, double pixelRatio)
 {
     // Whole and opaque borders hide what lies under them, so it is not worth drawing there.
     const bool isOverBorder = layer.clip == BackgroundBox::BorderBox && box.style.borderWidth != Sides<double>{}
         && box.style.borderImage.picture.isEmpty() && hidesWhatIsUnder(box.style);
-    const Place clip = placeOf(isOverBorder ? BackgroundBox::PaddingBox : layer.clip, box);
-    return {.origin = placeOf(layer.origin, box).rect, .clip = clip.rect, .clipRadii = clip.radii};
+    const Place clip = placeOf(isOverBorder ? BackgroundBox::PaddingBox : layer.clip, box, size, pixelRatio);
+    return {.origin = placeOf(layer.origin, box, size, pixelRatio).rect, .clip = clip.rect, .clipRadii = clip.radii};
 }
 
 QRectF borderImageAreaOf(const ComputedStyle &style, QSizeF size)
@@ -311,8 +306,8 @@ QList<BorderSlice> sliceBorderImage(const ComputedStyle &style, QSizeF size, QSi
         = {.top = width.top * fit, .right = width.right * fit, .bottom = width.bottom * fit, .left = width.left * fit};
 
     const auto lines = [pixelRatio](double start, double end, double first, double last) {
-        return Lines{snapped(start, pixelRatio), snapped(start + first, pixelRatio), snapped(end - last, pixelRatio),
-                     snapped(end, pixelRatio)};
+        return Lines{onPixels(start, pixelRatio), onPixels(start + first, pixelRatio), onPixels(end - last, pixelRatio),
+                     onPixels(end, pixelRatio)};
     };
     const Lines across = lines(area.left(), area.right(), width.left, width.right);
     const Lines down = lines(area.top(), area.bottom(), width.top, width.bottom);

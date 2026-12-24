@@ -23,7 +23,8 @@ class ElementItem : public StyledItem
 public:
     explicit ElementItem(QQuickItem *parent = nullptr);
 
-    void show(const Box &box, QPointF position);
+    // Drawn at this place in its parent.
+    void show(const Box &box, const QRectF &drawn);
     // Draws only this one element, without its transform and opacity.
     void showOwnBox(const Box &box, QPointF position);
     // The letters of the element and of everything inside it, counted from its corner.

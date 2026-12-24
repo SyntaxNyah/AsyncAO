@@ -102,14 +102,20 @@ void placeImage(QSGImageNode &node, const QImage &image, const ComputedStyle &st
 }
 
 QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLetters, const QColor &color,
-                          QPointF offset)
+                          QPointF offset, double pixelRatio)
 {
     QSGTextNode *node = window.createTextNode();
     node->setColor(color);
     node->setRenderType(usesOwnLetters ? QSGTextNode::CurveRendering : QSGTextNode::NativeRendering);
     for (const auto &child : box.children) {
         if (child->text) {
-            node->addTextLayout(child->rect.topLeft() + offset, child->text.get());
+            // The system's letters are drawn for whole pixels.
+            for (int i = 0; i < child->text->lineCount(); ++i) {
+                const QTextLine line = child->text->lineAt(i);
+                const QPointF start(line.naturalTextRect().left(), line.y() + line.ascent());
+                const QPointF drawn = onPixels(child->rect.topLeft() + start, pixelRatio);
+                node->addTextLayout(drawn - start + offset, child->text.get(), -1, -1, i, 1);
+            }
         }
     }
     return node;
@@ -222,7 +228,8 @@ struct LayerNode::Pieces
 
     void update(QQuickWindow &window, const Painted &element, bool usesOwnLetters);
     void updateBackground(QQuickWindow &window, const Painted &element);
-    void updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer);
+    void updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer,
+                        double pixelRatio);
     void updatePicture(QQuickWindow &window, BackgroundPiece &piece, const Painted &element,
                        const BackgroundLayer &layer);
     void updateFrame(QQuickWindow &window, const Painted &element);
@@ -231,10 +238,11 @@ struct LayerNode::Pieces
     void updateText(QQuickWindow &window, const Painted &element, bool usesOwnLetters);
 };
 
-void LayerNode::Pieces::updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer)
+void LayerNode::Pieces::updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer,
+                                       double pixelRatio)
 {
     const auto &gradient = layer.image->gradient;
-    const BackgroundAreas areas = backgroundAreasOf(*element.box, layer);
+    const BackgroundAreas areas = backgroundAreasOf(*element.box, layer, element.size, pixelRatio);
     const auto tiling = placeTiles(layer, areas, std::nullopt, 1);
     if (!gradient || !tiling) {
         piece.gradient.reset();
@@ -259,8 +267,8 @@ void LayerNode::Pieces::updatePicture(QQuickWindow &window, BackgroundPiece &pie
         return;
     }
     const QImage &source = *found;
-    const BackgroundAreas areas = backgroundAreasOf(*element.box, layer);
     const double pixelRatio = window.effectiveDevicePixelRatio();
+    const BackgroundAreas areas = backgroundAreasOf(*element.box, layer, element.size, pixelRatio);
     const auto tiling = placeTiles(layer, areas, QSizeF(source.size()), pixelRatio);
     if (!tiling) {
         return;
@@ -288,7 +296,7 @@ void LayerNode::Pieces::updateBackground(QQuickWindow &window, const Painted &el
         BackgroundPiece &piece = background.at(static_cast<std::size_t>(i));
         if (layer.image->gradient) {
             piece.picture.clear();
-            updateGradient(piece, element, layer);
+            updateGradient(piece, element, layer, window.effectiveDevicePixelRatio());
         } else {
             piece.gradient.reset();
             updatePicture(window, piece, element, layer);
@@ -308,8 +316,8 @@ void LayerNode::Pieces::updateFrame(QQuickWindow &window, const Painted &element
     if (found == element.pictures->cend() || found->isNull()) {
         return;
     }
-    const auto slices = sliceBorderImage(element.box->style, element.box->rect.size(), found->size(),
-                                         window.effectiveDevicePixelRatio());
+    const auto slices
+        = sliceBorderImage(element.box->style, element.size, found->size(), window.effectiveDevicePixelRatio());
     if (slices.isEmpty()) {
         return;
     }
@@ -357,8 +365,7 @@ void LayerNode::Pieces::updateImage(QQuickWindow &window, const Painted &element
 void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, bool letters)
 {
     const ComputedStyle &style = element.box->style;
-    const QSizeF size = element.box->rect.size();
-    const QRectF area(element.place, size);
+    const QRectF area(element.place, element.size);
     if (!isPlain(style) || !element.box->fragments.isEmpty()) {
         rectangle.reset();
     } else {
@@ -376,7 +383,8 @@ void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, boo
         if (textPlace == nullptr || shownText != text) {
             shownText = text;
             textPlace = std::make_unique<QSGTransformNode>();
-            textPlace->appendChildNode(makeTextNode(window, *element.box, letters, Qt::black, {}));
+            textPlace->appendChildNode(
+                makeTextNode(window, *element.box, letters, Qt::black, {}, window.effectiveDevicePixelRatio()));
         }
         placeText(element.place);
         return;
@@ -414,19 +422,20 @@ void LayerNode::Pieces::updateText(QQuickWindow &window, const Painted &element,
                           lines.thickness.percent, lines.offset.pixels, lines.offset.percent, style.stroke.width,
                           style.stroke.color.value_or(style.color).rgba(), pixelRatio);
     }
-    const std::size_t text = qHashMulti(look, textStampOf(box), usesOwnLetters);
+    const std::size_t text = qHashMulti(look, textStampOf(box), usesOwnLetters, pixelRatio);
     if (textPlace == nullptr || shownText != text) {
         shownText = text;
         textPlace = std::make_unique<QSGTransformNode>();
         // The first shadow in the list lies on top of the others, and the letters on top of all.
         for (qsizetype i = hasBlurredTextShadow(style) ? 0 : style.textShadows.size(); i > 0; --i) {
             const Shadow &shadow = style.textShadows.at(i - 1);
-            textPlace->appendChildNode(makeTextNode(window, box, usesOwnLetters, shadow.color, shadow.offset));
+            textPlace->appendChildNode(
+                makeTextNode(window, box, usesOwnLetters, shadow.color, shadow.offset, pixelRatio));
         }
         if (QSGNode *under = makePictureNode(window, paintUnderText(box, pixelRatio))) {
             textPlace->appendChildNode(under);
         }
-        textPlace->appendChildNode(makeTextNode(window, box, usesOwnLetters, letters, {}));
+        textPlace->appendChildNode(makeTextNode(window, box, usesOwnLetters, letters, {}, pixelRatio));
         if (QSGNode *over = makePictureNode(window, paintOverText(box, pixelRatio))) {
             textPlace->appendChildNode(over);
         }
@@ -453,19 +462,21 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
 {
     std::unordered_map<const Box *, std::unique_ptr<Pieces>> before = std::exchange(m_pieces, {});
     std::vector<Part> parts;
+    const double pixelRatio = window.effectiveDevicePixelRatio();
     for (const Painted &element : elements) {
         const Box &box = *element.box;
         auto known = before.find(&box);
         std::unique_ptr<Pieces> pieces = known != before.end() ? std::move(known->second) : std::make_unique<Pieces>();
         pieces->update(window, element, usesOwnLetters);
 
-        const QRectF area(element.place, box.rect.size());
-        const QList<QRectF> places = box.fragments.isEmpty() ? QList{QRectF({0, 0}, box.rect.size())} : box.fragments;
+        const QRectF area(element.place, element.size);
+        const QList<QRectF> places = box.fragments.isEmpty() ? QList{QRectF({0, 0}, element.size)} : box.fragments;
         if (pieces->rectangle != nullptr) {
             parts.push_back({.kind = Kind::Rectangle, .area = area, .node = pieces->rectangle.get()});
         } else if (!element.isTextOnly && hasBox(box.style)) {
             for (qsizetype i = 0; i < places.size(); ++i) {
-                const QRectF &place = places.at(i);
+                const QRectF place(onPixels(places.at(i).topLeft(), pixelRatio),
+                                   onPixels(places.at(i).bottomRight(), pixelRatio));
                 const QPointF start = element.place + place.topLeft();
                 parts.push_back({.kind = Kind::Box,
                                  .area = boxAreaOf(box.style, place.size()).translated(start),
@@ -549,9 +560,9 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
         for (; part != end && boxes.hasRoomFor(part->element->box->style); ++part) {
             const ComputedStyle &style = part->element->box->style;
             if (part->isCutLeft || part->isCutRight) {
-                boxes.add(openAtTheCut(style, *part), part->place);
+                boxes.add(openAtTheCut(style, *part), part->place, pixelRatio);
             } else {
-                boxes.add(style, part->place);
+                boxes.add(style, part->place, pixelRatio);
             }
         }
         boxes.finish();

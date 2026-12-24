@@ -159,10 +159,8 @@ void CourtroomPageTest::aCharacterBringsItsChatbox()
     m_screen->ensurePolished();
     QVERIFY(text(u"box"_s).endsWith(u"/misc/kurain/chatbox.png"));
 
-    const auto placeOf = [this](const QString &id) {
-        const ao::ui::ElementItem *item = m_screen->item(id);
-        return item->mapRectToScene(item->boundingRect());
-    };
+    // The items themselves lie on whole pixels.
+    const auto placeOf = [this](const QString &id) { return m_screen->placeOf(id).value_or(QRectF()); };
     const QRectF stage = placeOf(u"viewport"_s);
     const auto isAt = [&stage](const QRectF &place, double left, double top, double width, double height) {
         constexpr double tolerance = 1;

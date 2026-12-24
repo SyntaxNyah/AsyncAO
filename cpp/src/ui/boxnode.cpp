@@ -203,12 +203,28 @@ Quad shadowQuad(const Shadow &shadow, const QRectF &box, const Corners<Radius> &
     return quad;
 }
 
-Quad boxQuad(const ComputedStyle &style, const QRectF &box, const Corners<Radius> &radii)
+// As in CSS, a line gets no wider than asked for and never vanishes.
+double lineOnPixels(double width, double pixelRatio)
+{
+    // What was calculated can be a hair less than the pixel it stands for.
+    constexpr double hair = 0.01;
+    return width > 0 ? std::max(1.0, std::floor((width * pixelRatio) + hair)) / pixelRatio : 0;
+}
+
+Sides<double> bordersOnPixels(const Sides<double> &border, double pixelRatio)
+{
+    return {.top = lineOnPixels(border.top, pixelRatio),
+            .right = lineOnPixels(border.right, pixelRatio),
+            .bottom = lineOnPixels(border.bottom, pixelRatio),
+            .left = lineOnPixels(border.left, pixelRatio)};
+}
+
+Quad boxQuad(const ComputedStyle &style, const QRectF &box, const Corners<Radius> &radii, double pixelRatio)
 {
     Quad quad;
     quad.rect = box;
     setRadii(quad.values, radii);
-    quad.values.widths = toVector(style.borderWidth);
+    quad.values.widths = toVector(bordersOnPixels(style.borderWidth, pixelRatio));
     quad.values.extra = packed(style.borderStyle);
     quad.values.background = premultiplied(backgroundOf(style));
     // A border picture is drawn in place of the border colours.
@@ -227,16 +243,17 @@ bool hasOutline(const ComputedStyle &style)
 }
 
 // A border of its own, around the box at a distance.
-Quad outlineQuad(const ComputedStyle &style, const QRectF &box, const Corners<Radius> &radii)
+Quad outlineQuad(const ComputedStyle &style, const QRectF &box, const Corners<Radius> &radii, double pixelRatio)
 {
-    const double reach = style.outlineOffset + style.outlineWidth;
+    const double line = lineOnPixels(style.outlineWidth, pixelRatio);
+    const double reach = onPixels(style.outlineOffset, pixelRatio) + line;
     Quad quad;
     quad.rect = box.adjusted(-reach, -reach, reach, reach);
     setRadii(quad.values, grown(radii, reach));
-    const auto width = static_cast<float>(style.outlineWidth);
+    const auto width = static_cast<float>(line);
     quad.values.widths = {width, width, width, width};
-    const LineStyle line = style.outlineStyle;
-    quad.values.extra = packed({.top = line, .right = line, .bottom = line, .left = line});
+    const LineStyle look = style.outlineStyle;
+    quad.values.extra = packed({.top = look, .right = look, .bottom = look, .left = look});
     const Rgba color = premultiplied(style.outlineColor);
     quad.values.border = {.top = color, .right = color, .bottom = color, .left = color};
     return quad;
@@ -355,9 +372,9 @@ Corners<Radius> insideBorder(const Corners<Radius> &radii, const Sides<double> &
             .bottomLeft = shrunk(radii.bottomLeft, border.left, border.bottom)};
 }
 
-PaddingBox paddingBoxOf(const ComputedStyle &style, QSizeF size)
+PaddingBox paddingBoxOf(const ComputedStyle &style, QSizeF size, double pixelRatio)
 {
-    const Sides<double> &border = style.borderWidth;
+    const Sides<double> border = bordersOnPixels(style.borderWidth, pixelRatio);
     return {.rect = QRectF({0, 0}, size).adjusted(border.left, border.top, -border.right, -border.bottom),
             .radii = insideBorder(resolvedRadii(style.radius, size), border)};
 }
@@ -426,7 +443,7 @@ bool BoxNode::hasRoomFor(const ComputedStyle &style) const
     return m_content->vertices.size() + (quads * cornersPerQuad) <= mostCorners;
 }
 
-void BoxNode::add(const ComputedStyle &style, const QRectF &box)
+void BoxNode::add(const ComputedStyle &style, const QRectF &box, double pixelRatio)
 {
     Vertices &vertices = m_content->vertices;
     Indices &indices = m_content->indices;
@@ -441,13 +458,13 @@ void BoxNode::add(const ComputedStyle &style, const QRectF &box)
         }
     }
     if (hasOutline(style)) {
-        const double offset = style.outlineOffset - edgeRoom;
-        addFrame(outlineQuad(style, box, radii),
+        const double offset = onPixels(style.outlineOffset, pixelRatio) - edgeRoom;
+        addFrame(outlineQuad(style, box, radii, pixelRatio),
                  radii == Corners<Radius>{} ? box.adjusted(-offset, -offset, offset, offset) : QRectF(), vertices,
                  indices);
     }
     if (background.alpha() > 0 || widestOf(style.borderWidth) > 0) {
-        Quad quad = boxQuad(style, box, radii);
+        Quad quad = boxQuad(style, box, radii, pixelRatio);
         addFrame(quad, inside, vertices, indices);
         if (!inside.isEmpty() && background.alpha() > 0) {
             // How box.frag knows that there is nothing but the background colour.
@@ -456,7 +473,7 @@ void BoxNode::add(const ComputedStyle &style, const QRectF &box)
         }
     }
     // Inset shadows lie on the background, within the border.
-    PaddingBox padding = paddingBoxOf(style, box.size());
+    PaddingBox padding = paddingBoxOf(style, box.size(), pixelRatio);
     padding.rect.translate(box.topLeft());
     for (qsizetype i = style.shadows.size() - 1; i >= 0; --i) {
         if (style.shadows.at(i).isInset) {

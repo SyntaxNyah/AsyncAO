@@ -1375,6 +1375,27 @@ double baselineOf(const ComputedStyle &style)
     return std::floor((lineHeightOf(style) - glyphHeight) / 2) + ascent;
 }
 
+double onPixels(double value, double pixelRatio)
+{
+    return std::round(value * pixelRatio) / pixelRatio;
+}
+
+QPointF onPixels(QPointF point, double pixelRatio)
+{
+    return {onPixels(point.x(), pixelRatio), onPixels(point.y(), pixelRatio)};
+}
+
+QRectF drawnRectOf(const Box &box, double pixelRatio)
+{
+    QPointF around;
+    for (const Box *outer = box.parent; outer != nullptr; outer = outer->parent) {
+        around += outer->rect.topLeft();
+    }
+    const QPointF start = onPixels(around + box.rect.topLeft(), pixelRatio);
+    const QPointF end = onPixels(around + box.rect.bottomRight(), pixelRatio);
+    return QRectF(start, end).translated(-onPixels(around, pixelRatio));
+}
+
 QRectF contentAreaOf(const Box &box)
 {
     // Percentages count from the width of the container.

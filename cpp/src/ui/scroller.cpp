@@ -103,24 +103,31 @@ void Scroller::followLayout(const NodeList &nodes, const std::vector<const Node 
     place();
 }
 
+QPointF Scroller::shownPosition() const
+{
+    return onPixels(position(), pixelRatioOf(*m_content));
+}
+
 void Scroller::place()
 {
+    const double pixelRatio = pixelRatioOf(*m_content);
     const QPointF position = shownPosition();
     m_content->setPosition(-position);
     for (const Sticky &sticky : m_stickies) {
         const double edge = position.y() + sticky.box->style.inset.top.resolveOrZero(m_area->rect.height());
         const double offset = std::clamp(edge - sticky.top, 0.0, sticky.room);
-        sticky.item->setPosition(sticky.box->rect.topLeft() + QPointF(0, offset));
+        sticky.item->setPosition(drawnRectOf(*sticky.box, pixelRatio).topLeft()
+                                 + QPointF(0, onPixels(offset, pixelRatio)));
     }
     for (const Fixed &fixed : m_fixed) {
         QPointF scrolled;
         for (const Scroller *scroller : fixed.around) {
             scrolled += scroller->shownPosition();
         }
-        fixed.item->setPosition(fixed.box->rect.topLeft() + scrolled);
+        fixed.item->setPosition(drawnRectOf(*fixed.box, pixelRatio).topLeft() + scrolled);
     }
-    m_down.placeScrollbar();
-    m_across.placeScrollbar();
+    m_down.placeScrollbar(pixelRatio);
+    m_across.placeScrollbar(pixelRatio);
 }
 
 double Scroller::distanceOf(const QRectF &part) const

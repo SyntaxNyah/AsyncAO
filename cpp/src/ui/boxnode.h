@@ -17,7 +17,7 @@ struct PaddingBox
     QRectF rect;
     Corners<Radius> radii{};
 };
-[[nodiscard]] PaddingBox paddingBoxOf(const ComputedStyle &style, QSizeF size);
+[[nodiscard]] PaddingBox paddingBoxOf(const ComputedStyle &style, QSizeF size, double pixelRatio);
 
 // The radii in pixels, made smaller together when two corners would overlap.
 [[nodiscard]] Corners<Radius> resolvedRadii(const Corners<CornerRadius> &radius, QSizeF size);
@@ -45,8 +45,8 @@ public:
 
     void clear();
     [[nodiscard]] bool hasRoomFor(const ComputedStyle &style) const;
-    // Later ones lie on earlier ones.
-    void add(const ComputedStyle &style, const QRectF &box);
+    // Later ones lie on earlier ones. Borders are whole pixels wide.
+    void add(const ComputedStyle &style, const QRectF &box, double pixelRatio);
     void finish();
 
 private:

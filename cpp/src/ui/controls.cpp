@@ -122,7 +122,8 @@ void TextField::show(const Box &box, bool usesOwnLetters)
     applyStyle(*this, box, usesOwnLetters);
     // In the middle, with its letters on the same height as those of any other text.
     const double line = area.center().y() - (lineHeightOf(box.style) / 2);
-    setPosition({area.left(), line + baselineOf(box.style) - baselineOffset()});
+    const QPointF letters(area.left(), line + baselineOf(box.style));
+    setPosition(onPixels(letters, pixelRatioOf(*this)) - QPointF(0, baselineOffset()));
     setSize({area.width(), std::ceil(contentHeight())});
     m_caret->followStyle(box.style);
 }
@@ -162,10 +163,10 @@ void TextArea::show(const Box &box, bool usesOwnLetters)
 {
     const QRectF area = contentAreaOf(box);
     applyStyle(*m_text, box, usesOwnLetters);
-    setPosition(area.topLeft());
+    setPosition(onPixels(area.topLeft(), pixelRatioOf(*this)));
     setSize(area.size());
     m_text->setWidth(area.width());
-    m_firstLine = baselineOf(box.style) - m_text->baselineOffset();
+    m_firstLine = onPixels(baselineOf(box.style), pixelRatioOf(*this)) - m_text->baselineOffset();
     placeText();
     m_caret->followStyle(box.style);
 }
@@ -182,7 +183,7 @@ void TextArea::placeText()
     const double whole = m_firstLine + m_text->contentHeight();
     m_scrolled = std::clamp(m_scrolled, 0.0, std::max(0.0, whole - shown));
     m_text->setHeight(std::max(m_text->contentHeight(), shown - m_firstLine));
-    m_text->setY(m_firstLine - m_scrolled);
+    m_text->setY(m_firstLine - onPixels(m_scrolled, pixelRatioOf(*this)));
 }
 
 void TextArea::followCursor()

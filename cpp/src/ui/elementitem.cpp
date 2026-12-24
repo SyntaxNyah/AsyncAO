@@ -38,9 +38,9 @@ ElementItem::ElementItem(QQuickItem *parent) : StyledItem(parent)
     prepareTextures(window());
 }
 
-void ElementItem::show(const Box &box, QPointF position)
+void ElementItem::show(const Box &box, const QRectF &drawn)
 {
-    place(box, position);
+    place(box, drawn);
     setClip(box.cutsOff);
     m_parts = box.fragments;
     if (m_takesPointer != box.style.takesPointer || m_cursor != box.style.cursor) {
@@ -60,7 +60,12 @@ void ElementItem::showOwnBox(const Box &box, QPointF position)
 {
     setPosition(position);
     setSize(box.rect.size());
-    setPainted({{.box = &box, .image = &m_image, .place = {}, .revision = ++m_ownRevision, .pictures = m_pictures}},
+    setPainted({{.box = &box,
+                 .image = &m_image,
+                 .place = {},
+                 .size = box.rect.size(),
+                 .revision = ++m_ownRevision,
+                 .pictures = m_pictures}},
                true);
 }
 
@@ -68,7 +73,12 @@ void ElementItem::showLetters(const Box &box)
 {
     std::vector<Painted> elements;
     const auto add = [&elements](const auto &addInside, const Box &of, QPointF place) -> void {
-        elements.push_back({.box = &of, .place = place, .revision = 0, .pictures = nullptr, .isTextOnly = true});
+        elements.push_back({.box = &of,
+                            .place = place,
+                            .size = of.rect.size(),
+                            .revision = 0,
+                            .pictures = nullptr,
+                            .isTextOnly = true});
         for (const auto &child : of.children) {
             if (!child->text) {
                 addInside(addInside, *child, place + child->rect.topLeft());

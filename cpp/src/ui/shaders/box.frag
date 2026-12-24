@@ -32,6 +32,19 @@ float coverage(float distance)
     return clamp(0.5 - distance / pixel, 0.0, 1.0);
 }
 
+// How much of the pixel lies in a box. The distance to a sharp corner jumps too much for its softness, so each
+// direction counts by itself there.
+float boxCoverage(vec2 point, vec2 halfSize, vec2 radius)
+{
+    if (max(radius.x, radius.y) > 0.0) {
+        return coverage(roundedBox(point, halfSize, radius));
+    }
+    vec2 pixel = max(vec2(length(vec2(dFdx(point.x), dFdy(point.x))), length(vec2(dFdx(point.y), dFdy(point.y)))),
+                     0.00001);
+    vec2 inside = clamp(0.5 - (abs(point) - halfSize) / pixel, 0.0, 1.0);
+    return inside.x * inside.y;
+}
+
 // The integral of a Gaussian, close enough for a shadow.
 vec2 gaussianIntegral(vec2 x)
 {
@@ -80,10 +93,16 @@ int borderSide(vec2 point, vec2 halfSize)
 // The box that is left inside a part of the border.
 float within(vec2 point, vec2 halfSize, vec2 radius, float part)
 {
-    vec2 innerHalf = halfSize - (widths.yx + widths.wz) * (part * 0.5);
-    vec2 innerPoint = point - (widths.wx - widths.yz) * (part * 0.5);
+    // Where no border ends at a sharp corner, the soft pixel of the edge is not a part of one.
+    const float NOTHING = -2.0;
+    vec4 inner = widths * part;
+    if (max(radius.x, radius.y) == 0.0) {
+        inner = mix(inner, vec4(NOTHING), equal(widths, vec4(0.0)));
+    }
+    vec2 innerHalf = halfSize - (inner.yx + inner.wz) * 0.5;
+    vec2 innerPoint = point - (inner.wx - inner.yz) * 0.5;
     vec2 beside = vec2(point.x < 0.0 ? widths.w : widths.y, point.y < 0.0 ? widths.x : widths.z);
-    return coverage(roundedBox(innerPoint, innerHalf, max(radius - beside * part, 0.0)));
+    return boxCoverage(innerPoint, innerHalf, max(radius - beside * part, 0.0));
 }
 
 // How much of the border is there at this point, for lines that are not solid. Dashes and dots follow the straight
@@ -126,9 +145,9 @@ float insetShadow(vec2 point, vec2 halfSize, vec2 radius)
         vec2 holeRadius = min(radius.x, radius.y) > 0.0 ? clamp(radius - extra, vec2(0.0), holeHalf) : vec2(0.0);
         vec2 moved = point - widths.zw;
         hole = widths.y > 0.0 ? shadow(moved, holeHalf, holeRadius, widths.y)
-                              : coverage(roundedBox(moved, holeHalf, holeRadius));
+                              : boxCoverage(moved, holeHalf, holeRadius);
     }
-    return (1.0 - hole) * coverage(roundedBox(point, halfSize, radius));
+    return (1.0 - hole) * boxCoverage(point, halfSize, radius);
 }
 
 void main()
@@ -152,12 +171,12 @@ void main()
     // A shadow has -1 as its first border width, and its blur as the second.
     if (widths.x < 0.0) {
         float strength = widths.y > 0.0 ? shadow(point, halfSize, radius, widths.y)
-                                        : coverage(roundedBox(point, halfSize, radius));
+                                        : boxCoverage(point, halfSize, radius);
         fragColor = background * strength * qt_Opacity;
         return;
     }
 
-    float outside = coverage(roundedBox(point, halfSize, radius));
+    float outside = boxCoverage(point, halfSize, radius);
     vec4 color = background;
     if (widths != vec4(0.0)) {
         int side = borderSide(point, halfSize);

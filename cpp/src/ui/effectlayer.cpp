@@ -232,7 +232,7 @@ void EffectLayer::show(const Box &box, const std::vector<Underlay> &underlays)
 
     const ComputedStyle &style = box.style;
     const QSizeF size = box.rect.size();
-    place(box, m_element->position());
+    place(box, QRectF(m_element->position(), m_element->size()));
     m_area = drawnArea(box, *m_element);
     if (m_area.isEmpty()) {
         // There is nothing to see, and the shaders divide by the size.

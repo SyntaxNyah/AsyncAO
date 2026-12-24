@@ -35,6 +35,7 @@ public:
         layer.elements.push_back({.box = node.box,
                                   .image = &node.item->image(),
                                   .place = place,
+                                  .size = node.item->size(),
                                   .revision = node.revision,
                                   .pictures = node.item->pictures()});
     }

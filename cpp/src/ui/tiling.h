@@ -31,7 +31,9 @@ struct BackgroundAreas
     QRectF clip;
     Corners<Radius> clipRadii{};
 };
-[[nodiscard]] BackgroundAreas backgroundAreasOf(const Box &box, const BackgroundLayer &layer);
+// For a box that is drawn with this size.
+[[nodiscard]] BackgroundAreas backgroundAreasOf(const Box &box, const BackgroundLayer &layer, QSizeF size,
+                                                double pixelRatio);
 
 // The tiles of one layer. They lie in a grid, which starts at the origin and goes on in the directions that repeat.
 struct Tiling
