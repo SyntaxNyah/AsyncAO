@@ -161,6 +161,16 @@ QList<QUrl> AssetAddresses::speedLines(const QString &character, const QString &
     return ownOrShared(character, chatbox, isProsecution ? u"prosecution_speedlines"_s : u"defense_speedlines"_s);
 }
 
+// Servers have the theme where webAO looks for it.
+QList<QUrl> AssetAddresses::effect(const QString &folder, const QString &name) const
+{
+    QList<QUrl> urls{file(u"themes/default/effects/"_s + name)};
+    if (!folder.isEmpty()) {
+        urls << shared(folder, name);
+    }
+    return urls;
+}
+
 QList<QUrl> AssetAddresses::blips(const QString &name) const
 {
     return {file(u"sounds/blips/"_s + name), file(u"sounds/general/sfx-blip"_s + name), sound(name)};

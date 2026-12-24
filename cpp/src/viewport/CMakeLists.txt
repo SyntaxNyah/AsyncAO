@@ -1,6 +1,7 @@
 qt_add_library(ao_viewport STATIC
     frametextures.cpp frametextures.h
     layer.cpp layer.h
+    movement.cpp movement.h
     scene.cpp scene.h
     scenerenderer.cpp scenerenderer.h
     shownlook.cpp shownlook.h

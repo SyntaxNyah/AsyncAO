@@ -66,6 +66,13 @@ private Q_SLOTS:
     void aShoutInterrupts();
     void missingFilesDoNotStopAMessage();
     void aBackgroundWithAPositionStartsOver();
+    void theSceneShakes();
+    void aFlashIsLeftToTheTheme();
+    void aFlashCanBeAPicture();
+    void effectsLieWhereTheirFileSays();
+    void framesDoSomethingEachTimeTheyShow();
+    void theStageSlidesToTheSpeaker();
+    void thePlayerDecidesWhatShows();
 
 private:
     // Each picture has a colour of its own, by which the layers are told apart.
@@ -84,6 +91,7 @@ private:
     std::unique_ptr<ao::audio::Player> m_player;
     std::unique_ptr<QQuickWindow> m_window;
     Viewport *m_viewport = nullptr;
+    Viewport *m_overChatbox = nullptr;
     std::unique_ptr<Stage> m_stage;
 };
 
@@ -131,8 +139,10 @@ void StageTest::init()
     m_window->resize(windowSize);
     m_viewport = new Viewport(m_window->contentItem());
     m_viewport->setSize(windowSize);
+    m_overChatbox = new Viewport(m_window->contentItem(), Viewport::Ground::Clear);
+    m_overChatbox->setSize(windowSize);
     m_window->show();
-    m_stage = std::make_unique<Stage>(*m_viewport, *m_media, *m_sprites, *m_sounds, *m_player);
+    m_stage = std::make_unique<Stage>(*m_viewport, *m_overChatbox, *m_media, *m_sprites, *m_sounds, *m_player);
     m_stage->setAssets(ao::courtroom::AssetAddresses(u"http://127.0.0.1:1/base/"_s));
     m_stage->setBackground({.name = u"Court"_s, .position = std::nullopt});
 }
@@ -348,6 +358,132 @@ void StageTest::aBackgroundWithAPositionStartsOver()
     QTRY_COMPARE(layers(), QStringList{u"witnessempty"_s});
     QCOMPARE(m_viewport->layers().constFirst().picture.image(0).pixelColor(0, 0), QColor(Qt::white));
     QVERIFY(!m_stage->text().isVisible);
+}
+
+void StageTest::theSceneShakes()
+{
+    ChatMessage message = says(u"a"_s);
+    message.shakes = {milliseconds(0)};
+    add(message);
+    QTRY_VERIFY(m_stage->isShaking());
+    QVERIFY(m_viewport->layers().at(0).shake.has_value());
+    QVERIFY(m_viewport->layers().at(1).shake.has_value());
+    QVERIFY(!m_viewport->layers().at(2).shake.has_value());
+    QTRY_VERIFY(!m_stage->isShaking());
+    QVERIFY(!m_viewport->layers().at(0).shake.has_value());
+}
+
+void StageTest::aFlashIsLeftToTheTheme()
+{
+    ChatMessage message = says(u"a"_s);
+    message.hasRealization = true;
+    add(message);
+    QTRY_COMPARE(m_stage->flashes(), 1);
+    QVERIFY(!m_stage->hasEffectOverChatbox());
+    add(says(u"b"_s));
+    QTRY_COMPARE(m_stage->flashes(), 0);
+}
+
+void StageTest::aFlashCanBeAPicture()
+{
+    addMoving(u"themes/default/effects/realization"_s);
+    addFile(u"themes/default/effects/effects.ini"_s, "realization=sfx-realization\n");
+    ChatMessage message = says(u"a"_s);
+    message.hasRealization = true;
+    add(message);
+    QTRY_VERIFY(m_stage->hasEffectOverChatbox());
+    QCOMPARE(m_stage->flashes(), 0);
+    QCOMPARE(m_overChatbox->layers().constFirst().fit, ao::viewport::Fit::Stretch);
+}
+
+void StageTest::effectsLieWhereTheirFileSays()
+{
+    addPicture(u"misc/fx/rain"_s, Qt::cyan);
+    addMoving(u"misc/fx/hearts"_s);
+    addFile(u"misc/fx/effects.ini"_s,
+            "[version]\nmajor=2\n[0]\nname=rain\nlayer=behind\nloop=true\n[1]\nname=hearts\ncull=true\n");
+    ChatMessage message = says(u"a"_s);
+    message.effect = ao2::Effect{.name = u"rain"_s, .folder = u"fx"_s, .sound = {}};
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"rain"_s, u"(a)normal"_s, u"defensedesk"_s}));
+
+    message.effect->name = u"hearts"_s;
+    add(message);
+    QTRY_VERIFY(m_stage->hasEffectOverChatbox());
+    QVERIFY(!layers().contains(u"rain"_s));
+    QCOMPARE(m_overChatbox->layers().size(), 1);
+    // Half a second later it has played.
+    QTRY_VERIFY(!m_stage->hasEffectOverChatbox());
+}
+
+void StageTest::framesDoSomethingEachTimeTheyShow()
+{
+    addMoving(u"characters/maya/(a)happy"_s);
+    QVERIFY(QFile::remove(m_folder->filePath(u"characters/maya/(a)happy.png"_s)));
+    ChatMessage message = says({});
+    message.character = u"Maya"_s;
+    message.emote = u"happy"_s;
+    message.frameEffects
+        = ao::courtroom::FrameEffects{.shake = {}, .realization = u"-^(b)happy^(a)happy|1=1^"_s, .sound = {}};
+    add(message);
+    QTRY_COMPARE(m_stage->flashes(), 1);
+    // The picture takes half a second and starts over.
+    const auto first = m_viewport->now();
+    QTRY_COMPARE(m_stage->flashes(), 2);
+    const auto took = m_viewport->now() - first;
+    QVERIFY2(took > milliseconds(400) && took < milliseconds(650), qPrintable(QString::number(took.count())));
+}
+
+void StageTest::theStageSlidesToTheSpeaker()
+{
+    addFile(u"background/hall/design.ini"_s,
+            "[court:def]\norigin=1\nslide_ms_pro=300\n[court:pro]\norigin=3\nslide_ms_def=300\n");
+    addPicture(u"background/hall/court"_s, Qt::darkGreen);
+    m_stage->setBackground({.name = u"hall"_s, .position = std::nullopt});
+    add(says(u"a"_s));
+    QTRY_VERIFY(m_stage->text().isFinished);
+    const QStringList standing{u"court"_s, u"(a)normal"_s};
+    QCOMPARE(layers(), standing);
+    const double from = m_viewport->layers().constFirst().offset.x();
+
+    ChatMessage message = says(u"b"_s);
+    message.character = u"Maya"_s;
+    message.emote = u"happy"_s;
+    message.position = u"pro"_s;
+    message.slides = true;
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)normal"_s, u"(a)happy"_s}));
+    const auto start = m_viewport->now();
+    const QList<Layer> sliding = m_viewport->layers();
+    const double way = sliding.at(0).offset.x() - from;
+    QCOMPARE(sliding.at(0).slide->from.x(), from);
+    QVERIFY(way < 0);
+    QCOMPARE(sliding.at(1).slide->from.x(), 0);
+    QCOMPARE(sliding.at(1).offset.x(), way);
+    QCOMPARE(sliding.at(2).slide->from.x(), -way);
+    QCOMPARE(sliding.at(2).offset.x(), 0);
+    QVERIFY(!m_stage->text().isVisible);
+    QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)happy"_s}));
+    const auto took = m_viewport->now() - start;
+    QVERIFY2(took > milliseconds(800) && took < milliseconds(1100), qPrintable(QString::number(took.count())));
+    QCOMPARE(m_viewport->layers().constFirst().offset.x(), from + way);
+    QVERIFY(!m_viewport->layers().constFirst().slide.has_value());
+}
+
+void StageTest::thePlayerDecidesWhatShows()
+{
+    m_stage->setOptions({.shakes = false, .effects = false, .frameEffects = false, .slides = false});
+    ChatMessage message = says(u"a"_s);
+    message.shakes = {milliseconds(0)};
+    message.hasRealization = true;
+    message.frameEffects
+        = ao::courtroom::FrameEffects{.shake = u"-^(b)normal|0=1^(a)normal|0=1^"_s, .realization = {}, .sound = {}};
+    bool isAnythingShown = false;
+    connect(m_stage.get(), &Stage::effectsChanged, this, [&isAnythingShown] { isAnythingShown = true; });
+    add(message);
+    QTRY_VERIFY(m_stage->text().isFinished);
+    QCOMPARE(m_stage->flashes(), 0);
+    QVERIFY(!isAnythingShown);
 }
 
 QTEST_MAIN(StageTest)

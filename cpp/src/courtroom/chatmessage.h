@@ -140,6 +140,9 @@ struct OutgoingChatMessage
     QList<look::EffectRange> letterEffects;
 };
 
+// Whether it names one: 0 and 1 stand for none.
+[[nodiscard]] bool isSound(const QString &name);
+
 // Nothing for a message that AO2-Client does not show either.
 [[nodiscard]] std::optional<ChatMessage> toChatMessage(const ao2::MSToClient &packet, const ServerFeatures &features,
                                                        int characterCount);

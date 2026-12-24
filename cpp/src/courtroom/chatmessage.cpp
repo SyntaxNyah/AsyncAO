@@ -17,12 +17,6 @@ constexpr int speakerBehind = 1;
 constexpr QLatin1StringView noSound{"1"};
 constexpr QLatin1StringView noPreanimation{"-"};
 
-bool isSound(const QString &name)
-{
-    // The schema names these three as "no sound", and AO2-Client finds no file by any of them.
-    return !name.isEmpty() && name != QLatin1StringView("0") && name != noSound;
-}
-
 std::optional<Preanimation> preanimationOf(const ao2::MSToClient &packet, bool waits, bool hasExtensions)
 {
     if (packet.preanim.isEmpty() || packet.preanim == noPreanimation) {
@@ -143,6 +137,12 @@ ao2::EmoteModifier knownEmoteModifier(ao2::EmoteModifier modifier)
 }
 
 } // namespace
+
+bool isSound(const QString &name)
+{
+    // The schema names these three as "no sound", and AO2-Client finds no file by any of them.
+    return !name.isEmpty() && name != QLatin1StringView("0") && name != noSound;
+}
 
 std::optional<ChatMessage> toChatMessage(const ao2::MSToClient &packet, const ServerFeatures &features,
                                          int characterCount)

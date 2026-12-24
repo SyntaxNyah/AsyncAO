@@ -2,6 +2,7 @@
 
 #include "app/chattext.h"
 #include "app/courtroom.h"
+#include "app/effectpanel.h"
 #include "app/handlers.h"
 #include "app/panelplaces.h"
 #include "app/panels.h"
@@ -43,6 +44,7 @@ private:
     std::shared_ptr<PanelPlaces> m_places;
     Panels m_panels;
     ShoutPanel m_shouts;
+    EffectPanel m_effects;
     PositionPanel m_position;
     ChatText m_text;
 };

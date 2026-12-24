@@ -332,6 +332,9 @@ and color:
 | `preanimation` (bind) | |
 | list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; action `emote(id)` | |
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
+| `chat.shaking` | The scene shakes. The program moves the pictures; the chatbox is yours |
+| `flash` | A flash that nobody has a picture for. It is a number that counts up: use it as `key` so that it starts again |
+| `effect`; element `effect` | There is an effect that belongs before the chatbox; the program shows it in the element with this id |
 | `shown.evidence`, `shown.name`, `shown.picture`, `shown.left`, `shown.again`; action `evidence.open(number)` | The evidence shown with a message, on which side, and whether it has shown before |
 | `judge` | The player may use the controls of a judge |
 
@@ -362,6 +365,8 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 | `shouts.holdit`, `shouts.objection`, `shouts.takethat`, `shouts.custom` | The one that goes with the next message |
 | `shouts.name`, `shouts.any`, `shouts.several`, `shouts.off`, `shouts.open` | The custom one; there is one; several; none can be used; the list is open |
 | list `shouts.list`: `id`, `name`, `on`; actions `shouts.choose(name)`, `shouts.pick(id)`, `shouts.list` | |
+| `effects.flash`, `effects.shake`, `effects.slide` (bind), `effects.can.shake`, `effects.can.slide` | What the next message does to the scene, and whether the server takes it |
+| list `effects.list`: `id`, `name`, `on`; `effects.chosen`, `effects.any`, `effects.off`, `effects.open`; actions `effects.list`, `effects.pick(id)` | Effects of the character and the server |
 | `position`, `position.usual`, `position.changed`, `position.any`, `position.off`, `position.open`, `position.searching` | |
 | list `position.list`: `name`, `picture`, `on`; actions `position.list`, `position.pick(name)` | |
 
@@ -473,6 +478,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.showname`, `chat.oocName` (bind) | The names that the player goes by |
 | `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
 | list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)` | The player's folders; the path that is typed in |
+| `chat.shakes`, `chat.effects`, `chat.frameEffects`, `chat.slides` (bind) | Whether the scene shakes, flashes and shows effects; effects on single frames; slides |
 | `chat.styles` (bind) | Off: the styles that others give their characters and letters (MEX) do not show |
 | `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
 | `network.proxy.problem`, `network.proxy.password.forgotten` | |

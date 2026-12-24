@@ -34,6 +34,10 @@ public:
 
     // The same picture, played this often; 0 is for ever.
     [[nodiscard]] Animation playing(int plays) const;
+    // Only the first frame, which stays.
+    [[nodiscard]] Animation atStart() const;
+    // No frame stays longer than this.
+    [[nodiscard]] Animation withFramesUpTo(Time longest) const;
     // Of one play; it must have a frame.
     [[nodiscard]] Time length() const { return m_ends.constLast(); }
 
@@ -46,6 +50,8 @@ public:
 
     // While frames are still missing, the last one stays until the next has come.
     [[nodiscard]] qsizetype frameAt(Time time) const;
+    // The first moment from then on at which this frame begins to show; nothing when that is never or not known yet.
+    [[nodiscard]] std::optional<Time> nextStartOf(qsizetype frame, Time from) const;
     // When another image has to be drawn; nothing when it stays as it is, or until another frame has come.
     [[nodiscard]] std::optional<Time> nextChangeAfter(Time time) const;
 

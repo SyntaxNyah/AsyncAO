@@ -3,10 +3,14 @@
 #include "courtroom/assetaddresses.h"
 #include "courtroom/characterfile.h"
 #include "courtroom/chatmessage.h"
+#include "courtroom/frameevents.h"
 #include "courtroom/messageplan.h"
+#include "stage/sceneeffects.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
 
+#include <QHash>
+#include <QList>
 #include <QObject>
 
 #include <memory>
@@ -36,6 +40,8 @@ public:
         audio::SoundPointer shout;
         audio::SoundPointer message;
         audio::SoundPointer blip;
+        // Comes with the effect or the flash.
+        audio::SoundPointer effect;
     };
 
     PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> message, courtroom::AssetAddresses assets,
@@ -46,6 +52,13 @@ public:
     [[nodiscard]] const courtroom::CharacterFile &partnerFile() const { return m_partnerFile; }
     [[nodiscard]] const Pictures &pictures() const { return m_pictures; }
     [[nodiscard]] const Heard &sounds() const { return m_heard; }
+    // Without a picture when there is no such effect.
+    [[nodiscard]] const PreparedEffect &effect() const { return m_effect; }
+    // Of all flashes in the message.
+    [[nodiscard]] const PreparedEffect &flash() const { return m_flash; }
+    // What happens on single frames, and the sounds for it as far as they are there.
+    [[nodiscard]] const QList<courtroom::FrameEvent> &frameEvents() const { return m_frameEvents; }
+    [[nodiscard]] audio::SoundPointer frameSound(const QString &name) const { return m_frameSounds.value(name); }
     [[nodiscard]] QString showname() const;
 
     // Everything is there that it cannot start without, or is known to be missing.
@@ -63,6 +76,9 @@ private:
     void useSpeakerFile();
     void askForSound(audio::SoundPointer Heard::*target, const QList<QUrl> &names, media::Group group);
     void readFile(courtroom::CharacterFile &target, const QString &character);
+    void askForEffects();
+    void askForEffect(PreparedEffect &target, const QString &folder, const QString &name);
+    void askForFrameSounds();
     void finishOne();
 
     std::shared_ptr<const courtroom::ChatMessage> m_message;
@@ -74,6 +90,10 @@ private:
     courtroom::CharacterFile m_partnerFile;
     Pictures m_pictures;
     Heard m_heard;
+    PreparedEffect m_effect;
+    PreparedEffect m_flash;
+    QList<courtroom::FrameEvent> m_frameEvents;
+    QHash<QString, audio::SoundPointer> m_frameSounds;
     // Files and sounds that have not been answered yet.
     int m_missing = 0;
 };

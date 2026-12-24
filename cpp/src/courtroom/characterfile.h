@@ -41,6 +41,10 @@ public:
     [[nodiscard]] QString shoutText(ao2::ShoutModifier shout, const QString &customShout) const;
     // The folder of the chatbox it brings, empty for the theme's.
     [[nodiscard]] QString chatbox() const;
+    // The folder of the effects it brings, empty for none.
+    [[nodiscard]] QString effects() const;
+    // What it says about single frames.
+    [[nodiscard]] FrameEffects frameEffects(const Emote &emote, bool areWanted) const;
     // The sound of its flash, empty for the theme's.
     [[nodiscard]] QString realizationSound() const;
 

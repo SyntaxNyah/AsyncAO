@@ -54,6 +54,12 @@ public:
                                          const QString &customName) const;
     [[nodiscard]] QList<QUrl> speedLines(const QString &character, const QString &chatbox,
                                          const QString &position) const;
+    // Of the theme that the server has, then of a shared folder, which may be empty.
+    [[nodiscard]] QList<QUrl> effect(const QString &folder, const QString &name) const;
+    [[nodiscard]] QList<QUrl> effectFiles(const QString &folder) const
+    {
+        return effect(folder, QStringLiteral("effects.ini"));
+    }
     [[nodiscard]] QList<QUrl> blips(const QString &name) const;
 
     // In one of the folders that characters and backgrounds share.

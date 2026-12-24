@@ -1,6 +1,9 @@
 #include "app/courtroom.h"
 
+#include <QAccessibilityHints>
+#include <QGuiApplication>
 #include <QRandomGenerator>
+#include <QStyleHints>
 
 #include <algorithm>
 #include <chrono>
@@ -35,10 +38,10 @@ LogLine lineOf(const courtroom::ChatMessage &message, const QString &name)
 Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
                      media::MediaManager &media, audio::Player &player)
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
-      m_music(media, player), m_stage(m_viewport, media, m_sprites, m_sounds, player), m_inventory(inventory),
-      m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media), m_positions(*m_room, m_stage, media),
-      m_announcements(*m_room, m_stage, m_sprites, m_sounds, media, player), m_player(player),
-      m_spareOocName(u"AsyncAO%1"_s.arg(QRandomGenerator::global()->bounded(spareNames)))
+      m_music(media, player), m_stage(m_viewport, m_overChatbox, media, m_sprites, m_sounds, player),
+      m_inventory(inventory), m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media),
+      m_positions(*m_room, m_stage, media), m_announcements(*m_room, m_stage, m_sprites, m_sounds, media, player),
+      m_player(player), m_spareOocName(u"AsyncAO%1"_s.arg(QRandomGenerator::global()->bounded(spareNames)))
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
@@ -67,6 +70,8 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
         m_music.play(song, m_room->assets());
         logSong(song);
     });
+    connect(&m_settings, &config::Settings::valueChanged, this, &Courtroom::useSettings);
+    useSettings();
     followRoom();
     m_stage.setBackground(m_room->background());
     // Those the server asked for while the player was joining.
@@ -119,12 +124,61 @@ void Courtroom::followRoom()
         });
 }
 
+void Courtroom::useSettings()
+{
+    const bool isStill
+        = QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
+    m_stage.setOptions({.shakes = m_settings.shakes() && !isStill,
+                        .effects = m_settings.effects(),
+                        .frameEffects = m_settings.frameEffects(),
+                        .slides = m_settings.slides() && !isStill});
+}
+
+void Courtroom::findEffects()
+{
+    const QList<QUrl> names = m_room->assets().effectFiles(m_characterFile.effects());
+    m_effectFolder = names.constLast().toString();
+    m_effectFiles = QList<courtroom::EffectFile>(names.size());
+    m_sceneExtras.effect.clear();
+    for (qsizetype i = 0; i < names.size(); ++i) {
+        if (names.at(i).isEmpty()) {
+            continue;
+        }
+        m_media.get({.name = names.at(i), .otherSpellings = {}, .group = media::Group::Exact})
+            .then(this, [this, folder = m_effectFolder, i](const media::MediaResult &found) {
+                if (found && folder == m_effectFolder) {
+                    m_effectFiles[i] = courtroom::EffectFile(found->bytes);
+                    Q_EMIT changed();
+                }
+            });
+    }
+}
+
+QStringList Courtroom::effects() const
+{
+    QStringList names;
+    if (m_room->character() && m_room->features().has(courtroom::feature::effects)) {
+        for (const courtroom::EffectFile &file : m_effectFiles) {
+            names += file.names();
+        }
+        names.removeDuplicates();
+    }
+    return names;
+}
+
+void Courtroom::setSceneExtras(const SceneExtras &extras)
+{
+    m_sceneExtras = extras;
+    Q_EMIT changed();
+}
+
 void Courtroom::useCharacterFile(const courtroom::CharacterFile &file)
 {
     m_characterFile = file;
     m_emotes = file.emotes();
     m_emote = 0;
     m_playsPreanimation = false;
+    findEffects();
     Q_EMIT changed();
 }
 
@@ -139,6 +193,9 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &mes
         m_shout = ao2::ShoutModifier::none;
         m_playsPreanimation = false;
         m_evidence.setPresented(false);
+        const QString effect = m_sceneExtras.effect;
+        const bool stays = courtroom::effectProperty(m_effectFiles, effect, u"sticky"_s).startsWith(u"true");
+        m_sceneExtras = {.effect = stays ? effect : QString()};
         Q_EMIT changed();
     }
 }
@@ -479,6 +536,22 @@ void Courtroom::say()
     message.isSpeakerInFront = m_pairing.isSpeakerInFront;
     message.offset = m_pairing.offset;
     message.isFlipped = m_pairing.isFlipped;
+    message.hasRealization = m_sceneExtras.flashes;
+    message.shakesScreen = m_sceneExtras.shakes;
+    message.slides = m_sceneExtras.slides;
+    message.frameEffects = m_characterFile.frameEffects(m_emotes.at(m_emote), m_settings.frameEffects());
+    // As in AO2-Client, a flash is an effect too where there is one.
+    const QString flash = u"realization"_s;
+    const QString effect = m_sceneExtras.effect.isEmpty() && m_sceneExtras.flashes && effects().contains(flash)
+        ? flash
+        : m_sceneExtras.effect;
+    if (!effect.isEmpty()) {
+        QString sound = courtroom::effectProperty(m_effectFiles, effect, u"sound"_s);
+        if (effect == flash && !m_characterFile.realizationSound().isEmpty()) {
+            sound = m_characterFile.realizationSound();
+        }
+        message.effect = {.name = effect, .folder = m_characterFile.effects(), .sound = sound};
+    }
     message.look = look();
     // The first one that covers a letter counts.
     message.letterEffects

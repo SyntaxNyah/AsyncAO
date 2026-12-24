@@ -2,21 +2,49 @@
 
 #include <QTransform>
 
+#include <algorithm>
+
 namespace ao::viewport {
 
 namespace {
 
-QRectF placeFor(const Layer &layer, QSizeF picture, QSizeF stage)
+// How often something that moves is drawn.
+constexpr images::Time movementStep{16};
+
+QRectF placeFor(const Layer &layer, images::Time time, QSizeF picture, QSizeF stage)
 {
+    const QPointF offset = layer.slide ? slidTo(*layer.slide, layer.offset, time) : layer.offset;
+    const QPointF jolt = layer.shake ? joltAt(*layer.shake, time) * stage.height() : QPointF();
     const QSizeF size = layer.fit == Fit::Stretch
         ? stage
         : QSizeF(picture.width() * stage.height() / picture.height(), stage.height());
-    return {QPointF(((stage.width() - size.width()) / 2) + (layer.offset.x() * stage.width()),
-                    layer.offset.y() * stage.height()),
-            size};
+    const QPointF place(((stage.width() - size.width()) / 2) + (offset.x() * stage.width()),
+                        offset.y() * stage.height());
+    return {place + jolt, size};
 }
 
 } // namespace
+
+std::optional<images::Time> nextMovementAfter(const Layer &layer, images::Time time)
+{
+    std::optional<images::Time> next;
+    const auto moves = [&next, time](images::Time start, images::Time length) {
+        if (time < start + length) {
+            const images::Time moment = std::max(start, time + movementStep);
+            next = std::min(next.value_or(moment), moment);
+        }
+    };
+    if (layer.look.moves()) {
+        next = time + movementStep;
+    }
+    if (layer.slide) {
+        moves(layer.slide->start, layer.slide->length);
+    }
+    if (layer.shake) {
+        moves(layer.shake->start, lengthOf(*layer.shake));
+    }
+    return next;
+}
 
 bool ShownLayer::isReduced() const
 {
@@ -56,7 +84,7 @@ ShownLayer shownAt(const Layer &layer, images::Time time, QSizeF stage)
     const bool growsByAo2Rules = layer.fit == Fit::Height && size.height() < stage.height();
     ShownLayer shown{.picture = layer.picture,
                      .frame = frame,
-                     .place = placeFor(layer, size, stage),
+                     .place = placeFor(layer, time, size, stage),
                      .isMirrored = layer.isMirrored != layer.look.isMirrored,
                      .hasHardPixels
                      = layer.scaling == Scaling::Pixels || (layer.scaling == Scaling::Automatic && growsByAo2Rules),

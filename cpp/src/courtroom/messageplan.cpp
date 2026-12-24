@@ -49,11 +49,11 @@ void setZoom(Times &times, bool isCut, bool textWaits)
     }
 }
 
-Times timesOf(const ChatMessage &message, const PictureLengths &lengths, std::optional<milliseconds> textDelay,
-              const MessageText &text)
+Times timesOf(milliseconds stageStart, const ChatMessage &message, const PictureLengths &lengths,
+              std::optional<milliseconds> textDelay, const MessageText &text)
 {
     Times times;
-    times.stageStart = lengths.shout.value_or(milliseconds(0));
+    times.stageStart = stageStart;
     times.textStart = times.stageStart;
     times.preanimationEnd = times.stageStart;
     const bool hasSpeaker = !message.emote.isEmpty();
@@ -188,11 +188,19 @@ std::optional<StageMoment> MessagePlan::at(milliseconds time) const
 }
 
 MessagePlan planMessage(const ChatMessage &message, const PictureLengths &lengths,
-                        std::optional<milliseconds> textDelay, const TextSpeed &speed)
+                        std::optional<milliseconds> textDelay, const TextSpeed &speed,
+                        std::optional<milliseconds> slideTime)
 {
+    // AO2-Client's TRANSITION_BOOKEND_DELAY.
+    constexpr milliseconds rest{300};
+    const milliseconds shoutEnd = lengths.shout.value_or(milliseconds(0));
+    const auto slide
+        = slideTime ? std::optional(MessagePlan::Slide{.start = shoutEnd + rest, .length = *slideTime}) : std::nullopt;
+    const milliseconds stageStart = slide ? slide->start + slide->length + rest : shoutEnd;
     MessageText text = readMessageText(message.text, message.textColor, speed, message.letterEffects);
-    const Times times = timesOf(message, lengths, textDelay, text);
-    MessagePlan plan{.shoutEnd = times.stageStart,
+    const Times times = timesOf(stageStart, message, lengths, textDelay, text);
+    MessagePlan plan{.shoutEnd = shoutEnd,
+                     .slide = slide,
                      .moments = momentsOf(message, times, text),
                      .textStart = times.textStart,
                      .effects = effectsOf(message, times, text),

@@ -11,13 +11,6 @@
 
 namespace ao::viewport {
 
-namespace {
-
-// How often a look that moves is drawn.
-constexpr std::chrono::milliseconds movementStep{16};
-
-} // namespace
-
 Viewport::Viewport(QQuickItem *parent, Ground ground) : QQuickRhiItem(parent), m_ground(ground)
 {
     setAlphaBlending(ground == Ground::Clear);
@@ -75,8 +68,8 @@ void Viewport::updatePolish()
         if (layer.picture.isEmpty()) {
             continue;
         }
-        if (layer.look.moves()) {
-            next = std::min(next.value_or(m_shownTime + movementStep), m_shownTime + movementStep);
+        if (const auto movement = nextMovementAfter(layer, m_shownTime)) {
+            next = std::min(next.value_or(*movement), *movement);
         }
         if (const auto change = layer.picture.nextChangeAfter(m_shownTime - layer.start)) {
             next = std::min(next.value_or(*change + layer.start), *change + layer.start);

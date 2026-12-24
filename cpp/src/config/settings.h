@@ -108,6 +108,11 @@ public:
     Setting<QString> letterEffect{this, QStringLiteral("chat/letterEffect"), QString()};
     // Whether the styles of others show, which the MEX packet brings.
     Setting<bool> showsStyles{this, QStringLiteral("chat/styles"), true};
+    // Shaking, flashes and pictures over the scene, what characters do on single frames, and slides between positions.
+    Setting<bool> shakes{this, QStringLiteral("chat/shakes"), true};
+    Setting<bool> effects{this, QStringLiteral("chat/effects"), true};
+    Setting<bool> frameEffects{this, QStringLiteral("chat/frameEffects"), true};
+    Setting<bool> slides{this, QStringLiteral("chat/slides"), true};
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.

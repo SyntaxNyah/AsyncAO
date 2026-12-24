@@ -1,0 +1,13 @@
+<link rel="stylesheet" href="styles/shouts.css">
+<div class="extras pills">
+  <div id="effects-list" class="pill" class.on="{effects.any}" disabled="{effects.off}" on-click="effects.list">Effects</div>
+  <div id="effects-cover" class="cover-all" if="effects.open" on-click="effects.list"></div>
+  <div class="menu" if="effects.open">
+    <label class="tick"><input type="checkbox" id="effects-flash" bind="effects.flash">Flash</label>
+    <label class="tick" if="effects.can.shake"><input type="checkbox" id="effects-shake" bind="effects.shake">Shake</label>
+    <label class="tick" if="effects.can.slide"><input type="checkbox" id="effects-slide" bind="effects.slide">Slide to my position</label>
+    <repeat model="effects.list" as="e">
+      <div id="effect-{e.id}" class="entry" class.on="{e.on}" lazy="yes" on-click="effects.pick({e.id})"><div>{e.name}</div></div>
+    </repeat>
+  </div>
+</div>

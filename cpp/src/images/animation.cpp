@@ -25,6 +25,28 @@ Animation Animation::playing(int plays) const
     return animation;
 }
 
+Animation Animation::atStart() const
+{
+    Animation animation;
+    if (!isEmpty()) {
+        animation.append(m_frames.constFirst());
+    }
+    animation.finish(1);
+    return animation;
+}
+
+Animation Animation::withFramesUpTo(Time longest) const
+{
+    Animation animation;
+    for (Frame frame : m_frames) {
+        frame.duration = std::min(frame.duration, longest);
+        animation.append(frame);
+    }
+    animation.m_plays = m_plays;
+    animation.m_isComplete = m_isComplete;
+    return animation;
+}
+
 QRect Animation::changedBetween(qsizetype one, qsizetype other) const
 {
     QRect changed;
@@ -46,6 +68,22 @@ qsizetype Animation::frameAt(Time time) const
     }
     const Time inPlay(std::fmod(time.count(), length().count()));
     return std::min(std::ranges::upper_bound(m_ends, inPlay) - m_ends.cbegin(), last);
+}
+
+std::optional<Time> Animation::nextStartOf(qsizetype frame, Time from) const
+{
+    if (frame < 0 || frame >= size()) {
+        return std::nullopt;
+    }
+    const Time first = frame == 0 ? Time(0) : m_ends.at(frame - 1);
+    if (from <= first) {
+        return first;
+    }
+    if (!m_isComplete || size() < 2 || length() <= Time(0)) {
+        return std::nullopt;
+    }
+    const double play = std::ceil((from - first) / length());
+    return m_plays > 0 && play >= m_plays ? std::nullopt : std::optional(first + (length() * play));
 }
 
 std::optional<Time> Animation::nextChangeAfter(Time time) const

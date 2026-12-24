@@ -68,6 +68,7 @@ private Q_SLOTS:
     void aCutPreanimationBringsNoZoom();
     void aZoomLeavesACenteredSpeakerAtTheSide();
     void shakesAndFlashesAreInOrder();
+    void aSlideComesBeforeTheStage();
     void aMessageWithoutSpeakerLeavesTheStage();
     void theChatboxShowsWithTheText();
 };
@@ -300,6 +301,22 @@ void MessagePlanTest::shakesAndFlashesAreInOrder()
     QCOMPARE(loud.effects.at(2).effect, TextEffect::Shake);
     QCOMPARE(loud.effects.at(3).effect, TextEffect::Flash);
     QVERIFY(loud.effects.at(2).time > preanimationLength);
+}
+
+void MessagePlanTest::aSlideComesBeforeTheStage()
+{
+    ChatMessage message;
+    message.emote = u"normal"_s;
+    message.text = u"a"_s;
+    const PictureLengths lengths{.shout = milliseconds(500), .preanimation = std::nullopt, .afterText = std::nullopt};
+    const MessagePlan plan = planMessage(message, lengths, std::nullopt, TextSpeed(), milliseconds(1000));
+    QCOMPARE(plan.shoutEnd, milliseconds(500));
+    QVERIFY(plan.slide.has_value());
+    QCOMPARE(plan.slide->start, milliseconds(800));
+    QCOMPARE(plan.slide->length, milliseconds(1000));
+    QCOMPARE(plan.moments.constFirst().time, milliseconds(2100));
+    QCOMPARE(plan.textStart, milliseconds(2100));
+    QVERIFY(!plan.at(milliseconds(2000)));
 }
 
 void MessagePlanTest::aMessageWithoutSpeakerLeavesTheStage()

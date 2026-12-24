@@ -8,6 +8,7 @@ qt_add_library(ao_app STATIC
     connections.cpp connections.h
     courtroom.cpp courtroom.h
     courtroompage.cpp courtroompage.h
+    effectpanel.cpp effectpanel.h
     evidence.cpp evidence.h
     inventory.cpp inventory.h
     announcements.cpp announcements.h
@@ -74,6 +75,7 @@ set(theme_files
     modules/areas.html
     modules/close.html
     modules/court-state.html
+    modules/effects.html
     modules/evidence.html
     modules/face.html
     modules/folder-name.html

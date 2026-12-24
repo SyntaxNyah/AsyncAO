@@ -70,11 +70,23 @@ bool hasPicture(const SpritePointer &sprite)
     return sprite != nullptr && !sprite->picture.isEmpty();
 }
 
+// The name that frame effects have for it: the one of its file in the character's folder.
+QString nameOf(const SpritePointer &sprite)
+{
+    // characters/<name>/ comes before it.
+    constexpr int partsOfFolder = 2;
+    const QString path = sprite->url.path(QUrl::FullyDecoded);
+    const qsizetype folder = path.lastIndexOf(u"characters/"_s);
+    const QString name = path.sliced(std::max<qsizetype>(folder, 0)).section(u'/', partsOfFolder);
+    return name.first(std::max<qsizetype>(name.lastIndexOf(u'.'), 0));
+}
+
 } // namespace
 
-Stage::Stage(viewport::Viewport &viewport, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
-             audio::Player &player, QObject *parent)
-    : QObject(parent), m_viewport(viewport), m_media(media), m_sprites(sprites), m_sounds(sounds), m_player(player)
+Stage::Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, media::MediaManager &media,
+             Sprites &sprites, Sounds &sounds, audio::Player &player, QObject *parent)
+    : QObject(parent), m_viewport(viewport), m_overChatbox(overChatbox), m_media(media), m_sprites(sprites),
+      m_sounds(sounds), m_player(player)
 {
     m_timer.setSingleShot(true);
     m_timer.setTimerType(Qt::PreciseTimer);
@@ -108,6 +120,7 @@ void Stage::setBackground(const courtroom::Background &background)
     if (background.position) {
         // The stage starts over.
         m_figures = {};
+        m_effects.clear();
         m_text = {};
         Q_EMIT textChanged();
         showEvidence(std::nullopt);
@@ -290,12 +303,20 @@ bool Stage::beginNext(Time now)
     return true;
 }
 
+std::optional<milliseconds> Stage::slideTimeOf(const courtroom::ChatMessage &message) const
+{
+    if (!m_options.slides || !message.slides || message.zooms || message.emote.isEmpty() || !m_backgroundFile) {
+        return std::nullopt;
+    }
+    return m_backgroundFile->slideTime(m_position, message.position);
+}
+
 void Stage::play(const MessagePointer &message, Time now)
 {
     const courtroom::ChatMessage &content = message->message();
     Playing playing{.message = message,
                     .lengths = message->lengths(),
-                    .plan = planOf(*message, message->lengths()),
+                    .plan = planOf(*message, message->lengths(), slideTimeOf(content)),
                     .start = now,
                     .soundStart = audio::Clock::now(),
                     .cut = std::nullopt};
@@ -304,6 +325,7 @@ void Stage::play(const MessagePointer &message, Time now)
     }
     m_playing = playing;
     m_shownMoment.reset();
+    m_effects.clear();
 
     m_player.stop(audio::Group::Blips);
     const PreparedMessage::Heard &sounds = message->sounds();
@@ -319,6 +341,9 @@ void Stage::play(const MessagePointer &message, Time now)
         m_player.play(audio::Group::Effects, sounds.message, playing.soundStart + *playing.plan.sound,
                       content.sound->loops);
     }
+    if (sounds.effect != nullptr) {
+        m_player.play(audio::Group::Effects, sounds.effect, playing.soundStart + playing.plan.textStart);
+    }
 
     PastText before;
     if (content.isAdditive && m_text.before.text.size() < longestBefore) {
@@ -330,12 +355,13 @@ void Stage::play(const MessagePointer &message, Time now)
     Q_EMIT began(*message);
 }
 
-courtroom::MessagePlan Stage::planOf(const PreparedMessage &message, const courtroom::PictureLengths &lengths)
+courtroom::MessagePlan Stage::planOf(const PreparedMessage &message, const courtroom::PictureLengths &lengths,
+                                     std::optional<milliseconds> slideTime)
 {
     const courtroom::ChatMessage &content = message.message();
     const auto textDelay
         = content.preanimation ? message.speakerFile().textDelay(content.preanimation->name) : std::nullopt;
-    return courtroom::planMessage(content, lengths, textDelay, {});
+    return courtroom::planMessage(content, lengths, textDelay, {}, slideTime);
 }
 
 void Stage::updatePlan(Time now)
@@ -349,7 +375,9 @@ void Stage::updatePlan(Time now)
     }
     // Only what follows the text becomes different.
     m_playing->lengths.afterText = afterText;
-    m_playing->plan = planOf(*m_playing->message, m_playing->lengths);
+    const auto &slide = m_playing->plan.slide;
+    m_playing->plan
+        = planOf(*m_playing->message, m_playing->lengths, slide ? std::optional(slide->length) : std::nullopt);
 }
 
 void Stage::follow(Time now)
@@ -363,6 +391,8 @@ void Stage::follow(Time now)
     if (moment && m_shownMoment != moment->time) {
         showMoment(playing, *moment);
     }
+    followEffects(playing, time, now);
+    followFrames(playing, now);
     followText(playing.plan, time);
     if (time >= playing.plan.textStart && !std::exchange(playing.hasShownEvidence, true)) {
         const courtroom::ChatMessage &message = playing.message->message();
@@ -385,7 +415,16 @@ void Stage::showMoment(const Playing &playing, const StageMoment &moment)
                         .moment = moment,
                         .start = playing.start,
                         .poseStart = playing.start + Time(moment.poseStart)};
+        const Time ownStart = figures.poseStart;
         figures.poseStart = poseStartOf(m_figures, figures);
+        // A pose that goes on from the one before begins with the frame it is at.
+        if (const SpritePointer picture = pictureOf(*figures.message, moment.pose);
+            figures.poseStart != ownStart && hasPicture(picture)) {
+            const Time shown = ownStart - figures.poseStart;
+            const images::Animation loop = picture->picture.playing(0);
+            const Time next = loop.nextStartOf(loop.frameAt(shown), shown).value_or(shown);
+            figures.seenFrames = next > shown ? std::max(next - loop.length(), Time(0)) : shown;
+        }
         m_figures = figures;
     }
     if (isFirst) {
@@ -411,6 +450,98 @@ Stage::Time Stage::poseStartOf(const Figures &before, const Figures &after) cons
     const bool goesOn = last.character == next.character && last.emote == next.emote && hasPicture(one)
         && hasPicture(other) && one->picture.size() == other->picture.size();
     return goesOn ? before.poseStart : after.poseStart;
+}
+
+void Stage::shake(Time now)
+{
+    if (m_options.shakes) {
+        m_effects.shake(now);
+    }
+}
+
+void Stage::flash(const PreparedMessage &message, Time now)
+{
+    if (!m_options.effects) {
+        return;
+    }
+    if (hasPicture(message.flash().picture)) {
+        m_effects.show(message.flash(), message.message(), now);
+    } else {
+        m_effects.flash();
+        Q_EMIT effectsChanged();
+    }
+}
+
+void Stage::followEffects(Playing &playing, milliseconds time, Time now)
+{
+    const courtroom::MessagePlan &plan = playing.plan;
+    const PreparedMessage &message = *playing.message;
+    const std::optional<ao2::Effect> &effect = message.message().effect;
+    if (effect && m_options.effects && time >= plan.textStart && !std::exchange(playing.hasShownEffect, true)) {
+        const bool isFlash = effect->name.compare(u"realization", Qt::CaseInsensitive) == 0;
+        m_effects.show(message.effect(), message.message(), now);
+        if (isFlash && !hasPicture(message.effect().picture)) {
+            m_effects.flash();
+            Q_EMIT effectsChanged();
+        }
+    }
+    while (playing.shownEffects < plan.effects.size() && plan.effects.at(playing.shownEffects).time <= time) {
+        if (plan.effects.at(playing.shownEffects).effect == courtroom::TextEffect::Shake) {
+            shake(now);
+        } else {
+            flash(message, now);
+        }
+        ++playing.shownEffects;
+    }
+}
+
+void Stage::forEachFrameEvent(const std::function<void(const courtroom::FrameEvent &, Time)> &use) const
+{
+    if (!m_options.frameEffects || !m_playing || m_figures.message != m_playing->message) {
+        return;
+    }
+    const QList<courtroom::FrameEvent> &events = m_figures.message->frameEvents();
+    const Pose pose = m_figures.moment.pose;
+    const SpritePointer picture = events.isEmpty() ? nullptr : pictureOf(*m_figures.message, pose);
+    if (!hasPicture(picture)) {
+        return;
+    }
+    const QString name = nameOf(picture);
+    const images::Animation shown = picture->picture.playing(isDialog(pose) ? 0 : 1);
+    for (const courtroom::FrameEvent &event : events) {
+        if (event.picture.compare(name, Qt::CaseInsensitive) != 0) {
+            continue;
+        }
+        if (const auto start = shown.nextStartOf(event.frame, m_figures.seenFrames)) {
+            use(event, m_figures.poseStart + *start);
+        }
+    }
+}
+
+// AO2-Client's notifyFrameEffect (animationlayer.cpp): each time the frame shows, also when the picture loops.
+void Stage::followFrames(const Playing &playing, Time now)
+{
+    forEachFrameEvent([&](const courtroom::FrameEvent &event, Time start) {
+        if (start > now) {
+            return;
+        }
+        switch (event.kind) {
+        case courtroom::FrameEvent::Kind::Shake:
+            shake(now);
+            break;
+        case courtroom::FrameEvent::Kind::Flash:
+            flash(*playing.message, now);
+            break;
+        case courtroom::FrameEvent::Kind::Sound:
+            if (const auto sound = playing.message->frameSound(event.sound)) {
+                m_player.play(audio::Group::Effects, sound);
+            }
+            break;
+        }
+    });
+    // Just behind now, so that nothing of this moment comes twice.
+    constexpr Time moment{0.001};
+    m_figures.seenFrames = std::max(m_figures.seenFrames, now - m_figures.poseStart + moment);
 }
 
 void Stage::followText(const courtroom::MessagePlan &plan, milliseconds time)
@@ -474,8 +605,16 @@ void Stage::wakeForNext(Time now)
         if (m_playing->sentBlips < plan.text.blips.size()) {
             wakeAt(start + plan.textStart + plan.text.blips.at(m_playing->sentBlips) - blipLead);
         }
+        wakeAt(start + plan.shoutEnd);
+        if (m_playing->shownEffects < plan.effects.size()) {
+            wakeAt(start + plan.effects.at(m_playing->shownEffects).time);
+        }
+        forEachFrameEvent([&](const courtroom::FrameEvent &, Time event) { wakeAt(event); });
         wakeAt(start + plan.textStart);
         wakeAt(start + plan.end);
+    }
+    if (const auto end = m_effects.nextEnd(now)) {
+        wakeAt(*end);
     }
     if (!m_queue.empty()) {
         wakeAt(nextStart());
@@ -494,11 +633,30 @@ void Stage::wakeForNext(Time now)
 void Stage::showLayers()
 {
     changeScenery();
-    QList<viewport::Layer> shown = layers(m_figures);
-    if (m_playing && !m_shownMoment && hasPicture(m_playing->message->pictures().shout)) {
+    const Time now = m_viewport.now();
+    const bool isBeforeStage = m_playing && !m_shownMoment;
+    const auto slide
+        = isBeforeStage && now >= m_playing->start + m_playing->plan.shoutEnd ? m_playing->plan.slide : std::nullopt;
+    QList<viewport::Layer> shown = m_playing && slide ? slidingLayers(*m_playing, *slide) : layers(m_figures);
+    shown += m_effects.layers(courtroom::EffectLook::Place::OverStage, now);
+    if (isBeforeStage && !slide && hasPicture(m_playing->message->pictures().shout)) {
         shown.append({.picture = m_playing->message->pictures().shout->picture.playing(1), .start = m_playing->start});
     }
     m_viewport.setLayers(shown);
+
+    const bool hadEffect = hasEffectOverChatbox();
+    QList<viewport::Layer> front = m_effects.layers(courtroom::EffectLook::Place::OverChatbox, now);
+    for (viewport::Layer &layer : front) {
+        // Each viewport has a clock of its own.
+        layer.start += m_overChatbox.now() - now;
+    }
+    if (hadEffect || !front.isEmpty()) {
+        m_overChatbox.setLayers(front);
+    }
+    const bool wasShaking = std::exchange(m_isShaking, m_effects.isShaking(now));
+    if (wasShaking != m_isShaking || hadEffect != hasEffectOverChatbox()) {
+        Q_EMIT effectsChanged();
+    }
 
     // What is known to come next.
     QList<viewport::Layer> following;
@@ -513,6 +671,14 @@ void Stage::showLayers()
                                 .poseStart = m_playing->start});
         }
     }
+    if (m_playing && !m_playing->hasShownEffect) {
+        for (const SpritePointer &picture :
+             {m_playing->message->effect().picture, m_playing->message->flash().picture}) {
+            if (hasPicture(picture)) {
+                following.append({.picture = picture->picture});
+            }
+        }
+    }
     m_viewport.setNextLayers(following);
 }
 
@@ -521,10 +687,70 @@ QList<viewport::Layer> Stage::layers(const Figures &figures) const
     QList<viewport::Layer> layers;
     addScenery(layers, m_scenery.picture);
     addFigures(layers, figures);
+    layers += m_effects.layers(courtroom::EffectLook::Place::BehindDesk, m_viewport.now());
     if (m_hasDesk) {
         addScenery(layers, m_scenery.desk);
     }
     return layers;
+}
+
+// AO2-Client's do_transition (courtroom.cpp): the wide background moves under the stage, with both speakers at their
+// places on it, as still as in the first frame of their idle pictures.
+QList<viewport::Layer> Stage::slidingLayers(const Playing &playing, const courtroom::MessagePlan::Slide &slide) const
+{
+    const courtroom::ChatMessage &next = playing.message->message();
+    const double way = shiftFor(next.position) - shiftFor(m_scenery.position);
+    const Time start = playing.start + slide.start;
+    const Time length = slide.length;
+    const auto addStill = [&](QList<viewport::Layer> &layers, const MessagePointer &message, double from, double to) {
+        if (message == nullptr) {
+            return;
+        }
+        const courtroom::ChatMessage &content = message->message();
+        const Figures still{.message = message,
+                            .moment
+                            = {.pose = Pose::Idle, .offset = content.offset, .hasPartner = content.partner.has_value()},
+                            .start = playing.start,
+                            .poseStart = playing.start};
+        QList<viewport::Layer> figures;
+        addFigures(figures, still);
+        for (viewport::Layer &layer : figures) {
+            const QPointF place = layer.offset;
+            layer.picture = layer.picture.atStart();
+            layer.offset = place + QPointF(to, 0);
+            layer.slide = {.from = place + QPointF(from, 0), .start = start, .length = length};
+        }
+        layers += figures;
+    };
+    const auto addMoving = [&](QList<viewport::Layer> &layers, const SpritePointer &picture) {
+        const qsizetype known = layers.size();
+        addScenery(layers, picture);
+        for (qsizetype i = known; i < layers.size(); ++i) {
+            const QPointF from = layers.at(i).offset;
+            layers[i].slide = {.from = from, .start = start, .length = length};
+            layers[i].offset = from + QPointF(way, 0);
+        }
+    };
+    QList<viewport::Layer> layers;
+    addMoving(layers, m_scenery.picture);
+    addStill(layers, m_figures.message, 0, way);
+    addStill(layers, playing.message, -way, 0);
+    if (playing.plan.moments.constFirst().hasDesk) {
+        addMoving(layers, m_scenery.desk);
+    }
+    return layers;
+}
+
+double Stage::shiftFor(const QString &position) const
+{
+    const auto origin = m_scenery.file.origin(position);
+    if (!origin || !hasPicture(m_scenery.picture) || m_viewport.width() <= 0) {
+        return 0;
+    }
+    // Brings that part of a wide picture to the middle of the stage.
+    const QSizeF size = m_scenery.picture->picture.image(0).size();
+    const double fromMiddle = (size.width() / 2) - *origin;
+    return fromMiddle * m_viewport.height() / size.height() / m_viewport.width();
 }
 
 void Stage::addScenery(QList<viewport::Layer> &layers, const SpritePointer &picture) const
@@ -536,12 +762,10 @@ void Stage::addScenery(QList<viewport::Layer> &layers, const SpritePointer &pict
                           .start = m_scenery.start,
                           .fit = fitOf(m_scenery.file.isStretched()),
                           .scaling = scalingOf(m_scenery.file.scaling())};
-    const auto origin = m_scenery.file.origin(m_scenery.position);
-    const QSizeF size = m_scenery.picture->picture.image(0).size();
-    if (origin && !size.isEmpty() && m_viewport.width() > 0) {
-        // Brings that part of a wide picture to the middle of the stage.
-        const double fromMiddle = (size.width() / 2) - *origin;
-        layer.offset.setX(fromMiddle * m_viewport.height() / size.height() / m_viewport.width());
+    layer.offset.setX(shiftFor(m_scenery.position));
+    // The desk stands still.
+    if (picture == m_scenery.picture) {
+        layer.shake = m_effects.shakeOf(SceneEffects::Shaken::Background, m_viewport.now());
     }
     layers.append(layer);
 }
@@ -564,7 +788,9 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
     if (!hasPicture(picture)) {
         picture = pictures.idle;
     }
+    const Time now = m_viewport.now();
     const auto addSpeaker = [&] {
+        layers += m_effects.layers(courtroom::EffectLook::Place::BehindSpeaker, now);
         if (hasPicture(picture)) {
             const courtroom::CharacterFile &file = figures.message->speakerFile();
             const QString name = moment.pose == Pose::Preanimation && message.preanimation ? message.preanimation->name
@@ -575,7 +801,8 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
                            .scaling = scalingOf(file.scaling(name)),
                            .offset = shareOf(moment.offset),
                            .isMirrored = message.isFlipped,
-                           .look = message.look});
+                           .look = message.look,
+                           .shake = m_effects.shakeOf(SceneEffects::Shaken::Speaker, now)});
         }
     };
     const auto addPartner = [&] {
@@ -587,7 +814,8 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
                            .scaling = scalingOf(file.scaling(message.partner->emote)),
                            .offset = shareOf(message.partner->offset),
                            .isMirrored = message.partner->isFlipped,
-                           .look = message.partner->look});
+                           .look = message.partner->look,
+                           .shake = m_effects.shakeOf(SceneEffects::Shaken::Partner, now)});
         }
     };
     if (message.partner && !message.partner->isSpeakerInFront) {

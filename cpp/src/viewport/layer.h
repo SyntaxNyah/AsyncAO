@@ -2,6 +2,7 @@
 
 #include "images/animation.h"
 #include "look/look.h"
+#include "viewport/movement.h"
 #include "viewport/shownlook.h"
 
 #include <QPointF>
@@ -38,7 +39,12 @@ struct Layer
     QPointF offset{}; // NOLINT(readability-redundant-member-init)
     bool isMirrored = false;
     look::Look look{}; // NOLINT(readability-redundant-member-init)
+    std::optional<Slide> slide{}; // NOLINT(readability-redundant-member-init)
+    std::optional<Shake> shake{}; // NOLINT(readability-redundant-member-init)
 };
+
+// When the layer is to be drawn again because it moves or its look does; nothing when it rests from then on.
+[[nodiscard]] std::optional<images::Time> nextMovementAfter(const Layer &layer, images::Time time);
 
 // A layer as it looks at one moment on a stage of a certain size.
 struct ShownLayer

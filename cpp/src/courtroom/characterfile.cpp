@@ -1,6 +1,7 @@
 #include "courtroom/characterfile.h"
 
 #include "courtroom/chatmessage.h"
+#include "courtroom/frameevents.h"
 
 #include <algorithm>
 #include <array>
@@ -112,6 +113,16 @@ QString CharacterFile::shoutText(ao2::ShoutModifier shout, const QString &custom
 QString CharacterFile::chatbox() const
 {
     return option(u"chat"_s);
+}
+
+QString CharacterFile::effects() const
+{
+    return option(u"effects"_s);
+}
+
+FrameEffects CharacterFile::frameEffects(const Emote &emote, bool areWanted) const
+{
+    return frameEffectsOf(emote, m_file, areWanted);
 }
 
 QString CharacterFile::realizationSound() const

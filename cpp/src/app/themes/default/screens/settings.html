@@ -144,6 +144,25 @@
           </div>
         </div>
       </div>
+      <div class="box">
+        <div class="box-title">Effects</div>
+        <div class="line">
+          <div class="name">Scene</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-shakes" bind="chat.shakes">Shaking</label>
+            <label class="tick"><input type="checkbox" id="chat-effects" bind="chat.effects">Flashes and pictures over the scene</label>
+            <label class="tick"><input type="checkbox" id="chat-slides" bind="chat.slides">Slides from one position to another</label>
+            <div class="hint">Shaking and slides also stay off while the system asks for less motion.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Animations</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-frame-effects" bind="chat.frameEffects">Effects and sounds on single frames</label>
+            <div class="hint">What characters bring for their own animations, also known as FrameFX. Off also leaves it out of your messages.</div>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="page" if="settings.tab == 'network'">
       <div class="box">

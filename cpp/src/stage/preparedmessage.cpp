@@ -6,6 +6,7 @@
 
 namespace ao::stage {
 
+using namespace Qt::StringLiterals;
 using courtroom::EmotePicture;
 
 namespace {
@@ -41,6 +42,10 @@ PreparedMessage::PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> m
     readFile(m_speakerFile, m_message->character);
     if (m_message->partner) {
         readFile(m_partnerFile, m_message->partner->folder);
+    }
+    if (m_message->frameEffects) {
+        m_frameEvents = courtroom::readFrameEffects(*m_message->frameEffects);
+        askForFrameSounds();
     }
     askForPictures();
     if (m_message->sound) {
@@ -97,6 +102,7 @@ void PreparedMessage::useSpeakerFile()
 {
     const courtroom::ChatMessage &message = *m_message;
     const QString chatbox = m_speakerFile.chatbox();
+    askForEffects();
     if (message.shout != ao2::ShoutModifier::none) {
         m_pictures.shout
             = m_sprites.get(m_assets.shoutPicture(message.character, chatbox, message.shout, message.customShout),
@@ -111,6 +117,73 @@ void PreparedMessage::useSpeakerFile()
     if (!message.text.isEmpty()) {
         askForSound(&Heard::blip, m_assets.blips(message.blipName.isEmpty() ? m_speakerFile.blips() : message.blipName),
                     media::Group::Blip);
+    }
+}
+
+void PreparedMessage::askForFrameSounds()
+{
+    // Names that a message brings can be many.
+    constexpr qsizetype mostSounds = 32;
+    for (const courtroom::FrameEvent &event : std::as_const(m_frameEvents)) {
+        if (!courtroom::isSound(event.sound) || m_frameSounds.contains(event.sound)
+            || m_frameSounds.size() == mostSounds) {
+            continue;
+        }
+        m_frameSounds.insert(event.sound, nullptr);
+        // The message does not wait for it.
+        m_sounds.get({m_assets.sound(event.sound)}, media::Group::Sound)
+            .then(this,
+                  [this, name = event.sound](const audio::SoundPointer &sound) { m_frameSounds.insert(name, sound); });
+    }
+}
+
+// Which folders have them follows AO2-Client's do_flash and do_effect.
+void PreparedMessage::askForEffects()
+{
+    const courtroom::ChatMessage &message = *m_message;
+    const QString flash = u"realization"_s;
+    const courtroom::MessageText text = courtroom::readMessageText(message.text, message.textColor, {});
+    const bool flashes = message.hasRealization
+        || std::ranges::contains(text.effects, courtroom::TextEffect::Flash, &courtroom::TimedEffect::effect)
+        || std::ranges::contains(m_frameEvents, courtroom::FrameEvent::Kind::Flash, &courtroom::FrameEvent::kind);
+    if (flashes) {
+        const QString chatbox = m_speakerFile.chatbox();
+        askForEffect(m_flash, chatbox.isEmpty() ? m_speakerFile.effects() : chatbox, flash);
+    }
+    if (message.effect) {
+        askForEffect(m_effect, message.effect->folder.isEmpty() ? m_speakerFile.effects() : message.effect->folder,
+                     message.effect->name);
+    }
+    QString sound = message.effect ? message.effect->sound : QString();
+    if (message.hasRealization) {
+        sound = m_speakerFile.realizationSound();
+        if (sound.isEmpty()) {
+            sound = u"sfx-realization"_s;
+        }
+    }
+    if (courtroom::isSound(sound)) {
+        askForSound(&Heard::effect, {m_assets.sound(sound)}, media::Group::Sound);
+    }
+}
+
+void PreparedMessage::askForEffect(PreparedEffect &target, const QString &folder, const QString &name)
+{
+    target.picture = m_sprites.get(m_assets.effect(folder, name), media::Group::Picture);
+    const QList<QUrl> names = m_assets.effectFiles(folder);
+    const auto files = std::make_shared<QList<courtroom::EffectFile>>(names.size());
+    for (qsizetype i = 0; i < names.size(); ++i) {
+        if (names.at(i).isEmpty()) {
+            continue;
+        }
+        ++m_missing;
+        m_media.get({.name = names.at(i), .otherSpellings = {}, .group = media::Group::Exact}, media::Urgency::Now)
+            .then(this, [this, &target, files, name, i](const media::MediaResult &found) {
+                if (found) {
+                    (*files)[i] = courtroom::EffectFile(found->bytes);
+                }
+                target.look = courtroom::effectLook(*files, name);
+                finishOne();
+            });
     }
 }
 
@@ -137,7 +210,8 @@ QString PreparedMessage::showname() const
 bool PreparedMessage::isReady() const
 {
     const std::array complete{&m_pictures.shout, &m_pictures.preanimation};
-    const std::array begun{&m_pictures.idle, &m_pictures.talking, &m_pictures.partner, &m_pictures.speedLines};
+    const std::array begun{&m_pictures.idle,       &m_pictures.talking, &m_pictures.partner,
+                           &m_pictures.speedLines, &m_effect.picture,   &m_flash.picture};
     return m_missing == 0 && std::ranges::all_of(complete, [](const auto *sprite) { return isComplete(*sprite); })
         && std::ranges::all_of(begun, [](const auto *sprite) { return canBeShown(*sprite); });
 }

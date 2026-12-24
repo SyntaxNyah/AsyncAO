@@ -1,4 +1,4 @@
-.courtroom-screen .shouts {
+.courtroom-screen :is(.shouts, .extras) {
   position: relative;
   .pill.on { background-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
   .pill:disabled, .pill:disabled:hover { color: var(--faint); }
@@ -12,6 +12,8 @@
     background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-large); box-shadow: 0 -8px 24px #00000088;
     animation: appear 160ms ease-out;
   }
+  .tick { padding: 0 8px; }
+  .tick input { flex: none; }
   .entry { height: 28px; padding: 0 8px; line-height: 28px; border-radius: var(--radius-inner); }
   .entry div { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .entry:hover { background-color: var(--raised); color: var(--text); }

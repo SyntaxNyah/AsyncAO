@@ -49,7 +49,14 @@ struct MessagePlan
 {
     // Until then the shout is shown over the stage of the message before.
     std::chrono::milliseconds shoutEnd{0};
-    // The first moment is the end of the shout.
+    // Then the stage may slide to the speaker. AO2-Client rests a moment before and after it.
+    struct Slide
+    {
+        std::chrono::milliseconds start{0};
+        std::chrono::milliseconds length{0};
+    };
+    std::optional<Slide> slide{}; // NOLINT(readability-redundant-member-init)
+    // The first moment is the end of both.
     QList<StageMoment> moments{}; // NOLINT(readability-redundant-member-init)
     MessageText text{}; // NOLINT(readability-redundant-member-init)
     // The evidence and the effect come with the text too.
@@ -60,12 +67,14 @@ struct MessagePlan
     // From then on the next message may come.
     std::chrono::milliseconds end{0};
 
-    // What the stage shows at a time; nothing during the shout.
+    // What the stage shows at a time; nothing during the shout and the slide.
     [[nodiscard]] std::optional<StageMoment> at(std::chrono::milliseconds time) const;
 };
 
-// textDelay is what the character's file says about the preanimation.
+// textDelay is what the character's file says about the preanimation, slideTime what the background says about the way
+// from the position before; nothing when the stage does not slide.
 [[nodiscard]] MessagePlan planMessage(const ChatMessage &message, const PictureLengths &lengths,
-                                      std::optional<std::chrono::milliseconds> textDelay, const TextSpeed &speed);
+                                      std::optional<std::chrono::milliseconds> textDelay, const TextSpeed &speed,
+                                      std::optional<std::chrono::milliseconds> slideTime = std::nullopt);
 
 } // namespace ao::courtroom

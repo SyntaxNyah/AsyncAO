@@ -6,6 +6,7 @@
 #include "courtroom/messageplan.h"
 #include "courtroom/serverstate.h"
 #include "stage/preparedmessage.h"
+#include "stage/sceneeffects.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
 #include "viewport/viewport.h"
@@ -17,6 +18,7 @@
 
 #include <chrono>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -50,6 +52,17 @@ struct PresentedEvidence
     bool isOnTheLeft = true;
 };
 
+// What the player wants to see.
+struct StageOptions
+{
+    bool shakes = true;
+    // Flashes and pictures over the scene. Their sounds are heard anyway.
+    bool effects = true;
+    // What others say to do on single frames of their characters.
+    bool frameEffects = true;
+    bool slides = true;
+};
+
 // Plays the messages of a courtroom one after the other: pictures in the viewport, sounds in the player, and the text
 // for whoever shows the chatbox. It follows AO2-Client (courtroom.cpp).
 class Stage : public QObject
@@ -57,17 +70,24 @@ class Stage : public QObject
     Q_OBJECT
 
 public:
-    Stage(viewport::Viewport &viewport, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
-          audio::Player &player, QObject *parent = nullptr);
+    // overChatbox is shown before the chatbox, for the effects that belong there.
+    Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, media::MediaManager &media, Sprites &sprites,
+          Sounds &sounds, audio::Player &player, QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Stage)
     ~Stage() override;
 
+    void setOptions(const StageOptions &options) { m_options = options; }
     void setAssets(const courtroom::AssetAddresses &assets);
     void setBackground(const courtroom::Background &background);
     void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
 
     [[nodiscard]] const ShownText &text() const { return m_text; }
     [[nodiscard]] const std::optional<PresentedEvidence> &evidence() const { return m_evidence; }
+    // The chatbox shakes with the scene.
+    [[nodiscard]] bool isShaking() const { return m_isShaking; }
+    [[nodiscard]] bool hasEffectOverChatbox() const { return !m_overChatbox.layers().isEmpty(); }
+    // Counts the flashes that the theme shows; 0 for none in this message.
+    [[nodiscard]] int flashes() const { return m_effects.flashes(); }
     // An empty one until it is there.
     [[nodiscard]] courtroom::BackgroundFile backgroundFile() const
     {
@@ -86,6 +106,7 @@ Q_SIGNALS:
     void skipped(const ao::courtroom::ChatMessage &message);
     void textChanged();
     void evidenceChanged();
+    void effectsChanged();
     void backgroundFileChanged();
     void sceneryChanged();
 
@@ -103,6 +124,9 @@ private:
         Time start{0};
         audio::Clock::time_point soundStart;
         qsizetype sentBlips = 0;
+        // Of the plan's shakes and flashes.
+        qsizetype shownEffects = 0;
+        bool hasShownEffect = false;
         bool hasShownEvidence = false;
         // A shout behind it in the queue ends it then.
         std::optional<Time> cut;
@@ -117,6 +141,8 @@ private:
         Time start{0};
         // Since when the pose is shown.
         Time poseStart{0};
+        // Until when the frames of the pose have been looked at, counted from its start.
+        Time seenFrames{0};
     };
 
     // What a position of the background looks like.
@@ -147,12 +173,21 @@ private:
     [[nodiscard]] bool beginNext(Time now);
     void play(const MessagePointer &message, Time now);
     [[nodiscard]] static courtroom::MessagePlan planOf(const PreparedMessage &message,
-                                                       const courtroom::PictureLengths &lengths);
+                                                       const courtroom::PictureLengths &lengths,
+                                                       std::optional<std::chrono::milliseconds> slideTime);
+    // Nothing when the stage does not slide to the speaker.
+    [[nodiscard]] std::optional<std::chrono::milliseconds> slideTimeOf(const courtroom::ChatMessage &message) const;
     // A picture came that the plan did not know of.
     void updatePlan(Time now);
     void follow(Time now);
     void showMoment(const Playing &playing, const courtroom::StageMoment &moment);
     void followText(const courtroom::MessagePlan &plan, std::chrono::milliseconds time);
+    void followEffects(Playing &playing, std::chrono::milliseconds time, Time now);
+    void followFrames(const Playing &playing, Time now);
+    void shake(Time now);
+    void flash(const PreparedMessage &message, Time now);
+    // Calls it with the event and the next moment when its frame shows.
+    void forEachFrameEvent(const std::function<void(const courtroom::FrameEvent &, Time)> &use) const;
     void showEvidence(const std::optional<PresentedEvidence> &evidence);
     void sendBlips(Playing &playing, std::chrono::milliseconds time);
     void wakeForNext(Time now);
@@ -165,11 +200,17 @@ private:
     void changeScenery();
     void showLayers();
     [[nodiscard]] QList<viewport::Layer> layers(const Figures &figures) const;
+    // The stage on its way from one speaker to the next.
+    [[nodiscard]] QList<viewport::Layer> slidingLayers(const Playing &playing,
+                                                       const courtroom::MessagePlan::Slide &slide) const;
+    // How far the background is moved for a position, as a share of the stage.
+    [[nodiscard]] double shiftFor(const QString &position) const;
     void addScenery(QList<viewport::Layer> &layers, const SpritePointer &picture) const;
     void addFigures(QList<viewport::Layer> &layers, const Figures &figures) const;
     [[nodiscard]] Time poseStartOf(const Figures &before, const Figures &after) const;
 
     viewport::Viewport &m_viewport;
+    viewport::Viewport &m_overChatbox;
     media::MediaManager &m_media;
     Sprites &m_sprites;
     Sounds &m_sounds;
@@ -193,6 +234,9 @@ private:
     std::optional<std::chrono::milliseconds> m_shownMoment;
     ShownText m_text;
     std::optional<PresentedEvidence> m_evidence;
+    StageOptions m_options;
+    SceneEffects m_effects;
+    bool m_isShaking = false;
     QTimer m_timer{this};
 };
 

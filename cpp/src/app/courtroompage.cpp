@@ -12,11 +12,13 @@ using ui::flag;
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom,
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
-      m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_position(screen, *m_courtroom, this)
+      m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_effects(screen, *m_courtroom, this),
+      m_position(screen, *m_courtroom, this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
     connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
+    connect(&m_effects, &EffectPanel::changed, this, &CourtroomPage::show);
     connect(&m_position, &PositionPanel::changed, this, &CourtroomPage::show);
     connect(&m_screen, &ui::Screen::assetWanted, this,
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
@@ -24,7 +26,9 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
     connect(m_places.get(), &PanelPlaces::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::textChanged, this, &CourtroomPage::showText);
+    connect(&m_courtroom->stage(), &stage::Stage::effectsChanged, this, &CourtroomPage::show);
     m_screen.embed(u"viewport"_s, m_courtroom->viewport());
+    m_screen.embed(u"effect"_s, m_courtroom->overChatbox());
     m_screen.embed(u"message"_s, m_text);
     show();
     showText();
@@ -64,6 +68,7 @@ void CourtroomPage::handleInput()
 ui::Model CourtroomPage::model() const
 {
     const stage::ShownText &shown = m_courtroom->stage().text();
+    const int flashes = m_courtroom->stage().flashes();
     const bool isPlaying = m_courtroom->room().character().has_value();
     const QString &character = m_courtroom->character();
     const QString panel = m_places->open(m_screen.droppedWith(u"log"_s));
@@ -80,6 +85,9 @@ ui::Model CourtroomPage::model() const
                    {u"preanimation"_s, flag(m_courtroom->playsPreanimation())},
                    {u"chat.shown"_s, flag(shown.isVisible)},
                    {u"chat.name"_s, shown.isVisible ? shown.showname : QString()},
+                   {u"chat.shaking"_s, flag(m_courtroom->stage().isShaking())},
+                   {u"effect"_s, flag(m_courtroom->stage().hasEffectOverChatbox())},
+                   {u"flash"_s, flashes > 0 ? QString::number(flashes) : QString()},
                    {u"chat.finished"_s, flag(shown.isVisible && shown.isFinished)}};
     m_places->addTo(model);
     if (const auto &evidence = m_courtroom->shownEvidence()) {
@@ -103,6 +111,7 @@ ui::Model CourtroomPage::model() const
     }
     m_panels.addTo(model);
     m_shouts.addTo(model);
+    m_effects.addTo(model);
     m_position.addTo(model);
     return model;
 }

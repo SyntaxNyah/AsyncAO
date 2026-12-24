@@ -9,6 +9,7 @@
 #include "audio/player.h"
 #include "config/settings.h"
 #include "courtroom/characterfile.h"
+#include "courtroom/effectfile.h"
 #include "courtroom/emote.h"
 #include "look/look.h"
 #include "look/texteffects.h"
@@ -97,6 +98,17 @@ struct Pairing
     bool isFlipped = false;
 };
 
+// What the next message does to the scene.
+struct SceneExtras
+{
+    bool flashes = false;
+    bool shakes = false;
+    bool slides = false;
+    // By its name in effects.ini; empty for none.
+    QString effect{}; // NOLINT(readability-redundant-member-init)
+    bool operator==(const SceneExtras &) const = default;
+};
+
 // The courtroom of a room: its stage, and what the player is about to say. It goes on while another screen is open.
 class Courtroom : public QObject
 {
@@ -112,6 +124,8 @@ public:
     [[nodiscard]] const stage::Stage &stage() const { return m_stage; }
     // For the screen that shows it.
     [[nodiscard]] viewport::Viewport &viewport() { return m_viewport; }
+    // What lies before the chatbox.
+    [[nodiscard]] viewport::Viewport &overChatbox() { return m_overChatbox; }
 
     // The folder of the character the player looks like; empty while they only watch.
     [[nodiscard]] const QString &character() const { return m_character; }
@@ -130,6 +144,11 @@ public:
     // The same shout again turns it off.
     void chooseShout(ao2::ShoutModifier shout);
     void chooseCustomShout(qsizetype shout);
+
+    [[nodiscard]] const SceneExtras &sceneExtras() const { return m_sceneExtras; }
+    void setSceneExtras(const SceneExtras &extras);
+    // The names of those that the character and the server bring, none where the server does not take them.
+    [[nodiscard]] QStringList effects() const;
 
     void goToArea(const QString &area) { m_room->goToArea(area); }
     void report(int player, const QString &reason) { m_room->report(player, reason); }
@@ -231,6 +250,8 @@ private:
     };
 
     void followRoom();
+    void useSettings();
+    void findEffects();
     void useCharacterFile(const courtroom::CharacterFile &file);
     void receiveOoc(const QString &name, const QString &text, bool isFromServer);
     void receive(const std::shared_ptr<const courtroom::ChatMessage> &message);
@@ -249,6 +270,7 @@ private:
     // AO2-Client begins with these.
     ao2::MusicEffects m_songEffects{.fade_in = false, .fade_out = true, .sync_position = false};
     viewport::Viewport m_viewport;
+    viewport::Viewport m_overChatbox{nullptr, viewport::Viewport::Ground::Clear};
     stage::Stage m_stage;
 
     QString m_character;
@@ -261,6 +283,10 @@ private:
     ao2::ShoutModifier m_shout = ao2::ShoutModifier::none;
     // The file of the custom shout that was chosen last.
     QString m_customShout;
+    SceneExtras m_sceneExtras;
+    // Of the server and of the character; the folder they are in tells whether they still belong to it.
+    QList<courtroom::EffectFile> m_effectFiles;
+    QString m_effectFolder;
     Pairing m_pairing;
     Inventory &m_inventory;
     Evidence m_evidence;

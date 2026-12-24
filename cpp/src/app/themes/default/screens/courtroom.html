@@ -13,11 +13,13 @@
   <div class="court">
     <div class="stage">
       <div id="viewport" class="viewport"></div>
-      <div id="chatbox" class="chatbox" class.shown="{chat.shown}">
+      <div id="chatbox" class="chatbox" class.shown="{chat.shown}" class.shaking="{chat.shaking}">
         <div id="chat-name" class="name" if="chat.name">{chat.name}</div>
         <div id="message" class="message"></div>
         <div class="more" if="chat.finished"></div>
       </div>
+      <div id="effect" class="court-picture" if="effect"></div>
+      <div id="flash" class="flash" if="flash" key="{flash}"></div>
       <module src="modules/court-state.html"></module>
       <div if="shown.evidence && !shown.again" sound="sfx-evidenceshoop"></div>
       <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.again="{shown.again}" if="shown.evidence" on-click="evidence.open({shown.evidence})">
@@ -67,6 +69,7 @@
   </div>
   <div class="write">
     <module src="modules/shouts.html"></module>
+    <module src="modules/effects.html"></module>
     <input id="showname" bind="showname" placeholder="{showname.usual}" if="shownames">
     <module src="modules/position.html"></module>
     <input id="say" bind="say" placeholder="Say something" on-submit="say">

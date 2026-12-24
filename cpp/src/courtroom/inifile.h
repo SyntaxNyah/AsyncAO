@@ -19,6 +19,8 @@ public:
 
     // Empty when it is not there. The first keys of a file belong to the section without a name.
     [[nodiscard]] QString value(const QString &section, const QString &key) const;
+    // In small letters and no order.
+    [[nodiscard]] QStringList sections() const { return m_keys.keys(); }
     // Those of a section as they are written, each once, in the order of the file.
     [[nodiscard]] QStringList keys(const QString &section) const { return m_keys.value(section.toLower()); }
 
