@@ -10,6 +10,9 @@ namespace {
 
 // AO2-Client's chat_ratelimit: a second Enter within this time is the same one.
 constexpr std::chrono::milliseconds shortestPause{300};
+// AO2-Client's wtce_max_time and verdict_max_time.
+constexpr std::chrono::seconds announcementTime{4};
+constexpr std::chrono::seconds healthChangeTime{2};
 constexpr qsizetype mostOocLines = 200;
 // AO2-Client's log_maximum.
 constexpr qsizetype mostLogLines = 200;
@@ -32,7 +35,29 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, med
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
-    connect(m_room.get(), &Room::positionForced, this, [this](const QString &position) { m_position = position; });
+    connect(m_room.get(), &Room::positionForced, this, [this](const QString &position) {
+        m_position = position;
+        Q_EMIT changed();
+    });
+    connect(m_room.get(), &Room::courtChanged, this, &Courtroom::changed);
+    connect(m_room.get(), &Room::animationPlayed, this, &Courtroom::showAnnouncement);
+    connect(m_room.get(), &Room::healthChanged, this, [this](ao2::PenaltyBar bar, int before) {
+        m_healthChanges.at(static_cast<std::size_t>(bar)) = {.number = ++m_healthChangeCount, .before = before};
+        m_healthChangeEnd.start();
+    });
+    m_healthChangeEnd.setSingleShot(true);
+    m_healthChangeEnd.setInterval(healthChangeTime);
+    connect(&m_healthChangeEnd, &QTimer::timeout, this, [this] {
+        m_healthChanges = {};
+        Q_EMIT changed();
+    });
+    m_announcementEnd.setSingleShot(true);
+    m_announcementEnd.setInterval(announcementTime);
+    connect(&m_announcementEnd, &QTimer::timeout, this, [this] {
+        m_announcement.reset();
+        Q_EMIT changed();
+    });
+    connect(&m_stage, &stage::Stage::backgroundFileChanged, this, &Courtroom::changed);
     connect(m_room.get(), &Room::chatMessageReceived, this, &Courtroom::receive);
     connect(m_room.get(), &Room::oocReceived, this, &Courtroom::receiveOoc);
     connect(&m_stage, &stage::Stage::began, this,
@@ -131,6 +156,37 @@ void Courtroom::followShownEvidence()
                            .isAgain = m_lastPresented == evidence->index};
         m_lastPresented = evidence->index;
     }
+    Q_EMIT changed();
+}
+
+bool Courtroom::isJudge() const
+{
+    switch (m_room->judgeState()) {
+    case ao2::JudgeState::shown:
+        return true;
+    case ao2::JudgeState::hidden:
+        return false;
+    case ao2::JudgeState::by_position:
+        break;
+    }
+    return m_stage.isJudge(m_position);
+}
+
+void Courtroom::changeHealth(ao2::PenaltyBar bar, int by)
+{
+    const int health = m_room->health(bar).value_or(courtroom::highestHealth);
+    // What is asked for can be any number.
+    const int wanted = std::clamp(health + std::clamp(by, -courtroom::highestHealth, courtroom::highestHealth), 0,
+                                  courtroom::highestHealth);
+    if (wanted != health) {
+        m_room->setHealth(bar, wanted);
+    }
+}
+
+void Courtroom::showAnnouncement(ao2::RTAnimation animation, const QString &name)
+{
+    m_announcement = {.number = ++m_announcementCount, .animation = animation, .name = name};
+    m_announcementEnd.start();
     Q_EMIT changed();
 }
 

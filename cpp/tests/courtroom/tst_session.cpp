@@ -422,7 +422,7 @@ void SessionTest::aBackgroundInJsonDiffersTheSameWay()
 
     receiveJson(uR"({"$header":"BN","background":"gs4"})"_s);
     QCOMPARE(last<Background>(backgrounds), (Background{.name = u"gs4"_s, .position = std::nullopt}));
-    QCOMPARE(testimony.size(), 1);
+    QCOMPARE(testimony.size(), 2);
 
     receiveJson(uR"({"$header":"BN","background":"gs4","position":""})"_s);
     QCOMPARE(last<Background>(backgrounds), (Background{.name = u"gs4"_s, .position = u""_s}));
@@ -439,6 +439,7 @@ void SessionTest::theTestimonyEndsWithTheNextAnimation_data()
     QTest::newRow("end of the recording") << u"RT#testimony1#1#%"_s << false;
     QTest::newRow("cleared stage") << u"BN#gs4#wit#%"_s << false;
     QTest::newRow("cleared stage without a position") << u"BN#gs4##%"_s << false;
+    QTest::newRow("another background") << u"BN#gs4#%"_s << false;
 }
 
 void SessionTest::theTestimonyEndsWithTheNextAnimation()

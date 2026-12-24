@@ -13,7 +13,6 @@ namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcPlayer, "ao.courtroom.player", QtInfoMsg)
 
-constexpr int highestHealth = 10;
 // AO2-Client's number for "no character".
 constexpr int noCharacter = -1;
 
@@ -153,10 +152,7 @@ void PlayerSession::handle(const ao2::HPToClient &packet)
 
 void PlayerSession::handle(const ao2::BN &packet)
 {
-    // AO2-Client redraws the scene for a background that comes with a position, even an empty one.
-    if (packet.position) {
-        setTestimony(false);
-    }
+    setTestimony(false);
     Q_EMIT backgroundChanged({.name = packet.background, .position = packet.position});
 }
 

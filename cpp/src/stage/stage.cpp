@@ -149,6 +149,7 @@ void Stage::setBackground(const courtroom::Background &background)
 void Stage::useBackgroundFile(const courtroom::BackgroundFile &file)
 {
     m_backgroundFile = file;
+    Q_EMIT backgroundFileChanged();
     for (Queued &queued : m_queue) {
         queued.scenery.reset();
     }
@@ -162,24 +163,27 @@ void Stage::usePosition(const QString &position)
     m_position = position;
     // Otherwise it comes with the file.
     if (m_backgroundFile) {
-        m_nextScenery = sceneryAt(position);
+        m_nextScenery = sceneryAt(*m_backgroundFile, position);
     }
     showLayers();
 }
 
-Stage::Scenery Stage::sceneryAt(const QString &position)
+bool Stage::isJudge(const QString &position) const
+{
+    return m_backgroundFile.value_or(courtroom::BackgroundFile()).isJudge(position);
+}
+
+Stage::Scenery Stage::sceneryAt(const courtroom::BackgroundFile &file, const QString &position)
 {
     QList<QUrl> names;
     if (!m_assets.isEmpty() && !m_background.name.isEmpty()) {
-        const QStringList pictures = m_backgroundFile->pictures(position);
+        const QStringList pictures = file.pictures(position);
         for (const QString &picture : pictures) {
             names.append(m_assets.backgroundPicture(m_background.name, picture));
         }
     }
-    return {.file = *m_backgroundFile,
-            .position = position,
-            .picture = m_sprites.get(names, media::Group::Background),
-            .desk = nullptr};
+    return {
+        .file = file, .position = position, .picture = m_sprites.get(names, media::Group::Background), .desk = nullptr};
 }
 
 bool Stage::isReady(Scenery &scenery)
@@ -227,7 +231,7 @@ void Stage::prepareNext()
             connect(queued.prepared.get(), &PreparedMessage::changed, this, &Stage::advance, Qt::QueuedConnection);
         }
         if (!queued.scenery && m_backgroundFile) {
-            queued.scenery = sceneryAt(queued.message->position);
+            queued.scenery = sceneryAt(*m_backgroundFile, queued.message->position);
         }
     }
 }
@@ -265,10 +269,11 @@ bool Stage::beginNext(Time now)
         m_waitingSince.reset();
         return false;
     }
-    m_waitingSince = m_waitingSince.value_or(now);
+    const Time waitingSince = m_waitingSince.value_or(now);
+    m_waitingSince = waitingSince;
     Queued &first = m_queue.front();
     const bool hasScenery = first.scenery && isReady(*first.scenery);
-    if ((!hasScenery || !first.prepared->isReady()) && now < *m_waitingSince + longestWait) {
+    if ((!hasScenery || !first.prepared->isReady()) && now < waitingSince + longestWait) {
         return false;
     }
     m_waitingSince.reset();

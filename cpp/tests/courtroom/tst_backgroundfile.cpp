@@ -16,6 +16,7 @@ private Q_SLOTS:
     void aDeskCanHaveAnotherName();
     void onlyPartsOfOnePictureSlide();
     void picturesCanBeScaled();
+    void judgesAreNamed();
 };
 
 namespace {
@@ -78,6 +79,16 @@ void BackgroundFileTest::picturesCanBeScaled()
     const BackgroundFile file("scaling = pixel\nstretch = true\n[court:def]\nscaling=smooth\n");
     QCOMPARE(file.scaling(), PictureScaling::Pixels);
     QVERIFY(file.isStretched());
+}
+
+void BackgroundFileTest::judgesAreNamed()
+{
+    QVERIFY(BackgroundFile().isJudge(u"jud"_s));
+    QVERIFY(!BackgroundFile().isJudge(u"wit"_s));
+    const BackgroundFile file("judges = throne, gallery\n");
+    QVERIFY(file.isJudge(u"throne"_s));
+    QVERIFY(file.isJudge(u"gallery"_s));
+    QVERIFY(!file.isJudge(u"jud"_s));
 }
 
 QTEST_GUILESS_MAIN(BackgroundFileTest)

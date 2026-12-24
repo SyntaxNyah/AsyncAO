@@ -29,6 +29,9 @@ public:
     // Nothing for positions the stage cannot slide between.
     [[nodiscard]] std::optional<std::chrono::milliseconds> slideTime(const QString &from, const QString &to) const;
 
+    // Whether who stands there may use the controls of a judge.
+    [[nodiscard]] bool isJudge(const QString &position) const;
+
     [[nodiscard]] PictureScaling scaling() const
     {
         return pictureScaling(m_file.value(QString(), QStringLiteral("scaling")));

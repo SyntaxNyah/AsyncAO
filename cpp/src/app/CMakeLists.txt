@@ -10,6 +10,7 @@ qt_add_library(ao_app STATIC
     courtroompage.cpp courtroompage.h
     evidence.cpp evidence.h
     evidencepanel.cpp evidencepanel.h
+    judgepanel.cpp judgepanel.h
     handlers.cpp handlers.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
@@ -64,7 +65,9 @@ qt_add_resources(ao_app default_theme
         themes/default/layout.html
         themes/default/modules/areas.html
         themes/default/modules/close.html
+        themes/default/modules/court-state.html
         themes/default/modules/evidence.html
+        themes/default/modules/judge.html
         themes/default/modules/face.html
         themes/default/modules/folder-name.html
         themes/default/modules/log.html
@@ -89,7 +92,9 @@ qt_add_resources(ao_app default_theme
         themes/default/screens/wardrobe.html
         themes/default/styles/areas.css
         themes/default/styles/controls.css
+        themes/default/styles/court-state.css
         themes/default/styles/evidence.css
+        themes/default/styles/judge.css
         themes/default/styles/icons.css
         themes/default/styles/log.css
         themes/default/styles/music.css

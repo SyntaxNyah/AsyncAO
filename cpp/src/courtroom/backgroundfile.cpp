@@ -60,6 +60,17 @@ QString BackgroundFile::desk(const QString &picture) const
     return old != oldNames.end() ? QString(old->desk) : picture + u"_overlay"_s;
 }
 
+bool BackgroundFile::isJudge(const QString &position) const
+{
+    const QString judges = m_file.value(QString(), u"judges"_s);
+    if (judges.isEmpty()) {
+        return position == u"jud";
+    }
+    const QStringList names = judges.split(u',');
+    return std::ranges::any_of(names,
+                               [&position](const QString &name) { return name.trimmed() == position.trimmed(); });
+}
+
 std::optional<int> BackgroundFile::origin(const QString &position) const
 {
     bool isNumber = false;

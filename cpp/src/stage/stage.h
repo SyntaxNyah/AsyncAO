@@ -68,6 +68,8 @@ public:
 
     [[nodiscard]] const ShownText &text() const { return m_text; }
     [[nodiscard]] const std::optional<PresentedEvidence> &evidence() const { return m_evidence; }
+    // As the background says; until its file is there, it is the usual one.
+    [[nodiscard]] bool isJudge(const QString &position) const;
     // Messages that wait for their turn.
     [[nodiscard]] std::size_t waiting() const { return m_queue.size(); }
 
@@ -78,6 +80,7 @@ Q_SIGNALS:
     void skipped(const ao::courtroom::ChatMessage &message);
     void textChanged();
     void evidenceChanged();
+    void backgroundFileChanged();
 
 private:
     using Time = images::Time;
@@ -149,7 +152,7 @@ private:
 
     void useBackgroundFile(const courtroom::BackgroundFile &file);
     void usePosition(const QString &position);
-    [[nodiscard]] Scenery sceneryAt(const QString &position);
+    [[nodiscard]] Scenery sceneryAt(const courtroom::BackgroundFile &file, const QString &position);
     // Whether there is something to show, or nothing to wait for.
     [[nodiscard]] bool isReady(Scenery &scenery);
     void changeScenery();

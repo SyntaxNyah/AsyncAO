@@ -16,6 +16,7 @@
         <div id="message" class="message"></div>
         <div class="more" if="chat.finished"></div>
       </div>
+      <module src="modules/court-state.html"></module>
       <div if="shown.evidence && !shown.again" sound="sfx-evidenceshoop"></div>
       <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.again="{shown.again}" if="shown.evidence" on-click="evidence.open({shown.evidence})">
         <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>
@@ -23,6 +24,7 @@
     </div>
   </div>
   <div class="side">
+    <module src="modules/judge.html" if="judge"></module>
     <div class="emotes">
       <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
       <repeat model="emotes" as="e">

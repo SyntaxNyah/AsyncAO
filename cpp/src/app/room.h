@@ -71,6 +71,18 @@ public:
     void editEvidence(qsizetype index, const ao2::LEEvidenceItem &item);
     void removeEvidence(qsizetype index);
 
+    // From 0 to courtroom::highestHealth; nothing until the server has told it.
+    [[nodiscard]] std::optional<int> health(ao2::PenaltyBar bar) const
+    {
+        return m_health.at(static_cast<std::size_t>(bar));
+    }
+    void setHealth(ao2::PenaltyBar bar, int value);
+    // Who may use the controls of a judge.
+    [[nodiscard]] ao2::JudgeState judgeState() const { return m_judgeState; }
+    [[nodiscard]] bool recordsTestimony() const { return m_recordsTestimony; }
+    // Shows it to everyone in the area.
+    void playAnimation(ao2::RTAnimation animation);
+
     // As the server lists them, headings of categories among them.
     [[nodiscard]] const QStringList &musicList() const { return m_musicList; }
     // The last one the server asked for on this channel.
@@ -107,6 +119,11 @@ Q_SIGNALS:
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
     void areasChanged();
     void evidenceChanged();
+    // The health, the testimony or who may judge.
+    void courtChanged();
+    // Not for the first value the server tells.
+    void healthChanged(ao2::PenaltyBar bar, int before);
+    void animationPlayed(ao2::RTAnimation animation, const QString &name);
     void musicListChanged();
     void songChanged(const ao::courtroom::Song &song);
 
@@ -114,6 +131,8 @@ Q_SIGNALS:
     void addEvidenceRequested(const ao2::LEEvidenceItem &item, QPrivateSignal);
     void editEvidenceRequested(int index, const ao2::LEEvidenceItem &item, QPrivateSignal);
     void removeEvidenceRequested(int index, QPrivateSignal);
+    void setHealthRequested(ao2::PenaltyBar bar, int value, QPrivateSignal);
+    void playAnimationRequested(ao2::RTAnimation animation, const QString &name, QPrivateSignal);
     void playSongRequested(const QString &track, const QString &showname, const ao2::MusicEffects &effects,
                            QPrivateSignal);
     void sayOocRequested(const QString &name, const QString &text, QPrivateSignal);
@@ -142,6 +161,10 @@ private:
     QList<courtroom::Area> m_areas;
     int m_areaList = 0;
     QList<ao2::LEEvidenceItem> m_evidence;
+    static constexpr std::size_t healthBars = 2;
+    std::array<std::optional<int>, healthBars> m_health;
+    ao2::JudgeState m_judgeState = ao2::JudgeState::by_position;
+    bool m_recordsTestimony = false;
     // What to wear once the server gives the player this character.
     std::optional<std::pair<int, QString>> m_wearNext;
 };

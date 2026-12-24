@@ -1,0 +1,26 @@
+<link rel="stylesheet" href="styles/court-state.css">
+<div id="health-defense" class="health defense" class.lost="{health.defense.lost}" class.gained="{health.defense.gained}" class.empty="{health.defense.empty}" if="health.defense.known" key="{health.defense.change}">
+  <div class="health-bar">
+    <div class="health-left" style="width: {health.defense}%"></div>
+    <div class="health-lost" if="health.defense.lost" style="left: {health.defense}%; width: {health.defense.lost}%"></div>
+    <div class="health-gained" if="health.defense.gained" style="width: {health.defense}%"></div>
+  </div>
+  <div class="health-burst" if="health.defense.lost" style="left: {health.defense}%"></div>
+</div>
+<div if="health.defense.lost" key="{health.defense.change}" sound="sfx-stab"></div>
+<div if="health.defense.gained" key="{health.defense.change}" sound="sfx-realization"></div>
+<div id="health-prosecution" class="health prosecution" class.lost="{health.prosecution.lost}" class.gained="{health.prosecution.gained}" class.empty="{health.prosecution.empty}" if="health.prosecution.known" key="{health.prosecution.change}">
+  <div class="health-bar">
+    <div class="health-left" style="width: {health.prosecution}%"></div>
+    <div class="health-lost" if="health.prosecution.lost" style="right: {health.prosecution}%; width: {health.prosecution.lost}%"></div>
+    <div class="health-gained" if="health.prosecution.gained" style="width: {health.prosecution}%"></div>
+  </div>
+  <div class="health-burst" if="health.prosecution.lost" style="right: {health.prosecution}%"></div>
+</div>
+<div if="health.prosecution.lost" key="{health.prosecution.change}" sound="sfx-stab"></div>
+<div if="health.prosecution.gained" key="{health.prosecution.change}" sound="sfx-realization"></div>
+<div id="testimony" class="testimony" if="testimony">Testimony</div>
+<div id="announcement" class="announcement testimony-starts" if="announced.testimony" key="{announced}" sound="sfx-testimony2"><div class="first">Witness</div><div class="second">Testimony</div></div>
+<div id="announcement" class="announcement examination" if="announced.examination" key="{announced}" sound="sfx-testimony"><div class="first">Cross</div><div class="second">Examination</div></div>
+<div id="announcement" class="announcement not-guilty" if="announced.notguilty" key="{announced}" sound="sfx-notguilty"><div class="first">Not</div><div class="second">Guilty</div></div>
+<div id="announcement" class="announcement guilty" if="announced.guilty" key="{announced}" sound="sfx-guilty"><div class="second">Guilty</div></div>

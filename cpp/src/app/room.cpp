@@ -62,6 +62,27 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
                 m_evidence = evidence;
                 Q_EMIT evidenceChanged();
             });
+    connect(player, &courtroom::PlayerSession::healthChanged, this, [this](ao2::PenaltyBar bar, int value) {
+        if (value >= 0 && value <= courtroom::highestHealth) {
+            const auto before = std::exchange(m_health.at(static_cast<std::size_t>(bar)), value);
+            if (before && *before != value) {
+                Q_EMIT healthChanged(bar, *before);
+            }
+            Q_EMIT courtChanged();
+        }
+    });
+    connect(player, &courtroom::PlayerSession::judgeControlsChanged, this, [this](ao2::JudgeState state) {
+        m_judgeState = state;
+        Q_EMIT courtChanged();
+    });
+    connect(player, &courtroom::PlayerSession::testimonyChanged, this, [this](bool isRecording) {
+        m_recordsTestimony = isRecording;
+        Q_EMIT courtChanged();
+    });
+    connect(player, &courtroom::PlayerSession::animationPlayed, this, &Room::animationPlayed);
+    connect(this, &Room::setHealthRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::setHealth);
+    connect(this, &Room::playAnimationRequested, m_connection->firstPlayer().get(),
+            &courtroom::PlayerSession::playAnimation);
     connect(this, &Room::addEvidenceRequested, m_connection->firstPlayer().get(),
             &courtroom::PlayerSession::addEvidence);
     connect(this, &Room::editEvidenceRequested, m_connection->firstPlayer().get(),
@@ -133,6 +154,16 @@ void Room::editEvidence(qsizetype index, const ao2::LEEvidenceItem &item)
 void Room::removeEvidence(qsizetype index)
 {
     Q_EMIT removeEvidenceRequested(static_cast<int>(index), QPrivateSignal());
+}
+
+void Room::setHealth(ao2::PenaltyBar bar, int value)
+{
+    Q_EMIT setHealthRequested(bar, value, QPrivateSignal());
+}
+
+void Room::playAnimation(ao2::RTAnimation animation)
+{
+    Q_EMIT playAnimationRequested(animation, {}, QPrivateSignal());
 }
 
 void Room::pick(int character)

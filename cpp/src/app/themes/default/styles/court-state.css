@@ -1,0 +1,50 @@
+@keyframes from-the-left { 0% { opacity: 0; translate: -60% 0; } 10%, 85% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 60% 0; } }
+@keyframes from-the-right { 0% { opacity: 0; translate: 60% 0; } 10%, 85% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: -60% 0; } }
+@keyframes stamp { 0% { opacity: 0; scale: 2.4; } 8%, 88% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; } }
+@keyframes shaken { 0%, 100% { translate: 0 0; } 15% { translate: -7px 3px; } 30% { translate: 6px -4px; } 45% { translate: -5px 3px; } 60% { translate: 4px -2px; } 80% { translate: -2px 1px; } }
+@keyframes drained { 0%, 20%, 40% { background-color: #ffffff; } 10%, 30%, 50% { background-color: #ff4040; scale: 1 1; } 100% { background-color: #ff4040; scale: 0 1; } }
+@keyframes fades { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+@keyframes bursts { 0% { opacity: 1; scale: 0.2; } 100% { opacity: 0; scale: 1.5; } }
+@keyframes recording { 50% { opacity: 0.35; } }
+
+.stage {
+  .health { position: absolute; top: 2%; width: 26%; height: 12px; }
+  .health.defense { left: 2%; }
+  .health.prosecution { right: 2%; }
+  .health-bar { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; background-color: #000000a0; border: 1px solid #ffffff60; border-radius: 6px; }
+  .health-bar div { position: absolute; top: 0; bottom: 0; }
+  .defense .health-left, .defense .health-gained { left: 0; }
+  .prosecution .health-left, .prosecution .health-gained { right: 0; }
+  .defense .health-left { background-color: #4f9cf0; }
+  .prosecution .health-left { background-color: #e85c5c; }
+  .health.lost { animation: shaken 420ms linear; }
+  .health.empty .health-bar { border-color: #ff4040; animation: recording 700ms ease-in-out infinite; }
+  .health-lost { background-color: #ffe08a; animation: drained 1100ms ease-in both; }
+  .defense .health-lost { transform-origin: 0 50%; }
+  .prosecution .health-lost { transform-origin: 100% 50%; }
+  .health-gained { background-color: #ffffff; animation: fades 900ms ease-out both; }
+  .health-burst {
+    position: absolute; top: 50%; width: 60px; height: 60px; translate: -50% -50%; border-radius: 30px;
+    background-image: radial-gradient(circle, #ffffff 0%, #ffd24a 30%, #ff5a2080 55%, #ff5a2000 70%); animation: bursts 520ms ease-out both;
+  }
+  .prosecution .health-burst { translate: 50% -50%; }
+  .testimony {
+    position: absolute; left: 50%; top: 2%; translate: -50% 0; padding: 2px 10px; font-size: 13px; font-weight: 700;
+    color: #ffffff; background-color: #2e8b57d0; border-radius: 6px; animation: recording 1600ms ease-in-out infinite;
+  }
+  .announcement {
+    position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 64px; line-height: 70px; font-weight: 700; white-space: nowrap;
+    color: #ffffff; text-shadow: 0 3px 8px #000000;
+  }
+  .announcement .first { animation: from-the-left 3000ms ease-out both; }
+  .announcement .second { animation: from-the-right 3000ms ease-out both; }
+  .testimony-starts { color: #8fe3ae; }
+  .examination { color: #ff9c8a; }
+  .not-guilty .first, .not-guilty .second, .guilty .second { animation: stamp 3800ms ease-out both; }
+  .guilty { font-size: 88px; line-height: 96px; color: #ff6464; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage .health.lost { animation: none; }
+  .stage .health-burst { display: none; }
+}

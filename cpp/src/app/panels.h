@@ -3,6 +3,7 @@
 #include "app/areapanel.h"
 #include "app/courtroom.h"
 #include "app/evidencepanel.h"
+#include "app/judgepanel.h"
 #include "app/logpanel.h"
 #include "app/musicpanel.h"
 #include "app/oocpanel.h"
@@ -37,6 +38,7 @@ private:
     MusicPanel m_music;
     PairPanel m_pairing;
     SoundPanel m_sound;
+    JudgePanel m_judge;
 };
 
 } // namespace ao::app
