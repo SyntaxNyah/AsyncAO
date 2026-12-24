@@ -97,6 +97,9 @@ private:
     static constexpr int mostLettersPerBlip = 100;
     static constexpr int usualTextStay = 200;
     static constexpr int longestTextStay = 10000;
+    static constexpr int usualLogLength = 200;
+    static constexpr int shortestLog = 50;
+    static constexpr int longestLog = 2000;
 
     Store m_store;
     QHash<QString, Declaration> m_declarations;
@@ -146,6 +149,14 @@ public:
     Setting<bool> hasBlipsOnSpaces{this, QStringLiteral("audio/blipsOnSpaces"), false};
     // Whether others show the names they have chosen, or those of their characters.
     Setting<bool> showsShownames{this, QStringLiteral("chat/shownames"), true};
+    // The logs of both chats: how many lines they keep, whether each has its time and in which format, whether the
+    // newest line is at the top, and whether they are saved to files.
+    Setting<int> logLength{this, QStringLiteral("log/length"), usualLogLength,
+                           values::inRange(shortestLog, longestLog)};
+    Setting<bool> logTimes{this, QStringLiteral("log/times"), false};
+    Setting<QString> logTimeFormat{this, QStringLiteral("log/timeFormat"), QStringLiteral("HH:mm:ss")};
+    Setting<bool> logNewestFirst{this, QStringLiteral("log/newestFirst"), false};
+    Setting<bool> savesLogs{this, QStringLiteral("log/saves"), true};
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.

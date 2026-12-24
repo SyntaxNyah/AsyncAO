@@ -276,7 +276,7 @@ Every screen can use:
 
 | Name | |
 |---|---|
-| action `open(…)` | Goes to a screen: `servers`, `settings`, `about`; `wardrobe` and `courtroom` while on a server |
+| action `open(…)` | Goes to a screen: `servers`, `settings`, `logs`, `about`; `wardrobe` and `courtroom` while on a server |
 | action `back` | To the courtroom, or to the server list while on no server |
 | action `leave` | Leaves the server in front |
 | list `servers.open` | The servers the player is on: `id`, `name`, `character`, `on` (in front), `away` (tries to connect again), `lost`, `unread` (number of new messages) |
@@ -391,9 +391,11 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 
 | Name | |
 |---|---|
-| list `log`: `id`, `name`, `own`, `waiting`, `called`, `message`, `text`, `shout`, `song`, `silence`, `evidence` | One entry for each thing that has happened; `called` when one of the player's call words is in it |
+| `log.search` (bind), `log.filter` (bind), `log.unfound`; action `log.search.clear` | What the log shows. The filter is empty, `messages`, `songs`, `evidence`, `called`, `own` or the name of a text color, such as `green` |
+| `log.reversed` | The newest line comes first, in this log and in `ooc` |
+| list `log`: `id`, `name`, `time` (empty unless the player wants it), `own`, `waiting`, `called`, `message`, `text`, `shout`, `song`, `silence`, `evidence` | One entry for each thing that has happened; `called` when one of the player's call words is in it |
 | list `log.<id>`: `text`, `color`, `bold`, `italic`, `link`; action `link.open(address)` | The parts of its message; those of a web address have `link` |
-| list `ooc`: `id`, `name`, `server`; list `ooc.<id>`: `text`, `link` | |
+| list `ooc`: `id`, `name`, `time`, `server`; list `ooc.<id>`: `text`, `link` | |
 | `ooc.name`, `ooc.text` (bind); actions `ooc-say`, `link.open(address)` | |
 
 **Areas and players.**
@@ -513,6 +515,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.letterTime`, `chat.textStay` (bind) | Milliseconds for one letter, and before the next message |
 | `audio.lettersPerBlip`, `audio.blipsOnSpaces` (bind) | How often blips are heard |
 | `chat.styles` (bind) | Off: the styles that others give their characters and letters (MEX) do not show |
+| `log.length`, `log.times`, `log.timeFormat`, `log.newestFirst`, `log.saves` (bind) | The logs of both chats |
 | `network.reconnects` (bind) | Whether a lost connection is made again |
 | `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
 | `network.proxy.problem`, `network.proxy.password.forgotten` | |
@@ -529,6 +532,20 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `update.title`; list `update.notes`: `text`, `heading`, `item`, `plain` | |
 | `update.running`, `update.percent`, `update.line`, `update.line.failed`, `update.page` | |
 | `update.install.label`, `update.later.label`; actions `update.install`, `update.later`, `update.page` | |
+
+### logs
+
+What was said on earlier visits, from the files in the folder `logs`.
+
+| Name | |
+|---|---|
+| list `logs.servers`: `id`, `name`, `on`; `logs.server.any`; action `logs.server(id)`, for all of them without an id | |
+| list `logs.visits`: `id`, `name`, `server`, `on`; action `logs.visit(id)` | The visits to the chosen server, the newest first |
+| list `logs.lines`: `id`, `text`, `server`, `ooc`; action `logs.copy(id)` | Up to 300 lines, one page of them |
+| `logs.page`, `logs.pages`, `logs.page.first`, `logs.page.last`; actions `logs.page.previous`, `logs.page.next` | |
+| `logs.search` (bind); action `logs.search.clear` | |
+| `logs.reading`, `logs.count`, `logs.none`, `logs.unfound`, `logs.cut` | `cut` when there was too much to read all of it |
+| action `logs.folder` | Shows the files |
 
 ### about
 

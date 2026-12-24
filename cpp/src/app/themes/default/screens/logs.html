@@ -1,0 +1,45 @@
+<link rel="stylesheet" href="screens/logs.css">
+<screen name="logs" class="logs-screen">
+  <div class="banner">
+    <module src="modules/server-tabs.html"></module>
+    <div class="space"></div>
+    <button id="back" on-click="back">Back</button>
+  </div>
+  <div class="logs-places">
+    <div class="logs-heading">Servers</div>
+    <div class="logs-list servers">
+      <div id="logs-all" class="logs-place" class.on="{logs.server.any}" on-click="logs.server">All servers</div>
+      <repeat model="logs.servers" as="s"><div id="logs-server-{s.id}" class="logs-place" class.on="{s.on}" on-click="logs.server({s.id})">{s.name}</div></repeat>
+    </div>
+    <div class="logs-heading">Visits</div>
+    <div class="logs-list visits">
+      <repeat model="logs.visits" as="v">
+        <div lazy="yes" id="logs-visit-{v.id}" class="logs-place" class.visit="{logs.server.any}" class.on="{v.on}" on-click="logs.visit({v.id})"><div class="visit-time">{v.name}</div><div class="visit-server" if="logs.server.any">{v.server}</div></div>
+      </repeat>
+    </div>
+  </div>
+  <div class="logs-content">
+    <div class="logs-tools">
+      <div class="search">
+        <div class="icon icon-find"></div>
+        <input id="logs-search" bind="logs.search" placeholder="Search what was said">
+        <div id="logs-search-clear" class="close" if="logs.search" on-click="logs.search.clear"><div class="icon icon-close"></div></div>
+      </div>
+      <div class="logs-count" if="!logs.reading">{logs.count} lines</div>
+      <div class="logs-count" if="logs.reading">Reading…</div>
+      <button id="logs-folder" on-click="logs.folder">Show the files</button>
+    </div>
+    <div class="logs-hint" if="logs.cut">Only the newest lines are here. Pick a server or a visit to see older ones.</div>
+    <div class="logs-hint" if="logs.none">Nothing is saved yet. What is said on servers comes here, unless Settings &gt; Chat turns it off.</div>
+    <div class="logs-hint" if="logs.unfound">Nothing fits the search.</div>
+    <div id="logs-lines" class="logs-lines" key="{logs.page}">
+      <repeat model="logs.lines" as="l"><div id="logs-line-{l.id}" class="logs-line" class.aside="{l.ooc}" on-click="logs.copy({l.id})">{l.text}</div></repeat>
+    </div>
+    <div class="logs-pages" if="!logs.none && !logs.unfound">
+      <div class="logs-tip">A click on a line copies it.</div>
+      <button id="logs-previous" on-click="logs.page.previous" disabled="{logs.page.first}">Previous</button>
+      <div class="logs-count">{logs.page} of {logs.pages}</div>
+      <button id="logs-next" on-click="logs.page.next" disabled="{logs.page.last}">Next</button>
+    </div>
+  </div>
+</screen>

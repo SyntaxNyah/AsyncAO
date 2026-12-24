@@ -1,16 +1,28 @@
 <link rel="stylesheet" href="styles/log.css">
-<div id="log" class="log" stays-at-end="yes">
-  <repeat model="log" as="l">
-    <div id="log-{l.id}" class="log-line" class.own="{l.own}" class.called="{l.called}" class.waiting="{l.waiting}">
-      <span class="log-from">{l.name}</span><span if="l.message">: </span>
-      <repeat model="log.{l.id}" as="p"><span class="log-words" if="!p.link" class.bold="{p.bold}" class.italic="{p.italic}" style="color: {p.color}">{p.text}</span><a class="link log-words" if="p.link" class.bold="{p.bold}" class.italic="{p.italic}" on-click="link.open({p.link})">{p.text}</a></repeat>
-      <span class="log-did" if="l.shout"> shouts </span>
-      <span class="log-shout" if="l.shout">{l.text}</span>
-      <span class="log-did" if="l.evidence"> has presented evidence: </span>
-      <span class="log-evidence" if="l.evidence">{l.text}</span>
-      <span class="log-did" if="l.song"> has played a song: </span>
-      <span class="log-song" if="l.song">{l.text}</span>
-      <span class="log-did" if="l.silence"> has stopped the music.</span>
-    </div>
-  </repeat>
+<div class="log-tools">
+  <div class="search">
+    <div class="icon icon-find"></div>
+    <input id="log-search" bind="log.search" placeholder="Search the log">
+    <div id="log-search-clear" class="close" if="log.search" on-click="log.search.clear"><div class="icon icon-close"></div></div>
+  </div>
+  <select id="log-filter" bind="log.filter">
+    <option value="">Everything</option>
+    <option value="messages">Messages</option>
+    <option value="songs">Songs</option>
+    <option value="evidence">Evidence</option>
+    <option value="called">Call words</option>
+    <option value="own">My own</option>
+    <option value="green">Green text</option>
+    <option value="red">Red text</option>
+    <option value="orange">Orange text</option>
+    <option value="blue">Blue text</option>
+    <option value="yellow">Yellow text</option>
+    <option value="pink">Pink text</option>
+    <option value="cyan">Cyan text</option>
+    <option value="grey">Grey text</option>
+  </select>
+  <button id="log-saved" on-click="open(logs)">Saved</button>
 </div>
+<div class="log-unfound" if="log.unfound">Nothing in the log fits.</div>
+<div id="log" class="log" stays-at-end="yes" if="!log.reversed"><module src="modules/log-lines.html"></module></div>
+<div id="log-reversed" class="log" if="log.reversed"><module src="modules/log-lines.html"></module></div>

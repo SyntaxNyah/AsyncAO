@@ -99,6 +99,7 @@ private:
     std::unique_ptr<Pictures> m_pictures;
     std::unique_ptr<Wardrobe> m_wardrobe;
     std::unique_ptr<ao::app::Inventory> m_inventory;
+    std::unique_ptr<ao::app::ChatLogs> m_chatLogs;
     std::unique_ptr<Themes> m_themes;
     std::unique_ptr<MainWindow> m_window;
 };
@@ -127,6 +128,7 @@ void MainWindowTest::init()
     m_pictures = std::make_unique<Pictures>(m_media->manager());
     m_wardrobe = std::make_unique<Wardrobe>(m_folder->filePath(u"wardrobe.json"_s));
     m_inventory = std::make_unique<ao::app::Inventory>(m_folder->filePath(u"inventories"_s));
+    m_chatLogs = std::make_unique<ao::app::ChatLogs>(m_folder->filePath(u"logs"_s));
     QTest::failOnWarning(QRegularExpression(u"names that do nothing"_s));
     makeWindow();
 }
@@ -145,6 +147,7 @@ void MainWindowTest::makeWindow(const QString &theme)
                                                      .pictures = m_pictures.get(),
                                                      .wardrobe = m_wardrobe.get(),
                                                      .inventory = m_inventory.get(),
+                                                     .chatLogs = m_chatLogs.get(),
                                                      .themes = m_themes.get(),
                                                      .sound = ao::audio::Player::Device::None},
                                             QList<QUrl>{m_web->url()});
@@ -155,6 +158,7 @@ void MainWindowTest::cleanup()
     m_window.reset();
     m_themes.reset();
     m_inventory.reset();
+    m_chatLogs.reset();
     m_wardrobe.reset();
     m_pictures.reset();
     m_media.reset();
@@ -213,6 +217,7 @@ void MainWindowTest::everyScreenOpens_data()
     QTest::addColumn<QString>("idOnIt");
     QTest::newRow("servers") << u"servers"_s << u"search"_s;
     QTest::newRow("settings") << u"settings"_s << u"settings-showname"_s;
+    QTest::newRow("logs") << u"logs"_s << u"logs-search"_s;
     QTest::newRow("about") << u"about"_s << u"mayo"_s;
 }
 

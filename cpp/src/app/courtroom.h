@@ -21,6 +21,7 @@
 #include "stage/stage.h"
 #include "viewport/viewport.h"
 
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QList>
 #include <QObject>
@@ -43,6 +44,7 @@ struct OocLine
     QString name;
     QString text;
     bool isFromServer = false;
+    QDateTime time{};
 };
 
 // A line of the log of what happens on the stage.
@@ -61,7 +63,9 @@ struct LogLine
     // Counts all lines of the courtroom.
     int number = 0;
     Kind kind = Kind::Message;
+    // As it shows, and the character behind it.
     QString name;
+    QString character;
     QString text;
     // Of a message; together they cover the whole text.
     QList<courtroom::StyledPart> styles;
@@ -70,6 +74,7 @@ struct LogLine
     bool isWaiting = false;
     // One of the player's words is in it.
     bool hasCallword = false;
+    QDateTime time{};
 };
 
 // The evidence that a message has brought on the stage, as it was then.
@@ -276,6 +281,9 @@ public:
     void say(const QString &text);
 
 Q_SIGNALS:
+    // Something has happened; the log can leave it out again later.
+    void logged(const ao::app::LogLine &line);
+    void oocLogged(const ao::app::OocLine &line);
     void changed();
     void oocChanged();
     void mutedCharactersChanged();
@@ -306,6 +314,7 @@ private:
     void logMessage(const courtroom::ChatMessage &message, const courtroom::CharacterFile &speaker);
     void logSong(const courtroom::Song &song);
     void addToLog(LogLine line);
+    void shortenLogs();
     [[nodiscard]] bool hasCallword(const QString &text) const;
     // Gets the player's attention.
     void call(const QString &sound);

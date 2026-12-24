@@ -4,6 +4,7 @@
 #include "app/courtroompage.h"
 #include "app/handlers.h"
 #include "app/hotkeypage.h"
+#include "app/logspage.h"
 #include "app/serverlistpage.h"
 #include "app/settingspage.h"
 #include "app/themespage.h"
@@ -72,8 +73,8 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
     m_services.media->useServer(room->assets().base());
     Session *session = m_sessions
                            .emplace_back(std::make_unique<Session>(++m_lastSession, room, *m_services.settings,
-                                                                   *m_services.inventory, m_services.media->manager(),
-                                                                   m_services.sound))
+                                                                   *m_services.inventory, *m_services.chatLogs,
+                                                                   m_services.media->manager(), m_services.sound))
                            .get();
     connect(session, &Session::changed, this, &MainWindow::showSessions);
     // Until the player comes back to it; a window in use does not blink.
@@ -187,6 +188,7 @@ const MainWindow::ScreenKind *MainWindow::kindOf(const QString &screenName)
         ScreenKind{.name = firstScreen, .addPages = &MainWindow::addServerList},
         ScreenKind{.name = QLatin1StringView("settings"), .addPages = &MainWindow::addSettings},
         ScreenKind{.name = QLatin1StringView("about"), .addPages = &MainWindow::addAbout},
+        ScreenKind{.name = QLatin1StringView("logs"), .addPages = &MainWindow::addLogs},
         ScreenKind{.name = QLatin1StringView("wardrobe"), .needsRoom = true, .addPages = &MainWindow::addWardrobe},
         ScreenKind{.name = QLatin1StringView("courtroom"), .needsRoom = true, .addPages = &MainWindow::addCourtroom}};
     const auto kind = std::ranges::find_if(kinds, [&](const ScreenKind &each) { return each.name == screenName; });
@@ -284,6 +286,15 @@ void MainWindow::addAbout(ui::Screen &screen) // NOLINT(readability-convert-memb
     screen.setModel(aboutModel());
 }
 
+void MainWindow::addLogs(ui::Screen &screen)
+{
+    const auto *page = new LogsPage(screen, *m_services.chatLogs);
+    connect(page, &LogsPage::folderWanted, this, [](const QString &folder) {
+        QDir().mkpath(folder);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+    });
+}
+
 void MainWindow::addWardrobe(ui::Screen &screen)
 {
     new WardrobePage(screen, room(), *m_services.wardrobe, m_services.media->manager(), *m_services.pictures);
@@ -379,6 +390,12 @@ void MainWindow::followPanels()
         m_session->setPanels(std::make_unique<PanelWindows>(theme(), m_session->courtroom(), m_session->places(),
                                                             *m_services.pictures, *this));
         connect(m_session->panels(), &PanelWindows::opened, this, [this](ui::Screen &screen) {
+            // Other screens open in the main window.
+            auto *actions = new Handlers(screen, &screen, Qt::QueuedConnection);
+            actions->onAction(u"open"_s, [this](const QString &screenName) {
+                open(screenName);
+                requestActivate();
+            });
             reportUnknownNames(screen, PanelWindow::screenName);
             followSizes(screen);
         });

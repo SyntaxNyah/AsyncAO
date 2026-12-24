@@ -20,21 +20,23 @@ Q_STATIC_LOGGING_CATEGORY(lcSound, "ao.app.sound", QtInfoMsg)
 // A screen can hold on to the courtroom for a moment after the session has ended, and the courtroom needs its sound.
 struct Session::Stage
 {
-    Stage(const std::shared_ptr<Room> &room, config::Settings &settings, Inventory &inventory,
+    Stage(const std::shared_ptr<Room> &room, config::Settings &settings, Inventory &inventory, ChatLogs &logs,
           media::MediaManager &media, audio::Player::Device device)
-        : player(device), volumes(settings, player), courtroom(room, settings, inventory, media, player)
+        : player(device), volumes(settings, player), courtroom(room, settings, inventory, media, player),
+          record(logs, *room, courtroom, settings)
     {
     }
 
     audio::Player player;
     Volumes volumes;
     Courtroom courtroom;
+    ChatRecord record;
 };
 
 Session::Session(int number, std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
-                 media::MediaManager &media, audio::Player::Device device)
+                 ChatLogs &logs, media::MediaManager &media, audio::Player::Device device)
     : m_number(number), m_room(std::move(room)),
-      m_stage(std::make_shared<Stage>(m_room, settings, inventory, media, device)),
+      m_stage(std::make_shared<Stage>(m_room, settings, inventory, logs, media, device)),
       m_courtroom(m_stage, &m_stage->courtroom), m_places(std::make_shared<PanelPlaces>())
 {
     connect(&m_stage->player, &audio::Player::outputFailed, this, [](const QString &problem) {

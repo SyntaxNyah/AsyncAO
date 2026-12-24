@@ -5,6 +5,7 @@ qt_add_library(ao_app STATIC
     action.cpp action.h
     areapanel.cpp areapanel.h
     chattext.cpp chattext.h
+    chatlogs.cpp chatlogs.h
     clockpanel.cpp clockpanel.h
     connections.cpp connections.h
     courtroom.cpp courtroom.h
@@ -26,6 +27,7 @@ qt_add_library(ao_app STATIC
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
     logpanel.cpp logpanel.h
+    logspage.cpp logspage.h
     mainwindow.cpp mainwindow.h
     media.cpp media.h
     musicpanel.cpp musicpanel.h
@@ -88,8 +90,10 @@ set(theme_files
     modules/folder-name.html
     modules/judge.html
     modules/log.html
+    modules/log-lines.html
     modules/music.html
     modules/ooc.html
+    modules/ooc-lines.html
     modules/pairing.html
     modules/players.html
     modules/connection.html
@@ -106,6 +110,8 @@ set(theme_files
     screens/about.html
     screens/courtroom.css
     screens/courtroom.html
+    screens/logs.css
+    screens/logs.html
     screens/panel.css
     screens/panel.html
     screens/servers.css

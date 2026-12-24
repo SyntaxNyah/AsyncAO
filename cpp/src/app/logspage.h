@@ -1,0 +1,53 @@
+#pragma once
+
+#include "app/chatlogs.h"
+#include "app/handlers.h"
+#include "ui/screen.h"
+#include "values/search.h"
+
+#include <QObject>
+
+#include <optional>
+
+namespace ao::app {
+
+// The logs of earlier visits: all of them, those of one server, or a single one.
+class LogsPage : public QObject
+{
+    Q_OBJECT
+
+public:
+    LogsPage(ui::Screen &screen, ChatLogs &logs);
+    Q_DISABLE_COPY_MOVE(LogsPage)
+    ~LogsPage() override;
+
+Q_SIGNALS:
+    void folderWanted(const QString &path);
+
+private:
+    void read();
+    // From the first page on.
+    void listLines();
+    [[nodiscard]] qsizetype pages() const;
+    void show();
+    [[nodiscard]] QList<ChatLogFile> chosen() const;
+
+    ui::Screen &m_screen;
+    ChatLogs &m_logs;
+    Handlers m_handlers{m_screen, this};
+    QList<ChatLogFile> m_files;
+    QStringList m_servers;
+    // Empty for all of them.
+    QString m_server;
+    std::optional<ChatLogFile> m_file;
+    // Counts what was asked for, because the player can choose something else before it is there.
+    int m_request = 0;
+    bool m_isReading = true;
+    QList<SavedLine> m_lines;
+    QString m_searchText;
+    // Places of the lines that the search finds.
+    QList<qsizetype> m_found;
+    qsizetype m_page = 0;
+};
+
+} // namespace ao::app

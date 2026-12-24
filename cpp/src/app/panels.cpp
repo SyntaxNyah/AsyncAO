@@ -3,7 +3,7 @@
 namespace ao::app {
 
 Panels::Panels(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_log(courtroom, this), m_ooc(screen, courtroom, this), m_areas(screen, courtroom, this),
+    : QObject(page), m_log(screen, courtroom, this), m_ooc(screen, courtroom, this), m_areas(screen, courtroom, this),
       m_players(screen, courtroom, this), m_evidence(screen, courtroom, this), m_music(screen, courtroom, this),
       m_pairing(screen, courtroom, this), m_style(screen, courtroom, this), m_sound(screen, courtroom.settings(), this),
       m_judge(screen, courtroom, this)

@@ -204,6 +204,31 @@
         </div>
       </div>
       <div class="box" found-by="{settings.search}">
+        <div class="box-title">Logs</div>
+        <div class="line">
+          <div class="name">Lines</div>
+          <div class="value">
+            <div class="slider"><div class="label">Keep</div><input type="range" id="log-length" bind="log.length" min="50" max="2000" step="50"><div class="number">{log.length}</div></div>
+            <label class="tick"><input type="checkbox" id="log-newest-first" bind="log.newestFirst">Newest at the top</label>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Times</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="log-times" bind="log.times">Show when each line came</label>
+            <input id="log-time-format" bind="log.timeFormat" if="log.times">
+            <div class="hint" if="log.times">HH:mm:ss is 21:05:09, and h:mm AP is 9:05 PM.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Files</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="log-saves" bind="log.saves">Save what is said, in character and out of it</label>
+            <div class="buttons"><button id="open-logs" on-click="open(logs)">Saved logs</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
         <div class="box-title">Alerts</div>
         <div class="line">
           <div class="name">Call words</div>

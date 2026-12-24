@@ -19,18 +19,20 @@ namespace {
 constexpr std::chrono::milliseconds shortestPause{300};
 // AO2-Client's wtce_max_time and verdict_max_time.
 constexpr std::chrono::seconds healthChangeTime{2};
-constexpr qsizetype mostOocLines = 200;
 // Two players on a server should not get the same spare name.
 constexpr int spareNames = 10000;
 // AO2-Client's log_maximum.
-constexpr qsizetype mostLogLines = 200;
 // As far as AO2-Client lets a character be moved, in percent of the stage.
 constexpr int farthestOffset = 100;
 
 LogLine lineOf(const courtroom::ChatMessage &message, const QString &name)
 {
     const courtroom::MessageText text = courtroom::readMessageText(message.text, message.textColor, {});
-    return {.kind = LogLine::Kind::Message, .name = name, .text = text.text, .styles = text.styles};
+    return {.kind = LogLine::Kind::Message,
+            .name = name,
+            .character = message.character,
+            .text = text.text,
+            .styles = text.styles};
 }
 
 } // namespace
@@ -302,6 +304,7 @@ void Courtroom::logWaiting(const std::shared_ptr<const courtroom::ChatMessage> &
     line.number = ++m_logCount;
     line.isOwn = true;
     line.isWaiting = true;
+    line.time = QDateTime::currentDateTime();
     m_waiting.append({.message = message, .line = line});
     Q_EMIT logChanged();
 }
@@ -316,6 +319,7 @@ void Courtroom::logMessage(const courtroom::ChatMessage &message, const courtroo
     if (message.shout != ao2::ShoutModifier::none) {
         addToLog({.kind = LogLine::Kind::Shout,
                   .name = name,
+                  .character = message.character,
                   .text = speaker.shoutText(message.shout, message.customShout),
                   .styles = {},
                   .isOwn = isOwn});
@@ -323,6 +327,7 @@ void Courtroom::logMessage(const courtroom::ChatMessage &message, const courtroo
     if (message.evidence && *message.evidence < m_room->evidence().size()) {
         addToLog({.kind = LogLine::Kind::Evidence,
                   .name = name,
+                  .character = message.character,
                   .text = m_room->evidence().at(*message.evidence).name,
                   .styles = {},
                   .isOwn = isOwn});
@@ -372,6 +377,7 @@ void Courtroom::logSong(const courtroom::Song &song)
               .name = song.showname.isEmpty() || !m_settings.showsShownames()
                   ? m_room->characters().at(song.characterId)
                   : song.showname,
+              .character = m_room->characters().at(song.characterId),
               .text = courtroom::songName(song.track),
               .styles = {},
               .isOwn = m_room->character() == song.characterId});
@@ -380,19 +386,30 @@ void Courtroom::logSong(const courtroom::Song &song)
 
 void Courtroom::addToLog(LogLine line)
 {
-    if (m_log.size() >= mostLogLines) {
-        m_log.removeFirst();
-    }
     line.number = ++m_logCount;
+    line.time = QDateTime::currentDateTime();
     m_log.append(line);
+    shortenLogs();
+    Q_EMIT logged(line);
+}
+
+void Courtroom::shortenLogs()
+{
+    const qsizetype most = m_settings.logLength();
+    m_log.remove(0, std::max<qsizetype>(m_log.size() - most, 0));
+    m_oocLines.remove(0, std::max<qsizetype>(m_oocLines.size() - most, 0));
 }
 
 void Courtroom::receiveOoc(const QString &name, const QString &text, bool isFromServer)
 {
-    if (m_oocLines.size() >= mostOocLines) {
-        m_oocLines.removeFirst();
-    }
-    m_oocLines.append({.number = ++m_oocCount, .name = name, .text = text, .isFromServer = isFromServer});
+    const OocLine line{.number = ++m_oocCount,
+                       .name = name,
+                       .text = text,
+                       .isFromServer = isFromServer,
+                       .time = QDateTime::currentDateTime()};
+    m_oocLines.append(line);
+    shortenLogs();
+    Q_EMIT oocLogged(line);
     Q_EMIT oocChanged();
 }
 

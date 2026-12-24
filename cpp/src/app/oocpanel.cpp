@@ -1,9 +1,12 @@
 #include "app/oocpanel.h"
 
 #include "app/links.h"
+#include "config/settings.h"
 #include "ui/condition.h"
 
 #include <QDesktopServices>
+
+#include <algorithm>
 
 namespace ao::app {
 
@@ -29,6 +32,12 @@ OocPanel::OocPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
         list();
         Q_EMIT changed();
     });
+    connect(&m_courtroom.settings(), &config::Settings::valueChanged, this, [this](const QString &key) {
+        if (key.startsWith(u"log/")) {
+            list();
+            Q_EMIT changed();
+        }
+    });
     list();
 }
 
@@ -37,14 +46,21 @@ OocPanel::~OocPanel() = default;
 void OocPanel::list()
 {
     m_lists.clear();
+    const config::Settings &settings = m_courtroom.settings();
     QList<ui::Model::Entry> lines;
     for (const OocLine &line : m_courtroom.oocLines()) {
         const QString id = QString::number(line.number);
-        lines.append({{u"id"_s, id}, {u"name"_s, line.name}, {u"server"_s, ui::flag(line.isFromServer)}});
+        lines.append({{u"id"_s, id},
+                      {u"name"_s, line.name},
+                      {u"time"_s, settings.logTimes() ? line.time.toString(settings.logTimeFormat()) : QString()},
+                      {u"server"_s, ui::flag(line.isFromServer)}});
         QList<ui::Model::Entry> &pieces = m_lists[u"ooc.%1"_s.arg(id)];
         for (const TextPiece &piece : findLinks(line.text)) {
             pieces.append({{u"text"_s, piece.text}, {u"link"_s, piece.page.toString(QUrl::FullyEncoded)}});
         }
+    }
+    if (settings.logNewestFirst()) {
+        std::ranges::reverse(lines);
     }
     m_lists.insert(u"ooc"_s, lines);
 }
@@ -53,6 +69,7 @@ void OocPanel::addTo(ui::Model &model) const
 {
     model.texts.insert(u"ooc.name"_s, m_courtroom.oocName());
     model.texts.insert(u"ooc.text"_s, m_courtroom.oocText());
+    model.texts.insert(u"log.reversed"_s, ui::flag(m_courtroom.settings().logNewestFirst()));
     model.lists.insert(m_lists);
 }
 

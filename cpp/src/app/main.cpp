@@ -1,4 +1,5 @@
 #include "app/buildconfig.h"
+#include "app/chatlogs.h"
 #include "app/connections.h"
 #include "app/logfile.h"
 #include "app/loghandler.h"
@@ -46,6 +47,7 @@ constexpr QLatin1StringView settingsFileName{"settings.json"};
 constexpr QLatin1StringView wardrobeFileName{"wardrobe.json"};
 // As in AO2-Client, so that its files can be copied here.
 constexpr QLatin1StringView inventoryFolderName{"inventories"};
+constexpr QLatin1StringView chatLogsFolderName{"logs"};
 constexpr QLatin1StringView themesFolderName{"themes"};
 constexpr QLatin1StringView cacheFolderName{"cache"};
 // Next to the program, each folder in it a package of characters, sounds and more.
@@ -160,6 +162,7 @@ int run(int argc, char **argv, QString &restartProgram)
     ao::app::Pictures pictures(media.manager());
     ao::wardrobe::Wardrobe wardrobe(folder.filePath(wardrobeFileName));
     ao::app::Inventory inventory(folder.filePath(inventoryFolderName));
+    ao::app::ChatLogs chatLogs(folder.filePath(chatLogsFolderName));
     ao::app::Themes themes(settings, folder.filePath(themesFolderName), options.theme);
     QObject::connect(&themes, &ao::app::Themes::folderWanted, &app,
                      [](const QString &path) { QDesktopServices::openUrl(QUrl::fromLocalFile(path)); });
@@ -172,6 +175,7 @@ int run(int argc, char **argv, QString &restartProgram)
                                 .pictures = &pictures,
                                 .wardrobe = &wardrobe,
                                 .inventory = &inventory,
+                                .chatLogs = &chatLogs,
                                 .themes = &themes},
                                ao::network::defaultServerListAddresses());
     if (options.exitAfterFirstFrame) {

@@ -45,6 +45,7 @@ struct Services
     Pictures *pictures = nullptr;
     wardrobe::Wardrobe *wardrobe = nullptr;
     Inventory *inventory = nullptr;
+    ChatLogs *chatLogs = nullptr;
     Themes *themes = nullptr;
     // What the courtrooms are heard on.
     audio::Player::Device sound = audio::Player::Device::Open;
@@ -62,8 +63,8 @@ public:
     // The lists are those of the server list screen.
     MainWindow(Services services, QList<QUrl> serverListAddresses);
 
-    // Shows the screen of that name: servers, settings or about, and wardrobe or courtroom while the player is on a
-    // server.
+    // Shows the screen of that name: servers, settings, logs or about, and wardrobe or courtroom while the player is on
+    // a server.
     void open(const QString &screenName);
 
 protected:
@@ -83,6 +84,7 @@ private:
     void addServerList(ui::Screen &screen);
     void addSettings(ui::Screen &screen);
     void addAbout(ui::Screen &screen);
+    void addLogs(ui::Screen &screen);
     void addWardrobe(ui::Screen &screen);
     void addCourtroom(ui::Screen &screen);
     // What a button of any screen can ask for.

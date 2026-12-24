@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/chatlogs.h"
 #include "app/courtroom.h"
 #include "app/inventory.h"
 #include "app/panelplaces.h"
@@ -25,7 +26,7 @@ class Session : public QObject
 
 public:
     // The number is its own for as long as the program runs.
-    Session(int number, std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
+    Session(int number, std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory, ChatLogs &logs,
             media::MediaManager &media, audio::Player::Device device);
     Q_DISABLE_COPY_MOVE(Session)
     ~Session() override;
