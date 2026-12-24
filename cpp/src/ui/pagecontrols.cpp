@@ -91,11 +91,13 @@ QSizeF controlSizeOf(const Node &node)
 
 void PageControls::add(Node &node)
 {
-    connect(node.item, &ElementItem::clicked, &m_page.screen, [this, &node] {
-        if (const QString action = node.element->attributes.value(u"on-click"_s); !action.isEmpty()) {
+    const auto act = [this, &node](const QString &attribute) {
+        if (const QString action = node.element->attributes.value(attribute); !action.isEmpty()) {
             Q_EMIT actionRequested(action);
         }
-    });
+    };
+    connect(node.item, &ElementItem::clicked, &m_page.screen, [act] { act(u"on-click"_s); });
+    connect(node.item, &ElementItem::doubleClicked, &m_page.screen, [act] { act(u"on-double-click"_s); });
     connect(node.item, &ElementItem::pulledAway, &m_page.screen, [this, &node](QPointF start, QPointF pointer) {
         Q_EMIT pulledAway(node.element->attributes.value(u"drag"_s), start, pointer);
     });

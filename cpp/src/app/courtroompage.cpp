@@ -44,7 +44,8 @@ void CourtroomPage::handleInput()
     m_handlers.onAction(u"evidence.open"_s, [this](const QString &id) {
         m_courtroom->evidence().setOwn(false);
         m_courtroom->evidence().choose(id.toLongLong());
-        m_places->choose(u"evidence"_s);
+        m_courtroom->evidence().open();
+        m_places->show(u"evidence"_s);
     });
     m_handlers.onAction(u"window"_s, [this](const QString &name) {
         if (m_places->of(name) == PanelPlaces::Place::Window) {

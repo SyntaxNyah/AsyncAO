@@ -1,5 +1,8 @@
 #include "courtroomserver.h"
 
+#include <QDir>
+#include <QFile>
+
 using namespace Qt::StringLiterals;
 using ao::app::CourtroomPage;
 using ao::app::stubs::CourtroomTest;
@@ -26,6 +29,12 @@ private Q_SLOTS:
     void cleanup() { leave(); }
 
     void evidenceIsReadAndPresented();
+    void theMouseShowsWhatItIsOver();
+    void aDoubleClickOpensAPiece();
+    void changesAreNotLostByAccident();
+    void aPictureIsPicked();
+    void aServerCanListItsPicturesInAFile();
+    void aTypedPictureIsLookedForAfterAPause();
     void presentingEndsWithTheMessage();
     void newEvidenceIsAdded();
     void evidenceIsEditedAndDeleted();
@@ -59,7 +68,8 @@ void EvidencePanelTest::init()
     send(u"PV#1#CID#0#%"_s);
     QTRY_VERIFY(!m_courtroom->emotes().isEmpty());
     use(knifeAndNote);
-    click(u"panel-evidence"_s);
+    m_places->put(u"evidence"_s, ao::app::PanelPlaces::Place::Tab);
+    m_places->choose(u"evidence"_s);
     m_screen->ensurePolished();
 }
 
@@ -122,9 +132,117 @@ void EvidencePanelTest::evidenceIsReadAndPresented()
     QTest::qWait(350);
     act(u"say"_s);
     QTRY_COMPARE(lastSaid().value(11), u"0"_s);
+}
+
+void EvidencePanelTest::theMouseShowsWhatItIsOver()
+{
+    const auto moveTo = [this](const QString &id) {
+        m_screen->ensurePolished();
+        const auto *item = m_screen->item(id);
+        QTest::mouseMove(m_window.get(), item->mapToScene(item->boundingRect().center()).toPoint());
+        m_screen->ensurePolished();
+    };
+    act(u"evidence.choose(0)"_s);
+    moveTo(u"evidence-1"_s);
+    QTRY_COMPARE(text(u"evidence.name"_s), u"Note"_s);
+    QCOMPARE(m_courtroom->evidence().chosen(), 0);
+    moveTo(u"say"_s);
+    QTRY_COMPARE(text(u"evidence.name"_s), u"Knife"_s);
+}
+
+void EvidencePanelTest::aDoubleClickOpensAPiece()
+{
+    const auto *item = m_screen->item(u"evidence-1"_s);
+    const QPoint place = item->mapToScene(item->boundingRect().center()).toPoint();
+    QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, place);
+    m_screen->ensurePolished();
+    QCOMPARE(text(u"evidence.draft.name"_s), u"Note"_s);
+    // There is nothing to save yet.
+    QVERIFY(m_screen->item(u"evidence-save"_s) == nullptr);
     click(u"evidence-close"_s);
     m_screen->ensurePolished();
-    QVERIFY(m_screen->item(u"evidence-0"_s) != nullptr);
+    QVERIFY(m_screen->item(u"evidence-1"_s) != nullptr);
+    QCOMPARE(text(u"evidence.name"_s), u"Note"_s);
+}
+
+void EvidencePanelTest::changesAreNotLostByAccident()
+{
+    const auto writeSomething = [this] {
+        act(u"evidence.examine(1)"_s);
+        Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Burnt"_s);
+    };
+    writeSomething();
+    for (const QString &action :
+         {u"evidence.close"_s, u"evidence.show(own)"_s, u"evidence.open(0)"_s, u"evidence.add"_s}) {
+        act(action);
+        QVERIFY2(!text(u"evidence.asks"_s).isEmpty(), qPrintable(action));
+        QCOMPARE(text(u"evidence.draft.description"_s), u"Burnt"_s);
+        click(u"evidence-stay"_s);
+        QVERIFY(text(u"evidence.asks"_s).isEmpty());
+    }
+    act(u"evidence.close"_s);
+    click(u"evidence-discard"_s);
+    QVERIFY(text(u"evidence.open"_s).isEmpty());
+    QVERIFY(lastSent(u"EE#"_s).isEmpty());
+
+    writeSomething();
+    act(u"evidence.close"_s);
+    click(u"evidence-asked-save"_s);
+    QVERIFY(text(u"evidence.open"_s).isEmpty());
+    QTRY_COMPARE(lastSent(u"EE#"_s), u"EE#1#Note#Burnt#note.png#%"_s);
+}
+
+void EvidencePanelTest::aPictureIsPicked()
+{
+    m_web->serve(
+        u"/base/evidence/"_s,
+        "<a href=\"../\">../</a><a href=\"gun%201.png\">x</a><a href=\"Knife.png\">x</a><a href=\"a.txt\">x</a>");
+    const QTemporaryDir own;
+    QVERIFY(QDir(own.path()).mkpath(u"evidence"_s));
+    for (const QString &name : {u"gun 1.png"_s, u"mine.png"_s}) {
+        QFile file(own.filePath(u"evidence/"_s + name));
+        QVERIFY(file.open(QIODevice::WriteOnly) && file.write(ao::app::stubs::picture(Qt::blue)) > 0);
+    }
+    m_settings->mediaFolders.set(QStringList(own.path()));
+    act(u"evidence.examine(0)"_s);
+    click(u"evidence-choose-picture"_s);
+    const auto names = [this] {
+        QStringList names;
+        for (const ao::ui::Model::Entry &entry : m_page->model().lists.value(u"evidence.pictures"_s)) {
+            names.append(entry.value(u"name"_s) + (entry.value(u"own"_s).isEmpty() ? u""_s : u" (own)"_s));
+        }
+        return names;
+    };
+    QTRY_COMPARE(names(), QStringList({u"gun 1.png"_s, u"Knife.png"_s, u"mine.png (own)"_s, u"note.png"_s}));
+    Q_EMIT m_screen->valueEdited(u"evidence.search"_s, u"GUN"_s);
+    QCOMPARE(names(), QStringList(u"gun 1.png"_s));
+    click(u"evidence-pick-gun 1.png"_s);
+    QCOMPARE(text(u"evidence.draft.image"_s), u"gun 1.png"_s);
+    QVERIFY(text(u"evidence.picture"_s).contains(u"gun"));
+    click(u"evidence-choose-picture"_s);
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"evidence-description"_s) != nullptr);
+    click(u"evidence-save"_s);
+    QTRY_COMPARE(lastSent(u"EE#"_s), u"EE#0#Knife#Sharp.#gun 1.png#%"_s);
+}
+
+void EvidencePanelTest::aServerCanListItsPicturesInAFile()
+{
+    m_web->serve(u"/base/evidence.json"_s, R"(["2.png", "10.png", 7, "../x"])");
+    act(u"evidence.add"_s);
+    act(u"evidence.pictures"_s);
+    QTRY_COMPARE(text(u"evidence.pictures.count"_s), u"4"_s);
+    QCOMPARE(m_page->model().lists.value(u"evidence.pictures"_s).constFirst().value(u"name"_s), u"2.png"_s);
+}
+
+void EvidencePanelTest::aTypedPictureIsLookedForAfterAPause()
+{
+    act(u"evidence.examine(0)"_s);
+    for (const QString &typed : {u"g"_s, u"gu"_s, u"gun.png"_s}) {
+        Q_EMIT m_screen->valueEdited(u"evidence.draft.image"_s, typed);
+    }
+    QVERIFY(text(u"evidence.picture"_s).endsWith(u"knife.png"));
+    QTRY_VERIFY(text(u"evidence.picture"_s).endsWith(u"gun.png"));
 }
 
 void EvidencePanelTest::presentingEndsWithTheMessage()
@@ -145,8 +263,9 @@ void EvidencePanelTest::newEvidenceIsAdded()
     click(u"evidence-add"_s);
     QTRY_COMPARE(m_screen->focusedId(), u"evidence-name"_s);
     // Without a name there is nothing to add.
-    click(u"evidence-save"_s);
-    QVERIFY(!text(u"evidence.writing"_s).isEmpty());
+    QVERIFY(m_screen->item(u"evidence-save"_s) == nullptr);
+    act(u"evidence.save"_s);
+    QVERIFY(!text(u"evidence.open"_s).isEmpty());
     m_screen->ensurePolished();
     QTRY_COMPARE(m_screen->focusedId(), u"evidence-name"_s);
     for (const char letter : QByteArray("Gun")) {
@@ -156,13 +275,12 @@ void EvidencePanelTest::newEvidenceIsAdded()
     Q_EMIT m_screen->valueEdited(u"evidence.draft.image"_s, QString());
     click(u"evidence-save"_s);
     QTRY_COMPARE(lastSent(u"PE#"_s), u"PE#Gun#Loud\n<and> heavy#empty.png#%"_s);
-    QVERIFY(text(u"evidence.writing"_s).isEmpty());
+    QVERIFY(text(u"evidence.open"_s).isEmpty());
 }
 
 void EvidencePanelTest::evidenceIsEditedAndDeleted()
 {
-    click(u"evidence-1"_s);
-    click(u"evidence-edit"_s);
+    act(u"evidence.examine(1)"_s);
     QCOMPARE(text(u"evidence.draft.description"_s), u"Read me"_s);
     Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Burnt"_s);
     click(u"evidence-save"_s);
@@ -170,9 +288,8 @@ void EvidencePanelTest::evidenceIsEditedAndDeleted()
     use(u"LE#Knife&Sharp.&knife.png#Note&Burnt&note.png#%"_s);
     QCOMPARE(text(u"evidence.description"_s), u"Burnt"_s);
 
-    click(u"evidence-edit"_s);
-    click(u"evidence-cancel"_s);
-    m_screen->ensurePolished();
+    // It stays open, with nothing left to save.
+    QVERIFY(text(u"evidence.modified"_s).isEmpty());
     click(u"evidence-delete"_s);
     QTRY_COMPARE(lastSent(u"DE#"_s), u"DE#1#%"_s);
     QVERIFY(text(u"evidence.chosen"_s).isEmpty());
@@ -235,9 +352,9 @@ void EvidencePanelTest::evidenceThatIsNotThere()
     QVERIFY(text(u"shown.evidence"_s).isEmpty());
     for (const QString &action :
          {u"evidence.choose(2)"_s, u"evidence.choose(-1)"_s, u"evidence.open(9)"_s, u"evidence.present"_s,
-          u"evidence.edit"_s, u"evidence.save"_s, u"evidence.delete"_s, u"evidence.newer"_s}) {
+          u"evidence.examine"_s, u"evidence.save"_s, u"evidence.delete"_s, u"evidence.newer"_s}) {
         act(action);
-        QVERIFY2(text(u"evidence.chosen"_s).isEmpty() && text(u"evidence.writing"_s).isEmpty(), qPrintable(action));
+        QVERIFY2(text(u"evidence.chosen"_s).isEmpty() && text(u"evidence.open"_s).isEmpty(), qPrintable(action));
     }
     QVERIFY(lastSent(u"DE#"_s).isEmpty() && lastSent(u"PE#"_s).isEmpty());
 }
@@ -275,7 +392,7 @@ void EvidencePanelTest::theChosenOneIsFollowed()
 void EvidencePanelTest::anotherVersionIsTold()
 {
     act(u"evidence.choose(1)"_s);
-    act(u"evidence.edit"_s);
+    act(u"evidence.examine"_s);
     Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Mine"_s);
     // The others are no matter.
     use(u"LE#Knife&Blunt.&knife.png#Note&Read me&note.png#%"_s);
@@ -291,7 +408,7 @@ void EvidencePanelTest::anotherVersionIsTold()
 void EvidencePanelTest::whatIsWrittenSurvivesADeletion()
 {
     act(u"evidence.choose(1)"_s);
-    act(u"evidence.edit"_s);
+    act(u"evidence.examine"_s);
     Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"A long text"_s);
     use(u"LE#Knife&Sharp.&knife.png#%"_s);
     QVERIFY(!text(u"evidence.new"_s).isEmpty());
@@ -325,7 +442,7 @@ void EvidencePanelTest::ownEvidenceIsOnlyThePlayers()
     act(u"evidence.present"_s);
     QVERIFY(!m_courtroom->evidence().presented());
 
-    act(u"evidence.edit"_s);
+    act(u"evidence.examine"_s);
     Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Mine"_s);
     // The area's evidence is another matter.
     use(u"LE#Letter&Torn.&letter.png#%"_s);
@@ -387,7 +504,7 @@ void EvidencePanelTest::anEmptyThemeWorks()
     act(u"evidence.present"_s);
     present(1);
     QTRY_VERIFY(!text(u"shown.evidence"_s).isEmpty());
-    act(u"evidence.edit"_s);
+    act(u"evidence.examine"_s);
     act(u"evidence.save"_s);
     QTRY_COMPARE(lastSent(u"EE#"_s), u"EE#0#Knife#Sharp.#knife.png#%"_s);
 }
@@ -404,6 +521,9 @@ void EvidencePanelTest::hostileEvidenceDoesNoHarm()
     (void)m_window->grabWindow();
     act(u"evidence.choose(1)"_s);
     (void)m_window->grabWindow();
+    act(u"evidence.examine"_s);
+    (void)m_window->grabWindow();
+    QVERIFY(m_screen->item(u"evidence-close"_s) != nullptr);
     QVERIFY(m_screen->item(u"evidence-close"_s)->width() > 20);
     QVERIFY(m_screen->item(u"say"_s)->width() >= 200);
 }

@@ -50,6 +50,8 @@ public:
     // Out of view, neither it nor anything inside it is drawn.
     void setCulled(bool isCulled);
     void setInteractive(bool reactsToState, bool isClickable);
+    // Whether the second of two quick clicks is a double click instead of a click.
+    void setDoubleClickable(bool isDoubleClickable) { m_isDoubleClickable = isDoubleClickable; }
     void setState(State state, bool isOn);
     // The mouse is on it, and not on an item inside it that reacts as well.
     [[nodiscard]] bool hasMouse() const { return m_hasMouse; }
@@ -73,6 +75,7 @@ Q_SIGNALS:
     // The mouse went away from it with the button down. Where it was pressed and where it is, both on the desktop.
     void pulledAway(QPointF start, QPointF pointer);
     void clicked();
+    void doubleClicked();
     // Both in the coordinates of the screen. The first is followed by the second.
     void pointerPressed(QPointF position);
     void pointerMoved(QPointF position);
@@ -86,6 +89,7 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void mouseUngrabEvent() override;
     void keyPressEvent(QKeyEvent *event) override;
@@ -118,6 +122,9 @@ private:
     // What the element does, and what its style says about the pointer.
     bool m_reactsToState = false;
     bool m_isClickable = false;
+    bool m_isDoubleClickable = false;
+    // The button is down for the second time.
+    bool m_isSecondClick = false;
     bool m_takesPointer = true;
     std::optional<Qt::CursorShape> m_cursor;
 };

@@ -96,6 +96,8 @@ private Q_SLOTS:
     void wideContentScrollsToTheSide();
     void onlyWhatCanScrollTakesTheWheel();
     void hiddenOverflowIsCutOff();
+    void theMouseComesAndGoes();
+    void aDoubleClickIsNoSecondClick();
     void theScrollbarFollowsTheMouse();
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
@@ -935,6 +937,40 @@ void LiveTest::hiddenOverflowIsCutOff()
     QVERIFY(m_screen != nullptr);
     update();
     QVERIFY(m_screen->item(u"box"_s)->clip());
+}
+
+void LiveTest::theMouseComesAndGoes()
+{
+    show(u"<div id=\"a\" on-enter=\"in(a)\" on-leave=\"out(a)\"><div id=\"inside\" on-click=\"x\"></div></div>"
+         "<div id=\"b\" on-enter=\"in(b)\"></div>"_s,
+         {}, u"#a, #b { height: 50px; } #inside { width: 20px; height: 20px; }"_s);
+    QStringList actions;
+    connect(m_screen, &Screen::actionRequested, this, [&actions](const QString &action) { actions.append(action); });
+    const auto moveTo = [this](const QPoint &place) {
+        QTest::mouseMove(m_window.get(), place);
+        m_screen->ensurePolished();
+        QCoreApplication::processEvents();
+    };
+    moveTo({100, 30});
+    QTRY_COMPARE(actions, QStringList(u"in(a)"_s));
+    // What is inside belongs to it.
+    moveTo({10, 10});
+    moveTo({100, 80});
+    QTRY_COMPARE(actions, QStringList({u"in(a)"_s, u"out(a)"_s, u"in(b)"_s}));
+}
+
+void LiveTest::aDoubleClickIsNoSecondClick()
+{
+    show(
+        u"<div id=\"both\" on-click=\"one\" on-double-click=\"two\">b</div><div id=\"single\" on-click=\"one\">s</div>"_s);
+    QStringList actions;
+    connect(m_screen, &Screen::actionRequested, this, [&actions](const QString &action) { actions.append(action); });
+    const auto placeOf = [this](const QString &id) { return m_screen->item(id)->mapToScene({5, 5}).toPoint(); };
+    QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, placeOf(u"both"_s));
+    QCOMPARE(actions, QStringList({u"one"_s, u"two"_s}));
+    actions.clear();
+    QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, placeOf(u"single"_s));
+    QCOMPARE(actions, QStringList({u"one"_s, u"one"_s}));
 }
 
 void LiveTest::theScrollbarFollowsTheMouse()

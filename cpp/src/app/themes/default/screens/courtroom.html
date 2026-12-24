@@ -4,6 +4,10 @@
     <div class="server-name">{server}</div>
     <div class="as" if="character">as {character}</div>
     <div class="space"></div>
+    <button id="open-evidence" class.on="{window.evidence}" on-click="window(evidence)">Evidence</button>
+    <button id="open-pairing" class.on="{window.pairing}" on-click="window(pairing)">Pairing</button>
+    <button id="open-style" class.on="{window.style}" on-click="window(style)">Style</button>
+    <div class="line-between"></div>
     <button id="open-wardrobe" on-click="open(wardrobe)">Wardrobe</button>
     <button id="open-settings" on-click="open(settings)">Settings</button>
     <button id="leave" class="danger" on-click="leave">Disconnect</button>
@@ -39,7 +43,7 @@
         <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
         <div id="panel-ooc" class="pill" class.on="{panel.ooc}" if="!window.ooc" on-click="panel(ooc)" drag="ooc">OOC</div>
         <div id="panel-areas" class="pill" class.on="{panel.areas}" if="!window.areas" on-click="panel(areas)" drag="areas">Areas</div>
-        <div id="panel-evidence" class="pill" class.on="{panel.evidence}" if="!window.evidence" on-click="panel(evidence)" drag="evidence">Evidence</div>
+        <div id="panel-evidence" class="pill" class.on="{panel.evidence}" if="!window.evidence && !closed.evidence" on-click="panel(evidence)" drag="evidence">Evidence</div>
         <div id="panel-music" class="pill" class.on="{panel.music}" if="!window.music" on-click="panel(music)" drag="music">Music</div>
         <div id="panel-sound" class="pill" class.on="{panel.sound}" if="!window.sound" on-click="panel(sound)" drag="sound">Sound</div>
         <div id="panel-pairing" class="pill" class.on="{panel.pairing}" if="!window.pairing && !closed.pairing" on-click="panel(pairing)" drag="pairing">Pairing</div>
@@ -62,8 +66,6 @@
     <module src="modules/position.html"></module>
     <input id="say" bind="say" placeholder="Say something" on-submit="say">
     <label class="tick"><input type="checkbox" id="preanimation" bind="preanimation">Preanimation</label>
-    <button id="open-pairing" class.on="{window.pairing}" on-click="window(pairing)">Pairing</button>
-    <button id="open-style" class.on="{window.style}" on-click="window(style)">Style</button>
     <button id="send" on-click="say">Send</button>
   </div>
 </screen>

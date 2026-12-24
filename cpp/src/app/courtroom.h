@@ -2,6 +2,7 @@
 
 #include "app/announcements.h"
 #include "app/evidence.h"
+#include "app/evidencepictures.h"
 #include "app/inventory.h"
 #include "app/positions.h"
 #include "app/room.h"
@@ -166,6 +167,7 @@ public:
     [[nodiscard]] stage::Sprites &sprites() { return m_sprites; }
 
     [[nodiscard]] Evidence &evidence() { return m_evidence; }
+    [[nodiscard]] EvidencePictures &evidencePictures() { return m_evidencePictures; }
     [[nodiscard]] const std::optional<ShownEvidence> &shownEvidence() const { return m_shownEvidence; }
 
     // Whether the player may use the controls of a judge.
@@ -257,6 +259,7 @@ private:
     Pairing m_pairing;
     Inventory &m_inventory;
     Evidence m_evidence;
+    EvidencePictures m_evidencePictures;
     Positions m_positions;
     Announcements m_announcements;
     std::optional<ShownEvidence> m_shownEvidence;

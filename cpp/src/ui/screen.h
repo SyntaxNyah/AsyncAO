@@ -58,7 +58,7 @@ public:
 Q_SIGNALS:
     // A key that no control has used. The page itself scrolls with it unless the event is accepted here.
     void keyPressed(QKeyEvent *event);
-    // The text of an element's on-click, such as "about.open(https://…)".
+    // The text of an element's on-click, such as "about.open(https://…)", or of another of its actions.
     void actionRequested(const QString &action);
     // The mouse has taken an element with drag= away and moves. The first position on the desktop is where the button
     // went down. The element itself can go meanwhile.

@@ -30,6 +30,8 @@ public:
     // The tab that is open. While the chosen one is in a window, it is the one beside it.
     [[nodiscard]] QString open(const QStringList &tabs) const;
     void choose(const QString &tab);
+    // Brings it before the player, wherever it is.
+    void show(const QString &panel);
 
     // The one the player drags right now, and whether it is where it can be dropped.
     void drag(const QString &panel, bool isOverPlace);
@@ -41,7 +43,8 @@ Q_SIGNALS:
     void changed();
 
 private:
-    QHash<QString, Place> m_places{{QStringLiteral("pairing"), Place::Closed},
+    QHash<QString, Place> m_places{{QStringLiteral("evidence"), Place::Closed},
+                                   {QStringLiteral("pairing"), Place::Closed},
                                    {QStringLiteral("style"), Place::Closed}};
     // Those that the player has opened from nothing.
     QStringList m_opened;

@@ -37,6 +37,7 @@ private Q_SLOTS:
     void aKeptCopyOfTheServerWinsOverAFolder();
     void theirFoldersAreSearchedInEveryFormat();
     void aSourceCanBeSwitchedOff();
+    void aFolderIsListed();
     void withoutTheWebKeptFilesStayUsable();
     void mirrorsComeAfterTheServer();
     void aRejectedFileIsPassedOver();
@@ -279,6 +280,32 @@ void MediaManagerTest::aSourceCanBeSwitchedOff()
     QVERIFY(requests().isEmpty());
     m_media->setSources(Source::Web);
     QCOMPARE(bytesOf(find(sprite(u"a"_s))), "web");
+}
+
+void MediaManagerTest::aFolderIsListed()
+{
+    const QByteArray page
+        = "<a href=\"../\">Up</a><a href=\"?C=M;O=A\">Date</a> <A class=x HREF='b%20%231.png'>b</A>"
+          "<a href=\"/base/evidence/a&amp;c.png\">a</a><a href=\"inner/\">i</a><a href=\"inner/x.png\">x</a>"
+          "<a href=\"http://elsewhere/base/evidence/d.png\">d</a><a href=\"b%20%231.png\">again</a>";
+    m_web->on("/base/evidence/", {.body = page, .header = {}});
+    QVERIFY(write(u"one/evidence/own.png"_s, "own"));
+    m_media->setFolders({m_folder->filePath(u"one"_s), m_folder->filePath(u"gone.zip"_s)}, {});
+    // The way to the server is known after the first answer.
+    QVERIFY(isKind(find(sprite(u"a"_s)), MediaError::Kind::Missing));
+
+    const auto list = [this](const QString &folder) {
+        const QFuture<FolderList> found = m_media->list(url(folder));
+        return QTest::qWaitFor([&found] { return found.isFinished(); }) ? found.result() : FolderList();
+    };
+    const FolderList found = list(u"evidence"_s);
+    QCOMPARE(found.ofServer, QStringList({u"b #1.png"_s, u"a&c.png"_s}));
+    QCOMPARE(found.own, QStringList(u"own.png"_s));
+    for (const QString &folder : {u"gone"_s, u"../evidence"_s, QString()}) {
+        QVERIFY2(list(folder).ofServer.isEmpty() && list(folder).own.isEmpty(), qPrintable(folder));
+    }
+    m_media->setSources(Source::Folders);
+    QVERIFY(list(u"evidence"_s).ofServer.isEmpty());
 }
 
 void MediaManagerTest::withoutTheWebKeptFilesStayUsable()

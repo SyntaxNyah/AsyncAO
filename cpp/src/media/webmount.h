@@ -56,6 +56,8 @@ public:
     [[nodiscard]] Answer has(const QString &path) const override;
     // Cancelling the future ends the download.
     [[nodiscard]] QFuture<ReadResult> get(const QString &path) override;
+    // The page that many servers show for a folder.
+    [[nodiscard]] QFuture<ReadResult> getFolder(const QString &folder);
     // Answers as soon as the server sends the file. A download that breaks off goes on where it was.
     [[nodiscard]] QFuture<StreamResult> stream(const QString &path);
 
@@ -63,6 +65,7 @@ private:
     struct Download;
 
     [[nodiscard]] std::optional<ReadError> refusal(const QString &path) const;
+    [[nodiscard]] QFuture<ReadResult> download(const QString &path);
     void start(const std::shared_ptr<Download> &download);
     void receive(const std::shared_ptr<Download> &download, QNetworkReply &reply);
     void retry(const std::shared_ptr<Download> &download);

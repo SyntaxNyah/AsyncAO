@@ -4,6 +4,8 @@
 
 namespace ao::ui {
 
+using namespace Qt::StringLiterals;
+
 void PageStates::follow(Node &node)
 {
     QObject::connect(node.item, &ElementItem::underMouseChanged, &m_page.screen, [this, &node] {
@@ -75,10 +77,10 @@ void PageStates::showFocusWithin(const Node &node, bool hasFocus)
 
 // Only the innermost item knows that the mouse is on it, and everything around it is hovered as well. Done once the
 // mouse has both left the one and come to the other, so nothing blinks in between.
-void PageStates::updateHover()
+QStringList PageStates::updateHover()
 {
     if (!std::exchange(m_needsHover, false)) {
-        return;
+        return {};
     }
     NodeSet hovered;
     for (const Node *node : m_underMouse) {
@@ -89,12 +91,21 @@ void PageStates::updateHover()
         }
     }
     const std::vector<const Node *> before = std::exchange(m_hovered, {hovered.begin(), hovered.end()});
+    QStringList actions;
     for (const Node *node : before) {
-        node->item->setState(State::Hover, hovered.contains(node));
+        if (!hovered.contains(node)) {
+            node->item->setState(State::Hover, false);
+            actions.append(node->element->attributes.value(u"on-leave"_s));
+        }
     }
     for (const Node *node : std::as_const(m_hovered)) {
         node->item->setState(State::Hover, true);
+        if (std::ranges::find(before, node) == before.end()) {
+            actions.append(node->element->attributes.value(u"on-enter"_s));
+        }
     }
+    actions.removeAll(QString());
+    return actions;
 }
 
 void PageStates::forget(const NodeSet &gone)

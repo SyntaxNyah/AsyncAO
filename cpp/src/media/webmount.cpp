@@ -180,6 +180,19 @@ QFuture<ReadResult> WebMount::get(const QString &path)
     if (const auto refused = refusal(path)) {
         return QtFuture::makeReadyValueFuture<ReadResult>(std::unexpected(*refused));
     }
+    return download(path);
+}
+
+QFuture<ReadResult> WebMount::getFolder(const QString &folder)
+{
+    if (const auto refused = refusal(folder)) {
+        return QtFuture::makeReadyValueFuture<ReadResult>(std::unexpected(*refused));
+    }
+    return download(folder + u'/');
+}
+
+QFuture<ReadResult> WebMount::download(const QString &path)
+{
     const auto download = std::make_shared<Download>();
     download->path = path;
     download->promise.start();

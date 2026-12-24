@@ -15,6 +15,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QPromise>
+#include <QStringList>
 #include <QThreadPool>
 #include <QUrl>
 
@@ -83,6 +84,15 @@ struct MediaError
     QString text = {};
 };
 
+// The names of the files in one folder, without those in folders inside it.
+struct FolderList
+{
+    // Empty as well for a server that does not tell.
+    QStringList ofServer;
+    // From the player's own folders. Zip packs are not listed.
+    QStringList own;
+};
+
 using MediaResult = std::expected<File, MediaError>;
 
 struct MediaOptions
@@ -116,6 +126,9 @@ public:
 
     // From every thread. Asks for the same key are answered together. The future is cancelled when the manager goes.
     [[nodiscard]] QFuture<MediaResult> get(const Key &key, Urgency urgency = Urgency::Later);
+
+    // From every thread. An address below a server's, without a slash at the end. Asks the server every time.
+    [[nodiscard]] QFuture<FolderList> list(const QUrl &folder);
 
     // From every thread: this file cannot be used, for example because it is no picture. The next get() of its key goes
     // on to the next place.
@@ -163,6 +176,7 @@ private:
     };
 
     void answer(const std::shared_ptr<Ask> &ask);
+    [[nodiscard]] QFuture<FolderList> listHere(const QUrl &folder);
     void dropFile(const QUrl &url, bool isOwn);
 
     void search(const RequestPointer &request);

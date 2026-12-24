@@ -253,6 +253,7 @@ void ElementItem::click()
 
 void ElementItem::mousePressEvent(QMouseEvent *event)
 {
+    m_isSecondClick = false;
     m_pressedAt = event->globalPosition();
     if (m_isClickable) {
         takeFocus();
@@ -292,9 +293,20 @@ void ElementItem::wheelEvent(QWheelEvent *event)
 void ElementItem::mouseReleaseEvent(QMouseEvent *event)
 {
     setState(State::Active, false);
-    if (contains(event->position())) {
+    if (!contains(event->position())) {
+        return;
+    }
+    if (std::exchange(m_isSecondClick, false) && m_isDoubleClickable) {
+        Q_EMIT doubleClicked();
+    } else {
         Q_EMIT clicked();
     }
+}
+
+// Comes after the second press.
+void ElementItem::mouseDoubleClickEvent(QMouseEvent * /*event*/)
+{
+    m_isSecondClick = true;
 }
 
 // What a mouse can click, the keyboard can as well.

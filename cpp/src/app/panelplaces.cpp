@@ -52,6 +52,15 @@ void PanelPlaces::choose(const QString &tab)
     }
 }
 
+void PanelPlaces::show(const QString &panel)
+{
+    if (of(panel) == Place::Closed) {
+        put(panel, Place::Window);
+    } else if (of(panel) == Place::Tab) {
+        choose(panel);
+    }
+}
+
 void PanelPlaces::drag(const QString &panel, bool isOverPlace)
 {
     if (m_dragged != panel || m_isOverPlace != isOverPlace) {

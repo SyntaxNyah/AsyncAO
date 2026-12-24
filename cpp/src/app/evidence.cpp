@@ -17,6 +17,11 @@ bool isEditOf(const Evidence::Item &item, const Evidence::Item &before)
     return item.name == before.name || (!item.description.isEmpty() && item.description == before.description);
 }
 
+Evidence::Item emptyItem()
+{
+    return {.name = {}, .description = {}, .image = noPicture};
+}
+
 } // namespace
 
 Evidence::Evidence(Room &room, Inventory &inventory) : m_room(room), m_inventory(inventory)
@@ -29,24 +34,48 @@ Evidence::~Evidence() = default;
 
 void Evidence::follow()
 {
-    if (m_chosen) {
-        const QList<Item> &items = list();
-        const qsizetype place = *m_chosen;
-        if (items.value(place) != m_item || place >= items.size()) {
-            if (const qsizetype moved = items.indexOf(m_item); moved >= 0) {
-                m_chosen = moved;
-            } else if (place < items.size() && isEditOf(items.at(place), m_item)) {
-                m_item = items.at(place);
-                m_hasNewer = m_draft.has_value();
-            } else {
-                // What the player has written stays, as a new piece.
-                m_chosen.reset();
-                m_isPresented = false;
-                m_hasNewer = false;
-            }
+    if (!m_chosen) {
+        Q_EMIT changed();
+        return;
+    }
+    const QList<Item> &items = list();
+    const qsizetype place = *m_chosen;
+    if (place < items.size() && items.at(place) == m_item) {
+        Q_EMIT changed();
+        return;
+    }
+    const bool isWritten = isModified();
+    if (const qsizetype moved = items.indexOf(m_item); moved >= 0) {
+        m_chosen = moved;
+    } else if (place < items.size() && isEditOf(items.at(place), m_item)) {
+        m_item = items.at(place);
+        m_hasNewer = isWritten && m_draft != m_item;
+        if (m_draft && !isWritten) {
+            m_draft = m_item;
+        }
+    } else {
+        forgetChosen();
+        // What the player has written stays, as a new piece.
+        if (!isWritten) {
+            reset();
         }
     }
     Q_EMIT changed();
+}
+
+void Evidence::reset()
+{
+    m_draft.reset();
+    m_isAsking = false;
+    m_hasNewer = false;
+}
+
+void Evidence::forgetChosen()
+{
+    m_chosen.reset();
+    m_isPresented = false;
+    m_isCopied = false;
+    m_hasNewer = false;
 }
 
 void Evidence::choose(qsizetype index)
@@ -54,22 +83,15 @@ void Evidence::choose(qsizetype index)
     if (index < 0 || index >= list().size()) {
         return;
     }
-    m_isPresented = m_isPresented && m_chosen == index;
+    if (m_draft && m_chosen != index) {
+        close();
+        if (m_draft) {
+            return;
+        }
+    }
     m_isCopied = false;
     m_chosen = index;
     m_item = list().at(index);
-    m_draft.reset();
-    m_hasNewer = false;
-    Q_EMIT changed();
-}
-
-void Evidence::close()
-{
-    m_chosen.reset();
-    m_isPresented = false;
-    m_isCopied = false;
-    m_draft.reset();
-    m_hasNewer = false;
     Q_EMIT changed();
 }
 
@@ -82,12 +104,11 @@ void Evidence::setPresented(bool isPresented)
     }
 }
 
-void Evidence::edit()
+void Evidence::open()
 {
-    if (m_chosen) {
+    if (m_chosen && !m_draft) {
         m_draft = m_item;
         m_isCopied = false;
-        m_hasNewer = false;
         Q_EMIT changed();
     }
 }
@@ -95,22 +116,46 @@ void Evidence::edit()
 void Evidence::begin()
 {
     close();
-    m_draft = Item{.name = {}, .description = {}, .image = noPicture};
-    Q_EMIT changed();
+    if (!m_draft) {
+        forgetChosen();
+        m_draft = emptyItem();
+        Q_EMIT changed();
+    }
 }
 
 void Evidence::write(QString Item::*part, const QString &text)
 {
     if (m_draft) {
         (*m_draft).*part = text;
+        m_isAsking = false;
         Q_EMIT changed();
     }
 }
 
-void Evidence::cancel()
+bool Evidence::isModified() const
 {
-    m_draft.reset();
-    m_hasNewer = false;
+    return m_draft && m_draft != (m_chosen ? m_item : emptyItem());
+}
+
+void Evidence::close()
+{
+    if (isModified()) {
+        m_isAsking = true;
+    } else {
+        reset();
+    }
+    Q_EMIT changed();
+}
+
+void Evidence::keepWriting()
+{
+    m_isAsking = false;
+    Q_EMIT changed();
+}
+
+void Evidence::discard()
+{
+    reset();
     Q_EMIT changed();
 }
 
@@ -123,11 +168,14 @@ bool Evidence::save()
     if (item.image.trimmed().isEmpty()) {
         item.image = noPicture;
     }
-    m_draft.reset();
-    m_hasNewer = false;
+    const bool staysOpen = m_chosen && !m_isAsking;
+    reset();
     if (m_chosen) {
         // Known like this from now on, as the server sends it back.
         m_item = item;
+        if (staysOpen) {
+            m_draft = item;
+        }
         if (m_isOwn) {
             m_inventory.edit(*m_chosen, item);
         } else {
@@ -145,12 +193,14 @@ bool Evidence::save()
 void Evidence::remove()
 {
     if (const auto place = m_chosen) {
-        close();
+        reset();
+        forgetChosen();
         if (m_isOwn) {
             m_inventory.remove(*place);
         } else {
             m_room.removeEvidence(*place);
         }
+        Q_EMIT changed();
     }
 }
 
@@ -170,15 +220,24 @@ void Evidence::copy()
 
 void Evidence::setOwn(bool isOwn)
 {
-    if (m_isOwn != isOwn) {
+    if (m_isOwn == isOwn) {
+        return;
+    }
+    close();
+    if (!m_draft) {
+        forgetChosen();
         m_isOwn = isOwn;
-        close();
+        Q_EMIT changed();
     }
 }
 
 void Evidence::takeNewer()
 {
-    edit();
+    if (m_draft && m_chosen) {
+        reset();
+        m_draft = m_item;
+        Q_EMIT changed();
+    }
 }
 
 } // namespace ao::app

@@ -21,7 +21,8 @@ public:
     void follow(Node &node);
     // For a generated box that the mouse can move.
     void followPart(Node &part);
-    void updateHover();
+    // Returns the actions of the elements that the mouse has left, and then of those it has come to.
+    [[nodiscard]] QStringList updateHover();
     // To be called before these are deleted.
     void forget(const NodeSet &gone);
 

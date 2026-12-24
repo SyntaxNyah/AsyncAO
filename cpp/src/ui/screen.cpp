@@ -344,7 +344,11 @@ void Screen::updatePolish()
     } else if (std::exchange(m_page.needsRefresh, false)) {
         refresh();
     }
-    m_states.updateHover();
+    const QStringList actions = m_states.updateHover();
+    for (const QString &action : actions) {
+        // They can change the page, which is being brought up to date right now.
+        QMetaObject::invokeMethod(this, &Screen::actionRequested, Qt::QueuedConnection, action);
+    }
     m_styles.restyleByAnswersInside();
     m_elements.restyleChanged();
     if (m_styles.followEnvironment()) {

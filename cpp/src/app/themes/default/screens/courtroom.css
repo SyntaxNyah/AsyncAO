@@ -27,6 +27,8 @@
   .shown-name { visibility: hidden; padding: 4px; text-align: center; font-size: 13px; overflow-wrap: anywhere; color: #303030; }
   .shown-evidence img:placeholder-shown + .shown-name { visibility: visible; }
   .side { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
+  /* Evidence needs the room when it is a tab. */
+  .side:has(.evidence) .emotes { max-height: 138px; }
   .emotes { flex: 0 1 auto; min-height: 0; max-height: 45%; display: grid; grid-template-columns: repeat(auto-fill, 56px); gap: 6px; align-content: start; justify-content: center; padding: 10px; overflow: auto; }
   .panels { flex-wrap: wrap; height: auto; margin: 0 10px 8px; }
   .panels .pill { flex: 1 1 auto; justify-content: center; padding: 0 4px; font-size: 13px; }
@@ -41,7 +43,8 @@
   .emote img:placeholder-shown + .text { visibility: visible; }
   .no-emotes { grid-column: 1 / -1; padding: 12px; text-align: center; color: var(--dim); }
   input { flex: 1; min-width: 0; }
-  .write button.on { background-color: var(--chosen); color: var(--text); }
+  .line-between { width: 1px; height: 22px; flex-shrink: 0; margin: 0 4px; background-color: var(--line-strong); }
+  .banner button.on { background-color: var(--chosen); color: var(--text); }
   .write #showname { width: 130px; flex: none; }
   .write { grid-column: 1 / 3; grid-row: 3; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid var(--line); }
 }

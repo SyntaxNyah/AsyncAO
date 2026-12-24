@@ -3,7 +3,9 @@
 #include "media/archivemount.h"
 #include "media/diskcache.h"
 #include "media/foldermount.h"
+#include "media/folderpage.h"
 
+#include <QDir>
 #include <QLoggingCategory>
 #include <QNetworkAccessManager>
 #include <QTimer>
@@ -76,6 +78,8 @@ struct MediaManager::Ask
 struct MediaManager::OwnMount
 {
     Source source = Source::Folders;
+    // On the disk.
+    QString path;
     std::unique_ptr<Mount> mount;
 };
 
@@ -173,6 +177,42 @@ QFuture<MediaResult> MediaManager::get(const Key &key, Urgency urgency)
     QFuture<MediaResult> future = ask->promise.future();
     Q_EMIT asked(ask, QPrivateSignal());
     return future;
+}
+
+QFuture<FolderList> MediaManager::list(const QUrl &folder)
+{
+    return QtFuture::makeReadyVoidFuture().then(this, [this, folder] { return listHere(folder); }).unwrap();
+}
+
+QFuture<FolderList> MediaManager::listHere(const QUrl &folder)
+{
+    const Server *server = serverOf(folder);
+    const auto path = server == nullptr ? std::nullopt : pathBelow(server->hosts.front()->address, folder);
+    if (!path || !folded(*path)) {
+        return QtFuture::makeReadyValueFuture(FolderList());
+    }
+    QStringList folders;
+    for (const auto &own : m_ownMounts) {
+        if (isUsed(*own)) {
+            folders.append(own->path + u'/' + *path);
+        }
+    }
+    const std::shared_ptr<Host> host = server->hosts.front();
+    const bool isAsked = m_sources.testFlag(Source::Web) && host->isProxyKnown && host->error.isEmpty();
+    QFuture<ReadResult> page = isAsked ? host->mount->getFolder(*path)
+                                       : QtFuture::makeReadyValueFuture<ReadResult>(std::unexpected(ReadError{}));
+    return page.then(&m_files, [folder, folders](const ReadResult &result) {
+        FolderList list;
+        if (result) {
+            list.ofServer = filesInPage(*result, folder);
+        }
+        for (const QString &own : folders) {
+            // Nothing for a zip pack, which is no folder.
+            list.own.append(QDir(own).entryList(QDir::Files));
+        }
+        list.own.removeDuplicates();
+        return list;
+    });
 }
 
 void MediaManager::reject(const File &file)
@@ -535,7 +575,7 @@ void MediaManager::setFolders(const QStringList &folders, const QStringList &pac
             } else {
                 mount = std::make_unique<FolderMount>(path, m_files);
             }
-            m_ownMounts.push_back(std::make_unique<OwnMount>(source, std::move(mount)));
+            m_ownMounts.push_back(std::make_unique<OwnMount>(source, path, std::move(mount)));
         }
     };
     add(folders, Source::Folders);

@@ -39,6 +39,9 @@ public:
     [[nodiscard]] QUrl sound(const QString &name) const;
     // The name of the picture has its format.
     [[nodiscard]] QUrl evidence(const QString &picture) const;
+    // Where they are, and the list of them that some servers have.
+    [[nodiscard]] QUrl evidenceFolder() const { return file(QStringLiteral("evidence")); }
+    [[nodiscard]] QUrl evidenceList() const { return file(QStringLiteral("evidence.json")); }
     // The name of a song has its format.
     [[nodiscard]] QUrl music(const QString &name) const;
 

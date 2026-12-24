@@ -94,8 +94,12 @@ void PageElements::applyAttributes(Node &node)
         node.item->setActiveFocusOnTab(false);
         node.item->setTakesFocus(false);
     } else if (!isControl(element) && !isOption(element)) {
-        const bool isClickable = !element.attributes.value(u"on-click"_s).isEmpty();
-        node.item->setInteractive(m_page.theme->styles.hasStateRules(element), isClickable);
+        const auto has = [&element](QStringView action) { return !element.attributes.value(action).isEmpty(); };
+        const bool isDoubleClickable = has(u"on-double-click");
+        const bool followsMouse = has(u"on-enter") || has(u"on-leave");
+        node.item->setInteractive(followsMouse || m_page.theme->styles.hasStateRules(element),
+                                  has(u"on-click") || isDoubleClickable);
+        node.item->setDoubleClickable(isDoubleClickable);
     }
     node.item->setDraggable(!element.attributes.value(u"drag"_s).isEmpty());
     const bool isDisabled = isTrue(element.attributes.value(u"disabled"_s));

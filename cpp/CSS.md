@@ -50,6 +50,10 @@ module asks for and does not get is a load error, and so is one it has no use fo
 
 A click on a `<label>` is a click on the control inside it.
 
+Besides `on-click`, an element can have `on-double-click`, `on-enter` and `on-leave`. The first of two quick clicks is still a
+click. The other two come when the mouse gets to the element, with everything inside it, and when it goes; an element that
+is taken off the page does not tell that the mouse has left it.
+
 A class can come from the model, as in `class="folder {f.color}"`; `class.open="{f.open}"` adds one while the value is not
 empty.
 
