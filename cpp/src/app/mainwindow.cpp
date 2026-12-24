@@ -39,6 +39,17 @@ constexpr QLatin1StringView aboutTheme{":/themes/about"};
 // Not a screen to open: it lies over the others.
 constexpr QLatin1StringView updateScreen{"update"};
 
+// The variables that the player can change by dragging.
+void addSizes(const ui::Element &element, QSet<QString> &names)
+{
+    if (const QString name = element.attributes.value(u"resize"_s); !name.isEmpty()) {
+        names.insert(name);
+    }
+    for (const auto &child : element.children) {
+        addSizes(*child, names);
+    }
+}
+
 } // namespace
 
 MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses, const QString &theme)
@@ -235,6 +246,19 @@ void MainWindow::followSizes(ui::Screen &screen, const QString &folder)
     screen.setVariables(style->changes());
 }
 
+void MainWindow::resetSizes()
+{
+    for (const auto &[folder, style] : m_userStyles) {
+        QSet<QString> names;
+        if (const auto theme = m_themes.value(folder)) {
+            addSizes(*theme->layout, names);
+        }
+        for (const QString &name : std::as_const(names)) {
+            style->setVariable(name, {});
+        }
+    }
+}
+
 void MainWindow::addServerList(ui::Screen &screen)
 {
     const auto *page = new ServerListPage(screen, *m_services.settings, *m_services.passwords, *m_services.connections,
@@ -286,6 +310,7 @@ void MainWindow::addActions(ui::Screen &screen)
             leave(*session);
         }
     });
+    actions->onAction(u"sizes.reset"_s, [this](const QString &) { resetSizes(); });
     actions->onAction(u"about.open"_s, [](const QString &page) { QDesktopServices::openUrl(QUrl(page)); });
 }
 

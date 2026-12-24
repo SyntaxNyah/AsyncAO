@@ -94,6 +94,8 @@ private:
     void load(const QString &folder);
     // Lets the player change the sizes on a screen of this theme, and shows those they have chosen.
     void followSizes(ui::Screen &screen, const QString &folder);
+    // The parts of all screens get the sizes that their themes give them.
+    void resetSizes();
     void showScreen(const ScreenKind &kind, const QString &folder);
     void reportUnknownNames(const ui::Screen &screen, const QString &screenName, const QString &folder);
     // Lays "What's new" over the screen or takes it away, as the updates ask for.

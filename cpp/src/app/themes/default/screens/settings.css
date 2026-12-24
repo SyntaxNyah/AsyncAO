@@ -17,7 +17,7 @@
   .badge { padding: 2px 10px; border-radius: 9px; font-size: 12px; background-color: var(--accent); color: var(--accent-ink); }
   .badge.early { background-color: var(--gold); }
   .update-status { max-width: 680px; margin: 8px 0 12px; }
-  .update-actions { display: flex; }
+  .update-actions, .buttons { display: flex; }
   .offer { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); max-width: 680px; }
   .options { margin-top: 18px; }
 }

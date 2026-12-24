@@ -587,6 +587,15 @@ void MainWindowTest::sizesAreKept()
     makeWindow(MainWindow::defaultTheme);
     openCourtroom();
     QCOMPARE(widthOfSide(), after);
+
+    // The size comes from the file now, and is taken out of it again.
+    m_window->open(u"settings"_s);
+    click(u"reset-sizes"_s);
+    m_window->open(u"courtroom"_s);
+    QTRY_COMPARE(widthOfSide(), before);
+    makeWindow(MainWindow::defaultTheme);
+    openCourtroom();
+    QCOMPARE(widthOfSide(), before);
 }
 
 void MainWindowTest::panelsKeepTheirWindowsPerServer()

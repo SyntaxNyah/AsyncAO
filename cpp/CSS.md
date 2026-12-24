@@ -77,6 +77,7 @@ the element around it. Pulling sets the variable, in `vw` or `vh`, and a double 
 the variable does and how far it goes: `width: clamp(240px, var(--side-width, 360px), 60vw)`. The size
 without any pulling is the second part of `var()`, not a variable on `:root`. Leave a smallest size, or the handle is gone
 with its element. The program keeps the sizes in the player's `themes/<theme>/user.css`.
+`on-click="sizes.reset"` takes back all of them.
 
 That `user.css` comes after every style sheet of the theme and can have any rules, but no pictures. The program only
 touches the block that it marks as its own. With a mistake in it the theme is shown without it, and the log says where the
