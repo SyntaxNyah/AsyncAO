@@ -62,7 +62,7 @@ void PairPanelTest::openPairing(const QString &features)
     enter(features);
     send(u"PV#1#CID#0#%"_s);
     QTRY_VERIFY(!m_courtroom->emotes().isEmpty());
-    click(u"panel-pairing"_s);
+    click(u"dock-pairing"_s);
     m_screen->ensurePolished();
 }
 
@@ -156,7 +156,7 @@ void PairPanelTest::theChoicesStay()
     delete m_screen;
     openPage();
     QCOMPARE(text(u"pairing.partner"_s), u"Maya"_s);
-    click(u"panel-pairing"_s);
+    click(u"dock-pairing"_s);
     click(u"pairing-center"_s);
     QCOMPARE(text(u"pairing.x"_s), u"0"_s);
     // Choosing the partner again ends it.

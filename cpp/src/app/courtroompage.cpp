@@ -50,6 +50,12 @@ void CourtroomPage::handleInput()
         m_panel = name;
         show();
     });
+    m_handlers.onAction(u"dock"_s, [this](const QString &name) {
+        if (!m_docked.remove(name)) {
+            m_docked.insert(name);
+        }
+        show();
+    });
     m_handlers.onAction(u"say"_s, [this](const QString &) { m_courtroom->say(); });
     m_handlers.onAction(u"ooc-say"_s, [this](const QString &) {
         m_screen.focus(m_courtroom->sayOoc() ? u"ooc-text"_s : u"ooc-name"_s);
@@ -85,6 +91,9 @@ ui::Model CourtroomPage::model() const
                    {u"chat.shown"_s, flag(shown.isVisible)},
                    {u"chat.name"_s, shown.isVisible ? shown.showname : QString()},
                    {u"chat.finished"_s, flag(shown.isVisible && shown.isFinished)}};
+    for (const QString &name : m_docked) {
+        model.texts.insert(u"docked.%1"_s.arg(name), flag(true));
+    }
     QList<ui::Model::Entry> &emotes = model.lists[u"emotes"_s];
     qsizetype number = 0;
     for (const courtroom::Emote &emote : m_courtroom->emotes()) {

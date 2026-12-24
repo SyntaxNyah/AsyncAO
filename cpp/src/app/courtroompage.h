@@ -13,6 +13,7 @@
 #include "ui/screen.h"
 
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 #include <memory>
@@ -49,6 +50,8 @@ private:
     SoundPanel m_sound;
     // Which of the theme's panels is open, by the theme's own name for it.
     QString m_panel = QStringLiteral("log");
+    // Those beside the panels, which can be open at the same time. Also by the names of the theme.
+    QSet<QString> m_docked;
     ChatText m_text;
 };
 
