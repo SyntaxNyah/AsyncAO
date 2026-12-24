@@ -37,6 +37,9 @@ private Q_SLOTS:
     void anotherVersionIsTold();
     void whatIsWrittenSurvivesADeletion();
     void whoWatchesCannotPresent();
+    void ownEvidenceIsOnlyThePlayers();
+    void evidenceIsCopiedBothWays();
+    void ownEvidenceIsSavedUnderAName();
     void anEmptyThemeWorks();
     void hostileEvidenceDoesNoHarm();
 
@@ -305,6 +308,70 @@ void EvidencePanelTest::whoWatchesCannotPresent()
     QVERIFY(m_screen->item(u"evidence-present"_s) == nullptr);
     act(u"evidence.present"_s);
     QVERIFY(text(u"evidence.presented"_s).isEmpty());
+}
+
+void EvidencePanelTest::ownEvidenceIsOnlyThePlayers()
+{
+    click(u"evidence-own"_s);
+    QVERIFY(!text(u"evidence.none"_s).isEmpty());
+    m_received->clear();
+    act(u"evidence.add"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.draft.name"_s, u"Idea"_s);
+    act(u"evidence.save"_s);
+    QCOMPARE(m_inventory->list().value(0).name, u"Idea"_s);
+    click(u"evidence-0"_s);
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"evidence-present"_s) == nullptr);
+    act(u"evidence.present"_s);
+    QVERIFY(!m_courtroom->evidence().presented());
+
+    act(u"evidence.edit"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Mine"_s);
+    // The area's evidence is another matter.
+    use(u"LE#Letter&Torn.&letter.png#%"_s);
+    act(u"evidence.save"_s);
+    QCOMPARE(text(u"evidence.name"_s), u"Idea"_s);
+    QCOMPARE(text(u"evidence.description"_s), u"Mine"_s);
+    act(u"evidence.delete"_s);
+    QVERIFY(m_inventory->list().isEmpty());
+    act(u"evidence.show(area)"_s);
+    QCOMPARE(m_page->model().lists.value(u"evidence"_s).size(), 1);
+    act(u"say"_s);
+    QTRY_VERIFY(!lastSaid().isEmpty());
+    QCOMPARE(m_received->size(), 1);
+}
+
+void EvidencePanelTest::evidenceIsCopiedBothWays()
+{
+    click(u"evidence-1"_s);
+    click(u"evidence-copy"_s);
+    QVERIFY(!text(u"evidence.copied"_s).isEmpty());
+    QCOMPARE(m_inventory->list().value(0).name, u"Note"_s);
+    act(u"evidence.show(own)"_s);
+    act(u"evidence.choose(0)"_s);
+    QVERIFY(text(u"evidence.copied"_s).isEmpty());
+    act(u"evidence.copy"_s);
+    QTRY_COMPARE(lastSent(u"PE#"_s), u"PE#Note#Read me#note.png#%"_s);
+}
+
+void EvidencePanelTest::ownEvidenceIsSavedUnderAName()
+{
+    m_inventory->add({.name = u"Idea"_s, .description = {}, .image = u"empty.png"_s});
+    click(u"evidence-own"_s);
+    click(u"evidence-files"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.file"_s, u"../case"_s);
+    act(u"evidence.files.save"_s);
+    QCOMPARE(text(u"evidence.file.failed"_s), u"../case"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.file"_s, u"Case 1"_s);
+    act(u"evidence.files.save"_s);
+    QVERIFY(text(u"evidence.file.failed"_s).isEmpty());
+    QTRY_VERIFY(!text(u"evidence.file.known"_s).isEmpty());
+    m_inventory->remove(0);
+    m_screen->ensurePolished();
+    click(u"evidence-load-Case 1"_s);
+    QTRY_COMPARE(m_page->model().lists.value(u"evidence"_s).size(), 1);
+    act(u"evidence.files.load(gone)"_s);
+    QTRY_COMPARE(text(u"evidence.file.failed"_s), u"gone"_s);
 }
 
 void EvidencePanelTest::anEmptyThemeWorks()

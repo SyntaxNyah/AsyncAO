@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/evidence.h"
+#include "app/inventory.h"
 #include "app/positions.h"
 #include "app/room.h"
 #include "audio/player.h"
@@ -110,7 +111,7 @@ class Courtroom : public QObject
     Q_OBJECT
 
 public:
-    Courtroom(std::shared_ptr<Room> room, config::Settings &settings, media::MediaManager &media,
+    Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory, media::MediaManager &media,
               audio::Player &player);
     Q_DISABLE_COPY_MOVE(Courtroom)
     ~Courtroom() override;
@@ -169,6 +170,7 @@ public:
     [[nodiscard]] QString usualPosition() const { return m_characterFile.position(); }
     // Empty for the usual one.
     void stand(const QString &position);
+    [[nodiscard]] Inventory &inventory() { return m_inventory; }
     [[nodiscard]] Positions &positions() { return m_positions; }
     [[nodiscard]] stage::Sprites &sprites() { return m_sprites; }
 
@@ -263,6 +265,7 @@ private:
     // The file of the custom shout that was chosen last.
     QString m_customShout;
     Pairing m_pairing;
+    Inventory &m_inventory;
     Evidence m_evidence;
     Positions m_positions;
     std::optional<ShownEvidence> m_shownEvidence;

@@ -19,9 +19,10 @@ bool isEditOf(const Evidence::Item &item, const Evidence::Item &before)
 
 } // namespace
 
-Evidence::Evidence(Room &room) : m_room(room)
+Evidence::Evidence(Room &room, Inventory &inventory) : m_room(room), m_inventory(inventory)
 {
     connect(&m_room, &Room::evidenceChanged, this, &Evidence::follow);
+    connect(&m_inventory, &Inventory::changed, this, &Evidence::follow);
 }
 
 Evidence::~Evidence() = default;
@@ -54,6 +55,7 @@ void Evidence::choose(qsizetype index)
         return;
     }
     m_isPresented = m_isPresented && m_chosen == index;
+    m_isCopied = false;
     m_chosen = index;
     m_item = list().at(index);
     m_draft.reset();
@@ -65,6 +67,7 @@ void Evidence::close()
 {
     m_chosen.reset();
     m_isPresented = false;
+    m_isCopied = false;
     m_draft.reset();
     m_hasNewer = false;
     Q_EMIT changed();
@@ -72,7 +75,7 @@ void Evidence::close()
 
 void Evidence::setPresented(bool isPresented)
 {
-    const bool presents = isPresented && m_chosen;
+    const bool presents = isPresented && m_chosen && !m_isOwn;
     if (m_isPresented != presents) {
         m_isPresented = presents;
         Q_EMIT changed();
@@ -83,6 +86,7 @@ void Evidence::edit()
 {
     if (m_chosen) {
         m_draft = m_item;
+        m_isCopied = false;
         m_hasNewer = false;
         Q_EMIT changed();
     }
@@ -123,7 +127,13 @@ bool Evidence::save()
     if (m_chosen) {
         // Known like this from now on, as the server sends it back.
         m_item = item;
-        m_room.editEvidence(*m_chosen, item);
+        if (m_isOwn) {
+            m_inventory.edit(*m_chosen, item);
+        } else {
+            m_room.editEvidence(*m_chosen, item);
+        }
+    } else if (m_isOwn) {
+        m_inventory.add(item);
     } else {
         m_room.addEvidence(item);
     }
@@ -135,7 +145,33 @@ void Evidence::remove()
 {
     if (const auto place = m_chosen) {
         close();
-        m_room.removeEvidence(*place);
+        if (m_isOwn) {
+            m_inventory.remove(*place);
+        } else {
+            m_room.removeEvidence(*place);
+        }
+    }
+}
+
+void Evidence::copy()
+{
+    if (!m_chosen) {
+        return;
+    }
+    if (m_isOwn) {
+        m_room.addEvidence(m_item);
+    } else {
+        m_inventory.add(m_item);
+    }
+    m_isCopied = true;
+    Q_EMIT changed();
+}
+
+void Evidence::setOwn(bool isOwn)
+{
+    if (m_isOwn != isOwn) {
+        m_isOwn = isOwn;
+        close();
     }
 }
 

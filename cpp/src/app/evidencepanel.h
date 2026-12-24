@@ -5,6 +5,7 @@
 #include "ui/screen.h"
 
 #include <QObject>
+#include <QString>
 
 namespace ao::app {
 
@@ -26,11 +27,17 @@ Q_SIGNALS:
 
 private:
     void handleInput();
+    void handleFiles();
     [[nodiscard]] QString pictureOf(const Evidence::Item &item) const;
 
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
+    // Saving the player's own evidence under a name, and loading it.
+    bool m_showsFiles = false;
+    QString m_fileName;
+    // The one that could not be read or written.
+    QString m_failedFile;
 };
 
 } // namespace ao::app

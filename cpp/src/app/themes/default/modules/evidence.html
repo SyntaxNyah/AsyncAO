@@ -1,10 +1,31 @@
 <link rel="stylesheet" href="styles/evidence.css">
 <div class="evidence">
   <div class="evidence-tools" if="!evidence.chosen && !evidence.writing">
-    <button id="evidence-add" on-click="evidence.add">Add evidence</button>
+    <div class="pills">
+      <div id="evidence-area" class="pill" class.on="{evidence.area}" on-click="evidence.show(area)">Area</div>
+      <div id="evidence-own" class="pill" class.on="{evidence.own}" on-click="evidence.show(own)">Mine</div>
+    </div>
+    <div class="space"></div>
+    <button id="evidence-files" class.on="{evidence.files}" if="evidence.own" on-click="evidence.files">Files</button>
+    <button id="evidence-add" on-click="evidence.add">Add</button>
+  </div>
+  <div class="evidence-files" if="evidence.files && !evidence.chosen && !evidence.writing">
+    <div class="evidence-save">
+      <input id="evidence-file" bind="evidence.file" placeholder="Name of the list" on-submit="evidence.files.save">
+      <button id="evidence-file-save" on-click="evidence.files.save"><span if="!evidence.file.known">Save</span><span if="evidence.file.known">Replace</span></button>
+    </div>
+    <div class="problem" if="evidence.file.failed">“{evidence.file.failed}” does not work. Try another name.</div>
+    <div class="evidence-label" if="evidence.files.any">Loading a list replaces what is below.</div>
+    <div class="evidence-saved" if="evidence.files.any">
+      <repeat model="evidence.files" as="f" key="name">
+        <div id="evidence-load-{f.name}" class="evidence-saved-one" class.on="{f.on}" on-click="evidence.files.load({f.name})">{f.name}</div>
+      </repeat>
+    </div>
+    <button id="evidence-folder" on-click="evidence.files.folder">Open folder</button>
   </div>
   <div class="evidence-list" if="!evidence.chosen && !evidence.writing">
-    <div class="evidence-none" if="evidence.none">There is no evidence in this area.</div>
+    <div class="evidence-none" if="evidence.none && !evidence.own">There is no evidence in this area.</div>
+    <div class="evidence-none" if="evidence.none && evidence.own">Only you see the evidence here, and it stays when you leave.</div>
     <repeat model="evidence" as="e">
       <div lazy="yes" id="evidence-{e.id}" class="evidence-item" on-click="evidence.choose({e.id})">
         <div class="evidence-picture"><img asset="{e.picture}"><div class="evidence-blank">?</div></div>
@@ -16,14 +37,14 @@
     <div class="evidence-head">
       <div class="evidence-picture"><img id="evidence-picture" asset="{evidence.picture}"><div class="evidence-blank">?</div></div>
       <div id="evidence-title" class="evidence-title">{evidence.name}</div>
+      <button id="evidence-close" on-click="evidence.close">Back</button>
     </div>
     <div class="evidence-text">{evidence.description}</div>
     <div class="evidence-buttons">
-      <button id="evidence-present" class.strong="{evidence.presented}" if="evidence.playing" on-click="evidence.present">Present</button>
+      <button id="evidence-present" class.strong="{evidence.presented}" if="evidence.playing && !evidence.own" on-click="evidence.present">Present</button>
+      <button id="evidence-copy" on-click="evidence.copy"><span if="evidence.copied">Copied</span><span if="!evidence.copied && evidence.own">Add to area</span><span if="!evidence.copied && !evidence.own">Keep</span></button>
       <button id="evidence-edit" on-click="evidence.edit">Edit</button>
       <button id="evidence-delete" class="danger" on-click="evidence.delete">Delete</button>
-      <div class="space"></div>
-      <button id="evidence-close" on-click="evidence.close">Back</button>
     </div>
   </div>
   <div class="evidence-page" if="evidence.writing">

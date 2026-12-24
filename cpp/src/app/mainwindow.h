@@ -39,6 +39,7 @@ struct Services
     Media *media = nullptr;
     Pictures *pictures = nullptr;
     wardrobe::Wardrobe *wardrobe = nullptr;
+    Inventory *inventory = nullptr;
     audio::Player *player = nullptr;
 };
 

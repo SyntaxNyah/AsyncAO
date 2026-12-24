@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/inventory.h"
 #include "app/room.h"
 
 #include <QObject>
@@ -10,8 +11,9 @@
 
 namespace ao::app {
 
-// What the player does with the evidence of the area: the piece they look at, whether the next message presents it, and
-// what they are writing. Everybody can change the list meanwhile, and the player's piece is followed through that.
+// What the player does with the evidence of the area, or with their own: the piece they look at, whether the next
+// message presents it, and what they are writing. Everybody can change the list meanwhile, and the player's piece is
+// followed through that.
 class Evidence : public QObject
 {
     Q_OBJECT
@@ -19,11 +21,14 @@ class Evidence : public QObject
 public:
     using Item = ao2::LEEvidenceItem;
 
-    explicit Evidence(Room &room);
+    Evidence(Room &room, Inventory &inventory);
     Q_DISABLE_COPY_MOVE(Evidence)
     ~Evidence() override;
 
-    [[nodiscard]] const QList<Item> &list() const { return m_room.evidence(); }
+    [[nodiscard]] const QList<Item> &list() const { return m_isOwn ? m_inventory.list() : m_room.evidence(); }
+    // Whether it is about the player's own evidence, which cannot be presented.
+    [[nodiscard]] bool isOwn() const { return m_isOwn; }
+    void setOwn(bool isOwn);
     // Its place in the list.
     [[nodiscard]] std::optional<qsizetype> chosen() const { return m_chosen; }
     void choose(qsizetype index);
@@ -44,6 +49,10 @@ public:
     // False without a name.
     [[nodiscard]] bool save();
     void remove();
+    // Puts the chosen piece into the other list too.
+    void copy();
+    // Until the player does something else.
+    [[nodiscard]] bool isCopied() const { return m_isCopied; }
 
     // Somebody else has changed the piece since the player began to edit it.
     [[nodiscard]] bool hasNewer() const { return m_hasNewer; }
@@ -56,6 +65,9 @@ private:
     void follow();
 
     Room &m_room;
+    Inventory &m_inventory;
+    bool m_isOwn = false;
+    bool m_isCopied = false;
     std::optional<qsizetype> m_chosen;
     // How the player knows it, to find it again.
     Item m_item;

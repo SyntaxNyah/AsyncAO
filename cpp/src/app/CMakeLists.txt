@@ -9,6 +9,7 @@ qt_add_library(ao_app STATIC
     courtroom.cpp courtroom.h
     courtroompage.cpp courtroompage.h
     evidence.cpp evidence.h
+    inventory.cpp inventory.h
     evidencepanel.cpp evidencepanel.h
     judgepanel.cpp judgepanel.h
     handlers.cpp handlers.h

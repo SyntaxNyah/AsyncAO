@@ -71,6 +71,7 @@ protected:
     std::unique_ptr<Media> m_media;
     std::unique_ptr<Pictures> m_pictures;
     std::unique_ptr<ao::audio::Player> m_sound;
+    std::unique_ptr<Inventory> m_inventory;
     std::shared_ptr<Room> m_room;
     std::shared_ptr<Courtroom> m_courtroom;
     std::shared_ptr<PanelPlaces> m_places;
@@ -125,7 +126,8 @@ inline void CourtroomTest::enter(const QString &features, const QString &areasAn
     }
     QTRY_COMPARE(ready.size(), 1);
     m_media->useServer(m_room->assets().base());
-    m_courtroom = std::make_shared<Courtroom>(m_room, *m_settings, m_media->manager(), *m_sound);
+    m_inventory = std::make_unique<Inventory>(m_folder->filePath(u"inventories"_s));
+    m_courtroom = std::make_shared<Courtroom>(m_room, *m_settings, *m_inventory, m_media->manager(), *m_sound);
     m_places = std::make_shared<PanelPlaces>();
     m_window = std::make_unique<QQuickWindow>();
     m_window->resize(windowSize);
@@ -147,6 +149,7 @@ inline void CourtroomTest::leave()
     m_window.reset();
     m_courtroom.reset();
     m_places.reset();
+    m_inventory.reset();
     m_room.reset();
     m_sound.reset();
     m_pictures.reset();

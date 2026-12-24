@@ -86,6 +86,7 @@ private:
     std::unique_ptr<Media> m_media;
     std::unique_ptr<Pictures> m_pictures;
     std::unique_ptr<Wardrobe> m_wardrobe;
+    std::unique_ptr<ao::app::Inventory> m_inventory;
     std::unique_ptr<MainWindow> m_window;
     QList<QUrl> m_pages;
 };
@@ -103,6 +104,7 @@ void UpdatesTest::init()
     m_media = std::make_unique<Media>(*m_settings, *m_passwords, ao::media::MediaOptions(), QString());
     m_pictures = std::make_unique<Pictures>(m_media->manager());
     m_wardrobe = std::make_unique<Wardrobe>(m_folder->filePath(u"wardrobe.json"_s));
+    m_inventory = std::make_unique<ao::app::Inventory>(m_folder->filePath(u"inventories"_s));
     m_pages.clear();
     QVERIFY(writeFile(m_folder->filePath(u"program/asyncao.exe"_s), "old program"));
     publish();
@@ -111,6 +113,7 @@ void UpdatesTest::init()
 void UpdatesTest::cleanup()
 {
     m_window.reset();
+    m_inventory.reset();
     m_wardrobe.reset();
     m_pictures.reset();
     m_media.reset();
@@ -168,7 +171,8 @@ void UpdatesTest::open(const UpdaterOptions &options, const QString &screenName)
                                                      .updates = m_updates.get(),
                                                      .media = m_media.get(),
                                                      .pictures = m_pictures.get(),
-                                                     .wardrobe = m_wardrobe.get()},
+                                                     .wardrobe = m_wardrobe.get(),
+                                                     .inventory = m_inventory.get()},
                                             QList<QUrl>{m_web->url(u"/list"_s)});
     m_window->open(screenName);
     QTRY_VERIFY(m_window->isVisible());

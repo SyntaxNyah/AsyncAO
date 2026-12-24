@@ -44,6 +44,8 @@ constexpr QLatin1StringView systemFolderName{"AsyncAO-Qt"};
 
 constexpr QLatin1StringView settingsFileName{"settings.json"};
 constexpr QLatin1StringView wardrobeFileName{"wardrobe.json"};
+// As in AO2-Client, so that its files can be copied here.
+constexpr QLatin1StringView inventoryFolderName{"inventories"};
 constexpr QLatin1StringView cacheFolderName{"cache"};
 // Next to the program, each folder in it a package of characters, sounds and more.
 constexpr QLatin1StringView packagesFolderName{"packages"};
@@ -157,6 +159,7 @@ int run(int argc, char **argv, QString &restartProgram)
                          QDir(QCoreApplication::applicationDirPath()).filePath(packagesFolderName));
     ao::app::Pictures pictures(media.manager());
     ao::wardrobe::Wardrobe wardrobe(folder.filePath(wardrobeFileName));
+    ao::app::Inventory inventory(folder.filePath(inventoryFolderName));
     ao::audio::Player player;
     ao::app::followVolumes(settings, player);
     QObject::connect(&player, &ao::audio::Player::outputFailed, &app, [](const QString &problem) {
@@ -174,6 +177,7 @@ int run(int argc, char **argv, QString &restartProgram)
                                 .media = &media,
                                 .pictures = &pictures,
                                 .wardrobe = &wardrobe,
+                                .inventory = &inventory,
                                 .player = &player},
                                ao::network::defaultServerListAddresses(), options.theme);
     if (options.exitAfterFirstFrame) {

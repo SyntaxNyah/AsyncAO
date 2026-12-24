@@ -27,11 +27,11 @@ LogLine lineOf(const courtroom::ChatMessage &message, const QString &name)
 
 } // namespace
 
-Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, media::MediaManager &media,
-                     audio::Player &player)
+Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
+                     media::MediaManager &media, audio::Player &player)
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
-      m_music(media, player), m_stage(m_viewport, media, m_sprites, m_sounds, player), m_evidence(*m_room),
-      m_positions(*m_room, m_stage, media), m_player(player)
+      m_music(media, player), m_stage(m_viewport, media, m_sprites, m_sounds, player), m_inventory(inventory),
+      m_evidence(*m_room, inventory), m_positions(*m_room, m_stage, media), m_player(player)
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });

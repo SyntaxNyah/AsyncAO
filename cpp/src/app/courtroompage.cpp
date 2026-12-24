@@ -42,6 +42,7 @@ void CourtroomPage::handleInput()
     m_handlers.onAction(u"panel"_s, [this](const QString &name) { m_places->choose(name); });
     // From the stage to the panel.
     m_handlers.onAction(u"evidence.open"_s, [this](const QString &id) {
+        m_courtroom->evidence().setOwn(false);
         m_courtroom->evidence().choose(id.toLongLong());
         m_places->choose(u"evidence"_s);
     });
