@@ -1,6 +1,9 @@
 #include "app/oocpanel.h"
 
+#include "app/links.h"
 #include "ui/condition.h"
+
+#include <QDesktopServices>
 
 namespace ao::app {
 
@@ -14,22 +17,40 @@ OocPanel::OocPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     });
     m_handlers.onValue(u"ooc.text"_s, [this](const QString &text) { m_courtroom.writeOoc(text); });
     m_handlers.onValue(u"ooc.name"_s, [this](const QString &name) { m_courtroom.setOocName(name); });
-    connect(&m_courtroom, &Courtroom::oocChanged, this, &OocPanel::changed);
+    m_handlers.onAction(u"link.open"_s, [](const QString &address) {
+        if (const QUrl page(address); isWebPage(page)) {
+            QDesktopServices::openUrl(page);
+        }
+    });
+    connect(&m_courtroom, &Courtroom::oocChanged, this, [this] {
+        list();
+        Q_EMIT changed();
+    });
+    list();
 }
 
 OocPanel::~OocPanel() = default;
+
+void OocPanel::list()
+{
+    m_lists.clear();
+    QList<ui::Model::Entry> lines;
+    for (const OocLine &line : m_courtroom.oocLines()) {
+        const QString id = QString::number(line.number);
+        lines.append({{u"id"_s, id}, {u"name"_s, line.name}, {u"server"_s, ui::flag(line.isFromServer)}});
+        QList<ui::Model::Entry> &pieces = m_lists[u"ooc.%1"_s.arg(id)];
+        for (const TextPiece &piece : findLinks(line.text)) {
+            pieces.append({{u"text"_s, piece.text}, {u"link"_s, piece.page.toString(QUrl::FullyEncoded)}});
+        }
+    }
+    m_lists.insert(u"ooc"_s, lines);
+}
 
 void OocPanel::addTo(ui::Model &model) const
 {
     model.texts.insert(u"ooc.name"_s, m_courtroom.oocName());
     model.texts.insert(u"ooc.text"_s, m_courtroom.oocText());
-    QList<ui::Model::Entry> &lines = model.lists[u"ooc"_s];
-    for (const OocLine &line : m_courtroom.oocLines()) {
-        lines.append({{u"id"_s, QString::number(line.number)},
-                      {u"name"_s, line.name},
-                      {u"text"_s, line.text},
-                      {u"server"_s, ui::flag(line.isFromServer)}});
-    }
+    model.lists.insert(m_lists);
 }
 
 } // namespace ao::app

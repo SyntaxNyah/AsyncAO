@@ -10,8 +10,10 @@
 #include "ui/theme.h"
 
 #include <QBuffer>
+#include <QDesktopServices>
 #include <QImage>
 #include <QQuickWindow>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -33,6 +35,8 @@ class CourtroomPageTest : public CourtroomTest
 
 public:
     static void initMain() { useNoScreen(); }
+    // Instead of the browser.
+    Q_INVOKABLE void takePage(const QUrl &page) { m_opened.append(page.toString()); }
 
 private Q_SLOTS:
     void initTestCase() { loadDefaultTheme(); }
@@ -49,6 +53,7 @@ private Q_SLOTS:
     void whoWatchesCannotSpeak();
     void theStageGoesOnWithoutItsScreen();
     void oocIsReadAndWritten();
+    void linksInOocOpen();
     void theNextCommandStartsAnew();
     void theLogTellsWhatHappened();
     void ownMessagesWaitInTheLog();
@@ -60,6 +65,8 @@ private:
     [[nodiscard]] QString chosen() const;
     // The lines of the log with their kinds.
     [[nodiscard]] QStringList log() const;
+
+    QStringList m_opened;
 };
 
 QStringList CourtroomPageTest::log() const
@@ -285,6 +292,29 @@ void CourtroomPageTest::oocIsReadAndWritten()
     }
     QTRY_COMPARE(m_courtroom->oocLines().constLast().text, u"299"_s);
     QCOMPARE(m_courtroom->oocLines().size(), 200);
+}
+
+void CourtroomPageTest::linksInOocOpen()
+{
+    QDesktopServices::setUrlHandler(u"https"_s, this, "takePage");
+    const auto handlerGoes = qScopeGuard([] { QDesktopServices::unsetUrlHandler(u"https"_s); });
+    m_opened.clear();
+    click(u"panel-ooc"_s);
+    send(u"CT#Server#\nRules:\nhttps://example.com/a_(b)?c=1.#1#%"_s);
+    QTRY_VERIFY(m_screen->item(u"ooc-1"_s) != nullptr);
+    m_screen->ensurePolished();
+    const QQuickItem *line = m_screen->item(u"ooc-1"_s);
+    // The name, an empty line, one with a word and one with the address.
+    const double lineHeight = line->height() / 4;
+    QCOMPARE_GT(lineHeight, 10);
+    const QPointF start = line->mapToScene({0, 0});
+    const auto clickAt = [this, start, lineHeight](double lines) {
+        QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, (start + QPointF(8, lines * lineHeight)).toPoint());
+    };
+    clickAt(2.5);
+    QVERIFY(m_opened.isEmpty());
+    clickAt(3.5);
+    QCOMPARE(m_opened, QStringList{u"https://example.com/a_(b)?c=1"_s});
 }
 
 // While the program is busy, keys arrive before the page is drawn again.

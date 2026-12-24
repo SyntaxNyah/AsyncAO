@@ -25,9 +25,13 @@ Q_SIGNALS:
     void changed();
 
 private:
+    void list();
+
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
+    // The lines and the pieces of their texts.
+    QHash<QString, QList<ui::Model::Entry>> m_lists;
 };
 
 } // namespace ao::app

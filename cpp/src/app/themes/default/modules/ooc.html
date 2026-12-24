@@ -2,7 +2,7 @@
 <div class="ooc">
   <div class="ooc-lines" stays-at-end="yes">
     <repeat model="ooc" as="o">
-      <div id="ooc-{o.id}" class="ooc-line" class.server="{o.server}"><div class="ooc-from">{o.name}</div><div class="ooc-words">{o.text}</div></div>
+      <div id="ooc-{o.id}" class="ooc-line" class.server="{o.server}"><div class="ooc-from">{o.name}</div><div class="ooc-words"><repeat model="ooc.{o.id}" as="p"><span if="!p.link">{p.text}</span><a class="link" if="p.link" on-click="link.open({p.link})">{p.text}</a></repeat></div></div>
     </repeat>
   </div>
   <div class="ooc-write">

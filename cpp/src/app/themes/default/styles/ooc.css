@@ -6,6 +6,8 @@
   .ooc-from { font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
   .server .ooc-from { color: var(--note); }
   .ooc-words { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); }
+  .link { color: var(--accent); cursor: pointer; }
+  .link:hover, .link:focus-visible { color: var(--accent-light); text-decoration: underline; }
   .ooc-write { display: flex; gap: 6px; padding: 8px 10px; flex-shrink: 0; }
   .ooc-write input { flex: 1; min-width: 0; }
   .ooc-write #ooc-name { width: 96px; flex: none; }
