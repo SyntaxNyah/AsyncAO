@@ -29,6 +29,9 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
       m_panels(new Panels(*m_screen, *m_courtroom, m_screen))
 {
     setTitle(u"%1 – %2"_s.arg(panel.first(1).toUpper() + panel.sliced(1), QGuiApplication::applicationName()));
+    // Without a button to minimise it: it is not in the taskbar, so nobody could bring it back.
+    setFlags(Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowSystemMenuHint
+             | Qt::WindowMaximizeButtonHint | Qt::WindowCloseButtonHint);
     setMinimumSize(smallestSize);
     resize(usualSize);
     connect(m_panels, &Panels::changed, this, &PanelWindow::showPanel);

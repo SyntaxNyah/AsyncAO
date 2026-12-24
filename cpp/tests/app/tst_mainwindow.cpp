@@ -369,6 +369,7 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
     QCOMPARE(panels().size(), 1);
     ao::app::PanelWindow *ooc = panels().constFirst();
     QCOMPARE(ooc->transientParent(), m_window.get());
+    QVERIFY(!ooc->flags().testFlag(Qt::WindowMinimizeButtonHint));
     QVERIFY(ooc->frameGeometry().contains(m_window->mapToGlobal(outside)));
     QVERIFY(ooc->page().item(u"ooc-text"_s) != nullptr);
     QTRY_VERIFY(!isShown(u"panel-ooc"_s) && isShown(u"areas-search"_s));
