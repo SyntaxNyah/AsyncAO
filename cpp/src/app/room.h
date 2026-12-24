@@ -73,7 +73,7 @@ public:
         return m_songs.at(static_cast<std::size_t>(channel));
     }
 
-    void playSong(const QString &track, const ao2::MusicEffects &effects);
+    void playSong(const QString &track, const QString &showname, const ao2::MusicEffects &effects);
 
     void pick(int character);
     void watch();

@@ -11,6 +11,7 @@ qt_add_library(ao_app STATIC
     handlers.cpp handlers.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
+    logpanel.cpp logpanel.h
     mainwindow.cpp mainwindow.h
     media.cpp media.h
     musicpanel.cpp musicpanel.h
@@ -58,6 +59,7 @@ qt_add_resources(ao_app default_theme
         themes/default/modules/close.html
         themes/default/modules/face.html
         themes/default/modules/folder-name.html
+        themes/default/modules/log.html
         themes/default/modules/music.html
         themes/default/modules/pairing.html
         themes/default/modules/search.html
@@ -77,6 +79,7 @@ qt_add_resources(ao_app default_theme
         themes/default/styles/areas.css
         themes/default/styles/controls.css
         themes/default/styles/icons.css
+        themes/default/styles/log.css
         themes/default/styles/music.css
         themes/default/styles/pairing.css
         themes/default/styles/shouts.css

@@ -24,6 +24,7 @@ private Q_SLOTS:
     void customShoutsAreListed();
     void customShoutsHaveLimits();
     void anyFileIsRead();
+    void shoutsHaveTheirText();
 };
 
 void CharacterFileTest::valuesAreFoundAsQSettingsFindsThem()
@@ -191,6 +192,18 @@ void CharacterFileTest::anyFileIsRead()
         }
         QVERIFY(!CharacterFile(file).blips().isEmpty());
     }
+}
+
+void CharacterFileTest::shoutsHaveTheirText()
+{
+    using ao2::ShoutModifier;
+    const CharacterFile own("[Shouts]\nobjection_message=Nope!\ngotcha_message=Got you!\n");
+    QCOMPARE(own.shoutText(ShoutModifier::objection, {}), u"Nope!"_s);
+    QCOMPARE(own.shoutText(ShoutModifier::hold_it, {}), u"HOLD IT!"_s);
+    QCOMPARE(own.shoutText(ShoutModifier::custom, u"gotcha.gif"_s), u"Got you!"_s);
+    QCOMPARE(own.shoutText(ShoutModifier::custom, u"other"_s), u"other"_s);
+    QCOMPARE(own.shoutText(ShoutModifier::custom, {}), u"CUSTOM OBJECTION!"_s);
+    QVERIFY(own.shoutText(ShoutModifier::none, {}).isEmpty());
 }
 
 QTEST_GUILESS_MAIN(CharacterFileTest)

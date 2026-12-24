@@ -261,6 +261,7 @@ void Stage::play(const MessagePointer &message, Time now)
     }
     m_text = {.isVisible = false, .showname = message->showname(), .before = before, .text = playing.plan.text};
     Q_EMIT textChanged();
+    Q_EMIT began(*message);
 }
 
 courtroom::MessagePlan Stage::planOf(const PreparedMessage &message, const courtroom::PictureLengths &lengths)

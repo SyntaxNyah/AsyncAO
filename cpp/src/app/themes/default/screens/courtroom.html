@@ -29,18 +29,20 @@
       </repeat>
     </div>
     <div class="pills panels">
+      <div id="panel-log" class="pill" class.on="{panel.log}" on-click="panel(log)">Log</div>
       <div id="panel-ooc" class="pill" class.on="{panel.ooc}" on-click="panel(ooc)">OOC</div>
       <div id="panel-areas" class="pill" class.on="{panel.areas}" on-click="panel(areas)">Areas</div>
       <div id="panel-music" class="pill" class.on="{panel.music}" on-click="panel(music)">Music</div>
       <div id="panel-pairing" class="pill" class.on="{panel.pairing}" on-click="panel(pairing)">Pairing</div>
       <div id="panel-sound" class="pill" class.on="{panel.sound}" on-click="panel(sound)">Sound</div>
     </div>
+    <module src="modules/log.html" if="panel.log"></module>
     <module src="modules/areas.html" if="panel.areas"></module>
     <module src="modules/music.html" if="panel.music"></module>
     <module src="modules/pairing.html" if="panel.pairing"></module>
     <module src="modules/volume.html" if="panel.sound"></module>
     <div class="ooc" if="panel.ooc">
-      <div class="ooc-lines">
+      <div class="ooc-lines" stays-at-end="yes">
         <repeat model="ooc" as="o">
           <div id="ooc-{o.id}" class="ooc-line" class.server="{o.server}"><div class="ooc-from">{o.name}</div><div class="ooc-words">{o.text}</div></div>
         </repeat>
@@ -53,6 +55,7 @@
   </div>
   <div class="write">
     <module src="modules/shouts.html"></module>
+    <input id="showname" bind="showname" placeholder="{showname.usual}" if="shownames">
     <input id="say" bind="say" placeholder="Say something" on-submit="say">
     <label class="tick"><input type="checkbox" id="preanimation" bind="preanimation">Preanimation</label>
     <button id="send" on-click="say">Send</button>

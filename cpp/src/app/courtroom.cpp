@@ -11,8 +11,16 @@ namespace {
 // AO2-Client's chat_ratelimit: a second Enter within this time is the same one.
 constexpr std::chrono::milliseconds shortestPause{300};
 constexpr qsizetype mostOocLines = 200;
+// AO2-Client's log_maximum.
+constexpr qsizetype mostLogLines = 200;
 // As far as AO2-Client lets a character be moved, in percent of the stage.
 constexpr int farthestOffset = 100;
+
+LogLine lineOf(const courtroom::ChatMessage &message, const QString &name)
+{
+    const courtroom::MessageText text = courtroom::readMessageText(message.text, message.textColor, {});
+    return {.kind = LogLine::Kind::Message, .name = name, .text = text.text, .styles = text.styles};
+}
 
 } // namespace
 
@@ -26,14 +34,18 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, med
     connect(m_room.get(), &Room::positionForced, this, [this](const QString &position) { m_position = position; });
     connect(m_room.get(), &Room::chatMessageReceived, this, &Courtroom::receive);
     connect(m_room.get(), &Room::oocReceived, this, &Courtroom::receiveOoc);
-    connect(m_room.get(), &Room::songChanged, this,
-            [this](const courtroom::Song &song) { m_music.play(song, m_room->assets()); });
+    connect(&m_stage, &stage::Stage::began, this, &Courtroom::logMessage);
+    connect(m_room.get(), &Room::songChanged, this, [this](const courtroom::Song &song) {
+        m_music.play(song, m_room->assets());
+        logSong(song);
+    });
     followRoom();
     m_stage.setBackground(m_room->background());
     // Those the server asked for while the player was joining.
     for (const ao2::MusicChannel channel : {ao2::MusicChannel::music, ao2::MusicChannel::ambience}) {
         if (const auto song = m_room->song(channel)) {
             m_music.play(*song, m_room->assets());
+            logSong(*song);
         }
     }
 }
@@ -90,6 +102,9 @@ void Courtroom::useCharacterFile(const courtroom::CharacterFile &file)
 
 void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &message)
 {
+    if (message->characterId >= 0 && m_room->character() == message->characterId) {
+        logWaiting(*message);
+    }
     m_stage.add(message);
     if (m_room->character() == message->characterId) {
         m_text.clear();
@@ -97,6 +112,70 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &mes
         m_playsPreanimation = false;
         Q_EMIT changed();
     }
+}
+
+void Courtroom::logWaiting(const courtroom::ChatMessage &message)
+{
+    if (m_waiting.size() >= mostLogLines) {
+        m_waiting.removeFirst();
+    }
+    LogLine line = lineOf(message, message.showname.trimmed().isEmpty() ? usualShowname() : message.showname);
+    line.number = ++m_logCount;
+    line.isOwn = true;
+    line.isWaiting = true;
+    m_waiting.append(line);
+    Q_EMIT logChanged();
+}
+
+// When it begins, as in AO2-Client, so that nobody reads ahead of the stage.
+void Courtroom::logMessage(const stage::PreparedMessage &message)
+{
+    const courtroom::ChatMessage &content = message.message();
+    const QString name
+        = content.showname.trimmed().isEmpty() ? message.speakerFile().showname(content.character) : content.showname;
+    const bool isOwn = content.characterId >= 0 && m_room->character() == content.characterId;
+    if (isOwn && !m_waiting.isEmpty()) {
+        m_waiting.removeFirst();
+    }
+    if (content.shout != ao2::ShoutModifier::none) {
+        addToLog({.kind = LogLine::Kind::Shout,
+                  .name = name,
+                  .text = message.speakerFile().shoutText(content.shout, content.customShout),
+                  .styles = {},
+                  .isOwn = isOwn});
+    }
+    LogLine line = lineOf(content, name);
+    line.isOwn = isOwn;
+    // Somebody who only changes their pose is there once.
+    const bool isRepeated = !m_log.isEmpty() && line.text.trimmed().isEmpty() && m_log.constLast().name == name
+        && m_log.constLast().kind == LogLine::Kind::Message && m_log.constLast().text.trimmed().isEmpty();
+    if (!isRepeated) {
+        addToLog(line);
+    }
+    Q_EMIT logChanged();
+}
+
+void Courtroom::logSong(const courtroom::Song &song)
+{
+    // The server's own songs have nobody.
+    if (song.characterId < 0 || song.characterId >= m_room->characters().size()) {
+        return;
+    }
+    addToLog({.kind = song.track.isEmpty() ? LogLine::Kind::Silence : LogLine::Kind::Song,
+              .name = song.showname.isEmpty() ? m_room->characters().at(song.characterId) : song.showname,
+              .text = courtroom::songName(song.track),
+              .styles = {},
+              .isOwn = m_room->character() == song.characterId});
+    Q_EMIT logChanged();
+}
+
+void Courtroom::addToLog(LogLine line)
+{
+    if (m_log.size() >= mostLogLines) {
+        m_log.removeFirst();
+    }
+    line.number = ++m_logCount;
+    m_log.append(line);
 }
 
 void Courtroom::receiveOoc(const QString &name, const QString &text, bool isFromServer)
@@ -223,7 +302,7 @@ void Courtroom::say()
     if (m_shout == ao2::ShoutModifier::custom) {
         message.customShout = m_customShout;
     }
-    message.showname = m_characterFile.showname(m_character);
+    message.showname = showname().isEmpty() ? usualShowname() : showname();
     message.partnerId = m_pairing.partner;
     message.isSpeakerInFront = m_pairing.isSpeakerInFront;
     message.offset = m_pairing.offset;

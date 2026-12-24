@@ -1,0 +1,11 @@
+.log {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; gap: 4px; padding: 8px 12px; border-top: 1px solid var(--line);
+
+  .log-line { flex-shrink: 0; overflow-wrap: anywhere; color: var(--soft); }
+  .log-from { font-weight: 700; color: var(--accent); }
+  .own .log-from { color: var(--note); }
+  .waiting { opacity: 0.5; }
+  .log-words { white-space: pre-wrap; }
+  .log-words.bold, .log-shout { font-weight: 700; }
+  .log-words.italic, .log-song { font-style: italic; }
+}

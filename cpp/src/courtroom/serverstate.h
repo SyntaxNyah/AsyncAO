@@ -53,6 +53,9 @@ struct Song
     ao2::MusicChannel channel = ao2::MusicChannel::music;
 };
 
+// What to call a track: without folder and format, as in AO2-Client.
+[[nodiscard]] QString songName(const QString &track);
+
 struct Background
 {
     QString name;

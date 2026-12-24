@@ -32,6 +32,29 @@ struct OocLine
     bool isFromServer = false;
 };
 
+// A line of the log of what happens on the stage.
+struct LogLine
+{
+    enum class Kind {
+        Message,
+        Shout,
+        Song,
+        // Somebody stopped the music.
+        Silence,
+    };
+
+    // Counts all lines of the courtroom.
+    int number = 0;
+    Kind kind = Kind::Message;
+    QString name;
+    QString text;
+    // Of a message; together they cover the whole text.
+    QList<courtroom::StyledPart> styles;
+    bool isOwn = false;
+    // The player's own message, before its turn on the stage.
+    bool isWaiting = false;
+};
+
 // Who stands next to the player, and where both of them stand. It stays until the player changes it.
 struct Pairing
 {
@@ -86,7 +109,7 @@ public:
     [[nodiscard]] const ao2::MusicEffects &songEffects() const { return m_songEffects; }
     void setSongEffects(const ao2::MusicEffects &effects) { m_songEffects = effects; }
     // Asks the server to play it for everyone.
-    void playSong(const QString &track) { m_room->playSong(track, m_songEffects); }
+    void playSong(const QString &track) { m_room->playSong(track, showname(), m_songEffects); }
 
     [[nodiscard]] const Pairing &pairing() const { return m_pairing; }
     // The same partner again ends pairing.
@@ -99,6 +122,13 @@ public:
     void chooseEmote(qsizetype emote);
     void setPlaysPreanimation(bool plays);
     void write(const QString &text) { m_text = text; }
+    // As the player wrote it, empty for the character's own.
+    [[nodiscard]] QString showname() const { return m_settings.showname(); }
+    void setShowname(const QString &name) { m_settings.showname.set(name); }
+    // What char.ini calls the character.
+    [[nodiscard]] QString usualShowname() const { return m_characterFile.showname(m_character); }
+    // What has begun to play, and after it the player's messages that wait for their turn.
+    [[nodiscard]] QList<LogLine> log() const { return m_log + m_waiting; }
     [[nodiscard]] const QList<OocLine> &oocLines() const { return m_oocLines; }
     [[nodiscard]] config::Settings &settings() const { return m_settings; }
     [[nodiscard]] QString oocName() const { return m_settings.oocName(); }
@@ -114,12 +144,17 @@ public:
 Q_SIGNALS:
     void changed();
     void oocChanged();
+    void logChanged();
 
 private:
     void followRoom();
     void useCharacterFile(const courtroom::CharacterFile &file);
     void receiveOoc(const QString &name, const QString &text, bool isFromServer);
     void receive(const std::shared_ptr<const courtroom::ChatMessage> &message);
+    void logWaiting(const courtroom::ChatMessage &message);
+    void logMessage(const stage::PreparedMessage &message);
+    void logSong(const courtroom::Song &song);
+    void addToLog(LogLine line);
 
     std::shared_ptr<Room> m_room;
     config::Settings &m_settings;
@@ -144,6 +179,9 @@ private:
     Pairing m_pairing;
     QString m_text;
     QElapsedTimer m_sinceSaid;
+    QList<LogLine> m_log;
+    QList<LogLine> m_waiting;
+    int m_logCount = 0;
     QList<OocLine> m_oocLines;
     int m_oocCount = 0;
     QString m_oocText;

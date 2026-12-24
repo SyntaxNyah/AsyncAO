@@ -63,6 +63,8 @@ public:
     [[nodiscard]] std::size_t waiting() const { return m_queue.size(); }
 
 Q_SIGNALS:
+    // It plays from now on.
+    void began(const ao::stage::PreparedMessage &message);
     void textChanged();
 
 private:

@@ -12,11 +12,12 @@ using namespace Qt::StringLiterals;
 using ui::flag;
 
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom, Pictures &pictures)
-    : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_areas(screen, *m_courtroom, this),
-      m_music(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_pairing(screen, *m_courtroom, this),
-      m_sound(screen, m_courtroom->settings(), this)
+    : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_log(*m_courtroom, this),
+      m_areas(screen, *m_courtroom, this), m_music(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this),
+      m_pairing(screen, *m_courtroom, this), m_sound(screen, m_courtroom->settings(), this)
 {
     handleInput();
+    connect(&m_log, &LogPanel::changed, this, &CourtroomPage::show);
     connect(&m_areas, &AreaPanel::changed, this, &CourtroomPage::show);
     connect(&m_music, &MusicPanel::changed, this, &CourtroomPage::show);
     connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
@@ -28,11 +29,11 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
         pictures.show(m_screen, name, QUrl(name), group);
     });
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
-    connect(m_courtroom.get(), &Courtroom::oocChanged, this, &CourtroomPage::showOoc);
+    connect(m_courtroom.get(), &Courtroom::oocChanged, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::textChanged, this, &CourtroomPage::showText);
     m_screen.embed(u"viewport"_s, m_courtroom->viewport());
     m_screen.embed(u"message"_s, m_text);
-    showOoc();
+    show();
     showText();
     m_screen.focus(u"say"_s);
 }
@@ -54,6 +55,7 @@ void CourtroomPage::handleInput()
         m_screen.focus(m_courtroom->sayOoc() ? u"ooc-text"_s : u"ooc-name"_s);
     });
     m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom->write(text); });
+    m_handlers.onValue(u"showname"_s, [this](const QString &name) { m_courtroom->setShowname(name); });
     m_handlers.onValue(u"ooc.text"_s, [this](const QString &text) { m_courtroom->writeOoc(text); });
     m_handlers.onValue(u"ooc.name"_s, [this](const QString &name) { m_courtroom->setOocName(name); });
     m_handlers.onValue(u"preanimation"_s, [this](const QString &isOn) {
@@ -74,6 +76,9 @@ ui::Model CourtroomPage::model() const
                    {u"panel"_s, m_panel},
                    {u"panel.%1"_s.arg(m_panel), flag(true)},
                    {u"say"_s, m_courtroom->text()},
+                   {u"shownames"_s, flag(m_courtroom->room().features().has(courtroom::feature::shownames))},
+                   {u"showname"_s, m_courtroom->showname()},
+                   {u"showname.usual"_s, m_courtroom->usualShowname()},
                    {u"preanimation"_s, flag(m_courtroom->playsPreanimation())},
                    {u"ooc.name"_s, m_courtroom->oocName()},
                    {u"ooc.text"_s, m_courtroom->oocText()},
@@ -98,6 +103,7 @@ ui::Model CourtroomPage::model() const
                       {u"text"_s, line.text},
                       {u"server"_s, flag(line.isFromServer)}});
     }
+    m_log.addTo(model);
     m_areas.addTo(model);
     m_music.addTo(model);
     m_shouts.addTo(model);
@@ -109,14 +115,6 @@ ui::Model CourtroomPage::model() const
 void CourtroomPage::show()
 {
     m_screen.setModel(model());
-}
-
-void CourtroomPage::showOoc()
-{
-    show();
-    if (!m_courtroom->oocLines().isEmpty()) {
-        m_screen.reveal(u"ooc-%1"_s.arg(m_courtroom->oocLines().constLast().number));
-    }
 }
 
 void CourtroomPage::showText()

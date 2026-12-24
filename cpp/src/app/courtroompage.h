@@ -4,6 +4,7 @@
 #include "app/chattext.h"
 #include "app/courtroom.h"
 #include "app/handlers.h"
+#include "app/logpanel.h"
 #include "app/musicpanel.h"
 #include "app/pairpanel.h"
 #include "app/pictures.h"
@@ -35,19 +36,19 @@ public:
 private:
     void handleInput();
     void show();
-    void showOoc();
     void showText();
 
     ui::Screen &m_screen;
     Handlers m_handlers{m_screen, this};
     std::shared_ptr<Courtroom> m_courtroom;
+    LogPanel m_log;
     AreaPanel m_areas;
     MusicPanel m_music;
     ShoutPanel m_shouts;
     PairPanel m_pairing;
     SoundPanel m_sound;
     // Which of the theme's panels is open, by the theme's own name for it.
-    QString m_panel = QStringLiteral("ooc");
+    QString m_panel = QStringLiteral("log");
     ChatText m_text;
 };
 

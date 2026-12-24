@@ -101,6 +101,8 @@ public:
     Setting<QString> proxyAddress{this, QStringLiteral("network/proxy/address"), QString()};
     Setting<QString> proxyUser{this, QStringLiteral("network/proxy/user"), QString()};
     Setting<QString> proxyBypass{this, QStringLiteral("network/proxy/bypass"), QString()};
+    // The name over the player's messages; empty for the character's own.
+    Setting<QString> showname{this, QStringLiteral("chat/showname"), QString()};
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.

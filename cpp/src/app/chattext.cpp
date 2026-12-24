@@ -11,6 +11,8 @@
 
 namespace ao::app {
 
+using namespace Qt::StringLiterals;
+
 namespace {
 
 // What the theme calls them. White is the color of the element, and so is every color that the theme leaves out.
@@ -30,7 +32,22 @@ constexpr std::array colorNames{
     ColorName{.color = ao2::TextColor::grey, .variable = u"--chat-grey"},
 };
 
+QString variableOf(ao2::TextColor color)
+{
+    const auto name = std::ranges::find(colorNames, color, &ColorName::color);
+    return name != colorNames.end() ? name->variable.toString() : QString();
+}
+
 } // namespace
+
+QString colorInTheme(const courtroom::LetterColor &color)
+{
+    if (const auto *exact = std::get_if<QColor>(&color)) {
+        return exact->name();
+    }
+    const QString variable = variableOf(std::get<ao2::TextColor>(color));
+    return variable.isEmpty() ? u"inherit"_s : u"var(%1, inherit)"_s.arg(variable);
+}
 
 ChatText::ChatText(QQuickItem *parent) : EmbeddedItem(parent)
 {
@@ -49,8 +66,7 @@ QColor ChatText::colorOf(const courtroom::LetterColor &color) const
     if (const auto *exact = std::get_if<QColor>(&color)) {
         return *exact;
     }
-    const auto name = std::ranges::find(colorNames, std::get<ao2::TextColor>(color), &ColorName::color);
-    const QString variable = name != colorNames.end() ? name->variable.toString() : QString();
+    const QString variable = variableOf(std::get<ao2::TextColor>(color));
     return ui::readColor(m_style.variables.value(variable)).value_or(m_style.color);
 }
 

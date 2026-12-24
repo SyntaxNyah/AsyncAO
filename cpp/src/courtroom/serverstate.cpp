@@ -2,7 +2,7 @@
 
 #include <QString>
 #include <QStringList>
-
+#include <QUrl>
 #include <algorithm>
 
 namespace ao::courtroom {
@@ -35,6 +35,14 @@ AreasAndMusic splitAreasAndMusic(const QList<ao2::SMMusicListItem> &list)
     std::ranges::transform(list.begin(), firstSong, std::back_inserter(result.areas), &ao2::SMMusicListItem::name);
     std::ranges::transform(firstSong, list.end(), std::back_inserter(result.music), &ao2::SMMusicListItem::name);
     return result;
+}
+
+QString songName(const QString &track)
+{
+    const bool isAddress = track.startsWith(u"http", Qt::CaseInsensitive);
+    const QString file = isAddress ? QUrl(track).fileName() : track.sliced(track.lastIndexOf(u'/') + 1);
+    const qsizetype dot = file.lastIndexOf(u'.');
+    return dot < 0 ? file : file.first(dot);
 }
 
 } // namespace ao::courtroom

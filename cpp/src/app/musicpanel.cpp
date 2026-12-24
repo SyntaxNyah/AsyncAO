@@ -2,8 +2,6 @@
 
 #include "ui/condition.h"
 
-#include <QUrl>
-
 #include <algorithm>
 
 namespace ao::app {
@@ -16,29 +14,16 @@ namespace {
 // The song servers know as silence.
 constexpr QLatin1StringView stopSong{"~stop.mp3"};
 
-// Without folder and format, as AO2-Client lists it.
-QString shownName(const QString &entry)
-{
-    const qsizetype dot = entry.lastIndexOf(u'.');
-    const QString name = dot < 0 ? entry : entry.first(dot);
-    return name.sliced(name.lastIndexOf(u'/') + 1);
-}
-
 // What has neither a folder nor a format is the heading of a category.
 bool isHeading(const QString &entry)
 {
-    return shownName(entry) == entry;
+    return courtroom::songName(entry) == entry;
 }
 
 // AO2-Client does not list the entries that only stop the music.
 bool isListed(const QString &entry)
 {
     return entry != stopSong && QString(entry).remove(u'=').compare(u"stop", Qt::CaseInsensitive) != 0;
-}
-
-QString playingName(const QString &track)
-{
-    return track.startsWith(u"http", Qt::CaseInsensitive) ? shownName(QUrl(track).fileName()) : shownName(track);
 }
 
 } // namespace
@@ -153,7 +138,7 @@ void MusicPanel::list()
         const QString &name = music.at(index);
         const bool isOpen = !m_search.isEmpty() || !m_closed.contains(name);
         return ui::Model::Entry{{u"id"_s, u"%1-%2"_s.arg(m_revision).arg(index)},
-                                {u"name"_s, shownName(name)},
+                                {u"name"_s, courtroom::songName(name)},
                                 {u"heading"_s, flag(isOfHeading)},
                                 {u"open"_s, flag(isOfHeading && isOpen)}};
     };
@@ -201,7 +186,7 @@ void MusicPanel::addTo(ui::Model &model) const
     }
     const stage::Music::State state = m_courtroom.music().state();
     const ao2::MusicEffects &effects = m_courtroom.songEffects();
-    model.texts.insert(u"music.song"_s, isSong ? playingName(song->track) : QString());
+    model.texts.insert(u"music.song"_s, isSong ? courtroom::songName(song->track) : QString());
     model.texts.insert(u"music.by"_s, by);
     model.texts.insert(u"music.loading"_s, flag(state == stage::Music::State::Loading));
     model.texts.insert(u"music.missing"_s, flag(state == stage::Music::State::Missing));

@@ -85,6 +85,30 @@ QList<CustomShout> CharacterFile::customShouts() const
     return shouts;
 }
 
+// As in AO2-Client (courtroom.cpp, log_chatmessage).
+QString CharacterFile::shoutText(ao2::ShoutModifier shout, const QString &customShout) const
+{
+    const auto text = [this](const QString &name, const QString &usual) {
+        const QString own = m_file.value(u"Shouts"_s, name + u"_message");
+        return own.isEmpty() ? usual : own;
+    };
+    switch (shout) {
+    case ao2::ShoutModifier::hold_it:
+        return text(u"holdit"_s, u"HOLD IT!"_s);
+    case ao2::ShoutModifier::objection:
+        return text(u"objection"_s, u"OBJECTION!"_s);
+    case ao2::ShoutModifier::take_that:
+        return text(u"takethat"_s, u"TAKE THAT!"_s);
+    case ao2::ShoutModifier::custom: {
+        const QString name = customShout.section(u'.', 0, 0);
+        return name.isEmpty() ? text(u"custom"_s, u"CUSTOM OBJECTION!"_s) : text(name, name);
+    }
+    case ao2::ShoutModifier::none:
+        break;
+    }
+    return {};
+}
+
 QString CharacterFile::chatbox() const
 {
     return option(u"chat"_s);

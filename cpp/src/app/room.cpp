@@ -145,10 +145,9 @@ void Room::say(courtroom::OutgoingChatMessage message)
     }
 }
 
-void Room::playSong(const QString &track, const ao2::MusicEffects &effects)
+void Room::playSong(const QString &track, const QString &showname, const ao2::MusicEffects &effects)
 {
-    // AO2-Client sends what is in its showname field, and we have none.
-    Q_EMIT playSongRequested(track, QString(), effects, QPrivateSignal());
+    Q_EMIT playSongRequested(track, showname, effects, QPrivateSignal());
 }
 
 void Room::sayOoc(const QString &name, const QString &text)

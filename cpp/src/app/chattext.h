@@ -13,6 +13,9 @@
 
 namespace ao::app {
 
+// The color as a value for CSS: the theme's variable for it, or an exact one.
+[[nodiscard]] QString colorInTheme(const courtroom::LetterColor &color);
+
 // The text inside a chatbox, as much of it as has appeared. Text that does not fit moves up.
 class ChatText : public ui::EmbeddedItem
 {

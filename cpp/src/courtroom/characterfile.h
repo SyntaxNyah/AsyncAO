@@ -7,6 +7,7 @@
 #include <QByteArray>
 #include <QString>
 
+#include <ao2/packets.h>
 #include <chrono>
 #include <optional>
 
@@ -36,6 +37,8 @@ public:
     [[nodiscard]] QList<Emote> emotes() const { return readEmotes(m_file); }
     // The one that is just "custom" first, the others by their files.
     [[nodiscard]] QList<CustomShout> customShouts() const;
+    // What the log says of a shout.
+    [[nodiscard]] QString shoutText(ao2::ShoutModifier shout, const QString &customShout) const;
     // The folder of the chatbox it brings, empty for the theme's.
     [[nodiscard]] QString chatbox() const;
     // The sound of its flash, empty for the theme's.

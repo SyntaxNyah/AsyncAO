@@ -49,10 +49,37 @@ private Q_SLOTS:
     void whoWatchesCannotSpeak();
     void theStageGoesOnWithoutItsScreen();
     void oocIsReadAndWritten();
+    void theLogTellsWhatHappened();
+    void ownMessagesWaitInTheLog();
+    void theShownameIsThePlayers();
 
 private:
     [[nodiscard]] QString chosen() const;
+    // The lines of the log with their kinds.
+    [[nodiscard]] QStringList log() const;
 };
+
+QStringList CourtroomPageTest::log() const
+{
+    const ao::ui::Model model = m_page->model();
+    QStringList lines;
+    for (const ao::ui::Model::Entry &line : model.lists.value(u"log"_s)) {
+        QString text = line.value(u"text"_s);
+        const QList<ao::ui::Model::Entry> parts = model.lists.value(u"log."_s + line.value(u"id"_s));
+        if (parts.size() > 1) {
+            text.clear();
+            for (const ao::ui::Model::Entry &part : parts) {
+                text += u'<' + part.value(u"color"_s) + u'>' + part.value(u"text"_s);
+            }
+        }
+        QString kind;
+        for (const QString &flag : {u"shout"_s, u"song"_s, u"silence"_s, u"own"_s, u"waiting"_s}) {
+            kind += line.value(flag).isEmpty() ? QString() : u' ' + flag;
+        }
+        lines.append(line.value(u"name"_s) + kind + u": "_s + text);
+    }
+    return lines;
+}
 
 QString CourtroomPageTest::chosen() const
 {
@@ -224,6 +251,7 @@ void CourtroomPageTest::oocIsReadAndWritten()
             QTest::keyClick(m_window.get(), letter);
         }
     };
+    click(u"panel-ooc"_s);
     send(u"CT#Server#Welcome!\nBe nice.#1#%"_s);
     send(u"CT#Maya#hi#0#%"_s);
     QTRY_COMPARE(m_courtroom->oocLines().size(), 2);
@@ -254,6 +282,73 @@ void CourtroomPageTest::oocIsReadAndWritten()
     }
     QTRY_COMPARE(m_courtroom->oocLines().constLast().text, u"299"_s);
     QCOMPARE(m_courtroom->oocLines().size(), 200);
+}
+
+void CourtroomPageTest::theLogTellsWhatHappened()
+{
+    send(u"MS#1#-#Phoenix#normal#Some \\c2red\\c0 text#def#1#0#0#0#2#0#0#0#0##-1#0#0#%"_s);
+    send(u"MS#1#-#Phoenix#normal##def#1#0#1#0#0#0#0#0#0#Maya#-1#0#0#%"_s);
+    send(u"MS#1#-#Phoenix#normal# #def#1#0#1#0#0#0#0#0#0#Maya#-1#0#0#%"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(
+        log(),
+        QStringList({u"Nick shout: OBJECTION!"_s, u"Nick: <inherit>Some <var(--chat-red, inherit)>red<inherit> text"_s,
+                     u"Maya: "_s}),
+        10000);
+    send(u"MC#songs/Trial.opus#1#Sis#1#0#0#%"_s);
+    send(u"MC#~stop.mp3#1##1#0#0#%"_s);
+    // Nobody asked for this one.
+    send(u"MC#a.mp3#-1##1#0#0#%"_s);
+    QTRY_COMPARE(log().size(), 5);
+    QCOMPARE(log().sliced(3), QStringList({u"Sis song: Trial"_s, u"Maya silence: "_s}));
+
+    // Many lines leave the newest in view, and the oldest go.
+    for (int i = 0; i < 250; ++i) {
+        send(u"MC#%1.mp3#1##1#0#0#%"_s.arg(i));
+    }
+    QTRY_COMPARE(log().constLast(), u"Maya song: 249"_s);
+    QCOMPARE(log().size(), 200);
+    m_screen->ensurePolished();
+    const auto isInView = [this](const QString &id) {
+        const auto *line = m_screen->item(id);
+        const auto *panel = m_screen->item(u"log"_s);
+        return line != nullptr && panel != nullptr
+            && panel->mapRectToScene(panel->boundingRect()).contains(line->mapRectToScene(line->boundingRect()));
+    };
+    const QString newest = m_page->model().lists.value(u"log"_s).constLast().value(u"id"_s);
+    QVERIFY(isInView(u"log-"_s + newest));
+    // In its own part of the page.
+    QVERIFY(m_screen->item(u"log"_s)->mapToScene({}).x() > m_courtroom->viewport().mapToScene({}).x());
+}
+
+void CourtroomPageTest::ownMessagesWaitInTheLog()
+{
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(text(u"showname.usual"_s), u"Nick"_s);
+    send(u"MS#1#-#Maya#happy#Longer than a moment#def#1#0#1#0#0#0#0#0#0##-1#0#0#%"_s);
+    send(u"MS#1#-#Phoenix#normal#Me#def#1#0#0#0#0#0#0#0#0##-1#0#0#%"_s);
+    QTRY_COMPARE(log(), QStringList({u"Maya: Longer than a moment"_s, u"Nick own waiting: Me"_s}));
+    QTRY_COMPARE(log(), QStringList({u"Maya: Longer than a moment"_s, u"Nick own: Me"_s}));
+}
+
+void CourtroomPageTest::theShownameIsThePlayers()
+{
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(text(u"showname.usual"_s), u"Nick"_s);
+    click(u"showname"_s);
+    for (const char letter : QByteArray("Ace")) {
+        QTest::keyClick(m_window.get(), letter);
+    }
+    QCOMPARE(m_settings->showname(), u"Ace"_s);
+    m_courtroom->write(u"Hello"_s);
+    m_courtroom->say();
+    QTRY_COMPARE(lastSaid().value(15), u"Ace"_s);
+    m_courtroom->playSong(u"a.mp3"_s);
+    const auto wasSent = [this] {
+        return std::ranges::any_of(*m_received, [](const QList<QVariant> &frame) {
+            return frame.constFirst().toString() == u"MC#a.mp3#0#Ace#%";
+        });
+    };
+    QTRY_VERIFY(wasSent());
 }
 
 QTEST_MAIN(CourtroomPageTest)
