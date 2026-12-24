@@ -168,11 +168,6 @@ void Stage::usePosition(const QString &position)
     showLayers();
 }
 
-bool Stage::isJudge(const QString &position) const
-{
-    return m_backgroundFile.value_or(courtroom::BackgroundFile()).isJudge(position);
-}
-
 Stage::Scenery Stage::sceneryAt(const courtroom::BackgroundFile &file, const QString &position)
 {
     QList<QUrl> names;

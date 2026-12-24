@@ -77,6 +77,8 @@ Q_SIGNALS:
 
     void characterPicked(int characterId);
     void positionForced(const QString &position);
+    // Those the player can pick on this background.
+    void positionsGiven(const QStringList &positions);
     void judgeControlsChanged(ao2::JudgeState state);
 
     // Shared, as a message can be long and more than one place wants it.
@@ -106,6 +108,7 @@ private:
     void handle(const ao2::PV &packet);
     void handle(const ao2::JD &packet);
     void handle(const ao2::SP &packet);
+    void handle(const ao2::SD &packet);
     void handle(const ao2::MSToClient &packet);
     void handle(const ao2::MEXToClient &packet);
     void handle(const ao2::CTToClient &packet);

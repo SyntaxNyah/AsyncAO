@@ -254,6 +254,11 @@ void PlayerSession::handle(const ao2::SP &packet)
     Q_EMIT positionForced(packet.side);
 }
 
+void PlayerSession::handle(const ao2::SD &packet)
+{
+    Q_EMIT positionsGiven(packet.positions);
+}
+
 // What people say.
 
 void PlayerSession::handle(const ao2::MSToClient &packet)

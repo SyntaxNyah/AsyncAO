@@ -6,6 +6,7 @@
 #include "app/panelplaces.h"
 #include "app/panels.h"
 #include "app/pictures.h"
+#include "app/positionpanel.h"
 #include "app/shoutpanel.h"
 #include "ui/screen.h"
 
@@ -42,6 +43,7 @@ private:
     std::shared_ptr<PanelPlaces> m_places;
     Panels m_panels;
     ShoutPanel m_shouts;
+    PositionPanel m_position;
     ChatText m_text;
 };
 

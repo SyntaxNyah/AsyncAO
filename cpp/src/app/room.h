@@ -58,6 +58,8 @@ public:
     [[nodiscard]] const QString &worn() const { return m_worn; }
 
     [[nodiscard]] const courtroom::Background &background() const { return m_background; }
+    // What the server offers on this background; empty for one that leaves it to the background.
+    [[nodiscard]] const QStringList &positions() const { return m_positions; }
 
     // In the server's order.
     [[nodiscard]] const QList<courtroom::Area> &areas() const { return m_areas; }
@@ -114,6 +116,7 @@ Q_SIGNALS:
     void backgroundChanged();
     // The server moves the player.
     void positionForced(const QString &position);
+    void positionsChanged();
     void chatMessageReceived(const std::shared_ptr<const ao::courtroom::ChatMessage> &message);
 
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
@@ -158,6 +161,7 @@ private:
     static constexpr std::size_t songChannels = 2;
     std::array<std::optional<courtroom::Song>, songChannels> m_songs;
     courtroom::Background m_background;
+    QStringList m_positions;
     QList<courtroom::Area> m_areas;
     int m_areaList = 0;
     QList<ao2::LEEvidenceItem> m_evidence;

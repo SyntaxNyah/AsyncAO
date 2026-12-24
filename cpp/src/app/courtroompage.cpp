@@ -12,11 +12,12 @@ using ui::flag;
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom,
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
-      m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this)
+      m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_position(screen, *m_courtroom, this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
     connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
+    connect(&m_position, &PositionPanel::changed, this, &CourtroomPage::show);
     connect(&m_screen, &ui::Screen::assetWanted, this,
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
     connect(&m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
@@ -107,6 +108,7 @@ ui::Model CourtroomPage::model() const
     }
     m_panels.addTo(model);
     m_shouts.addTo(model);
+    m_position.addTo(model);
     return model;
 }
 

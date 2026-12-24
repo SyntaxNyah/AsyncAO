@@ -68,8 +68,11 @@ public:
 
     [[nodiscard]] const ShownText &text() const { return m_text; }
     [[nodiscard]] const std::optional<PresentedEvidence> &evidence() const { return m_evidence; }
-    // As the background says; until its file is there, it is the usual one.
-    [[nodiscard]] bool isJudge(const QString &position) const;
+    // An empty one until it is there.
+    [[nodiscard]] courtroom::BackgroundFile backgroundFile() const
+    {
+        return m_backgroundFile.value_or(courtroom::BackgroundFile());
+    }
     // Messages that wait for their turn.
     [[nodiscard]] std::size_t waiting() const { return m_queue.size(); }
 

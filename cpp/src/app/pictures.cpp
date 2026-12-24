@@ -21,6 +21,9 @@ constexpr qsizetype mostBytes = qsizetype{64} * 1024 * 1024;
 // Twice what is downloaded from a server at once, so that the next one is always ready.
 constexpr int mostSearches = 32;
 
+// Backgrounds fill a whole screen, and are only shown small here.
+constexpr QSize largestBackground(480, 270);
+
 } // namespace
 
 Pictures::Pictures(media::MediaManager &media) : m_media(media), m_known(mostBytes)
@@ -56,6 +59,7 @@ void Pictures::show(ui::Screen &screen, const QString &name, const QUrl &address
 void Pictures::showOfCourtroom(ui::Screen &screen, const QString &name)
 {
     const media::Group group = name.endsWith(u"/char_icon") ? media::Group::CharacterIcon
+        : name.contains(u"/background/")                    ? media::Group::Background
         : name.contains(u"/evidence/")                      ? media::Group::Exact
                                                             : media::Group::EmoteButton;
     show(screen, name, QUrl(name), group);
@@ -98,6 +102,18 @@ void Pictures::decode(const QUrl &address, media::Group group, const media::File
                 watcher->cancel();
                 watcher->deleteLater();
                 const auto *frame = first ? std::get_if<images::Frame>(&*first) : nullptr;
+                if (frame != nullptr && group == media::Group::Background) {
+                    QtFuture::makeReadyValueFuture(frame->image)
+                        .then(&m_decoders,
+                              [](const QImage &image) {
+                                  return image.scaled(image.size()
+                                                          .scaled(largestBackground, Qt::KeepAspectRatioByExpanding)
+                                                          .boundedTo(image.size()),
+                                                      Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                              })
+                        .then(this, [this, address](const QImage &image) { finish(address, image); });
+                    return;
+                }
                 if (frame != nullptr) {
                     finish(address, frame->image);
                     return;

@@ -37,15 +37,39 @@ QString BackgroundFile::section(const QString &position) const
     return m_file.value(onCourt, u"origin"_s).isEmpty() ? position : onCourt;
 }
 
-QStringList BackgroundFile::pictures(const QString &position) const
+QStringList BackgroundFile::ownPictures(const QString &position) const
 {
     QStringList names{section(position).section(partSeparator, 0, 0), position.section(partSeparator, 0, 0)};
     const auto *const old = std::ranges::find(oldNames, position, &OldNames::position);
     if (old != oldNames.end()) {
         names.append(old->picture);
     }
-    names.append({u"witnessempty"_s, u"wit"_s});
     names.removeAll(QString());
+    names.removeDuplicates();
+    return names;
+}
+
+QStringList BackgroundFile::pictures(const QString &position) const
+{
+    QStringList names = ownPictures(position);
+    names.append({u"witnessempty"_s, u"wit"_s});
+    names.removeDuplicates();
+    return names;
+}
+
+QStringList BackgroundFile::positions() const
+{
+    QStringList names;
+    for (const OldNames &usual : oldNames) {
+        names.append(usual.position);
+    }
+    const QStringList own = m_file.value(QString(), u"positions"_s).split(u',');
+    for (const QString &name : own) {
+        // Without a name before the part, there is no picture.
+        if (!name.trimmed().section(partSeparator, 0, 0).isEmpty()) {
+            names.append(name.trimmed());
+        }
+    }
     names.removeDuplicates();
     return names;
 }

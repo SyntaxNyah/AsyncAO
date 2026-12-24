@@ -42,7 +42,11 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
     connect(player, &courtroom::PlayerSession::backgroundChanged, this,
             [this](const courtroom::Background &background) {
                 m_background = background;
+                m_positions.clear();
                 Q_EMIT backgroundChanged();
+                if (!background.position.value_or(QString()).isEmpty()) {
+                    Q_EMIT positionForced(*background.position);
+                }
             });
     connect(player, &courtroom::PlayerSession::musicListChanged, this, [this](const QStringList &music) {
         m_musicList = music;
@@ -53,6 +57,15 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
         Q_EMIT songChanged(song);
     });
     connect(player, &courtroom::PlayerSession::positionForced, this, &Room::positionForced);
+    connect(player, &courtroom::PlayerSession::positionsGiven, this, [this](const QStringList &positions) {
+        m_positions = positions;
+        m_positions.removeAll(QString());
+        m_positions.removeDuplicates();
+        // Each has a picture to look for.
+        constexpr qsizetype most = 100;
+        m_positions.resize(std::min(m_positions.size(), most));
+        Q_EMIT positionsChanged();
+    });
     connect(player, &courtroom::PlayerSession::chatMessageReceived, this, &Room::chatMessageReceived);
     connect(player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
     connect(player, &courtroom::PlayerSession::ready, this, &Room::ready);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/evidence.h"
+#include "app/positions.h"
 #include "app/room.h"
 #include "audio/player.h"
 #include "config/settings.h"
@@ -164,6 +165,11 @@ public:
     // For what is selected.
     void setSelectedEffect(look::LetterEffect effect);
     void removeWordEffect(qsizetype index);
+    [[nodiscard]] QString position() const { return m_position.isEmpty() ? usualPosition() : m_position; }
+    [[nodiscard]] QString usualPosition() const { return m_characterFile.position(); }
+    // Empty for the usual one.
+    void stand(const QString &position);
+    [[nodiscard]] Positions &positions() { return m_positions; }
     [[nodiscard]] stage::Sprites &sprites() { return m_sprites; }
 
     [[nodiscard]] Evidence &evidence() { return m_evidence; }
@@ -251,12 +257,14 @@ private:
     QList<courtroom::Emote> m_emotes;
     qsizetype m_emote = 0;
     bool m_playsPreanimation = false;
+    // Picked by the player or the server since the player has this character; otherwise it is the usual one.
     QString m_position;
     ao2::ShoutModifier m_shout = ao2::ShoutModifier::none;
     // The file of the custom shout that was chosen last.
     QString m_customShout;
     Pairing m_pairing;
     Evidence m_evidence;
+    Positions m_positions;
     std::optional<ShownEvidence> m_shownEvidence;
     // What the last message has presented.
     std::optional<qsizetype> m_lastPresented;

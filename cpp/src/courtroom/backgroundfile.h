@@ -21,6 +21,10 @@ public:
 
     // The pictures a position may have, the best one first. The witness stand is the last for every position.
     [[nodiscard]] QStringList pictures(const QString &position) const;
+    // The same without the witness stand.
+    [[nodiscard]] QStringList ownPictures(const QString &position) const;
+    // Those that a background can have, whether it has pictures for them or not.
+    [[nodiscard]] QStringList positions() const;
     // The desk that belongs to one of these pictures.
     [[nodiscard]] QString desk(const QString &picture) const;
 

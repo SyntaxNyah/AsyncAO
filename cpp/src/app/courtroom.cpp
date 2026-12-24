@@ -31,14 +31,11 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, med
                      audio::Player &player)
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
       m_music(media, player), m_stage(m_viewport, media, m_sprites, m_sounds, player), m_evidence(*m_room),
-      m_player(player)
+      m_positions(*m_room, m_stage, media), m_player(player)
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
-    connect(m_room.get(), &Room::positionForced, this, [this](const QString &position) {
-        m_position = position;
-        Q_EMIT changed();
-    });
+    connect(m_room.get(), &Room::positionForced, this, &Courtroom::stand);
     connect(m_room.get(), &Room::courtChanged, this, &Courtroom::changed);
     connect(m_room.get(), &Room::animationPlayed, this, &Courtroom::showAnnouncement);
     connect(m_room.get(), &Room::healthChanged, this, [this](ao2::PenaltyBar bar, int before) {
@@ -98,6 +95,7 @@ void Courtroom::followRoom()
         return;
     }
     m_character = character;
+    m_position.clear();
     useCharacterFile({});
     if (character.isEmpty() || m_room->assets().isEmpty()) {
         return;
@@ -123,7 +121,6 @@ void Courtroom::followRoom()
 void Courtroom::useCharacterFile(const courtroom::CharacterFile &file)
 {
     m_characterFile = file;
-    m_position = file.position();
     m_emotes = file.emotes();
     m_emote = 0;
     m_playsPreanimation = false;
@@ -169,7 +166,7 @@ bool Courtroom::isJudge() const
     case ao2::JudgeState::by_position:
         break;
     }
-    return m_stage.isJudge(m_position);
+    return m_stage.backgroundFile().isJudge(position());
 }
 
 void Courtroom::changeHealth(ao2::PenaltyBar bar, int by)
@@ -399,6 +396,12 @@ void Courtroom::setLetterEffect(look::LetterEffect effect)
     Q_EMIT changed();
 }
 
+void Courtroom::stand(const QString &position)
+{
+    m_position = position;
+    Q_EMIT changed();
+}
+
 void Courtroom::write(const QString &text)
 {
     const bool hasEffects = !m_wordEffects.isEmpty();
@@ -459,7 +462,7 @@ void Courtroom::say()
     courtroom::OutgoingChatMessage message = courtroom::messageWith(m_emotes.at(m_emote), m_playsPreanimation);
     message.character = m_character;
     message.text = m_text;
-    message.position = m_position;
+    message.position = position();
     message.shout = m_shout;
     if (m_shout == ao2::ShoutModifier::custom) {
         message.customShout = m_customShout;

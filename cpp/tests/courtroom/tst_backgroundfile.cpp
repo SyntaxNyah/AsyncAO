@@ -17,6 +17,7 @@ private Q_SLOTS:
     void onlyPartsOfOnePictureSlide();
     void picturesCanBeScaled();
     void judgesAreNamed();
+    void itSaysWhereToStand();
 };
 
 namespace {
@@ -79,6 +80,17 @@ void BackgroundFileTest::picturesCanBeScaled()
     const BackgroundFile file("scaling = pixel\nstretch = true\n[court:def]\nscaling=smooth\n");
     QCOMPARE(file.scaling(), PictureScaling::Pixels);
     QVERIFY(file.isStretched());
+}
+
+void BackgroundFileTest::itSaysWhereToStand()
+{
+    const QStringList usual{u"def"_s, u"pro"_s, u"wit"_s, u"jud"_s, u"hld"_s, u"hlp"_s, u"jur"_s, u"sea"_s};
+    QCOMPARE(BackgroundFile().positions(), usual);
+    const BackgroundFile file("positions=roof:left, ,wit,:x\n[court:def]\norigin=100\n");
+    QCOMPARE(file.positions(), usual + QStringList{u"roof:left"_s});
+    QCOMPARE(file.ownPictures(u"roof:left"_s), QStringList{u"roof"_s});
+    QCOMPARE(file.ownPictures(u"def"_s), (QStringList{u"court"_s, u"def"_s, u"defenseempty"_s}));
+    QCOMPARE(file.ownPictures(u"wit"_s), (QStringList{u"wit"_s, u"witnessempty"_s}));
 }
 
 void BackgroundFileTest::judgesAreNamed()
