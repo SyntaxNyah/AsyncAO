@@ -1,0 +1,82 @@
+<link rel="stylesheet" href="screens/settings.css">
+<screen name="settings" class="settings-screen">
+  <div class="banner">
+    <div class="server-name">Settings</div>
+    <div class="space"></div>
+    <button id="back" on-click="screen(back)">Back</button>
+  </div>
+  <div id="settings-content" class="content">
+    <div class="section">Network</div>
+    <div class="form">
+      <div class="name">Proxy</div>
+      <select id="proxy-mode" bind="network.proxy.mode">
+        <option value="System">Use the system's settings</option>
+        <option value="Direct">No proxy</option>
+        <option value="Manual">Manual</option>
+      </select>
+    </div>
+    <div class="form manual" if="network.proxy.mode == 'Manual'">
+      <div class="name">Address</div>
+      <div>
+        <input id="proxy-address" bind="network.proxy.address" class.wrong="{network.proxy.problem}">
+        <div id="proxy-problem" class="problem" if="network.proxy.problem">{network.proxy.problem}</div>
+      </div>
+      <div class="name">User name</div>
+      <input id="proxy-user" bind="network.proxy.user">
+      <div class="name">Password</div>
+      <div>
+        <input id="proxy-password" type="password" bind="network.proxy.password">
+        <div id="password-forgotten" class="problem" if="network.proxy.password.forgotten">This system has no password store that can be used, so the password is forgotten when AsyncAO closes.</div>
+      </div>
+      <div class="name">Not used for</div>
+      <div>
+        <input id="proxy-bypass" bind="network.proxy.bypass">
+        <div class="hint">Addresses with commas between them, such as localhost, .lan</div>
+      </div>
+    </div>
+    <div class="note hint">New connections use the proxy. Those already open stay as they are.</div>
+    <div class="section">Discord</div>
+    <div class="form">
+      <div class="name">Show that I play</div>
+      <div>
+        <input type="checkbox" id="discord-presence" bind="discord.presence">
+        <div class="hint">Others see it on your Discord profile while the Discord app runs on this computer.</div>
+      </div>
+    </div>
+    <div class="form manual" if="discord.presence">
+      <div class="name">Name the server</div>
+      <div>
+        <input type="checkbox" id="discord-server" bind="discord.server">
+        <div class="hint">A server you joined by its address is never named.</div>
+      </div>
+    </div>
+    <div class="section">Updates</div>
+    <div class="version-line">
+      <div id="update-version" class="version">{update.version}</div>
+      <div class="badge" class.early="{update.prerelease}" if="update.kind">{update.kind}</div>
+    </div>
+    <div id="update-status" class="update-status hint" class.problem="{update.status.failed}" if="update.status">{update.status}</div>
+    <div class="update-actions" if="!update.development">
+      <button id="update-check" on-click="update.check" disabled="{update.checking}">{update.check.label}</button>
+    </div>
+    <div id="update-offer" class="offer" if="update.offer">
+      <div class="version-line">
+        <div class="version">{update.offer.version}</div>
+        <div class="badge" class.early="{update.offer.prerelease}">{update.offer.kind}</div>
+      </div>
+      <div class="update-status hint">New version available</div>
+      <div class="update-actions">
+        <button id="update-open" on-click="update.open">Patch notes &amp; install…</button>
+      </div>
+    </div>
+    <div class="form options">
+      <div class="name">Check on start</div>
+      <input type="checkbox" id="updates-check" bind="updates.check">
+      <div class="name">Pre-releases</div>
+      <div>
+        <input type="checkbox" id="updates-prereleases" bind="updates.prereleases">
+        <div class="hint">Off: stable releases only.</div>
+      </div>
+    </div>
+  </div>
+</screen>

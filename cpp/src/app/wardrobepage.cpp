@@ -1,6 +1,7 @@
 #include "app/wardrobepage.h"
 
 #include "app/action.h"
+#include "ui/condition.h"
 
 #include <QDateTime>
 #include <QGuiApplication>
@@ -61,7 +62,6 @@ const QHash<QString, WardrobePage::Command> &WardrobePage::commands()
         {u"folder"_s, [](Page &page, const QString &id) { page.openFolder(id); }},
         {u"sort"_s, [](Page &page, const QString &name) { page.sortBy(name); }},
         {u"layout"_s, [](Page &page, const QString &name) { page.m_view.isList = name == u"list"; }},
-        {u"taken"_s, [](Page &page, const QString &) { page.m_view.showsTaken = !page.m_view.showsTaken; }},
         {u"search-clear"_s,
          [](Page &page, const QString &) {
              page.m_view.search.clear();
@@ -89,7 +89,6 @@ const QHash<QString, WardrobePage::Command> &WardrobePage::commands()
         {u"do-nickname"_s, [](Page &page, const QString &) { page.openNickname(); }},
         {u"do-remove"_s, [](Page &page, const QString &) { page.m_view.bar = Bar::Remove; }},
         {u"bar-close"_s, [](Page &page, const QString &) { page.m_view.bar = Bar::Actions; }},
-        {u"in-folder"_s, [](Page &page, const QString &id) { page.toggleFolder(id); }},
         {u"nickname-save"_s,
          [](Page &page, const QString &) {
              page.m_view.bar = Bar::Actions;
@@ -146,6 +145,10 @@ void WardrobePage::edit(const QString &name, const QString &value)
         m_view.addText = value;
     } else if (name == u"add.folder") {
         m_view.addFolder = value;
+    } else if (name == u"shows.taken") {
+        m_view.showsTaken = ui::isTrue(value);
+    } else if (constexpr QStringView folder = u"in-folder."; name.startsWith(folder)) {
+        toggleFolder(name.sliced(folder.size()));
     }
     showView();
 }

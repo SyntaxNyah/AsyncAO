@@ -3,6 +3,7 @@
 #include "app/action.h"
 #include "app/settingspage.h"
 #include "identity/hardwareid.h"
+#include "ui/condition.h"
 
 #include <QClipboard>
 #include <QDesktopServices>
@@ -92,15 +93,13 @@ const QHash<QString, ServerListPage::Command> &ServerListPage::commands()
         {u"edit-cancel"_s, [](Page &page, const QString &) { page.m_edited.clear(); }},
         {u"edit-remove"_s,
          [](Page &page, const QString &) { page.toggleSaved(std::exchange(page.m_edited, QString())); }},
-        {u"edit-secure"_s, [](Page &page, const QString &) { page.m_edit.isSecure = !page.m_edit.isSecure; }},
         {u"address-open"_s, [](Page &page, const QString &) { page.openForm(); }},
         {u"address-close"_s, [](Page &page, const QString &) { page.closeForm(); }},
-        {u"address-secure"_s, [](Page &page, const QString &) { page.m_form.isSecure = !page.m_form.isSecure; }},
         {u"address-join"_s, [](Page &page, const QString &) { page.connectByAddress(); }},
         {u"address-save"_s, [](Page &page, const QString &) { page.saveAddress(); }},
         {u"export"_s, [](Page &page, const QString &) { page.copySaved(); }},
         {u"import"_s, [](Page &page, const QString &) { page.pasteSaved(); }},
-        {u"toggle-old"_s, [](Page &page, const QString &) { page.m_showsOld = !page.m_showsOld; }},
+        {u"show-old"_s, [](Page &page, const QString &) { page.m_showsOld = true; }},
         {u"search-clear"_s,
          [](Page &page, const QString &) {
              page.setSearch({});
@@ -108,7 +107,7 @@ const QHash<QString, ServerListPage::Command> &ServerListPage::commands()
          }},
         {u"reload"_s, [](Page &page, const QString &) { page.fetch(); }},
         {u"browse"_s, [](Page &, const QString &link) { openWebPage(QUrl(link)); }},
-        {u"strip-close"_s,
+        {u"problem-close"_s,
          [](Page &page, const QString &) {
              page.m_joinProblem.clear();
              page.m_form.isWrong = false;
@@ -143,6 +142,12 @@ void ServerListPage::edit(const QString &name, const QString &value)
         m_edit.setAddress(value);
     } else if (name == u"edit.name") {
         m_edit.name = value;
+    } else if (name == u"address.secure") {
+        m_form.isSecure = ui::isTrue(value);
+    } else if (name == u"edit.secure") {
+        m_edit.isSecure = ui::isTrue(value);
+    } else if (name == u"list.showsold") {
+        m_showsOld = ui::isTrue(value);
     }
     show();
 }

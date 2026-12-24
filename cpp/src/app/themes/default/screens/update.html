@@ -1,0 +1,27 @@
+<link rel="stylesheet" href="screens/update.css">
+<screen name="update" class="update-screen">
+  <div class="window">
+    <div class="window-head"><div class="window-title">{update.title}</div></div>
+    <div class="update-heading">What's new:</div>
+    <div id="update-notes" class="notes">
+      <repeat model="update.notes" as="block">
+        <div class="note-heading" if="block.heading">{block.text}</div>
+        <div class="note-item" if="block.item">
+          <div class="bullet">•</div>
+          <div class="note-text">{block.text}</div>
+        </div>
+        <div class="note-paragraph" if="block.plain">{block.text}</div>
+      </repeat>
+    </div>
+    <div class="progress" if="update.running">
+      <div id="update-progress" class="progress-done" style="width: {update.percent}%"></div>
+    </div>
+    <div id="update-line" class="update-line hint" class.problem="{update.line.failed}" if="update.line">{update.line}</div>
+    <div class="window-foot">
+      <button id="update-install" class="strong" on-click="update.install" disabled="{update.running}">{update.install.label}</button>
+      <button id="update-page" on-click="update.page" if="update.page">Open the release page</button>
+      <div class="space"></div>
+      <button id="update-later" on-click="update.later">{update.later.label}</button>
+    </div>
+  </div>
+</screen>

@@ -1,6 +1,7 @@
 #include "app/courtroompage.h"
 
 #include "app/action.h"
+#include "ui/condition.h"
 
 #include <QUrl>
 
@@ -30,6 +31,9 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
             m_courtroom->writeOoc(value);
         } else if (name == u"ooc.name") {
             m_courtroom->setOocName(value);
+        } else if (name == u"preanimation") {
+            m_courtroom->setPlaysPreanimation(ui::isTrue(value));
+            m_screen.focus(u"say"_s);
         }
     });
     connect(&m_screen, &ui::Screen::assetWanted, this, [this, &pictures](const QString &name) {
@@ -52,9 +56,6 @@ void CourtroomPage::run(const QString &text)
     const Action action = parseAction(text);
     if (action.name == u"emote") {
         m_courtroom->chooseEmote(action.argument.toInt() - 1);
-        m_screen.focus(u"say"_s);
-    } else if (action.name == u"preanimation") {
-        m_courtroom->togglePreanimation();
         m_screen.focus(u"say"_s);
     } else if (action.name == u"say") {
         m_courtroom->say();

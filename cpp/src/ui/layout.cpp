@@ -1254,6 +1254,10 @@ QRectF coveredByText(const Box &box)
     QRectF covered({0, 0}, box.rect.size());
     if (!box.parent->style.wrapsText) {
         for (int i = 0; i < box.text->lineCount(); ++i) {
+            // Without text, a line is still in the middle of the width it was measured with.
+            if (box.text->lineAt(i).textLength() == 0) {
+                continue;
+            }
             const QRectF line = box.text->lineAt(i).naturalTextRect();
             covered.setLeft(std::min(covered.left(), line.left()));
             covered.setRight(std::max(covered.right(), line.right()));

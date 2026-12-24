@@ -22,15 +22,8 @@ struct Text
     Q_DECLARE_TR_FUNCTIONS(Wardrobe)
 };
 
-struct Choice
-{
-    const char *id;
-    // A letter of the icon font.
-    const char *letter;
-};
-constexpr std::array folderIcons{Choice{.id = "folder", .letter = "F"}, Choice{.id = "star", .letter = "S"},
-                                 Choice{.id = "shield", .letter = "E"}, Choice{.id = "scales", .letter = "b"},
-                                 Choice{.id = "person", .letter = "P"}, Choice{.id = "heart", .letter = "H"}};
+// What the player can choose for a folder. The theme says what each of them looks like.
+constexpr std::array folderIcons{"folder", "star", "shield", "scales", "person", "heart"};
 constexpr std::array folderColors{"blue", "green", "yellow", "orange", "red", "pink", "purple", "grey"};
 
 QString flag(bool isOn)
@@ -38,11 +31,11 @@ QString flag(bool isOn)
     return isOn ? u"true"_s : QString();
 }
 
-QString letterOf(const QString &icon)
+QString iconNameOf(const QString &icon)
 {
-    const auto known = std::ranges::find_if(
-        folderIcons, [&icon](const Choice &choice) { return icon == QLatin1StringView(choice.id); });
-    return QString::fromLatin1(known != folderIcons.end() ? known->letter : folderIcons.front().letter);
+    const bool isKnown
+        = std::ranges::any_of(folderIcons, [&icon](const char *known) { return icon == QLatin1StringView(known); });
+    return isKnown ? icon : u"folder"_s;
 }
 
 QString colorOf(const QString &color)
@@ -192,7 +185,7 @@ void ModelMaker::addFolder(const Folder &folder, qsizetype count, bool isOwn)
          {u"action"_s, u"folder(%1)"_s.arg(folder.id)},
          {u"id"_s, folder.id},
          {u"name"_s, folder.name},
-         {u"letter"_s, letterOf(folder.icon)},
+         {u"icon"_s, iconNameOf(folder.icon)},
          {u"color"_s, colorOf(folder.color)},
          {u"count"_s, QString::number(count)},
          {u"open"_s, flag(isOpen)},
@@ -212,23 +205,22 @@ void ModelMaker::addFolder(const Folder &folder, qsizetype count, bool isOwn)
 void ModelMaker::addDrawer()
 {
     QList<Entry> &rows = list(u"drawer"_s);
-    const auto serverRow = [&rows, this](const QString &name, Source source, const QString &id, const QString &letter,
+    const auto serverRow = [&rows, this](const QString &name, Source source, const QString &id, const QString &icon,
                                          const QString &color, qsizetype count) {
         rows.append({{u"kind"_s, u"row"_s},
                      {u"element"_s, id},
                      {u"action"_s, u"source(%1)"_s.arg(id)},
                      {u"name"_s, name},
-                     {u"letter"_s, letter},
+                     {u"icon"_s, icon},
                      {u"color"_s, color},
                      {u"count"_s, QString::number(count)},
                      {u"open"_s, flag(m_view.source == source)}});
     };
-    rows.append({{u"kind"_s, u"head"_s}, {u"name"_s, Text::tr("THIS SERVER")}});
-    serverRow(Text::tr("Characters"), Source::Characters, u"characters"_s, letterOf(u"person"_s), u"blue"_s,
+    rows.append({{u"kind"_s, u"head"_s}, {u"name"_s, Text::tr("This server")}});
+    serverRow(Text::tr("Characters"), Source::Characters, u"characters"_s, u"person"_s, u"blue"_s,
               m_room.characters().size());
     if (!m_iniswaps.isEmpty()) {
-        serverRow(Text::tr("Iniswaps"), Source::Iniswaps, u"iniswaps"_s, letterOf(u"folder"_s), u"grey"_s,
-                  m_iniswaps.size());
+        serverRow(Text::tr("Iniswaps"), Source::Iniswaps, u"iniswaps"_s, u"folder"_s, u"grey"_s, m_iniswaps.size());
     }
 
     QHash<QString, qsizetype> counts;
@@ -240,7 +232,7 @@ void ModelMaker::addDrawer()
             ++counts[wardrobe::noFolder];
         }
     }
-    rows.append({{u"kind"_s, u"head"_s}, {u"name"_s, Text::tr("MY FOLDERS")}});
+    rows.append({{u"kind"_s, u"head"_s}, {u"name"_s, Text::tr("My folders")}});
     addFolder({.id = wardrobe::allFolders,
                .name = Text::tr("All favourites"),
                .server = {},
@@ -264,13 +256,10 @@ void ModelMaker::addDrawer()
     set(u"folder.name"_s, m_view.folderName);
     if (m_view.folderTask == WardrobeView::FolderTask::Look) {
         const Folder *folder = find(folders(), m_view.taskFolder);
-        for (const Choice &icon : folderIcons) {
-            const QString id = QString::fromLatin1(icon.id);
+        for (const char *icon : folderIcons) {
+            const QString id = QString::fromLatin1(icon);
             list(u"icons"_s)
-                .append(
-                    {{u"id"_s, id},
-                     {u"letter"_s, QString::fromLatin1(icon.letter)},
-                     {u"on"_s, flag(folder != nullptr && letterOf(folder->icon) == QLatin1StringView(icon.letter))}});
+                .append({{u"id"_s, id}, {u"on"_s, flag(folder != nullptr && iconNameOf(folder->icon) == id)}});
         }
         for (const char *color : folderColors) {
             const QString id = QString::fromLatin1(color);
@@ -306,10 +295,8 @@ void ModelMaker::addToolbar()
     const auto sort = [this](const QString &id, const QString &name, Order order) {
         const bool isOn = m_view.order == order;
         list(u"sorts"_s)
-            .append({{u"id"_s, id},
-                     {u"name"_s, name},
-                     {u"on"_s, flag(isOn)},
-                     {u"arrow"_s, isOn ? (m_view.isReversed ? u"u"_s : u"n"_s) : QString()}});
+            .append(
+                {{u"id"_s, id}, {u"name"_s, name}, {u"on"_s, flag(isOn)}, {u"reversed"_s, flag(m_view.isReversed)}});
     };
     sort(u"custom"_s, isSaved ? Text::tr("Custom") : Text::tr("Server order"), Order::Custom);
     sort(u"name"_s, Text::tr("Name"), Order::Name);
@@ -337,7 +324,6 @@ ui::Model::Entry ModelMaker::card(const Item &item) const
              isWorn                    ? Text::tr("Wearing")
                  : isOwn(item, m_room) ? Text::tr("You")
                                        : QString()},
-            {u"star"_s, item.isSaved ? u"S"_s : u"s"_s},
             {u"saved"_s, flag(item.isSaved)},
             {u"starred"_s, flag(item.isSaved && item.character == m_view.justStarred)},
             // What only the list has.
@@ -375,7 +361,8 @@ void ModelMaker::addCards()
             const Folder *folder = find(folders(), *group.folder);
             const QString name = folder != nullptr ? folder->name : Text::tr("Unfiled");
             cards.append({{u"kind"_s, u"head"_s},
-                          {u"name"_s, u"%1  %2"_s.arg(name.toUpper()).arg(group.items.size())},
+                          {u"name"_s, name},
+                          {u"count"_s, QString::number(group.items.size())},
                           {u"color"_s, folder != nullptr ? colorOf(folder->color) : u"grey"_s}});
         }
         for (const Item &item : group.items) {
@@ -396,22 +383,27 @@ void ModelMaker::addCards()
 
 void ModelMaker::addActions(const Item &item)
 {
-    const auto action = [this](const QString &id, const QString &name, const QString &look = {}) {
-        list(u"actions"_s).append({{u"id"_s, id}, {u"name"_s, name}, {u"look"_s, look}});
+    enum class Kind { Main, Other, Risky };
+    const auto action = [this](const QString &id, const QString &name, Kind kind = Kind::Other) {
+        list(u"actions"_s)
+            .append({{u"id"_s, id},
+                     {u"name"_s, name},
+                     {u"main"_s, flag(kind == Kind::Main)},
+                     {u"risky"_s, flag(kind == Kind::Risky)}});
     };
-    const QString main = u"strong"_s;
     const QString &worn = m_room.worn();
     const bool canPick = isFree(item, m_room);
     if (canPick) {
-        action(u"pick"_s, m_room.character() ? Text::tr("Switch to character") : Text::tr("Pick character"), main);
+        action(u"pick"_s, m_room.character() ? Text::tr("Switch to character") : Text::tr("Pick character"),
+               Kind::Main);
     }
-    const QString look = canPick ? QString() : main;
+    const Kind next = canPick ? Kind::Other : Kind::Main;
     if (!worn.isEmpty() && item.character.compare(worn, Qt::CaseInsensitive) == 0) {
-        action(u"take-off"_s, Text::tr("Take off"), look);
+        action(u"take-off"_s, Text::tr("Take off"), next);
     } else if (!isOwn(item, m_room)) {
-        action(u"wear"_s, Text::tr("Wear as iniswap"), look);
+        action(u"wear"_s, Text::tr("Wear as iniswap"), next);
     } else if (!worn.isEmpty()) {
-        action(u"take-off"_s, Text::tr("Back to this character"), look);
+        action(u"take-off"_s, Text::tr("Back to this character"), next);
     }
     if (!m_saved.isLoaded()) {
         return;
@@ -421,7 +413,7 @@ void ModelMaker::addActions(const Item &item)
         if (m_view.source == Source::Saved) {
             action(u"nickname"_s, Text::tr("Nickname…"));
         }
-        action(u"remove"_s, Text::tr("Remove…"), u"danger"_s);
+        action(u"remove"_s, Text::tr("Remove…"), Kind::Risky);
     }
 }
 
@@ -460,9 +452,9 @@ void ModelMaker::addBar()
             list(u"choices"_s)
                 .append({{u"id"_s, folder.id},
                          {u"name"_s, folder.name},
-                         {u"letter"_s, letterOf(folder.icon)},
-                         {u"color"_s, colorOf(folder.color)},
-                         {u"on"_s, flag(selected->folders.contains(folder.id))}});
+                         {u"icon"_s, iconNameOf(folder.icon)},
+                         {u"color"_s, colorOf(folder.color)}});
+            set(u"in-folder."_s + folder.id, flag(selected->folders.contains(folder.id)));
         }
         set(u"menu"_s, u"true"_s);
         set(u"menu.empty"_s, flag(folders().isEmpty()));

@@ -55,6 +55,7 @@ private Q_SLOTS:
     void tabGoesFromControlToControl();
     void disabledControlsDoNothing();
     void focusScrollsIntoView();
+    void anEmptyButtonIsNotWide();
     void aFieldKeepsItsSize();
     void textInAFieldStandsLikeAnyOther_data();
     void textInAFieldStandsLikeAnyOther();
@@ -108,7 +109,7 @@ private:
     [[nodiscard]] ElementItem *partOf(const QString &id, const QString &part) const;
     // What edits the text of a field or an area.
     [[nodiscard]] QQuickItem *editOf(const QString &id) const;
-    void scroll(const QPoint &where, double steps);
+    void scroll(const QPoint &where, double steps, Qt::Orientation orientation = Qt::Vertical);
 
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<QQuickWindow> m_window;
@@ -203,11 +204,13 @@ QQuickItem *ControlsTest::editOf(const QString &id) const
     return found != items.end() ? *found : nullptr;
 }
 
-void ControlsTest::scroll(const QPoint &where, double steps)
+void ControlsTest::scroll(const QPoint &where, double steps, Qt::Orientation orientation)
 {
     constexpr int stepAngle = 120;
-    QWheelEvent event(where, m_window->mapToGlobal(where), {}, QPoint(0, static_cast<int>(-steps * stepAngle)),
-                      Qt::NoButton, {}, Qt::NoScrollPhase, false);
+    const int angle = static_cast<int>(-steps * stepAngle);
+    QWheelEvent event(where, m_window->mapToGlobal(where), {},
+                      orientation == Qt::Vertical ? QPoint(0, angle) : QPoint(angle, 0), Qt::NoButton, {},
+                      Qt::NoScrollPhase, false);
     QCoreApplication::sendEvent(m_window.get(), &event);
     // The movement takes a short time, and nothing runs frames here.
     constexpr int longerThanScrolling = 300;
@@ -496,6 +499,19 @@ void ControlsTest::focusScrollsIntoView()
     QTest::qWait(longerThanScrolling);
     Q_EMIT m_window->afterAnimating();
     QVERIFY(centerOf(u"b"_s).y() < windowSize.height());
+}
+
+void ControlsTest::anEmptyButtonIsNotWide()
+{
+    show(
+        u"<div id=\"area\"><button id=\"empty\">{nothing}</button></div>"_s, {},
+        u"#area { display: flex; overflow: auto; height: 300px; } button { white-space: nowrap; text-align: center; }"_s);
+    QVERIFY(m_screen != nullptr);
+    const QPointF before = centerOf(u"empty"_s);
+
+    scroll({10, 10}, 1, Qt::Horizontal);
+
+    QCOMPARE(centerOf(u"empty"_s), before);
 }
 
 void ControlsTest::aFieldKeepsItsSize()

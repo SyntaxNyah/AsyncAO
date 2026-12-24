@@ -183,7 +183,7 @@ QString WardrobePageTest::cards() const
     const auto rows = m_page->model().lists.value(u"cards"_s);
     for (const auto &row : rows) {
         const bool isHead = row.value(u"kind"_s) == u"head";
-        names.append(isHead ? u"[%1]"_s.arg(row.value(u"name"_s))
+        names.append(isHead ? u"[%1 %2]"_s.arg(row.value(u"name"_s), row.value(u"count"_s))
                             : (row.value(u"selected"_s).isEmpty() ? QString() : u"*"_s) + row.value(u"name"_s));
     }
     return names.join(u", "_s);
@@ -435,7 +435,7 @@ void WardrobePageTest::iniswapsComeFromTheServersList()
     QCOMPARE(cards(), u"Franziska, Manfred"_s);
     click(u"card-0-star"_s);
     QVERIFY(m_wardrobe->contains(u"Franziska"_s));
-    QCOMPARE(card(u"Franziska"_s, u"star"_s), u"S"_s);
+    QCOMPARE(card(u"Franziska"_s, u"saved"_s), u"true"_s);
 
     click(u"import"_s);
     QCOMPARE(text(u"add.label"_s), u"Add 1 character"_s);

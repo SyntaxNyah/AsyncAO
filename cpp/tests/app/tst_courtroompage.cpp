@@ -286,7 +286,7 @@ void CourtroomPageTest::anEmptyThemeWorks()
     send(u"MS#1#-#Phoenix#normal#Hello#def#1#0#0#0#0#0#0#0#0#Nicky#-1#0#0#%"_s);
     send(u"CT#Maya#Hi#%"_s);
     QTRY_VERIFY(!text(u"chat.finished"_s).isEmpty());
-    for (const QString &action : {u"emote(1)"_s, u"preanimation"_s, u"say"_s, u"ooc-say"_s}) {
+    for (const QString &action : {u"emote(1)"_s, u"say"_s, u"ooc-say"_s}) {
         Q_EMIT m_screen->actionRequested(action);
         m_screen->ensurePolished();
     }

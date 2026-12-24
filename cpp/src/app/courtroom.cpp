@@ -103,9 +103,9 @@ void Courtroom::chooseEmote(qsizetype emote)
     Q_EMIT changed();
 }
 
-void Courtroom::togglePreanimation()
+void Courtroom::setPlaysPreanimation(bool plays)
 {
-    m_playsPreanimation = !m_playsPreanimation;
+    m_playsPreanimation = plays;
     Q_EMIT changed();
 }
 

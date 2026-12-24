@@ -56,7 +56,7 @@ public:
 
     // The same emote again turns its preanimation on or off.
     void chooseEmote(qsizetype emote);
-    void togglePreanimation();
+    void setPlaysPreanimation(bool plays);
     void write(const QString &text) { m_text = text; }
     [[nodiscard]] const QList<OocLine> &oocLines() const { return m_oocLines; }
     [[nodiscard]] QString oocName() const { return m_settings.oocName(); }

@@ -307,13 +307,8 @@ QList<Entry> ServerRows::rows(const ListState &state) const
         writer.add({{u"kind"_s, state.isByAddress ? u"address"_s : u"tools"_s}});
     }
     if (state.isLoading) {
-        constexpr int loadingRows = 15;
         writer.head("loading-head");
-        for (int i = 0; i < loadingRows; ++i) {
-            // Bars of different lengths look like text.
-            writer.add(
-                {{u"kind"_s, u"loading"_s}, {u"longname"_s, flag(i % 2 == 1)}, {u"longabout"_s, flag(i / 2 % 2 == 1)}});
-        }
+        writer.add({{u"kind"_s, u"loading"_s}});
     } else if (state.isFailed) {
         writer.endCard();
         writer.add({{u"kind"_s, u"failed"_s}});

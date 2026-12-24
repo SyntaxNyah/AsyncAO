@@ -40,17 +40,29 @@ qt_add_resources(ao_app default_theme
     PREFIX /themes/default
     BASE themes/default
     FILES
-        themes/default/courtroom.css
-        themes/default/fonts/Go-LICENSE.txt
         themes/default/fonts/Go-Bold.ttf
+        themes/default/fonts/Go-LICENSE.txt
         themes/default/fonts/Go-Regular.ttf
         themes/default/fonts/icons.ttf
         themes/default/layout.html
-        themes/default/servers.css
-        themes/default/settings.css
-        themes/default/style.css
-        themes/default/update.css
-        themes/default/wardrobe.css)
+        themes/default/modules/close.html
+        themes/default/modules/face.html
+        themes/default/modules/folder-name.html
+        themes/default/modules/search.html
+        themes/default/modules/waiting-server.html
+        themes/default/screens/courtroom.css
+        themes/default/screens/courtroom.html
+        themes/default/screens/servers.css
+        themes/default/screens/servers.html
+        themes/default/screens/settings.css
+        themes/default/screens/settings.html
+        themes/default/screens/update.css
+        themes/default/screens/update.html
+        themes/default/screens/wardrobe.css
+        themes/default/screens/wardrobe.html
+        themes/default/styles/controls.css
+        themes/default/styles/icons.css
+        themes/default/styles/tokens.css)
 # A window is not made with a parent.
 asyncao_clazy(ao_app DISABLE ctor-missing-parent-argument)
 

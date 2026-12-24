@@ -1,0 +1,23 @@
+.settings-screen {
+  display: flex; flex-direction: column;
+
+  .content { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px; }
+  .section { margin: 32px 0 16px; font-size: 18px; color: var(--text); }
+  .section:first-child { margin-top: 0; }
+  .form { display: grid; grid-template-columns: 130px 1fr; gap: 14px 18px; align-items: start; max-width: 680px; }
+  .name { line-height: var(--control); color: var(--dim); }
+  .manual { margin-top: 14px; animation: appear 220ms ease-out; }
+  .note { margin-top: 20px; }
+  .form .hint, .form .problem { margin-top: 6px; }
+  input[type=checkbox] { margin-top: 6px; }
+
+  /* Updates */
+  .version-line { display: flex; align-items: center; gap: 12px; }
+  .version { font-size: 18px; font-weight: 700; color: var(--text); }
+  .badge { padding: 2px 10px; border-radius: 9px; font-size: 12px; background-color: var(--accent); color: var(--accent-ink); }
+  .badge.early { background-color: var(--gold); }
+  .update-status { max-width: 680px; margin: 8px 0 12px; }
+  .update-actions { display: flex; }
+  .offer { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); max-width: 680px; }
+  .options { margin-top: 18px; }
+}

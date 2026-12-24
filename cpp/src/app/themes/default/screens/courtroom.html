@@ -1,0 +1,48 @@
+<link rel="stylesheet" href="screens/courtroom.css">
+<screen name="courtroom" class="courtroom-screen">
+  <div class="banner">
+    <div class="server-name">{server}</div>
+    <div class="as" if="character">as {character}</div>
+    <div class="space"></div>
+    <button id="open-wardrobe" on-click="open(wardrobe)">Wardrobe</button>
+    <button id="open-settings" on-click="open(settings)">Settings</button>
+    <button id="leave" class="danger" on-click="leave">Disconnect</button>
+  </div>
+  <div class="court">
+    <div class="stage">
+      <div id="viewport" class="viewport"></div>
+      <div id="chatbox" class="chatbox" class.shown="{chat.shown}">
+        <div id="chat-name" class="name" if="chat.name">{chat.name}</div>
+        <div id="message" class="message"></div>
+        <div class="more" if="chat.finished"></div>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="emotes">
+      <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
+      <repeat model="emotes" as="e">
+        <div id="emote-{e.id}" class="emote" class.on="{e.on}" on-click="emote({e.id})">
+          <img asset="{e.icon}"><div class="text">{e.name}</div>
+          <img if="e.on" asset="{e.icon.on}">
+        </div>
+      </repeat>
+    </div>
+    <div class="ooc">
+      <div class="ooc-lines">
+        <repeat model="ooc" as="o">
+          <div id="ooc-{o.id}" class="ooc-line" class.server="{o.server}"><div class="ooc-from">{o.name}</div><div class="ooc-words">{o.text}</div></div>
+        </repeat>
+      </div>
+      <div class="ooc-write">
+        <input id="ooc-name" bind="ooc.name" placeholder="OOC name">
+        <input id="ooc-text" bind="ooc.text" placeholder="OOC chat or /command" on-submit="ooc-say">
+      </div>
+    </div>
+  </div>
+  <div class="write">
+    <input id="say" bind="say" placeholder="Say something" on-submit="say">
+    <label class="tick"><input type="checkbox" id="preanimation" bind="preanimation">Preanimation</label>
+    <button id="send" on-click="say">Send</button>
+  </div>
+</screen>

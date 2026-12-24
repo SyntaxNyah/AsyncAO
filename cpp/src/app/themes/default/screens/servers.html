@@ -1,0 +1,140 @@
+<link rel="stylesheet" href="screens/servers.css">
+<screen name="servers" class="servers-screen">
+  <div class="menu">
+    <div class="item current">Servers</div>
+    <div id="open-settings" class="item" on-click="open(settings)">Settings</div>
+    <div id="open-about" class="item" on-click="open(about)">About</div>
+  </div>
+  <div class="top">
+    <div class="product">AsyncAO</div>
+    <div id="count" class="count">{list.count}</div>
+    <div class="previous" if="last.name">
+      <div class="lead">Last server</div>
+      <div class="previous-name">{last.name}</div>
+      <button id="join-last" on-click="join-last">Join again</button>
+    </div>
+    <div class="space"></div>
+    <module src="modules/search.html" hint="Search servers" submit="join-marked"></module>
+    <button id="reload" class="reload" class.waiting="{list.busy}" on-click="reload"><div class="icon icon-reload"></div></button>
+  </div>
+  <div id="problem" class="strip" if="problem.text">
+    <div class="strip-text">{problem.text}</div>
+    <button id="join-again" if="problem.again" on-click="join-again">Join again</button>
+    <module src="modules/close.html" action="problem-close"></module>
+  </div>
+  <div class="columns">
+    <div class="label">Server</div>
+    <div class="about">About</div>
+    <div class="players">Players</div>
+  </div>
+  <div id="list" class="list">
+    <repeat model="rows" as="row">
+      <div class="head saved" if="row.kind == 'saved-head'"><div class="icon icon-star"></div><div class="heading">Saved</div><div class="after">{row.after}</div></div>
+      <div class="head public" if="row.kind == 'public-head'">
+        <div class="heading">Public</div>
+        <div class="space"></div>
+        <label class="tick" if="list.old"><input type="checkbox" id="show-old" bind="list.showsold">{list.old}</label>
+      </div>
+      <div class="head" if="row.kind == 'visited-head'"><div class="heading">Visited before</div><div class="after">Not saved.</div></div>
+      <div class="head incompatible" if="row.kind == 'old-head'"><div class="heading">Incompatible</div><div class="after">AsyncAO cannot connect to their software.</div></div>
+      <div id="loading" class="head" if="row.kind == 'loading-head'"><div class="after">Loading the public list …</div></div>
+
+      <div id="{row.element}" class="row server" class.first="{row.first}" class.last="{row.last}" class.busy="{row.busy}" class.secure="{row.secure}" class.plain="{row.plain}" class.old="{row.old}" class.marked="{row.marked}" class.open="{row.open}" class.joining="{row.joining}" if="row.kind == 'server'">
+        <div class="hit" on-click="press({row.id})"></div>
+        <div id="marked" class="mark" if="row.marked"></div>
+        <div id="{row.element}-star" class="star" class.on="{row.saved}" if="!row.old" on-click="star({row.id})"><div class="icon"></div></div>
+        <div class="label">{row.name}</div>
+        <div class="about">{row.about}</div>
+        <div class="shield" if="!row.old"><div class="icon icon-shield-empty" if="row.plain"></div><div class="icon icon-shield" if="row.secure"></div><div class="icon icon-check" if="row.secure"></div></div>
+        <div class="players">{row.players}</div>
+        <button id="{row.element}-join" class="join" if="!row.old" on-click="join({row.id})">{row.label}</button>
+        <div class="opened" if="row.open">
+          <div class="words">
+            <repeat model="words" as="word">
+              <div class="break" if="word.starts"></div>
+              <div class="word" if="!word.link">{word.text}</div>
+              <div class="word link" if="word.link" on-click="browse({word.link})">{word.text}</div>
+            </repeat>
+          </div>
+          <div class="facts">
+            <div>{row.address}</div>
+            <div class="security">{row.security}</div>
+            <div>{row.visit}</div>
+            <button id="edit" if="row.editable" on-click="edit({row.id})">Edit</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row tools" class.first="{row.first}" class.last="{row.last}" if="row.kind == 'tools'">
+        <div id="by-address" class="half" on-click="address-open">
+          <div class="icon icon-plus"></div>
+          <div class="label">Connect by address</div>
+          <div class="after">A friend's server or your own.</div>
+        </div>
+        <div class="divider"></div>
+        <div class="half share">
+          <div class="icon icon-share"></div>
+          <div class="label" if="saved.any">Share saved servers</div>
+          <div class="label" if="!saved.any">Import servers</div>
+          <div class="after" if="saved.any">Copy as text, or add a friend's.</div>
+          <div class="after" if="!saved.any">Add servers a friend sent as text.</div>
+          <button id="export" if="saved.any" on-click="export">Export</button>
+          <button id="import" on-click="import">Import</button>
+        </div>
+      </div>
+
+      <div class="row fields" class.first="{row.first}" class.last="{row.last}" if="row.kind == 'address'">
+        <input id="address" class="address" class.wrong="{address.wrong}" bind="address.text" placeholder="127.0.0.1:50001" on-submit="address-join">
+        <input id="address-name" class="own-name" bind="address.name" placeholder="Name, to save it" on-submit="address-join">
+        <label class="tick"><input type="checkbox" id="address-secure" bind="address.secure">Encrypted</label>
+        <button id="address-join" class="strong" on-click="address-join">{address.label}</button>
+        <button id="address-save" on-click="address-save">Save</button>
+        <div class="space"></div>
+        <module src="modules/close.html" action="address-close"></module>
+      </div>
+
+      <div class="row fields" class.first="{row.first}" class.last="{row.last}" if="row.kind == 'edit'">
+        <input id="edit-name" class="own-name" bind="edit.name" placeholder="Name" on-submit="edit-save">
+        <input id="edit-address" class="address" class.wrong="{edit.wrong}" bind="edit.text" placeholder="127.0.0.1:50001" on-submit="edit-save">
+        <label class="tick"><input type="checkbox" id="edit-secure" bind="edit.secure">Encrypted</label>
+        <button id="edit-save" class="strong" on-click="edit-save">Save</button>
+        <button id="edit-cancel" on-click="edit-cancel">Cancel</button>
+        <div class="space"></div>
+        <button id="edit-remove" class="danger" on-click="edit-remove">Remove</button>
+      </div>
+
+      <div class="waiting-rows" if="row.kind == 'loading'">
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+        <module src="modules/waiting-server.html"></module>
+      </div>
+      <div id="load-error" class="row notice first last" if="row.kind == 'failed'">
+        <div class="notice-text"><div class="notice-title">The public list did not load</div><div class="notice-about">Saved servers and connecting by address still work. {list.error}</div></div>
+        <button id="load-again" class="strong" on-click="reload">Try again</button>
+      </div>
+      <div id="no-match" class="row notice first last" if="row.kind == 'no-match'">
+        <div class="notice-text"><div class="notice-title">No server matches your search</div><div class="notice-about">The search looks at names, texts and addresses.</div></div>
+        <button id="no-match-clear" class="strong" on-click="search-clear">Clear the search</button>
+      </div>
+      <div id="hidden-servers" class="row tools hidden first last" if="row.kind == 'hidden'" on-click="show-old">
+        <div class="half"><div class="icon icon-plus"></div><div class="label">Incompatible servers</div><div class="after">{row.about}</div></div>
+      </div>
+    </repeat>
+  </div>
+  <div class="bottom">
+    <div id="hint" class="message" class.note="{hint.isnote}">{hint}</div>
+    <button id="fanat" on-click="fanat">Phone Fanat</button>
+  </div>
+</screen>

@@ -1,0 +1,23 @@
+/* The colors, sizes and fonts of every screen. A screen can set any of them again for itself. */
+@font-face { font-family: "Go"; src: url("../fonts/Go-Regular.ttf"); }
+@font-face { font-family: "Go"; src: url("../fonts/Go-Bold.ttf"); font-weight: 700; }
+
+screen {
+  /* Grounds, from the lowest to the highest. */
+  --inset: #18181c; --drawer: #1f1f24; --panel: #24242a; --card: #2b2b32; --hover: #2e2e35; --raised: #40404a;
+  --shade: #0c0c0fb8;
+  --line: #34343c; --line-strong: #484854;
+
+  --text: #ebebeb; --soft: #d0d0d5; --dim: #a0a0a6; --faint: #66666c;
+
+  --accent: #78aaff; --accent-light: #93bbff; --accent-ink: #10141c;
+  --tinted: #38445f; --tinted-line: #6388ca; --tinted-text: #bbd4ff; --chosen: #364156;
+  --danger: #eb5050; --danger-soft: #f08c8c; --danger-line: #5a3434; --danger-back: #2a2226;
+  --note: #e6c35c; --gold: #ffb020;
+
+  /* The height and the corners of buttons and fields, and the size of a character's icon. */
+  --control: 30px; --radius: 6px; --icon: 64px;
+
+  display: block; height: 100vh; background-color: var(--panel); color: var(--soft);
+  font-family: "Go"; font-size: 14px; --selection-bg: #3d5f9e;
+}
