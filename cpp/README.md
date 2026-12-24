@@ -62,3 +62,16 @@ compiler or in Qt Creator. The rules the checks enforce are in [RULES.md](RULES.
 ThreadSanitizer does not exist for Windows targets; it runs in the Linux build.
 
 `asyncao --exit-after-first-frame` prints the time from process start to the first frame on screen and quits.
+
+## A package for Windows
+
+```sh
+cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<Qt kit> \
+    -DCMAKE_INSTALL_BINDIR=. -DCMAKE_INSTALL_PREFIX=<folder> -DCMAKE_CXX_FLAGS=-ffile-prefix-map=<this folder>/=
+cmake --build build/release
+cmake --install build/release --strip
+```
+
+The last flag keeps the paths of this computer out of the program. `ASYNCAO_RELEASE_VERSION` stays empty for a preview:
+with a version the program would take the releases of the Go client for updates. Whoever gets the package has to be able
+to get the source as well, for example with `git archive`.

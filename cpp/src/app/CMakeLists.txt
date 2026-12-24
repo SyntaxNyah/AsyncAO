@@ -157,11 +157,31 @@ install(TARGETS asyncao
     BUNDLE DESTINATION .
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
+if(WIN32)
+    # Not wanted: the servers for debugging QML, touch without a window system, and OpenGL, which is not used here.
+    set(deploy_options --skip-plugin-types qmltooling,generic --no-opengl-sw)
+endif()
 qt_generate_deploy_app_script(
     TARGET asyncao
     OUTPUT_SCRIPT deploy_script
-    NO_UNSUPPORTED_PLATFORM_ERROR)
+    NO_TRANSLATIONS
+    NO_UNSUPPORTED_PLATFORM_ERROR
+    DEPLOY_TOOL_OPTIONS ${deploy_options})
 install(SCRIPT ${deploy_script})
+
+if(WIN32)
+    FetchContent_GetProperties(qtapng)
+    FetchContent_GetProperties(libpng_apng)
+    set(repository "${PROJECT_SOURCE_DIR}/..")
+    install(FILES "${PROJECT_SOURCE_DIR}/packaging/README.txt" DESTINATION .)
+    install(DIRECTORY "${PROJECT_SOURCE_DIR}/packaging/licenses" DESTINATION .)
+    install(FILES "${repository}/docs/THIRD-PARTY-LICENSES.md" DESTINATION licenses)
+    install(FILES "${repository}/LICENSE" DESTINATION licenses RENAME AsyncAO-AGPL-3.0.txt)
+    install(FILES themes/default/fonts/Go-LICENSE.txt DESTINATION licenses RENAME Go-fonts.txt)
+    install(FILES "${qtkeychain_SOURCE_DIR}/COPYING" DESTINATION licenses RENAME QtKeychain.txt)
+    install(FILES "${qtapng_SOURCE_DIR}/LICENSE" DESTINATION licenses RENAME QtApng.txt)
+    install(FILES "${libpng_apng_SOURCE_DIR}/LICENSE" DESTINATION licenses RENAME libpng.txt)
+endif()
 
 
 # Qt's offscreen platform lets the start test run without a desktop. The server list screen would fetch the public

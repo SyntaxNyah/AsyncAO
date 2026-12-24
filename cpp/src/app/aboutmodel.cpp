@@ -63,6 +63,8 @@ ui::Model aboutModel()
             {.label = u"Qt 6 — windows, text, images, networking & threads (LGPL-3.0)", .url = u"https://www.qt.io"},
             {.label = u"Qt Quick — the scene graph the interface is drawn with (LGPL-3.0)",
              .url = u"https://doc.qt.io/qt-6/qtquick-index.html"},
+            {.label = u"Qt Multimedia — sound & music (LGPL-3.0)",
+             .url = u"https://doc.qt.io/qt-6/qtmultimedia-index.html"},
             {.label = u"Qt WebSockets — the connection to servers (LGPL-3.0)",
              .url = u"https://doc.qt.io/qt-6/qtwebsockets-index.html"},
         }));
@@ -71,6 +73,7 @@ ui::Model aboutModel()
         entries({
             {.label = u"AO-Underground/aolib — AO2 wire protocol codec, FantaCode + JSON (MIT)",
              .url = u"https://github.com/AO-Underground/aolib"},
+            {.label = u"FFmpeg — decodes sound & music for Qt Multimedia (LGPL-2.1)", .url = u"https://ffmpeg.org"},
             {.label = u"QtKeychain — passwords in the system's password store (BSD-3)",
              .url = u"https://github.com/frankosterfeld/qtkeychain"},
             {.label = u"QtApng — animated PNG for Qt, by jurplel (BSD-3)", .url = u"https://github.com/jurplel/QtApng"},
