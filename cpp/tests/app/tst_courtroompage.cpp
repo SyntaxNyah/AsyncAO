@@ -45,6 +45,7 @@ private Q_SLOTS:
 
     void aMessageIsShown();
     void aMessageHasItsColor();
+    void stylesCanBeTurnedOff();
     void aMessageFollowsItsWholeStyle();
     void anEmptyThemeWorks();
     void theChosenEmoteIsSent();
@@ -132,6 +133,25 @@ void CourtroomPageTest::aMessageHasItsColor()
         return false;
     };
     QTRY_VERIFY(isRedThere());
+}
+
+void CourtroomPageTest::stylesCanBeTurnedOff()
+{
+    const auto isUsual = [this] {
+        return std::ranges::all_of(m_courtroom->viewport().layers(),
+                                   [](const auto &layer) { return layer.look.isUsual(); });
+    };
+    const QString styled = u"MEX#scale=50###%"_s;
+    const QString message = u"MS#1#-#Phoenix#normal#%1#def#1#0#0#0#0#0#0#0#0#Nicky#-1#0#0#%"_s;
+    send(styled);
+    send(message.arg(u"One"));
+    QTRY_VERIFY(!isUsual());
+
+    m_settings->showsStyles.set(false);
+    send(styled);
+    send(message.arg(u"Two"));
+    QTRY_COMPARE(m_courtroom->stage().text().text.text, u"Two"_s);
+    QTRY_VERIFY(isUsual());
 }
 
 void CourtroomPageTest::aMessageFollowsItsWholeStyle()

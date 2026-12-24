@@ -303,6 +303,16 @@ void addExtras(ChatMessage &message, const ao2::MEXToClient &extras)
     }
 }
 
+std::shared_ptr<const ChatMessage> withoutStyles(ChatMessage message)
+{
+    message.look = {};
+    message.letterEffects.clear();
+    if (message.partner) {
+        message.partner->look = {};
+    }
+    return std::make_shared<const ChatMessage>(std::move(message));
+}
+
 std::optional<ao2::MEXToServer> extrasOf(const OutgoingChatMessage &message, const ServerFeatures &features)
 {
     ao2::MEXToServer extras{.look = look::writeLook(message.look),

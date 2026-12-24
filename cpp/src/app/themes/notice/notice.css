@@ -1,0 +1,24 @@
+@font-face { font-family: "Go"; src: url("fonts/Go-Regular.ttf"); }
+@font-face { font-family: "Go"; src: url("fonts/Go-Bold.ttf"); font-weight: 700; }
+
+screen { font-family: "Go"; display: flex; flex-direction: column; justify-content: flex-end; height: 100vh; color: #ebebeb; font-size: 14px; }
+.notice {
+  display: flex; align-items: center; gap: 16px; margin: 0 12px 12px; padding: 12px 16px;
+  background-color: #3a2226; border: 1px solid #eb5050; border-radius: 6px; animation: comes 160ms ease-out;
+}
+@keyframes comes { from { opacity: 0; translate: 0 8px; } }
+.words { flex: 1; min-width: 0; }
+.title { font-weight: 700; }
+.text, .file, .hint { margin-top: 4px; overflow-wrap: anywhere; }
+.file { font-size: 13px; color: #f0b8b8; }
+.hint { font-size: 13px; color: #c8b0b4; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+button {
+  height: 30px; padding: 0 14px; line-height: 28px; text-align: center; white-space: nowrap;
+  background-color: #5a3036; border: 1px solid #8a4a52; border-radius: 6px;
+}
+button:hover { background-color: #74404a; }
+
+/* Without a screen behind it. */
+.alone { justify-content: center; align-items: center; background-color: #24242a; }
+.alone .notice { width: min(640px, 100vw - 24px); flex-direction: column; align-items: stretch; margin: 0; }

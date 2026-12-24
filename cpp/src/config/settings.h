@@ -106,6 +106,8 @@ public:
     // How the player's character looks, and what the letters of their messages do, as the MEX packet says it.
     Setting<QString> look{this, QStringLiteral("chat/look"), QString()};
     Setting<QString> letterEffect{this, QStringLiteral("chat/letterEffect"), QString()};
+    // Whether the styles of others show, which the MEX packet brings.
+    Setting<bool> showsStyles{this, QStringLiteral("chat/styles"), true};
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.
@@ -120,6 +122,11 @@ public:
     Setting<bool> mediaUsesFolders{this, QStringLiteral("media/useFolders"), true};
     Setting<bool> mediaUsesPackages{this, QStringLiteral("media/usePackages"), true};
     Setting<bool> mediaUsesWeb{this, QStringLiteral("media/useWeb"), true};
+    // The part of the settings that the player had open last. The theme names them.
+    Setting<QString> settingsTab{this, QStringLiteral("settings/tab"), QStringLiteral("general")};
+    // Which theme, as app::Themes names them, and which of its subthemes; empty to leave that to the server.
+    Setting<QString> themeName{this, QStringLiteral("theme/name"), QStringLiteral("default")};
+    Setting<QString> themeSubtheme{this, QStringLiteral("theme/subtheme"), QString()};
     // Read and written by app::SavedServers.
     Setting<QVariantList> savedServers{this, QStringLiteral("servers/saved"), QVariantList()};
     Setting<QVariantList> serverVisits{this, QStringLiteral("servers/visits"), QVariantList()};

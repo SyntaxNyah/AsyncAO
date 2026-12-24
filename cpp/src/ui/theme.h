@@ -17,9 +17,35 @@
 
 namespace ao::ui {
 
+// Another look that a theme brings along. The name is that of its folder.
+struct Subtheme
+{
+    QString name;
+    QString title;
+    // Inside the theme's folder.
+    QString folder;
+};
+
+// What the <head> of a theme says about it.
+struct ThemeInfo
+{
+    QString title;
+    QString author;
+    QString version;
+    QString license;
+    QString description;
+    QList<Subtheme> subthemes;
+
+    // Whether it is written with capital letters does not count, as in AO2 on Windows.
+    [[nodiscard]] const Subtheme *subtheme(const QString &name) const;
+};
+
 // A theme as it was loaded. It never changes afterwards, so threads can share it.
 struct Theme
 {
+    ThemeInfo info;
+    // The one it was loaded with; empty for none.
+    QString subtheme;
     std::unique_ptr<Element> layout;
     StyleSheet styles;
     // The first frame for moving pictures.
@@ -34,9 +60,19 @@ struct Theme
 
 using LoadedTheme = std::expected<std::shared_ptr<const Theme>, LoadError>;
 
+struct ThemeOptions
+{
+    // The player's own style sheet, which comes after those of the theme. There need not be one.
+    QString userStyle = {};
+    // One that the theme does not have counts as none.
+    QString subtheme = {};
+};
+
 // Reads layout.html and everything it names. It reads files, so it runs on the thread pool.
-// The player's own style sheet comes after those of the theme. There need not be one.
-[[nodiscard]] LoadedTheme loadTheme(const QString &folder, const QString &userStyle = {});
+[[nodiscard]] LoadedTheme loadTheme(const QString &folder, const ThemeOptions &options = {});
+
+// Only what the <head> of its layout.html says.
+[[nodiscard]] std::expected<ThemeInfo, LoadError> readThemeInfo(const QString &folder);
 
 // The values a theme can show: "{about.version}" is the text of that name, and <repeat> goes through a list.
 struct Model

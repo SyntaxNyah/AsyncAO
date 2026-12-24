@@ -1,3 +1,121 @@
+/* This screen has colors and sizes of its own. */
+.about-screen {
+  --color-page: #101418;
+  --color-surface: #181f27;
+  --color-surface-raised: #222c37;
+  --color-control-hover: #334154;
+  --color-accent: #82aaff;
+  --color-text: #edf2f7;
+  --color-text-secondary: #a5b0bd;
+
+  --font-family: "Segoe UI";
+  --font-size-small: 12px;
+  --font-size-body: 14px;
+  --font-size-card: 16px;
+  --font-size-section: 20px;
+  --font-size-tagline: 18px;
+  --font-size-title: 36px;
+  --font-size-stat: 28px;
+  --line-height-small: 18px;
+  --line-height-body: 22px;
+  --line-height-card: 22px;
+  --line-height-section: 28px;
+  --line-height-tagline: 26px;
+  --line-height-title: 44px;
+  --line-height-stat: 34px;
+  --font-weight-bold: 700;
+
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+
+  --border-width: 1px;
+  --border-width-strong: 2px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-hero: 16px;
+  --radius-pill: 999px;
+  --card-lift: 2px;
+  --control-height: 36px;
+  --control-padding-inline: 16px;
+  --back-width: 88px;
+  --header-height: 72px;
+  --page-padding-inline: 24px;
+  --page-padding-top: 32px;
+  --page-padding-bottom: 48px;
+  --content-max-width: 1400px;
+  --content-min-width: 200px;
+  --prose-max-width: 40em;
+  --hero-copy-basis: 280px;
+  --hero-copy-max-width: 42em;
+  --portrait-size: clamp(160px, 14vw, 240px);
+  --credit-card-min-width: 360px;
+  --link-group-min-width: 440px;
+  --link-card-min-width: 280px;
+  --link-grid-columns: repeat(auto-fill, minmax(var(--link-card-min-width), 1fr));
+  --link-card-min-height: 64px;
+
+  --duration-fast: 120ms;
+
+  background-color: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+
+  button {
+    height: auto;
+    border: none;
+    text-align: start;
+    flex-shrink: 1;
+    display: flex;
+    align-items: center;
+    min-height: var(--control-height);
+    padding: var(--space-2) var(--control-padding-inline);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-family);
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
+    white-space: normal;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    transition-property: background-color, color;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: ease;
+  }
+  button:hover {
+    background-color: var(--color-control-hover);
+  }
+  button:focus {
+    background-color: var(--color-control-hover);
+    color: var(--color-accent);
+  }
+  button:active {
+    background-color: var(--color-accent);
+    color: var(--color-page);
+  }
+
+  .accent { color: var(--color-accent); }
+  .dim { color: var(--color-text-secondary); }
+
+  .card-title {
+    color: var(--color-text);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-section);
+  }
+
+  .bullet {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+}
+
 .about-screen {
   display: flex;
   flex-direction: column;

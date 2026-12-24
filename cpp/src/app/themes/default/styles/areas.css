@@ -17,7 +17,7 @@
   .area {
     display: flex; flex-direction: column; justify-content: center; flex-shrink: 0; height: 48px; padding: 0 10px;
     background-color: color-mix(in srgb, var(--color) 7%, var(--card));
-    border: 1px solid var(--line); border-left: 4px solid var(--color); border-radius: 6px;
+    border: 1px solid var(--line); border-left: 4px solid var(--color); border-radius: var(--radius);
   }
   .area:hover { background-color: color-mix(in srgb, var(--color) 16%, var(--hover)); border-top-color: var(--line-strong); border-right-color: var(--line-strong); border-bottom-color: var(--line-strong); }
   .area-head, .area-about { display: flex; gap: 8px; line-height: 18px; white-space: nowrap; }

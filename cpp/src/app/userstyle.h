@@ -24,6 +24,8 @@ public:
     // Waits until everything is saved.
     ~UserStyle() override;
 
+    [[nodiscard]] const QString &file() const { return m_file; }
+
     // For ui::Screen::setVariables().
     [[nodiscard]] const QHash<QString, QString> &changes() const { return m_changes; }
     // An empty value is the theme's own again.

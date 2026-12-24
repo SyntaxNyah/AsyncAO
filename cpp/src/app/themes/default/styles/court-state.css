@@ -11,7 +11,7 @@
   .health { position: absolute; top: 2%; width: 26%; height: 12px; }
   .health.defense { left: 2%; }
   .health.prosecution { right: 2%; }
-  .health-bar { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; background-color: #000000a0; border: 1px solid #ffffff60; border-radius: 6px; }
+  .health-bar { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; background-color: #000000a0; border: 1px solid #ffffff60; border-radius: var(--radius); }
   .health-bar div { position: absolute; top: 0; bottom: 0; }
   .defense .health-left, .defense .health-gained { left: 0; }
   .prosecution .health-left, .prosecution .health-gained { right: 0; }
@@ -30,7 +30,7 @@
   .prosecution .health-burst { translate: 50% -50%; }
   .testimony {
     position: absolute; left: 50%; top: 2%; translate: -50% 0; padding: 2px 10px; font-size: 13px; font-weight: 700;
-    color: #ffffff; background-color: #2e8b57d0; border-radius: 6px; animation: recording 1600ms ease-in-out infinite;
+    color: #ffffff; background-color: #2e8b57d0; border-radius: var(--radius); animation: recording 1600ms ease-in-out infinite;
   }
   .announcement {
     position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 64px; line-height: 70px; font-weight: 700; white-space: nowrap;

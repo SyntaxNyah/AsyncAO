@@ -59,6 +59,8 @@ public:
     [[nodiscard]] const QString &worn() const { return m_worn; }
 
     [[nodiscard]] const courtroom::Background &background() const { return m_background; }
+    // The look that the server asks for; empty for none.
+    [[nodiscard]] const QString &subtheme() const { return m_subtheme; }
     // What the server offers on this background; empty for one that leaves it to the background.
     [[nodiscard]] const QStringList &positions() const { return m_positions; }
 
@@ -126,6 +128,7 @@ Q_SIGNALS:
     // The server has given the player a character, or lets them watch.
     void entered();
     void backgroundChanged();
+    void subthemeChanged();
     // The server moves the player.
     void positionForced(const QString &position);
     void positionsChanged();
@@ -178,6 +181,7 @@ private:
     static constexpr std::size_t songChannels = 2;
     std::array<std::optional<courtroom::Song>, songChannels> m_songs;
     courtroom::Background m_background;
+    QString m_subtheme;
     QStringList m_positions;
     QList<courtroom::Area> m_areas;
     int m_areaList = 0;

@@ -1,0 +1,22 @@
+<!-- What AsyncAO says about the theme in use, so it cannot be a part of that theme. -->
+<html>
+<head>
+<link rel="stylesheet" href="notice.css">
+</head>
+<body>
+<screen name="notice" class="{notice.place}">
+  <div class="notice">
+    <div class="words">
+      <div id="notice-title" class="title">{notice.title}</div>
+      <div id="notice-text" class="text">{notice.text}</div>
+      <div id="notice-file" class="file" if="notice.file">{notice.file}</div>
+      <div class="hint" if="notice.hint">{notice.hint}</div>
+    </div>
+    <div class="buttons">
+      <button id="notice-default" on-click="theme.default" if="notice.default">Use the default theme</button>
+      <button id="notice-close" on-click="notice.close" if="notice.closes">Close</button>
+    </div>
+  </div>
+</screen>
+</body>
+</html>

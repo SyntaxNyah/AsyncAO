@@ -1078,7 +1078,7 @@ void LiveTest::thePlayersStyleComesLast()
             file.write(css);
         }
         file.close();
-        m_theme = loadTheme(m_folder->path(), file.fileName());
+        m_theme = loadTheme(m_folder->path(), {.userStyle = file.fileName()});
         return m_theme.has_value() ? freshScreen({}) : nullptr;
     };
     auto screen = withStyle(":root { --w: 70px; } #a { height: 20px; }");
@@ -1092,7 +1092,7 @@ void LiveTest::thePlayersStyleComesLast()
     QCOMPARE(screen->item(u"a"_s)->size(), QSizeF(10, 9));
     QVERIFY((*m_theme)->userStyleError.has_value());
 
-    m_theme = loadTheme(m_folder->path(), m_folder->filePath(u"nothing.css"_s));
+    m_theme = loadTheme(m_folder->path(), {.userStyle = m_folder->filePath(u"nothing.css"_s)});
     QVERIFY(m_theme.has_value() && !(*m_theme)->userStyleError);
 }
 

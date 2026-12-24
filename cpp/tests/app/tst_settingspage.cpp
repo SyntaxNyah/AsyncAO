@@ -77,6 +77,7 @@ void SettingsPageTest::init()
     m_folder = std::make_unique<QTemporaryDir>();
     m_settings = std::make_unique<Settings>(m_folder->filePath(u"settings.json"_s));
     m_settings->proxyMode.set(ProxyMode::Manual);
+    m_settings->settingsTab.set(u"network"_s);
     open(BackendStatus::Done);
 }
 
@@ -264,9 +265,10 @@ void SettingsPageTest::nobodyIsCalledWhenTheContextIsGone()
 
 void SettingsPageTest::checkboxesTurnTheirSettingOnAndOff()
 {
-    // Without the proxy's fields the checkbox is in view.
-    m_settings->proxyMode.set(ProxyMode::Direct);
+    Q_EMIT m_screen->actionRequested(u"settings.tab(general)"_s);
     m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"proxy-mode"_s) == nullptr);
+    QCOMPARE(m_screen->model().texts.value(u"settings.tab.network"_s), QString());
     QVERIFY(!m_settings->discordPresence());
     QVERIFY(m_screen->item(u"discord-server"_s) == nullptr);
 

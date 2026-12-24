@@ -1,0 +1,623 @@
+# Making a theme for AsyncAO
+
+A theme is a folder with HTML and CSS files. HTML says what is on a screen and in which order, CSS says how it looks,
+and AsyncAO does what the player asks for. There is no JavaScript, and nothing is loaded from the internet: every file
+a theme uses lies in its folder.
+
+This guide describes format 2 of the theme files.
+
+1. [Your first change](#your-first-change)
+2. [The files of a theme](#the-files-of-a-theme)
+3. [How the HTML works](#how-the-html-works)
+4. [Which CSS works](#which-css-works)
+5. [Subthemes](#subthemes)
+6. [Screens, values and actions](#screens-values-and-actions)
+7. [Recipes](#recipes)
+8. [Good habits](#good-habits)
+9. [Speed](#speed)
+10. [Compatibility](#compatibility)
+11. [When something does not work](#when-something-does-not-work)
+
+## Your first change
+
+1. In AsyncAO, open **Settings** and choose the theme **Starter**.
+2. Click **Copy this theme**. The copy is chosen at once and its folder opens.
+3. Open `my/changes.css` in any text editor and add:
+
+   ```css
+   screen { --accent: #ff8fc7; }
+   ```
+
+4. Save. AsyncAO shows the change right away; there is nothing to restart or reload.
+
+With a mistake in a file, AsyncAO names the file and the line and goes on showing the last version that worked.
+
+Your themes are in `themes` in AsyncAO's data folder; **Show my themes** in the settings opens it. To use somebody else's
+theme, put its folder there. To share yours, send the folder without `user.css`.
+
+`--theme default` on the command line starts AsyncAO with the built-in theme. It also takes `square`, `starter` or the
+path of a folder.
+
+## The files of a theme
+
+Only `layout.html` has to be there. It names everything else, so the other files can be arranged in any way. The themes
+that come with AsyncAO are arranged like this:
+
+| File | What is in it |
+|---|---|
+| `layout.html` | Title, author, the style sheets for all screens, and the list of screens |
+| `styles/tokens.css` | All colors, sizes and fonts as variables. **Most of a new look is made here** |
+| `styles/controls.css` | Buttons, fields, lists, windows |
+| `styles/icons.css` | The icon font |
+| `styles/…` | The looks of the parts in `modules/` |
+| `screens/` | For each screen a file with its elements and one with its styles |
+| `modules/` | Parts that a screen puts together, or that several screens use |
+| `images/`, `fonts/` | Pictures and fonts |
+| `subthemes/` | Other looks of the same theme |
+| `my/` | In Starter: your own files |
+| `user.css` | Not a part of the theme. AsyncAO keeps the player's own sizes there |
+
+A path in HTML (`src=`, `href=`) starts at the theme's folder: `<img src="images/logo.png">` works the same in every
+file. A path in CSS (`url()`) starts at the style sheet that has it, as on the web: `url("../images/logo.png")`. No path
+can lead out of the folder.
+
+### layout.html
+
+```html
+<html>
+<head>
+<title>Night Court</title>
+<meta name="format" content="2">
+<meta name="version" content="1.0">
+<meta name="author" content="You">
+<meta name="license" content="CC-BY-4.0">
+<meta name="description" content="Dark wood and brass.">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="subtheme" href="subthemes/snow/" title="Snow">
+</head>
+<body>
+<module src="screens/servers.html"></module>
+<module src="screens/courtroom.html"></module>
+</body>
+</html>
+```
+
+`title`, `author`, `version` and `description` show in the settings. `format` is the version of these rules; AsyncAO
+refuses a theme with a higher number than it knows.
+
+### A theme is whole
+
+Nothing comes from another theme. A screen, a button or a style that yours leaves out is not there. That makes small
+themes possible, and it means that a theme needs a `settings` screen if players are to change anything while using it.
+When a player opens a screen that the theme does not have, AsyncAO says so and offers the default theme.
+
+So begin with a copy, and take away what you do not want.
+
+## How the HTML works
+
+Every element needs its end tag, except `<img>`, `<input>`, `<br>`, `<link>` and `<meta>`. A mistake is never guessed
+around: AsyncAO names the file and the line.
+
+### Elements
+
+| Element | What for |
+|---|---|
+| `<screen name="…">` | One screen. The names are fixed; see [Screens, values and actions](#screens-values-and-actions) |
+| `<div>`, `<span>` and other tags | Boxes and text. `span`, `a`, `b`, `strong`, `i`, `em`, `u`, `s`, `small`, `sub`, `sup`, `code`, `mark` and `label` stand in the line, all others are blocks |
+| `<button>` | Something to click. Any other element with `on-click` can be clicked, too |
+| `<input>` | A line to write in; `type="password"`, `type="checkbox"` and `type="range"` (with `min`, `max`, `step`) |
+| `<textarea>` | Several lines to write in |
+| `<select>` with `<option value="…">` | A list to choose from |
+| `<label>` | A click on it is a click on the control inside |
+| `<img src="…">` | A picture of the theme |
+| `<img asset="{…}">` | A picture that AsyncAO finds: a character, an emote, a piece of evidence |
+| `<module src="…">` | The elements of another file |
+| `<repeat model="…" as="…">` | Its contents once for each entry of a list |
+
+### Values
+
+`{name}` is replaced by the value of that name, in text and in attributes, and follows it when it changes:
+
+```html
+<div class="count">{list.count}</div>
+```
+
+A value that counts as *on* is `true`, or any other text. *Off* is empty.
+
+### Showing something only sometimes
+
+```html
+<div if="music.loading">Loading…</div>
+<div if="music.by && !music.loading">Played by {music.by}</div>
+<div if="row.kind == 'server'">…</div>
+```
+
+`&&`, `||`, `!`, `==`, `!=` and parentheses work. `if=` also works on `<module>` and `<repeat>`.
+
+### Classes that come and go
+
+```html
+<div class="player {p.color}" class.on="{p.on}">…</div>
+```
+
+`class.on="{p.on}"` adds the class `on` while the value is on.
+
+### Lists
+
+```html
+<repeat model="players" as="p">
+  <div lazy="yes" class="player" on-click="players.choose({p.id})">{p.name}</div>
+</repeat>
+```
+
+`p` is your own name for an entry. The name of a list can contain a value, as in `model="log.{l.id}"`.
+
+`lazy="yes"` leaves an entry without contents while it is far from the view. Use it for lists that can have hundreds of
+entries, and give each entry a fixed `height` in CSS.
+
+### Modules with values of their own
+
+```html
+<module src="modules/search.html" hint="Search servers" submit="join-marked"></module>
+```
+
+In that file, `{module.hint}` becomes `Search servers`. A module has to get every value it asks for, and none that it has
+no use for.
+
+### What the player does
+
+| Attribute | When |
+|---|---|
+| `on-click`, `on-double-click` | The element is clicked. The first of two clicks also counts as one |
+| `on-submit` | Enter in a line to write in |
+| `on-enter`, `on-leave` | The mouse comes to the element, or leaves it |
+| `bind="…"` | What is written, ticked, moved or chosen here is this value, in both directions |
+| `disabled="{…}"` | While the value is on, the control cannot be used |
+
+Each has the name of an action, some with something in parentheses: `on-click="open(settings)"`.
+
+### More attributes
+
+| Attribute | What it does |
+|---|---|
+| `placeholder="…"` | Text in an empty field |
+| `sound="sfx-guilty"` | Plays that sound of the server when the element comes |
+| `click-sound="sfx-selectblip"` | Plays with every click on it |
+| `key="{…}"` | With another key it is a new element: its animations begin again and its sound plays again |
+| `stays-at-end="yes"` | What scrolls stays at its end when more is added, as in a chat |
+| `resize="--side-width" edge="left"` | The mouse can pull at that edge of the element around it, which sets the variable. AsyncAO keeps the size in the player's `user.css`; a double click takes it back |
+| `drag="log"`, `drop="log ooc"` | For the panels of the courtroom: what can be pulled out, and where it can be dropped again |
+
+## Which CSS works
+
+AsyncAO reads CSS as browsers do, as far as listed here. A property it does not know is a
+mistake with file and line. A value it cannot use is left out, and `asyncao.log` in the data folder says where.
+
+| Area | Works |
+|---|---|
+| Selectors | Tags, classes, `#id`, attributes, ` `, `>`, `+`, `~`; `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:checked`, `:disabled`, `:open`, `:placeholder-shown`, `:empty`, `:first-child`, `:last-child`, `:nth-child()` and its relatives, `:not()`, `:is()`, `:where()`, `:has()`, `:root` |
+| Generated boxes | `::before`, `::after`, `::placeholder`, `::selection`, `::thumb` (the knob of a slider), `::scrollbar`, `::scrollbar-thumb`, `::scrollbar-x`, `::scrollbar-x-thumb` |
+| Rules | Nesting, `@media` (width, height, orientation, `prefers-color-scheme`, `prefers-reduced-motion`), `@container`, `@supports`, `@layer`, `@keyframes`, `@font-face`, `!important` |
+| Variables | `--name` and `var(--name, instead)` |
+| Sizes | `px`, `%`, `em`, `rem`, `ch`, `ex`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()`, `clamp()` |
+| Colors | `#rrggbb`, `#rrggbbaa`, names, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color-mix()`, `light-dark()`, `currentcolor` |
+| Boxes | `width`, `height` and their limits, `margin`, `padding`, `border`, `border-radius`, `border-image`, `outline`, `box-shadow`, `aspect-ratio`, `overflow`, `box-sizing` (`border-box` from the start) |
+| Placing | `display: block`, `inline`, `inline-block`, `flex`, `grid`, `none`; `position: relative`, `absolute`, `fixed`, `sticky` (with `top`); `z-index`, `order`, `gap` and everything around flex and grid except subgrid |
+| Backgrounds | Colors, pictures, linear, radial and conic gradients, several at once, with size, position and repeat; `background-clip: text` |
+| Text | `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `letter-spacing`, `text-align`, `text-transform`, `text-decoration`, `text-shadow`, `text-overflow: ellipsis`, `line-clamp`, `white-space`, `overflow-wrap`, `-webkit-text-stroke` |
+| Pictures | `object-fit`, `object-position`, `image-rendering: pixelated` |
+| Motion | `transition`, `animation`, `translate`, `rotate`, `scale`, `transform` |
+| Effects | `opacity`, `filter`, `backdrop-filter`, `mix-blend-mode`, `clip-path` (`circle`, `ellipse`, `inset`, `polygon`), `mask` |
+| Mouse | `cursor` (keywords), `pointer-events`, `user-select: none` |
+
+Does not work: `float`, tables, `subgrid`, `cqw` and other container units, relative colors (`from`), `color()`, pictures
+in `cursor`, WOFF2 fonts, `perspective` as a property, pictures in `var()`.
+
+Different from a browser:
+
+- A word that is too long for its line is broken, unless `overflow-wrap: normal` says otherwise.
+- Spaces and line breaks between two tags are not kept.
+- `@media (width)` asks for the size of the window that shows the screen, `vw` and `vh` as well.
+- `z-index`, `overflow` and rounded corners work, but `overflow: hidden` cuts straight, not along the round corner.
+- A page has the scrollbar of the first element with `overflow: auto`; the others scroll while the mouse is over them.
+
+**Pictures** can be PNG, WebP, JPEG and GIF; animated PNG, WebP and GIF move. AVIF is not supported. **Fonts** can be
+TrueType, OpenType and WOFF.
+
+### The variables of the shipped themes
+
+They are in `styles/tokens.css`, each with a remark. The names are not known to AsyncAO, they are only this theme's, except
+these:
+
+| Variable | What AsyncAO does with it |
+|---|---|
+| `--chat-green`, `--chat-red`, `--chat-orange`, `--chat-blue`, `--chat-yellow`, `--chat-pink`, `--chat-cyan`, `--chat-grey` | The colored words of messages |
+| `--selection-bg`, `--selection-color` | Selected text in a field |
+| `--caret-width` | The line that shows where you write |
+
+These set sizes that players may pull, or that you may want to change: `--side-width`, `--emotes-height`,
+`--record-height`, `--drawer-width`, `--chatbox-height` (a part of the scene, `30%` unless you say otherwise).
+
+## Subthemes
+
+A subtheme is another look of the same theme, such as a night version or the colors of one case. The player picks one
+in the settings under **Variant**. Otherwise the server decides: in AO2 servers, `/subtheme night` asks everyone in the
+area for the subtheme `night`.
+
+```html
+<link rel="subtheme" href="subthemes/night/" title="Night">
+```
+
+The name of the folder is the name that servers ask for. In the folder can be:
+
+- `subtheme.css`, which comes after all styles of the theme;
+- files in the same places as those of the theme, which replace them. `subthemes/night/images/logo.png` stands in for
+  `images/logo.png`, and so does a style sheet or a font.
+
+A subtheme changes looks only. It cannot have HTML files, because then a screen could miss something in one variant only.
+To hide or rearrange something, use CSS; every screen has the attribute `subtheme` for that:
+
+```css
+screen[subtheme=night] .banner { display: none; }
+```
+
+Starter has a light one to look at. If a server asks for a subtheme that your theme does not have, nothing changes.
+
+## Screens, values and actions
+
+The file in the default theme that shows a value or uses an action is the best example of it. A name that AsyncAO does
+not know does nothing, and the log says so.
+
+Every screen can use:
+
+| Name | |
+|---|---|
+| action `open(…)` | Goes to a screen: `servers`, `settings`, `about`; `wardrobe` and `courtroom` while on a server |
+| action `back` | To the courtroom, or to the server list while on no server |
+| action `leave` | Leaves the server in front |
+| list `servers.open` | The servers the player is on: `id`, `name`, `character`, `on` (in front), `lost`, `unread` (number of new messages) |
+| `servers.any` | On while there is one |
+| actions `server(id)`, `server.leave(id)` | Brings one to the front, or leaves it |
+| action `sizes.reset` | Every size that was pulled goes back |
+| action `about.open(address)` | Opens a page in the browser |
+
+### servers
+
+The list of servers. Everything in it is an entry of one list, `rows`, so that headings, servers and forms can stand
+between each other.
+
+| List | Entries |
+|---|---|
+| `rows` | `kind` says what the entry is: `saved-head`, `public-head`, `visited-head`, `old-head`, `loading-head`, `server`, `tools`, `address`, `edit`, `loading`, `failed`, `no-match`, `hidden`. All have `first` and `last` (of their group). Headings have `after`. A server has `id`, `element` (for an `id=`), `name`, `about`, `players`, `busy`, `secure`, `plain`, `old`, `saved`, `marked`, `open`, `address`, `security`, `visit`, `editable`, `joining` and `label` (for its button) |
+| `words` | The text of the marked server: `text`, `link` (an address), `starts` (begins a line) |
+
+| Values | |
+|---|---|
+| `list.count`, `list.busy`, `list.error` | How many servers; loading; why not loaded |
+| `list.old`, `list.showsold` (bind) | Text for the incompatible servers, and whether they show |
+| `search.text` (bind) | The search |
+| `last.name` | The last server, while it can be joined again |
+| `problem.text`, `problem.again` | Why the connection ended, and whether joining again makes sense |
+| `address.text`, `address.name`, `address.secure` (bind), `address.wrong`, `address.label` | Connecting by address |
+| `edit.text`, `edit.name`, `edit.secure` (bind), `edit.wrong` | Changing a saved server |
+| `saved.any` | There are saved servers |
+| `hint`, `hint.isnote` | Help, or what has just happened |
+
+| Actions | |
+|---|---|
+| `press(id)`, `join(id)`, `star(id)`, `edit(id)` | Mark, join, save, change a server |
+| `join-marked`, `join-last`, `join-again` | |
+| `reload`, `search-clear`, `show-old`, `problem-close` | |
+| `address-open`, `address-join`, `address-save`, `address-close` | |
+| `edit-save`, `edit-cancel`, `edit-remove` | |
+| `export`, `import` | The saved servers as text |
+| `browse(address)`, `fanat` | Opens a page in the browser; Phone Fanat |
+
+### courtroom
+
+Elements with these ids are filled by AsyncAO. The CSS says where they are and how large, and gives the text its font
+and color:
+
+| `id` | |
+|---|---|
+| `viewport` | The scene. It should be 4 by 3: `aspect-ratio: 4 / 3` |
+| `message` | The text of the message, while it is written letter by letter |
+| `announcement-picture`, `testimony-picture` | Pictures of the server for *Witness testimony* and the like |
+
+| Values | |
+|---|---|
+| `server`, `character`, `playing` | The name of the server, the player's character; on while they have one |
+| `say` (bind), action `say` | What the player writes; sends it |
+| `showname` (bind), `showname.usual`, `shownames` | The name over the message; the usual one; whether the server allows it |
+| `preanimation` (bind) | |
+| list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; action `emote(id)` | |
+| `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
+| `shown.evidence`, `shown.name`, `shown.picture`, `shown.left`, `shown.again`; action `evidence.open(number)` | The evidence shown with a message, on which side, and whether it has shown before |
+| `judge` | The player may use the controls of a judge |
+
+**Panels.** The courtroom has these panels: `log`, `ooc`, `areas`, `players`, `evidence`, `music`, `sound`, `pairing`
+and `style`. Each is a tab, a window of its own, over the scene, or closed.
+
+| Name | |
+|---|---|
+| `panel`, and `panel.<name>` | Which tab is in front |
+| `window.<name>`, `over.<name>`, `closed.<name>` | Where the panel is |
+| `dragged`, `dragged.<name>`, `dropping.<name>` | The mouse holds it; it would be dropped here |
+| actions `panel(name)`, `window(name)`, `over(name)` | Choose the tab; open and close the window; lay over the scene and take away |
+
+**Court.**
+
+| Name | |
+|---|---|
+| `health.defense`, `health.prosecution` | From 0 to 100, for a width in `%` |
+| `health.defense.known`, `health.defense.empty`, `health.defense.lost`, `health.defense.gained`, `health.defense.change` | Told by the server; at 0; the part just lost or won; a new number with each change. The same for `health.prosecution.known`, `health.prosecution.empty`, `health.prosecution.lost`, `health.prosecution.gained`, `health.prosecution.change` |
+| `testimony`, `testimony.picture` | One is being recorded; the server has a picture for that |
+| `announced`, `announced.<what>`, `announced.picture`, `announced.sound` | What is announced now: `testimony`, `examination`, `guilty`, `notguilty` |
+| actions `judge.testimony`, `judge.examination`, `judge.guilty`, `judge.notguilty`, `judge.defense(1)`, `judge.prosecution(-1)` | |
+
+**Shouts and position.**
+
+| Name | |
+|---|---|
+| `shouts.holdit`, `shouts.objection`, `shouts.takethat`, `shouts.custom` | The one that goes with the next message |
+| `shouts.name`, `shouts.any`, `shouts.several`, `shouts.off`, `shouts.open` | The custom one; there is one; several; none can be used; the list is open |
+| list `shouts.list`: `id`, `name`, `on`; actions `shouts.choose(name)`, `shouts.pick(id)`, `shouts.list` | |
+| `position`, `position.usual`, `position.changed`, `position.any`, `position.off`, `position.open`, `position.searching` | |
+| list `position.list`: `name`, `picture`, `on`; actions `position.list`, `position.pick(name)` | |
+
+**Log and out-of-character chat.**
+
+| Name | |
+|---|---|
+| list `log`: `id`, `name`, `own`, `waiting`, `message`, `text`, `shout`, `song`, `silence`, `evidence` | One entry for each thing that has happened |
+| list `log.<id>`: `text`, `color`, `bold`, `italic` | The parts of its message |
+| list `ooc`: `id`, `name`, `server`; list `ooc.<id>`: `text`, `link` | |
+| `ooc.name`, `ooc.text` (bind); actions `ooc-say`, `link.open(address)` | |
+
+**Areas and players.**
+
+| Name | |
+|---|---|
+| list `areas`: `id`, `name`, `players`, `status`, `status.class`, `manager`, `lock`, `lock.class`; action `areas.go(id)` | |
+| `areas.search` (bind), `areas.none`, `areas.unfound`; action `areas.clear` | |
+| list `players`: `id`, `name`, `character`, `ooc`, `area`, `icon`, `initials`, `ipid`, `own`, `on`; action `players.choose(id)` | |
+| `players.count`, `players.none`, `players.unfound`, `players.search` (bind); action `players.clear` | |
+| `players.moderator`, `players.task`, `players.reporting`, `players.kicking`, `players.banning` | What the player may do, and is about to do |
+| `players.reason`, `players.length`, `players.unit`, `players.forever` (bind) | The form for it |
+| `players.reason.long`, `players.length.wrong`, `players.unready`, `players.sure`, `players.sure.reason`, `players.sure.forever` | What is wrong with the form; the last question before it is sent |
+| actions `players.report`, `players.kick`, `players.ban`, `players.send`, `players.cancel` | |
+
+**Music and sound.**
+
+| Name | |
+|---|---|
+| list `music`: `id`, `name`, `heading`, `open`, `on`; actions `music.play(id)`, `music.folder(id)` | |
+| `music.song`, `music.by`, `music.loading`, `music.missing`, `music.none`, `music.unfound` | |
+| `music.search`, `music.fadein`, `music.fadeout`, `music.sync` (bind) | |
+| actions `music.stop`, `music.open`, `music.close`, `music.clear`, `music.submit` | Open and close mean all folders |
+| `audio.music`, `audio.sounds`, `audio.blips` (bind) | From 0 to 100 |
+
+**Evidence.**
+
+| Name | |
+|---|---|
+| list `evidence`: `id`, `name`, `picture`, `on`; action `evidence.choose(id)` | |
+| `evidence.chosen`, `evidence.name`, `evidence.description`, `evidence.picture`, `evidence.shown`, `evidence.new` | The one in front |
+| `evidence.search` (bind), `evidence.searching`, `evidence.none`, `evidence.playing`, `evidence.own`, `evidence.area` | The player's own collection, or that of the area |
+| `evidence.open`, `evidence.modified`, `evidence.changed`, `evidence.copied`, `evidence.asks` | The form is open, has changes, somebody else has changed the piece, it was copied, it asks before it closes |
+| `evidence.draft.name`, `evidence.draft.description`, `evidence.draft.image` (bind) | The form |
+| `evidence.presented` | Goes with the next message |
+| list `evidence.pictures`: `name`, `picture`, `own`, `on`; `evidence.picking`, `evidence.pictures.any`, `evidence.pictures.count`, `evidence.unpicked` | Choosing a picture |
+| list `evidence.files`: `name`, `on`; `evidence.file` (bind), `evidence.file.known`, `evidence.file.failed`, `evidence.files.any` | Saved collections |
+| actions `evidence.look(id)`, `evidence.examine(id)`, `evidence.present`, `evidence.show(own)`, `evidence.close` | |
+| actions `evidence.add`, `evidence.save`, `evidence.discard`, `evidence.keep-writing`, `evidence.newer`, `evidence.delete`, `evidence.copy` | |
+| actions `evidence.pictures`, `evidence.pictures.pick(name)` | |
+| actions `evidence.files`, `evidence.files.load(name)`, `evidence.files.save`, `evidence.files.folder` | |
+
+**Pairing.**
+
+| Name | |
+|---|---|
+| list `pairing`: `id`, `name`, `icon`, `initials`, `own`, `on`; action `pairing.choose(id)` | |
+| `pairing.partner`, `pairing.partners`, `pairing.self`, `pairing.none`, `pairing.empty`, `pairing.search` (bind) | |
+| `pairing.x`, `pairing.y`, `pairing.flipped` (bind), `pairing.offsets`, `pairing.vertical`, `pairing.flip`, `pairing.place` | Where the player stands, and what the server allows |
+| `pairing.order`, `pairing.front`, `pairing.behind` | |
+| actions `pairing.order(front)`, `pairing.center`, `pairing.stop`, `pairing.clear` | |
+
+**Style** is how the player's own character and letters look to others. The elements with the ids `style-preview` and
+`style-path` are filled by AsyncAO.
+
+| Name | |
+|---|---|
+| `look.scale`, `look.rotate`, `look.opacity`, `look.brightness`, `look.mirror`, `look.shadow` (bind) | |
+| `look.motion`, `look.wobble`, `look.spin`, `look.filter`, `look.rainbow`, `look.glow`, `look.paint` (bind), `look.painted` | |
+| `look.tint.hue`, `look.split`, `look.split.from`, `look.split.hue`, `look.glitch` (bind) | |
+| `look.tint.<color>`, `look.outline.<color>`, `look.split.color.<color>`, `look.glitch-colors.<colors>` | The chosen color, written like `ff4646`, or `none` |
+| actions `look.tint(color)`, `look.outline(color)`, `look.split.color(color)`, `look.glitch-colors(colors)` | |
+| `look.letters`, `look.words` (bind), `look.selected`, `look.words.any`; list `look.words`: `id`, `text`, `effect`; action `look.words.remove(id)` | Effects of the letters: of all, and of the selected words |
+| list `look.path`: `x`, `y`, `length`, `angle`; action `look.path.clear` | The way the character moves |
+| `look.usual`, `look.known`; action `look.reset` | Nothing is changed; the server passes styles on |
+
+### panel
+
+One panel of the courtroom in a window of its own. It has the values and actions of the panels above, and `panel.<name>`
+is on for the one it shows. Without this screen, panels cannot leave the courtroom.
+
+### wardrobe
+
+| Name | |
+|---|---|
+| list `cards`: `id`, `element`, `name`, `real`, `character`, `icon`, `initials`, `kind`, `badge`, `count`, `folders`, `color`, `selected`, `starred`, `saved`, `taken`, `worn`; actions `press(id)`, `star(id)` | The characters |
+| list `drawer`: `kind`, `id`, `element`, `name`, `icon`, `color`, `count`, `action`, `open`, `own`, `here`, `filled`, `with` | The folders on the left. `kind` is `head`, `row`, `look`, `delete`, `new` or `create`; a row has the action to do in `action` |
+| list `sorts`: `id`, `name`, `on`, `reversed`; action `sort(id)` | |
+| `search.text` (bind), `source`, `count`, `empty`, `hint`, `note`, `shows.taken` (bind); action `search-clear` | |
+| `as.grid`, `as.list`; action `layout(grid)` | |
+| `selected.name`, `selected.character`, `selected.real`; list `actions`: `id`, `name`, `main`, `risky` | What can be done with the selected character. The button has `on-click="do-{a.id}"` |
+| `bar`; actions `bar-close`, `remove` | What the bar asks for: `nickname` or `remove` |
+| `nickname` (bind), `nickname.has`; actions `nickname-save`, `nickname-clear` | |
+| `menu`, `menu.empty`; list `choices`: `id`, `name`, `icon`, `color`; `in-folder.<id>` (bind) | In which folders it is |
+| `you.shown`, `you.name`, `you.text`, `you.icon`, `you.initials`, `you.worn`, `entered`, `can.watch`; actions `take-off`, `watch` | The player |
+| `folder.name` (bind), `folder.problem`; lists `icons`, `colors`: `id`, `on`; actions `folder-new`, `folder-save`, `folder-cancel`, `folder-look(id)`, `folder-icon(id)`, `folder-color(id)`, `folder-delete(id)`, `folder-delete-all`, `folder-delete-keep` | |
+| `add`, `add.text`, `add.folder` (bind), `add.fresh`, `add.label`, `add.import`; list `names`: `name`, `about`, `icon`, `initials`, `saved`; list `targets`: `id`, `name`; actions `add-open`, `add-save`, `add-close` | Adding characters |
+
+### settings
+
+The settings are in parts that your theme names itself: `settings.tab(sound)` opens one, `settings.tab` says which is
+open, and `settings.tab.sound` is on for that one. The first one a player sees is `general`.
+
+| Name | |
+|---|---|
+| `theme.name`, `theme.subtheme` (bind); list `themes`: `id`, `title`, `problem`; list `theme.subthemes`: `id`, `title` | |
+| `theme.author`, `theme.version`, `theme.license`, `theme.description`, `theme.subthemes.any`; actions `theme.copy`, `theme.folder` | |
+| `audio.music`, `audio.sounds`, `audio.blips` (bind) | |
+| `chat.styles` (bind) | Off: the styles that others give their characters and letters (MEX) do not show |
+| `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
+| `network.proxy.problem`, `network.proxy.password.forgotten` | |
+| `discord.presence`, `discord.server`, `updates.check`, `updates.prereleases` (bind) | |
+| `update.version`, `update.kind`, `update.prerelease`, `update.development`, `update.checking`, `update.check.label`, `update.status`, `update.status.failed`; action `update.check` | |
+| `update.offer`, `update.offer.version`, `update.offer.kind`, `update.offer.prerelease`; action `update.open` | There is a new version |
+
+### update
+
+*What's new*, over any other screen. Without it, players of your theme do not hear of new versions by themselves.
+
+| Name | |
+|---|---|
+| `update.title`; list `update.notes`: `text`, `heading`, `item`, `plain` | |
+| `update.running`, `update.percent`, `update.line`, `update.line.failed`, `update.page` | |
+| `update.install.label`, `update.later.label`; actions `update.install`, `update.later`, `update.page` | |
+
+### about
+
+`about.version`, and the lists `about.links.asyncao`, `about.links.ao`, `about.links.art`, `about.links.framework`,
+`about.links.libraries` and `about.links.qt`, each with `label` and `url`. If you share your theme, please leave the
+credits in.
+
+## Recipes
+
+### Other colors everywhere
+
+```css
+screen { --panel: #1d2433; --drawer: #182030; --card: #24304a; --accent: #f0b45a; --accent-ink: #20160a; }
+```
+
+### Your own font
+
+```css
+@font-face { font-family: "Court"; src: url("../fonts/Court.ttf"); }
+screen { font-family: "Court", "Go"; }
+```
+
+### A chatbox from a picture
+
+`border-image` keeps the corners as they are and stretches what is between them. The numbers are pixels of the picture.
+
+```css
+.courtroom-screen .chatbox {
+  background: none; border: 24px solid transparent; border-top-width: 24px;
+  border-image: url("../images/chatbox.png") 24 fill / 24px / 0 stretch;
+}
+```
+
+### The panels on the left
+
+```css
+.courtroom-screen { --side-width: 420px; }
+.courtroom-screen .side { order: -1; }
+```
+
+Look at `screens/courtroom.css` first to see whether the screen is a grid or a row; `grid-area` and `order` move things
+without touching the HTML.
+
+### An element of your own
+
+`my/hello.html`:
+
+```html
+<link rel="stylesheet" href="my/hello.css">
+<div class="hello" if="playing">Good luck, {character}!</div>
+```
+
+Then, where it should be in `screens/courtroom.html`:
+
+```html
+<module src="my/hello.html"></module>
+```
+
+### A button that shows only under the mouse
+
+```css
+.tools { opacity: 0; transition: opacity 120ms; }
+.row:hover .tools { opacity: 1; }
+```
+
+## Good habits
+
+- **Change variables before rules.** One line in `tokens.css` or `my/changes.css` changes every screen in the same way. A
+  color written into twenty rules has to be found twenty times.
+- **Keep your changes in `my/`.** You can then take over the files of a newer AsyncAO by copying them over yours.
+- **Prefer CSS to HTML.** `display: none`, `order` and `grid-area` hide and move things. An HTML file that you change is
+  yours to look after from then on.
+- **Give a module a class of its own.** Style sheets count for all screens, whichever file names them. Put a class around
+  each part and write the rules inside it: `.hello { .title { … } }`.
+- **Leave out `!important`.** A rule in a later file already wins over one with the same selector.
+- **Try narrow windows, long names and empty lists.** Names of servers, characters and songs can be very long:
+  `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap` keeps them in place. Make the window small,
+  and pull a panel out of the courtroom.
+- **Let sizes have limits.** `clamp(240px, var(--side-width, 360px), 60vw)` keeps a side usable, whatever the player pulls.
+- **Keep text readable.** Aim for a contrast of at least 4.5 to 1 between text and what is behind it. Show what is chosen
+  by more than the color alone.
+- **Think of players who do not want motion.** Put large movements in `@media (prefers-reduced-motion: no-preference)`.
+- **Use only pictures and fonts that you may share,** and say in `license` what others may do with yours.
+
+## Speed
+
+AsyncAO draws a new picture only when something changes, and only works out again what the change can reach. A theme can
+help with that or stand in its way.
+
+| Cheap | Costs more |
+|---|---|
+| `translate`, `rotate`, `scale`, `opacity`, colors in an animation | `width`, `height`, `margin`, `font-size` in an animation: everything around it is placed again in every frame |
+| Colors, borders, gradients, `box-shadow` | `filter: blur()`, `backdrop-filter`, `mask` and `mix-blend-mode`: drawn into a picture of its own first. A few are fine; in every entry of a long list they are not |
+| An animation that ends | One with `infinite`: while it can be seen, the window is drawn again and again, which costs power |
+| Lists with `lazy="yes"` and a fixed `height` | Lists of hundreds of entries without them |
+| `.card.on` | `:has()` and long selectors, which are looked at again whenever something inside changes |
+
+- `opacity` on an element with many others in it draws them together first. For one text or one picture, a color with
+  transparency is cheaper: `#ffffff80`.
+- **Pictures** are kept in memory unpacked: four bytes for every pixel. One of 1920 by 1080 takes 8 MB, and an animated one
+  that much for each of its frames. Make pictures as large as they show, not larger.
+- Everything the theme names is read when it starts, whether it shows or not. Leave out what is not used.
+
+## Compatibility
+
+- **Themes of AO2 and of the older AsyncAO** (`courtroom_design.ini`, `asyncao_theme.ini`) do not work. Their pictures can
+  be used in a new theme.
+- **Chatboxes of characters** are not a part of a theme.
+- **A newer AsyncAO** may bring new parts of screens. Your theme goes on working without them, since it is whole; players
+  just do not see them. To add them, copy the new files over yours and keep `my/`, or take over the module that you miss.
+  The list of changes in each release names new values and actions.
+- **The number in `format`** goes up only when old themes would no longer work.
+- **Windows, Linux and macOS** show the same picture as long as the theme brings its fonts. A font such as `"Segoe UI"` is
+  only there on some systems, so name another one after it.
+- **Capital letters in file names count** on Linux, not on Windows. Write `Logo.png` the same way everywhere, or better use
+  small letters only.
+- **The scale of the display** (125 %, 150 %) is taken care of: 1 `px` is then larger than a point of the screen. Pictures
+  that should stay sharp need twice the size; pixel art wants `image-rendering: pixelated`.
+- **What the ids of elements are for.** `viewport`, `message`, `announcement-picture`, `testimony-picture`,
+  `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `search` and `address` get the
+  keyboard by their id. Everything else works without its id, and nothing breaks when an element is missing.
+
+## When something does not work
+
+| What you see | Why |
+|---|---|
+| *There is a mistake in the theme* | The file and line are in the notice. AsyncAO goes on as soon as you save a version without it |
+| A change does not show | Another rule wins. Put yours in `my/changes.css`, and make its selector as exact as the other one |
+| A button does nothing | Its action has a name that AsyncAO does not know. `asyncao.log` in the data folder lists those: *names that do nothing* |
+| Sizes do not change | You have pulled them before, and your `user.css` wins. **Reset UI** in the settings takes that back |
+| *The theme has no such screen* | A button leads to a screen that your theme leaves out |
+| Nothing works any more | Start AsyncAO with `--theme default`, or put another name into `theme` in `settings.json` |
+
+`user.css` is for players: it comes after all styles of the theme and can have rules of its own, but no pictures. AsyncAO
+reads it when it starts and whenever the theme changes, and only ever writes the block that it marks as its own.

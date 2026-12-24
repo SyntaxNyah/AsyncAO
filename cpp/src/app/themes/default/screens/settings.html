@@ -6,88 +6,129 @@
     <div class="space"></div>
     <button id="back" on-click="back">Back</button>
   </div>
-  <div id="settings-content" class="content">
-    <div class="section">Sound</div>
-    <module src="modules/volume.html"></module>
-    <div class="section">Layout</div>
-    <div class="form">
-      <div class="name">Sizes</div>
-      <div>
-        <div class="buttons"><button id="reset-sizes" on-click="sizes.reset">Reset UI</button></div>
-        <div class="hint">Everything you have pulled to another size goes back to how the theme has it.</div>
-      </div>
+  <div class="tabs">
+    <div class="pills">
+      <div id="tab-general" class="pill" class.on="{settings.tab.general}" on-click="settings.tab(general)">General</div>
+      <div id="tab-theme" class="pill" class.on="{settings.tab.theme}" on-click="settings.tab(theme)">Theme</div>
+      <div id="tab-courtroom" class="pill" class.on="{settings.tab.courtroom}" on-click="settings.tab(courtroom)">Courtroom</div>
+      <div id="tab-sound" class="pill" class.on="{settings.tab.sound}" on-click="settings.tab(sound)">Sound</div>
+      <div id="tab-network" class="pill" class.on="{settings.tab.network}" on-click="settings.tab(network)">Network</div>
     </div>
-    <div class="section">Network</div>
-    <div class="form">
-      <div class="name">Proxy</div>
-      <select id="proxy-mode" bind="network.proxy.mode">
-        <option value="System">Use the system's settings</option>
-        <option value="Direct">No proxy</option>
-        <option value="Manual">Manual</option>
-      </select>
-    </div>
-    <div class="form manual" if="network.proxy.mode == 'Manual'">
-      <div class="name">Address</div>
-      <div>
-        <input id="proxy-address" bind="network.proxy.address" class.wrong="{network.proxy.problem}">
-        <div id="proxy-problem" class="problem" if="network.proxy.problem">{network.proxy.problem}</div>
-      </div>
-      <div class="name">User name</div>
-      <input id="proxy-user" bind="network.proxy.user">
-      <div class="name">Password</div>
-      <div>
-        <input id="proxy-password" type="password" bind="network.proxy.password">
-        <div id="password-forgotten" class="problem" if="network.proxy.password.forgotten">This system has no password store that can be used, so the password is forgotten when AsyncAO closes.</div>
-      </div>
-      <div class="name">Not used for</div>
-      <div>
-        <input id="proxy-bypass" bind="network.proxy.bypass">
-        <div class="hint">Addresses with commas between them, such as localhost, .lan</div>
-      </div>
-    </div>
-    <div class="note hint">New connections use the proxy. Those already open stay as they are.</div>
-    <div class="section">Discord</div>
-    <div class="form">
-      <div class="name">Show that I play</div>
-      <div>
-        <input type="checkbox" id="discord-presence" bind="discord.presence">
-        <div class="hint">Others see it on your Discord profile while the Discord app runs on this computer.</div>
-      </div>
-    </div>
-    <div class="form manual" if="discord.presence">
-      <div class="name">Name the server</div>
-      <div>
-        <input type="checkbox" id="discord-server" bind="discord.server">
-        <div class="hint">A server you joined by its address is never named.</div>
-      </div>
-    </div>
-    <div class="section">Updates</div>
-    <div class="version-line">
-      <div id="update-version" class="version">{update.version}</div>
-      <div class="badge" class.early="{update.prerelease}" if="update.kind">{update.kind}</div>
-    </div>
-    <div id="update-status" class="update-status hint" class.problem="{update.status.failed}" if="update.status">{update.status}</div>
-    <div class="update-actions" if="!update.development">
-      <button id="update-check" on-click="update.check" disabled="{update.checking}">{update.check.label}</button>
-    </div>
-    <div id="update-offer" class="offer" if="update.offer">
+  </div>
+  <div id="settings-content" class="content" key="{settings.tab}">
+    <div class="tab" if="settings.tab == 'general'">
+      <div class="section">Updates</div>
       <div class="version-line">
-        <div class="version">{update.offer.version}</div>
-        <div class="badge" class.early="{update.offer.prerelease}">{update.offer.kind}</div>
+        <div id="update-version" class="version">{update.version}</div>
+        <div class="badge" class.early="{update.prerelease}" if="update.kind">{update.kind}</div>
       </div>
-      <div class="update-status hint">New version available</div>
-      <div class="update-actions">
-        <button id="update-open" on-click="update.open">Patch notes &amp; install…</button>
+      <div id="update-status" class="update-status hint" class.problem="{update.status.failed}" if="update.status">{update.status}</div>
+      <div class="update-actions" if="!update.development">
+        <button id="update-check" on-click="update.check" disabled="{update.checking}">{update.check.label}</button>
+      </div>
+      <div id="update-offer" class="offer" if="update.offer">
+        <div class="version-line">
+          <div class="version">{update.offer.version}</div>
+          <div class="badge" class.early="{update.offer.prerelease}">{update.offer.kind}</div>
+        </div>
+        <div class="update-status hint">New version available</div>
+        <div class="update-actions">
+          <button id="update-open" on-click="update.open">Patch notes &amp; install…</button>
+        </div>
+      </div>
+      <div class="form options">
+        <div class="name">Check on start</div>
+        <input type="checkbox" id="updates-check" bind="updates.check">
+        <div class="name">Pre-releases</div>
+        <div>
+          <input type="checkbox" id="updates-prereleases" bind="updates.prereleases">
+          <div class="hint">Off: stable releases only.</div>
+        </div>
+      </div>
+      <div class="section">Discord</div>
+      <div class="form">
+        <div class="name">Show that I play</div>
+        <div>
+          <input type="checkbox" id="discord-presence" bind="discord.presence">
+          <div class="hint">Others see it on your Discord profile while the Discord app runs on this computer.</div>
+        </div>
+      </div>
+      <div class="form manual" if="discord.presence">
+        <div class="name">Name the server</div>
+        <div>
+          <input type="checkbox" id="discord-server" bind="discord.server">
+          <div class="hint">A server you joined by its address is never named.</div>
+        </div>
       </div>
     </div>
-    <div class="form options">
-      <div class="name">Check on start</div>
-      <input type="checkbox" id="updates-check" bind="updates.check">
-      <div class="name">Pre-releases</div>
-      <div>
-        <input type="checkbox" id="updates-prereleases" bind="updates.prereleases">
-        <div class="hint">Off: stable releases only.</div>
+    <div class="tab" if="settings.tab == 'theme'">
+      <div class="form">
+        <div class="name">Theme</div>
+        <div>
+          <select id="theme-name" bind="theme.name"><repeat model="themes" as="t"><option value="{t.id}">{t.title}</option></repeat></select>
+          <div class="hint" if="theme.author">{theme.description} By {theme.author}, version {theme.version}</div>
+        </div>
+        <div class="name" if="theme.subthemes.any">Variant</div>
+        <select id="theme-subtheme" if="theme.subthemes.any" bind="theme.subtheme">
+          <option value="">As the server asks</option>
+          <repeat model="theme.subthemes" as="s"><option value="{s.id}">{s.title}</option></repeat>
+        </select>
+        <div class="name">Your own</div>
+        <div>
+          <div class="buttons">
+            <button id="theme-copy" on-click="theme.copy">Copy this theme</button>
+            <button id="theme-folder" on-click="theme.folder">Show my themes</button>
+          </div>
+          <div class="hint">What you save in the files of the copy shows here at once. Its README.md says how themes work.</div>
+        </div>
+        <div class="name">Sizes</div>
+        <div>
+          <div class="buttons"><button id="reset-sizes" on-click="sizes.reset">Reset UI</button></div>
+          <div class="hint">Everything you have pulled to another size goes back to how the theme has it.</div>
+        </div>
       </div>
+    </div>
+    <div class="tab" if="settings.tab == 'courtroom'">
+      <div class="form">
+        <div class="name">Styles</div>
+        <div>
+          <label class="tick"><input type="checkbox" id="chat-styles" bind="chat.styles">Show how others style their characters and letters</label>
+          <div class="hint">Off shows every message as in AO2. It counts from the next message on.</div>
+        </div>
+      </div>
+    </div>
+    <div class="tab" if="settings.tab == 'sound'">
+      <module src="modules/volume.html"></module>
+    </div>
+    <div class="tab" if="settings.tab == 'network'">
+      <div class="form">
+        <div class="name">Proxy</div>
+        <select id="proxy-mode" bind="network.proxy.mode">
+          <option value="System">Use the system's settings</option>
+          <option value="Direct">No proxy</option>
+          <option value="Manual">Manual</option>
+        </select>
+      </div>
+      <div class="form manual" if="network.proxy.mode == 'Manual'">
+        <div class="name">Address</div>
+        <div>
+          <input id="proxy-address" bind="network.proxy.address" class.wrong="{network.proxy.problem}">
+          <div id="proxy-problem" class="problem" if="network.proxy.problem">{network.proxy.problem}</div>
+        </div>
+        <div class="name">User name</div>
+        <input id="proxy-user" bind="network.proxy.user">
+        <div class="name">Password</div>
+        <div>
+          <input id="proxy-password" type="password" bind="network.proxy.password">
+          <div id="password-forgotten" class="problem" if="network.proxy.password.forgotten">This system has no password store that can be used, so the password is forgotten when AsyncAO closes.</div>
+        </div>
+        <div class="name">Not used for</div>
+        <div>
+          <input id="proxy-bypass" bind="network.proxy.bypass">
+          <div class="hint">Addresses with commas between them, such as localhost, .lan</div>
+        </div>
+      </div>
+      <div class="note hint">New connections use the proxy. Those already open stay as they are.</div>
     </div>
   </div>
 </screen>

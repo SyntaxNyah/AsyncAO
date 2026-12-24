@@ -68,7 +68,7 @@ private:
 
 void AboutScreenTest::initTestCase()
 {
-    m_theme = ao::ui::loadTheme(QStringLiteral(":/themes/about"));
+    m_theme = ao::ui::loadTheme(QStringLiteral(":/themes/default"));
     QVERIFY(m_theme.has_value());
 }
 
@@ -323,7 +323,7 @@ void AboutScreenTest::speed()
         return median(times);
     };
 
-    const double load = measure([this] { m_theme = ao::ui::loadTheme(QStringLiteral(":/themes/about")); });
+    const double load = measure([this] { m_theme = ao::ui::loadTheme(QStringLiteral(":/themes/default")); });
     m_window->resize(speedWindowSize);
     m_screen->setVisible(false);
     // Handing over is when the render thread takes the text, shapes and pictures while the GUI thread waits.

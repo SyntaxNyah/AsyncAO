@@ -10,10 +10,10 @@
 
   .player {
     display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 8px 0 3px;
-    background-color: var(--card); border: 1px solid var(--line); border-radius: 6px;
+    background-color: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   }
   .player:hover { background-color: var(--hover); border-color: var(--line-strong); }
-  .player.on { background-color: var(--chosen); border-color: var(--accent); border-radius: 6px 6px 0 0; }
+  .player.on { background-color: var(--chosen); border-color: var(--accent); border-radius: var(--radius) var(--radius) 0 0; }
   .player.own { border-left: 3px solid var(--note); }
   .player-words { flex: 1; min-width: 0; line-height: 18px; }
   .player-name, .player-about { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -26,7 +26,7 @@
 
   .player-task {
     display: flex; flex-direction: column; gap: 6px; padding: 8px; background-color: var(--inset);
-    border: 1px solid var(--accent); border-top-width: 0; border-radius: 0 0 6px 6px;
+    border: 1px solid var(--accent); border-top-width: 0; border-radius: 0 0 var(--radius) var(--radius);
   }
   .player-actions { display: flex; align-items: center; gap: 6px; }
   .player-actions button { --control: 26px; padding: 0 12px; font-size: 13px; }

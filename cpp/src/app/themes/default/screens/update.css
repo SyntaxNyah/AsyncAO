@@ -10,7 +10,7 @@
   .bullet { flex-shrink: 0; color: var(--accent); }
   .note-text { flex: 1; min-width: 0; }
   .note-paragraph { margin: 6px 0; }
-  .progress { flex-shrink: 0; height: 6px; margin: 0 16px; border-radius: 3px; background-color: var(--inset); }
-  .progress-done { height: 6px; border-radius: 3px; background-color: var(--accent); }
+  .progress { flex-shrink: 0; height: 6px; margin: 0 16px; border-radius: var(--radius-round); background-color: var(--inset); }
+  .progress-done { height: 6px; border-radius: var(--radius-round); background-color: var(--accent); }
   .update-line { margin: 8px 16px 12px; }
 }

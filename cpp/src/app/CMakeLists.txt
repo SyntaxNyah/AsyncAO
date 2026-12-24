@@ -45,6 +45,9 @@ qt_add_library(ao_app STATIC
     settingspage.cpp settingspage.h
     shoutpanel.cpp shoutpanel.h
     soundpanel.cpp soundpanel.h
+    themenotice.cpp themenotice.h
+    themes.cpp themes.h
+    themespage.cpp themespage.h
     typing.cpp typing.h
     updatepage.cpp updatepage.h
     stylepanel.cpp stylepanel.h
@@ -57,72 +60,97 @@ target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
     PUBLIC ao_audio ao_config ao_courtroom ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent)
-qt_add_resources(ao_app about_theme
-    PREFIX /themes/about
-    BASE themes/about
+
+# The themes. Each one in the program is complete; here the others only have the files in which they differ from the
+# default theme.
+
+set(theme_files
+    fonts/Go-Bold.ttf
+    fonts/Go-LICENSE.txt
+    fonts/Go-Regular.ttf
+    fonts/icons.ttf
+    images/mayo.png
+    layout.html
+    modules/areas.html
+    modules/close.html
+    modules/court-state.html
+    modules/evidence.html
+    modules/face.html
+    modules/folder-name.html
+    modules/judge.html
+    modules/log.html
+    modules/music.html
+    modules/ooc.html
+    modules/pairing.html
+    modules/players.html
+    modules/position.html
+    modules/search.html
+    modules/server-tabs.html
+    modules/shouts.html
+    modules/style.html
+    modules/volume.html
+    modules/waiting-server.html
+    screens/about.css
+    screens/about.html
+    screens/courtroom.css
+    screens/courtroom.html
+    screens/panel.css
+    screens/panel.html
+    screens/servers.css
+    screens/servers.html
+    screens/settings.css
+    screens/settings.html
+    screens/update.css
+    screens/update.html
+    screens/wardrobe.css
+    screens/wardrobe.html
+    styles/areas.css
+    styles/controls.css
+    styles/court-state.css
+    styles/evidence.css
+    styles/icons.css
+    styles/judge.css
+    styles/log.css
+    styles/music.css
+    styles/ooc.css
+    styles/pairing.css
+    styles/players.css
+    styles/position.css
+    styles/server-tabs.css
+    styles/shouts.css
+    styles/style.css
+    styles/tokens.css
+    styles/volume.css)
+
+function(asyncao_theme name)
+    set(own_files ${ARGN})
+    set(shared_files ${theme_files})
+    list(REMOVE_ITEM shared_files ${own_files})
+    list(TRANSFORM own_files PREPEND "themes/${name}/")
+    list(TRANSFORM shared_files PREPEND "themes/default/")
+    qt_add_resources(ao_app ${name}_theme PREFIX /themes/${name} BASE themes/${name} FILES ${own_files})
+    if(shared_files)
+        qt_add_resources(ao_app ${name}_theme_shared PREFIX /themes/${name} BASE themes/default FILES ${shared_files})
+    endif()
+    qt_add_resources(ao_app ${name}_theme_guide PREFIX /themes/${name} BASE themes/guide FILES themes/guide/README.md)
+endfunction()
+
+asyncao_theme(default ${theme_files})
+asyncao_theme(square layout.html styles/square.css)
+asyncao_theme(starter layout.html my/changes.css subthemes/light/subtheme.css)
+qt_add_resources(ao_app notice_theme
+    PREFIX /themes/notice
+    BASE themes/notice
     FILES
-        themes/about/base.css
-        themes/about/images/mayo.png
-        themes/about/layout.html
-        themes/about/style.css
-        themes/about/tokens.css)
-qt_add_resources(ao_app default_theme
-    PREFIX /themes/default
+        themes/notice/layout.html
+        themes/notice/notice.css)
+qt_add_resources(ao_app notice_theme_fonts
+    PREFIX /themes/notice
     BASE themes/default
     FILES
         themes/default/fonts/Go-Bold.ttf
-        themes/default/fonts/Go-LICENSE.txt
-        themes/default/fonts/Go-Regular.ttf
-        themes/default/fonts/icons.ttf
-        themes/default/layout.html
-        themes/default/modules/areas.html
-        themes/default/modules/close.html
-        themes/default/modules/court-state.html
-        themes/default/modules/evidence.html
-        themes/default/modules/judge.html
-        themes/default/modules/face.html
-        themes/default/modules/folder-name.html
-        themes/default/modules/log.html
-        themes/default/modules/music.html
-        themes/default/modules/ooc.html
-        themes/default/modules/pairing.html
-        themes/default/modules/players.html
-        themes/default/modules/position.html
-        themes/default/modules/search.html
-        themes/default/modules/server-tabs.html
-        themes/default/modules/shouts.html
-        themes/default/modules/style.html
-        themes/default/modules/volume.html
-        themes/default/modules/waiting-server.html
-        themes/default/screens/courtroom.css
-        themes/default/screens/courtroom.html
-        themes/default/screens/panel.css
-        themes/default/screens/panel.html
-        themes/default/screens/servers.css
-        themes/default/screens/servers.html
-        themes/default/screens/settings.css
-        themes/default/screens/settings.html
-        themes/default/screens/update.css
-        themes/default/screens/update.html
-        themes/default/screens/wardrobe.css
-        themes/default/screens/wardrobe.html
-        themes/default/styles/areas.css
-        themes/default/styles/controls.css
-        themes/default/styles/court-state.css
-        themes/default/styles/evidence.css
-        themes/default/styles/judge.css
-        themes/default/styles/icons.css
-        themes/default/styles/log.css
-        themes/default/styles/music.css
-        themes/default/styles/ooc.css
-        themes/default/styles/pairing.css
-        themes/default/styles/players.css
-        themes/default/styles/position.css
-        themes/default/styles/server-tabs.css
-        themes/default/styles/shouts.css
-        themes/default/styles/style.css
-        themes/default/styles/tokens.css
-        themes/default/styles/volume.css)
+        themes/default/fonts/Go-Regular.ttf)
+
 # A window is not made with a parent.
 asyncao_clazy(ao_app DISABLE ctor-missing-parent-argument)
 

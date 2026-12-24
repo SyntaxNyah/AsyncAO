@@ -32,21 +32,21 @@ select::after {
 select:open::after { rotate: 180deg; }
 options {
   padding: 5px; background-color: var(--card); color: var(--soft); border: 1px solid var(--line-strong);
-  border-radius: calc(var(--radius) + 2px); box-shadow: 0 8px 24px #00000088;
+  border-radius: var(--radius-large); box-shadow: 0 8px 24px #00000088;
 }
 select:open options { animation: appear 160ms ease-out; }
-option { padding: 0 8px; line-height: 28px; border-radius: calc(var(--radius) - 1px); }
+option { padding: 0 8px; line-height: 28px; border-radius: var(--radius-inner); }
 option:hover { background-color: var(--raised); color: var(--text); }
 option:checked { background-color: var(--chosen); color: var(--text); }
 
 input[type=checkbox] {
-  width: 18px; height: 18px; padding: 0; flex-shrink: 0; border-color: var(--line-strong); border-radius: min(var(--radius), 4px);
+  width: 18px; height: 18px; padding: 0; flex-shrink: 0; border-color: var(--line-strong); border-radius: var(--radius-small);
   font-family: "AsyncAO Icons"; font-size: 10px; line-height: 16px; text-align: center; color: var(--accent-ink);
 }
 input[type=checkbox]:checked { background-color: var(--accent); border-color: var(--accent); }
 input[type=checkbox]:checked::before { content: "c"; }
-input[type=range] { height: 4px; padding: 0; border: none; border-radius: 2px; background-color: var(--line-strong); color: var(--accent); }
-input[type=range]::thumb { width: 14px; height: 14px; border-radius: 7px; background-color: var(--accent); }
+input[type=range] { height: 4px; padding: 0; border: none; border-radius: var(--radius-round); background-color: var(--line-strong); color: var(--accent); }
+input[type=range]::thumb { width: 14px; height: 14px; border-radius: var(--radius-round); background-color: var(--accent); }
 input[type=range]:focus::thumb { border: 2px solid var(--text); }
 .tick { display: flex; align-items: center; gap: 8px; height: var(--control); flex-shrink: 0; white-space: nowrap; }
 .tick:hover { color: var(--text); }
@@ -65,10 +65,10 @@ input[type=range]:focus::thumb { border: 2px solid var(--text); }
 
 .pills {
   display: flex; gap: 2px; height: 32px; padding: 2px; flex-shrink: 0;
-  background-color: var(--inset); border: 1px solid var(--line); border-radius: calc(var(--radius) + 1px);
+  background-color: var(--inset); border: 1px solid var(--line); border-radius: var(--radius);
 }
 .pill {
-  display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: calc(var(--radius) - 1px); color: var(--dim); white-space: nowrap;
+  display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: var(--radius-inner); color: var(--dim); white-space: nowrap;
   .icon { font-size: 9px; }
 }
 .pill:hover { color: var(--text); }
@@ -82,7 +82,7 @@ input[type=range]:focus::thumb { border: 2px solid var(--text); }
 
 /* A character's icon, and the first letters of the name while there is none. */
 .picture {
-  position: relative; width: var(--icon); height: var(--icon); flex-shrink: 0; overflow: hidden; background-color: var(--inset); border-radius: 4px;
+  position: relative; width: var(--icon); height: var(--icon); flex-shrink: 0; overflow: hidden; background-color: var(--inset); border-radius: var(--radius-small);
   img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 }
 .initials { visibility: hidden; text-align: center; line-height: var(--icon); font-weight: 700; color: var(--faint); }
@@ -109,7 +109,7 @@ img:placeholder-shown + .initials { visibility: visible; }
 /* A window over the screen. */
 .cover { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; background-color: var(--shade); }
 .window {
-  display: flex; flex-direction: column; width: 580px; max-height: 90%; background-color: var(--panel); border: 1px solid var(--line-strong); border-radius: calc(var(--radius) + 4px);
+  display: flex; flex-direction: column; width: 580px; max-height: 90%; background-color: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-window);
 }
 .window-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 10px 0 16px; flex-shrink: 0; border-bottom: 1px solid var(--line); }
 .window-title { font-weight: 700; color: var(--text); }

@@ -14,14 +14,14 @@
   .viewport { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .chatbox { position: absolute; left: 0; right: 0; bottom: 0; height: var(--chat); visibility: hidden; background-color: #101014d0; border-top: 2px solid #ffffff40; }
   .chatbox.shown { visibility: visible; }
-  .chatbox .name { position: absolute; left: 12px; bottom: 100%; height: 28px; padding: 0 14px; line-height: 28px; white-space: nowrap; font-weight: 700; color: #ffffff; background-color: #2f4f8f; border-radius: 6px 6px 0 0; }
+  .chatbox .name { position: absolute; left: 12px; bottom: 100%; height: 28px; padding: 0 14px; line-height: 28px; white-space: nowrap; font-weight: 700; color: #ffffff; background-color: #2f4f8f; border-radius: var(--radius) var(--radius) 0 0; }
   .chatbox .message {
     position: absolute; left: 16px; right: 16px; top: 10px; bottom: 10px; overflow: hidden; font-size: 20px; color: #f7f7f7;
   }
-  .chatbox .more { position: absolute; right: 10px; bottom: 8px; width: 10px; height: 10px; background-color: #ffffffb0; border-radius: 5px; }
+  .chatbox .more { position: absolute; right: 10px; bottom: 8px; width: 10px; height: 10px; background-color: #ffffffb0; border-radius: var(--radius-round); }
   .shown-evidence {
     position: absolute; right: 4%; top: 6%; width: 19%; aspect-ratio: 1; padding: 3px; overflow: hidden;
-    background-color: #f0f0e8; border: 2px solid #303030; border-radius: 4px; box-shadow: 0 4px 14px #00000090;
+    background-color: #f0f0e8; border: 2px solid #303030; border-radius: var(--radius-small); box-shadow: 0 4px 14px #00000090;
     transform-origin: 100% 0; animation: evidence-comes 260ms ease-out;
     img { position: absolute; left: 3px; right: 3px; top: 3px; bottom: 3px; object-fit: contain; }
   }
@@ -33,7 +33,7 @@
   /* It ends above the name on the chatbox. */
   .over-stage {
     position: absolute; left: 1.5%; right: 1.5%; top: 1.5%; height: clamp(240px, var(--record-height, calc(98.5% - var(--chat) - 34px)), 97%); z-index: 5; display: flex; flex-direction: column; overflow: hidden;
-    border: 3px double #e0b050; border-radius: 6px; box-shadow: 0 6px 22px #000000c0; animation: record-comes 160ms ease-out;
+    border: 3px double #e0b050; border-radius: var(--radius); box-shadow: 0 6px 22px #000000c0; animation: record-comes 160ms ease-out;
   }
   .side { position: relative; grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
   /* Evidence needs the room when it is a tab. */
@@ -45,7 +45,7 @@
   .tabbed { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .all-out { flex: 1; text-align: center; color: var(--dim); }
   .tabbed.over .panels { border-color: var(--accent); background-color: var(--chosen); }
-  .emote { position: relative; width: 56px; height: 56px; overflow: hidden; background-color: var(--card); border: 2px solid var(--line); border-radius: 6px; }
+  .emote { position: relative; width: 56px; height: 56px; overflow: hidden; background-color: var(--card); border: 2px solid var(--line); border-radius: var(--radius); }
   .emote:hover { border-color: var(--dim); }
   .emote.on { border-color: var(--accent); }
   .emote img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }

@@ -87,6 +87,7 @@ private:
     std::unique_ptr<Pictures> m_pictures;
     std::unique_ptr<Wardrobe> m_wardrobe;
     std::unique_ptr<ao::app::Inventory> m_inventory;
+    std::unique_ptr<ao::app::Themes> m_themes;
     std::unique_ptr<MainWindow> m_window;
     QList<QUrl> m_pages;
 };
@@ -113,6 +114,7 @@ void UpdatesTest::init()
 void UpdatesTest::cleanup()
 {
     m_window.reset();
+    m_themes.reset();
     m_inventory.reset();
     m_wardrobe.reset();
     m_pictures.reset();
@@ -164,6 +166,8 @@ void UpdatesTest::open(const UpdaterOptions &options, const QString &screenName)
     const QString version = options.current && options.current->isPrerelease() ? u"2.0.0-rc.1"_s : u"1.0.0"_s;
     m_updates = std::make_unique<Updates>(*m_settings, *m_passwords, options, version,
                                           [this](const QUrl &page) { m_pages.append(page); });
+    m_window.reset();
+    m_themes = std::make_unique<ao::app::Themes>(*m_settings, QString());
     m_window = std::make_unique<MainWindow>(Services{.settings = m_settings.get(),
                                                      .passwords = m_passwords.get(),
                                                      .connections = m_connections.get(),
@@ -172,7 +176,8 @@ void UpdatesTest::open(const UpdaterOptions &options, const QString &screenName)
                                                      .media = m_media.get(),
                                                      .pictures = m_pictures.get(),
                                                      .wardrobe = m_wardrobe.get(),
-                                                     .inventory = m_inventory.get()},
+                                                     .inventory = m_inventory.get(),
+                                                     .themes = m_themes.get()},
                                             QList<QUrl>{m_web->url(u"/list"_s)});
     m_window->open(screenName);
     QTRY_VERIFY(m_window->isVisible());
@@ -249,7 +254,8 @@ void UpdatesTest::anUpdateIsAnnouncedOnce()
 
     click(current(), u"open-settings"_s);
     QTRY_VERIFY(has(current(), u"update-open"_s));
-    click(current(), u"update-check"_s);
+    // Its button is in view only after scrolling to it.
+    Q_EMIT current()->actionRequested(u"update.check"_s);
     QTRY_COMPARE(m_web->requests().count("/releases"), 2);
     QTest::qWait(enoughForNothing);
     QVERIFY(overlay() == nullptr);

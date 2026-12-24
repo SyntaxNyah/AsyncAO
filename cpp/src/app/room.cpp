@@ -71,6 +71,10 @@ Room::Room(std::unique_ptr<Connection> connection, RoomServer server)
                     Q_EMIT positionForced(*background.position);
                 }
             });
+    connect(player, &courtroom::PlayerSession::subthemeWanted, this, [this](const QString &name) {
+        m_subtheme = name;
+        Q_EMIT subthemeChanged();
+    });
     connect(player, &courtroom::PlayerSession::musicListChanged, this, [this](const QStringList &music) {
         m_musicList = music;
         Q_EMIT musicListChanged();

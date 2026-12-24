@@ -84,6 +84,8 @@ void SettingsPage::handleValues()
             m_settings.setValue(key, isCheckbox ? QVariant(ui::isTrue(value)) : QVariant(value));
         });
     }
+    m_handlers.onAction(nameOf(m_settings.settingsTab.key()),
+                        [this](const QString &tab) { m_settings.settingsTab.set(tab); });
     m_handlers.onValue(nameOf(m_settings.proxyAddress.key()),
                        [this](const QString &address) { editProxyAddress(address); });
     m_handlers.onValue(nameOf(proxyPasswordKey()),
@@ -105,6 +107,12 @@ void SettingsPage::show()
         m_screen.setValue(nameOf(key), m_settings.value(key).toString());
     }
     m_screen.setValue(nameOf(m_settings.proxyAddress.key()), m_proxyAddress);
+    const auto showTab = [this](bool isOn) {
+        m_screen.setValue(nameOf(m_settings.settingsTab.key()) + nameSeparator + m_shownTab, ui::flag(isOn));
+    };
+    showTab(false);
+    m_shownTab = m_settings.settingsTab();
+    showTab(true);
     m_screen.setValue(u"network.proxy.problem"_s, problemWith(m_proxyAddress));
 
     const bool isStored = m_passwords.storage(proxyPasswordKey()) == passwords::PasswordStore::Storage::Stored;

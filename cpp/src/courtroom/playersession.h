@@ -93,6 +93,8 @@ Q_SIGNALS:
     void testimonyChanged(bool isRecording);
     void moderatorCalled(const QString &text);
     void noticeReceived(const QString &text);
+    // Another look that the server asks for; empty for none.
+    void subthemeWanted(const QString &name);
     void caseAnnounced(const ao2::CASEAToClient &announcement);
 
 private:
@@ -120,6 +122,7 @@ private:
     void handle(const ao2::ZZToClient &packet);
     void handle(const ao2::BB &packet);
     void handle(const ao2::CASEAToClient &packet);
+    void handle(const ao2::ST &packet);
     // For packets of the old way to load, and those without anyone to use them yet.
     template<typename Packet> void handle(const Packet &packet);
 

@@ -5,6 +5,7 @@
 #include "ui/condition.h"
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -97,6 +98,63 @@ std::expected<QByteArray, QString> readBytes(const QString &path)
     return file.readAll();
 }
 
+// The version of what src/app/themes/guide/README.md describes. Themes that ask for a newer one are refused.
+constexpr int themeFormat = 2;
+
+constexpr QLatin1StringView layoutName{"layout.html"};
+constexpr QLatin1StringView subthemeStyleName{"subtheme.css"};
+
+QString textIn(const Element &element)
+{
+    QString text = element.text;
+    for (const auto &child : element.children) {
+        text += textIn(*child);
+    }
+    return text.simplified();
+}
+
+std::expected<void, LoadError> addInfo(const Element &element, const QString &file, ThemeInfo &info)
+{
+    const auto attribute = [&element](const QString &name) { return element.attributes.value(name); };
+    const auto problem = [&element, &file](const QString &message) {
+        return std::unexpected(LoadError{.file = file, .line = element.line, .message = message});
+    };
+    if (element.tag == u"title") {
+        info.title = textIn(element);
+        return {};
+    }
+    if (element.tag == u"meta") {
+        const QHash<QString, QString *> places{{u"author"_s, &info.author},
+                                               {u"version"_s, &info.version},
+                                               {u"license"_s, &info.license},
+                                               {u"description"_s, &info.description}};
+        const QString name = attribute(u"name"_s);
+        const QString content = attribute(u"content"_s);
+        if (QString *place = places.value(name)) {
+            *place = content;
+        } else if (name == u"format" && content.section(u'.', 0, 0).toInt() > themeFormat) {
+            return problem(u"this theme is for a newer AsyncAO (format %1)"_s.arg(content));
+        }
+        return {};
+    }
+    if (element.tag == u"link" && attribute(u"rel"_s) == u"subtheme") {
+        const QString folder = QDir::cleanPath(attribute(u"href"_s));
+        const QString name = folder.section(u'/', -1);
+        if (name.isEmpty() || name.startsWith(u'.')) {
+            return problem(u"a subtheme needs the name of its folder in href="_s);
+        }
+        const QString title = attribute(u"title"_s);
+        info.subthemes.append({.name = name, .title = title.isEmpty() ? name : title, .folder = folder});
+        return {};
+    }
+    for (const auto &child : element.children) {
+        if (const auto added = addInfo(*child, file, info); !added) {
+            return added;
+        }
+    }
+    return {};
+}
+
 // What a page gives a module: <module src="…" label="Save"> puts "Save" where the module says {module.label}. The text
 // can itself be the name of a value, or have one in braces.
 class ModuleValues
@@ -171,12 +229,23 @@ private:
 class Loader
 {
 public:
-    Loader(const QString &folder, QString userStyle) : m_folder(folder), m_userStyle(std::move(userStyle)) { }
+    Loader(const QString &folder, ThemeOptions options) : m_folder(folder), m_options(std::move(options)) { }
 
     LoadedTheme load()
     {
+        auto theme = loadFiles();
+        if (!theme) {
+            // The subtheme can have a file of its own in that place.
+            theme.error().file = onDisk(theme.error().file);
+        }
+        return theme;
+    }
+
+private:
+    LoadedTheme loadFiles()
+    {
         auto theme = std::make_shared<Theme>();
-        const QString layoutPath = m_folder.filePath(u"layout.html"_s);
+        const QString layoutPath = m_folder.filePath(layoutName);
         const auto source = readFile(layoutPath);
         if (!source) {
             return std::unexpected(LoadError{.file = layoutPath, .line = 0, .message = source.error()});
@@ -186,13 +255,20 @@ public:
             return std::unexpected(layout.error());
         }
         theme->layout = std::move(*layout);
+        if (const auto added = addInfo(*theme->layout, layoutPath, theme->info); !added) {
+            return std::unexpected(added.error());
+        }
 
         m_files.append(layoutPath);
+        if (const auto chosen = chooseSubtheme(*theme); !chosen) {
+            return std::unexpected(chosen.error());
+        }
         const auto loaded = theme->styles.add(u"base styles"_s, baseStyles.toString())
                                 .and_then([this, &theme] {
                                     theme->styles.useAsBase();
                                     return loadParts(*theme->layout, *theme, 0);
                                 })
+                                .and_then([this, &theme] { return loadSubthemeStyle(*theme); })
                                 .and_then([this, &theme] { return loadPictures(*theme); });
         if (!loaded) {
             return std::unexpected(loaded.error());
@@ -205,18 +281,82 @@ public:
         return theme;
     }
 
-private:
+    // A subtheme changes how things look, never which there are.
+    std::expected<void, LoadError> chooseSubtheme(Theme &theme)
+    {
+        const Subtheme *subtheme = theme.info.subtheme(m_options.subtheme);
+        if (subtheme == nullptr) {
+            return {};
+        }
+        const auto folder = pathOf(subtheme->folder);
+        if (!folder || !QFileInfo(*folder).isDir()) {
+            return std::unexpected(
+                LoadError{.file = m_files.last(),
+                          .line = 0,
+                          .message = u"the subtheme '%1' is not a folder of the theme"_s.arg(subtheme->folder)});
+        }
+        QDirIterator pages(*folder, {u"*.html"_s}, QDir::Files, QDirIterator::Subdirectories);
+        if (pages.hasNext()) {
+            return std::unexpected(
+                LoadError{.file = pages.next(), .line = 0, .message = u"a subtheme cannot have pages of its own"_s});
+        }
+        m_subthemeFolder = *folder;
+        theme.subtheme = subtheme->name;
+        markScreens(*theme.layout, subtheme->name);
+        return {};
+    }
+
+    // For styles such as screen[subtheme=night].
+    static void markScreens(Element &element, const QString &subtheme)
+    {
+        if (element.tag == u"screen") {
+            element.attributes.insert(u"subtheme"_s, subtheme);
+        }
+        for (const auto &child : element.children) {
+            markScreens(*child, subtheme);
+        }
+    }
+
+    // Where the file really is: the subtheme's, if it has one in the place of the theme's.
+    [[nodiscard]] QString onDisk(const QString &path) const
+    {
+        const QString inFolder = m_folder.relativeFilePath(path);
+        if (m_subthemeFolder.isEmpty() || inFolder.startsWith(u"..") || QDir::isAbsolutePath(inFolder)) {
+            return path;
+        }
+        const QString replaced = m_subthemeFolder + u'/' + inFolder;
+        return QFileInfo(replaced).isFile() && isInside(replaced) ? replaced : path;
+    }
+
+    std::expected<void, LoadError> loadSubthemeStyle(Theme &theme)
+    {
+        const QString path = m_folder.filePath(subthemeStyleName);
+        return onDisk(path) == path ? std::expected<void, LoadError>() : loadStyles(theme, path);
+    }
+
+    std::expected<void, LoadError> loadStyles(Theme &theme, const QString &path)
+    {
+        const auto text = readFile(onDisk(path));
+        if (!text) {
+            return std::unexpected(LoadError{.file = path, .line = 0, .message = text.error()});
+        }
+        const auto faces = theme.styles.fontFaces().size();
+        const auto named = findBackgrounds(path, *text, 1);
+        const auto added = named ? theme.styles.add(path, *named) : std::unexpected(named.error());
+        return added.and_then([&] { return loadFaces(path, theme.styles.fontFaces().sliced(faces)); });
+    }
+
     // A mistake there is no reason to go without the theme.
     void addUserStyle(Theme &theme) const
     {
-        if (m_userStyle.isEmpty() || !QFile::exists(m_userStyle)) {
+        const QString &path = m_options.userStyle;
+        if (path.isEmpty() || !QFile::exists(path)) {
             return;
         }
-        const auto source = readFile(m_userStyle);
-        const auto tried = source
-            ? StyleSheet().add(m_userStyle, *source)
-            : std::unexpected(LoadError{.file = m_userStyle, .line = 0, .message = source.error()});
-        const auto added = tried ? theme.styles.add(m_userStyle, *source) : tried;
+        const auto source = readFile(path);
+        const auto tried = source ? StyleSheet().add(path, *source)
+                                  : std::unexpected(LoadError{.file = path, .line = 0, .message = source.error()});
+        const auto added = tried ? theme.styles.add(path, *source) : tried;
         if (!added) {
             theme.userStyleError = added.error();
         }
@@ -237,9 +377,13 @@ private:
         }
         // A link in the folder can still lead out of it.
         const QString file = m_folder.filePath(path);
+        return isInside(file) ? std::optional(file) : std::nullopt;
+    }
+
+    [[nodiscard]] bool isInside(const QString &file) const
+    {
         const QString realFile = QFileInfo(file).canonicalFilePath();
-        const bool isInside = realFile.isEmpty() || realFile.startsWith(m_folder.canonicalPath() + u'/');
-        return isInside ? std::optional(file) : std::nullopt;
+        return realFile.isEmpty() || realFile.startsWith(m_folder.canonicalPath() + u'/');
     }
 
     // A picture named inside a file is found next to that file.
@@ -274,10 +418,11 @@ private:
         paths.removeDuplicates();
         // Its own pool: this thread is one of the global pool, which could be full of loaders that wait.
         QThreadPool decoders;
-        const auto read = QtConcurrent::blockingMapped<QList<Read>>(&decoders, paths, [](const QString &path) -> Read {
-            const auto file = readBytes(path);
-            return file ? images::decodeNow(*file) : std::unexpected(u"cannot be read"_s);
-        });
+        const auto read
+            = QtConcurrent::blockingMapped<QList<Read>>(&decoders, paths, [this](const QString &path) -> Read {
+                  const auto file = readBytes(onDisk(path));
+                  return file ? images::decodeNow(*file) : std::unexpected(u"cannot be read"_s);
+              });
         QHash<QString, Read> readByPath;
         for (qsizetype i = 0; i < paths.size(); ++i) {
             readByPath.insert(paths.at(i), read.at(i));
@@ -357,7 +502,8 @@ private:
         QString problem;
         for (const PictureName &source : sources) {
             const auto path = pathNextTo(file, source.name);
-            const auto data = path ? readBytes(*path) : std::unexpected(u"is not a file in the theme's folder"_s);
+            const auto data
+                = path ? readBytes(onDisk(*path)) : std::unexpected(u"is not a file in the theme's folder"_s);
             auto face = data ? FontFace::add(*data, name, weight, style != u"normal") : std::unexpected(data.error());
             if (face) {
                 return face;
@@ -400,6 +546,16 @@ private:
         if (const auto problem = problemIn(element.attributes.value(u"style"_s))) {
             return errorAt(element, *problem);
         }
+        if (element.tag == u"link") {
+            const QString kind = element.attributes.value(u"rel"_s, u"stylesheet"_s);
+            if (kind == u"subtheme") {
+                return m_files.size() == 1 ? std::expected<void, LoadError>()
+                                           : errorAt(element, u"only layout.html can name subthemes"_s);
+            }
+            if (kind != u"stylesheet") {
+                return errorAt(element, u"<link rel=%1> is not supported"_s.arg(kind));
+            }
+        }
         if (!sources.contains(element.tag)) {
             return loadChildren(element, theme, depth);
         }
@@ -418,15 +574,15 @@ private:
                 {.path = *path, .name = source, .asWritten = source, .file = m_files.last(), .line = element.line});
             return {};
         }
+        if (const QFile file(onDisk(*path)); !file.exists()) {
+            return errorAt(element, u"there is no file %1"_s.arg(source));
+        }
+        if (element.tag == u"link") {
+            return loadStyles(theme, *path);
+        }
         const auto text = readFile(*path);
         if (!text) {
             return errorAt(element, u"%1 cannot be read: %2"_s.arg(source, text.error()));
-        }
-        if (element.tag == u"link") {
-            const auto faces = theme.styles.fontFaces().size();
-            const auto named = findBackgrounds(*path, *text, 1);
-            const auto added = named ? theme.styles.add(*path, *named) : std::unexpected(named.error());
-            return added.and_then([&] { return loadFaces(*path, theme.styles.fontFaces().sliced(faces)); });
         }
         return addModule(element, *path, *text).and_then([&] { return loadModule(element, theme, *path, depth); });
     }
@@ -491,7 +647,9 @@ private:
     }
 
     QDir m_folder;
-    QString m_userStyle;
+    ThemeOptions m_options;
+    // Empty without one.
+    QString m_subthemeFolder;
     // In the order in which the theme names them, so that the first one with a mistake is always the same.
     QList<Picture> m_pictures;
     QList<FontFace> m_faces;
@@ -691,9 +849,32 @@ const Element *Theme::screen(const QString &name) const
     return findScreen(*layout, name);
 }
 
-LoadedTheme loadTheme(const QString &folder, const QString &userStyle)
+const Subtheme *ThemeInfo::subtheme(const QString &name) const
 {
-    return Loader(folder, userStyle).load();
+    const auto known = std::ranges::find_if(
+        subthemes, [&name](const Subtheme &each) { return each.name.compare(name, Qt::CaseInsensitive) == 0; });
+    return known != subthemes.end() ? &*known : nullptr;
+}
+
+LoadedTheme loadTheme(const QString &folder, const ThemeOptions &options)
+{
+    return Loader(folder, options).load();
+}
+
+std::expected<ThemeInfo, LoadError> readThemeInfo(const QString &folder)
+{
+    const QString path = QDir(folder).filePath(layoutName);
+    const auto source = readFile(path);
+    if (!source) {
+        return std::unexpected(LoadError{.file = path, .line = 0, .message = source.error()});
+    }
+    const auto layout = parseMarkup(path, *source);
+    if (!layout) {
+        return std::unexpected(layout.error());
+    }
+    ThemeInfo info;
+    const auto added = addInfo(**layout, path, info);
+    return added ? std::expected<ThemeInfo, LoadError>(std::move(info)) : std::unexpected(added.error());
 }
 
 std::unique_ptr<Element> fillIn(const Element &element, const Model &model)

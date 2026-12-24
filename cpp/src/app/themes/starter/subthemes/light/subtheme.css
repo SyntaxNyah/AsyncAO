@@ -1,0 +1,24 @@
+/* Comes after the styles of the theme while this subtheme is in use. A subtheme can also have files in the same places as
+   the theme, such as images/mayo.png, which then replace those of the theme. */
+screen {
+  --inset: #ffffff; --drawer: #eceef2; --panel: #f4f5f8; --card: #ffffff; --hover: #e4e8f0; --raised: #d5dbe7;
+  --shade: #30343c80;
+  --line: #dadee6; --line-strong: #b9c0cd;
+
+  --text: #15171c; --soft: #2c3038; --dim: #5d6470; --faint: #9aa1ad;
+
+  --accent: #2563c9; --accent-light: #3f7be0; --accent-ink: #ffffff;
+  --tinted: #dbe7fc; --tinted-line: #8fb1ea; --tinted-text: #1c4a96; --chosen: #cfdffa;
+  --selection-bg: #a9c7f7;
+
+  --danger: #d03b3b; --danger-soft: #b32626; --danger-line: #e6b8b8; --danger-back: #fbeaea;
+  --note: #8a6400; --gold: #c98200;
+
+  --chat-green: #0a7a1f; --chat-red: #c4002d; --chat-orange: #b84a10; --chat-blue: #1464a8;
+  --chat-yellow: #7a6a00; --chat-pink: #a8248f; --chat-cyan: #0a7272; --chat-grey: #56687c;
+}
+.servers-screen { --green: #1f8a35; --yellow: #a07a00; }
+.about-screen {
+  --color-page: #f4f5f8; --color-surface: #ffffff; --color-surface-raised: #e9edf4; --color-control-hover: #d5dbe7;
+  --color-accent: #2563c9; --color-text: #15171c; --color-text-secondary: #5d6470;
+}

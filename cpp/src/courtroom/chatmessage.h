@@ -10,6 +10,7 @@
 
 #include <ao2/packets.h>
 #include <chrono>
+#include <memory>
 #include <optional>
 
 namespace ao::courtroom {
@@ -145,6 +146,9 @@ struct OutgoingChatMessage
 
 // Adds what came with the message.
 void addExtras(ChatMessage &message, const ao2::MEXToClient &extras);
+
+// The same without anybody's style or letter effects.
+[[nodiscard]] std::shared_ptr<const ChatMessage> withoutStyles(ChatMessage message);
 
 // What goes before the message; nothing when it looks as usual.
 [[nodiscard]] std::optional<ao2::MEXToServer> extrasOf(const OutgoingChatMessage &message,

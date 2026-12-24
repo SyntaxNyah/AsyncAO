@@ -21,6 +21,7 @@ using ao::app::Media;
 using ao::app::Pictures;
 using ao::app::Presence;
 using ao::app::Services;
+using ao::app::Themes;
 using ao::app::Updates;
 using ao::app::stubs::PasswordStub;
 using ao::app::stubs::WebStub;
@@ -60,12 +61,18 @@ private Q_SLOTS:
     void panelsKeepTheirWindowsPerServer();
     void aServerLostInTheBackgroundWaits();
     void panelsArePulledOutAndDroppedBack();
-    void whatAThemeDoesNotHaveComesFromTheClient();
-    void aThemeWithAMistakeIsNotUsed();
+    void whatAThemeDoesNotHaveIsNotThere();
+    void aThemeWithAMistakeWaitsForItsMaker();
+    void whatIsSavedShowsAtOnce();
+    void anotherThemeCanBeChosen();
+    void aCopyOfAThemeIsThePlayers();
+    void theServerCanAskForASubtheme();
     void namesThatDoNothingAreReported();
 
 private:
-    void makeWindow(const QString &theme);
+    void makeWindow(const QString &theme = {});
+    // What is said about the theme; null for nothing.
+    [[nodiscard]] Screen *notice() const;
     // A theme with these screens, in the test's folder.
     [[nodiscard]] QString writeTheme(const QString &screens) const;
     void openAndWait(const QString &screenName);
@@ -91,6 +98,7 @@ private:
     std::unique_ptr<Pictures> m_pictures;
     std::unique_ptr<Wardrobe> m_wardrobe;
     std::unique_ptr<ao::app::Inventory> m_inventory;
+    std::unique_ptr<Themes> m_themes;
     std::unique_ptr<MainWindow> m_window;
 };
 
@@ -119,11 +127,14 @@ void MainWindowTest::init()
     m_wardrobe = std::make_unique<Wardrobe>(m_folder->filePath(u"wardrobe.json"_s));
     m_inventory = std::make_unique<ao::app::Inventory>(m_folder->filePath(u"inventories"_s));
     QTest::failOnWarning(QRegularExpression(u"names that do nothing"_s));
-    makeWindow(MainWindow::defaultTheme);
+    makeWindow();
 }
 
 void MainWindowTest::makeWindow(const QString &theme)
 {
+    m_window.reset();
+    m_themes.reset();
+    m_themes = std::make_unique<Themes>(*m_settings, m_folder->filePath(u"themes"_s), theme);
     m_window = std::make_unique<MainWindow>(Services{.settings = m_settings.get(),
                                                      .passwords = m_passwords.get(),
                                                      .connections = m_connections.get(),
@@ -133,14 +144,15 @@ void MainWindowTest::makeWindow(const QString &theme)
                                                      .pictures = m_pictures.get(),
                                                      .wardrobe = m_wardrobe.get(),
                                                      .inventory = m_inventory.get(),
-                                                     .styleFolder = m_folder->filePath(u"themes"_s),
+                                                     .themes = m_themes.get(),
                                                      .sound = ao::audio::Player::Device::None},
-                                            QList<QUrl>{m_web->url()}, theme);
+                                            QList<QUrl>{m_web->url()});
 }
 
 void MainWindowTest::cleanup()
 {
     m_window.reset();
+    m_themes.reset();
     m_inventory.reset();
     m_wardrobe.reset();
     m_pictures.reset();
@@ -163,7 +175,16 @@ QList<Screen *> MainWindowTest::screens() const
 Screen *MainWindowTest::current() const
 {
     const QList<Screen *> all = screens();
-    const auto shown = std::ranges::find_if(all, [](const Screen *screen) { return screen->isVisible(); });
+    const auto shown = std::ranges::find_if(
+        all, [](const Screen *screen) { return screen->isVisible() && screen->item(u"notice-title"_s) == nullptr; });
+    return shown != all.end() ? *shown : nullptr;
+}
+
+Screen *MainWindowTest::notice() const
+{
+    const QList<Screen *> all = screens();
+    const auto shown = std::ranges::find_if(
+        all, [](const Screen *screen) { return screen->isVisible() && screen->item(u"notice-title"_s) != nullptr; });
     return shown != all.end() ? *shown : nullptr;
 }
 
@@ -190,7 +211,7 @@ void MainWindowTest::everyScreenOpens_data()
     QTest::addColumn<QString>("screenName");
     QTest::addColumn<QString>("idOnIt");
     QTest::newRow("servers") << u"servers"_s << u"search"_s;
-    QTest::newRow("settings") << u"settings"_s << u"proxy-mode"_s;
+    QTest::newRow("settings") << u"settings"_s << u"updates-check"_s;
     QTest::newRow("about") << u"about"_s << u"mayo"_s;
 }
 
@@ -213,7 +234,7 @@ void MainWindowTest::aScreenThatDoesNotExistChangesNothing()
     m_window->open(u"courtroom"_s);
 
     QCOMPARE(screens().size(), 1);
-    QVERIFY(current()->item(u"proxy-mode"_s) != nullptr);
+    QVERIFY(current()->item(u"updates-check"_s) != nullptr);
 }
 
 void MainWindowTest::theWindowOpensWithTheFirstScreen()
@@ -233,7 +254,7 @@ void MainWindowTest::buttonsLeadToTheOtherScreens()
     openAndWait(u"servers"_s);
 
     click(u"open-settings"_s);
-    QTRY_VERIFY(current() != nullptr && current()->item(u"proxy-mode"_s) != nullptr);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"updates-check"_s) != nullptr);
     QTRY_COMPARE(screens().size(), 1);
 
     click(u"back"_s);
@@ -260,7 +281,7 @@ void MainWindowTest::aLoadedThemeIsNotLoadedAgain()
     openAndWait(u"servers"_s);
 
     m_window->open(u"settings"_s);
-    QVERIFY(current()->item(u"proxy-mode"_s) != nullptr);
+    QVERIFY(current()->item(u"updates-check"_s) != nullptr);
     m_window->open(u"servers"_s);
     QVERIFY(current()->item(u"search"_s) != nullptr);
 }
@@ -278,7 +299,7 @@ void MainWindowTest::aNewScreenIsReadyBeforeItShows()
     QVERIFY(after != nullptr);
     QVERIFY(after != before);
     QVERIFY(before != nullptr && !before->isVisible());
-    const auto *field = after->item(u"proxy-mode"_s);
+    const auto *field = after->item(u"updates-check"_s);
     QVERIFY(field != nullptr && field->width() > 0 && field->height() > 0);
     QCOMPARE(after->size(), m_window->size());
 }
@@ -341,7 +362,7 @@ void MainWindowTest::joiningOpensTheWardrobe()
 
     // The settings do not end the connection, and lead back.
     click(u"open-settings"_s);
-    QTRY_VERIFY(current() != nullptr && current()->item(u"proxy-mode"_s) != nullptr);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"updates-check"_s) != nullptr);
     click(u"back"_s);
     QTRY_VERIFY(current() != nullptr && current()->item(u"cards"_s) != nullptr);
     QCOMPARE(closed.size(), 0);
@@ -592,16 +613,19 @@ void MainWindowTest::sizesAreKept()
     m_window->open(u"settings"_s);
     m_window->open(u"courtroom"_s);
     QCOMPARE(widthOfSide(), after);
-    makeWindow(MainWindow::defaultTheme);
+    makeWindow();
     openCourtroom();
     QCOMPARE(widthOfSide(), after);
 
     // The size comes from the file now, and is taken out of it again.
     m_window->open(u"settings"_s);
+    current()->ensurePolished();
+    click(u"tab-theme"_s);
+    current()->ensurePolished();
     click(u"reset-sizes"_s);
     m_window->open(u"courtroom"_s);
     QTRY_COMPARE(widthOfSide(), before);
-    makeWindow(MainWindow::defaultTheme);
+    makeWindow();
     openCourtroom();
     QCOMPARE(widthOfSide(), before);
 }
@@ -626,7 +650,7 @@ void MainWindowTest::theStyleSizesTheChatbox()
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(":root { --chatbox-height: 40%; }");
     file.close();
-    makeWindow(MainWindow::defaultTheme);
+    makeWindow();
     QCOMPARE_LT(std::abs(partOfStage() - 0.4), 0.01);
 }
 
@@ -679,33 +703,137 @@ void MainWindowTest::aServerLostInTheBackgroundWaits()
 
 QString MainWindowTest::writeTheme(const QString &screens) const
 {
-    QFile file(m_folder->filePath(u"layout.html"_s));
-    const bool isWritten = file.open(QIODevice::WriteOnly)
+    const QString folder = m_folder->filePath(u"themes/mine"_s);
+    QFile file(folder + u"/layout.html"_s);
+    const bool isWritten = QDir().mkpath(folder) && file.open(QIODevice::WriteOnly)
         && file.write(u"<html><head></head><body>%1</body></html>"_s.arg(screens).toUtf8()) > 0;
-    return isWritten ? m_folder->path() : QString();
+    return isWritten ? folder : QString();
 }
 
-void MainWindowTest::whatAThemeDoesNotHaveComesFromTheClient()
+void MainWindowTest::whatAThemeDoesNotHaveIsNotThere()
 {
     makeWindow(writeTheme(u"<screen name=\"settings\"><div id=\"mine\" on-click=\"back\">Back</div></screen>"_s));
     openAndWait(u"settings"_s);
     QVERIFY(current()->item(u"mine"_s) != nullptr);
+    QVERIFY(notice() == nullptr);
 
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"has no screen servers$"_s));
     click(u"mine"_s);
 
-    QTRY_VERIFY(current() != nullptr && current()->item(u"by-address"_s) != nullptr);
-    m_window->open(u"settings"_s);
+    QTRY_VERIFY(notice() != nullptr);
     QVERIFY(current()->item(u"mine"_s) != nullptr);
+    Q_EMIT notice()->actionRequested(u"theme.default"_s);
+    QTRY_VERIFY(notice() == nullptr);
+    QTRY_VERIFY(current()->item(u"by-address"_s) != nullptr);
 }
 
-void MainWindowTest::aThemeWithAMistakeIsNotUsed()
+void MainWindowTest::aThemeWithAMistakeWaitsForItsMaker()
 {
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"layout.html:1: "_s));
     makeWindow(writeTheme(u"<screen name=\"settings\"><div></screen>"_s));
-    QTest::ignoreMessage(QtCriticalMsg, QRegularExpression(u"layout.html:1: "_s));
+    m_window->open(u"settings"_s);
+    QTRY_VERIFY(notice() != nullptr);
+    QVERIFY(m_window->isVisible());
+    QVERIFY(current() == nullptr);
+    QVERIFY(notice()->model().texts.value(u"notice.file"_s).endsWith(u"layout.html, line 1"));
 
+    (void)writeTheme(u"<screen name=\"settings\"><div id=\"mine\"></div></screen>"_s);
+
+    QTRY_VERIFY(current() != nullptr && current()->item(u"mine"_s) != nullptr);
+    QVERIFY(notice() == nullptr);
+}
+
+void MainWindowTest::whatIsSavedShowsAtOnce()
+{
+    makeWindow(writeTheme(u"<screen name=\"settings\"><div id=\"before\"></div></screen>"_s));
     openAndWait(u"settings"_s);
 
-    QVERIFY(current()->item(u"proxy-mode"_s) != nullptr);
+    (void)writeTheme(u"<screen name=\"settings\"><div id=\"after\"></div></screen>"_s);
+    QTRY_VERIFY(current()->item(u"after"_s) != nullptr);
+
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"layout.html:1: "_s));
+    (void)writeTheme(u"<screen name=\"settings\"><div id=\"broken\"></screen>"_s);
+    QTRY_VERIFY(notice() != nullptr);
+    QVERIFY(current()->item(u"after"_s) != nullptr);
+    Q_EMIT notice()->actionRequested(u"notice.close"_s);
+    QTRY_VERIFY(notice() == nullptr);
+
+    // A file that the theme did not have before, too.
+    (void)writeTheme(u"<screen name=\"settings\"><module src=\"more.html\"></module></screen>"_s);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"layout.html:1: there is no file more.html"_s));
+    QTRY_VERIFY(notice() != nullptr);
+    QFile more(m_folder->filePath(u"themes/mine/more.html"_s));
+    QVERIFY(more.open(QIODevice::WriteOnly));
+    more.write("<div id=\"more\"></div>");
+    more.close();
+    QTRY_VERIFY(current()->item(u"more"_s) != nullptr);
+}
+
+void MainWindowTest::anotherThemeCanBeChosen()
+{
+    (void)writeTheme(u"<screen name=\"settings\"><div id=\"mine\"></div></screen>"_s);
+    openAndWait(u"settings"_s);
+    const auto choices = [this] { return current()->model().lists.value(u"themes"_s); };
+    constexpr qsizetype shippedAndMine = 4;
+    QTRY_COMPARE(choices().size(), shippedAndMine);
+    QCOMPARE(choices().constLast().value(u"id"_s), u"folder/mine"_s);
+
+    Q_EMIT current()->valueEdited(u"theme.name"_s, u"folder/mine"_s);
+    QTRY_VERIFY(current()->item(u"mine"_s) != nullptr);
+    m_settings->settingsTab.set(u"theme"_s);
+    m_settings->themeName.set(u"square"_s);
+    QTRY_VERIFY(current()->item(u"theme-name"_s) != nullptr);
+    QCOMPARE(m_themes->theme()->info.title, u"Square"_s);
+}
+
+void MainWindowTest::aCopyOfAThemeIsThePlayers()
+{
+    openAndWait(u"settings"_s);
+    m_settings->themeName.set(u"starter"_s);
+    QTRY_COMPARE(m_themes->theme()->info.title, u"Starter"_s);
+    const QSignalSpy shown(m_themes.get(), &Themes::folderWanted);
+
+    click(u"tab-theme"_s);
+    click(u"theme-copy"_s);
+
+    QTRY_COMPARE(m_themes->theme()->info.title, u"My Starter"_s);
+    const QString folder = m_folder->filePath(u"themes/my-starter"_s);
+    QCOMPARE(shown.size(), 1);
+    QCOMPARE(shown.constFirst().constFirst().toString(), folder);
+    QCOMPARE(m_settings->themeName(), u"folder/my-starter"_s);
+    QFile changes(folder + u"/my/changes.css"_s);
+    QVERIFY(changes.open(QIODevice::WriteOnly));
+    changes.write("#theme-copy { width: 321px; }");
+    changes.close();
+    constexpr int written = 321;
+    const auto width = [this] {
+        current()->ensurePolished();
+        return qRound(current()->item(u"theme-copy"_s)->width());
+    };
+    QTRY_COMPARE(width(), written);
+
+    m_themes->copy();
+    QTRY_COMPARE(m_themes->theme()->info.title, u"My Starter 2"_s);
+}
+
+void MainWindowTest::theServerCanAskForASubtheme()
+{
+    m_settings->themeName.set(u"starter"_s);
+    join();
+    m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
+    const auto shown = [this] { return m_themes->theme()->subtheme; };
+    QTRY_COMPARE(m_themes->theme()->info.title, u"Starter"_s);
+
+    m_player->sendTextMessage(u"ST#light#1#%"_s);
+    QTRY_COMPARE(shown(), u"light"_s);
+    QVERIFY(current()->item(u"say"_s) != nullptr);
+
+    // The player's own choice wins.
+    m_player->sendTextMessage(u"ST##1#%"_s);
+    QTRY_COMPARE(shown(), QString());
+    m_settings->themeSubtheme.set(u"light"_s);
+    QTRY_COMPARE(shown(), u"light"_s);
 }
 
 void MainWindowTest::namesThatDoNothingAreReported()

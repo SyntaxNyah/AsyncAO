@@ -54,6 +54,12 @@ private Q_SLOTS:
     void brokenThemesNameFileAndLine_data();
     void brokenThemesNameFileAndLine();
     void filesInFoldersAreFound();
+    void theHeadTellsAboutTheTheme();
+    void aNewerFormatIsRefused();
+    void aSubthemeReplacesLooks();
+    void aSubthemeCannotHavePages();
+    void anUnknownSubthemeIsNone();
+    void mistakesInASubthemeNameItsFile();
     void everyPictureGetsItsName();
     void picturesLoadWhileThePoolIsFull();
     void aModuleCanBeUsedTwice();
@@ -79,6 +85,7 @@ private Q_SLOTS:
 
 private:
     void write(const QString &name, const QByteArray &content);
+    void writeNight();
     void show(const QString &css, const QString &content);
 
     std::unique_ptr<QTemporaryDir> m_folder;
@@ -155,7 +162,7 @@ void ThemeTest::brokenThemesNameFileAndLine_data()
     };
     markup("image outside the folder", u"<img src=\"../secret.png\">"_s);
     markup("image from anywhere", u"<img src=\"C:/secret.png\">"_s);
-    markup("image of the program", u"<img src=\":/themes/about/images/mayo.png\">"_s);
+    markup("image of the program", u"<img src=\":/themes/default/images/mayo.png\">"_s);
     markup("broken image", u"<img src=\"broken.png\">"_s);
     markup("missing image", u"<img src=\"none.png\">"_s);
     QTest::newRow("the first of several broken ones")
@@ -206,6 +213,110 @@ void ThemeTest::filesInFoldersAreFound()
     QVERIFY(loadTheme(m_folder->filePath(u"theme"_s)).has_value());
 }
 
+namespace {
+
+constexpr int themesWidth = 3;
+constexpr int nightsWidth = 9;
+
+constexpr const char *layoutWithNight
+    = "<html><head><title>Court &amp; Co</title><meta name=\"author\" content=\"Mia\">"
+      "<meta name=\"format\" content=\"2\">"
+      "<link rel=\"subtheme\" href=\"subthemes/night/\" title=\"Late\">"
+      "<link rel=\"stylesheet\" href=\"styles/one.css\"></head>"
+      "<body><screen name=\"test\"><div id=\"a\"></div></screen></body></html>";
+
+} // namespace
+
+void ThemeTest::writeNight()
+{
+    QVERIFY(QDir(m_folder->path()).mkpath(u"theme/styles"_s));
+    QVERIFY(QDir(m_folder->path()).mkpath(u"theme/subthemes/night/styles"_s));
+    write(u"layout.html"_s, layoutWithNight);
+    write(u"styles/one.css"_s, "#a { width: 10px; height: 10px; background-image: url(../a.png), url(../b.png); }");
+    write(u"a.png"_s, picture(themesWidth));
+    write(u"b.png"_s, picture(themesWidth));
+}
+
+void ThemeTest::theHeadTellsAboutTheTheme()
+{
+    writeNight();
+
+    const auto info = ao::ui::readThemeInfo(m_folder->filePath(u"theme"_s));
+
+    QVERIFY(info.has_value());
+    QCOMPARE(info->title, u"Court & Co"_s);
+    QCOMPARE(info->author, u"Mia"_s);
+    QCOMPARE(info->subthemes.size(), 1);
+    QCOMPARE(info->subthemes.constFirst().name, u"night"_s);
+    QCOMPARE(info->subthemes.constFirst().title, u"Late"_s);
+}
+
+void ThemeTest::aNewerFormatIsRefused()
+{
+    write(u"layout.html"_s, "<html><head>\n<meta name=\"format\" content=\"3\"></head><body></body></html>");
+
+    const auto theme = loadTheme(m_folder->filePath(u"theme"_s));
+
+    QVERIFY(!theme.has_value());
+    QCOMPARE(theme.error().line, 2);
+}
+
+void ThemeTest::aSubthemeReplacesLooks()
+{
+    writeNight();
+    write(u"subthemes/night/a.png"_s, picture(nightsWidth));
+    write(u"subthemes/night/styles/one.css"_s,
+          "#a { width: 20px; height: 20px; background-image: url(../a.png), url(../b.png); }");
+    write(u"subthemes/night/subtheme.css"_s, "screen[subtheme=night] #a { height: 30px; }");
+    const QString folder = m_folder->filePath(u"theme"_s);
+
+    const auto theme = loadTheme(folder, {.subtheme = u"Night"_s});
+
+    QVERIFY2(theme.has_value(), qPrintable(theme.has_value() ? QString() : theme.error().message));
+    QCOMPARE((*theme)->subtheme, u"night"_s);
+    // The other picture is still the theme's.
+    QCOMPARE((*theme)->images.value(folder + u"/a.png"_s).width(), nightsWidth);
+    QCOMPARE((*theme)->images.value(folder + u"/b.png"_s).width(), themesWidth);
+    QQuickWindow window;
+    Screen screen(*theme, u"test"_s, {}, window.contentItem());
+    screen.setSize({100, 100});
+    screen.ensurePolished();
+    QCOMPARE(screen.item(u"a"_s)->size(), QSizeF(20, 30));
+}
+
+void ThemeTest::aSubthemeCannotHavePages()
+{
+    writeNight();
+    write(u"subthemes/night/styles/one.html"_s, "<div></div>");
+
+    const auto theme = loadTheme(m_folder->filePath(u"theme"_s), {.subtheme = u"night"_s});
+
+    QVERIFY(!theme.has_value());
+    QCOMPARE(theme.error().file.section(u'/', -1), u"one.html"_s);
+}
+
+void ThemeTest::anUnknownSubthemeIsNone()
+{
+    writeNight();
+
+    const auto theme = loadTheme(m_folder->filePath(u"theme"_s), {.subtheme = u"dawn"_s});
+
+    QVERIFY(theme.has_value());
+    QVERIFY((*theme)->subtheme.isEmpty());
+}
+
+void ThemeTest::mistakesInASubthemeNameItsFile()
+{
+    writeNight();
+    write(u"subthemes/night/styles/one.css"_s, "\n#a { width: banana; }");
+
+    const auto theme = loadTheme(m_folder->filePath(u"theme"_s), {.subtheme = u"night"_s});
+
+    QVERIFY(!theme.has_value());
+    QCOMPARE(theme.error().file, m_folder->filePath(u"theme/subthemes/night/styles/one.css"_s));
+    QCOMPARE(theme.error().line, 2);
+}
+
 void ThemeTest::everyPictureGetsItsName()
 {
     constexpr int count = 40;
@@ -240,7 +351,7 @@ void ThemeTest::picturesLoadWhileThePoolIsFull()
     const auto restore = qScopeGuard([&pool, threads] { pool.setMaxThreadCount(threads); });
     pool.setMaxThreadCount(1);
 
-    const auto theme = QtConcurrent::run(loadTheme, m_folder->filePath(u"theme"_s), QString());
+    const auto theme = QtConcurrent::run([folder = m_folder->filePath(u"theme"_s)] { return loadTheme(folder); });
 
     QTRY_VERIFY(theme.isFinished());
     QVERIFY(theme.result().has_value());

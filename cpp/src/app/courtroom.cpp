@@ -133,7 +133,7 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &mes
     if (message->characterId >= 0 && m_room->character() == message->characterId) {
         logWaiting(message);
     }
-    m_stage.add(message);
+    m_stage.add(m_settings.showsStyles() ? message : courtroom::withoutStyles(*message));
     if (m_room->character() == message->characterId) {
         write({});
         m_shout = ao2::ShoutModifier::none;

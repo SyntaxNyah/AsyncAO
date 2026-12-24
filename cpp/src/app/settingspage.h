@@ -38,6 +38,7 @@ private:
     passwords::PasswordStore &m_passwords;
     // As typed. Only an address that can be used becomes the setting.
     QString m_proxyAddress;
+    QString m_shownTab;
 };
 
 } // namespace ao::app

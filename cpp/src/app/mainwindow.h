@@ -7,6 +7,8 @@
 #include "app/presence.h"
 #include "app/room.h"
 #include "app/session.h"
+#include "app/themenotice.h"
+#include "app/themes.h"
 #include "app/updates.h"
 #include "app/userstyle.h"
 #include "audio/player.h"
@@ -22,7 +24,6 @@
 #include <QUrl>
 
 #include <memory>
-#include <unordered_map>
 #include <vector>
 
 namespace ao::ui {
@@ -43,8 +44,7 @@ struct Services
     Pictures *pictures = nullptr;
     wardrobe::Wardrobe *wardrobe = nullptr;
     Inventory *inventory = nullptr;
-    // Where the player's own style sheets are, as default/user.css; empty to have none.
-    QString styleFolder = {};
+    Themes *themes = nullptr;
     // What the courtrooms are heard on.
     audio::Player::Device sound = audio::Player::Device::Open;
 };
@@ -57,11 +57,9 @@ class MainWindow : public QQuickWindow
 
 public:
     static constexpr QLatin1StringView firstScreen{"servers"};
-    static constexpr QLatin1StringView defaultTheme{":/themes/default"};
 
-    // The lists are those of the server list screen. The theme is a folder; what it does not have comes from the
-    // themes of the client.
-    MainWindow(Services services, QList<QUrl> serverListAddresses, const QString &theme = defaultTheme);
+    // The lists are those of the server list screen.
+    MainWindow(Services services, QList<QUrl> serverListAddresses);
 
     // Shows the screen of that name: servers, settings or about, and wardrobe or courtroom while the player is on a
     // server.
@@ -89,18 +87,20 @@ private:
     // What a button of any screen can ask for.
     void addActions(ui::Screen &screen);
 
-    // The first theme that has the screen, or that has to be loaded to know. Empty when none has it.
-    [[nodiscard]] QString folderFor(const QString &screenName) const;
-    void load(const QString &folder);
-    // Lets the player change the sizes on a screen of this theme, and shows those they have chosen.
-    void followSizes(ui::Screen &screen, const QString &folder);
-    // The parts of all screens get the sizes that their themes give them.
+    [[nodiscard]] bool canOpen(const ScreenKind &kind) const { return !kind.needsRoom || m_session != nullptr; }
+    [[nodiscard]] const std::shared_ptr<const ui::Theme> &theme() const { return m_services.themes->theme(); }
+    [[nodiscard]] bool hasScreen(const QString &screenName) const;
+    // Builds everything again, from the theme as it is now.
+    void followTheme();
+    // Lets the player change the sizes on a screen, and shows those they have chosen.
+    void followSizes(ui::Screen &screen);
+    // The parts of all screens get the sizes that the theme gives them.
     void resetSizes();
-    void showScreen(const ScreenKind &kind, const QString &folder);
-    void reportUnknownNames(const ui::Screen &screen, const QString &screenName, const QString &folder);
+    void showScreen(const ScreenKind &kind);
+    void reportUnknownNames(const ui::Screen &screen, const QString &screenName);
     // Lays "What's new" over the screen or takes it away, as the updates ask for.
     void showUpdate();
-    // Lets the panels of the courtroom have windows, once the theme that has them is loaded.
+    // Lets the panels of the courtroom have windows.
     void followPanels();
     void enter(const std::shared_ptr<Room> &room);
     // Goes to that server, or to the server list with null.
@@ -117,13 +117,7 @@ private:
 
     Services m_services;
     QList<QUrl> m_serverListAddresses;
-    // The player's theme, then those of the client.
-    QStringList m_themeFolders;
-    // By folder; a theme is loaded once, on first use. One that could not be loaded is null.
-    QHash<QString, std::shared_ptr<const ui::Theme>> m_themes;
-    QSet<QString> m_loadingFolders;
-    // By folder of the theme.
-    std::unordered_map<QString, std::unique_ptr<UserStyle>> m_userStyles;
+    ThemeNotice m_notice;
     // The screen the player asked for last.
     QString m_wanted;
     QString m_screenName;
@@ -135,6 +129,8 @@ private:
     int m_lastSession = 0;
     // The one in front; null while there is none.
     Session *m_session = nullptr;
+    // What the screen is made of.
+    std::shared_ptr<const ui::Theme> m_shownTheme;
     // Whose courtroom or Wardrobe the screen shows.
     const Session *m_shownSession = nullptr;
     // "What's new", while it is shown.

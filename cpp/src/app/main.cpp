@@ -6,6 +6,7 @@
 #include "app/media.h"
 #include "app/pictures.h"
 #include "app/presence.h"
+#include "app/themes.h"
 #include "app/updates.h"
 #include "audio/player.h"
 #include "config/settings.h"
@@ -74,9 +75,8 @@ Options readCommandLine(const QCoreApplication &app)
                                     QString(ao::app::MainWindow::firstScreen));
     parser.addOption(screen);
 
-    const QCommandLineOption theme(u"theme"_s,
-                                   u"Use the theme in this folder. Screens it does not have look as usual."_s,
-                                   u"folder"_s, QString(ao::app::MainWindow::defaultTheme));
+    const QCommandLineOption theme(u"theme"_s, u"Start with this theme: default, square, starter or a folder."_s,
+                                   u"theme"_s);
     parser.addOption(theme);
 
     parser.process(app);
@@ -160,6 +160,9 @@ int run(int argc, char **argv, QString &restartProgram)
     ao::app::Pictures pictures(media.manager());
     ao::wardrobe::Wardrobe wardrobe(folder.filePath(wardrobeFileName));
     ao::app::Inventory inventory(folder.filePath(inventoryFolderName));
+    ao::app::Themes themes(settings, folder.filePath(themesFolderName), options.theme);
+    QObject::connect(&themes, &ao::app::Themes::folderWanted, &app,
+                     [](const QString &path) { QDesktopServices::openUrl(QUrl::fromLocalFile(path)); });
     ao::app::MainWindow window({.settings = &settings,
                                 .passwords = &passwords,
                                 .connections = &connections,
@@ -169,8 +172,8 @@ int run(int argc, char **argv, QString &restartProgram)
                                 .pictures = &pictures,
                                 .wardrobe = &wardrobe,
                                 .inventory = &inventory,
-                                .styleFolder = folder.filePath(themesFolderName)},
-                               ao::network::defaultServerListAddresses(), options.theme);
+                                .themes = &themes},
+                               ao::network::defaultServerListAddresses());
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);
     }

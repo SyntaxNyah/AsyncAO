@@ -51,6 +51,13 @@ module asks for and does not get is a load error, and so is one it has no use fo
 A `<link>` in a module counts for every screen, so the outermost class of a module needs a name that no screen uses for
 something else.
 
+The head of `layout.html` has the theme's `<title>`, its `<meta>` (`author`, `version`, `license`, `description` and
+`format`) and its subthemes: `<link rel="subtheme" href="subthemes/night/" title="Night">`. Any other `rel` than that and
+`stylesheet` is a load error, and so is a `format` higher than `themeFormat` in `src/ui/theme.cpp`. Files in the folder of
+the subtheme in use replace those at the same place in the theme, except HTML, and its `subtheme.css` comes after all styles
+of the theme. Every `<screen>` then has the attribute `subtheme`. The guide for those who make themes is
+`src/app/themes/guide/README.md`.
+
 A click on a `<label>` is a click on the control inside it.
 
 Besides `on-click`, an element can have `on-double-click`, `on-enter` and `on-leave`. The first of two quick clicks is still a

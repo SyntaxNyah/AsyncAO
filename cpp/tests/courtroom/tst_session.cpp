@@ -79,6 +79,7 @@ private Q_SLOTS:
     void aModeratorOnlyGetsAReasonWhereTheServerTakesIt();
     void pingsCarryTheCharacter();
     void looksComeWithTheirMessage();
+    void onlyAReloadAsksForASubtheme();
     void looksAreOnlySentWhereTheyAreKnown();
     void itWorksOnAnotherThread();
 
@@ -594,6 +595,16 @@ void SessionTest::pingsCarryTheCharacter()
     QTRY_COMPARE(lastFrame(), u"CH#4#%"_s);
 }
 
+void SessionTest::onlyAReloadAsksForASubtheme()
+{
+    const QSignalSpy wanted(m_player.get(), &PlayerSession::subthemeWanted);
+    receive(u"ST#night#0#%"_s);
+    receive(u"ST#night#%"_s);
+    QCOMPARE(wanted.size(), 0);
+    receive(u"ST#night#1#%"_s);
+    QCOMPARE(last<QString>(wanted), u"night"_s);
+}
+
 void SessionTest::looksComeWithTheirMessage()
 {
     receive(u"FL#message_extras#cccc_ic_support#%"_s);
@@ -616,6 +627,9 @@ void SessionTest::looksComeWithTheirMessage()
     QCOMPARE(message()->partner->look.scale, 50);
     QCOMPARE(message()->letterEffects,
              (QList<ao::look::EffectRange>{{.start = 2, .length = 4, .effect = ao::look::LetterEffect::Shake}}));
+    const auto plain = ao::courtroom::withoutStyles(*message());
+    QVERIFY(plain->look.isUsual() && plain->partner->look.isUsual() && plain->letterEffects.isEmpty());
+    QCOMPARE(plain->text, message()->text);
     // It is gone with the next one, and with any other packet in between.
     receive(ms);
     QVERIFY(message()->look.isUsual() && message()->letterEffects.isEmpty());

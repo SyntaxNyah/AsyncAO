@@ -62,6 +62,14 @@ template<typename Packet> void PlayerSession::handle(const Packet & /*packet*/)
     qCDebug(lcPlayer) << "ignored a packet";
 }
 
+void PlayerSession::handle(const ao2::ST &packet)
+{
+    // AO2-Client only listens when it is told to show it at once.
+    if (packet.reload) {
+        Q_EMIT subthemeWanted(packet.subtheme);
+    }
+}
+
 void PlayerSession::send(ao2::PacketToServer packet, protocol::LegacyFields legacy)
 {
     Q_EMIT packetReady({.player = {}, .packet = std::move(packet), .legacy = std::move(legacy)});
