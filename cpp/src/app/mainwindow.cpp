@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <array>
-#include <utility>
 
 namespace ao::app {
 
@@ -78,8 +77,7 @@ void MainWindow::leaveServer()
 {
     // The Wardrobe screen keeps it for a moment longer.
     m_room->disconnect(this);
-    m_wantedPanel.clear();
-    m_panels.clear();
+    m_panels.reset();
     m_room.reset();
     m_courtroom.reset();
     open(QString(firstScreen));
@@ -141,9 +139,7 @@ void MainWindow::load(const QString &folder)
         // Either it has the screen, or the next theme is tried.
         open(m_wanted);
         showUpdate();
-        if (!m_wantedPanel.isEmpty()) {
-            popOut(std::exchange(m_wantedPanel, {}));
-        }
+        followPanels();
         // Also without a theme the window opens, so that the program does not go on unseen.
         if (!isVisible() && m_loadingFolders.isEmpty()) {
             show();
@@ -192,7 +188,6 @@ void MainWindow::addActions(ui::Screen &screen)
             leaveServer();
         }
     });
-    actions->onAction(u"pop-out"_s, [this](const QString &panel) { popOut(panel); });
     actions->onAction(u"about.open"_s, [](const QString &page) { QDesktopServices::openUrl(QUrl(page)); });
 }
 
@@ -231,41 +226,27 @@ void MainWindow::showScreen(const ScreenKind &kind, const QString &folder)
     m_screen = screen;
     m_screenName = screenName;
     showUpdate();
+    followPanels();
 }
 
-void MainWindow::popOut(const QString &panel)
+void MainWindow::followPanels()
 {
-    const QString folder = folderFor(PanelWindow::screenName);
-    if (m_courtroom == nullptr || panel.isEmpty() || folder.isEmpty()) {
+    const QString folder = m_courtroom != nullptr ? folderFor(PanelWindow::screenName) : QString();
+    if (folder.isEmpty()) {
         return;
     }
     if (!m_themes.contains(folder)) {
         // Comes back here.
-        m_wantedPanel = panel;
         load(folder);
         return;
     }
-    m_courtroom->setDocked(panel, false);
-    std::unique_ptr<PanelWindow> &window = m_panels[panel];
-    if (window == nullptr) {
-        window = std::make_unique<PanelWindow>(m_themes.value(folder), panel, m_courtroom, *m_services.pictures);
-        reportUnknownNames(window->screen(), PanelWindow::screenName, folder);
-        // The program ends with the main window, whatever else is open.
-        window->setTransientParent(this);
-        // Queued, because the window is still at work.
-        connect(
-            window.get(), &QWindow::visibleChanged, this,
-            [this, panel] {
-                if (const auto closed = m_panels.find(panel);
-                    closed != m_panels.end() && !closed->second->isVisible()) {
-                    m_panels.erase(closed);
-                }
-            },
-            Qt::QueuedConnection);
+    if (m_panels == nullptr) {
+        m_panels = std::make_unique<PanelWindows>(m_themes.value(folder), m_courtroom, *m_services.pictures, *this);
+        connect(m_panels.get(), &PanelWindows::opened, this, [this, folder](const ui::Screen &screen) {
+            reportUnknownNames(screen, PanelWindow::screenName, folder);
+        });
     }
-    window->show();
-    window->raise();
-    window->requestActivate();
+    m_panels->setHome(*m_screen);
 }
 
 void MainWindow::showUpdate()

@@ -19,7 +19,9 @@ qt_add_library(ao_app STATIC
     oocpanel.cpp oocpanel.h
     pairpanel.cpp pairpanel.h
     panels.cpp panels.h
+    panelplaces.cpp panelplaces.h
     panelwindow.cpp panelwindow.h
+    panelwindows.cpp panelwindows.h
     pictures.cpp pictures.h
     presence.cpp presence.h
     room.cpp room.h

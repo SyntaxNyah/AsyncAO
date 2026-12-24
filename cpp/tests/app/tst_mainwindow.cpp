@@ -51,7 +51,7 @@ private Q_SLOTS:
     void backLeadsToTheServerList();
     void joiningOpensTheWardrobe();
     void aLostConnectionLeadsBackToTheServerList();
-    void panelsMoveIntoTheirOwnWindows();
+    void panelsArePulledOutAndDroppedBack();
     void whatAThemeDoesNotHaveComesFromTheClient();
     void aThemeWithAMistakeIsNotUsed();
     void namesThatDoNothingAreReported();
@@ -324,7 +324,7 @@ void MainWindowTest::joiningOpensTheWardrobe()
     QCOMPARE(shownOnDiscord(), u"In the lobby"_s);
 }
 
-void MainWindowTest::panelsMoveIntoTheirOwnWindows()
+void MainWindowTest::panelsArePulledOutAndDroppedBack()
 {
     join();
     m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
@@ -338,34 +338,81 @@ void MainWindowTest::panelsMoveIntoTheirOwnWindows()
         }
         return found;
     };
-    const auto isDocked = [this] {
+    const auto isShown = [this](const QString &id) {
         current()->ensurePolished();
-        return current()->item(u"pairing-dock"_s) != nullptr;
+        return current()->item(id) != nullptr;
     };
+    const auto middleOf = [](const Screen &screen, const QString &id) {
+        const auto *item = screen.item(id);
+        return item != nullptr ? item->mapToScene(item->boundingRect().center()).toPoint() : QPoint();
+    };
+    // From the middle of an element over several places in the window it is in, which can be outside of it.
+    const auto drag = [&middleOf](const Screen &screen, const QString &id, const QList<QPoint> &path) {
+        QQuickWindow *window = screen.window();
+        (void)window->grabWindow();
+        QTest::mousePress(window, Qt::LeftButton, {}, middleOf(screen, id));
+        for (const QPoint &position : path) {
+            QTest::mouseMove(window, position);
+        }
+        QTest::mouseRelease(window, Qt::LeftButton, {}, path.constLast());
+    };
+    const QPoint outside(-300, 200);
+    const QPoint onTheStage(200, 200);
 
-    click(u"dock-pairing"_s);
-    QTRY_VERIFY(isDocked());
-    click(u"pop-out-pairing"_s);
-    QTRY_COMPARE(panels().size(), 1);
-    QTRY_VERIFY(!isDocked());
-    ao::app::PanelWindow *window = panels().constFirst();
-    QCOMPARE(window->transientParent(), m_window.get());
-    const auto *button = window->screen().item(u"dock-back"_s);
-    QVERIFY(button != nullptr && button->width() > 100);
+    // A hand that slips a little still clicks.
+    drag(*current(), u"panel-ooc"_s, {middleOf(*current(), u"panel-ooc"_s) + QPoint(3, 3)});
+    QTRY_VERIFY(isShown(u"ooc-text"_s));
+    QCOMPARE(panels().size(), 0);
 
-    // The same panel again is the same window, another one has its own, and they stay while another screen is open.
-    Q_EMIT current()->actionRequested(u"pop-out(pairing)"_s);
-    Q_EMIT current()->actionRequested(u"pop-out(ooc)"_s);
-    QTRY_COMPARE(panels().size(), 2);
+    // The tab goes with its window, and the next one opens.
+    drag(*current(), u"panel-ooc"_s, {onTheStage, outside});
+    QCOMPARE(panels().size(), 1);
+    ao::app::PanelWindow *ooc = panels().constFirst();
+    QCOMPARE(ooc->transientParent(), m_window.get());
+    QVERIFY(ooc->frameGeometry().contains(m_window->mapToGlobal(outside)));
+    QVERIFY(ooc->page().item(u"ooc-text"_s) != nullptr);
+    QTRY_VERIFY(!isShown(u"panel-ooc"_s) && isShown(u"areas-search"_s));
+
+    // One that is dropped where it was stays there.
+    drag(*current(), u"panel-log"_s, {onTheStage, middleOf(*current(), u"panel-areas"_s)});
+    QCOMPARE(panels().size(), 1);
+    QTRY_VERIFY(isShown(u"panel-log"_s) && isShown(u"log"_s));
+
+    // The windows stay while another screen is open.
     m_window->open(u"wardrobe"_s);
-    QCOMPARE(panels().size(), 2);
+    QCOMPARE(panels().size(), 1);
     m_window->open(u"courtroom"_s);
+    QVERIFY(!isShown(u"panel-ooc"_s));
 
-    Q_EMIT window->screen().actionRequested(u"dock-back(pairing)"_s);
-    QTRY_COMPARE(panels().size(), 1);
-    QTRY_VERIFY(isDocked());
+    // Back by the tab in the window.
+    const auto inOoc = [this, ooc](QPoint position) { return ooc->mapFromGlobal(m_window->mapToGlobal(position)); };
+    (void)ooc->grabWindow();
+    QTest::mousePress(ooc, Qt::LeftButton, {}, middleOf(ooc->page(), u"panel-head"_s));
+    QTest::mouseMove(ooc, inOoc(onTheStage));
+    QVERIFY(ooc->frameGeometry().contains(m_window->mapToGlobal(onTheStage)));
+    QTest::mouseMove(ooc, inOoc(middleOf(*current(), u"panel-areas"_s)));
+    current()->ensurePolished();
+    QVERIFY(current()->model().texts.value(u"dropping.ooc"_s) == u"true"_s);
+    QTest::mouseRelease(ooc, Qt::LeftButton, {}, inOoc(middleOf(*current(), u"panel-areas"_s)));
+    QCOMPARE(panels().size(), 0);
+    QTRY_VERIFY(isShown(u"panel-ooc"_s) && isShown(u"ooc-text"_s));
+
+    // The pairing panel has a place of its own.
+    click(u"dock-pairing"_s);
+    QTRY_VERIFY(isShown(u"pairing-dock"_s));
+    drag(*current(), u"pairing-head"_s, {outside});
+    QCOMPARE(panels().size(), 1);
+    QTRY_VERIFY(!isShown(u"pairing-dock"_s) && !isShown(u"pairing-place"_s));
+    // A window that is closed gives its panel back.
+    panels().constFirst()->close();
+    QTRY_COMPARE(panels().size(), 0);
+    drag(*current(), u"panel-music"_s, {outside});
+    panels().constFirst()->close();
+    QTRY_VERIFY(isShown(u"panel-music"_s));
 
     // They belong to the server.
+    drag(*current(), u"panel-log"_s, {outside});
+    QCOMPARE(panels().size(), 1);
     Q_EMIT current()->actionRequested(u"leave"_s);
     QTRY_COMPARE(panels().size(), 0);
 }

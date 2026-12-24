@@ -48,6 +48,10 @@ public:
     void focus(const QString &id) { change(m_focused, id); }
     // A picture that the page asked for with assetWanted(). One without a size takes away what was there.
     void setAsset(const QString &name, const QImage &picture);
+    // Whether what has this name in drag= can be dropped there: on an element with the name in its drop=.
+    [[nodiscard]] bool takes(const QString &name, QPointF position) const;
+    // All names in that drop=, in the order of the theme.
+    [[nodiscard]] QStringList droppedWith(const QString &name) const;
     // The control that has the keyboard; empty when none has it.
     [[nodiscard]] QString focusedId() const;
 
@@ -56,6 +60,10 @@ Q_SIGNALS:
     void keyPressed(QKeyEvent *event);
     // The text of an element's on-click, such as "about.open(https://…)".
     void actionRequested(const QString &action);
+    // The mouse has taken an element with drag= away and moves. The first position on the desktop is where the button
+    // went down. The element itself can go meanwhile.
+    void dragged(const QString &name, QPointF pointer);
+    void dropped(const QString &name, QPointF pointer);
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const QString &value);
     // An <img asset="…"> is in view or close to it. Asked once for each name, for as long as the page has it.
@@ -66,6 +74,7 @@ protected:
     void updatePolish() override;
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void build();
@@ -86,6 +95,7 @@ private:
     void followFrames(QQuickWindow *window);
     void advance();
 
+    void beginDrag(const QString &name, QPointF start, QPointF pointer);
     [[nodiscard]] bool holdsFocus() const;
     [[nodiscard]] Box *boxOfId(const QString &id) const;
     void change(std::optional<QString> &wish, const QString &id);
@@ -108,6 +118,8 @@ private:
     // Waiting for the page to be laid out.
     std::optional<QString> m_revealed;
     std::optional<QString> m_focused;
+    // What the mouse has taken away.
+    QString m_dragged;
     bool m_fillsMore = false;
     int m_lastRevision = 0;
 };

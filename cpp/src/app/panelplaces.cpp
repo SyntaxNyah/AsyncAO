@@ -1,0 +1,70 @@
+#include "app/panelplaces.h"
+
+#include "ui/condition.h"
+
+#include <algorithm>
+
+namespace ao::app {
+
+using namespace Qt::StringLiterals;
+
+QStringList PanelPlaces::inWindows() const
+{
+    return m_places.keys(Place::Window);
+}
+
+void PanelPlaces::put(const QString &panel, Place place)
+{
+    if (of(panel) != place) {
+        m_places.insert(panel, place);
+        Q_EMIT changed();
+    }
+}
+
+QString PanelPlaces::open(const QStringList &tabs) const
+{
+    const auto isThere = [this](const QString &tab) { return of(tab) != Place::Window; };
+    if (isThere(m_chosen)) {
+        return m_chosen;
+    }
+    const auto chosen = std::ranges::find(tabs, m_chosen);
+    if (const auto after = std::find_if(chosen, tabs.end(), isThere); after != tabs.end()) {
+        return *after;
+    }
+    const auto before = std::find_if(std::make_reverse_iterator(chosen), tabs.rend(), isThere);
+    return before != tabs.rend() ? *before : QString();
+}
+
+void PanelPlaces::choose(const QString &tab)
+{
+    if (m_chosen != tab) {
+        m_chosen = tab;
+        Q_EMIT changed();
+    }
+}
+
+void PanelPlaces::drag(const QString &panel, bool isOverPlace)
+{
+    if (m_dragged != panel || m_isOverPlace != isOverPlace) {
+        m_dragged = panel;
+        m_isOverPlace = isOverPlace;
+        Q_EMIT changed();
+    }
+}
+
+void PanelPlaces::addTo(ui::Model &model) const
+{
+    for (const auto &[panel, place] : m_places.asKeyValueRange()) {
+        model.texts.insert(u"docked.%1"_s.arg(panel), ui::flag(place == Place::Docked));
+        model.texts.insert(u"window.%1"_s.arg(panel), ui::flag(place == Place::Window));
+    }
+    if (!m_dragged.isEmpty()) {
+        model.texts.insert(u"dragged"_s, m_dragged);
+        model.texts.insert(u"dragged.%1"_s.arg(m_dragged), ui::flag(true));
+        model.texts.insert(u"dropping.%1"_s.arg(m_dragged), ui::flag(m_isOverPlace));
+    }
+}
+
+} // namespace ao::app
+
+#include "moc_panelplaces.cpp"

@@ -160,11 +160,19 @@ void ElementItem::setInteractive(bool reactsToState, bool isClickable)
     applyPointer();
 }
 
+void ElementItem::setDraggable(bool isDraggable)
+{
+    if (m_isDraggable != isDraggable) {
+        m_isDraggable = isDraggable;
+        applyPointer();
+    }
+}
+
 void ElementItem::applyPointer()
 {
-    const bool isClickable = m_takesPointer && m_isClickable;
+    const bool isPressable = m_takesPointer && (m_isClickable || m_isDraggable);
     setAcceptHoverEvents(m_takesPointer && m_reactsToState);
-    setAcceptedMouseButtons(isClickable ? Qt::LeftButton : Qt::NoButton);
+    setAcceptedMouseButtons(isPressable ? Qt::LeftButton : Qt::NoButton);
     if (!m_takesPointer) {
         setUnderMouse(false);
     }
@@ -245,7 +253,10 @@ void ElementItem::click()
 
 void ElementItem::mousePressEvent(QMouseEvent *event)
 {
-    takeFocus();
+    m_pressedAt = event->globalPosition();
+    if (m_isClickable) {
+        takeFocus();
+    }
     setState(State::Active, true);
     if (m_tracksPointer) {
         Q_EMIT pointerPressed(event->scenePosition());
@@ -255,6 +266,13 @@ void ElementItem::mousePressEvent(QMouseEvent *event)
 
 void ElementItem::mouseMoveEvent(QMouseEvent *event)
 {
+    // Further than a hand slips while it clicks.
+    constexpr double pullDistance = 16;
+    const QRectF near = boundingRect().adjusted(-pullDistance, -pullDistance, pullDistance, pullDistance);
+    if (m_isDraggable && !near.contains(event->position())) {
+        Q_EMIT pulledAway(m_pressedAt, event->globalPosition());
+        return;
+    }
     if (m_tracksPointer) {
         Q_EMIT pointerMoved(event->scenePosition());
     }

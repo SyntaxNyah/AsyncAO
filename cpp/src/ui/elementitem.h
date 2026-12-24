@@ -58,6 +58,8 @@ public:
     void setTracksPointer(bool tracks) { m_tracksPointer = tracks; }
     // Whether a click gives it the keyboard.
     void setTakesFocus(bool takes) { m_takesFocus = takes; }
+    // Tells when the mouse takes it away.
+    void setDraggable(bool isDraggable);
     // As if the mouse had clicked it.
     void click();
     // Takes scrolling in these directions for itself instead of passing it on.
@@ -68,6 +70,8 @@ public:
 Q_SIGNALS:
     void statesChanged(ao::ui::States states);
     void underMouseChanged();
+    // The mouse went away from it with the button down. Where it was pressed and where it is, both on the desktop.
+    void pulledAway(QPointF start, QPointF pointer);
     void clicked();
     // Both in the coordinates of the screen. The first is followed by the second.
     void pointerPressed(QPointF position);
@@ -104,6 +108,8 @@ private:
     // The system's letters have edges for one background, so captured or turned text is drawn without them.
     bool m_usesOwnLetters = false;
     bool m_tracksPointer = false;
+    bool m_isDraggable = false;
+    QPointF m_pressedAt;
     bool m_takesFocus = true;
     Qt::Orientations m_scrolling;
     QList<QRectF> m_parts;

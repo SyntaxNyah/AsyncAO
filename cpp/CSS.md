@@ -59,6 +59,10 @@ The name of a list can contain values of the entry around it, so `<repeat model=
 An element with `stays-at-end="yes"` that scrolls begins at its end and stays there when more is added, unless somebody has
 scrolled away from it.
 
+The mouse can pull an element with `drag="log"` away, and drop it on one that has the name in its `drop="log ooc"`. The
+program decides what that does: in the courtroom, a panel gets a window of its own and comes back. A click on the element
+stays a click.
+
 `<img asset="{a.value}">` shows a picture that the program finds, such as a character's icon, instead of one of the
 theme. It is only asked for once it is in view. Until it comes, and when there is none, the element is
 `:placeholder-shown`, so `img:placeholder-shown + .initials` can show something in its place.

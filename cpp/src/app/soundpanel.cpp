@@ -11,7 +11,7 @@ namespace {
 struct Volume
 {
     QLatin1StringView name;
-    config::Settings::Setting<int> config::Settings::*setting;
+    config::Settings::Setting<int> config::Settings::*setting = nullptr;
 };
 
 constexpr std::array volumes{

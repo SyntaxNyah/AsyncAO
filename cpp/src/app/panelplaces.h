@@ -1,0 +1,50 @@
+#pragma once
+
+#include "ui/theme.h"
+
+#include <QHash>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+
+namespace ao::app {
+
+// Where the player has put the panels of the courtroom, by the names that the theme gives them.
+class PanelPlaces : public QObject
+{
+    Q_OBJECT
+
+public:
+    enum class Place {
+        // Where the theme has it: a tab, or closed.
+        Usual,
+        // Opened beside the others.
+        Docked,
+        Window,
+    };
+
+    [[nodiscard]] Place of(const QString &panel) const { return m_places.value(panel); }
+    [[nodiscard]] QStringList inWindows() const;
+    void put(const QString &panel, Place place);
+
+    // The tab that is open. While the chosen one is in a window, it is the one beside it.
+    [[nodiscard]] QString open(const QStringList &tabs) const;
+    void choose(const QString &tab);
+
+    // The one the player drags right now, and whether it is where it can be dropped.
+    void drag(const QString &panel, bool isOverPlace);
+    void endDrag() { drag({}, false); }
+
+    void addTo(ui::Model &model) const;
+
+Q_SIGNALS:
+    void changed();
+
+private:
+    QHash<QString, Place> m_places;
+    QString m_chosen = QStringLiteral("log");
+    QString m_dragged;
+    bool m_isOverPlace = false;
+};
+
+} // namespace ao::app

@@ -19,11 +19,32 @@
 
 namespace ao::ui {
 
+using namespace Qt::StringLiterals;
+
 namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcUi, "ao.ui", QtInfoMsg)
 
 constexpr double arrowStep = 60;
+
+QStringList namesIn(const Element &element)
+{
+    return element.attributes.value(u"drop"_s).split(u' ', Qt::SkipEmptyParts);
+}
+
+// Of the first element in the markup that has this name in its drop=.
+QStringList namesBeside(const Element &element, const QString &name)
+{
+    if (const QStringList names = namesIn(element); names.contains(name)) {
+        return names;
+    }
+    for (const auto &child : element.children) {
+        if (const QStringList names = namesBeside(*child, name); !names.isEmpty()) {
+            return names;
+        }
+    }
+    return {};
+}
 
 } // namespace
 
@@ -32,6 +53,7 @@ Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQ
 {
     connect(&m_controls, &PageControls::actionRequested, this, &Screen::actionRequested);
     connect(&m_controls, &PageControls::valueEdited, this, &Screen::valueEdited);
+    connect(&m_controls, &PageControls::pulledAway, this, &Screen::beginDrag);
     // The parent can already have a window, and then nothing announces it.
     followFrames(window());
     connect(this, &QQuickItem::windowChanged, this, &Screen::followFrames);
@@ -182,6 +204,48 @@ std::optional<QRectF> Screen::placeOf(const QString &id) const
         place.translate(box->rect.topLeft());
     }
     return place;
+}
+
+bool Screen::takes(const QString &name, QPointF position) const
+{
+    return std::ranges::any_of(m_page.nodes, [&](const std::unique_ptr<Node> &node) {
+        return namesIn(*node->element).contains(name) && node->item->contains(node->item->mapFromItem(this, position));
+    });
+}
+
+QStringList Screen::droppedWith(const QString &name) const
+{
+    const Element *screen = m_page.theme->screen(m_name);
+    return screen != nullptr ? namesBeside(*screen, name) : QStringList();
+}
+
+void Screen::beginDrag(const QString &name, QPointF start, QPointF pointer)
+{
+    m_dragged = name;
+    // The window gets the mouse until the button is up. An item would lose it when another window becomes active, such
+    // as the one that is dragged.
+    window()->installEventFilter(this);
+    if (QQuickItem *grabber = window()->mouseGrabberItem()) {
+        grabber->ungrabMouse();
+    }
+    Q_EMIT dragged(name, start);
+    Q_EMIT dragged(name, pointer);
+}
+
+bool Screen::eventFilter(QObject *watched, QEvent *event)
+{
+    const bool isMove = event->type() == QEvent::MouseMove;
+    if (m_dragged.isEmpty() || (!isMove && event->type() != QEvent::MouseButtonRelease)) {
+        return QQuickItem::eventFilter(watched, event);
+    }
+    const auto *mouse = static_cast<const QMouseEvent *>(event);
+    if (isMove && mouse->buttons().testFlag(Qt::LeftButton)) {
+        Q_EMIT dragged(m_dragged, mouse->globalPosition());
+    } else if (isMove || mouse->button() == Qt::LeftButton) {
+        watched->removeEventFilter(this);
+        Q_EMIT dropped(std::exchange(m_dragged, {}), mouse->globalPosition());
+    }
+    return true;
 }
 
 Box *Screen::boxOfId(const QString &id) const

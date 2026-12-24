@@ -49,6 +49,8 @@ public:
 Q_SIGNALS:
     // The text of an element's on-click or on-submit.
     void actionRequested(const QString &action);
+    // The mouse takes an element with this drag= away.
+    void pulledAway(const QString &name, QPointF start, QPointF pointer);
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const QString &value);
 

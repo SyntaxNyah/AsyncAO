@@ -96,6 +96,9 @@ void PageControls::add(Node &node)
             Q_EMIT actionRequested(action);
         }
     });
+    connect(node.item, &ElementItem::pulledAway, &m_page.screen, [this, &node](QPointF start, QPointF pointer) {
+        Q_EMIT pulledAway(node.element->attributes.value(u"drag"_s), start, pointer);
+    });
     const Element &element = *node.element;
     const QString type = element.attributes.value(u"type"_s, u"text"_s);
     const bool isCheckbox = element.tag == u"input" && type == u"checkbox";

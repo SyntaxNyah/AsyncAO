@@ -24,6 +24,7 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
         pictures.show(m_screen, name, QUrl(name), group);
     });
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
+    connect(&m_courtroom->places(), &PanelPlaces::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::textChanged, this, &CourtroomPage::showText);
     m_screen.embed(u"viewport"_s, m_courtroom->viewport());
     m_screen.embed(u"message"_s, m_text);
@@ -40,12 +41,12 @@ void CourtroomPage::handleInput()
         m_courtroom->chooseEmote(number.toInt() - 1);
         m_screen.focus(u"say"_s);
     });
-    m_handlers.onAction(u"panel"_s, [this](const QString &name) {
-        m_panel = name;
-        show();
-    });
+    m_handlers.onAction(u"panel"_s, [this](const QString &name) { m_courtroom->places().choose(name); });
     m_handlers.onAction(u"dock"_s, [this](const QString &name) {
-        m_courtroom->setDocked(name, !m_courtroom->docked().contains(name));
+        PanelPlaces &places = m_courtroom->places();
+        places.put(name,
+                   places.of(name) == PanelPlaces::Place::Usual ? PanelPlaces::Place::Docked
+                                                                : PanelPlaces::Place::Usual);
     });
     m_handlers.onAction(u"say"_s, [this](const QString &) { m_courtroom->say(); });
     m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom->write(text); });
@@ -61,12 +62,13 @@ ui::Model CourtroomPage::model() const
     const stage::ShownText &shown = m_courtroom->stage().text();
     const bool isPlaying = m_courtroom->room().character().has_value();
     const QString &character = m_courtroom->character();
+    const QString panel = m_courtroom->places().open(m_screen.droppedWith(u"log"_s));
     ui::Model model;
     model.texts = {{u"server"_s, m_courtroom->room().server().name},
                    {u"character"_s, character},
                    {u"playing"_s, flag(isPlaying)},
-                   {u"panel"_s, m_panel},
-                   {u"panel.%1"_s.arg(m_panel), flag(true)},
+                   {u"panel"_s, panel},
+                   {u"panel.%1"_s.arg(panel), flag(true)},
                    {u"say"_s, m_courtroom->text()},
                    {u"shownames"_s, flag(m_courtroom->room().features().has(courtroom::feature::shownames))},
                    {u"showname"_s, m_courtroom->showname()},
@@ -75,9 +77,7 @@ ui::Model CourtroomPage::model() const
                    {u"chat.shown"_s, flag(shown.isVisible)},
                    {u"chat.name"_s, shown.isVisible ? shown.showname : QString()},
                    {u"chat.finished"_s, flag(shown.isVisible && shown.isFinished)}};
-    for (const QString &name : m_courtroom->docked()) {
-        model.texts.insert(u"docked.%1"_s.arg(name), flag(true));
-    }
+    m_courtroom->places().addTo(model);
     QList<ui::Model::Entry> &emotes = model.lists[u"emotes"_s];
     qsizetype number = 0;
     for (const courtroom::Emote &emote : m_courtroom->emotes()) {

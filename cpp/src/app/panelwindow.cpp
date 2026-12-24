@@ -1,10 +1,14 @@
 #include "app/panelwindow.h"
 
-#include "app/handlers.h"
 #include "ui/condition.h"
 
+#include <QCursor>
 #include <QGuiApplication>
 #include <QUrl>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 
 #include <utility>
 
@@ -32,12 +36,7 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
     connect(m_screen, &ui::Screen::assetWanted, this, [this, &pictures](const QString &name) {
         pictures.show(*m_screen, name, QUrl(name), media::Group::CharacterIcon);
     });
-    // Queued, because the window can go with it.
-    auto *actions = new Handlers(*m_screen, m_screen, Qt::QueuedConnection);
-    actions->onAction(u"dock-back"_s, [this](const QString &name) {
-        m_courtroom->setDocked(name, true);
-        close();
-    });
+    connect(&m_courtroom->places(), &PanelPlaces::changed, this, &PanelWindow::showPanel);
     showPanel();
     m_screen->setSize(size());
     m_screen->ensurePolished();
@@ -49,8 +48,30 @@ void PanelWindow::showPanel()
 {
     ui::Model model;
     model.texts = {{u"panel"_s, m_panel}, {u"panel.%1"_s.arg(m_panel), ui::flag(true)}};
+    m_courtroom->places().addTo(model);
     m_panels->addTo(model);
     m_screen->setModel(model);
+}
+
+// Windows moves the window itself, and only these messages tell of it.
+bool PanelWindow::nativeEvent(const QByteArray &type, void *message, qintptr *result)
+{
+#ifdef Q_OS_WIN
+    switch (static_cast<const MSG *>(message)->message) {
+    case WM_MOVING:
+        m_isMoved = true;
+        Q_EMIT titleDragged(QCursor::pos());
+        break;
+    case WM_EXITSIZEMOVE:
+        if (std::exchange(m_isMoved, false)) {
+            Q_EMIT titleDropped(m_panel, QCursor::pos());
+        }
+        break;
+    default:
+        break;
+    }
+#endif
+    return QQuickWindow::nativeEvent(type, message, result);
 }
 
 void PanelWindow::resizeEvent(QResizeEvent *event)

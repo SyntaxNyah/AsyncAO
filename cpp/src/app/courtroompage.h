@@ -39,8 +39,6 @@ private:
     std::shared_ptr<Courtroom> m_courtroom;
     Panels m_panels;
     ShoutPanel m_shouts;
-    // Which of the theme's panels is open, by the theme's own name for it.
-    QString m_panel = QStringLiteral("log");
     ChatText m_text;
 };
 

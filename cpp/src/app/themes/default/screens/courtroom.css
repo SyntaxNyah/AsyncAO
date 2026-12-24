@@ -15,16 +15,17 @@
   }
   .chatbox .more { position: absolute; right: 10px; bottom: 8px; width: 10px; height: 10px; background-color: #ffffffb0; border-radius: 5px; }
   .dock { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
-  .dock-head { display: flex; align-items: center; flex-shrink: 0; height: 40px; padding: 0 6px 0 12px; }
-  .dock-head button { height: 26px; line-height: 24px; }
+  .dock-head { display: flex; align-items: center; flex-shrink: 0; height: 40px; padding: 0 6px 0 12px; cursor: grab; }
   .dock-title { flex: 1; font-weight: 700; color: var(--text); }
   .side { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-left: 1px solid var(--line); }
   .emotes { flex: 0 1 auto; min-height: 0; max-height: 45%; display: grid; grid-template-columns: repeat(auto-fill, 56px); gap: 6px; align-content: start; justify-content: center; padding: 10px; overflow: auto; }
   .panels { margin: 0 10px 8px; }
   .panels .pill { flex: 1; justify-content: center; padding: 0 8px; }
-  .panels .pill.out { flex: none; }
-  .own-window { width: 12px; height: 10px; border: 1px solid var(--dim); border-top-width: 3px; border-radius: 2px; }
-  .pill:hover .own-window { border-color: var(--text); }
+  .tabbed { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .all-out { flex: 1; text-align: center; color: var(--dim); }
+  .place { align-items: center; justify-content: center; color: var(--dim); border: 2px dashed var(--line-strong); }
+  .place.over { color: var(--tinted-text); border-color: var(--accent); background-color: var(--chosen); }
+  .tabbed.over .panels { border-color: var(--accent); background-color: var(--chosen); }
   .emote { position: relative; width: 56px; height: 56px; overflow: hidden; background-color: var(--card); border: 2px solid var(--line); border-radius: 6px; }
   .emote:hover { border-color: var(--dim); }
   .emote.on { border-color: var(--accent); }

@@ -27,15 +27,22 @@ public:
     Q_DISABLE_COPY_MOVE(PanelWindow)
     ~PanelWindow() override;
 
-    [[nodiscard]] ui::Screen &screen() const { return *m_screen; }
+    [[nodiscard]] ui::Screen &page() const { return *m_screen; }
+
+Q_SIGNALS:
+    // The player moves the window by its title bar.
+    void titleDragged(QPointF pointer);
+    void titleDropped(const QString &panel, QPointF pointer);
 
 protected:
+    bool nativeEvent(const QByteArray &type, void *message, qintptr *result) override;
     void resizeEvent(QResizeEvent *event) override;
 
 private:
     void showPanel();
 
     QString m_panel;
+    bool m_isMoved = false;
     std::shared_ptr<Courtroom> m_courtroom;
     // Belongs to the window, and the panels to it.
     ui::Screen *m_screen = nullptr;

@@ -97,6 +97,7 @@ void PageElements::applyAttributes(Node &node)
         const bool isClickable = !element.attributes.value(u"on-click"_s).isEmpty();
         node.item->setInteractive(m_page.theme->styles.hasStateRules(element), isClickable);
     }
+    node.item->setDraggable(!element.attributes.value(u"drag"_s).isEmpty());
     const bool isDisabled = isTrue(element.attributes.value(u"disabled"_s));
     node.item->setEnabled(!isDisabled);
     node.element->states.setFlag(State::Disabled, isDisabled);
