@@ -1,0 +1,93 @@
+#include "look/look.h"
+#include "look/texteffects.h"
+
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+using namespace ao::look;
+
+class LookTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void looksAreReadAndWritten_data();
+    void looksAreReadAndWritten();
+    void whatIsNotKnownIsLeftOut_data();
+    void whatIsNotKnownIsLeftOut();
+    void effectsCountWholeCharacters();
+    void badEffectsAreLeftOut();
+};
+
+void LookTest::looksAreReadAndWritten_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::newRow("usual") << QString();
+    QTest::newRow("painted") << u"tint=ff8800;filter=grayscale;split=40.0000ff"_s;
+    QTest::newRow("numbers") << u"opacity=80;brightness=150;scale=60;rotate=359"_s;
+    QTest::newRow("switches") << u"rainbow;mirror;glow;wobble;spin;shadow;outline"_s;
+    QTest::newRow("colored outline") << u"outline=00ff00"_s;
+    QTest::newRow("motion") << u"motion=pendulum"_s;
+    QTest::newRow("path") << u"path=4888c800ff"_s;
+    QTest::newRow("glitch") << u"glitch=classic"_s;
+    QTest::newRow("colored glitch") << u"glitch=heavy.ff0000.0000ff"_s;
+}
+
+void LookTest::looksAreReadAndWritten()
+{
+    QFETCH(const QString, text);
+    const Look look = readLook(text);
+    QCOMPARE(writeLook(look), text);
+    QCOMPARE(look.isUsual(), text.isEmpty());
+}
+
+void LookTest::whatIsNotKnownIsLeftOut_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QString>("known");
+    QTest::newRow("options") << u"hologram;spin;size=3"_s << u"spin"_s;
+    QTest::newRow("empty ones") << u";;=;tint;tint=;spin;"_s << u"spin"_s;
+    QTest::newRow("colors") << u"tint=red;split=40.12345g;outline=nonsense"_s << u"outline"_s;
+    QTest::newRow("numbers out of range")
+        << u"opacity=0;brightness=999;scale=-5;rotate=999999999999"_s << u"opacity=25;brightness=200;scale=50"_s;
+    QTest::newRow("names") << u"filter=;motion=fly;glitch=new"_s << u"glitch=classic"_s;
+    QTest::newRow("paths") << u"path=48"_s << QString();
+    QTest::newRow("half a point") << u"path=48888"_s << QString();
+    QTest::newRow("no point") << u"path=488g"_s << QString();
+    QTest::newRow("too many points") << u"path="_s + QString(34, u'8') << QString();
+}
+
+void LookTest::whatIsNotKnownIsLeftOut()
+{
+    QFETCH(const QString, text);
+    QFETCH(const QString, known);
+    QCOMPARE(writeLook(readLook(text)), known);
+}
+
+void LookTest::effectsCountWholeCharacters()
+{
+    const QString message = u"  a\U0001F600bc"_s;
+    const QList<EffectRange> ranges = readTextEffects(u"1.2.wave;3.99.blink"_s, message);
+    QCOMPARE(ranges,
+             (QList<EffectRange>{{.start = 3, .length = 3, .effect = LetterEffect::Wave},
+                                 {.start = 6, .length = 1, .effect = LetterEffect::Blink}}));
+    QCOMPARE(writeTextEffects(ranges, message), u"1.2.wave;3.1.blink"_s);
+    // The spaces at the start do not count.
+    QCOMPARE(writeTextEffects({{.start = 0, .length = message.size(), .effect = LetterEffect::Shake}}, message),
+             u"0.4.shake"_s);
+}
+
+void LookTest::badEffectsAreLeftOut()
+{
+    QVERIFY(readTextEffects(u"0.1;x.1.shake;0.0.shake;-1.2.shake;9.1.shake;0.1.dance;;0.1."_s, u"abc"_s).isEmpty());
+    QVERIFY(readTextEffects(u"0.1.shake"_s, u"   "_s).isEmpty());
+    QStringList many;
+    for (int i = 0; i < 20; ++i) {
+        many.append(u"0.1.shake"_s);
+    }
+    QCOMPARE(readTextEffects(many.join(u';'), u"abc"_s).size(), 8);
+}
+
+QTEST_GUILESS_MAIN(LookTest)
+
+#include "tst_look.moc"

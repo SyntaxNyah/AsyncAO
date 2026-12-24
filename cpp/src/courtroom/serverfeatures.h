@@ -17,6 +17,8 @@ inline constexpr QLatin1StringView effects{"effects"};
 inline constexpr QLatin1StringView expandedDeskModifiers{"expanded_desk_mods"};
 inline constexpr QLatin1StringView flipping{"flipping"};
 inline constexpr QLatin1StringView loopingSounds{"looping_sfx"};
+// How characters and texts look, in a packet of its own.
+inline constexpr QLatin1StringView messageExtras{"message_extras"};
 inline constexpr QLatin1StringView modcallReason{"modcall_reason"};
 inline constexpr QLatin1StringView preanimationZoom{"prezoom"};
 // More than one player on a connection.

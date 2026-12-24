@@ -1,6 +1,8 @@
 #pragma once
 
 #include "courtroom/serverfeatures.h"
+#include "look/look.h"
+#include "look/texteffects.h"
 #include "protocol/serverprotocol.h"
 
 #include <QList>
@@ -38,6 +40,7 @@ struct Partner
     ao2::Offset offset;
     bool isFlipped = false;
     bool isSpeakerInFront = true;
+    look::Look look{}; // NOLINT(readability-redundant-member-init)
 };
 
 // What a character file says to do on single frames of an animation.
@@ -88,6 +91,9 @@ struct ChatMessage
     QString blipName;
     // The stage slides to the speaker's position.
     bool slides = false;
+    look::Look look;
+    // Over the text with its markup.
+    QList<look::EffectRange> letterEffects;
 };
 
 // What the player says. Only what the server's features allow reaches the server.
@@ -129,11 +135,20 @@ struct OutgoingChatMessage
     // Empty to use the character's own.
     QString blipName;
     bool slides = false;
+    look::Look look;
+    QList<look::EffectRange> letterEffects;
 };
 
 // Nothing for a message that AO2-Client does not show either.
 [[nodiscard]] std::optional<ChatMessage> toChatMessage(const ao2::MSToClient &packet, const ServerFeatures &features,
                                                        int characterCount);
+
+// Adds what came with the message.
+void addExtras(ChatMessage &message, const ao2::MEXToClient &extras);
+
+// What goes before the message; nothing when it looks as usual.
+[[nodiscard]] std::optional<ao2::MEXToServer> extrasOf(const OutgoingChatMessage &message,
+                                                       const ServerFeatures &features);
 
 // The player is left empty; the ServerSession fills it in.
 [[nodiscard]] protocol::OutgoingPacket toPacket(const OutgoingChatMessage &message, const ServerFeatures &features);

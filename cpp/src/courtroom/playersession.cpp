@@ -52,6 +52,9 @@ int PlayerSession::characterId() const
 void PlayerSession::receive(const ao2::PacketToClient &packet)
 {
     std::visit([this](const auto &received) { handle(received); }, packet);
+    if (!std::holds_alternative<ao2::MEXToClient>(packet)) {
+        m_extras.reset();
+    }
 }
 
 template<typename Packet> void PlayerSession::handle(const Packet & /*packet*/)
@@ -66,6 +69,10 @@ void PlayerSession::send(ao2::PacketToServer packet, protocol::LegacyFields lega
 
 void PlayerSession::handle(const ao2::DONE & /*packet*/)
 {
+    if (m_server->features.has(feature::messageExtras)) {
+        // Empty, it asks for those of the others.
+        send(ao2::MEXToServer{});
+    }
     Q_EMIT ready();
 }
 
@@ -252,8 +259,16 @@ void PlayerSession::handle(const ao2::SP &packet)
 void PlayerSession::handle(const ao2::MSToClient &packet)
 {
     if (auto message = toChatMessage(packet, m_server->features, m_server->characterCount)) {
+        if (m_extras) {
+            addExtras(*message, *m_extras);
+        }
         Q_EMIT chatMessageReceived(std::make_shared<const ChatMessage>(std::move(*message)));
     }
+}
+
+void PlayerSession::handle(const ao2::MEXToClient &packet)
+{
+    m_extras = packet;
 }
 
 void PlayerSession::handle(const ao2::CTToClient &packet)
@@ -294,6 +309,9 @@ void PlayerSession::sendOoc(const QString &name, const QString &text)
 
 void PlayerSession::sendChatMessage(const OutgoingChatMessage &message)
 {
+    if (auto extras = extrasOf(message, m_server->features)) {
+        send(std::move(*extras));
+    }
     Q_EMIT packetReady(toPacket(message, m_server->features));
 }
 

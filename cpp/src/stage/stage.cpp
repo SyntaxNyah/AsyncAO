@@ -568,7 +568,8 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
                            .fit = fitOf(file.isStretched(name)),
                            .scaling = scalingOf(file.scaling(name)),
                            .offset = shareOf(moment.offset),
-                           .isMirrored = message.isFlipped});
+                           .isMirrored = message.isFlipped,
+                           .look = message.look});
         }
     };
     const auto addPartner = [&] {
@@ -579,7 +580,8 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
                            .fit = fitOf(file.isStretched(message.partner->emote)),
                            .scaling = scalingOf(file.scaling(message.partner->emote)),
                            .offset = shareOf(message.partner->offset),
-                           .isMirrored = message.partner->isFlipped});
+                           .isMirrored = message.partner->isFlipped,
+                           .look = message.partner->look});
         }
     };
     if (message.partner && !message.partner->isSpeakerInFront) {

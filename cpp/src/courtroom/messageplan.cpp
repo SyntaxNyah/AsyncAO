@@ -190,7 +190,7 @@ std::optional<StageMoment> MessagePlan::at(milliseconds time) const
 MessagePlan planMessage(const ChatMessage &message, const PictureLengths &lengths,
                         std::optional<milliseconds> textDelay, const TextSpeed &speed)
 {
-    MessageText text = readMessageText(message.text, message.textColor, speed);
+    MessageText text = readMessageText(message.text, message.textColor, speed, message.letterEffects);
     const Times times = timesOf(message, lengths, textDelay, text);
     MessagePlan plan{.shoutEnd = times.stageStart,
                      .moments = momentsOf(message, times, text),

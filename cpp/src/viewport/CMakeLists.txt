@@ -3,15 +3,18 @@ qt_add_library(ao_viewport STATIC
     layer.cpp layer.h
     scene.cpp scene.h
     scenerenderer.cpp scenerenderer.h
+    shownlook.cpp shownlook.h
     viewport.cpp viewport.h)
 target_include_directories(ao_viewport PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_viewport
-    PUBLIC ao_images Qt6::Quick
+    PUBLIC ao_images ao_look Qt6::Quick
     PRIVATE asyncao_options Qt6::GuiPrivate)
 
 qt_add_shaders(ao_viewport viewport_shaders
     PREFIX /viewport
     FILES
         shaders/layer.frag
-        shaders/layer.vert)
+        shaders/layer.vert
+        shaders/look.frag
+        shaders/look.vert)
 asyncao_clazy(ao_viewport)

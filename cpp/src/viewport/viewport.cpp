@@ -2,10 +2,21 @@
 
 #include "viewport/scenerenderer.h"
 
+#include <QAccessibilityHints>
+#include <QGuiApplication>
+#include <QStyleHints>
+
 #include <algorithm>
 #include <optional>
 
 namespace ao::viewport {
+
+namespace {
+
+// How often a look that moves is drawn.
+constexpr std::chrono::milliseconds movementStep{16};
+
+} // namespace
 
 Viewport::Viewport(QQuickItem *parent) : QQuickRhiItem(parent)
 {
@@ -20,6 +31,11 @@ Viewport::Viewport(QQuickItem *parent) : QQuickRhiItem(parent)
 void Viewport::setLayers(const QList<Layer> &layers)
 {
     m_layers = layers;
+    if (QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion) {
+        for (Layer &layer : m_layers) {
+            layer.look = look::atRest(layer.look);
+        }
+    }
     showNow();
 }
 
@@ -57,6 +73,9 @@ void Viewport::updatePolish()
     for (const Layer &layer : std::as_const(m_layers)) {
         if (layer.picture.isEmpty()) {
             continue;
+        }
+        if (layer.look.moves()) {
+            next = std::min(next.value_or(m_shownTime + movementStep), m_shownTime + movementStep);
         }
         if (const auto change = layer.picture.nextChangeAfter(m_shownTime - layer.start)) {
             next = std::min(next.value_or(*change + layer.start), *change + layer.start);

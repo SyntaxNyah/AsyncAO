@@ -1,5 +1,7 @@
 #pragma once
 
+#include "look/texteffects.h"
+
 #include <QColor>
 #include <QList>
 #include <QString>
@@ -29,6 +31,7 @@ struct LetterStyle
     LetterColor color = ao2::TextColor::white;
     bool isBold = false;
     bool isItalic = false;
+    look::LetterEffect effect = look::LetterEffect::None;
     bool operator==(const LetterStyle &) const = default;
 };
 
@@ -77,6 +80,7 @@ struct MessageText
 };
 
 // Reads AO2's markup and the Go client's additions to it: \c with a color, \b and \i.
-[[nodiscard]] MessageText readMessageText(const QString &message, ao2::TextColor color, const TextSpeed &speed);
+[[nodiscard]] MessageText readMessageText(const QString &message, ao2::TextColor color, const TextSpeed &speed,
+                                          const QList<look::EffectRange> &effects = {});
 
 } // namespace ao::courtroom

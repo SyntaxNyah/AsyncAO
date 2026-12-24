@@ -78,6 +78,8 @@ private Q_SLOTS:
     void songsAreAskedForAsTheServerExpects();
     void aModeratorOnlyGetsAReasonWhereTheServerTakesIt();
     void pingsCarryTheCharacter();
+    void looksComeWithTheirMessage();
+    void looksAreOnlySentWhereTheyAreKnown();
     void itWorksOnAnotherThread();
 
 Q_SIGNALS:
@@ -588,6 +590,63 @@ void SessionTest::pingsCarryTheCharacter()
     picked.char_id = character;
     session.receive({.player = {}, .packet = picked});
     QTRY_COMPARE(lastFrame(), u"CH#4#%"_s);
+}
+
+void SessionTest::looksComeWithTheirMessage()
+{
+    receive(u"FL#message_extras#cccc_ic_support#%"_s);
+    receive(u"SI#3#0#10#%"_s);
+    receive(u"SC#Phoenix#Edgeworth#Maya#%"_s);
+    m_sent.clear();
+    receive(u"DONE#%"_s);
+    QVERIFY(m_sent.contains(u"MEX###%"_s) || m_sent.contains(u"MEX#%"_s));
+
+    const QSignalSpy messages(m_player.get(), &PlayerSession::chatMessageReceived);
+    const auto message = [&messages] {
+        return messages.constLast().constFirst().value<std::shared_ptr<const ao::courtroom::ChatMessage>>();
+    };
+    const QString ms = u"MS#1#-#Maya#happy#  \\c1Look#wit#1#0#2#0#0#0#0#0#0#Maya#0^1#Phoenix#normal#0#0#0#0#%"_s;
+    receive(u"MEX#tint=ff8800;opacity=80#0.4.shake#scale=50#%"_s);
+    receive(ms);
+    QCOMPARE(message()->look.tint, QColor(0xff, 0x88, 0));
+    QCOMPARE(message()->look.opacity, 80);
+    QVERIFY(message()->partner);
+    QCOMPARE(message()->partner->look.scale, 50);
+    QCOMPARE(message()->letterEffects,
+             (QList<ao::look::EffectRange>{{.start = 2, .length = 4, .effect = ao::look::LetterEffect::Shake}}));
+    // It is gone with the next one, and with any other packet in between.
+    receive(ms);
+    QVERIFY(message()->look.isUsual() && message()->letterEffects.isEmpty());
+    receive(u"MEX#tint=ff8800###%"_s);
+    receive(u"HP#1#4#%"_s);
+    receive(ms);
+    QCOMPARE(messages.size(), 3);
+    QVERIFY(message()->look.isUsual());
+}
+
+void SessionTest::looksAreOnlySentWhereTheyAreKnown()
+{
+    ao::courtroom::OutgoingChatMessage message;
+    message.text = u" Hey"_s;
+    message.look.isMirrored = true;
+    message.letterEffects = {{.start = 0, .length = 4, .effect = ao::look::LetterEffect::Wave}};
+    receive(u"FL#flipping#%"_s);
+    m_sent.clear();
+    m_player->sendChatMessage(message);
+    QCOMPARE(m_sent.size(), 1);
+
+    receive(u"FL#message_extras#%"_s);
+    m_sent.clear();
+    m_player->sendChatMessage(message);
+    QCOMPARE(m_sent.size(), 2);
+    QCOMPARE(m_sent.constFirst(), u"MEX#mirror#0.3.wave#%"_s);
+    QVERIFY(m_sent.constLast().startsWith(u"MS#"));
+    // Nothing to say.
+    m_sent.clear();
+    message.look = {};
+    message.letterEffects.clear();
+    m_player->sendChatMessage(message);
+    QCOMPARE(m_sent.size(), 1);
 }
 
 void SessionTest::itWorksOnAnotherThread()

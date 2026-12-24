@@ -1,5 +1,7 @@
 #include "viewport/layer.h"
 
+#include <QTransform>
+
 namespace ao::viewport {
 
 namespace {
@@ -30,17 +32,41 @@ QRectF ShownLayer::placeOf(const QRectF &part) const
             part.height() * scaleY};
 }
 
+QRectF ShownLayer::areaOf(const QRectF &part) const
+{
+    if (!look) {
+        return placeOf(part);
+    }
+    QTransform turn;
+    turn.translate(place.center().x(), place.center().y());
+    turn.rotate(look->angle);
+    turn.translate(-place.center().x(), -place.center().y());
+    const QRectF turned = turn.mapRect(placeOf(part));
+    QRectF area;
+    for (const Copy &copy : look->copies) {
+        area |= turned.translated(copy.moved);
+    }
+    return area;
+}
+
 ShownLayer shownAt(const Layer &layer, images::Time time, QSizeF stage)
 {
     const qsizetype frame = layer.picture.frameAt(time - layer.start);
     const QSizeF size = layer.picture.image(frame).size();
     const bool growsByAo2Rules = layer.fit == Fit::Height && size.height() < stage.height();
-    return {.picture = layer.picture,
-            .frame = frame,
-            .place = placeFor(layer, size, stage),
-            .isMirrored = layer.isMirrored,
-            .hasHardPixels
-            = layer.scaling == Scaling::Pixels || (layer.scaling == Scaling::Automatic && growsByAo2Rules)};
+    ShownLayer shown{.picture = layer.picture,
+                     .frame = frame,
+                     .place = placeFor(layer, size, stage),
+                     .isMirrored = layer.isMirrored != layer.look.isMirrored,
+                     .hasHardPixels
+                     = layer.scaling == Scaling::Pixels || (layer.scaling == Scaling::Automatic && growsByAo2Rules),
+                     .look = std::nullopt};
+    if (!layer.look.isUsual()) {
+        // On the viewport's clock, so that nothing jumps when the character begins to speak.
+        shown.look = lookAt(layer.look, time, stage);
+        shown.place = placeWith(layer.look, shown.place, time, stage);
+    }
+    return shown;
 }
 
 } // namespace ao::viewport

@@ -294,4 +294,22 @@ protocol::OutgoingPacket toPacket(const OutgoingChatMessage &message, const Serv
     return {.player = {}, .packet = packet, .legacy = legacyFields(packet, features)};
 }
 
+void addExtras(ChatMessage &message, const ao2::MEXToClient &extras)
+{
+    message.look = look::readLook(extras.look);
+    message.letterEffects = look::readTextEffects(extras.text_effects, message.text);
+    if (message.partner) {
+        message.partner->look = look::readLook(extras.partner_look);
+    }
+}
+
+std::optional<ao2::MEXToServer> extrasOf(const OutgoingChatMessage &message, const ServerFeatures &features)
+{
+    ao2::MEXToServer extras{.look = look::writeLook(message.look),
+                            .text_effects = look::writeTextEffects(message.letterEffects, message.text),
+                            .extras = {}};
+    const bool isUsual = extras.look.isEmpty() && extras.text_effects.isEmpty();
+    return isUsual || !features.has(feature::messageExtras) ? std::nullopt : std::optional(std::move(extras));
+}
+
 } // namespace ao::courtroom

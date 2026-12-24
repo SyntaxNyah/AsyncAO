@@ -107,6 +107,7 @@ private:
     void handle(const ao2::JD &packet);
     void handle(const ao2::SP &packet);
     void handle(const ao2::MSToClient &packet);
+    void handle(const ao2::MEXToClient &packet);
     void handle(const ao2::CTToClient &packet);
     void handle(const ao2::ZZToClient &packet);
     void handle(const ao2::BB &packet);
@@ -126,6 +127,8 @@ private:
     static constexpr std::size_t clockCount = 5;
     std::array<ServerClock, clockCount> m_clocks;
     bool m_recordsTestimony = false;
+    // They belong to the packet that comes right after them.
+    std::optional<ao2::MEXToClient> m_extras;
 };
 
 } // namespace ao::courtroom

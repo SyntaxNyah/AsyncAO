@@ -1,10 +1,14 @@
 #pragma once
 
 #include "images/animation.h"
+#include "look/look.h"
+#include "viewport/shownlook.h"
 
 #include <QPointF>
 #include <QRectF>
 #include <QSizeF>
+
+#include <optional>
 
 namespace ao::viewport {
 
@@ -33,6 +37,7 @@ struct Layer
     // How far it is moved, as shares of the stage.
     QPointF offset{}; // NOLINT(readability-redundant-member-init)
     bool isMirrored = false;
+    look::Look look{}; // NOLINT(readability-redundant-member-init)
 };
 
 // A layer as it looks at one moment on a stage of a certain size.
@@ -44,12 +49,16 @@ struct ShownLayer
     QRectF place;
     bool isMirrored = false;
     bool hasHardPixels = false;
+    // Nothing for the usual one.
+    std::optional<ShownLook> look;
 
     [[nodiscard]] const QImage &image() const { return picture.image(frame); }
     // It is drawn smaller than it is, which needs smaller copies of the picture to look smooth.
     [[nodiscard]] bool isReduced() const;
     // Where a part of the picture lies on the stage.
     [[nodiscard]] QRectF placeOf(const QRectF &part) const;
+    // What such a part can cover on the stage, wherever the look puts it.
+    [[nodiscard]] QRectF areaOf(const QRectF &part) const;
 };
 
 // The layer must have at least one frame.

@@ -56,8 +56,8 @@ constexpr std::size_t usualSpeed = 3;
 class Reader
 {
 public:
-    Reader(QString message, ao2::TextColor color, const TextSpeed &speed)
-        : m_message(std::move(message)), m_speed(speed), m_colors{color}
+    Reader(QString message, ao2::TextColor color, const TextSpeed &speed, QList<look::EffectRange> effects)
+        : m_message(std::move(message)), m_speed(speed), m_effects(std::move(effects)), m_colors{color}
     {
     }
 
@@ -77,11 +77,14 @@ private:
     void addLetter(const QString &character);
     void addLineBreak();
     void append(const QString &character);
+    // What the letter that was read last does.
+    [[nodiscard]] look::LetterEffect letterEffect() const;
     void addEffect(TextEffect effect);
     void blip(const QString &character, Time delay);
 
     QString m_message;
     TextSpeed m_speed;
+    QList<look::EffectRange> m_effects;
     MessageText m_result;
     qsizetype m_place = 0;
     // When the next letter appears.
@@ -231,10 +234,19 @@ bool Reader::readColorMark(const QString &character)
     return false;
 }
 
+look::LetterEffect Reader::letterEffect() const
+{
+    const qsizetype last = m_place - 1;
+    const auto range = std::ranges::find_if(
+        m_effects, [last](const look::EffectRange &one) { return last >= one.start && last < one.start + one.length; });
+    return range != m_effects.end() ? range->effect : look::LetterEffect::None;
+}
+
 void Reader::append(const QString &character)
 {
     m_result.text += character;
-    const LetterStyle style{.color = m_colors.constLast(), .isBold = m_isBold, .isItalic = m_isItalic};
+    const LetterStyle style{
+        .color = m_colors.constLast(), .isBold = m_isBold, .isItalic = m_isItalic, .effect = letterEffect()};
     if (m_result.styles.isEmpty() || m_result.styles.constLast().style != style) {
         m_result.styles.append({.length = 0, .style = style});
     }
@@ -297,9 +309,10 @@ void Reader::blip(const QString &character, Time delay)
 
 } // namespace
 
-MessageText readMessageText(const QString &message, ao2::TextColor color, const TextSpeed &speed)
+MessageText readMessageText(const QString &message, ao2::TextColor color, const TextSpeed &speed,
+                            const QList<look::EffectRange> &effects)
 {
-    return Reader(message, color, speed).read();
+    return Reader(message, color, speed, effects).read();
 }
 
 } // namespace ao::courtroom

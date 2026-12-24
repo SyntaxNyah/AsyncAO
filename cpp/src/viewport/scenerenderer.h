@@ -33,9 +33,17 @@ protected:
     void render(QRhiCommandBuffer *commands) override;
 
 private:
+    // What pipelines have in common.
+    void finish(QRhiGraphicsPipeline &pipeline, const QString &shader, bool isBlending) const;
     [[nodiscard]] std::unique_ptr<QRhiGraphicsPipeline> makePipeline(bool isBlending) const;
+    // The one for layers with a look.
+    [[nodiscard]] std::unique_ptr<QRhiGraphicsPipeline> makeLookPipeline() const;
     // A quad for the empty stage, then one for each layer.
     void writeQuads(const Shown &layers, QRhiResourceUpdateBatch &updates);
+    // A quad for each copy of those with a look.
+    void writeCopies(const Shown &layers, QRhiResourceUpdateBatch &updates);
+    void write(std::unique_ptr<QRhiBuffer> &buffer, const void *vertices, std::size_t bytes,
+               QRhiResourceUpdateBatch &updates) const;
     void drawArea(const Shown &layers, const QRect &area, QRhiCommandBuffer &commands) const;
 
     QRhi *m_rhi = nullptr;
@@ -45,7 +53,9 @@ private:
     std::unique_ptr<QRhiRenderPassDescriptor> m_passDescriptor;
     std::unique_ptr<QRhiGraphicsPipeline> m_solid;
     std::unique_ptr<QRhiGraphicsPipeline> m_blended;
+    std::unique_ptr<QRhiGraphicsPipeline> m_withLook;
     std::unique_ptr<QRhiBuffer> m_quads;
+    std::unique_ptr<QRhiBuffer> m_copies;
 
     // From the viewport.
     QList<Layer> m_layers;

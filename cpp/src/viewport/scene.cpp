@@ -15,10 +15,13 @@ QRect touchedPixels(const ShownLayer &layer, const QRect &part, QSize stage)
         return {};
     }
     // Smoothing mixes a pixel of the picture with its neighbours, and smaller copies reach a few pixels of the stage.
-    constexpr int neighbours = 1;
+    constexpr int usualNeighbours = 1;
+    constexpr int pixelArtBlock = 6;
+    const bool isPixelArt = layer.look && layer.look->filter == look::Filter::PixelArt;
+    const int neighbours = isPixelArt ? pixelArtBlock : usualNeighbours;
     constexpr int reachOfSmallerCopies = 4;
     const QRectF grown = part.adjusted(-neighbours, -neighbours, neighbours, neighbours);
-    QRect touched = layer.placeOf(grown).toAlignedRect();
+    QRect touched = layer.areaOf(grown).toAlignedRect();
     if (layer.isReduced()) {
         touched.adjust(-reachOfSmallerCopies, -reachOfSmallerCopies, reachOfSmallerCopies, reachOfSmallerCopies);
     }
@@ -34,7 +37,7 @@ QRect visiblePixels(const ShownLayer &layer, QSize stage)
 bool differOnlyInFrame(const ShownLayer &a, const ShownLayer &b)
 {
     if (a.picture.image(0).cacheKey() != b.picture.image(0).cacheKey() || a.place != b.place
-        || a.isMirrored != b.isMirrored || a.hasHardPixels != b.hasHardPixels) {
+        || a.isMirrored != b.isMirrored || a.hasHardPixels != b.hasHardPixels || a.look != b.look) {
         return false;
     }
     // The smaller copies of a picture come out differently when its edges are cut off at another place.
@@ -84,7 +87,8 @@ QList<QRect> changedAreas(const Shown &before, const Shown &after, QSize stage)
 qsizetype hindmostSeen(const Shown &layers, const QRect &area)
 {
     for (qsizetype i = layers.size() - 1; i >= 0; --i) {
-        if (!layers.at(i).image().hasAlphaChannel() && layers.at(i).place.contains(QRectF(area))) {
+        if (!layers.at(i).look && !layers.at(i).image().hasAlphaChannel()
+            && layers.at(i).place.contains(QRectF(area))) {
             return i;
         }
     }

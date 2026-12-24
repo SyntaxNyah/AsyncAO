@@ -12,6 +12,7 @@
 
 using namespace ao::viewport;
 using namespace std::chrono_literals;
+using namespace Qt::StringLiterals;
 using ao::images::Animation;
 using ao::images::Time;
 
@@ -118,6 +119,9 @@ private Q_SLOTS:
     void partialRedrawsLookLikeWholeOnes();
     void nothingIsDrawnWhileNothingChanges();
     void framesThatFollowAreShownInTime();
+    void looksChangeThePicture_data();
+    void looksChangeThePicture();
+    void onlyLooksThatMoveAreDrawnAgain();
 };
 
 void ViewportTest::layersAreDrawnInOrder()
@@ -210,7 +214,14 @@ void ViewportTest::partialRedrawsLookLikeWholeOnes()
     constexpr int scenes = 150;
     constexpr int mostLayers = 6;
     constexpr int pictures = 12;
-    constexpr int kindsOfChange = 5;
+    constexpr int kindsOfChange = 6;
+    // None of them moves, so that both viewports show the same at any time.
+    const QStringList looks{u""_s,
+                            u"tint=ff8800;filter=grayscale;split=40.0000ff;rotate=30"_s,
+                            u"outline=00ff00;shadow;scale=60"_s,
+                            u"filter=pixelart;rotate=200"_s,
+                            u"glow;brightness=150;mirror"_s,
+                            u"opacity=50;filter=duotone;shadow"_s};
     QRandomGenerator random(7);
     QList<Animation> known;
     for (int i = 0; i < pictures; ++i) {
@@ -234,6 +245,8 @@ void ViewportTest::partialRedrawsLookLikeWholeOnes()
             if (change == 2) {
                 layer.offset = QPointF(random.bounded(1.0) - 0.5, random.bounded(1.0) - 0.5);
                 layer.isMirrored = random.bounded(2) == 0;
+            } else if (change == 3) {
+                layer.look = ao::look::readLook(looks.at(random.bounded(looks.size())));
             } else {
                 // In the middle of some frame.
                 layer.start = viewport.now() - (still * (random.bounded(static_cast<int>(layer.picture.size())) + 0.5));
@@ -288,6 +301,74 @@ void ViewportTest::framesThatFollowAreShownInTime()
     // The frame that was due already may still come.
     QVERIFY(drawsWithin(window, 200ms) <= 2);
     QCOMPARE(drawsWithin(window, 400ms), 0);
+}
+
+void ViewportTest::looksChangeThePicture_data()
+{
+    // Of a square of 40 pixels in the middle of the stage, in this color.
+    const QColor usual(200, 100, 50);
+    QTest::addColumn<QString>("look");
+    QTest::addColumn<QPoint>("place");
+    QTest::addColumn<QColor>("expected");
+    const QPoint middle(80, 60);
+    QTest::newRow("usual") << u""_s << middle << usual;
+    QTest::newRow("tint") << u"tint=ff0000"_s << middle << QColor(200, 0, 0);
+    QTest::newRow("dim") << u"brightness=50"_s << middle << QColor(100, 50, 25);
+    QTest::newRow("faint") << u"opacity=50"_s << middle << QColor(100, 50, 25);
+    QTest::newRow("inverted") << u"filter=invert"_s << middle << QColor(55, 155, 205);
+    QTest::newRow("grey") << u"filter=grayscale"_s << middle << QColor(124, 124, 124);
+    QTest::newRow("infrared") << u"filter=infrared"_s << middle << QColor(100, 50, 200);
+    QTest::newRow("painted") << u"tint=0000ff;filter=grayscale"_s << middle << QColor(0, 0, 248);
+    QTest::newRow("painted above") << u"tint=0000ff;filter=grayscale;split=50.00ff00"_s << QPoint(80, 45)
+                                   << QColor(0, 0, 248);
+    QTest::newRow("painted below") << u"tint=0000ff;filter=grayscale;split=50.00ff00"_s << QPoint(80, 75)
+                                   << QColor(0, 248, 0);
+    QTest::newRow("larger") << u"scale=150"_s << QPoint(54, 60) << usual;
+    QTest::newRow("smaller") << u"scale=50"_s << QPoint(65, 60) << QColor(Qt::black);
+    QTest::newRow("turned") << u"rotate=45"_s << QPoint(80, 34) << usual;
+    QTest::newRow("turned away") << u"rotate=45"_s << QPoint(63, 43) << QColor(Qt::black);
+    QTest::newRow("outline") << u"outline=ffffff"_s << QPoint(59, 60) << QColor(Qt::white);
+    QTest::newRow("in front of its outline") << u"outline=ffffff"_s << middle << usual;
+}
+
+void ViewportTest::looksChangeThePicture()
+{
+    QFETCH(const QString, look);
+    QFETCH(const QPoint, place);
+    QFETCH(const QColor, expected);
+    TextureWindow window(stage);
+    Viewport viewport(window.contentItem());
+    viewport.setSize(stage);
+    const QImage person = withPart({120, 120}, {40, 40, 40, 40}, QColor(200, 100, 50));
+    viewport.setLayers({{.picture = animationOf({person}, still), .look = ao::look::readLook(look)}});
+    const QColor drawn = window.picture().pixelColor(place);
+    const int difference = std::max({std::abs(drawn.red() - expected.red()), std::abs(drawn.green() - expected.green()),
+                                     std::abs(drawn.blue() - expected.blue())});
+    QVERIFY2(difference <= rounding, qPrintable(drawn.name() + u" instead of "_s + expected.name()));
+}
+
+void ViewportTest::onlyLooksThatMoveAreDrawnAgain()
+{
+    TextureWindow window(stage);
+    Viewport viewport(window.contentItem());
+    viewport.setSize(stage);
+    Layer layer{.picture = animationOf({withPart({120, 120}, {40, 40, 40, 40}, Qt::red)}, still)};
+    layer.look = ao::look::readLook(u"outline;shadow;rotate=20;filter=neon"_s);
+    viewport.setLayers({layer});
+    QVERIFY(drawsWithin(window, 300ms) > 0);
+    QCOMPARE(drawsWithin(window, 300ms), 0);
+
+    layer.look = ao::look::readLook(u"motion=sway"_s);
+    viewport.setLayers({layer});
+    constexpr int fewest = 8;
+    QVERIFY(drawsWithin(window, 500ms) >= fewest);
+    // It has not left anything behind.
+    layer.look = {};
+    viewport.setLayers({layer});
+    const QImage picture = window.picture();
+    QCOMPARE(picture.pixelColor(80, 60), QColor(Qt::red));
+    QCOMPARE(picture.pixelColor(105, 60), QColor(Qt::black));
+    QCOMPARE(picture.pixelColor(55, 60), QColor(Qt::black));
 }
 
 QTEST_MAIN(ViewportTest)
