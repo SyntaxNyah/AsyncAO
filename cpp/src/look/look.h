@@ -66,6 +66,10 @@ struct GlitchColors
     bool operator==(const GlitchColors &) const = default;
 };
 
+// Points of a path lie on a square of this many places on each side.
+inline constexpr int pathGrid = 16;
+inline constexpr qsizetype mostPathPoints = 16;
+
 struct Look
 {
     std::optional<QColor> tint;

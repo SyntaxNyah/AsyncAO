@@ -53,6 +53,11 @@ void CourtroomPage::handleInput()
     });
     m_handlers.onAction(u"say"_s, [this](const QString &) { m_courtroom->say(); });
     m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom->write(text); });
+    connect(&m_screen, &ui::Screen::textSelected, this, [this](const QString &name, qsizetype start, qsizetype length) {
+        if (name == u"say") {
+            m_courtroom->select(start, length);
+        }
+    });
     m_handlers.onValue(u"showname"_s, [this](const QString &name) { m_courtroom->setShowname(name); });
     m_handlers.onValue(u"preanimation"_s, [this](const QString &isOn) {
         m_courtroom->setPlaysPreanimation(ui::isTrue(isOn));

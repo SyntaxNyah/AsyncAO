@@ -18,6 +18,8 @@ private Q_SLOTS:
     void optionsAreSetOneByOne();
     void effectsCountWholeCharacters();
     void badEffectsAreLeftOut();
+    void rangesFollowEdits_data();
+    void rangesFollowEdits();
 };
 
 void LookTest::looksAreReadAndWritten_data()
@@ -101,6 +103,34 @@ void LookTest::badEffectsAreLeftOut()
         many.append(u"0.1.shake"_s);
     }
     QCOMPARE(readTextEffects(many.join(u';'), u"abc"_s).size(), 8);
+}
+
+void LookTest::rangesFollowEdits_data()
+{
+    // The range is on "big" of "a big cat".
+    QTest::addColumn<QString>("after");
+    QTest::addColumn<QString>("inside");
+    QTest::newRow("nothing") << u"a big cat"_s << u"big"_s;
+    QTest::newRow("before") << u"it is a big cat"_s << u"big"_s;
+    QTest::newRow("after") << u"a big cat!"_s << u"big"_s;
+    QTest::newRow("right before") << u"a xbig cat"_s << u"big"_s;
+    QTest::newRow("right after") << u"a bigx cat"_s << u"big"_s;
+    QTest::newRow("inside") << u"a biiig cat"_s << u"biiig"_s;
+    QTest::newRow("its end") << u"a bi cat"_s << u"bi"_s;
+    QTest::newRow("over its end") << u"a bicat"_s << u"bi"_s;
+    QTest::newRow("over its start") << u"g cat"_s << u"g"_s;
+    QTest::newRow("all of it") << u"a cat"_s << QString();
+    QTest::newRow("everything") << QString() << QString();
+}
+
+void LookTest::rangesFollowEdits()
+{
+    QFETCH(const QString, after);
+    QFETCH(const QString, inside);
+    const QList<EffectRange> ranges
+        = afterEdit({{.start = 2, .length = 3, .effect = LetterEffect::Wave}}, u"a big cat"_s, after);
+    QCOMPARE(ranges.isEmpty() ? QString() : after.sliced(ranges.constFirst().start, ranges.constFirst().length),
+             inside);
 }
 
 QTEST_GUILESS_MAIN(LookTest)

@@ -53,6 +53,7 @@ Q_SIGNALS:
     void pulledAway(const QString &name, QPointF start, QPointF pointer);
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const QString &value);
+    void textSelected(const QString &name, qsizetype start, qsizetype length);
 
 private:
     // Clicks the control inside, as in browsers.

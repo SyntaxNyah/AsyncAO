@@ -15,7 +15,6 @@ namespace {
 constexpr std::array names{""_L1,      "shake"_L1,    "wave"_L1,   "rainbow"_L1, "bounce"_L1,
                            "sway"_L1,  "shiver"_L1,   "wobble"_L1, "tremble"_L1, "float"_L1,
                            "pulse"_L1, "gradient"_L1, "blink"_L1,  "sparkle"_L1};
-constexpr qsizetype mostEffects = 8;
 
 qsizetype spacesBefore(const QString &message)
 {
@@ -54,7 +53,7 @@ QList<EffectRange> readTextEffects(const QString &effects, const QString &messag
         const qsizetype length = part.section(u'.', 1, 1).toInt(&hasLength);
         const LetterEffect effect = letterEffectNamed(part.section(u'.', 2));
         if (hasStart && hasLength && effect != LetterEffect::None && start >= 0 && start < count && length > 0
-            && ranges.size() < mostEffects) {
+            && ranges.size() < mostLetterEffects) {
             const qsizetype first = places.at(start);
             ranges.append({.start = first,
                            .length = places.at(start + std::min(length, count - start)) - first,
@@ -73,11 +72,45 @@ QString writeTextEffects(const QList<EffectRange> &ranges, const QString &messag
     for (const EffectRange &range : ranges) {
         const qsizetype start = countUntil(range.start);
         const qsizetype length = countUntil(std::min(range.start + range.length, message.size())) - start;
-        if (range.effect != LetterEffect::None && length > 0 && parts.size() < mostEffects) {
+        if (range.effect != LetterEffect::None && length > 0 && parts.size() < mostLetterEffects) {
             parts.append(u"%1.%2.%3"_s.arg(start).arg(length).arg(nameOf(range.effect)));
         }
     }
     return parts.join(u';');
+}
+
+QList<EffectRange> afterEdit(const QList<EffectRange> &ranges, const QString &before, const QString &after)
+{
+    const auto shorter = std::min(before.size(), after.size());
+    qsizetype start = 0;
+    while (start < shorter && before.at(start) == after.at(start)) {
+        ++start;
+    }
+    qsizetype same = 0;
+    while (same < shorter - start && before.at(before.size() - 1 - same) == after.at(after.size() - 1 - same)) {
+        ++same;
+    }
+    // Everything from here on has only moved.
+    const qsizetype rest = before.size() - same;
+    const qsizetype moved = after.size() - before.size();
+
+    QList<EffectRange> changed;
+    for (EffectRange range : ranges) {
+        qsizetype end = range.start + range.length;
+        if (range.start >= rest) {
+            range.start += moved;
+        } else if (range.start >= start) {
+            range.start = after.size() - same;
+        }
+        if (end > start) {
+            end = end >= rest ? end + moved : start;
+        }
+        range.length = end - range.start;
+        if (range.length > 0) {
+            changed.append(range);
+        }
+    }
+    return changed;
 }
 
 LetterEffect letterEffectNamed(const QString &name)

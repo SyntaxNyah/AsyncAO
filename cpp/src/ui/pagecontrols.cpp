@@ -161,6 +161,12 @@ void PageControls::addTextField(Node &node, bool isPassword)
     connect(field, &TextField::textEdited, &m_page.screen, [this, &node] { edit(node, node.editor->content()); });
     connect(field, &TextField::textChanged, &m_page.screen,
             [&node] { node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty()); });
+    const auto tellSelection = [this, &node, field] {
+        Q_EMIT textSelected(node.element->attributes.value(u"bind"_s), field->selectionStart(),
+                            field->selectionEnd() - field->selectionStart());
+    };
+    connect(field, &TextField::selectionStartChanged, &m_page.screen, tellSelection);
+    connect(field, &TextField::selectionEndChanged, &m_page.screen, tellSelection);
     connect(field, &TextField::accepted, &m_page.screen, [this, &node] {
         if (const QString action = node.element->attributes.value(u"on-submit"_s); !action.isEmpty()) {
             Q_EMIT actionRequested(action);

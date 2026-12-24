@@ -21,6 +21,21 @@
   .swatch:hover { outline: 1px solid var(--dim); outline-offset: 1px; }
   .swatch.on { outline: 2px solid var(--accent); outline-offset: 1px; }
   .swatch.none { align-items: center; justify-content: center; border: 1px solid var(--line-strong); color: var(--dim); font-size: 9px; }
+  .path-row { display: flex; gap: 10px; flex-shrink: 0; }
+  .path { position: relative; width: 130px; height: 130px; flex-shrink: 0; overflow: hidden; background-color: var(--inset); border: 1px solid var(--line-strong); border-radius: var(--radius); cursor: crosshair; }
+  .path-cross { position: absolute; background-color: var(--line); }
+  .path-cross.across { left: 0; right: 0; top: 50%; height: 1px; }
+  .path-cross.down { top: 0; bottom: 0; left: 50%; width: 1px; }
+  .path-hint { position: absolute; left: 0; right: 0; top: 20%; text-align: center; font-size: 13px; color: var(--dim); }
+  .path-line { position: absolute; height: 2px; border-radius: 1px; background-color: var(--accent); transform-origin: 0 50%; }
+  .path-input { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+  .path-side { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; flex: 1; min-width: 0; }
+
+  .words { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
+  .word { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding-left: 8px; background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+  .word-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); }
+  .word-effect { flex-shrink: 0; font-size: 12px; color: var(--tinted-text); }
+  .word .close { width: 22px; height: 24px; }
   .two { width: 32px; }
   .half { flex: 1; }
 }

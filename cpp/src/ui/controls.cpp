@@ -108,6 +108,8 @@ TextField::TextField(bool isPassword, QQuickItem *parent) : QQuickTextInput(pare
 {
     setEchoMode(isPassword ? Password : Normal);
     setSelectByMouse(true);
+    // As in browsers, also while another control has the keyboard.
+    setPersistentSelection(true);
     setActiveFocusOnTab(true);
     // Long text scrolls inside the field and must not show outside of it.
     setClip(true);

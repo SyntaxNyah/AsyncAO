@@ -137,7 +137,7 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &mes
     }
     m_stage.add(message);
     if (m_room->character() == message->characterId) {
-        m_text.clear();
+        write({});
         m_shout = ao2::ShoutModifier::none;
         m_playsPreanimation = false;
         m_evidence.setPresented(false);
@@ -399,6 +399,57 @@ void Courtroom::setLetterEffect(look::LetterEffect effect)
     Q_EMIT changed();
 }
 
+void Courtroom::write(const QString &text)
+{
+    const bool hasEffects = !m_wordEffects.isEmpty();
+    m_wordEffects = look::afterEdit(m_wordEffects, m_text, text);
+    m_text = text;
+    if (hasEffects) {
+        Q_EMIT changed();
+    }
+}
+
+void Courtroom::select(qsizetype start, qsizetype length)
+{
+    if (m_selection.start != start || m_selection.length != length) {
+        m_selection.start = start;
+        m_selection.length = length;
+        Q_EMIT changed();
+    }
+}
+
+look::LetterEffect Courtroom::selectedEffect() const
+{
+    const auto known = std::ranges::find_if(m_wordEffects, [this](const look::EffectRange &range) {
+        return range.start == m_selection.start && range.length == m_selection.length;
+    });
+    return known != m_wordEffects.end() ? known->effect : look::LetterEffect::None;
+}
+
+void Courtroom::setSelectedEffect(look::LetterEffect effect)
+{
+    if (selectedText().isEmpty()) {
+        return;
+    }
+    const qsizetype end = m_selection.start + m_selection.length;
+    m_wordEffects.removeIf([this, end](const look::EffectRange &range) {
+        return range.start < end && range.start + range.length > m_selection.start;
+    });
+    // One is left for the whole text.
+    if (effect != look::LetterEffect::None && m_wordEffects.size() < look::mostLetterEffects - 1) {
+        m_wordEffects.prepend({.start = m_selection.start, .length = m_selection.length, .effect = effect});
+    }
+    Q_EMIT changed();
+}
+
+void Courtroom::removeWordEffect(qsizetype index)
+{
+    if (index >= 0 && index < m_wordEffects.size()) {
+        m_wordEffects.removeAt(index);
+        Q_EMIT changed();
+    }
+}
+
 void Courtroom::say()
 {
     if (m_emotes.isEmpty() || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {
@@ -422,7 +473,9 @@ void Courtroom::say()
     message.offset = m_pairing.offset;
     message.isFlipped = m_pairing.isFlipped;
     message.look = look();
-    message.letterEffects = {{.start = 0, .length = m_text.size(), .effect = letterEffect()}};
+    // The first one that covers a letter counts.
+    message.letterEffects
+        = m_wordEffects + QList<look::EffectRange>{{.start = 0, .length = m_text.size(), .effect = letterEffect()}};
     m_room->say(message);
 }
 

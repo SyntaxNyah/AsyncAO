@@ -158,6 +158,12 @@ public:
     // Of the whole text.
     [[nodiscard]] look::LetterEffect letterEffect() const { return look::letterEffectNamed(m_settings.letterEffect()); }
     void setLetterEffect(look::LetterEffect effect);
+    // Of single words, the one given last first.
+    [[nodiscard]] const QList<look::EffectRange> &wordEffects() const { return m_wordEffects; }
+    [[nodiscard]] look::LetterEffect selectedEffect() const;
+    // For what is selected.
+    void setSelectedEffect(look::LetterEffect effect);
+    void removeWordEffect(qsizetype index);
     [[nodiscard]] stage::Sprites &sprites() { return m_sprites; }
 
     [[nodiscard]] Evidence &evidence() { return m_evidence; }
@@ -183,7 +189,10 @@ public:
     // The same emote again turns its preanimation on or off.
     void chooseEmote(qsizetype emote);
     void setPlaysPreanimation(bool plays);
-    void write(const QString &text) { m_text = text; }
+    void write(const QString &text);
+    // The part of it that the player has selected.
+    [[nodiscard]] QString selectedText() const { return m_text.mid(m_selection.start, m_selection.length); }
+    void select(qsizetype start, qsizetype length);
     // As the player wrote it, empty for the character's own.
     [[nodiscard]] QString showname() const { return m_settings.showname(); }
     void setShowname(const QString &name) { m_settings.showname.set(name); }
@@ -259,6 +268,9 @@ private:
     QTimer m_healthChangeEnd{this};
     audio::Player &m_player;
     QString m_text;
+    // Its effect is never used.
+    look::EffectRange m_selection;
+    QList<look::EffectRange> m_wordEffects;
     QElapsedTimer m_sinceSaid;
     QList<LogLine> m_log;
     // One for each message of the player that the stage has not begun.

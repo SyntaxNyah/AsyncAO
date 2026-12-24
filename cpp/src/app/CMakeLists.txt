@@ -22,6 +22,7 @@ qt_add_library(ao_app STATIC
     note.cpp note.h
     oocpanel.cpp oocpanel.h
     pairpanel.cpp pairpanel.h
+    pathinput.cpp pathinput.h
     panels.cpp panels.h
     panelplaces.cpp panelplaces.h
     panelwindow.cpp panelwindow.h

@@ -69,6 +69,18 @@
   <div class="line"><div class="label">Turn</div><input type="range" id="style-rotate" bind="look.rotate" min="0" max="359"><div class="number">{look.rotate}°</div></div>
   <div class="line"><div class="label">Movement</div><select id="style-motion" bind="look.motion"><option value="">None</option><option value="orbit">Orbit</option><option value="bounce">Bounce</option><option value="sway">Sway</option><option value="drift">Drift</option><option value="shake">Shake</option><option value="spiral">Spiral</option><option value="pendulum">Pendulum</option></select></div>
   <div class="ticks"><label class="tick"><input type="checkbox" id="style-mirror" bind="look.mirror">Mirror</label><label class="tick"><input type="checkbox" id="style-wobble" bind="look.wobble">Wobble</label><label class="tick"><input type="checkbox" id="style-spin" bind="look.spin">Spin</label></div>
+  <div class="path-row">
+    <div class="path" class.drawn="{look.path}">
+      <div class="path-cross across"></div><div class="path-cross down"></div>
+      <div class="path-hint" if="!look.path">Draw a way</div>
+      <repeat model="look.path" as="p"><div class="path-line" style="left: {p.x}%; top: {p.y}%; width: {p.length}%; rotate: {p.angle}deg"></div></repeat>
+      <div id="style-path" class="path-input"></div>
+    </div>
+    <div class="path-side">
+      <div class="hint">Hold the mouse button and draw how your character should move around its place.</div>
+      <button id="style-path-clear" if="look.path" on-click="look.path.clear">Clear</button>
+    </div>
+  </div>
   <div class="title">Glitch</div>
   <div class="line"><div class="label">Kind</div><select id="style-glitch" bind="look.glitch"><option value="">None</option><option value="classic">Classic</option><option value="heavy">Heavy</option><option value="torn">Torn</option><option value="static">Static</option><option value="echo">Echo</option></select></div>
   <div class="swatches" if="look.glitch">
@@ -80,6 +92,13 @@
       <div id="style-glitch-5" class="swatch two" class.on="{look.glitch-colors.ff3c28.780a0a}" on-click="look.glitch-colors(ff3c28.780a0a)"><div class="half" style="background-color: #ff3c28"></div><div class="half" style="background-color: #780a0a"></div></div>
   </div>
   <div class="title">Text</div>
-  <div class="line"><div class="label">Letters</div><select id="style-letters" bind="look.letters"><option value="">None</option><option value="shake">Shake</option><option value="wave">Wave</option><option value="bounce">Bounce</option><option value="sway">Sway</option><option value="shiver">Shiver</option><option value="wobble">Wobble</option><option value="tremble">Tremble</option><option value="float">Float</option><option value="rainbow">Rainbow</option><option value="gradient">Gradient</option><option value="pulse">Pulse</option><option value="blink">Blink</option><option value="sparkle">Sparkle</option></select></div>
+  <div class="line"><div class="label">All letters</div><select id="style-letters" bind="look.letters"><option value="">None</option><option value="shake">Shake</option><option value="wave">Wave</option><option value="bounce">Bounce</option><option value="sway">Sway</option><option value="shiver">Shiver</option><option value="wobble">Wobble</option><option value="tremble">Tremble</option><option value="float">Float</option><option value="rainbow">Rainbow</option><option value="gradient">Gradient</option><option value="pulse">Pulse</option><option value="blink">Blink</option><option value="sparkle">Sparkle</option></select></div>
+  <div class="line" if="look.selected"><div class="label">Selection</div><select id="style-words" bind="look.words"><option value="">None</option><option value="shake">Shake</option><option value="wave">Wave</option><option value="bounce">Bounce</option><option value="sway">Sway</option><option value="shiver">Shiver</option><option value="wobble">Wobble</option><option value="tremble">Tremble</option><option value="float">Float</option><option value="rainbow">Rainbow</option><option value="gradient">Gradient</option><option value="pulse">Pulse</option><option value="blink">Blink</option><option value="sparkle">Sparkle</option></select></div>
+  <div class="hint" if="!look.selected && !look.words.any">Select words in your message to give only them an effect.</div>
+  <div class="words" if="look.words.any">
+    <repeat model="look.words" as="w">
+      <div class="word"><div class="word-text">{w.text}</div><div class="word-effect">{w.effect}</div><div id="style-word-{w.id}" class="close" on-click="look.words.remove({w.id})"><div class="icon icon-close"></div></div></div>
+    </repeat>
+  </div>
   </div>
 </div>

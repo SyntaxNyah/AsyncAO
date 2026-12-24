@@ -53,6 +53,7 @@ Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQ
 {
     connect(&m_controls, &PageControls::actionRequested, this, &Screen::actionRequested);
     connect(&m_controls, &PageControls::valueEdited, this, &Screen::valueEdited);
+    connect(&m_controls, &PageControls::textSelected, this, &Screen::textSelected);
     connect(&m_controls, &PageControls::pulledAway, this, &Screen::beginDrag);
     // The parent can already have a window, and then nothing announces it.
     followFrames(window());

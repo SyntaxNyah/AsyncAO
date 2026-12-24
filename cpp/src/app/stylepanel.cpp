@@ -2,6 +2,8 @@
 
 #include "ui/condition.h"
 
+#include <QLineF>
+
 #include <algorithm>
 #include <array>
 
@@ -13,8 +15,8 @@ using ui::flag;
 namespace {
 
 // The options of the format that the theme can set as they are.
-constexpr std::array options{u"tint",   u"filter",  u"outline", u"motion", u"opacity", u"brightness", u"scale",
-                             u"rotate", u"rainbow", u"mirror",  u"glow",   u"wobble",  u"spin",       u"shadow"};
+constexpr std::array options{u"tint",    u"filter", u"outline", u"opacity", u"brightness", u"scale", u"rotate",
+                             u"rainbow", u"mirror", u"glow",    u"wobble",  u"spin",       u"shadow"};
 
 // Where the second color of a painted character begins, in percent from the top: usually below the head.
 constexpr int usualSplit = 30;
@@ -39,6 +41,8 @@ StylePanel::StylePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
 {
     handleInput();
     m_screen.embed(u"style-preview"_s, m_preview);
+    m_screen.embed(u"style-path"_s, m_path);
+    connect(&m_path, &PathInput::drawn, this, &StylePanel::setPath);
     connect(&m_courtroom, &Courtroom::changed, this, &StylePanel::showPreview);
     // Nothing is loaded for it before the theme shows it.
     connect(&m_preview, &QQuickItem::windowChanged, this, &StylePanel::showPreview);
@@ -61,6 +65,15 @@ void StylePanel::handleInput()
         m_handlers.onAction(u"look."_s + option, set);
         m_handlers.onValue(u"look."_s + option, set);
     }
+    const auto setMotion = [this](const QString &name) {
+        look::Look look = m_courtroom.look();
+        // A drawn way would hide it.
+        look.path.clear();
+        look.motion = look::motionNamed(name);
+        m_courtroom.setLook(look);
+    };
+    m_handlers.onValue(u"look.motion"_s, setMotion);
+    m_handlers.onAction(u"look.path.clear"_s, [this](const QString &) { setPath({}); });
     // The kind stays with other colors, and the colors with another kind.
     const auto setGlitch = [this](const QString &kind, const QString &colors) {
         setOption(u"glitch"_s, kind.isEmpty() || colors.isEmpty() ? kind : kind + u'.' + colors);
@@ -107,10 +120,22 @@ void StylePanel::handleInput()
 
     m_handlers.onValue(u"look.letters"_s,
                        [this](const QString &effect) { m_courtroom.setLetterEffect(look::letterEffectNamed(effect)); });
+    m_handlers.onValue(u"look.words"_s, [this](const QString &effect) {
+        m_courtroom.setSelectedEffect(look::letterEffectNamed(effect));
+    });
+    m_handlers.onAction(u"look.words.remove"_s,
+                        [this](const QString &index) { m_courtroom.removeWordEffect(index.toLongLong()); });
     m_handlers.onAction(u"look.reset"_s, [this](const QString &) {
         m_courtroom.setLetterEffect(look::LetterEffect::None);
         m_courtroom.setLook({});
     });
+}
+
+void StylePanel::setPath(const QList<QPoint> &path)
+{
+    look::Look look = m_courtroom.look();
+    look.path = path;
+    m_courtroom.setLook(look);
 }
 
 void StylePanel::setOption(const QString &name, const QString &value)
@@ -132,6 +157,29 @@ void StylePanel::showPreview()
         media::Group::Sprite);
     m_preview.setLayers({{.picture = m_sprite->picture, .look = m_courtroom.look()}});
 }
+
+namespace {
+
+// The lines from each point to the next, and from the last back to the first, in percent of the field.
+QList<ui::Model::Entry> linesOf(const QList<QPoint> &path)
+{
+    constexpr double wholeField = 100;
+    constexpr double percent = wholeField / look::pathGrid;
+    QList<ui::Model::Entry> lines;
+    for (qsizetype i = 0; i < path.size(); ++i) {
+        const QPoint point = path.at(i);
+        const QLineF line(point, path.at((i + 1) % path.size()));
+        lines.append({{u"id"_s, QString::number(i)},
+                      {u"x"_s, QString::number((point.x() + (look::pathGrid / 2)) * percent)},
+                      {u"y"_s, QString::number((point.y() + (look::pathGrid / 2)) * percent)},
+                      {u"length"_s, QString::number(line.length() * percent)},
+                      // It counts against the clock, and the theme with it.
+                      {u"angle"_s, QString::number(-line.angle())}});
+    }
+    return lines;
+}
+
+} // namespace
 
 void StylePanel::addTo(ui::Model &model) const
 {
@@ -158,8 +206,22 @@ void StylePanel::addTo(ui::Model &model) const
          {u"look.split.from"_s, QString::number(look.split ? look.split->from : usualSplit)},
          {u"look.split.color.%1"_s.arg(split), flag(true)},
          {u"look.split.hue"_s, hueOf(split)},
+         {u"look.motion"_s, look::nameOf(look.path.isEmpty() ? look.motion : look::Motion::None)},
+         {u"look.path"_s, flag(!look.path.isEmpty())},
+         {u"look.selected"_s, m_courtroom.selectedText()},
+         {u"look.words"_s, look::nameOf(m_courtroom.selectedEffect())},
+         {u"look.words.any"_s, flag(!m_courtroom.wordEffects().isEmpty())},
          {u"look.letters"_s, look::nameOf(m_courtroom.letterEffect())},
          {u"look.usual"_s, flag(look.isUsual() && m_courtroom.letterEffect() == look::LetterEffect::None)}});
+    model.lists.insert(u"look.path"_s, linesOf(look.path));
+    QList<ui::Model::Entry> &words = model.lists[u"look.words"_s];
+    qsizetype index = 0;
+    for (const look::EffectRange &range : m_courtroom.wordEffects()) {
+        words.append({{u"id"_s, QString::number(index)},
+                      {u"text"_s, m_courtroom.text().mid(range.start, range.length)},
+                      {u"effect"_s, look::nameOf(range.effect)}});
+        ++index;
+    }
 }
 
 } // namespace ao::app

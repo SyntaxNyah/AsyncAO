@@ -23,6 +23,8 @@ private Q_SLOTS:
     void theLookCanBeTakenBack();
     void aServerWithoutLooksGetsNone();
     void thePreviewShowsTheCharacter();
+    void aWayIsDrawn();
+    void onlyTheSelectedWordsMove();
     void badInputDoesNoHarm();
 
 private:
@@ -155,6 +157,73 @@ void StylePanelTest::thePreviewShowsTheCharacter()
     QTRY_VERIFY(shows({}));
     change(u"look.shadow"_s, u"true"_s);
     QTRY_VERIFY(shows(u"shadow"_s));
+}
+
+void StylePanelTest::aWayIsDrawn()
+{
+    openStyle();
+    change(u"look.motion"_s, u"orbit"_s);
+    m_screen->reveal(u"style-path"_s);
+    QTRY_VERIFY(m_screen->boundingRect().contains(
+        m_screen->item(u"style-path"_s)->mapRectToScene(m_screen->item(u"style-path"_s)->boundingRect())));
+    // It scrolls there, which can take a moment.
+    QPointF last;
+    const auto rests = [&] {
+        const QPointF now = m_screen->item(u"style-path"_s)->mapToScene({});
+        return std::exchange(last, now) == now;
+    };
+    QVERIFY(QTest::qWaitFor(rests));
+    const auto *field = m_screen->item(u"style-path"_s);
+    const auto at = [field](double x, double y) {
+        return field->mapToScene({field->width() * x, field->height() * y}).toPoint();
+    };
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, at(0.5, 0.5));
+    QTest::mouseMove(m_window.get(), at(0.25, 0.5));
+    QTest::mouseMove(m_window.get(), at(0.25, 0.9999));
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, at(0.25, 0.9999));
+    // It takes the place of the movement.
+    QCOMPARE(m_settings->look(), u"path=88484f"_s);
+    m_screen->ensurePolished();
+    QCOMPARE(m_page->model().lists.value(u"look.path"_s).size(), 3);
+    QCOMPARE(text(u"look.motion"_s), QString());
+    act(u"look.path.clear"_s);
+    QCOMPARE(m_settings->look(), QString());
+}
+
+void StylePanelTest::onlyTheSelectedWordsMove()
+{
+    openStyle();
+    m_screen->focus(u"say"_s);
+    m_screen->ensurePolished();
+    QTRY_COMPARE(m_screen->focusedId(), u"say"_s);
+    for (const char letter : "Hello big world"_ba) {
+        QTest::keyClick(m_window.get(), letter);
+    }
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"style-words"_s) == nullptr);
+    for (qsizetype i = 0; i < u" world"_s.size(); ++i) {
+        QTest::keyClick(m_window.get(), Qt::Key_Left);
+    }
+    for (qsizetype i = 0; i < u"big"_s.size(); ++i) {
+        QTest::keyClick(m_window.get(), Qt::Key_Left, Qt::ShiftModifier);
+    }
+    // The choice is made with the keyboard somewhere else.
+    m_screen->focus({});
+    m_screen->ensurePolished();
+    QCOMPARE(text(u"look.selected"_s), u"big"_s);
+    QVERIFY(m_screen->item(u"style-words"_s) != nullptr);
+    change(u"look.words"_s, u"shake"_s);
+    change(u"look.letters"_s, u"wave"_s);
+    QCOMPARE(text(u"look.words"_s), u"shake"_s);
+    m_courtroom->write(u"Oh! Hello big world"_s);
+    m_received->clear();
+    m_courtroom->say();
+    QTRY_VERIFY(!lastSaid().isEmpty());
+    QCOMPARE(m_received->constFirst().constFirst().toString(), u"MEX##10.3.shake;0.19.wave#%"_s);
+
+    act(u"look.words.remove(0)"_s);
+    QVERIFY(m_courtroom->wordEffects().isEmpty());
+    act(u"look.words.remove(5)"_s);
 }
 
 void StylePanelTest::badInputDoesNoHarm()

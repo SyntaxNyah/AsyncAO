@@ -2,6 +2,7 @@
 
 #include "app/courtroom.h"
 #include "app/handlers.h"
+#include "app/pathinput.h"
 #include "stage/sprites.h"
 #include "ui/screen.h"
 #include "viewport/viewport.h"
@@ -26,6 +27,7 @@ public:
 
 private:
     void handleInput();
+    void setPath(const QList<QPoint> &path);
     void setOption(const QString &name, const QString &value);
     void showPreview();
 
@@ -33,6 +35,7 @@ private:
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
     viewport::Viewport m_preview;
+    PathInput m_path;
     stage::SpritePointer m_sprite;
 };
 

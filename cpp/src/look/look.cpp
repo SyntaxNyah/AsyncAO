@@ -67,13 +67,12 @@ std::optional<int> numberIn(const QString &text, int least, int most)
 // Two hexadecimal digits for each point, with 8 in the middle.
 constexpr qsizetype pointSize = 2;
 constexpr qsizetype fewestPoints = 2;
-constexpr qsizetype mostPoints = 16;
-constexpr int middle = 8;
+constexpr int middle = pathGrid / 2;
 
 QList<QPoint> readPath(const QString &text)
 {
     const qsizetype count = text.size() / pointSize;
-    if (text.size() % pointSize != 0 || count < fewestPoints || count > mostPoints) {
+    if (text.size() % pointSize != 0 || count < fewestPoints || count > mostPathPoints) {
         return {};
     }
     QList<QPoint> path;

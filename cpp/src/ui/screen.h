@@ -66,6 +66,9 @@ Q_SIGNALS:
     void dropped(const QString &name, QPointF pointer);
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const QString &value);
+    // The player selects another part of the text in the <input> that is bound to this. It stays while something else
+    // has the keyboard.
+    void textSelected(const QString &name, qsizetype start, qsizetype length);
     // An <img asset="…"> is in view or close to it. Asked once for each name, for as long as the page has it.
     void assetWanted(const QString &name);
     // An element with sound="…" came while the page was open.
