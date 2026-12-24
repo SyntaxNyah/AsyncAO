@@ -534,6 +534,20 @@ void Courtroom::removeWordEffect(qsizetype index)
     }
 }
 
+// AO2-Client takes a heading for silence when the list has no song for it.
+void Courtroom::stopSong(const ao2::MusicEffects &effects)
+{
+    const QStringList &music = m_room->musicList();
+    QString silence = courtroom::stopSong;
+    if (!music.contains(silence)) {
+        const auto heading = std::ranges::find_if(music, [](const QString &entry) { return !entry.contains(u'.'); });
+        if (heading != music.end()) {
+            silence = *heading;
+        }
+    }
+    m_room->playSong(silence, showname(), effects);
+}
+
 void Courtroom::say()
 {
     if (m_emotes.isEmpty() || (m_sinceSaid.isValid() && m_sinceSaid.durationElapsed() < shortestPause)) {
@@ -577,6 +591,9 @@ void Courtroom::say()
     // The first one that covers a letter counts.
     message.letterEffects
         = m_wordEffects + QList<look::EffectRange>{{.start = 0, .length = m_text.size(), .effect = letterEffect()}};
+    if (m_shout == ao2::ShoutModifier::objection && m_settings.objectionStopsMusic()) {
+        stopSong({});
+    }
     m_room->say(message);
 }
 

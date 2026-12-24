@@ -161,6 +161,8 @@ public:
     void setSongEffects(const ao2::MusicEffects &effects) { m_songEffects = effects; }
     // Asks the server to play it for everyone.
     void playSong(const QString &track) { m_room->playSong(track, showname(), m_songEffects); }
+    // For everyone too.
+    void stopSong(const ao2::MusicEffects &effects);
 
     [[nodiscard]] const Pairing &pairing() const { return m_pairing; }
     // The same partner again ends pairing.

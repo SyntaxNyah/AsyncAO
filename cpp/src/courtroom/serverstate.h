@@ -58,6 +58,8 @@ struct Song
 
 // What to call a track: without folder and format, as in AO2-Client.
 [[nodiscard]] QString songName(const QString &track);
+// The song servers know as silence.
+inline constexpr QLatin1StringView stopSong{"~stop.mp3"};
 
 struct Background
 {

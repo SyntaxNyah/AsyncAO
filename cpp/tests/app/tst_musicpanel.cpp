@@ -49,6 +49,10 @@ private Q_SLOTS:
     void theSearchShowsTheHeadings();
     void aClickAsksTheServerForTheSong();
     void theTicksAreSentAsFlags();
+    void favoritesComeFirst();
+    void anySongIsOneOfTheListed();
+    void anObjectionStopsTheMusic();
+    void aSongThatPlaysOnceEnds();
     void stoppingAsksForSilence_data();
     void stoppingAsksForSilence();
     void anOldIdPlaysNothing();
@@ -195,8 +199,94 @@ void MusicPanelTest::theTicksAreSentAsFlags()
     click(u"music-fadein"_s);
     click(u"music-sync"_s);
     click(u"music-fadeout"_s);
+    click(u"music-once"_s);
     click(u"music-0-2"_s);
-    QTRY_COMPARE(lastAsked(), u"MC#Objection.mp3#-1##5#%"_s);
+    QTRY_COMPARE(lastAsked(), u"MC#Objection.mp3#-1##13#%"_s);
+}
+
+void MusicPanelTest::favoritesComeFirst()
+{
+    open();
+    // The star only shows under the mouse.
+    const auto star = [this](const QString &id) {
+        m_screen->ensurePolished();
+        const ao::ui::ElementItem *row = m_screen->item(u"music-"_s + id);
+        QVERIFY(row != nullptr);
+        QTest::mouseMove(m_window.get(), row->mapToScene(row->boundingRect().center()).toPoint());
+        m_screen->ensurePolished();
+        click(u"music-star-"_s + id);
+    };
+    star(u"0-2"_s);
+    QCOMPARE(listed(), u"[] Objection [== Court ==] Cross Objection [== Rain ==] Storm"_s);
+    click(u"music-0-2-favorite"_s);
+    QTRY_VERIFY(lastAsked().startsWith(u"MC#Objection.mp3#"));
+
+    // A list from another area without the song has no heading for it either.
+    send(u"FM#== Rain ==#Storm.ogg#%"_s);
+    QTRY_COMPARE(listed(), u"[== Rain ==] Storm"_s);
+    send(u"FM#== Court ==#Objection.mp3#%"_s);
+    QTRY_COMPARE(listed(), u"[] Objection [== Court ==] Objection"_s);
+    click(u"music-2-favorites"_s);
+    QCOMPARE(listed(), u"[] [== Court ==] Objection"_s);
+    type(u"obj"_s);
+    QCOMPARE(listed(), u"[== Court ==] Objection"_s);
+    click(u"music-clear"_s);
+    star(u"2-1"_s);
+    QCOMPARE(listed(), u"[== Court ==] Objection"_s);
+    QVERIFY(m_settings->favoriteSongs().isEmpty());
+}
+
+void MusicPanelTest::anySongIsOneOfTheListed()
+{
+    open();
+    // The heading of the first folder.
+    click(u"music-0-0"_s);
+    QCOMPARE(listed(), u"[== Court ==] [== Rain ==] Storm"_s);
+    click(u"music-any"_s);
+    QTRY_VERIFY(lastAsked().startsWith(u"MC#Storm.ogg#"));
+}
+
+void MusicPanelTest::anObjectionStopsTheMusic()
+{
+    open(u"cccc_ic_support#effects"_s);
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(!m_courtroom->emotes().isEmpty());
+    const auto object = [this] {
+        if (m_courtroom->shout() != ao2::ShoutModifier::objection) {
+            m_courtroom->chooseShout(ao2::ShoutModifier::objection);
+        }
+        m_courtroom->write(u"No"_s);
+        const qsizetype before = m_received->size();
+        m_courtroom->say();
+        QTRY_VERIFY(m_received->size() > before && m_received->constLast().constFirst().toString().startsWith(u"MS#"));
+    };
+    object();
+    QCOMPARE(lastAsked(), QString());
+    m_settings->objectionStopsMusic.set(true);
+    QTest::qWait(400); // AO2-Client's shortest time between two messages is 300
+    object();
+    QCOMPARE(lastAsked(), u"MC#== Court ==#0##0#%"_s);
+}
+
+void MusicPanelTest::aSongThatPlaysOnceEnds()
+{
+    constexpr std::size_t length = 4800;
+    open();
+    serveSong(u"once.wav"_s, length);
+    send(u"MC#once.wav#0##1#0#8#%"_s);
+    std::size_t heard = 0;
+    const auto starts = [&] {
+        heard += mix().size();
+        return heard > 0;
+    };
+    QTRY_VERIFY(starts());
+    constexpr int silentBlocks = 20;
+    for (int silent = 0; silent < silentBlocks; QTest::qWait(1)) {
+        const std::size_t more = mix().size();
+        heard += more;
+        silent = more == 0 ? silent + 1 : 0;
+    }
+    QVERIFY(heard <= length);
 }
 
 void MusicPanelTest::stoppingAsksForSilence_data()

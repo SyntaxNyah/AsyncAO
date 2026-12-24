@@ -35,7 +35,9 @@ private:
     // Nothing for an id of an older list.
     [[nodiscard]] QString entryOf(const QString &id) const;
     void setAllOpen(bool isOpen);
-    void stop();
+    [[nodiscard]] QStringList favorites() const;
+    void toggleFavorite(const QString &song);
+    void playAny();
 
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
@@ -44,6 +46,7 @@ private:
     values::Search m_search;
     // Names of the headings.
     QSet<QString> m_closed;
+    bool m_showsFavorites = true;
     // Counts the server's lists, so that an id names a song of one of them.
     int m_revision = 0;
     QList<ui::Model::Entry> m_entries;

@@ -8,6 +8,7 @@
 #include <QSettings>
 #include <QThreadPool>
 #include <QTimer>
+#include <QVariantMap>
 
 #include <concepts>
 #include <type_traits>
@@ -122,6 +123,10 @@ public:
     Setting<bool> slides{this, QStringLiteral("chat/slides"), true};
     // The chatboxes that characters bring.
     Setting<bool> ownChatboxes{this, QStringLiteral("chat/ownChatboxes"), true};
+    // The player's own "Objection!" also ends the music.
+    Setting<bool> objectionStopsMusic{this, QStringLiteral("chat/objectionStopsMusic"), false};
+    // Lists of songs by the name of the server.
+    Setting<QVariantMap> favoriteSongs{this, QStringLiteral("music/favorites"), QVariantMap()};
     // In milliseconds: for one letter, and before the next message, where 0 lets messages interrupt each other.
     Setting<int> letterTime{this, QStringLiteral("chat/letterTime"), usualLetterTime,
                             values::inRange(0, longestLetterTime)};

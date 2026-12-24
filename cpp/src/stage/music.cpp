@@ -96,14 +96,16 @@ void Music::play(const courtroom::Song &song, const courtroom::AssetAddresses &a
 void Music::start(std::size_t channel, const courtroom::Song &song, const media::File &file)
 {
     m_channels.at(channel).given = m_channels.at(channel).asked;
+    // As in AO2-Client, whoever plays a song has the last word on it.
+    const bool isLooping = song.loops && !song.effects.no_repeat;
     m_player.playSong(channel,
                       {.file = file.stream,
-                       .isLooping = song.loops,
+                       .isLooping = isLooping,
                        .loop = {},
                        .fadeIn = song.effects.fade_in ? fadeInTime : 0ms,
                        .fadeLastOut = m_channels.at(channel).fadeOut,
                        .isInStep = song.effects.sync_position});
-    if (song.loops) {
+    if (isLooping) {
         findLoop(channel, file);
     }
 }

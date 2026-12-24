@@ -400,10 +400,10 @@ and `style`. Each is a tab, a window of its own, over the scene, or closed.
 
 | Name | |
 |---|---|
-| list `music`: `id`, `name`, `heading`, `open`, `on`; actions `music.play(id)`, `music.folder(id)` | |
+| list `music`: `id`, `name`, `heading`, `open`, `on`, `favorite`; actions `music.play(id)`, `music.folder(id)`, `music.favorite(id)` | `favorites` marks the heading of the favorites, which has no `name` |
 | `music.song`, `music.by`, `music.loading`, `music.missing`, `music.none`, `music.unfound` | |
-| `music.search`, `music.fadein`, `music.fadeout`, `music.sync` (bind) | |
-| actions `music.stop`, `music.open`, `music.close`, `music.clear`, `music.submit` | Open and close mean all folders |
+| `music.search`, `music.fadein`, `music.fadeout`, `music.sync`, `music.once` (bind) | |
+| actions `music.stop`, `music.any`, `music.open`, `music.close`, `music.clear`, `music.submit` | `music.any` plays one of the songs listed right now. Open and close mean all folders |
 | `audio.music`, `audio.sounds`, `audio.blips` (bind) | From 0 to 100 |
 
 **Evidence.**
@@ -483,6 +483,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
 | list `media.folders`: `id`, `path`, `missing`; `media.folders.none`, `media.folder` (bind), `media.folder.unusable`; actions `media.folder.add`, `media.folder.remove(id)` | The player's folders; the path that is typed in |
 | `chat.shakes`, `chat.effects`, `chat.frameEffects`, `chat.slides` (bind) | Whether the scene shakes, flashes and shows effects; effects on single frames; slides |
+| `chat.objectionStopsMusic` (bind) | Whether the player's own "Objection!" stops the music |
 | `chat.ownChatboxes` (bind) | Whether the chatboxes that characters bring show |
 | `chat.shownames` (bind) | Whether the names that others have chosen show |
 | `chat.letterTime`, `chat.textStay` (bind) | Milliseconds for one letter, and before the next message |

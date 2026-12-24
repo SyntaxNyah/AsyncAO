@@ -181,6 +181,7 @@ struct MusicEffects {
     bool fade_in = false;
     bool fade_out = false;
     bool sync_position = false;
+    bool no_repeat = false;
 
     bool operator==(const MusicEffects &) const = default;
 };

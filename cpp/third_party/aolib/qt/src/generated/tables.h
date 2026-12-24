@@ -193,10 +193,11 @@ constexpr std::span<const EnumEntry<TimerCommand>> enumEntries<TimerCommand>()
 }
 
 inline constexpr ObjectWire effectWire{u'|', 3, false, true};
-inline constexpr std::array<FlagBit<MusicEffects>, 3> musicEffectsBits = {
+inline constexpr std::array<FlagBit<MusicEffects>, 4> musicEffectsBits = {
     FlagBit<MusicEffects>{&MusicEffects::fade_in, 1},
     FlagBit<MusicEffects>{&MusicEffects::fade_out, 2},
     FlagBit<MusicEffects>{&MusicEffects::sync_position, 4},
+    FlagBit<MusicEffects>{&MusicEffects::no_repeat, 8},
 };
 
 inline constexpr ObjectWire offsetWire{u'&', 2, true, true};

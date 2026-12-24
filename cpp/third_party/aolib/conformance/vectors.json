@@ -537,7 +537,26 @@
       "effects": {
         "fade_in": true,
         "fade_out": false,
-        "sync_position": true
+        "sync_position": true,
+        "no_repeat": false
+      }
+    }
+  },
+  {
+    "id": "MCToServer-no-repeat",
+    "header": "MC",
+    "receiver": "server",
+    "fanta": "MC#Cornered.opus#12#Wright#10#%",
+    "json": {
+      "$header": "MC",
+      "name": "Cornered.opus",
+      "char_id": 12,
+      "showname": "Wright",
+      "effects": {
+        "fade_in": false,
+        "fade_out": true,
+        "sync_position": false,
+        "no_repeat": true
       }
     }
   },
@@ -556,7 +575,8 @@
       "effects": {
         "fade_in": true,
         "fade_out": true,
-        "sync_position": false
+        "sync_position": false,
+        "no_repeat": false
       }
     }
   },
@@ -575,7 +595,8 @@
       "effects": {
         "fade_in": false,
         "fade_out": false,
-        "sync_position": false
+        "sync_position": false,
+        "no_repeat": false
       }
     }
   },
@@ -916,7 +937,8 @@
       "effects": {
         "fade_in": true,
         "fade_out": true,
-        "sync_position": true
+        "sync_position": true,
+        "no_repeat": false
       }
     }
   },

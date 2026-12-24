@@ -20,6 +20,7 @@ static void writeJson(JsonWriter &out, const MusicEffects &value)
     out.field("fade_in"_L1, value.fade_in);
     out.field("fade_out"_L1, value.fade_out);
     out.field("sync_position"_L1, value.sync_position);
+    out.field("no_repeat"_L1, value.no_repeat);
 }
 
 static void writeJson(JsonWriter &out, const Offset &value)

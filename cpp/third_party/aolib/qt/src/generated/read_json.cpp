@@ -20,6 +20,7 @@ static void readJson(JsonReader &in, MusicEffects &value)
     in.boolean("fade_in"_L1, value.fade_in, Need::Required);
     in.boolean("fade_out"_L1, value.fade_out, Need::Required);
     in.boolean("sync_position"_L1, value.sync_position, Need::Required);
+    in.boolean("no_repeat"_L1, value.no_repeat, Need::Optional);
 }
 
 static void readJson(JsonReader &in, Offset &value)
