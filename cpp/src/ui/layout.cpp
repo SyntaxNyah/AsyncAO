@@ -185,7 +185,7 @@ Align alignmentOf(const Box &item, const Box &container)
     return item.style.alignSelf == Align::Auto ? container.style.alignItems : item.style.alignSelf;
 }
 
-double offsetFor(Align align, double freeSpace)
+constexpr double offsetFor(Align align, double freeSpace)
 {
     if (align == Align::Center) {
         return freeSpace / 2;
@@ -871,7 +871,7 @@ void addImplicitTracks(QList<Track> &tracks, qsizetype count, const TrackList &a
 }
 
 // Without a place for the free space that was asked for, tracks of no particular size take it.
-bool isMovedAsAWhole(Align align)
+constexpr bool isMovedAsAWhole(Align align)
 {
     return align == Align::Center || align == Align::End || align == Align::SpaceBetween || align == Align::SpaceAround
         || align == Align::SpaceEvenly;

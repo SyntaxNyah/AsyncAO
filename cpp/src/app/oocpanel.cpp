@@ -59,10 +59,12 @@ void OocPanel::list()
                       {u"name"_s, line.name},
                       {u"time"_s, settings.logTimes() ? line.time.toString(settings.logTimeFormat()) : QString()},
                       {u"server"_s, ui::flag(line.isFromServer)}});
-        QList<ui::Model::Entry> &pieces = m_lists[u"ooc.%1"_s.arg(id)];
-        for (const TextPiece &piece : findLinks(line.text)) {
+        QList<ui::Model::Entry> pieces;
+        const QList<TextPiece> found = findLinks(line.text);
+        for (const TextPiece &piece : found) {
             pieces.append({{u"text"_s, piece.text}, {u"link"_s, piece.page.toString(QUrl::FullyEncoded)}});
         }
+        m_lists.insert(u"ooc.%1"_s.arg(id), pieces);
     }
     if (settings.logNewestFirst()) {
         std::ranges::reverse(lines);

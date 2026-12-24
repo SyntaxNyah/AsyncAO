@@ -35,8 +35,8 @@ std::optional<QList<double>> numbersOf(const QString &text, qsizetype count)
         return std::nullopt;
     }
     QList<double> numbers;
-    for (const QString &part : parts.first(count)) {
-        numbers.append(part.trimmed().toInt());
+    for (qsizetype i = 0; i < count; ++i) {
+        numbers.append(parts.at(i).trimmed().toInt());
     }
     return numbers;
 }

@@ -78,9 +78,24 @@ struct ThemeOptions
 struct Model
 {
     using Entry = QHash<QString, QString>;
+    // There is no [], because the next list that comes in can leave a reference to one inside hanging.
+    class Lists : private QHash<QString, QList<Entry>>
+    {
+    public:
+        using QHash::clear;
+        using QHash::constFind;
+        using QHash::contains;
+        using QHash::insert;
+        using QHash::QHash;
+        using QHash::removeIf;
+        using QHash::take;
+        using QHash::value;
+        void insert(const Lists &others) { QHash::insert(others); }
+        void append(const QString &name, const Entry &entry) { QHash::operator[](name).append(entry); }
+    };
 
     Entry texts;
-    QHash<QString, QList<Entry>> lists;
+    Lists lists;
 };
 
 // A copy of the markup with its values filled in, its lists repeated, and its if= conditions applied.

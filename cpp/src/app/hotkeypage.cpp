@@ -12,7 +12,7 @@ using ui::flag;
 
 namespace {
 
-const QString nameStart = u"hotkey."_s;
+constexpr QLatin1StringView nameStart{"hotkey."};
 
 // "2.5" is the step 5 of the hotkey 2, both counted from 0.
 std::pair<qsizetype, qsizetype> stepIn(const QString &name)
@@ -63,10 +63,11 @@ void HotkeyPage::show()
     model.lists.removeIf(isOurs);
 
     const QList<Hotkeys::Action> actions = Hotkeys::actions();
-    QList<ui::Model::Entry> &choices = model.lists[u"hotkey.actions"_s];
+    QList<ui::Model::Entry> choices;
     for (const Hotkeys::Action &action : actions) {
         choices.append(ui::Model::Entry{{u"id"_s, action.id}, {u"title"_s, action.title}});
     }
+    model.lists.insert(u"hotkey.actions"_s, choices);
 
     QList<ui::Model::Entry> entries;
     const QList<Hotkeys::Hotkey> hotkeys = m_hotkeys.list();
@@ -77,7 +78,7 @@ void HotkeyPage::show()
                                         {u"key"_s, Hotkeys::textOf(hotkey.keys)},
                                         {u"waiting"_s, flag(isWaiting)},
                                         {u"refused"_s, flag(isWaiting && m_hotkeys.wasRefused())}});
-        QList<ui::Model::Entry> &steps = model.lists[nameStart + id];
+        QList<ui::Model::Entry> steps;
         for (const Hotkeys::Step &step : hotkey.steps) {
             const QString number = QString::number(steps.size());
             const auto action = std::ranges::find(actions, step.action, &Hotkeys::Action::id);
@@ -89,6 +90,7 @@ void HotkeyPage::show()
                                           {u"first"_s, flag(steps.isEmpty())},
                                           {u"hint"_s, action != actions.end() ? action->hint : QString()}});
         }
+        model.lists.insert(nameStart + id, steps);
     }
     model.lists.insert(u"hotkeys"_s, entries);
     model.texts.insert(u"hotkeys.any"_s, flag(!entries.isEmpty()));

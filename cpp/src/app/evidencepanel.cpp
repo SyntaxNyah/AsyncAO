@@ -211,17 +211,18 @@ void EvidencePanel::addTo(ui::Model &model) const
                         {u"evidence.file"_s, m_fileName},
                         {u"evidence.file.known"_s, flag(files.contains(m_fileName.trimmed(), Qt::CaseInsensitive))},
                         {u"evidence.file.failed"_s, m_failedFile}});
-    QList<ui::Model::Entry> &fileList = model.lists[u"evidence.files"_s];
+    QList<ui::Model::Entry> fileList;
     for (const QString &file : files) {
         fileList.append({{u"name"_s, file}, {u"on"_s, flag(file == m_fileName)}});
     }
+    model.lists.insert(u"evidence.files"_s, fileList);
     if (draft) {
         model.texts.insert({{u"evidence.draft.name"_s, draft->name},
                             {u"evidence.draft.description"_s, draft->description},
                             {u"evidence.draft.image"_s, draft->image}});
         addPictures(model);
     }
-    QList<ui::Model::Entry> &entries = model.lists[u"evidence"_s];
+    QList<ui::Model::Entry> entries;
     qsizetype index = 0;
     for (const Evidence::Item &each : evidence.list()) {
         entries.append({{u"id"_s, QString::number(index)},
@@ -230,6 +231,7 @@ void EvidencePanel::addTo(ui::Model &model) const
                         {u"on"_s, flag(chosen == index)}});
         ++index;
     }
+    model.lists.insert(u"evidence"_s, entries);
 }
 
 void EvidencePanel::addPictures(ui::Model &model) const
@@ -239,7 +241,7 @@ void EvidencePanel::addPictures(ui::Model &model) const
     }
     const EvidencePictures &pictures = m_courtroom.evidencePictures();
     const QString wanted = m_search.trimmed();
-    QList<ui::Model::Entry> &entries = model.lists[u"evidence.pictures"_s];
+    QList<ui::Model::Entry> entries;
     for (const EvidencePictures::Picture &picture : pictures.list()) {
         if (picture.name.contains(wanted, Qt::CaseInsensitive)) {
             entries.append({{u"name"_s, picture.name},
@@ -248,6 +250,7 @@ void EvidencePanel::addPictures(ui::Model &model) const
                             {u"on"_s, flag(picture.name == m_draftPicture)}});
         }
     }
+    model.lists.insert(u"evidence.pictures"_s, entries);
     model.texts.insert({{u"evidence.picking"_s, flag(true)},
                         {u"evidence.search"_s, m_search},
                         {u"evidence.searching"_s, flag(pictures.isSearching() && pictures.list().isEmpty())},

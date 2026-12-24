@@ -114,8 +114,9 @@ std::expected<QString, QString> copyTheme(const QString &from, const QString &ti
     const QDir own(ownFolder);
     const QString original = nameOfOriginal(from);
     int number = 1;
-    const auto nameWithNumber
-        = [&original, &number] { return ownName + original + (number > 1 ? u"-%1"_s.arg(number) : QString()); };
+    const auto nameWithNumber = [&original, &number]() -> QString {
+        return ownName + original + (number > 1 ? u"-%1"_s.arg(number) : QString());
+    };
     while (own.exists(nameWithNumber())) {
         ++number;
     }
@@ -369,7 +370,7 @@ void Themes::copy()
         });
 }
 
-void Themes::showFolder() const
+void Themes::showFolder()
 {
     if (!m_ownFolder.isEmpty() && QDir().mkpath(m_ownFolder)) {
         Q_EMIT folderWanted(m_ownFolder);

@@ -59,13 +59,14 @@ void EffectPanel::addTo(ui::Model &model) const
     model.texts.insert(u"effects.open"_s, flag(m_isOpen));
     model.texts.insert(u"effects.chosen"_s, extras.effect);
     model.texts.insert(u"effects.any"_s, flag(extras != SceneExtras()));
-    QList<ui::Model::Entry> &list = model.lists[u"effects.list"_s];
+    QList<ui::Model::Entry> list;
     const QStringList effects = m_courtroom.effects();
     for (const QString &effect : effects) {
         list.append({{u"id"_s, QString::number(list.size() + 1)},
                      {u"name"_s, effect},
                      {u"on"_s, flag(effect == extras.effect)}});
     }
+    model.lists.insert(u"effects.list"_s, list);
 }
 
 } // namespace ao::app

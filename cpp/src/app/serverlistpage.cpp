@@ -639,11 +639,12 @@ ui::Model ServerListPage::model() const
             about = marked->isListed ? tr("This server has no text.")
                                      : tr("You saved this server. It is not in the public list.");
         }
-        QList<ui::Model::Entry> &words = model.lists[u"words"_s];
+        QList<ui::Model::Entry> words;
         const QList<Word> found = wordsOf(about);
         for (const Word &word : found) {
             words.append({{u"text"_s, word.text}, {u"link"_s, word.link}, {u"starts"_s, flag(word.startsLine)}});
         }
+        model.lists.insert(u"words"_s, words);
     }
     texts.insert(u"list.count"_s, countText());
     texts.insert(u"list.busy"_s, flag(m_isLoading));

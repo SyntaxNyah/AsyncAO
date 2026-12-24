@@ -67,7 +67,7 @@ private:
     [[nodiscard]] std::optional<ReadError> refusal(const QString &path) const;
     [[nodiscard]] QFuture<ReadResult> download(const QString &path);
     void start(const std::shared_ptr<Download> &download);
-    void receive(const std::shared_ptr<Download> &download, QNetworkReply &reply);
+    static void receive(const std::shared_ptr<Download> &download, QNetworkReply &reply);
     void retry(const std::shared_ptr<Download> &download);
     void finish(const std::shared_ptr<Download> &download, QNetworkReply &reply);
     void countFailure();

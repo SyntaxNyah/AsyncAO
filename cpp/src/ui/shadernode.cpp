@@ -110,7 +110,7 @@ QSGMaterialShader *Material::createShader(QSGRendererInterface::RenderMode /*mod
     return new MaterialShader(m_shader);
 }
 
-float toFloat(double value)
+constexpr float toFloat(double value)
 {
     return static_cast<float>(value);
 }

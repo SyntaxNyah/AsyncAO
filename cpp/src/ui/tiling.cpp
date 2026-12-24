@@ -209,7 +209,7 @@ double sizeOfSide(const BorderImageSize &size, double borderWidth, double area, 
 }
 
 // The first side that has anything, because edges and the middle are scaled by the one next to them.
-double scaleOf(double first, double firstSlice, double second, double secondSlice)
+constexpr double scaleOf(double first, double firstSlice, double second, double secondSlice)
 {
     if (first > 0 && firstSlice > 0) {
         return first / firstSlice;

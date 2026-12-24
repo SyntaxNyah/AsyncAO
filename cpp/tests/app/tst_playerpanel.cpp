@@ -105,6 +105,7 @@ void PlayerPanelTest::whoIsInTheAreaIsListed()
     QCOMPARE(values(u"ooc"_s), (QStringList{u"Me"_s, u"mia"_s}));
     QCOMPARE(values(u"own"_s), (QStringList{u"true"_s, QString()}));
     QVERIFY(values(u"icon"_s).constLast().endsWith(u"/characters/maya/char_icon"));
+    m_screen->ensurePolished();
     QVERIFY(m_screen->item(u"player-2"_s) != nullptr);
 
     // Into the area and out of it.

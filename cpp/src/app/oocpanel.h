@@ -33,7 +33,7 @@ private:
     Handlers m_handlers{m_screen, this};
     CommandHints m_hints;
     // The lines and the pieces of their texts.
-    QHash<QString, QList<ui::Model::Entry>> m_lists;
+    ui::Model::Lists m_lists;
 };
 
 } // namespace ao::app

@@ -77,8 +77,8 @@ private:
     [[nodiscard]] qsizetype shownEnd(double width, double indent);
     [[nodiscard]] bool staysWith(double width) const;
     [[nodiscard]] LineHeight heightOf(qsizetype start, qsizetype end) const;
-    void placeText(Piece &piece, const std::vector<Fragment> &fragments, bool endsInDots) const;
-    void placeElement(Piece &piece, double width, const std::vector<Fragment> &fragments) const;
+    static void placeText(Piece &piece, const std::vector<Fragment> &fragments, bool endsInDots);
+    static void placeElement(Piece &piece, double width, const std::vector<Fragment> &fragments);
     void placeInParents();
 
     Box *m_container = nullptr;

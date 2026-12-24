@@ -119,12 +119,13 @@ qsizetype LogsPage::pages() const
 void LogsPage::show()
 {
     ui::Model model;
-    QList<ui::Model::Entry> &servers = model.lists[u"logs.servers"_s];
+    QList<ui::Model::Entry> servers;
     for (qsizetype i = 0; i < m_servers.size(); ++i) {
         const QString &name = m_servers.at(i);
         servers.append({{u"id"_s, QString::number(i)}, {u"name"_s, name}, {u"on"_s, flag(name == m_server)}});
     }
-    QList<ui::Model::Entry> &visits = model.lists[u"logs.visits"_s];
+    model.lists.insert(u"logs.servers"_s, servers);
+    QList<ui::Model::Entry> visits;
     for (qsizetype i = 0; i < m_files.size(); ++i) {
         const ChatLogFile &file = m_files.at(i);
         if (m_server.isEmpty() || file.server == m_server) {
@@ -134,15 +135,18 @@ void LogsPage::show()
                            {u"on"_s, flag(m_file == file)}});
         }
     }
-    QList<ui::Model::Entry> &lines = model.lists[u"logs.lines"_s];
-    for (const qsizetype place :
-         m_found.sliced(m_page * linesOnPage).first(std::min(m_found.size() - (m_page * linesOnPage), linesOnPage))) {
+    model.lists.insert(u"logs.visits"_s, visits);
+    QList<ui::Model::Entry> lines;
+    const qsizetype first = m_page * linesOnPage;
+    const QList<qsizetype> places = m_found.sliced(first, std::min(m_found.size() - first, linesOnPage));
+    for (const qsizetype place : places) {
         const SavedLine &line = m_lines.at(place);
         lines.append({{u"id"_s, QString::number(place)},
                       {u"text"_s, line.text},
                       {u"server"_s, line.server},
                       {u"ooc"_s, flag(line.text.startsWith(u"[OOC]"))}});
     }
+    model.lists.insert(u"logs.lines"_s, lines);
     model.texts = {{u"logs.search"_s, m_searchText},
                    {u"logs.server.any"_s, flag(m_server.isEmpty())},
                    {u"logs.reading"_s, flag(m_isReading)},

@@ -99,7 +99,7 @@ private:
     // Builds everything again, from the theme as it is now.
     void followTheme();
     // Lets the player change the sizes on a screen, and shows those they have chosen.
-    void followSizes(ui::Screen &screen);
+    void followSizes(ui::Screen &screen) const;
     // The parts of all screens get the sizes that the theme gives them.
     void resetSizes();
     void showScreen(const ScreenKind &kind);

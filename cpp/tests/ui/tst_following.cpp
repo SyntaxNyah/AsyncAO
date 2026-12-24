@@ -134,7 +134,8 @@ Model randomModel(QRandomGenerator &random)
     constexpr int mostPlayers = 6;
     const int players = random.bounded(mostPlayers);
     for (int i = 0; i < players; ++i) {
-        model.lists[u"players"_s].append(
+        model.lists.append(
+            u"players"_s,
             Model::Entry{{u"name"_s, u"player "_s.repeated(random.bounded(1, 4))}, {u"muted"_s, maybe(u"true"_s)}});
     }
     return model;

@@ -116,7 +116,7 @@ void CommandHints::close()
 
 void CommandHints::addTo(ui::Model &model) const
 {
-    QList<ui::Model::Entry> &hints = model.lists[u"ooc.hints"_s];
+    QList<ui::Model::Entry> hints;
     for (qsizetype i = 0; i < m_hints.size(); ++i) {
         const courtroom::CommandHint &hint = m_hints.at(i);
         hints.append({{u"id"_s, QString::number(i)},
@@ -124,10 +124,12 @@ void CommandHints::addTo(ui::Model &model) const
                       {u"detail"_s, hint.detail},
                       {u"on"_s, ui::flag(i == m_marked)}});
     }
-    QList<ui::Model::Entry> &usages = model.lists[u"ooc.usages"_s];
+    model.lists.insert(u"ooc.hints"_s, hints);
+    QList<ui::Model::Entry> usages;
     for (const courtroom::CommandHint &usage : m_usages) {
         usages.append({{u"text"_s, usage.text}, {u"detail"_s, usage.detail}});
     }
+    model.lists.insert(u"ooc.usages"_s, usages);
     model.texts.insert(u"ooc.hints.any"_s, ui::flag(!m_hints.isEmpty()));
     model.texts.insert(u"ooc.usages.any"_s, ui::flag(!m_usages.isEmpty()));
 }

@@ -43,7 +43,7 @@ double secondsOf(images::Time time)
 }
 
 // "lowbias32" by Chris Wellons.
-quint32 scrambled(quint32 number)
+constexpr quint32 scrambled(quint32 number)
 {
     constexpr quint32 first = 0x7feb352d;
     constexpr quint32 second = 0x846ca68b;

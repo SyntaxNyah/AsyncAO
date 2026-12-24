@@ -191,14 +191,16 @@ void SpeedTest::lists()
 
     const int count = entryCount();
     Model model;
-    QList<Model::Entry> &entries = model.lists[u"entries"_s];
+    QList<Model::Entry> entries;
     for (int i = 0; i < count; ++i) {
         const QString number = QString::number(i);
         entries.append({{u"key"_s, u"k"_s + number}, {u"name"_s, u"Entry "_s + number}, {u"on"_s, {}}});
     }
+    model.lists.insert(u"entries"_s, entries);
     show(u"<div id=\"list\" class.wide=\"{wide}\"><repeat model=\"entries\" as=\"e\">"_s + entry + u"</repeat></div>"_s,
          u"#list { height: 800px; overflow-y: auto } #list.wide { letter-spacing: 1px } "_s + css, model);
-    const auto follow = [this, &model] {
+    const auto follow = [this, &model, &entries] {
+        model.lists.insert(u"entries"_s, entries);
         m_screen->setModel(model);
         m_window->drawFrame();
     };
@@ -303,7 +305,7 @@ void SpeedTest::longSelect()
     Model model;
     for (int i = 0; i < entryCount(); ++i) {
         const QString number = QString::number(i);
-        model.lists[u"entries"_s].append({{u"key"_s, u"k"_s + number}, {u"name"_s, u"Entry "_s + number}});
+        model.lists.append(u"entries"_s, {{u"key"_s, u"k"_s + number}, {u"name"_s, u"Entry "_s + number}});
     }
     model.texts.insert(u"picked"_s, u"k3"_s);
     show(u"<select id=\"s\" bind=\"picked\"><repeat model=\"entries\" as=\"e\"><option "

@@ -63,7 +63,7 @@ private:
     // The line that ran, and the last OOC line before it. What the server says after that is the answer.
     QString m_sent;
     int m_lineBefore = 0;
-    QHash<QString, QList<ui::Model::Entry>> m_lists;
+    ui::Model::Lists m_lists;
 };
 
 } // namespace ao::app

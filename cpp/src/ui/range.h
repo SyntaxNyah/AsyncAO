@@ -25,7 +25,7 @@ struct RangeValues
     // From 0 at the minimum to 1 at the maximum.
     [[nodiscard]] double fractionOf(double value) const;
     [[nodiscard]] double atFraction(double fraction) const;
-    [[nodiscard]] QString textOf(double value) const;
+    [[nodiscard]] static QString textOf(double value);
 };
 
 } // namespace ao::ui

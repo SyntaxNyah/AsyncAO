@@ -18,7 +18,7 @@ QSpan<const QRgb> pixelsOf(const QImage &image)
 }
 
 // Rows of 32-bit pixels follow each other without a gap.
-qsizetype indexOf(int x, int y, int width)
+constexpr qsizetype indexOf(int x, int y, int width)
 {
     return (qsizetype{y} * width) + x;
 }

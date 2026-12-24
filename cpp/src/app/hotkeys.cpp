@@ -14,7 +14,7 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-const QKeyCombination noKeys{Qt::Key_unknown};
+constexpr QKeyCombination noKeys{Qt::Key_unknown};
 // Not for the screen: the steps after it come later.
 constexpr QLatin1StringView waitAction{"wait"};
 constexpr double longestWaitSeconds = 60;
@@ -25,7 +25,7 @@ QKeyCombination keysIn(const QKeyEvent &event)
     return QKeyCombination(event.modifiers() & ~Qt::KeypadModifier, static_cast<Qt::Key>(event.key()));
 }
 
-bool isModifier(int key)
+constexpr bool isModifier(int key)
 {
     return key == Qt::Key_Control || key == Qt::Key_Shift || key == Qt::Key_Alt || key == Qt::Key_AltGr
         || key == Qt::Key_Meta || key == Qt::Key_unknown || key == 0;

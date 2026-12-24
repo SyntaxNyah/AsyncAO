@@ -60,7 +60,7 @@ public:
     // Copies the theme in use into a folder of its own, chooses that one and shows the folder.
     void copy();
     // Shows the folder with the player's own themes.
-    void showFolder() const;
+    void showFolder();
 
 Q_SIGNALS:
     // There is another theme, or a new version of it.
@@ -68,7 +68,7 @@ Q_SIGNALS:
     void problemChanged();
     void choicesChanged();
     // For the program that shows folders.
-    void folderWanted(const QString &folder) const;
+    void folderWanted(const QString &folder);
 
 private:
     // When each file was changed, and how large it is.

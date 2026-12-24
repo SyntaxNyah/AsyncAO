@@ -67,7 +67,7 @@ QString plain(QStringView text)
     return text.toString().remove(u"**"_s).remove(u'`').trimmed();
 }
 
-bool isHexDigit(QChar c)
+constexpr bool isHexDigit(QChar c)
 {
     return (c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f') || (c >= u'A' && c <= u'F');
 }

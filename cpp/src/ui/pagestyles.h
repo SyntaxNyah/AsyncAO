@@ -21,7 +21,7 @@ public:
     // Everything inside the box, but not the box itself.
     void styleInside(const Box &box);
     void styleUnfilled(Box &box);
-    void updateText(Node &node);
+    static void updateText(Node &node);
 
     // The element is another one, and with it what is inside; or everything beside it as well.
     void needRestyle(Node &node, bool reachesSiblings);

@@ -145,7 +145,7 @@ private:
     void add(PlaySound &sound);
     void add(PlaySong &song);
     void mixVoices(Voices &group, std::size_t most, std::span<Frame> block) const;
-    void begin(Voices &group, Voice &voice, std::size_t most) const;
+    static void begin(Voices &group, Voice &voice, std::size_t most);
     void mixVoice(const Voice &voice, std::span<Frame> block) const;
     void mixMusic(Music &music, std::span<Frame> block);
     static void startWaiting(Music &music, std::size_t frames);

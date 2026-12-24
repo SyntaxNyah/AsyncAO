@@ -95,7 +95,7 @@ Q_SIGNALS:
 private:
     struct PlayingSong;
 
-    void drop(PlayingSong &song);
+    static void drop(PlayingSong &song);
     void check();
     void takeStarted(PlayingSong &song);
     void takeFailed(quint64 id, const QString &text);

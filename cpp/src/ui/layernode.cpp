@@ -228,10 +228,10 @@ struct LayerNode::Pieces
 
     void update(QQuickWindow &window, const Painted &element, bool usesOwnLetters);
     void updateBackground(QQuickWindow &window, const Painted &element);
-    void updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer,
-                        double pixelRatio);
-    void updatePicture(QQuickWindow &window, BackgroundPiece &piece, const Painted &element,
-                       const BackgroundLayer &layer);
+    static void updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer,
+                               double pixelRatio);
+    static void updatePicture(QQuickWindow &window, BackgroundPiece &piece, const Painted &element,
+                              const BackgroundLayer &layer);
     void updateFrame(QQuickWindow &window, const Painted &element);
     void updateImage(QQuickWindow &window, const Painted &element, const QRectF &area);
     void placeText(QPointF place);

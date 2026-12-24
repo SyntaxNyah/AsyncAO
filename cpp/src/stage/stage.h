@@ -228,7 +228,7 @@ private:
     void addScenery(QList<viewport::Layer> &layers, const SpritePointer &picture) const;
     [[nodiscard]] QList<viewport::Layer> stickerLayers() const;
     void addFigures(QList<viewport::Layer> &layers, const Figures &figures) const;
-    [[nodiscard]] Time poseStartOf(const Figures &before, const Figures &after) const;
+    [[nodiscard]] static Time poseStartOf(const Figures &before, const Figures &after);
 
     viewport::Viewport &m_viewport;
     viewport::Viewport &m_overChatbox;

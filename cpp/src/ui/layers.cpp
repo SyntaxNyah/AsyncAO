@@ -30,7 +30,7 @@ public:
     explicit Painting(const NodeList &nodes) : m_nodes(&nodes) { }
 
     // The place is where the element's own coordinates start in those of the layer's item.
-    void paint(Node &node, Layer &layer, QPointF place)
+    static void paint(Node &node, Layer &layer, QPointF place)
     {
         layer.elements.push_back({.box = node.box,
                                   .image = &node.item->image(),

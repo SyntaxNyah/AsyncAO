@@ -83,7 +83,7 @@ void PositionPanel::addTo(ui::Model &model) const
                         {u"position.off"_s, flag(!m_courtroom.room().character())},
                         {u"position.open"_s, flag(m_isListOpen)},
                         {u"position.searching"_s, flag(!m_courtroom.positions().isComplete())}});
-    QList<ui::Model::Entry> &list = model.lists[u"position.list"_s];
+    QList<ui::Model::Entry> list;
     if (m_isListOpen) {
         const QList<Position> positions = m_courtroom.positions().list();
         for (const Position &position : positions) {
@@ -92,6 +92,7 @@ void PositionPanel::addTo(ui::Model &model) const
                          {u"on"_s, flag(position.name == current)}});
         }
     }
+    model.lists.insert(u"position.list"_s, list);
     model.texts.insert(u"position.any"_s, flag(!list.isEmpty()));
 }
 

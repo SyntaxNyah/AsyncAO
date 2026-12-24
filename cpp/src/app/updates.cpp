@@ -271,7 +271,7 @@ ui::Model Updates::model() const
     // The other way after an installation failed.
     texts.insert(u"update.page"_s, flag(m_install == Install::Failed && m_canInstall));
 
-    QList<ui::Model::Entry> &notes = model.lists[u"update.notes"_s];
+    QList<ui::Model::Entry> notes;
     const QList<update::NoteBlock> blocks = update::parseNotes(offer.notes);
     for (const update::NoteBlock &block : blocks) {
         notes.append({{u"text"_s, block.text},
@@ -279,6 +279,7 @@ ui::Model Updates::model() const
                       {u"item"_s, flag(block.kind == update::NoteBlock::Kind::Item)},
                       {u"plain"_s, flag(block.kind == update::NoteBlock::Kind::Paragraph)}});
     }
+    model.lists.insert(u"update.notes"_s, notes);
     return model;
 }
 

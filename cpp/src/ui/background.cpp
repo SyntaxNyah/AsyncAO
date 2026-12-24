@@ -122,12 +122,12 @@ std::optional<Edge> edgeOf(const QString &word)
     return found != edges.cend() ? std::optional(*found) : std::nullopt;
 }
 
-bool isHorizontal(Edge edge)
+constexpr bool isHorizontal(Edge edge)
 {
     return edge == Edge::Left || edge == Edge::Right;
 }
 
-bool isVertical(Edge edge)
+constexpr bool isVertical(Edge edge)
 {
     return edge == Edge::Top || edge == Edge::Bottom;
 }

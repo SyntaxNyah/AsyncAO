@@ -29,7 +29,7 @@ QString updaterText(const char *text)
     return QCoreApplication::translate("Updater", text);
 }
 
-bool isRedirect(int status)
+constexpr bool isRedirect(int status)
 {
     constexpr std::array redirects{301, 302, 303, 307, 308};
     return std::ranges::find(redirects, status) != redirects.end();

@@ -191,7 +191,8 @@ std::expected<QString, QString> CommandForm::line(const QString &command, const 
 
 CommandList::CommandList(const QStringList &entries)
 {
-    for (const QString &entry : entries.first(std::min(entries.size(), mostCommands))) {
+    const QStringList read = entries.first(std::min(entries.size(), mostCommands));
+    for (const QString &entry : read) {
         const Command command = readCommand(QJsonDocument::fromJson(entry.toUtf8()).object());
         if (command.name.isEmpty()) {
             continue;

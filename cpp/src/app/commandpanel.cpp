@@ -292,14 +292,15 @@ void CommandPanel::addForm(ui::Model &model) const
         return;
     }
     if (command->forms.size() > 1) {
-        QList<ui::Model::Entry> &forms = model.lists[u"command.forms"_s];
+        QList<ui::Model::Entry> forms;
         for (qsizetype i = 0; i < command->forms.size(); ++i) {
             forms.append({{u"id"_s, QString::number(i)},
                           {u"usage"_s, command->forms.at(i).usage},
                           {u"on"_s, flag(i == m_form)}});
         }
+        model.lists.insert(u"command.forms"_s, forms);
     }
-    QList<ui::Model::Entry> &arguments = model.lists[u"command.arguments"_s];
+    QList<ui::Model::Entry> arguments;
     for (qsizetype i = 0; i < form->arguments.size(); ++i) {
         const courtroom::CommandArgument &argument = form->arguments.at(i);
         const QString id = QString::number(i);
@@ -313,14 +314,17 @@ void CommandPanel::addForm(ui::Model &model) const
                           {u"picked"_s, flag(argument.isPicked())}});
         model.texts.insert(u"command.value.%1"_s.arg(id), typed);
         const auto [given, written] = argument.read(typed);
-        QList<ui::Model::Entry> &values = model.lists[u"command.values.%1"_s.arg(id)];
-        for (const courtroom::CommandValue &value : valuesFor(i)) {
+        QList<ui::Model::Entry> values;
+        const QList<courtroom::CommandValue> possible = valuesFor(i);
+        for (const courtroom::CommandValue &value : possible) {
             values.append({{u"id"_s, QString::number(values.size())},
                            {u"text"_s, value.text},
                            {u"detail"_s, value.detail},
                            {u"on"_s, flag(value.text == written || given.contains(value.text))}});
         }
+        model.lists.insert(u"command.values.%1"_s.arg(id), values);
     }
+    model.lists.insert(u"command.arguments"_s, arguments);
     model.texts.insert(u"command.aliases"_s, command->aliases.join(u", "_s));
     model.texts.insert(u"command.line"_s, lineToRead(*form));
     const auto line = form->line(command->name, m_typed);
@@ -329,12 +333,13 @@ void CommandPanel::addForm(ui::Model &model) const
     if (m_sent.isEmpty()) {
         return;
     }
-    QList<ui::Model::Entry> &answers = model.lists[u"command.answers"_s];
+    QList<ui::Model::Entry> answers;
     for (const OocLine &answer : m_courtroom.oocLines()) {
         if (answer.number > m_lineBefore && answer.isFromServer && answers.size() < mostAnswers) {
             answers.append({{u"text"_s, answer.text}});
         }
     }
+    model.lists.insert(u"command.answers"_s, answers);
 }
 
 void CommandPanel::addTo(ui::Model &model) const

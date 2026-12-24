@@ -249,7 +249,7 @@ void MainWindow::followTheme()
     }
 }
 
-void MainWindow::followSizes(ui::Screen &screen)
+void MainWindow::followSizes(ui::Screen &screen) const
 {
     const UserStyle *style = m_services.themes->userStyle();
     if (style == nullptr) {

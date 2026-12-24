@@ -184,7 +184,7 @@ void Mixer::add(PlaySound &sound)
                    .isLooping = sound.isLooping});
 }
 
-void Mixer::begin(Voices &group, Voice &voice, std::size_t most) const
+void Mixer::begin(Voices &group, Voice &voice, std::size_t most)
 {
     voice.hasStarted = true;
     Voice *oldest = nullptr;

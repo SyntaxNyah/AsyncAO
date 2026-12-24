@@ -68,12 +68,13 @@ void ShoutPanel::addTo(ui::Model &model) const
     model.texts.insert(u"shouts.several"_s, flag(shouts.size() > 1));
     model.texts.insert(u"shouts.name"_s, shouts.value(chosen).name);
     model.texts.insert(u"shouts.open"_s, flag(m_isListOpen && shouts.size() > 1));
-    QList<ui::Model::Entry> &list = model.lists[u"shouts.list"_s];
+    QList<ui::Model::Entry> list;
     qsizetype number = 0;
     for (const courtroom::CustomShout &shout : shouts) {
         const bool isOn = m_courtroom.shout() == ao2::ShoutModifier::custom && number == chosen;
         list.append({{u"id"_s, QString::number(++number)}, {u"name"_s, shout.name}, {u"on"_s, flag(isOn)}});
     }
+    model.lists.insert(u"shouts.list"_s, list);
 }
 
 } // namespace ao::app

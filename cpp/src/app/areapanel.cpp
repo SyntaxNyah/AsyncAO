@@ -44,7 +44,7 @@ void AreaPanel::addTo(ui::Model &model) const
 {
     const Room &room = m_courtroom.room();
     const values::Search search(m_search);
-    QList<ui::Model::Entry> &entries = model.lists[u"areas"_s];
+    QList<ui::Model::Entry> entries;
     for (qsizetype i = 0; i < room.areas().size(); ++i) {
         const courtroom::Area &area = room.areas().at(i);
         if (!search.finds(area.name)) {
@@ -61,6 +61,7 @@ void AreaPanel::addTo(ui::Model &model) const
                         {u"lock"_s, area.lock},
                         {u"lock.class"_s, className(area.lock)}});
     }
+    model.lists.insert(u"areas"_s, entries);
     model.texts.insert(u"areas.search"_s, m_search);
     model.texts.insert(u"areas.none"_s, flag(room.areas().isEmpty()));
     model.texts.insert(u"areas.unfound"_s, flag(!room.areas().isEmpty() && entries.isEmpty()));

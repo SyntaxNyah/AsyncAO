@@ -11,6 +11,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -24,6 +25,13 @@ using ao::ui::Screen;
 namespace {
 
 constexpr QSize windowSize(400, 300);
+
+void edit(Model &model, const QString &name, const std::function<void(QList<Model::Entry> &)> &change)
+{
+    QList<Model::Entry> list = model.lists.take(name);
+    change(list);
+    model.lists.insert(name, list);
+}
 
 } // namespace
 
@@ -316,7 +324,7 @@ Model withNames(const QStringList &names)
 {
     Model model;
     for (const QString &name : names) {
-        model.lists[u"players"_s].append(Model::Entry{{u"name"_s, name}});
+        model.lists.append(u"players"_s, Model::Entry{{u"name"_s, name}});
     }
     return model;
 }
@@ -332,7 +340,7 @@ void LiveTest::onlyChangedEntriesAreMadeAgain()
     show(u"<repeat model=\"players\" as=\"p\"><div id=\"{p.name}\" class.on=\"{p.on}\">{p.name}</div></repeat>"_s,
          model, u"div { width: 10px; } .on { width: 50px; }"_s);
     const QPointer<ElementItem> first = m_screen->item(u"a"_s);
-    model.lists[u"players"_s][1].insert(u"on"_s, u"true"_s);
+    edit(model, u"players"_s, [](QList<Model::Entry> &list) { list[1].insert(u"on"_s, u"true"_s); });
     m_screen->setModel(model);
     update();
     QCOMPARE(m_screen->item(u"b"_s)->width(), 50.0);
@@ -348,7 +356,7 @@ void LiveTest::onlyChangedEntriesAreMadeAgain()
     QCOMPARE(m_screen->item(u"a"_s), first.get());
 
     // One that is gone from the middle, with those after it unchanged.
-    again.lists[u"players"_s].remove(1);
+    edit(again, u"players"_s, [](QList<Model::Entry> &list) { list.remove(1); });
     m_screen->setModel(again);
     update();
     QVERIFY(m_screen->item(u"b"_s) == nullptr);
@@ -373,12 +381,12 @@ void LiveTest::entriesFollowValuesFromOutside()
 void LiveTest::entriesFollowListsInsideThem()
 {
     Model model = withNames({u"a"_s, u"b"_s});
-    model.lists[u"marks"_s] = {{{u"id"_s, u"x"_s}}};
+    model.lists.insert(u"marks"_s, {{{u"id"_s, u"x"_s}}});
     show(u"<repeat model=\"players\" as=\"p\"><div><repeat model=\"marks\" as=\"m\">"
          "<div id=\"{p.name}-{m.id}\"></div></repeat></div></repeat>"_s,
          model);
     QVERIFY(m_screen->item(u"b-x"_s) != nullptr);
-    model.lists[u"marks"_s].append({{u"id"_s, u"y"_s}});
+    model.lists.append(u"marks"_s, {{u"id"_s, u"y"_s}});
     m_screen->setModel(model);
     update();
     QVERIFY(m_screen->item(u"a-y"_s) != nullptr);
@@ -388,14 +396,14 @@ void LiveTest::entriesFollowListsInsideThem()
 void LiveTest::entriesHaveListsOfTheirOwn()
 {
     Model model = withNames({u"a"_s, u"b"_s});
-    model.lists[u"marks.a"_s] = {{{u"id"_s, u"x"_s}}};
+    model.lists.insert(u"marks.a"_s, {{{u"id"_s, u"x"_s}}});
     show(u"<repeat model=\"players\" as=\"p\"><div id=\"{p.name}\"><repeat model=\"marks.{p.name}\" as=\"m\">"
          "<div id=\"{p.name}-{m.id}\"></div></repeat></div></repeat>"_s,
          model);
     QVERIFY(m_screen->item(u"a-x"_s) != nullptr);
     QVERIFY(m_screen->item(u"b-x"_s) == nullptr);
     const auto *kept = m_screen->item(u"a"_s);
-    model.lists[u"marks.b"_s].append({{u"id"_s, u"y"_s}});
+    model.lists.append(u"marks.b"_s, {{u"id"_s, u"y"_s}});
     m_screen->setModel(model);
     update();
     QVERIFY(m_screen->item(u"b-y"_s) != nullptr);
@@ -420,12 +428,12 @@ void LiveTest::aChangedEntryRestylesItsNeighbours()
     Model model = withNames({u"a"_s, u"b"_s, u"c"_s});
     show(u"<repeat model=\"players\" as=\"p\"><div id=\"{p.name}\" class.on=\"{p.on}\">{p.name}</div></repeat>"_s,
          model, u"div { width: 10px; } .on + div { width: 50px; }"_s);
-    model.lists[u"players"_s][0].insert(u"on"_s, u"true"_s);
+    edit(model, u"players"_s, [](QList<Model::Entry> &list) { list[0].insert(u"on"_s, u"true"_s); });
     m_screen->setModel(model);
     update();
     QCOMPARE(m_screen->item(u"b"_s)->width(), 50.0);
-    model.lists[u"players"_s][0].remove(u"on"_s);
-    model.lists[u"players"_s][1].insert(u"on"_s, u"true"_s);
+    edit(model, u"players"_s, [](QList<Model::Entry> &list) { list[0].remove(u"on"_s); });
+    edit(model, u"players"_s, [](QList<Model::Entry> &list) { list[1].insert(u"on"_s, u"true"_s); });
     m_screen->setModel(model);
     update();
     QCOMPARE(m_screen->item(u"b"_s)->width(), 10.0);
@@ -506,7 +514,7 @@ void LiveTest::entriesKeepTheirItemsWhenOthersComeAndGo()
     const auto modelOf = [](const QStringList &names) {
         Model model;
         for (const QString &name : names) {
-            model.lists[u"players"_s].append({{u"name"_s, name}});
+            model.lists.append(u"players"_s, {{u"name"_s, name}});
         }
         return model;
     };
@@ -1260,7 +1268,7 @@ void LiveTest::whatComesIsHeard()
         Model model;
         model.texts.insert(u"verdict"_s, verdict);
         for (const QString &sound : notes) {
-            model.lists[u"notes"_s].append({{u"sound"_s, sound}});
+            model.lists.append(u"notes"_s, {{u"sound"_s, sound}});
         }
         heard.clear();
         m_screen->setModel(model);
@@ -1494,7 +1502,7 @@ void LiveTest::manyElementsGoAtOnce()
     constexpr std::chrono::seconds limit{1};
     Model model{.texts = {}, .lists = {{u"cards"_s, {}}}};
     for (int i = 0; i < count; ++i) {
-        model.lists[u"cards"_s].append({{u"id"_s, QString::number(i)}});
+        model.lists.append(u"cards"_s, {{u"id"_s, QString::number(i)}});
     }
     show(u"<repeat model=\"cards\" as=\"c\"><div id=\"c{c.id}\"><div></div></div></repeat><div id=\"last\"></div>"_s,
          model, u"div { height: 1px; }"_s);
@@ -1503,7 +1511,7 @@ void LiveTest::manyElementsGoAtOnce()
     // Every second one stays.
     Model fewer{.texts = {}, .lists = {{u"cards"_s, {}}}};
     for (int i = 0; i < count; i += 2) {
-        fewer.lists[u"cards"_s].append({{u"id"_s, QString::number(i)}});
+        fewer.lists.append(u"cards"_s, {{u"id"_s, QString::number(i)}});
     }
     QElapsedTimer timer;
     timer.start();
@@ -1665,20 +1673,20 @@ void LiveTest::hasFollowsWhatIsInside()
     QCOMPARE(widthOf(u"list"_s), 100.0);
     const double height = m_screen->item(u"list"_s)->height();
 
-    model.lists[u"items"_s][1] = entry(u"b"_s, u"marked"_s);
+    edit(model, u"items"_s, [&entry](QList<Model::Entry> &list) { list[1] = entry(u"b"_s, u"marked"_s); });
     m_screen->setModel(model);
     update();
     QCOMPARE(widthOf(u"list"_s), 200.0);
     QCOMPARE(widthOf(u"after"_s), 50.0);
     QVERIFY(m_screen->item(u"list"_s)->height() > height);
 
-    model.lists[u"items"_s].removeLast();
+    edit(model, u"items"_s, [](QList<Model::Entry> &list) { list.removeLast(); });
     m_screen->setModel(model);
     update();
     QCOMPARE(widthOf(u"list"_s), 100.0);
     QVERIFY(widthOf(u"after"_s) > 50);
 
-    model.lists[u"items"_s].clear();
+    edit(model, u"items"_s, [](QList<Model::Entry> &list) { list.clear(); });
     m_screen->setModel(model);
     update();
     QCOMPARE(widthOf(u"list"_s), 10.0);

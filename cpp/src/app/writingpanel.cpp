@@ -80,10 +80,11 @@ void WritingPanel::addTo(ui::Model &model) const
                         // It is about the preanimation.
                         {u"immediate.off"_s, flag(!m_courtroom.playsPreanimation())},
                         {u"muted"_s, flag(m_courtroom.room().isMuted())}});
-    QList<ui::Model::Entry> &parts = model.lists[u"say.colors"_s];
+    QList<ui::Model::Entry> parts;
     for (const courtroom::ColoredPart &part : m_courtroom.writtenColors()) {
         parts.append({{u"length"_s, QString::number(part.length)}, {u"color"_s, colorInTheme(part.color)}});
     }
+    model.lists.insert(u"say.colors"_s, parts);
 }
 
 } // namespace ao::app

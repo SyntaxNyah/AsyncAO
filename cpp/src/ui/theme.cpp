@@ -688,7 +688,7 @@ private:
     bool m_outlinesRepeats;
 };
 
-bool isInName(QChar letter)
+constexpr bool isInName(QChar letter)
 {
     return (letter >= u'a' && letter <= u'z') || (letter >= u'A' && letter <= u'Z')
         || (letter >= u'0' && letter <= u'9') || letter == u'_' || letter == u'.';

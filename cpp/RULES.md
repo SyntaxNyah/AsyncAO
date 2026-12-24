@@ -82,4 +82,5 @@
 
 The compiler warnings, clang-tidy (`ASYNCAO_CLANG_TIDY=ON`) and clazy (the `clazy` target, or
 Analyze > Clang-Tidy and Clazy in Qt Creator) enforce what they can of these; review covers the rest.
+The build that runs the tests has `ASYNCAO_QT_CHECKS=ON`; packages do not.
 Tests also run in a Debug build with `ASYNCAO_SANITIZERS=address;undefined`, where Qt's own asserts are on.

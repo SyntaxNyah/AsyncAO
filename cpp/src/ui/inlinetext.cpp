@@ -25,7 +25,7 @@ bool isInline(const Box &box)
     return !box.text && box.style.display == Display::Inline;
 }
 
-bool isBreak(QChar letter)
+constexpr bool isBreak(QChar letter)
 {
     return letter == QChar::LineSeparator;
 }
@@ -390,7 +390,7 @@ double InlineText::place(double width)
     return top;
 }
 
-void InlineText::placeText(Piece &piece, const std::vector<Fragment> &fragments, bool endsInDots) const
+void InlineText::placeText(Piece &piece, const std::vector<Fragment> &fragments, bool endsInDots)
 {
     const ComputedStyle &style = piece.box->parent->style;
     QTextLayout &layout = *piece.box->text;
@@ -422,7 +422,7 @@ void InlineText::placeText(Piece &piece, const std::vector<Fragment> &fragments,
     layout.endLayout();
 }
 
-void InlineText::placeElement(Piece &piece, double width, const std::vector<Fragment> &fragments) const
+void InlineText::placeElement(Piece &piece, double width, const std::vector<Fragment> &fragments)
 {
     Box &box = *piece.box;
     const QMarginsF margin = marginOf(box, width);

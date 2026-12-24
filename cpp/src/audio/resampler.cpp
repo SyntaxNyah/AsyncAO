@@ -16,7 +16,7 @@ constexpr double windowShape = 8;
 constexpr double keptBand = 0.95;
 
 // The modified Bessel function of the first kind of order 0. std::cyl_bessel_i is missing in libc++.
-double bessel(double x)
+constexpr double bessel(double x)
 {
     constexpr int terms = 30;
     double term = 1;

@@ -51,6 +51,7 @@ Options, set in the build settings' CMake variables or with `-D` on the command 
 | Variable | Effect |
 |---|---|
 | `ASYNCAO_PORTABLE` | `ON` (default): data next to the program. `OFF`: in the user's data folder |
+| `ASYNCAO_QT_CHECKS` | `ON` stops at an index out of range in Qt's containers, which a Release build otherwise does not notice. For the build that runs the tests, not for packages |
 | `ASYNCAO_SANITIZERS` | Sanitizers to build with, e.g. `address;undefined` (Debug builds) |
 | `ASYNCAO_RELEASE_VERSION` | The version of a release, such as `2.0.0-rc.1`. Empty (default): a development build, which never updates itself |
 | `ASYNCAO_CLANG_TIDY` | `ON` runs clang-tidy on every file as it compiles |

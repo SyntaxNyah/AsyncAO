@@ -42,7 +42,7 @@ QPointF shareOf(const ao2::Offset &offset)
     return {offset.x / percent, offset.y / percent};
 }
 
-bool isDialog(Pose pose)
+constexpr bool isDialog(Pose pose)
 {
     return pose == Pose::Talking || pose == Pose::Idle;
 }
@@ -458,7 +458,7 @@ void Stage::showMoment(const Playing &playing, const StageMoment &moment)
 
 // Someone who begins or stops to talk goes on with the frame they are at, if both pictures have as many
 // (animationlayer.cpp, synchronize_frame).
-Stage::Time Stage::poseStartOf(const Figures &before, const Figures &after) const
+Stage::Time Stage::poseStartOf(const Figures &before, const Figures &after)
 {
     if (before.message == nullptr || !isDialog(before.moment.pose) || !isDialog(after.moment.pose)) {
         return after.poseStart;

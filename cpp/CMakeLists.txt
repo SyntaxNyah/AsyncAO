@@ -20,6 +20,7 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 option(ASYNCAO_PORTABLE "Keep data next to the program; OFF uses the user's data folder, for read-only packages" ON)
 option(ASYNCAO_CLANG_TIDY "Run clang-tidy on every file while compiling" OFF)
+option(ASYNCAO_QT_CHECKS "Stop at an index out of range in Qt's containers; for the build that runs the tests" OFF)
 set(ASYNCAO_SANITIZERS "" CACHE STRING "Sanitizers to build with, for example address;undefined")
 set(ASYNCAO_RELEASE_VERSION "" CACHE STRING "The version of a release, for example 2.0.0-rc.1; empty for development")
 if(ASYNCAO_RELEASE_VERSION AND NOT ASYNCAO_RELEASE_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$")
@@ -74,6 +75,11 @@ target_compile_definitions(asyncao_options INTERFACE
     QT_USE_QSTRINGBUILDER
     QT_MESSAGELOGCONTEXT
     QT_STRICT_QLIST_ITERATORS)
+
+# Every target has to agree, because they share Qt's inline functions.
+if(ASYNCAO_QT_CHECKS)
+    add_compile_definitions(QT_FORCE_ASSERTS)
+endif()
 
 # Sanitizers apply to every target, aolib included: checked code next to unchecked code gives false reports.
 if(ASYNCAO_SANITIZERS)

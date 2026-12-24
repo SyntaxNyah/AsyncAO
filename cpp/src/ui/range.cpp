@@ -55,7 +55,7 @@ double RangeValues::atFraction(double fraction) const
     return snapped(minimum + (std::clamp(fraction, 0.0, 1.0) * (maximum - minimum)));
 }
 
-QString RangeValues::textOf(double value) const
+QString RangeValues::textOf(double value)
 {
     return QString::number(value, 'g', shownDigits);
 }

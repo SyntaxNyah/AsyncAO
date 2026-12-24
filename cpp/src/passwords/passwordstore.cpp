@@ -8,7 +8,7 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-const QString service = u"AsyncAO"_s;
+constexpr QLatin1StringView service{"AsyncAO"};
 
 } // namespace
 

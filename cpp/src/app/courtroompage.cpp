@@ -136,7 +136,7 @@ ui::Model CourtroomPage::model() const
              {u"shown.left"_s, flag(evidence->isOnTheLeft)},
              {u"shown.again"_s, flag(evidence->isAgain)}});
     }
-    QList<ui::Model::Entry> &emotes = model.lists[u"emotes"_s];
+    QList<ui::Model::Entry> emotes;
     qsizetype number = 0;
     for (const courtroom::Emote &emote : m_courtroom->emotes()) {
         ++number;
@@ -147,6 +147,7 @@ ui::Model CourtroomPage::model() const
                        {u"icon.on"_s, assets.emoteButton(character, number, true).toString()},
                        {u"on"_s, flag(number - 1 == m_courtroom->emote())}});
     }
+    model.lists.insert(u"emotes"_s, emotes);
     m_panels.addTo(model);
     m_shouts.addTo(model);
     m_effects.addTo(model);

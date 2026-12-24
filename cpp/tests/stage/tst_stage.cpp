@@ -558,7 +558,7 @@ void StageTest::whatDoesNotSayItsScalingHasTheUsualOne()
 {
     addFile(u"characters/nick/char.ini"_s, "[Options]\nscaling=pixel\n");
     add(says(u"a"_s));
-    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(b)normal"_s, u"defensedesk"_s}));
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)normal"_s, u"defensedesk"_s}));
     const auto scalings = [this] {
         QList<ao::viewport::Scaling> found;
         for (const Layer &layer : m_viewport->layers()) {

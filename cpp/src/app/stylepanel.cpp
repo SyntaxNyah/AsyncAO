@@ -223,7 +223,7 @@ void StylePanel::addTo(ui::Model &model) const
          {u"look.letters"_s, look::nameOf(m_courtroom.letterEffect())},
          {u"look.usual"_s, flag(look.isUsual() && m_courtroom.letterEffect() == look::LetterEffect::None)}});
     model.lists.insert(u"look.path"_s, linesOf(look.path));
-    QList<ui::Model::Entry> &words = model.lists[u"look.words"_s];
+    QList<ui::Model::Entry> words;
     qsizetype index = 0;
     for (const look::EffectRange &range : m_courtroom.wordEffects()) {
         words.append({{u"id"_s, QString::number(index)},
@@ -231,6 +231,7 @@ void StylePanel::addTo(ui::Model &model) const
                       {u"effect"_s, look::nameOf(range.effect)}});
         ++index;
     }
+    model.lists.insert(u"look.words"_s, words);
 }
 
 } // namespace ao::app

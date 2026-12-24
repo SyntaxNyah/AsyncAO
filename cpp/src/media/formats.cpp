@@ -29,7 +29,7 @@ constexpr std::array groupNames{
     GroupName{.name = "blips_extensions"_L1, .group = Group::Blip},
 };
 
-bool isSound(Group group)
+constexpr bool isSound(Group group)
 {
     return group == Group::Sound || group == Group::Blip;
 }
