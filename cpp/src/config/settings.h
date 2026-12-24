@@ -130,6 +130,10 @@ public:
     Setting<bool> slides{this, QStringLiteral("chat/slides"), true};
     // The chatboxes that characters bring.
     Setting<bool> ownChatboxes{this, QStringLiteral("chat/ownChatboxes"), true};
+    // Pictures over the chatbox for whoever speaks.
+    Setting<bool> stickers{this, QStringLiteral("chat/stickers"), true};
+    // "smooth" or "pixel", for pictures whose files do not say it; empty to go by their size.
+    Setting<QString> usualScaling{this, QStringLiteral("chat/scaling"), QString()};
     // The player's own "Objection!" also ends the music.
     Setting<bool> objectionStopsMusic{this, QStringLiteral("chat/objectionStopsMusic"), false};
     // Lists of songs by the name of the server.

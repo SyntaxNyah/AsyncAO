@@ -186,6 +186,7 @@
           <div class="name">Chatboxes</div>
           <div class="value">
             <label class="tick"><input type="checkbox" id="chat-own-chatboxes" bind="chat.ownChatboxes">Show those that characters bring</label>
+            <label class="tick"><input type="checkbox" id="chat-stickers" bind="chat.stickers">Show stickers over them</label>
           </div>
         </div>
         <div class="line">
@@ -272,6 +273,17 @@
             <label class="tick"><input type="checkbox" id="chat-effects" bind="chat.effects">Flashes and pictures over the scene</label>
             <label class="tick"><input type="checkbox" id="chat-slides" bind="chat.slides">Slides from one position to another</label>
             <div class="hint">Shaking and slides also stay off while the system asks for less motion.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Pictures</div>
+          <div class="value">
+            <select id="chat-scaling" bind="chat.scaling">
+              <option value="">By their size</option>
+              <option value="smooth">Smooth</option>
+              <option value="pixel">Sharp pixels</option>
+            </select>
+            <div class="hint">For characters and backgrounds that do not say it themselves. By their size, small ones stay sharp and large ones are smooth.</div>
           </div>
         </div>
         <div class="line">

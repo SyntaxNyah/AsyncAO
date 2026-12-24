@@ -27,7 +27,8 @@ void SceneEffects::flash()
     m_isFlashing = true;
 }
 
-void SceneEffects::show(const PreparedEffect &effect, const courtroom::ChatMessage &message, Time now)
+void SceneEffects::show(const PreparedEffect &effect, const courtroom::ChatMessage &message,
+                        courtroom::PictureScaling usualScaling, Time now)
 {
     m_shown.reset();
     if (effect.picture == nullptr) {
@@ -37,7 +38,7 @@ void SceneEffects::show(const PreparedEffect &effect, const courtroom::ChatMessa
     viewport::Layer layer{.picture = {},
                           .start = now,
                           .fit = look.isStretched ? viewport::Fit::Stretch : viewport::Fit::Height,
-                          .scaling = scalingOf(look.scaling),
+                          .scaling = scalingOf(look.scaling, usualScaling),
                           .isMirrored = look.isMirroredWithSpeaker && message.isFlipped};
     if (look.isMovedWithSpeaker) {
         constexpr double percent = 100;

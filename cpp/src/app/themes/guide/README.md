@@ -352,6 +352,7 @@ and color:
 | `chat.shaking` | The scene shakes. The program moves the pictures; the chatbox is yours |
 | `flash` | A flash that nobody has a picture for. It is a number that counts up: use it as `key` so that it starts again |
 | `effect`; element `effect` | There is an effect that belongs before the chatbox; the program shows it in the element with this id |
+| `sticker`; element `sticker` | The speaker's character has a picture to lie over the chatbox; the program shows it in the element with this id |
 | `shown.evidence`, `shown.name`, `shown.picture`, `shown.left`, `shown.again`; action `evidence.open(number)` | The evidence shown with a message, on which side, and whether it has shown before |
 | `judge` | The player may use the controls of a judge |
 
@@ -512,6 +513,8 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `alerts.moderatorCalls`, `alerts.moderatorCallSound` (bind) | Whether a call for a moderator does so too, and its sound |
 | `chat.objectionStopsMusic` (bind) | Whether the player's own "Objection!" stops the music |
 | `chat.ownChatboxes` (bind) | Whether the chatboxes that characters bring show |
+| `chat.stickers` (bind) | Whether the pictures that characters have over the chatbox show |
+| `chat.scaling` (bind) | How pictures are made larger that do not say it: empty to go by their size, `smooth`, or `pixel` |
 | `chat.shownames` (bind) | Whether the names that others have chosen show |
 | `chat.letterTime`, `chat.textStay` (bind) | Milliseconds for one letter, and before the next message |
 | `audio.lettersPerBlip`, `audio.blipsOnSpaces` (bind) | How often blips are heard |
@@ -668,8 +671,8 @@ help with that or stand in its way.
 - **The scale of the display** (125 %, 150 %) is taken care of: 1 `px` is then larger than a point of the screen, and
   every edge and border is moved to the nearest whole point. A border of `1px` stays one point wide at 150 %. Pictures
   that should stay sharp need twice the size; pixel art wants `image-rendering: pixelated`.
-- **What the ids of elements are for.** `viewport`, `message`, `announcement-picture`, `testimony-picture`,
-  `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `search` and `address` get the
+- **What the ids of elements are for.** `viewport`, `message`, `effect`, `sticker`, `announcement-picture`,
+  `testimony-picture`, `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `search` and `address` get the
   keyboard by their id. Everything else works without its id, and nothing breaks when an element is missing.
 
 ## When something does not work

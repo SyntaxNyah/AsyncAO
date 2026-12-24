@@ -37,6 +37,7 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     connect(&m_courtroom->stage(), &stage::Stage::effectsChanged, this, &CourtroomPage::show);
     m_screen.embed(u"viewport"_s, m_courtroom->viewport());
     m_screen.embed(u"effect"_s, m_courtroom->overChatbox());
+    m_screen.embed(u"sticker"_s, m_courtroom->sticker());
     m_screen.embed(u"message"_s, m_text);
     show();
     showText();
@@ -119,6 +120,7 @@ ui::Model CourtroomPage::model() const
                    {u"chat.name"_s, shown.isVisible ? shown.showname : QString()},
                    {u"chat.shaking"_s, flag(m_courtroom->stage().isShaking())},
                    {u"effect"_s, flag(m_courtroom->stage().hasEffectOverChatbox())},
+                   {u"sticker"_s, flag(m_courtroom->stage().hasSticker())},
                    {u"flash"_s, flashes > 0 ? QString::number(flashes) : QString()},
                    {u"chat.finished"_s, flag(shown.isVisible && shown.isFinished)}};
     model.texts.insert(chatboxValues(shown.chatbox));

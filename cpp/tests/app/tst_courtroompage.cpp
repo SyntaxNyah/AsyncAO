@@ -150,6 +150,7 @@ void CourtroomPageTest::aCharacterBringsItsChatbox()
 {
     m_web->serve(u"/base/characters/maya/char.ini"_s, "[Options]\nchat=Kurain\n[Emotions]\nnumber=1\n1=A#-#a#0\n");
     m_web->serve(u"/base/misc/kurain/chatbox.png"_s, ao::app::stubs::picture(QColor(120, 0, 90)));
+    m_web->serve(u"/base/misc/kurain/sticker/maya.png"_s, ao::app::stubs::picture(QColor(0, 0, 250)));
     m_web->serve(u"/base/misc/kurain/courtroom_design.ini"_s,
                  "ao2_chatbox = 64, 96, 128, 48\nshowname = 32, 0, 64, 12\nmessage = 0, 24, 128, 24\n");
     m_web->serve(u"/base/misc/kurain/chat_config.ini"_s, "c0 = 0, 255, 0\nc2 = 1, 2, 3\n");
@@ -185,6 +186,9 @@ void CourtroomPageTest::aCharacterBringsItsChatbox()
         }
         return false;
     };
+    QTRY_COMPARE(text(u"sticker"_s), u"true"_s);
+    m_screen->ensurePolished();
+    QCOMPARE(placeOf(u"sticker"_s), stage);
     QTRY_VERIFY(isGreenThere());
 
     // Whoever brings none has that of the theme, and so does everyone when the player wants that.

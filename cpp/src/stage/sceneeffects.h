@@ -2,6 +2,7 @@
 
 #include "courtroom/chatmessage.h"
 #include "courtroom/effectfile.h"
+#include "courtroom/picturescaling.h"
 #include "stage/sprites.h"
 #include "viewport/layer.h"
 
@@ -30,7 +31,8 @@ public:
     void clear();
     void shake(Time now);
     // Takes the place of the one before. Without a picture there is just none.
-    void show(const PreparedEffect &effect, const courtroom::ChatMessage &message, Time now);
+    void show(const PreparedEffect &effect, const courtroom::ChatMessage &message,
+              courtroom::PictureScaling usualScaling, Time now);
     // One that only the theme shows, because nobody has a picture for it.
     void flash();
 

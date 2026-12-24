@@ -1,5 +1,7 @@
 #include "stage/preparedmessage.h"
 
+#include "courtroom/inifile.h"
+
 #include <QFont>
 #include <QFontMetricsF>
 
@@ -36,11 +38,11 @@ bool canBeShown(const SpritePointer &sprite)
 
 } // namespace
 
-PreparedMessage::PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> message,
+PreparedMessage::PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> message, const Extras &extras,
                                  courtroom::AssetAddresses assets, media::MediaManager &media, Sprites &sprites,
                                  Sounds &sounds, QObject *parent)
-    : QObject(parent), m_message(std::move(message)), m_assets(std::move(assets)), m_media(media), m_sprites(sprites),
-      m_sounds(sounds)
+    : QObject(parent), m_message(std::move(message)), m_extras(extras), m_assets(std::move(assets)), m_media(media),
+      m_sprites(sprites), m_sounds(sounds)
 {
     readFile(m_speakerFile, m_message->character);
     if (m_message->partner) {
@@ -107,6 +109,7 @@ void PreparedMessage::useSpeakerFile()
     const QString chatbox = m_speakerFile.chatbox();
     askForEffects();
     askForChatbox();
+    askForSticker();
     if (message.shout != ao2::ShoutModifier::none) {
         m_pictures.shout
             = m_sprites.get(m_assets.shoutPicture(message.character, chatbox, message.shout, message.customShout),
@@ -211,11 +214,35 @@ QString PreparedMessage::showname() const
     return m_message->showname.isEmpty() ? m_speakerFile.showname(m_message->character) : m_message->showname;
 }
 
-void PreparedMessage::askForChatbox()
+QString PreparedMessage::chatboxFolder() const
 {
     const QString folder = m_speakerFile.chatbox();
-    // That one is of the theme.
-    if (folder.isEmpty() || folder.compare(u"default", Qt::CaseInsensitive) == 0 || m_message->text.isEmpty()) {
+    return m_extras.chatbox && folder.compare(u"default", Qt::CaseInsensitive) != 0 ? folder : QString();
+}
+
+void PreparedMessage::askForSticker()
+{
+    if (!m_extras.sticker || m_message->text.isEmpty() || m_message->character.isEmpty() || m_assets.isEmpty()) {
+        return;
+    }
+    const QString folder = chatboxFolder();
+    m_pictures.sticker = m_sprites.get(m_assets.sticker(m_message->character, folder), media::Group::Picture);
+    if (folder.isEmpty()) {
+        return;
+    }
+    m_media.get({.name = m_assets.shared(folder, u"config.ini"_s), .otherSpellings = {}, .group = media::Group::Exact})
+        .then(this, [this](const media::MediaResult &found) {
+            if (found) {
+                m_stickerScaling = courtroom::pictureScaling(courtroom::IniFile(found->bytes).value({}, u"scaling"_s));
+                Q_EMIT changed();
+            }
+        });
+}
+
+void PreparedMessage::askForChatbox()
+{
+    const QString folder = chatboxFolder();
+    if (folder.isEmpty() || m_message->text.isEmpty()) {
         return;
     }
     using Picture = courtroom::AssetAddresses::ChatboxPicture;

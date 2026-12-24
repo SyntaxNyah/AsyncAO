@@ -161,6 +161,17 @@ QList<QUrl> AssetAddresses::speedLines(const QString &character, const QString &
     return ownOrShared(character, chatbox, isProsecution ? u"prosecution_speedlines"_s : u"defense_speedlines"_s);
 }
 
+// AO2-Client's StickerAnimationLayer: the chatbox before the theme.
+QList<QUrl> AssetAddresses::sticker(const QString &character, const QString &chatbox) const
+{
+    const QString name = u"sticker/"_s + character;
+    QList<QUrl> urls;
+    if (!chatbox.isEmpty()) {
+        urls << shared(chatbox, name);
+    }
+    return urls << file(u"themes/default/"_s + name);
+}
+
 // Servers have the theme where webAO looks for it.
 QList<QUrl> AssetAddresses::effect(const QString &folder, const QString &name) const
 {

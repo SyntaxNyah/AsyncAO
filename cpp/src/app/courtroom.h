@@ -136,6 +136,8 @@ public:
     [[nodiscard]] viewport::Viewport &viewport() { return m_viewport; }
     // What lies before the chatbox.
     [[nodiscard]] viewport::Viewport &overChatbox() { return m_overChatbox; }
+    // The picture of whoever speaks, over the chatbox.
+    [[nodiscard]] viewport::Viewport &sticker() { return m_sticker; }
 
     // The folder of the character the player looks like; empty while they only watch.
     [[nodiscard]] const QString &character() const { return m_character; }
@@ -333,6 +335,7 @@ private:
     ao2::MusicEffects m_songEffects{.fade_in = false, .fade_out = true, .sync_position = false};
     viewport::Viewport m_viewport;
     viewport::Viewport m_overChatbox{nullptr, viewport::Viewport::Ground::Clear};
+    viewport::Viewport m_sticker{nullptr, viewport::Viewport::Ground::Clear};
     stage::Stage m_stage;
 
     QString m_character;

@@ -70,6 +70,8 @@ public:
     // The pictures of a chatbox: with room for a name, without, and wider ones for longer names.
     enum class ChatboxPicture { Usual, Nameless, Wide, Widest };
     [[nodiscard]] QList<QUrl> chatbox(const QString &folder, ChatboxPicture picture) const;
+    // A picture for whoever speaks, to lie over the scene and the chatbox. The folder of the chatbox may be empty.
+    [[nodiscard]] QList<QUrl> sticker(const QString &character, const QString &chatbox) const;
     // Next to all folders.
     [[nodiscard]] QUrl unsorted(const QString &name) const { return file(name); }
 

@@ -54,6 +54,9 @@ private Q_SLOTS:
     void init();
     void cleanup();
     void aLateSoundFindsNobody();
+    void aStickerComesWithTheChatbox();
+    void aStickerCanBeOfTheChatbox();
+    void whatDoesNotSayItsScalingHasTheUsualOne();
 
     void aMessageShowsItsScene();
     void theTextAppearsLetterByLetter();
@@ -95,6 +98,7 @@ private:
     std::unique_ptr<QQuickWindow> m_window;
     Viewport *m_viewport = nullptr;
     Viewport *m_overChatbox = nullptr;
+    Viewport *m_sticker = nullptr;
     std::unique_ptr<Stage> m_stage;
 };
 
@@ -144,8 +148,11 @@ void StageTest::init()
     m_viewport->setSize(windowSize);
     m_overChatbox = new Viewport(m_window->contentItem(), Viewport::Ground::Clear);
     m_overChatbox->setSize(windowSize);
+    m_sticker = new Viewport(m_window->contentItem(), Viewport::Ground::Clear);
+    m_sticker->setSize(windowSize);
     m_window->show();
-    m_stage = std::make_unique<Stage>(*m_viewport, *m_overChatbox, *m_media, *m_sprites, *m_sounds, *m_player);
+    m_stage
+        = std::make_unique<Stage>(*m_viewport, *m_overChatbox, *m_sticker, *m_media, *m_sprites, *m_sounds, *m_player);
     m_stage->setAssets(ao::courtroom::AssetAddresses(u"http://127.0.0.1:1/base/"_s));
     m_stage->setBackground({.name = u"Court"_s, .position = std::nullopt});
 }
@@ -506,6 +513,63 @@ void StageTest::messagesCanInterruptEachOther()
     add(says(u"Stop"_s));
     // The first one would take eight seconds.
     QTRY_COMPARE_WITH_TIMEOUT(m_stage->text().text.text, u"Stop"_s, 2000);
+}
+
+void StageTest::aStickerComesWithTheChatbox()
+{
+    addPicture(u"themes/default/sticker/nick"_s, Qt::red);
+    ChatMessage message = says(u"a"_s);
+    message.shout = ao2::ShoutModifier::none;
+    QVERIFY(!m_stage->hasSticker());
+    add(message);
+    QTRY_VERIFY(m_stage->hasSticker());
+    QVERIFY(m_stage->text().isVisible);
+    QCOMPARE(m_sticker->layers().size(), 1);
+
+    // Nobody sees a chatbox without a text.
+    add(says(QString()));
+    QTRY_VERIFY(!m_stage->hasSticker());
+
+    m_stage->setOptions({.stickers = false});
+    add(message);
+    QTRY_VERIFY(m_stage->text().isVisible);
+    QTest::qWait(50);
+    QVERIFY(!m_stage->hasSticker());
+}
+
+void StageTest::aStickerCanBeOfTheChatbox()
+{
+    addFile(u"characters/nick/char.ini"_s, "[Options]\nchat=Kurain\n");
+    addFile(u"misc/kurain/config.ini"_s, "scaling = smooth\n");
+    addPicture(u"misc/kurain/sticker/nick"_s, Qt::red);
+    addMoving(u"themes/default/sticker/nick"_s);
+    add(says(u"a"_s));
+    QTRY_VERIFY(m_stage->hasSticker());
+    QCOMPARE(m_sticker->layers().constFirst().picture.size(), 1);
+    QTRY_COMPARE(m_sticker->layers().constFirst().scaling, ao::viewport::Scaling::Smooth);
+
+    // Without the chatbox, its sticker is not there either.
+    m_stage->setOptions({.ownChatboxes = false});
+    add(says(u"b"_s));
+    QTRY_VERIFY(m_stage->hasSticker() && m_sticker->layers().constFirst().picture.size() > 1);
+}
+
+void StageTest::whatDoesNotSayItsScalingHasTheUsualOne()
+{
+    addFile(u"characters/nick/char.ini"_s, "[Options]\nscaling=pixel\n");
+    add(says(u"a"_s));
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(b)normal"_s, u"defensedesk"_s}));
+    const auto scalings = [this] {
+        QList<ao::viewport::Scaling> found;
+        for (const Layer &layer : m_viewport->layers()) {
+            found.append(layer.scaling);
+        }
+        return found;
+    };
+    using enum ao::viewport::Scaling;
+    QCOMPARE(scalings(), (QList{Automatic, Pixels, Automatic}));
+    m_stage->setOptions({.usualScaling = ao::courtroom::PictureScaling::Smooth});
+    QCOMPARE(scalings(), (QList{Smooth, Pixels, Smooth}));
 }
 
 // Whoever wanted it can be gone when its file is there: the player has left the server.

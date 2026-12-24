@@ -56,15 +56,17 @@ JudgePanel::~JudgePanel() = default;
 void JudgePanel::showPictures()
 {
     const Announcements &shown = m_courtroom.announcements();
-    const auto showIn = [&shown](viewport::Viewport &viewport, const stage::SpritePointer &sprite, int plays) {
-        QList<viewport::Layer> layers;
-        if (sprite != nullptr) {
-            layers.append({.picture = sprite->picture.playing(plays),
-                           .start = viewport.now(),
-                           .scaling = stage::scalingOf(shown.scaling())});
-        }
-        viewport.setLayers(layers);
-    };
+    const courtroom::PictureScaling usualScaling = m_courtroom.stage().usualScaling();
+    const auto showIn
+        = [&shown, usualScaling](viewport::Viewport &viewport, const stage::SpritePointer &sprite, int plays) {
+              QList<viewport::Layer> layers;
+              if (sprite != nullptr) {
+                  layers.append({.picture = sprite->picture.playing(plays),
+                                 .start = viewport.now(),
+                                 .scaling = stage::scalingOf(shown.scaling(), usualScaling)});
+              }
+              viewport.setLayers(layers);
+          };
     const auto &current = shown.current();
     if (const int number = current ? current->number : 0; number != m_shownNumber) {
         m_shownNumber = number;

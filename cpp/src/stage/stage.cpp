@@ -82,10 +82,10 @@ QString nameOf(const SpritePointer &sprite)
 
 } // namespace
 
-Stage::Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, media::MediaManager &media,
-             Sprites &sprites, Sounds &sounds, audio::Player &player, QObject *parent)
-    : QObject(parent), m_viewport(viewport), m_overChatbox(overChatbox), m_media(media), m_sprites(sprites),
-      m_sounds(sounds), m_player(player)
+Stage::Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, viewport::Viewport &sticker,
+             media::MediaManager &media, Sprites &sprites, Sounds &sounds, audio::Player &player, QObject *parent)
+    : QObject(parent), m_viewport(viewport), m_overChatbox(overChatbox), m_sticker(sticker), m_media(media),
+      m_sprites(sprites), m_sounds(sounds), m_player(player)
 {
     m_timer.setSingleShot(true);
     m_timer.setTimerType(Qt::PreciseTimer);
@@ -102,6 +102,15 @@ Stage::~Stage()
     m_player.stop(audio::Group::Blips);
     m_player.stop(audio::Group::Shouts);
     m_player.stop(audio::Group::Effects);
+}
+
+void Stage::setOptions(const StageOptions &options)
+{
+    const bool scalesAnew = options.usualScaling != m_options.usualScaling;
+    m_options = options;
+    if (scalesAnew) {
+        showLayers();
+    }
 }
 
 void Stage::setAssets(const courtroom::AssetAddresses &assets)
@@ -245,7 +254,10 @@ void Stage::prepareNext()
     for (std::size_t i = 0; i < count; ++i) {
         Queued &queued = m_queue.at(i);
         if (queued.prepared == nullptr) {
-            queued.prepared = std::make_shared<PreparedMessage>(queued.message, m_assets, m_media, m_sprites, m_sounds);
+            queued.prepared = std::make_shared<PreparedMessage>(
+                queued.message,
+                PreparedMessage::Extras{.chatbox = m_options.ownChatboxes, .sticker = m_options.stickers}, m_assets,
+                m_media, m_sprites, m_sounds);
             connect(queued.prepared.get(), &PreparedMessage::changed, this, &Stage::advance, Qt::QueuedConnection);
         }
         if (!queued.scenery && m_backgroundFile) {
@@ -355,7 +367,7 @@ void Stage::play(const MessagePointer &message, Time now)
     showEvidence(std::nullopt);
     m_text = {.isVisible = false,
               .showname = message->showname(),
-              .chatbox = m_options.ownChatboxes ? message->chatbox() : std::nullopt,
+              .chatbox = message->chatbox(),
               .before = before,
               .text = playing.plan.text};
     Q_EMIT textChanged();
@@ -439,6 +451,7 @@ void Stage::showMoment(const Playing &playing, const StageMoment &moment)
     }
     if (m_text.isVisible != moment.hasChatbox) {
         m_text.isVisible = moment.hasChatbox;
+        m_stickerStart = m_sticker.now();
         Q_EMIT textChanged();
     }
 }
@@ -472,7 +485,7 @@ void Stage::flash(const PreparedMessage &message, Time now)
         return;
     }
     if (hasPicture(message.flash().picture)) {
-        m_effects.show(message.flash(), message.message(), now);
+        m_effects.show(message.flash(), message.message(), m_options.usualScaling, now);
     } else {
         m_effects.flash();
         Q_EMIT effectsChanged();
@@ -486,7 +499,7 @@ void Stage::followEffects(Playing &playing, milliseconds time, Time now)
     const std::optional<ao2::Effect> &effect = message.message().effect;
     if (effect && m_options.effects && time >= plan.textStart && !std::exchange(playing.hasShownEffect, true)) {
         const bool isFlash = effect->name.compare(u"realization", Qt::CaseInsensitive) == 0;
-        m_effects.show(message.effect(), message.message(), now);
+        m_effects.show(message.effect(), message.message(), m_options.usualScaling, now);
         if (isFlash && !hasPicture(message.effect().picture)) {
             m_effects.flash();
             Q_EMIT effectsChanged();
@@ -660,8 +673,10 @@ void Stage::showLayers()
     if (hadEffect || !front.isEmpty()) {
         m_overChatbox.setLayers(front);
     }
+    const bool hadSticker = hasSticker();
+    m_sticker.setLayers(stickerLayers());
     const bool wasShaking = std::exchange(m_isShaking, m_effects.isShaking(now));
-    if (wasShaking != m_isShaking || hadEffect != hasEffectOverChatbox()) {
+    if (wasShaking != m_isShaking || hadEffect != hasEffectOverChatbox() || hadSticker != hasSticker()) {
         Q_EMIT effectsChanged();
     }
 
@@ -760,6 +775,17 @@ double Stage::shiftFor(const QString &position) const
     return fromMiddle * m_viewport.height() / size.height() / m_viewport.width();
 }
 
+// It comes and goes with the chatbox.
+QList<viewport::Layer> Stage::stickerLayers() const
+{
+    if (!m_text.isVisible || !m_playing || !hasPicture(m_playing->message->pictures().sticker)) {
+        return {};
+    }
+    return {{.picture = m_playing->message->pictures().sticker->picture.playing(0),
+             .start = m_stickerStart,
+             .scaling = scalingOf(m_playing->message->stickerScaling(), m_options.usualScaling)}};
+}
+
 void Stage::addScenery(QList<viewport::Layer> &layers, const SpritePointer &picture) const
 {
     if (!hasPicture(picture)) {
@@ -768,7 +794,7 @@ void Stage::addScenery(QList<viewport::Layer> &layers, const SpritePointer &pict
     viewport::Layer layer{.picture = picture->picture.playing(0),
                           .start = m_scenery.start,
                           .fit = fitOf(m_scenery.file.isStretched()),
-                          .scaling = scalingOf(m_scenery.file.scaling())};
+                          .scaling = scalingOf(m_scenery.file.scaling(), m_options.usualScaling)};
     layer.offset.setX(shiftFor(m_scenery.position));
     // The desk stands still.
     if (picture == m_scenery.picture) {
@@ -805,7 +831,7 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
             layers.append({.picture = picture->picture.playing(playsOnce ? 1 : 0),
                            .start = figures.poseStart,
                            .fit = fitOf(file.isStretched(name)),
-                           .scaling = scalingOf(file.scaling(name)),
+                           .scaling = scalingOf(file.scaling(name), m_options.usualScaling),
                            .offset = shareOf(moment.offset),
                            .isMirrored = message.isFlipped,
                            .look = message.look,
@@ -818,7 +844,7 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
             layers.append({.picture = pictures.partner->picture.playing(0),
                            .start = figures.start,
                            .fit = fitOf(file.isStretched(message.partner->emote)),
-                           .scaling = scalingOf(file.scaling(message.partner->emote)),
+                           .scaling = scalingOf(file.scaling(message.partner->emote), m_options.usualScaling),
                            .offset = shareOf(message.partner->offset),
                            .isMirrored = message.partner->isFlipped,
                            .look = message.partner->look,

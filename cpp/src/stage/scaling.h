@@ -5,10 +5,10 @@
 
 namespace ao::stage {
 
-// What the stage makes of the word in an INI file.
-[[nodiscard]] inline viewport::Scaling scalingOf(courtroom::PictureScaling scaling)
+// What the stage makes of the word in an INI file, and of what the player wants where there is none.
+[[nodiscard]] inline viewport::Scaling scalingOf(courtroom::PictureScaling scaling, courtroom::PictureScaling usual)
 {
-    switch (scaling) {
+    switch (scaling == courtroom::PictureScaling::Automatic ? usual : scaling) {
     case courtroom::PictureScaling::Smooth:
         return viewport::Scaling::Smooth;
     case courtroom::PictureScaling::Pixels:

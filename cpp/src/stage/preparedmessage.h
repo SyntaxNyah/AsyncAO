@@ -6,6 +6,7 @@
 #include "courtroom/chatmessage.h"
 #include "courtroom/frameevents.h"
 #include "courtroom/messageplan.h"
+#include "courtroom/picturescaling.h"
 #include "stage/sceneeffects.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
@@ -43,6 +44,8 @@ public:
         SpritePointer afterText;
         SpritePointer partner;
         SpritePointer speedLines;
+        // The message does not wait for it.
+        SpritePointer sticker;
     };
     struct Heard
     {
@@ -53,8 +56,16 @@ public:
         audio::SoundPointer effect;
     };
 
-    PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> message, courtroom::AssetAddresses assets,
-                    media::MediaManager &media, Sprites &sprites, Sounds &sounds, QObject *parent = nullptr);
+    // What a character may bring besides.
+    struct Extras
+    {
+        bool chatbox = false;
+        bool sticker = false;
+    };
+
+    PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> message, const Extras &extras,
+                    courtroom::AssetAddresses assets, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
+                    QObject *parent = nullptr);
 
     [[nodiscard]] const courtroom::ChatMessage &message() const { return *m_message; }
     [[nodiscard]] const courtroom::CharacterFile &speakerFile() const { return m_speakerFile; }
@@ -71,6 +82,7 @@ public:
     [[nodiscard]] QString showname() const;
     // Nothing when the character brings none.
     [[nodiscard]] std::optional<PreparedChatbox> chatbox() const;
+    [[nodiscard]] courtroom::PictureScaling stickerScaling() const { return m_stickerScaling; }
 
     // Everything is there that it cannot start without, or is known to be missing.
     [[nodiscard]] bool isReady() const;
@@ -91,12 +103,16 @@ private:
     void askForEffect(PreparedEffect &target, const QString &folder, const QString &name);
     void askForFrameSounds();
     void askForChatbox();
+    void askForSticker();
+    // The folder of the chatbox that the speaker brings; empty for that of the theme.
+    [[nodiscard]] QString chatboxFolder() const;
     void askForChatboxFile(QByteArray courtroom::ChatboxFiles::*target, const QList<QUrl> &names);
     // Once its files are there.
     void useChatboxFiles();
     void finishOne();
 
     std::shared_ptr<const courtroom::ChatMessage> m_message;
+    Extras m_extras;
     courtroom::AssetAddresses m_assets;
     media::MediaManager &m_media;
     Sprites &m_sprites;
@@ -120,6 +136,7 @@ private:
         SpritePointer widest;
     };
     Chatbox m_chatbox;
+    courtroom::PictureScaling m_stickerScaling = courtroom::PictureScaling::Automatic;
     // Files and sounds that have not been answered yet.
     int m_missing = 0;
 };

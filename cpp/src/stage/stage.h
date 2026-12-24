@@ -4,6 +4,7 @@
 #include "courtroom/assetaddresses.h"
 #include "courtroom/backgroundfile.h"
 #include "courtroom/messageplan.h"
+#include "courtroom/picturescaling.h"
 #include "courtroom/serverstate.h"
 #include "stage/preparedmessage.h"
 #include "stage/sceneeffects.h"
@@ -65,6 +66,10 @@ struct StageOptions
     bool slides = true;
     // Those that characters bring.
     bool ownChatboxes = true;
+    // Pictures of characters over the chatbox.
+    bool stickers = true;
+    // For everything that does not say how it wants to be made larger or smaller.
+    courtroom::PictureScaling usualScaling = courtroom::PictureScaling::Automatic;
     // From the next message on.
     courtroom::TextSpeed textSpeed{};
     // How long a text stays before the next message; 0 lets messages interrupt each other.
@@ -79,13 +84,16 @@ class Stage : public QObject
     Q_OBJECT
 
 public:
-    // overChatbox is shown before the chatbox, for the effects that belong there.
-    Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, media::MediaManager &media, Sprites &sprites,
-          Sounds &sounds, audio::Player &player, QObject *parent = nullptr);
+    // overChatbox and sticker are shown before the chatbox: for the effects that belong there, and for a picture of
+    // the speaker.
+    Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, viewport::Viewport &sticker,
+          media::MediaManager &media, Sprites &sprites, Sounds &sounds, audio::Player &player,
+          QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Stage)
     ~Stage() override;
 
-    void setOptions(const StageOptions &options) { m_options = options; }
+    void setOptions(const StageOptions &options);
+    [[nodiscard]] courtroom::PictureScaling usualScaling() const { return m_options.usualScaling; }
     void setAssets(const courtroom::AssetAddresses &assets);
     void setBackground(const courtroom::Background &background);
     void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
@@ -95,6 +103,7 @@ public:
     // The chatbox shakes with the scene.
     [[nodiscard]] bool isShaking() const { return m_isShaking; }
     [[nodiscard]] bool hasEffectOverChatbox() const { return !m_overChatbox.layers().isEmpty(); }
+    [[nodiscard]] bool hasSticker() const { return !m_sticker.layers().isEmpty(); }
     // Counts the flashes that the theme shows; 0 for none in this message.
     [[nodiscard]] int flashes() const { return m_effects.flashes(); }
     // An empty one until it is there.
@@ -217,11 +226,13 @@ private:
     // How far the background is moved for a position, as a share of the stage.
     [[nodiscard]] double shiftFor(const QString &position) const;
     void addScenery(QList<viewport::Layer> &layers, const SpritePointer &picture) const;
+    [[nodiscard]] QList<viewport::Layer> stickerLayers() const;
     void addFigures(QList<viewport::Layer> &layers, const Figures &figures) const;
     [[nodiscard]] Time poseStartOf(const Figures &before, const Figures &after) const;
 
     viewport::Viewport &m_viewport;
     viewport::Viewport &m_overChatbox;
+    viewport::Viewport &m_sticker;
     media::MediaManager &m_media;
     Sprites &m_sprites;
     Sounds &m_sounds;
@@ -244,6 +255,8 @@ private:
     Figures m_figures;
     std::optional<std::chrono::milliseconds> m_shownMoment;
     ShownText m_text;
+    // When the chatbox came, on the clock of the sticker's viewport.
+    Time m_stickerStart{0};
     std::optional<PresentedEvidence> m_evidence;
     StageOptions m_options;
     SceneEffects m_effects;

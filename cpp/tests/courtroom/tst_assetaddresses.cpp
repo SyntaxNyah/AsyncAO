@@ -95,6 +95,10 @@ void AssetAddressesTest::filesOfAMessage_data()
         << from.shoutPicture(nick, u"default"_s, ShoutModifier::custom, u"Not so fast.gif"_s)
         << QStringList{u"characters/phoenix/custom_objections/not so fast"_s,
                        u"misc/default/custom_objections/not so fast"_s};
+    QTest::newRow("a sticker") << from.sticker(nick, QString()) << QStringList{u"themes/default/sticker/phoenix"_s};
+    QTest::newRow("a sticker of a chatbox")
+        << from.sticker(nick, u"AA"_s)
+        << QStringList{u"misc/aa/sticker/phoenix"_s, u"themes/default/sticker/phoenix"_s};
     QTest::newRow("speed lines") << from.speedLines(nick, QString(), u"wit"_s)
                                  << QStringList{u"characters/phoenix/prosecution_speedlines"_s,
                                                 u"misc/default/prosecution_speedlines"_s};
