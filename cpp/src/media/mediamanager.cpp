@@ -80,7 +80,9 @@ struct MediaManager::OwnMount
     Source source = Source::Folders;
     // On the disk.
     QString path;
-    std::unique_ptr<Mount> mount;
+    // A search keeps those it started with, also when the player changes the folders. Its last user can be one of the
+    // mount's own answers, so it goes later.
+    std::shared_ptr<Mount> mount;
 };
 
 struct MediaManager::Host
@@ -103,6 +105,7 @@ struct MediaManager::Host
     QList<std::pair<RequestPointer, Place>> later;
     // Searches that wait for the formats.
     QList<RequestPointer> searches;
+    bool isAsking = false;
 };
 
 struct MediaManager::Server
@@ -121,9 +124,9 @@ struct MediaManager::Place
         Web,
     } kind = Kind::Memory;
     QUrl url;
-    // For the player's files and the web.
+    // For the player's files, with their mount, and the web.
     QString path;
-    QPointer<Mount> mount;
+    std::shared_ptr<Mount> mount;
     std::shared_ptr<Host> host;
 
     [[nodiscard]] Found found() const { return {.url = url, .isOwn = kind == Kind::Own}; }
@@ -142,6 +145,8 @@ struct MediaManager::Request
     QList<Place> places;
     // One of them did not work, so the file may exist and no later name counts.
     std::optional<QString> failure;
+    bool isSearching = false;
+    bool goesOn = false;
 
     [[nodiscard]] RequestName name() const { return {.url = key.name, .group = key.group, .isStream = key.isStream}; }
     [[nodiscard]] bool isWanted() const
@@ -161,7 +166,6 @@ MediaManager::MediaManager(const MediaOptions &options)
 
 MediaManager::~MediaManager()
 {
-    // Nothing may come back while the rest goes.
     m_ownMounts.clear();
     m_hosts.clear();
     delete std::exchange(m_disk, nullptr);
@@ -267,8 +271,22 @@ bool MediaManager::isRejected(const Found &found) const
     return rejected != m_rejected.constEnd() && !rejected->hasExpired();
 }
 
-// Any copy of a name wins over every copy of the next name, as in AO2-Client (path_functions.cpp, get_real_path).
 void MediaManager::search(const RequestPointer &request)
+{
+    // An answer that is already there comes back in here at once, so a loop keeps the stack from growing.
+    request->goesOn = true;
+    if (request->isSearching) {
+        return;
+    }
+    request->isSearching = true;
+    while (std::exchange(request->goesOn, false)) {
+        askNext(request);
+    }
+    request->isSearching = false;
+}
+
+// Any copy of a name wins over every copy of the next name, as in AO2-Client (path_functions.cpp, get_real_path).
+void MediaManager::askNext(const RequestPointer &request)
 {
     while (request->places.isEmpty()) {
         if (!request->isWanted()) {
@@ -317,8 +335,7 @@ void MediaManager::addOwnPlaces(const Server &server, const QUrl &url, QList<Pla
         const Answer answer = isUsed(*own) ? own->mount->has(*path) : Answer::No;
         if (answer != Answer::No) {
             (answer == Answer::Yes ? held : unknown)
-                .append(
-                    {.kind = Place::Kind::Own, .url = url, .path = *path, .mount = own->mount.get(), .host = nullptr});
+                .append({.kind = Place::Kind::Own, .url = url, .path = *path, .mount = own->mount, .host = nullptr});
         }
     }
 }
@@ -369,11 +386,8 @@ QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, Group group)
             addHostPlaces(host, url, held, unknown);
             if (m_sources.testFlag(Source::Web) && !isRejected({.url = url, .isOwn = false})
                 && host->mount->has(*path + format) != Answer::No) {
-                onWeb.append({.kind = Place::Kind::Web,
-                              .url = url,
-                              .path = *path + format,
-                              .mount = host->mount.get(),
-                              .host = host});
+                onWeb.append(
+                    {.kind = Place::Kind::Web, .url = url, .path = *path + format, .mount = nullptr, .host = host});
             }
         }
     }
@@ -421,14 +435,9 @@ void MediaManager::ask(const RequestPointer &request, const Place &place)
                                     [this, request, place](const ReadResult &result) { take(request, place, result); });
         return;
     case Place::Kind::Own:
-        if (place.mount == nullptr) {
-            search(request);
-            return;
-        }
-        place.mount->get(place.path)
-            .then(this, [this, request, place](const ReadResult &result) { take(request, place, result); })
-            // The folders were changed.
-            .onCanceled(this, [this, request] { search(request); });
+        place.mount->get(place.path).then(this, [this, request, place](const ReadResult &result) {
+            take(request, place, result);
+        });
         return;
     case Place::Kind::Web:
         if (request->key.isStream) {
@@ -445,6 +454,11 @@ void MediaManager::ask(const RequestPointer &request, const Place &place)
 
 void MediaManager::askWaiting(const std::shared_ptr<Host> &host)
 {
+    // As in search(), an answer can come back in here at once.
+    if (host->isAsking) {
+        return;
+    }
+    host->isAsking = true;
     while (host->isProxyKnown && host->downloads < mostDownloads && !(host->now.isEmpty() && host->later.isEmpty())) {
         const auto [request, place] = host->now.isEmpty() ? host->later.takeFirst() : host->now.takeFirst();
         if (!request->isWanted()) {
@@ -467,6 +481,7 @@ void MediaManager::askWaiting(const std::shared_ptr<Host> &host)
             askWaiting(host);
         });
     }
+    host->isAsking = false;
 }
 
 void MediaManager::take(const RequestPointer &request, const Place &place, const ReadResult &result)
@@ -564,18 +579,26 @@ void MediaManager::useServer(const QUrl &assets, const QList<QUrl> &mirrors)
     }
 }
 
+std::shared_ptr<MediaManager::OwnMount> MediaManager::openMount(Source source, const QString &path)
+{
+    Mount *mount = nullptr;
+    if (path.endsWith(u".zip", Qt::CaseInsensitive)) {
+        mount = new ArchiveMount(path, m_files);
+    } else {
+        mount = new FolderMount(path, m_files);
+    }
+    return std::make_shared<OwnMount>(source, path,
+                                      std::shared_ptr<Mount>(mount, [](Mount *unused) { unused->deleteLater(); }));
+}
+
 void MediaManager::setFolders(const QStringList &folders, const QStringList &packages)
 {
-    m_ownMounts.clear();
-    const auto add = [this](const QStringList &paths, Source source) {
+    const auto before = std::exchange(m_ownMounts, {});
+    const auto add = [this, &before](const QStringList &paths, Source source) {
         for (const QString &path : paths) {
-            std::unique_ptr<Mount> mount;
-            if (path.endsWith(u".zip", Qt::CaseInsensitive)) {
-                mount = std::make_unique<ArchiveMount>(path, m_files);
-            } else {
-                mount = std::make_unique<FolderMount>(path, m_files);
-            }
-            m_ownMounts.push_back(std::make_unique<OwnMount>(source, path, std::move(mount)));
+            const auto isSame = [&](const auto &own) { return own->source == source && own->path == path; };
+            const auto same = std::ranges::find_if(before, isSame);
+            m_ownMounts.push_back(same != before.end() ? *same : openMount(source, path));
         }
     };
     add(folders, Source::Folders);

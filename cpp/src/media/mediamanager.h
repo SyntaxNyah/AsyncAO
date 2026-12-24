@@ -13,7 +13,6 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
-#include <QPointer>
 #include <QPromise>
 #include <QStringList>
 #include <QThreadPool>
@@ -180,11 +179,13 @@ private:
     void dropFile(const QUrl &url, bool isOwn);
 
     void search(const RequestPointer &request);
+    void askNext(const RequestPointer &request);
     [[nodiscard]] QList<Place> placesOf(const QUrl &name, Group group);
     [[nodiscard]] QList<Place> placesOf(const Found &found);
     void addOwnPlaces(const Server &server, const QUrl &url, QList<Place> &held, QList<Place> &unknown) const;
     void addHostPlaces(const std::shared_ptr<Host> &host, const QUrl &url, QList<Place> &held,
                        QList<Place> &unknown) const;
+    [[nodiscard]] std::shared_ptr<OwnMount> openMount(Source source, const QString &path);
     [[nodiscard]] bool isUsed(const OwnMount &mount) const;
     [[nodiscard]] bool isRejected(const Found &found) const;
 
@@ -207,7 +208,7 @@ private:
     QThreadPool m_files;
     DiskCache *m_disk;
     QCache<QUrl, QByteArray> m_memory;
-    std::vector<std::unique_ptr<OwnMount>> m_ownMounts;
+    std::vector<std::shared_ptr<OwnMount>> m_ownMounts;
     Sources m_sources = everySource;
     network::ProxySettings m_proxy;
     QHash<QUrl, std::shared_ptr<Host>> m_hosts;

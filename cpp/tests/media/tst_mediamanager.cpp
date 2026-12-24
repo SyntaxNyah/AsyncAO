@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFutureWatcher>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -50,6 +51,10 @@ private Q_SLOTS:
     void aSongAnywhereKeepsItsQuery();
     void aServerThatIsNotThereDoesNotHoldUpFolders();
     void aProxyThatCannotBeUsed();
+    void manyFailuresAtOnce();
+    void manySpellings();
+    void foldersCanChangeDuringASearch();
+    void itCanGoDuringASearch();
     void deletingItCancelsItsFutures();
     void itWorksFromAnotherThread();
 
@@ -474,6 +479,75 @@ void MediaManagerTest::aProxyThatCannotBeUsed()
 
     QVERIFY(isKind(result, MediaError::Kind::Failed));
     QCOMPARE(result->error().text, ao::network::manualProxy(u"no address:x"_s, {}).error());
+}
+
+// Each answer is there at once and starts the next question.
+void MediaManagerTest::manyFailuresAtOnce()
+{
+    constexpr int files = 5'000;
+    m_media->setProxy(
+        {.mode = ao::network::ProxyMode::Manual, .address = u"no address:x"_s, .bypass = {}, .login = {}});
+    QList<QFuture<MediaResult>> results;
+    for (int i = 0; i < files; ++i) {
+        results.append(m_media->get({.name = QUrl(u"http://media.invalid/%1"_s.arg(i)), .otherSpellings = {}}));
+    }
+    for (const auto &result : std::as_const(results)) {
+        QVERIFY(isKind(wait(result), MediaError::Kind::Failed));
+    }
+}
+
+void MediaManagerTest::manySpellings()
+{
+    constexpr int spellings = 1'000;
+    m_media->setSources(Source::Folders);
+    m_media->setFolders({m_folder->path()}, {});
+    QVERIFY(write(u"last/a"_s, "found"));
+    Key key{.name = url(u"first/a"_s), .otherSpellings = {}};
+    for (int i = 0; i < spellings; ++i) {
+        key.otherSpellings.append(url(u"%1/a"_s.arg(i)));
+    }
+    key.otherSpellings.append(url(u"last/a"_s));
+
+    // Unlike wait(), this does not sleep between the steps.
+    QFutureWatcher<MediaResult> watcher;
+    QSignalSpy finished(&watcher, &QFutureWatcherBase::finished);
+    watcher.setFuture(m_media->get(key));
+    QVERIFY(finished.wait());
+    QCOMPARE(bytesOf(watcher.result()), "found");
+}
+
+void MediaManagerTest::foldersCanChangeDuringASearch()
+{
+    constexpr int often = 100;
+    m_media->setSources(Source::Folders);
+    QVERIFY(write(u"old/characters/phoenix/a.png"_s, "found"));
+    QVERIFY(write(u"new/characters/phoenix/a.png"_s, "found"));
+    const QString empty = m_folder->filePath(u"empty"_s);
+    for (int i = 0; i < often; ++i) {
+        m_media->setFolders({empty, m_folder->filePath(u"old"_s)}, {});
+        const auto result = m_media->get(sprite(u"a"_s));
+        QCoreApplication::processEvents();
+
+        m_media->setFolders({m_folder->filePath(u"new"_s)}, {});
+
+        QCOMPARE(bytesOf(wait(result)), "found");
+    }
+}
+
+void MediaManagerTest::itCanGoDuringASearch()
+{
+    constexpr int often = 100;
+    for (int i = 0; i < often; ++i) {
+        open();
+        m_media->setSources(Source::Folders);
+        m_media->setFolders({m_folder->filePath(u"one"_s), m_folder->filePath(u"two"_s)}, {});
+        const auto result = m_media->get(sprite(u"a"_s));
+        QCoreApplication::processEvents();
+
+        m_media.reset();
+
+        QVERIFY(result.isFinished());
+    }
 }
 
 void MediaManagerTest::deletingItCancelsItsFutures()
