@@ -56,6 +56,7 @@ private Q_SLOTS:
     void edgesFollowTheMouse_data();
     void edgesFollowTheMouse();
     void sizesAreKept();
+    void theStyleSizesTheChatbox();
     void panelsKeepTheirWindowsPerServer();
     void aServerLostInTheBackgroundWaits();
     void panelsArePulledOutAndDroppedBack();
@@ -603,6 +604,30 @@ void MainWindowTest::sizesAreKept()
     makeWindow(MainWindow::defaultTheme);
     openCourtroom();
     QCOMPARE(widthOfSide(), before);
+}
+
+void MainWindowTest::theStyleSizesTheChatbox()
+{
+    const auto partOfStage = [this] {
+        join();
+        m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+        if (!QTest::qWaitFor([this] { return current()->item(u"chatbox"_s) != nullptr; })) {
+            return 0.0;
+        }
+        current()->ensurePolished();
+        const QQuickItem *chatbox = current()->item(u"chatbox"_s);
+        return chatbox->height() / chatbox->parentItem()->height();
+    };
+    QCOMPARE_LT(std::abs(partOfStage() - 0.3), 0.01);
+
+    const QString folder = m_folder->filePath(u"themes/default"_s);
+    QVERIFY(QDir().mkpath(folder));
+    QFile file(folder + u"/user.css"_s);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(":root { --chatbox-height: 40%; }");
+    file.close();
+    makeWindow(MainWindow::defaultTheme);
+    QCOMPARE_LT(std::abs(partOfStage() - 0.4), 0.01);
 }
 
 void MainWindowTest::panelsKeepTheirWindowsPerServer()

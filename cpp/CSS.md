@@ -79,6 +79,9 @@ without any pulling is the second part of `var()`, not a variable on `:root`. Le
 with its element. The program keeps the sizes in the player's `themes/<theme>/user.css`.
 `on-click="sizes.reset"` takes back all of them.
 
+The chatbox of the default theme cannot be pulled. Its style sets the height, in parts of the stage:
+`:root { --chatbox-height: 40%; }`. Without that it is 30%, and the court record ends above it either way.
+
 That `user.css` comes after every style sheet of the theme and can have any rules, but no pictures. The program only
 touches the block that it marks as its own. With a mistake in it the theme is shown without it, and the log says where the
 mistake is.
