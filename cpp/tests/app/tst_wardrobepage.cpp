@@ -12,13 +12,13 @@
 #include <QImage>
 #include <QQuickWindow>
 #include <QSignalSpy>
-#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWebSocket>
 #include <QWebSocketServer>
 
 #include <memory>
+#include <optional>
 
 using namespace Qt::StringLiterals;
 using ao::app::Connections;
@@ -82,6 +82,8 @@ private:
     [[nodiscard]] QString folders() const;
     [[nodiscard]] bool shows(const QString &id);
     void click(const QString &id);
+    // Under the mouse, where it can be clicked.
+    [[nodiscard]] std::optional<QPoint> pointAt(const QString &id);
     void doubleClick(const QString &id);
     void hover(const QString &id);
     void type(const QString &id, const QString &text);
@@ -220,26 +222,37 @@ bool WardrobePageTest::shows(const QString &id)
     return m_screen->item(id) != nullptr;
 }
 
-void WardrobePageTest::click(const QString &id)
+std::optional<QPoint> WardrobePageTest::pointAt(const QString &id)
 {
     m_screen->ensurePolished();
     (void)m_window->grabWindow();
     const auto *item = m_screen->item(id);
-    QVERIFY2(item != nullptr, qPrintable(id));
+    if (item == nullptr) {
+        return std::nullopt;
+    }
     const QPoint place = item->mapToScene(item->boundingRect().center()).toPoint();
     // Some buttons only show under the mouse.
     QTest::mouseMove(m_window.get(), place);
     // What only looks different shows with the next frame.
     m_screen->ensurePolished();
     (void)m_window->grabWindow();
-    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, place);
+    return place;
+}
+
+void WardrobePageTest::click(const QString &id)
+{
+    const auto place = pointAt(id);
+    QVERIFY2(place, qPrintable(id));
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, *place);
     m_screen->ensurePolished();
 }
 
 void WardrobePageTest::doubleClick(const QString &id)
 {
-    click(id);
-    click(id);
+    const auto place = pointAt(id);
+    QVERIFY2(place, qPrintable(id));
+    QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, *place);
+    m_screen->ensurePolished();
 }
 
 void WardrobePageTest::hover(const QString &id)
@@ -306,10 +319,9 @@ void WardrobePageTest::aTakenCharacterIsWorn()
     click(u"card-1"_s);
     QCOMPARE(cards(), u"Phoenix, *Maya, Miles"_s);
     QVERIFY(m_room->worn().isEmpty());
-    QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval());
     click(u"card-1"_s);
     QVERIFY(m_room->worn().isEmpty());
-    click(u"card-1"_s);
+    doubleClick(u"card-1"_s);
     QCOMPARE(m_room->worn(), u"Maya"_s);
     QCOMPARE(card(u"Maya"_s, u"badge"_s), u"Wearing"_s);
     QCOMPARE(text(u"you.text"_s), u"Wearing Maya"_s);

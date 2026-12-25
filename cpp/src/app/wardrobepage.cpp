@@ -4,8 +4,6 @@
 #include "ui/condition.h"
 
 #include <QDateTime>
-#include <QGuiApplication>
-#include <QStyleHints>
 
 #include <algorithm>
 #include <cmath>
@@ -45,6 +43,7 @@ WardrobePage::~WardrobePage() = default;
 void WardrobePage::handleActions()
 {
     m_handlers.onAction(u"press"_s, [this](const QString &character) { press(character); });
+    m_handlers.onAction(u"use"_s, [this](const QString &character) { useCard(character); });
     m_handlers.onAction(u"star"_s, [this](const QString &character) { toggleSaved(character); });
     m_handlers.onAction(u"source"_s, [this](const QString &name) { openSource(name); });
     m_handlers.onAction(u"folder"_s, [this](const QString &id) { openFolder(id); });
@@ -264,23 +263,20 @@ void WardrobePage::moveSelection(int key)
 
 void WardrobePage::press(const QString &character)
 {
-    const bool isDouble = m_lastPressed == character && m_sincePress.isValid()
-        && m_sincePress.elapsed() < QGuiApplication::styleHints()->mouseDoubleClickInterval();
-    // A third click is the first of the next pair.
-    m_lastPressed = isDouble ? QString() : character;
-    m_sincePress.start();
     m_screen.focus({});
     select(character);
-    const auto item = selected();
-    if (!item) {
-        return;
+    if (const auto item = selected(); item && m_view.source == Source::Characters) {
+        pick(*item);
     }
-    if (m_view.source == Source::Characters && isFree(*item, *m_room)) {
-        // The second click of a pair would only ask for it again.
-        if (!isDouble) {
-            pick(*item);
-        }
-    } else if (isDouble) {
+}
+
+void WardrobePage::useCard(const QString &character)
+{
+    select(character);
+    const auto item = selected();
+    // The first click of the two has asked for a free one already.
+    const bool isAskedFor = item && m_view.source == Source::Characters && isFree(*item, *m_room);
+    if (item && !isAskedFor) {
         use(*item);
     }
 }

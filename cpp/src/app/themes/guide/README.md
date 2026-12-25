@@ -503,7 +503,7 @@ is on for the one it shows. Without this screen, panels cannot leave the courtro
 
 | Name | |
 |---|---|
-| list `cards`: `id`, `element`, `name`, `real`, `character`, `icon`, `initials`, `kind`, `badge`, `count`, `folders`, `color`, `selected`, `starred`, `saved`, `taken`, `worn`; actions `press(id)`, `star(id)` | The characters |
+| list `cards`: `id`, `element`, `name`, `real`, `character`, `icon`, `initials`, `kind`, `badge`, `count`, `folders`, `color`, `selected`, `starred`, `saved`, `taken`, `worn`; actions `press(id)`, `use(id)`, `star(id)` | The characters. `press` selects one, and plays it when it is a free one of the server; `use` plays or wears it, which is what a double click is for |
 | list `drawer`: `kind`, `id`, `element`, `name`, `icon`, `color`, `count`, `action`, `open`, `own`, `here`, `filled`, `with` | The folders on the left. `kind` is `head`, `row`, `look`, `delete`, `new` or `create`; a row has the action to do in `action` |
 | list `sorts`: `id`, `name`, `on`, `reversed`; action `sort(id)` | |
 | `search.text` (bind), `source`, `count`, `empty`, `hint`, `note`, `shows.taken` (bind); action `search-clear` | |

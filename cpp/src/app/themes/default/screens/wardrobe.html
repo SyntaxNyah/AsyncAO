@@ -30,7 +30,7 @@
       <div id="empty" class="empty" if="empty">{empty}</div>
       <repeat model="cards" as="c">
         <div class="group" if="c.kind == 'head'"><div class="dot {c.color}"></div><div class="group-name">{c.name}</div><div class="group-count">{c.count}</div><div class="line"></div></div>
-        <div lazy="yes" id="{c.element}" class="card" class.selected="{c.selected}" class.taken="{c.taken}" if="c.kind == 'card'" on-click="press({c.character})">
+        <div lazy="yes" id="{c.element}" class="card" class.selected="{c.selected}" class.taken="{c.taken}" if="c.kind == 'card'" on-click="press({c.character})" on-double-click="use({c.character})">
           <div class="picture">
             <module src="modules/face.html" name="{c.element}" icon="{c.icon}" initials="{c.initials}"></module>
             <div class="veil" if="c.taken"><div>Taken</div></div>

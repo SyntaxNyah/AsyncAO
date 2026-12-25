@@ -9,7 +9,6 @@
 #include "ui/screen.h"
 #include "wardrobe/wardrobe.h"
 
-#include <QElapsedTimer>
 #include <QHash>
 #include <QKeyEvent>
 #include <QObject>
@@ -57,7 +56,8 @@ private:
     void select(const QString &character);
     void moveSelection(int key);
     void press(const QString &character);
-    // What a double click does: play it, or wear it when that is not possible.
+    void useCard(const QString &character);
+    // Plays it, or wears it when that is not possible.
     void use(const wardrobe::Item &item);
     void pick(const wardrobe::Item &item);
     // False when nobody is free to wear it over.
@@ -94,9 +94,6 @@ private:
     // Whose list that is.
     QUrl m_iniswapsAddress;
     Note m_note{this};
-    // Tells a double click on a card from two clicks.
-    QString m_lastPressed;
-    QElapsedTimer m_sincePress;
 };
 
 } // namespace ao::app
