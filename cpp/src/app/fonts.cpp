@@ -3,7 +3,7 @@
 #include "app/media.h"
 
 #include <QDir>
-#include <QDirIterator>
+#include <QDirListing>
 #include <QFile>
 #include <QFontDatabase>
 #include <QLoggingCategory>
@@ -28,9 +28,14 @@ QStringList fontFilesIn(const QStringList &folders)
 {
     QStringList files;
     for (const QString &folder : folders) {
-        QDirIterator entries(folder, {u"*.ttf"_s, u"*.otf"_s, u"*.ttc"_s}, QDir::Files, QDirIterator::Subdirectories);
-        while (entries.hasNext() && files.size() < mostFiles) {
-            if (const QFileInfo file = entries.nextFileInfo(); file.size() <= largestFile) {
+        using enum QDirListing::IteratorFlag;
+        const QDirListing entries(folder, QStringList{u"*.ttf"_s, u"*.otf"_s, u"*.ttc"_s},
+                                  FilesOnly | Recursive | ResolveSymlinks);
+        for (const auto &file : entries) {
+            if (files.size() == mostFiles) {
+                break;
+            }
+            if (file.size() <= largestFile) {
                 files.append(file.filePath());
             }
         }

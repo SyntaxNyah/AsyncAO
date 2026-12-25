@@ -3,7 +3,6 @@
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QLoggingCategory>
-#include <QtEndian>
 
 #ifndef Q_OS_WIN
 #include <QDir>
@@ -29,9 +28,6 @@ constexpr quint32 closeOpcode = 2;
 constexpr quint32 pingOpcode = 3;
 constexpr quint32 pongOpcode = 4;
 
-// A frame starts with its opcode and the length of what follows, both little endian.
-constexpr qsizetype lengthOffset = sizeof(quint32);
-constexpr qsizetype headerSize = 2 * sizeof(quint32);
 // The largest frame of Discord's own library, discord-rpc.
 constexpr quint32 maxFrameSize = 64 * 1024;
 
@@ -101,6 +97,7 @@ DiscordConnection::DiscordConnection(QString applicationId, QStringList addresse
                                      std::chrono::milliseconds retryInterval)
     : m_applicationId(std::move(applicationId)), m_addresses(std::move(addresses))
 {
+    m_stream.setByteOrder(QDataStream::LittleEndian);
     m_retryTimer.setSingleShot(true);
     m_retryTimer.setInterval(retryInterval);
     connect(&m_retryTimer, &QTimer::timeout, this, &DiscordConnection::connectToDiscord);
@@ -164,23 +161,29 @@ bool DiscordConnection::openSocket()
 
 void DiscordConnection::readFrames()
 {
-    m_received += m_socket.readAll();
-    while (m_received.size() >= headerSize) {
-        const QByteArrayView header(m_received);
-        const auto opcode = qFromLittleEndian<quint32>(header.data());
-        const auto length = qFromLittleEndian<quint32>(header.sliced(lengthOffset).data());
-        if (length > maxFrameSize) {
-            qCWarning(lcPresence) << "Discord sent a frame that is too large";
-            m_socket.abort();
-            return;
-        }
-        if (m_received.size() < headerSize + static_cast<qsizetype>(length)) {
-            return;
-        }
-        const QByteArray payload = m_received.sliced(headerSize, length);
-        m_received.remove(0, headerSize + static_cast<qsizetype>(length));
-        handle(opcode, payload);
+    while (m_socket.bytesAvailable() > 0 && readFrame()) { }
+}
+
+// Its opcode, the length of what follows, and that.
+bool DiscordConnection::readFrame()
+{
+    quint32 opcode = 0;
+    quint32 length = 0;
+    m_stream.startTransaction();
+    m_stream >> opcode >> length;
+    if (length > maxFrameSize) {
+        qCWarning(lcPresence) << "Discord sent a frame that is too large";
+        m_stream.abortTransaction();
+        m_socket.abort();
+        return false;
     }
+    QByteArray payload(length, Qt::Uninitialized);
+    m_stream.readRawData(payload.data(), payload.size());
+    if (!m_stream.commitTransaction()) {
+        return false;
+    }
+    handle(opcode, payload);
+    return true;
 }
 
 void DiscordConnection::handle(quint32 opcode, const QByteArray &payload)
@@ -238,17 +241,19 @@ void DiscordConnection::sendActivity()
 
 void DiscordConnection::send(quint32 opcode, const QByteArray &payload)
 {
-    std::array<char, headerSize> header{};
-    qToLittleEndian(opcode, header.data());
-    qToLittleEndian(static_cast<quint32>(payload.size()), std::span(header).subspan(lengthOffset).data());
     // Discord wants a frame in one piece.
-    m_socket.write(QByteArray(header.data(), headerSize) + payload);
+    QByteArray frame;
+    QDataStream stream(&frame, QIODevice::WriteOnly);
+    stream.setByteOrder(QDataStream::LittleEndian);
+    stream << opcode;
+    stream.writeBytes(payload.constData(), payload.size());
+    m_socket.write(frame);
 }
 
 void DiscordConnection::onDisconnected()
 {
     m_state = State::Disconnected;
-    m_received.clear();
+    m_stream.resetStatus();
     m_sent.reset();
     m_retryTimer.stop();
     retryLater();

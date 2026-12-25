@@ -1,12 +1,13 @@
 #include "app/themes.h"
 
 #include <QDir>
-#include <QDirIterator>
+#include <QDirListing>
 #include <QFile>
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QRegularExpression>
 #include <QSet>
+#include <QTimeZone>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -123,9 +124,10 @@ std::expected<QString, QString> copyTheme(const QString &from, const QString &ti
     QString name = nameWithNumber();
     const QDir to(own.filePath(name));
     qsizetype count = 0;
-    QDirIterator files(from, QDir::Files, QDirIterator::Subdirectories);
-    while (files.hasNext()) {
-        const QString file = files.next();
+    using enum QDirListing::IteratorFlag;
+    const QDirListing files(from, FilesOnly | Recursive | ResolveSymlinks);
+    for (const auto &entry : files) {
+        const QString file = entry.filePath();
         const QString inside = QDir(from).relativeFilePath(file);
         if (inside == userStyleName) {
             continue;
@@ -229,16 +231,20 @@ Themes::Files Themes::filesIn(const QString &folder)
     if (folder.startsWith(u':')) {
         return files;
     }
-    QDirIterator each(folder, QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-    while (each.hasNext() && files.size() < mostFiles) {
-        const QFileInfo file = each.nextFileInfo();
+    using enum QDirListing::IteratorFlag;
+    const QDirListing entries(folder, ExcludeOther | Recursive | ResolveSymlinks);
+    for (const auto &file : entries) {
+        if (files.size() == mostFiles) {
+            break;
+        }
         const QString path = file.filePath();
         // The program writes the sizes there itself. Editors and Git keep hidden files.
         const bool isIgnored
             = QDir(folder).relativeFilePath(path) == userStyleName || path.sliced(folder.size()).contains(u"/."_s);
         if (!isIgnored) {
             files.insert(path,
-                         file.isDir() ? Files::mapped_type() : Files::mapped_type(file.lastModified(), file.size()));
+                         file.isDir() ? Files::mapped_type()
+                                      : Files::mapped_type(file.lastModified(QTimeZone::LocalTime), file.size()));
         }
     }
     return files;

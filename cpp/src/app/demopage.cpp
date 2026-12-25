@@ -4,6 +4,7 @@
 #include "ui/condition.h"
 
 #include <QDir>
+#include <QTime>
 
 #include <chrono>
 #include <utility>
@@ -19,13 +20,8 @@ namespace {
 constexpr const auto &videoRates = config::Settings::videoRates;
 QString textOf(milliseconds time)
 {
-    const auto minutes = std::chrono::floor<std::chrono::minutes>(time);
-    const auto seconds = std::chrono::floor<std::chrono::seconds>(time - minutes);
-    const auto hours = std::chrono::floor<std::chrono::hours>(minutes);
-    constexpr int digits = 2;
-    constexpr int decimal = 10;
-    const QString rest = u"%1:%2"_s.arg((minutes - hours).count(), digits, decimal, QChar(u'0'))
-                             .arg(seconds.count(), digits, decimal, QChar(u'0'));
+    const auto hours = std::chrono::floor<std::chrono::hours>(time);
+    const QString rest = QTime::fromMSecsSinceStartOfDay(static_cast<int>((time - hours).count())).toString(u"mm:ss"_s);
     return hours.count() > 0 ? u"%1:%2"_s.arg(hours.count()).arg(rest) : rest;
 }
 

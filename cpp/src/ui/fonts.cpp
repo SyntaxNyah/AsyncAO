@@ -1,8 +1,11 @@
 #include "ui/fonts.h"
 
 #include <QCryptographicHash>
+#include <QDataStream>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QIODevice>
+#include <QStringEncoder>
 #include <QtEndian>
 
 #include <algorithm>
@@ -24,17 +27,8 @@ constexpr qsizetype headerSize = 12;
 constexpr qsizetype tableCountOffset = 4;
 constexpr qsizetype recordSize = 16;
 constexpr qsizetype checksumOffset = 4;
-constexpr qsizetype placeOffset = 8;
-constexpr qsizetype lengthOffset = 12;
 constexpr qsizetype wordSize = 4;
 constexpr quint32 trueTypeVersion = 0x00010000;
-
-template<typename Number> void append(QByteArray &bytes, Number number)
-{
-    std::array<char, sizeof(Number)> big{};
-    qToBigEndian(number, big.data());
-    bytes.append(big.data(), big.size());
-}
 
 // A "name" table that calls the font only by this family.
 QByteArray nameTable(const QString &family)
@@ -47,24 +41,19 @@ QByteArray nameTable(const QString &family)
     constexpr quint16 tableHeaderSize = 6;
     constexpr quint16 nameRecordSize = 12;
 
-    QByteArray records;
+    QStringEncoder encoder(QStringConverter::Utf16BE);
     QByteArray strings;
-    for (const quint16 id : nameIds) {
-        const QString text = id == subfamilyId ? u"Regular"_s : family;
-        const auto start = static_cast<quint16>(strings.size());
-        for (const QChar letter : text) {
-            append(strings, static_cast<quint16>(letter.unicode()));
-        }
-        for (const quint16 value : {windowsPlatform, unicodeEncoding, englishLanguage, id,
-                                    static_cast<quint16>(strings.size() - start), start}) {
-            append(records, value);
-        }
-    }
     QByteArray table;
-    append(table, quint16{0});
-    append(table, static_cast<quint16>(nameIds.size()));
-    append(table, static_cast<quint16>(tableHeaderSize + (nameRecordSize * nameIds.size())));
-    return table + records + strings;
+    QDataStream stream(&table, QIODevice::WriteOnly);
+    stream << quint16{0} << static_cast<quint16>(nameIds.size())
+           << static_cast<quint16>(tableHeaderSize + (nameRecordSize * nameIds.size()));
+    for (const quint16 id : nameIds) {
+        const QByteArray text = encoder(id == subfamilyId ? u"Regular"_s : family);
+        stream << windowsPlatform << unicodeEncoding << englishLanguage << id << static_cast<quint16>(text.size())
+               << static_cast<quint16>(strings.size());
+        strings += text;
+    }
+    return table + strings;
 }
 
 quint32 checksumOf(QByteArray table)
@@ -80,56 +69,53 @@ quint32 checksumOf(QByteArray table)
 // A WOFF file has the same tables, most of them compressed. Nothing when it is not one, or a broken one.
 std::optional<QByteArray> unpackedWoff(const QByteArray &font)
 {
-    constexpr qsizetype woffHeaderSize = 44;
-    constexpr qsizetype woffTableCountOffset = 12;
-    constexpr qsizetype woffRecordSize = 20;
-    constexpr qsizetype storedSizeOffset = 8;
-    constexpr qsizetype sizeOffset = 12;
-    constexpr qsizetype sumOffset = 16;
+    constexpr int restOfHeader = 30;
     constexpr quint32 largestFont = 64 * 1024 * 1024;
-    const auto number = [&font](qsizetype offset) { return qFromBigEndian<quint32>(font.sliced(offset).constData()); };
-    if (font.size() < woffHeaderSize) {
-        return std::nullopt;
-    }
-    const auto count = qFromBigEndian<quint16>(font.sliced(woffTableCountOffset).constData());
-    if (count == 0 || font.size() < woffHeaderSize + (count * woffRecordSize)) {
+    QDataStream woff(font);
+    quint32 signature = 0;
+    quint32 version = 0;
+    quint32 length = 0;
+    quint16 count = 0;
+    woff >> signature >> version >> length >> count;
+    if (count == 0 || woff.skipRawData(restOfHeader) != restOfHeader) {
         return std::nullopt;
     }
     // Whoever reads the font looks for its tables by these three numbers.
     const int steps = std::bit_width(count) - 1;
     const auto searched = static_cast<quint16>(recordSize << steps);
-    QByteArray result = font.sliced(wordSize, wordSize);
-    append(result, count);
-    append(result, searched);
-    append(result, static_cast<quint16>(steps));
-    append(result, static_cast<quint16>((count * recordSize) - searched));
+    QByteArray records;
+    QDataStream stream(&records, QIODevice::WriteOnly);
+    stream << version << count << searched << static_cast<quint16>(steps)
+           << static_cast<quint16>((count * recordSize) - searched);
 
     QByteArray tables;
     const qsizetype tablesStart = headerSize + (count * recordSize);
-    for (qsizetype i = 0; std::cmp_less(i, count); ++i) {
-        const qsizetype record = woffHeaderSize + (i * woffRecordSize);
-        const qsizetype place = number(record + wordSize);
-        const quint32 storedSize = number(record + storedSizeOffset);
-        const quint32 size = number(record + sizeOffset);
-        if (place + storedSize > font.size() || storedSize > size || tables.size() + size > largestFont) {
+    for (quint16 i = 0; i < count; ++i) {
+        quint32 tag = 0;
+        quint32 place = 0;
+        quint32 storedSize = 0;
+        quint32 size = 0;
+        quint32 sum = 0;
+        woff >> tag >> place >> storedSize >> size >> sum;
+        if (woff.status() != QDataStream::Ok || qint64{place} + storedSize > font.size() || storedSize > size
+            || tables.size() + size > largestFont) {
             return std::nullopt;
         }
         QByteArray table = font.sliced(place, storedSize);
         if (storedSize < size) {
             // Qt wants the size in front.
-            table.prepend(font.sliced(record + sizeOffset, wordSize));
-            table = qUncompress(table);
+            QByteArray packed;
+            QDataStream(&packed, QIODevice::WriteOnly) << size;
+            table = qUncompress(packed + table);
         }
         if (!std::cmp_equal(table.size(), size)) {
             return std::nullopt;
         }
-        result += font.sliced(record, wordSize) + font.sliced(record + sumOffset, wordSize);
-        append(result, static_cast<quint32>(tablesStart + tables.size()));
-        append(result, size);
+        stream << tag << sum << static_cast<quint32>(tablesStart + tables.size()) << size;
         tables += table;
         tables.append((wordSize - (tables.size() % wordSize)) % wordSize, '\0');
     }
-    return result + tables;
+    return records + tables;
 }
 
 // The font with another name; nothing when it is not a font of this kind.
@@ -154,11 +140,10 @@ std::optional<QByteArray> renamed(QByteArray font, const QString &family)
         // The new table goes to the end, and the old one stays where nothing points to it.
         font.append((wordSize - (font.size() % wordSize)) % wordSize, '\0');
         const QByteArray table = nameTable(family);
+        // Its checksum, place and length.
         QByteArray values;
-        append(values, checksumOf(table));
-        append(values, static_cast<quint32>(font.size()));
-        append(values, static_cast<quint32>(table.size()));
-        static_assert(placeOffset == checksumOffset + wordSize && lengthOffset == placeOffset + wordSize);
+        QDataStream(&values, QIODevice::WriteOnly)
+            << checksumOf(table) << static_cast<quint32>(font.size()) << static_cast<quint32>(table.size());
         font.replace(record + checksumOffset, values.size(), values);
         font.append(table);
         return font;

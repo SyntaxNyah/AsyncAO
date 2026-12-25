@@ -1,5 +1,6 @@
 #include "app/serverlistpage.h"
 
+#include "app/links.h"
 #include "app/settingspage.h"
 #include "app/typing.h"
 #include "identity/hardwareid.h"
@@ -28,7 +29,7 @@ constexpr std::chrono::milliseconds stopDelay{600};
 // The servers write the links, so nothing but web pages is opened.
 void openWebPage(const QUrl &url)
 {
-    if (url.scheme() == u"https" || url.scheme() == u"http") {
+    if (isWebPage(url)) {
         QDesktopServices::openUrl(url);
     }
 }

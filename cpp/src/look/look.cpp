@@ -254,11 +254,8 @@ QString nameOf(Glitch glitch)
 std::optional<QColor> colorNamed(const QString &digits)
 {
     constexpr qsizetype size = 6;
-    const bool isColor
-        = digits.size() == size && std::ranges::all_of(digits, [](QChar digit) {
-              return (digit >= u'0' && digit <= u'9') || (digit.toLower() >= u'a' && digit.toLower() <= u'f');
-          });
-    return isColor ? std::optional(QColor::fromString(u'#' + digits)) : std::nullopt;
+    const QColor color = digits.size() == size ? QColor::fromString(u'#' + digits) : QColor();
+    return color.isValid() ? std::optional(color) : std::nullopt;
 }
 
 } // namespace ao::look

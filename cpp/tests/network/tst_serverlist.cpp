@@ -257,6 +257,9 @@ void ServerListTest::unusableRowsAreLeftOut_data()
     QTest::newRow("host with a login") << R"([{"ip": "me@a.example", "ws_port": 1}])"_ba << 0 << QString();
     QTest::newRow("host with a space") << R"([{"ip": "a b", "ws_port": 1}])"_ba << 0 << QString();
     QTest::newRow("host that is no address") << R"([{"ip": "1:2:x", "ws_port": 1}])"_ba << 0 << QString();
+    QTest::newRow("host with a percent sign") << R"([{"ip": "a%20b", "ws_port": 1}])"_ba << 0 << QString();
+    QTest::newRow("host with an underscore")
+        << R"([{"ip": "my_server.example", "ws_port": 1}])"_ba << 1 << u"ws://my_server.example:1"_s;
     QTest::newRow("host far too long") << QByteArray(R"([{"ip": ")" + QByteArray(300, 'a') + R"(", "ws_port": 1}])")
                                        << 0 << QString();
     QTest::newRow("only the good row stays")

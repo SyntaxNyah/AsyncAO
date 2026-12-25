@@ -5,7 +5,7 @@
 #include "ui/condition.h"
 
 #include <QDir>
-#include <QDirIterator>
+#include <QDirListing>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -295,10 +295,11 @@ private:
                           .line = 0,
                           .message = u"the subtheme '%1' is not a folder of the theme"_s.arg(subtheme->folder)});
         }
-        QDirIterator pages(*folder, {u"*.html"_s}, QDir::Files, QDirIterator::Subdirectories);
-        if (pages.hasNext()) {
-            return std::unexpected(
-                LoadError{.file = pages.next(), .line = 0, .message = u"a subtheme cannot have pages of its own"_s});
+        using enum QDirListing::IteratorFlag;
+        const QDirListing pages(*folder, QStringList{u"*.html"_s}, FilesOnly | Recursive | ResolveSymlinks);
+        if (const auto page = pages.begin(); page != pages.end()) {
+            return std::unexpected(LoadError{
+                .file = page->filePath(), .line = 0, .message = u"a subtheme cannot have pages of its own"_s});
         }
         m_subthemeFolder = *folder;
         theme.subtheme = subtheme->name;

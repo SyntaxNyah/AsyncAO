@@ -3,6 +3,7 @@
 #include "presence/activity.h"
 
 #include <QByteArray>
+#include <QDataStream>
 #include <QJsonObject>
 #include <QLocalSocket>
 #include <QObject>
@@ -52,6 +53,8 @@ private:
     };
 
     [[nodiscard]] bool openSocket();
+    // False when it has not come as a whole yet.
+    [[nodiscard]] bool readFrame();
     void handle(quint32 opcode, const QByteArray &payload);
     void handleAnswer(const QJsonObject &answer);
     void sendActivity();
@@ -61,8 +64,8 @@ private:
     QString m_applicationId;
     QStringList m_addresses;
     QLocalSocket m_socket{this};
+    QDataStream m_stream{&m_socket};
     QTimer m_retryTimer{this};
-    QByteArray m_received;
     State m_state = State::Disconnected;
     std::optional<Activity> m_wanted;
     std::optional<Activity> m_sent;

@@ -1,7 +1,6 @@
 #include "network/serverlist.h"
 
 #include <QCoreApplication>
-#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -68,13 +67,9 @@ QString cleanedText(const QJsonValue &value, bool keepLineBreaks)
 
 bool isUsableHost(const QString &host)
 {
-    if (host.isEmpty() || host.size() > longestHost) {
-        return false;
-    }
-    if (host.contains(u':')) {
-        return QHostAddress(host).protocol() == QAbstractSocket::IPv6Protocol;
-    }
-    return std::ranges::none_of(host, [](QChar c) { return c.isSpace() || QStringView(u"/\\@?#[]%").contains(c); });
+    QUrl url;
+    url.setHost(host);
+    return !url.host().isEmpty() && host.size() <= longestHost;
 }
 
 std::optional<ServerListEntry> entryFrom(const QJsonValue &row)
