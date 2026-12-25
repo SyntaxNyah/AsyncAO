@@ -29,6 +29,8 @@ enum class Shader {
 // The values of a shader's uniform block after the matrix and the opacity, in the order the shader lists them.
 using ShaderValues = std::vector<QVector4D>;
 
+[[nodiscard]] QVector4D toVector(double x, double y, double z, double w);
+
 // Draws a rectangle with one of our shaders. It belongs to the render thread, like every node.
 class ShaderNode : public QObject, public QSGGeometryNode
 {

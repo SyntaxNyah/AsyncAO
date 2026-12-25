@@ -15,8 +15,6 @@ namespace {
 
 // Brackets inside brackets are read by a call inside the call before it, and the stack has an end.
 constexpr int deepestBrackets = 16;
-// In a media query, em is the size that the browser starts with.
-constexpr double mediaFontSize = 16;
 
 using Kind = MediaQuery::Kind;
 using Comparison = MediaQuery::Comparison;
@@ -26,26 +24,6 @@ using QuestionReader = std::function<std::optional<MediaQuery>(const QString &te
 
 std::optional<MediaQuery> readCondition(QStringView text, const QuestionReader &readQuestion, int depth);
 
-// The position after the bracket that closes the one at the start.
-qsizetype afterBrackets(QStringView text, qsizetype start)
-{
-    int depth = 0;
-    QChar quote;
-    for (qsizetype i = start; i < text.size(); ++i) {
-        const QChar c = text.at(i);
-        if (!quote.isNull()) {
-            quote = c == quote ? QChar() : quote;
-        } else if (c == u'"' || c == u'\'') {
-            quote = c;
-        } else if (c == u'(') {
-            ++depth;
-        } else if (c == u')' && --depth == 0) {
-            return i + 1;
-        }
-    }
-    return -1;
-}
-
 // "(...)" or a function such as "selector(...)"; the text is left with what follows it.
 std::optional<MediaQuery> readTerm(QStringView &text, const QuestionReader &readQuestion, int depth)
 {
@@ -54,13 +32,13 @@ std::optional<MediaQuery> readTerm(QStringView &text, const QuestionReader &read
     if (open < 0 || (open > 0 && !isFunction) || depth > deepestBrackets) {
         return std::nullopt;
     }
-    const auto end = afterBrackets(text, open);
+    const auto end = closingBracket(text, open + 1);
     if (end < 0) {
         return std::nullopt;
     }
-    const QStringView whole = text.first(end);
+    const QStringView whole = text.first(end + 1);
     const QStringView inside = whole.sliced(open + 1).chopped(1).trimmed();
-    text = text.sliced(end).trimmed();
+    text = text.sliced(end + 1).trimmed();
     if (isFunction) {
         return readQuestion(whole.toString());
     }
@@ -118,7 +96,7 @@ MediaQuery question(Kind kind, Comparison comparison, double value)
 std::optional<double> readSize(const QString &text)
 {
     const auto length
-        = readLength(text, {.fontSize = mediaFontSize, .rootFontSize = mediaFontSize, .viewport = QSizeF()});
+        = readLength(text, {.fontSize = usualFontSize, .rootFontSize = usualFontSize, .viewport = QSizeF()});
     const bool isFixed = length && length->isFixed() && !text.contains(u'v');
     return isFixed ? std::optional(length->pixels) : std::nullopt;
 }

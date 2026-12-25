@@ -33,6 +33,7 @@ qt_add_library(ao_ui STATIC
     pagestyles.cpp pagestyles.h
     pageupdate.cpp pageupdate.h
     picturenode.cpp picturenode.h
+    quads.h
     range.cpp range.h
     screen.cpp screen.h
     scrollaxis.cpp scrollaxis.h

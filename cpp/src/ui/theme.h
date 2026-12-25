@@ -68,6 +68,9 @@ struct ThemeOptions
     QString subtheme = {};
 };
 
+// The file that makes a folder a theme.
+inline constexpr QLatin1StringView layoutName{"layout.html"};
+
 // Reads layout.html and everything it names. It reads files, so it runs on the thread pool.
 [[nodiscard]] LoadedTheme loadTheme(const QString &folder, const ThemeOptions &options = {});
 

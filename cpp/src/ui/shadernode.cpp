@@ -115,11 +115,6 @@ constexpr float toFloat(double value)
     return static_cast<float>(value);
 }
 
-QVector4D toVector(double x, double y, double z, double w)
-{
-    return {toFloat(x), toFloat(y), toFloat(z), toFloat(w)};
-}
-
 // The line that the positions of a linear gradient's colours are counted on: its direction and length.
 struct GradientLine
 {
@@ -182,6 +177,11 @@ QList<double> stopPositions(const QList<Gradient::Stop> &stops, double lineLengt
 }
 
 } // namespace
+
+QVector4D toVector(double x, double y, double z, double w)
+{
+    return {toFloat(x), toFloat(y), toFloat(z), toFloat(w)};
+}
 
 bool writeMatrixAndOpacity(QSGMaterialShader::RenderState &state)
 {

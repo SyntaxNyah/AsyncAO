@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 
 namespace ao::ui {
 
@@ -45,29 +44,28 @@ template<typename Value, typename Read> std::optional<Sides<Value>> readSides(co
         .top = top, .right = right, .bottom = values.value(2, top), .left = values.value(leftWord, right)};
 }
 
-std::optional<double> readNumber(const QString &text)
+std::optional<double> readAmount(const QString &text)
 {
-    bool isNumber = false;
-    const double number = text.toDouble(&isNumber);
-    return isNumber && number >= 0 && std::isfinite(number) ? std::optional(number) : std::nullopt;
+    const auto number = readNumber(text);
+    return number && *number >= 0 ? number : std::nullopt;
 }
 
 // A number counts pixels of the picture.
 std::optional<Length> readSlicePart(const QString &text)
 {
-    if (const auto number = readNumber(text)) {
+    if (const auto number = readAmount(text)) {
         return Length{.isAuto = false, .pixels = *number, .percent = 0};
     }
     if (!text.endsWith(u'%')) {
         return std::nullopt;
     }
-    const auto share = readNumber(text.chopped(1));
+    const auto share = readAmount(text.chopped(1));
     return share ? std::optional(Length{.isAuto = false, .pixels = 0, .percent = *share}) : std::nullopt;
 }
 
 std::optional<BorderImageSize> readFrameSize(const QString &text, const Units &units)
 {
-    if (auto number = readNumber(text)) {
+    if (auto number = readAmount(text)) {
         return BorderImageSize{.borderWidths = number};
     }
     const auto length = readLength(text, units);
@@ -83,7 +81,7 @@ bool isNumberOrLength(const QString &word)
     units.fontSize = 1;
     units.rootFontSize = 1;
     units.viewport = {1, 1};
-    return word == u"auto" || readNumber(word) || readLength(word, units);
+    return word == u"auto" || readAmount(word) || readLength(word, units);
 }
 
 } // namespace

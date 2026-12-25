@@ -14,12 +14,6 @@ namespace ao::ui {
 
 using namespace Qt::StringLiterals;
 
-namespace {
-
-constexpr int rootFontSize = 16;
-
-} // namespace
-
 Page::Page(QQuickItem &item, std::shared_ptr<const Theme> usedTheme, Model values, timing::TimeSource &usedTime)
     : screen(item), theme(std::move(usedTheme)), time(usedTime), pictures(theme->images, theme->moving, item, usedTime),
       model(std::move(values)), rootBox(std::make_unique<Box>())
@@ -35,8 +29,8 @@ void Page::requestFrame() const
 
 Units Page::units() const
 {
-    return {.fontSize = rootFontSize * zoom,
-            .rootFontSize = rootFontSize * zoom,
+    return {.fontSize = usualFontSize * zoom,
+            .rootFontSize = usualFontSize * zoom,
             .viewport = screen.size(),
             .zoom = zoom,
             .isDark = environment().isDark};

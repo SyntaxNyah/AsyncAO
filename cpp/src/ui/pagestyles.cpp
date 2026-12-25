@@ -16,14 +16,12 @@ namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcUi, "ao.ui", QtInfoMsg)
 
-constexpr int rootFontSize = 16;
-
 } // namespace
 
 PageStyles::PageStyles(Page &page) : m_page(page)
 {
     m_initialStyle.faces = page.theme->faces;
-    m_initialStyle.font.setPixelSize(rootFontSize);
+    m_initialStyle.font.setPixelSize(usualFontSize);
     m_initialStyle.font.setHintingPreference(QFont::PreferNoHinting);
 }
 

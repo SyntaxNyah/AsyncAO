@@ -74,21 +74,6 @@ constexpr QStringView baseStyles
       "option { padding: 2px 6px; }"
       "option:hover, option:checked { background-color: #d0d0d0; }";
 
-// The text of a file, or what is wrong with it.
-std::expected<QString, QString> readFile(const QString &path)
-{
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        return std::unexpected(file.errorString());
-    }
-    QStringDecoder decoder(QStringDecoder::Utf8);
-    QString text = decoder(file.readAll());
-    if (decoder.hasError()) {
-        return std::unexpected(u"it is not valid UTF-8"_s);
-    }
-    return text;
-}
-
 std::expected<QByteArray, QString> readBytes(const QString &path)
 {
     QFile file(path);
@@ -98,10 +83,19 @@ std::expected<QByteArray, QString> readBytes(const QString &path)
     return file.readAll();
 }
 
+// The text of a file, or what is wrong with it.
+std::expected<QString, QString> readFile(const QString &path)
+{
+    return readBytes(path).and_then([](const QByteArray &bytes) -> std::expected<QString, QString> {
+        QStringDecoder decoder(QStringDecoder::Utf8);
+        const QString text = decoder(bytes);
+        return decoder.hasError() ? std::unexpected(u"it is not valid UTF-8"_s) : std::expected<QString, QString>(text);
+    });
+}
+
 // The version of what src/app/themes/guide/README.md describes. Themes that ask for a newer one are refused.
 constexpr int themeFormat = 2;
 
-constexpr QLatin1StringView layoutName{"layout.html"};
 constexpr QLatin1StringView subthemeStyleName{"subtheme.css"};
 
 QString textIn(const Element &element)

@@ -36,7 +36,6 @@ constexpr QLatin1StringView ownPrefix{"folder/"};
 constexpr QLatin1StringView ownName{"my-"};
 constexpr QLatin1StringView ownTitle{"My "};
 
-constexpr QLatin1StringView layoutName{"layout.html"};
 constexpr QLatin1StringView userStyleName{"user.css"};
 
 bool isShipped(const QString &name)
@@ -70,7 +69,7 @@ QList<Themes::Choice> choicesIn(const QString &ownFolder)
     const QStringList names = own.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase);
     for (const QString &name : names) {
         // There are also folders that only have the player's sizes for a shipped theme.
-        if (const QString folder = own.filePath(name); QFile::exists(QDir(folder).filePath(layoutName))) {
+        if (const QString folder = own.filePath(name); QFile::exists(QDir(folder).filePath(ui::layoutName))) {
             choices.append(choiceOf(ownPrefix + name, folder));
         }
     }
@@ -143,7 +142,7 @@ std::expected<QString, QString> copyTheme(const QString &from, const QString &ti
         QFile::setPermissions(copy, QFile::permissions(copy) | QFile::WriteOwner | QFile::WriteUser);
     }
     const QString newTitle = ownTitle + titleOfOriginal(title) + (number > 1 ? u" %1"_s.arg(number) : QString());
-    return writeTitle(to.filePath(layoutName), newTitle).transform([&name] { return name; });
+    return writeTitle(to.filePath(ui::layoutName), newTitle).transform([&name] { return name; });
 }
 
 } // namespace

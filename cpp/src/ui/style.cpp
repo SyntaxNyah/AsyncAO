@@ -467,22 +467,28 @@ bool readTextWrap(const QString &text, const Units & /*units*/, ComputedStyle &s
     return known.contains(text);
 }
 
-bool readLetterSpacing(const QString &text, const Units &units, ComputedStyle &style)
+std::optional<double> readSpacing(const QString &text, const Units &units)
 {
     const auto spacing = readLength(text == u"normal" ? u"0"_s : text, units);
+    return spacing && !spacing->isAuto ? std::optional(spacing->pixels) : std::nullopt;
+}
+
+bool readLetterSpacing(const QString &text, const Units &units, ComputedStyle &style)
+{
+    const auto spacing = readSpacing(text, units);
     if (spacing) {
-        style.font.setLetterSpacing(QFont::AbsoluteSpacing, spacing->pixels);
+        style.font.setLetterSpacing(QFont::AbsoluteSpacing, *spacing);
     }
     return spacing.has_value();
 }
 
 bool readWordSpacing(const QString &text, const Units &units, ComputedStyle &style)
 {
-    const auto spacing = readLength(text == u"normal" ? u"0"_s : text, units);
+    const auto spacing = readSpacing(text, units);
     if (spacing) {
-        style.font.setWordSpacing(spacing->pixels);
+        style.font.setWordSpacing(*spacing);
     }
-    return spacing.has_value() && !spacing->isAuto;
+    return spacing.has_value();
 }
 
 bool readLineHeight(const QString &text, const Units &units, ComputedStyle &style)
@@ -1301,22 +1307,9 @@ ComputedStyle initialStyle(const Units &units)
     return style;
 }
 
-// Replaces every var(--name) and var(--name, fallback), innermost first.
-// Of the bracket that is open where the text is read from; -1 without one.
-qsizetype closingBracket(QStringView text, qsizetype from)
-{
-    int depth = 1;
-    for (qsizetype i = from; i < text.size(); ++i) {
-        depth += text.at(i) == u'(' ? 1 : text.at(i) == u')' ? -1 : 0;
-        if (depth == 0) {
-            return i;
-        }
-    }
-    return -1;
-}
-
 } // namespace
 
+// Innermost first.
 QString withVariables(QString value, const QHash<QString, QString> &variables)
 {
     constexpr QStringView use = u"var(";
@@ -1592,23 +1585,29 @@ const QList<AnimatableProperty> &animatableProperties()
     return properties;
 }
 
-bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
+namespace {
+
+// Whether the same text would stand in the same lines, apart from what ends it early.
+bool haveSameLines(const ComputedStyle &a, const ComputedStyle &b)
 {
     return a.font == b.font && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment
         && a.wrapsText == b.wrapsText && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords
-        && a.wordBreak == b.wordBreak && a.endsInDots == b.endsInDots && a.mostLines == b.mostLines
-        && a.textIndent == b.textIndent && a.balancesLines == b.balancesLines && a.content == b.content;
+        && a.wordBreak == b.wordBreak && a.textIndent == b.textIndent && a.balancesLines == b.balancesLines;
+}
+
+} // namespace
+
+bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
+{
+    return haveSameLines(a, b) && a.endsInDots == b.endsInDots && a.mostLines == b.mostLines && a.content == b.content;
 }
 
 bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
 {
-    return a.font == b.font && a.writtenFont == b.writtenFont && a.color == b.color && a.caretColor == b.caretColor
-        && a.lineHeight == b.lineHeight && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText
-        && a.spaces == b.spaces && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak
-        && a.textShadows == b.textShadows && a.textIndent == b.textIndent && a.balancesLines == b.balancesLines
-        && a.decoration == b.decoration && a.stroke == b.stroke && a.fillColor == b.fillColor
-        && a.smoothsPictures == b.smoothsPictures && a.cursor == b.cursor && a.takesPointer == b.takesPointer
-        && a.isVisible == b.isVisible && a.variables == b.variables;
+    return haveSameLines(a, b) && a.writtenFont == b.writtenFont && a.color == b.color && a.caretColor == b.caretColor
+        && a.textShadows == b.textShadows && a.decoration == b.decoration && a.stroke == b.stroke
+        && a.fillColor == b.fillColor && a.smoothsPictures == b.smoothsPictures && a.cursor == b.cursor
+        && a.takesPointer == b.takesPointer && a.isVisible == b.isVisible && a.variables == b.variables;
 }
 
 bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
@@ -1616,19 +1615,17 @@ bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)
     const bool sameSizes = std::ranges::all_of(animatableProperties(), [&a, &b](const AnimatableProperty &property) {
         return !property.changesLayout || property.isEqual(a, b);
     });
-    return sameSizes && a.font == b.font && a.writtenFont == b.writtenFont && a.display == b.display
+    return sameSizes && haveSameLines(a, b) && a.writtenFont == b.writtenFont && a.display == b.display
         && a.standsInLine == b.standsInLine && a.containerType == b.containerType && a.verticalAlign == b.verticalAlign
         && a.direction == b.direction && a.wraps == b.wraps && a.justifyContent == b.justifyContent
         && a.alignItems == b.alignItems && a.alignSelf == b.alignSelf && a.order == b.order && a.columns == b.columns
         && a.rows == b.rows && a.column == b.column && a.row == b.row && a.position == b.position
-        && a.textAlignment == b.textAlignment && a.wrapsText == b.wrapsText && a.spaces == b.spaces
-        && a.breaksLongWords == b.breaksLongWords && a.wordBreak == b.wordBreak && a.textIndent == b.textIndent
-        && a.balancesLines == b.balancesLines && a.sizesIncludeEdges == b.sizesIncludeEdges
-        && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots && a.mostLines == b.mostLines
-        && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems && a.justifySelf == b.justifySelf
-        && a.wrapsReverse == b.wrapsReverse && a.gridFlowsByColumn == b.gridFlowsByColumn
-        && a.gridFillsHoles == b.gridFillsHoles && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows
-        && a.areas == b.areas && a.content == b.content && a.overflowX == b.overflowX && a.overflowY == b.overflowY;
+        && a.sizesIncludeEdges == b.sizesIncludeEdges && a.aspectRatio == b.aspectRatio && a.endsInDots == b.endsInDots
+        && a.mostLines == b.mostLines && a.alignContent == b.alignContent && a.justifyItems == b.justifyItems
+        && a.justifySelf == b.justifySelf && a.wrapsReverse == b.wrapsReverse
+        && a.gridFlowsByColumn == b.gridFlowsByColumn && a.gridFillsHoles == b.gridFillsHoles
+        && a.autoColumns == b.autoColumns && a.autoRows == b.autoRows && a.areas == b.areas && a.content == b.content
+        && a.overflowX == b.overflowX && a.overflowY == b.overflowY;
 }
 
 } // namespace ao::ui

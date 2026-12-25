@@ -1,5 +1,6 @@
 #include "ui/boxnode.h"
 
+#include "ui/quads.h"
 #include "ui/shadernode.h"
 
 #include <QSGMaterial>
@@ -10,8 +11,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
-#include <vector>
 
 namespace ao::ui {
 
@@ -19,8 +18,6 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-constexpr std::size_t cornersPerQuad = 4;
-constexpr std::size_t indicesPerQuad = 6;
 constexpr std::size_t frameSides = 4;
 // Beyond this many blur radii, a shadow is too faint to see.
 constexpr double shadowReach = 1.3;
@@ -66,20 +63,19 @@ struct Quad
 const QSGGeometry::AttributeSet &vertexLayout()
 {
     using Geometry = QSGGeometry;
-    constexpr int pair = 2;
     constexpr int four = 4;
     static const std::array attributes{
-        Geometry::Attribute::createWithAttributeType(0, pair, Geometry::FloatType, Geometry::PositionAttribute),
-        Geometry::Attribute::createWithAttributeType(1, four, Geometry::FloatType, Geometry::UnknownAttribute),
-        Geometry::Attribute::createWithAttributeType(2, four, Geometry::FloatType, Geometry::UnknownAttribute),
-        Geometry::Attribute::createWithAttributeType(3, four, Geometry::FloatType, Geometry::UnknownAttribute),
+        cornerPosition(0),
+        fourFloats(1),
+        fourFloats(2),
+        fourFloats(3),
         Geometry::Attribute::createWithAttributeType(4, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
         Geometry::Attribute::createWithAttributeType(5, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
         Geometry::Attribute::createWithAttributeType(6, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
         Geometry::Attribute::createWithAttributeType(7, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
         Geometry::Attribute::createWithAttributeType(8, four, Geometry::UnsignedByteType, Geometry::ColorAttribute),
         Geometry::Attribute::createWithAttributeType(9, 1, Geometry::FloatType, Geometry::UnknownAttribute),
-        Geometry::Attribute::createWithAttributeType(10, four, Geometry::FloatType, Geometry::UnknownAttribute),
+        fourFloats(10),
     };
     static const Geometry::AttributeSet layout{
         .count = static_cast<int>(attributes.size()), .stride = sizeof(Vertex), .attributes = attributes.data()};
@@ -137,12 +133,6 @@ void setRadii(Vertex &vertex, const Corners<Radius> &radii)
 {
     vertex.radii = acrossOf(radii);
     vertex.radiiDown = downOf(radii);
-}
-
-QVector4D toVector(const Sides<double> &sides)
-{
-    return {static_cast<float>(sides.top), static_cast<float>(sides.right), static_cast<float>(sides.bottom),
-            static_cast<float>(sides.left)};
 }
 
 // Sharp corners stay sharp.
@@ -224,7 +214,8 @@ Quad boxQuad(const ComputedStyle &style, const QRectF &box, const Corners<Radius
     Quad quad;
     quad.rect = box;
     setRadii(quad.values, radii);
-    quad.values.widths = toVector(bordersOnPixels(style.borderWidth, pixelRatio));
+    const Sides<double> widths = bordersOnPixels(style.borderWidth, pixelRatio);
+    quad.values.widths = toVector(widths.top, widths.right, widths.bottom, widths.left);
     quad.values.extra = packed(style.borderStyle);
     quad.values.background = premultiplied(backgroundOf(style));
     // A border picture is drawn in place of the border colours.
@@ -259,34 +250,25 @@ Quad outlineQuad(const ComputedStyle &style, const QRectF &box, const Corners<Ra
     return quad;
 }
 
-using Vertices = std::vector<Vertex>;
-using Indices = std::vector<quint16>;
-
 // Draws only this area of the box or shadow.
-void addArea(const Quad &quad, const QRectF &area, Vertices &vertices, Indices &indices)
+void addArea(const Quad &quad, const QRectF &area, Quads<Vertex> &quads)
 {
-    constexpr std::array<std::size_t, indicesPerQuad> twoTriangles{0, 1, 2, 2, 1, 3};
-    for (const std::size_t corner : twoTriangles) {
-        indices.push_back(static_cast<quint16>(vertices.size() + corner));
-    }
-    const QPointF middle = quad.rect.center();
-    for (const QPointF corner : {area.topLeft(), area.topRight(), area.bottomLeft(), area.bottomRight()}) {
+    quads.add(area, [&quad, middle = quad.rect.center()](QPointF corner) {
         const QPointF fromMiddle = corner - middle;
         Vertex vertex = quad.values;
         vertex.position = QVector2D(corner);
-        vertex.shape = {static_cast<float>(fromMiddle.x()), static_cast<float>(fromMiddle.y()),
-                        static_cast<float>(quad.rect.width() / 2), static_cast<float>(quad.rect.height() / 2)};
-        vertices.push_back(vertex);
-    }
+        vertex.shape = toVector(fromMiddle.x(), fromMiddle.y(), quad.rect.width() / 2, quad.rect.height() / 2);
+        return vertex;
+    });
 }
 
 // Leaves a part out in the middle, so that no time is spent on pixels that need nothing or something simpler.
-void addFrame(const Quad &quad, const QRectF &hole, Vertices &vertices, Indices &indices)
+void addFrame(const Quad &quad, const QRectF &hole, Quads<Vertex> &quads)
 {
     const QRectF seen = quad.rect.adjusted(-quad.reach, -quad.reach, quad.reach, quad.reach);
     const QRectF gap = hole & seen;
     if (gap.isEmpty()) {
-        addArea(quad, seen, vertices, indices);
+        addArea(quad, seen, quads);
         return;
     }
     const std::array<QRectF, frameSides> sides{
@@ -297,7 +279,7 @@ void addFrame(const Quad &quad, const QRectF &hole, Vertices &vertices, Indices 
     };
     for (const QRectF &side : sides) {
         if (!side.isEmpty()) {
-            addArea(quad, side, vertices, indices);
+            addArea(quad, side, quads);
         }
     }
 }
@@ -411,17 +393,12 @@ QRectF boxAreaOf(const ComputedStyle &style, QSizeF size)
 
 struct BoxNode::Content
 {
-    std::vector<Vertex> vertices;
-    std::vector<quint16> indices;
+    Quads<Vertex> quads;
 };
 
 BoxNode::BoxNode() : m_content(std::make_unique<Content>())
 {
-    auto *geometry = new QSGGeometry(vertexLayout(), 0, 0);
-    geometry->setDrawingMode(QSGGeometry::DrawTriangles);
-    // Boxes change while something is hovered or animated.
-    geometry->setVertexDataPattern(QSGGeometry::DynamicPattern);
-    setGeometry(geometry);
+    setGeometry(Quads<Vertex>::newGeometry(vertexLayout()));
     setMaterial(new BoxMaterial);
     setFlags(OwnsGeometry | OwnsMaterial);
 }
@@ -430,23 +407,19 @@ BoxNode::~BoxNode() = default;
 
 void BoxNode::clear()
 {
-    m_content->vertices.clear();
-    m_content->indices.clear();
+    m_content->quads.clear();
 }
 
 bool BoxNode::hasRoomFor(const ComputedStyle &style) const
 {
-    // The scene graph only draws nodes together that use short indices.
-    constexpr std::size_t mostCorners = std::numeric_limits<quint16>::max();
     // Shadows, the box and an outline are frames of up to four quads, and the box can have a middle.
     const std::size_t quads = ((static_cast<std::size_t>(style.shadows.size()) + 2) * frameSides) + 1;
-    return m_content->vertices.size() + (quads * cornersPerQuad) <= mostCorners;
+    return m_content->quads.hasRoomFor(quads);
 }
 
 void BoxNode::add(const ComputedStyle &style, const QRectF &box, double pixelRatio)
 {
-    Vertices &vertices = m_content->vertices;
-    Indices &indices = m_content->indices;
+    Quads<Vertex> &quads = m_content->quads;
     const Corners<Radius> radii = resolvedRadii(style.radius, box.size());
     const QRectF inside = insideOf(style, box, radii);
     const QColor background = backgroundOf(style);
@@ -454,22 +427,21 @@ void BoxNode::add(const ComputedStyle &style, const QRectF &box, double pixelRat
     // The first shadow in the list lies on top.
     for (qsizetype i = style.shadows.size() - 1; i >= 0; --i) {
         if (!style.shadows.at(i).isInset) {
-            addFrame(shadowQuad(style.shadows.at(i), box, radii), hidesShadows ? inside : QRectF(), vertices, indices);
+            addFrame(shadowQuad(style.shadows.at(i), box, radii), hidesShadows ? inside : QRectF(), quads);
         }
     }
     if (hasOutline(style)) {
         const double offset = onPixels(style.outlineOffset, pixelRatio) - edgeRoom;
         addFrame(outlineQuad(style, box, radii, pixelRatio),
-                 radii == Corners<Radius>{} ? box.adjusted(-offset, -offset, offset, offset) : QRectF(), vertices,
-                 indices);
+                 radii == Corners<Radius>{} ? box.adjusted(-offset, -offset, offset, offset) : QRectF(), quads);
     }
     if (background.alpha() > 0 || widestOf(style.borderWidth) > 0) {
         Quad quad = boxQuad(style, box, radii, pixelRatio);
-        addFrame(quad, inside, vertices, indices);
+        addFrame(quad, inside, quads);
         if (!inside.isEmpty() && background.alpha() > 0) {
             // How box.frag knows that there is nothing but the background colour.
             quad.values.widths = {plainMark, 0, 0, 0};
-            addArea(quad, inside, vertices, indices);
+            addArea(quad, inside, quads);
         }
     }
     // Inset shadows lie on the background, within the border.
@@ -477,21 +449,14 @@ void BoxNode::add(const ComputedStyle &style, const QRectF &box, double pixelRat
     padding.rect.translate(box.topLeft());
     for (qsizetype i = style.shadows.size() - 1; i >= 0; --i) {
         if (style.shadows.at(i).isInset) {
-            addFrame(insetQuad(style.shadows.at(i), padding), {}, vertices, indices);
+            addFrame(insetQuad(style.shadows.at(i), padding), {}, quads);
         }
     }
 }
 
 void BoxNode::finish()
 {
-    const auto vertexCount = static_cast<int>(m_content->vertices.size());
-    if (geometry()->vertexCount() != vertexCount) {
-        geometry()->allocate(vertexCount, static_cast<int>(m_content->indices.size()));
-    }
-    std::ranges::copy(m_content->vertices, static_cast<Vertex *>(geometry()->vertexData()));
-    std::ranges::copy(m_content->indices, geometry()->indexDataAsUShort());
-    geometry()->markVertexDataDirty();
-    geometry()->markIndexDataDirty();
+    m_content->quads.copyTo(*geometry());
     markDirty(DirtyGeometry);
 }
 

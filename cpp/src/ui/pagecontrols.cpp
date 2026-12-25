@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <memory>
 #include <utility>
 
@@ -20,10 +21,14 @@ namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcUi, "ao.ui", QtInfoMsg)
 
+QString textOf(const Element &option)
+{
+    return option.children.empty() ? QString() : option.children.front()->text;
+}
+
 QString valueOf(const Element &option)
 {
-    const QString text = option.children.empty() ? QString() : option.children.front()->text;
-    return option.attributes.value(u"value"_s, text);
+    return option.attributes.value(u"value"_s, textOf(option));
 }
 
 bool hasControl(const Element &element)
@@ -36,6 +41,15 @@ bool hasControl(const Element &element)
 const std::vector<std::unique_ptr<Element>> &optionsOf(const Element &select)
 {
     return select.children.front()->children;
+}
+
+// The place of the option with this value; -1 without one.
+qsizetype pickedIn(const Element &select, const QString &value)
+{
+    const auto &options = optionsOf(select);
+    const auto picked
+        = std::ranges::find_if(options, [&value](const auto &option) { return valueOf(*option) == value; });
+    return picked != options.end() ? std::distance(options.begin(), picked) : -1;
 }
 
 } // namespace
@@ -82,8 +96,7 @@ QSizeF controlSizeOf(const Node &node)
         const QFontMetricsF metrics(style.font);
         double widest = 0;
         for (const auto &option : optionsOf(*node.element)) {
-            const QString text = option->children.empty() ? QString() : option->children.front()->text;
-            widest = std::max(widest, metrics.horizontalAdvance(text));
+            widest = std::max(widest, metrics.horizontalAdvance(textOf(*option)));
         }
         return {std::ceil(widest), lineHeightOf(style)};
     }
@@ -301,12 +314,9 @@ void PageControls::showTexts()
 
 void PageControls::showLabel(Node &select)
 {
-    const QString value = m_page.valueOf(select);
-    const auto &options = optionsOf(*select.element);
-    const auto picked
-        = std::ranges::find_if(options, [&value](const auto &option) { return valueOf(*option) == value; });
-    const bool hasText = picked != options.end() && !(*picked)->children.empty();
-    m_page.setText(*select.box->children.front(), hasText ? (*picked)->children.front()->text : QString());
+    const qsizetype picked = pickedIn(*select.element, m_page.valueOf(select));
+    m_page.setText(*select.box->children.front(),
+                   picked < 0 ? QString() : textOf(*optionsOf(*select.element).at(static_cast<std::size_t>(picked))));
 }
 
 Node *PageControls::listOf(const Node &select) const
@@ -363,11 +373,8 @@ void PageControls::pickOption(const Node &select, qsizetype index)
 
 bool PageControls::pickByKey(const Node &select, int key)
 {
-    const QString value = m_page.valueOf(select);
     const auto &options = optionsOf(*select.element);
-    const auto picked
-        = std::ranges::find_if(options, [&value](const auto &option) { return valueOf(*option) == value; });
-    const auto current = picked != options.end() ? std::distance(options.begin(), picked) : -1;
+    const qsizetype current = pickedIn(*select.element, m_page.valueOf(select));
     // A page of the list that is open, and a single option for a list that is not.
     const Box &list = *listOf(select)->box;
     const double optionHeight = list.children.empty() ? 0 : list.children.front()->rect.height();

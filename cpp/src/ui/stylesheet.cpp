@@ -115,14 +115,19 @@ bool dependsOnStatesOf(const Element &element, const Selector &selector, Dependi
     return false;
 }
 
+// Whether the test is true for a selector inside the part that is about the element itself, unlike those of :has().
+template<typename Test> bool anyNested(const SelectorPart &part, const Test &test)
+{
+    return std::ranges::any_of(part.nested, [&test](const NestedSelectors &nested) {
+        return nested.kind != NestedSelectors::Kind::Inside && std::ranges::any_of(*nested.selectors, test);
+    });
+}
+
 bool looksAtSiblings(const Selector &selector)
 {
     return std::ranges::any_of(selector.parts, [](const SelectorPart &part) {
         return part.combinator == Combinator::NextSibling || part.combinator == Combinator::LaterSibling
-            || std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
-                   return nested.kind != NestedSelectors::Kind::Inside
-                       && std::ranges::any_of(*nested.selectors, looksAtSiblings);
-               });
+            || anyNested(part, looksAtSiblings);
     });
 }
 
@@ -131,22 +136,13 @@ bool dependsOnPlace(const SelectorPart &part)
 {
     return !part.childTests.isEmpty() || part.combinator == Combinator::NextSibling
         || part.combinator == Combinator::LaterSibling
-        || std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
-               return nested.kind != NestedSelectors::Kind::Inside
-                   && std::ranges::any_of(*nested.selectors, [](const Selector &inner) {
-                          return std::ranges::any_of(inner.parts, dependsOnPlace);
-                      });
-           });
+        || anyNested(part, [](const Selector &inner) { return std::ranges::any_of(inner.parts, dependsOnPlace); });
 }
 
 bool dependsOnContent(const SelectorPart &part)
 {
-    return part.isEmpty || std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
-               return nested.kind != NestedSelectors::Kind::Inside
-                   && std::ranges::any_of(*nested.selectors, [](const Selector &inner) {
-                          return std::ranges::any_of(inner.parts, dependsOnContent);
-                      });
-           });
+    return part.isEmpty
+        || anyNested(part, [](const Selector &inner) { return std::ranges::any_of(inner.parts, dependsOnContent); });
 }
 
 using MediaCondition = std::shared_ptr<const MediaQuery>;
@@ -895,11 +891,7 @@ bool StyleSheet::matterToSiblings(const Element &element, const QStringList &cla
         const QList<SelectorPart> &parts = m_rules.at(place).selector.parts;
         for (qsizetype i = 0; i < parts.size(); ++i) {
             const SelectorPart &part = parts.at(i);
-            const bool isNested = std::ranges::any_of(part.nested, [](const NestedSelectors &nested) {
-                return nested.kind != NestedSelectors::Kind::Inside
-                    && std::ranges::any_of(*nested.selectors, looksAtSiblings);
-            });
-            if (isNested) {
+            if (anyNested(part, looksAtSiblings)) {
                 return true;
             }
             const bool isBefore = i + 1 < parts.size()

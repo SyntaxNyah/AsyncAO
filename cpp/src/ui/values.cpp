@@ -994,6 +994,25 @@ std::optional<Length> readLength(const QString &text, const Units &units)
     return LengthReader(text, units).read();
 }
 
+qsizetype closingBracket(QStringView text, qsizetype start, QChar open, QChar close)
+{
+    int depth = 1;
+    QChar quote;
+    for (qsizetype i = start; i < text.size(); ++i) {
+        const QChar c = text.at(i);
+        if (!quote.isNull()) {
+            quote = c == quote ? QChar() : quote;
+        } else if (c == u'"' || c == u'\'') {
+            quote = c;
+        } else if (c == open) {
+            ++depth;
+        } else if (c == close && --depth == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 std::optional<double> readNumber(const QString &text)
 {
     bool isNumber = false;

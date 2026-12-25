@@ -1,5 +1,7 @@
 #include "ui/selector.h"
 
+#include "ui/values.h"
+
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -41,26 +43,6 @@ bool isIdentifierStart(QChar c)
 bool isIdentifierPart(QChar c)
 {
     return c.isLetterOrNumber() || c == u'_' || c == u'-';
-}
-
-// The position of the bracket that closes the one before the start, skipping quotes and what is in them.
-qsizetype closingBracket(QStringView text, qsizetype start, QChar open, QChar close)
-{
-    int depth = 1;
-    QChar quote;
-    for (qsizetype i = start; i < text.size(); ++i) {
-        const QChar c = text.at(i);
-        if (!quote.isNull()) {
-            quote = c == quote ? QChar() : quote;
-        } else if (c == u'"' || c == u'\'') {
-            quote = c;
-        } else if (c == open) {
-            ++depth;
-        } else if (c == close && --depth == 0) {
-            return i;
-        }
-    }
-    return -1;
 }
 
 // "an+b", where odd is 2n+1 and even is 2n.

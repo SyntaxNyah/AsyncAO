@@ -230,6 +230,9 @@ struct Timing
     [[nodiscard]] double at(double progress) const;
 };
 
+// What browsers write in as long as no style sheet says anything else, in pixels.
+inline constexpr int usualFontSize = 16;
+
 // What relative units are measured against.
 struct Units
 {
@@ -269,6 +272,9 @@ struct FunctionCall
     QStringList arguments;
 };
 [[nodiscard]] std::optional<FunctionCall> readFunction(const QString &text);
+
+// The place of the bracket that closes the one before the start, skipping quotes and what is in them; -1 without one.
+[[nodiscard]] qsizetype closingBracket(QStringView text, qsizetype start, QChar open = u'(', QChar close = u')');
 
 // Splits a value at a separator, leaving anything inside brackets or quotes together.
 [[nodiscard]] QStringList splitValue(const QString &value, QChar separator);

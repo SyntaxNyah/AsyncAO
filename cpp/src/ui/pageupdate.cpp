@@ -29,6 +29,18 @@ RepeatEntry *outermostEntry(const Element &element)
     return entry;
 }
 
+bool lookDifferent(const Element &a, const Element &b)
+{
+    return a.attributes != b.attributes || a.classes != b.classes || a.id != b.id;
+}
+
+void takeLook(Element &element, Element &fresh)
+{
+    element.attributes = std::move(fresh.attributes);
+    element.classes = std::move(fresh.classes);
+    element.id = std::move(fresh.id);
+}
+
 } // namespace
 
 void PageUpdate::followModel()
@@ -45,12 +57,10 @@ void PageUpdate::updateElement(Node &node, Element &fresh, ModelChanges &changes
 {
     Element &element = *node.element;
     element.entry = std::move(fresh.entry);
-    if (element.attributes != fresh.attributes || element.classes != fresh.classes || element.id != fresh.id) {
+    if (lookDifferent(element, fresh)) {
         const bool matters
             = m_page.theme->styles.matterToSiblings(element, element.classes + fresh.classes, {element.id, fresh.id});
-        element.attributes = std::move(fresh.attributes);
-        element.classes = std::move(fresh.classes);
-        element.id = std::move(fresh.id);
+        takeLook(element, fresh);
         m_elements.applyAttributes(node);
         m_elements.updatePlaceholder(node);
         m_styles.needRestyle(node, matters);
@@ -224,12 +234,9 @@ void PageUpdate::updateUnfilled(Node &parent, Element &element, Box &box, Elemen
 {
     const bool matters
         = m_page.theme->styles.matterToSiblings(element, element.classes + fresh.classes, {element.id, fresh.id});
-    const bool hasNewStyle
-        = element.classes != fresh.classes || element.id != fresh.id || element.attributes != fresh.attributes;
+    const bool hasNewStyle = lookDifferent(element, fresh);
     element.entry = std::move(fresh.entry);
-    element.attributes = std::move(fresh.attributes);
-    element.classes = std::move(fresh.classes);
-    element.id = std::move(fresh.id);
+    takeLook(element, fresh);
     if (hasNewStyle) {
         m_styles.changedInside(parent);
     }

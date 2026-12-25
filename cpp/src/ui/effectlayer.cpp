@@ -19,11 +19,6 @@ namespace {
 // How far a blur reaches, in standard deviations.
 constexpr double blurReach = 3;
 
-QVector4D toVector(double x, double y, double z, double w)
-{
-    return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(z), static_cast<float>(w)};
-}
-
 double reachOf(const Shadow &shadow, double blurFactor)
 {
     const double farthest = std::max(std::abs(shadow.offset.x()), std::abs(shadow.offset.y()));
