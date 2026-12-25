@@ -44,6 +44,7 @@ void ThemesPage::show()
     model.texts.insert(u"theme.version"_s, info.version);
     model.texts.insert(u"theme.license"_s, info.license);
     model.texts.insert(u"theme.description"_s, info.description);
+    model.texts.insert(u"theme.font"_s, m_screen.fontFamily());
     model.texts.insert(u"theme.subthemes.any"_s, ui::flag(!subthemes.isEmpty()));
     model.lists.insert(u"themes"_s, themes);
     model.lists.insert(u"theme.subthemes"_s, subthemes);

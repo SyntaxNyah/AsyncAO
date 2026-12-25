@@ -33,6 +33,8 @@ public:
     [[nodiscard]] ElementItem *item(const QString &id) const;
     // Where the element is while nothing is scrolled, whether it has an item or not.
     [[nodiscard]] std::optional<QRectF> placeOf(const QString &id) const;
+    // The name of the font that the screen is written in: of those in its style, the first that there is.
+    [[nodiscard]] QString fontFamily() const;
     // Shows an item of the program inside the element, in its size, over what the element draws itself. An EmbeddedItem
     // also gets the style of the element. The page does not own it.
     void embed(const QString &id, QQuickItem &item) { m_elements.embed(id, item); }

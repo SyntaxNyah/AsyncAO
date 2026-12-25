@@ -77,6 +77,7 @@ private Q_SLOTS:
     void whatIsSavedShowsAtOnce();
     void anotherThemeCanBeChosen();
     void aCopyOfAThemeIsThePlayers();
+    void theFontOfTheThemeIsNamed();
     void theServerCanAskForASubtheme();
     void namesThatDoNothingAreReported();
 
@@ -931,6 +932,18 @@ void MainWindowTest::aCopyOfAThemeIsThePlayers()
 
     m_themes->copy();
     QTRY_COMPARE(m_themes->theme()->info.title, u"My Starter 2"_s);
+}
+
+void MainWindowTest::theFontOfTheThemeIsNamed()
+{
+    openAndWait(u"settings"_s);
+    m_settings->settingsTab.set(u"theme"_s);
+    const auto shown = [this] { return current()->model().texts.value(u"theme.font"_s); };
+    QTRY_COMPARE(shown(), u"Go"_s);
+    m_settings->themeSubtheme.set(u"opendyslexic"_s);
+    QTRY_COMPARE(shown(), u"OpenDyslexic"_s);
+    m_settings->themeSubtheme.set(QString());
+    QTRY_COMPARE(shown(), u"Go"_s);
 }
 
 void MainWindowTest::theServerCanAskForASubtheme()

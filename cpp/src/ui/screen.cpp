@@ -7,6 +7,8 @@
 #include "ui/layers.h"
 
 #include <QAccessibilityHints>
+#include <QFontDatabase>
+#include <QFontInfo>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QLoggingCategory>
@@ -15,6 +17,7 @@
 #include <QWheelEvent>
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
 
 namespace ao::ui {
@@ -253,6 +256,20 @@ void Screen::setAsset(const QString &name, const QImage &picture)
     if (m_assets.setPicture(name, picture)) {
         polish();
     }
+}
+
+QString Screen::fontFamily() const
+{
+    const ComputedStyle &style = m_page.rootBox->style;
+    const QStringList written = style.writtenFont.value_or(style.font).families();
+    // The fonts of the theme have other names here.
+    const QStringList used = style.font.families();
+    for (const auto &[name, family] : std::views::zip(written, used)) {
+        if (QFontDatabase::hasFamily(family)) {
+            return name;
+        }
+    }
+    return QFontInfo(style.font).family();
 }
 
 std::optional<QRectF> Screen::placeOf(const QString &id) const
