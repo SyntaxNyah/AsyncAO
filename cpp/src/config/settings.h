@@ -240,6 +240,8 @@ public:
     // Which theme, as app::Themes names them, and which of its subthemes; empty to leave that to the server.
     Setting<QString> themeName{this, QStringLiteral("theme/name"), QStringLiteral("default")};
     Setting<QString> themeSubtheme{this, QStringLiteral("theme/subtheme"), QString()};
+    // The names of the themes in which the mouse gives nothing another size or place.
+    Setting<QStringList> lockedLayouts{this, QStringLiteral("theme/lockedLayouts"), QStringList()};
     // Read and written by app::SavedServers.
     Setting<QVariantList> savedServers{this, QStringLiteral("servers/saved"), QVariantList()};
     Setting<QVariantList> serverVisits{this, QStringLiteral("servers/visits"), QVariantList()};

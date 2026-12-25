@@ -36,6 +36,8 @@ struct Page
     MovingPictures pictures;
     Model model;
     double zoom = 1;
+    // Nothing can be pulled to another size or place.
+    bool isLayoutLocked = false;
     // Declarations of variables that win over those of the theme.
     QString variables;
     std::unique_ptr<Element> content;

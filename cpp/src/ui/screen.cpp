@@ -235,6 +235,22 @@ void Screen::setZoom(double zoom)
     }
 }
 
+void Screen::setLayoutLocked(bool isLocked)
+{
+    if (isLocked == m_page.isLayoutLocked) {
+        return;
+    }
+    m_page.isLayoutLocked = isLocked;
+    for (const auto &node : m_page.nodes) {
+        const auto &attributes = node->element->attributes;
+        if (node->box->generatedBox.isEmpty() && (attributes.contains(u"resize"_s) || attributes.contains(u"drag"_s))) {
+            m_elements.applyAttributes(*node);
+            m_styles.needRestyle(*node, false);
+        }
+    }
+    polish();
+}
+
 void Screen::setVariables(const QHash<QString, QString> &variables)
 {
     QString declarations;
@@ -287,7 +303,7 @@ std::optional<QRectF> Screen::placeOf(const QString &id) const
 
 bool Screen::takes(const QString &name, QPointF position) const
 {
-    return std::ranges::any_of(m_page.nodes, [&](const std::unique_ptr<Node> &node) {
+    return !m_page.isLayoutLocked && std::ranges::any_of(m_page.nodes, [&](const std::unique_ptr<Node> &node) {
         return namesIn(*node->element).contains(name) && node->item->contains(node->item->mapFromItem(this, position));
     });
 }

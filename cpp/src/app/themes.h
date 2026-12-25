@@ -50,6 +50,10 @@ public:
     // The sizes that the player has chosen in this theme; null when there is no place to keep them.
     [[nodiscard]] UserStyle *userStyle() const { return m_userStyle.get(); }
 
+    // Whether the player has locked the sizes and places in the theme they chose.
+    [[nodiscard]] bool isLayoutLocked() const;
+    void setLayoutLocked(bool isLocked);
+
     void useDefault();
     // What the server of the player asks for; empty for nothing. The player's own choice wins.
     void setServerSubtheme(const QString &name);

@@ -200,6 +200,21 @@ QString Themes::wantedSubtheme() const
     return chosen.isEmpty() ? m_serverSubtheme : chosen;
 }
 
+bool Themes::isLayoutLocked() const
+{
+    return m_settings.lockedLayouts().contains(m_settings.themeName());
+}
+
+void Themes::setLayoutLocked(bool isLocked)
+{
+    QStringList locked = m_settings.lockedLayouts();
+    locked.removeAll(m_settings.themeName());
+    if (isLocked) {
+        locked.append(m_settings.themeName());
+    }
+    m_settings.lockedLayouts.set(locked);
+}
+
 void Themes::useDefault()
 {
     m_settings.themeName.set(QString(defaultName));

@@ -68,6 +68,7 @@ private Q_SLOTS:
     void edgesFollowTheMouse();
     void sizesAreKept();
     void theInterfaceHasTheSizeOfThePlayer();
+    void theLayoutCanBeLocked();
     void theStyleSizesTheChatbox();
     void panelsKeepTheirWindowsPerServer();
     void aServerLostInTheBackgroundWaits();
@@ -759,6 +760,33 @@ void MainWindowTest::theStyleSizesTheChatbox()
         const QQuickItem *chatbox = current()->item(u"chatbox"_s);
         return chatbox->height() / chatbox->parentItem()->height();
     };
+void MainWindowTest::theLayoutCanBeLocked()
+{
+    openAndWait(u"settings"_s);
+    click(u"tab-theme"_s);
+    click(u"theme-locked"_s);
+    QVERIFY(m_themes->isLayoutLocked());
+    join();
+    m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(current()->item(u"size-side"_s) != nullptr);
+    current()->ensurePolished();
+    const auto *grip = current()->item(u"size-side"_s);
+    QVERIFY(!grip->isEnabled());
+
+    // The open screen follows, and so does each theme its own lock.
+    m_themes->setLayoutLocked(false);
+    QVERIFY(grip->isEnabled());
+    m_themes->setLayoutLocked(true);
+    QVERIFY(!grip->isEnabled());
+    m_settings->themeName.set(u"square"_s);
+    QTRY_COMPARE(m_themes->theme()->info.title, u"Square"_s);
+    QVERIFY(!m_themes->isLayoutLocked());
+    QTRY_VERIFY(current()->item(u"size-side"_s) != nullptr);
+    QVERIFY(current()->item(u"size-side"_s)->isEnabled());
+    m_settings->themeName.set(u"default"_s);
+    QVERIFY(m_themes->isLayoutLocked());
+}
+
     QCOMPARE_LT(std::abs(partOfStage() - 0.3), 0.01);
 
     const QString folder = m_folder->filePath(u"themes/default"_s);

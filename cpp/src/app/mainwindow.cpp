@@ -263,8 +263,9 @@ void MainWindow::followPlayer(ui::Screen &screen) const
         constexpr double wholePercent = 100;
         screen.setZoom(m_services.settings->interfaceSize() / wholePercent);
     };
+        screen.setLayoutLocked(m_services.themes->isLayoutLocked());
     connect(m_services.settings, &config::Settings::valueChanged, &screen, [this, show](const QString &key) {
-        if (key == m_services.settings->interfaceSize.key()) {
+        if (key == m_services.settings->interfaceSize.key() || key == m_services.settings->lockedLayouts.key()) {
             show();
         }
     });

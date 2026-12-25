@@ -525,6 +525,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 |---|---|
 | `theme.name`, `theme.subtheme` (bind); list `themes`: `id`, `title`, `problem`; list `theme.subthemes`: `id`, `title` | |
 | `theme.author`, `theme.version`, `theme.license`, `theme.description`, `theme.subthemes.any`; actions `theme.copy`, `theme.folder` | |
+| `theme.locked` (bind) | Whether the player has locked the layout of this theme: `resize=` and `drag=` do nothing then, and a `resize=` element is `:disabled` |
 | `theme.font` | The font that the theme and its variant write in; of several names, the first that the computer or the theme has |
 | `audio.master`, `audio.music`, `audio.sounds`, `audio.blips`, `audio.background` (bind) | |
 | `audio.device` (bind), `audio.device.missing`; list `audio.devices`: `id`, `name` | What plays the sound; empty for the system's own. The chosen one can be missing |

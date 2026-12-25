@@ -47,6 +47,9 @@ public:
     void setVariables(const QHash<QString, QString> &variables);
     // How large the pixels of the theme are. Its parts of the window, such as vw, stay as they are.
     void setZoom(double zoom);
+    // While it is locked, the mouse gives nothing another size or place: resize= and drag= do nothing, and takes() is
+    // false.
+    void setLayoutLocked(bool isLocked);
     // One value of the model. A checkbox is "true" or empty.
     void setValue(const QString &name, const QString &value) { m_controls.setValue(name, value); }
     void scrollBy(double distance) { scrollBy(QPointF(0, distance)); }

@@ -103,8 +103,9 @@ void PageElements::applyAttributes(Node &node)
         node.item->setDoubleClickable(isDoubleClickable || isGrip);
         node.item->setTracksPointer(isGrip);
     }
-    node.item->setDraggable(!element.attributes.value(u"drag"_s).isEmpty());
-    const bool isDisabled = isTrue(element.attributes.value(u"disabled"_s));
+    node.item->setDraggable(!m_page.isLayoutLocked && !element.attributes.value(u"drag"_s).isEmpty());
+    const bool isLockedGrip = m_page.isLayoutLocked && !element.attributes.value(u"resize"_s).isEmpty();
+    const bool isDisabled = isLockedGrip || isTrue(element.attributes.value(u"disabled"_s));
     node.item->setEnabled(!isDisabled);
     node.element->states.setFlag(State::Disabled, isDisabled);
 }

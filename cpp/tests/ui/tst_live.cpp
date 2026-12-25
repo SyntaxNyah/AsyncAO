@@ -113,6 +113,7 @@ private Q_SLOTS:
     void theZoomChangesPixelsOnly();
     void anEdgeIsPulled_data();
     void anEdgeIsPulled();
+    void aLockedLayoutStays();
     void thePlayersStyleComesLast();
     void theScrollbarFollowsTheMouse();
     void theThemeStylesTheScrollbar();
@@ -1103,6 +1104,52 @@ void LiveTest::anEdgeIsPulled()
     update();
     QVERIFY(sizes.contains(u"--size"_s) && sizes.value(u"--size"_s).isEmpty());
     QCOMPARE(m_screen->item(u"part"_s)->width(), 100);
+}
+
+void LiveTest::aLockedLayoutStays()
+{
+    show(u"<div id=\"part\"><div id=\"grip\" resize=\"--size\" edge=\"right\"></div></div>"
+         "<div id=\"tab\" drag=\"tab\" on-click=\"open\"></div><div id=\"place\" drop=\"tab\"></div>"_s,
+         {},
+         u"#part { position: relative; width: 100px; height: 60px; }"
+         "#grip { position: absolute; left: 10px; top: 10px; width: 9px; height: 9px; opacity: 0.5; }"
+         "#grip:disabled { opacity: 0; } #tab, #place { width: 100px; height: 40px; }"_s);
+    const QSignalSpy sizes(m_screen, &Screen::variableEdited);
+    const QSignalSpy drags(m_screen, &Screen::dragged);
+    const QSignalSpy clicks(m_screen, &Screen::actionRequested);
+    const auto middleOf = [this](const QString &id) {
+        const auto *item = m_screen->item(id);
+        return item->mapToScene(item->boundingRect().center()).toPoint();
+    };
+    const auto pull = [this, &middleOf](const QString &id) {
+        const QPoint start = middleOf(id);
+        // Out of the element, or it would only be a click.
+        const QPoint end = start + QPoint(120, 0);
+        QTest::mousePress(m_window.get(), Qt::LeftButton, {}, start);
+        QTest::mouseMove(m_window.get(), end);
+        QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, end);
+    };
+
+    m_screen->setLayoutLocked(true);
+    update();
+    pull(u"grip"_s);
+    QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, middleOf(u"grip"_s));
+    pull(u"tab"_s);
+    QCOMPARE(sizes.size(), 0);
+    QCOMPARE(drags.size(), 0);
+    QVERIFY(!m_screen->takes(u"tab"_s, middleOf(u"place"_s)));
+    QVERIFY(!m_screen->item(u"grip"_s)->isEnabled());
+    const auto clicksBefore = clicks.size();
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, middleOf(u"tab"_s));
+    QCOMPARE(clicks.size(), clicksBefore + 1);
+
+    m_screen->setLayoutLocked(false);
+    update();
+    QVERIFY(m_screen->takes(u"tab"_s, middleOf(u"place"_s)));
+    pull(u"grip"_s);
+    QVERIFY(!sizes.isEmpty());
+    pull(u"tab"_s);
+    QVERIFY(!drags.isEmpty());
 }
 
 void LiveTest::thePlayersStyleComesLast()

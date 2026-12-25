@@ -13,6 +13,8 @@ ThemesPage::ThemesPage(ui::Screen &screen, config::Settings &settings, Themes &t
 {
     m_handlers.onAction(u"theme.copy"_s, [this](const QString &) { m_themes.copy(); });
     m_handlers.onAction(u"theme.folder"_s, [this](const QString &) { m_themes.showFolder(); });
+    m_handlers.onValue(u"theme.locked"_s,
+                       [this](const QString &isLocked) { m_themes.setLayoutLocked(ui::isTrue(isLocked)); });
     connect(&m_themes, &Themes::choicesChanged, this, &ThemesPage::show);
     connect(&m_settings, &config::Settings::valueChanged, this, &ThemesPage::show);
     show();
@@ -44,6 +46,7 @@ void ThemesPage::show()
     model.texts.insert(u"theme.version"_s, info.version);
     model.texts.insert(u"theme.license"_s, info.license);
     model.texts.insert(u"theme.description"_s, info.description);
+    model.texts.insert(u"theme.locked"_s, ui::flag(m_themes.isLayoutLocked()));
     model.texts.insert(u"theme.font"_s, m_screen.fontFamily());
     model.texts.insert(u"theme.subthemes.any"_s, ui::flag(!subthemes.isEmpty()));
     model.lists.insert(u"themes"_s, themes);
