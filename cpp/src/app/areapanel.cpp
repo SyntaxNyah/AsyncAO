@@ -26,15 +26,11 @@ AreaPanel::AreaPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     : QObject(page), m_screen(screen), m_courtroom(courtroom)
 {
     m_handlers.onAction(u"areas.go"_s, [this](const QString &id) { go(id); });
-    m_handlers.onAction(u"areas.clear"_s, [this](const QString &) {
-        m_search.clear();
-        m_screen.focus(u"areas-search"_s);
-        Q_EMIT changed();
-    });
-    m_handlers.onValue(u"areas.search"_s, [this](const QString &text) {
-        m_search = text;
-        Q_EMIT changed();
-    });
+    handleSearch(m_handlers, m_screen, {.value = u"areas.search"_s, .clear = u"areas.clear"_s, .id = u"areas-search"_s},
+                 [this](const QString &text) {
+                     m_search = text;
+                     Q_EMIT changed();
+                 });
     connect(&m_courtroom.room(), &Room::areasChanged, this, &AreaPanel::changed);
 }
 

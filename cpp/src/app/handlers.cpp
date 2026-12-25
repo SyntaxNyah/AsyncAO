@@ -91,6 +91,15 @@ void Handlers::takeValue(const QString &name, const QString &value)
     }
 }
 
+void handleSearch(Handlers &handlers, ui::Screen &screen, const SearchField &field, const Handlers::Handler &search)
+{
+    handlers.onValue(field.value, search);
+    handlers.onAction(field.clear, [&screen, search, id = field.id](const QString &) {
+        search({});
+        screen.focus(id);
+    });
+}
+
 QStringList unknownNames(const ui::Element &markup, const QList<const Handlers *> &pages)
 {
     QStringList unknown;

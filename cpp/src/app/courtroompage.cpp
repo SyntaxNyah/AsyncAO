@@ -17,7 +17,11 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_effects(screen, *m_courtroom, this),
       m_position(screen, *m_courtroom, this), m_writing(screen, *m_courtroom, this), m_clocks(screen, this),
-      m_emotePreview(screen, *m_courtroom, this)
+      m_emotePreview(screen, *m_courtroom, this), m_stageView(screen, m_courtroom->stage(),
+                                                              {.viewport = &m_courtroom->viewport(),
+                                                               .overChatbox = &m_courtroom->overChatbox(),
+                                                               .sticker = &m_courtroom->sticker()},
+                                                              this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
@@ -36,15 +40,9 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     connect(&m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
     connect(m_places.get(), &PanelPlaces::changed, this, &CourtroomPage::show);
-    connect(&m_courtroom->stage(), &stage::Stage::textChanged, this, &CourtroomPage::showText);
     connect(&m_courtroom->stage(), &stage::Stage::began, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::effectsChanged, this, &CourtroomPage::show);
-    m_screen.embed(u"viewport"_s, m_courtroom->viewport());
-    m_screen.embed(u"effect"_s, m_courtroom->overChatbox());
-    m_screen.embed(u"sticker"_s, m_courtroom->sticker());
-    m_screen.embed(u"message"_s, m_text);
     show();
-    showText();
     m_screen.focus(u"say"_s);
 }
 
@@ -149,16 +147,6 @@ ui::Model CourtroomPage::model() const
 void CourtroomPage::show()
 {
     m_screen.setModel(model());
-}
-
-void CourtroomPage::showText()
-{
-    const stage::ShownText &shown = m_courtroom->stage().text();
-    m_text.show(shown);
-    const QHash<QString, QString> values = textValues(shown);
-    for (const auto &[name, value] : values.asKeyValueRange()) {
-        m_screen.setValue(name, value);
-    }
 }
 
 } // namespace ao::app

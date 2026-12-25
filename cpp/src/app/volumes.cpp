@@ -3,6 +3,8 @@
 #include "audio/mixer.h"
 #include "courtroom/serverstate.h"
 
+#include <QGuiApplication>
+
 #include <algorithm>
 
 namespace ao::app {
@@ -25,6 +27,13 @@ void Volumes::setInBackground(bool isInBackground)
 {
     m_isInBackground = isInBackground;
     apply();
+}
+
+void Volumes::followApplication()
+{
+    const auto follow = [this](Qt::ApplicationState state) { setInBackground(state != Qt::ApplicationActive); };
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, follow);
+    follow(QGuiApplication::applicationState());
 }
 
 void Volumes::setRecorded()

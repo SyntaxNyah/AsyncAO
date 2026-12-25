@@ -18,25 +18,29 @@ constexpr std::array buttons{
     std::pair{"holdit"_L1, ao2::ShoutModifier::hold_it}, std::pair{"objection"_L1, ao2::ShoutModifier::objection},
     std::pair{"takethat"_L1, ao2::ShoutModifier::take_that}, std::pair{"custom"_L1, ao2::ShoutModifier::custom}};
 
+ao2::ShoutModifier shoutNamed(const QString &name)
+{
+    const auto *button = std::ranges::find(buttons, name, [](const auto &entry) { return QString(entry.first); });
+    return button != buttons.end() ? button->second : ao2::ShoutModifier::none;
+}
+
 } // namespace
 
 ShoutPanel::ShoutPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     : QObject(page), m_screen(screen), m_courtroom(courtroom)
 {
     m_handlers.onAction(u"shouts.choose"_s, [this](const QString &name) {
-        const auto *button = std::ranges::find(buttons, name, [](const auto &entry) { return QString(entry.first); });
-        if (button != buttons.end()) {
+        if (const ao2::ShoutModifier shout = shoutNamed(name); shout != ao2::ShoutModifier::none) {
             m_isListOpen = false;
-            m_courtroom.chooseShout(button->second);
+            m_courtroom.chooseShout(shout);
             Q_EMIT changed();
             m_screen.focus(u"say"_s);
         }
     });
     // The same one again stays, and any other name takes it away.
     m_handlers.onAction(u"shouts.use"_s, [this](const QString &name) {
-        const auto *button = std::ranges::find(buttons, name, [](const auto &entry) { return QString(entry.first); });
         const ao2::ShoutModifier now = m_courtroom.shout();
-        const ao2::ShoutModifier wanted = button != buttons.end() ? button->second : ao2::ShoutModifier::none;
+        const ao2::ShoutModifier wanted = shoutNamed(name);
         if (now != wanted) {
             m_courtroom.chooseShout(wanted == ao2::ShoutModifier::none ? now : wanted);
         }

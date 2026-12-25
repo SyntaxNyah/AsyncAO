@@ -189,13 +189,12 @@ void WardrobePage::loadIniswaps()
     if (address.isEmpty()) {
         return;
     }
-    m_media.get({.name = address, .otherSpellings = {}, .group = media::Group::Exact})
-        .then(this, [this, address](const media::MediaResult &found) {
-            if (address == m_iniswapsAddress) {
-                m_iniswaps = found ? wardrobe::parseServerList(found->bytes) : QStringList();
-                show();
-            }
-        });
+    m_media.get({.name = address}).then(this, [this, address](const media::MediaResult &found) {
+        if (address == m_iniswapsAddress) {
+            m_iniswaps = found ? wardrobe::parseServerList(found->bytes) : QStringList();
+            show();
+        }
+    });
 }
 
 void WardrobePage::findPicture(const QString &name)

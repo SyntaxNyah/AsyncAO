@@ -9,6 +9,7 @@
 #include <QString>
 #include <QTimer>
 
+#include <functional>
 #include <optional>
 
 namespace ao::app {
@@ -82,6 +83,8 @@ protected:
 private:
     void take(const QKeyEvent &event);
     void save(const QList<Hotkey> &hotkeys);
+    // Only when there is such a step.
+    void changeSteps(qsizetype hotkey, qsizetype step, const std::function<void(QList<Step> &)> &change);
     void goOn();
 
     config::Settings &m_settings;

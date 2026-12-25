@@ -4,7 +4,6 @@
 #include "demo/demofile.h"
 
 #include <QFileInfo>
-#include <QGuiApplication>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -49,10 +48,7 @@ DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &m
         }
         Q_EMIT changed();
     });
-    const auto followApplication
-        = [this](Qt::ApplicationState state) { m_volumes.setInBackground(state != Qt::ApplicationActive); };
-    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, followApplication);
-    followApplication(QGuiApplication::applicationState());
+    m_volumes.followApplication();
 
     connect(&m_nextEvent, &timing::Alarm::rang, this, &DemoPlayer::advance);
     connect(&m_songWait, &timing::Alarm::rang, this, &DemoPlayer::followSongs);
@@ -406,11 +402,7 @@ ClockPanel::Clocks DemoPlayer::clocks() const
 
 void DemoPlayer::playSound(const QString &name)
 {
-    m_sounds.get({m_assets.sound(name)}, media::Group::Sound).then(this, [this](const audio::SoundPointer &sound) {
-        if (sound != nullptr) {
-            m_player.play(audio::Group::Effects, sound);
-        }
-    });
+    m_sounds.play(m_assets.sound(name), m_player);
 }
 
 } // namespace ao::app

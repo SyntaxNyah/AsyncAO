@@ -344,43 +344,49 @@ void MainWindow::addCourtroom(ui::Screen &screen)
     new CourtroomPage(screen, m_session->courtroom(), m_session->places(), *m_services.pictures);
 }
 
-void MainWindow::addActions(ui::Screen &screen)
+Handlers &MainWindow::handlersFor(ui::Screen &screen) const
 {
     // Queued, because the screen an action comes from can go with it.
     auto *actions = new Handlers(screen, &screen, Qt::QueuedConnection);
     actions->lockWhile([this] { return isExporting(); });
-    actions->onAction(u"open"_s, [this](const QString &screenName) { open(screenName); });
-    actions->onAction(u"back"_s, [this](const QString &) {
+    return *actions;
+}
+
+void MainWindow::addActions(ui::Screen &screen)
+{
+    Handlers &actions = handlersFor(screen);
+    actions.onAction(u"open"_s, [this](const QString &screenName) { open(screenName); });
+    actions.onAction(u"back"_s, [this](const QString &) {
         if (m_session != nullptr && m_session->isLost()) {
             showLost(*m_session);
         } else {
             openPlaceOf(m_session);
         }
     });
-    actions->onAction(u"leave"_s, [this](const QString &) {
+    actions.onAction(u"leave"_s, [this](const QString &) {
         if (m_session != nullptr) {
             leave(*m_session);
         }
     });
-    actions->onAction(u"server"_s, [this](const QString &number) {
+    actions.onAction(u"server"_s, [this](const QString &number) {
         if (Session *session = sessionOf(number); session != nullptr && session->isLost()) {
             showLost(*session);
         } else if (session != nullptr) {
             bringToFront(session);
         }
     });
-    actions->onAction(u"server.leave"_s, [this](const QString &number) {
+    actions.onAction(u"server.leave"_s, [this](const QString &number) {
         if (const Session *session = sessionOf(number)) {
             leave(*session);
         }
     });
-    actions->onAction(u"server.reconnect"_s, [this](const QString &) {
+    actions.onAction(u"server.reconnect"_s, [this](const QString &) {
         if (m_session != nullptr) {
             room()->reconnect();
         }
     });
-    actions->onAction(u"sizes.reset"_s, [this](const QString &) { resetSizes(); });
-    actions->onAction(u"about.open"_s, [](const QString &page) { openWebPage(QUrl(page)); });
+    actions.onAction(u"sizes.reset"_s, [this](const QString &) { resetSizes(); });
+    actions.onAction(u"about.open"_s, [](const QString &page) { openWebPage(QUrl(page)); });
 }
 
 void MainWindow::reportUnknownNames(const ui::Screen &screen, const QString &screenName)
@@ -444,9 +450,7 @@ void MainWindow::followPanels()
                                                             *m_services.pictures, *this));
         connect(m_session->panels(), &PanelWindows::opened, this, [this](ui::Screen &screen) {
             // Other screens open in the main window.
-            auto *actions = new Handlers(screen, &screen, Qt::QueuedConnection);
-            actions->lockWhile([this] { return isExporting(); });
-            actions->onAction(u"open"_s, [this](const QString &screenName) {
+            handlersFor(screen).onAction(u"open"_s, [this](const QString &screenName) {
                 open(screenName);
                 requestActivate();
             });

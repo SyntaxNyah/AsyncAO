@@ -1,10 +1,10 @@
 #pragma once
 
-#include "app/chattext.h"
 #include "app/clockpanel.h"
 #include "app/courtview.h"
 #include "app/demoplayer.h"
 #include "app/pictures.h"
+#include "app/stageview.h"
 #include "ui/screen.h"
 
 #include <QObject>
@@ -29,13 +29,11 @@ Q_SIGNALS:
     void changed();
 
 private:
-    void showText();
-
     ui::Screen &m_screen;
     DemoPlayer &m_player;
     CourtView m_court;
     ClockPanel m_clocks;
-    ChatText m_text;
+    StageView m_view;
 };
 
 } // namespace ao::app

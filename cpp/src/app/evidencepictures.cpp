@@ -46,15 +46,14 @@ void EvidencePictures::find()
 // For servers that do not show their folders, as webAO reads it (fetchLists.ts).
 void EvidencePictures::readList(const QStringList &own)
 {
-    m_media.get({.name = m_room.assets().evidenceList(), .otherSpellings = {}, .group = media::Group::Exact})
-        .then(this, [this, own](const media::MediaResult &found) {
-            QStringList names;
-            const QJsonArray listed = found ? QJsonDocument::fromJson(found->bytes).array() : QJsonArray();
-            for (const auto &name : listed) {
-                names.append(name.toString());
-            }
-            finish(names, own);
-        });
+    m_media.get({.name = m_room.assets().evidenceList()}).then(this, [this, own](const media::MediaResult &found) {
+        QStringList names;
+        const QJsonArray listed = found ? QJsonDocument::fromJson(found->bytes).array() : QJsonArray();
+        for (const auto &name : listed) {
+            names.append(name.toString());
+        }
+        finish(names, own);
+    });
 }
 
 void EvidencePictures::finish(const QStringList &ofServer, const QStringList &own)

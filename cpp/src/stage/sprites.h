@@ -26,6 +26,12 @@ struct Sprite
 };
 using SpritePointer = std::shared_ptr<const Sprite>;
 
+// Whether there is already something of it to show.
+[[nodiscard]] inline bool hasPicture(const SpritePointer &sprite)
+{
+    return sprite != nullptr && !sprite->picture.isEmpty();
+}
+
 // Finds and decodes the pictures of the stage. Those used last stay decoded, up to a limit.
 class Sprites : public QObject
 {

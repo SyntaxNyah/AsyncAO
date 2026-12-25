@@ -32,20 +32,18 @@ LogsPage::LogsPage(ui::Screen &screen, ChatLogs &logs) : QObject(&screen), m_scr
         m_file = m_file == file || file.name.isEmpty() ? std::nullopt : std::optional(file);
         read();
     });
-    m_handlers.onValue(u"logs.search"_s, [this](const QString &text) {
-        const bool wasOpen = isOpen();
-        m_searchText = text;
-        if (isOpen() == wasOpen) {
-            listLines();
-            show();
-        } else {
-            read();
-        }
-    });
-    m_handlers.onAction(u"logs.search.clear"_s, [this](const QString &) {
-        m_searchText.clear();
-        read();
-    });
+    handleSearch(m_handlers, m_screen,
+                 {.value = u"logs.search"_s, .clear = u"logs.search.clear"_s, .id = u"logs-search"_s},
+                 [this](const QString &text) {
+                     const bool wasOpen = isOpen();
+                     m_searchText = text;
+                     if (isOpen() == wasOpen) {
+                         listLines();
+                         show();
+                     } else {
+                         read();
+                     }
+                 });
     m_handlers.onAction(u"logs.close"_s, [this](const QString &) {
         m_searchText.clear();
         m_file.reset();

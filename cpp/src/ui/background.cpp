@@ -450,39 +450,42 @@ QHash<QString, QString> backgroundDeclarations(const QString &value)
     };
 }
 
-QList<BackgroundPosition> between(const QList<BackgroundPosition> &from, const QList<BackgroundPosition> &to,
-                                  double progress)
+namespace {
+
+// The shorter list starts over until it is as long as the other one.
+template<typename Value, typename Mix>
+QList<Value> mixed(const QList<Value> &from, const QList<Value> &to, double progress, const Mix &mix)
 {
-    QList<BackgroundPosition> result;
     if (from.isEmpty() || to.isEmpty()) {
         return progress < 0.5 ? from : to;
     }
+    QList<Value> result;
     for (qsizetype i = 0; i < std::max(from.size(), to.size()); ++i) {
-        const BackgroundPosition &a = from.at(i % from.size());
-        const BackgroundPosition &b = to.at(i % to.size());
-        result.append({.x = between(a.x, b.x, progress), .y = between(a.y, b.y, progress)});
+        result.append(mix(from.at(i % from.size()), to.at(i % to.size())));
     }
     return result;
 }
 
+} // namespace
+
+QList<BackgroundPosition> between(const QList<BackgroundPosition> &from, const QList<BackgroundPosition> &to,
+                                  double progress)
+{
+    return mixed(from, to, progress, [progress](const BackgroundPosition &a, const BackgroundPosition &b) {
+        return BackgroundPosition{.x = between(a.x, b.x, progress), .y = between(a.y, b.y, progress)};
+    });
+}
+
 QList<BackgroundSize> between(const QList<BackgroundSize> &from, const QList<BackgroundSize> &to, double progress)
 {
-    QList<BackgroundSize> result;
-    if (from.isEmpty() || to.isEmpty()) {
-        return progress < 0.5 ? from : to;
-    }
-    for (qsizetype i = 0; i < std::max(from.size(), to.size()); ++i) {
-        const BackgroundSize &a = from.at(i % from.size());
-        const BackgroundSize &b = to.at(i % to.size());
+    return mixed(from, to, progress, [progress](const BackgroundSize &a, const BackgroundSize &b) {
         if (a.kind != b.kind) {
-            result.append(progress < 0.5 ? a : b);
-            continue;
+            return progress < 0.5 ? a : b;
         }
-        result.append({.kind = a.kind,
-                       .width = between(a.width, b.width, progress),
-                       .height = between(a.height, b.height, progress)});
-    }
-    return result;
+        return BackgroundSize{.kind = a.kind,
+                              .width = between(a.width, b.width, progress),
+                              .height = between(a.height, b.height, progress)};
+    });
 }
 
 } // namespace ao::ui

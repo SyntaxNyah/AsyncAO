@@ -64,11 +64,6 @@ SpritePointer pictureOf(const PreparedMessage &message, Pose pose)
     return pictures.idle;
 }
 
-bool hasPicture(const SpritePointer &sprite)
-{
-    return sprite != nullptr && !sprite->picture.isEmpty();
-}
-
 // The name that frame effects have for it: the one of its file in the character's folder.
 QString nameOf(const SpritePointer &sprite)
 {
@@ -209,9 +204,7 @@ void Stage::setBackground(const courtroom::Background &background)
         queued.scenery.reset();
     }
     showLayers();
-    m_media
-        .get({.name = m_assets.backgroundFile(background.name), .otherSpellings = {}, .group = media::Group::Exact},
-             media::Urgency::Now)
+    m_media.get({.name = m_assets.backgroundFile(background.name)}, media::Urgency::Now)
         .then(this, [this, name = background.name](const media::MediaResult &found) {
             if (name == m_background.name) {
                 useBackgroundFile(found ? courtroom::BackgroundFile(found->bytes) : courtroom::BackgroundFile());

@@ -104,15 +104,12 @@ void SettingsPage::handleValues()
         addFolder();
         show();
     });
-    m_handlers.onValue(u"settings.search"_s, [this](const QString &text) {
-        m_search = text;
-        show();
-    });
-    m_handlers.onAction(u"settings.search.clear"_s, [this](const QString &) {
-        m_search.clear();
-        show();
-        m_screen.focus(u"settings-search"_s);
-    });
+    handleSearch(m_handlers, m_screen,
+                 {.value = u"settings.search"_s, .clear = u"settings.search.clear"_s, .id = u"settings-search"_s},
+                 [this](const QString &text) {
+                     m_search = text;
+                     show();
+                 });
     m_handlers.onAction(u"media.folder.add"_s, [this](const QString &) { addFolder(); });
     m_handlers.onAction(u"media.folder.remove"_s, [this](const QString &number) {
         QStringList folders = m_settings.mediaFolders();

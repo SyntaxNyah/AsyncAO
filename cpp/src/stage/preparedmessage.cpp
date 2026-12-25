@@ -74,10 +74,7 @@ void PreparedMessage::readFile(courtroom::CharacterFile &target, const QString &
         QtFuture::makeReadyValueFuture(media::MediaResult(std::unexpected(media::MediaError()))).then(this, take);
         return;
     }
-    m_media
-        .get({.name = m_assets.characterFile(character), .otherSpellings = {}, .group = media::Group::Exact},
-             media::Urgency::Now)
-        .then(this, take);
+    m_media.get({.name = m_assets.characterFile(character)}, media::Urgency::Now).then(this, take);
 }
 
 void PreparedMessage::askForPictures()
@@ -183,7 +180,7 @@ void PreparedMessage::askForEffect(PreparedEffect &target, const QString &folder
             continue;
         }
         ++m_missing;
-        m_media.get({.name = names.at(i), .otherSpellings = {}, .group = media::Group::Exact}, media::Urgency::Now)
+        m_media.get({.name = names.at(i)}, media::Urgency::Now)
             .then(this, [this, &target, files, name, i](const media::MediaResult &found) {
                 if (found) {
                     (*files)[i] = courtroom::EffectFile(found->bytes);
@@ -230,13 +227,12 @@ void PreparedMessage::askForSticker()
     if (folder.isEmpty()) {
         return;
     }
-    m_media.get({.name = m_assets.shared(folder, u"config.ini"_s), .otherSpellings = {}, .group = media::Group::Exact})
-        .then(this, [this](const media::MediaResult &found) {
-            if (found) {
-                m_stickerScaling = courtroom::pictureScaling(courtroom::IniFile(found->bytes).value({}, u"scaling"_s));
-                Q_EMIT changed();
-            }
-        });
+    m_media.get({.name = m_assets.shared(folder, u"config.ini"_s)}).then(this, [this](const media::MediaResult &found) {
+        if (found) {
+            m_stickerScaling = courtroom::pictureScaling(courtroom::IniFile(found->bytes).value({}, u"scaling"_s));
+            Q_EMIT changed();
+        }
+    });
 }
 
 void PreparedMessage::askForChatbox()

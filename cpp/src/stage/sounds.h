@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio/frame.h"
+#include "audio/player.h"
 #include "media/mediamanager.h"
 
 #include <QCache>
@@ -24,6 +25,8 @@ public:
 
     // A sound that has one of these names, the best one first. Null when there is none.
     [[nodiscard]] QFuture<audio::SoundPointer> get(const QList<QUrl> &names, media::Group group);
+    // As soon as it is there, as an effect. The player outlives this.
+    void play(const QUrl &name, audio::Player &player);
     // Something that was asked for is not there yet.
     [[nodiscard]] bool isLoading() const { return m_searches > 0; }
 

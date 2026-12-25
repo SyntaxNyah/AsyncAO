@@ -38,6 +38,15 @@ Sounds::~Sounds()
     m_decoders.waitForDone();
 }
 
+void Sounds::play(const QUrl &name, audio::Player &player)
+{
+    get({name}, media::Group::Sound).then(this, [&player](const audio::SoundPointer &sound) {
+        if (sound != nullptr) {
+            player.play(audio::Group::Effects, sound);
+        }
+    });
+}
+
 QFuture<audio::SoundPointer> Sounds::get(const QList<QUrl> &names, media::Group group)
 {
     if (names.isEmpty() || names.constFirst().isEmpty()) {

@@ -96,6 +96,7 @@ private:
     void addWardrobe(ui::Screen &screen);
     void addCourtroom(ui::Screen &screen);
     // What a button of any screen can ask for.
+    [[nodiscard]] Handlers &handlersFor(ui::Screen &screen) const;
     void addActions(ui::Screen &screen);
 
     [[nodiscard]] bool canOpen(const ScreenKind &kind) const

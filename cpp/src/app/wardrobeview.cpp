@@ -29,18 +29,20 @@ struct Text
 constexpr std::array folderIcons{"folder", "star", "shield", "scales", "person", "heart"};
 constexpr std::array folderColors{"blue", "green", "yellow", "orange", "red", "pink", "purple", "grey"};
 
+QString oneOf(const auto &names, const QString &name, const QString &usual)
+{
+    return std::ranges::contains(names, name, [](const char *known) { return QLatin1StringView(known); }) ? name
+                                                                                                          : usual;
+}
+
 QString iconNameOf(const QString &icon)
 {
-    const bool isKnown
-        = std::ranges::any_of(folderIcons, [&icon](const char *known) { return icon == QLatin1StringView(known); });
-    return isKnown ? icon : u"folder"_s;
+    return oneOf(folderIcons, icon, u"folder"_s);
 }
 
 QString colorOf(const QString &color)
 {
-    const bool isKnown
-        = std::ranges::any_of(folderColors, [&color](const char *known) { return color == QLatin1StringView(known); });
-    return isKnown ? color : u"blue"_s;
+    return oneOf(folderColors, color, u"blue"_s);
 }
 
 QString countOf(qsizetype characters)

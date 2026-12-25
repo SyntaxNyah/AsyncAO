@@ -80,6 +80,7 @@ qt_add_library(ao_app STATIC
     updatepage.cpp updatepage.h
     writingpanel.cpp writingpanel.h
     stagevalues.cpp stagevalues.h
+    stageview.cpp stageview.h
     stylepanel.cpp stylepanel.h
     updates.cpp updates.h
     userstyle.cpp userstyle.h

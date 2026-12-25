@@ -304,6 +304,10 @@ void CssTest::variablesCanNameEachOther()
     const QString height = u"height: clamp(1px, var(--%1, calc(9px - var(--space))), 50px)"_s;
     QCOMPARE(styleFrom(height.arg(u"double"_s), parent).height.pixels, 8);
     QCOMPARE(styleFrom(height.arg(u"missing"_s), parent).height.pixels, 5);
+
+    // A bracket inside quotes is only a letter.
+    const QHash<QString, QString> none;
+    QCOMPARE(ao::ui::withVariables(u"var(--missing, \")\") a"_s, none), u"\")\" a"_s);
 }
 
 void CssTest::circularVariablesAreEmpty()

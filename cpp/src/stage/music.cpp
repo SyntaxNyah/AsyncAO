@@ -77,9 +77,7 @@ void Music::play(const courtroom::Song &song, const courtroom::AssetAddresses &a
     channel.state = State::Loading;
     Q_EMIT changed();
     ++m_searches;
-    m_media
-        .get({.name = address, .otherSpellings = {}, .group = media::Group::Exact, .isStream = true},
-             media::Urgency::Now)
+    m_media.get({.name = address, .isStream = true}, media::Urgency::Now)
         .then(this, [this, index, asked, song](const media::MediaResult &found) {
             --m_searches;
             if (m_channels.at(index).asked != asked) {
@@ -116,7 +114,7 @@ void Music::findLoop(std::size_t channel, const media::File &file)
     QUrl address = file.url;
     address.setPath(address.path(QUrl::FullyDecoded) + u".txt"_s, QUrl::DecodedMode);
     ++m_searches;
-    m_media.get({.name = address, .otherSpellings = {}, .group = media::Group::Exact}, media::Urgency::Now)
+    m_media.get({.name = address}, media::Urgency::Now)
         .then(
             this,
             [this, channel, given = m_channels.at(channel).given, isOwn = file.isOwn](const media::MediaResult &found) {

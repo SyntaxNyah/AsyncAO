@@ -1,6 +1,5 @@
 #pragma once
 
-#include "app/chattext.h"
 #include "app/clockpanel.h"
 #include "app/courtroom.h"
 #include "app/effectpanel.h"
@@ -11,6 +10,7 @@
 #include "app/pictures.h"
 #include "app/positionpanel.h"
 #include "app/shoutpanel.h"
+#include "app/stageview.h"
 #include "app/writingpanel.h"
 #include "ui/screen.h"
 
@@ -39,7 +39,6 @@ public:
 private:
     void handleInput();
     void show();
-    void showText();
 
     ui::Screen &m_screen;
     Handlers m_handlers{m_screen, this};
@@ -52,7 +51,7 @@ private:
     WritingPanel m_writing;
     ClockPanel m_clocks;
     EmotePreview m_emotePreview;
-    ChatText m_text;
+    StageView m_stageView;
 };
 
 } // namespace ao::app

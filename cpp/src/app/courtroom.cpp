@@ -127,9 +127,7 @@ void Courtroom::followRoom()
     if (character.isEmpty() || m_room->assets().isEmpty()) {
         return;
     }
-    m_media
-        .get({.name = m_room->assets().characterFile(character), .otherSpellings = {}, .group = media::Group::Exact},
-             media::Urgency::Now)
+    m_media.get({.name = m_room->assets().characterFile(character)}, media::Urgency::Now)
         .then(this, [this, character](const media::MediaResult &found) {
             if (character != m_character) {
                 return;
@@ -160,7 +158,7 @@ void Courtroom::findEffects()
         if (names.at(i).isEmpty()) {
             continue;
         }
-        m_media.get({.name = names.at(i), .otherSpellings = {}, .group = media::Group::Exact})
+        m_media.get({.name = names.at(i)})
             .then(this, [this, folder = m_effectFolder, i](const media::MediaResult &found) {
                 if (found && folder == m_effectFolder) {
                     m_effectFiles[i] = courtroom::EffectFile(found->bytes);
@@ -270,12 +268,7 @@ void Courtroom::changeHealth(ao2::PenaltyBar bar, int by)
 
 void Courtroom::playSound(const QString &name)
 {
-    m_sounds.get({m_room->assets().sound(name)}, media::Group::Sound)
-        .then(this, [this](const audio::SoundPointer &sound) {
-            if (sound != nullptr) {
-                m_player.play(audio::Group::Effects, sound);
-            }
-        });
+    m_sounds.play(m_room->assets().sound(name), m_player);
 }
 
 QList<LogLine> Courtroom::log() const

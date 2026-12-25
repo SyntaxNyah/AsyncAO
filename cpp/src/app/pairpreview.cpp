@@ -79,10 +79,7 @@ void PairPreview::askForPartner(const QString &character)
         return;
     }
     m_courtroom.media()
-        .get({.name = m_courtroom.room().assets().characterFile(character),
-              .otherSpellings = {},
-              .group = media::Group::Exact},
-             media::Urgency::Now)
+        .get({.name = m_courtroom.room().assets().characterFile(character)}, media::Urgency::Now)
         .then(this, [this, character](const media::MediaResult &found) {
             if (character != m_asked || !found) {
                 return;

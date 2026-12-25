@@ -41,17 +41,12 @@ MusicPanel::~MusicPanel() = default;
 
 void MusicPanel::handleInput()
 {
-    m_handlers.onValue(u"music.search"_s, [this](const QString &text) {
-        m_searchText = text;
-        m_search = values::Search(text);
-        relist();
-    });
-    m_handlers.onAction(u"music.clear"_s, [this](const QString &) {
-        m_searchText.clear();
-        m_search = {};
-        m_screen.focus(u"music-search"_s);
-        relist();
-    });
+    handleSearch(m_handlers, m_screen, {.value = u"music.search"_s, .clear = u"music.clear"_s, .id = u"music-search"_s},
+                 [this](const QString &text) {
+                     m_searchText = text;
+                     m_search = values::Search(text);
+                     relist();
+                 });
     // As in AO2-Client, Enter in an empty search closes every category.
     m_handlers.onAction(u"music.submit"_s, [this](const QString &) {
         if (m_searchText.isEmpty()) {

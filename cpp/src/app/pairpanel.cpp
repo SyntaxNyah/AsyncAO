@@ -53,17 +53,13 @@ void PairPanel::handleInput()
             m_courtroom.setLocked(pairing.isXLocked, !pairing.isYLocked);
         }
     });
-    m_handlers.onAction(u"pairing.clear"_s, [this](const QString &) {
-        m_search.clear();
-        updateList();
-        Q_EMIT changed();
-        m_screen.focus(u"pairing-search"_s);
-    });
-    m_handlers.onValue(u"pairing.search"_s, [this](const QString &text) {
-        m_search = text;
-        updateList();
-        Q_EMIT changed();
-    });
+    handleSearch(m_handlers, m_screen,
+                 {.value = u"pairing.search"_s, .clear = u"pairing.clear"_s, .id = u"pairing-search"_s},
+                 [this](const QString &text) {
+                     m_search = text;
+                     updateList();
+                     Q_EMIT changed();
+                 });
     m_handlers.onValue(u"pairing.x"_s, [this](const QString &value) {
         m_courtroom.setOffset({.x = value.toInt(), .y = m_courtroom.pairing().offset.y});
     });

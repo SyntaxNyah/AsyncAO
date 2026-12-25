@@ -147,6 +147,8 @@ private:
     void follow(Command &command);
     void add(PlaySound &sound);
     void add(PlaySong &song);
+    // Each frame of the part as loud as the volume is by then.
+    static void addTo(std::span<Frame> block, std::span<const Frame> part, Fade &fade);
     void mixVoices(Voices &group, std::size_t most, std::span<Frame> block) const;
     static void begin(Voices &group, Voice &voice, std::size_t most);
     void mixVoice(const Voice &voice, std::span<Frame> block) const;

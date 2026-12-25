@@ -59,15 +59,12 @@ CommandPanel::~CommandPanel() = default;
 
 void CommandPanel::handleInput()
 {
-    m_handlers.onValue(u"commands.search"_s, [this](const QString &text) {
-        m_search = text;
-        update();
-    });
-    m_handlers.onAction(u"commands.clear"_s, [this](const QString &) {
-        m_search.clear();
-        m_screen.focus(u"commands-search"_s);
-        update();
-    });
+    handleSearch(m_handlers, m_screen,
+                 {.value = u"commands.search"_s, .clear = u"commands.clear"_s, .id = u"commands-search"_s},
+                 [this](const QString &text) {
+                     m_search = text;
+                     update();
+                 });
     m_handlers.onAction(u"commands.group"_s, [this](const QString &group) {
         m_group = group.toLongLong();
         m_search.clear();
@@ -120,6 +117,12 @@ const courtroom::CommandForm *CommandPanel::currentForm() const
     return command != nullptr && m_form >= 0 && m_form < command->forms.size() ? &command->forms.at(m_form) : nullptr;
 }
 
+const courtroom::CommandArgument *CommandPanel::argumentAt(qsizetype place) const
+{
+    const courtroom::CommandForm *form = currentForm();
+    return form != nullptr && place >= 0 && place < form->arguments.size() ? &form->arguments.at(place) : nullptr;
+}
+
 QList<courtroom::CommandValue> CommandPanel::valuesFor(qsizetype argument) const
 {
     const courtroom::CommandForm &form = *currentForm();
@@ -147,19 +150,18 @@ QList<courtroom::CommandValue> CommandPanel::valuesFor(qsizetype argument) const
 
 void CommandPanel::fillIn(qsizetype argument, const QString &value)
 {
-    const courtroom::CommandForm *form = currentForm();
-    if (form == nullptr || argument < 0 || argument >= form->arguments.size()) {
+    if (argumentAt(argument) == nullptr) {
         return;
     }
-    m_typed.resize(std::max(m_typed.size(), form->arguments.size()));
+    m_typed.resize(std::max(m_typed.size(), currentForm()->arguments.size()));
     m_typed[argument] = value;
     Q_EMIT changed();
 }
 
 void CommandPanel::pick(qsizetype argument, qsizetype value)
 {
-    const courtroom::CommandForm *form = currentForm();
-    if (form == nullptr || argument < 0 || argument >= form->arguments.size()) {
+    const courtroom::CommandArgument *wanted = argumentAt(argument);
+    if (wanted == nullptr) {
         return;
     }
     const QList<courtroom::CommandValue> values = valuesFor(argument);
@@ -168,12 +170,11 @@ void CommandPanel::pick(qsizetype argument, qsizetype value)
     }
     const QString &picked = values.at(value).text;
     const QString before = m_typed.value(argument);
-    const courtroom::CommandArgument &wanted = form->arguments.at(argument);
-    if (wanted.separator.isEmpty()) {
+    if (wanted->separator.isEmpty()) {
         fillIn(argument, picked == before ? QString() : picked);
         return;
     }
-    auto [given, current] = wanted.read(before);
+    auto [given, current] = wanted->read(before);
     // What is only half written makes room for it.
     if (std::ranges::contains(values, current, &courtroom::CommandValue::text)) {
         given.append(current);
@@ -181,7 +182,7 @@ void CommandPanel::pick(qsizetype argument, qsizetype value)
     if (given.removeAll(picked) == 0) {
         given.append(picked);
     }
-    fillIn(argument, given.join(wanted.separator));
+    fillIn(argument, given.join(wanted->separator));
 }
 
 void CommandPanel::run()

@@ -212,6 +212,15 @@ void Mixer::begin(Voices &group, Voice &voice, std::size_t most)
     }
 }
 
+void Mixer::addTo(std::span<Frame> block, std::span<const Frame> part, Fade &fade)
+{
+    for (std::size_t i = 0; i < block.size(); ++i) {
+        const float volume = fade.next();
+        block[i].left += part[i].left * volume;
+        block[i].right += part[i].right * volume;
+    }
+}
+
 void Mixer::mixVoices(Voices &group, std::size_t most, std::span<Frame> block) const
 {
     const qint64 end = m_mixed + std::ssize(block);
@@ -239,11 +248,7 @@ void Mixer::mixVoices(Voices &group, std::size_t most, std::span<Frame> block) c
     for (const Voice &voice : group.voices) {
         mixVoice(voice, part);
     }
-    for (std::size_t i = 0; i < block.size(); ++i) {
-        const float volume = group.fade.next();
-        block[i].left += part[i].left * volume;
-        block[i].right += part[i].right * volume;
-    }
+    addTo(block, part, group.fade);
     std::erase_if(group.voices, [end](const Voice &voice) {
         const bool isPlayed = !voice.isLooping && voice.start + std::ssize(*voice.sound) <= end;
         return isPlayed || (voice.cut && *voice.cut + cutFrames <= end);
@@ -352,11 +357,7 @@ void Mixer::mixMusic(Music &music, std::span<Frame> block)
             mixSong(song, part);
         }
     }
-    for (std::size_t i = 0; i < block.size(); ++i) {
-        const float volume = music.fade.next();
-        block[i].left += part[i].left * volume;
-        block[i].right += part[i].right * volume;
-    }
+    addTo(block, part, music.fade);
 }
 
 void Mixer::mixSong(Song &song, std::span<Frame> block)

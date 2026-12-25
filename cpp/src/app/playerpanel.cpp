@@ -74,17 +74,13 @@ void PlayerPanel::handleInput()
         Q_EMIT changed();
     });
     m_handlers.onAction(u"players.send"_s, [this](const QString &) { send(); });
-    m_handlers.onAction(u"players.clear"_s, [this](const QString &) {
-        m_search.clear();
-        list();
-        Q_EMIT changed();
-        m_screen.focus(u"players-search"_s);
-    });
-    m_handlers.onValue(u"players.search"_s, [this](const QString &text) {
-        m_search = text;
-        list();
-        Q_EMIT changed();
-    });
+    handleSearch(m_handlers, m_screen,
+                 {.value = u"players.search"_s, .clear = u"players.clear"_s, .id = u"players-search"_s},
+                 [this](const QString &text) {
+                     m_search = text;
+                     list();
+                     Q_EMIT changed();
+                 });
     const auto edit = [this](const QString &name, QString PlayerPanel::*value) {
         m_handlers.onValue(name, [this, value](const QString &text) {
             this->*value = text;

@@ -196,41 +196,36 @@ void Hotkeys::addStep(qsizetype hotkey)
     }
 }
 
-void Hotkeys::removeStep(qsizetype hotkey, qsizetype step)
+void Hotkeys::changeSteps(qsizetype hotkey, qsizetype step, const std::function<void(QList<Step> &)> &change)
 {
     QList<Hotkey> hotkeys = list();
     if (has(hotkeys, hotkey) && has(hotkeys[hotkey].steps, step)) {
-        hotkeys[hotkey].steps.removeAt(step);
+        change(hotkeys[hotkey].steps);
         save(hotkeys);
     }
 }
 
+void Hotkeys::removeStep(qsizetype hotkey, qsizetype step)
+{
+    changeSteps(hotkey, step, [step](QList<Step> &steps) { steps.removeAt(step); });
+}
+
 void Hotkeys::moveStepUp(qsizetype hotkey, qsizetype step)
 {
-    QList<Hotkey> hotkeys = list();
-    if (step > 0 && has(hotkeys, hotkey) && has(hotkeys[hotkey].steps, step)) {
-        hotkeys[hotkey].steps.swapItemsAt(step - 1, step);
-        save(hotkeys);
+    if (step > 0) {
+        changeSteps(hotkey, step, [step](QList<Step> &steps) { steps.swapItemsAt(step - 1, step); });
     }
 }
 
 void Hotkeys::setAction(qsizetype hotkey, qsizetype step, const QString &action)
 {
-    QList<Hotkey> hotkeys = list();
-    if (has(hotkeys, hotkey) && has(hotkeys[hotkey].steps, step)) {
-        // A text for one action says nothing to another.
-        hotkeys[hotkey].steps[step] = {.action = action, .text = {}};
-        save(hotkeys);
-    }
+    // A text for one action says nothing to another.
+    changeSteps(hotkey, step, [step, &action](QList<Step> &steps) { steps[step] = {.action = action, .text = {}}; });
 }
 
 void Hotkeys::setText(qsizetype hotkey, qsizetype step, const QString &text)
 {
-    QList<Hotkey> hotkeys = list();
-    if (has(hotkeys, hotkey) && has(hotkeys[hotkey].steps, step)) {
-        hotkeys[hotkey].steps[step].text = text;
-        save(hotkeys);
-    }
+    changeSteps(hotkey, step, [step, &text](QList<Step> &steps) { steps[step].text = text; });
 }
 
 void Hotkeys::take(const QKeyEvent &event)

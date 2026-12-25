@@ -62,14 +62,12 @@ ui::Model::Entry entryOf(const LogLine &line, const QString &timeFormat)
 LogPanel::LogPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     : QObject(page), m_screen(screen), m_courtroom(courtroom)
 {
-    m_handlers.onValue(u"log.search"_s, [this](const QString &text) {
-        m_search = text;
-        relist();
-    });
-    m_handlers.onAction(u"log.search.clear"_s, [this](const QString &) {
-        m_search.clear();
-        relist();
-    });
+    handleSearch(m_handlers, m_screen,
+                 {.value = u"log.search"_s, .clear = u"log.search.clear"_s, .id = u"log-search"_s},
+                 [this](const QString &text) {
+                     m_search = text;
+                     relist();
+                 });
     m_handlers.onValue(u"log.filter"_s, [this](const QString &name) {
         m_filter = name;
         relist();

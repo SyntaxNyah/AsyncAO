@@ -54,7 +54,7 @@ struct Key
 {
     QUrl name;
     // Other names for the same thing. One is only asked for when all before it are known not to exist.
-    QList<QUrl> otherSpellings;
+    QList<QUrl> otherSpellings = {}; // NOLINT(readability-redundant-member-init)
     Group group = Group::Exact;
     // For a song: the answer comes when the download begins, and not when it is complete.
     bool isStream = false;

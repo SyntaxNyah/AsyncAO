@@ -76,7 +76,7 @@ void MediaTest::write(const QString &file, const QByteArray &bytes) const
 QByteArray MediaTest::find(const QString &name)
 {
     const QUrl address(u"http://127.0.0.1:%1/base/%2"_s.arg(m_web->port()).arg(name));
-    QFuture<MediaResult> found = m_media->manager().get({.name = address, .otherSpellings = {}, .group = Group::Exact});
+    QFuture<MediaResult> found = m_media->manager().get({.name = address});
     const MediaResult result = QTest::qWaitFor([&found] { return found.isFinished(); }) && found.resultCount() > 0
         ? found.result()
         : MediaResult(std::unexpect);

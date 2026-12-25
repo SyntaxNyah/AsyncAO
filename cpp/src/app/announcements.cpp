@@ -36,11 +36,6 @@ constexpr std::array files{
 };
 constexpr QLatin1StringView testimonyPicture{"testimony"};
 
-bool hasPicture(const stage::SpritePointer &sprite)
-{
-    return sprite != nullptr && !sprite->picture.isEmpty();
-}
-
 } // namespace
 
 Announcements::Announcements(const stage::Stage &stage, stage::Sprites &sprites, stage::Sounds &sounds,
@@ -79,7 +74,7 @@ void Announcements::followBackground()
     }
     const auto readInto = [this, folder](courtroom::IniFile &file, const QString &name) {
         ++m_searches;
-        m_media.get({.name = m_assets.shared(folder, name), .otherSpellings = {}, .group = media::Group::Exact})
+        m_media.get({.name = m_assets.shared(folder, name)})
             .then(this, [this, folder, &file](const media::MediaResult &found) {
                 --m_searches;
                 if (found && folder == m_folder) {
@@ -115,7 +110,7 @@ void Announcements::followTestimony()
 
 stage::SpritePointer Announcements::testimony() const
 {
-    return hasPicture(m_testimony) && m_testimony->isDone ? m_testimony : nullptr;
+    return stage::hasPicture(m_testimony) && m_testimony->isDone ? m_testimony : nullptr;
 }
 
 courtroom::PictureScaling Announcements::scaling() const
@@ -163,7 +158,7 @@ void Announcements::announce(ao2::RTAnimation animation, const QString &name)
 void Announcements::show(Announcement announcement)
 {
     std::chrono::milliseconds time = usualTime;
-    if (!hasPicture(announcement.picture)) {
+    if (!stage::hasPicture(announcement.picture)) {
         announcement.picture.reset();
     } else if (announcement.picture->picture.size() > 1) {
         time = std::min(std::chrono::ceil<std::chrono::milliseconds>(announcement.picture->picture.length()),
@@ -171,11 +166,7 @@ void Announcements::show(Announcement announcement)
     }
     if (const QString sound = soundOf(announcement.animation, announcement.name); !sound.isEmpty()) {
         announcement.hasSound = true;
-        m_sounds.get({m_assets.sound(sound)}, media::Group::Sound).then(this, [this](const audio::SoundPointer &found) {
-            if (found != nullptr) {
-                m_player.play(audio::Group::Effects, found);
-            }
-        });
+        m_sounds.play(m_assets.sound(sound), m_player);
     }
     m_current = std::move(announcement);
     m_end.start(time);
