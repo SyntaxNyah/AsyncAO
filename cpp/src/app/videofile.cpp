@@ -4,7 +4,9 @@
 
 #include <QAudioBufferInput>
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QMediaCaptureSession>
 #include <QMediaFormat>
 #include <QMediaRecorder>
@@ -51,6 +53,13 @@ QMediaFormat fileFormat()
     format.setVideoCodec(QMediaFormat::VideoCodec::H264);
     format.setAudioCodec(QMediaFormat::AudioCodec::AAC);
     return format;
+}
+
+// The name until it is complete: "court.part.mp4" for "court.mp4". Qt goes by the ending.
+QString unfinished(const QString &path)
+{
+    const QFileInfo file(path);
+    return file.dir().filePath(file.completeBaseName() + u".part.mp4"_s);
 }
 
 } // namespace
@@ -105,7 +114,7 @@ public:
 };
 
 VideoFile::VideoFile(QString path, const VideoFormat &format)
-    : m_path(std::move(path)), m_format(format), m_recorder(new VideoRecorder(m_path + u".part.mp4"_s, format, qApp))
+    : m_path(std::move(path)), m_format(format), m_recorder(new VideoRecorder(unfinished(m_path), format, qApp))
 {
     connect(&m_recorder->pictures, &QVideoFrameInput::readyToSendVideoFrame, this, [this] {
         m_isPictureWanted = true;

@@ -184,7 +184,7 @@ void DemoExportTest::aVideoHasEverythingAtItsTime()
     QTRY_VERIFY_WITH_TIMEOUT(m_video->state() != DemoExport::State::Running, longest);
     QCOMPARE(m_video->problem(), QString());
     QCOMPARE(m_video->state(), DemoExport::State::Done);
-    QVERIFY(!QFile::exists(path + u".part.mp4"_s));
+    QVERIFY(!QFile::exists(m_folder->filePath(u"court.part.mp4"_s)));
 
     QFile file(path);
     QVERIFY(file.open(QIODevice::ReadOnly));
@@ -258,6 +258,7 @@ void DemoExportTest::aVideoCanBeCancelled()
     openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, u"wait#600000#%"_s, says(u"One"_s)});
     m_video->start(m_folder->filePath(u"never.mp4"_s), {.size = videoSize}, *m_theme);
     QTRY_VERIFY(m_video->percent() > 0);
+    QTRY_VERIFY(QFile::exists(m_folder->filePath(u"never.part.mp4"_s)));
     m_video->cancel();
     QCOMPARE(m_video->state(), DemoExport::State::Idle);
     QTRY_VERIFY(QDir(m_folder->path()).entryList({u"never*"_s}).isEmpty());
