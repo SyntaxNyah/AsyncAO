@@ -125,6 +125,7 @@ set(theme_files
     modules/search.html
     modules/server-tabs.html
     modules/shouts.html
+    modules/start-menu.html
     modules/stage.html
     modules/style.html
     modules/volume.html

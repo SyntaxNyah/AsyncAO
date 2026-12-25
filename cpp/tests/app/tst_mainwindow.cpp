@@ -275,6 +275,14 @@ void MainWindowTest::buttonsLeadToTheOtherScreens()
     QTRY_VERIFY(current() != nullptr && current()->item(u"search"_s) != nullptr);
     QTRY_COMPARE(screens().size(), 1);
 
+    click(u"show-logs"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"logs-search"_s) != nullptr);
+    QTRY_COMPARE(screens().size(), 1);
+
+    click(u"show-servers"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"search"_s) != nullptr);
+    QTRY_COMPARE(screens().size(), 1);
+
     click(u"open-about"_s);
     QTRY_VERIFY(current() != nullptr && current()->item(u"mayo"_s) != nullptr);
     QTRY_COMPARE(screens().size(), 1);
@@ -329,10 +337,10 @@ void MainWindowTest::aRecordedVisitPlaysOnItsOwnScreen()
         m_chatLogs->append(visit, record, ao::app::ChatLogs::Kind::Demo);
     }
     openAndWait(u"logs"_s);
-    QTRY_VERIFY(current()->item(u"logs-visit-0"_s) != nullptr);
-    click(u"logs-visit-0"_s);
-    QTRY_VERIFY(current()->item(u"logs-demo"_s) != nullptr);
-    click(u"logs-demo"_s);
+    QTRY_VERIFY(current()->item(u"logs-server-0"_s) != nullptr);
+    click(u"logs-server-0"_s);
+    QTRY_VERIFY(current()->item(u"logs-demo-0"_s) != nullptr);
+    click(u"logs-demo-0"_s);
     QTRY_VERIFY(current()->item(u"demo-line-0"_s) != nullptr);
     click(u"back"_s);
     QTRY_VERIFY(current()->item(u"logs-search"_s) != nullptr);

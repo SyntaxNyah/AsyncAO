@@ -1,13 +1,12 @@
 <link rel="stylesheet" href="screens/servers.css">
 <screen name="servers" class="servers-screen">
-  <div class="menu">
-    <div class="item current">Servers</div>
-    <div id="open-settings" class="item" on-click="open(settings)">Settings</div>
-    <div id="open-about" class="item" on-click="open(about)">About</div>
-    <module src="modules/server-tabs.html"></module>
-  </div>
+  <module src="modules/start-menu.html"></module>
   <div class="top">
     <div class="product">AsyncAO</div>
+    <div class="pills">
+      <div id="show-servers" class="pill on">Servers</div>
+      <div id="show-logs" class="pill" on-click="open(logs)">Logs</div>
+    </div>
     <div id="count" class="count">{list.count}</div>
     <div class="previous" if="last.name">
       <div class="lead">Last server</div>

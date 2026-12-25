@@ -12,7 +12,7 @@
 
 namespace ao::app {
 
-// The logs of earlier visits: all of them, those of one server, or a single one.
+// The servers with the visits to them, and what was said there.
 class LogsPage : public QObject
 {
     Q_OBJECT
@@ -27,6 +27,8 @@ Q_SIGNALS:
     void demoWanted(const QString &path);
 
 private:
+    // Whether what was said shows: of the chosen visit, or what the search finds.
+    [[nodiscard]] bool isOpen() const;
     void read();
     // From the first page on.
     void listLines();
@@ -40,7 +42,7 @@ private:
     PathDialog m_demoDialog{this, PathDialog::Kind::File, tr("Demos (*.demo)")};
     QList<ChatLogFile> m_files;
     QStringList m_servers;
-    // Empty for all of them.
+    // Empty while none is open.
     QString m_server;
     std::optional<ChatLogFile> m_file;
     // Counts what was asked for, because the player can choose something else before it is there.

@@ -194,19 +194,31 @@ void ChatLogsTest::thePageFindsWhatWasSaid()
         screen->ensurePolished();
         return screen->item(id) != nullptr;
     };
-    QTRY_VERIFY(isShown(u"logs-line-2"_s));
+    QTRY_VERIFY(isShown(u"logs-server-1"_s));
+    QVERIFY(!isShown(u"logs-visit-1"_s));
+    QVERIFY(!isShown(u"logs-lines"_s));
+    // The search looks at all servers while none is open.
+    Q_EMIT screen->valueEdited(u"logs.search"_s, u"hold"_s);
+    QTRY_VERIFY(isShown(u"logs-line-1"_s));
+    QVERIFY(isShown(u"logs-line-0"_s));
+    Q_EMIT screen->valueEdited(u"logs.search"_s, u"nick"_s);
+    QVERIFY(isShown(u"logs-line-0"_s));
+    QVERIFY(!isShown(u"logs-line-1"_s));
     Q_EMIT screen->actionRequested(u"logs.server(1)"_s);
-    QTRY_VERIFY(!isShown(u"logs-line-2"_s));
-    QVERIFY(isShown(u"logs-line-1"_s));
+    QTRY_VERIFY(!isShown(u"logs-line-0"_s));
+    QVERIFY(isShown(u"logs-visit-1"_s));
     QVERIFY(!isShown(u"logs-visit-0"_s));
+    Q_EMIT screen->actionRequested(u"logs.close"_s);
+    QVERIFY(!isShown(u"logs-lines"_s));
+    Q_EMIT screen->actionRequested(u"logs.visit(1)"_s);
+    QTRY_VERIFY(isShown(u"logs-line-1"_s));
 
     Q_EMIT screen->actionRequested(u"logs.copy(1)"_s);
     QCOMPARE(QGuiApplication::clipboard()->text(), u"[x] Maya: Burgers"_s);
-    // Choosing it again brings back all of them.
+    // Choosing it again closes it, with what was said there.
     Q_EMIT screen->actionRequested(u"logs.server(1)"_s);
-    QTRY_VERIFY(isShown(u"logs-line-2"_s));
-    Q_EMIT screen->actionRequested(u"logs.visit(0)"_s);
-    QTRY_VERIFY(!isShown(u"logs-line-1"_s));
+    QVERIFY(!isShown(u"logs-visit-1"_s));
+    QVERIFY(!isShown(u"logs-lines"_s));
 }
 
 void ChatLogsTest::longLogsHavePages()
@@ -225,6 +237,8 @@ void ChatLogsTest::longLogsHavePages()
         screen->ensurePolished();
         return screen->item(id) != nullptr;
     };
+    QTRY_VERIFY(isShown(u"logs-server-0"_s));
+    Q_EMIT screen->actionRequested(u"logs.visit(0)"_s);
     QTRY_VERIFY(isShown(u"logs-line-299"_s));
     QVERIFY(!isShown(u"logs-line-300"_s));
     for (int i = 0; i < 2; ++i) {

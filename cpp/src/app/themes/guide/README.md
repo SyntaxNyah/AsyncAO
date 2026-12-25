@@ -557,18 +557,19 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 
 ### logs
 
-What was said on earlier visits, from the files in the folder `logs`.
+The servers with the visits to them, and what was said there, from the files in the folder `logs`.
 
 | Name | |
 |---|---|
-| list `logs.servers`: `id`, `name`, `on`; `logs.server.any`; action `logs.server(id)`, for all of them without an id | |
-| list `logs.visits`: `id`, `name`, `server`, `on`, `demo` (it was recorded); action `logs.visit(id)` | The visits to the chosen server, the newest first |
+| list `logs.servers`: `id`, `name`, `last` (visit), `visits` (how many), `on`; action `logs.server(id)` | Opens a server, or closes it again |
+| list `logs.visits`: `id`, `name`, `on`, `demo` (it was recorded); action `logs.visit(id)` | The visits to the open server, the newest first |
+| `logs.open`, `logs.title`; action `logs.close` | Something was chosen or searched for, so there are lines; whose they are |
 | list `logs.lines`: `id`, `text`, `server`, `ooc`; action `logs.copy(id)` | Up to 300 lines, one page of them |
 | `logs.page`, `logs.pages`, `logs.page.first`, `logs.page.last`; actions `logs.page.previous`, `logs.page.next` | |
 | `logs.search` (bind); action `logs.search.clear` | |
 | `logs.reading`, `logs.count`, `logs.none`, `logs.unfound`, `logs.cut` | `cut` when there was too much to read all of it |
 | action `logs.folder` | Shows the files |
-| `logs.demo`; action `logs.demo.play` | The chosen visit was recorded, and can be played on the screen `demo` |
+| action `logs.demo.play(id)` | Plays a visit that was recorded on the screen `demo` |
 | `logs.demo.browsable`; action `logs.demo.open` | The system can ask for a file; plays any `.demo` file, also those of AO2-Client |
 
 ### demo

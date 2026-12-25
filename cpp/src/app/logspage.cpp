@@ -22,8 +22,7 @@ constexpr qsizetype linesOnPage = 300;
 LogsPage::LogsPage(ui::Screen &screen, ChatLogs &logs) : QObject(&screen), m_screen(screen), m_logs(logs)
 {
     m_handlers.onAction(u"logs.server"_s, [this](const QString &number) {
-        // The one that is chosen gives way to all of them.
-        const QString server = number.isEmpty() ? QString() : m_servers.value(number.toLongLong());
+        const QString server = m_servers.value(number.toLongLong());
         m_server = server == m_server ? QString() : server;
         m_file.reset();
         read();
@@ -34,14 +33,23 @@ LogsPage::LogsPage(ui::Screen &screen, ChatLogs &logs) : QObject(&screen), m_scr
         read();
     });
     m_handlers.onValue(u"logs.search"_s, [this](const QString &text) {
+        const bool wasOpen = isOpen();
         m_searchText = text;
-        listLines();
-        show();
+        if (isOpen() == wasOpen) {
+            listLines();
+            show();
+        } else {
+            read();
+        }
     });
     m_handlers.onAction(u"logs.search.clear"_s, [this](const QString &) {
         m_searchText.clear();
-        listLines();
-        show();
+        read();
+    });
+    m_handlers.onAction(u"logs.close"_s, [this](const QString &) {
+        m_searchText.clear();
+        m_file.reset();
+        read();
     });
     m_handlers.onAction(u"logs.page.next"_s, [this](const QString &) {
         m_page = std::min(m_page + 1, pages() - 1);
@@ -57,9 +65,9 @@ LogsPage::LogsPage(ui::Screen &screen, ChatLogs &logs) : QObject(&screen), m_scr
         }
     });
     m_handlers.onAction(u"logs.folder"_s, [this](const QString &) { Q_EMIT folderWanted(m_logs.folder()); });
-    m_handlers.onAction(u"logs.demo.play"_s, [this](const QString &) {
-        if (m_file && m_file->hasDemo) {
-            Q_EMIT demoWanted(m_logs.demoPath(*m_file));
+    m_handlers.onAction(u"logs.demo.play"_s, [this](const QString &number) {
+        if (const auto file = m_files.value(number.toLongLong()); file.hasDemo) {
+            Q_EMIT demoWanted(m_logs.demoPath(file));
         }
     });
     m_handlers.onAction(u"logs.demo.open"_s, [this](const QString &) { m_demoDialog.open(m_screen.window()); });
@@ -92,8 +100,21 @@ QList<ChatLogFile> LogsPage::chosen() const
     return files;
 }
 
+bool LogsPage::isOpen() const
+{
+    return m_file.has_value() || !m_searchText.isEmpty();
+}
+
 void LogsPage::read()
 {
+    if (!isOpen()) {
+        ++m_request;
+        m_isReading = false;
+        m_lines.clear();
+        listLines();
+        show();
+        return;
+    }
     m_isReading = true;
     show();
     m_logs.read(chosen()).then(this, [this, request = ++m_request](const QList<SavedLine> &lines) {
@@ -129,16 +150,22 @@ void LogsPage::show()
     QList<ui::Model::Entry> servers;
     for (qsizetype i = 0; i < m_servers.size(); ++i) {
         const QString &name = m_servers.at(i);
-        servers.append({{u"id"_s, QString::number(i)}, {u"name"_s, name}, {u"on"_s, flag(name == m_server)}});
+        const auto isOfServer = [&name](const ChatLogFile &file) { return file.server == name; };
+        // The newest come first.
+        const auto last = std::ranges::find_if(m_files, isOfServer);
+        servers.append({{u"id"_s, QString::number(i)},
+                        {u"name"_s, name},
+                        {u"last"_s, last != m_files.cend() ? last->when() : QString()},
+                        {u"visits"_s, QString::number(std::ranges::count_if(m_files, isOfServer))},
+                        {u"on"_s, flag(name == m_server)}});
     }
     model.lists.insert(u"logs.servers"_s, servers);
     QList<ui::Model::Entry> visits;
     for (qsizetype i = 0; i < m_files.size(); ++i) {
         const ChatLogFile &file = m_files.at(i);
-        if (m_server.isEmpty() || file.server == m_server) {
+        if (file.server == m_server) {
             visits.append({{u"id"_s, QString::number(i)},
                            {u"name"_s, file.when()},
-                           {u"server"_s, file.server},
                            {u"demo"_s, flag(file.hasDemo)},
                            {u"on"_s, flag(m_file == file)}});
         }
@@ -155,9 +182,12 @@ void LogsPage::show()
                       {u"ooc"_s, flag(line.text.startsWith(u"[OOC]"))}});
     }
     model.lists.insert(u"logs.lines"_s, lines);
+    const QString title = m_file ? tr("%1, %2").arg(m_file->server, m_file->when())
+        : m_server.isEmpty()     ? tr("All servers")
+                                 : m_server;
     model.texts = {{u"logs.search"_s, m_searchText},
-                   {u"logs.server.any"_s, flag(m_server.isEmpty())},
-                   {u"logs.demo"_s, flag(m_file && m_file->hasDemo)},
+                   {u"logs.open"_s, flag(isOpen())},
+                   {u"logs.title"_s, title},
                    {u"logs.demo.browsable"_s, flag(PathDialog::isAvailable())},
                    {u"logs.reading"_s, flag(m_isReading)},
                    {u"logs.count"_s, QString::number(m_found.size())},
@@ -166,7 +196,7 @@ void LogsPage::show()
                    {u"logs.page.first"_s, flag(m_page == 0)},
                    {u"logs.page.last"_s, flag(m_page + 1 >= pages())},
                    {u"logs.none"_s, flag(!m_isReading && m_files.isEmpty())},
-                   {u"logs.unfound"_s, flag(!m_isReading && !m_files.isEmpty() && m_found.isEmpty())},
+                   {u"logs.unfound"_s, flag(!m_isReading && isOpen() && m_found.isEmpty())},
                    // The oldest are missing.
                    {u"logs.cut"_s, flag(m_lines.size() >= ChatLogs::mostLines)}};
     m_screen.setModel(model);

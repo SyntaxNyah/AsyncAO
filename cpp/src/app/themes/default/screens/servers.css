@@ -26,6 +26,8 @@
     background-color: var(--drawer); border-bottom: 1px solid var(--line);
   }
   .product { font-size: 18px; color: var(--text); }
+  .top .pills { height: var(--control); margin-left: 16px; padding: 1px; }
+  .top .pill { height: calc(var(--control) - 4px); border-radius: var(--radius); }
   .count { margin-left: 16px; color: var(--dim); white-space: nowrap; }
   .previous { display: flex; align-items: center; gap: 8px; height: 26px; margin-left: 20px; padding-left: 20px; border-left: 1px solid var(--line-strong); }
   .previous .lead { color: var(--dim); white-space: nowrap; }
