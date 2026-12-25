@@ -44,9 +44,12 @@ private Q_SLOTS:
     void movingLettersKeepTheirPlace();
     void lettersKeepTheirColors();
     void theTextCanChangeWhileItMoves();
+    void wordsStartOnTheirLine();
+    void onlyLinesWithLettersMoveTheText();
 
 private:
     void show(const QString &message, const QList<ao::look::EffectRange> &effects);
+    void showPart(const QString &message, qsizetype shown);
     [[nodiscard]] QImage picture() { return m_window->grabWindow(); }
 
     std::unique_ptr<QQuickWindow> m_window;
@@ -79,6 +82,15 @@ void ChatTextTest::show(const QString &message, const QList<ao::look::EffectRang
 {
     const auto text = ao::courtroom::readMessageText(message, ao2::TextColor::white, {}, effects);
     m_text->show({.isVisible = true, .showname = {}, .before = {}, .text = text, .shown = text.text.size()});
+}
+
+void ChatTextTest::showPart(const QString &message, qsizetype shown)
+{
+    m_text->show({.isVisible = true,
+                  .showname = {},
+                  .before = {},
+                  .text = ao::courtroom::readMessageText(message, ao2::TextColor::white, {}, {}),
+                  .shown = shown});
 }
 
 void ChatTextTest::lettersMoveByThemselves_data()
@@ -137,6 +149,36 @@ void ChatTextTest::theTextCanChangeWhileItMoves()
     }
     m_text->show({});
     QVERIFY(QTest::qWaitFor([this] { return areaOf(picture()).isEmpty(); }));
+}
+
+void ChatTextTest::wordsStartOnTheirLine()
+{
+    m_text->setHeight(400);
+    const QString message = u"HHHHH HHHHHHHHHH"_s;
+    const qsizetype word = message.indexOf(u' ') + 1;
+    showPart(message, message.size());
+    const QPointF place = m_text->placeOf(word);
+    QVERIFY(place.y() > m_text->placeOf(0).y());
+    for (qsizetype shown = 1; shown < message.size(); ++shown) {
+        showPart(message, shown);
+        QCOMPARE(m_text->text(), message.first(shown));
+        QCOMPARE(m_text->placeOf(word), place);
+    }
+    // The part that has not appeared cannot be seen.
+    showPart(message, word - 1);
+    const QRect firstWord = areaOf(picture());
+    showPart(message.first(word - 1), word - 1);
+    QCOMPARE(firstWord, areaOf(picture()));
+}
+
+void ChatTextTest::onlyLinesWithLettersMoveTheText()
+{
+    const QString message = u"HHHHH HHHHHHHHHH"_s;
+    const qsizetype word = message.indexOf(u' ') + 1;
+    showPart(message, word);
+    const double before = m_text->placeOf(0).y();
+    showPart(message, word + 1);
+    QVERIFY(m_text->placeOf(0).y() < before);
 }
 
 QTEST_MAIN(ChatTextTest)

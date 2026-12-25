@@ -30,7 +30,10 @@ public:
 
     void followStyle(const ui::ComputedStyle &style) override;
     void show(const stage::ShownText &text);
-    [[nodiscard]] QString text() const { return m_text; }
+    // As much as has appeared.
+    [[nodiscard]] QString text() const { return m_text.first(m_shown); }
+    // Where a letter is, also one that has not appeared yet.
+    [[nodiscard]] QPointF placeOf(qsizetype letter) const;
 
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
@@ -58,7 +61,9 @@ private:
     void addText(QSGNode &node, QTextLayout *layout, QTextLayout *shadowLayout, QPointF place) const;
 
     ui::ComputedStyle m_style;
+    // The whole message, so that a word starts on the line that has room for all of it.
     QString m_text;
+    qsizetype m_shown = 0;
     QList<courtroom::StyledPart> m_styles;
     Qt::Alignment m_alignment = Qt::AlignLeft;
     // Never changed once the scene has them. The second is in one color, for shadows.

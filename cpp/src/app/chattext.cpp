@@ -94,11 +94,13 @@ QColor ChatText::colorOf(const courtroom::LetterColor &color) const
 
 void ChatText::show(const stage::ShownText &text)
 {
-    const QString shown = text.isVisible ? text.before.text + text.text.text.first(text.shown) : QString();
-    if (shown == m_text) {
+    const QString whole = text.isVisible ? text.before.text + text.text.text : QString();
+    const qsizetype shown = text.isVisible ? text.before.text.size() + text.shown : 0;
+    if (whole == m_text && shown == m_shown) {
         return;
     }
-    m_text = shown;
+    m_text = whole;
+    m_shown = shown;
     m_alignment = text.text.alignment;
     m_styles = text.before.styles + text.text.styles;
     breakLines();
@@ -177,6 +179,14 @@ std::shared_ptr<QTextLayout> ChatText::makeLayout(bool hasColors) const
         formats.append({.start = static_cast<int>(start), .length = static_cast<int>(part.length), .format = format});
         start += part.length;
     }
+    if (m_shown < m_text.size()) {
+        // The last one counts where they overlap.
+        QTextCharFormat hidden;
+        hidden.setForeground(Qt::transparent);
+        formats.append({.start = static_cast<int>(m_shown),
+                        .length = static_cast<int>(m_text.size() - m_shown),
+                        .format = hidden});
+    }
     auto layout = std::make_shared<QTextLayout>(m_text, m_style.font);
     QTextOption option = ui::textOption(m_style);
     // The message says so with "~~"; otherwise it is up to the theme.
@@ -187,14 +197,25 @@ std::shared_ptr<QTextLayout> ChatText::makeLayout(bool hasColors) const
     layout->setFormats(formats);
     layout->beginLayout();
     double y = 0;
+    double shownHeight = 0;
     for (QTextLine line = layout->createLine(); line.isValid(); line = layout->createLine()) {
         line.setLineWidth(width());
         line.setPosition({0, y + ui::baselineOf(m_style) - line.ascent()});
         y += ui::lineHeightOf(m_style);
+        if (line.textStart() < m_shown) {
+            shownHeight = y;
+        }
     }
     layout->endLayout();
-    layout->setPosition({0, std::min(0.0, height() - y)});
+    layout->setPosition({0, std::min(0.0, height() - shownHeight)});
     return layout;
+}
+
+QPointF ChatText::placeOf(qsizetype letter) const
+{
+    const QTextLine line = m_layout != nullptr ? m_layout->lineForTextPosition(static_cast<int>(letter)) : QTextLine();
+    return line.isValid() ? m_layout->position() + QPointF(line.cursorToX(static_cast<int>(letter)), line.y())
+                          : QPointF();
 }
 
 void ChatText::breakLines()
@@ -219,7 +240,7 @@ void ChatText::takeMovingLetters()
     m_moving.clear();
     qsizetype start = 0;
     for (const courtroom::StyledPart &part : std::as_const(m_styles)) {
-        const qsizetype end = std::min(start + part.length, m_text.size());
+        const qsizetype end = std::min(start + part.length, m_shown);
         for (qsizetype i = start; movesLetters(part.style.effect) && i < end;) {
             const qsizetype next = m_layout->nextCursorPosition(static_cast<int>(i));
             const QString letter = m_text.sliced(i, next - i);
@@ -238,7 +259,7 @@ void ChatText::takeMovingLetters()
                 };
                 m_moving.append({.effect = part.style.effect,
                                  .number = i,
-                                 .place = m_layout->position() + QPointF(line.cursorToX(static_cast<int>(i)), line.y()),
+                                 .place = placeOf(i),
                                  .layout = single(true),
                                  .shadowLayout = m_shadowLayout != nullptr ? single(false) : nullptr});
             }
