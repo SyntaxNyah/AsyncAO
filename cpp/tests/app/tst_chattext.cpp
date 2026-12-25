@@ -2,6 +2,7 @@
 #include "app/lettermotion.h"
 #include "courtroom/messagetext.h"
 
+#include <QFontDatabase>
 #include <QImage>
 #include <QQuickWindow>
 #include <QTest>
@@ -45,6 +46,8 @@ private Q_SLOTS:
     void lettersKeepTheirColors();
     void theTextCanChangeWhileItMoves();
     void wordsStartOnTheirLine();
+    void lettersAreHiddenUntilTheyAppear_data();
+    void lettersAreHiddenUntilTheyAppear();
     void onlyLinesWithLettersMoveTheText();
 
 private:
@@ -63,7 +66,10 @@ void ChatTextTest::init()
     m_window->resize(size);
     m_text = std::make_unique<ChatText>(m_window->contentItem());
     m_text->setSize(size);
+    const int font = QFontDatabase::addApplicationFont(u":/themes/default/fonts/Inter-Regular.ttf"_s);
+    QVERIFY(font >= 0);
     ao::ui::ComputedStyle style;
+    style.font.setFamilies(QFontDatabase::applicationFontFamilies(font));
     style.font.setPixelSize(20);
     style.color = Qt::darkCyan;
     style.lineHeight = 60;
@@ -169,6 +175,27 @@ void ChatTextTest::wordsStartOnTheirLine()
     const QRect firstWord = areaOf(picture());
     showPart(message.first(word - 1), word - 1);
     QCOMPARE(firstWord, areaOf(picture()));
+}
+
+void ChatTextTest::lettersAreHiddenUntilTheyAppear_data()
+{
+    QTest::addColumn<QString>("message");
+    QTest::newRow("one color") << u"HHHHHHHH"_s;
+    QTest::newRow("several colors") << u"HH`HHH`HHH"_s;
+}
+
+void ChatTextTest::lettersAreHiddenUntilTheyAppear()
+{
+    QFETCH(const QString, message);
+    const qsizetype length = message.count(u'H');
+    for (qsizetype shown = 0; shown <= length; ++shown) {
+        showPart(message, shown);
+        const QRect area = areaOf(picture());
+        const double end = shown < length ? m_text->placeOf(shown).x() : size.width();
+        QVERIFY2(area.right() <= end,
+                 qPrintable(u"%1 letters: up to %2, not %3"_s.arg(shown).arg(area.right()).arg(end)));
+        QCOMPARE(area.isEmpty(), shown == 0);
+    }
 }
 
 void ChatTextTest::onlyLinesWithLettersMoveTheText()

@@ -96,13 +96,14 @@ void ChatText::show(const stage::ShownText &text)
 {
     const QString whole = text.isVisible ? text.before.text + text.text.text : QString();
     const qsizetype shown = text.isVisible ? text.before.text.size() + text.shown : 0;
-    if (whole == m_text && shown == m_shown) {
+    const QList<courtroom::StyledPart> styles = text.before.styles + text.text.styles;
+    if (whole == m_text && shown == m_shown && styles == m_styles && text.text.alignment == m_alignment) {
         return;
     }
     m_text = whole;
     m_shown = shown;
     m_alignment = text.text.alignment;
-    m_styles = text.before.styles + text.text.styles;
+    m_styles = styles;
     breakLines();
 }
 
@@ -159,33 +160,36 @@ QTextCharFormat ChatText::formatOf(const courtroom::LetterStyle &style, bool has
 std::shared_ptr<QTextLayout> ChatText::makeLayout(bool hasColors) const
 {
     const LetterTime now = time();
+    // They must not overlap: the scene graph then draws the wrong letters.
     QList<QTextLayout::FormatRange> formats;
+    const auto add = [&formats](qsizetype from, qsizetype to, const QTextCharFormat &format) {
+        if (from < to) {
+            formats.append({.start = static_cast<int>(from), .length = static_cast<int>(to - from), .format = format});
+        }
+    };
     qsizetype start = 0;
     for (const courtroom::StyledPart &part : m_styles) {
-        QTextCharFormat format = formatOf(part.style, hasColors);
+        const qsizetype end = start + part.length;
+        const qsizetype shownEnd = std::clamp(m_shown, start, end);
+        const QTextCharFormat format = formatOf(part.style, hasColors);
+        QTextCharFormat hidden = format;
+        hidden.setForeground(Qt::transparent);
         const look::LetterEffect effect = part.style.effect;
         if (movesLetters(effect)) {
             // They only keep their place here.
-            format.setForeground(Qt::transparent);
+            add(start, shownEnd, hidden);
         } else if (effect != look::LetterEffect::None && hasColors) {
             const QColor usual = colorOf(part.style.color);
-            for (qsizetype i = start; i < start + part.length; ++i) {
-                format.setForeground(letterColor(effect, usual, now, i));
-                formats.append({.start = static_cast<int>(i), .length = 1, .format = format});
+            for (qsizetype i = start; i < shownEnd; ++i) {
+                QTextCharFormat own = format;
+                own.setForeground(letterColor(effect, usual, now, i));
+                add(i, i + 1, own);
             }
-            start += part.length;
-            continue;
+        } else {
+            add(start, shownEnd, format);
         }
-        formats.append({.start = static_cast<int>(start), .length = static_cast<int>(part.length), .format = format});
-        start += part.length;
-    }
-    if (m_shown < m_text.size()) {
-        // The last one counts where they overlap.
-        QTextCharFormat hidden;
-        hidden.setForeground(Qt::transparent);
-        formats.append({.start = static_cast<int>(m_shown),
-                        .length = static_cast<int>(m_text.size() - m_shown),
-                        .format = hidden});
+        add(shownEnd, end, hidden);
+        start = end;
     }
     auto layout = std::make_shared<QTextLayout>(m_text, m_style.font);
     QTextOption option = ui::textOption(m_style);
@@ -253,6 +257,8 @@ void ChatText::takeMovingLetters()
                                          .format = formatOf(part.style, hasColors)}});
                     layout->beginLayout();
                     QTextLine own = layout->createLine();
+                    // It has no height before this.
+                    own.setLineWidth(width());
                     own.setPosition({0, line.ascent() - own.ascent()});
                     layout->endLayout();
                     return layout;
