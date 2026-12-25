@@ -57,6 +57,13 @@ LogsPage::LogsPage(ui::Screen &screen, ChatLogs &logs) : QObject(&screen), m_scr
         }
     });
     m_handlers.onAction(u"logs.folder"_s, [this](const QString &) { Q_EMIT folderWanted(m_logs.folder()); });
+    m_handlers.onAction(u"logs.demo.play"_s, [this](const QString &) {
+        if (m_file && m_file->hasDemo) {
+            Q_EMIT demoWanted(m_logs.demoPath(*m_file));
+        }
+    });
+    m_handlers.onAction(u"logs.demo.open"_s, [this](const QString &) { m_demoDialog.open(m_screen.window()); });
+    connect(&m_demoDialog, &PathDialog::chosen, this, &LogsPage::demoWanted);
     show();
     m_logs.files().then(this, [this](const QList<ChatLogFile> &files) {
         m_files = files;
@@ -132,6 +139,7 @@ void LogsPage::show()
             visits.append({{u"id"_s, QString::number(i)},
                            {u"name"_s, file.when()},
                            {u"server"_s, file.server},
+                           {u"demo"_s, flag(file.hasDemo)},
                            {u"on"_s, flag(m_file == file)}});
         }
     }
@@ -149,6 +157,8 @@ void LogsPage::show()
     model.lists.insert(u"logs.lines"_s, lines);
     model.texts = {{u"logs.search"_s, m_searchText},
                    {u"logs.server.any"_s, flag(m_server.isEmpty())},
+                   {u"logs.demo"_s, flag(m_file && m_file->hasDemo)},
+                   {u"logs.demo.browsable"_s, flag(PathDialog::isAvailable())},
                    {u"logs.reading"_s, flag(m_isReading)},
                    {u"logs.count"_s, QString::number(m_found.size())},
                    {u"logs.page"_s, QString::number(m_page + 1)},

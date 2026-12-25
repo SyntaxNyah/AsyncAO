@@ -22,7 +22,7 @@ QString textOf(milliseconds time)
 
 } // namespace
 
-ClockPanel::ClockPanel(ui::Screen &screen, const Room &room, QObject *page) : QObject(page), m_room(room)
+ClockPanel::ClockPanel(ui::Screen &screen, QObject *page) : QObject(page)
 {
     // About as often as AO2-Client.
     constexpr milliseconds step{16};
@@ -31,21 +31,23 @@ ClockPanel::ClockPanel(ui::Screen &screen, const Room &room, QObject *page) : QO
     for (std::size_t i = 0; i < m_texts.size(); ++i) {
         screen.embed(u"clock-%1"_s.arg(i), m_texts.at(i));
     }
-    connect(&m_room, &Room::clocksChanged, this, [this] {
-        showTimes();
-        Q_EMIT changed();
-    });
-    showTimes();
 }
 
 ClockPanel::~ClockPanel() = default;
+
+void ClockPanel::setClocks(const Clocks &clocks)
+{
+    m_clocks = clocks;
+    showTimes();
+    Q_EMIT changed();
+}
 
 void ClockPanel::showTimes()
 {
     const auto now = courtroom::ServerClock::Clock::now();
     bool isRunning = false;
     for (std::size_t i = 0; i < m_texts.size(); ++i) {
-        const courtroom::ServerClock &clock = m_room.clocks().at(i);
+        const courtroom::ServerClock &clock = m_clocks.at(i);
         const milliseconds left = clock.remaining(now);
         const QString text = clock.isVisible ? textOf(left) : QString();
         m_texts.at(i).show({.isVisible = true,
@@ -63,7 +65,7 @@ void ClockPanel::showTimes()
 void ClockPanel::addTo(ui::Model &model) const
 {
     for (std::size_t i = 0; i < m_texts.size(); ++i) {
-        const courtroom::ServerClock &clock = m_room.clocks().at(i);
+        const courtroom::ServerClock &clock = m_clocks.at(i);
         model.texts.insert(u"clock.%1"_s.arg(i), flag(clock.isVisible));
         model.texts.insert(u"clock.%1.running"_s.arg(i), flag(clock.end.has_value()));
         model.texts.insert(u"clocks.any"_s, flag(clock.isVisible || !model.texts.value(u"clocks.any"_s).isEmpty()));

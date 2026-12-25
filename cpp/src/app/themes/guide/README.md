@@ -276,7 +276,7 @@ Every screen can use:
 
 | Name | |
 |---|---|
-| action `open(…)` | Goes to a screen: `servers`, `settings`, `logs`, `about`; `wardrobe` and `courtroom` while on a server |
+| action `open(…)` | Goes to a screen: `servers`, `settings`, `logs`, `about`; `wardrobe` and `courtroom` while on a server; `demo` while one plays |
 | action `back` | To the courtroom, or to the server list while on no server |
 | action `leave` | Leaves the server in front |
 | list `servers.open` | The servers the player is on: `id`, `name`, `character`, `on` (in front), `away` (tries to connect again), `lost`, `unread` (number of new messages) |
@@ -537,7 +537,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.letterTime`, `chat.textStay` (bind) | Milliseconds for one letter, and before the next message |
 | `audio.lettersPerBlip`, `audio.blipsOnSpaces` (bind) | How often blips are heard |
 | `chat.styles` (bind) | Off: the styles that others give their characters and letters (MEX) do not show |
-| `log.length`, `log.times`, `log.timeFormat`, `log.newestFirst`, `log.saves` (bind) | The logs of both chats |
+| `log.length`, `log.times`, `log.timeFormat`, `log.newestFirst`, `log.saves`, `log.savesDemos` (bind) | The logs of both chats, and whether visits are recorded as demos |
 | `network.reconnects` (bind) | Whether a lost connection is made again |
 | `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
 | `network.proxy.problem`, `network.proxy.password.forgotten` | |
@@ -562,12 +562,32 @@ What was said on earlier visits, from the files in the folder `logs`.
 | Name | |
 |---|---|
 | list `logs.servers`: `id`, `name`, `on`; `logs.server.any`; action `logs.server(id)`, for all of them without an id | |
-| list `logs.visits`: `id`, `name`, `server`, `on`; action `logs.visit(id)` | The visits to the chosen server, the newest first |
+| list `logs.visits`: `id`, `name`, `server`, `on`, `demo` (it was recorded); action `logs.visit(id)` | The visits to the chosen server, the newest first |
 | list `logs.lines`: `id`, `text`, `server`, `ooc`; action `logs.copy(id)` | Up to 300 lines, one page of them |
 | `logs.page`, `logs.pages`, `logs.page.first`, `logs.page.last`; actions `logs.page.previous`, `logs.page.next` | |
 | `logs.search` (bind); action `logs.search.clear` | |
 | `logs.reading`, `logs.count`, `logs.none`, `logs.unfound`, `logs.cut` | `cut` when there was too much to read all of it |
 | action `logs.folder` | Shows the files |
+| `logs.demo`; action `logs.demo.play` | The chosen visit was recorded, and can be played on the screen `demo` |
+| `logs.demo.browsable`; action `logs.demo.open` | The system can ask for a file; plays any `.demo` file, also those of AO2-Client |
+
+### demo
+
+Plays a recorded visit. The scene is the one of the courtroom: `modules/stage.html` shows it on both screens, with the
+values `chat.*`, `box`, `sticker`, `effect`, `flash`, `shown.*`, `health.*`, `testimony`, `announced.*` and `clock.*` of
+[courtroom](#courtroom), and the embedded `viewport`, `message`, `sticker` and `effect`.
+
+| Name | |
+|---|---|
+| `demo.name` | The name of the file |
+| `demo.reading`, `demo.unready`, `demo.problem` | It is being read, it cannot be played (yet), and why not |
+| `demo.playing`; actions `demo.play`, `demo.stop` | `demo.play` starts and pauses; `demo.stop` also goes back to the beginning |
+| actions `demo.previous`, `demo.next` | To the message before or after. In a pause its whole text is there at once |
+| `demo.position` (bind), `demo.length` | In milliseconds, for a slider |
+| `demo.time`, `demo.length.time` | The same as text |
+| list `demo.lines`: `id`, `time`, `name`, `text`, `message`, `song`, `ooc`, `on`; action `demo.line(id)` | The transcript. `on` is the line that plays; the page scrolls to the element `demo-line-` with its `id`. A song without `text` stops the music. Demos are long, so these need `lazy="yes"` |
+| `demo.skipsPauses` (bind) | Leaves out the time in which nothing happens |
+| `demo.assets.wanted`, `demo.assets` (bind); action `demo.assets.use` | The file does not say where its pictures and sounds are, so the player can |
 
 ### about
 

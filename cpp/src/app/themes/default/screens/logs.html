@@ -14,7 +14,7 @@
     <div class="logs-heading">Visits</div>
     <div class="logs-list visits">
       <repeat model="logs.visits" as="v">
-        <div lazy="yes" id="logs-visit-{v.id}" class="logs-place" class.visit="{logs.server.any}" class.on="{v.on}" on-click="logs.visit({v.id})"><div class="visit-time">{v.name}</div><div class="visit-server" if="logs.server.any">{v.server}</div></div>
+        <div lazy="yes" id="logs-visit-{v.id}" class="logs-place" class.visit="{logs.server.any}" class.on="{v.on}" on-click="logs.visit({v.id})"><div class="visit-time">{v.name}<span class="visit-demo" if="v.demo"> · demo</span></div><div class="visit-server" if="logs.server.any">{v.server}</div></div>
       </repeat>
     </div>
   </div>
@@ -27,6 +27,8 @@
       </div>
       <div class="logs-count" if="!logs.reading">{logs.count} lines</div>
       <div class="logs-count" if="logs.reading">Reading…</div>
+      <button id="logs-demo" class="strong" if="logs.demo" on-click="logs.demo.play">Play the demo</button>
+      <button id="logs-demo-open" if="logs.demo.browsable" on-click="logs.demo.open">Open a demo…</button>
       <button id="logs-folder" on-click="logs.folder">Show the files</button>
     </div>
     <div class="logs-hint" if="logs.cut">Only the newest lines are here. Pick a server or a visit to see older ones.</div>

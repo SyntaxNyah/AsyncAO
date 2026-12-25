@@ -13,18 +13,7 @@
   </div>
   <div class="court">
     <div class="stage">
-      <div id="viewport" class="viewport"></div>
-      <div id="chatbox" class="chatbox" class.shown="{chat.shown}" class.shaking="{chat.shaking}" class.own="{box}"
-           style="--box-left: {box.left}; --box-top: {box.top}; --box-width: {box.width}; --box-height: {box.height}; --name-left: {box.name.left}; --name-top: {box.name.top}; --name-width: {box.name.width}; --name-height: {box.name.height}; --name-size: {box.name.size}; --name-color: {box.name.color}; --name-weight: {box.name.weight}; --name-font: {box.name.font}; --text-left: {box.text.left}; --text-top: {box.text.top}; --text-width: {box.text.width}; --text-height: {box.text.height}; --text-size: {box.text.size}; --text-color: {box.text.color}; --text-weight: {box.text.weight}; --text-font: {box.text.font}; --name-outline: {box.name.outline}; --name-align: {box.name.align}; --chat-green: {box.green}; --chat-red: {box.red}; --chat-orange: {box.orange}; --chat-blue: {box.blue}; --chat-yellow: {box.yellow}; --chat-pink: {box.pink}; --chat-cyan: {box.cyan}; --chat-grey: {box.grey}">
-        <img class="skin" if="box" asset="{box}">
-        <div id="chat-name" class="name" if="chat.name">{chat.name}</div>
-        <div id="message" class="message"></div>
-        <div class="more" if="chat.finished"></div>
-      </div>
-      <div id="sticker" class="court-picture" if="sticker"></div>
-      <div id="effect" class="court-picture" if="effect"></div>
-      <div id="flash" class="flash" if="flash" key="{flash}"></div>
-      <module src="modules/court-state.html"></module>
+      <module src="modules/stage.html"></module>
       <div if="shown.evidence && !shown.again" sound="sfx-evidenceshoop"></div>
       <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.again="{shown.again}" if="shown.evidence" on-click="evidence.open({shown.evidence})">
         <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>

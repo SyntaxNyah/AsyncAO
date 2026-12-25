@@ -10,10 +10,14 @@ qt_add_library(ao_app STATIC
     connections.cpp connections.h
     desktopnotifier.cpp desktopnotifier.h
     courtroom.cpp courtroom.h
+    courtsides.h
+    courtview.cpp courtview.h
     courtroompage.cpp courtroompage.h
     chatboxvalues.cpp chatboxvalues.h
+    demopage.cpp demopage.h
+    demoplayer.cpp demoplayer.h
+    demorecord.cpp demorecord.h
     effectpanel.cpp effectpanel.h
-    folderdialog.cpp folderdialog.h
     hotkeypage.cpp hotkeypage.h
     hotkeys.cpp hotkeys.h
     evidence.cpp evidence.h
@@ -40,6 +44,7 @@ qt_add_library(ao_app STATIC
     knownvalues.cpp knownvalues.h
     oocpanel.cpp oocpanel.h
     pairpanel.cpp pairpanel.h
+    pathdialog.cpp pathdialog.h
     pathinput.cpp pathinput.h
     playerpanel.cpp playerpanel.h
     positionpanel.cpp positionpanel.h
@@ -66,6 +71,7 @@ qt_add_library(ao_app STATIC
     typing.cpp typing.h
     updatepage.cpp updatepage.h
     writingpanel.cpp writingpanel.h
+    stagevalues.cpp stagevalues.h
     stylepanel.cpp stylepanel.h
     updates.cpp updates.h
     userstyle.cpp userstyle.h
@@ -74,7 +80,7 @@ qt_add_library(ao_app STATIC
     wardrobeview.cpp wardrobeview.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
-    PUBLIC ao_audio ao_config ao_courtroom ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
+    PUBLIC ao_audio ao_config ao_courtroom ao_demo ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent Qt6::GuiPrivate)
 if(WIN32)
     # The notifications of Windows.
@@ -115,6 +121,7 @@ set(theme_files
     modules/search.html
     modules/server-tabs.html
     modules/shouts.html
+    modules/stage.html
     modules/style.html
     modules/volume.html
     modules/waiting-server.html
@@ -122,6 +129,8 @@ set(theme_files
     screens/about.html
     screens/courtroom.css
     screens/courtroom.html
+    screens/demo.css
+    screens/demo.html
     screens/logs.css
     screens/logs.html
     screens/panel.css
@@ -153,6 +162,7 @@ set(theme_files
     styles/writing.css
     styles/server-tabs.css
     styles/shouts.css
+    styles/stage.css
     styles/style.css
     styles/tokens.css
     styles/volume.css)

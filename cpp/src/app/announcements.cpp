@@ -43,12 +43,10 @@ bool hasPicture(const stage::SpritePointer &sprite)
 
 } // namespace
 
-Announcements::Announcements(const Room &room, const stage::Stage &stage, stage::Sprites &sprites,
-                             stage::Sounds &sounds, media::MediaManager &media, audio::Player &player)
-    : m_room(room), m_stage(stage), m_sprites(sprites), m_sounds(sounds), m_media(media), m_player(player)
+Announcements::Announcements(const stage::Stage &stage, stage::Sprites &sprites, stage::Sounds &sounds,
+                             media::MediaManager &media, audio::Player &player)
+    : m_stage(stage), m_sprites(sprites), m_sounds(sounds), m_media(media), m_player(player)
 {
-    connect(&room, &Room::animationPlayed, this, &Announcements::prepare);
-    connect(&room, &Room::courtChanged, this, &Announcements::followTestimony);
     connect(&stage, &stage::Stage::backgroundFileChanged, this, &Announcements::followBackground);
     connect(&sprites, &stage::Sprites::changed, this, [this](const stage::SpritePointer &sprite) {
         if (m_waiting && sprite == m_waiting->picture && sprite->isDone) {
@@ -68,7 +66,7 @@ Announcements::~Announcements() = default;
 
 void Announcements::followBackground()
 {
-    const QString folder = m_room.assets().isEmpty() ? QString() : m_stage.backgroundFile().folder();
+    const QString folder = m_assets.isEmpty() ? QString() : m_stage.backgroundFile().folder();
     if (folder == m_folder) {
         return;
     }
@@ -81,7 +79,7 @@ void Announcements::followBackground()
         return;
     }
     const auto readInto = [this, folder](courtroom::IniFile &file, const QString &name) {
-        m_media.get({.name = m_room.assets().shared(folder, name), .otherSpellings = {}, .group = media::Group::Exact})
+        m_media.get({.name = m_assets.shared(folder, name), .otherSpellings = {}, .group = media::Group::Exact})
             .then(this, [this, folder, &file](const media::MediaResult &found) {
                 if (found && folder == m_folder) {
                     file = courtroom::IniFile(found->bytes);
@@ -92,20 +90,25 @@ void Announcements::followBackground()
     readInto(m_folderFile, u"config.ini"_s);
     // So that a verdict does not have to wait for its picture. Decoded, all of them would take a lot of memory.
     for (const Files &each : files) {
-        (void)m_media.get({.name = m_room.assets().shared(folder, each.picture),
-                           .otherSpellings = {},
-                           .group = media::Group::Picture});
+        (void)m_media.get(
+            {.name = m_assets.shared(folder, each.picture), .otherSpellings = {}, .group = media::Group::Picture});
     }
+}
+
+void Announcements::setTestimony(bool isRecorded)
+{
+    m_recordsTestimony = isRecorded;
+    followTestimony();
 }
 
 void Announcements::followTestimony()
 {
-    const bool isWanted = m_room.recordsTestimony() && !m_folder.isEmpty();
+    const bool isWanted = m_recordsTestimony && !m_folder.isEmpty();
     if (isWanted == (m_testimony != nullptr)) {
         return;
     }
-    m_testimony = isWanted ? m_sprites.get({m_room.assets().shared(m_folder, testimonyPicture)}, media::Group::Picture)
-                           : nullptr;
+    m_testimony
+        = isWanted ? m_sprites.get({m_assets.shared(m_folder, testimonyPicture)}, media::Group::Picture) : nullptr;
     Q_EMIT changed();
 }
 
@@ -132,20 +135,19 @@ QString Announcements::soundOf(ao2::RTAnimation animation, const QString &name) 
     return first.isEmpty() ? m_soundNames.value(QString(), known->sounds.back()) : first;
 }
 
-void Announcements::prepare(ao2::RTAnimation animation, const QString &name)
+void Announcements::announce(ao2::RTAnimation animation, const QString &name)
 {
     Announcement next{.number = ++m_count, .animation = animation, .name = name, .picture = nullptr, .hasSound = false};
     m_waiting.reset();
     QList<QUrl> pictures;
     const auto *const known = std::ranges::find(files, animation, &Files::animation);
     const QString picture = known != files.end() ? QString(known->picture) : name;
-    const courtroom::AssetAddresses &assets = m_room.assets();
     if (!m_folder.isEmpty() && !picture.isEmpty()) {
-        pictures.append(assets.shared(m_folder, picture));
+        pictures.append(m_assets.shared(m_folder, picture));
     }
-    if (animation == ao2::RTAnimation::custom && !picture.isEmpty() && !assets.isEmpty()) {
-        pictures.append(assets.shared(u"default"_s, picture));
-        pictures.append(assets.unsorted(picture));
+    if (animation == ao2::RTAnimation::custom && !picture.isEmpty() && !m_assets.isEmpty()) {
+        pictures.append(m_assets.shared(u"default"_s, picture));
+        pictures.append(m_assets.unsorted(picture));
     }
     if (!pictures.isEmpty()) {
         next.picture = m_sprites.get(pictures, media::Group::Picture);
@@ -168,12 +170,11 @@ void Announcements::show(Announcement announcement)
     }
     if (const QString sound = soundOf(announcement.animation, announcement.name); !sound.isEmpty()) {
         announcement.hasSound = true;
-        m_sounds.get({m_room.assets().sound(sound)}, media::Group::Sound)
-            .then(this, [this](const audio::SoundPointer &found) {
-                if (found != nullptr) {
-                    m_player.play(audio::Group::Effects, found);
-                }
-            });
+        m_sounds.get({m_assets.sound(sound)}, media::Group::Sound).then(this, [this](const audio::SoundPointer &found) {
+            if (found != nullptr) {
+                m_player.play(audio::Group::Effects, found);
+            }
+        });
     }
     m_current = std::move(announcement);
     m_end.start(time);

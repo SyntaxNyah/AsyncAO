@@ -33,6 +33,8 @@ void Room::followConnection()
 {
     const courtroom::ServerSession *session = m_connection->server();
     const courtroom::PlayerSession *player = m_connection->firstPlayer().get();
+    connect(session, &courtroom::ServerSession::received, this,
+            [this](const protocol::ReceivedPacket &received) { Q_EMIT packetReceived(received.packet); });
     connect(session, &courtroom::ServerSession::assetAddressChanged, this, [this](const QString &address) {
         m_assets = courtroom::AssetAddresses(address);
         Q_EMIT changed();

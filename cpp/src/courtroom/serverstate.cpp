@@ -18,6 +18,30 @@ std::chrono::milliseconds ServerClock::remaining(Clock::time_point now) const
     return std::max(std::chrono::milliseconds(0), std::chrono::duration_cast<std::chrono::milliseconds>(*end - now));
 }
 
+void ServerClock::follow(const ao2::TI &packet, Clock::time_point now)
+{
+    const std::chrono::milliseconds time(std::max(0, packet.time));
+    switch (packet.command) {
+    case ao2::TimerCommand::start:
+        end.reset();
+        rest = std::chrono::milliseconds(0);
+        if (time.count() > 0) {
+            end = now + time;
+        }
+        break;
+    case ao2::TimerCommand::pause:
+        end.reset();
+        rest = time;
+        break;
+    case ao2::TimerCommand::show:
+        isVisible = true;
+        break;
+    case ao2::TimerCommand::hide:
+        isVisible = false;
+        break;
+    }
+}
+
 bool isAudioFile(const QString &name)
 {
     static const QStringList endings{u".wav"_s, u".mp3"_s, u".mp4"_s, u".ogg"_s, u".opus"_s};

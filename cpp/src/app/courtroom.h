@@ -1,11 +1,13 @@
 #pragma once
 
 #include "app/announcements.h"
+#include "app/courtview.h"
 #include "app/evidence.h"
 #include "app/evidencepictures.h"
 #include "app/inventory.h"
 #include "app/positions.h"
 #include "app/room.h"
+#include "app/stagevalues.h"
 #include "audio/player.h"
 #include "config/settings.h"
 #include "courtroom/characterfile.h"
@@ -75,24 +77,6 @@ struct LogLine
     // One of the player's words is in it.
     bool hasCallword = false;
     QDateTime time{};
-};
-
-// The evidence that a message has brought on the stage, as it was then.
-struct ShownEvidence
-{
-    qsizetype index = 0;
-    Evidence::Item item;
-    bool isOnTheLeft = true;
-    // The message before has presented it too.
-    bool isAgain = false;
-};
-
-// A side has just lost or won health.
-struct HealthChange
-{
-    // Counts all of the courtroom.
-    int number = 0;
-    int before = 0;
 };
 
 // Who stands next to the player, and where both of them stand. It stays until the player changes it.
@@ -241,11 +225,7 @@ public:
     // For a few seconds after it came.
     [[nodiscard]] const Announcements &announcements() const { return m_announcements; }
 
-    // For a moment after it happened, so that it can be shown.
-    [[nodiscard]] const std::optional<HealthChange> &healthChange(ao2::PenaltyBar bar) const
-    {
-        return m_healthChanges.at(static_cast<std::size_t>(bar));
-    }
+    [[nodiscard]] CourtState courtState() const;
 
     // A sound of the server, by its name.
     void playSound(const QString &name);
@@ -305,9 +285,6 @@ private:
     // False when it is too early, or without a character.
     bool send(const QString &text, const QList<look::EffectRange> &wordEffects);
     void useSettings();
-    // What the player wants to see of a message.
-    [[nodiscard]] std::shared_ptr<const courtroom::ChatMessage>
-    asWanted(const std::shared_ptr<const courtroom::ChatMessage> &message) const;
     void findEffects();
     void useCharacterFile(const courtroom::CharacterFile &file);
     void receiveOoc(const QString &name, const QString &text, bool isFromServer);

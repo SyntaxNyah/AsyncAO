@@ -1,24 +1,25 @@
-#include "app/folderdialog.h"
+#include "app/pathdialog.h"
 
 #include <QUrl>
 #include <qpa/qplatformdialoghelper.h>
 #include <qpa/qplatformtheme.h>
 
 #include <private/qguiapplication_p.h>
+#include <utility>
 
 namespace ao::app {
 
-FolderDialog::FolderDialog(QObject *parent) : QObject(parent) { }
+PathDialog::PathDialog(QObject *parent, QString fileFilter) : QObject(parent), m_fileFilter(std::move(fileFilter)) { }
 
-FolderDialog::~FolderDialog() = default;
+PathDialog::~PathDialog() = default;
 
-bool FolderDialog::isAvailable()
+bool PathDialog::isAvailable()
 {
     const QPlatformTheme *system = QGuiApplicationPrivate::platformTheme();
     return system != nullptr && system->usePlatformNativeDialog(QPlatformTheme::FileDialog);
 }
 
-void FolderDialog::open(QWindow *window)
+void PathDialog::open(QWindow *window)
 {
     if (!isAvailable()) {
         return;
@@ -30,14 +31,19 @@ void FolderDialog::open(QWindow *window)
             return;
         }
         const QSharedPointer<QFileDialogOptions> options = QFileDialogOptions::create();
-        options->setFileMode(QFileDialogOptions::Directory);
-        options->setOption(QFileDialogOptions::ShowDirsOnly);
+        if (m_fileFilter.isEmpty()) {
+            options->setFileMode(QFileDialogOptions::Directory);
+            options->setOption(QFileDialogOptions::ShowDirsOnly);
+        } else {
+            options->setFileMode(QFileDialogOptions::ExistingFile);
+            options->setNameFilters({m_fileFilter});
+        }
         m_dialog->setOptions(options);
         connect(m_dialog.get(), &QPlatformDialogHelper::accept, this, [this] {
-            const QList<QUrl> folders = m_dialog->selectedFiles();
+            const QList<QUrl> paths = m_dialog->selectedFiles();
             m_dialog->hide();
-            if (!folders.isEmpty() && folders.constFirst().isLocalFile()) {
-                Q_EMIT chosen(folders.constFirst().toLocalFile());
+            if (!paths.isEmpty() && paths.constFirst().isLocalFile()) {
+                Q_EMIT chosen(paths.constFirst().toLocalFile());
             }
         });
         connect(m_dialog.get(), &QPlatformDialogHelper::reject, this, [this] { m_dialog->hide(); });
@@ -47,4 +53,4 @@ void FolderDialog::open(QWindow *window)
 
 } // namespace ao::app
 
-#include "moc_folderdialog.cpp"
+#include "moc_pathdialog.cpp"

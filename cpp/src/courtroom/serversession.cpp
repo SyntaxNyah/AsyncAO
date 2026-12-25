@@ -34,6 +34,7 @@ void ServerSession::receive(const protocol::ReceivedPacket &packet)
     // Whatever it says, it is still there.
     m_answerTimer.stop();
     m_recipient = packet.player;
+    Q_EMIT received(packet);
     std::visit([this](const auto &received) { handle(received); }, packet.packet);
 }
 

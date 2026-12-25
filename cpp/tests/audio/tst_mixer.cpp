@@ -2,7 +2,9 @@
 
 #include <QTest>
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
 using namespace ao::audio;
 using namespace std::chrono_literals;
@@ -102,6 +104,34 @@ private Q_SLOTS:
         }
         output.run(static_cast<int>(most) + 10);
         QVERIFY(std::abs(output.left.back() - height * static_cast<float>(most)) < 0.0001F);
+    }
+
+    void aPauseHoldsEverything()
+    {
+        Output output;
+        output.run(1);
+        QVERIFY(output.mixer.send(
+            PlaySound{.group = Group::Effects, .sound = steady(20 * block, 0.5F), .at = output.start + blockTime}));
+        output.run(5);
+        QVERIFY(output.left.back() > 0);
+        output.mixer.setPaused(true);
+        output.run(10);
+        QCOMPARE(output.left.back(), 0.F);
+        // Planned while it stands still, for the moment after half a second.
+        const auto later = blockTime * static_cast<int>(output.left.size() / block) + 500ms;
+        QVERIFY(output.mixer.send(
+            PlaySound{.group = Group::Effects, .sound = steady(block, 0.5F), .at = output.start + later}));
+        output.run(30);
+        QVERIFY(std::ranges::all_of(output.left.end() - 30 * block, output.left.end(), [](float x) { return x == 0; }));
+
+        output.mixer.setPaused(false);
+        const std::size_t resumed = output.left.size();
+        output.run(80);
+        const auto heard = std::ranges::count_if(output.left.begin() + static_cast<std::ptrdiff_t>(resumed),
+                                                 output.left.end(), [](float x) { return x > 0; });
+        // What was left of the first one, and all of the second.
+        QVERIFY2(std::cmp_greater(heard, 14 * block) && std::cmp_less(heard, 18 * block),
+                 qPrintable(QString::number(heard)));
     }
 
     void loopsAndStops()

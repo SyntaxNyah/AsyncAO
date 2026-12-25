@@ -23,11 +23,18 @@ struct ChatLogFile
     QString server;
     // Without the ending. It begins with when that was.
     QString name;
+    // Which files there are of it.
+    bool hasLog = true;
+    bool hasDemo = false;
 
     // In the time of this computer, or the name of a file that says no time.
     [[nodiscard]] QString when() const;
 
-    friend bool operator==(const ChatLogFile &, const ChatLogFile &) = default;
+    // The same visit.
+    friend bool operator==(const ChatLogFile &a, const ChatLogFile &b)
+    {
+        return a.server == b.server && a.name == b.name;
+    }
 };
 
 struct SavedLine
@@ -36,7 +43,8 @@ struct SavedLine
     QString text;
 };
 
-// What was said on the servers, in the files of AO2-Client: a folder for each server, and a file for each visit.
+// What was said on the servers, in the files of AO2-Client: a folder for each server, and a log and a demo for each
+// visit.
 class ChatLogs : public QObject
 {
     Q_OBJECT
@@ -54,7 +62,10 @@ public:
 
     // A new visit that begins now. Its file is made with the first line.
     [[nodiscard]] static ChatLogFile start(const QString &serverName);
-    void append(const ChatLogFile &file, const QString &line);
+    // What was said, or everything that happened.
+    enum class Kind { Log, Demo };
+    void append(const ChatLogFile &file, const QString &line, Kind kind = Kind::Log);
+    [[nodiscard]] QString demoPath(const ChatLogFile &file) const;
 
     // The newest first.
     [[nodiscard]] QFuture<QList<ChatLogFile>> files();
@@ -73,7 +84,8 @@ class ChatRecord : public QObject
     Q_OBJECT
 
 public:
-    ChatRecord(ChatLogs &logs, const Room &room, const Courtroom &courtroom, const config::Settings &settings);
+    ChatRecord(ChatLogs &logs, const Room &room, const Courtroom &courtroom, const config::Settings &settings,
+               ChatLogFile file);
 
 private:
     void write(const QString &line);

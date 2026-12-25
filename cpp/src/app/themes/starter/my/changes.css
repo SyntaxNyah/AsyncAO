@@ -13,8 +13,8 @@ screen {
 /* A chatbox that takes more of the scene, with the name in the middle. */
 /*
 :root { --chatbox-height: 38%; }
-.courtroom-screen .chatbox { background-color: #1b1030d0; border-top: 3px solid var(--accent); }
-.courtroom-screen .chatbox .name { left: 50%; translate: -50%; background-color: var(--accent); color: var(--accent-ink); }
+.stage .chatbox { background-color: #1b1030d0; border-top: 3px solid var(--accent); }
+.stage .chatbox .name { left: 50%; translate: -50%; background-color: var(--accent); color: var(--accent-ink); }
 */
 
 /* Buttons that move a little under the mouse. */

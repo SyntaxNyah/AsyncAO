@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/chattext.h"
-#include "app/room.h"
+#include "courtroom/serverstate.h"
 #include "ui/screen.h"
 
 #include <QObject>
@@ -17,10 +17,13 @@ class ClockPanel : public QObject
     Q_OBJECT
 
 public:
-    ClockPanel(ui::Screen &screen, const Room &room, QObject *page);
+    using Clocks = std::array<courtroom::ServerClock, courtroom::clockCount>;
+
+    ClockPanel(ui::Screen &screen, QObject *page);
     Q_DISABLE_COPY_MOVE(ClockPanel)
     ~ClockPanel() override;
 
+    void setClocks(const Clocks &clocks);
     // Adds what this part of the page shows.
     void addTo(ui::Model &model) const;
     // What it shows right now.
@@ -32,7 +35,7 @@ Q_SIGNALS:
 private:
     void showTimes();
 
-    const Room &m_room;
+    Clocks m_clocks;
     std::array<ChatText, courtroom::clockCount> m_texts;
     QTimer m_nextTime;
 };

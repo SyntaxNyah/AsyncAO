@@ -99,9 +99,67 @@ Stage::Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, view
 
 Stage::~Stage()
 {
+    leavePlaying();
+}
+
+// Its picture stays until something else is shown.
+void Stage::leavePlaying()
+{
     m_player.stop(audio::Group::Blips);
     m_player.stop(audio::Group::Shouts);
     m_player.stop(audio::Group::Effects);
+    m_queue.clear();
+    m_waitingSince.reset();
+    m_playing.reset();
+}
+
+void Stage::clear()
+{
+    leavePlaying();
+    m_figures = {};
+    m_shownMoment.reset();
+    m_effects.clear();
+    m_text = {};
+    Q_EMIT textChanged();
+    showEvidence(std::nullopt);
+    advance();
+}
+
+void Stage::jumpTo(const std::shared_ptr<const courtroom::ChatMessage> &message, milliseconds played,
+                   const PastText &before)
+{
+    leavePlaying();
+    m_queue.push_back({.message = message,
+                       .prepared = nullptr,
+                       .scenery = std::nullopt,
+                       .jump = Jump{.played = Time(played), .before = before}});
+    prepareNext();
+    advance();
+}
+
+void Stage::setPaused(bool isPaused)
+{
+    if (std::exchange(m_isPaused, isPaused) == isPaused) {
+        return;
+    }
+    for (viewport::Viewport *viewport : {&m_viewport, &m_overChatbox, &m_sticker}) {
+        viewport->setPaused(isPaused);
+    }
+    m_player.setPaused(isPaused);
+    if (m_playing) {
+        m_playing->soundStart = soundTimeOf(m_playing->start);
+    }
+    advance();
+}
+
+bool Stage::isIdle() const
+{
+    return m_queue.empty() && m_viewport.now() >= nextStart();
+}
+
+audio::Clock::time_point Stage::soundTimeOf(Time time) const
+{
+    return audio::Clock::now() + std::chrono::duration_cast<audio::Clock::duration>(time - m_viewport.now());
 }
 
 void Stage::setOptions(const StageOptions &options)
@@ -243,7 +301,7 @@ void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
         m_queue.pop_front();
         Q_EMIT skipped(*oldest);
     }
-    m_queue.push_back({.message = message, .prepared = nullptr, .scenery = std::nullopt});
+    m_queue.push_back({.message = message, .prepared = nullptr, .scenery = std::nullopt, .jump = std::nullopt});
     prepareNext();
     advance();
 }
@@ -311,9 +369,10 @@ bool Stage::beginNext(Time now)
     }
     m_waitingSince.reset();
     const MessagePointer next = first.prepared;
+    const std::optional<Jump> jump = first.jump;
     m_queue.pop_front();
     prepareNext();
-    play(next, now);
+    play(next, now, jump);
     return true;
 }
 
@@ -325,18 +384,25 @@ std::optional<milliseconds> Stage::slideTimeOf(const courtroom::ChatMessage &mes
     return m_backgroundFile->slideTime(m_position, message.position);
 }
 
-void Stage::play(const MessagePointer &message, Time now)
+void Stage::play(const MessagePointer &message, Time now, const std::optional<Jump> &jump)
 {
     const courtroom::ChatMessage &content = message->message();
+    const Time start = jump ? now - jump->played : now;
+    if (jump) {
+        m_figures = {};
+        m_text = {};
+        m_text.before = jump->before;
+    }
     Playing playing{.message = message,
                     .lengths = message->lengths(),
                     .textSpeed = m_options.textSpeed,
                     .plan = planOf(*message, message->lengths(), m_options.textSpeed, slideTimeOf(content)),
-                    .start = now,
-                    .soundStart = audio::Clock::now(),
+                    .start = start,
+                    .soundStart = soundTimeOf(start),
+                    .shownSince = now,
                     .cut = std::nullopt};
     if (isNextShout()) {
-        playing.cut = now + playing.plan.shoutEnd + beforeInterruption;
+        playing.cut = start + playing.plan.shoutEnd + beforeInterruption;
     }
     m_playing = playing;
     m_shownMoment.reset();
@@ -346,17 +412,17 @@ void Stage::play(const MessagePointer &message, Time now)
     const PreparedMessage::Heard &sounds = message->sounds();
     if (content.shout != ao2::ShoutModifier::none) {
         m_player.stop(audio::Group::Effects);
-        if (sounds.shout != nullptr) {
+        if (sounds.shout != nullptr && !playing.isPast(milliseconds(0))) {
             m_player.play(audio::Group::Shouts, sounds.shout, playing.soundStart);
         }
     } else if (!content.emote.isEmpty()) {
         m_player.stopLooping(audio::Group::Effects);
     }
-    if (playing.plan.sound && content.sound && sounds.message != nullptr) {
+    if (playing.plan.sound && content.sound && sounds.message != nullptr && !playing.isPast(*playing.plan.sound)) {
         m_player.play(audio::Group::Effects, sounds.message, playing.soundStart + *playing.plan.sound,
                       content.sound->loops);
     }
-    if (sounds.effect != nullptr) {
+    if (sounds.effect != nullptr && !playing.isPast(playing.plan.textStart)) {
         m_player.play(audio::Group::Effects, sounds.effect, playing.soundStart + playing.plan.textStart);
     }
 
@@ -497,7 +563,8 @@ void Stage::followEffects(Playing &playing, milliseconds time, Time now)
     const courtroom::MessagePlan &plan = playing.plan;
     const PreparedMessage &message = *playing.message;
     const std::optional<ao2::Effect> &effect = message.message().effect;
-    if (effect && m_options.effects && time >= plan.textStart && !std::exchange(playing.hasShownEffect, true)) {
+    if (effect && m_options.effects && time >= plan.textStart && !std::exchange(playing.hasShownEffect, true)
+        && !playing.isPast(plan.textStart)) {
         const bool isFlash = effect->name.compare(u"realization", Qt::CaseInsensitive) == 0;
         m_effects.show(message.effect(), message.message(), m_options.usualScaling, now);
         if (isFlash && !hasPicture(message.effect().picture)) {
@@ -506,7 +573,10 @@ void Stage::followEffects(Playing &playing, milliseconds time, Time now)
         }
     }
     while (playing.shownEffects < plan.effects.size() && plan.effects.at(playing.shownEffects).time <= time) {
-        if (plan.effects.at(playing.shownEffects).effect == courtroom::TextEffect::Shake) {
+        const courtroom::TimedEffect &next = plan.effects.at(playing.shownEffects);
+        if (playing.isPast(next.time)) {
+            // Nobody has seen it.
+        } else if (next.effect == courtroom::TextEffect::Shake) {
             shake(now);
         } else {
             flash(message, now);
@@ -542,7 +612,7 @@ void Stage::forEachFrameEvent(const std::function<void(const courtroom::FrameEve
 void Stage::followFrames(const Playing &playing, Time now)
 {
     forEachFrameEvent([&](const courtroom::FrameEvent &event, Time start) {
-        if (start > now) {
+        if (start > now || start < playing.shownSince) {
             return;
         }
         switch (event.kind) {
@@ -596,7 +666,9 @@ void Stage::sendBlips(Playing &playing, milliseconds time)
         if (at > time + blipLead) {
             return;
         }
-        m_player.play(audio::Group::Blips, blip, playing.soundStart + at);
+        if (!playing.isPast(at)) {
+            m_player.play(audio::Group::Blips, blip, playing.soundStart + at);
+        }
         ++playing.sentBlips;
     }
 }
@@ -642,7 +714,7 @@ void Stage::wakeForNext(Time now)
             wakeAt(*m_waitingSince + longestWait);
         }
     }
-    if (next) {
+    if (next && !m_isPaused) {
         // Never early, or it would wake twice.
         m_timer.start(std::chrono::ceil<milliseconds>(*next - now));
     } else {

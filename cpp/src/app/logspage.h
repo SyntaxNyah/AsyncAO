@@ -2,6 +2,7 @@
 
 #include "app/chatlogs.h"
 #include "app/handlers.h"
+#include "app/pathdialog.h"
 #include "ui/screen.h"
 #include "values/search.h"
 
@@ -23,6 +24,7 @@ public:
 
 Q_SIGNALS:
     void folderWanted(const QString &path);
+    void demoWanted(const QString &path);
 
 private:
     void read();
@@ -35,6 +37,7 @@ private:
     ui::Screen &m_screen;
     ChatLogs &m_logs;
     Handlers m_handlers{m_screen, this};
+    PathDialog m_demoDialog{this, tr("Demos (*.demo)")};
     QList<ChatLogFile> m_files;
     QStringList m_servers;
     // Empty for all of them.

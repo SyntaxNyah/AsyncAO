@@ -46,6 +46,8 @@ public Q_SLOTS:
     void end(const QString &error);
 
 Q_SIGNALS:
+    // Before anything is told about it.
+    void received(const ao::protocol::ReceivedPacket &packet);
     void packetReady(const ao::protocol::OutgoingPacket &packet);
     void closeRequested();
     void ended(const QString &error);

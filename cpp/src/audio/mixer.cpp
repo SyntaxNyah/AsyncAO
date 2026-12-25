@@ -108,7 +108,14 @@ void Mixer::mix(std::span<float> output, Clock::time_point now)
     while (m_commands.pop(command)) {
         follow(command);
     }
+    if (const float wanted = m_isPaused ? 0.F : 1.F; m_running.target != wanted) {
+        m_running.moveTo(wanted, volumeFrames);
+    }
     while (!output.empty()) {
+        if (m_running.value == 0 && m_running.target == 0) {
+            std::ranges::fill(output, 0.F);
+            return;
+        }
         const std::size_t frames = std::min(output.size() / 2, blockFrames);
         if (frames == 0) {
             std::ranges::fill(output, 0.F);
@@ -123,8 +130,9 @@ void Mixer::mix(std::span<float> output, Clock::time_point now)
             mixMusic(music, block);
         }
         for (std::size_t i = 0; i < frames; ++i) {
-            output[2 * i] = std::clamp(block[i].left, -1.F, 1.F);
-            output[2 * i + 1] = std::clamp(block[i].right, -1.F, 1.F);
+            const float volume = m_running.next();
+            output[2 * i] = std::clamp(block[i].left * volume, -1.F, 1.F);
+            output[2 * i + 1] = std::clamp(block[i].right * volume, -1.F, 1.F);
         }
         m_mixed += static_cast<qint64>(frames);
         output = output.subspan(2 * frames);

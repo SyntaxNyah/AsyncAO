@@ -1,7 +1,7 @@
 #pragma once
 
-#include "app/folderdialog.h"
 #include "app/handlers.h"
+#include "app/pathdialog.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
 #include "ui/screen.h"
@@ -48,7 +48,7 @@ private:
     QString m_proxyAddress;
     QString m_shownTab;
     QString m_folder;
-    FolderDialog m_folderDialog{this};
+    PathDialog m_folderDialog{this};
     // Only once they are to be seen, because asking the system for them takes a moment.
     std::unique_ptr<QMediaDevices> m_devices;
     QString m_search;

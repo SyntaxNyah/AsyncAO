@@ -171,6 +171,12 @@ public:
     Setting<QString> logTimeFormat{this, QStringLiteral("log/timeFormat"), QStringLiteral("HH:mm:ss")};
     Setting<bool> logNewestFirst{this, QStringLiteral("log/newestFirst"), false};
     Setting<bool> savesLogs{this, QStringLiteral("log/saves"), true};
+    // Whether visits are recorded, so that they can be played again.
+    Setting<bool> savesDemos{this, QStringLiteral("log/savesDemos"), true};
+    // Whether a demo leaves out the time in which nothing happens.
+    Setting<bool> demoSkipsPauses{this, QStringLiteral("demo/skipsPauses"), false};
+    // Where the files of demos are that do not say it.
+    Setting<QString> demoAssets{this, QStringLiteral("demo/assets"), QString()};
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.

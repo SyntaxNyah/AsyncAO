@@ -2,6 +2,7 @@
 
 #include "app/aboutmodel.h"
 #include "app/courtroompage.h"
+#include "app/demopage.h"
 #include "app/extrahosts.h"
 #include "app/handlers.h"
 #include "app/hotkeypage.h"
@@ -195,6 +196,7 @@ const MainWindow::ScreenKind *MainWindow::kindOf(const QString &screenName)
         ScreenKind{.name = QLatin1StringView("settings"), .addPages = &MainWindow::addSettings},
         ScreenKind{.name = QLatin1StringView("about"), .addPages = &MainWindow::addAbout},
         ScreenKind{.name = QLatin1StringView("logs"), .addPages = &MainWindow::addLogs},
+        ScreenKind{.name = QLatin1StringView("demo"), .needsDemo = true, .addPages = &MainWindow::addDemo},
         ScreenKind{.name = QLatin1StringView("wardrobe"), .needsRoom = true, .addPages = &MainWindow::addWardrobe},
         ScreenKind{.name = QLatin1StringView("courtroom"), .needsRoom = true, .addPages = &MainWindow::addCourtroom}};
     const auto kind = std::ranges::find_if(kinds, [&](const ScreenKind &each) { return each.name == screenName; });
@@ -301,6 +303,20 @@ void MainWindow::addLogs(ui::Screen &screen)
         QDir().mkpath(folder);
         QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
     });
+    // Queued, because the page goes with it.
+    connect(page, &LogsPage::demoWanted, this, &MainWindow::playDemo, Qt::QueuedConnection);
+}
+
+void MainWindow::playDemo(const QString &path)
+{
+    const QString assets = m_session != nullptr ? room()->assets().base().toString() : QString();
+    m_demo = std::make_shared<DemoPlayer>(path, *m_services.settings, *m_services.media, assets, m_services.sound);
+    open(u"demo"_s);
+}
+
+void MainWindow::addDemo(ui::Screen &screen)
+{
+    new DemoPage(screen, m_demo, *m_services.settings, *m_services.pictures);
 }
 
 void MainWindow::addWardrobe(ui::Screen &screen)
@@ -382,6 +398,12 @@ void MainWindow::showScreen(const ScreenKind &kind)
     }
     m_screen = screen;
     m_screenName = screenName;
+    if (!kind.needsDemo) {
+        m_demo.reset();
+    }
+    if (m_session != nullptr) {
+        m_session->setQuiet(m_demo != nullptr);
+    }
     m_shownTheme = theme();
     m_notice.setAlone(false);
     m_shownSession = m_session;

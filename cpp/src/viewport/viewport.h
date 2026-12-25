@@ -31,6 +31,8 @@ public:
 
     // The clock that layers start by.
     [[nodiscard]] images::Time now() const;
+    // Stops that clock, and with it every picture that moves.
+    void setPaused(bool isPaused);
     // The moment that the frame being drawn shows.
     [[nodiscard]] images::Time shownTime() const { return m_shownTime; }
 
@@ -45,7 +47,9 @@ private:
     Ground m_ground;
     QList<Layer> m_layers;
     QList<Layer> m_nextLayers;
+    // Runs only while it is not paused.
     QElapsedTimer m_clock;
+    images::Time m_timeBefore{0};
     images::Time m_shownTime{0};
     // Runs out when the next frame of any layer is due.
     QTimer m_timer{this};

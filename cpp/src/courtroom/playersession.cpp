@@ -225,26 +225,7 @@ void PlayerSession::handle(const ao2::TI &packet)
         return;
     }
     ServerClock &clock = m_clocks.at(static_cast<std::size_t>(packet.timer_id));
-    const std::chrono::milliseconds time(std::max(0, packet.time));
-    switch (packet.command) {
-    case ao2::TimerCommand::start:
-        clock.end.reset();
-        clock.rest = std::chrono::milliseconds(0);
-        if (time.count() > 0) {
-            clock.end = ServerClock::Clock::now() + time;
-        }
-        break;
-    case ao2::TimerCommand::pause:
-        clock.end.reset();
-        clock.rest = time;
-        break;
-    case ao2::TimerCommand::show:
-        clock.isVisible = true;
-        break;
-    case ao2::TimerCommand::hide:
-        clock.isVisible = false;
-        break;
-    }
+    clock.follow(packet, ServerClock::Clock::now());
     Q_EMIT clockChanged(packet.timer_id, clock);
 }
 

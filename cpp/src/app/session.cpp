@@ -1,5 +1,6 @@
 #include "app/session.h"
 
+#include "app/demorecord.h"
 #include "app/volumes.h"
 #include "ui/condition.h"
 
@@ -24,14 +25,17 @@ struct Session::Stage
     Stage(const std::shared_ptr<Room> &room, config::Settings &settings, Inventory &inventory, ChatLogs &logs,
           media::MediaManager &media, audio::Player::Device device)
         : player(device), volumes(settings, player), courtroom(room, settings, inventory, media, player),
-          record(logs, *room, courtroom, settings)
+          file(ChatLogs::start(room->server().name)), record(logs, *room, courtroom, settings, file),
+          demo(logs, *room, settings, file)
     {
     }
 
     audio::Player player;
     Volumes volumes;
     Courtroom courtroom;
+    ChatLogFile file;
     ChatRecord record;
+    DemoRecord demo;
 };
 
 Session::Session(int number, std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
@@ -74,11 +78,22 @@ void Session::setInFront(bool isInFront)
     }
     m_isInFront = isInFront;
     m_unread = 0;
-    m_stage->volumes.setSilent(!isInFront);
+    followPlace();
     if (!isInFront) {
         m_panels.reset();
     }
     Q_EMIT changed();
+}
+
+void Session::setQuiet(bool isQuiet)
+{
+    m_isQuiet = isQuiet;
+    followPlace();
+}
+
+void Session::followPlace()
+{
+    m_stage->volumes.setSilent(!m_isInFront || m_isQuiet);
 }
 
 void Session::lose(const QString &reason)

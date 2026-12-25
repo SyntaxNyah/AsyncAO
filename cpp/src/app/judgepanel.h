@@ -1,9 +1,9 @@
 #pragma once
 
 #include "app/courtroom.h"
+#include "app/courtview.h"
 #include "app/handlers.h"
 #include "ui/screen.h"
-#include "viewport/viewport.h"
 
 #include <QObject>
 
@@ -23,16 +23,10 @@ public:
     void addTo(ui::Model &model) const;
 
 private:
-    void showPictures();
-
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
-    // The background's own ones, over the stage.
-    viewport::Viewport m_announcement{nullptr, viewport::Viewport::Ground::Clear};
-    viewport::Viewport m_testimony{nullptr, viewport::Viewport::Ground::Clear};
-    int m_shownNumber = 0;
-    stage::SpritePointer m_shownTestimony;
+    CourtView m_view;
 };
 
 } // namespace ao::app

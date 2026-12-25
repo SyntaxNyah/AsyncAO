@@ -98,6 +98,17 @@ public:
     void setBackground(const courtroom::Background &background);
     void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
 
+    // Everything stands still, and nothing is heard. What is added or jumped to shows as it is at that moment.
+    void setPaused(bool isPaused);
+    // To a moment of a message, as if it had begun that long ago, with nothing in the queue. An additive one goes on
+    // from the text before it.
+    void jumpTo(const std::shared_ptr<const courtroom::ChatMessage> &message, std::chrono::milliseconds played,
+                const PastText &before = {});
+    // Nobody is there and nothing is said. Only the background stays.
+    void clear();
+    // All messages are over, and the text of the last one has stayed for its time.
+    [[nodiscard]] bool isIdle() const;
+
     [[nodiscard]] const ShownText &text() const { return m_text; }
     [[nodiscard]] const std::optional<PresentedEvidence> &evidence() const { return m_evidence; }
     // The chatbox shakes with the scene.
@@ -142,6 +153,8 @@ private:
         // On the viewport's clock and on the player's.
         Time start{0};
         audio::Clock::time_point soundStart;
+        // Later than its start after a jump. What it did before that is not made up for.
+        Time shownSince{0};
         qsizetype sentBlips = 0;
         // Of the plan's shakes and flashes.
         qsizetype shownEffects = 0;
@@ -149,6 +162,8 @@ private:
         bool hasShownEvidence = false;
         // A shout behind it in the queue ends it then.
         std::optional<Time> cut;
+
+        [[nodiscard]] bool isPast(std::chrono::milliseconds time) const { return start + time < shownSince; }
     };
 
     // Who stands on the stage. A message without a speaker leaves them there.
@@ -175,22 +190,32 @@ private:
         Time start{0};
     };
 
+    struct Jump
+    {
+        Time played{0};
+        PastText before;
+    };
+
     struct Queued
     {
         std::shared_ptr<const courtroom::ChatMessage> message;
         // Both are made for the first few.
         MessagePointer prepared;
         std::optional<Scenery> scenery;
+        std::optional<Jump> jump{}; // NOLINT(readability-redundant-member-init)
     };
 
+    void leavePlaying();
     void prepareNext();
     void advance();
+    // The same moment on the player's clock.
+    [[nodiscard]] audio::Clock::time_point soundTimeOf(Time time) const;
     // When the next message may begin.
     [[nodiscard]] Time nextStart() const;
     [[nodiscard]] bool isNextShout() const;
     // True when a message has begun.
     [[nodiscard]] bool beginNext(Time now);
-    void play(const MessagePointer &message, Time now);
+    void play(const MessagePointer &message, Time now, const std::optional<Jump> &jump);
     [[nodiscard]] static courtroom::MessagePlan planOf(const PreparedMessage &message,
                                                        const courtroom::PictureLengths &lengths,
                                                        const courtroom::TextSpeed &textSpeed,
@@ -261,6 +286,7 @@ private:
     StageOptions m_options;
     SceneEffects m_effects;
     bool m_isShaking = false;
+    bool m_isPaused = false;
     QTimer m_timer{this};
 };
 

@@ -99,7 +99,7 @@ void SettingsPage::handleValues()
     });
     // The dialog can start somewhere else, but what it gives is added like a path that was typed in.
     m_handlers.onAction(u"media.folder.browse"_s, [this](const QString &) { m_folderDialog.open(m_screen.window()); });
-    connect(&m_folderDialog, &FolderDialog::chosen, this, [this](const QString &folder) {
+    connect(&m_folderDialog, &PathDialog::chosen, this, [this](const QString &folder) {
         m_folder = folder;
         addFolder();
         show();
@@ -156,7 +156,7 @@ void SettingsPage::showFolders()
     model.lists.insert(u"media.folders"_s, entries);
     model.texts.insert(u"media.folders.none"_s, ui::flag(entries.isEmpty()));
     model.texts.insert(u"media.folder"_s, m_folder);
-    model.texts.insert(u"media.folder.browsable"_s, ui::flag(FolderDialog::isAvailable()));
+    model.texts.insert(u"media.folder.browsable"_s, ui::flag(PathDialog::isAvailable()));
     model.texts.insert(u"media.folder.unusable"_s, ui::flag(newFolder().isEmpty()));
     m_screen.setModel(model);
 }

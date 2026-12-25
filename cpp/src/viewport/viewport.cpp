@@ -41,7 +41,23 @@ void Viewport::setNextLayers(const QList<Layer> &layers)
 
 images::Time Viewport::now() const
 {
-    return std::chrono::duration_cast<images::Time>(m_clock.durationElapsed());
+    return m_clock.isValid() ? m_timeBefore + std::chrono::duration_cast<images::Time>(m_clock.durationElapsed())
+                             : m_timeBefore;
+}
+
+void Viewport::setPaused(bool isPaused)
+{
+    if (isPaused != m_clock.isValid()) {
+        return;
+    }
+    if (isPaused) {
+        m_timeBefore = now();
+        m_clock.invalidate();
+        m_timer.stop();
+    } else {
+        m_clock.start();
+        polish();
+    }
 }
 
 QQuickRhiItemRenderer *Viewport::createRenderer()
@@ -75,7 +91,7 @@ void Viewport::updatePolish()
             next = std::min(next.value_or(*change + layer.start), *change + layer.start);
         }
     }
-    if (next) {
+    if (next && m_clock.isValid()) {
         m_timer.start(std::chrono::ceil<std::chrono::milliseconds>(*next - m_shownTime));
     }
 }

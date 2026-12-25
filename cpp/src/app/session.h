@@ -37,6 +37,8 @@ public:
     [[nodiscard]] const std::shared_ptr<PanelPlaces> &places() const { return m_places; }
 
     void setInFront(bool isInFront);
+    // Something else is heard instead.
+    void setQuiet(bool isQuiet);
 
     // The panels that have windows. Only while it is in front.
     [[nodiscard]] PanelWindows *panels() const { return m_panels.get(); }
@@ -57,6 +59,8 @@ Q_SIGNALS:
 private:
     struct Stage;
 
+    void followPlace();
+
     int m_number;
     std::shared_ptr<Room> m_room;
     std::shared_ptr<Stage> m_stage;
@@ -64,6 +68,7 @@ private:
     std::shared_ptr<PanelPlaces> m_places;
     std::unique_ptr<PanelWindows> m_panels;
     bool m_isInFront = false;
+    bool m_isQuiet = false;
     // Messages that came while another one was in front.
     int m_unread = 0;
     QString m_lostReason;

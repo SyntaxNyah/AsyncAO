@@ -1,9 +1,6 @@
 #include "app/courtroom.h"
 
-#include <QAccessibilityHints>
-#include <QGuiApplication>
 #include <QRandomGenerator>
-#include <QStyleHints>
 
 #include <algorithm>
 #include <chrono>
@@ -42,13 +39,17 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
       m_music(media, player), m_stage(m_viewport, m_overChatbox, m_sticker, media, m_sprites, m_sounds, player),
       m_inventory(inventory), m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media),
-      m_positions(*m_room, m_stage, media), m_announcements(*m_room, m_stage, m_sprites, m_sounds, media, player),
+      m_positions(*m_room, m_stage, media), m_announcements(m_stage, m_sprites, m_sounds, media, player),
       m_player(player), m_spareOocName(u"AsyncAO%1"_s.arg(QRandomGenerator::global()->bounded(spareNames)))
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
     connect(m_room.get(), &Room::positionForced, this, &Courtroom::stand);
-    connect(m_room.get(), &Room::courtChanged, this, &Courtroom::changed);
+    connect(m_room.get(), &Room::courtChanged, this, [this] {
+        m_announcements.setTestimony(m_room->recordsTestimony());
+        Q_EMIT changed();
+    });
+    connect(m_room.get(), &Room::animationPlayed, &m_announcements, &Announcements::announce);
     connect(&m_announcements, &Announcements::changed, this, &Courtroom::changed);
     connect(m_room.get(), &Room::healthChanged, this, [this](ao2::PenaltyBar bar, int before) {
         m_healthChanges.at(static_cast<std::size_t>(bar)) = {.number = ++m_healthChangeCount, .before = before};
@@ -89,6 +90,7 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
     connect(&m_settings, &config::Settings::valueChanged, this, &Courtroom::useSettings);
     useSettings();
     followRoom();
+    m_announcements.setTestimony(m_room->recordsTestimony());
     m_stage.setBackground(m_room->background());
     // Those the server asked for while the player was joining.
     for (const ao2::MusicChannel channel : {ao2::MusicChannel::music, ao2::MusicChannel::ambience}) {
@@ -103,6 +105,7 @@ Courtroom::~Courtroom() = default;
 
 void Courtroom::followRoom()
 {
+    m_announcements.setAssets(m_room->assets());
     m_stage.setAssets(m_room->assets());
     if (!m_room->character()) {
         m_shout = ao2::ShoutModifier::none;
@@ -142,19 +145,7 @@ void Courtroom::followRoom()
 
 void Courtroom::useSettings()
 {
-    const bool isStill
-        = QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
-    m_stage.setOptions({.shakes = m_settings.shakes() && !isStill,
-                        .effects = m_settings.effects(),
-                        .frameEffects = m_settings.frameEffects(),
-                        .slides = m_settings.slides() && !isStill,
-                        .ownChatboxes = m_settings.ownChatboxes(),
-                        .stickers = m_settings.stickers(),
-                        .usualScaling = courtroom::pictureScaling(m_settings.usualScaling()),
-                        .textSpeed = {.letterTime = std::chrono::milliseconds(m_settings.letterTime()),
-                                      .lettersPerBlip = m_settings.lettersPerBlip(),
-                                      .hasBlipsOnSpaces = m_settings.hasBlipsOnSpaces()},
-                        .textStay = std::chrono::milliseconds(m_settings.textStay())});
+    m_stage.setOptions(stageOptions(m_settings));
 }
 
 void Courtroom::findEffects()
@@ -205,24 +196,12 @@ void Courtroom::useCharacterFile(const courtroom::CharacterFile &file)
     Q_EMIT changed();
 }
 
-std::shared_ptr<const courtroom::ChatMessage>
-Courtroom::asWanted(const std::shared_ptr<const courtroom::ChatMessage> &message) const
-{
-    auto styled = m_settings.showsStyles() ? message : courtroom::withoutStyles(*message);
-    if (m_settings.showsShownames() || styled->showname.isEmpty()) {
-        return styled;
-    }
-    auto unnamed = std::make_shared<courtroom::ChatMessage>(*styled);
-    unnamed->showname.clear();
-    return unnamed;
-}
-
 void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &received)
 {
     if (isUnwanted(received->characterId)) {
         return;
     }
-    const auto message = asWanted(received);
+    const auto message = asWanted(received, m_settings);
     if (message->characterId >= 0 && m_room->character() == message->characterId) {
         logWaiting(message);
     }
@@ -254,6 +233,13 @@ void Courtroom::followShownEvidence()
         m_lastPresented = evidence->index;
     }
     Q_EMIT changed();
+}
+
+CourtState Courtroom::courtState() const
+{
+    return {.recordsTestimony = m_room->recordsTestimony(),
+            .health = {m_room->health(ao2::PenaltyBar::defense), m_room->health(ao2::PenaltyBar::prosecution)},
+            .changes = m_healthChanges};
 }
 
 bool Courtroom::isJudge() const

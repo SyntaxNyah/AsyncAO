@@ -1,7 +1,7 @@
 #pragma once
 
-#include "app/room.h"
 #include "audio/player.h"
+#include "courtroom/assetaddresses.h"
 #include "courtroom/inifile.h"
 #include "media/mediamanager.h"
 #include "stage/sounds.h"
@@ -37,10 +37,16 @@ class Announcements : public QObject
     Q_OBJECT
 
 public:
-    Announcements(const Room &room, const stage::Stage &stage, stage::Sprites &sprites, stage::Sounds &sounds,
-                  media::MediaManager &media, audio::Player &player);
+    Announcements(const stage::Stage &stage, stage::Sprites &sprites, stage::Sounds &sounds, media::MediaManager &media,
+                  audio::Player &player);
     Q_DISABLE_COPY_MOVE(Announcements)
     ~Announcements() override;
+
+    // Before the stage gets them.
+    void setAssets(const courtroom::AssetAddresses &assets) { m_assets = assets; }
+    void setTestimony(bool isRecorded);
+    // The name is only for those a server has for itself.
+    void announce(ao2::RTAnimation animation, const QString &name);
 
     // The one that shows right now.
     [[nodiscard]] const std::optional<Announcement> &current() const { return m_current; }
@@ -54,18 +60,18 @@ Q_SIGNALS:
 private:
     void followBackground();
     void followTestimony();
-    void prepare(ao2::RTAnimation animation, const QString &name);
     // Once it is known whether there is a picture.
     void show(Announcement announcement);
     [[nodiscard]] QString soundOf(ao2::RTAnimation animation, const QString &name) const;
 
-    const Room &m_room;
     const stage::Stage &m_stage;
     stage::Sprites &m_sprites;
     stage::Sounds &m_sounds;
     media::MediaManager &m_media;
     audio::Player &m_player;
 
+    courtroom::AssetAddresses m_assets;
+    bool m_recordsTestimony = false;
     // The background's folder; empty for none.
     QString m_folder;
     courtroom::IniFile m_soundNames;

@@ -3,11 +3,13 @@
 #include "app/courtroom.h"
 #include "app/room.h"
 #include "config/settings.h"
+#include "demo/demofile.h"
 
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QLoggingCategory>
 #include <QTextStream>
 #include <QTimeZone>
@@ -28,9 +30,9 @@ constexpr QLatin1StringView ending{".log"};
 constexpr qsizetype longestFolderName = 100;
 constexpr qsizetype mostFiles = 5000;
 
-QString pathOf(const QString &folder, const ChatLogFile &file)
+QString pathOf(const QString &folder, const ChatLogFile &file, QLatin1StringView kind)
 {
-    return u"%1/%2/%3%4"_s.arg(folder, file.server, file.name, ending);
+    return u"%1/%2/%3%4"_s.arg(folder, file.server, file.name, kind);
 }
 
 // Without what no file system takes, and as AO2-Client has it for all other names.
@@ -61,9 +63,24 @@ QList<ChatLogFile> filesIn(const QString &folder)
     QList<ChatLogFile> files;
     const QStringList servers = QDir(folder).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
     for (const QString &server : servers) {
-        const QStringList names = QDir(folder + u'/' + server).entryList({u"*"_s + ending}, QDir::Files);
-        for (const QString &name : names) {
+        const QDir visits(folder + u'/' + server);
+        const QStringList logs = visits.entryList({u"*"_s + ending}, QDir::Files);
+        for (const QString &name : logs) {
             files.append({.server = server, .name = name.chopped(ending.size())});
+        }
+        const qsizetype first = files.size() - logs.size();
+        const QStringList demos = visits.entryList({u"*"_s + demo::fileEnding}, QDir::Files);
+        QHash<QString, qsizetype> places;
+        for (qsizetype i = first; i < files.size(); ++i) {
+            places.insert(files.at(i).name, i);
+        }
+        for (const QString &name : demos) {
+            const QString visit = name.chopped(demo::fileEnding.size());
+            if (const auto place = places.constFind(visit); place != places.constEnd()) {
+                files[*place].hasDemo = true;
+            } else {
+                files.append({.server = server, .name = visit, .hasLog = false, .hasDemo = true});
+            }
         }
     }
     // They begin with their time.
@@ -79,7 +96,10 @@ QList<SavedLine> linesOf(const QString &folder, const QList<ChatLogFile> &files)
     constexpr qint64 longestLine = 10'000;
     QList<SavedLine> lines;
     for (const ChatLogFile &each : files) {
-        QFile file(pathOf(folder, each));
+        if (!each.hasLog) {
+            continue;
+        }
+        QFile file(pathOf(folder, each, ending));
         if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
             qCWarning(lcChatLog).noquote() << file.fileName() << "cannot be read:" << file.errorString();
             continue;
@@ -155,9 +175,15 @@ ChatLogFile ChatLogs::start(const QString &serverName)
             .name = QDateTime::currentDateTimeUtc().toString(u"yyyy-MM-dd hh-mm-ss t"_s)};
 }
 
-void ChatLogs::append(const ChatLogFile &file, const QString &line)
+void ChatLogs::append(const ChatLogFile &file, const QString &line, Kind kind)
 {
-    m_files.start([path = pathOf(m_folder, file), line] { appendTo(path, line); });
+    const QString path = kind == Kind::Log ? pathOf(m_folder, file, ending) : demoPath(file);
+    m_files.start([path, line] { appendTo(path, line); });
+}
+
+QString ChatLogs::demoPath(const ChatLogFile &file) const
+{
+    return pathOf(m_folder, file, demo::fileEnding);
 }
 
 QFuture<QList<ChatLogFile>> ChatLogs::files()
@@ -170,8 +196,9 @@ QFuture<QList<SavedLine>> ChatLogs::read(const QList<ChatLogFile> &files)
     return QtConcurrent::run(&m_files, linesOf, m_folder, files);
 }
 
-ChatRecord::ChatRecord(ChatLogs &logs, const Room &room, const Courtroom &courtroom, const config::Settings &settings)
-    : m_logs(logs), m_room(room), m_settings(settings), m_file(ChatLogs::start(room.server().name))
+ChatRecord::ChatRecord(ChatLogs &logs, const Room &room, const Courtroom &courtroom, const config::Settings &settings,
+                       ChatLogFile file)
+    : m_logs(logs), m_room(room), m_settings(settings), m_file(std::move(file))
 {
     connect(&courtroom, &Courtroom::logged, this,
             [this](const LogLine &line) { write(u"[%1] %2"_s.arg(now(), textOf(line))); });

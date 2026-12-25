@@ -79,6 +79,10 @@ private Q_SLOTS:
     void thePlayerDecidesWhatShows();
     void thePlayerDecidesHowFastItGoes();
     void messagesCanInterruptEachOther();
+    void nothingMovesWhilePaused();
+    void aJumpShowsAMoment();
+    void aJumpDropsWhatWaits();
+    void nobodyStaysWhenItIsCleared();
 
 private:
     // Each picture has a colour of its own, by which the layers are told apart.
@@ -344,6 +348,79 @@ void StageTest::aShoutInterrupts()
     QTRY_COMPARE(m_stage->text().text.text, u"No"_s);
     const auto took = m_viewport->now() - start;
     QVERIFY2(took > milliseconds(1300) && took < milliseconds(2000), qPrintable(QString::number(took.count())));
+}
+
+void StageTest::nothingMovesWhilePaused()
+{
+    add(says(QString(40, u'a')));
+    QTRY_VERIFY(m_stage->text().shown > 2);
+    m_stage->setPaused(true);
+    const auto time = m_viewport->now();
+    const qsizetype shown = m_stage->text().shown;
+    QTest::qWait(150);
+    QCOMPARE(m_viewport->now(), time);
+    QCOMPARE(m_stage->text().shown, shown);
+
+    m_stage->setPaused(false);
+    QTRY_VERIFY(m_stage->text().shown > shown);
+    QTRY_VERIFY(m_stage->text().isFinished);
+    const auto took = m_viewport->now();
+    QVERIFY2(took < milliseconds(4000), qPrintable(QString::number(took.count())));
+}
+
+void StageTest::aJumpShowsAMoment()
+{
+    m_stage->setPaused(true);
+    ChatMessage message = says(QString(40, u'a'));
+    message.isAdditive = true;
+    message.shakes = {milliseconds(0)};
+    const auto jump = [this, &message](milliseconds played) {
+        m_stage->jumpTo(std::make_shared<const ChatMessage>(message), played, {.text = u"before"_s, .styles = {}});
+    };
+    jump(milliseconds(500));
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(b)normal"_s, u"defensedesk"_s}));
+    const qsizetype shown = m_stage->text().shown;
+    QVERIFY2(shown > 5 && shown < 25, qPrintable(QString::number(shown)));
+    QCOMPARE(m_stage->text().before.text, u"before"_s);
+    QVERIFY(!m_stage->isShaking());
+    QVERIFY(!m_stage->isIdle());
+
+    jump(milliseconds(300));
+    QTRY_VERIFY(m_stage->text().shown < shown);
+    QVERIFY(m_stage->text().shown > 0);
+
+    jump(milliseconds(60'000));
+    QTRY_VERIFY(m_stage->text().isFinished);
+    QCOMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)normal"_s, u"defensedesk"_s}));
+    QVERIFY(m_stage->isIdle());
+}
+
+void StageTest::aJumpDropsWhatWaits()
+{
+    add(says(QString(200, u'a')));
+    add(says(u"never"_s));
+    QTRY_VERIFY(m_stage->text().shown > 0);
+    m_stage->jumpTo(std::make_shared<const ChatMessage>(says(u"now"_s)), milliseconds(0));
+    // Itself, while its files are on their way.
+    QVERIFY(m_stage->waiting() <= 1);
+    // The scene does not go while the files of the next one are on their way.
+    QVERIFY(!layers().isEmpty());
+    QTRY_COMPARE(m_stage->text().text.text, u"now"_s);
+    QTRY_VERIFY(m_stage->isIdle());
+    QCOMPARE(m_stage->text().text.text, u"now"_s);
+}
+
+void StageTest::nobodyStaysWhenItIsCleared()
+{
+    ChatMessage message = says(u"a"_s);
+    message.evidence = 0;
+    add(message);
+    QTRY_VERIFY(m_stage->evidence().has_value());
+    m_stage->clear();
+    QCOMPARE(layers(), (QStringList{u"defenseempty"_s, u"defensedesk"_s}));
+    QVERIFY(!m_stage->text().isVisible);
+    QVERIFY(!m_stage->evidence());
+    QVERIFY(m_stage->isIdle());
 }
 
 void StageTest::missingFilesDoNotStopAMessage()

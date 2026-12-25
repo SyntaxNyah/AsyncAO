@@ -1,6 +1,6 @@
 #include "app/courtroompage.h"
 
-#include "app/chatboxvalues.h"
+#include "app/stagevalues.h"
 #include "ui/condition.h"
 
 #include <algorithm>
@@ -16,8 +16,7 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_effects(screen, *m_courtroom, this),
-      m_position(screen, *m_courtroom, this), m_writing(screen, *m_courtroom, this),
-      m_clocks(screen, m_courtroom->room(), this)
+      m_position(screen, *m_courtroom, this), m_writing(screen, *m_courtroom, this), m_clocks(screen, this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
@@ -25,7 +24,10 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     connect(&m_effects, &EffectPanel::changed, this, &CourtroomPage::show);
     connect(&m_position, &PositionPanel::changed, this, &CourtroomPage::show);
     connect(&m_writing, &WritingPanel::changed, this, &CourtroomPage::show);
+    m_clocks.setClocks(m_courtroom->room().clocks());
     connect(&m_clocks, &ClockPanel::changed, this, &CourtroomPage::show);
+    connect(&m_courtroom->room(), &Room::clocksChanged, this,
+            [this] { m_clocks.setClocks(m_courtroom->room().clocks()); });
     connect(m_courtroom.get(), &Courtroom::noticesChanged, this, &CourtroomPage::show);
     connect(&m_screen, &ui::Screen::assetWanted, this,
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
@@ -100,8 +102,6 @@ void CourtroomPage::handleInput()
 
 ui::Model CourtroomPage::model() const
 {
-    const stage::ShownText &shown = m_courtroom->stage().text();
-    const int flashes = m_courtroom->stage().flashes();
     const bool isPlaying = m_courtroom->room().character().has_value();
     const QString &character = m_courtroom->character();
     const QString panel = m_places->open(m_screen.droppedWith(u"log"_s));
@@ -115,27 +115,13 @@ ui::Model CourtroomPage::model() const
                    {u"shownames"_s, flag(m_courtroom->room().features().has(courtroom::feature::shownames))},
                    {u"showname"_s, m_courtroom->showname()},
                    {u"showname.usual"_s, m_courtroom->usualShowname()},
-                   {u"preanimation"_s, flag(m_courtroom->playsPreanimation())},
-                   {u"chat.shown"_s, flag(shown.isVisible)},
-                   {u"chat.name"_s, shown.isVisible ? shown.showname : QString()},
-                   {u"chat.shaking"_s, flag(m_courtroom->stage().isShaking())},
-                   {u"effect"_s, flag(m_courtroom->stage().hasEffectOverChatbox())},
-                   {u"sticker"_s, flag(m_courtroom->stage().hasSticker())},
-                   {u"flash"_s, flashes > 0 ? QString::number(flashes) : QString()},
-                   {u"chat.finished"_s, flag(shown.isVisible && shown.isFinished)}};
-    model.texts.insert(chatboxValues(shown.chatbox));
+                   {u"preanimation"_s, flag(m_courtroom->playsPreanimation())}};
+    model.texts.insert(stageValues(m_courtroom->stage()));
+    model.texts.insert(evidenceValues(m_courtroom->shownEvidence(), m_courtroom->room().assets()));
     if (!m_courtroom->notices().isEmpty()) {
         model.texts.insert(u"notice"_s, m_courtroom->notices().constFirst());
     }
     m_places->addTo(model);
-    if (const auto &evidence = m_courtroom->shownEvidence()) {
-        model.texts.insert(
-            {{u"shown.evidence"_s, QString::number(evidence->index)},
-             {u"shown.name"_s, evidence->item.name},
-             {u"shown.picture"_s, m_courtroom->room().assets().evidence(evidence->item.image).toString()},
-             {u"shown.left"_s, flag(evidence->isOnTheLeft)},
-             {u"shown.again"_s, flag(evidence->isAgain)}});
-    }
     QList<ui::Model::Entry> emotes;
     qsizetype number = 0;
     for (const courtroom::Emote &emote : m_courtroom->emotes()) {
@@ -166,9 +152,10 @@ void CourtroomPage::showText()
 {
     const stage::ShownText &shown = m_courtroom->stage().text();
     m_text.show(shown);
-    m_screen.setValue(u"chat.shown"_s, flag(shown.isVisible));
-    m_screen.setValue(u"chat.name"_s, shown.isVisible ? shown.showname : QString());
-    m_screen.setValue(u"chat.finished"_s, flag(shown.isVisible && shown.isFinished));
+    const QHash<QString, QString> values = textValues(shown);
+    for (const auto &[name, value] : values.asKeyValueRange()) {
+        m_screen.setValue(name, value);
+    }
 }
 
 } // namespace ao::app

@@ -2,6 +2,7 @@
 
 #include "app/connections.h"
 #include "app/courtroom.h"
+#include "app/demoplayer.h"
 #include "app/hotkeys.h"
 #include "app/media.h"
 #include "app/notifications.h"
@@ -66,8 +67,8 @@ public:
     // The lists are those of the server list screen.
     MainWindow(Services services, QList<QUrl> serverListAddresses);
 
-    // Shows the screen of that name: servers, settings, logs or about, and wardrobe or courtroom while the player is on
-    // a server.
+    // Shows the screen of that name: servers, settings, logs or about, wardrobe or courtroom while the player is on a
+    // server, and demo while one plays.
     void open(const QString &screenName);
 
 protected:
@@ -81,6 +82,8 @@ private:
         QLatin1StringView name;
         // Only for a player on a server.
         bool needsRoom = false;
+        // Only while one was chosen.
+        bool needsDemo = false;
         void (MainWindow::*addPages)(ui::Screen &screen) = nullptr;
     };
     [[nodiscard]] static const ScreenKind *kindOf(const QString &screenName);
@@ -88,12 +91,18 @@ private:
     void addSettings(ui::Screen &screen);
     void addAbout(ui::Screen &screen);
     void addLogs(ui::Screen &screen);
+    void addDemo(ui::Screen &screen);
     void addWardrobe(ui::Screen &screen);
     void addCourtroom(ui::Screen &screen);
     // What a button of any screen can ask for.
     void addActions(ui::Screen &screen);
 
-    [[nodiscard]] bool canOpen(const ScreenKind &kind) const { return !kind.needsRoom || m_session != nullptr; }
+    [[nodiscard]] bool canOpen(const ScreenKind &kind) const
+    {
+        return (!kind.needsRoom || m_session != nullptr) && (!kind.needsDemo || m_demo != nullptr);
+    }
+    // On a screen of its own. It ends when the player leaves that.
+    void playDemo(const QString &path);
     [[nodiscard]] const std::shared_ptr<const ui::Theme> &theme() const { return m_services.themes->theme(); }
     [[nodiscard]] bool hasScreen(const QString &screenName) const;
     // Builds everything again, from the theme as it is now.
@@ -138,6 +147,7 @@ private:
     int m_lastSession = 0;
     // The one in front; null while there is none.
     Session *m_session = nullptr;
+    std::shared_ptr<DemoPlayer> m_demo;
     // What the screen is made of.
     std::shared_ptr<const ui::Theme> m_shownTheme;
     // Whose courtroom or Wardrobe the screen shows.

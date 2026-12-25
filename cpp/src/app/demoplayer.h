@@ -1,0 +1,165 @@
+#pragma once
+
+#include "app/announcements.h"
+#include "app/clockpanel.h"
+#include "app/courtview.h"
+#include "app/media.h"
+#include "app/stagevalues.h"
+#include "app/volumes.h"
+#include "audio/player.h"
+#include "config/settings.h"
+#include "courtroom/assetaddresses.h"
+#include "demo/demo.h"
+#include "stage/music.h"
+#include "stage/sounds.h"
+#include "stage/sprites.h"
+#include "stage/stage.h"
+#include "viewport/viewport.h"
+
+#include <QElapsedTimer>
+#include <QHash>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QTimer>
+
+#include <array>
+#include <chrono>
+#include <optional>
+
+namespace ao::app {
+
+// A line of the transcript of a demo.
+struct DemoLine
+{
+    enum class Kind { Message, Song, Ooc };
+
+    // Its place in the list of events.
+    qsizetype event = 0;
+    Kind kind = Kind::Message;
+    std::chrono::milliseconds time{0};
+    QString name;
+    // Without markup; empty for a song that stops the music.
+    QString text;
+};
+
+// Plays a demo on a stage of its own, with no server or courtroom behind it. The time of the demo is all it goes by, so
+// it can go to any moment.
+class DemoPlayer : public QObject
+{
+    Q_OBJECT
+
+public:
+    enum class State { Reading, Failed, Ready };
+
+    // Reads the file in the background. The assets are for a demo that does not say where its files are, and for which
+    // the player has given no address.
+    DemoPlayer(const QString &path, config::Settings &settings, Media &media, QString assets,
+               audio::Player::Device device);
+    Q_DISABLE_COPY_MOVE(DemoPlayer)
+    ~DemoPlayer() override;
+
+    [[nodiscard]] State state() const { return m_state; }
+    // Why it cannot be played.
+    [[nodiscard]] const QString &problem() const { return m_problem; }
+    // Of the file.
+    [[nodiscard]] const QString &name() const { return m_name; }
+    [[nodiscard]] const QList<DemoLine> &lines() const { return m_lines; }
+    // The place in lines() of what happened last.
+    [[nodiscard]] std::optional<qsizetype> line() const { return m_line; }
+    [[nodiscard]] std::chrono::milliseconds length() const { return m_demo.length; }
+    [[nodiscard]] std::chrono::milliseconds position() const;
+    [[nodiscard]] bool isPlaying() const { return m_isPlaying; }
+
+    // The demo says where its files are.
+    [[nodiscard]] bool knowsAssets() const { return !m_demo.assets.isEmpty(); }
+    [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
+
+    // From the beginning when it is at its end.
+    void play();
+    void pause();
+    // Back to the beginning.
+    void stop();
+    void seek(std::chrono::milliseconds time);
+    // To the message after or before the one that shows. While it is paused, all of its text is there at once.
+    void nextMessage() { step(1); }
+    void previousMessage() { step(-1); }
+    void goToLine(qsizetype line);
+
+    [[nodiscard]] const stage::Stage &stage() const { return m_stage; }
+    [[nodiscard]] const Announcements &announcements() const { return m_announcements; }
+    [[nodiscard]] CourtState courtState() const;
+    [[nodiscard]] ClockPanel::Clocks clocks() const;
+    [[nodiscard]] const std::optional<ShownEvidence> &shownEvidence() const { return m_shownEvidence; }
+    [[nodiscard]] viewport::Viewport &viewport() { return m_viewport; }
+    [[nodiscard]] viewport::Viewport &overChatbox() { return m_overChatbox; }
+    [[nodiscard]] viewport::Viewport &sticker() { return m_sticker; }
+    // By its name on the server.
+    void playSound(const QString &name);
+
+Q_SIGNALS:
+    void changed();
+    // The position, a few times in a second.
+    void moved();
+    void lineChanged();
+    void clocksChanged();
+
+private:
+    void open(const demo::Demo &demo);
+    void listLines();
+    void useAssets();
+    void advance();
+    // What the next event does while it plays.
+    void takeNext();
+    // The stage shows this moment. The message has been going on for as long as it was played.
+    void show(const demo::Moment &moment, std::chrono::milliseconds position, std::chrono::milliseconds played);
+    void goToEvent(qsizetype event);
+    void step(int by);
+    void followSongs();
+    void followShownEvidence();
+    void setLineOf(qsizetype event);
+    // The texts that an additive message goes on from.
+    [[nodiscard]] stage::PastText textBefore(qsizetype message) const;
+    [[nodiscard]] demo::Message messageAt(qsizetype event) const;
+    // The nearest one in this direction.
+    [[nodiscard]] std::optional<qsizetype> messageBeside(qsizetype event, int direction) const;
+
+    config::Settings &m_settings;
+    Media &m_media;
+    QString m_name;
+    QString m_otherAssets;
+    State m_state = State::Reading;
+    QString m_problem;
+    demo::Demo m_demo;
+    QList<DemoLine> m_lines;
+
+    audio::Player m_player;
+    Volumes m_volumes;
+    stage::Sprites m_sprites;
+    stage::Sounds m_sounds;
+    stage::Music m_music;
+    viewport::Viewport m_viewport;
+    viewport::Viewport m_overChatbox{nullptr, viewport::Viewport::Ground::Clear};
+    viewport::Viewport m_sticker{nullptr, viewport::Viewport::Ground::Clear};
+    stage::Stage m_stage;
+    Announcements m_announcements;
+    courtroom::AssetAddresses m_assets;
+
+    bool m_isPlaying = false;
+    // The position is this and the time since then.
+    std::chrono::milliseconds m_start{0};
+    QElapsedTimer m_sinceStart;
+    QTimer m_timer{this};
+    demo::Moment m_moment;
+    // The event of the message that shows.
+    std::optional<qsizetype> m_shownMessage;
+    std::optional<qsizetype> m_line;
+    // The events of those that the stage has not begun.
+    QHash<const courtroom::ChatMessage *, qsizetype> m_waiting;
+    // The events of the songs that are heard. Others only begin once the player has stopped looking around.
+    std::array<std::optional<qsizetype>, 2> m_heardSongs;
+    QTimer m_songWait{this};
+    std::optional<ShownEvidence> m_shownEvidence;
+};
+
+} // namespace ao::app

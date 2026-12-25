@@ -11,6 +11,7 @@
   .logs-place { height: 28px; padding: 0 10px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--soft); border-radius: var(--radius); }
   .logs-place.visit { height: 40px; padding: 3px 10px; line-height: 17px; }
   .visit-server { font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+  .visit-demo { font-size: 13px; color: var(--accent); }
   .logs-place:hover { background-color: var(--hover); color: var(--text); }
   .logs-place.on { background-color: var(--chosen); color: var(--text); }
   .logs-content { display: flex; flex-direction: column; min-height: 0; margin: 8px; background-color: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }

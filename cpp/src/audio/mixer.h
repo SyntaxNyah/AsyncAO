@@ -84,6 +84,9 @@ public:
     void setVolume(Group group, float volume);
     void setMusicVolume(std::size_t channel, float volume);
 
+    // From every thread: everything stands still, and what is planned waits with it.
+    void setPaused(bool isPaused) { m_isPaused = isPaused; }
+
     // From every thread: another output takes over, whose clock has nothing to do with the last one's.
     void restartClock() { m_isClockNew = true; }
 
@@ -156,6 +159,9 @@ private:
 
     Ring<Command> m_commands;
     std::array<Voices, groupCount> m_groups;
+    std::atomic<bool> m_isPaused = false;
+    // Down to nothing when it pauses, so that this makes no click.
+    Fade m_running;
     std::array<Music, musicChannels> m_music;
 
     // How many frames were mixed, and when the first one was, going by all blocks so far.

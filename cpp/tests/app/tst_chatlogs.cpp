@@ -94,7 +94,7 @@ void ChatLogsTest::whatIsSaidIsSaved()
 {
     {
         ChatLogs logs(folder());
-        const ChatRecord record(logs, *m_room, *m_courtroom, *m_settings);
+        const ChatRecord record(logs, *m_room, *m_courtroom, *m_settings, ChatLogs::start(u"Court"_s));
         const QSignalSpy logged(m_courtroom.get(), &ao::app::Courtroom::logged);
         const QSignalSpy oocLogged(m_courtroom.get(), &ao::app::Courtroom::oocLogged);
         send(u"CT#Sis#Two\nlines#0#%"_s);
@@ -122,7 +122,7 @@ void ChatLogsTest::nothingIsSavedWithoutTheSetting()
     m_settings->savesLogs.set(false);
     {
         ChatLogs logs(folder());
-        const ChatRecord record(logs, *m_room, *m_courtroom, *m_settings);
+        const ChatRecord record(logs, *m_room, *m_courtroom, *m_settings, ChatLogs::start(u"Court"_s));
         const QSignalSpy oocLogged(m_courtroom.get(), &ao::app::Courtroom::oocLogged);
         send(u"CT#Sis#Hello#0#%"_s);
         QTRY_COMPARE(oocLogged.size(), 1);

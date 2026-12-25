@@ -157,6 +157,8 @@ Q_SIGNALS:
     void entered();
     void backgroundChanged();
     void subthemeChanged();
+    // Everything the server sends, before the room knows of it.
+    void packetReceived(const ao2::PacketToClient &packet);
     // The server moves the player.
     void positionForced(const QString &position);
     void positionsChanged();

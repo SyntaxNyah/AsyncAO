@@ -67,6 +67,9 @@ public:
     void setLoop(std::size_t channel, const LoopPoints &loop);
     [[nodiscard]] std::optional<SongPosition> position(std::size_t channel) const;
 
+    // Songs and sounds stand still, also those that are planned.
+    void setPaused(bool isPaused) { m_mixer->setPaused(isPaused); }
+
     // From 0 to 1, in even steps for the ear.
     void setVolume(Group group, double volume);
     void setMusicVolume(std::size_t channel, double volume);

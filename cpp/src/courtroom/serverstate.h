@@ -83,6 +83,8 @@ struct ServerClock
     std::chrono::milliseconds rest{0};
 
     [[nodiscard]] std::chrono::milliseconds remaining(Clock::time_point now) const;
+    // Does what the server says.
+    void follow(const ao2::TI &packet, Clock::time_point now);
 };
 
 // AO2-Client has as many.

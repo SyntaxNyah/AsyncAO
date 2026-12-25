@@ -48,6 +48,7 @@ private Q_SLOTS:
     void theWindowOpensWithTheFirstScreen();
     void buttonsLeadToTheOtherScreens();
     void hotkeysAreMadeInTheSettings();
+    void aRecordedVisitPlaysOnItsOwnScreen();
     void aLoadedThemeIsNotLoadedAgain();
     void aNewScreenIsReadyBeforeItShows();
     void leavingTheServerListEndsItsConnection();
@@ -316,6 +317,29 @@ void MainWindowTest::backLeadsToTheServerList()
 }
 
 // Opening a screen of a loaded theme needs no event loop, so no file is read again.
+void MainWindowTest::aRecordedVisitPlaysOnItsOwnScreen()
+{
+    // Without a demo there is no such screen.
+    openAndWait(u"servers"_s);
+    m_window->open(u"demo"_s);
+    QVERIFY(current()->item(u"search"_s) != nullptr);
+
+    const auto visit = ao::app::ChatLogs::start(u"Court"_s);
+    for (const QString &record : {u"SC#Phoenix#%"_s, u"MS#1#-#Phoenix#normal#Hello#def#1#0#0#0#0#0#0#0#0#%"_s}) {
+        m_chatLogs->append(visit, record, ao::app::ChatLogs::Kind::Demo);
+    }
+    openAndWait(u"logs"_s);
+    QTRY_VERIFY(current()->item(u"logs-visit-0"_s) != nullptr);
+    click(u"logs-visit-0"_s);
+    QTRY_VERIFY(current()->item(u"logs-demo"_s) != nullptr);
+    click(u"logs-demo"_s);
+    QTRY_VERIFY(current()->item(u"demo-line-0"_s) != nullptr);
+    click(u"back"_s);
+    QTRY_VERIFY(current()->item(u"logs-search"_s) != nullptr);
+    m_window->open(u"demo"_s);
+    QVERIFY(current()->item(u"logs-search"_s) != nullptr);
+}
+
 void MainWindowTest::aLoadedThemeIsNotLoadedAgain()
 {
     openAndWait(u"servers"_s);
