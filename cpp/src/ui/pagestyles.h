@@ -56,12 +56,12 @@ public:
 private:
     void markChangedInside(Node &node);
     [[nodiscard]] std::optional<QSizeF> containerSizeFor(const Box &box, const ContainerQuery &query) const;
-    void restyle();
+    void restyle(bool isZoomed);
     [[nodiscard]] SharedStyles::Pointer sharedStyleOf(const Box &box, States generatedStates,
                                                       const SharedStyle *before);
     void startMoving(Node &node);
     void startAnimations(Node &node);
-    void updateKeyframes(Node &node);
+    void updateKeyframes(Node &node, bool isZoomed);
     [[nodiscard]] QList<StyledKeyframe> keyframesOf(const Node &node, const QString &animation);
     void advanceNode(Node &node, ScreenTime time);
 
@@ -71,6 +71,7 @@ private:
     QStringList m_problems;
     // What the styles were last worked out for.
     MediaEnvironment m_styled;
+    double m_styledZoom = 1;
     std::vector<Node *> m_restyled;
     // Those that isMoving is set for.
     std::vector<Node *> m_moving;

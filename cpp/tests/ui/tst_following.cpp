@@ -3,6 +3,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QImage>
 #include <QQuickWindow>
@@ -12,6 +13,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <initializer_list>
 
 using namespace Qt::StringLiterals;
 using ao::ui::loadTheme;
@@ -167,6 +169,7 @@ class FollowingTest : public QObject
 private Q_SLOTS:
     void aChangedPageIsLikeAFreshOne();
     void aShortenedTextGetsItsLettersBack();
+    void anotherFontHasItsOwnLetters();
 };
 
 void FollowingTest::aShortenedTextGetsItsLettersBack()
@@ -191,6 +194,40 @@ void FollowingTest::aShortenedTextGetsItsLettersBack()
     screen.setSize(wide);
     screen.ensurePolished();
     QCOMPARE(screen.placeOf(u"label"_s), before);
+}
+
+void FollowingTest::anotherFontHasItsOwnLetters()
+{
+    // A computer without a screen can have no fonts of its own.
+    const auto familyIn = [](const QString &file) {
+        return QFontDatabase::applicationFontFamilies(QFontDatabase::addApplicationFont(file)).value(0);
+    };
+    const QString one = familyIn(QStringLiteral(OTHER_FONT));
+    const QString other = familyIn(QStringLiteral(TEST_FONT));
+    QVERIFY(!one.isEmpty() && !other.isEmpty());
+    // The row leaves the text as much room as before, so its lines would still fit.
+    const auto theme = themeOf(u"screen { font-size: 20px; background: #fff; color: #000; }"
+                               "#label { width: 300px; font-family: var(--font); }"_s,
+                               u"<div id=\"label\">Settings</div>"_s);
+    QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+    const QHash<QString, QString> before{{u"--font"_s, u'"' + one + u'"'}};
+    const QHash<QString, QString> after{{u"--font"_s, u'"' + other + u'"'}};
+
+    const auto pictureOf = [&theme](std::initializer_list<QHash<QString, QString>> steps) {
+        QQuickWindow window;
+        window.resize(windowSize);
+        Screen screen(*theme, u"test"_s, {}, window.contentItem());
+        screen.setSize(windowSize);
+        QImage picture;
+        for (const auto &variables : steps) {
+            screen.setVariables(variables);
+            picture = window.grabWindow();
+        }
+        return picture;
+    };
+    const QImage expected = pictureOf({after});
+    QVERIFY(expected != pictureOf({before}));
+    QCOMPARE(pictureOf({before, after}), expected);
 }
 
 void FollowingTest::aChangedPageIsLikeAFreshOne()

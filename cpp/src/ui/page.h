@@ -35,6 +35,7 @@ struct Page
     timing::Clock::time_point start = time.now();
     MovingPictures pictures;
     Model model;
+    double zoom = 1;
     // Declarations of variables that win over those of the theme.
     QString variables;
     std::unique_ptr<Element> content;

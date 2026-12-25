@@ -236,6 +236,8 @@ struct Units
     double fontSize = 0;
     double rootFontSize = 0;
     QSizeF viewport;
+    // How large a pixel of the style sheet is; the font sizes above have it already.
+    double zoom = 1;
     // What "ch" and "ex" are measured with; without one, both are half of the font size.
     const QFont *font = nullptr;
     // Which of the two colours of light-dark() counts.

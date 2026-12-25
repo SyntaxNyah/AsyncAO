@@ -43,6 +43,8 @@ public:
     void setCommonModel(const Model &model);
     // Variables of CSS, such as "--side-width", that win over those of the theme. An empty value is the theme's own.
     void setVariables(const QHash<QString, QString> &variables);
+    // How large the pixels of the theme are. Its parts of the window, such as vw, stay as they are.
+    void setZoom(double zoom);
     // One value of the model. A checkbox is "true" or empty.
     void setValue(const QString &name, const QString &value) { m_controls.setValue(name, value); }
     void scrollBy(double distance) { scrollBy(QPointF(0, distance)); }

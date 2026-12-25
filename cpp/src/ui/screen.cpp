@@ -223,6 +223,15 @@ void Screen::addCommonModel()
     polish();
 }
 
+void Screen::setZoom(double zoom)
+{
+    if (zoom != m_page.zoom) {
+        m_page.zoom = zoom;
+        m_controls.closeList();
+        polish();
+    }
+}
+
 void Screen::setVariables(const QHash<QString, QString> &variables)
 {
     QString declarations;

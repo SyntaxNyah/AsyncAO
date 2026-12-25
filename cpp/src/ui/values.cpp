@@ -258,8 +258,10 @@ private:
             return {.length = {.isAuto = false, .percent = value}};
         }
         double scale = 0;
-        if (unit.isEmpty() || unit == u"px") {
+        if (unit.isEmpty()) {
             scale = 1;
+        } else if (unit == u"px") {
+            scale = m_units.zoom;
         } else if (unit == u"em") {
             scale = m_units.fontSize;
         } else if (unit == u"ch") {

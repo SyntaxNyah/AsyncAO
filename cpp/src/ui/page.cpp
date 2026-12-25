@@ -35,16 +35,17 @@ void Page::requestFrame() const
 
 Units Page::units() const
 {
-    return {.fontSize = rootFontSize,
-            .rootFontSize = rootFontSize,
+    return {.fontSize = rootFontSize * zoom,
+            .rootFontSize = rootFontSize * zoom,
             .viewport = screen.size(),
+            .zoom = zoom,
             .isDark = environment().isDark};
 }
 
 MediaEnvironment Page::environment() const
 {
     const QStyleHints *hints = QGuiApplication::styleHints();
-    return {.viewport = screen.size(),
+    return {.viewport = screen.size() / zoom,
             .isDark = hints->colorScheme() == Qt::ColorScheme::Dark,
             .prefersReducedMotion = hints->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion};
 }

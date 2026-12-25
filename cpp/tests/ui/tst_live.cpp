@@ -110,6 +110,7 @@ private Q_SLOTS:
     void aDoubleClickIsNoSecondClick();
     void aClickIsHeard();
     void whatIsCommonStaysWithEveryModel();
+    void theZoomChangesPixelsOnly();
     void anEdgeIsPulled_data();
     void anEdgeIsPulled();
     void thePlayersStyleComesLast();
@@ -1028,6 +1029,30 @@ void LiveTest::whatIsCommonStaysWithEveryModel()
     QCOMPARE(value(u"a"_s) + value(u"b"_s) + value(u"c"_s), u"43"_s);
     m_screen->setCommonModel({});
     QCOMPARE(value(u"a"_s) + value(u"b"_s) + value(u"c"_s), u"4"_s);
+}
+
+void LiveTest::theZoomChangesPixelsOnly()
+{
+    // The window is 400 wide and 300 high.
+    show(u"<div id=\"fixed\"></div><div id=\"part\"></div><div id=\"em\"></div><div id=\"wide\"></div>"_s, {},
+         u"#fixed { width: 40px; height: 10px; } #part { width: 50vw; height: 10px; }"
+         "#em { font-size: 20px; width: 2em; height: 1rem; } #wide { width: 10px; height: 10px; }"
+         "@media (width >= 300px) { #wide { width: 20px; } }"_s);
+    const auto sizeOf = [this](const QString &id) {
+        m_screen->ensurePolished();
+        return m_screen->placeOf(id)->size();
+    };
+    QCOMPARE(sizeOf(u"wide"_s), QSizeF(20, 10));
+    m_screen->setZoom(1.5);
+    QCOMPARE(sizeOf(u"fixed"_s), QSizeF(60, 15));
+    QCOMPARE(sizeOf(u"part"_s), QSizeF(200, 15));
+    QCOMPARE(sizeOf(u"em"_s), QSizeF(60, 24));
+    // The window is only 267 of those pixels wide.
+    QCOMPARE(sizeOf(u"wide"_s), QSizeF(15, 15));
+    m_screen->setZoom(1);
+    QCOMPARE(sizeOf(u"fixed"_s), QSizeF(40, 10));
+    QCOMPARE(sizeOf(u"em"_s), QSizeF(40, 16));
+    QCOMPARE(sizeOf(u"wide"_s), QSizeF(20, 10));
 }
 
 void LiveTest::anEdgeIsPulled_data()

@@ -148,7 +148,9 @@ whole list. Blocks may be nested 32 deep. Once an element takes a value with `in
 every change of a parent's style is passed down to the elements inside, which costs a little in large screens.
 
 Media queries ask about the size of the screen element. Sizes are in `px`, or `em` and `rem` of 16px. Colour scheme and
-reduced motion follow the system's settings while the page is open. What an untrue `@supports` holds is not read at all.
+reduced motion follow the system's settings while the page is open. When the player has another size for the whole
+interface, one `px` is that much larger, and media and container queries count in these larger pixels. What an
+untrue `@supports` holds is not read at all.
 
 Sizes and colours: `min()` and the others that mix pixels and percentages can be added to plain sizes and multiplied,
 but not added to each other, take at most 32 sizes, and do not move smoothly in animations. Colours are also written

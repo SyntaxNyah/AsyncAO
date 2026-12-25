@@ -90,7 +90,7 @@ std::optional<QSizeF> PageStyles::containerSizeFor(const Box &box, const Contain
         const ContainerType type = node != nullptr ? node->style->computed.containerType : ContainerType::Normal;
         const bool answers = type == ContainerType::Size || (type == ContainerType::InlineSize && !query.asksForHeight);
         if (answers && (query.name.isEmpty() || node->style->computed.containerNames.contains(query.name))) {
-            return node->containerSize.isValid() ? std::optional(node->containerSize) : std::nullopt;
+            return node->containerSize.isValid() ? std::optional(node->containerSize / m_page.zoom) : std::nullopt;
         }
     }
     return std::nullopt;
@@ -157,6 +157,8 @@ void PageStyles::updateText(Node &node)
             child->remembered = {};
             if (child->text->font() != style.font) {
                 child->text->setFont(style.font);
+                // A line that still fits would keep the letters of the other font.
+                child->text->clearLayout();
             }
             child->text->setTextOption(option);
         }
@@ -310,7 +312,7 @@ void PageStyles::restyleInContainers()
             }
             const QSizeF size = innerSizeOf(*node->box);
             const QSizeF before = std::exchange(node->containerSize, size);
-            if (before != size && m_page.theme->styles.changesBetween(before, size)) {
+            if (before != size && m_page.theme->styles.changesBetween(before / m_page.zoom, size / m_page.zoom)) {
                 changed.emplace_back(node.get(), !before.isValid());
             }
         }
@@ -329,18 +331,23 @@ void PageStyles::restyleInContainers()
 bool PageStyles::followEnvironment()
 {
     const MediaEnvironment before = m_styled;
-    const bool isOther = !before.viewport.isEmpty() && before != m_page.environment();
+    const bool isZoomed = std::exchange(m_styledZoom, m_page.zoom) != m_page.zoom;
+    const bool isOther = !before.viewport.isEmpty() && (isZoomed || before != m_page.environment());
     if (isOther) {
-        restyle();
+        restyle(isZoomed);
     }
     m_styled = m_page.environment();
     return isOther;
 }
 
 // For a new size of the window. Most elements do not care about it.
-void PageStyles::restyle()
+void PageStyles::restyle(bool isZoomed)
 {
-    m_sharedStyles.forgetViewport();
+    if (isZoomed) {
+        m_sharedStyles.keepOnly({});
+    } else {
+        m_sharedStyles.forgetViewport();
+    }
     const bool changesRules = m_page.theme->styles.changesBetween(m_styled, m_page.environment());
     QSet<quint64> inheritedIds{0};
     // Parents come first, so what an element inherits is up to date when its turn comes.
@@ -348,10 +355,10 @@ void PageStyles::restyle()
         const Node *parent = m_page.nodes.find(node->box->parent);
         const bool inheritsNewValues = parent != nullptr && parent->changedForChildren;
         node->changedForChildren = false;
-        if (changesRules || inheritsNewValues || node->style->computed.dependsOnViewport) {
+        if (isZoomed || changesRules || inheritsNewValues || node->style->computed.dependsOnViewport) {
             styleNode(*node);
         }
-        updateKeyframes(*node);
+        updateKeyframes(*node, isZoomed);
         inheritedIds.insert(node->style->inheritedId);
     }
     m_sharedStyles.keepOnly(inheritedIds);
@@ -375,11 +382,11 @@ void PageStyles::startAnimations(Node &node)
 }
 
 // For a new size of the window.
-void PageStyles::updateKeyframes(Node &node)
+void PageStyles::updateKeyframes(Node &node, bool isZoomed)
 {
     const QList<Animation> animations = node.motion.target().animations;
     for (const Animation &animation : animations) {
-        if (node.motion.dependsOnViewport(animation.name)) {
+        if (isZoomed || node.motion.dependsOnViewport(animation.name)) {
             node.motion.setKeyframes(animation.name, keyframesOf(node, animation.name));
             startMoving(node);
         }
