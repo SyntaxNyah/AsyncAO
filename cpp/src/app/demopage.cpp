@@ -16,6 +16,7 @@ using ui::flag;
 
 namespace {
 
+constexpr const auto &videoRates = config::Settings::videoRates;
 QString textOf(milliseconds time)
 {
     const auto minutes = std::chrono::floor<std::chrono::minutes>(time);
@@ -76,6 +77,15 @@ void DemoPage::handleVideo()
 {
     m_handlers.onValue(u"demo.video.width"_s, [this](const QString &width) { m_videoWidth = width; });
     m_handlers.onValue(u"demo.video.height"_s, [this](const QString &height) { m_videoHeight = height; });
+    m_handlers.onValue(u"demo.video.rate"_s, [this](const QString &place) {
+        const auto last = static_cast<int>(videoRates.size()) - 1;
+        m_settings.videoRate.set(videoRates.at(static_cast<std::size_t>(std::clamp(place.toInt(), 0, last))));
+        show();
+    });
+    m_handlers.onValue(u"demo.video.sound"_s, [this](const QString &value) {
+        m_settings.videoHasSound.set(ui::isTrue(value));
+        show();
+    });
     m_handlers.onAction(u"demo.video.start"_s, [this](const QString &) {
         if (m_player->state() != DemoPlayer::State::Ready || m_video->state() == DemoExport::State::Running) {
             return;
@@ -90,6 +100,13 @@ void DemoPage::handleVideo()
     });
     m_handlers.onAction(u"demo.video.cancel"_s, [this](const QString &) { m_video->cancel(); });
     connect(&m_videoDialog, &PathDialog::chosen, this, &DemoPage::exportTo);
+    connect(m_video.get(), &DemoExport::pictureMade, &m_preview, &VideoPreview::show);
+    connect(m_video.get(), &DemoExport::changed, this, [this] {
+        if (m_video->state() != DemoExport::State::Running) {
+            m_preview.show({});
+        }
+    });
+    m_screen.embed(u"demo-video-picture"_s, m_preview);
 }
 
 void DemoPage::exportTo(const QString &file)
@@ -106,7 +123,9 @@ void DemoPage::exportTo(const QString &file)
     m_settings.videoHeight.set(size.height());
     m_videoWidth = QString::number(size.width());
     m_videoHeight = QString::number(size.height());
-    m_video->start(file, size, m_theme);
+    m_video->start(file,
+                   {.size = size, .picturesPerSecond = m_settings.videoRate(), .hasSound = m_settings.videoHasSound()},
+                   m_theme);
 }
 
 void DemoPage::listLines()
@@ -141,8 +160,17 @@ ui::Model DemoPage::model() const
         {u"demo.assets"_s, m_assets},
         {u"demo.assets.wanted"_s, flag(state == DemoPlayer::State::Ready && !m_player->knowsAssets())}};
     const DemoExport::State video = m_video->state();
+    const auto rate = std::ranges::find(videoRates, m_settings.videoRate());
+    QList<ui::Model::Entry> rates;
+    for (const int each : videoRates) {
+        rates.append({{u"rate"_s, QString::number(each)}, {u"on"_s, flag(each == *rate)}});
+    }
+    model.lists.insert(u"demo.video.rates"_s, rates);
     model.texts.insert({{u"demo.video.width"_s, m_videoWidth},
                         {u"demo.video.height"_s, m_videoHeight},
+                        {u"demo.video.rate"_s, QString::number(rate - videoRates.begin())},
+                        {u"demo.video.rate.last"_s, QString::number(videoRates.size() - 1)},
+                        {u"demo.video.sound"_s, flag(m_settings.videoHasSound())},
                         {u"demo.video.running"_s, flag(video == DemoExport::State::Running)},
                         {u"demo.video.percent"_s, QString::number(m_video->percent())},
                         {u"demo.video.done"_s, flag(video == DemoExport::State::Done)},

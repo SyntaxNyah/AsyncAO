@@ -10,6 +10,8 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include <algorithm>
+#include <array>
 #include <concepts>
 #include <type_traits>
 
@@ -52,6 +54,9 @@ public:
     // The sides of a video, in pixels. More than the largest is not in H.264.
     static constexpr int smallestVideo = 64;
     static constexpr int largestVideo = 4096;
+    // Those that films and players know. The sound of one picture is a whole number of samples with each of them.
+    static constexpr std::array videoRates{15, 24, 30, 60};
+    static constexpr int usualVideoRate = 30;
 
     // Reads the file at once, because the first window already depends on it.
     explicit Settings(const QString &file, QObject *parent = nullptr);
@@ -188,6 +193,14 @@ public:
                             values::inRange(smallestVideo, largestVideo)};
     Setting<int> videoHeight{this, QStringLiteral("demo/videoHeight"), usualVideoHeight,
                              values::inRange(smallestVideo, largestVideo)};
+    // Pictures in a second.
+    Setting<int> videoRate{this,
+                           QStringLiteral("demo/videoRate"),
+                           usualVideoRate,
+                           {.smallest = {}, .largest = {}, .accepts = [](const QVariant &rate) {
+                                return std::ranges::contains(videoRates, rate.toInt());
+                            }}};
+    Setting<bool> videoHasSound{this, QStringLiteral("demo/videoHasSound"), true};
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.

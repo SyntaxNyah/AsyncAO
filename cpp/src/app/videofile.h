@@ -1,5 +1,7 @@
 #pragma once
 
+#include "config/settings.h"
+
 #include <QAudioBuffer>
 #include <QImage>
 #include <QObject>
@@ -15,6 +17,14 @@ namespace ao::app {
 
 class VideoRecorder;
 
+struct VideoFormat
+{
+    // Has to be even.
+    QSize size;
+    int picturesPerSecond = config::Settings::usualVideoRate;
+    bool hasSound = true;
+};
+
 // Writes pictures and sound to an MP4 file, as fast as they can be packed. The file only gets its name once it is
 // complete, so one that was there before stays until then.
 class VideoFile : public QObject
@@ -22,8 +32,7 @@ class VideoFile : public QObject
     Q_OBJECT
 
 public:
-    // The size has to be even.
-    VideoFile(QString path, const QSize &size, int picturesPerSecond);
+    VideoFile(QString path, const VideoFormat &format);
     Q_DISABLE_COPY_MOVE(VideoFile)
     // Leaves nothing behind when it is not complete.
     ~VideoFile() override;
@@ -34,7 +43,7 @@ public:
     // There is room for the next one.
     [[nodiscard]] bool wantsPicture() const;
     void addPicture(const QImage &picture);
-    // Left and right in turn, at the rate of the mixer. Goes on where the last sound ended.
+    // Left and right in turn, at the rate of the mixer. Goes on where the last sound ended. Only for a file with sound.
     void addSound(const std::vector<float> &samples);
     // No more of either comes.
     void finish();
@@ -50,7 +59,7 @@ private:
     void takeEnd();
 
     QString m_path;
-    int m_picturesPerSecond;
+    VideoFormat m_format;
     // Lives on until the file is closed.
     VideoRecorder *m_recorder;
     // Each input asks for one at a time. Sending more loses pictures, although the input says that it took them.

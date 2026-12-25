@@ -6,6 +6,7 @@
 #include "app/handlers.h"
 #include "app/pathdialog.h"
 #include "app/pictures.h"
+#include "app/videopreview.h"
 #include "config/settings.h"
 #include "ui/screen.h"
 
@@ -47,6 +48,7 @@ private:
     config::Settings &m_settings;
     Handlers m_handlers{m_screen, this};
     DemoStage m_stage;
+    VideoPreview m_preview;
     PathDialog m_videoDialog{this, PathDialog::Kind::NewFile, tr("Videos (*.mp4)")};
     // The page builds its model often, but these only change with the line that plays.
     QList<ui::Model::Entry> m_lines;

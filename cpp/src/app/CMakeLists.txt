@@ -79,6 +79,7 @@ qt_add_library(ao_app STATIC
     updates.cpp updates.h
     userstyle.cpp userstyle.h
     videofile.cpp videofile.h
+    videopreview.cpp videopreview.h
     volumes.cpp volumes.h
     wardrobepage.cpp wardrobepage.h
     wardrobeview.cpp wardrobeview.h)
@@ -124,8 +125,8 @@ set(theme_files
     modules/text-color.html
     modules/search.html
     modules/server-tabs.html
-    modules/shouts.html
     modules/start-menu.html
+    modules/shouts.html
     modules/stage.html
     modules/style.html
     modules/volume.html

@@ -12,7 +12,7 @@ struct Check
 {
     std::optional<double> smallest;
     std::optional<double> largest;
-    // For everything that is not a number.
+    // For what limits cannot say.
     bool (*accepts)(const QVariant &value) = nullptr;
 };
 

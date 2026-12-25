@@ -392,6 +392,16 @@ void DemoPageTest::theSizeOfItsVideoCanBeGiven()
     QCOMPARE(m_settings->videoHeight(), 1080);
     QCOMPARE(shown(u"demo.video.width"_s), u"1280"_s);
     QCOMPARE(shown(u"demo.video.height"_s), u"1080"_s);
+    Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, u"3"_s);
+    Q_EMIT m_demoScreen->valueEdited(u"demo.video.sound"_s, QString());
+    QCOMPARE(m_settings->videoRate(), 60);
+    QVERIFY(!m_settings->videoHasSound());
+    QCOMPARE(shown(u"demo.video.rate"_s), u"3"_s);
+    Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, u"0"_s);
+    QCOMPARE(m_settings->videoRate(), 15);
+    // A theme can have a longer slider.
+    Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, u"7"_s);
+    QCOMPARE(m_settings->videoRate(), 60);
     // Nothing can be drawn here without a screen, and it says so.
     QCOMPARE(m_video->state(), DemoExport::State::Failed);
     QVERIFY(shown(u"demo.unready"_s).isEmpty());

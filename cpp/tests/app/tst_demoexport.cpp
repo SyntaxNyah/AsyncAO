@@ -101,6 +101,7 @@ private Q_SLOTS:
     void cleanup();
 
     void aVideoHasEverythingAtItsTime();
+    void aVideoHasTheRateAskedForAndNoSoundUnlessWanted();
     void aVideoIsFasterThanTheDemo();
     void aVideoCanBeCancelled();
     void aVideoThatCannotBeWrittenSaysSo();
@@ -176,7 +177,7 @@ void DemoExportTest::aVideoHasEverythingAtItsTime()
     QFile old(path);
     QVERIFY(old.open(QIODevice::WriteOnly));
     old.close();
-    m_video->start(path, videoSize, *m_theme);
+    m_video->start(path, {.size = videoSize}, *m_theme);
     QCOMPARE(m_video->problem(), QString());
     QCOMPARE(m_video->state(), DemoExport::State::Running);
     constexpr auto longest = 40s;
@@ -221,10 +222,33 @@ void DemoExportTest::aVideoHasEverythingAtItsTime()
     QVERIFY2(began > 1950ms && began < 2080ms, qPrintable(QString::number(began.count())));
 }
 
+void DemoExportTest::aVideoHasTheRateAskedForAndNoSoundUnlessWanted()
+{
+    openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, u"MC#beep.wav#0#%"_s, u"wait#2000#%"_s,
+              u"CT#Maya#The end#0#%"_s});
+    const QString path = m_folder->filePath(u"silent.mp4"_s);
+    const QSignalSpy shown(m_video.get(), &DemoExport::pictureMade);
+    m_video->start(path, {.size = videoSize, .picturesPerSecond = 60, .hasSound = false}, *m_theme);
+    constexpr auto longest = 30s;
+    QTRY_COMPARE_WITH_TIMEOUT(m_video->state(), DemoExport::State::Done, longest);
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QList<quint32> samples = samplesIn(file.readAll());
+    // The player sees what is made.
+    QVERIFY(!shown.isEmpty());
+    QCOMPARE(shown.constFirst().constFirst().value<QImage>().size(), videoSize);
+    // Only the pictures.
+    QCOMPARE(samples.size(), 1);
+    constexpr quint32 fewest = 118;
+    constexpr quint32 most = 126;
+    QVERIFY2(samples.constFirst() >= fewest && samples.constFirst() <= most,
+             qPrintable(QString::number(samples.constFirst())));
+}
+
 void DemoExportTest::aVideoIsFasterThanTheDemo()
 {
     openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, says(u"One"_s), u"wait#60000#%"_s, says(u"Two"_s)});
-    m_video->start(m_folder->filePath(u"long.mp4"_s), videoSize, *m_theme);
+    m_video->start(m_folder->filePath(u"long.mp4"_s), {.size = videoSize}, *m_theme);
     constexpr auto longest = 30s;
     QTRY_COMPARE_WITH_TIMEOUT(m_video->state(), DemoExport::State::Done, longest);
 }
@@ -232,7 +256,7 @@ void DemoExportTest::aVideoIsFasterThanTheDemo()
 void DemoExportTest::aVideoCanBeCancelled()
 {
     openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, u"wait#600000#%"_s, says(u"One"_s)});
-    m_video->start(m_folder->filePath(u"never.mp4"_s), videoSize, *m_theme);
+    m_video->start(m_folder->filePath(u"never.mp4"_s), {.size = videoSize}, *m_theme);
     QTRY_VERIFY(m_video->percent() > 0);
     m_video->cancel();
     QCOMPARE(m_video->state(), DemoExport::State::Idle);
@@ -242,7 +266,7 @@ void DemoExportTest::aVideoCanBeCancelled()
 void DemoExportTest::aVideoThatCannotBeWrittenSaysSo()
 {
     openDemo({u"SC#Phoenix#%"_s, u"CT#Maya#Hello#0#%"_s});
-    m_video->start(m_folder->filePath(u"nowhere/court.mp4"_s), videoSize, *m_theme);
+    m_video->start(m_folder->filePath(u"nowhere/court.mp4"_s), {.size = videoSize}, *m_theme);
     QTRY_COMPARE(m_video->state(), DemoExport::State::Failed);
     QVERIFY(!m_video->problem().isEmpty());
 }
@@ -250,7 +274,7 @@ void DemoExportTest::aVideoThatCannotBeWrittenSaysSo()
 void DemoExportTest::aBrokenDemoSaysSo()
 {
     openDemo({u"Dear diary"_s});
-    m_video->start(m_folder->filePath(u"court.mp4"_s), videoSize, *m_theme);
+    m_video->start(m_folder->filePath(u"court.mp4"_s), {.size = videoSize}, *m_theme);
     QTRY_COMPARE(m_video->state(), DemoExport::State::Failed);
     QVERIFY(!m_video->problem().isEmpty());
     QTRY_VERIFY(QDir(m_folder->path()).entryList({u"*.mp4"_s}).isEmpty());

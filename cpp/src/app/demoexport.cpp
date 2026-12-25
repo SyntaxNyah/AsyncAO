@@ -9,6 +9,7 @@
 #include "ui/screen.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QTimer>
 
@@ -25,19 +26,14 @@ using std::chrono::milliseconds;
 namespace {
 
 constexpr QLatin1StringView screenName("recording");
-constexpr int picturesPerSecond = 30;
-constexpr std::size_t soundPerPicture = audio::mixRate / picturesPerSecond;
-static_assert(audio::mixRate % picturesPerSecond == 0);
+static_assert(std::ranges::all_of(config::Settings::videoRates, [](int rate) { return audio::mixRate % rate == 0; }));
 // The scene is as high as in a window of usual size, so that texts are as large in it as the player knows them.
 constexpr double sceneHeight = 640;
 // How often it looks whether the files have come.
 constexpr milliseconds loadTime{5};
 constexpr int whole = 100;
-
-timing::Clock::time_point timeOf(qint64 picture)
-{
-    return timing::Clock::time_point(timing::Clock::duration(1s) * picture / picturesPerSecond);
-}
+// Between two pictures that are shown. All of them would only slow it down.
+constexpr milliseconds shownTime{40};
 
 } // namespace
 
@@ -46,11 +42,12 @@ class DemoExport::Work : public QObject
     Q_OBJECT
 
 public:
-    Work(const DemoExport &owner, const QSize &size, const std::shared_ptr<const ui::Theme> &theme)
+    Work(const DemoExport &owner, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme)
         : m_player(owner.m_demo, owner.m_settings, owner.m_media, owner.m_assets, audio::Player::Device::None, m_time),
-          m_window(size, size.height() / sceneHeight), m_pictures(owner.m_pictures),
+          m_window(format.size, format.size.height() / sceneHeight), m_pictures(owner.m_pictures),
           m_screen(theme, screenName, {}, m_window.contentItem(), m_time),
-          m_stage(m_screen, m_player, m_pictures, this), m_video(owner.m_file, size, picturesPerSecond)
+          m_stage(m_screen, m_player, m_pictures, this), m_format(format), m_video(owner.m_file, format),
+          m_sound(2 * static_cast<std::size_t>(audio::mixRate / format.picturesPerSecond))
     {
         m_player.setRecorded();
         m_screen.setSize(m_window.contentItem()->size());
@@ -74,6 +71,7 @@ public:
 
 Q_SIGNALS:
     void moved(int percent);
+    void pictureMade(const QImage &picture);
     void finished();
     void failed(const QString &text);
 
@@ -88,6 +86,11 @@ private:
     [[nodiscard]] bool isLoading() const
     {
         return m_player.state() == DemoPlayer::State::Reading || m_player.isLoading() || m_pictures.isLoading(m_screen);
+    }
+
+    [[nodiscard]] timing::Clock::time_point timeOf(qint64 picture) const
+    {
+        return timing::Clock::time_point(timing::Clock::duration(1s) * picture / m_format.picturesPerSecond);
     }
 
     // The next picture, once everything for it is there.
@@ -124,7 +127,7 @@ private:
 
     void record()
     {
-        if (m_picture > 0) {
+        if (m_picture > 0 && m_format.hasSound) {
             m_player.mixer().mix(m_sound, timeOf(m_picture - 1));
             m_video.addSound(m_sound);
         }
@@ -144,6 +147,10 @@ private:
         m_time.moveTo(timeOf(m_picture));
         const milliseconds length = std::max(m_player.length(), 1ms);
         Q_EMIT moved(static_cast<int>(m_player.position() * whole / length));
+        if (!m_sinceShown.isValid() || m_sinceShown.durationElapsed() >= shownTime) {
+            m_sinceShown.start();
+            Q_EMIT pictureMade(picture);
+        }
         // Last, as it can ask for the next one.
         m_video.addPicture(picture);
     }
@@ -155,9 +162,12 @@ private:
     Pictures &m_pictures;
     ui::Screen m_screen;
     DemoStage m_stage;
+    VideoFormat m_format;
     VideoFile m_video;
     QTimer m_next{this};
-    std::vector<float> m_sound = std::vector<float>(2 * soundPerPicture);
+    // Of one picture.
+    std::vector<float> m_sound;
+    QElapsedTimer m_sinceShown;
     // How many are done.
     qint64 m_picture = 0;
     bool m_hasBegun = false;
@@ -193,7 +203,7 @@ QString DemoExport::usualFile() const
     return file;
 }
 
-void DemoExport::start(const QString &file, const QSize &size, const std::shared_ptr<const ui::Theme> &theme)
+void DemoExport::start(const QString &file, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme)
 {
     if (m_state == State::Running) {
         return;
@@ -208,7 +218,7 @@ void DemoExport::start(const QString &file, const QSize &size, const std::shared
         end(State::Failed, tr("This computer cannot make MP4 files with H.264 and AAC."));
         return;
     }
-    m_work = std::make_unique<Work>(*this, possibleSize(size), theme);
+    m_work = std::make_unique<Work>(*this, format, theme);
     if (!m_work->canDraw()) {
         end(State::Failed, tr("Videos cannot be made without a graphics card."));
         return;
@@ -218,6 +228,7 @@ void DemoExport::start(const QString &file, const QSize &size, const std::shared
             Q_EMIT changed();
         }
     });
+    connect(m_work.get(), &Work::pictureMade, this, &DemoExport::pictureMade);
     connect(m_work.get(), &Work::finished, this, [this] { end(State::Done); }, Qt::QueuedConnection);
     connect(
         m_work.get(), &Work::failed, this, [this](const QString &text) { end(State::Failed, text); },

@@ -38,10 +38,10 @@ QAudioFormat soundFormat()
     return format;
 }
 
-QVideoFrameFormat pictureFormat(const QSize &size, int picturesPerSecond)
+QVideoFrameFormat pictureFormat(const VideoFormat &video)
 {
-    QVideoFrameFormat format(size, QVideoFrameFormat::Format_RGBX8888);
-    format.setStreamFrameRate(picturesPerSecond);
+    QVideoFrameFormat format(video.size, QVideoFrameFormat::Format_RGBX8888);
+    format.setStreamFrameRate(video.picturesPerSecond);
     return format;
 }
 
@@ -61,16 +61,18 @@ class VideoRecorder : public QObject
     Q_OBJECT
 
 public:
-    VideoRecorder(const QString &file, const QSize &size, int picturesPerSecond, QObject *parent)
-        : QObject(parent), m_file(file), pictures(pictureFormat(size, picturesPerSecond)), sounds(soundFormat())
+    VideoRecorder(const QString &file, const VideoFormat &format, QObject *parent)
+        : QObject(parent), m_file(file), pictures(pictureFormat(format)), sounds(soundFormat())
     {
         m_session.setRecorder(&recorder);
         m_session.setVideoFrameInput(&pictures);
-        m_session.setAudioBufferInput(&sounds);
+        if (format.hasSound) {
+            m_session.setAudioBufferInput(&sounds);
+        }
         recorder.setMediaFormat(fileFormat());
         recorder.setQuality(QMediaRecorder::HighQuality);
-        recorder.setVideoResolution(size);
-        recorder.setVideoFrameRate(picturesPerSecond);
+        recorder.setVideoResolution(format.size);
+        recorder.setVideoFrameRate(format.picturesPerSecond);
         recorder.setAutoStop(true);
         recorder.setOutputLocation(QUrl::fromLocalFile(file));
     }
@@ -102,9 +104,8 @@ public:
     QMediaRecorder recorder;
 };
 
-VideoFile::VideoFile(QString path, const QSize &size, int picturesPerSecond)
-    : m_path(std::move(path)), m_picturesPerSecond(picturesPerSecond),
-      m_recorder(new VideoRecorder(m_path + u".part.mp4"_s, size, picturesPerSecond, qApp))
+VideoFile::VideoFile(QString path, const VideoFormat &format)
+    : m_path(std::move(path)), m_format(format), m_recorder(new VideoRecorder(m_path + u".part.mp4"_s, format, qApp))
 {
     connect(&m_recorder->pictures, &QVideoFrameInput::readyToSendVideoFrame, this, [this] {
         m_isPictureWanted = true;
@@ -152,9 +153,9 @@ bool VideoFile::wantsPicture() const
 void VideoFile::addPicture(const QImage &picture)
 {
     QVideoFrame frame(picture);
-    frame.setStartTime(m_pictures * microseconds / m_picturesPerSecond);
+    frame.setStartTime(m_pictures * microseconds / m_format.picturesPerSecond);
     ++m_pictures;
-    frame.setEndTime(m_pictures * microseconds / m_picturesPerSecond);
+    frame.setEndTime(m_pictures * microseconds / m_format.picturesPerSecond);
     m_picture = frame;
     sendPicture();
 }
@@ -173,7 +174,9 @@ void VideoFile::finish()
 {
     // An empty one is the end.
     m_picture = QVideoFrame();
-    m_sounds.emplace_back();
+    if (m_format.hasSound) {
+        m_sounds.emplace_back();
+    }
     sendPicture();
     sendSound();
 }

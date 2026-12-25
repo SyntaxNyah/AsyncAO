@@ -11,6 +11,7 @@
       <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" if="shown.evidence">
         <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>
       </div>
+      <div id="demo-video-picture" class="demo-video-picture" if="demo.video.running"></div>
       <div class="demo-note" if="demo.reading">Reading…</div>
       <div id="demo-problem" class="demo-note" if="demo.problem">This demo cannot be played. {demo.problem}</div>
     </div>
@@ -32,10 +33,20 @@
       </repeat>
     </div>
     <div class="demo-video">
-      <div class="demo-video-row" if="!demo.video.running">
-        <div>Video</div>
-        <input id="demo-video-width" bind="demo.video.width" on-submit="demo.video.start"><div>×</div><input id="demo-video-height" bind="demo.video.height" on-submit="demo.video.start">
-        <div class="space"></div>
+      <div if="!demo.video.running">
+        <div class="demo-video-row">
+          <div class="demo-video-label">Size</div>
+          <input id="demo-video-width" class="demo-video-side" bind="demo.video.width" on-submit="demo.video.start"><div>×</div><input id="demo-video-height" class="demo-video-side" bind="demo.video.height" on-submit="demo.video.start">
+          <div class="space"></div>
+          <label class="tick"><input type="checkbox" id="demo-video-sound" bind="demo.video.sound">Audio</label>
+        </div>
+        <div class="demo-video-row">
+          <div class="demo-video-label">fps</div>
+          <div class="demo-rate">
+            <input type="range" id="demo-video-rate" bind="demo.video.rate" min="0" max="{demo.video.rate.last}" step="1">
+            <div class="demo-rates"><repeat model="demo.video.rates" as="r"><div class="demo-rate-stop" class.on="{r.on}">{r.rate}</div></repeat></div>
+          </div>
+        </div>
         <button id="demo-video-start" on-click="demo.video.start" disabled="{demo.unready}">Export as MP4…</button>
       </div>
       <div class="demo-video-row" if="demo.video.running">

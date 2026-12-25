@@ -590,7 +590,10 @@ values `chat.*`, `box`, `sticker`, `effect`, `flash`, `shown.*`, `health.*`, `te
 | `demo.skipsPauses` (bind) | Leaves out the time in which nothing happens |
 | `demo.assets.wanted`, `demo.assets` (bind); action `demo.assets.use` | The file does not say where its pictures and sounds are, so the player can |
 | `demo.video.width`, `demo.video.height` (bind); action `demo.video.start` | Makes an MP4 file of the whole demo in this size, in pixels |
+| list `demo.video.rates`: `rate`, `on`; `demo.video.rate` (bind), `demo.video.rate.last` | How many pictures a second can have. A slider from 0 to `last` chooses the place in the list |
+| `demo.video.sound` (bind) | Whether the file has audio |
 | `demo.video.running`, `demo.video.percent`; action `demo.video.cancel` | How far it is. The demo cannot be played meanwhile, so `demo.unready` is set |
+| `id="demo-video-picture"` | Gets the pictures of the video while it is made |
 | `demo.video.done`, `demo.video.file`, `demo.video.problem` | It is complete and where it is, or why it could not be made |
 
 ### recording

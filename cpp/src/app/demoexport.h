@@ -2,9 +2,11 @@
 
 #include "app/media.h"
 #include "app/pictures.h"
+#include "app/videofile.h"
 #include "config/settings.h"
 #include "ui/theme.h"
 
+#include <QImage>
 #include <QObject>
 #include <QSize>
 #include <QString>
@@ -34,7 +36,7 @@ public:
     [[nodiscard]] QString usualFile() const;
 
     // The theme says on its screen "recording" what is in the video.
-    void start(const QString &file, const QSize &size, const std::shared_ptr<const ui::Theme> &theme);
+    void start(const QString &file, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme);
     // Nothing is left of the video.
     void cancel();
 
@@ -48,6 +50,8 @@ public:
 
 Q_SIGNALS:
     void changed();
+    // Some of the pictures, to be shown while the video is made.
+    void pictureMade(const QImage &picture);
 
 private:
     class Work;
