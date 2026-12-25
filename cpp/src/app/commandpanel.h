@@ -45,6 +45,15 @@ private:
     // Whether it shows with this group and this search.
     [[nodiscard]] bool isShown(const courtroom::Command &command) const;
     [[nodiscard]] bool isFavorite(const QString &name) const;
+    struct GroupLook
+    {
+        QString title;
+        QString icon;
+        // Which of the colors it has. Groups of the same section have the same one.
+        qsizetype color = 0;
+    };
+    // In the order of the server's groups.
+    [[nodiscard]] QList<GroupLook> groupLooks() const;
     void listGroups();
     void listCommands();
     void addForm(ui::Model &model) const;

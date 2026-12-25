@@ -414,8 +414,8 @@ and color:
 | Name | |
 |---|---|
 | `commands.any`, `commands.unfound`, `commands.unstarred`, `commands.search` (bind); action `commands.clear` | Whether there are any; nothing matches the search; the favorites are empty |
-| list `commands.groups`: `id`, `title`, `section`, `favorites`, `count`, `on`; action `commands.group(id)` | The first one with a `section` begins it |
-| list `commands`: `id`, `description`, `group`, `star`, `ready`, `on`; actions `command.open(id)`, `command.star(id)`, `command.run(id)` | Those of the group, or all that match the search, then with their `group`. A `ready` one needs nothing filled in |
+| list `commands.groups`: `id`, `title`, `icon`, `color`, `section`, `favorites`, `count`, `on`; action `commands.group(id)` | The first one with a `section` begins it. `icon` is the server's name for the picture, such as `hammer`; give it the class `icon-any` too, which is for names that the theme does not know. `color` is 1 to 6 and the same in a section, 0 for the favorites |
+| list `commands`: `id`, `description`, `star`, `ready`, `on`, `first`, `last`, `group`, `icon`, `color`, `favorites`, `count`; actions `command.open(id)`, `command.star(id)`, `command.run(id)` | Those of the group, or all that match the search. The `first` of each group has what its heading shows, from `group` to `count`. A `ready` one needs nothing filled in |
 | list `command.forms`: `id`, `usage`, `on`; action `command.form(id)` | The ways to use the open command, when there are several |
 | list `command.arguments`: `id`, `name`, `description`, `usual`, `optional`, `secret`, `picked`; `command.value.<id>` (bind) | What it needs. A `picked` one has no field, only values. The field `command-value-0` gets the keyboard |
 | list `command.values.<id>`: `id`, `text`, `detail`, `on`; action `command.pick(argument.value)` | Values for one of them |

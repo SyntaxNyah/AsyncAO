@@ -2,19 +2,32 @@
 @font-face { font-family: "AsyncAO Icons"; src: url("../fonts/icons.ttf"); }
 
 .icon { font-family: "AsyncAO Icons"; line-height: 1; }
+/* For one that this theme does not have. The others below win over it. */
+.icon-any::before { content: "g"; }
+.icon-chat::before { content: "C"; }
 .icon-check::before { content: "c"; }
 .icon-close::before { content: "x"; }
 .icon-delete::before { content: "d"; }
+.icon-dice::before { content: "D"; }
+.icon-disk::before { content: "a"; }
 .icon-down::before { content: "n"; }
 .icon-edit::before { content: "w"; }
 .icon-find::before { content: "f"; }
 .icon-folder::before { content: "F"; }
+.icon-gag::before { content: "q"; }
+.icon-gear::before { content: "o"; }
+.icon-globe::before { content: "G"; }
 .icon-grid::before { content: "g"; }
+.icon-hammer::before { content: "J"; }
 .icon-heart::before { content: "H"; }
+.icon-home::before { content: "j"; }
 .icon-list::before { content: "l"; }
 .icon-lock::before { content: "k"; }
 .icon-lock-open::before { content: "K"; }
+.icon-note::before { content: "m"; }
+.icon-page::before { content: "A"; }
 .icon-person::before { content: "P"; }
+.icon-picture::before { content: "i"; }
 .icon-plus::before { content: "p"; }
 .icon-reload::before { content: "r"; }
 .icon-scales::before { content: "b"; }

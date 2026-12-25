@@ -66,7 +66,8 @@ Command readCommand(const QJsonObject &object)
                     .description = object.value(u"description").toString(),
                     .forms = {},
                     .group = object.value(u"group").toString(),
-                    .section = object.value(u"section").toString()};
+                    .section = object.value(u"section").toString(),
+                    .icon = object.value(u"icon").toString()};
     const QJsonArray forms = object.value(u"forms").toArray();
     for (const auto &form : forms) {
         command.forms.append(readForm(form.toObject()));

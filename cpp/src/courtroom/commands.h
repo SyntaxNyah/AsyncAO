@@ -64,6 +64,8 @@ struct Command
     // Where it belongs when all of them show, and what stands above some groups. Servers can leave both out.
     QString group;
     QString section;
+    // What the server calls the picture of the group.
+    QString icon;
 };
 
 struct CommandValue

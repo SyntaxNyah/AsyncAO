@@ -17,6 +17,15 @@ namespace {
 constexpr qsizetype mostValues = 12;
 constexpr qsizetype mostAnswers = 60;
 constexpr qsizetype favorites = -1;
+// Sections after these begin again with the first.
+constexpr qsizetype sectionColors = 6;
+
+// It becomes the name of a class.
+QString iconName(const QString &given)
+{
+    const bool isName = std::ranges::all_of(given, [](QChar letter) { return letter.isLetterOrNumber(); });
+    return isName ? given.toLower() : QString();
+}
 
 bool needsNothing(const courtroom::Command &command)
 {
@@ -217,6 +226,23 @@ bool CommandPanel::isShown(const courtroom::Command &command) const
                                 : command.group == m_courtroom.room().commands().groups().value(m_group);
 }
 
+QList<CommandPanel::GroupLook> CommandPanel::groupLooks() const
+{
+    const courtroom::CommandList &commands = m_courtroom.room().commands();
+    QList<GroupLook> looks;
+    QStringList sections;
+    for (const QString &group : commands.groups()) {
+        const auto first = std::ranges::find(commands.all(), group, &courtroom::Command::group);
+        if (!sections.contains(first->section)) {
+            sections.append(first->section);
+        }
+        looks.append({.title = group.isEmpty() ? tr("Other") : group,
+                      .icon = iconName(first->icon),
+                      .color = sections.indexOf(first->section) % sectionColors + 1});
+    }
+    return looks;
+}
+
 void CommandPanel::listGroups()
 {
     const courtroom::CommandList &commands = m_courtroom.room().commands();
@@ -224,24 +250,27 @@ void CommandPanel::listGroups()
         m_group = 0;
     }
     QList<ui::Model::Entry> groups;
-    const auto add = [&](qsizetype id, const QString &title, const QString &section, qsizetype count) {
+    const auto add = [&](qsizetype id, const GroupLook &look, const QString &section, qsizetype count) {
         groups.append({{u"id"_s, QString::number(id)},
-                       {u"title"_s, title},
+                       {u"title"_s, look.title},
+                       {u"icon"_s, look.icon},
+                       {u"color"_s, QString::number(look.color)},
                        {u"section"_s, section},
                        {u"favorites"_s, flag(id == favorites)},
                        {u"count"_s, QString::number(count)},
                        {u"on"_s, flag(id == m_group && m_search.isEmpty())}});
     };
-    add(favorites, tr("Favorites"), {},
+    add(favorites, {.title = tr("Favorites"), .icon = {}}, {},
         std::ranges::count_if(commands.all(),
                               [this](const courtroom::Command &command) { return isFavorite(command.name); }));
+    const QList<GroupLook> looks = groupLooks();
     QString section;
-    for (qsizetype i = 0; i < commands.groups().size(); ++i) {
+    for (qsizetype i = 0; i < looks.size(); ++i) {
         const QString &group = commands.groups().at(i);
         const auto first = std::ranges::find(commands.all(), group, &courtroom::Command::group);
         const bool isNewSection = first->section != section;
         section = first->section;
-        add(i, group.isEmpty() ? tr("Other") : group, isNewSection ? section : QString(),
+        add(i, looks.at(i), isNewSection ? section : QString(),
             std::ranges::count(commands.all(), group, &courtroom::Command::group));
     }
     m_lists.insert(u"commands.groups"_s, groups);
@@ -249,17 +278,42 @@ void CommandPanel::listGroups()
 
 void CommandPanel::listCommands()
 {
-    QList<ui::Model::Entry> entries;
-    for (const courtroom::Command &command : m_courtroom.room().commands().all()) {
-        if (command.forms.isEmpty() || !isShown(command)) {
-            continue;
+    const courtroom::CommandList &commands = m_courtroom.room().commands();
+    const bool isFavorites = m_group == favorites && m_search.isEmpty();
+    const auto groupOf = [&](const courtroom::Command *command) {
+        return isFavorites ? favorites : commands.groups().indexOf(command->group);
+    };
+    QList<const courtroom::Command *> shown;
+    for (const courtroom::Command &command : commands.all()) {
+        if (!command.forms.isEmpty() && isShown(command)) {
+            shown.append(&command);
         }
-        entries.append({{u"id"_s, command.name},
-                        {u"description"_s, command.description},
-                        {u"group"_s, m_search.isEmpty() ? QString() : command.group},
-                        {u"star"_s, flag(isFavorite(command.name))},
-                        {u"ready"_s, flag(needsNothing(command))},
-                        {u"on"_s, flag(command.name == m_name)}});
+    }
+    std::ranges::stable_sort(shown, {}, groupOf);
+
+    const QList<GroupLook> looks = groupLooks();
+    QList<ui::Model::Entry> entries;
+    for (qsizetype i = 0; i < shown.size(); ++i) {
+        const courtroom::Command &command = *shown.at(i);
+        const qsizetype group = groupOf(&command);
+        const bool isFirst = i == 0 || groupOf(shown.at(i - 1)) != group;
+        const bool isLast = i == shown.size() - 1 || groupOf(shown.at(i + 1)) != group;
+        ui::Model::Entry entry{{u"id"_s, command.name},
+                               {u"description"_s, command.description},
+                               {u"star"_s, flag(isFavorite(command.name))},
+                               {u"ready"_s, flag(needsNothing(command))},
+                               {u"first"_s, flag(isFirst)},
+                               {u"last"_s, flag(isLast)},
+                               {u"on"_s, flag(command.name == m_name)}};
+        if (isFirst) {
+            const GroupLook look = isFavorites ? GroupLook{.title = tr("Favorites"), .icon = {}} : looks.at(group);
+            entry.insert(u"group"_s, look.title);
+            entry.insert(u"icon"_s, look.icon);
+            entry.insert(u"color"_s, QString::number(look.color));
+            entry.insert(u"favorites"_s, flag(isFavorites));
+            entry.insert(u"count"_s, QString::number(std::ranges::count(shown, group, groupOf)));
+        }
+        entries.append(entry);
     }
     m_lists.insert(u"commands"_s, entries);
 }

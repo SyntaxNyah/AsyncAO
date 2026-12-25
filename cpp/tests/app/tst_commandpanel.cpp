@@ -1,5 +1,6 @@
 #include "courtroomserver.h"
 
+#include <QQuickWindow>
 #include <QTest>
 
 #include <algorithm>
@@ -29,6 +30,8 @@ private Q_SLOTS:
     void secretsDoNotShow();
     void severalValuesArePicked();
     void groupsSearchAndFavorites();
+    void groupsHavePicturesAndHeadings();
+    void theMouseGivesGroupsMoreRoom();
     void aServerWithoutAListHasNoCommands();
 
 private:
@@ -47,14 +50,15 @@ void CommandPanelTest::enterWithCommands()
 {
     enter(u"cccc_ic_support#command_packets"_s);
     send(u"PV#1#CID#0#%"_s);
-    send(uR"(CML#{"name":"ban","aliases":["hammer"],"description":"Keeps a person out.","group":"People",)"
-         uR"("section":"Moderators","forms":[{"usage":"/ban <id> [reason]","arguments":[{"name":"id","type":"person"},)"
-         uR"({"name":"reason","type":"text","optional":true,"rest":true}]}]}#)"
-         uR"({"name":"login","group":"Account","forms":[{"usage":"/login <password>","arguments":[)"
-         uR"({"name":"password","type":"text","secret":true}]}]}#)"
-         uR"({"name":"about","description":"Tells the version.","group":"Account","forms":[{"usage":"/about"}]}#)"
-         uR"({"name":"pair","group":"People","forms":[{"usage":"/pair <ids>","arguments":[)"
-         uR"({"name":"ids","type":"person","separator":","}]},{"usage":"/pair none"}]}#%)"_s);
+    send(
+        uR"(CML#{"name":"ban","aliases":["hammer"],"description":"Keeps a person out.","group":"People",)"
+        uR"("section":"Moderators","icon":"hammer","forms":[{"usage":"/ban <id> [reason]","arguments":[{"name":"id","type":"person"},)"
+        uR"({"name":"reason","type":"text","optional":true,"rest":true}]}]}#)"
+        uR"({"name":"login","group":"Account","icon":"not a name","forms":[{"usage":"/login <password>","arguments":[)"
+        uR"({"name":"password","type":"text","secret":true}]}]}#)"
+        uR"({"name":"about","description":"Tells the version.","group":"Account","forms":[{"usage":"/about"}]}#)"
+        uR"({"name":"pair","group":"People","forms":[{"usage":"/pair <ids>","arguments":[)"
+        uR"({"name":"ids","type":"person","separator":","}]},{"usage":"/pair none"}]}#%)"_s);
     QTRY_COMPARE(text(u"commands.any"_s), u"true"_s);
     // The player has number 1.
     send(u"PR#1#0#%"_s);
@@ -283,6 +287,43 @@ void CommandPanelTest::groupsSearchAndFavorites()
     QCOMPARE(m_settings->favoriteCommands(), QStringList{u"login"_s});
     act(u"command.star(login)"_s);
     QVERIFY(m_settings->favoriteCommands().isEmpty());
+}
+
+void CommandPanelTest::groupsHavePicturesAndHeadings()
+{
+    enterWithCommands();
+    openPanel();
+    QCOMPARE(column(u"commands.groups"_s, u"icon"_s), (QStringList{QString(), u"hammer"_s, QString()}));
+    QCOMPARE(column(u"commands.groups"_s, u"color"_s), (QStringList{u"0"_s, u"1"_s, u"2"_s}));
+    QCOMPARE(column(u"commands"_s, u"group"_s), (QStringList{u"People"_s, QString()}));
+    QCOMPARE(column(u"commands"_s, u"count"_s), (QStringList{u"2"_s, QString()}));
+    // Both groups have some that match, and each keeps its own together.
+    change(u"commands.search"_s, u"a"_s);
+    QCOMPARE(column(u"commands"_s, u"id"_s), (QStringList{u"ban"_s, u"pair"_s, u"about"_s}));
+    QCOMPARE(column(u"commands"_s, u"group"_s), (QStringList{u"People"_s, QString(), u"Account"_s}));
+    QCOMPARE(column(u"commands"_s, u"last"_s), (QStringList{QString(), u"true"_s, u"true"_s}));
+}
+
+void CommandPanelTest::theMouseGivesGroupsMoreRoom()
+{
+    enterWithCommands();
+    openPanel();
+    QHash<QString, QString> sizes;
+    connect(m_screen, &ao::ui::Screen::variableEdited, this, [&](const QString &name, const QString &size) {
+        sizes.insert(name, size);
+        m_screen->setVariables(sizes);
+    });
+    (void)m_window->grabWindow();
+    const auto *grip = m_screen->item(u"size-commands"_s);
+    const double before = grip->parentItem()->width();
+    constexpr QPoint way(40, 0);
+    const QPoint hold = grip->mapToScene(grip->boundingRect().center()).toPoint();
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, hold);
+    QTest::mouseMove(m_window.get(), hold + way);
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, hold + way);
+    m_screen->ensurePolished();
+    QVERIFY(sizes.contains(u"--commands-width"_s));
+    QCOMPARE(grip->parentItem()->width(), before + way.x());
 }
 
 void CommandPanelTest::aServerWithoutAListHasNoCommands()
