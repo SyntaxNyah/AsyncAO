@@ -28,7 +28,6 @@ constexpr std::array platformAssets{
 };
 
 constexpr qsizetype longestNotes = qsizetype{64} * 1024;
-constexpr qsizetype mostNoteBlocks = 200;
 // A SHA-256 written as text.
 constexpr qsizetype sumLength = 64;
 
@@ -59,33 +58,6 @@ QUrl urlOf(const Release &release, QStringView name)
 {
     const auto found = std::ranges::find(release.assets, name, &Asset::name);
     return found != release.assets.end() ? found->url : QUrl();
-}
-
-// Emphasis and code marks only get in the way of plain text.
-QString plain(QStringView text)
-{
-    return text.toString().remove(u"**"_s).remove(u'`').trimmed();
-}
-
-constexpr bool isHexDigit(QChar c)
-{
-    return (c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f') || (c >= u'A' && c <= u'F');
-}
-
-// The text of a list item, or nothing when the line is none.
-std::optional<QStringView> itemText(QStringView line)
-{
-    if (line.startsWith(u"- ") || line.startsWith(u"* ") || line.startsWith(u"+ ")) {
-        return line.sliced(2);
-    }
-    qsizetype digits = 0;
-    while (digits < line.size() && line.at(digits).isDigit()) {
-        ++digits;
-    }
-    if (digits > 0 && line.sliced(digits).startsWith(u". ")) {
-        return line.sliced(digits + 2);
-    }
-    return std::nullopt;
 }
 
 } // namespace
@@ -175,49 +147,13 @@ std::optional<QByteArray> parseSums(const QByteArray &sums, const QString &asset
         if (name != assetName) {
             continue;
         }
-        const QStringView hex = trimmed.first(sumLength);
+        const QByteArray digits = trimmed.first(sumLength).toLatin1().toLower();
         // fromHex() skips what is no digit instead of refusing it.
-        if (std::ranges::all_of(hex, isHexDigit)) {
-            return QByteArray::fromHex(hex.toLatin1());
+        if (QByteArray sum = QByteArray::fromHex(digits); sum.toHex() == digits) {
+            return sum;
         }
     }
     return std::nullopt;
-}
-
-QList<NoteBlock> parseNotes(const QString &notes)
-{
-    QList<NoteBlock> blocks;
-    // Lines without a blank line between them are one paragraph or item.
-    bool continues = false;
-    const QList<QStringView> lines = QStringView(notes).split(u'\n');
-    for (const QStringView raw : lines) {
-        const QStringView line = raw.trimmed();
-        qsizetype marks = 0;
-        while (marks < line.size() && line.at(marks) == u'#') {
-            ++marks;
-        }
-        std::optional<NoteBlock> block;
-        if (marks > 0 && marks < line.size() && line.at(marks) == u' ') {
-            block = NoteBlock{.kind = NoteBlock::Kind::Heading, .text = plain(line.sliced(marks))};
-        } else if (const auto item = itemText(line)) {
-            block = NoteBlock{.kind = NoteBlock::Kind::Item, .text = plain(*item)};
-        } else if (!line.isEmpty() && continues) {
-            blocks.last().text += u' ' + plain(line);
-            continue;
-        } else if (!line.isEmpty()) {
-            block = NoteBlock{.kind = NoteBlock::Kind::Paragraph, .text = plain(line)};
-        }
-        continues = block && block->kind != NoteBlock::Kind::Heading;
-        if (block && !block->text.isEmpty()) {
-            if (blocks.size() == mostNoteBlocks) {
-                break;
-            }
-            blocks.append(std::move(*block));
-        } else {
-            continues = false;
-        }
-    }
-    return blocks;
 }
 
 } // namespace ao::update

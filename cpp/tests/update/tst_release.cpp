@@ -9,8 +9,6 @@
 using namespace Qt::StringLiterals;
 using ao::update::assetNameFor;
 using ao::update::chooseRelease;
-using ao::update::NoteBlock;
-using ao::update::parseNotes;
 using ao::update::parseReleases;
 using ao::update::parseSums;
 using ao::update::parseVersion;
@@ -97,8 +95,6 @@ private Q_SLOTS:
     void sums();
     void whatIsNoList_data();
     void whatIsNoList();
-    void notesKeepHeadingsAndItems();
-    void notesAreCapped();
     void damagedInputDoesNoHarm();
 };
 
@@ -302,27 +298,6 @@ void ReleaseTest::whatIsNoList()
     QVERIFY(!parseReleases(json));
 }
 
-void ReleaseTest::notesKeepHeadingsAndItems()
-{
-    const auto blocks = parseNotes(u"## New\r\n\r\n- one **bold**\r\n  and more\r\n* two\n12. twelve\n\nA `line`\n"
-                                   "goes on.\n\n<b>not markup</b>\n#4 is no heading\n###\n"_s);
-
-    const QList<NoteBlock> expected{
-        {.kind = NoteBlock::Kind::Heading, .text = u"New"_s},
-        {.kind = NoteBlock::Kind::Item, .text = u"one bold and more"_s},
-        {.kind = NoteBlock::Kind::Item, .text = u"two"_s},
-        {.kind = NoteBlock::Kind::Item, .text = u"twelve"_s},
-        {.kind = NoteBlock::Kind::Paragraph, .text = u"A line goes on."_s},
-        {.kind = NoteBlock::Kind::Paragraph, .text = u"<b>not markup</b> #4 is no heading ###"_s},
-    };
-    QCOMPARE(blocks, expected);
-}
-
-void ReleaseTest::notesAreCapped()
-{
-    QCOMPARE(parseNotes(u"- item\n"_s.repeated(1000)).size(), 200);
-}
-
 void ReleaseTest::damagedInputDoesNoHarm()
 {
     constexpr quint32 seed = 20261223;
@@ -330,7 +305,6 @@ void ReleaseTest::damagedInputDoesNoHarm()
     QRandomGenerator random(seed);
     const QByteArray json = feed({release(u"v2.1.0-rc.1"_s), release(u"v2.0.0"_s)});
     const QByteArray sums = QByteArray(64, 'a') + " *app.zip\n";
-    const QByteArray notes = "# Title\n\n- item\ntext **bold**\n1. one\n";
     const QByteArray version = "v10.2.3-rc.10+build.5";
     const auto current = *parseVersion(u"1.0.0");
 
@@ -340,8 +314,6 @@ void ReleaseTest::damagedInputDoesNoHarm()
         }
         const auto sum = parseSums(damaged(sums, random), u"app.zip"_s);
         QVERIFY(!sum || sum->size() == 32);
-        const auto blocks = parseNotes(QString::fromUtf8(damaged(notes, random)));
-        QVERIFY(blocks.size() <= 200);
         if (const auto parsedVersion = parseVersion(QString::fromUtf8(damaged(version, random)))) {
             QVERIFY((*parsedVersion <=> *parsedVersion) == 0);
         }

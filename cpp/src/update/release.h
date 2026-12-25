@@ -57,20 +57,4 @@ struct Offer
 // The SHA-256 that the list of sums gives for this file name.
 [[nodiscard]] std::optional<QByteArray> parseSums(const QByteArray &sums, const QString &assetName);
 
-// A piece of the release notes, which are shown as plain text.
-struct NoteBlock
-{
-    enum class Kind {
-        Heading,
-        Item,
-        Paragraph,
-    };
-
-    Kind kind = Kind::Paragraph;
-    QString text;
-    bool operator==(const NoteBlock &) const = default;
-};
-
-[[nodiscard]] QList<NoteBlock> parseNotes(const QString &notes);
-
 } // namespace ao::update

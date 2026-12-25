@@ -34,6 +34,7 @@ qt_add_library(ao_app STATIC
     judgepanel.cpp judgepanel.h
     handlers.cpp handlers.h
     links.cpp links.h
+    releasenotes.cpp releasenotes.h
     lettermotion.cpp lettermotion.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h

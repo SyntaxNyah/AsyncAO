@@ -143,6 +143,7 @@ void Updates::onSettingChanged(const QString &key)
     }
     // What was found may not be wanted any more.
     m_offer.reset();
+    m_notes.clear();
     m_isOpen = false;
     m_checkedAt = {};
     check();
@@ -158,6 +159,7 @@ void Updates::onChecked(bool includePrereleases, const std::optional<Offer> &off
     m_check = Check::Done;
     m_checkedAt = QDateTime::currentDateTime();
     m_offer = offer;
+    m_notes = offer ? readNotes(offer->notes) : QList<NoteBlock>();
     m_canInstall = canInstall;
     m_install = Install::Idle;
     m_installError.clear();
@@ -272,12 +274,11 @@ ui::Model Updates::model() const
     texts.insert(u"update.page"_s, flag(m_install == Install::Failed && m_canInstall));
 
     QList<ui::Model::Entry> notes;
-    const QList<update::NoteBlock> blocks = update::parseNotes(offer.notes);
-    for (const update::NoteBlock &block : blocks) {
+    for (const NoteBlock &block : m_notes) {
         notes.append({{u"text"_s, block.text},
-                      {u"heading"_s, flag(block.kind == update::NoteBlock::Kind::Heading)},
-                      {u"item"_s, flag(block.kind == update::NoteBlock::Kind::Item)},
-                      {u"plain"_s, flag(block.kind == update::NoteBlock::Kind::Paragraph)}});
+                      {u"heading"_s, flag(block.kind == NoteBlock::Kind::Heading)},
+                      {u"item"_s, flag(block.kind == NoteBlock::Kind::Item)},
+                      {u"plain"_s, flag(block.kind == NoteBlock::Kind::Paragraph)}});
     }
     model.lists.insert(u"update.notes"_s, notes);
     return model;

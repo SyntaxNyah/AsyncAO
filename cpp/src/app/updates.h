@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/releasenotes.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
 #include "ui/theme.h"
@@ -96,6 +97,8 @@ private:
     QString m_checkError;
     QDateTime m_checkedAt;
     std::optional<update::Offer> m_offer;
+    // Those of the offer.
+    QList<NoteBlock> m_notes;
     bool m_canInstall = false;
     Install m_install = Install::Idle;
     QString m_installError;
