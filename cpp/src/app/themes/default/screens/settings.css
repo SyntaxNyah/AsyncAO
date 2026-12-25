@@ -18,13 +18,7 @@
 
   .line { display: grid; grid-template-columns: 150px minmax(0, 480px); gap: 18px; padding-top: 12px; }
   .name { line-height: var(--control); color: var(--text); }
-  .font-row { display: flex; gap: 8px; }
-  .font-row select { flex: 1; min-width: 0; }
-  .font-row .font-size { flex: none; width: 84px; }
-  .font-sample { margin-top: 6px; padding: 6px 10px; overflow: hidden; white-space: nowrap; color: var(--text); background-color: var(--inset); border-radius: var(--radius); }
-  .font-sample.message { font-family: var(--own-message-font, inherit); font-size: calc(20px * var(--own-message-size, 1)); }
-  .font-sample.of-name { font-family: var(--own-name-font, inherit); font-size: calc(14px * var(--own-name-size, 1)); font-weight: 700; }
-  .font-sample.of-log { font-family: var(--own-log-font, inherit); font-size: calc(14px * var(--own-log-size, 1)); }
+  .font-size { width: 84px; }
   .value .tick { min-height: var(--control); }
   .value .hint, .value .problem { margin-top: 4px; }
   .value .tick + .hint { margin-top: 0; }

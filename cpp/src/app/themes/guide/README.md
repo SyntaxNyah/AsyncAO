@@ -238,12 +238,12 @@ these:
 | `--chat-green`, `--chat-red`, `--chat-orange`, `--chat-blue`, `--chat-yellow`, `--chat-pink`, `--chat-cyan`, `--chat-grey` | The colored words of messages |
 | `--selection-bg`, `--selection-color` | Selected text in a field |
 | `--caret-width` | The line that shows where you write |
-| `--own-font`, `--own-message-font`, `--own-name-font`, `--own-log-font` | The fonts that the player has chosen in the settings; not there for those of the theme |
-| `--own-message-size`, `--own-name-size`, `--own-log-size` | Their text sizes as numbers: 1.25 is a quarter larger. Not there for the usual size |
+| `--font`, `--font-size` | The usual letters of every screen |
+| `--message-size`, `--speaker-size`, `--log-size` | How large they are in messages, in the names above them and in logs |
 
-Your theme decides what these fonts and sizes are for, so please use them where you set your own:
-`font-family: var(--own-message-font, "Court"); font-size: calc(20px * var(--own-message-size, 1));`. The size of
-everything needs nothing from you: a player who wants 125 % gets pixels of that size, and `@media (width)` counts in them.
+A chatbox that a character brings has its own font and sizes, which win over those of the theme. The size of the
+interface, which players choose in the settings, needs nothing from you: at 125 % one pixel is that much larger, and
+`@media (width)` counts in such pixels.
 
 These set sizes that players may pull, or that you may want to change: `--side-width`, `--emotes-height`,
 `--record-height`, `--drawer-width`, `--chatbox-height` (a part of the scene, `30%` unless you say otherwise).
@@ -260,7 +260,8 @@ area for the subtheme `night`.
 
 The name of the folder is the name that servers ask for. In the folder can be:
 
-- `subtheme.css`, which comes after all styles of the theme;
+- `subtheme.css`, which comes after all styles of the theme. Addresses in it count from the folder of the theme:
+  `url("fonts/Court.ttf")`;
 - files in the same places as those of the theme, which replace them. `subthemes/night/images/logo.png` stands in for
   `images/logo.png`, and so does a style sheet or a font.
 
@@ -526,8 +527,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `theme.author`, `theme.version`, `theme.license`, `theme.description`, `theme.subthemes.any`; actions `theme.copy`, `theme.folder` | |
 | `audio.master`, `audio.music`, `audio.sounds`, `audio.blips`, `audio.background` (bind) | |
 | `audio.device` (bind), `audio.device.missing`; list `audio.devices`: `id`, `name` | What plays the sound; empty for the system's own. The chosen one can be missing |
-| `text.interfaceFont`, `text.messageFont`, `text.nameFont`, `text.logFont` (bind); list `fonts`: `id`, `title`, `own` | The fonts of the player, empty for those of the theme. `own` is on for those from files |
-| `text.interfaceSize`, `text.messageSize`, `text.nameSize`, `text.logSize` (bind) | In percent, from 75 to 200 |
+| `text.interfaceSize` (bind) | The size of everything in percent, from 75 to 200 |
 | `settings.search` (bind); action `settings.search.clear` | What the player looks for. No part of the settings is on meanwhile |
 | list `hotkeys`: `id`, `key`, `waiting`, `refused`; `hotkeys.any`; actions `hotkey.add`, `hotkey.change(id)`, `hotkey.remove(id)` | The keys that the player has given something to do. While one is waiting, the next key becomes its key; one that is needed for writing is refused |
 | list `hotkey.<id>`: `id`, `number`, `first`, `hint`; `hotkey.<id>.<step>.do`, `hotkey.<id>.<step>.text` (bind); actions `hotkey.step.add(id)`, `hotkey.step.remove(id.step)`, `hotkey.step.up(id.step)` | What one does, step by step. With a `hint`, the step needs a text |
@@ -634,8 +634,11 @@ screen { --panel: #1d2433; --drawer: #182030; --card: #24304a; --accent: #f0b45a
 
 ```css
 @font-face { font-family: "Court"; src: url("../fonts/Court.ttf"); }
-screen { font-family: var(--own-font, "Court"), "Go"; }
+screen { font-family: "Court", "Go"; }
 ```
+
+In a theme that has the `styles/tokens.css` of the default one, `screen { --font: "Court"; }` does the same. A subtheme can
+have another font, as `subthemes/opendyslexic/` does. Chatboxes that characters bring name their own fonts.
 
 ### A chatbox from a picture
 

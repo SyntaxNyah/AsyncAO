@@ -8,7 +8,7 @@
 .log-time, .ooc-time { font-size: 0.86em; color: var(--dim); }
 .log {
   display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; gap: 4px; padding: 8px 12px; border-top: 1px solid var(--line);
-  font-family: var(--own-log-font, inherit); font-size: calc(14px * var(--own-log-size, 1));
+  font-size: var(--log-size);
 
   .log-line { flex-shrink: 0; overflow-wrap: anywhere; color: var(--soft); }
   .log-from { font-weight: 700; color: var(--accent); }

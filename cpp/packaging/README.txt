@@ -11,8 +11,8 @@ It needs a 64-bit Windows 10 (1809 or newer) or Windows 11.
 - Settings, favourites and logs are in the folder config-qt next to the program. It shares nothing with the
   AsyncAO you may have already, so both can stay.
 - Your own characters, sounds and more go into the folder packages next to the program, each package a folder.
-- Your own fonts go into the folder fonts next to the program, and are chosen in the settings, under Theme.
-  OpenDyslexic is there already.
+- Fonts belong to the theme; "OpenDyslexic" is a variant of it in the settings, under Theme. Fonts that chatboxes of
+  characters ask for go into the folder fonts next to the program.
 - Edges of panels can be pulled to another size; a double click takes that back, and "Reset UI"
   in the settings takes back all of them. The sizes are in config-qt/themes, in the folder of the theme in use, as
   user.css, where you can add style rules of your own.

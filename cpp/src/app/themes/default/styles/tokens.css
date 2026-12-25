@@ -30,6 +30,11 @@ screen {
   --note: #e6c35c;          /* remarks */
   --gold: #ffb020;          /* stars, early versions */
 
+  /* The letters of everything, and how large they are in messages, in the names above them and in logs. A chatbox that a
+     character brings has its own. */
+  --font: "Go"; --font-size: 14px;
+  --message-size: 20px; --speaker-size: 14px; --log-size: 14px;
+
   /* The height of buttons and fields, and the size of a character's icon. */
   --control: 30px; --icon: 64px;
 
@@ -44,5 +49,5 @@ screen {
   --chat-yellow: #f7f700; --chat-pink: #f773f7; --chat-cyan: #80f7f7; --chat-grey: #a0b5cd;
 
   display: block; height: 100vh; background-color: var(--panel); color: var(--soft);
-  font-family: var(--own-font, "Go"), "Go"; font-size: 14px;
+  font-family: var(--font), "Go"; font-size: var(--font-size);
 }

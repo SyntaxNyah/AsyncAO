@@ -51,7 +51,7 @@ public:
         QString m_key;
     };
 
-    // Of texts and of the whole interface, in percent of what the theme has.
+    // For the size of the interface, in percent.
     static constexpr int usualTextSize = 100;
     // The sides of a video, in pixels. More than the largest is not in H.264.
     static constexpr int smallestVideo = 64;
@@ -158,19 +158,9 @@ public:
     // Help while the player writes a command, and the commands they have starred.
     Setting<bool> commandHints{this, QStringLiteral("chat/commandHints"), true};
     Setting<QStringList> favoriteCommands{this, QStringLiteral("commands/favorites"), QStringList()};
-    // The player's own fonts and text sizes, in place of the theme's; empty for those. The sizes are percent of it.
-    Setting<QString> interfaceFont{this, QStringLiteral("text/interfaceFont"), QString()};
-    Setting<QString> messageFont{this, QStringLiteral("text/messageFont"), QString()};
-    Setting<QString> nameFont{this, QStringLiteral("text/nameFont"), QString()};
-    Setting<QString> logFont{this, QStringLiteral("text/logFont"), QString()};
+    // Of everything, in percent.
     Setting<int> interfaceSize{this, QStringLiteral("text/interfaceSize"), usualTextSize,
                                values::inRange(smallestText, largestText)};
-    Setting<int> messageSize{this, QStringLiteral("text/messageSize"), usualTextSize,
-                             values::inRange(smallestText, largestText)};
-    Setting<int> nameSize{this, QStringLiteral("text/nameSize"), usualTextSize,
-                          values::inRange(smallestText, largestText)};
-    Setting<int> logSize{this, QStringLiteral("text/logSize"), usualTextSize,
-                         values::inRange(smallestText, largestText)};
     // Words that call the player when somebody says them, with commas between them.
     Setting<QString> callwords{this, QStringLiteral("alerts/words"), QString()};
     // Whether that shows on the desktop, while the player does something else.

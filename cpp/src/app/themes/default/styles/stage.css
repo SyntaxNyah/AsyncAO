@@ -13,9 +13,9 @@
   .chatbox.shaking { animation: jolted 100ms linear infinite; }
   .flash { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; background-color: #ffffff; animation: flashed 500ms ease-out both; }
   .chatbox.shown { visibility: visible; }
-  .chatbox .name { position: absolute; left: 12px; bottom: 100%; height: calc(28px * var(--own-name-size, 1)); padding: 0 14px; line-height: calc(28px * var(--own-name-size, 1)); white-space: nowrap; font-family: var(--own-name-font, inherit); font-size: calc(14px * var(--own-name-size, 1)); font-weight: 700; color: #ffffff; background-color: #2f4f8f; border-radius: var(--radius) var(--radius) 0 0; }
+  .chatbox .name { position: absolute; left: 12px; bottom: 100%; height: calc(var(--speaker-size) * 2); padding: 0 14px; line-height: calc(var(--speaker-size) * 2); white-space: nowrap; font-size: var(--speaker-size); font-weight: 700; color: #ffffff; background-color: #2f4f8f; border-radius: var(--radius) var(--radius) 0 0; }
   .chatbox .message {
-    position: absolute; left: 16px; right: 16px; top: 10px; bottom: 10px; overflow: hidden; font-family: var(--own-message-font, inherit); font-size: calc(20px * var(--own-message-size, 1)); color: #f7f7f7;
+    position: absolute; left: 16px; right: 16px; top: 10px; bottom: 10px; overflow: hidden; font-size: var(--message-size); color: #f7f7f7;
   }
   .chatbox .more { position: absolute; right: 10px; bottom: 8px; width: 10px; height: 10px; background-color: #ffffffb0; border-radius: var(--radius-round); }
   /* One that a character brings, in the places that its files say. */
@@ -26,12 +26,12 @@
     .skin { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: fill; }
     .name {
       left: calc(var(--name-left) * 1%); top: calc(var(--name-top) * 1%); bottom: auto; width: calc(var(--name-width) * 1%); height: calc(var(--name-height) * 1%); padding: 0; line-height: normal; background-color: transparent;
-      font-family: var(--own-name-font, var(--name-font, inherit)); font-size: calc(var(--stage) * var(--name-size) / 100 * var(--own-name-size, 1)); font-weight: var(--name-weight); color: var(--name-color); text-align: var(--name-align);
+      font-family: var(--name-font, inherit); font-size: calc(var(--stage) * var(--name-size) / 100); font-weight: var(--name-weight); color: var(--name-color); text-align: var(--name-align);
       text-shadow: 1px 0 0 var(--name-outline), -1px 0 0 var(--name-outline), 0 1px 0 var(--name-outline), 0 -1px 0 var(--name-outline);
     }
     .message {
       left: calc(var(--text-left) * 1%); right: auto; top: calc(var(--text-top) * 1%); bottom: auto; width: calc(var(--text-width) * 1%); height: calc(var(--text-height) * 1%);
-      font-family: var(--own-message-font, var(--text-font, inherit)); font-size: calc(var(--stage) * var(--text-size) / 100 * var(--own-message-size, 1)); font-weight: var(--text-weight); color: var(--text-color);
+      font-family: var(--text-font, inherit); font-size: calc(var(--stage) * var(--text-size) / 100); font-weight: var(--text-weight); color: var(--text-color);
     }
   }
   .shown-evidence {

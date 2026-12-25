@@ -4,7 +4,6 @@
 #include "app/courtroompage.h"
 #include "app/demopage.h"
 #include "app/extrahosts.h"
-#include "app/fontspage.h"
 #include "app/handlers.h"
 #include "app/hotkeypage.h"
 #include "app/logspage.h"
@@ -256,16 +255,18 @@ void MainWindow::followTheme()
 void MainWindow::followPlayer(ui::Screen &screen) const
 {
     const auto show = [this, &screen] {
-        QHash<QString, QString> variables = m_services.fonts->variables();
         // The screen of a theme that was just left has none any more.
         if (const UserStyle *style = m_services.themes->userStyle()) {
-            variables.insert(style->changes());
+            screen.setVariables(style->changes());
         }
-        screen.setVariables(variables);
         constexpr double wholePercent = 100;
         screen.setZoom(m_services.settings->interfaceSize() / wholePercent);
     };
-    connect(m_services.fonts, &Fonts::changed, &screen, show);
+    connect(m_services.settings, &config::Settings::valueChanged, &screen, [this, show](const QString &key) {
+        if (key == m_services.settings->interfaceSize.key()) {
+            show();
+        }
+    });
     if (const UserStyle *style = m_services.themes->userStyle()) {
         connect(&screen, &ui::Screen::variableEdited, style, &UserStyle::setVariable);
         connect(style, &UserStyle::changed, &screen, show);
@@ -299,7 +300,6 @@ void MainWindow::addSettings(ui::Screen &screen)
     new ExtraHosts(screen, *m_services.settings, *m_services.media);
     new UpdatePage(screen, *m_services.updates);
     new HotkeyPage(screen, m_hotkeys);
-    new FontsPage(screen, *m_services.fonts, *m_services.settings);
     new ThemesPage(screen, *m_services.settings, *m_services.themes);
 }
 

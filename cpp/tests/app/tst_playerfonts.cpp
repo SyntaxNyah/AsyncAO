@@ -3,8 +3,8 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFontDatabase>
 #include <QRegularExpression>
-#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -29,11 +29,17 @@ private Q_SLOTS:
     void filesAreFoundInAllPlaces_data();
     void filesAreFoundInAllPlaces();
     void whatIsNoFontIsPassedOver();
-    void theChoiceIsForTheTheme();
+    void cleanup();
 
 private:
     static void putFont(const QString &folder);
 };
+
+void PlayerFontsTest::cleanup()
+{
+    QVERIFY(QFontDatabase::removeAllApplicationFonts());
+    QVERIFY(!QFontDatabase::hasFamily(family));
+}
 
 void PlayerFontsTest::putFont(const QString &folder)
 {
@@ -56,13 +62,10 @@ void PlayerFontsTest::filesAreFoundInAllPlaces()
     const QTemporaryDir folder;
     putFont(folder.filePath(place));
     Settings settings(folder.filePath(u"settings.json"_s));
-    Fonts fonts(settings, folder.filePath(u"fonts"_s), folder.filePath(u"packages"_s));
-    const QSignalSpy changed(&fonts, &Fonts::changed);
+    const Fonts fonts(settings, folder.filePath(u"fonts"_s), folder.filePath(u"packages"_s));
     // Also one that is added later.
     settings.mediaFolders.set(QStringList{folder.filePath(u"mine"_s)});
-    QTRY_COMPARE(fonts.own(), QStringList{family});
-    QCOMPARE(changed.size(), 1);
-    QVERIFY(!fonts.ofSystem().contains(family));
+    QTRY_VERIFY(QFontDatabase::hasFamily(family));
 }
 
 void PlayerFontsTest::whatIsNoFontIsPassedOver()
@@ -76,27 +79,7 @@ void PlayerFontsTest::whatIsNoFontIsPassedOver()
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"0.ttf is not a font"_s));
     Settings settings(folder.filePath(u"settings.json"_s));
     const Fonts fonts(settings, folder.filePath(u"fonts"_s), {});
-    QTRY_COMPARE(fonts.own(), QStringList{family});
-}
-
-void PlayerFontsTest::theChoiceIsForTheTheme()
-{
-    const QTemporaryDir folder;
-    Settings settings(folder.filePath(u"settings.json"_s));
-    const Fonts fonts(settings, {}, {});
-    const QHash<QString, QString> usual = fonts.variables();
-    for (const QString &value : usual) {
-        QCOMPARE(value, QString());
-    }
-    const QSignalSpy changed(&fonts, &Fonts::changed);
-    settings.messageFont.set(family);
-    settings.logSize.set(150);
-    QCOMPARE(changed.size(), 2);
-    QCOMPARE(fonts.variables().value(u"--own-message-font"_s), u"\"OpenDyslexic\""_s);
-    QCOMPARE(fonts.variables().value(u"--own-log-size"_s), u"1.5"_s);
-    // A name that would end the quotes of the style sheet is not used.
-    settings.messageFont.set(u"a\"; color: red"_s);
-    QCOMPARE(fonts.variables().value(u"--own-message-font"_s), QString());
+    QTRY_VERIFY(QFontDatabase::hasFamily(family));
 }
 
 QTEST_MAIN(PlayerFontsTest)

@@ -26,6 +26,9 @@ void ThemesTest::everyThemeIsWhole_data()
     QTest::newRow("default") << u"default"_s << QString();
     QTest::newRow("square") << u"square"_s << QString();
     QTest::newRow("starter") << u"starter"_s << QString();
+    QTest::newRow("default, OpenDyslexic") << u"default"_s << u"opendyslexic"_s;
+    QTest::newRow("square, OpenDyslexic") << u"square"_s << u"opendyslexic"_s;
+    QTest::newRow("starter, OpenDyslexic") << u"starter"_s << u"opendyslexic"_s;
     QTest::newRow("starter, light") << u"starter"_s << u"light"_s;
 }
 
