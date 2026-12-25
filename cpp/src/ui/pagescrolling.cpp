@@ -8,7 +8,8 @@ namespace ao::ui {
 
 namespace {
 
-constexpr double wheelStep = 100;
+// As in browsers, whatever the size of the letters.
+constexpr double lineHeight = 100.0 / 3;
 
 } // namespace
 
@@ -20,8 +21,8 @@ void PageScrolling::add(Node &node)
         m_main = node.scroller.get();
         return;
     }
-    QObject::connect(node.item, &ElementItem::scrolled, &m_page.screen, [this, &node](QPointF steps) {
-        node.scroller->scrollBy(steps * wheelStep, m_page.now());
+    QObject::connect(node.item, &ElementItem::scrolled, &m_page.screen, [this, &node](QPointF lines) {
+        node.scroller->scrollBy(lines * lineHeight, m_page.now());
         m_page.requestFrame();
     });
 }
@@ -56,9 +57,9 @@ void PageScrolling::scrollBy(QPointF distance)
     }
 }
 
-void PageScrolling::scrollBySteps(QPointF steps)
+void PageScrolling::scrollByLines(QPointF lines)
 {
-    scrollBy(steps * wheelStep);
+    scrollBy(lines * lineHeight);
 }
 
 // Whatever scrolls around the item, and nothing for an item that is not in an area that scrolls.

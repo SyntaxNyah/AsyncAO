@@ -1,5 +1,7 @@
 #include "ui/scrollaxis.h"
 
+#include <QEasingCurve>
+
 #include <algorithm>
 #include <cmath>
 
@@ -79,8 +81,8 @@ void ScrollAxis::advance(ScreenTime now)
     }
     const double share = std::clamp((now - m_startTime) / scrollDuration, 0.0, 1.0);
     // Fast at first, then slowing down into its place.
-    const double rest = 1 - share;
-    m_position = between(m_start, m_target, 1 - (rest * rest * rest));
+    static const QEasingCurve curve(QEasingCurve::OutCubic);
+    m_position = between(m_start, m_target, curve.valueForProgress(share));
     m_isMoving = share < 1;
 }
 

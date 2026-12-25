@@ -20,7 +20,6 @@ namespace {
 // As in browsers.
 constexpr double fieldLetters = 20;
 constexpr double areaRows = 2;
-constexpr double linesPerNotch = 3;
 
 // Qt draws its own cursor in the colour of the text, so that one is kept off and a caret of ours takes its place.
 template<class Editor> Caret *replaceCursor(Editor &editor)
@@ -248,9 +247,8 @@ void TextArea::followCursor()
 
 void TextArea::wheelEvent(QWheelEvent *event)
 {
-    const double notches = event->angleDelta().y() / static_cast<double>(QWheelEvent::DefaultDeltasPerStep);
     const double before = m_scrolled;
-    m_scrolled -= notches * linesPerNotch * QFontMetricsF(m_text->font()).lineSpacing();
+    m_scrolled += scrollLinesOf(*event).y() * QFontMetricsF(m_text->font()).lineSpacing();
     placeText();
     // At its end the page can have it.
     event->setAccepted(m_scrolled != before);

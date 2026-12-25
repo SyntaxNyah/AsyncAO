@@ -8,7 +8,9 @@
 #include <QInputMethodEvent>
 #include <QQuickWindow>
 #include <QSGTextNode>
+#include <QScopeGuard>
 #include <QSignalSpy>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWheelEvent>
@@ -99,6 +101,7 @@ private Q_SLOTS:
     void aLongListShowsThePickedOption();
     void aTextAreaTakesSeveralLines();
     void aTextAreaWrapsAndScrolls();
+    void theWheelScrollsAsManyLinesAsTheSystemSays();
     void aTextAreaKeepsItsSize();
     void aTextAreaFollowsItsValue();
     void tabLeavesATextArea();
@@ -1058,6 +1061,31 @@ void ControlsTest::aTextAreaWrapsAndScrolls()
     const double scrolled = text->y();
     scroll(centerOf(u"area"_s), -3);
     QVERIFY(text->y() > scrolled);
+}
+
+void ControlsTest::theWheelScrollsAsManyLinesAsTheSystemSays()
+{
+    show(textArea(), {.texts = {{u"area"_s, u"line\n"_s.repeated(50)}}, .lists = {}}, areaStyle());
+    QVERIFY(m_screen != nullptr);
+    click(u"area"_s);
+    const QQuickItem *text = m_window->activeFocusItem();
+    QVERIFY(text != nullptr);
+    auto *hints = QGuiApplication::styleHints();
+    const int usual = hints->wheelScrollLines();
+    const auto restore = qScopeGuard([hints, usual] { hints->setWheelScrollLines(usual); });
+
+    const auto distance = [this, text, hints](int lines) {
+        hints->setWheelScrollLines(lines);
+        const double before = text->y();
+        scroll(centerOf(u"area"_s), -1);
+        return text->y() - before;
+    };
+    QTest::keyClick(m_window.get(), Qt::Key_End, Qt::ControlModifier);
+    const double one = distance(1);
+    QVERIFY(one > 0);
+    QCOMPARE(distance(4), 4 * one);
+    // Windows says this for a whole page.
+    QCOMPARE(distance(-1), 3 * one);
 }
 
 void ControlsTest::aTextAreaKeepsItsSize()

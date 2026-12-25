@@ -11,8 +11,8 @@
 
 namespace ao::ui {
 
-// In steps of the scroll wheel, positive for right and down. Shift turns down into right.
-[[nodiscard]] QPointF scrollStepsOf(const QWheelEvent &event);
+// How many lines the turned wheel scrolls, positive for right and down. Shift turns down into right.
+[[nodiscard]] QPointF scrollLinesOf(const QWheelEvent &event);
 
 // Gives one element its place on screen and its input. It draws nothing until it is told what, which can be many
 // elements inside it at once.
@@ -80,8 +80,8 @@ Q_SIGNALS:
     // Both in the coordinates of the screen. The first is followed by the second.
     void pointerPressed(QPointF position);
     void pointerMoved(QPointF position);
-    // In steps of the scroll wheel, positive for right and down.
-    void scrolled(QPointF steps);
+    // As scrollLinesOf() counts them.
+    void scrolled(QPointF lines);
 
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;

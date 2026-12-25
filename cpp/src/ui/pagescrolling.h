@@ -22,7 +22,7 @@ public:
 
     // These two move the main area.
     void scrollBy(QPointF distance);
-    void scrollBySteps(QPointF steps);
+    void scrollByLines(QPointF lines);
     // How far down the main area goes.
     [[nodiscard]] double farthest() const { return m_main != nullptr ? m_main->down().farthest() : 0; }
     // Scrolls whatever is around the item until it is in view.

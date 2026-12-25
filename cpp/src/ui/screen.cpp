@@ -567,7 +567,7 @@ void Screen::advance()
 
 void Screen::wheelEvent(QWheelEvent *event)
 {
-    m_scrolling.scrollBySteps(scrollStepsOf(*event));
+    m_scrolling.scrollByLines(scrollLinesOf(*event));
 }
 
 void Screen::keyPressEvent(QKeyEvent *event)

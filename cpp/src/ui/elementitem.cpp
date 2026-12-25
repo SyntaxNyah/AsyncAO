@@ -2,6 +2,8 @@
 
 #include "ui/picturenode.h"
 
+#include <QGuiApplication>
+#include <QStyleHints>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -24,11 +26,16 @@ void prepareTextures(QQuickWindow *window)
 
 } // namespace
 
-QPointF scrollStepsOf(const QWheelEvent &event)
+QPointF scrollLinesOf(const QWheelEvent &event)
 {
-    const QPointF steps = -QPointF(event.angleDelta()) / static_cast<double>(QWheelEvent::DefaultDeltasPerStep);
-    const bool isTurned = event.modifiers().testFlag(Qt::ShiftModifier) && steps.x() == 0;
-    return isTurned ? steps.transposed() : steps;
+    // Windows has a negative number for a whole page.
+    constexpr int usualLines = 3;
+    const int wanted = QGuiApplication::styleHints()->wheelScrollLines();
+    const int linesPerStep = wanted < 0 ? usualLines : wanted;
+    const QPointF lines
+        = -QPointF(event.angleDelta()) * linesPerStep / static_cast<double>(QWheelEvent::DefaultDeltasPerStep);
+    const bool isTurned = event.modifiers().testFlag(Qt::ShiftModifier) && lines.x() == 0;
+    return isTurned ? lines.transposed() : lines;
 }
 
 ElementItem::ElementItem(QQuickItem *parent) : StyledItem(parent)
@@ -297,12 +304,12 @@ void ElementItem::mouseMoveEvent(QMouseEvent *event)
 
 void ElementItem::wheelEvent(QWheelEvent *event)
 {
-    const QPointF steps = scrollStepsOf(*event);
-    const bool isUsed = (steps.y() != 0 && m_scrolling.testFlag(Qt::Vertical))
-        || (steps.x() != 0 && m_scrolling.testFlag(Qt::Horizontal));
+    const QPointF lines = scrollLinesOf(*event);
+    const bool isUsed = (lines.y() != 0 && m_scrolling.testFlag(Qt::Vertical))
+        || (lines.x() != 0 && m_scrolling.testFlag(Qt::Horizontal));
     event->setAccepted(isUsed);
     if (isUsed) {
-        Q_EMIT scrolled(steps);
+        Q_EMIT scrolled(lines);
     }
 }
 
