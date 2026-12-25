@@ -10,6 +10,7 @@
 #include "config/settings.h"
 #include "courtroom/assetaddresses.h"
 #include "demo/demo.h"
+#include "demo/demofile.h"
 #include "stage/music.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
@@ -52,9 +53,10 @@ public:
     enum class State { Reading, Failed, Ready };
 
     // Reads the file in the background. The assets are for a demo that does not say where its files are, and for which
-    // the player has given no address.
+    // the player has given no address. With a script, it plays that instead of what is in the file.
     DemoPlayer(const QString &path, config::Settings &settings, Media &media, QString assets,
-               audio::Player::Device device, timing::TimeSource &time = timing::TimeSource::ofComputer());
+               audio::Player::Device device, timing::TimeSource &time = timing::TimeSource::ofComputer(),
+               const demo::Script &script = {});
     Q_DISABLE_COPY_MOVE(DemoPlayer)
     ~DemoPlayer() override;
 
@@ -93,6 +95,17 @@ public:
     void previousMessage() { step(-1); }
     void goToLine(qsizetype line);
 
+    [[nodiscard]] const demo::Script &script() const { return m_script; }
+    // Puts other records in their places and pauses. The lines follow in the background; until then they are the old
+    // ones, but at the same places in the script.
+    void change(const QHash<qsizetype, demo::Record> &records);
+    // To the line that comes from this record, once the lines have followed.
+    void goToRecord(qsizetype record);
+    // The record of the line that happened last, or of the one it goes to.
+    [[nodiscard]] std::optional<qsizetype> record() const;
+    // The nearest one in this direction that has a line.
+    [[nodiscard]] std::optional<qsizetype> recordBeside(qsizetype record, int direction) const;
+
     [[nodiscard]] const stage::Stage &stage() const { return m_stage; }
     [[nodiscard]] const Announcements &announcements() const { return m_announcements; }
     [[nodiscard]] CourtState courtState() const;
@@ -109,10 +122,13 @@ Q_SIGNALS:
     // The position, a few times in a second.
     void moved();
     void lineChanged();
+    // Other lines, after change().
+    void linesChanged();
     void clocksChanged();
 
 private:
-    void open(const demo::Demo &demo);
+    void open(const demo::Script &script, const demo::Demo &demo);
+    [[nodiscard]] qsizetype recordOf(const DemoLine &line) const { return m_demo.events.at(line.event).record; }
     void listLines();
     void useAssets();
     void advance();
@@ -137,7 +153,12 @@ private:
     QString m_otherAssets;
     State m_state = State::Reading;
     QString m_problem;
+    demo::Script m_script;
     demo::Demo m_demo;
+    // Counts the changes, because only the lines of the last one are wanted.
+    int m_change = 0;
+    // Where it goes once the lines have followed a change; nothing while they are as in the script.
+    std::optional<qsizetype> m_awaited;
     QList<DemoLine> m_lines;
 
     timing::TimeSource &m_time;

@@ -68,4 +68,7 @@ void handleSearch(Handlers &handlers, ui::Screen &screen, const SearchField &fie
 // The actions and values of a theme's screen that none of the screen's pages knows, so the player would click in vain.
 [[nodiscard]] QStringList unknownNames(const ui::Element &markup, const QList<const Handlers *> &pages);
 
+// Whether the player can click this somewhere in it.
+[[nodiscard]] bool hasAction(const ui::Element &markup, const QString &name);
+
 } // namespace ao::app

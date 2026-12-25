@@ -2,6 +2,7 @@
 
 #include "app/connections.h"
 #include "app/courtroom.h"
+#include "app/demoeditor.h"
 #include "app/demoexport.h"
 #include "app/demoplayer.h"
 #include "app/hotkeys.h"
@@ -28,6 +29,7 @@
 #include <QSet>
 #include <QUrl>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -75,6 +77,7 @@ public:
 protected:
     void resizeEvent(QResizeEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void closeEvent(QCloseEvent *event) override;
 
 private:
     // A screen that can be opened, and what fills it.
@@ -107,6 +110,13 @@ private:
     void playDemo(const QString &path);
     // Any other screen would end it.
     [[nodiscard]] bool isExporting() const { return m_demoExport != nullptr && m_demoExport->isRunning(); }
+    [[nodiscard]] bool isDemoUnsaved() const { return m_demoEditor != nullptr && m_demoEditor->isUnsaved(); }
+    // Nothing but the player may end it then.
+    [[nodiscard]] bool isDemoInUse() const { return isExporting() || isDemoUnsaved(); }
+    // A theme that cannot ask does not keep the player here.
+    [[nodiscard]] bool mustAskAboutDemo() const;
+    // Runs this, but asks first when it would lose changes to the demo.
+    void leaveDemo(const std::function<void()> &go);
     [[nodiscard]] const std::shared_ptr<const ui::Theme> &theme() const { return m_services.themes->theme(); }
     [[nodiscard]] bool hasScreen(const QString &screenName) const;
     // Builds everything again, from the theme as it is now.
@@ -153,7 +163,8 @@ private:
     // The one in front; null while there is none.
     Session *m_session = nullptr;
     std::shared_ptr<DemoPlayer> m_demo;
-    // Of the same one.
+    // Both of the same one.
+    std::shared_ptr<DemoEditor> m_demoEditor;
     std::shared_ptr<DemoExport> m_demoExport;
     // What the screen is made of.
     std::shared_ptr<const ui::Theme> m_shownTheme;

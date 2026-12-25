@@ -49,6 +49,8 @@ struct Event
 {
     // Since the beginning.
     std::chrono::milliseconds time{0};
+    // The place in the script of what it comes from.
+    qsizetype record = 0;
     std::variant<Message, courtroom::Background, courtroom::Song, Health, Evidence, ao2::TI, Announcement, Testimony,
                  OocLine>
         what;

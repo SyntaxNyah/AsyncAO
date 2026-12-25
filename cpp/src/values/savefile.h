@@ -11,4 +11,7 @@ namespace ao::values {
 // and the text says why.
 std::expected<void, QString> saveFile(const QString &path, const QByteArray &bytes);
 
+// The name with the ending, or with a number between them while there is such a file: "court (2).mp4".
+[[nodiscard]] QString unusedFile(const QString &name, const QString &ending);
+
 } // namespace ao::values

@@ -4,6 +4,7 @@
 #include "app/pictures.h"
 #include "app/videofile.h"
 #include "config/settings.h"
+#include "demo/demofile.h"
 #include "ui/theme.h"
 
 #include <QImage>
@@ -35,8 +36,10 @@ public:
     // Where the video goes when the player is not asked: beside the demo, and never in the place of another file.
     [[nodiscard]] QString usualFile() const;
 
-    // The theme says on its screen "recording" what is in the video.
-    void start(const QString &file, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme);
+    // The theme says on its screen "recording" what is in the video. The script is the demo as the player has changed
+    // it; without one, it is as in its file.
+    void start(const QString &file, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme,
+               const demo::Script &script = {});
     // Nothing is left of the video.
     void cancel();
 

@@ -7,6 +7,7 @@
 #include "audio/mixer.h"
 #include "timing/timesource.h"
 #include "ui/screen.h"
+#include "values/savefile.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -42,8 +43,10 @@ class DemoExport::Work : public QObject
     Q_OBJECT
 
 public:
-    Work(const DemoExport &owner, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme)
-        : m_player(owner.m_demo, owner.m_settings, owner.m_media, owner.m_assets, audio::Player::Device::None, m_time),
+    Work(const DemoExport &owner, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme,
+         const demo::Script &script)
+        : m_player(owner.m_demo, owner.m_settings, owner.m_media, owner.m_assets, audio::Player::Device::None, m_time,
+                   script),
           m_window(format.size, format.size.height() / sceneHeight), m_pictures(owner.m_pictures),
           m_screen(theme, screenName, {}, m_window.contentItem(), m_time),
           m_stage(m_screen, m_player, m_pictures, this), m_format(format), m_video(owner.m_file, format),
@@ -205,16 +208,11 @@ QSize DemoExport::possibleSize(const QSize &size)
 QString DemoExport::usualFile() const
 {
     const QFileInfo demo(m_demo);
-    const QString name = demo.dir().filePath(demo.completeBaseName());
-    QString file = name + u".mp4"_s;
-    constexpr int second = 2;
-    for (int number = second; QFileInfo::exists(file); ++number) {
-        file = u"%1 (%2).mp4"_s.arg(name).arg(number);
-    }
-    return file;
+    return values::unusedFile(demo.dir().filePath(demo.completeBaseName()), u".mp4"_s);
 }
 
-void DemoExport::start(const QString &file, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme)
+void DemoExport::start(const QString &file, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme,
+                       const demo::Script &script)
 {
     if (m_state == State::Running) {
         return;
@@ -229,7 +227,7 @@ void DemoExport::start(const QString &file, const VideoFormat &format, const std
         end(State::Failed, tr("This computer cannot make MP4 files with H.264 and AAC."));
         return;
     }
-    m_work = std::make_unique<Work>(*this, format, theme);
+    m_work = std::make_unique<Work>(*this, format, theme, script);
     if (!m_work->canDraw()) {
         end(State::Failed, tr("Videos cannot be made without a graphics card."));
         return;

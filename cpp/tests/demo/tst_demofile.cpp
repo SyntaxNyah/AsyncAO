@@ -17,6 +17,11 @@ QString says(const QString &text)
     return QString(phoenixSays).arg(text);
 }
 
+std::expected<Demo, QString> readDemo(const QString &text)
+{
+    return ao::demo::readDemo(scriptOf(text));
+}
+
 QString textOf(const Event &event)
 {
     const auto *message = std::get_if<Message>(&event.what);
@@ -158,6 +163,64 @@ private Q_SLOTS:
         if (record) {
             QCOMPARE(ao2::readPacketToClient(*record), read);
         }
+    }
+
+    void scriptsKeepWhatTheyDoNotKnow()
+    {
+        const QString text
+            = u"SC#Phoenix#%\nMS#1#%\nwait#1000#%\nCT#Maya#a\nb#0#%\nnothing at all%\nBN#court#%\nwait#5#%\n"_s;
+        // Without the characters it is no file of AO2-Client 2.9.0, whose last pause would be moved.
+        const QString withoutRepair = text.sliced(text.indexOf(u"MS"));
+        QCOMPARE(ao::demo::textOf(scriptOf(withoutRepair)), withoutRepair);
+        QCOMPARE(scriptOf(ao::demo::textOf(scriptOf(text))), scriptOf(text));
+    }
+
+    void aStyleStaysWithItsMessage()
+    {
+        const Script script = scriptOf(QStringList{u"BN#court#%"_s, u"wait#100#%"_s, u"MEX#style#%"_s, u"wait#2#%"_s,
+                                                   says(u"One"_s), u"MEX#style#%"_s, u"BN#court#%"_s}
+                                           .join(u'\n'));
+        QCOMPARE(script.size(), 4);
+        QCOMPARE(script.at(1).packets, (QStringList{u"MEX#style#%"_s, says(u"One"_s)}));
+        QCOMPARE(script.at(1).pause, milliseconds(102));
+        QCOMPARE(wordsOf(script.at(1))->text, u"One"_s);
+    }
+
+    void wordsCanBeChanged_data()
+    {
+        QTest::addColumn<QString>("packet");
+        QTest::addColumn<bool>("hasText");
+        QTest::newRow("message") << says(u"Hi"_s) << true;
+        QTest::newRow("ooc") << u"CT#Maya#Hi#1#%"_s << true;
+        QTest::newRow("song") << u"MC#a.mp3#0#Maya#1#0#0#%"_s << false;
+    }
+
+    void wordsCanBeChanged()
+    {
+        QFETCH(const QString, packet);
+        QFETCH(const bool, hasText);
+        const Record record{.pause = milliseconds(7), .packets = {packet}};
+        const auto before = wordsOf(record);
+        QVERIFY(before.has_value());
+        QCOMPARE(before->text.has_value(), hasText);
+        const Words wanted{.name = u"Nick & #1"_s, .text = hasText ? std::optional(u"100% {sure}$"_s) : std::nullopt};
+        const auto changed = withWords(record, wanted);
+        QVERIFY(changed.has_value());
+        QCOMPARE(changed->pause, record.pause);
+        QCOMPARE(wordsOf(*changed), wanted);
+        // Everything else is as it was.
+        const auto back = withWords(*changed, *before);
+        QCOMPARE(ao2::readPacketToClient(back->packets.constFirst()), ao2::readPacketToClient(packet));
+    }
+
+    void otherRecordsHaveNoWords()
+    {
+        for (const QString &packet : {u"BN#court#%"_s, u"nothing at all%"_s, QString()}) {
+            const Record record{.pause = {}, .packets = {packet}};
+            QVERIFY(!wordsOf(record));
+            QVERIFY(!withWords(record, {}));
+        }
+        QVERIFY(!wordsOf({}));
     }
 
     void pausesAreRecorded() { QCOMPARE(recordOf(milliseconds(1234)), u"wait#1234#%"_s); }

@@ -2,7 +2,9 @@
 
 #include "demo/demo.h"
 
+#include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <ao2/packets.h>
 #include <chrono>
@@ -19,9 +21,39 @@ inline constexpr QLatin1StringView fileEnding{".demo"};
 // The time between two packets.
 [[nodiscard]] QString recordOf(std::chrono::milliseconds pause);
 
-// The error says why nothing of it can be played.
-[[nodiscard]] std::expected<Demo, QString> readDemo(const QString &text);
+struct Record
+{
+    // Before it.
+    std::chrono::milliseconds pause{0};
+    // As they are in the file: one, or a message behind the packet with its style. None where one was deleted, and in
+    // the last record when the file ends with a pause.
+    QStringList packets;
+
+    bool operator==(const Record &) const = default;
+};
+// Everything in a file, whether it can be played or not.
+using Script = QList<Record>;
+
+[[nodiscard]] Script scriptOf(const QString &text);
+[[nodiscard]] QString textOf(const Script &script);
 // Reads the disk.
-[[nodiscard]] std::expected<Demo, QString> readDemoFile(const QString &path);
+[[nodiscard]] std::expected<Script, QString> readScriptFile(const QString &path);
+// The error says why nothing of it can be played.
+[[nodiscard]] std::expected<Demo, QString> readDemo(const Script &script);
+
+// What can be written differently in a message, a line of the out-of-character chat or a song.
+struct Words
+{
+    // The one that is chosen, not that of the character.
+    QString name;
+    // With its markup; nothing for a song.
+    std::optional<QString> text;
+
+    bool operator==(const Words &) const = default;
+};
+// Nothing for any other record.
+[[nodiscard]] std::optional<Words> wordsOf(const Record &record);
+// The record with other words; nothing when a file cannot have them.
+[[nodiscard]] std::optional<Record> withWords(const Record &record, const Words &words);
 
 } // namespace ao::demo

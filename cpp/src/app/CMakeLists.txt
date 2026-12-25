@@ -18,6 +18,7 @@ qt_add_library(ao_app STATIC
     fonts.cpp fonts.h
     pairpreview.cpp pairpreview.h
     placeinput.cpp placeinput.h
+    demoeditor.cpp demoeditor.h
     demoexport.cpp demoexport.h
     demopage.cpp demopage.h
     demoplayer.cpp demoplayer.h

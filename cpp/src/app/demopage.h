@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/demoeditor.h"
 #include "app/demoexport.h"
 #include "app/demoplayer.h"
 #include "app/demostage.h"
@@ -23,9 +24,13 @@ class DemoPage : public QObject
     Q_OBJECT
 
 public:
+    // A theme that has it can ask whether something that is not saved may go.
+    static constexpr QLatin1StringView discardAction{"demo.edit.discard"};
+
     // It belongs to the screen.
-    DemoPage(ui::Screen &screen, std::shared_ptr<DemoPlayer> player, std::shared_ptr<DemoExport> video,
-             config::Settings &settings, Pictures &pictures, std::shared_ptr<const ui::Theme> theme);
+    DemoPage(ui::Screen &screen, std::shared_ptr<DemoPlayer> player, std::shared_ptr<DemoEditor> editor,
+             std::shared_ptr<DemoExport> video, config::Settings &settings, Pictures &pictures,
+             std::shared_ptr<const ui::Theme> theme);
     Q_DISABLE_COPY_MOVE(DemoPage)
     ~DemoPage() override;
 
@@ -34,18 +39,23 @@ public:
 
 private:
     void handleInput();
+    void handleEditing();
     void handleVideo();
+    void addEditing(ui::Model &model) const;
     void exportTo(const QString &file);
     void show();
     void showPosition();
     void showLine();
+    // Those that the search finds.
     void listLines();
+    void listAgain();
     // Of the video while one is made, otherwise of the player.
     [[nodiscard]] std::chrono::milliseconds position() const;
     [[nodiscard]] std::optional<qsizetype> line() const;
 
     ui::Screen &m_screen;
     std::shared_ptr<DemoPlayer> m_player;
+    std::shared_ptr<DemoEditor> m_editor;
     std::shared_ptr<DemoExport> m_video;
     // What the video looks like.
     std::shared_ptr<const ui::Theme> m_theme;
@@ -56,8 +66,14 @@ private:
     DemoStage m_stage;
     VideoPreview m_preview;
     PathDialog m_videoDialog{this, PathDialog::Kind::NewFile, tr("Videos (*.mp4)")};
-    // The page builds its model often, but these only change with the line that plays.
+    PathDialog m_demoDialog{this, PathDialog::Kind::NewFile, tr("Demos (*.demo)")};
+    QString m_searchText;
+    // The page builds its model often, but these only change with the line that plays, the search and the demo.
     QList<ui::Model::Entry> m_lines;
+    // The places of those lines in the demo; nothing before they are listed.
+    std::optional<QList<qsizetype>> m_found;
+    // Of the demo, and its place among those that were found.
+    std::optional<qsizetype> m_shownLine;
     std::optional<qsizetype> m_marked;
     // While the player writes it.
     QString m_assets;

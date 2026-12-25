@@ -1,7 +1,6 @@
 #include "app/demoplayer.h"
 
 #include "courtroom/messagetext.h"
-#include "demo/demofile.h"
 
 #include <QFileInfo>
 #include <QtConcurrentRun>
@@ -29,10 +28,26 @@ QString plainText(const courtroom::ChatMessage &message)
     return courtroom::readMessageText(message.text, message.textColor, {}).text;
 }
 
+struct ReadDemo
+{
+    demo::Script script;
+    demo::Demo demo;
+};
+
+std::expected<ReadDemo, QString> read(const QString &path, const demo::Script &known)
+{
+    const auto script = known.isEmpty() ? demo::readScriptFile(path) : known;
+    if (!script) {
+        return std::unexpected(script.error());
+    }
+    return demo::readDemo(*script).transform(
+        [&script](const demo::Demo &demo) { return ReadDemo{.script = *script, .demo = demo}; });
+}
+
 } // namespace
 
 DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &media, QString assets,
-                       audio::Player::Device device, timing::TimeSource &time)
+                       audio::Player::Device device, timing::TimeSource &time, const demo::Script &script)
     : m_settings(settings), m_media(media), m_name(QFileInfo(path).completeBaseName()),
       m_otherAssets(std::move(assets)), m_time(time), m_player(device, nullptr, time), m_volumes(settings, m_player),
       m_sprites(media.manager()), m_sounds(media.manager()), m_music(media.manager(), m_player),
@@ -66,12 +81,12 @@ DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &m
     connect(&m_stage, &stage::Stage::effectsChanged, this, &DemoPlayer::changed);
     connect(&m_announcements, &Announcements::changed, this, &DemoPlayer::changed);
 
-    QtConcurrent::run(demo::readDemoFile, path).then(this, [this](const std::expected<demo::Demo, QString> &demo) {
-        if (demo) {
-            open(*demo);
+    QtConcurrent::run(read, path, script).then(this, [this](const std::expected<ReadDemo, QString> &read) {
+        if (read) {
+            open(read->script, read->demo);
         } else {
             m_state = State::Failed;
-            m_problem = demo.error();
+            m_problem = read.error();
             Q_EMIT changed();
         }
     });
@@ -85,8 +100,9 @@ bool DemoPlayer::isLoading() const
         || m_music.isLoading() || !m_player.hasSongsAhead();
 }
 
-void DemoPlayer::open(const demo::Demo &demo)
+void DemoPlayer::open(const demo::Script &script, const demo::Demo &demo)
 {
+    m_script = script;
     m_demo = demo;
     m_state = State::Ready;
     listLines();
@@ -94,8 +110,65 @@ void DemoPlayer::open(const demo::Demo &demo)
     seek(0ms);
 }
 
+void DemoPlayer::change(const QHash<qsizetype, demo::Record> &records)
+{
+    if (m_state != State::Ready) {
+        return;
+    }
+    pause();
+    m_awaited = record().value_or(0);
+    for (const auto &[place, record] : records.asKeyValueRange()) {
+        m_script[place] = record;
+    }
+    QtConcurrent::run([script = m_script] {
+        return demo::readDemo(script);
+    }).then(this, [this, number = ++m_change](const std::expected<demo::Demo, QString> &demo) {
+        if (number != m_change || !demo) {
+            return;
+        }
+        m_demo = *demo;
+        // Other events have these places now.
+        m_heardSongs.fill(-1);
+        m_line.reset();
+        listLines();
+        Q_EMIT linesChanged();
+        goToRecord(*std::exchange(m_awaited, {}));
+    });
+}
+
+void DemoPlayer::goToRecord(qsizetype record)
+{
+    if (m_awaited) {
+        m_awaited = record;
+        return;
+    }
+    const auto line
+        = std::ranges::lower_bound(m_lines, record, {}, [this](const DemoLine &each) { return recordOf(each); });
+    goToLine(std::min(line - m_lines.begin(), m_lines.size() - 1));
+}
+
+std::optional<qsizetype> DemoPlayer::record() const
+{
+    return m_awaited || !m_line ? m_awaited : std::optional(recordOf(m_lines.at(*m_line)));
+}
+
+std::optional<qsizetype> DemoPlayer::recordBeside(qsizetype record, int direction) const
+{
+    const auto line
+        = std::ranges::lower_bound(m_lines, record, {}, [this](const DemoLine &each) { return recordOf(each); });
+    for (qsizetype i = line - m_lines.begin() + std::min(direction, 0); i >= 0 && i < m_lines.size(); i += direction) {
+        const qsizetype beside = recordOf(m_lines.at(i));
+        // One that was just deleted still has its line.
+        if (beside != record && !m_script.at(beside).packets.isEmpty()) {
+            return beside;
+        }
+    }
+    return std::nullopt;
+}
+
 void DemoPlayer::listLines()
 {
+    m_lines.clear();
     const auto nameOf = [this](const courtroom::Song &song) {
         return song.showname.isEmpty() ? m_demo.characters.value(song.characterId) : song.showname;
     };
@@ -239,6 +312,9 @@ void DemoPlayer::seek(milliseconds time)
 
 void DemoPlayer::goToEvent(qsizetype event)
 {
+    if (m_awaited) {
+        m_awaited = m_demo.events.at(event).record;
+    }
     const demo::Moment moment = demo::momentAfter(m_demo, event);
     milliseconds position = m_demo.events.at(event).time;
     milliseconds played = moment.message ? position - m_demo.events.at(*moment.message).time : 0ms;

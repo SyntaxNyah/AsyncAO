@@ -1,4 +1,5 @@
 #include "app/chatlogs.h"
+#include "app/demoeditor.h"
 #include "app/demoexport.h"
 #include "app/demopage.h"
 #include "app/demorecord.h"
@@ -12,6 +13,7 @@
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
 using ao::app::ChatLogs;
+using ao::app::DemoEditor;
 using ao::app::DemoExport;
 using ao::app::DemoPage;
 using ao::app::DemoPlayer;
@@ -70,6 +72,17 @@ private Q_SLOTS:
     void aVideoNeedsAGraphicsCard();
     void onlyCancelWorksDuringAnExport();
     void theTimelineFollowsAnExport();
+    void linesCanBeRewritten();
+    void pausesCanBeChanged();
+    void linesCanBeMoved();
+    void linesCanBeDeleted();
+    void whatIsWrittenGoesAlongToAnotherLine();
+    void editedDemosAreSaved();
+    void leavingAsksAboutChanges();
+    void demosCanBeShortened();
+    void theChatStaysWhenThereIsNothingElse();
+    void namesCanBeChangedEverywhere();
+    void linesCanBeSearched();
 
 private:
     void openDemo(const QStringList &records);
@@ -78,10 +91,14 @@ private:
     [[nodiscard]] QString message() const { return m_demo->stage().text().text.text; }
     // As if the player had chosen the file.
     void exportTo(const QString &path);
+    void rewrite(const QString &name, const QString &value) { Q_EMIT m_demoScreen->valueEdited(name, value); }
+    // Time and text of each.
+    [[nodiscard]] QString allLines() const;
     // The text of the marked line.
     [[nodiscard]] QString marked() const;
 
     std::shared_ptr<DemoPlayer> m_demo;
+    std::shared_ptr<DemoEditor> m_editor;
     std::shared_ptr<DemoExport> m_video;
     std::unique_ptr<QQuickWindow> m_demoWindow;
     Screen *m_demoScreen = nullptr;
@@ -92,6 +109,7 @@ void DemoPageTest::cleanup()
 {
     m_demoWindow.reset();
     m_video.reset();
+    m_editor.reset();
     m_demo.reset();
     leave();
 }
@@ -104,12 +122,13 @@ void DemoPageTest::openDemo(const QStringList &records)
     file.write(records.join(u'\n').toUtf8());
     file.close();
     m_demo = std::make_shared<DemoPlayer>(path, *m_settings, *m_media, QString(), ao::audio::Player::Device::None);
+    m_editor = std::make_shared<DemoEditor>(path, m_demo);
     m_video = std::make_shared<DemoExport>(path, *m_settings, *m_media, *m_pictures, QString());
     m_demoWindow = std::make_unique<QQuickWindow>();
     m_demoWindow->resize(windowSize);
     m_demoScreen = new Screen(*m_theme, u"demo"_s, {}, m_demoWindow->contentItem());
     m_demoScreen->setSize(windowSize);
-    m_demoPage = new DemoPage(*m_demoScreen, m_demo, m_video, *m_settings, *m_pictures, *m_theme);
+    m_demoPage = new DemoPage(*m_demoScreen, m_demo, m_editor, m_video, *m_settings, *m_pictures, *m_theme);
     m_demoWindow->show();
     QTRY_VERIFY(m_demo->state() != DemoPlayer::State::Reading);
 }
@@ -135,6 +154,15 @@ QString DemoPageTest::marked() const
     return texts.join(u'|');
 }
 
+QString DemoPageTest::allLines() const
+{
+    QStringList texts;
+    for (const ao::app::DemoLine &line : m_demo->lines()) {
+        texts.append(u"%1@%2"_s.arg(line.text).arg(line.time.count()));
+    }
+    return texts.join(u' ');
+}
+
 void DemoPageTest::aVisitIsRecorded()
 {
     ChatLogs logs(m_folder->filePath(u"logs"_s));
@@ -154,7 +182,9 @@ void DemoPageTest::aVisitIsRecorded()
     QVERIFY(files.result().constFirst().hasDemo);
     QVERIFY(!files.result().constFirst().hasLog);
 
-    const auto demo = ao::demo::readDemoFile(logs.demoPath(visit));
+    const auto script = ao::demo::readScriptFile(logs.demoPath(visit));
+    QVERIFY(script.has_value());
+    const auto demo = ao::demo::readDemo(*script);
     QVERIFY(demo.has_value());
     QCOMPARE(demo->characters, m_room->characters());
     QCOMPARE(demo->assets, m_room->assets().base().toString());
@@ -494,6 +524,310 @@ void DemoPageTest::theTimelineFollowsAnExport()
     m_video->cancel();
     QCOMPARE(marked(), u"One"_s);
     QCOMPARE(shown(u"demo.position"_s), QString::number(m_demo->position().count()));
+}
+
+void DemoPageTest::linesCanBeRewritten()
+{
+    openDemo({u"SC#Phoenix#%"_s, u"wait#1000#%"_s, says(u"Objectoin"_s), u"wait#9000#%"_s, says(u"Two"_s)});
+    press(u"demo-edit"_s);
+    m_demoScreen->ensurePolished();
+    QVERIFY(m_demoScreen->item(u"demo-edit-text"_s) == nullptr);
+    press(u"demo-line-0"_s);
+    QCOMPARE(shown(u"demo.edit.text"_s), u"Objectoin"_s);
+    QCOMPARE(shown(u"demo.edit.pause"_s), u"1"_s);
+    QVERIFY(shown(u"demo.edit.unsaved"_s).isEmpty());
+
+    press(u"demo-edit-text"_s);
+    QTest::keySequence(m_demoWindow.get(), QKeySequence::SelectAll);
+    for (const char letter : "Hold it"_ba) {
+        QTest::keyClick(m_demoWindow.get(), letter);
+    }
+    rewrite(u"demo.edit.name"_s, u"Nick"_s);
+    QVERIFY(!shown(u"demo.edit.unsaved"_s).isEmpty());
+    QCOMPARE(allLines(), u"Objectoin@1000 Two@10000"_s);
+    press(u"demo-edit-apply"_s);
+    QTRY_COMPARE(allLines(), u"Hold it@1000 Two@10000"_s);
+    QCOMPARE(m_demo->lines().constFirst().name, u"Nick"_s);
+    QCOMPARE(message(), u"Hold it"_s);
+    QCOMPARE(marked(), u"Hold it"_s);
+
+    press(u"demo-edit-undo"_s);
+    QCOMPARE(shown(u"demo.edit.text"_s), u"Objectoin"_s);
+    QTRY_COMPARE(allLines(), u"Objectoin@1000 Two@10000"_s);
+    QVERIFY(shown(u"demo.edit.unsaved"_s).isEmpty());
+    press(u"demo-edit-redo"_s);
+    QTRY_COMPARE(allLines(), u"Hold it@1000 Two@10000"_s);
+}
+
+void DemoPageTest::pausesCanBeChanged()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#3000#%"_s, u"HP#1#2#%"_s, u"wait#2000#%"_s, says(u"Two"_s),
+              u"wait#4000#%"_s, says(u"Three"_s)});
+    press(u"demo-edit"_s);
+    press(u"demo-line-1"_s);
+    QCOMPARE(shown(u"demo.edit.pause"_s), u"5"_s);
+    const auto wait = [this](const QString &seconds) {
+        rewrite(u"demo.edit.pause"_s, seconds);
+        press(u"demo-edit-apply"_s);
+    };
+    wait(u"7,5"_s);
+    QTRY_COMPARE(allLines(), u"One@0 Two@7500 Three@11500"_s);
+    QCOMPARE(shown(u"demo.edit.pause"_s), u"7.5"_s);
+    // Shorter than the time until the packet between them.
+    wait(u"1"_s);
+    QTRY_COMPARE(allLines(), u"One@0 Two@1000 Three@5000"_s);
+    for (const QString &wrong : {u"soon"_s, u"-1"_s, u"nan"_s, QString()}) {
+        rewrite(u"demo.edit.pause"_s, wrong);
+        QVERIFY2(!shown(u"demo.edit.pause.wrong"_s).isEmpty(), qPrintable(wrong));
+    }
+    press(u"demo-edit-apply"_s);
+    QCOMPARE(shown(u"demo.edit.pause"_s), u"1"_s);
+    QCOMPARE(allLines(), u"One@0 Two@1000 Three@5000"_s);
+}
+
+void DemoPageTest::linesCanBeMoved()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#1000#%"_s, u"BN#gallery#%"_s, u"CT#Maya#Aside#0#%"_s,
+              u"wait#5000#%"_s, says(u"Three"_s)});
+    press(u"demo-edit"_s);
+    press(u"demo-line-2"_s);
+    QVERIFY(!shown(u"demo.edit.last"_s).isEmpty());
+    // Twice, before the lines have followed.
+    Q_EMIT m_demoScreen->actionRequested(u"demo.edit.up"_s);
+    Q_EMIT m_demoScreen->actionRequested(u"demo.edit.up"_s);
+    QVERIFY(!shown(u"demo.edit.first"_s).isEmpty());
+    QTRY_COMPARE(allLines(), u"Three@0 One@1000 Aside@6000"_s);
+    QCOMPARE(marked(), u"Three"_s);
+    QCOMPARE(shown(u"demo.edit.text"_s), u"Three"_s);
+    Q_EMIT m_demoScreen->actionRequested(u"demo.edit.up"_s);
+    Q_EMIT m_demoScreen->actionRequested(u"demo.edit.down"_s);
+    QTRY_COMPARE(allLines(), u"One@0 Three@1000 Aside@6000"_s);
+    QCOMPARE(marked(), u"Three"_s);
+    for (int i = 0; i < 3; ++i) {
+        Q_EMIT m_demoScreen->actionRequested(u"demo.edit.undo"_s);
+    }
+    QTRY_COMPARE(allLines(), u"One@0 Aside@1000 Three@6000"_s);
+    QVERIFY(shown(u"demo.edit.unsaved"_s).isEmpty());
+}
+
+void DemoPageTest::linesCanBeDeleted()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#5000#%"_s, u"MEX#style#%"_s, says(u"Two"_s), u"wait#3000#%"_s,
+              u"HP#1#2#%"_s, says(u"Three"_s)});
+    press(u"demo-edit"_s);
+    press(u"demo-line-1"_s);
+    // What was only written goes with it.
+    rewrite(u"demo.edit.text"_s, u"Dos"_s);
+    press(u"demo-edit-delete"_s);
+    QCOMPARE(shown(u"demo.edit.text"_s), u"Three"_s);
+    QTRY_COMPARE(allLines(), u"One@0 Three@3000"_s);
+    QCOMPARE(marked(), u"Three"_s);
+    QVERIFY(!ao::demo::textOf(m_demo->script()).contains(u"MEX"));
+
+    // Before the lines have followed: the one just deleted is no neighbour any more, and the last one stays.
+    const auto act = [this](const QString &action) { Q_EMIT m_demoScreen->actionRequested(action); };
+    act(u"demo.edit.delete"_s);
+    QCOMPARE(shown(u"demo.edit.text"_s), u"One"_s);
+    QVERIFY(!shown(u"demo.edit.only"_s).isEmpty());
+    act(u"demo.edit.delete"_s);
+    act(u"demo.edit.down"_s);
+    QTRY_COMPARE(allLines(), u"One@0"_s);
+
+    act(u"demo.edit.undo"_s);
+    act(u"demo.edit.undo"_s);
+    QCOMPARE(shown(u"demo.edit.text"_s), u"Two"_s);
+    QTRY_COMPARE(allLines(), u"One@0 Two@5000 Three@8000"_s);
+    QVERIFY(shown(u"demo.edit.unsaved"_s).isEmpty());
+    act(u"demo.edit.redo"_s);
+    QTRY_COMPARE(allLines(), u"One@0 Three@3000"_s);
+}
+
+void DemoPageTest::whatIsWrittenGoesAlongToAnotherLine()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#9000#%"_s, says(u"Two"_s)});
+    press(u"demo-edit"_s);
+    press(u"demo-line-0"_s);
+    rewrite(u"demo.edit.text"_s, u"Uno"_s);
+    press(u"demo-line-1"_s);
+    QCOMPARE(shown(u"demo.edit.text"_s), u"Two"_s);
+    QTRY_COMPARE(allLines(), u"Uno@0 Two@9000"_s);
+    QCOMPARE(marked(), u"Two"_s);
+    QCOMPARE(shown(u"demo.edit.text"_s), u"Two"_s);
+    // So does ending it, and the change stays.
+    rewrite(u"demo.edit.text"_s, u"Dos"_s);
+    press(u"demo-edit"_s);
+    QTRY_COMPARE(allLines(), u"Uno@0 Dos@9000"_s);
+    QVERIFY(!shown(u"demo.edit.unsaved"_s).isEmpty());
+}
+
+void DemoPageTest::editedDemosAreSaved()
+{
+    const QStringList records{u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#9000#%"_s, u"ZZ#other#%"_s, says(u"Two"_s)};
+    openDemo(records);
+    const QString path = m_folder->filePath(u"visit.demo"_s);
+    QCOMPARE(m_editor->usualFile(), m_folder->filePath(u"visit (edited).demo"_s));
+    press(u"demo-edit"_s);
+    press(u"demo-line-1"_s);
+    rewrite(u"demo.edit.pause"_s, u"2"_s);
+    const QString edited = m_editor->usualFile();
+    m_editor->save(edited);
+    QTRY_COMPARE(shown(u"demo.edit.file"_s), QDir::toNativeSeparators(edited));
+    QVERIFY(shown(u"demo.edit.unsaved"_s).isEmpty());
+    const auto contentOf = [](const QString &file) {
+        QFile opened(file);
+        return opened.open(QIODevice::ReadOnly) ? QString::fromUtf8(opened.readAll()) : QString();
+    };
+    QStringList wanted = records;
+    wanted[2] = u"wait#2000#%"_s;
+    QCOMPARE(contentOf(edited), wanted.join(u'\n') + u'\n');
+    QCOMPARE(contentOf(path), records.join(u'\n'));
+    QCOMPARE(m_editor->usualFile(), m_folder->filePath(u"visit (edited) (2).demo"_s));
+
+    // Where no file can be.
+    rewrite(u"demo.edit.pause"_s, u"3"_s);
+    m_editor->save(m_folder->path());
+    QTRY_VERIFY(!shown(u"demo.edit.problem"_s).isEmpty());
+    QVERIFY(!shown(u"demo.edit.unsaved"_s).isEmpty());
+}
+
+void DemoPageTest::leavingAsksAboutChanges()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s)});
+    int leftCount = 0;
+    const auto go = [&leftCount] { ++leftCount; };
+    m_editor->leave(go);
+    QCOMPARE(leftCount, 1);
+
+    const auto isAsked = [this] {
+        m_demoScreen->ensurePolished();
+        return m_demoScreen->item(u"demo-leave"_s) != nullptr;
+    };
+    press(u"demo-edit"_s);
+    press(u"demo-line-0"_s);
+    rewrite(u"demo.edit.text"_s, u"Uno"_s);
+    m_editor->leave(go);
+    QVERIFY(isAsked());
+    press(u"demo-stay"_s);
+    QVERIFY(!isAsked());
+    QCOMPARE(shown(u"demo.edit.text"_s), u"Uno"_s);
+
+    // Saving somewhere else later does not leave any more.
+    m_editor->save(m_editor->usualFile());
+    QTRY_VERIFY(!m_editor->isUnsaved());
+    QCOMPARE(leftCount, 1);
+
+    // It leaves once everything is saved, and not when that did not work.
+    rewrite(u"demo.edit.text"_s, u"Dos"_s);
+    m_editor->leave(go);
+    m_editor->save(m_folder->path());
+    QTRY_VERIFY(!shown(u"demo.edit.problem"_s).isEmpty());
+    QCOMPARE(leftCount, 1);
+    QVERIFY(isAsked());
+    m_editor->save(m_editor->usualFile());
+    QTRY_COMPARE(leftCount, 2);
+
+    rewrite(u"demo.edit.text"_s, u"Tres"_s);
+    m_editor->leave(go);
+    QVERIFY(isAsked());
+    press(u"demo-leave"_s);
+    QTRY_COMPARE(leftCount, 3);
+    QVERIFY(!m_editor->isUnsaved());
+}
+
+void DemoPageTest::demosCanBeShortened()
+{
+    openDemo({u"SC#Phoenix#%"_s, u"BN#court#%"_s, u"CT#Maya#Hi#0#%"_s, says(u"One"_s), u"wait#5000#%"_s, u"HP#1#3#%"_s,
+              says(u"Two"_s), u"wait#1000#%"_s, u"CT#Maya#Bye#0#%"_s, u"wait#1000#%"_s, says(u"Three"_s),
+              u"wait#1000#%"_s, says(u"Four"_s)});
+    press(u"demo-edit"_s);
+    press(u"demo-line-2"_s);
+    press(u"demo-edit-delete-earlier"_s);
+    QTRY_COMPARE(allLines(), u"Two@0 Bye@1000 Three@2000 Four@3000"_s);
+    QCOMPARE(marked(), u"Two"_s);
+    QCOMPARE(shown(u"health.defense"_s), u"30"_s);
+
+    press(u"demo-line-2"_s);
+    press(u"demo-edit-delete-later"_s);
+    QTRY_COMPARE(allLines(), u"Two@0 Bye@1000 Three@2000"_s);
+
+    // The line that is marked goes too.
+    press(u"demo-line-1"_s);
+    press(u"demo-edit-delete-ooc"_s);
+    QTRY_COMPARE(allLines(), u"Two@0 Three@2000"_s);
+    QCOMPARE(marked(), u"Three"_s);
+    QVERIFY(!shown(u"demo.edit.ooc.none"_s).isEmpty());
+
+    for (int i = 0; i < 3; ++i) {
+        m_editor->undo();
+    }
+    QTRY_COMPARE(allLines(), u"Hi@0 One@0 Two@5000 Bye@6000 Three@7000 Four@8000"_s);
+    QVERIFY(!m_editor->isUnsaved());
+}
+
+void DemoPageTest::theChatStaysWhenThereIsNothingElse()
+{
+    openDemo({u"SC#Phoenix#%"_s, u"CT#Maya#Hi#0#%"_s, u"CT#Maya#Bye#0#%"_s});
+    press(u"demo-edit"_s);
+    QVERIFY(!shown(u"demo.edit.ooc.none"_s).isEmpty());
+    m_editor->removeOoc();
+    constexpr int moment = 200;
+    QTest::qWait(moment);
+    QVERIFY(!m_editor->isUnsaved());
+    QCOMPARE(allLines(), u"Hi@0 Bye@0"_s);
+}
+
+void DemoPageTest::namesCanBeChangedEverywhere()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), says(u"Two"_s), u"CT#Maya#Hi#0#%"_s});
+    press(u"demo-edit"_s);
+    press(u"demo-line-0"_s);
+    QVERIFY(!shown(u"demo.edit.name.same"_s).isEmpty());
+    rewrite(u"demo.edit.name"_s, u"Nick"_s);
+    rewrite(u"demo.edit.text"_s, u"Uno"_s);
+    press(u"demo-edit-rename"_s);
+    const auto names = [this] {
+        QStringList all;
+        for (const ao::app::DemoLine &line : m_demo->lines()) {
+            all.append(line.name + u':' + line.text);
+        }
+        return all.join(u' ');
+    };
+    QTRY_COMPARE(names(), u"Nick:Uno Nick:Two Maya:Hi"_s);
+    QCOMPARE(shown(u"demo.edit.name"_s), u"Nick"_s);
+    m_editor->undo();
+    QTRY_COMPARE(names(), u"Phoenix:Uno Phoenix:Two Maya:Hi"_s);
+}
+
+void DemoPageTest::linesCanBeSearched()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#1000#%"_s, u"CT#Maya#Hello#0#%"_s, u"wait#1000#%"_s,
+              says(u"Two"_s)});
+    const auto found = [this] {
+        QStringList texts;
+        const auto lines = m_demoPage->model().lists.value(u"demo.lines"_s);
+        for (const Model::Entry &line : lines) {
+            texts.append(line.value(u"text"_s));
+        }
+        return texts.join(u' ');
+    };
+    rewrite(u"demo.search"_s, u"phoenix"_s);
+    QCOMPARE(found(), u"One Two"_s);
+    // They still lead to their own moments.
+    press(u"demo-line-2"_s);
+    QCOMPARE(marked(), u"Two"_s);
+
+    rewrite(u"demo.search"_s, u"maya"_s);
+    QCOMPARE(found(), u"Hello"_s);
+    QCOMPARE(marked(), QString());
+    m_demo->goToLine(1);
+    QCOMPARE(marked(), u"Hello"_s);
+
+    rewrite(u"demo.search"_s, u"nobody"_s);
+    QCOMPARE(found(), QString());
+    QVERIFY(!shown(u"demo.search.nothing"_s).isEmpty());
+    press(u"demo-search-clear"_s);
+    QCOMPARE(found(), u"One Hello Two"_s);
+    QCOMPARE(marked(), u"Hello"_s);
 }
 
 QTEST_MAIN(DemoPageTest)

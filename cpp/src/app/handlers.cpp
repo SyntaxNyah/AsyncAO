@@ -120,6 +120,12 @@ QStringList unknownNames(const ui::Element &markup, const QList<const Handlers *
     return unknown;
 }
 
+bool hasAction(const ui::Element &markup, const QString &name)
+{
+    return parseAction(markup.attributes.value(u"on-click"_s)).name == name
+        || std::ranges::any_of(markup.children, [&name](const auto &child) { return hasAction(*child, name); });
+}
+
 } // namespace ao::app
 
 #include "moc_handlers.cpp"

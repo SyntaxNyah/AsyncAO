@@ -603,8 +603,20 @@ values `chat.*`, `box`, `sticker`, `effect`, `flash`, `shown.*`, `health.*`, `te
 | `demo.position` (bind), `demo.length` | In milliseconds, for a slider |
 | `demo.time`, `demo.length.time` | The same as text |
 | list `demo.lines`: `id`, `time`, `name`, `text`, `message`, `song`, `ooc`, `on`; action `demo.line(id)` | The transcript. `on` is the line that plays; the page scrolls to the element `demo-line-` with its `id`. A song without `text` stops the music. Demos are long, so these need `lazy="yes"` |
+| `demo.search` (bind), `demo.search.nothing`; action `demo.search.clear` | `demo.lines` has only the lines with these words; there are none. `clear` empties the element `demo-search` |
 | `demo.skipsPauses` (bind) | Leaves out the time in which nothing happens |
 | `demo.assets.wanted`, `demo.assets` (bind); action `demo.assets.use` | The file does not say where its pictures and sounds are, so the player can |
+| `demo.edit.on`; action `demo.edit` | The player changes the demo; begins and ends that. What was changed stays |
+| `demo.edit.line`, `demo.edit.name`, `demo.edit.text` (bind), `demo.edit.text.any` | There is a line to change: the one that is `on` in the transcript. Its name, empty for that of the character, and its text with all codes. A song has none |
+| `demo.edit.pause` (bind), `demo.edit.pause.wrong` | How many seconds it comes after the line before, and whether that is no number |
+| action `demo.edit.apply` | The demo gets what was written. Going to another line does the same |
+| actions `demo.edit.up`, `demo.edit.down`; `demo.edit.first`, `demo.edit.last` | The line changes places with the one before or after it; it is the first or last |
+| action `demo.edit.rename`; `demo.edit.name.same` | The name that was written goes to every line that shows the same one as this line did; it is still that one |
+| action `demo.edit.delete`; `demo.edit.only` | The line goes, with the pause before it; it is the only one left and has to stay |
+| actions `demo.edit.delete.earlier`, `demo.edit.delete.later`, `demo.edit.delete.ooc`; `demo.edit.ooc.none` | Everything before the line goes, except what still counts there, such as the background and the music; everything after it; the out-of-character chat, of which there is none, or nothing else |
+| actions `demo.edit.undo`, `demo.edit.redo`; `demo.edit.undo.none`, `demo.edit.redo.none` | On while there is nothing to undo or redo |
+| action `demo.edit.save`; `demo.edit.unsaved`, `demo.edit.file`, `demo.edit.problem` | Asks for a new file and writes the demo there; something is not saved yet; where it was saved; what did not work |
+| `demo.edit.leaving`; actions `demo.edit.stay`, `demo.edit.discard` | The player is about to leave or to close the program, and something is not saved. `discard` leaves without saving, and `demo.edit.save` leaves afterwards. Without an element for `demo.edit.discard`, nobody is asked and the changes are lost |
 | `demo.video.width`, `demo.video.height` (bind); action `demo.video.start` | Makes an MP4 file of the whole demo in this size, in pixels |
 | list `demo.video.rates`: `rate`, `on`; `demo.video.rate` (bind), `demo.video.rate.last` | How many pictures a second can have. A slider from 0 to `last` chooses the place in the list |
 | `demo.video.sound` (bind) | Whether the file has audio |

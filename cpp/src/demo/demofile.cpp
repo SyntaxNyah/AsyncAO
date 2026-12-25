@@ -23,6 +23,8 @@ Q_STATIC_LOGGING_CATEGORY(lcDemo, "ao.demo", QtInfoMsg)
 
 constexpr QLatin1StringView pauseStart{"wait#"};
 constexpr QLatin1StringView charactersStart{"SC#"};
+constexpr QLatin1StringView styleStart{"MEX#"};
+constexpr QLatin1StringView messageStart{"MS#"};
 
 template<typename... Packets> bool isAnyOf(const ao2::PacketToClient &packet)
 {
@@ -94,14 +96,20 @@ class Reader
 public:
     Reader();
 
-    void read(const QString &record);
+    void read(const Record &record);
     [[nodiscard]] Demo take();
 
 private:
-    template<typename What> void add(What what) { m_demo.events.append({.time = m_time, .what = std::move(what)}); }
+    template<typename What> void add(What what)
+    {
+        m_demo.events.append({.time = m_time, .record = m_record, .what = std::move(what)});
+    }
+    void readPacket(const QString &text);
 
     Demo m_demo;
     milliseconds m_time{0};
+    // How many came before.
+    qsizetype m_record = 0;
     qsizetype m_damaged = 0;
     std::shared_ptr<courtroom::PlayerSession> m_player = courtroom::PlayerSession::create(QThread::currentThread());
 };
@@ -133,13 +141,18 @@ Reader::Reader()
                      });
 }
 
-void Reader::read(const QString &record)
+void Reader::read(const Record &record)
 {
-    if (record.startsWith(pauseStart)) {
-        m_time += pauseOf(record);
-        return;
+    m_time += record.pause;
+    for (const QString &packet : record.packets) {
+        readPacket(packet);
     }
-    const auto packet = ao2::readPacketToClient(record);
+    ++m_record;
+}
+
+void Reader::readPacket(const QString &text)
+{
+    const auto packet = ao2::readPacketToClient(text);
     if (!packet) {
         ++m_damaged;
     } else if (const auto *characters = std::get_if<ao2::SC>(&*packet)) {
@@ -195,11 +208,55 @@ QString recordOf(milliseconds pause)
     return pauseStart + QString::number(pause.count()) + u"#%"_s;
 }
 
-std::expected<Demo, QString> readDemo(const QString &text)
+Script scriptOf(const QString &text)
 {
-    Reader reader;
+    Script script;
+    milliseconds pause{0};
     const QStringList records = recordsOf(text);
     for (const QString &record : records) {
+        if (record.startsWith(pauseStart)) {
+            pause += pauseOf(record);
+            continue;
+        }
+        const bool isStyled = record.startsWith(messageStart) && !script.isEmpty()
+            && script.constLast().packets.size() == 1 && script.constLast().packets.constFirst().startsWith(styleStart);
+        if (isStyled) {
+            script.last().pause += std::exchange(pause, {});
+            script.last().packets.append(record);
+        } else {
+            script.append({.pause = std::exchange(pause, {}), .packets = {record}});
+        }
+    }
+    if (pause > milliseconds(0)) {
+        script.append({.pause = pause, .packets = {}});
+    }
+    return script;
+}
+
+QString textOf(const Script &script)
+{
+    QString text;
+    milliseconds pause{0};
+    for (const Record &record : script) {
+        pause += record.pause;
+        if (!record.packets.isEmpty() && pause > milliseconds(0)) {
+            text += recordOf(std::exchange(pause, {})) + u'\n';
+        }
+        for (const QString &packet : record.packets) {
+            text += packet + u'\n';
+        }
+    }
+    // With a pause at its end, such a file would look like one that needs withPausesInPlace().
+    if (pause > milliseconds(0) && !text.startsWith(charactersStart)) {
+        text += recordOf(pause) + u'\n';
+    }
+    return text;
+}
+
+std::expected<Demo, QString> readDemo(const Script &script)
+{
+    Reader reader;
+    for (const Record &record : script) {
         reader.read(record);
     }
     Demo demo = reader.take();
@@ -209,7 +266,7 @@ std::expected<Demo, QString> readDemo(const QString &text)
     return demo;
 }
 
-std::expected<Demo, QString> readDemoFile(const QString &path)
+std::expected<Script, QString> readScriptFile(const QString &path)
 {
     // Weeks of a busy server; anything larger is another kind of file.
     constexpr qint64 mostBytes = 256LL * 1024 * 1024;
@@ -220,7 +277,52 @@ std::expected<Demo, QString> readDemoFile(const QString &path)
     if (file.size() > mostBytes) {
         return std::unexpected(QCoreApplication::translate("Demo", "The file is too large for a demo."));
     }
-    return readDemo(QString::fromUtf8(file.readAll()));
+    return scriptOf(QString::fromUtf8(file.readAll()));
+}
+
+std::optional<Words> wordsOf(const Record &record)
+{
+    const auto packet = ao2::readPacketToClient(record.packets.value(record.packets.size() - 1));
+    if (!packet) {
+        return std::nullopt;
+    }
+    if (const auto *message = std::get_if<ao2::MSToClient>(&*packet)) {
+        return Words{.name = message->showname, .text = message->message};
+    }
+    if (const auto *line = std::get_if<ao2::CTToClient>(&*packet)) {
+        return Words{.name = line->name, .text = line->message};
+    }
+    if (const auto *song = std::get_if<ao2::MCToClient>(&*packet)) {
+        return Words{.name = song->showname, .text = {}};
+    }
+    return std::nullopt;
+}
+
+std::optional<Record> withWords(const Record &record, const Words &words)
+{
+    auto packet = ao2::readPacketToClient(record.packets.value(record.packets.size() - 1));
+    if (!packet) {
+        return std::nullopt;
+    }
+    if (auto *message = std::get_if<ao2::MSToClient>(&*packet)) {
+        message->showname = words.name;
+        // Messages have a code of their own for a new line.
+        message->message = words.text.value_or(QString()).replace(u'\n', u' ');
+    } else if (auto *line = std::get_if<ao2::CTToClient>(&*packet)) {
+        line->name = words.name;
+        line->message = words.text.value_or(QString());
+    } else if (auto *song = std::get_if<ao2::MCToClient>(&*packet)) {
+        song->showname = words.name;
+    } else {
+        return std::nullopt;
+    }
+    const auto text = ao2::writePacket(*packet, ao2::WireFormat::Text);
+    if (!text) {
+        return std::nullopt;
+    }
+    Record changed = record;
+    changed.packets.last() = *text;
+    return changed;
 }
 
 } // namespace ao::demo

@@ -16,6 +16,7 @@
 #include "ui/condition.h"
 #include "ui/screen.h"
 
+#include <QCloseEvent>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
@@ -87,7 +88,7 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
         m_services.notifications->tell(session->room()->server().name, text);
     });
     connect(room.get(), &Room::entered, session, [this, session] {
-        if (session == m_session && !isExporting()) {
+        if (session == m_session && !isDemoInUse()) {
             openPlaceOf(session);
         }
     });
@@ -105,7 +106,7 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
         [this, session](const QString &reason) {
             session->lose(reason);
             // Otherwise the player gets to see it when they go back there.
-            if (session == m_session && !isExporting()) {
+            if (session == m_session && !isDemoInUse()) {
                 showLost(*session);
             }
         },
@@ -262,8 +263,8 @@ void MainWindow::followPlayer(ui::Screen &screen) const
         }
         constexpr double wholePercent = 100;
         screen.setZoom(m_services.settings->interfaceSize() / wholePercent);
-    };
         screen.setLayoutLocked(m_services.themes->isLayoutLocked());
+    };
     connect(m_services.settings, &config::Settings::valueChanged, &screen, [this, show](const QString &key) {
         if (key == m_services.settings->interfaceSize.key() || key == m_services.settings->lockedLayouts.key()) {
             show();
@@ -325,6 +326,7 @@ void MainWindow::playDemo(const QString &path)
 {
     const QString assets = m_session != nullptr ? room()->assets().base().toString() : QString();
     m_demo = std::make_shared<DemoPlayer>(path, *m_services.settings, *m_services.media, assets, m_services.sound);
+    m_demoEditor = std::make_shared<DemoEditor>(path, m_demo);
     m_demoExport
         = std::make_shared<DemoExport>(path, *m_services.settings, *m_services.media, *m_services.pictures, assets);
     open(u"demo"_s);
@@ -332,7 +334,7 @@ void MainWindow::playDemo(const QString &path)
 
 void MainWindow::addDemo(ui::Screen &screen)
 {
-    new DemoPage(screen, m_demo, m_demoExport, *m_services.settings, *m_services.pictures, theme());
+    new DemoPage(screen, m_demo, m_demoEditor, m_demoExport, *m_services.settings, *m_services.pictures, theme());
 }
 
 void MainWindow::addWardrobe(ui::Screen &screen)
@@ -356,27 +358,32 @@ Handlers &MainWindow::handlersFor(ui::Screen &screen) const
 void MainWindow::addActions(ui::Screen &screen)
 {
     Handlers &actions = handlersFor(screen);
-    actions.onAction(u"open"_s, [this](const QString &screenName) { open(screenName); });
-    actions.onAction(u"back"_s, [this](const QString &) {
+    // For those that lead to another screen.
+    const auto onLeaving = [this, &actions](const QString &name, const Handlers::Handler &handler) {
+        actions.onAction(
+            name, [this, handler](const QString &argument) { leaveDemo([handler, argument] { handler(argument); }); });
+    };
+    onLeaving(u"open"_s, [this](const QString &screenName) { open(screenName); });
+    onLeaving(u"back"_s, [this](const QString &) {
         if (m_session != nullptr && m_session->isLost()) {
             showLost(*m_session);
         } else {
             openPlaceOf(m_session);
         }
     });
-    actions.onAction(u"leave"_s, [this](const QString &) {
+    onLeaving(u"leave"_s, [this](const QString &) {
         if (m_session != nullptr) {
             leave(*m_session);
         }
     });
-    actions.onAction(u"server"_s, [this](const QString &number) {
+    onLeaving(u"server"_s, [this](const QString &number) {
         if (Session *session = sessionOf(number); session != nullptr && session->isLost()) {
             showLost(*session);
         } else if (session != nullptr) {
             bringToFront(session);
         }
     });
-    actions.onAction(u"server.leave"_s, [this](const QString &number) {
+    onLeaving(u"server.leave"_s, [this](const QString &number) {
         if (const Session *session = sessionOf(number)) {
             leave(*session);
         }
@@ -428,6 +435,7 @@ void MainWindow::showScreen(const ScreenKind &kind)
     m_screen = screen;
     m_screenName = screenName;
     if (!kind.needsDemo) {
+        m_demoEditor.reset();
         m_demo.reset();
         m_demoExport.reset();
     }
@@ -452,7 +460,7 @@ void MainWindow::followPanels()
         connect(m_session->panels(), &PanelWindows::opened, this, [this](ui::Screen &screen) {
             // Other screens open in the main window.
             handlersFor(screen).onAction(u"open"_s, [this](const QString &screenName) {
-                open(screenName);
+                leaveDemo([this, screenName] { open(screenName); });
                 requestActivate();
             });
             reportUnknownNames(screen, PanelWindow::screenName);
@@ -505,6 +513,34 @@ void MainWindow::resizeEvent(QResizeEvent *event)
         m_overlay->setSize(size());
     }
     m_notice.fitWindow();
+}
+
+bool MainWindow::mustAskAboutDemo() const
+{
+    return isDemoUnsaved() && hasScreen(u"demo"_s) && hasAction(*theme()->screen(u"demo"_s), DemoPage::discardAction);
+}
+
+void MainWindow::leaveDemo(const std::function<void()> &go)
+{
+    if (!mustAskAboutDemo()) {
+        go();
+        return;
+    }
+    if (m_overlay != nullptr) {
+        // It would hide the question.
+        m_services.updates->later();
+    }
+    m_demoEditor->leave(go);
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    if (mustAskAboutDemo()) {
+        event->ignore();
+        leaveDemo([this] { close(); });
+    } else {
+        QQuickWindow::closeEvent(event);
+    }
 }
 
 void MainWindow::keyPressEvent(QKeyEvent *event)

@@ -19,4 +19,14 @@ std::expected<void, QString> saveFile(const QString &path, const QByteArray &byt
     return {};
 }
 
+QString unusedFile(const QString &name, const QString &ending)
+{
+    QString file = name + ending;
+    constexpr int second = 2;
+    for (int number = second; QFileInfo::exists(file); ++number) {
+        file = QStringLiteral("%1 (%2)%3").arg(name).arg(number).arg(ending);
+    }
+    return file;
+}
+
 } // namespace ao::values
