@@ -25,18 +25,15 @@ void collectElements(QQuickItem &item, QList<ElementItem *> &found)
 } // namespace
 
 MovingPictures::MovingPictures(const QHash<QString, QImage> &pictures, const QHash<QString, images::Animation> &moving,
-                               QQuickItem &screen)
-    : m_current(pictures), m_moving(moving), m_screen(screen)
+                               QQuickItem &screen, timing::TimeSource &time)
+    : m_current(pictures), m_moving(moving), m_screen(screen), m_time(time), m_start(time.now())
 {
-    m_clock.start();
-    m_timer.setSingleShot(true);
-    m_timer.setTimerType(Qt::PreciseTimer);
-    connect(&m_timer, &QTimer::timeout, this, &MovingPictures::showFrames);
+    connect(&m_nextFrame, &timing::Alarm::rang, this, &MovingPictures::showFrames);
 }
 
 images::Time MovingPictures::now() const
 {
-    return std::chrono::duration_cast<images::Time>(m_clock.durationElapsed());
+    return std::chrono::duration_cast<images::Time>(m_time.now() - m_start);
 }
 
 void MovingPictures::follow()
@@ -45,7 +42,7 @@ void MovingPictures::follow()
         return;
     }
     showFrames();
-    if (m_timer.isActive()) {
+    if (m_nextFrame.isActive()) {
         return;
     }
     const images::Time time = now();
@@ -57,7 +54,7 @@ void MovingPictures::follow()
         }
     }
     if (next) {
-        m_timer.start(std::chrono::ceil<std::chrono::milliseconds>(*next - time));
+        m_nextFrame.start(std::chrono::ceil<std::chrono::milliseconds>(*next - time));
     }
 }
 

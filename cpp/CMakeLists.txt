@@ -187,6 +187,7 @@ endif()
 
 
 add_subdirectory(src/values)
+add_subdirectory(src/timing)
 add_subdirectory(src/archive)
 add_subdirectory(src/config)
 add_subdirectory(src/protocol)

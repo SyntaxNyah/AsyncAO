@@ -20,11 +20,10 @@ constexpr int rootFontSize = 16;
 
 } // namespace
 
-Page::Page(QQuickItem &item, std::shared_ptr<const Theme> usedTheme, Model values)
-    : screen(item), theme(std::move(usedTheme)), pictures(theme->images, theme->moving, item), model(std::move(values)),
-      rootBox(std::make_unique<Box>())
+Page::Page(QQuickItem &item, std::shared_ptr<const Theme> usedTheme, Model values, timing::TimeSource &usedTime)
+    : screen(item), theme(std::move(usedTheme)), time(usedTime), pictures(theme->images, theme->moving, item, usedTime),
+      model(std::move(values)), rootBox(std::make_unique<Box>())
 {
-    clock.start();
 }
 
 void Page::requestFrame() const

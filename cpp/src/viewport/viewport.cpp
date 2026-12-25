@@ -11,15 +11,13 @@
 
 namespace ao::viewport {
 
-Viewport::Viewport(QQuickItem *parent, Ground ground) : QQuickRhiItem(parent), m_ground(ground)
+Viewport::Viewport(QQuickItem *parent, Ground ground, timing::TimeSource &time)
+    : QQuickRhiItem(parent), m_ground(ground), m_time(time), m_runsSince(time.now())
 {
     setAlphaBlending(ground == Ground::Clear);
     // Qt's own render target forgets the picture before every draw.
     setAutoRenderTarget(false);
-    m_clock.start();
-    m_timer.setSingleShot(true);
-    m_timer.setTimerType(Qt::PreciseTimer);
-    connect(&m_timer, &QTimer::timeout, this, &Viewport::showNow);
+    connect(&m_nextFrame, &timing::Alarm::rang, this, &Viewport::showNow);
 }
 
 void Viewport::setLayers(const QList<Layer> &layers)
@@ -41,21 +39,21 @@ void Viewport::setNextLayers(const QList<Layer> &layers)
 
 images::Time Viewport::now() const
 {
-    return m_clock.isValid() ? m_timeBefore + std::chrono::duration_cast<images::Time>(m_clock.durationElapsed())
-                             : m_timeBefore;
+    return m_runsSince ? m_timeBefore + std::chrono::duration_cast<images::Time>(m_time.now() - *m_runsSince)
+                       : m_timeBefore;
 }
 
 void Viewport::setPaused(bool isPaused)
 {
-    if (isPaused != m_clock.isValid()) {
+    if (isPaused != m_runsSince.has_value()) {
         return;
     }
     if (isPaused) {
         m_timeBefore = now();
-        m_clock.invalidate();
-        m_timer.stop();
+        m_runsSince.reset();
+        m_nextFrame.stop();
     } else {
-        m_clock.start();
+        m_runsSince = m_time.now();
         polish();
     }
 }
@@ -75,7 +73,7 @@ void Viewport::showNow()
 void Viewport::updatePolish()
 {
     m_shownTime = now();
-    m_timer.stop();
+    m_nextFrame.stop();
     if (!isVisible()) {
         return;
     }
@@ -91,8 +89,8 @@ void Viewport::updatePolish()
             next = std::min(next.value_or(*change + layer.start), *change + layer.start);
         }
     }
-    if (next && m_clock.isValid()) {
-        m_timer.start(std::chrono::ceil<std::chrono::milliseconds>(*next - m_shownTime));
+    if (next && m_runsSince) {
+        m_nextFrame.start(std::chrono::ceil<std::chrono::milliseconds>(*next - m_shownTime));
     }
 }
 

@@ -1,11 +1,12 @@
 #pragma once
 
+#include "timing/timesource.h"
 #include "viewport/layer.h"
 
-#include <QElapsedTimer>
 #include <QList>
 #include <QQuickRhiItem>
-#include <QTimer>
+
+#include <optional>
 
 namespace ao::viewport {
 
@@ -20,7 +21,11 @@ public:
     // What is behind all layers. A clear one shows the items behind it.
     enum class Ground { Black, Clear };
 
-    explicit Viewport(QQuickItem *parent = nullptr, Ground ground = Ground::Black);
+    explicit Viewport(QQuickItem *parent = nullptr, Ground ground = Ground::Black,
+                      timing::TimeSource &time = timing::TimeSource::ofComputer());
+
+    // What its clock follows.
+    [[nodiscard]] timing::TimeSource &time() const { return m_time; }
 
     // The whole scene, those in front last. Setting it again with small changes costs no more than the changes.
     void setLayers(const QList<Layer> &layers);
@@ -47,12 +52,13 @@ private:
     Ground m_ground;
     QList<Layer> m_layers;
     QList<Layer> m_nextLayers;
-    // Runs only while it is not paused.
-    QElapsedTimer m_clock;
+    timing::TimeSource &m_time;
+    // Since when the clock runs; nothing while it is paused.
+    std::optional<timing::Clock::time_point> m_runsSince;
     images::Time m_timeBefore{0};
     images::Time m_shownTime{0};
     // Runs out when the next frame of any layer is due.
-    QTimer m_timer{this};
+    timing::Alarm m_nextFrame{m_time, this};
 };
 
 } // namespace ao::viewport

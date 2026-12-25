@@ -8,7 +8,7 @@ qt_add_library(ao_viewport STATIC
     viewport.cpp viewport.h)
 target_include_directories(ao_viewport PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_viewport
-    PUBLIC ao_images ao_look Qt6::Quick
+    PUBLIC ao_images ao_look ao_timing Qt6::Quick
     PRIVATE asyncao_options Qt6::GuiPrivate)
 
 qt_add_shaders(ao_viewport viewport_shaders

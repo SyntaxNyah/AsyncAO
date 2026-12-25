@@ -24,7 +24,8 @@ class Screen : public QQuickItem
     Q_OBJECT
 
 public:
-    Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQuickItem *parent = nullptr);
+    Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQuickItem *parent = nullptr,
+           timing::TimeSource &time = timing::TimeSource::ofComputer());
     ~Screen() override;
     Q_DISABLE_COPY_MOVE(Screen)
 

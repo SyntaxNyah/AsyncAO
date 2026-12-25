@@ -3,16 +3,15 @@
 #include "app/lettermotion.h"
 #include "courtroom/messagetext.h"
 #include "stage/stage.h"
+#include "timing/timesource.h"
 #include "ui/embeddeditem.h"
 
 #include <QColor>
-#include <QElapsedTimer>
 #include <QFont>
 #include <QHash>
 #include <QList>
 #include <QQuickItem>
 #include <QTextLayout>
-#include <QTimer>
 
 namespace ao::app {
 
@@ -27,7 +26,7 @@ class ChatText : public ui::EmbeddedItem
     Q_OBJECT
 
 public:
-    explicit ChatText(QQuickItem *parent = nullptr);
+    explicit ChatText(QQuickItem *parent = nullptr, timing::TimeSource &time = timing::TimeSource::ofComputer());
 
     void followStyle(const ui::ComputedStyle &style) override;
     void show(const stage::ShownText &text);
@@ -68,8 +67,9 @@ private:
     QList<MovingLetter> m_moving;
     // Until the scene has the text as it is now.
     bool m_isNew = true;
-    QElapsedTimer m_clock;
-    QTimer m_nextStep{this};
+    timing::TimeSource &m_time;
+    timing::Clock::time_point m_start;
+    timing::Alarm m_nextStep{m_time, this};
 };
 
 } // namespace ao::app

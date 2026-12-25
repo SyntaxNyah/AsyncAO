@@ -14,7 +14,7 @@ qt_add_library(ao_audio STATIC
     soundreader.cpp soundreader.h)
 target_include_directories(ao_audio PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_audio
-    PUBLIC ao_media Qt6::Core Qt6::Multimedia
+    PUBLIC ao_media ao_timing Qt6::Core Qt6::Multimedia
     PRIVATE asyncao_options)
 # An object that moves to another thread cannot have a parent.
 asyncao_clazy(ao_audio DISABLE ctor-missing-parent-argument)

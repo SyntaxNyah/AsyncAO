@@ -1,12 +1,11 @@
 #pragma once
 
 #include "images/animation.h"
+#include "timing/timesource.h"
 
-#include <QElapsedTimer>
 #include <QHash>
 #include <QImage>
 #include <QObject>
-#include <QTimer>
 
 class QQuickItem;
 
@@ -20,7 +19,7 @@ class MovingPictures : public QObject
 
 public:
     MovingPictures(const QHash<QString, QImage> &pictures, const QHash<QString, images::Animation> &moving,
-                   QQuickItem &screen);
+                   QQuickItem &screen, timing::TimeSource &time);
 
     // Every picture by name. The object stays the same, and moving pictures change in it.
     [[nodiscard]] const QHash<QString, QImage> &current() const { return m_current; }
@@ -34,8 +33,9 @@ private:
     QHash<QString, QImage> m_current;
     const QHash<QString, images::Animation> &m_moving;
     QQuickItem &m_screen;
-    QElapsedTimer m_clock;
-    QTimer m_timer{this};
+    timing::TimeSource &m_time;
+    timing::Clock::time_point m_start;
+    timing::Alarm m_nextFrame{m_time, this};
 };
 
 } // namespace ao::ui

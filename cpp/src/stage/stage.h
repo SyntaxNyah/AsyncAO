@@ -15,7 +15,6 @@
 #include <QList>
 #include <QObject>
 #include <QString>
-#include <QTimer>
 
 #include <chrono>
 #include <deque>
@@ -98,6 +97,8 @@ public:
     void setBackground(const courtroom::Background &background);
     void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
 
+    // What it goes by.
+    [[nodiscard]] timing::TimeSource &time() const { return m_viewport.time(); }
     // Everything stands still, and nothing is heard. What is added or jumped to shows as it is at that moment.
     void setPaused(bool isPaused);
     // To a moment of a message, as if it had begun that long ago, with nothing in the queue. An additive one goes on
@@ -287,7 +288,7 @@ private:
     SceneEffects m_effects;
     bool m_isShaking = false;
     bool m_isPaused = false;
-    QTimer m_timer{this};
+    timing::Alarm m_nextStep{m_viewport.time(), this};
 };
 
 } // namespace ao::stage

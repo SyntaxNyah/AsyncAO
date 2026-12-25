@@ -87,9 +87,7 @@ Stage::Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, view
     : QObject(parent), m_viewport(viewport), m_overChatbox(overChatbox), m_sticker(sticker), m_media(media),
       m_sprites(sprites), m_sounds(sounds), m_player(player)
 {
-    m_timer.setSingleShot(true);
-    m_timer.setTimerType(Qt::PreciseTimer);
-    connect(&m_timer, &QTimer::timeout, this, &Stage::advance);
+    connect(&m_nextStep, &timing::Alarm::rang, this, &Stage::advance);
     // Queued, as many frames can come at once, and a message must not go while it tells of a file.
     connect(&m_sprites, &Sprites::changed, this, &Stage::advance, Qt::QueuedConnection);
     // The place of a wide background depends on the shape of the stage.
@@ -157,9 +155,9 @@ bool Stage::isIdle() const
     return m_queue.empty() && m_viewport.now() >= nextStart();
 }
 
-audio::Clock::time_point Stage::soundTimeOf(Time time) const
+audio::Clock::time_point Stage::soundTimeOf(Time moment) const
 {
-    return audio::Clock::now() + std::chrono::duration_cast<audio::Clock::duration>(time - m_viewport.now());
+    return time().now() + std::chrono::duration_cast<audio::Clock::duration>(moment - m_viewport.now());
 }
 
 void Stage::setOptions(const StageOptions &options)
@@ -716,9 +714,9 @@ void Stage::wakeForNext(Time now)
     }
     if (next && !m_isPaused) {
         // Never early, or it would wake twice.
-        m_timer.start(std::chrono::ceil<milliseconds>(*next - now));
+        m_nextStep.start(std::chrono::ceil<milliseconds>(*next - now));
     } else {
-        m_timer.stop();
+        m_nextStep.stop();
     }
 }
 

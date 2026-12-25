@@ -48,8 +48,8 @@ private:
     const Announcements &m_announcements;
     const stage::Stage &m_stage;
     // The background's own ones, over the stage.
-    viewport::Viewport m_announcement{nullptr, viewport::Viewport::Ground::Clear};
-    viewport::Viewport m_testimony{nullptr, viewport::Viewport::Ground::Clear};
+    viewport::Viewport m_announcement{nullptr, viewport::Viewport::Ground::Clear, m_stage.time()};
+    viewport::Viewport m_testimony{nullptr, viewport::Viewport::Ground::Clear, m_stage.time()};
     int m_shownNumber = 0;
     stage::SpritePointer m_shownTestimony;
 };

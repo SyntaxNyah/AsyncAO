@@ -2,6 +2,7 @@
 #include "ui/screen.h"
 #include "ui/theme.h"
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QImage>
 #include <QQuickWindow>

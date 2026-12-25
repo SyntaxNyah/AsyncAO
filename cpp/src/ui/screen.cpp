@@ -48,8 +48,9 @@ QStringList namesBeside(const Element &element, const QString &name)
 
 } // namespace
 
-Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQuickItem *parent)
-    : QQuickItem(parent), m_name(std::move(name)), m_page(*this, std::move(theme), std::move(model))
+Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQuickItem *parent,
+               timing::TimeSource &time)
+    : QQuickItem(parent), m_name(std::move(name)), m_page(*this, std::move(theme), std::move(model), time)
 {
     connect(&m_controls, &PageControls::actionRequested, this, &Screen::actionRequested);
     connect(&m_controls, &PageControls::soundWanted, this, &Screen::soundWanted);

@@ -5,7 +5,6 @@
 #include "ui/screen.h"
 
 #include <QObject>
-#include <QTimer>
 
 #include <array>
 
@@ -19,7 +18,7 @@ class ClockPanel : public QObject
 public:
     using Clocks = std::array<courtroom::ServerClock, courtroom::clockCount>;
 
-    ClockPanel(ui::Screen &screen, QObject *page);
+    ClockPanel(ui::Screen &screen, QObject *page, timing::TimeSource &time = timing::TimeSource::ofComputer());
     Q_DISABLE_COPY_MOVE(ClockPanel)
     ~ClockPanel() override;
 
@@ -37,7 +36,8 @@ private:
 
     Clocks m_clocks;
     std::array<ChatText, courtroom::clockCount> m_texts;
-    QTimer m_nextTime;
+    timing::TimeSource &m_time;
+    timing::Alarm m_nextTime{m_time, this};
 };
 
 } // namespace ao::app

@@ -1,0 +1,1 @@
+asyncao_add_test(timesource LIBRARIES ao_timing)

@@ -14,6 +14,9 @@ using ui::flag;
 
 namespace {
 
+// About as often as AO2-Client.
+constexpr milliseconds step{16};
+
 QString textOf(milliseconds time)
 {
     const QTime rest = QTime::fromMSecsSinceStartOfDay(static_cast<int>((time % std::chrono::days(1)).count()));
@@ -22,12 +25,9 @@ QString textOf(milliseconds time)
 
 } // namespace
 
-ClockPanel::ClockPanel(ui::Screen &screen, QObject *page) : QObject(page)
+ClockPanel::ClockPanel(ui::Screen &screen, QObject *page, timing::TimeSource &time) : QObject(page), m_time(time)
 {
-    // About as often as AO2-Client.
-    constexpr milliseconds step{16};
-    m_nextTime.setInterval(step);
-    connect(&m_nextTime, &QTimer::timeout, this, &ClockPanel::showTimes);
+    connect(&m_nextTime, &timing::Alarm::rang, this, &ClockPanel::showTimes);
     for (std::size_t i = 0; i < m_texts.size(); ++i) {
         screen.embed(u"clock-%1"_s.arg(i), m_texts.at(i));
     }
@@ -44,7 +44,7 @@ void ClockPanel::setClocks(const Clocks &clocks)
 
 void ClockPanel::showTimes()
 {
-    const auto now = courtroom::ServerClock::Clock::now();
+    const auto now = m_time.now();
     bool isRunning = false;
     for (std::size_t i = 0; i < m_texts.size(); ++i) {
         const courtroom::ServerClock &clock = m_clocks.at(i);
@@ -57,8 +57,10 @@ void ClockPanel::showTimes()
                             .shown = text.size()});
         isRunning = isRunning || (clock.isVisible && clock.end && left > milliseconds(0));
     }
-    if (isRunning != m_nextTime.isActive()) {
-        isRunning ? m_nextTime.start() : m_nextTime.stop();
+    if (isRunning) {
+        m_nextTime.start(step);
+    } else {
+        m_nextTime.stop();
     }
 }
 

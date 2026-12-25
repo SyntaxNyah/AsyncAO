@@ -33,7 +33,8 @@ struct Player::PlayingSong
     QThread thread;
 };
 
-Player::Player(Device device, QObject *parent) : QObject(parent), m_mixer(std::make_shared<Mixer>()), m_watch(this)
+Player::Player(Device device, QObject *parent, timing::TimeSource &time)
+    : QObject(parent), m_time(time), m_mixer(std::make_shared<Mixer>()), m_watch(this)
 {
     m_watch.setInterval(watchTime);
     connect(&m_watch, &QTimer::timeout, this, &Player::check);

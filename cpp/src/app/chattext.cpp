@@ -69,13 +69,11 @@ QString colorInTheme(const courtroom::LetterColor &color)
     return variable.isEmpty() ? u"inherit"_s : u"var(%1, inherit)"_s.arg(variable);
 }
 
-ChatText::ChatText(QQuickItem *parent) : EmbeddedItem(parent)
+ChatText::ChatText(QQuickItem *parent, timing::TimeSource &time)
+    : EmbeddedItem(parent), m_time(time), m_start(time.now())
 {
     setFlag(ItemHasContents);
-    m_clock.start();
-    m_nextStep.setInterval(letterStep);
-    m_nextStep.setTimerType(Qt::PreciseTimer);
-    connect(&m_nextStep, &QTimer::timeout, this, &ChatText::moveLetters);
+    connect(&m_nextStep, &timing::Alarm::rang, this, &ChatText::moveLetters);
 }
 
 void ChatText::followStyle(const ui::ComputedStyle &style)
@@ -125,11 +123,12 @@ void ChatText::itemChange(ItemChange change, const ItemChangeData &data)
 
 LetterTime ChatText::time() const
 {
-    return isMotionReduced() ? LetterTime(0) : std::chrono::duration_cast<LetterTime>(m_clock.durationElapsed());
+    return isMotionReduced() ? LetterTime(0) : std::chrono::duration_cast<LetterTime>(m_time.now() - m_start);
 }
 
 void ChatText::moveLetters()
 {
+    m_nextStep.start(letterStep);
     const bool hasColors = std::ranges::any_of(m_styles, [](const courtroom::StyledPart &part) {
         return changesInTime(part.style.effect) && !movesLetters(part.style.effect);
     });
@@ -211,7 +210,7 @@ void ChatText::breakLines()
     if (!changes) {
         m_nextStep.stop();
     } else if (!m_nextStep.isActive()) {
-        m_nextStep.start();
+        m_nextStep.start(letterStep);
     }
 }
 

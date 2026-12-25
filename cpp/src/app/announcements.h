@@ -10,7 +10,6 @@
 
 #include <QObject>
 #include <QString>
-#include <QTimer>
 
 #include <optional>
 
@@ -81,7 +80,7 @@ private:
     std::optional<Announcement> m_waiting;
     std::optional<Announcement> m_current;
     int m_count = 0;
-    QTimer m_end{this};
+    timing::Alarm m_end{m_stage.time(), this};
 };
 
 } // namespace ao::app

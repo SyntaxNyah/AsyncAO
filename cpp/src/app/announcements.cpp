@@ -55,8 +55,7 @@ Announcements::Announcements(const stage::Stage &stage, stage::Sprites &sprites,
             Q_EMIT changed();
         }
     });
-    m_end.setSingleShot(true);
-    connect(&m_end, &QTimer::timeout, this, [this] {
+    connect(&m_end, &timing::Alarm::rang, this, [this] {
         m_current.reset();
         Q_EMIT changed();
     });

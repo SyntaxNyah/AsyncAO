@@ -1,10 +1,9 @@
 #pragma once
 
+#include "timing/timesource.h"
 #include "ui/movingpictures.h"
 #include "ui/nodelist.h"
 #include "ui/theme.h"
-
-#include <QElapsedTimer>
 
 #include <memory>
 #include <unordered_set>
@@ -14,11 +13,11 @@ namespace ao::ui {
 // What the parts of a screen share: its elements, the values they show, and what is to be done before the next frame.
 struct Page
 {
-    Page(QQuickItem &item, std::shared_ptr<const Theme> usedTheme, Model values);
+    Page(QQuickItem &item, std::shared_ptr<const Theme> usedTheme, Model values, timing::TimeSource &usedTime);
     ~Page() = default;
     Q_DISABLE_COPY_MOVE(Page)
 
-    [[nodiscard]] ScreenTime now() const { return clock.durationElapsed(); }
+    [[nodiscard]] ScreenTime now() const { return time.now() - start; }
     void requestFrame() const;
     [[nodiscard]] Units units() const;
     // What @media rules ask about, as it is now.
@@ -32,6 +31,8 @@ struct Page
     // The items of all elements are inside this one.
     QQuickItem &screen;
     std::shared_ptr<const Theme> theme;
+    timing::TimeSource &time;
+    timing::Clock::time_point start = time.now();
     MovingPictures pictures;
     Model model;
     // Declarations of variables that win over those of the theme.
@@ -40,7 +41,6 @@ struct Page
     std::unique_ptr<Box> rootBox;
     NodeList nodes;
     SiblingMatches siblingMatches;
-    QElapsedTimer clock;
     bool needsLayout = true;
     // The model is newer than the elements.
     bool needsRefresh = false;

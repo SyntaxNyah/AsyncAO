@@ -4,6 +4,7 @@
 #include "audio/looppoints.h"
 #include "audio/mixer.h"
 #include "media/growingfile.h"
+#include "timing/timesource.h"
 
 #include <QAudioDevice>
 #include <QObject>
@@ -51,12 +52,15 @@ public:
     // It opens the system's default device. Without one it does everything but be heard.
     enum class Device { Open, None };
 
-    explicit Player(Device device = Device::Open, QObject *parent = nullptr);
+    explicit Player(Device device = Device::Open, QObject *parent = nullptr,
+                    timing::TimeSource &time = timing::TimeSource::ofComputer());
     Q_DISABLE_COPY_MOVE(Player)
     ~Player() override;
 
     // Sounds planned for a time start on the exact frame, each as far from the others as was asked for.
-    void play(Group group, const SoundPointer &sound, Clock::time_point at = Clock::now(), bool isLooping = false);
+    void play(Group group, const SoundPointer &sound, Clock::time_point at, bool isLooping = false);
+    // At once.
+    void play(Group group, const SoundPointer &sound) { play(group, sound, m_time.now()); }
     // Also those that are planned.
     void stop(Group group);
     void stopLooping(Group group);
@@ -106,6 +110,7 @@ private:
     [[nodiscard]] PlayingSong *find(quint64 id) const;
     [[nodiscard]] PlayingSong *latest(std::size_t channel) const;
 
+    timing::TimeSource &m_time;
     std::shared_ptr<Mixer> m_mixer;
     QThread m_outputThread;
     // The oldest first. One stays until its thread has ended.
