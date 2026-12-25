@@ -71,6 +71,9 @@ public:
     void setLoop(std::size_t channel, const LoopPoints &loop);
     [[nodiscard]] std::optional<SongPosition> position(std::size_t channel) const;
 
+    // No song has to be waited for: each has more decoded than is taken at once, or all of it.
+    [[nodiscard]] bool hasSongsAhead() const;
+
     // Songs and sounds stand still, also those that are planned.
     void setPaused(bool isPaused) { m_mixer->setPaused(isPaused); }
 

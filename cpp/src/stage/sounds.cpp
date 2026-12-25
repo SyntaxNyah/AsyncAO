@@ -51,6 +51,7 @@ QFuture<audio::SoundPointer> Sounds::get(const QList<QUrl> &names, media::Group 
     const QStringList formats = media::everyFormat(group);
     const bool hasFormat
         = std::ranges::any_of(formats, [&name](const QString &format) { return name.path().endsWith(format); });
+    ++m_searches;
     return m_media
         .get({.name = name, .otherSpellings = names.sliced(1), .group = hasFormat ? media::Group::Exact : group},
              media::Urgency::Now)
@@ -68,6 +69,7 @@ QFuture<audio::SoundPointer> Sounds::get(const QList<QUrl> &names, media::Group 
 
 audio::SoundPointer Sounds::keep(const QUrl &name, const Decoded &decoded)
 {
+    --m_searches;
     if (!decoded.sound) {
         qCInfo(lcSounds).noquote() << decoded.file.url.toDisplayString() << decoded.sound.error();
         m_media.reject(decoded.file);

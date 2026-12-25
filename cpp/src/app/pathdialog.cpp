@@ -1,5 +1,6 @@
 #include "app/pathdialog.h"
 
+#include <QFileInfo>
 #include <QUrl>
 #include <qpa/qplatformdialoghelper.h>
 #include <qpa/qplatformtheme.h>
@@ -9,7 +10,10 @@
 
 namespace ao::app {
 
-PathDialog::PathDialog(QObject *parent, QString fileFilter) : QObject(parent), m_fileFilter(std::move(fileFilter)) { }
+PathDialog::PathDialog(QObject *parent, Kind kind, QString fileFilter)
+    : QObject(parent), m_kind(kind), m_fileFilter(std::move(fileFilter))
+{
+}
 
 PathDialog::~PathDialog() = default;
 
@@ -19,7 +23,7 @@ bool PathDialog::isAvailable()
     return system != nullptr && system->usePlatformNativeDialog(QPlatformTheme::FileDialog);
 }
 
-void PathDialog::open(QWindow *window)
+void PathDialog::open(QWindow *window, const QString &proposal)
 {
     if (!isAvailable()) {
         return;
@@ -31,11 +35,13 @@ void PathDialog::open(QWindow *window)
             return;
         }
         const QSharedPointer<QFileDialogOptions> options = QFileDialogOptions::create();
-        if (m_fileFilter.isEmpty()) {
+        if (m_kind == Kind::Folder) {
             options->setFileMode(QFileDialogOptions::Directory);
             options->setOption(QFileDialogOptions::ShowDirsOnly);
         } else {
-            options->setFileMode(QFileDialogOptions::ExistingFile);
+            const bool isNew = m_kind == Kind::NewFile;
+            options->setFileMode(isNew ? QFileDialogOptions::AnyFile : QFileDialogOptions::ExistingFile);
+            options->setAcceptMode(isNew ? QFileDialogOptions::AcceptSave : QFileDialogOptions::AcceptOpen);
             options->setNameFilters({m_fileFilter});
         }
         m_dialog->setOptions(options);
@@ -47,6 +53,11 @@ void PathDialog::open(QWindow *window)
             }
         });
         connect(m_dialog.get(), &QPlatformDialogHelper::reject, this, [this] { m_dialog->hide(); });
+    }
+    if (!proposal.isEmpty()) {
+        const QFileInfo file(proposal);
+        m_dialog->setDirectory(QUrl::fromLocalFile(file.absolutePath()));
+        m_dialog->selectFile(QUrl::fromLocalFile(file.absoluteFilePath()));
     }
     m_dialog->show(Qt::Dialog, Qt::WindowModal, window);
 }

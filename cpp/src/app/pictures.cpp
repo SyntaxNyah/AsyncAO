@@ -5,6 +5,7 @@
 #include <QFutureWatcher>
 #include <QLoggingCategory>
 
+#include <algorithm>
 #include <variant>
 
 namespace ao::app {
@@ -63,6 +64,13 @@ void Pictures::showOfCourtroom(ui::Screen &screen, const QString &name)
         : name.contains(u"/evidence/") || name.contains(u"/misc/") ? media::Group::Exact
                                                                    : media::Group::EmoteButton;
     show(screen, name, QUrl(name), group);
+}
+
+bool Pictures::isLoading(const ui::Screen &screen) const
+{
+    return std::ranges::any_of(m_waiting, [&screen](const QList<Waiting> &waiting) {
+        return std::ranges::any_of(waiting, [&screen](const Waiting &one) { return one.screen == &screen; });
+    });
 }
 
 void Pictures::findNext()

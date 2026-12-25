@@ -52,6 +52,8 @@ public:
     // The background's sign that a testimony is being recorded; null while none is, or when it has no such sign.
     [[nodiscard]] stage::SpritePointer testimony() const;
     [[nodiscard]] courtroom::PictureScaling scaling() const;
+    // A file that says how things look or sound is not there yet.
+    [[nodiscard]] bool isLoading() const { return m_searches > 0; }
 
 Q_SIGNALS:
     void changed();
@@ -80,6 +82,7 @@ private:
     std::optional<Announcement> m_waiting;
     std::optional<Announcement> m_current;
     int m_count = 0;
+    int m_searches = 0;
     timing::Alarm m_end{m_stage.time(), this};
 };
 

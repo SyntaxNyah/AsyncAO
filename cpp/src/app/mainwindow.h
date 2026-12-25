@@ -2,6 +2,7 @@
 
 #include "app/connections.h"
 #include "app/courtroom.h"
+#include "app/demoexport.h"
 #include "app/demoplayer.h"
 #include "app/hotkeys.h"
 #include "app/media.h"
@@ -148,6 +149,8 @@ private:
     // The one in front; null while there is none.
     Session *m_session = nullptr;
     std::shared_ptr<DemoPlayer> m_demo;
+    // Of the same one.
+    std::shared_ptr<DemoExport> m_demoExport;
     // What the screen is made of.
     std::shared_ptr<const ui::Theme> m_shownTheme;
     // Whose courtroom or Wardrobe the screen shows.

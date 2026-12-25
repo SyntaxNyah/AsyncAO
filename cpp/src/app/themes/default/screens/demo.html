@@ -31,6 +31,21 @@
         </div>
       </repeat>
     </div>
+    <div class="demo-video">
+      <div class="demo-video-row" if="!demo.video.running">
+        <div>Video</div>
+        <input id="demo-video-width" bind="demo.video.width" on-submit="demo.video.start"><div>×</div><input id="demo-video-height" bind="demo.video.height" on-submit="demo.video.start">
+        <div class="space"></div>
+        <button id="demo-video-start" on-click="demo.video.start" disabled="{demo.unready}">Export as MP4…</button>
+      </div>
+      <div class="demo-video-row" if="demo.video.running">
+        <div class="demo-progress"><div id="demo-video-progress" class="demo-progress-done" style="width: {demo.video.percent}%"></div></div>
+        <div class="demo-clock">{demo.video.percent}%</div>
+        <button id="demo-video-cancel" on-click="demo.video.cancel">Cancel</button>
+      </div>
+      <div id="demo-video-done" class="demo-video-note" if="demo.video.done">Saved as {demo.video.file}</div>
+      <div id="demo-video-problem" class="demo-video-note problem" if="demo.video.problem">The video could not be made. {demo.video.problem}</div>
+    </div>
   </div>
   <div class="demo-controls">
     <button id="demo-previous" on-click="demo.previous" disabled="{demo.unready}">Previous</button>

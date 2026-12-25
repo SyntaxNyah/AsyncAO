@@ -14,14 +14,13 @@
 #include "stage/sounds.h"
 #include "stage/sprites.h"
 #include "stage/stage.h"
+#include "timing/timesource.h"
 #include "viewport/viewport.h"
 
-#include <QElapsedTimer>
 #include <QHash>
 #include <QList>
 #include <QObject>
 #include <QString>
-#include <QTimer>
 
 #include <array>
 #include <chrono>
@@ -55,9 +54,17 @@ public:
     // Reads the file in the background. The assets are for a demo that does not say where its files are, and for which
     // the player has given no address.
     DemoPlayer(const QString &path, config::Settings &settings, Media &media, QString assets,
-               audio::Player::Device device);
+               audio::Player::Device device, timing::TimeSource &time = timing::TimeSource::ofComputer());
     Q_DISABLE_COPY_MOVE(DemoPlayer)
     ~DemoPlayer() override;
+
+    // What it plays goes into a file.
+    void setRecorded() { m_volumes.setRecorded(); }
+    [[nodiscard]] audio::Mixer &mixer() { return m_player.mixer(); }
+    // What it goes by.
+    [[nodiscard]] timing::TimeSource &time() const { return m_time; }
+    // Something that shows or sounds now is not there yet.
+    [[nodiscard]] bool isLoading() const;
 
     [[nodiscard]] State state() const { return m_state; }
     // Why it cannot be played.
@@ -133,14 +140,15 @@ private:
     demo::Demo m_demo;
     QList<DemoLine> m_lines;
 
+    timing::TimeSource &m_time;
     audio::Player m_player;
     Volumes m_volumes;
     stage::Sprites m_sprites;
     stage::Sounds m_sounds;
     stage::Music m_music;
-    viewport::Viewport m_viewport;
-    viewport::Viewport m_overChatbox{nullptr, viewport::Viewport::Ground::Clear};
-    viewport::Viewport m_sticker{nullptr, viewport::Viewport::Ground::Clear};
+    viewport::Viewport m_viewport{nullptr, viewport::Viewport::Ground::Black, m_time};
+    viewport::Viewport m_overChatbox{nullptr, viewport::Viewport::Ground::Clear, m_time};
+    viewport::Viewport m_sticker{nullptr, viewport::Viewport::Ground::Clear, m_time};
     stage::Stage m_stage;
     Announcements m_announcements;
     courtroom::AssetAddresses m_assets;
@@ -148,8 +156,8 @@ private:
     bool m_isPlaying = false;
     // The position is this and the time since then.
     std::chrono::milliseconds m_start{0};
-    QElapsedTimer m_sinceStart;
-    QTimer m_timer{this};
+    timing::Clock::time_point m_startTime;
+    timing::Alarm m_nextEvent{m_time, this};
     demo::Moment m_moment;
     // The event of the message that shows.
     std::optional<qsizetype> m_shownMessage;
@@ -158,7 +166,7 @@ private:
     QHash<const courtroom::ChatMessage *, qsizetype> m_waiting;
     // The events of the songs that are heard. Others only begin once the player has stopped looking around.
     std::array<std::optional<qsizetype>, 2> m_heardSongs;
-    QTimer m_songWait{this};
+    timing::Alarm m_songWait{m_time, this};
     std::optional<ShownEvidence> m_shownEvidence;
 };
 

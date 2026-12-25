@@ -109,6 +109,8 @@ public:
     void clear();
     // All messages are over, and the text of the last one has stayed for its time.
     [[nodiscard]] bool isIdle() const;
+    // A file of the background or of a message is not there yet.
+    [[nodiscard]] bool isLoading() const;
 
     [[nodiscard]] const ShownText &text() const { return m_text; }
     [[nodiscard]] const std::optional<PresentedEvidence> &evidence() const { return m_evidence; }

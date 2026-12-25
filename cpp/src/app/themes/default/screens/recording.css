@@ -1,0 +1,6 @@
+/* What is in the video of a demo: the scene fills all of it, whatever its shape is. */
+.recording-screen {
+  --stage: 100vh;
+
+  .stage { width: 100%; aspect-ratio: auto; }
+}

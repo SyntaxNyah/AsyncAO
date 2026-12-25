@@ -14,9 +14,11 @@ qt_add_library(ao_app STATIC
     courtview.cpp courtview.h
     courtroompage.cpp courtroompage.h
     chatboxvalues.cpp chatboxvalues.h
+    demoexport.cpp demoexport.h
     demopage.cpp demopage.h
     demoplayer.cpp demoplayer.h
     demorecord.cpp demorecord.h
+    demostage.cpp demostage.h
     effectpanel.cpp effectpanel.h
     hotkeypage.cpp hotkeypage.h
     hotkeys.cpp hotkeys.h
@@ -42,6 +44,7 @@ qt_add_library(ao_app STATIC
     commandpanel.cpp commandpanel.h
     extrahosts.cpp extrahosts.h
     knownvalues.cpp knownvalues.h
+    offscreenwindow.cpp offscreenwindow.h
     oocpanel.cpp oocpanel.h
     pairpanel.cpp pairpanel.h
     pathdialog.cpp pathdialog.h
@@ -75,13 +78,14 @@ qt_add_library(ao_app STATIC
     stylepanel.cpp stylepanel.h
     updates.cpp updates.h
     userstyle.cpp userstyle.h
+    videofile.cpp videofile.h
     volumes.cpp volumes.h
     wardrobepage.cpp wardrobepage.h
     wardrobeview.cpp wardrobeview.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
     PUBLIC ao_audio ao_config ao_courtroom ao_demo ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
-    PRIVATE asyncao_options Qt6::Concurrent Qt6::GuiPrivate)
+    PRIVATE asyncao_options Qt6::Concurrent Qt6::GuiPrivate Qt6::Multimedia)
 if(WIN32)
     # The notifications of Windows.
     target_link_libraries(ao_app PRIVATE runtimeobject)
@@ -135,6 +139,8 @@ set(theme_files
     screens/logs.html
     screens/panel.css
     screens/panel.html
+    screens/recording.css
+    screens/recording.html
     screens/servers.css
     screens/servers.html
     screens/settings.css

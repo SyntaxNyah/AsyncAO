@@ -28,6 +28,8 @@ public:
     void show(ui::Screen &screen, const QString &name, const QUrl &address, media::Group group);
     // One of the courtroom, whose name is its address.
     void showOfCourtroom(ui::Screen &screen, const QString &name);
+    // A picture for this screen is not there yet.
+    [[nodiscard]] bool isLoading(const ui::Screen &screen) const;
 
 private:
     struct Waiting

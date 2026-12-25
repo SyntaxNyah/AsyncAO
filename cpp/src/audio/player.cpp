@@ -15,6 +15,8 @@ namespace ao::audio {
 namespace {
 
 constexpr std::chrono::milliseconds watchTime{20};
+// More than the mixer wants before it starts a song.
+constexpr std::size_t songAhead = mixRate;
 
 } // namespace
 
@@ -29,6 +31,8 @@ struct Player::PlayingSong
     bool isDropped = false;
     // songStarted() was sent.
     bool wasStarted = false;
+    // No more of it comes.
+    bool hasFailed = false;
     // Destroyed first.
     QThread thread;
 };
@@ -233,6 +237,7 @@ void Player::takeFailed(quint64 id, const QString &text)
     if (song == nullptr) {
         return;
     }
+    song->hasFailed = true;
     const std::size_t channel = song->channel;
     // One that is heard already plays what was decoded, and ends then.
     if (!song->feed->hasStarted) {
@@ -260,6 +265,14 @@ void Player::setLoop(std::size_t channel, const LoopPoints &loop)
     if (const PlayingSong *song = latest(channel)) {
         Q_EMIT loopChanged(song->id, loop, QPrivateSignal());
     }
+}
+
+bool Player::hasSongsAhead() const
+{
+    return std::ranges::all_of(m_songs, [](const auto &song) {
+        return song->isDropped || song->hasFailed || song->feed->isComplete
+            || song->feed->frames.readable() >= songAhead;
+    });
 }
 
 std::optional<SongPosition> Player::position(std::size_t channel) const

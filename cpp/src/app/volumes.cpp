@@ -3,6 +3,8 @@
 #include "audio/mixer.h"
 #include "courtroom/serverstate.h"
 
+#include <algorithm>
+
 namespace ao::app {
 
 Volumes::Volumes(const config::Settings &settings, audio::Player &player) : m_settings(settings), m_player(player)
@@ -25,6 +27,12 @@ void Volumes::setInBackground(bool isInBackground)
     apply();
 }
 
+void Volumes::setRecorded()
+{
+    m_isRecorded = true;
+    apply();
+}
+
 void Volumes::apply()
 {
     if (const QString device = m_settings.audioDevice(); device != m_device) {
@@ -32,8 +40,12 @@ void Volumes::apply()
         m_player.setDevice(device.toUtf8());
     }
     constexpr double full = 100;
-    const double master = m_isSilent ? 0 : m_settings.masterVolume() / full;
-    const double heard = m_isInBackground ? master * m_settings.backgroundVolume() / full : master;
+    double master = m_isSilent ? 0 : m_settings.masterVolume() / full;
+    double heard = m_isInBackground ? master * m_settings.backgroundVolume() / full : master;
+    if (m_isRecorded) {
+        const int loudest = std::max({m_settings.musicVolume(), m_settings.soundVolume(), m_settings.blipVolume(), 1});
+        master = heard = full / loudest;
+    }
     const auto part = [heard](int percent) { return heard * percent / full; };
     const double sounds = part(m_settings.soundVolume());
     m_player.setVolume(audio::Group::Blips, part(m_settings.blipVolume()));

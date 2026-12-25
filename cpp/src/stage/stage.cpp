@@ -155,6 +155,13 @@ bool Stage::isIdle() const
     return m_queue.empty() && m_viewport.now() >= nextStart();
 }
 
+bool Stage::isLoading() const
+{
+    const auto waits = [](const MessagePointer &message) { return message != nullptr && !message->isReady(); };
+    return !m_backgroundFile || (m_playing && waits(m_playing->message))
+        || std::ranges::any_of(m_queue, waits, &Queued::prepared);
+}
+
 audio::Clock::time_point Stage::soundTimeOf(Time moment) const
 {
     return time().now() + std::chrono::duration_cast<audio::Clock::duration>(moment - m_viewport.now());

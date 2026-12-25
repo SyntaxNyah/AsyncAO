@@ -1,10 +1,10 @@
 #pragma once
 
-#include "app/chattext.h"
-#include "app/clockpanel.h"
-#include "app/courtview.h"
+#include "app/demoexport.h"
 #include "app/demoplayer.h"
+#include "app/demostage.h"
 #include "app/handlers.h"
+#include "app/pathdialog.h"
 #include "app/pictures.h"
 #include "config/settings.h"
 #include "ui/screen.h"
@@ -15,14 +15,15 @@
 
 namespace ao::app {
 
-// The screen on which a demo plays: the stage, what was said, and the controls of a player.
+// The screen on which a demo plays: the stage, what was said, the controls of a player, and those to make a video.
 class DemoPage : public QObject
 {
     Q_OBJECT
 
 public:
     // It belongs to the screen.
-    DemoPage(ui::Screen &screen, std::shared_ptr<DemoPlayer> player, config::Settings &settings, Pictures &pictures);
+    DemoPage(ui::Screen &screen, std::shared_ptr<DemoPlayer> player, std::shared_ptr<DemoExport> video,
+             config::Settings &settings, Pictures &pictures, std::shared_ptr<const ui::Theme> theme);
     Q_DISABLE_COPY_MOVE(DemoPage)
     ~DemoPage() override;
 
@@ -31,24 +32,29 @@ public:
 
 private:
     void handleInput();
+    void handleVideo();
+    void exportTo(const QString &file);
     void show();
-    void showText();
     void showPosition();
     void showLine();
     void listLines();
 
     ui::Screen &m_screen;
     std::shared_ptr<DemoPlayer> m_player;
+    std::shared_ptr<DemoExport> m_video;
+    // What the video looks like.
+    std::shared_ptr<const ui::Theme> m_theme;
     config::Settings &m_settings;
     Handlers m_handlers{m_screen, this};
-    CourtView m_court;
-    ClockPanel m_clocks;
-    ChatText m_text;
+    DemoStage m_stage;
+    PathDialog m_videoDialog{this, PathDialog::Kind::NewFile, tr("Videos (*.mp4)")};
     // The page builds its model often, but these only change with the line that plays.
     QList<ui::Model::Entry> m_lines;
     std::optional<qsizetype> m_marked;
     // While the player writes it.
     QString m_assets;
+    QString m_videoWidth;
+    QString m_videoHeight;
 };
 
 } // namespace ao::app

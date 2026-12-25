@@ -588,6 +588,15 @@ values `chat.*`, `box`, `sticker`, `effect`, `flash`, `shown.*`, `health.*`, `te
 | list `demo.lines`: `id`, `time`, `name`, `text`, `message`, `song`, `ooc`, `on`; action `demo.line(id)` | The transcript. `on` is the line that plays; the page scrolls to the element `demo-line-` with its `id`. A song without `text` stops the music. Demos are long, so these need `lazy="yes"` |
 | `demo.skipsPauses` (bind) | Leaves out the time in which nothing happens |
 | `demo.assets.wanted`, `demo.assets` (bind); action `demo.assets.use` | The file does not say where its pictures and sounds are, so the player can |
+| `demo.video.width`, `demo.video.height` (bind); action `demo.video.start` | Makes an MP4 file of the whole demo in this size, in pixels |
+| `demo.video.running`, `demo.video.percent`; action `demo.video.cancel` | How far it is. The demo cannot be played meanwhile, so `demo.unready` is set |
+| `demo.video.done`, `demo.video.file`, `demo.video.problem` | It is complete and where it is, or why it could not be made |
+
+### recording
+
+What is in the video of a demo. Nobody sees this screen; it is only drawn into the file, in the size that the player
+chose. It has the same names as the scene on [demo](#demo), and nothing on it can be clicked. It is always 640 pixels
+high, whatever the size of the video is, so texts are as large in a video as in a window.
 
 ### about
 

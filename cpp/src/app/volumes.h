@@ -21,6 +21,9 @@ public:
     void setSilent(bool isSilent);
     // The player does something else. Alerts stay as loud as they are, as in AO2-Client.
     void setInBackground(bool isInBackground);
+    // It goes into a file. How loud the computer is does not matter for that: music, sounds and blips stay as they are
+    // to each other, and the loudest of them is as loud as it can be.
+    void setRecorded();
 
 private:
     void apply();
@@ -29,6 +32,7 @@ private:
     audio::Player &m_player;
     bool m_isSilent = false;
     bool m_isInBackground = false;
+    bool m_isRecorded = false;
     QString m_device;
 };
 

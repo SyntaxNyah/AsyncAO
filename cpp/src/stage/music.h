@@ -28,6 +28,8 @@ public:
 
     void play(const courtroom::Song &song, const courtroom::AssetAddresses &assets);
     [[nodiscard]] State state() const { return m_channels.front().state; }
+    // A file is still looked for. Whether enough of a song is there, the player knows.
+    [[nodiscard]] bool isLoading() const { return m_searches > 0; }
 
 Q_SIGNALS:
     void changed();
@@ -50,6 +52,7 @@ private:
     media::MediaManager &m_media;
     audio::Player &m_player;
     std::array<Channel, audio::musicChannels> m_channels;
+    int m_searches = 0;
 };
 
 } // namespace ao::stage

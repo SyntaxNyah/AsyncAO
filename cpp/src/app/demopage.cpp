@@ -3,6 +3,8 @@
 #include "app/stagevalues.h"
 #include "ui/condition.h"
 
+#include <QDir>
+
 #include <chrono>
 #include <utility>
 
@@ -33,29 +35,20 @@ QString idOf(qsizetype line)
 
 } // namespace
 
-DemoPage::DemoPage(ui::Screen &screen, std::shared_ptr<DemoPlayer> player, config::Settings &settings,
-                   Pictures &pictures)
-    : QObject(&screen), m_screen(screen), m_player(std::move(player)), m_settings(settings),
-      m_court(screen, m_player->announcements(), m_player->stage(), this), m_clocks(screen, this),
-      m_assets(settings.demoAssets())
+DemoPage::DemoPage(ui::Screen &screen, std::shared_ptr<DemoPlayer> player, std::shared_ptr<DemoExport> video,
+                   config::Settings &settings, Pictures &pictures, std::shared_ptr<const ui::Theme> theme)
+    : QObject(&screen), m_screen(screen), m_player(std::move(player)), m_video(std::move(video)),
+      m_theme(std::move(theme)), m_settings(settings), m_stage(screen, *m_player, pictures, this),
+      m_assets(settings.demoAssets()), m_videoWidth(QString::number(settings.videoWidth())),
+      m_videoHeight(QString::number(settings.videoHeight()))
 {
     handleInput();
-    connect(&m_screen, &ui::Screen::assetWanted, this,
-            [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
-    connect(&m_screen, &ui::Screen::soundWanted, m_player.get(), &DemoPlayer::playSound);
-    connect(m_player.get(), &DemoPlayer::changed, this, &DemoPage::show);
+    handleVideo();
+    connect(&m_stage, &DemoStage::changed, this, &DemoPage::show);
     connect(m_player.get(), &DemoPlayer::moved, this, &DemoPage::showPosition);
     connect(m_player.get(), &DemoPlayer::lineChanged, this, &DemoPage::showLine);
-    connect(m_player.get(), &DemoPlayer::clocksChanged, this, [this] { m_clocks.setClocks(m_player->clocks()); });
-    connect(&m_clocks, &ClockPanel::changed, this, &DemoPage::show);
-    connect(&m_player->stage(), &stage::Stage::textChanged, this, &DemoPage::showText);
-    m_screen.embed(u"viewport"_s, m_player->viewport());
-    m_screen.embed(u"effect"_s, m_player->overChatbox());
-    m_screen.embed(u"sticker"_s, m_player->sticker());
-    m_screen.embed(u"message"_s, m_text);
-    m_clocks.setClocks(m_player->clocks());
+    connect(m_video.get(), &DemoExport::changed, this, &DemoPage::show);
     showLine();
-    showText();
     m_screen.focus(u"demo-play"_s);
 }
 
@@ -79,6 +72,43 @@ void DemoPage::handleInput()
                         [this](const QString &) { m_settings.demoAssets.set(m_assets.trimmed()); });
 }
 
+void DemoPage::handleVideo()
+{
+    m_handlers.onValue(u"demo.video.width"_s, [this](const QString &width) { m_videoWidth = width; });
+    m_handlers.onValue(u"demo.video.height"_s, [this](const QString &height) { m_videoHeight = height; });
+    m_handlers.onAction(u"demo.video.start"_s, [this](const QString &) {
+        if (m_player->state() != DemoPlayer::State::Ready || m_video->state() == DemoExport::State::Running) {
+            return;
+        }
+        // The two would share the computer, and the player would not get to see much.
+        m_player->pause();
+        if (PathDialog::isAvailable()) {
+            m_videoDialog.open(m_screen.window(), m_video->usualFile());
+        } else {
+            exportTo(m_video->usualFile());
+        }
+    });
+    m_handlers.onAction(u"demo.video.cancel"_s, [this](const QString &) { m_video->cancel(); });
+    connect(&m_videoDialog, &PathDialog::chosen, this, &DemoPage::exportTo);
+}
+
+void DemoPage::exportTo(const QString &file)
+{
+    // Without a number in the field, the size stays as it was.
+    const auto lengthOf = [](const QString &text, int before) {
+        bool isNumber = false;
+        const int length = text.trimmed().toInt(&isNumber);
+        return isNumber ? length : before;
+    };
+    const QSize size = DemoExport::possibleSize(
+        {lengthOf(m_videoWidth, m_settings.videoWidth()), lengthOf(m_videoHeight, m_settings.videoHeight())});
+    m_settings.videoWidth.set(size.width());
+    m_settings.videoHeight.set(size.height());
+    m_videoWidth = QString::number(size.width());
+    m_videoHeight = QString::number(size.height());
+    m_video->start(file, size, m_theme);
+}
+
 void DemoPage::listLines()
 {
     for (const DemoLine &line : m_player->lines()) {
@@ -97,22 +127,28 @@ ui::Model DemoPage::model() const
 {
     ui::Model model;
     const DemoPlayer::State state = m_player->state();
-    model.texts = {{u"demo.name"_s, m_player->name()},
-                   {u"demo.reading"_s, flag(state == DemoPlayer::State::Reading)},
-                   {u"demo.unready"_s, flag(state != DemoPlayer::State::Ready)},
-                   {u"demo.problem"_s, m_player->problem()},
-                   {u"demo.playing"_s, flag(m_player->isPlaying())},
-                   {u"demo.position"_s, QString::number(m_player->position().count())},
-                   {u"demo.time"_s, textOf(m_player->position())},
-                   {u"demo.length"_s, QString::number(m_player->length().count())},
-                   {u"demo.length.time"_s, textOf(m_player->length())},
-                   {u"demo.skipsPauses"_s, flag(m_settings.demoSkipsPauses())},
-                   {u"demo.assets"_s, m_assets},
-                   {u"demo.assets.wanted"_s, flag(state == DemoPlayer::State::Ready && !m_player->knowsAssets())}};
-    model.texts.insert(stageValues(m_player->stage()));
-    model.texts.insert(evidenceValues(m_player->shownEvidence(), m_player->assets()));
-    m_court.addTo(model, m_player->courtState());
-    m_clocks.addTo(model);
+    model.texts = {
+        {u"demo.name"_s, m_player->name()},
+        {u"demo.reading"_s, flag(state == DemoPlayer::State::Reading)},
+        {u"demo.unready"_s, flag(state != DemoPlayer::State::Ready || m_video->state() == DemoExport::State::Running)},
+        {u"demo.problem"_s, m_player->problem()},
+        {u"demo.playing"_s, flag(m_player->isPlaying())},
+        {u"demo.position"_s, QString::number(m_player->position().count())},
+        {u"demo.time"_s, textOf(m_player->position())},
+        {u"demo.length"_s, QString::number(m_player->length().count())},
+        {u"demo.length.time"_s, textOf(m_player->length())},
+        {u"demo.skipsPauses"_s, flag(m_settings.demoSkipsPauses())},
+        {u"demo.assets"_s, m_assets},
+        {u"demo.assets.wanted"_s, flag(state == DemoPlayer::State::Ready && !m_player->knowsAssets())}};
+    const DemoExport::State video = m_video->state();
+    model.texts.insert({{u"demo.video.width"_s, m_videoWidth},
+                        {u"demo.video.height"_s, m_videoHeight},
+                        {u"demo.video.running"_s, flag(video == DemoExport::State::Running)},
+                        {u"demo.video.percent"_s, QString::number(m_video->percent())},
+                        {u"demo.video.done"_s, flag(video == DemoExport::State::Done)},
+                        {u"demo.video.file"_s, QDir::toNativeSeparators(m_video->file())},
+                        {u"demo.video.problem"_s, m_video->problem()}});
+    m_stage.addTo(model);
     model.lists.insert(u"demo.lines"_s, m_lines);
     return model;
 }
@@ -147,16 +183,6 @@ void DemoPage::showPosition()
 {
     m_screen.setValue(u"demo.position"_s, QString::number(m_player->position().count()));
     m_screen.setValue(u"demo.time"_s, textOf(m_player->position()));
-}
-
-void DemoPage::showText()
-{
-    const stage::ShownText &shown = m_player->stage().text();
-    m_text.show(shown);
-    const QHash<QString, QString> values = textValues(shown);
-    for (const auto &[name, value] : values.asKeyValueRange()) {
-        m_screen.setValue(name, value);
-    }
 }
 
 } // namespace ao::app

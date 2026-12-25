@@ -1,6 +1,8 @@
 #include "app/chatlogs.h"
+#include "app/demoexport.h"
 #include "app/demopage.h"
 #include "app/demorecord.h"
+#include "app/pathdialog.h"
 #include "courtroomserver.h"
 #include "demo/demofile.h"
 
@@ -9,6 +11,7 @@
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
 using ao::app::ChatLogs;
+using ao::app::DemoExport;
 using ao::app::DemoPage;
 using ao::app::DemoPlayer;
 using ao::app::DemoRecord;
@@ -55,16 +58,20 @@ private Q_SLOTS:
     void clocksStandStillInAPause();
     void aBrokenFileSaysSo();
     void theAddressOfItsFilesCanBeGiven();
+    void theSizeOfItsVideoCanBeGiven();
 
 private:
     void openDemo(const QStringList &records);
     void press(const QString &id);
     [[nodiscard]] QString shown(const QString &name) const { return m_demoPage->model().texts.value(name); }
     [[nodiscard]] QString message() const { return m_demo->stage().text().text.text; }
+    // As if the player had chosen the file.
+    void exportTo(const QString &path);
     // The text of the marked line.
     [[nodiscard]] QString marked() const;
 
     std::shared_ptr<DemoPlayer> m_demo;
+    std::shared_ptr<DemoExport> m_video;
     std::unique_ptr<QQuickWindow> m_demoWindow;
     Screen *m_demoScreen = nullptr;
     DemoPage *m_demoPage = nullptr;
@@ -73,6 +80,7 @@ private:
 void DemoPageTest::cleanup()
 {
     m_demoWindow.reset();
+    m_video.reset();
     m_demo.reset();
     leave();
 }
@@ -85,11 +93,12 @@ void DemoPageTest::openDemo(const QStringList &records)
     file.write(records.join(u'\n').toUtf8());
     file.close();
     m_demo = std::make_shared<DemoPlayer>(path, *m_settings, *m_media, QString(), ao::audio::Player::Device::None);
+    m_video = std::make_shared<DemoExport>(path, *m_settings, *m_media, *m_pictures, QString());
     m_demoWindow = std::make_unique<QQuickWindow>();
     m_demoWindow->resize(windowSize);
     m_demoScreen = new Screen(*m_theme, u"demo"_s, {}, m_demoWindow->contentItem());
     m_demoScreen->setSize(windowSize);
-    m_demoPage = new DemoPage(*m_demoScreen, m_demo, *m_settings, *m_pictures);
+    m_demoPage = new DemoPage(*m_demoScreen, m_demo, m_video, *m_settings, *m_pictures, *m_theme);
     m_demoWindow->show();
     QTRY_VERIFY(m_demo->state() != DemoPlayer::State::Reading);
 }
@@ -357,6 +366,37 @@ void DemoPageTest::theAddressOfItsFilesCanBeGiven()
     press(u"demo-assets-use"_s);
     QCOMPARE(m_demo->assets().base().toString(), address);
     QCOMPARE(m_settings->demoAssets(), address);
+}
+
+void DemoPageTest::exportTo(const QString &path)
+{
+    auto *dialog = m_demoPage->findChild<ao::app::PathDialog *>();
+    QVERIFY(dialog != nullptr);
+    Q_EMIT dialog->chosen(path);
+}
+
+void DemoPageTest::theSizeOfItsVideoCanBeGiven()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s)});
+    const auto write = [this](const QString &field, const QString &text) {
+        press(field);
+        QTest::keySequence(m_demoWindow.get(), QKeySequence::SelectAll);
+        for (const QChar letter : text) {
+            QTest::keyClick(m_demoWindow.get(), letter.toLatin1());
+        }
+    };
+    write(u"demo-video-width"_s, u"1281"_s);
+    write(u"demo-video-height"_s, u"many"_s);
+    exportTo(m_folder->filePath(u"court.mp4"_s));
+    QCOMPARE(m_settings->videoWidth(), 1280);
+    QCOMPARE(m_settings->videoHeight(), 1080);
+    QCOMPARE(shown(u"demo.video.width"_s), u"1280"_s);
+    QCOMPARE(shown(u"demo.video.height"_s), u"1080"_s);
+    // Nothing can be drawn here without a screen, and it says so.
+    QCOMPARE(m_video->state(), DemoExport::State::Failed);
+    QVERIFY(shown(u"demo.unready"_s).isEmpty());
+    m_demoScreen->ensurePolished();
+    QVERIFY(m_demoScreen->item(u"demo-video-problem"_s) != nullptr);
 }
 
 QTEST_MAIN(DemoPageTest)

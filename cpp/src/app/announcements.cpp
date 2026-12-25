@@ -78,8 +78,10 @@ void Announcements::followBackground()
         return;
     }
     const auto readInto = [this, folder](courtroom::IniFile &file, const QString &name) {
+        ++m_searches;
         m_media.get({.name = m_assets.shared(folder, name), .otherSpellings = {}, .group = media::Group::Exact})
             .then(this, [this, folder, &file](const media::MediaResult &found) {
+                --m_searches;
                 if (found && folder == m_folder) {
                     file = courtroom::IniFile(found->bytes);
                 }

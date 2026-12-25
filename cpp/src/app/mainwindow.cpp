@@ -311,12 +311,14 @@ void MainWindow::playDemo(const QString &path)
 {
     const QString assets = m_session != nullptr ? room()->assets().base().toString() : QString();
     m_demo = std::make_shared<DemoPlayer>(path, *m_services.settings, *m_services.media, assets, m_services.sound);
+    m_demoExport
+        = std::make_shared<DemoExport>(path, *m_services.settings, *m_services.media, *m_services.pictures, assets);
     open(u"demo"_s);
 }
 
 void MainWindow::addDemo(ui::Screen &screen)
 {
-    new DemoPage(screen, m_demo, *m_services.settings, *m_services.pictures);
+    new DemoPage(screen, m_demo, m_demoExport, *m_services.settings, *m_services.pictures, theme());
 }
 
 void MainWindow::addWardrobe(ui::Screen &screen)
@@ -400,6 +402,7 @@ void MainWindow::showScreen(const ScreenKind &kind)
     m_screenName = screenName;
     if (!kind.needsDemo) {
         m_demo.reset();
+        m_demoExport.reset();
     }
     if (m_session != nullptr) {
         m_session->setQuiet(m_demo != nullptr);

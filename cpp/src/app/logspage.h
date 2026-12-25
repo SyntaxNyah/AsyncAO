@@ -37,7 +37,7 @@ private:
     ui::Screen &m_screen;
     ChatLogs &m_logs;
     Handlers m_handlers{m_screen, this};
-    PathDialog m_demoDialog{this, tr("Demos (*.demo)")};
+    PathDialog m_demoDialog{this, PathDialog::Kind::File, tr("Demos (*.demo)")};
     QList<ChatLogFile> m_files;
     QStringList m_servers;
     // Empty for all of them.

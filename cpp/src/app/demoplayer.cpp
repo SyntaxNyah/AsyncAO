@@ -33,10 +33,10 @@ QString plainText(const courtroom::ChatMessage &message)
 } // namespace
 
 DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &media, QString assets,
-                       audio::Player::Device device)
+                       audio::Player::Device device, timing::TimeSource &time)
     : m_settings(settings), m_media(media), m_name(QFileInfo(path).completeBaseName()),
-      m_otherAssets(std::move(assets)), m_player(device), m_volumes(settings, m_player), m_sprites(media.manager()),
-      m_sounds(media.manager()), m_music(media.manager(), m_player),
+      m_otherAssets(std::move(assets)), m_time(time), m_player(device, nullptr, time), m_volumes(settings, m_player),
+      m_sprites(media.manager()), m_sounds(media.manager()), m_music(media.manager(), m_player),
       m_stage(m_viewport, m_overChatbox, m_sticker, media.manager(), m_sprites, m_sounds, m_player),
       m_announcements(m_stage, m_sprites, m_sounds, media.manager(), m_player)
 {
@@ -54,12 +54,8 @@ DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &m
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, followApplication);
     followApplication(QGuiApplication::applicationState());
 
-    m_timer.setSingleShot(true);
-    m_timer.setTimerType(Qt::PreciseTimer);
-    connect(&m_timer, &QTimer::timeout, this, &DemoPlayer::advance);
-    m_songWait.setSingleShot(true);
-    m_songWait.setInterval(songWait);
-    connect(&m_songWait, &QTimer::timeout, this, &DemoPlayer::followSongs);
+    connect(&m_nextEvent, &timing::Alarm::rang, this, &DemoPlayer::advance);
+    connect(&m_songWait, &timing::Alarm::rang, this, &DemoPlayer::followSongs);
     connect(&m_stage, &stage::Stage::began, this, [this](const stage::PreparedMessage &message) {
         if (const auto event = m_waiting.constFind(&message.message()); event != m_waiting.constEnd()) {
             m_shownMessage = *event;
@@ -86,6 +82,12 @@ DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &m
 }
 
 DemoPlayer::~DemoPlayer() = default;
+
+bool DemoPlayer::isLoading() const
+{
+    return m_stage.isLoading() || m_sprites.isLoading() || m_sounds.isLoading() || m_announcements.isLoading()
+        || m_music.isLoading() || !m_player.hasSongsAhead();
+}
 
 void DemoPlayer::open(const demo::Demo &demo)
 {
@@ -137,7 +139,8 @@ void DemoPlayer::useAssets()
 
 milliseconds DemoPlayer::position() const
 {
-    const milliseconds position = m_isPlaying ? m_start + milliseconds(m_sinceStart.elapsed()) : m_start;
+    const milliseconds position
+        = m_isPlaying ? m_start + std::chrono::duration_cast<milliseconds>(m_time.now() - m_startTime) : m_start;
     return std::min(position, m_demo.length);
 }
 
@@ -150,7 +153,7 @@ void DemoPlayer::play()
         seek(0ms);
     }
     m_isPlaying = true;
-    m_sinceStart.start();
+    m_startTime = m_time.now();
     followSongs();
     m_stage.setPaused(false);
     advance();
@@ -165,7 +168,7 @@ void DemoPlayer::pause()
     }
     m_start = position();
     m_isPlaying = false;
-    m_timer.stop();
+    m_nextEvent.stop();
     m_songWait.stop();
     m_stage.setPaused(true);
     Q_EMIT clocksChanged();
@@ -193,12 +196,12 @@ void DemoPlayer::advance()
     milliseconds untilNext = hasNext ? m_demo.events.at(m_moment.next).time - now : tellTime;
     if (hasNext && untilNext > longestPause && m_settings.demoSkipsPauses() && m_stage.isIdle()) {
         m_start = now + untilNext - beforeNext;
-        m_sinceStart.start();
+        m_startTime = m_time.now();
         untilNext = beforeNext;
         Q_EMIT clocksChanged();
     }
     Q_EMIT moved();
-    m_timer.start(std::clamp(untilNext, 1ms, tellTime));
+    m_nextEvent.start(std::clamp(untilNext, 1ms, tellTime));
 }
 
 void DemoPlayer::takeNext()
@@ -258,7 +261,7 @@ void DemoPlayer::show(const demo::Moment &moment, milliseconds position, millise
 {
     m_moment = moment;
     m_start = position;
-    m_sinceStart.start();
+    m_startTime = m_time.now();
     m_waiting.clear();
     m_shownMessage = moment.message;
 
@@ -276,8 +279,8 @@ void DemoPlayer::show(const demo::Moment &moment, milliseconds position, millise
     m_announcements.setTestimony(moment.recordsTestimony);
     setLineOf(moment.next - 1);
     if (m_isPlaying) {
-        m_songWait.start();
-        m_timer.start(0ms);
+        m_songWait.start(songWait);
+        m_nextEvent.start(0ms);
     }
     Q_EMIT clocksChanged();
     Q_EMIT moved();
@@ -392,7 +395,7 @@ ClockPanel::Clocks DemoPlayer::clocks() const
     for (courtroom::ServerClock &clock : clocks) {
         const milliseconds left = clock.remaining(Clock::time_point(now));
         if (clock.end && m_isPlaying) {
-            clock.end = Clock::now() + left;
+            clock.end = m_time.now() + left;
         } else {
             clock.end.reset();
             clock.rest = left;

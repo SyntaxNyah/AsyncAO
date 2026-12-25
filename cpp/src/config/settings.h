@@ -49,6 +49,10 @@ public:
         QString m_key;
     };
 
+    // The sides of a video, in pixels. More than the largest is not in H.264.
+    static constexpr int smallestVideo = 64;
+    static constexpr int largestVideo = 4096;
+
     // Reads the file at once, because the first window already depends on it.
     explicit Settings(const QString &file, QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Settings)
@@ -100,6 +104,8 @@ private:
     static constexpr int usualTextStay = 200;
     static constexpr int longestTextStay = 10000;
     static constexpr int usualLogLength = 200;
+    static constexpr int usualVideoWidth = 1440;
+    static constexpr int usualVideoHeight = 1080;
     static constexpr int shortestLog = 50;
     static constexpr int longestLog = 2000;
 
@@ -177,6 +183,11 @@ public:
     Setting<bool> demoSkipsPauses{this, QStringLiteral("demo/skipsPauses"), false};
     // Where the files of demos are that do not say it.
     Setting<QString> demoAssets{this, QStringLiteral("demo/assets"), QString()};
+    // How large videos of demos are.
+    Setting<int> videoWidth{this, QStringLiteral("demo/videoWidth"), usualVideoWidth,
+                            values::inRange(smallestVideo, largestVideo)};
+    Setting<int> videoHeight{this, QStringLiteral("demo/videoHeight"), usualVideoHeight,
+                             values::inRange(smallestVideo, largestVideo)};
     // The name in the out-of-character chat.
     Setting<QString> oocName{this, QStringLiteral("chat/oocName"), QString()};
     // In percent, as in AO2-Client. Shouts and ambience belong to the sounds.

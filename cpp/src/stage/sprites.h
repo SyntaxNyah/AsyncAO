@@ -38,6 +38,8 @@ public:
 
     // A picture that has one of these names, the best one first. It is filled as it comes; changed() tells of it.
     [[nodiscard]] SpritePointer get(const QList<QUrl> &names, media::Group group);
+    // Something that was asked for is not there yet.
+    [[nodiscard]] bool isLoading() const { return !m_loading.isEmpty(); }
 
 Q_SIGNALS:
     void changed(const ao::stage::SpritePointer &sprite);

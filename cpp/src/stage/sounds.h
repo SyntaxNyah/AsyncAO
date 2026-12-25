@@ -24,6 +24,8 @@ public:
 
     // A sound that has one of these names, the best one first. Null when there is none.
     [[nodiscard]] QFuture<audio::SoundPointer> get(const QList<QUrl> &names, media::Group group);
+    // Something that was asked for is not there yet.
+    [[nodiscard]] bool isLoading() const { return m_searches > 0; }
 
 private:
     struct Decoded;
@@ -33,6 +35,7 @@ private:
     media::MediaManager &m_media;
     QThreadPool m_decoders;
     QCache<QUrl, audio::SoundPointer> m_known;
+    int m_searches = 0;
 };
 
 } // namespace ao::stage
