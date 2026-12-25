@@ -41,6 +41,7 @@ private Q_SLOTS:
     void everyPacketAServerSendsArrivesAsItsType();
     void repliesUseFantaUntilTheServerUsesJson();
     void aJsonFrameSwitchesRepliesToJson();
+    void areasAndSongsAreAskedForAsText();
     void theDecryptorGreetingCanAnnounceJson_data();
     void theDecryptorGreetingCanAnnounceJson();
     void aDamagedFrameDoesNotSwitchToJson();
@@ -124,6 +125,21 @@ void ServerProtocolTest::aJsonFrameSwitchesRepliesToJson()
     QVERIFY(frame.has_value());
     QVERIFY(frame->startsWith(u'{'));
     QVERIFY(frame->contains(uR"("$header":"HI")"_s));
+}
+
+// Servers with an older aolib refuse the whole packet in JSON, for a field that they do not know.
+void ServerProtocolTest::areasAndSongsAreAskedForAsText()
+{
+    ServerProtocol protocol;
+    QVERIFY(protocol.receive(u"decryptor#json#%"_s).has_value());
+    ao2::MusicEffects once;
+    once.no_repeat = true;
+    const auto frame = protocol.encode(
+        {.player = {},
+         .packet = ao2::MCToServer{.name = u"Lobby"_s, .char_id = 2, .showname = {}, .effects = once, .extras = {}},
+         .legacy = {}});
+    QVERIFY(frame.has_value());
+    QCOMPARE(*frame, u"MC#Lobby#2##8#%"_s);
 }
 
 void ServerProtocolTest::theDecryptorGreetingCanAnnounceJson_data()
