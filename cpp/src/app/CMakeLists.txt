@@ -14,6 +14,11 @@ qt_add_library(ao_app STATIC
     courtview.cpp courtview.h
     courtroompage.cpp courtroompage.h
     chatboxvalues.cpp chatboxvalues.h
+    emotepreview.cpp emotepreview.h
+    fonts.cpp fonts.h
+    fontspage.cpp fontspage.h
+    pairpreview.cpp pairpreview.h
+    placeinput.cpp placeinput.h
     demoexport.cpp demoexport.h
     demopage.cpp demopage.h
     demoplayer.cpp demoplayer.h
@@ -238,6 +243,14 @@ endif()
 
 # Installing also copies the Qt libraries and plugins the executable needs.
 
+# Fonts that the player can choose, in the folder where they can put their own.
+set(font_files fonts/OpenDyslexic-Regular.otf fonts/OpenDyslexic-LICENSE.txt)
+list(TRANSFORM font_files PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/" OUTPUT_VARIABLE font_paths)
+add_custom_command(TARGET asyncao POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:asyncao>/fonts"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${font_paths} "$<TARGET_FILE_DIR:asyncao>/fonts"
+    VERBATIM)
+
 install(TARGETS asyncao
     BUNDLE DESTINATION .
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -254,6 +267,8 @@ qt_generate_deploy_app_script(
     DEPLOY_TOOL_OPTIONS ${deploy_options})
 install(SCRIPT ${deploy_script})
 
+install(FILES ${font_files} DESTINATION "${CMAKE_INSTALL_BINDIR}/fonts")
+
 if(WIN32)
     FetchContent_GetProperties(qtapng)
     FetchContent_GetProperties(libpng_apng)
@@ -263,6 +278,7 @@ if(WIN32)
     install(FILES "${repository}/docs/THIRD-PARTY-LICENSES.md" DESTINATION licenses)
     install(FILES "${repository}/LICENSE" DESTINATION licenses RENAME AsyncAO-AGPL-3.0.txt)
     install(FILES themes/default/fonts/Go-LICENSE.txt DESTINATION licenses RENAME Go-fonts.txt)
+    install(FILES fonts/OpenDyslexic-LICENSE.txt DESTINATION licenses RENAME OpenDyslexic.txt)
     install(FILES "${qtkeychain_SOURCE_DIR}/COPYING" DESTINATION licenses RENAME QtKeychain.txt)
     install(FILES "${qtapng_SOURCE_DIR}/LICENSE" DESTINATION licenses RENAME QtApng.txt)
     install(FILES "${libpng_apng_SOURCE_DIR}/LICENSE" DESTINATION licenses RENAME libpng.txt)

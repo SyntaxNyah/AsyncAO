@@ -2,6 +2,7 @@
 #include "app/chatlogs.h"
 #include "app/connections.h"
 #include "app/desktopnotifier.h"
+#include "app/fonts.h"
 #include "app/logfile.h"
 #include "app/loghandler.h"
 #include "app/mainwindow.h"
@@ -54,6 +55,8 @@ constexpr QLatin1StringView themesFolderName{"themes"};
 constexpr QLatin1StringView cacheFolderName{"cache"};
 // Next to the program, each folder in it a package of characters, sounds and more.
 constexpr QLatin1StringView packagesFolderName{"packages"};
+// Next to the program as well, for fonts that the player can choose.
+constexpr QLatin1StringView fontsFolderName{"fonts"};
 constexpr QLatin1StringView logFileName{"asyncao.log"};
 constexpr QLatin1StringView previousLogFileName{"asyncao.previous.log"};
 
@@ -163,8 +166,10 @@ int run(int argc, char **argv, QString &restartProgram)
     // Quits as usual, so that everything is saved.
     QObject::connect(&updates, &ao::app::Updates::restartRequested, &app, &QCoreApplication::quit,
                      Qt::QueuedConnection);
-    ao::app::Media media(settings, passwords, {.cacheFolder = folder.filePath(cacheFolderName)},
-                         QDir(QCoreApplication::applicationDirPath()).filePath(packagesFolderName));
+    const QDir programFolder(QCoreApplication::applicationDirPath());
+    const QString packagesFolder = programFolder.filePath(packagesFolderName);
+    ao::app::Fonts fonts(settings, programFolder.filePath(fontsFolderName), packagesFolder);
+    ao::app::Media media(settings, passwords, {.cacheFolder = folder.filePath(cacheFolderName)}, packagesFolder);
     ao::app::Pictures pictures(media.manager());
     ao::wardrobe::Wardrobe wardrobe(folder.filePath(wardrobeFileName));
     ao::app::Inventory inventory(folder.filePath(inventoryFolderName));
@@ -183,7 +188,8 @@ int run(int argc, char **argv, QString &restartProgram)
                                 .wardrobe = &wardrobe,
                                 .inventory = &inventory,
                                 .chatLogs = &chatLogs,
-                                .themes = &themes},
+                                .themes = &themes,
+                                .fonts = &fonts},
                                ao::network::defaultServerListAddresses());
     if (options.exitAfterFirstFrame) {
         quitAfterFirstFrame(window, sinceStart);

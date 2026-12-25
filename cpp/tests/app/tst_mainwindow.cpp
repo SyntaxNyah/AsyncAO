@@ -5,6 +5,7 @@
 #include "stubs.h"
 #include "ui/screen.h"
 
+#include <QDir>
 #include <QFile>
 #include <QRegularExpression>
 #include <QSignalSpy>
@@ -12,6 +13,7 @@
 #include <QTest>
 #include <QWebSocketServer>
 
+#include <algorithm>
 #include <cstdlib>
 #include <memory>
 
@@ -65,6 +67,7 @@ private Q_SLOTS:
     void edgesFollowTheMouse_data();
     void edgesFollowTheMouse();
     void sizesAreKept();
+    void fontsAndSizesAreThePlayers();
     void theStyleSizesTheChatbox();
     void panelsKeepTheirWindowsPerServer();
     void aServerLostInTheBackgroundWaits();
@@ -110,6 +113,7 @@ private:
     std::unique_ptr<ao::app::Inventory> m_inventory;
     std::unique_ptr<ao::app::ChatLogs> m_chatLogs;
     std::unique_ptr<Themes> m_themes;
+    std::unique_ptr<ao::app::Fonts> m_fonts;
     std::unique_ptr<MainWindow> m_window;
 };
 
@@ -141,6 +145,7 @@ void MainWindowTest::init()
     m_wardrobe = std::make_unique<Wardrobe>(m_folder->filePath(u"wardrobe.json"_s));
     m_inventory = std::make_unique<ao::app::Inventory>(m_folder->filePath(u"inventories"_s));
     m_chatLogs = std::make_unique<ao::app::ChatLogs>(m_folder->filePath(u"logs"_s));
+    m_fonts = std::make_unique<ao::app::Fonts>(*m_settings, m_folder->filePath(u"fonts"_s), QString());
     QTest::failOnWarning(QRegularExpression(u"names that do nothing"_s));
     makeWindow();
 }
@@ -162,6 +167,7 @@ void MainWindowTest::makeWindow(const QString &theme)
                                                      .inventory = m_inventory.get(),
                                                      .chatLogs = m_chatLogs.get(),
                                                      .themes = m_themes.get(),
+                                                     .fonts = m_fonts.get(),
                                                      .sound = ao::audio::Player::Device::None},
                                             QList<QUrl>{m_web->url()});
 }
@@ -170,6 +176,7 @@ void MainWindowTest::cleanup()
 {
     m_window.reset();
     m_themes.reset();
+    m_fonts.reset();
     m_inventory.reset();
     m_chatLogs.reset();
     m_wardrobe.reset();
@@ -712,13 +719,46 @@ void MainWindowTest::sizesAreKept()
     m_window->open(u"settings"_s);
     current()->ensurePolished();
     click(u"tab-theme"_s);
-    current()->ensurePolished();
+    // High enough for the whole page.
+    const QSize usual = m_window->size();
+    m_window->resize(usual.width(), 2 * usual.height());
+    QTRY_COMPARE(current()->height(), m_window->height());
     click(u"reset-sizes"_s);
+    m_window->resize(usual);
     m_window->open(u"courtroom"_s);
     QTRY_COMPARE(widthOfSide(), before);
     makeWindow();
     openCourtroom();
     QCOMPARE(widthOfSide(), before);
+}
+
+void MainWindowTest::fontsAndSizesAreThePlayers()
+{
+    openAndWait(u"settings"_s);
+    m_settings->settingsTab.set(u"theme"_s);
+    current()->ensurePolished();
+    const QString font = u"OpenDyslexic"_s;
+    const auto isListed = [&] {
+        const auto fonts = current()->model().lists.value(u"fonts"_s);
+        return std::ranges::any_of(fonts, [&font](const auto &entry) { return entry.value(u"id"_s) == font; });
+    };
+    QVERIFY(!isListed());
+    QVERIFY(QDir().mkpath(m_folder->filePath(u"mine/fonts"_s)));
+    QVERIFY(QFile::copy(QStringLiteral(FONTS_FOLDER "/OpenDyslexic-Regular.otf"),
+                        m_folder->filePath(u"mine/fonts/a.otf"_s)));
+    m_settings->mediaFolders.set(QStringList{m_folder->filePath(u"mine"_s)});
+    QTRY_VERIFY(isListed());
+    const auto height = [this] {
+        current()->ensurePolished();
+        return current()->placeOf(u"text-log-font"_s)->height();
+    };
+    const double before = height();
+    m_settings->interfaceSize.set(150);
+    QCOMPARE(height(), before * 1.5);
+    // The other screens have it as well.
+    openAndWait(u"about"_s);
+    openAndWait(u"settings"_s);
+    QCOMPARE(height(), before * 1.5);
 }
 
 void MainWindowTest::theStyleSizesTheChatbox()

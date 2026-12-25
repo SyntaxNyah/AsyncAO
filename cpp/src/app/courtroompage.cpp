@@ -16,7 +16,8 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_effects(screen, *m_courtroom, this),
-      m_position(screen, *m_courtroom, this), m_writing(screen, *m_courtroom, this), m_clocks(screen, this)
+      m_position(screen, *m_courtroom, this), m_writing(screen, *m_courtroom, this), m_clocks(screen, this),
+      m_emotePreview(screen, *m_courtroom, this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
@@ -31,6 +32,7 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     connect(m_courtroom.get(), &Courtroom::noticesChanged, this, &CourtroomPage::show);
     connect(&m_screen, &ui::Screen::assetWanted, this,
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
+    connect(&m_emotePreview, &EmotePreview::changed, this, &CourtroomPage::show);
     connect(&m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
     connect(m_places.get(), &PanelPlaces::changed, this, &CourtroomPage::show);
@@ -140,6 +142,7 @@ ui::Model CourtroomPage::model() const
     m_position.addTo(model);
     m_writing.addTo(model);
     m_clocks.addTo(model);
+    m_emotePreview.addTo(model);
     return model;
 }
 

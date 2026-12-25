@@ -238,6 +238,12 @@ these:
 | `--chat-green`, `--chat-red`, `--chat-orange`, `--chat-blue`, `--chat-yellow`, `--chat-pink`, `--chat-cyan`, `--chat-grey` | The colored words of messages |
 | `--selection-bg`, `--selection-color` | Selected text in a field |
 | `--caret-width` | The line that shows where you write |
+| `--own-font`, `--own-message-font`, `--own-name-font`, `--own-log-font` | The fonts that the player has chosen in the settings; not there for those of the theme |
+| `--own-message-size`, `--own-name-size`, `--own-log-size` | Their text sizes as numbers: 1.25 is a quarter larger. Not there for the usual size |
+
+Your theme decides what these fonts and sizes are for, so please use them where you set your own:
+`font-family: var(--own-message-font, "Court"); font-size: calc(20px * var(--own-message-size, 1));`. The size of
+everything needs nothing from you: a player who wants 125 % gets pixels of that size, and `@media (width)` counts in them.
 
 These set sizes that players may pull, or that you may want to change: `--side-width`, `--emotes-height`,
 `--record-height`, `--drawer-width`, `--chatbox-height` (a part of the scene, `30%` unless you say otherwise).
@@ -344,6 +350,7 @@ and color:
 | `notice`; action `notice.close` | What the server has to tell the player; closing it brings the next one |
 | `clock.0` … `clock.4`, `clock.0.running` …, `clocks.any` | Which clocks the server shows, and which of them run |
 | list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; actions `emote(id)`, `emote.next` | |
+| `emote.preview`, `emote.preview.name`, `emote.preview.missing`; actions `emote.look(id)`, `emote.leave` | The emote under the mouse: `emote.look` in the `on-enter` of its button, `emote.leave` in the `on-leave`. The character appears in the element with the id `emote-preview` |
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
 | `box` | The picture of the chatbox that the speaker's character brings, for `asset`; empty for the theme's own |
 | `box.left`, `.top`, `.width`, `.height`; `box.name.left` … and `box.text.left` … | Where it belongs on the scene, and the name and the text in it: numbers, in percent |
@@ -465,8 +472,12 @@ and color:
 | list `pairing`: `id`, `name`, `icon`, `initials`, `own`, `on`; action `pairing.choose(id)` | |
 | `pairing.partner`, `pairing.partners`, `pairing.self`, `pairing.none`, `pairing.empty`, `pairing.search` (bind) | |
 | `pairing.x`, `pairing.y`, `pairing.flipped` (bind), `pairing.offsets`, `pairing.vertical`, `pairing.flip`, `pairing.place` | Where the player stands, and what the server allows |
+| `pairing.x.locked`, `pairing.y.locked`; actions `pairing.lock(x)`, `pairing.lock(y)` | Whether the player has locked how far they are to the side, or up |
 | `pairing.order`, `pairing.front`, `pairing.behind` | |
 | actions `pairing.order(front)`, `pairing.center`, `pairing.stop`, `pairing.clear` | |
+
+The element with the id `pairing-preview` shows the player and their partner on the stage. Put one with the id
+`pairing-place` over it, of the same size, and the player can be pulled to another place there or moved with the arrow keys.
 
 **Style** is how the player's own character and letters look to others. The elements with the ids `style-preview` and
 `style-path` are filled by AsyncAO.
@@ -515,6 +526,8 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `theme.author`, `theme.version`, `theme.license`, `theme.description`, `theme.subthemes.any`; actions `theme.copy`, `theme.folder` | |
 | `audio.master`, `audio.music`, `audio.sounds`, `audio.blips`, `audio.background` (bind) | |
 | `audio.device` (bind), `audio.device.missing`; list `audio.devices`: `id`, `name` | What plays the sound; empty for the system's own. The chosen one can be missing |
+| `text.interfaceFont`, `text.messageFont`, `text.nameFont`, `text.logFont` (bind); list `fonts`: `id`, `title`, `own` | The fonts of the player, empty for those of the theme. `own` is on for those from files |
+| `text.interfaceSize`, `text.messageSize`, `text.nameSize`, `text.logSize` (bind) | In percent, from 75 to 200 |
 | `settings.search` (bind); action `settings.search.clear` | What the player looks for. No part of the settings is on meanwhile |
 | list `hotkeys`: `id`, `key`, `waiting`, `refused`; `hotkeys.any`; actions `hotkey.add`, `hotkey.change(id)`, `hotkey.remove(id)` | The keys that the player has given something to do. While one is waiting, the next key becomes its key; one that is needed for writing is refused |
 | list `hotkey.<id>`: `id`, `number`, `first`, `hint`; `hotkey.<id>.<step>.do`, `hotkey.<id>.<step>.text` (bind); actions `hotkey.step.add(id)`, `hotkey.step.remove(id.step)`, `hotkey.step.up(id.step)` | What one does, step by step. With a `hint`, the step needs a text |
@@ -532,6 +545,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.ownChatboxes` (bind) | Whether the chatboxes that characters bring show |
 | `chat.stickers` (bind) | Whether the pictures that characters have over the chatbox show |
 | `chat.scaling` (bind) | How pictures are made larger that do not say it: empty to go by their size, `smooth`, or `pixel` |
+| `chat.emotePreview` (bind) | Whether the emote under the mouse is shown large |
 | `chat.commandHints` (bind) | Whether there is help while a command is written in the OOC chat |
 | `chat.shownames` (bind) | Whether the names that others have chosen show |
 | `chat.letterTime`, `chat.textStay` (bind) | Milliseconds for one letter, and before the next message |
@@ -620,7 +634,7 @@ screen { --panel: #1d2433; --drawer: #182030; --card: #24304a; --accent: #f0b45a
 
 ```css
 @font-face { font-family: "Court"; src: url("../fonts/Court.ttf"); }
-screen { font-family: "Court", "Go"; }
+screen { font-family: var(--own-font, "Court"), "Go"; }
 ```
 
 ### A chatbox from a picture
@@ -723,7 +737,7 @@ help with that or stand in its way.
   every edge and border is moved to the nearest whole point. A border of `1px` stays one point wide at 150 %. Pictures
   that should stay sharp need twice the size; pixel art wants `image-rendering: pixelated`.
 - **What the ids of elements are for.** `viewport`, `message`, `effect`, `sticker`, `announcement-picture`,
-  `testimony-picture`, `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `search` and `address` get the
+  `testimony-picture`, `emote-preview`, `pairing-preview`, `pairing-place`, `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `search` and `address` get the
   keyboard by their id. Everything else works without its id, and nothing breaks when an element is missing.
 
 ## When something does not work

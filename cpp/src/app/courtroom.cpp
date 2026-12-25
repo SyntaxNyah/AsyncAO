@@ -78,8 +78,10 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
             Q_EMIT playerCalled(text);
         }
     });
-    connect(&m_stage, &stage::Stage::began, this,
-            [this](const stage::PreparedMessage &message) { logMessage(message.message(), message.speakerFile()); });
+    connect(&m_stage, &stage::Stage::began, this, [this](const stage::PreparedMessage &message) {
+        remember(message.message());
+        logMessage(message.message(), message.speakerFile());
+    });
     connect(&m_stage, &stage::Stage::skipped, this,
             [this](const courtroom::ChatMessage &message) { logMessage(message, {}); });
     connect(&m_stage, &stage::Stage::evidenceChanged, this, &Courtroom::followShownEvidence);
@@ -584,9 +586,55 @@ void Courtroom::setSpeakerInFront(bool isInFront)
 
 void Courtroom::setOffset(ao2::Offset offset)
 {
-    m_pairing.offset = {.x = std::clamp(offset.x, -farthestOffset, farthestOffset),
-                        .y = std::clamp(offset.y, -farthestOffset, farthestOffset)};
+    if (!m_pairing.isXLocked) {
+        m_pairing.offset.x = std::clamp(offset.x, -farthestOffset, farthestOffset);
+    }
+    if (!m_pairing.isYLocked) {
+        m_pairing.offset.y = std::clamp(offset.y, -farthestOffset, farthestOffset);
+    }
     Q_EMIT changed();
+}
+
+void Courtroom::center()
+{
+    m_pairing.offset = {.x = 0, .y = 0};
+    Q_EMIT changed();
+}
+
+void Courtroom::setLocked(bool isXLocked, bool isYLocked)
+{
+    m_pairing.isXLocked = isXLocked;
+    m_pairing.isYLocked = isYLocked;
+    Q_EMIT changed();
+}
+
+std::optional<SeenFigure> Courtroom::lastSeen(int character) const
+{
+    const auto seen = m_seen.constFind(character);
+    // The server can have another list by now.
+    const bool isSame = seen != m_seen.cend() && seen->name == m_room->characters().value(character);
+    return isSame ? std::optional(*seen) : std::nullopt;
+}
+
+void Courtroom::remember(const courtroom::ChatMessage &message)
+{
+    const QStringList &characters = m_room->characters();
+    const auto add = [&](int id, const QString &folder, const QString &emote, ao2::Offset offset, bool isFlipped,
+                         const look::Look &look) {
+        if (id >= 0 && id < characters.size() && !emote.isEmpty()) {
+            m_seen.insert(id,
+                          {.name = characters.at(id),
+                           .folder = folder,
+                           .emote = emote,
+                           .offset = offset,
+                           .isFlipped = isFlipped,
+                           .look = look});
+        }
+    };
+    add(message.characterId, message.character, message.emote, message.offset, message.isFlipped, message.look);
+    if (const auto &partner = message.partner) {
+        add(partner->characterId, partner->folder, partner->emote, partner->offset, partner->isFlipped, partner->look);
+    }
 }
 
 void Courtroom::setFlipped(bool isFlipped)

@@ -4,6 +4,7 @@
 #include "app/clockpanel.h"
 #include "app/courtroom.h"
 #include "app/effectpanel.h"
+#include "app/emotepreview.h"
 #include "app/handlers.h"
 #include "app/panelplaces.h"
 #include "app/panels.h"
@@ -50,6 +51,7 @@ private:
     PositionPanel m_position;
     WritingPanel m_writing;
     ClockPanel m_clocks;
+    EmotePreview m_emotePreview;
     ChatText m_text;
 };
 

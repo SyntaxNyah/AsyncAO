@@ -58,6 +58,7 @@ private Q_SLOTS:
     void hotkeysLeaveTheDraftAlone();
     void hotkeysCanDoAllThatTheyOffer();
     void emotesAreChosenByTheirButtons();
+    void theEmoteUnderTheMouseIsShown();
     void anotherCharacterBringsItsEmotes();
     void whoWatchesCannotSpeak();
     void theStageGoesOnWithoutItsScreen();
@@ -390,6 +391,46 @@ void CourtroomPageTest::emotesAreChosenByTheirButtons()
     QCOMPARE(text(u"preanimation"_s), u"true"_s);
     click(u"emote-1"_s);
     QCOMPARE(text(u"preanimation"_s), QString());
+}
+
+void CourtroomPageTest::theEmoteUnderTheMouseIsShown()
+{
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(chosen(), u"*Normal Point"_s);
+    const auto point = [this](const QString &id) {
+        m_screen->ensurePolished();
+        const auto *item = m_screen->item(id);
+        QTest::mouseMove(m_window.get(), item->mapToScene(item->boundingRect().center()).toPoint());
+        m_screen->ensurePolished();
+    };
+    point(u"say"_s);
+    m_courtroom->setFlipped(true);
+    point(u"emote-1"_s);
+    // Not at once, for a mouse that only passes.
+    QCOMPARE(text(u"emote.preview"_s), QString());
+    QTRY_COMPARE(text(u"emote.preview.name"_s), u"Normal"_s);
+    const auto layers = [this] {
+        m_screen->ensurePolished();
+        const auto *place = m_screen->item(u"emote-preview"_s);
+        const auto *view
+            = place != nullptr ? qobject_cast<ao::viewport::Viewport *>(place->childItems().value(0)) : nullptr;
+        return view != nullptr ? view->layers() : QList<ao::viewport::Layer>();
+    };
+    QTRY_VERIFY(layers().size() == 1 && !layers().constFirst().picture.isEmpty());
+    QVERIFY(layers().constFirst().isMirrored);
+    // This one has no picture.
+    point(u"emote-2"_s);
+    QTRY_COMPARE(text(u"emote.preview.name"_s), u"Point"_s);
+    QTRY_VERIFY(!text(u"emote.preview.missing"_s).isEmpty());
+    // Nothing was chosen by it.
+    QCOMPARE(chosen(), u"*Normal Point"_s);
+    point(u"say"_s);
+    QTRY_COMPARE(text(u"emote.preview"_s), QString());
+
+    m_settings->showsEmotePreview.set(false);
+    point(u"emote-1"_s);
+    QTest::qWait(400);
+    QCOMPARE(text(u"emote.preview"_s), QString());
 }
 
 void CourtroomPageTest::anotherCharacterBringsItsEmotes()

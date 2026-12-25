@@ -89,7 +89,22 @@ struct Pairing
     bool isSpeakerInFront = true;
     // In percent of the stage, as servers take it: y grows downwards.
     ao2::Offset offset;
+    // A locked one stays as it is until the player centres themselves.
+    bool isXLocked = false;
+    bool isYLocked = false;
     bool isFlipped = false;
+};
+
+// How a character of the list has last been on the stage.
+struct SeenFigure
+{
+    // In the list; the folder can be another one.
+    QString name;
+    QString folder;
+    QString emote;
+    ao2::Offset offset;
+    bool isFlipped = false;
+    look::Look look;
 };
 
 // What the next message does to the scene.
@@ -189,8 +204,15 @@ public:
     // The same partner again ends pairing.
     void choosePartner(int character);
     void setSpeakerInFront(bool isInFront);
+    // Without what is locked.
     void setOffset(ao2::Offset offset);
+    // Also what is locked, which stays locked.
+    void center();
+    void setLocked(bool isXLocked, bool isYLocked);
     void setFlipped(bool isFlipped);
+
+    // By its place in the list; nothing for one that has not been there.
+    [[nodiscard]] std::optional<SeenFigure> lastSeen(int character) const;
 
     [[nodiscard]] look::Look look() const { return look::readLook(m_settings.look()); }
     void setLook(const look::Look &look);
@@ -211,6 +233,7 @@ public:
     void moveTo(const QString &position);
     [[nodiscard]] Inventory &inventory() { return m_inventory; }
     [[nodiscard]] Positions &positions() { return m_positions; }
+    [[nodiscard]] media::MediaManager &media() const { return m_media; }
     [[nodiscard]] stage::Sprites &sprites() { return m_sprites; }
 
     [[nodiscard]] Evidence &evidence() { return m_evidence; }
@@ -293,6 +316,7 @@ private:
     void logMessage(const courtroom::ChatMessage &message, const courtroom::CharacterFile &speaker);
     void logSong(const courtroom::Song &song);
     void addToLog(LogLine line);
+    void remember(const courtroom::ChatMessage &message);
     void shortenLogs();
     [[nodiscard]] bool hasCallword(const QString &text) const;
     // Gets the player's attention.
@@ -336,6 +360,8 @@ private:
     QList<courtroom::EffectFile> m_effectFiles;
     QString m_effectFolder;
     Pairing m_pairing;
+    // By their places in the list of characters.
+    QHash<int, SeenFigure> m_seen;
     Inventory &m_inventory;
     Evidence m_evidence;
     EvidencePictures m_evidencePictures;

@@ -38,6 +38,9 @@ private Q_SLOTS:
     void theChoicesStay();
     void onesOwnCharacterIsNoPartner();
     void aPartnerWhoIsGoneIsDropped();
+    void lockedAxesStay();
+    void thePreviewShowsBoth();
+    void thePlayerIsPulledInThePreview();
     void theSearchFindsNames();
     void onlyWhatTheServerHasIsOffered_data();
     void onlyWhatTheServerHasIsOffered();
@@ -60,6 +63,7 @@ private:
 void PairPanelTest::openPairing(const QString &features)
 {
     enter(features);
+    m_web->serve(u"/base/characters/maya/(a)happy.png"_s, ao::app::stubs::picture(Qt::red));
     send(u"PV#1#CID#0#%"_s);
     QTRY_VERIFY(!m_courtroom->emotes().isEmpty());
     m_places->put(u"pairing"_s, ao::app::PanelPlaces::Place::Tab);
@@ -188,6 +192,81 @@ void PairPanelTest::aPartnerWhoIsGoneIsDropped()
     QCOMPARE(text(u"pairing.partner"_s), QString());
     QCOMPARE(listed(), u"Edgeworth Phoenix"_s);
     QCOMPARE(say().value(partnerField), u"-1"_s);
+}
+
+void PairPanelTest::lockedAxesStay()
+{
+    openPairing();
+    press(Qt::Key_End, u"pairing-x"_s);
+    click(u"pairing-lock-x"_s);
+    QCOMPARE(text(u"pairing.x.locked"_s), u"true"_s);
+    press(Qt::Key_Home, u"pairing-x"_s);
+    press(Qt::Key_End, u"pairing-y"_s);
+    QCOMPARE(text(u"pairing.x"_s), u"100"_s);
+    QCOMPARE(text(u"pairing.y"_s), u"100"_s);
+    click(u"pairing-lock-x"_s);
+    click(u"pairing-lock-y"_s);
+    press(Qt::Key_Home, u"pairing-x"_s);
+    press(Qt::Key_Home, u"pairing-y"_s);
+    QCOMPARE(text(u"pairing.x"_s), u"-100"_s);
+    QCOMPARE(text(u"pairing.y"_s), u"100"_s);
+    // This is meant for both, and the lock stays.
+    click(u"pairing-center"_s);
+    QCOMPARE(text(u"pairing.x"_s) + text(u"pairing.y"_s), u"00"_s);
+    QCOMPARE(text(u"pairing.y.locked"_s), u"true"_s);
+}
+
+void PairPanelTest::thePreviewShowsBoth()
+{
+    openPairing();
+    send(u"BN#court#def#%"_s);
+    const auto layers = [this] {
+        m_screen->ensurePolished();
+        const auto *place = m_screen->item(u"pairing-preview"_s);
+        const auto *view = qobject_cast<ao::viewport::Viewport *>(place->childItems().value(0));
+        QList<ao::viewport::Layer> shown = view != nullptr ? view->layers() : QList<ao::viewport::Layer>();
+        shown.removeIf([](const ao::viewport::Layer &layer) { return layer.picture.isEmpty(); });
+        return shown;
+    };
+    QTRY_COMPARE(layers().size(), 2);
+    // The background, the partner with the first emote of their file, and the player before them.
+    click(u"pairing-1"_s);
+    QTRY_COMPARE(layers().size(), 3);
+    QVERIFY(layers().at(1).look.opacity < ao::look::Look::usual);
+    QVERIFY(layers().at(2).look.isUsual());
+    m_courtroom->setOffset({.x = 20, .y = -10});
+    QCOMPARE(layers().at(2).offset, QPointF(0.2, -0.1));
+    click(u"pairing-behind"_s);
+    QCOMPARE(layers().at(1).offset, QPointF(0.2, -0.1));
+    // Once they were on the stage, they are where they stood there.
+    send(u"MS#1#-#Maya#happy#Hi#def#1#0#1#0#0#0#0#0#0##-1###30&5#0#0#0#%"_s);
+    QTRY_COMPARE(layers().constLast().offset.x(), 0.3);
+}
+
+void PairPanelTest::thePlayerIsPulledInThePreview()
+{
+    openPairing();
+    const auto *place = m_screen->item(u"pairing-place"_s);
+    const QRectF area = place->mapRectToScene(place->boundingRect());
+    const auto at = [area](double x, double y) {
+        return (area.topLeft() + QPointF(area.width() * x, area.height() * y)).toPoint();
+    };
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, at(0.5, 0.5));
+    QTest::mouseMove(m_window.get(), at(0.75, 0.25));
+    const ao2::Offset offset = m_courtroom->pairing().offset;
+    QVERIFY2(qAbs(offset.x - 25) <= 1 && qAbs(offset.y + 25) <= 1, qPrintable(u"%1 %2"_s.arg(offset.x).arg(offset.y)));
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, at(0.75, 0.25));
+
+    QTest::keyClick(m_window.get(), Qt::Key_Right);
+    QTest::keyClick(m_window.get(), Qt::Key_Up);
+    QCOMPARE(m_courtroom->pairing().offset.x, offset.x + 1);
+    QCOMPARE(m_courtroom->pairing().offset.y, offset.y - 1);
+    click(u"pairing-lock-x"_s);
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, at(0.5, 0.5));
+    QTest::mouseMove(m_window.get(), at(0.6, 0.6));
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, at(0.6, 0.6));
+    QCOMPARE(m_courtroom->pairing().offset.x, offset.x + 1);
+    QVERIFY(m_courtroom->pairing().offset.y > offset.y);
 }
 
 void PairPanelTest::theSearchFindsNames()

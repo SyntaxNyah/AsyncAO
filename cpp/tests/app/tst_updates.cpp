@@ -88,6 +88,7 @@ private:
     std::unique_ptr<Wardrobe> m_wardrobe;
     std::unique_ptr<ao::app::Inventory> m_inventory;
     std::unique_ptr<ao::app::Themes> m_themes;
+    std::unique_ptr<ao::app::Fonts> m_fonts;
     std::unique_ptr<MainWindow> m_window;
     QList<QUrl> m_pages;
 };
@@ -116,6 +117,7 @@ void UpdatesTest::cleanup()
 {
     m_window.reset();
     m_themes.reset();
+    m_fonts.reset();
     m_inventory.reset();
     m_wardrobe.reset();
     m_pictures.reset();
@@ -168,6 +170,7 @@ void UpdatesTest::open(const UpdaterOptions &options, const QString &screenName)
     m_updates = std::make_unique<Updates>(*m_settings, *m_passwords, options, version,
                                           [this](const QUrl &page) { m_pages.append(page); });
     m_window.reset();
+    m_fonts = std::make_unique<ao::app::Fonts>(*m_settings, QString(), QString());
     m_themes = std::make_unique<ao::app::Themes>(*m_settings, QString());
     m_window = std::make_unique<MainWindow>(Services{.settings = m_settings.get(),
                                                      .passwords = m_passwords.get(),
@@ -178,7 +181,8 @@ void UpdatesTest::open(const UpdaterOptions &options, const QString &screenName)
                                                      .pictures = m_pictures.get(),
                                                      .wardrobe = m_wardrobe.get(),
                                                      .inventory = m_inventory.get(),
-                                                     .themes = m_themes.get()},
+                                                     .themes = m_themes.get(),
+                                                     .fonts = m_fonts.get()},
                                             QList<QUrl>{m_web->url(u"/list"_s)});
     m_window->open(screenName);
     QTRY_VERIFY(m_window->isVisible());

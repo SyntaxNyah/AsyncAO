@@ -12,6 +12,8 @@
 .icon-grid::before { content: "g"; }
 .icon-heart::before { content: "H"; }
 .icon-list::before { content: "l"; }
+.icon-lock::before { content: "k"; }
+.icon-lock-open::before { content: "K"; }
 .icon-person::before { content: "P"; }
 .icon-plus::before { content: "p"; }
 .icon-reload::before { content: "r"; }

@@ -32,7 +32,7 @@
   .logs-lines { flex: 1; min-height: 0; overflow: auto; padding: 6px 14px; }
   .logs-pages { display: flex; align-items: center; flex-shrink: 0; gap: 12px; padding: 6px 10px 6px 14px; border-top: 1px solid var(--line); }
   .logs-tip { flex: 1; min-width: 0; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .logs-line { padding: 2px 0; line-height: 18px; overflow-wrap: anywhere; color: var(--soft); }
+  .logs-line { padding: 2px 0; font-family: var(--own-log-font, inherit); font-size: calc(14px * var(--own-log-size, 1)); line-height: calc(18px * var(--own-log-size, 1)); overflow-wrap: anywhere; color: var(--soft); }
   .logs-line:hover { background-color: var(--hover); color: var(--text); }
   .logs-line.aside { color: var(--dim); }
   @media (max-width: 799px) {

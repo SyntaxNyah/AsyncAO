@@ -2,15 +2,21 @@
 <div class="pairing">
   <div class="note" if="pairing.none">This server has no pairing.</div>
   <div class="place" if="pairing.place">
+    <div class="preview" if="pairing.offsets">
+      <div id="pairing-preview" class="picture-of-both"></div>
+      <div id="pairing-place" class="picture-of-both"></div>
+    </div>
     <div class="offset" if="pairing.offsets">
       <div class="label">Sideways</div>
-      <input type="range" id="pairing-x" bind="pairing.x" min="-100" max="100">
+      <input type="range" id="pairing-x" bind="pairing.x" disabled="{pairing.x.locked}" min="-100" max="100">
       <div class="number">{pairing.x}%</div>
+      <div id="pairing-lock-x" class="lock" class.on="{pairing.x.locked}" on-click="pairing.lock(x)"><div class="icon icon-lock" if="pairing.x.locked"></div><div class="icon icon-lock-open" if="!pairing.x.locked"></div></div>
     </div>
     <div class="offset" if="pairing.vertical">
       <div class="label">Up</div>
-      <input type="range" id="pairing-y" bind="pairing.y" min="-100" max="100">
+      <input type="range" id="pairing-y" bind="pairing.y" disabled="{pairing.y.locked}" min="-100" max="100">
       <div class="number">{pairing.y}%</div>
+      <div id="pairing-lock-y" class="lock" class.on="{pairing.y.locked}" on-click="pairing.lock(y)"><div class="icon icon-lock" if="pairing.y.locked"></div><div class="icon icon-lock-open" if="!pairing.y.locked"></div></div>
     </div>
     <div class="options">
       <div class="pills" if="pairing.order">

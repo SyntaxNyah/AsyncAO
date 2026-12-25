@@ -28,12 +28,17 @@
     <div class="emotes">
       <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
       <repeat model="emotes" as="e">
-        <div id="emote-{e.id}" class="emote" class.on="{e.on}" on-click="emote({e.id})">
+        <div id="emote-{e.id}" class="emote" class.on="{e.on}" on-click="emote({e.id})" on-enter="emote.look({e.id})" on-leave="emote.leave">
           <img asset="{e.icon}"><div class="text">{e.name}</div>
           <img if="e.on" asset="{e.icon.on}">
         </div>
       </repeat>
     </div>
+      <div class="emote-preview" if="emote.preview">
+        <div id="emote-preview" class="emote-picture"></div>
+        <div class="emote-missing" if="emote.preview.missing">No picture</div>
+        <div class="emote-name">{emote.preview.name}</div>
+      </div>
       <div id="size-emotes" class="grip" resize="--emotes-height" edge="bottom"></div>
     </div>
     <div class="message-options" if="playing">

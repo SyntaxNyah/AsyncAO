@@ -4,6 +4,7 @@
 #include "app/courtroom.h"
 #include "app/demoexport.h"
 #include "app/demoplayer.h"
+#include "app/fonts.h"
 #include "app/hotkeys.h"
 #include "app/media.h"
 #include "app/notifications.h"
@@ -52,6 +53,7 @@ struct Services
     Inventory *inventory = nullptr;
     ChatLogs *chatLogs = nullptr;
     Themes *themes = nullptr;
+    Fonts *fonts = nullptr;
     // What the courtrooms are heard on.
     audio::Player::Device sound = audio::Player::Device::Open;
 };
@@ -111,7 +113,8 @@ private:
     // Builds everything again, from the theme as it is now.
     void followTheme();
     // Lets the player change the sizes on a screen, and shows those they have chosen.
-    void followSizes(ui::Screen &screen) const;
+    // The fonts and sizes that the player has given it.
+    void followPlayer(ui::Screen &screen) const;
     // The parts of all screens get the sizes that the theme gives them.
     void resetSizes();
     void showScreen(const ScreenKind &kind);

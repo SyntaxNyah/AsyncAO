@@ -2,6 +2,7 @@
 
 #include "app/courtroom.h"
 #include "app/handlers.h"
+#include "app/pairpreview.h"
 #include "ui/screen.h"
 
 #include <QList>
@@ -49,6 +50,7 @@ private:
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
+    PairPreview m_preview{m_screen, m_courtroom, this};
     QString m_search;
     // Every character by name, made once for each list of the server.
     QList<ui::Model::Entry> m_sorted;

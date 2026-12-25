@@ -4,6 +4,7 @@
 #include "app/courtroompage.h"
 #include "app/demopage.h"
 #include "app/extrahosts.h"
+#include "app/fontspage.h"
 #include "app/handlers.h"
 #include "app/hotkeypage.h"
 #include "app/logspage.h"
@@ -252,15 +253,24 @@ void MainWindow::followTheme()
     }
 }
 
-void MainWindow::followSizes(ui::Screen &screen) const
+void MainWindow::followPlayer(ui::Screen &screen) const
 {
-    const UserStyle *style = m_services.themes->userStyle();
-    if (style == nullptr) {
-        return;
+    const auto show = [this, &screen] {
+        QHash<QString, QString> variables = m_services.fonts->variables();
+        // The screen of a theme that was just left has none any more.
+        if (const UserStyle *style = m_services.themes->userStyle()) {
+            variables.insert(style->changes());
+        }
+        screen.setVariables(variables);
+        constexpr double wholePercent = 100;
+        screen.setZoom(m_services.settings->interfaceSize() / wholePercent);
+    };
+    connect(m_services.fonts, &Fonts::changed, &screen, show);
+    if (const UserStyle *style = m_services.themes->userStyle()) {
+        connect(&screen, &ui::Screen::variableEdited, style, &UserStyle::setVariable);
+        connect(style, &UserStyle::changed, &screen, show);
     }
-    connect(&screen, &ui::Screen::variableEdited, style, &UserStyle::setVariable);
-    connect(style, &UserStyle::changed, &screen, [&screen, style] { screen.setVariables(style->changes()); });
-    screen.setVariables(style->changes());
+    show();
 }
 
 void MainWindow::resetSizes()
@@ -289,6 +299,7 @@ void MainWindow::addSettings(ui::Screen &screen)
     new ExtraHosts(screen, *m_services.settings, *m_services.media);
     new UpdatePage(screen, *m_services.updates);
     new HotkeyPage(screen, m_hotkeys);
+    new FontsPage(screen, *m_services.fonts, *m_services.settings);
     new ThemesPage(screen, *m_services.settings, *m_services.themes);
 }
 
@@ -397,7 +408,7 @@ void MainWindow::showScreen(const ScreenKind &kind)
     (this->*kind.addPages)(*screen);
     addActions(*screen);
     screen->setCommonModel(sessionsModel());
-    followSizes(*screen);
+    followPlayer(*screen);
     reportUnknownNames(*screen, screenName);
     screen->setSize(size());
     screen->ensurePolished();
@@ -439,7 +450,7 @@ void MainWindow::followPanels()
                 requestActivate();
             });
             reportUnknownNames(screen, PanelWindow::screenName);
-            followSizes(screen);
+            followPlayer(screen);
         });
     }
     m_session->panels()->setHome(*m_screen);
@@ -463,6 +474,7 @@ void MainWindow::showUpdate()
         }
         m_overlay = new ui::Screen(theme(), updateScreen, m_services.updates->model(), contentItem());
         new UpdatePage(*m_overlay, *m_services.updates);
+        followPlayer(*m_overlay);
         reportUnknownNames(*m_overlay, updateScreen);
         m_overlay->setZ(1);
         m_overlay->setSize(size());

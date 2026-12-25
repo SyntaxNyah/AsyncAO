@@ -44,7 +44,15 @@ void PairPanel::handleInput()
     });
     m_handlers.onAction(u"pairing.order"_s,
                         [this](const QString &order) { m_courtroom.setSpeakerInFront(order != u"behind"); });
-    m_handlers.onAction(u"pairing.center"_s, [this](const QString &) { m_courtroom.setOffset({.x = 0, .y = 0}); });
+    m_handlers.onAction(u"pairing.center"_s, [this](const QString &) { m_courtroom.center(); });
+    m_handlers.onAction(u"pairing.lock"_s, [this](const QString &axis) {
+        const Pairing &pairing = m_courtroom.pairing();
+        if (axis == u"x") {
+            m_courtroom.setLocked(!pairing.isXLocked, pairing.isYLocked);
+        } else if (axis == u"y") {
+            m_courtroom.setLocked(pairing.isXLocked, !pairing.isYLocked);
+        }
+    });
     m_handlers.onAction(u"pairing.clear"_s, [this](const QString &) {
         m_search.clear();
         updateList();
@@ -136,6 +144,8 @@ void PairPanel::addTo(ui::Model &model) const
                         {u"pairing.none"_s, flag(!hasPartners && !hasFlip)},
                         {u"pairing.x"_s, QString::number(pairing.offset.x)},
                         {u"pairing.y"_s, QString::number(-pairing.offset.y)},
+                        {u"pairing.x.locked"_s, flag(pairing.isXLocked)},
+                        {u"pairing.y.locked"_s, flag(pairing.isYLocked)},
                         {u"pairing.front"_s, flag(pairing.isSpeakerInFront)},
                         {u"pairing.behind"_s, flag(!pairing.isSpeakerInFront)},
                         {u"pairing.flipped"_s, flag(pairing.isFlipped)},
