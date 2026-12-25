@@ -68,6 +68,7 @@ public:
     ~Work() override = default;
 
     [[nodiscard]] bool canDraw() const { return m_window.isValid(); }
+    [[nodiscard]] const DemoPlayer &player() const { return m_player; }
 
 Q_SIGNALS:
     void moved(int percent);
@@ -181,6 +182,16 @@ DemoExport::DemoExport(QString demo, config::Settings &settings, Media &media, P
 }
 
 DemoExport::~DemoExport() = default;
+
+milliseconds DemoExport::position() const
+{
+    return m_work != nullptr ? m_work->player().position() : 0ms;
+}
+
+std::optional<qsizetype> DemoExport::line() const
+{
+    return m_work != nullptr ? m_work->player().line() : std::nullopt;
+}
 
 QSize DemoExport::possibleSize(const QSize &size)
 {

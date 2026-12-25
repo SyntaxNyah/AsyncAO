@@ -59,6 +59,9 @@ bool Handlers::knowsValue(const QString &name) const
 
 void Handlers::runAction(const QString &text)
 {
+    if (m_isLocked()) {
+        return;
+    }
     const Action action = parseAction(text);
     if (const Handler handler = m_actions.value(action.name)) {
         Q_EMIT starting();
@@ -69,6 +72,9 @@ void Handlers::runAction(const QString &text)
 
 void Handlers::takeValue(const QString &name, const QString &value)
 {
+    if (m_isLocked()) {
+        return;
+    }
     if (const Handler handler = m_values.value(name)) {
         Q_EMIT starting();
         handler(value);

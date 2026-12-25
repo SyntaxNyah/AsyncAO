@@ -9,6 +9,7 @@
 #include <QStringList>
 
 #include <functional>
+#include <utility>
 
 namespace ao::app {
 
@@ -31,6 +32,9 @@ public:
     // All values with names that start like this, such as "in-folder.". The part is the rest of the name.
     void onValues(const QString &start, PartHandler handler);
 
+    // While this is true, nothing that the player does here has an effect, whatever the theme lets them click.
+    void lockWhile(std::function<bool()> isLocked) { m_isLocked = std::move(isLocked); }
+
     // The name can go on with something that is only known later: "do-{a.id}".
     [[nodiscard]] bool knowsAction(const QString &name) const;
     [[nodiscard]] bool knowsValue(const QString &name) const;
@@ -44,6 +48,7 @@ private:
     void runAction(const QString &action);
     void takeValue(const QString &name, const QString &value);
 
+    std::function<bool()> m_isLocked = [] { return false; };
     QHash<QString, Handler> m_actions;
     QHash<QString, Handler> m_values;
     QHash<QString, PartHandler> m_valueStarts;

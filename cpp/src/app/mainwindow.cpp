@@ -86,7 +86,7 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
         m_services.notifications->tell(session->room()->server().name, text);
     });
     connect(room.get(), &Room::entered, session, [this, session] {
-        if (session == m_session) {
+        if (session == m_session && !isExporting()) {
             openPlaceOf(session);
         }
     });
@@ -103,7 +103,8 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
         room.get(), &Room::ended, session,
         [this, session](const QString &reason) {
             session->lose(reason);
-            if (session == m_session) {
+            // Otherwise the player gets to see it when they go back there.
+            if (session == m_session && !isExporting()) {
                 showLost(*session);
             }
         },
@@ -335,8 +336,15 @@ void MainWindow::addActions(ui::Screen &screen)
 {
     // Queued, because the screen an action comes from can go with it.
     auto *actions = new Handlers(screen, &screen, Qt::QueuedConnection);
+    actions->lockWhile([this] { return isExporting(); });
     actions->onAction(u"open"_s, [this](const QString &screenName) { open(screenName); });
-    actions->onAction(u"back"_s, [this](const QString &) { openPlaceOf(m_session); });
+    actions->onAction(u"back"_s, [this](const QString &) {
+        if (m_session != nullptr && m_session->isLost()) {
+            showLost(*m_session);
+        } else {
+            openPlaceOf(m_session);
+        }
+    });
     actions->onAction(u"leave"_s, [this](const QString &) {
         if (m_session != nullptr) {
             leave(*m_session);
@@ -425,6 +433,7 @@ void MainWindow::followPanels()
         connect(m_session->panels(), &PanelWindows::opened, this, [this](ui::Screen &screen) {
             // Other screens open in the main window.
             auto *actions = new Handlers(screen, &screen, Qt::QueuedConnection);
+            actions->lockWhile([this] { return isExporting(); });
             actions->onAction(u"open"_s, [this](const QString &screenName) {
                 open(screenName);
                 requestActivate();

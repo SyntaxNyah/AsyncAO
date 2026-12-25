@@ -12,6 +12,7 @@
 
 #include <QObject>
 
+#include <chrono>
 #include <memory>
 
 namespace ao::app {
@@ -39,6 +40,9 @@ private:
     void showPosition();
     void showLine();
     void listLines();
+    // Of the video while one is made, otherwise of the player.
+    [[nodiscard]] std::chrono::milliseconds position() const;
+    [[nodiscard]] std::optional<qsizetype> line() const;
 
     ui::Screen &m_screen;
     std::shared_ptr<DemoPlayer> m_player;
@@ -47,6 +51,8 @@ private:
     std::shared_ptr<const ui::Theme> m_theme;
     config::Settings &m_settings;
     Handlers m_handlers{m_screen, this};
+    // What still works while a video is made.
+    Handlers m_videoHandlers{m_screen, this};
     DemoStage m_stage;
     VideoPreview m_preview;
     PathDialog m_videoDialog{this, PathDialog::Kind::NewFile, tr("Videos (*.mp4)")};

@@ -7,6 +7,7 @@
 #include "demo/demofile.h"
 
 #include <QFile>
+#include <QTimer>
 
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
@@ -37,7 +38,14 @@ class DemoPageTest : public CourtroomTest
     Q_OBJECT
 
 public:
-    static void initMain() { useNoScreen(); }
+    static void initMain()
+    {
+        useNoScreen();
+        // Videos need the graphics card, which Qt would not use without a screen.
+        if (!qEnvironmentVariableIsSet("QT_QUICK_BACKEND")) {
+            qputenv("QT_QUICK_BACKEND", "rhi");
+        }
+    }
 
 private Q_SLOTS:
     void initTestCase() { loadDefaultTheme(); }
@@ -59,6 +67,9 @@ private Q_SLOTS:
     void aBrokenFileSaysSo();
     void theAddressOfItsFilesCanBeGiven();
     void theSizeOfItsVideoCanBeGiven();
+    void aVideoNeedsAGraphicsCard();
+    void onlyCancelWorksDuringAnExport();
+    void theTimelineFollowsAnExport();
 
 private:
     void openDemo(const QStringList &records);
@@ -392,6 +403,7 @@ void DemoPageTest::theSizeOfItsVideoCanBeGiven()
     QCOMPARE(m_settings->videoHeight(), 1080);
     QCOMPARE(shown(u"demo.video.width"_s), u"1280"_s);
     QCOMPARE(shown(u"demo.video.height"_s), u"1080"_s);
+    m_video->cancel();
     Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, u"3"_s);
     Q_EMIT m_demoScreen->valueEdited(u"demo.video.sound"_s, QString());
     QCOMPARE(m_settings->videoRate(), 60);
@@ -402,11 +414,86 @@ void DemoPageTest::theSizeOfItsVideoCanBeGiven()
     // A theme can have a longer slider.
     Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, u"7"_s);
     QCOMPARE(m_settings->videoRate(), 60);
-    // Nothing can be drawn here without a screen, and it says so.
+}
+
+// CTest runs this one once more without the graphics card.
+void DemoPageTest::aVideoNeedsAGraphicsCard()
+{
+    if (qEnvironmentVariable("QT_QUICK_BACKEND") != u"software"_s) {
+        QSKIP("This has a graphics card.");
+    }
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s)});
+    exportTo(m_folder->filePath(u"court.mp4"_s));
     QCOMPARE(m_video->state(), DemoExport::State::Failed);
     QVERIFY(shown(u"demo.unready"_s).isEmpty());
     m_demoScreen->ensurePolished();
     QVERIFY(m_demoScreen->item(u"demo-video-problem"_s) != nullptr);
+}
+
+void DemoPageTest::onlyCancelWorksDuringAnExport()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#90000#%"_s, says(u"Two"_s)});
+    exportTo(m_folder->filePath(u"court.mp4"_s));
+    QVERIFY(m_video->isRunning());
+    const auto position = m_demo->position();
+    const bool skipped = m_settings->demoSkipsPauses();
+    press(u"demo-play"_s);
+    press(u"demo-line-1"_s);
+    press(u"demo-position"_s);
+    press(u"demo-skip"_s);
+    // Nor for a theme that disables nothing.
+    for (const QString &action : {u"demo.play"_s, u"demo.next"_s, u"demo.line(1)"_s}) {
+        Q_EMIT m_demoScreen->actionRequested(action);
+    }
+    Q_EMIT m_demoScreen->valueEdited(u"demo.position"_s, u"5000"_s);
+    QVERIFY(!m_demo->isPlaying());
+    QCOMPARE(m_demo->position(), position);
+    QCOMPARE(m_settings->demoSkipsPauses(), skipped);
+    QVERIFY(m_video->isRunning());
+
+    press(u"demo-video-cancel"_s);
+    QVERIFY(!m_video->isRunning());
+    press(u"demo-play"_s);
+    QVERIFY(m_demo->isPlaying());
+}
+
+void DemoPageTest::theTimelineFollowsAnExport()
+{
+    m_settings->videoRate.set(15);
+    m_settings->videoWidth.set(320);
+    m_settings->videoHeight.set(240);
+    QStringList records{u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#5000#%"_s, says(u"Two"_s)};
+    for (int i = 0; i < 100; ++i) {
+        records.append({u"wait#40000#%"_s, says(u"More"_s)});
+    }
+    openDemo(records);
+    // Without a screen no frame gets done, so they are only announced.
+    m_demoWindow->hide();
+    QTimer frames;
+    connect(&frames, &QTimer::timeout, m_demoWindow.get(), [this] {
+        Q_EMIT m_demoWindow->afterAnimating();
+        m_demoScreen->ensurePolished();
+    });
+    frames.start(16ms);
+    m_demo->goToLine(0);
+    exportTo(m_folder->filePath(u"court.mp4"_s));
+    constexpr auto longest = 60s;
+    QTRY_COMPARE_WITH_TIMEOUT(marked(), u"Two"_s, longest);
+    QTRY_VERIFY(m_demoScreen->model().texts.value(u"demo.position"_s).toInt() > 5000);
+    // The transcript scrolls along.
+    const auto isInView = [this] {
+        const ElementItem *list = m_demoScreen->item(u"demo-lines"_s);
+        const auto line = m_video->line();
+        const ElementItem *item = line ? m_demoScreen->item(u"demo-line-%1"_s.arg(*line)) : nullptr;
+        return item != nullptr && *line > 20
+            && list->mapRectToScene(list->boundingRect()).contains(item->mapToScene(item->boundingRect().center()));
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(isInView(), longest);
+    // The player's own place is as it was.
+    QCOMPARE(m_demo->line(), 0);
+    m_video->cancel();
+    QCOMPARE(marked(), u"One"_s);
+    QCOMPARE(shown(u"demo.position"_s), QString::number(m_demo->position().count()));
 }
 
 QTEST_MAIN(DemoPageTest)

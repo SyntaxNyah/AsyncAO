@@ -1,6 +1,7 @@
 #include "app/connections.h"
 #include "app/mainwindow.h"
 #include "app/panelwindow.h"
+#include "app/pathdialog.h"
 #include "stubs.h"
 #include "ui/screen.h"
 
@@ -36,7 +37,12 @@ class MainWindowTest : public QObject
     Q_OBJECT
 
 public:
-    static void initMain() { qputenv("QT_QPA_PLATFORM", "offscreen"); }
+    static void initMain()
+    {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+        // Videos need the graphics card, which Qt would not use without a screen.
+        qputenv("QT_QUICK_BACKEND", "rhi");
+    }
 
 private Q_SLOTS:
     void init();
@@ -333,7 +339,8 @@ void MainWindowTest::aRecordedVisitPlaysOnItsOwnScreen()
     QVERIFY(current()->item(u"search"_s) != nullptr);
 
     const auto visit = ao::app::ChatLogs::start(u"Court"_s);
-    for (const QString &record : {u"SC#Phoenix#%"_s, u"MS#1#-#Phoenix#normal#Hello#def#1#0#0#0#0#0#0#0#0#%"_s}) {
+    for (const QString &record : {u"SC#Phoenix#%"_s, u"MS#1#-#Phoenix#normal#Hello#def#1#0#0#0#0#0#0#0#0#%"_s,
+                                  u"wait#600000#%"_s, u"MS#1#-#Phoenix#normal#Bye#def#1#0#0#0#0#0#0#0#0#%"_s}) {
         m_chatLogs->append(visit, record, ao::app::ChatLogs::Kind::Demo);
     }
     openAndWait(u"logs"_s);
@@ -342,6 +349,17 @@ void MainWindowTest::aRecordedVisitPlaysOnItsOwnScreen()
     QTRY_VERIFY(current()->item(u"logs-demo-0"_s) != nullptr);
     click(u"logs-demo-0"_s);
     QTRY_VERIFY(current()->item(u"demo-line-0"_s) != nullptr);
+
+    // Another screen would end an export.
+    const QTemporaryDir videos;
+    Q_EMIT m_window->findChild<ao::app::PathDialog *>()->chosen(videos.filePath(u"court.mp4"_s));
+    QTRY_VERIFY(current()->item(u"demo-video-cancel"_s) != nullptr);
+    Q_EMIT current()->actionRequested(u"open(logs)"_s);
+    QCoreApplication::processEvents();
+    QVERIFY(current()->item(u"demo-video-cancel"_s) != nullptr);
+    click(u"demo-video-cancel"_s);
+    QTRY_VERIFY(current()->item(u"demo-video-cancel"_s) == nullptr);
+
     click(u"back"_s);
     QTRY_VERIFY(current()->item(u"logs-search"_s) != nullptr);
     m_window->open(u"demo"_s);

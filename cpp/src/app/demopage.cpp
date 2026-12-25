@@ -48,7 +48,8 @@ DemoPage::DemoPage(ui::Screen &screen, std::shared_ptr<DemoPlayer> player, std::
     connect(&m_stage, &DemoStage::changed, this, &DemoPage::show);
     connect(m_player.get(), &DemoPlayer::moved, this, &DemoPage::showPosition);
     connect(m_player.get(), &DemoPlayer::lineChanged, this, &DemoPage::showLine);
-    connect(m_video.get(), &DemoExport::changed, this, &DemoPage::show);
+    // It can have begun or ended, which marks another line.
+    connect(m_video.get(), &DemoExport::changed, this, &DemoPage::showLine);
     showLine();
     m_screen.focus(u"demo-play"_s);
 }
@@ -57,6 +58,7 @@ DemoPage::~DemoPage() = default;
 
 void DemoPage::handleInput()
 {
+    m_handlers.lockWhile([this] { return m_video->isRunning(); });
     m_handlers.onAction(u"demo.play"_s,
                         [this](const QString &) { m_player->isPlaying() ? m_player->pause() : m_player->play(); });
     m_handlers.onAction(u"demo.stop"_s, [this](const QString &) { m_player->stop(); });
@@ -87,7 +89,7 @@ void DemoPage::handleVideo()
         show();
     });
     m_handlers.onAction(u"demo.video.start"_s, [this](const QString &) {
-        if (m_player->state() != DemoPlayer::State::Ready || m_video->state() == DemoExport::State::Running) {
+        if (m_player->state() != DemoPlayer::State::Ready) {
             return;
         }
         // The two would share the computer, and the player would not get to see much.
@@ -98,11 +100,18 @@ void DemoPage::handleVideo()
             exportTo(m_video->usualFile());
         }
     });
-    m_handlers.onAction(u"demo.video.cancel"_s, [this](const QString &) { m_video->cancel(); });
+    m_videoHandlers.onAction(u"demo.video.cancel"_s, [this](const QString &) { m_video->cancel(); });
     connect(&m_videoDialog, &PathDialog::chosen, this, &DemoPage::exportTo);
     connect(m_video.get(), &DemoExport::pictureMade, &m_preview, &VideoPreview::show);
+    connect(m_video.get(), &DemoExport::pictureMade, this, [this] {
+        if (line() != m_marked) {
+            showLine();
+        } else {
+            showPosition();
+        }
+    });
     connect(m_video.get(), &DemoExport::changed, this, [this] {
-        if (m_video->state() != DemoExport::State::Running) {
+        if (!m_video->isRunning()) {
             m_preview.show({});
         }
     });
@@ -146,19 +155,18 @@ ui::Model DemoPage::model() const
 {
     ui::Model model;
     const DemoPlayer::State state = m_player->state();
-    model.texts = {
-        {u"demo.name"_s, m_player->name()},
-        {u"demo.reading"_s, flag(state == DemoPlayer::State::Reading)},
-        {u"demo.unready"_s, flag(state != DemoPlayer::State::Ready || m_video->state() == DemoExport::State::Running)},
-        {u"demo.problem"_s, m_player->problem()},
-        {u"demo.playing"_s, flag(m_player->isPlaying())},
-        {u"demo.position"_s, QString::number(m_player->position().count())},
-        {u"demo.time"_s, textOf(m_player->position())},
-        {u"demo.length"_s, QString::number(m_player->length().count())},
-        {u"demo.length.time"_s, textOf(m_player->length())},
-        {u"demo.skipsPauses"_s, flag(m_settings.demoSkipsPauses())},
-        {u"demo.assets"_s, m_assets},
-        {u"demo.assets.wanted"_s, flag(state == DemoPlayer::State::Ready && !m_player->knowsAssets())}};
+    model.texts = {{u"demo.name"_s, m_player->name()},
+                   {u"demo.reading"_s, flag(state == DemoPlayer::State::Reading)},
+                   {u"demo.unready"_s, flag(state != DemoPlayer::State::Ready || m_video->isRunning())},
+                   {u"demo.problem"_s, m_player->problem()},
+                   {u"demo.playing"_s, flag(m_player->isPlaying())},
+                   {u"demo.position"_s, QString::number(position().count())},
+                   {u"demo.time"_s, textOf(position())},
+                   {u"demo.length"_s, QString::number(m_player->length().count())},
+                   {u"demo.length.time"_s, textOf(m_player->length())},
+                   {u"demo.skipsPauses"_s, flag(m_settings.demoSkipsPauses())},
+                   {u"demo.assets"_s, m_assets},
+                   {u"demo.assets.wanted"_s, flag(state == DemoPlayer::State::Ready && !m_player->knowsAssets())}};
     const DemoExport::State video = m_video->state();
     const auto rate = std::ranges::find(videoRates, m_settings.videoRate());
     QList<ui::Model::Entry> rates;
@@ -171,7 +179,7 @@ ui::Model DemoPage::model() const
                         {u"demo.video.rate"_s, QString::number(rate - videoRates.begin())},
                         {u"demo.video.rate.last"_s, QString::number(videoRates.size() - 1)},
                         {u"demo.video.sound"_s, flag(m_settings.videoHasSound())},
-                        {u"demo.video.running"_s, flag(video == DemoExport::State::Running)},
+                        {u"demo.video.running"_s, flag(m_video->isRunning())},
                         {u"demo.video.percent"_s, QString::number(m_video->percent())},
                         {u"demo.video.done"_s, flag(video == DemoExport::State::Done)},
                         {u"demo.video.file"_s, QDir::toNativeSeparators(m_video->file())},
@@ -195,7 +203,7 @@ void DemoPage::showLine()
     if (m_lines.isEmpty()) {
         listLines();
     }
-    const std::optional<qsizetype> line = m_player->line();
+    const std::optional<qsizetype> line = this->line();
     if (m_marked) {
         m_lines[*m_marked].insert(u"on"_s, flag(false));
     }
@@ -207,10 +215,20 @@ void DemoPage::showLine()
     m_screen.setModel(model());
 }
 
+milliseconds DemoPage::position() const
+{
+    return m_video->isRunning() ? m_video->position() : m_player->position();
+}
+
+std::optional<qsizetype> DemoPage::line() const
+{
+    return m_video->isRunning() ? m_video->line() : m_player->line();
+}
+
 void DemoPage::showPosition()
 {
-    m_screen.setValue(u"demo.position"_s, QString::number(m_player->position().count()));
-    m_screen.setValue(u"demo.time"_s, textOf(m_player->position()));
+    m_screen.setValue(u"demo.position"_s, QString::number(position().count()));
+    m_screen.setValue(u"demo.time"_s, textOf(position()));
 }
 
 } // namespace ao::app

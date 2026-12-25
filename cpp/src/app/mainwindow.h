@@ -104,6 +104,8 @@ private:
     }
     // On a screen of its own. It ends when the player leaves that.
     void playDemo(const QString &path);
+    // Any other screen would end it.
+    [[nodiscard]] bool isExporting() const { return m_demoExport != nullptr && m_demoExport->isRunning(); }
     [[nodiscard]] const std::shared_ptr<const ui::Theme> &theme() const { return m_services.themes->theme(); }
     [[nodiscard]] bool hasScreen(const QString &screenName) const;
     // Builds everything again, from the theme as it is now.

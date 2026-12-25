@@ -22,6 +22,8 @@
   .demo-who { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
   .demo-time { flex-shrink: 0; font-size: 12px; color: var(--dim); }
   .demo-said { overflow: hidden; text-overflow: ellipsis; }
+  /* The transcript and the timeline show how far an export is, so they stay as they are. */
+  .demo-assets:disabled, .tick:disabled { opacity: 0.4; }
   .demo-video { flex-shrink: 0; padding: 8px 12px; border-top: 1px solid var(--line); }
   .demo-video-row { display: flex; align-items: center; gap: 8px; height: 36px; }
   .demo-video-label { width: 34px; flex-shrink: 0; white-space: nowrap; }

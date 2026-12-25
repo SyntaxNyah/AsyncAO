@@ -175,7 +175,7 @@ no use for.
 | `on-submit` | Enter in a line to write in |
 | `on-enter`, `on-leave` | The mouse comes to the element, or leaves it |
 | `bind="…"` | What is written, ticked, moved or chosen here is this value, in both directions |
-| `disabled="{…}"` | While the value is on, the control cannot be used |
+| `disabled="{…}"` | While the value is on, the control cannot be used, nor anything inside the element |
 
 Each has the name of an action, some with something in parentheses: `on-click="open(settings)"`.
 
@@ -592,7 +592,7 @@ values `chat.*`, `box`, `sticker`, `effect`, `flash`, `shown.*`, `health.*`, `te
 | `demo.video.width`, `demo.video.height` (bind); action `demo.video.start` | Makes an MP4 file of the whole demo in this size, in pixels |
 | list `demo.video.rates`: `rate`, `on`; `demo.video.rate` (bind), `demo.video.rate.last` | How many pictures a second can have. A slider from 0 to `last` chooses the place in the list |
 | `demo.video.sound` (bind) | Whether the file has audio |
-| `demo.video.running`, `demo.video.percent`; action `demo.video.cancel` | How far it is. The demo cannot be played meanwhile, so `demo.unready` is set |
+| `demo.video.running`, `demo.video.percent`; action `demo.video.cancel` | How far it is. Meanwhile only `demo.video.cancel` does anything, and no other screen opens; `demo.unready` is set too. `demo.position`, `demo.time` and the marked line follow the video |
 | `id="demo-video-picture"` | Gets the pictures of the video while it is made |
 | `demo.video.done`, `demo.video.file`, `demo.video.problem` | It is complete and where it is, or why it could not be made |
 

@@ -3,7 +3,7 @@
   <div class="banner">
     <div class="demo-name">{demo.name}</div>
     <div class="space"></div>
-    <button id="back" on-click="open(logs)">Back</button>
+    <button id="back" disabled="{demo.video.running}" on-click="open(logs)">Back</button>
   </div>
   <div class="court">
     <div class="stage">
@@ -17,12 +17,12 @@
     </div>
   </div>
   <div class="demo-side">
-    <div id="size-transcript" class="grip" resize="--transcript-width" edge="left"></div>
-    <div class="demo-assets" if="demo.assets.wanted">
+    <div id="size-transcript" class="grip" disabled="{demo.video.running}" resize="--transcript-width" edge="left"></div>
+    <div class="demo-assets" disabled="{demo.video.running}" if="demo.assets.wanted">
       <div class="hint">This demo does not say where its pictures and sounds are. Enter the address of the server's files:</div>
       <div class="demo-address"><input id="demo-assets" bind="demo.assets" placeholder="https://…/base/" on-submit="demo.assets.use"><button id="demo-assets-use" on-click="demo.assets.use">Use</button></div>
     </div>
-    <div id="demo-lines" class="demo-lines">
+    <div id="demo-lines" class="demo-lines" disabled="{demo.video.running}">
       <repeat model="demo.lines" as="l">
         <div lazy="yes" id="demo-line-{l.id}" class="demo-line" class.on="{l.on}" class.aside="{l.ooc}{l.song}" on-click="demo.line({l.id})">
           <div class="demo-by"><div class="demo-who">{l.name}</div><div class="demo-time">{l.time}</div></div>
@@ -64,8 +64,8 @@
     <button id="demo-stop" on-click="demo.stop" disabled="{demo.unready}">Stop</button>
     <button id="demo-next" on-click="demo.next" disabled="{demo.unready}">Next</button>
     <div id="demo-time" class="demo-clock">{demo.time}</div>
-    <input type="range" id="demo-position" bind="demo.position" min="0" max="{demo.length}" step="100">
+    <input type="range" id="demo-position" disabled="{demo.unready}" bind="demo.position" min="0" max="{demo.length}" step="100">
     <div class="demo-clock">{demo.length.time}</div>
-    <label class="tick"><input type="checkbox" id="demo-skip" bind="demo.skipsPauses">Skip pauses</label>
+    <label class="tick" disabled="{demo.video.running}"><input type="checkbox" id="demo-skip" bind="demo.skipsPauses">Skip pauses</label>
   </div>
 </screen>

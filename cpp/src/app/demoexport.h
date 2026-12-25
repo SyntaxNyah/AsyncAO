@@ -40,6 +40,7 @@ public:
     // Nothing is left of the video.
     void cancel();
 
+    [[nodiscard]] bool isRunning() const { return m_state == State::Running; }
     [[nodiscard]] State state() const { return m_state; }
     // Of the last video.
     [[nodiscard]] const QString &file() const { return m_file; }
@@ -47,10 +48,13 @@ public:
     [[nodiscard]] const QString &problem() const { return m_problem; }
     // From 0 to 100.
     [[nodiscard]] int percent() const { return m_percent; }
+    // Where in the demo it is while it runs, and the place of the line there in DemoPlayer::lines().
+    [[nodiscard]] std::chrono::milliseconds position() const;
+    [[nodiscard]] std::optional<qsizetype> line() const;
 
 Q_SIGNALS:
     void changed();
-    // Some of the pictures, to be shown while the video is made.
+    // Some of the pictures, to be shown while the video is made. It has moved on then, too.
     void pictureMade(const QImage &picture);
 
 private:
