@@ -100,9 +100,9 @@ endif()
 # default theme.
 
 set(theme_files
-    fonts/Go-Bold.ttf
-    fonts/Go-LICENSE.txt
-    fonts/Go-Regular.ttf
+    fonts/Inter-Bold.ttf
+    fonts/Inter-LICENSE.txt
+    fonts/Inter-Regular.ttf
     fonts/OpenDyslexic-LICENSE.txt
     fonts/OpenDyslexic-Regular.otf
     fonts/icons.ttf
@@ -208,8 +208,8 @@ qt_add_resources(ao_app notice_theme_fonts
     PREFIX /themes/notice
     BASE themes/default
     FILES
-        themes/default/fonts/Go-Bold.ttf
-        themes/default/fonts/Go-Regular.ttf)
+        themes/default/fonts/Inter-Bold.ttf
+        themes/default/fonts/Inter-Regular.ttf)
 
 # A window is not made with a parent.
 asyncao_clazy(ao_app DISABLE ctor-missing-parent-argument)
@@ -269,7 +269,7 @@ if(WIN32)
     install(DIRECTORY "${PROJECT_SOURCE_DIR}/packaging/licenses" DESTINATION .)
     install(FILES "${repository}/docs/THIRD-PARTY-LICENSES.md" DESTINATION licenses)
     install(FILES "${repository}/LICENSE" DESTINATION licenses RENAME AsyncAO-AGPL-3.0.txt)
-    install(FILES themes/default/fonts/Go-LICENSE.txt DESTINATION licenses RENAME Go-fonts.txt)
+    install(FILES themes/default/fonts/Inter-LICENSE.txt DESTINATION licenses RENAME Inter.txt)
     install(FILES themes/default/fonts/OpenDyslexic-LICENSE.txt DESTINATION licenses RENAME OpenDyslexic.txt)
     install(FILES "${qtkeychain_SOURCE_DIR}/COPYING" DESTINATION licenses RENAME QtKeychain.txt)
     install(FILES "${qtapng_SOURCE_DIR}/LICENSE" DESTINATION licenses RENAME QtApng.txt)

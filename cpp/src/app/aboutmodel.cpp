@@ -77,6 +77,8 @@ ui::Model aboutModel()
             {.label = u"QtKeychain — passwords in the system's password store (BSD-3)",
              .url = u"https://github.com/frankosterfeld/qtkeychain"},
             {.label = u"QtApng — animated PNG for Qt, by jurplel (BSD-3)", .url = u"https://github.com/jurplel/QtApng"},
+            {.label = u"Inter — the font of the interface, by the Inter Project Authors (SIL OFL 1.1)",
+             .url = u"https://rsms.me/inter/"},
             {.label = u"OpenDyslexic — a font that is easier to read for some, by Abbie Gonzalez (SIL OFL 1.1)",
              .url = u"https://opendyslexic.org"},
             {.label = u"LLVM libc++ — the C++ standard library on Windows (Apache-2.0 with LLVM exception)",

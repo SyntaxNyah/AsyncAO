@@ -2,4 +2,3 @@
 @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Regular.otf"); }
 
 screen { --font: "OpenDyslexic"; }
-.about-screen { --font-family: "OpenDyslexic"; }

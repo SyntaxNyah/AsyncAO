@@ -23,4 +23,4 @@ foreach(name fonts following)
     target_compile_definitions(tst_${name} PRIVATE TEST_FONT="${CMAKE_CURRENT_SOURCE_DIR}/fonts/OpenDyslexic-Regular.otf")
 endforeach()
 target_compile_definitions(
-    tst_following PRIVATE OTHER_FONT="${PROJECT_SOURCE_DIR}/src/app/themes/default/fonts/Go-Regular.ttf")
+    tst_following PRIVATE OTHER_FONT="${PROJECT_SOURCE_DIR}/src/app/themes/default/fonts/Inter-Regular.ttf")

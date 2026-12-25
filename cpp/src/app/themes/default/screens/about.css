@@ -8,7 +8,7 @@
   --color-text: #edf2f7;
   --color-text-secondary: #a5b0bd;
 
-  --font-family: "Segoe UI";
+  --font-family: var(--font);
   --font-size-small: 12px;
   --font-size-body: 14px;
   --font-size-card: 16px;

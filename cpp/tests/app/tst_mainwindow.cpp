@@ -939,11 +939,11 @@ void MainWindowTest::theFontOfTheThemeIsNamed()
     openAndWait(u"settings"_s);
     m_settings->settingsTab.set(u"theme"_s);
     const auto shown = [this] { return current()->model().texts.value(u"theme.font"_s); };
-    QTRY_COMPARE(shown(), u"Go"_s);
+    QTRY_COMPARE(shown(), u"Inter"_s);
     m_settings->themeSubtheme.set(u"opendyslexic"_s);
     QTRY_COMPARE(shown(), u"OpenDyslexic"_s);
     m_settings->themeSubtheme.set(QString());
-    QTRY_COMPARE(shown(), u"Go"_s);
+    QTRY_COMPARE(shown(), u"Inter"_s);
 }
 
 void MainWindowTest::theServerCanAskForASubtheme()

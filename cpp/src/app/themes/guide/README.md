@@ -635,7 +635,7 @@ screen { --panel: #1d2433; --drawer: #182030; --card: #24304a; --accent: #f0b45a
 
 ```css
 @font-face { font-family: "Court"; src: url("../fonts/Court.ttf"); }
-screen { font-family: "Court", "Go"; }
+screen { font-family: "Court", "Inter"; }
 ```
 
 In a theme that has the `styles/tokens.css` of the default one, `screen { --font: "Court"; }` does the same. A subtheme can
