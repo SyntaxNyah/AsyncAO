@@ -1,6 +1,7 @@
 #include "update/install.h"
 
 #include "archive/ziparchive.h"
+#include "values/savefile.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -8,7 +9,6 @@
 #include <QFileInfo>
 #include <QLockFile>
 #include <QLoggingCategory>
-#include <QSaveFile>
 #include <QSet>
 #include <QTemporaryFile>
 
@@ -96,9 +96,7 @@ bool writeReplaced(const QString &file, const QStringList &paths)
     if (paths.isEmpty()) {
         return !QFile::exists(file) || QFile::remove(file);
     }
-    QSaveFile list(file);
-    const QByteArray bytes = paths.join(u'\n').toUtf8() + '\n';
-    return list.open(QIODevice::WriteOnly) && list.write(bytes) == bytes.size() && list.commit();
+    return values::saveFile(file, paths.join(u'\n').toUtf8() + '\n').has_value();
 }
 
 // One file of a swap, as far as it got.

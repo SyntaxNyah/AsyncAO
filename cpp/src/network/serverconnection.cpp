@@ -1,6 +1,7 @@
 #include "network/serverconnection.h"
 
-#include <QCoreApplication>
+#include "network/request.h"
+
 #include <QLoggingCategory>
 #include <QNetworkRequest>
 #include <QtConcurrentRun>
@@ -15,15 +16,6 @@ Q_STATIC_LOGGING_CATEGORY(lcNetwork, "ao.network", QtInfoMsg)
 
 // Far above the largest real packet, a full music or character list.
 constexpr quint64 maximumMessageBytes = 8ULL * 1024 * 1024;
-
-QNetworkRequest handshakeRequest(const QUrl &url)
-{
-    const QString userAgent = QStringLiteral("%1/%2 (Desktop)")
-                                  .arg(QCoreApplication::applicationName(), QCoreApplication::applicationVersion());
-    QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, userAgent);
-    return request;
-}
 
 } // namespace
 
@@ -66,7 +58,7 @@ void ServerConnection::openThroughProxy()
         return;
     }
     m_socket.setProxy(*proxy);
-    m_socket.open(handshakeRequest(m_url));
+    m_socket.open(requestFor(m_url));
 }
 
 void ServerConnection::onConnected()

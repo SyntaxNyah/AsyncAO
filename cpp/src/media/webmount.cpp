@@ -1,6 +1,7 @@
 #include "media/webmount.h"
 
-#include <QCoreApplication>
+#include "network/request.h"
+
 #include <QFutureWatcher>
 #include <QHttp1Configuration>
 #include <QNetworkAccessManager>
@@ -19,7 +20,6 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-constexpr int maximumRedirects = 5;
 // Over HTTP/2 all files come over one connection.
 constexpr qsizetype connectionsPerServer = 16;
 constexpr int attempts = 2;
@@ -215,12 +215,7 @@ void WebMount::start(const std::shared_ptr<Download> &download)
     QUrl url = m_address;
     // As decoded text, so that a "?", "#" or "%" in a name stays part of the name.
     url.setPath(m_address.path(QUrl::FullyDecoded) + download->path, QUrl::DecodedMode);
-    QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QString(QCoreApplication::applicationName() + u'/' + QCoreApplication::applicationVersion()));
-    request.setTransferTimeout(m_times.quiet);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setMaximumRedirectsAllowed(maximumRedirects);
+    QNetworkRequest request = network::fileRequest(url, m_times.quiet);
     QHttp1Configuration http1;
     http1.setNumberOfConnectionsPerHost(connectionsPerServer);
     request.setHttp1Configuration(http1);
@@ -248,7 +243,7 @@ void WebMount::start(const std::shared_ptr<Download> &download)
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             download->opening->repeated = status == httpPartialContent ? 0 : download->opening->received;
         });
-        connect(reply, &QNetworkReply::readyRead, this, [this, reply, download] { receive(download, *reply); });
+        connect(reply, &QNetworkReply::readyRead, this, [reply, download] { receive(download, *reply); });
     }
     connect(reply, &QNetworkReply::finished, this, [this, reply, download] {
         reply->deleteLater();

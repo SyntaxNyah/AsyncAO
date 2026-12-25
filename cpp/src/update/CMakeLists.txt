@@ -6,6 +6,6 @@ qt_add_library(ao_update STATIC
 target_include_directories(ao_update PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_update
     PUBLIC ao_network Qt6::Core Qt6::Network
-    PRIVATE asyncao_options ao_archive)
+    PRIVATE asyncao_options ao_archive ao_values)
 # An object that moves to the update thread cannot have a parent.
 asyncao_clazy(ao_update DISABLE ctor-missing-parent-argument)

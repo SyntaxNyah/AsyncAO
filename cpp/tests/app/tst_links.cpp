@@ -4,7 +4,6 @@
 
 using namespace Qt::StringLiterals;
 using ao::app::findLinks;
-using ao::app::isWebPage;
 using ao::app::TextPiece;
 
 class LinksTest : public QObject
@@ -15,7 +14,6 @@ private Q_SLOTS:
     void addressesAreFound_data();
     void addressesAreFound();
     void nothingIsLost();
-    void onlyWebPagesOpen();
 };
 
 void LinksTest::addressesAreFound_data()
@@ -58,14 +56,6 @@ void LinksTest::nothingIsLost()
     }
     QCOMPARE(whole, text);
     QVERIFY(findLinks({}).isEmpty());
-}
-
-void LinksTest::onlyWebPagesOpen()
-{
-    QVERIFY(isWebPage(QUrl(u"https://example.com"_s)));
-    QVERIFY(!isWebPage(QUrl(u"file:///C:/a.exe"_s)));
-    QVERIFY(!isWebPage(QUrl(u"steam://run/1"_s)));
-    QVERIFY(!isWebPage(QUrl()));
 }
 
 QTEST_GUILESS_MAIN(LinksTest)

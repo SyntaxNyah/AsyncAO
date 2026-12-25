@@ -90,7 +90,7 @@ qt_add_library(ao_app STATIC
     wardrobeview.cpp wardrobeview.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
-    PUBLIC ao_audio ao_config ao_courtroom ao_demo ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
+    PUBLIC ao_audio ao_config ao_courtroom ao_demo ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_values ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent Qt6::GuiPrivate Qt6::Multimedia)
 if(WIN32)
     # The notifications of Windows.

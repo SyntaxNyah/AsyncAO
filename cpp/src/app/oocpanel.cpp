@@ -4,8 +4,6 @@
 #include "config/settings.h"
 #include "ui/condition.h"
 
-#include <QDesktopServices>
-
 #include <algorithm>
 
 namespace ao::app {
@@ -28,11 +26,7 @@ OocPanel::OocPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     });
     connect(&m_hints, &CommandHints::changed, this, &OocPanel::changed);
     m_handlers.onValue(u"ooc.name"_s, [this](const QString &name) { m_courtroom.setOocName(name); });
-    m_handlers.onAction(u"link.open"_s, [](const QString &address) {
-        if (const QUrl page(address); isWebPage(page)) {
-            QDesktopServices::openUrl(page);
-        }
-    });
+    m_handlers.onAction(u"link.open"_s, [](const QString &address) { openWebPage(QUrl(address)); });
     connect(&m_courtroom, &Courtroom::oocChanged, this, [this] {
         list();
         Q_EMIT changed();

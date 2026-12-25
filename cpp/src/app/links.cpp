@@ -1,5 +1,8 @@
 #include "app/links.h"
 
+#include "values/webaddress.h"
+
+#include <QDesktopServices>
 #include <QRegularExpression>
 
 namespace ao::app {
@@ -26,10 +29,11 @@ QStringView withoutSentence(QStringView address)
 
 } // namespace
 
-bool isWebPage(const QUrl &address)
+void openWebPage(const QUrl &address)
 {
-    return address.isValid() && !address.host().isEmpty()
-        && (address.scheme() == u"https" || address.scheme() == u"http");
+    if (values::isWebPage(address)) {
+        QDesktopServices::openUrl(address);
+    }
 }
 
 QList<TextPiece> findLinks(const QString &text)
@@ -41,7 +45,7 @@ QList<TextPiece> findLinks(const QString &text)
     for (const auto &match : start.globalMatch(text)) {
         const QString address = withoutSentence(match.capturedView()).toString();
         const QUrl page(address.startsWith(u"www."_s, Qt::CaseInsensitive) ? u"https://"_s + address : address);
-        if (!isWebPage(page)) {
+        if (!values::isWebPage(page)) {
             continue;
         }
         if (match.capturedStart() > done) {

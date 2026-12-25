@@ -1,12 +1,11 @@
 #include "app/userstyle.h"
 
-#include <QDir>
+#include "values/savefile.h"
+
 #include <QFile>
-#include <QFileInfo>
 #include <QLoggingCategory>
 #include <QMap>
 #include <QRegularExpression>
-#include <QSaveFile>
 
 #include <chrono>
 #include <utility>
@@ -36,10 +35,8 @@ void saveInto(const QString &path, const QHash<QString, QString> &changes)
         css = QString::fromUtf8(file.readAll());
     }
     const QByteArray text = withSavedVariables(css, changes).toUtf8();
-    QSaveFile file(path);
-    if (!QDir().mkpath(QFileInfo(path).path()) || !file.open(QIODevice::WriteOnly) || file.write(text) != text.size()
-        || !file.commit()) {
-        qCWarning(lcUserStyle).noquote() << path << "cannot be saved:" << file.errorString();
+    if (const auto saved = values::saveFile(path, text); !saved) {
+        qCWarning(lcUserStyle).noquote() << path << "cannot be saved:" << saved.error();
     }
 }
 

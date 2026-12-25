@@ -1,7 +1,12 @@
 #include "values/check.h"
 #include "values/convert.h"
+#include "values/savefile.h"
 #include "values/search.h"
+#include "values/webaddress.h"
 
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <limits>
@@ -13,6 +18,9 @@ using ao::values::Check;
 using ao::values::converted;
 using ao::values::fitted;
 using ao::values::inRange;
+using ao::values::isWebAddress;
+using ao::values::isWebPage;
+using ao::values::saveFile;
 using ao::values::Search;
 
 class ValuesTest : public QObject
@@ -33,7 +41,41 @@ private Q_SLOTS:
     void limits_data();
     void limits();
     void ownCheck();
+    void webAddresses();
+    void savingFiles();
 };
+
+void ValuesTest::webAddresses()
+{
+    QVERIFY(isWebAddress(u"HTTP://example.org/song.opus"));
+    QVERIFY(isWebAddress(u"https://example.org"));
+    QVERIFY(!isWebAddress(u"http song.mp3"));
+    QVERIFY(!isWebAddress(u"folder/song.mp3"));
+
+    QVERIFY(isWebPage(QUrl(u"https://example.org"_s)));
+    QVERIFY(!isWebPage(QUrl(u"https://"_s)));
+    QVERIFY(!isWebPage(QUrl(u"file:///C:/a.exe"_s)));
+    QVERIFY(!isWebPage(QUrl(u"steam://run/1"_s)));
+    QVERIFY(!isWebPage(QUrl()));
+}
+
+void ValuesTest::savingFiles()
+{
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"new/folder/file.txt"_s);
+    QVERIFY(saveFile(path, "first"));
+    QVERIFY(saveFile(path, "second"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), "second");
+    // Nothing else stays there.
+    QCOMPARE(QDir(folder.filePath(u"new/folder"_s)).entryList(QDir::Files), QStringList{u"file.txt"_s});
+
+    // A file where the folder would have to be.
+    const auto blocked = saveFile(path + u"/inside.txt"_s, "third");
+    QVERIFY(!blocked);
+    QVERIFY(!blocked.error().isEmpty());
+}
 
 void ValuesTest::conversion_data()
 {

@@ -1,5 +1,7 @@
 #include "courtroom/assetaddresses.h"
 
+#include "values/webaddress.h"
+
 #include <QStringList>
 
 namespace ao::courtroom {
@@ -34,7 +36,7 @@ QString shoutName(ao2::ShoutModifier shout, const QString &customName)
 AssetAddresses::AssetAddresses(const QString &address)
 {
     QUrl url(address.trimmed());
-    if ((url.scheme() != u"http" && url.scheme() != u"https") || url.host().isEmpty()) {
+    if (!values::isWebPage(url)) {
         return;
     }
     url.setQuery(QString());

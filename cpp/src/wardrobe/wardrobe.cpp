@@ -1,13 +1,13 @@
 #include "wardrobe/wardrobe.h"
 
 #include "config/damagedfile.h"
+#include "values/savefile.h"
 
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
-#include <QSaveFile>
 #include <QSet>
 #include <QtConcurrentRun>
 
@@ -129,10 +129,8 @@ FileContent readFile(const QString &path)
 
 void writeFile(const QString &path, const Content &content)
 {
-    QSaveFile file(path);
-    const QByteArray json = toJson(content);
-    if (!file.open(QIODevice::WriteOnly) || file.write(json) != json.size() || !file.commit()) {
-        qCWarning(lcWardrobe).noquote() << path << "could not be saved:" << file.errorString();
+    if (const auto saved = values::saveFile(path, toJson(content)); !saved) {
+        qCWarning(lcWardrobe).noquote() << path << "could not be saved:" << saved.error();
     }
 }
 
@@ -379,8 +377,8 @@ std::optional<NameProblem> Wardrobe::problemWith(const QString &name, const QStr
     return std::nullopt;
 }
 
-std::expected<QString, NameProblem> Wardrobe::addFolder(const QString &name, const QString &server,
-                                                        const QString &icon, const QString &color)
+std::expected<QString, NameProblem> Wardrobe::addFolder(const QString &name, const QString &server, const QString &icon,
+                                                        const QString &color)
 {
     if (const auto problem = problemWith(name)) {
         return std::unexpected(*problem);

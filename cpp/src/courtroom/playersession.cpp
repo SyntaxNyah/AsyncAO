@@ -1,5 +1,7 @@
 #include "courtroom/playersession.h"
 
+#include "values/webaddress.h"
+
 #include <QLoggingCategory>
 #include <QString>
 
@@ -12,15 +14,6 @@ namespace ao::courtroom {
 namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcPlayer, "ao.courtroom.player", QtInfoMsg)
-
-// AO2-Client's number for "no character".
-constexpr int noCharacter = -1;
-
-bool isWebAddress(const QString &track)
-{
-    return track.startsWith(QLatin1StringView("http://"), Qt::CaseInsensitive)
-        || track.startsWith(QLatin1StringView("https://"), Qt::CaseInsensitive);
-}
 
 // Older servers count the fields of a packet, so it only gets as many as AO2-Client would send.
 protocol::LegacyFields firstFields(qsizetype count)
@@ -180,7 +173,7 @@ void PlayerSession::handle(const ao2::MCToClient &packet)
     const QString track = packet.name.trimmed();
     const bool stops = track.startsWith(QLatin1StringView("~stop"), Qt::CaseInsensitive);
     // Servers send the name of an area here when someone goes there.
-    if (!stops && !isWebAddress(track) && !isAudioFile(track)) {
+    if (!stops && !values::isWebAddress(track) && !isAudioFile(track)) {
         return;
     }
     Q_EMIT songChanged({.track = stops ? QString() : track,

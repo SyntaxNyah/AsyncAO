@@ -1,5 +1,7 @@
 #include "media/diskcache.h"
 
+#include "values/savefile.h"
+
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -7,7 +9,6 @@
 #include <QFile>
 #include <QLoggingCategory>
 #include <QPromise>
-#include <QSaveFile>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -66,15 +67,6 @@ void listFiles(QPromise<DiskCache::Index> &promise, const QString &folder)
         }
     }
     promise.addResult(std::move(index));
-}
-
-void writeFile(const QString &path, const QByteArray &bytes)
-{
-    QSaveFile file(path);
-    if (!QDir().mkpath(QFileInfo(path).path()) || !file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()
-        || !file.commit()) {
-        qCWarning(lcCache).noquote() << "a file could not be kept:" << file.errorString();
-    }
 }
 
 } // namespace
@@ -162,7 +154,9 @@ void DiskCache::put(const QUrl &url, const QByteArray &bytes)
     add(name, bytes.size());
     m_waitingWrites.fetch_add(1);
     m_writer.start([path = pathOf(m_folder, name), bytes, this] {
-        writeFile(path, bytes);
+        if (const auto saved = values::saveFile(path, bytes); !saved) {
+            qCWarning(lcCache).noquote() << "a file could not be kept:" << saved.error();
+        }
         // The destructor waits for this.
         m_waitingWrites.fetch_sub(1);
     });

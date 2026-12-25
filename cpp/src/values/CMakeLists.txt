@@ -3,7 +3,9 @@
 qt_add_library(ao_values STATIC
     check.cpp check.h
     convert.cpp convert.h
-    search.cpp search.h)
+    savefile.cpp savefile.h
+    search.cpp search.h
+    webaddress.cpp webaddress.h)
 target_include_directories(ao_values PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_values
     PUBLIC Qt6::Core

@@ -1,9 +1,13 @@
 #include "app/servertext.h"
 
+#include "app/links.h"
+
 #include <QCoreApplication>
 #include <QLocale>
 #include <QStringList>
 #include <QUrl>
+
+#include <algorithm>
 
 namespace ao::app {
 
@@ -11,38 +15,11 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-// A word with a link in it, such as "(https://example.org)."
-struct LinkedWord
+QString shortHostOf(const QUrl &page)
 {
-    QString before;
-    QString address;
-    QString after;
-};
-
-LinkedWord splitWord(const QString &word)
-{
-    constexpr QStringView wraps = u"()[]<>\"'";
-    constexpr QStringView tails = u"()[]<>\"'.,;!?";
-    qsizetype start = 0;
-    qsizetype end = word.size();
-    while (start < end && wraps.contains(word.at(start))) {
-        ++start;
-    }
-    while (end > start && tails.contains(word.at(end - 1))) {
-        --end;
-    }
-    const QString inner = word.sliced(start, end - start);
-    const bool isLink = inner.startsWith(u"http://") || inner.startsWith(u"https://") || inner.startsWith(u"www.");
-    if (!isLink) {
-        return {.before = word, .address = {}, .after = {}};
-    }
-    return {.before = word.first(start), .address = inner, .after = word.sliced(end)};
-}
-
-QUrl urlOf(const QString &address)
-{
-    const bool hasScheme = address.startsWith(u"http://") || address.startsWith(u"https://");
-    return QUrl(hasScheme ? address : u"https://"_s + address);
+    constexpr QStringView commonStart = u"www.";
+    const QString host = page.host();
+    return host.startsWith(commonStart) ? host.sliced(commonStart.size()) : host;
 }
 
 QStringList sentencesOf(const QString &tidiedText)
@@ -94,18 +71,18 @@ QString onOneLine(const QString &tidiedText)
         QStringList others;
         const QStringList all = sentence.split(u' ', Qt::SkipEmptyParts);
         for (const QString &word : all) {
-            const LinkedWord parts = splitWord(word);
-            if (parts.address.isEmpty()) {
-                words.append(word);
+            QString shown;
+            bool hasLink = false;
+            const QList<TextPiece> pieces = findLinks(word);
+            for (const TextPiece &piece : pieces) {
+                const bool isLink = !piece.page.isEmpty();
+                shown += isLink ? shortHostOf(piece.page) : piece.text;
+                hasLink = hasLink || isLink;
+            }
+            words.append(shown);
+            if (!hasLink) {
                 others.append(word);
-                continue;
             }
-            QString host = urlOf(parts.address).host();
-            constexpr QStringView commonStart = u"www.";
-            if (host.startsWith(commonStart)) {
-                host = host.sliced(commonStart.size());
-            }
-            words.append(parts.before + host + parts.after);
         }
         const bool hasLink = others.size() != words.size();
         const bool isOnlyLabel = hasLink && !line.isEmpty() && others.join(u' ').size() < labelLength;
@@ -128,9 +105,12 @@ QList<Word> wordsOf(const QString &tidiedText)
         bool startsLine = !words.isEmpty();
         const QStringList all = line.split(u' ', Qt::SkipEmptyParts);
         for (const QString &word : all) {
-            const QUrl url = urlOf(splitWord(word).address);
-            const bool isLink = url.isValid() && !url.host().isEmpty();
-            words.append({.text = word, .link = isLink ? url.toString() : QString(), .startsLine = startsLine});
+            const QList<TextPiece> pieces = findLinks(word);
+            const auto link
+                = std::ranges::find_if(pieces, [](const TextPiece &piece) { return !piece.page.isEmpty(); });
+            words.append({.text = word,
+                          .link = link != pieces.end() ? link->page.toString() : QString(),
+                          .startsLine = startsLine});
             startsLine = false;
         }
     }

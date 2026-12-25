@@ -8,8 +8,6 @@ namespace ao::app {
 
 namespace {
 
-// AO's number for watching without a character.
-constexpr int noCharacter = -1;
 // Joining a full server brings hundreds of changes.
 constexpr std::chrono::milliseconds playersPause{50};
 // Before the first new connection. It doubles each time, up to the longest.
@@ -272,7 +270,7 @@ void Room::takePlace()
     if (character < 0 || isTaken(character)) {
         if (!m_place->isWatching) {
             m_place->isWatching = true;
-            Q_EMIT pickRequested(noCharacter, QPrivateSignal());
+            Q_EMIT pickRequested(courtroom::noCharacter, QPrivateSignal());
         }
         return;
     }
@@ -370,7 +368,7 @@ void Room::pick(int character)
 
 void Room::watch()
 {
-    pick(noCharacter);
+    pick(courtroom::noCharacter);
 }
 
 void Room::wear(const QString &character)

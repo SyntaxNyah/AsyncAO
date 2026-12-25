@@ -11,7 +11,6 @@ namespace {
 
 using protocol::FieldRange;
 
-constexpr int noCharacter = -1;
 // The pair order that puts the speaker behind the partner.
 constexpr int speakerBehind = 1;
 constexpr QLatin1StringView noSound{"1"};

@@ -1,5 +1,7 @@
 #include "network/serverlist.h"
 
+#include "network/request.h"
+
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -22,7 +24,6 @@ namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcServerList, "ao.network.serverlist", QtInfoMsg)
 
-constexpr int maximumRedirects = 5;
 // The longest name there can be in DNS.
 constexpr qsizetype longestHost = 253;
 constexpr int smallestPort = 1;
@@ -110,18 +111,6 @@ QUrl addressOf(QLatin1StringView scheme, const QString &host, quint16 port)
     url.setHost(host);
     url.setPort(port);
     return url;
-}
-
-QNetworkRequest listRequest(const QUrl &address, std::chrono::milliseconds transferTimeout)
-{
-    const QString userAgent = QStringLiteral("%1/%2 (Desktop)")
-                                  .arg(QCoreApplication::applicationName(), QCoreApplication::applicationVersion());
-    QNetworkRequest request(address);
-    request.setHeader(QNetworkRequest::UserAgentHeader, userAgent);
-    request.setTransferTimeout(transferTimeout);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setMaximumRedirectsAllowed(maximumRedirects);
-    return request;
 }
 
 } // namespace
@@ -271,7 +260,7 @@ void ServerListFetcher::download(qsizetype index, const QNetworkProxy &proxy)
     // A manager has one proxy, and each address has its own.
     auto *manager = new QNetworkAccessManager(this);
     manager->setProxy(proxy);
-    QNetworkReply *reply = manager->get(listRequest(address, m_transferTimeout));
+    QNetworkReply *reply = manager->get(fileRequest(address, m_transferTimeout));
 
     connect(reply, &QNetworkReply::finished, this, [this, index, address, manager, reply] {
         const QString where = address.host();

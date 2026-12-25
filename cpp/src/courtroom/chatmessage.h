@@ -15,6 +15,9 @@
 
 namespace ao::courtroom {
 
+// AO's number for "no character".
+inline constexpr int noCharacter = -1;
+
 // The delay of a sound counts in steps of this length.
 inline constexpr std::chrono::milliseconds soundDelayStep{40};
 
@@ -56,7 +59,7 @@ struct FrameEffects
 struct ChatMessage
 {
     // The speaker's place in the list of characters; -1 for no one.
-    int characterId = -1;
+    int characterId = noCharacter;
     QString character;
     QString emote;
     // Empty for a message that only changes the stage.

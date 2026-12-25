@@ -1,6 +1,7 @@
 qt_add_library(ao_network STATIC
     proxy.cpp proxy.h
     proxybypass.cpp proxybypass.h
+    request.cpp request.h
     serverconnection.cpp serverconnection.h
     serverlist.cpp serverlist.h)
 target_include_directories(ao_network PUBLIC "${PROJECT_SOURCE_DIR}/src")

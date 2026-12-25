@@ -1,6 +1,7 @@
 #include "app/extrahosts.h"
 
 #include "ui/condition.h"
+#include "values/webaddress.h"
 
 #include <algorithm>
 
@@ -50,7 +51,7 @@ ExtraHosts::ExtraHosts(ui::Screen &screen, config::Settings &settings, Media &me
 QUrl ExtraHosts::cleaned(const QString &address)
 {
     QUrl url(address.trimmed(), QUrl::StrictMode);
-    if ((url.scheme() != u"http" && url.scheme() != u"https") || url.host().isEmpty()) {
+    if (!values::isWebPage(url)) {
         return {};
     }
     url = url.adjusted(QUrl::RemoveQuery | QUrl::RemoveFragment | QUrl::RemoveUserInfo);

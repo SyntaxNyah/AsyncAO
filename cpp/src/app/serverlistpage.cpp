@@ -7,7 +7,6 @@
 #include "ui/condition.h"
 
 #include <QClipboard>
-#include <QDesktopServices>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QRandomGenerator>
@@ -25,14 +24,6 @@ namespace {
 
 // The second click of a double click does not stop the connection that the first one started.
 constexpr std::chrono::milliseconds stopDelay{600};
-
-// The servers write the links, so nothing but web pages is opened.
-void openWebPage(const QUrl &url)
-{
-    if (isWebPage(url)) {
-        QDesktopServices::openUrl(url);
-    }
-}
 
 } // namespace
 

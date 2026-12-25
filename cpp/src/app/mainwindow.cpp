@@ -6,6 +6,7 @@
 #include "app/extrahosts.h"
 #include "app/handlers.h"
 #include "app/hotkeypage.h"
+#include "app/links.h"
 #include "app/logspage.h"
 #include "app/serverlistpage.h"
 #include "app/settingspage.h"
@@ -379,7 +380,7 @@ void MainWindow::addActions(ui::Screen &screen)
         }
     });
     actions->onAction(u"sizes.reset"_s, [this](const QString &) { resetSizes(); });
-    actions->onAction(u"about.open"_s, [](const QString &page) { QDesktopServices::openUrl(QUrl(page)); });
+    actions->onAction(u"about.open"_s, [](const QString &page) { openWebPage(QUrl(page)); });
 }
 
 void MainWindow::reportUnknownNames(const ui::Screen &screen, const QString &screenName)

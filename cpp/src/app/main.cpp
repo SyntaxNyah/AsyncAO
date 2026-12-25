@@ -3,6 +3,7 @@
 #include "app/connections.h"
 #include "app/desktopnotifier.h"
 #include "app/fonts.h"
+#include "app/links.h"
 #include "app/logfile.h"
 #include "app/loghandler.h"
 #include "app/mainwindow.h"
@@ -161,8 +162,7 @@ int run(int argc, char **argv, QString &restartProgram)
     ao::app::DesktopNotifier notifier(u"io.github.SyntaxNyah.AsyncAO.Qt"_s, QGuiApplication::applicationName());
     ao::app::Notifications notifications(
         settings, [&notifier](const QString &title, const QString &text) { notifier.show(title, text); });
-    ao::app::Updates updates(settings, passwords, updaterOptions(), ao::app::build::version,
-                             [](const QUrl &page) { QDesktopServices::openUrl(page); });
+    ao::app::Updates updates(settings, passwords, updaterOptions(), ao::app::build::version, ao::app::openWebPage);
     // Quits as usual, so that everything is saved.
     QObject::connect(&updates, &ao::app::Updates::restartRequested, &app, &QCoreApplication::quit,
                      Qt::QueuedConnection);

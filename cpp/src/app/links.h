@@ -17,7 +17,7 @@ struct TextPiece
 // The whole text in pieces, cut where web addresses begin and end: "http://", "https://" and "www.".
 [[nodiscard]] QList<TextPiece> findLinks(const QString &text);
 
-// Whether the browser may be asked to open it. Other addresses could start programs.
-[[nodiscard]] bool isWebPage(const QUrl &address);
+// Opens it in the browser. The addresses come from servers, and any that is no web page could start a program.
+void openWebPage(const QUrl &address);
 
 } // namespace ao::app
