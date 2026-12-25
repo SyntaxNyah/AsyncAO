@@ -20,8 +20,6 @@ constexpr QRectF usualBox(0, 114, 256, 78);
 constexpr QRectF usualName(1, 0, 46, 15);
 constexpr QRectF usualText(10, 13, 242, 57);
 constexpr double usualExtraNameWidth = 24;
-constexpr double usualNamePoints = 8;
-constexpr double usualTextPoints = 10;
 constexpr QColor usualNameColor(255, 255, 255);
 constexpr QColor usualTextColor(247, 247, 247);
 
@@ -66,10 +64,10 @@ std::optional<QColor> colorOf(const IniFile &file, const QString &name)
 }
 
 // AO2-Client's set_font (courtroom.cpp).
-ChatboxLetters lettersOf(const IniFile &fonts, const QString &name, double usualPoints, const QColor &usualColor)
+ChatboxLetters lettersOf(const IniFile &fonts, const QString &name, const QColor &usualColor)
 {
     const double points = fonts.value({}, name).toDouble();
-    ChatboxLetters letters{.size = (points > 0 ? points : usualPoints) * pixelsPerPoint,
+    ChatboxLetters letters{.size = points > 0 ? std::optional(points * pixelsPerPoint) : std::nullopt,
                            .color = colorOf(fonts, name + u"_color"_s).value_or(usualColor),
                            .isBold = fonts.value({}, name + u"_bold"_s) == u"1",
                            .font = fonts.value({}, name + u"_font"_s)};
@@ -92,9 +90,10 @@ ChatboxLook readChatboxLook(const ChatboxFiles &files)
                      .box = rectOf(design, u"ao2_chatbox"_s, usualBox),
                      .name = rectOf(design, u"showname"_s, usualName),
                      .text = rectOf(design, u"message"_s, usualText),
+                     .isTextPlaced = !design.value({}, u"message"_s).isEmpty(),
                      .extraNameWidth = usualExtraNameWidth,
-                     .nameLetters = lettersOf(fonts, u"showname"_s, usualNamePoints, usualNameColor),
-                     .textLetters = lettersOf(fonts, u"message"_s, usualTextPoints, usualTextColor)};
+                     .nameLetters = lettersOf(fonts, u"showname"_s, usualNameColor),
+                     .textLetters = lettersOf(fonts, u"message"_s, usualTextColor)};
     if (const QString extra = design.value({}, u"showname_extra_width"_s); !extra.isEmpty()) {
         look.extraNameWidth = std::max(extra.toInt(), 0);
     }

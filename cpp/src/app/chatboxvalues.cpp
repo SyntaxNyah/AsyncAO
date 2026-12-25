@@ -1,6 +1,7 @@
 #include "app/chatboxvalues.h"
 
 #include "app/chattext.h"
+#include "ui/condition.h"
 
 #include <QRegularExpression>
 
@@ -31,7 +32,8 @@ void addLetters(QHash<QString, QString> &values, const QString &name, const cour
 {
     // It becomes a part of the theme's style, so nothing else may be in it.
     static const QRegularExpression fontName(u"^[\\w -]+$"_s, QRegularExpression::UseUnicodePropertiesOption);
-    values.insert(name + u".size"_s, percent(letters.size, stageHeight));
+    values.insert(name + u".sized"_s, ui::flag(letters.size.has_value()));
+    values.insert(name + u".size"_s, letters.size ? percent(*letters.size, stageHeight) : u"inherit"_s);
     values.insert(name + u".color"_s, letters.color.name());
     values.insert(name + u".weight"_s, letters.isBold ? u"bold"_s : u"normal"_s);
     values.insert(name + u".font"_s,
@@ -55,6 +57,7 @@ QHash<QString, QString> chatboxValues(const std::optional<stage::PreparedChatbox
     addPlace(values, u"box.text"_s, look.text, look.box.size());
     addLetters(values, u"box.name"_s, look.nameLetters, look.stage.height());
     addLetters(values, u"box.text"_s, look.textLetters, look.stage.height());
+    values.insert(u"box.text.placed"_s, ui::flag(look.isTextPlaced));
     values.insert(u"box.name.align"_s, nameOf(look.nameAlignment));
     for (int number = static_cast<int>(ao2::TextColor::green); number <= static_cast<int>(ao2::TextColor::grey);
          ++number) {

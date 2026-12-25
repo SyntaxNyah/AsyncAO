@@ -14,7 +14,8 @@ namespace ao::courtroom {
 // The letters of a name or a text in a chatbox. Sizes are in the pixels of its stage.
 struct ChatboxLetters
 {
-    double size = 0;
+    // Nothing when the files do not say it: the letters are then as large as those of the theme.
+    std::optional<double> size;
     QColor color;
     bool isBold = false;
     // Empty when nobody names one.
@@ -31,6 +32,8 @@ struct ChatboxLook
     QRectF box;
     QRectF name;
     QRectF text;
+    // Whether the files say where the text is.
+    bool isTextPlaced = false;
     // How much wider the name gets with each of the wider pictures.
     double extraNameWidth = 0;
     Qt::Alignment nameAlignment = Qt::AlignLeft;
@@ -40,7 +43,8 @@ struct ChatboxLook
     QHash<ao2::TextColor, QColor> colors{}; // NOLINT(readability-redundant-member-init)
 };
 
-// The files of its folder; each may be empty. What they leave out is as in AO2's own theme.
+// The files of its folder; each may be empty. What they leave out is as in AO2's own theme, except for
+// the sizes of the letters.
 struct ChatboxFiles
 {
     // courtroom_design.ini
@@ -50,6 +54,9 @@ struct ChatboxFiles
     // chat_config.ini, or config.ini in old ones
     QByteArray colors{}; // NOLINT(readability-redundant-member-init)
 };
+
+// Of names in AO2's own theme, for choosing among the pictures for longer names.
+constexpr double usualNameSize = 32.0 / 3;
 
 [[nodiscard]] ChatboxLook readChatboxLook(const ChatboxFiles &files);
 

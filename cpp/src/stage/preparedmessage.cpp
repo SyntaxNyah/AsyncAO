@@ -284,7 +284,7 @@ void PreparedMessage::useChatboxFiles()
         font.setFamily(look.nameLetters.font);
     }
     font.setBold(look.nameLetters.isBold);
-    font.setPixelSize(std::max(qRound(look.nameLetters.size), 1));
+    font.setPixelSize(std::max(qRound(look.nameLetters.size.value_or(courtroom::usualNameSize)), 1));
     const double needed = QFontMetricsF(font).horizontalAdvance(showname());
     if (look.extraNameWidth > 0 && needed > look.name.width()) {
         m_chatbox.wide = m_sprites.get(m_assets.chatbox(m_speakerFile.chatbox(), Picture::Wide), media::Group::Picture);

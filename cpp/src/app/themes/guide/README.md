@@ -355,7 +355,7 @@ and color:
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
 | `box` | The picture of the chatbox that the speaker's character brings, for `asset`; empty for the theme's own |
 | `box.left`, `.top`, `.width`, `.height`; `box.name.left` … and `box.text.left` … | Where it belongs on the scene, and the name and the text in it: numbers, in percent |
-| `box.name.size`, `.color`, `.weight`, `.font` and the same for `box.text`; `box.name.align`, `box.name.outline` | How its letters look. The size is in percent of the height of the scene |
+| `box.name.size`, `.sized`, `.color`, `.weight`, `.font` and the same for `box.text`; `box.name.align`, `box.name.outline` | How its letters look. The size is in percent of the height of the scene. `.sized` is off when the chatbox does not say one, so that yours can stay. `box.text.placed`: it says where the text belongs |
 | `box.green`, `.red`, `.orange`, `.blue`, `.yellow`, `.pink`, `.cyan`, `.grey` | Its colours for `--chat-green` and so on; `inherit` for those of the theme |
 | `chat.shaking` | The scene shakes. The program moves the pictures; the chatbox is yours |
 | `flash` | A flash that nobody has a picture for. It is a number that counts up: use it as `key` so that it starts again |

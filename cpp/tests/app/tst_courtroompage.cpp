@@ -8,6 +8,7 @@
 #include "app/room.h"
 #include "courtroomserver.h"
 #include "ui/elementitem.h"
+#include "ui/embeddeditem.h"
 #include "ui/theme.h"
 
 #include <QBuffer>
@@ -31,6 +32,15 @@ using ao::app::stubs::CourtroomTest;
 using ao::app::stubs::windowSize;
 using ao::ui::Screen;
 
+// In place of the message, to see the letters it gets.
+class LettersProbe : public ao::ui::EmbeddedItem
+{
+public:
+    void followStyle(const ao::ui::ComputedStyle &style) override { size = style.font.pixelSize(); }
+
+    int size = 0;
+};
+
 class CourtroomPageTest : public CourtroomTest
 {
     Q_OBJECT
@@ -49,6 +59,7 @@ private Q_SLOTS:
     void aMessageHasItsColor();
     void stylesCanBeTurnedOff();
     void aCharacterBringsItsChatbox();
+    void aChatboxWithoutSizesHasThoseOfTheTheme();
     void longNamesGetAWiderChatbox();
     void chosenNamesCanBeTurnedOff();
     void anOwnMessageIsLoggedOnceHoweverItShows();
@@ -202,6 +213,29 @@ void CourtroomPageTest::aCharacterBringsItsChatbox()
     send(message.arg(u"Maya"));
     QTRY_COMPARE(began.count(), 1);
     QCOMPARE(text(u"box"_s), QString());
+}
+
+void CourtroomPageTest::aChatboxWithoutSizesHasThoseOfTheTheme()
+{
+    m_web->serve(u"/base/characters/maya/char.ini"_s, "[Options]\nchat=Plain\n[Emotions]\nnumber=1\n1=A#-#a#0\n");
+    m_web->serve(u"/base/characters/phoenix/char.ini"_s, "[Options]\nchat=Large\n[Emotions]\nnumber=1\n1=A#-#a#0\n");
+    m_web->serve(u"/base/misc/plain/chat.png"_s, ao::app::stubs::picture(Qt::red));
+    m_web->serve(u"/base/misc/large/chat.png"_s, ao::app::stubs::picture(Qt::red));
+    m_web->serve(u"/base/misc/large/courtroom_fonts.ini"_s, "message = 18\n");
+    // It goes with the screen.
+    auto *message = new LettersProbe;
+    message->setParent(m_screen);
+    m_screen->embed(u"message"_s, *message);
+    const auto sizeFor = [this, message](const QString &character, const QString &folder) {
+        send(u"MS#1#-#%1#a#Hello#def#1#0#0#0#0#0#0#0#0#Someone#-1#0#0#%"_s.arg(character));
+        [&] { QTRY_VERIFY(text(u"box"_s).contains(folder)); }();
+        m_screen->ensurePolished();
+        return message->size;
+    };
+    QCOMPARE(sizeFor(u"Maya"_s, u"/plain/"_s), 20);
+    // 18 points of AO2's scene, which is 192 pixels high.
+    const double stage = m_screen->placeOf(u"viewport"_s).value_or(QRectF()).height();
+    QCOMPARE(sizeFor(u"Phoenix"_s, u"/large/"_s), qRound(stage * 24 / 192));
 }
 
 void CourtroomPageTest::longNamesGetAWiderChatbox()

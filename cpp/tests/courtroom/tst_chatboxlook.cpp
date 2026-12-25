@@ -25,8 +25,9 @@ void ChatboxLookTest::withoutFilesItIsThatOfAO2()
     QCOMPARE(look.text, QRectF(10, 13, 242, 57));
     QCOMPARE(look.extraNameWidth, 24);
     QCOMPARE(look.nameLetters.color, QColor(Qt::white));
-    // Ten points.
-    QCOMPARE(look.textLetters.size, 40.0 / 3);
+    QVERIFY(!look.isTextPlaced);
+    // The theme decides these.
+    QVERIFY(!look.nameLetters.size && !look.textLetters.size);
     QVERIFY(!look.nameLetters.outline);
     QVERIFY(look.colors.isEmpty());
 }
@@ -42,6 +43,7 @@ void ChatboxLookTest::theFilesDecide()
     QCOMPARE(look.stage, QSizeF(512, 384));
     QCOMPARE(look.box, QRectF(10, 200, 490, 150));
     QCOMPARE(look.text, QRectF(20, 30, 400, 100));
+    QVERIFY(look.isTextPlaced);
     QCOMPARE(look.extraNameWidth, 40);
     QCOMPARE(look.nameAlignment, Qt::AlignHCenter);
     QCOMPARE(look.nameLetters.size, 16);
@@ -66,7 +68,7 @@ void ChatboxLookTest::brokenValuesAreLeftOut()
     QCOMPARE(look.name, QRectF(1, 0, 46, 15));
     QCOMPARE(look.text, QRectF(10, 13, 242, 57));
     QCOMPARE(look.extraNameWidth, 0);
-    QCOMPARE(look.textLetters.size, 40.0 / 3);
+    QVERIFY(!look.textLetters.size);
     QCOMPARE(look.textLetters.color, QColor(255, 0, 1));
     QVERIFY(look.colors.isEmpty());
 }
