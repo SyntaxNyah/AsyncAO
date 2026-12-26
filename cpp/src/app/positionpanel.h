@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/menu.h"
 #include "app/panel.h"
 
 namespace ao::app {
@@ -18,7 +19,7 @@ private:
     // Once it is known which positions there are.
     void moveOn();
 
-    bool m_isListOpen = false;
+    Menu m_menu{m_handlers, QStringLiteral("position"), this};
     bool m_wantsNext = false;
 };
 

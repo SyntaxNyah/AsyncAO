@@ -49,16 +49,16 @@ CommandPanel::CommandPanel(ui::Screen &screen, Courtroom &courtroom, QObject *pa
 void CommandPanel::handleInput()
 {
     connect(&m_search, &SearchField::changed, this, &CommandPanel::update);
-    m_handlers.onAction(u"commands.group"_s, [this](const QString &group) {
-        m_group = group.toLongLong();
+    m_handlers.onNumber(u"commands.group"_s, [this](int group) {
+        m_group = group;
         m_search.clear();
         update();
     });
     m_handlers.onAction(u"command.open"_s, [this](const QString &name) { open(name == m_name ? QString() : name); });
     m_handlers.onAction(u"command.star"_s, [this](const QString &name) { star(name); });
-    m_handlers.onAction(u"command.form"_s, [this](const QString &form) {
+    m_handlers.onNumber(u"command.form"_s, [this](int form) {
         // The forms of a command mostly begin the same, so what is filled in stays.
-        m_form = form.toLongLong();
+        m_form = form;
         Q_EMIT changed();
     });
     m_handlers.onValues(u"command.value."_s, [this](const QString &argument, const QString &value) {

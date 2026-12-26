@@ -1,5 +1,6 @@
 #include "courtroom/playersession.h"
 
+#include "values/convert.h"
 #include "values/webaddress.h"
 
 #include <QLoggingCategory>
@@ -153,9 +154,8 @@ void PlayerSession::handle(const ao2::ARUP &packet)
         Area &area = m_areas[i];
         switch (packet.update_type) {
         case ao2::AreaUpdateType::player_count: {
-            bool isNumber = false;
-            const int players = value.toInt(&isNumber);
-            area.playerCount = isNumber && players >= 0 ? std::optional(players) : std::nullopt;
+            const std::optional<int> players = values::numberIn(value);
+            area.playerCount = players.value_or(-1) >= 0 ? players : std::nullopt;
             break;
         }
         case ao2::AreaUpdateType::status:

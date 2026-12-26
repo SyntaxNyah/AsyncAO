@@ -1,5 +1,6 @@
 #include "app/pairpanel.h"
 
+#include "app/entries.h"
 #include "ui/condition.h"
 
 #include <algorithm>
@@ -28,12 +29,10 @@ PairPanel::PairPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : 
 
 void PairPanel::handleInput()
 {
-    m_handlers.onAction(u"pairing.choose"_s, [this](const QString &id) {
-        bool isNumber = false;
-        const int number = id.toInt(&isNumber);
-        if (isNumber && pairsPlayers()) {
+    m_handlers.onNumber(u"pairing.choose"_s, [this](int number) {
+        if (pairsPlayers()) {
             Q_EMIT playerChosen(number);
-        } else if (isNumber) {
+        } else {
             m_courtroom.choosePartner(number);
         }
     });
@@ -97,21 +96,11 @@ bool PairPanel::updateList()
 bool PairPanel::updatePlayers()
 {
     const Room &room = m_courtroom.room();
-    const auto &members = room.pairGroup().members;
     QList<ui::Model::Entry> shown;
     for (const courtroom::Player &player : room.playersHere()) {
-        const QString name = courtroom::nameOf(player);
-        const QStringList known{QString::number(player.id), name, player.character, player.oocName};
-        const bool isMember = std::ranges::contains(members, player.id, &courtroom::PairGroup::Member::number);
-        if (player.id == room.number() || isMember || !m_search.finds(known.join(u' '))) {
-            continue;
+        if (player.id != room.number() && !room.pairGroup().has(player.id) && m_search.finds(searchedText(player))) {
+            shown.append(playerEntry(room, player));
         }
-        const QString icon
-            = player.character.isEmpty() ? QString() : room.assets().characterIcon(player.character).toString();
-        shown.append({{u"id"_s, QString::number(player.id)},
-                      {u"name"_s, name.isEmpty() ? tr("Player %1").arg(player.id) : name},
-                      {u"initials"_s, (player.character.isEmpty() ? name : player.character).left(2)},
-                      {u"icon"_s, icon}});
     }
     if (shown == m_shown) {
         return false;

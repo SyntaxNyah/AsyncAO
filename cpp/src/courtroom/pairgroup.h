@@ -50,6 +50,7 @@ struct PairGroup
     // The nearest first; none without a group.
     QList<Member> members;
 
+    [[nodiscard]] bool has(int player) const { return std::ranges::contains(members, player, &Member::number); }
     // Without those who have not answered yet.
     [[nodiscard]] QList<int> joined() const;
     bool operator==(const PairGroup &) const = default;

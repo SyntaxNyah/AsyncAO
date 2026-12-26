@@ -20,6 +20,7 @@ using ao::values::fitted;
 using ao::values::inRange;
 using ao::values::isWebAddress;
 using ao::values::isWebPage;
+using ao::values::numberIn;
 using ao::values::saveFile;
 using ao::values::Search;
 
@@ -36,6 +37,7 @@ public:
 
 private Q_SLOTS:
     void searching();
+    void numbers();
     void conversion_data();
     void conversion();
     void limits_data();
@@ -182,6 +184,15 @@ void ValuesTest::searching()
     QVERIFY(!Search(u"wright"_s).isStartOf(name));
     QVERIFY(Search(u"  "_s).isEmpty());
     QVERIFY(Search(u"  "_s).finds(name));
+}
+
+void ValuesTest::numbers()
+{
+    QCOMPARE(numberIn(u"12"_s), 12);
+    QCOMPARE(numberIn(u" -3 "_s), -3);
+    QVERIFY(!numberIn(QString()));
+    QVERIFY(!numberIn(u"3a"_s));
+    QVERIFY(!numberIn(u"1.5"_s));
 }
 
 QTEST_GUILESS_MAIN(ValuesTest)

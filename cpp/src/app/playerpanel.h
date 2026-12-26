@@ -38,7 +38,7 @@ private:
     [[nodiscard]] QString areaName(int area) const;
     [[nodiscard]] bool isThere(int player) const;
     void muteByName();
-    void choose(const QString &player);
+    void choose(int player);
     void begin(Task task);
     void forgetTask();
     // Whether the server wants to know why a moderator is called.

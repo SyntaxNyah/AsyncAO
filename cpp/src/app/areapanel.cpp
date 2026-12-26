@@ -1,5 +1,6 @@
 #include "app/areapanel.h"
 
+#include "app/entries.h"
 #include "ui/condition.h"
 
 #include <algorithm>
@@ -39,7 +40,7 @@ void AreaPanel::addTo(ui::Model &model) const
         }
         // Servers say "FREE" for an area without a case manager.
         const QString manager = area.caseManager == u"FREE" ? QString() : area.caseManager;
-        entries.append({{u"id"_s, u"%1-%2"_s.arg(room.areaList()).arg(i)},
+        entries.append({{u"id"_s, entryId(room.areaList(), i)},
                         {u"name"_s, area.name},
                         {u"players"_s, area.playerCount ? QString::number(*area.playerCount) : QString()},
                         {u"status"_s, area.status},
@@ -57,15 +58,9 @@ void AreaPanel::addTo(ui::Model &model) const
 void AreaPanel::go(const QString &id)
 {
     const Room &room = m_courtroom.room();
-    // A click can come from a page that still shows an older list.
-    const QString start = u"%1-"_s.arg(room.areaList());
-    if (!id.startsWith(start)) {
-        return;
-    }
-    bool isNumber = false;
-    const qsizetype index = QStringView(id).sliced(start.size()).toLongLong(&isNumber);
-    if (isNumber && index >= 0 && index < room.areas().size()) {
-        m_courtroom.goToArea(room.areas().at(index).name);
+    const std::optional<int> place = placeOf(id, room.areaList());
+    if (place && *place >= 0 && *place < room.areas().size()) {
+        m_courtroom.goToArea(room.areas().at(*place).name);
     }
 }
 

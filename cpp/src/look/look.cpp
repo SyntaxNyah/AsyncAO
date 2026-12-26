@@ -1,5 +1,7 @@
 #include "look/look.h"
 
+#include "values/convert.h"
+
 #include <QLatin1StringView>
 #include <QStringList>
 
@@ -59,9 +61,7 @@ QString digitsOf(const QColor &color)
 
 std::optional<int> numberIn(const QString &text, int least, int most)
 {
-    bool isNumber = false;
-    const int number = text.toInt(&isNumber);
-    return isNumber ? std::optional(std::clamp(number, least, most)) : std::nullopt;
+    return values::numberIn(text).transform([=](int number) { return std::clamp(number, least, most); });
 }
 
 // Two hexadecimal digits for each point, with 8 in the middle.

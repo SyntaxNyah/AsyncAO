@@ -8,8 +8,8 @@
     <div class="name" if="!shouts.name">Custom</div>
   </div>
   <div id="shout-more" class="pill more" class.open="{shouts.open}" if="shouts.several" disabled="{shouts.off}" on-click="shouts.list"></div>
-  <div id="shout-cover" class="cover-all" if="shouts.open" on-click="shouts.list"></div>
-  <div class="menu" if="shouts.open">
+  <div id="shout-cover" class="cover-all" if="shouts.open && shouts.several" on-click="shouts.list"></div>
+  <div class="menu" if="shouts.open && shouts.several">
     <repeat model="shouts.list" as="s">
       <div id="shout-pick-{s.id}" class="entry" class.on="{s.on}" lazy="yes" on-click="shouts.pick({s.id})">
         <div if="s.name">{s.name}</div>

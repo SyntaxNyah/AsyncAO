@@ -1,5 +1,6 @@
 #include "app/grouppanel.h"
 
+#include "app/entries.h"
 #include "ui/condition.h"
 
 #include <algorithm>
@@ -36,19 +37,9 @@ void GroupPanel::handleInput()
     for (const auto &[action, command] :
          {std::pair(u"pair.remove"_s, u"/pairremove %1"_s), std::pair(u"pair.focus"_s, u"/pairfocus %1"_s),
           std::pair(u"pair.up"_s, u"/pairorder %1 up"_s), std::pair(u"pair.down"_s, u"/pairorder %1 down"_s)}) {
-        m_handlers.onAction(action, [this, command](const QString &player) {
-            bool isNumber = false;
-            if (const int number = player.toInt(&isNumber); isNumber) {
-                m_courtroom.command(command.arg(number));
-            }
-        });
+        m_handlers.onNumber(action, [this, command](int player) { m_courtroom.command(command.arg(player)); });
     }
-    m_handlers.onAction(u"pair.invite"_s, [this](const QString &player) {
-        bool isNumber = false;
-        if (const int number = player.toInt(&isNumber); isNumber) {
-            invite(number);
-        }
-    });
+    m_handlers.onNumber(u"pair.invite"_s, [this](int player) { invite(player); });
     m_handlers.onValue(u"pair.name"_s, [this](const QString &name) {
         m_typedName = name;
         Q_EMIT changed();
@@ -103,14 +94,6 @@ void GroupPanel::followInvitation()
     Q_EMIT changed();
 }
 
-QString GroupPanel::nameOf(int player) const
-{
-    const QList<courtroom::Player> &players = m_courtroom.room().players();
-    const auto known = std::ranges::find(players, player, &courtroom::Player::id);
-    const QString name = known != players.end() ? courtroom::nameOf(*known) : QString();
-    return name.isEmpty() ? tr("Player %1").arg(player) : name;
-}
-
 void GroupPanel::addTo(ui::Model &model) const
 {
     const Room &room = m_courtroom.room();
@@ -134,7 +117,7 @@ void GroupPanel::addTo(ui::Model &model) const
     for (qsizetype i = 0; i < group.members.size(); ++i) {
         const auto &member = group.members.at(i);
         members.append({{u"id"_s, QString::number(member.number)},
-                        {u"name"_s, nameOf(member.number)},
+                        {u"name"_s, shownName(room, member.number)},
                         {u"own"_s, flag(member.number == room.number())},
                         {u"admin"_s, flag(member.number == group.admin)},
                         {u"focus"_s, flag(member.number == group.focus)},

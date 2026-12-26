@@ -1,5 +1,7 @@
 #include "courtroom/backgroundfile.h"
 
+#include "values/convert.h"
+
 #include <algorithm>
 #include <array>
 
@@ -97,9 +99,7 @@ bool BackgroundFile::isJudge(const QString &position) const
 
 std::optional<int> BackgroundFile::origin(const QString &position) const
 {
-    bool isNumber = false;
-    const int origin = m_file.value(section(position), u"origin"_s).toInt(&isNumber);
-    return isNumber ? std::optional(origin) : std::nullopt;
+    return values::numberIn(m_file.value(section(position), u"origin"_s));
 }
 
 std::optional<std::chrono::milliseconds> BackgroundFile::slideTime(const QString &from, const QString &to) const
@@ -111,11 +111,10 @@ std::optional<std::chrono::milliseconds> BackgroundFile::slideTime(const QString
     if (start == end || !isOnePicture || !origin(from) || !origin(to)) {
         return std::nullopt;
     }
-    bool isNumber = false;
-    const int time = m_file.value(start, u"slide_ms_"_s + end.section(partSeparator, 1, 1)).toInt(&isNumber);
+    const auto time = values::numberIn(m_file.value(start, u"slide_ms_"_s + end.section(partSeparator, 1, 1)));
     // A file from elsewhere must not stop the courtroom for minutes.
     constexpr int longest = 10000;
-    return isNumber && time >= 0 ? std::optional(std::chrono::milliseconds(std::min(time, longest))) : std::nullopt;
+    return time && *time >= 0 ? std::optional(std::chrono::milliseconds(std::min(*time, longest))) : std::nullopt;
 }
 
 } // namespace ao::courtroom

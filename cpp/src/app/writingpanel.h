@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/menu.h"
 #include "app/panel.h"
 
 namespace ao::app {
@@ -16,7 +17,7 @@ public:
     void addTo(ui::Model &model) const override;
 
 private:
-    bool m_isOpen = false;
+    Menu m_menu{m_handlers, QStringLiteral("color"), this};
 };
 
 } // namespace ao::app

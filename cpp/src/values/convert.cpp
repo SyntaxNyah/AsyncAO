@@ -80,4 +80,11 @@ std::optional<QVariant> converted(const QVariant &value, QMetaType type)
     return canBe && result.convert(type) ? std::optional(result) : std::nullopt;
 }
 
+std::optional<int> numberIn(const QString &text)
+{
+    bool isNumber = false;
+    const int number = text.toInt(&isNumber);
+    return isNumber ? std::optional(number) : std::nullopt;
+}
+
 } // namespace ao::values

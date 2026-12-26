@@ -11,4 +11,7 @@ namespace ao::values {
 // out of any text, 0 out of a word, or 2 out of 1.5. An enum is read by the names of its values.
 [[nodiscard]] std::optional<QVariant> converted(const QVariant &value, QMetaType type);
 
+// The whole number that the text is, or nothing for any other text.
+[[nodiscard]] std::optional<int> numberIn(const QString &text);
+
 } // namespace ao::values

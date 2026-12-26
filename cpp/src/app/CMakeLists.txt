@@ -26,6 +26,8 @@ qt_add_library(ao_app STATIC
     demorecord.cpp demorecord.h
     demostage.cpp demostage.h
     effectpanel.cpp effectpanel.h
+    entries.cpp entries.h
+    menu.cpp menu.h
     hotkeypage.cpp hotkeypage.h
     hotkeys.cpp hotkeys.h
     evidence.cpp evidence.h

@@ -19,7 +19,7 @@ constexpr qsizetype mostUsages = 3;
 
 CommandHints::CommandHints(ui::Screen &screen, Courtroom &courtroom, QObject *parent) : Panel(screen, courtroom, parent)
 {
-    m_handlers.onAction(u"ooc.hint.take"_s, [this](const QString &hint) { take(hint.toLongLong()); });
+    m_handlers.onNumber(u"ooc.hint.take"_s, [this](int hint) { take(hint); });
     connect(&m_screen, &ui::Screen::keyPressed, this, &CommandHints::useKey);
     connect(&m_courtroom.room(), &Room::commandsChanged, this, &CommandHints::follow);
     connect(&m_courtroom.room(), &Room::playersChanged, this, &CommandHints::follow);

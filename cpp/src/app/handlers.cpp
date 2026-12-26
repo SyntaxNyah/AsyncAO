@@ -1,8 +1,10 @@
 #include "app/handlers.h"
 
 #include "app/action.h"
+#include "values/convert.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace ao::app {
@@ -34,6 +36,15 @@ Handlers::Handlers(const ui::Screen &screen, QObject *page, Qt::ConnectionType a
 void Handlers::onAction(const QString &name, Handler handler)
 {
     m_actions.insert(name, std::move(handler));
+}
+
+void Handlers::onNumber(const QString &name, std::function<void(int number)> handler)
+{
+    onAction(name, [handler = std::move(handler)](const QString &argument) {
+        if (const std::optional<int> number = values::numberIn(argument)) {
+            handler(*number);
+        }
+    });
 }
 
 void Handlers::onValue(const QString &name, Handler handler)

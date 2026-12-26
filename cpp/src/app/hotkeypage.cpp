@@ -25,10 +25,9 @@ std::pair<qsizetype, qsizetype> stepIn(const QString &name)
 HotkeyPage::HotkeyPage(ui::Screen &screen, Hotkeys &hotkeys) : QObject(&screen), m_screen(screen), m_hotkeys(hotkeys)
 {
     m_handlers.onAction(u"hotkey.add"_s, [this](const QString &) { m_hotkeys.add(); });
-    m_handlers.onAction(u"hotkey.change"_s, [this](const QString &hotkey) { m_hotkeys.change(hotkey.toLongLong()); });
-    m_handlers.onAction(u"hotkey.remove"_s, [this](const QString &hotkey) { m_hotkeys.remove(hotkey.toLongLong()); });
-    m_handlers.onAction(u"hotkey.step.add"_s,
-                        [this](const QString &hotkey) { m_hotkeys.addStep(hotkey.toLongLong()); });
+    m_handlers.onNumber(u"hotkey.change"_s, [this](int hotkey) { m_hotkeys.change(hotkey); });
+    m_handlers.onNumber(u"hotkey.remove"_s, [this](int hotkey) { m_hotkeys.remove(hotkey); });
+    m_handlers.onNumber(u"hotkey.step.add"_s, [this](int hotkey) { m_hotkeys.addStep(hotkey); });
     m_handlers.onAction(u"hotkey.step.remove"_s, [this](const QString &name) {
         const auto [hotkey, step] = stepIn(name);
         m_hotkeys.removeStep(hotkey, step);

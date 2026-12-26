@@ -1,5 +1,7 @@
 #include "courtroom/effectfile.h"
 
+#include "values/convert.h"
+
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -34,10 +36,9 @@ EffectFile::EffectFile(const QByteArray &file)
         for (const QString &key : keys) {
             m_properties.insert({effect.toLower(), key.toLower()}, ini.value(section, key));
         }
-        bool isNumber = false;
-        const int number = section.toInt(&isNumber);
-        if (isNumber && numbered.size() < mostEffects) {
-            numbered.append({number, effect});
+        const std::optional<int> number = values::numberIn(section);
+        if (number && numbered.size() < mostEffects) {
+            numbered.append({*number, effect});
         }
     }
     std::ranges::stable_sort(numbered, {}, &std::pair<int, QString>::first);

@@ -41,8 +41,8 @@ CourtroomPage::~CourtroomPage() = default;
 
 void CourtroomPage::handleInput()
 {
-    m_handlers.onAction(u"emote"_s, [this](const QString &number) {
-        m_courtroom->chooseEmote(number.toInt() - 1);
+    m_handlers.onNumber(u"emote"_s, [this](int number) {
+        m_courtroom->chooseEmote(number - 1);
         m_screen.focus(u"say"_s);
     });
     // From the stage to the panel.
@@ -63,9 +63,9 @@ void CourtroomPage::handleInput()
             m_courtroom->chooseEmote((m_courtroom->emote() + 1) % count);
         }
     });
-    m_handlers.onAction(u"evidence.open"_s, [this](const QString &id) {
+    m_handlers.onNumber(u"evidence.open"_s, [this](int id) {
         m_courtroom->evidence().setOwn(false);
-        m_courtroom->evidence().choose(id.toLongLong());
+        m_courtroom->evidence().choose(id);
         m_courtroom->evidence().open();
         m_places->show(u"evidence"_s);
     });

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/menu.h"
 #include "app/panel.h"
 
 namespace ao::app {
@@ -15,8 +16,7 @@ public:
     void addTo(ui::Model &model) const override;
 
 private:
-    // The list of the custom shouts.
-    bool m_isListOpen = false;
+    Menu m_menu{m_handlers, QStringLiteral("shouts"), this};
 };
 
 } // namespace ao::app

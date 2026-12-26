@@ -37,11 +37,11 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces
     m_rest.setSingleShot(true);
     m_rest.setInterval(restTime);
     connect(&m_rest, &QTimer::timeout, this, &EmotePreview::look);
-    m_handlers.onAction(u"emote.look"_s, [this](const QString &number) {
+    m_handlers.onNumber(u"emote.look"_s, [this](int number) {
         if (m_isHeld || !isHere() || !m_courtroom.settings().showsEmotePreview()) {
             return;
         }
-        m_wanted = number.toLongLong() - 1;
+        m_wanted = number - 1;
         if (m_character.isEmpty()) {
             m_rest.start();
         } else {
@@ -53,10 +53,10 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces
             leave();
         }
     });
-    m_handlers.onAction(u"emote.hold"_s, [this](const QString &number) {
+    m_handlers.onNumber(u"emote.hold"_s, [this](int number) {
         // Also when it is the same one, so that it begins again.
         m_isHeld = false;
-        m_courtroom.lookAtEmote(number.toLongLong() - 1);
+        m_courtroom.lookAtEmote(number - 1);
         follow();
     });
     m_handlers.onAction(u"emote.preview.play"_s, [this](const QString &name) {

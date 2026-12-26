@@ -13,11 +13,10 @@ MessageSoundPanel::MessageSoundPanel(ui::Screen &screen, Courtroom &courtroom, Q
     : Panel(screen, courtroom, page)
 {
     connect(&m_courtroom.messageSound(), &MessageSound::changed, this, &MessageSoundPanel::changed);
-    m_handlers.onAction(u"sounds.list"_s, [this](const QString &) {
-        m_isOpen = !m_isOpen;
+    connect(&m_menu, &Menu::changed, this, [this] {
         m_search.clear();
         Q_EMIT changed();
-        if (m_isOpen) {
+        if (m_menu.isOpen()) {
             m_search.focus();
         }
     });
@@ -41,7 +40,7 @@ MessageSoundPanel::MessageSoundPanel(ui::Screen &screen, Courtroom &courtroom, Q
 
 void MessageSoundPanel::choose(const std::optional<QString> &sound)
 {
-    m_isOpen = false;
+    m_menu.close();
     m_courtroom.messageSound().choose(sound);
     goOnWriting();
 }
@@ -66,7 +65,7 @@ void MessageSoundPanel::addTo(ui::Model &model) const
 {
     const auto &chosen = m_courtroom.messageSound().chosen();
     model.texts.insert(u"sounds.off"_s, flag(!m_courtroom.room().character()));
-    model.texts.insert(u"sounds.open"_s, flag(m_isOpen));
+    m_menu.addTo(model);
     model.texts.insert(u"sounds.changed"_s, flag(chosen.has_value()));
     model.texts.insert(u"sounds.usual"_s, flag(!chosen));
     model.texts.insert(u"sounds.silenced"_s, flag(chosen == QString()));
@@ -76,7 +75,7 @@ void MessageSoundPanel::addTo(ui::Model &model) const
     const auto known = std::ranges::find(sounds, chosen.value_or(QString()), &courtroom::ListedSound::sound);
     model.texts.insert(u"sounds.chosen"_s, known != sounds.end() ? known->title : chosen.value_or(QString()));
     // A server can have thousands.
-    model.lists.insert(u"sounds.list"_s, m_isOpen ? found() : QList<ui::Model::Entry>());
+    model.lists.insert(u"sounds.list"_s, m_menu.isOpen() ? found() : QList<ui::Model::Entry>());
 }
 
 } // namespace ao::app

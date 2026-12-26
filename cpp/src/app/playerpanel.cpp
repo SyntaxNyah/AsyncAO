@@ -1,6 +1,8 @@
 #include "app/playerpanel.h"
 
+#include "app/entries.h"
 #include "ui/condition.h"
+#include "values/convert.h"
 
 #include <algorithm>
 #include <limits>
@@ -39,7 +41,7 @@ PlayerPanel::PlayerPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page
 
 void PlayerPanel::handleInput()
 {
-    m_handlers.onAction(u"players.choose"_s, [this](const QString &player) { choose(player); });
+    m_handlers.onNumber(u"players.choose"_s, [this](int player) { choose(player); });
     m_handlers.onAction(u"players.call"_s, [this](const QString &) {
         m_chosen.reset();
         begin(Task::CallModerator);
@@ -57,12 +59,7 @@ void PlayerPanel::handleInput()
         }
     });
     m_handlers.onAction(u"players.mute.add"_s, [this](const QString &) { muteByName(); });
-    m_handlers.onAction(u"players.unmute"_s, [this](const QString &character) {
-        bool isNumber = false;
-        if (const int number = character.toInt(&isNumber); isNumber) {
-            m_courtroom.muteCharacter(number, false);
-        }
-    });
+    m_handlers.onNumber(u"players.unmute"_s, [this](int character) { m_courtroom.muteCharacter(character, false); });
     m_handlers.onValue(u"players.mute.name"_s, [this](const QString &name) {
         m_nameToMute = name;
         m_isNameUnknown = false;
@@ -141,24 +138,19 @@ QString PlayerPanel::areaName(int area) const
 ui::Model::Entry PlayerPanel::entryOf(const courtroom::Player &player) const
 {
     const Room &room = m_courtroom.room();
-    const QString name = courtroom::nameOf(player);
+    ui::Model::Entry entry = playerEntry(room, player);
+    const QString name = entry.value(u"name"_s);
     // What the name already says is not said again.
     const auto unlessNamed = [&name](const QString &other) { return other == name ? QString() : other; };
     const int character = room.characterNamed(player.character);
-    const bool canInvite = room.canInvite()
-        && !std::ranges::contains(room.pairGroup().members, player.id, &courtroom::PairGroup::Member::number);
-    return {
-        {u"id"_s, QString::number(player.id)},
-        {u"invitable"_s, flag(canInvite)},
-        {u"mutable"_s, flag(character >= 0)},
-        {u"muted"_s, flag(m_courtroom.mutedCharacters().contains(character))},
-        {u"name"_s, name},
-        {u"character"_s, unlessNamed(player.character)},
-        {u"ooc"_s, unlessNamed(player.oocName)},
-        {u"ipid"_s, player.ipid},
-        {u"initials"_s, (player.character.isEmpty() ? name : player.character).left(2)},
-        {u"icon"_s, player.character.isEmpty() ? QString() : room.assets().characterIcon(player.character).toString()},
-        {u"own"_s, flag(player.id == room.number())}};
+    entry.insert({{u"invitable"_s, flag(room.canInvite() && !room.pairGroup().has(player.id))},
+                  {u"mutable"_s, flag(character >= 0)},
+                  {u"muted"_s, flag(m_courtroom.mutedCharacters().contains(character))},
+                  {u"character"_s, unlessNamed(player.character)},
+                  {u"ooc"_s, unlessNamed(player.oocName)},
+                  {u"ipid"_s, player.ipid},
+                  {u"own"_s, flag(player.id == room.number())}});
+    return entry;
 }
 
 void PlayerPanel::list()
@@ -177,9 +169,7 @@ void PlayerPanel::list()
     m_entries.clear();
     std::optional<int> areaBefore;
     for (const courtroom::Player &player : std::as_const(players)) {
-        const QStringList known{QString::number(player.id), player.showname, player.character, player.oocName,
-                                player.ipid};
-        if (!m_search.finds(known.join(u' '))) {
+        if (!m_search.finds(searchedText(player))) {
             continue;
         }
         ui::Model::Entry entry = entryOf(player);
@@ -191,14 +181,12 @@ void PlayerPanel::list()
     }
 }
 
-void PlayerPanel::choose(const QString &player)
+void PlayerPanel::choose(int player)
 {
-    bool isNumber = false;
-    const int number = player.toInt(&isNumber);
-    if (!isNumber || !isThere(number) || number == m_courtroom.room().number()) {
+    if (!isThere(player) || player == m_courtroom.room().number()) {
         return;
     }
-    m_chosen = m_chosen == number ? std::nullopt : std::optional(number);
+    m_chosen = m_chosen == player ? std::nullopt : std::optional(player);
     forgetTask();
     Q_EMIT changed();
 }
@@ -232,11 +220,10 @@ bool PlayerPanel::takesReason() const
 
 std::optional<int> PlayerPanel::banMinutes() const
 {
-    bool isNumber = false;
-    const int length = m_length.trimmed().toInt(&isNumber);
+    const int length = values::numberIn(m_length).value_or(0);
     const int unit = minutesOfUnits().value(m_unit);
     // Servers take 0 for a kick.
-    if (!isNumber || unit <= 0 || length <= 0 || length > std::numeric_limits<int>::max() / unit) {
+    if (unit <= 0 || length <= 0 || length > std::numeric_limits<int>::max() / unit) {
         return std::nullopt;
     }
     return length * unit;

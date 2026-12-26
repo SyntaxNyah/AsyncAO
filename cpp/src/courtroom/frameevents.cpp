@@ -1,5 +1,7 @@
 #include "courtroom/frameevents.h"
 
+#include "values/convert.h"
+
 #include <QStringList>
 
 #include <algorithm>
@@ -30,9 +32,8 @@ QList<FrameEvent> readFrameEffects(const FrameEffects &effects)
             const QString name = parts.takeFirst();
             for (const QString &part : std::as_const(parts)) {
                 const qsizetype equals = part.indexOf(u'=');
-                bool isNumber = false;
-                const int frame = part.first(std::max<qsizetype>(equals, 0)).toInt(&isNumber);
-                if (!isNumber || frame < 0) {
+                const int frame = values::numberIn(part.first(std::max<qsizetype>(equals, 0))).value_or(-1);
+                if (frame < 0) {
                     continue;
                 }
                 if (events.size() == mostEvents) {

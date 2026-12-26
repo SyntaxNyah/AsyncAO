@@ -30,7 +30,7 @@ ShoutPanel::ShoutPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) 
 {
     m_handlers.onAction(u"shouts.choose"_s, [this](const QString &name) {
         if (const ao2::ShoutModifier shout = shoutNamed(name); shout != ao2::ShoutModifier::none) {
-            m_isListOpen = false;
+            m_menu.close();
             m_courtroom.chooseShout(shout);
             Q_EMIT changed();
             goOnWriting();
@@ -44,14 +44,11 @@ ShoutPanel::ShoutPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) 
             m_courtroom.chooseShout(wanted == ao2::ShoutModifier::none ? now : wanted);
         }
     });
-    m_handlers.onAction(u"shouts.list"_s, [this](const QString &) {
-        m_isListOpen = !m_isListOpen;
-        Q_EMIT changed();
-    });
+    connect(&m_menu, &Menu::changed, this, &ShoutPanel::changed);
     // The entries count from 1.
-    m_handlers.onAction(u"shouts.pick"_s, [this](const QString &number) {
-        m_isListOpen = false;
-        m_courtroom.chooseCustomShout(number.toInt() - 1);
+    m_handlers.onNumber(u"shouts.pick"_s, [this](int number) {
+        m_menu.close();
+        m_courtroom.chooseCustomShout(number - 1);
         Q_EMIT changed();
         goOnWriting();
     });
@@ -68,7 +65,7 @@ void ShoutPanel::addTo(ui::Model &model) const
     model.texts.insert(u"shouts.any"_s, flag(!shouts.isEmpty()));
     model.texts.insert(u"shouts.several"_s, flag(shouts.size() > 1));
     model.texts.insert(u"shouts.name"_s, shouts.value(chosen).name);
-    model.texts.insert(u"shouts.open"_s, flag(m_isListOpen && shouts.size() > 1));
+    m_menu.addTo(model);
     QList<ui::Model::Entry> list;
     qsizetype number = 0;
     for (const courtroom::CustomShout &shout : shouts) {

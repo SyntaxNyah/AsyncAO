@@ -18,8 +18,8 @@ JudgePanel::JudgePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
         });
     }
     for (const auto &[name, side] : courtSides) {
-        m_handlers.onAction(u"judge.%1"_s.arg(name), [this, side](const QString &change) {
-            m_courtroom.changeHealth(side, change.toInt());
+        m_handlers.onNumber(u"judge.%1"_s.arg(name), [this, side](int change) {
+            m_courtroom.changeHealth(side, change);
             goOnWriting();
         });
     }

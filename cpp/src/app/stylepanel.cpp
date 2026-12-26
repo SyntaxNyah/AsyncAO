@@ -121,8 +121,7 @@ void StylePanel::handleInput()
     m_handlers.onValue(u"look.words"_s, [this](const QString &effect) {
         m_courtroom.setSelectedEffect(look::letterEffectNamed(effect));
     });
-    m_handlers.onAction(u"look.words.remove"_s,
-                        [this](const QString &index) { m_courtroom.removeWordEffect(index.toLongLong()); });
+    m_handlers.onNumber(u"look.words.remove"_s, [this](int index) { m_courtroom.removeWordEffect(index); });
     m_handlers.onAction(u"look.reset"_s, [this](const QString &) {
         m_courtroom.setLetterEffect(look::LetterEffect::None);
         m_courtroom.setLook({});

@@ -12,16 +12,15 @@ using ui::flag;
 
 PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
-    m_handlers.onAction(u"position.list"_s, [this](const QString &) {
-        m_isListOpen = !m_isListOpen;
-        if (m_isListOpen) {
+    connect(&m_menu, &Menu::changed, this, [this] {
+        if (m_menu.isOpen()) {
             m_courtroom.positions().find();
         }
         Q_EMIT changed();
     });
     // Without a name, the usual one of the character.
     m_handlers.onAction(u"position.pick"_s, [this](const QString &name) {
-        m_isListOpen = false;
+        m_menu.close();
         m_courtroom.moveTo(name);
         Q_EMIT changed();
         goOnWriting();
@@ -41,12 +40,12 @@ PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *
     });
     // There are other places then.
     connect(&courtroom.room(), &Room::backgroundChanged, this, [this] {
-        m_isListOpen = false;
+        m_menu.close();
         m_wantsNext = false;
     });
     connect(&courtroom.positions(), &Positions::changed, this, [this] {
         // The background's file can come meanwhile, and then it all starts again.
-        if (m_isListOpen || m_wantsNext) {
+        if (m_menu.isOpen() || m_wantsNext) {
             m_courtroom.positions().find();
         }
         moveOn();
@@ -78,10 +77,9 @@ void PositionPanel::addTo(ui::Model &model) const
                         {u"position.usual"_s, usual},
                         {u"position.changed"_s, flag(current != usual)},
                         {u"position.off"_s, flag(!m_courtroom.room().character())},
-                        {u"position.open"_s, flag(m_isListOpen)},
                         {u"position.searching"_s, flag(!m_courtroom.positions().isComplete())}});
     QList<ui::Model::Entry> list;
-    if (m_isListOpen) {
+    if (m_menu.isOpen()) {
         const QList<Position> positions = m_courtroom.positions().list();
         for (const Position &position : positions) {
             list.append({{u"name"_s, position.name},
@@ -89,6 +87,7 @@ void PositionPanel::addTo(ui::Model &model) const
                          {u"on"_s, flag(position.name == current)}});
         }
     }
+    m_menu.addTo(model);
     model.lists.insert(u"position.list"_s, list);
     model.texts.insert(u"position.any"_s, flag(!list.isEmpty()));
 }

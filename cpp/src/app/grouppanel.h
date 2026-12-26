@@ -25,7 +25,6 @@ private:
     void followInvitation();
     void followGroup();
     void sendName();
-    [[nodiscard]] QString nameOf(int player) const;
 
     // What the player types, until their group is called that.
     std::optional<QString> m_typedName;

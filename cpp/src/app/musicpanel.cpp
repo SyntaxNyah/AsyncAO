@@ -1,5 +1,6 @@
 #include "app/musicpanel.h"
 
+#include "app/entries.h"
 #include "ui/condition.h"
 
 #include <QRandomGenerator>
@@ -92,13 +93,7 @@ void MusicPanel::handleInput()
 
 QString MusicPanel::entryOf(const QString &id) const
 {
-    const QStringList parts = id.split(u'-');
-    bool isNumber = false;
-    const qsizetype index = parts.value(1).toLongLong(&isNumber);
-    if (!isNumber || parts.value(0).toInt() != m_revision) {
-        return {};
-    }
-    return m_courtroom.room().musicList().value(index);
+    return m_courtroom.room().musicList().value(placeOf(id, m_revision).value_or(-1));
 }
 
 void MusicPanel::setAllOpen(bool isOpen)
@@ -174,7 +169,7 @@ void MusicPanel::list()
     const auto entry = [this, &music](qsizetype index, bool isOfHeading) {
         const QString &name = music.at(index);
         const bool isOpen = !m_search.isEmpty() || !m_closed.contains(name);
-        return ui::Model::Entry{{u"id"_s, u"%1-%2"_s.arg(m_revision).arg(index)},
+        return ui::Model::Entry{{u"id"_s, entryId(m_revision, index)},
                                 {u"name"_s, courtroom::songName(name)},
                                 {u"heading"_s, flag(isOfHeading)},
                                 {u"open"_s, flag(isOfHeading && isOpen)}};

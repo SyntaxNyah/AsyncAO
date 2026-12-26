@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/menu.h"
 #include "app/panel.h"
 #include "app/searchfield.h"
 
@@ -25,7 +26,7 @@ private:
     // Those of the list that have the search text in them.
     [[nodiscard]] QList<ui::Model::Entry> found() const;
 
-    bool m_isOpen = false;
+    Menu m_menu{m_handlers, QStringLiteral("sounds"), this};
     // Searches the list, and can be a sound itself.
     SearchField m_search{m_handlers, m_screen, QStringLiteral("sounds"), this};
 };

@@ -1,5 +1,7 @@
 #include "courtroom/emote.h"
 
+#include "values/convert.h"
+
 #include <QStringList>
 
 #include <algorithm>
@@ -24,9 +26,9 @@ ao2::EmoteModifier emoteModifierOf(const QString &text)
 
 std::optional<ao2::DeskModifier> deskModifierOf(const QString &text)
 {
-    bool isNumber = false;
-    const int number = text.toInt(&isNumber);
-    const bool isKnown = isNumber && number >= static_cast<int>(ao2::DeskModifier::hidden)
+    // Below all of them when it is none.
+    const int number = values::numberIn(text).value_or(-1);
+    const bool isKnown = number >= static_cast<int>(ao2::DeskModifier::hidden)
         && number <= static_cast<int>(ao2::DeskModifier::show_during_preanim_then_center);
     return isKnown ? std::optional(static_cast<ao2::DeskModifier>(number)) : std::nullopt;
 }

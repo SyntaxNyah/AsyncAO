@@ -28,6 +28,8 @@ public:
 
     // "press(3)" calls the handler of "press" with "3".
     void onAction(const QString &name, Handler handler);
+    // For an action about a number: "press(3)" calls the handler with 3, and "press(all)" does nothing.
+    void onNumber(const QString &name, std::function<void(int number)> handler);
     void onValue(const QString &name, Handler handler);
     // All values with names that start like this, such as "in-folder.". The part is the rest of the name.
     void onValues(const QString &start, PartHandler handler);

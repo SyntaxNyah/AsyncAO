@@ -107,10 +107,12 @@ void SettingsPage::handleValues()
     });
     connect(&m_search, &SearchField::changed, this, &SettingsPage::show);
     m_handlers.onAction(u"media.folder.add"_s, [this](const QString &) { addFolder(); });
-    m_handlers.onAction(u"media.folder.remove"_s, [this](const QString &number) {
+    m_handlers.onNumber(u"media.folder.remove"_s, [this](int number) {
         QStringList folders = m_settings.mediaFolders();
-        folders.remove(number.toInt());
-        m_settings.mediaFolders.set(folders);
+        if (number >= 0 && number < folders.size()) {
+            folders.remove(number);
+            m_settings.mediaFolders.set(folders);
+        }
     });
     m_handlers.onValue(nameOf(m_settings.proxyAddress.key()),
                        [this](const QString &address) { editProxyAddress(address); });

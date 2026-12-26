@@ -27,15 +27,17 @@ ExtraHosts::ExtraHosts(ui::Screen &screen, config::Settings &settings, Media &me
         show();
     });
     m_handlers.onAction(u"media.host.add"_s, [this](const QString &) { add(); });
-    m_handlers.onAction(u"media.host.remove"_s, [this](const QString &number) {
+    m_handlers.onNumber(u"media.host.remove"_s, [this](int number) {
         QStringList all = hosts();
-        all.remove(number.toInt());
-        set(all);
+        if (number >= 0 && number < all.size()) {
+            all.remove(number);
+            set(all);
+        }
     });
-    m_handlers.onAction(u"media.host.up"_s, [this](const QString &number) {
+    m_handlers.onNumber(u"media.host.up"_s, [this](int number) {
         QStringList all = hosts();
-        if (const int host = number.toInt(); host > 0 && host < all.size()) {
-            all.swapItemsAt(host, host - 1);
+        if (number > 0 && number < all.size()) {
+            all.swapItemsAt(number, number - 1);
             set(all);
         }
     });

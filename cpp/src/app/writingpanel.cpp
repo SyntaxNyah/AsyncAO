@@ -34,13 +34,10 @@ std::optional<ao2::TextColor> colorNamed(const QString &name)
 
 WritingPanel::WritingPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
-    m_handlers.onAction(u"color.list"_s, [this](const QString &) {
-        m_isOpen = !m_isOpen;
-        Q_EMIT changed();
-    });
+    connect(&m_menu, &Menu::changed, this, &WritingPanel::changed);
     m_handlers.onAction(u"color.pick"_s, [this](const QString &name) {
         if (const auto color = colorNamed(name)) {
-            m_isOpen = false;
+            m_menu.close();
             m_courtroom.pickColor(*color);
             goOnWriting();
         }
@@ -68,7 +65,6 @@ void WritingPanel::addTo(ui::Model &model) const
     const QString color = nameOf(m_courtroom.textColor());
     model.texts.insert({{u"color"_s, color},
                         {u"color.%1"_s.arg(color), flag(true)},
-                        {u"color.open"_s, flag(m_isOpen)},
                         {u"color.selected"_s, flag(!m_courtroom.selectedText().isEmpty())},
                         {u"additive"_s, flag(m_courtroom.isAdditive())},
                         {u"additive.can"_s, flag(features.has(courtroom::feature::additiveText))},
@@ -77,6 +73,7 @@ void WritingPanel::addTo(ui::Model &model) const
                         // It is about the preanimation.
                         {u"immediate.off"_s, flag(!m_courtroom.playsPreanimation())},
                         {u"muted"_s, flag(m_courtroom.room().isMuted())}});
+    m_menu.addTo(model);
     QList<ui::Model::Entry> parts;
     for (const courtroom::ColoredPart &part : m_courtroom.writtenColors()) {
         parts.append({{u"length"_s, QString::number(part.length)}, {u"color"_s, colorInTheme(part.color)}});

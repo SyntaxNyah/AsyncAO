@@ -1,6 +1,7 @@
 #include "app/evidencepanel.h"
 
 #include "ui/condition.h"
+#include "values/convert.h"
 
 #include <QDesktopServices>
 #include <QDir>
@@ -60,14 +61,12 @@ void EvidencePanel::show(const std::optional<qsizetype> &looked)
 void EvidencePanel::handleInput()
 {
     Evidence &evidence = m_courtroom.evidence();
-    m_handlers.onAction(u"evidence.choose"_s, [&evidence](const QString &id) { evidence.choose(id.toLongLong()); });
-    m_handlers.onAction(u"evidence.look"_s, [this](const QString &id) {
-        show(id.isEmpty() ? std::nullopt : std::optional(id.toLongLong()));
-    });
+    m_handlers.onNumber(u"evidence.choose"_s, [&evidence](int id) { evidence.choose(id); });
+    m_handlers.onAction(u"evidence.look"_s, [this](const QString &id) { show(values::numberIn(id)); });
     m_handlers.onAction(u"evidence.examine"_s, [this, &evidence](const QString &id) {
         show(std::nullopt);
-        if (!id.isEmpty()) {
-            evidence.choose(id.toLongLong());
+        if (const std::optional<int> piece = values::numberIn(id)) {
+            evidence.choose(*piece);
         }
         evidence.open();
     });

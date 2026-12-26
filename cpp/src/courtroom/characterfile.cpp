@@ -2,6 +2,7 @@
 
 #include "courtroom/chatmessage.h"
 #include "courtroom/frameevents.h"
+#include "values/convert.h"
 
 #include <algorithm>
 #include <array>
@@ -142,14 +143,13 @@ bool CharacterFile::isStretched(const QString &emote) const
 
 std::optional<std::chrono::milliseconds> CharacterFile::textDelay(const QString &preanimation) const
 {
-    bool isNumber = false;
-    const int steps = m_file.value(u"stay_time"_s, preanimation).toInt(&isNumber);
-    if (!isNumber || steps < 0) {
+    const std::optional<int> steps = values::numberIn(m_file.value(u"stay_time"_s, preanimation));
+    if (!steps || *steps < 0) {
         return std::nullopt;
     }
     // Nobody waits longer than this.
     constexpr int mostSteps = 1500;
-    return soundDelayStep * std::min(steps, mostSteps);
+    return soundDelayStep * std::min(*steps, mostSteps);
 }
 
 } // namespace ao::courtroom

@@ -2,6 +2,7 @@
 
 #include "app/stagevalues.h"
 #include "ui/condition.h"
+#include "values/convert.h"
 
 #include <QDir>
 #include <QTime>
@@ -66,7 +67,7 @@ void DemoPage::handleInput()
     m_handlers.onAction(u"demo.stop"_s, [this](const QString &) { m_player->stop(); });
     m_handlers.onAction(u"demo.next"_s, [this](const QString &) { m_player->nextMessage(); });
     m_handlers.onAction(u"demo.previous"_s, [this](const QString &) { m_player->previousMessage(); });
-    m_handlers.onAction(u"demo.line"_s, [this](const QString &line) { m_player->goToLine(line.toLongLong()); });
+    m_handlers.onNumber(u"demo.line"_s, [this](int line) { m_player->goToLine(line); });
     connect(&m_search, &SearchField::changed, this, &DemoPage::listAgain);
     m_handlers.onValue(u"demo.position"_s, [this](const QString &position) {
         m_player->seek(milliseconds(static_cast<qint64>(position.toDouble())));
@@ -181,11 +182,7 @@ void DemoPage::handleVideo()
 void DemoPage::exportTo(const QString &file)
 {
     // Without a number in the field, the size stays as it was.
-    const auto lengthOf = [](const QString &text, int before) {
-        bool isNumber = false;
-        const int length = text.trimmed().toInt(&isNumber);
-        return isNumber ? length : before;
-    };
+    const auto lengthOf = [](const QString &text, int before) { return values::numberIn(text).value_or(before); };
     const QSize size = DemoExport::possibleSize(
         {lengthOf(m_videoWidth, m_settings.videoWidth()), lengthOf(m_videoHeight, m_settings.videoHeight())});
     m_settings.videoWidth.set(size.width());
