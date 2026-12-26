@@ -194,9 +194,8 @@ void EvidencePanelTest::changesAreNotLostByAccident()
 
 void EvidencePanelTest::aPictureIsPicked()
 {
-    m_web->serve(
-        u"/base/evidence/"_s,
-        "<a href=\"../\">../</a><a href=\"gun%201.png\">x</a><a href=\"Knife.png\">x</a><a href=\"a.txt\">x</a>");
+    m_web->serve(u"/base/evidence/"_s,
+                 R"(<a href="../">../</a><a href="gun%201.png">x</a><a href="Knife.png">x</a><a href="a.txt">x</a>)");
     const QTemporaryDir own;
     QVERIFY(QDir(own.path()).mkpath(u"evidence"_s));
     for (const QString &name : {u"gun 1.png"_s, u"mine.png"_s}) {
