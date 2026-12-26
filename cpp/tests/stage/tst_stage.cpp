@@ -87,6 +87,7 @@ private Q_SLOTS:
     void thePartnerStandsBehindOrInFront();
     void aGroupStandsInItsOrder();
     void theCameraFollowsTheSpeakerOfAGroup();
+    void whoeverIsElsewhereIsNotBesideTheSpeaker();
     void aWideCourtIsMadeOfItsPositions();
     void aWideCourtCanBeOnePicture();
     void commentsComeFromTheCorner();
@@ -347,6 +348,7 @@ void StageTest::aGroupStandsInItsOrder()
 {
     ChatMessage message = says(u"a"_s);
     message.group = groupShownAs(ao::courtroom::PairLayout::Together);
+    message.group->figures.first().position = u"def"_s;
     // Of an old client.
     message.partner = ao::courtroom::Partner{.characterId = 1, .folder = u"Maya"_s, .emote = u"happy"_s, .offset = {}};
     add(message);
@@ -356,11 +358,31 @@ void StageTest::aGroupStandsInItsOrder()
     QCOMPARE(m_viewport->layers().at(3).offset, QPointF(0.3, 0));
 }
 
+void StageTest::whoeverIsElsewhereIsNotBesideTheSpeaker()
+{
+    addPicture(u"background/court/prosecutorempty"_s, Qt::darkRed);
+    using ao::courtroom::PairLayout;
+    for (const PairLayout layout : {PairLayout::Together, PairLayout::Follow}) {
+        ChatMessage message = says(u"a"_s);
+        message.group = groupShownAs(layout);
+        message.group->figures.first().position = u"pro"_s;
+        add(message);
+        QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)happy"_s, u"(a)normal"_s, u"defensedesk"_s}));
+
+        // The camera cuts to where they are.
+        message.position = u"pro"_s;
+        add(message);
+        QTRY_COMPARE(layers(), (QStringList{u"prosecutorempty"_s, u"(a)normal"_s, u"(a)stern"_s}));
+        QVERIFY(!m_viewport->layers().constFirst().slide);
+    }
+}
+
 void StageTest::theCameraFollowsTheSpeakerOfAGroup()
 {
     ChatMessage message = says(u"a"_s);
     message.offset = {.x = 20, .y = 5};
     message.group = groupShownAs(ao::courtroom::PairLayout::Follow);
+    message.group->figures.first().position = u"def"_s;
     add(message);
     QTRY_COMPARE(m_viewport->layers().size(), 5);
     const auto place = [this](qsizetype layer) { return m_viewport->layers().at(layer).offset; };

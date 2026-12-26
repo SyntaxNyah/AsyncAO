@@ -312,6 +312,10 @@ QList<Companion> companionsOf(const ChatMessage &message)
         }
         for (qsizetype i = group.figures.size() - 1; i >= 0; --i) {
             const PairScene::Figure &figure = group.figures.at(i);
+            // Whoever is somewhere else is not to be seen from here, except in a court that shows it all.
+            if (group.layout != PairLayout::Wide && figure.position != message.position) {
+                continue;
+            }
             companions.append({.folder = figure.folder,
                                .emote = figure.emote,
                                .position = group.layout == PairLayout::Wide ? figure.position : QString(),
