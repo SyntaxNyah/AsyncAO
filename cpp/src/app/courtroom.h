@@ -207,6 +207,8 @@ public:
     void closeNotice();
 
     [[nodiscard]] const Pairing &pairing() const { return m_pairing; }
+    // The character next to the player: the chosen one, or on servers with pair groups that of the other player.
+    [[nodiscard]] std::optional<int> partner() const;
     // The same partner again ends pairing.
     void choosePartner(int character);
     void setSpeakerInFront(bool isInFront);

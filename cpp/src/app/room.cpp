@@ -331,6 +331,27 @@ void Room::takeAreas(const QList<courtroom::Area> &areas)
     Q_EMIT areasChanged();
 }
 
+bool Room::canInvite() const
+{
+    return features().has(courtroom::feature::pairGroups)
+        && (m_pairGroup.members.isEmpty() || m_pairGroup.admin == m_number);
+}
+
+int Room::characterNamed(const QString &name) const
+{
+    return name.isEmpty() ? -1 : static_cast<int>(characters().indexOf(name, 0, Qt::CaseInsensitive));
+}
+
+QList<courtroom::Player> Room::playersHere() const
+{
+    QList<courtroom::Player> here = players();
+    const auto own = std::ranges::find(std::as_const(here), m_number, &courtroom::Player::id);
+    if (own != here.cend()) {
+        here.removeIf([area = own->areaId](const courtroom::Player &player) { return player.areaId != area; });
+    }
+    return here;
+}
+
 QString Room::areaName() const
 {
     const auto own = std::ranges::find(players(), m_number, &courtroom::Player::id);

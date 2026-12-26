@@ -30,6 +30,8 @@ private Q_SLOTS:
     void othersOnlyWatch();
     void onlyTheWaysOfTheServerAreOffered();
     void playersAreInvitedFromTheList();
+    void thePairPanelListsThePlayersHere();
+    void aPairSaysWhoIsInFront();
     void aServerWithoutGroupsHasPairsAsBefore();
     void aCommentatorComesIn();
     void aCommentDoesNotCoverTheSpeaker();
@@ -116,7 +118,7 @@ void GroupPanelTest::anInvitationRunsOut()
 void GroupPanelTest::theAdminDecides()
 {
     openPanel(u"pairing"_s);
-    send(uR"(PG#together#1#1#{"uid":1}#{"uid":5}#{"uid":9,"pending":true}#%)"_s);
+    send(uR"(PG#together#1#1#{"uid":1}#{"uid":5}#{"uid":9,"pending":true}#{"uid":8}#%)"_s);
     QTRY_VERIFY(isShown(u"member-9"_s));
     const auto members = m_page->model().lists.value(u"group"_s);
     QCOMPARE(members.at(1).value(u"name"_s), u"Anna"_s);
@@ -168,6 +170,67 @@ void GroupPanelTest::playersAreInvitedFromTheList()
     QTRY_COMPARE(command(), u"/grouppair 5"_s);
     send(uR"(PG#together#1#1#{"uid":1}#{"uid":5,"pending":true}#%)"_s);
     QTRY_VERIFY(!isShown(u"players-pair"_s));
+}
+
+void GroupPanelTest::thePairPanelListsThePlayersHere()
+{
+    openPanel(u"pairing"_s);
+    const auto listed = [this](const QString &value) {
+        QStringList values;
+        for (const auto &entry : m_page->model().lists.value(u"pairing"_s)) {
+            values.append(entry.value(value));
+        }
+        return values.join(u' ');
+    };
+    QTRY_COMPARE(listed(u"name"_s), u"Anna"_s);
+    // Somebody in another area cannot be paired with.
+    send(u"PR#6#0#%"_s);
+    send(u"PU#6#0#Ben#%"_s);
+    send(u"PU#6#3#1#%"_s);
+    QTRY_COMPARE(m_room->players().size(), 3);
+    QTRY_COMPARE(listed(u"id"_s), u"5"_s);
+
+    click(u"pairing-5"_s);
+    QTRY_COMPARE(command(), u"/grouppair 5"_s);
+    QVERIFY(!m_courtroom->pairing().partner);
+    send(uR"(PG#together#1#1#{"uid":1}#{"uid":5,"pending":true}#%)"_s);
+    // The group shows them now.
+    QTRY_VERIFY(!text(u"pairing.alone"_s).isEmpty());
+    QVERIFY(isShown(u"member-5"_s));
+
+    // On whoever has invited the player it is the answer.
+    send(u"PG##-1#-1#%"_s);
+    send(u"PGI#5#Anna#together#1#60#%"_s);
+    QTRY_COMPARE(text(u"invitation"_s), u"Anna"_s);
+    QTRY_COMPARE(listed(u"id"_s), u"5"_s);
+    m_screen->ensurePolished();
+    click(u"pairing-5"_s);
+    QTRY_COMPARE(command(), u"/accept"_s);
+
+    send(u"PU#5#3#1#%"_s);
+    QTRY_VERIFY(!text(u"pairing.alone"_s).isEmpty());
+}
+
+void GroupPanelTest::aPairSaysWhoIsInFront()
+{
+    openPanel(u"pairing"_s);
+    send(u"PU#5#1#Maya#%"_s);
+    send(uR"(PG#together#1#1#{"uid":1}#{"uid":5}#%)"_s);
+    QTRY_COMPARE(m_courtroom->partner(), std::optional(1));
+    QTRY_VERIFY(isShown(u"pairing-behind"_s));
+    QVERIFY(!isShown(u"member-up-5"_s));
+    click(u"pairing-behind"_s);
+    m_courtroom->say();
+    QTRY_VERIFY(!lastSaid().isEmpty());
+    QVERIFY(lastSaid().contains(u"1^1"_s));
+
+    // Not with one more, unless they have not answered yet.
+    send(uR"(PG#together#1#1#{"uid":1}#{"uid":5}#{"uid":9,"pending":true}#%)"_s);
+    QTRY_VERIFY(isShown(u"member-9"_s));
+    QCOMPARE(m_courtroom->partner(), std::optional(1));
+    send(uR"(PG#together#1#1#{"uid":1}#{"uid":5}#{"uid":9}#%)"_s);
+    QTRY_VERIFY(!isShown(u"pairing-behind"_s));
+    QVERIFY(!m_courtroom->partner());
 }
 
 void GroupPanelTest::aServerWithoutGroupsHasPairsAsBefore()

@@ -36,6 +36,8 @@ PairPreview::PairPreview(ui::Screen &screen, Courtroom &courtroom, QObject *pane
         move({.x = offset.x + step.x(), .y = offset.y + step.y()});
     });
     connect(&m_courtroom, &Courtroom::changed, this, &PairPreview::show);
+    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, &PairPreview::show);
+    connect(&m_courtroom.room(), &Room::playersChanged, this, &PairPreview::show);
     connect(&m_courtroom.stage(), &stage::Stage::sceneryChanged, this, &PairPreview::show);
     connect(&m_courtroom.stage(), &stage::Stage::began, this, &PairPreview::show);
     // Nothing is loaded for it before the theme shows it.
@@ -99,11 +101,12 @@ void PairPreview::show()
     }
     const Pairing &pairing = m_courtroom.pairing();
     QList<viewport::Layer> figures;
-    if (pairing.partner && pairing.partner != m_courtroom.room().character()) {
-        SeenFigure partner = m_courtroom.lastSeen(*pairing.partner).value_or(SeenFigure());
+    if (const auto character = m_courtroom.partner(); character && character != m_courtroom.room().character()) {
+        SeenFigure partner = m_courtroom.lastSeen(*character).value_or(SeenFigure());
         if (partner.emote.isEmpty()) {
-            askForPartner(pairing.partnerName);
-            partner.folder = pairing.partnerName;
+            const QString name = m_courtroom.room().characters().value(*character);
+            askForPartner(name);
+            partner.folder = name;
             partner.emote = m_firstEmote;
         }
         if (!partner.emote.isEmpty()) {

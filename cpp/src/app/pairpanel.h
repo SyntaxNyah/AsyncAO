@@ -43,8 +43,13 @@ private:
     };
 
     void handleInput();
+    // Servers with pair groups pair players, the others characters.
+    [[nodiscard]] bool pairsPlayers() const;
+    void invite(int player);
     // False when the list stays as it is.
     bool updateList();
+    bool updateCharacters();
+    bool updatePlayers();
     void sortCharacters();
 
     ui::Screen &m_screen;

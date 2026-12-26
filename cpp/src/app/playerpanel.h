@@ -45,8 +45,6 @@ private:
     [[nodiscard]] ui::Model::Entry entryOf(const courtroom::Player &player) const;
     [[nodiscard]] QString areaName(int area) const;
     [[nodiscard]] bool isThere(int player) const;
-    // Its place in the server's list, -1 for none of that name.
-    [[nodiscard]] int characterNamed(const QString &name) const;
     void muteByName();
     void choose(const QString &player);
     void begin(Task task);

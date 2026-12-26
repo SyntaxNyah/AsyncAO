@@ -495,18 +495,19 @@ and color:
 
 | Name | |
 |---|---|
-| list `pairing`: `id`, `name`, `icon`, `initials`, `own`, `on`; action `pairing.choose(id)` | |
+| list `pairing`: `id`, `name`, `icon`, `initials`, `own`, `on`; action `pairing.choose(id)` | The characters of the server, or on servers with pair groups the players in the area who can be invited |
+| `pairing.players`, `pairing.alone` | The list has players; nobody else can be invited |
 | `pairing.partner`, `pairing.partners`, `pairing.self`, `pairing.none`, `pairing.empty`, `pairing.search` (bind) | |
 | `pairing.x`, `pairing.y`, `pairing.flipped` (bind), `pairing.offsets`, `pairing.vertical`, `pairing.flip`, `pairing.place` | Where the player stands, and what the server allows |
 | `pairing.x.locked`, `pairing.y.locked`; actions `pairing.lock(x)`, `pairing.lock(y)` | Whether the player has locked how far they are to the side, or up |
 | `pairing.order`, `pairing.front`, `pairing.behind` | |
 | actions `pairing.order(front)`, `pairing.center`, `pairing.stop`, `pairing.clear` | |
 
-A pair group is for more than two players, on servers that know them. Its admin decides about it.
+On servers with pair groups, a pair is a group of two. The admin of a group decides about it.
 
 | Name | |
 |---|---|
-| `group.can`, `group.any`, `group.admin` | The server has groups; the player is in one; they are its admin |
+| `group.can`, `group.any`, `group.more`, `group.admin` | The server has groups; the player is in one; it has more than two players; they are its admin |
 | list `group`: `id`, `name`, `own`, `admin`, `focus`, `invited`, `first`, `last` | The members, the nearest first. `focus` has the stage while the others comment; one who is `invited` has not answered yet |
 | `group.together`, `group.follow`, `group.commentary`, `group.wide`; `group.can.follow`, `group.can.commentary`, `group.can.wide`; action `pair.layout(name)` | How the group is shown, and which other ways the server has |
 | actions `pair.focus(id)`, `pair.up(id)`, `pair.down(id)`, `pair.remove(id)`, `pair.leave` | |

@@ -57,6 +57,8 @@ public:
 
     // The server's, by the number it has for each.
     [[nodiscard]] const QStringList &characters() const { return m_server->characters(); }
+    // Its place in that list, -1 for none of that name.
+    [[nodiscard]] int characterNamed(const QString &name) const;
     // Somebody has it, which can be this player.
     [[nodiscard]] bool isTaken(int character) const { return m_taken.value(character); }
     // The player's own; nothing while they only watch, or have not picked yet.
@@ -83,6 +85,8 @@ public:
 
     // Everyone on the server, by their number; empty where the server does not tell.
     [[nodiscard]] const QList<courtroom::Player> &players() const { return m_server->players(); }
+    // Those in the player's own area, or everyone while that is not known.
+    [[nodiscard]] QList<courtroom::Player> playersHere() const;
     // The number of this one.
     [[nodiscard]] int number() const { return m_number; }
     // After a login the server has agreed to.
@@ -134,6 +138,8 @@ public:
 
     // Without members while the player is in none.
     [[nodiscard]] const courtroom::PairGroup &pairGroup() const { return m_pairGroup; }
+    // Whether the player can ask somebody to join them.
+    [[nodiscard]] bool canInvite() const;
     // To a group, until the player or their time has answered it.
     [[nodiscard]] const std::optional<courtroom::PairInvitation> &pairInvitation() const { return m_pairInvitation; }
     // What is left of it.

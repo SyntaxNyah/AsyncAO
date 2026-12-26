@@ -55,7 +55,8 @@ void PlayerPanel::handleInput()
     m_handlers.onAction(u"players.mute"_s, [this](const QString &) {
         const auto &players = m_courtroom.room().players();
         const auto chosen = std::ranges::find(players, m_chosen.value_or(-1), &courtroom::Player::id);
-        if (const int character = chosen != players.end() ? characterNamed(chosen->character) : -1; character >= 0) {
+        if (const int character = chosen != players.end() ? m_courtroom.room().characterNamed(chosen->character) : -1;
+            character >= 0) {
             m_courtroom.muteCharacter(character, !m_courtroom.mutedCharacters().contains(character));
         }
     });
@@ -100,23 +101,17 @@ void PlayerPanel::handleInput()
     });
 }
 
-int PlayerPanel::characterNamed(const QString &name) const
-{
-    const QStringList &characters = m_courtroom.room().characters();
-    return name.isEmpty() ? -1 : static_cast<int>(characters.indexOf(name, 0, Qt::CaseInsensitive));
-}
-
 void PlayerPanel::muteByName()
 {
     const QString name = m_nameToMute.trimmed();
     if (name.isEmpty()) {
         return;
     }
-    int character = characterNamed(name);
+    int character = m_courtroom.room().characterNamed(name);
     // A part of the name does when only one has it.
     const QStringList parts = m_courtroom.room().characters().filter(name, Qt::CaseInsensitive);
     if (character < 0 && parts.size() == 1) {
-        character = characterNamed(parts.constFirst());
+        character = m_courtroom.room().characterNamed(parts.constFirst());
     }
     m_isNameUnknown = character < 0 || character == m_courtroom.room().character();
     if (!m_isNameUnknown) {
@@ -153,16 +148,12 @@ QString PlayerPanel::areaName(int area) const
 ui::Model::Entry PlayerPanel::entryOf(const courtroom::Player &player) const
 {
     const Room &room = m_courtroom.room();
-    const QStringList names{player.showname, player.character, player.oocName};
-    const auto known = std::ranges::find_if(names, [](const QString &name) { return !name.trimmed().isEmpty(); });
-    const QString name = known != names.end() ? *known : QString();
+    const QString name = courtroom::nameOf(player);
     // What the name already says is not said again.
     const auto unlessNamed = [&name](const QString &other) { return other == name ? QString() : other; };
-    const int character = characterNamed(player.character);
-    const courtroom::PairGroup &group = room.pairGroup();
-    const bool canInvite = room.features().has(courtroom::feature::pairGroups)
-        && (group.members.isEmpty() || group.admin == room.number())
-        && !std::ranges::contains(group.members, player.id, &courtroom::PairGroup::Member::number);
+    const int character = room.characterNamed(player.character);
+    const bool canInvite = room.canInvite()
+        && !std::ranges::contains(room.pairGroup().members, player.id, &courtroom::PairGroup::Member::number);
     return {
         {u"id"_s, QString::number(player.id)},
         {u"invitable"_s, flag(canInvite)},
@@ -180,16 +171,14 @@ ui::Model::Entry PlayerPanel::entryOf(const courtroom::Player &player) const
 void PlayerPanel::list()
 {
     const Room &room = m_courtroom.room();
-    QList<courtroom::Player> players = room.players();
-    const auto own = std::ranges::find(std::as_const(players), room.number(), &courtroom::Player::id);
-    const std::optional<int> area = own != players.cend() ? std::optional(own->areaId) : std::nullopt;
+    QList<courtroom::Player> players = room.isModerator() ? room.players() : room.playersHere();
     if (room.isModerator()) {
+        const auto own = std::ranges::find(std::as_const(players), room.number(), &courtroom::Player::id);
+        const std::optional<int> area = own != players.cend() ? std::optional(own->areaId) : std::nullopt;
         // The area the player is in comes first.
         std::ranges::stable_sort(players, {}, [area](const courtroom::Player &player) {
             return std::pair(player.areaId != area, player.areaId);
         });
-    } else if (area) {
-        players.removeIf([area](const courtroom::Player &player) { return player.areaId != *area; });
     }
 
     const values::Search search(m_search);

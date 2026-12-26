@@ -44,6 +44,9 @@ struct Player
     bool operator==(const Player &) const = default;
 };
 
+// What the player is called in lists; empty while nothing is known.
+[[nodiscard]] QString nameOf(const Player &player);
+
 struct Song
 {
     // Empty when the music stops.

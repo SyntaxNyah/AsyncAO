@@ -45,6 +45,8 @@ struct PairGroup
     // The nearest first; none without a group.
     QList<Member> members;
 
+    // Without those who have not answered yet.
+    [[nodiscard]] QList<int> joined() const;
     bool operator==(const PairGroup &) const = default;
 };
 

@@ -99,4 +99,15 @@ PairScene readPairScene(const ao2::PGS &packet)
     return scene;
 }
 
+QList<int> PairGroup::joined() const
+{
+    QList<int> numbers;
+    for (const Member &member : members) {
+        if (!member.isInvited) {
+            numbers.append(member.number);
+        }
+    }
+    return numbers;
+}
+
 } // namespace ao::courtroom

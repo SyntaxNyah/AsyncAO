@@ -66,14 +66,8 @@ QString GroupPanel::nameOf(int player) const
 {
     const QList<courtroom::Player> &players = m_courtroom.room().players();
     const auto known = std::ranges::find(players, player, &courtroom::Player::id);
-    if (known != players.end()) {
-        for (const QString &name : {known->showname, known->character, known->oocName}) {
-            if (!name.trimmed().isEmpty()) {
-                return name;
-            }
-        }
-    }
-    return tr("Player %1").arg(player);
+    const QString name = known != players.end() ? courtroom::nameOf(*known) : QString();
+    return name.isEmpty() ? tr("Player %1").arg(player) : name;
 }
 
 void GroupPanel::addTo(ui::Model &model) const
@@ -87,6 +81,7 @@ void GroupPanel::addTo(ui::Model &model) const
                         {u"group.can.commentary"_s, flag(features.has(feature::pairCommentary))},
                         {u"group.can.wide"_s, flag(features.has(feature::pairWide))},
                         {u"group.any"_s, flag(isInGroup)},
+                        {u"group.more"_s, flag(group.joined().size() > 2)},
                         {u"group.admin"_s, flag(isInGroup && group.admin == room.number())}});
     if (isInGroup) {
         model.texts.insert(u"group."_s + courtroom::nameOf(group.layout), flag(true));

@@ -19,7 +19,7 @@
       <div id="pairing-lock-y" class="lock" class.on="{pairing.y.locked}" on-click="pairing.lock(y)"><div class="icon icon-lock" if="pairing.y.locked"></div><div class="icon icon-lock-open" if="!pairing.y.locked"></div></div>
     </div>
     <div class="options">
-      <div class="pills" if="pairing.order && !group.any">
+      <div class="pills" if="pairing.order && !group.more && !group.commentary">
         <div id="pairing-front" class="pill" class.on="{pairing.front}" on-click="pairing.order(front)">In front</div>
         <div id="pairing-behind" class="pill" class.on="{pairing.behind}" on-click="pairing.order(behind)">Behind</div>
       </div>
@@ -30,7 +30,7 @@
   </div>
   <div id="pair-group" class="group" if="group.any">
     <div class="status">
-      <div class="with">Your group, from front to back</div>
+      <div class="with"><span if="group.more">Your group, from front to back</span><span if="!group.more">Your pair</span></div>
       <button id="pair-leave" on-click="pair.leave">Leave</button>
     </div>
     <div class="pills" if="group.admin">
@@ -47,17 +47,16 @@
         <div class="you" if="m.invited">Invited</div>
         <div class="you" if="group.commentary && m.focus">On stage</div>
         <button id="member-focus-{m.id}" if="group.admin && group.commentary && !m.focus && !m.invited" on-click="pair.focus({m.id})">On stage</button>
-        <button id="member-up-{m.id}" class="step" if="group.admin && !group.commentary" disabled="{m.first}" on-click="pair.up({m.id})">↑</button>
-        <button id="member-down-{m.id}" class="step" if="group.admin && !group.commentary" disabled="{m.last}" on-click="pair.down({m.id})">↓</button>
+        <button id="member-up-{m.id}" class="step" if="group.admin && group.more && !group.commentary" disabled="{m.first}" on-click="pair.up({m.id})">↑</button>
+        <button id="member-down-{m.id}" class="step" if="group.admin && group.more && !group.commentary" disabled="{m.last}" on-click="pair.down({m.id})">↓</button>
         <div id="member-remove-{m.id}" class="close" if="group.admin && !m.own" on-click="pair.remove({m.id})"><div class="icon icon-close"></div></div>
       </div>
     </repeat>
   </div>
-  <div class="note" if="group.can && !group.any">For a group, pick somebody in Players and click Pair.</div>
-  <div class="choice" if="pairing.partners && !group.any">
+  <div class="choice" if="pairing.partners">
     <div class="search">
       <div class="icon icon-find"></div>
-      <input id="pairing-search" bind="pairing.search" placeholder="Search characters to pair with">
+      <input id="pairing-search" bind="pairing.search" placeholder="Search">
       <div id="pairing-search-clear" class="close" if="pairing.search" on-click="pairing.clear"><div class="icon icon-close"></div></div>
     </div>
     <div class="status" if="pairing.partner">
@@ -65,8 +64,10 @@
       <div class="with" if="pairing.self">That is you, so you are not paired.</div>
       <button id="pairing-stop" on-click="pairing.stop">Stop</button>
     </div>
+    <div class="hint" if="pairing.players && !group.any && !pairing.alone">Click somebody to pair with them.</div>
     <div class="partners">
-      <div class="empty" if="pairing.empty">No character has that name.</div>
+      <div class="empty" if="pairing.empty"><span if="pairing.players">Nobody here has that name.</span><span if="!pairing.players">No character has that name.</span></div>
+      <div class="empty" if="pairing.alone">Nobody else is in this area.</div>
       <repeat model="pairing" as="c">
         <div lazy="yes" id="pairing-{c.id}" class="partner" class.on="{c.on}" class.own="{c.own}" on-click="pairing.choose({c.id})">
           <div class="picture">

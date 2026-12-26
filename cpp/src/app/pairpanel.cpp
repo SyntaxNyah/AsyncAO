@@ -21,6 +21,8 @@ PairPanel::PairPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
         }
     };
     connect(&m_courtroom.room(), &Room::changed, this, follow);
+    connect(&m_courtroom.room(), &Room::playersChanged, this, follow);
+    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, follow);
     // The page shows itself for this one, so it only has to be connected before the page is.
     connect(&m_courtroom, &Courtroom::changed, this, &PairPanel::updateList);
     updateList();
@@ -30,10 +32,12 @@ PairPanel::~PairPanel() = default;
 
 void PairPanel::handleInput()
 {
-    m_handlers.onAction(u"pairing.choose"_s, [this](const QString &character) {
+    m_handlers.onAction(u"pairing.choose"_s, [this](const QString &id) {
         bool isNumber = false;
-        const int number = character.toInt(&isNumber);
-        if (isNumber) {
+        const int number = id.toInt(&isNumber);
+        if (isNumber && pairsPlayers()) {
+            invite(number);
+        } else if (isNumber) {
             m_courtroom.choosePartner(number);
         }
     });
@@ -87,7 +91,52 @@ void PairPanel::sortCharacters()
     });
 }
 
+bool PairPanel::pairsPlayers() const
+{
+    return m_courtroom.room().features().has(feature::pairGroups);
+}
+
+// On whoever has invited the player it is the answer.
+void PairPanel::invite(int player)
+{
+    const auto &invitation = m_courtroom.room().pairInvitation();
+    const bool isAnswer = invitation && invitation->from == player;
+    m_courtroom.command(isAnswer ? u"/accept"_s : u"/grouppair %1"_s.arg(player));
+}
+
 bool PairPanel::updateList()
+{
+    return pairsPlayers() ? updatePlayers() : updateCharacters();
+}
+
+bool PairPanel::updatePlayers()
+{
+    const Room &room = m_courtroom.room();
+    const auto &members = room.pairGroup().members;
+    const values::Search search(m_search);
+    QList<ui::Model::Entry> shown;
+    for (const courtroom::Player &player : room.playersHere()) {
+        const QString name = courtroom::nameOf(player);
+        const QStringList known{QString::number(player.id), name, player.character, player.oocName};
+        const bool isMember = std::ranges::contains(members, player.id, &courtroom::PairGroup::Member::number);
+        if (player.id == room.number() || isMember || !search.finds(known.join(u' '))) {
+            continue;
+        }
+        const QString icon
+            = player.character.isEmpty() ? QString() : room.assets().characterIcon(player.character).toString();
+        shown.append({{u"id"_s, QString::number(player.id)},
+                      {u"name"_s, name.isEmpty() ? tr("Player %1").arg(player.id) : name},
+                      {u"initials"_s, (player.character.isEmpty() ? name : player.character).left(2)},
+                      {u"icon"_s, icon}});
+    }
+    if (shown == m_shown) {
+        return false;
+    }
+    m_shown = shown;
+    return true;
+}
+
+bool PairPanel::updateCharacters()
 {
     const Room &room = m_courtroom.room();
     const View view{.partner = m_courtroom.pairing().partner, .own = room.character(), .search = m_search};
@@ -131,7 +180,10 @@ void PairPanel::addTo(ui::Model &model) const
     // Partner and offsets travel with the shownames.
     const bool hasPartners = features.has(feature::shownames);
     const bool hasFlip = features.has(feature::flipping);
-    model.texts.insert({{u"pairing.partners"_s, flag(hasPartners)},
+    const bool canChoose = pairsPlayers() ? room.canInvite() : hasPartners;
+    model.texts.insert({{u"pairing.partners"_s, flag(canChoose)},
+                        {u"pairing.players"_s, flag(pairsPlayers())},
+                        {u"pairing.alone"_s, flag(pairsPlayers() && m_shown.isEmpty() && m_search.isEmpty())},
                         {u"pairing.offsets"_s, flag(hasPartners)},
                         {u"pairing.vertical"_s, flag(hasPartners && features.has(feature::verticalOffsets))},
                         {u"pairing.order"_s, flag(hasPartners && features.has(feature::effects))},

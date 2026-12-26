@@ -571,6 +571,22 @@ void Courtroom::playSong(const QString &track)
     }
 }
 
+std::optional<int> Courtroom::partner() const
+{
+    if (!m_room->features().has(courtroom::feature::pairGroups)) {
+        return m_pairing.partner;
+    }
+    const QList<int> pair = m_room->pairGroup().joined();
+    if (pair.size() != 2) {
+        return std::nullopt;
+    }
+    const int other = pair.constFirst() == m_room->number() ? pair.constLast() : pair.constFirst();
+    const QList<courtroom::Player> &players = m_room->players();
+    const auto player = std::ranges::find(players, other, &courtroom::Player::id);
+    const int character = player != players.end() ? m_room->characterNamed(player->character) : -1;
+    return character >= 0 ? std::optional(character) : std::nullopt;
+}
+
 void Courtroom::choosePartner(int character)
 {
     if (character < 0 || character >= m_room->characters().size()) {
@@ -790,7 +806,7 @@ bool Courtroom::send(const QString &text, const QList<look::EffectRange> &wordEf
     }
     message.blipName = m_characterFile.blips(m_emotes.at(m_emote));
     message.showname = showname().isEmpty() ? usualShowname() : showname();
-    message.partnerId = m_pairing.partner;
+    message.partnerId = partner();
     message.isSpeakerInFront = m_pairing.isSpeakerInFront;
     message.offset = m_pairing.offset;
     message.isFlipped = m_pairing.isFlipped;

@@ -12,6 +12,16 @@ namespace ao::courtroom {
 
 using namespace Qt::StringLiterals;
 
+QString nameOf(const Player &player)
+{
+    for (const QString &name : {player.showname, player.character, player.oocName}) {
+        if (!name.trimmed().isEmpty()) {
+            return name;
+        }
+    }
+    return {};
+}
+
 std::chrono::milliseconds ServerClock::remaining(Clock::time_point now) const
 {
     if (!end) {
