@@ -30,6 +30,7 @@ public:
 
 Q_SIGNALS:
     void changed();
+    void playerChosen(int player);
 
 private:
     // What the list shown depends on, apart from the characters themselves.
@@ -45,7 +46,6 @@ private:
     void handleInput();
     // Servers with pair groups pair players, the others characters.
     [[nodiscard]] bool pairsPlayers() const;
-    void invite(int player);
     // False when the list stays as it is.
     bool updateList();
     bool updateCharacters();

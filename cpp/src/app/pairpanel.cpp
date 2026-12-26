@@ -36,7 +36,7 @@ void PairPanel::handleInput()
         bool isNumber = false;
         const int number = id.toInt(&isNumber);
         if (isNumber && pairsPlayers()) {
-            invite(number);
+            Q_EMIT playerChosen(number);
         } else if (isNumber) {
             m_courtroom.choosePartner(number);
         }
@@ -94,14 +94,6 @@ void PairPanel::sortCharacters()
 bool PairPanel::pairsPlayers() const
 {
     return m_courtroom.room().features().has(feature::pairGroups);
-}
-
-// On whoever has invited the player it is the answer.
-void PairPanel::invite(int player)
-{
-    const auto &invitation = m_courtroom.room().pairInvitation();
-    const bool isAnswer = invitation && invitation->from == player;
-    m_courtroom.command(isAnswer ? u"/accept"_s : u"/grouppair %1"_s.arg(player));
 }
 
 bool PairPanel::updateList()

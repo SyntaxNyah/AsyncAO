@@ -16,6 +16,7 @@ Panels::Panels(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     connect(&m_evidence, &EvidencePanel::changed, this, &Panels::changed);
     connect(&m_music, &MusicPanel::changed, this, &Panels::changed);
     connect(&m_pairing, &PairPanel::changed, this, &Panels::changed);
+    connect(&m_pairing, &PairPanel::playerChosen, &m_group, &GroupPanel::invite);
     connect(&m_group, &GroupPanel::changed, this, &Panels::changed);
     connect(&m_sound, &SoundPanel::changed, this, &Panels::changed);
     connect(&m_commands, &CommandPanel::changed, this, &Panels::changed);

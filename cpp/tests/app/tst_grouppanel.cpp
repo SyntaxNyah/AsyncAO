@@ -28,6 +28,7 @@ private Q_SLOTS:
     void anInvitationRunsOut();
     void theAdminDecides();
     void theAdminNamesTheGroup();
+    void theFirstInvitationHasTheName();
     void othersOnlyWatch();
     void onlyTheWaysOfTheServerAreOffered();
     void playersAreInvitedFromTheList();
@@ -170,6 +171,35 @@ void GroupPanelTest::theAdminNamesTheGroup()
     send(u"PG##-1#-1##%"_s);
     send(u"PGI#5#Anna#together#2#60#Accusers#%"_s);
     QTRY_COMPARE(text(u"invitation.group"_s), u"Accusers"_s);
+}
+
+void GroupPanelTest::theFirstInvitationHasTheName()
+{
+    openPanel(u"pairing"_s);
+    click(u"pair-next-name"_s);
+    for (const char letter : u"Defence"_s.toLatin1()) {
+        QTest::keyClick(m_window.get(), letter);
+    }
+    QTRY_VERIFY(isShown(u"pairing-5"_s));
+    click(u"pairing-5"_s);
+    QTRY_COMPARE(command(), u"/grouppair 5"_s);
+    QStringList commands;
+    for (const auto &frame : *m_received) {
+        const QStringList parts = frame.constFirst().toString().split(u'#');
+        if (parts.constFirst() == u"CT") {
+            commands.append(parts.value(2));
+        }
+    }
+    QCOMPARE(commands, QStringList({u"/pairname Defence"_s, u"/grouppair 5"_s}));
+
+    send(uR"(PG#together#1#1#Defence#{"uid":1}#{"uid":5,"pending":true}#%)"_s);
+    QTRY_VERIFY(isShown(u"pair-name"_s));
+    QCOMPARE(text(u"pair.name"_s), u"Defence"_s);
+    QVERIFY(!isShown(u"pair-rename"_s));
+    // The next group starts without it.
+    send(u"PG##-1#-1##%"_s);
+    QTRY_VERIFY(isShown(u"pair-next-name"_s));
+    QVERIFY(text(u"pair.name"_s).isEmpty());
 }
 
 void GroupPanelTest::othersOnlyWatch()

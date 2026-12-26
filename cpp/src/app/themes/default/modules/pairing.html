@@ -56,6 +56,9 @@
     </repeat>
   </div>
   <div class="choice" if="pairing.partners">
+    <div class="status" if="pairing.players && !group.any">
+      <input id="pair-next-name" class="group-name" bind="pair.name" placeholder="Name of your group, if you want one" on-submit="pair.rename">
+    </div>
     <div class="search">
       <div class="icon icon-find"></div>
       <input id="pairing-search" bind="pairing.search" placeholder="Search">

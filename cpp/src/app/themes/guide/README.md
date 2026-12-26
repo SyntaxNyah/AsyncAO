@@ -508,7 +508,7 @@ On servers with pair groups, a pair is a group of two. The admin of a group deci
 | Name | |
 |---|---|
 | `group.can`, `group.any`, `group.more`, `group.admin` | The server has groups; the player is in one; it has more than two players; they are its admin |
-| `group.name`; `pair.name` (bind), `pair.name.changed`; action `pair.rename` | The name of the group, which can be empty; what its admin types, and whether that is another name; gives the group that name |
+| `group.name`; `pair.name` (bind), `pair.name.changed`; action `pair.rename` | The name of the group, which can be empty; what its admin types, or anybody for the next group that they start, and whether that is another name; gives the group that name. The first invitation takes it along |
 | list `group`: `id`, `name`, `own`, `admin`, `focus`, `invited`, `first`, `last` | The members, the nearest first. `focus` has the stage while the others comment; one who is `invited` has not answered yet |
 | `group.together`, `group.follow`, `group.commentary`, `group.wide`; `group.can.follow`, `group.can.commentary`, `group.can.wide`; action `pair.layout(name)` | How the group is shown, and which other ways the server has |
 | actions `pair.focus(id)`, `pair.up(id)`, `pair.down(id)`, `pair.remove(id)`, `pair.leave` | |

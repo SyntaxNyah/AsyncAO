@@ -23,6 +23,8 @@ public:
 
     // Adds what this part of the page shows.
     void addTo(ui::Model &model) const;
+    // Or accepts, when that player has invited this one.
+    void invite(int player);
 
 Q_SIGNALS:
     void changed();
@@ -31,12 +33,13 @@ private:
     void handleInput();
     void followInvitation();
     void followGroup();
+    void sendName();
     [[nodiscard]] QString nameOf(int player) const;
 
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
-    // What the admin types, until the group is called that.
+    // What the player types, until their group is called that.
     std::optional<QString> m_typedName;
     // For the seconds that are left.
     QTimer m_countdown{this};
