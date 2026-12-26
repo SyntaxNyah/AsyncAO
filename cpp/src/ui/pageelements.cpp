@@ -66,6 +66,7 @@ Node &PageElements::addNode(Element &element, Box &box, QQuickItem *parentItem)
     if (box.generatedBox.isEmpty()) {
         m_controls.add(node);
         applyAttributes(node);
+        m_selection.follow(node);
         attachEmbedded(node);
     }
     m_styles.styleNode(node);

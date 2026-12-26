@@ -50,9 +50,15 @@ void ElementItem::show(const Box &box, const QRectF &drawn)
     place(box, drawn);
     setClip(box.cutsOff);
     m_parts = box.fragments;
-    if (m_takesPointer != box.style.takesPointer || m_cursor != box.style.cursor) {
+    const bool selectsText = box.style.selectsText && box.generatedBox.isEmpty();
+    const bool hasText
+        = selectsText && std::ranges::any_of(box.children, [](const auto &child) { return child->text != nullptr; });
+    if (m_takesPointer != box.style.takesPointer || m_cursor != box.style.cursor || m_selectsText != selectsText
+        || m_hasText != hasText) {
         m_takesPointer = box.style.takesPointer;
         m_cursor = box.style.cursor;
+        m_selectsText = selectsText;
+        m_hasText = hasText;
         applyPointer();
     }
 }
@@ -201,7 +207,7 @@ void ElementItem::setTracksPointer(bool tracks)
 
 void ElementItem::applyPointer()
 {
-    const bool isPressable = m_takesPointer && (m_isClickable || m_isDraggable || m_tracksPointer);
+    const bool isPressable = m_takesPointer && (m_isClickable || m_isDraggable || m_tracksPointer || m_selectsText);
     setAcceptHoverEvents(m_takesPointer && m_reactsToState);
     Qt::MouseButtons buttons;
     buttons.setFlag(Qt::LeftButton, isPressable);
@@ -212,9 +218,26 @@ void ElementItem::applyPointer()
     }
     if (m_takesPointer && m_cursor) {
         setCursor(*m_cursor);
+    } else if (selectsText() && m_hasText) {
+        setCursor(Qt::IBeamCursor);
     } else {
         unsetCursor();
     }
+}
+
+// A link or a button around the text takes the mouse, not the text.
+bool ElementItem::isInsideOfButton() const
+{
+    for (const QQuickItem *item = parentItem(); item != nullptr; item = item->parentItem()) {
+        const auto *around = qobject_cast<const ElementItem *>(item);
+        if (around == nullptr || !around->m_selectsText) {
+            return false;
+        }
+        if (!around->selectsText()) {
+            return true;
+        }
+    }
+    return false;
 }
 
 QSGNode *ElementItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*data*/)
@@ -290,13 +313,17 @@ void ElementItem::mousePressEvent(QMouseEvent *event)
     if (event->button() == Qt::RightButton) {
         return;
     }
+    if (selectsText() && isInsideOfButton()) {
+        event->ignore();
+        return;
+    }
     m_isSecondClick = false;
     m_pressedAt = event->globalPosition();
     if (m_isClickable) {
         takeFocus();
     }
     setState(State::Active, true);
-    if (m_tracksPointer) {
+    if (m_tracksPointer || selectsText()) {
         Q_EMIT pointerPressed(event->scenePosition());
         Q_EMIT pointerMoved(event->scenePosition());
     }
@@ -314,7 +341,7 @@ void ElementItem::mouseMoveEvent(QMouseEvent *event)
         Q_EMIT pulledAway(m_pressedAt, event->globalPosition());
         return;
     }
-    if (m_tracksPointer) {
+    if (m_tracksPointer || selectsText()) {
         Q_EMIT pointerMoved(event->scenePosition());
     }
 }
@@ -353,6 +380,9 @@ void ElementItem::mouseReleaseEvent(QMouseEvent *event)
 void ElementItem::mouseDoubleClickEvent(QMouseEvent *event)
 {
     m_isSecondClick = event->button() == Qt::LeftButton;
+    if (m_isSecondClick && selectsText()) {
+        Q_EMIT textDoubleClicked(event->scenePosition());
+    }
 }
 
 // What a mouse can click, the keyboard can as well.

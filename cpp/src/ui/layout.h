@@ -30,6 +30,14 @@ struct Box
     // Set for a paragraph only. The layout can hold a shortened text.
     std::unique_ptr<QTextLayout> text;
     QString fullText;
+    // The part of the full text that the player has marked.
+    struct Selected
+    {
+        qsizetype start = 0;
+        qsizetype end = 0;
+        bool operator==(const Selected &) const = default;
+    };
+    Selected selected;
 
     Box *parent = nullptr;
     std::vector<std::unique_ptr<Box>> children;
@@ -109,6 +117,11 @@ struct Box
 
 // Changes when the lines of a box's own text break differently or move.
 [[nodiscard]] std::size_t textStampOf(const Box &box);
+
+// The layout of a text can have breaks that were not written. These turn the place of a letter in it into the place in
+// the full text, and back.
+[[nodiscard]] qsizetype writtenLetter(const Box &text, qsizetype shown);
+[[nodiscard]] qsizetype shownLetter(const Box &text, qsizetype written);
 
 // Without its borders and its padding.
 [[nodiscard]] QSizeF innerSizeOf(const Box &box);

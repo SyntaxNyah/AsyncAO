@@ -29,6 +29,7 @@ qt_add_library(ao_ui STATIC
     pageelements.cpp pageelements.h
     pagelazy.cpp pagelazy.h
     pagescrolling.cpp pagescrolling.h
+    pageselection.cpp pageselection.h
     pagestates.cpp pagestates.h
     pagestyles.cpp pagestyles.h
     pageupdate.cpp pageupdate.h

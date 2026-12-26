@@ -1,6 +1,8 @@
 #include "ui/style.h"
 
 #include <QFontDatabase>
+#include <QGuiApplication>
+#include <QPalette>
 #include <QRegularExpression>
 #include <QSet>
 
@@ -982,10 +984,7 @@ void addPointerReaders(QHash<QString, Property> &readers)
     readers.insert(u"cursor"_s, nameReader<&S::cursor>(cursors));
     readers.insert(u"pointer-events"_s,
                    nameReader<&S::takesPointer>(Names<bool>{{u"auto"_s, true}, {u"none"_s, false}}));
-    // Only text fields have text that can be selected.
-    readers.insert(u"user-select"_s,
-                   Property{.read = [](const QString &text, const Units &, ComputedStyle &) { return text == u"none"; },
-                            .copy = [](const ComputedStyle &, ComputedStyle &) { }});
+    readers.insert(u"user-select"_s, nameReader<&S::selectsText>(Names<bool>{{u"text"_s, true}, {u"none"_s, false}}));
 }
 
 void addLineReaders(QHash<QString, Property> &readers)
@@ -1410,6 +1409,7 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     style.smoothsPictures = parent.smoothsPictures;
     style.cursor = parent.cursor;
     style.takesPointer = parent.takesPointer;
+    style.selectsText = parent.selectsText;
     style.isVisible = parent.isVisible;
     for (const auto &[name, text] : declarations.asKeyValueRange()) {
         if (!name.startsWith(u"--")) {
@@ -1597,6 +1597,15 @@ bool haveSameLines(const ComputedStyle &a, const ComputedStyle &b)
 
 } // namespace
 
+SelectionColors selectionColorsOf(const ComputedStyle &style)
+{
+    const QPalette palette = QGuiApplication::palette();
+    const auto background = readColor(style.variables.value(u"--selection-bg"_s));
+    const auto letters = readColor(style.variables.value(u"--selection-color"_s));
+    return {.background = background.value_or(palette.color(QPalette::Highlight)),
+            .letters = letters.value_or(background ? style.color : palette.color(QPalette::HighlightedText))};
+}
+
 bool haveSameLetters(const ComputedStyle &a, const ComputedStyle &b)
 {
     return haveSameLines(a, b) && a.endsInDots == b.endsInDots && a.mostLines == b.mostLines && a.content == b.content;
@@ -1607,7 +1616,8 @@ bool passOnTheSame(const ComputedStyle &a, const ComputedStyle &b)
     return haveSameLines(a, b) && a.writtenFont == b.writtenFont && a.color == b.color && a.caretColor == b.caretColor
         && a.textShadows == b.textShadows && a.decoration == b.decoration && a.stroke == b.stroke
         && a.fillColor == b.fillColor && a.smoothsPictures == b.smoothsPictures && a.cursor == b.cursor
-        && a.takesPointer == b.takesPointer && a.isVisible == b.isVisible && a.variables == b.variables;
+        && a.takesPointer == b.takesPointer && a.selectsText == b.selectsText && a.isVisible == b.isVisible
+        && a.variables == b.variables;
 }
 
 bool haveSameLayout(const ComputedStyle &a, const ComputedStyle &b)

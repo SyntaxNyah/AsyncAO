@@ -107,14 +107,20 @@ QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLett
     QSGTextNode *node = window.createTextNode();
     node->setColor(color);
     node->setRenderType(usesOwnLetters ? QSGTextNode::CurveRendering : QSGTextNode::NativeRendering);
+    const SelectionColors selection = selectionColorsOf(box.style);
+    node->setSelectionColor(selection.background);
+    node->setSelectionTextColor(selection.letters);
     for (const auto &child : box.children) {
         if (child->text) {
+            const bool isSelected = child->selected.start != child->selected.end;
+            const int start = isSelected ? static_cast<int>(shownLetter(*child, child->selected.start)) : -1;
+            const int count = isSelected ? static_cast<int>(shownLetter(*child, child->selected.end)) - start : -1;
             // The system's letters are drawn for whole pixels.
             for (int i = 0; i < child->text->lineCount(); ++i) {
                 const QTextLine line = child->text->lineAt(i);
-                const QPointF start(line.naturalTextRect().left(), line.y() + line.ascent());
-                const QPointF drawn = onPixels(child->rect.topLeft() + start, pixelRatio);
-                node->addTextLayout(drawn - start + offset, child->text.get(), -1, -1, i, 1);
+                const QPointF corner(line.naturalTextRect().left(), line.y() + line.ascent());
+                const QPointF drawn = onPixels(child->rect.topLeft() + corner, pixelRatio);
+                node->addTextLayout(drawn - corner + offset, child->text.get(), start, count, i, 1);
             }
         }
     }

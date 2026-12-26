@@ -3,7 +3,6 @@
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QKeyEvent>
-#include <QPalette>
 #include <QStyleHints>
 #include <QWheelEvent>
 
@@ -44,12 +43,9 @@ template<class Editor> void applyStyle(Editor &editor, const Box &box, bool uses
     editor.setColor(box.style.color);
     editor.setRenderType(usesOwnLetters ? Editor::CurveRendering : Editor::NativeRendering);
 
-    const QPalette palette = QGuiApplication::palette();
-    const auto selection = readColor(box.style.variables.value(u"--selection-bg"_s));
-    editor.setSelectionColor(selection.value_or(palette.color(QPalette::Highlight)));
-    const auto selectedText = readColor(box.style.variables.value(u"--selection-color"_s));
-    editor.setSelectedTextColor(
-        selectedText.value_or(selection ? box.style.color : palette.color(QPalette::HighlightedText)));
+    const SelectionColors selection = selectionColorsOf(box.style);
+    editor.setSelectionColor(selection.background);
+    editor.setSelectedTextColor(selection.letters);
 }
 
 } // namespace
@@ -144,6 +140,11 @@ void TextField::keyPressEvent(QKeyEvent *event)
         Q_EMIT tabPressed(event);
         return;
     }
+    if (event->matches(QKeySequence::Copy) && selectedText().isEmpty()) {
+        // The page can have a selection.
+        event->ignore();
+        return;
+    }
     QQuickTextInput::keyPressEvent(event);
 }
 
@@ -184,6 +185,11 @@ QSizeF TextField::preferredSize(const ComputedStyle &style)
 void LinesEditor::keyPressEvent(QKeyEvent *event)
 {
     if (event->key() == Qt::Key_Tab || event->key() == Qt::Key_Backtab) {
+        event->ignore();
+        return;
+    }
+    if (event->matches(QKeySequence::Copy) && selectedText().isEmpty()) {
+        // The page can have a selection.
         event->ignore();
         return;
     }

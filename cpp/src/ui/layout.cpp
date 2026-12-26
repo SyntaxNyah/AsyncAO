@@ -1410,13 +1410,42 @@ std::size_t textStampOf(const Box &box)
         if (!child->text) {
             continue;
         }
-        stamp = qHashMulti(stamp, child->text->text(), child->rect.x(), child->rect.y());
+        stamp = qHashMulti(stamp, child->text->text(), child->rect.x(), child->rect.y(), child->selected.start,
+                           child->selected.end);
         for (int i = 0; i < child->text->lineCount(); ++i) {
             const QTextLine line = child->text->lineAt(i);
             stamp = qHashMulti(stamp, line.textStart(), line.naturalTextRect().x(), line.y());
         }
     }
     return stamp;
+}
+
+namespace {
+
+bool isAddedBreak(const Box &text, qsizetype shown, qsizetype written)
+{
+    return text.text->text().at(shown) == QChar::LineSeparator
+        && (written >= text.fullText.size() || text.fullText.at(written) != QChar::LineSeparator);
+}
+
+} // namespace
+
+qsizetype writtenLetter(const Box &text, qsizetype shown)
+{
+    qsizetype written = 0;
+    for (qsizetype i = 0; i < shown; ++i) {
+        written += isAddedBreak(text, i, written) ? 0 : 1;
+    }
+    return std::min(written, text.fullText.size());
+}
+
+qsizetype shownLetter(const Box &text, qsizetype written)
+{
+    qsizetype shown = 0;
+    for (qsizetype i = 0; i < written && shown < text.text->text().size(); ++shown) {
+        i += isAddedBreak(text, shown, i) ? 0 : 1;
+    }
+    return shown;
 }
 
 QSizeF innerSizeOf(const Box &box)

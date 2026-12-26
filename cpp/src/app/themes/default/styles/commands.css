@@ -65,5 +65,5 @@
   .command-missing { font-size: 12px; color: var(--dim); }
   .command-answers { padding: 8px 10px; background-color: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-small); }
   .command-sent { color: var(--accent); overflow-wrap: anywhere; }
-  .command-answer { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+  .command-answer { user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 }

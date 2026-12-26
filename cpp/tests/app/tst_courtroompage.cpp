@@ -13,6 +13,7 @@
 #include "ui/theme.h"
 
 #include <QBuffer>
+#include <QClipboard>
 #include <QDesktopServices>
 #include <QFontMetricsF>
 #include <QImage>
@@ -77,6 +78,7 @@ private Q_SLOTS:
     void theStageGoesOnWithoutItsScreen();
     void oocIsReadAndWritten();
     void linksInOocOpen();
+    void logAndOocAreCopied();
     void linksInTheLogOpen();
     void wordsCallThePlayer();
     void moderatorsAreCalled();
@@ -697,6 +699,36 @@ void CourtroomPageTest::linksInOocOpen()
     QVERIFY(m_opened.isEmpty());
     clickAt(3.5);
     QCOMPARE(m_opened, QStringList{u"https://example.com/a_(b)?c=1"_s});
+}
+
+void CourtroomPageTest::logAndOocAreCopied()
+{
+    const auto copied = [this](const QString &from, const QString &to) {
+        m_screen->ensurePolished();
+        const QQuickItem *first = m_screen->item(from);
+        const QQuickItem *last = m_screen->item(to);
+        const QPoint start = first->mapToScene({1, 2}).toPoint();
+        const QPoint end = last->mapToScene({last->width() - 1, last->height() - 2}).toPoint();
+        QTest::mousePress(m_window.get(), Qt::LeftButton, {}, start);
+        QTest::mouseMove(m_window.get(), end);
+        QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, end);
+        QGuiApplication::clipboard()->clear();
+        QTest::keySequence(m_window.get(), QKeySequence::Copy);
+        return QGuiApplication::clipboard()->text();
+    };
+    send(u"MC#songs/Trial.opus#1#Sis#1#0#0#%"_s);
+    send(u"MC#songs/Other.opus#1#Sis#1#0#0#%"_s);
+    QTRY_COMPARE(log().size(), 2);
+    const auto lines = m_page->model().lists.value(u"log"_s);
+    const auto idOf = [&lines](qsizetype i) { return u"log-"_s + lines.at(i).value(u"id"_s); };
+    QTRY_VERIFY(m_screen->item(idOf(1)) != nullptr);
+    QCOMPARE(copied(idOf(0), idOf(1)), u"Sis has played a song: Trial\nSis has played a song: Other"_s);
+
+    click(u"panel-ooc"_s);
+    send(u"CT#Server#Read https://example.com first.\nBe nice.#1#%"_s);
+    send(u"CT#Maya#hi#0#%"_s);
+    QTRY_VERIFY(m_screen->item(u"ooc-2"_s) != nullptr);
+    QCOMPARE(copied(u"ooc-1"_s, u"ooc-2"_s), u"Server\nRead https://example.com first.\nBe nice.\nMaya\nhi"_s);
 }
 
 // While the program is busy, keys arrive before the page is drawn again.

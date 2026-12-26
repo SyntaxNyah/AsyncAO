@@ -2,6 +2,7 @@
 #include "ui/screen.h"
 #include "ui/theme.h"
 
+#include <QClipboard>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QImage>
@@ -104,6 +105,14 @@ private Q_SLOTS:
     void onlyWhatCanScrollTakesTheWheel();
     void hiddenOverflowIsCutOff();
     void theMouseComesAndGoes();
+    void markedTextIsCopied();
+    void aWrappedLineIsCopiedWhole();
+    void aDoubleClickMarksAWord();
+    void onlySelectableTextIsMarked();
+    void linksInMarkedTextStillWork();
+    void aFieldKeepsTheKeyboardWhileTextIsMarked();
+    void markedTextStaysWhileLinesCome();
+    void markingScrollsAtTheEdge();
     void aDoubleClickIsNoSecondClick();
     void theRightButtonHasItsOwnAction();
     void aClickIsHeard();
@@ -145,6 +154,9 @@ private:
     void show(const QString &content, const Model &model = {}, const QString &css = {});
     [[nodiscard]] std::unique_ptr<Screen> freshScreen(const Model &model) const;
     void click(const QString &id);
+    // With the button down, from the left of one element to the right of another.
+    void mark(const QString &from, const QString &to);
+    [[nodiscard]] QString copied() const;
     void update();
 
     std::unique_ptr<QTemporaryDir> m_folder;
@@ -197,6 +209,24 @@ void LiveTest::click(const QString &id)
     const ElementItem *item = m_screen->item(id);
     const QPoint place = item->mapToScene(item->boundingRect().center()).toPoint();
     QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, place);
+}
+
+void LiveTest::mark(const QString &from, const QString &to)
+{
+    const ElementItem *first = m_screen->item(from);
+    const ElementItem *last = m_screen->item(to);
+    const QPoint start = first->mapToScene({0, first->height() / 2}).toPoint();
+    const QPoint end = last->mapToScene({last->width() - 1, last->height() / 2}).toPoint();
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, start);
+    QTest::mouseMove(m_window.get(), end);
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, end);
+}
+
+QString LiveTest::copied() const
+{
+    QGuiApplication::clipboard()->setText(u"nothing"_s);
+    QTest::keySequence(m_window.get(), QKeySequence::Copy);
+    return QGuiApplication::clipboard()->text();
 }
 
 void LiveTest::conditions_data()
@@ -966,6 +996,130 @@ void LiveTest::hiddenOverflowIsCutOff()
     QVERIFY(m_screen != nullptr);
     update();
     QVERIFY(m_screen->item(u"box"_s)->clip());
+}
+
+void LiveTest::markedTextIsCopied()
+{
+    show(u"<div id=\"log\"><div id=\"a\"><span id=\"name\">Ben</span><span>: </span> <span>Hold <b>it</b>!</span></div>"
+         "<div id=\"b\">What?</div></div><div id=\"other\"></div>"_s,
+         {}, u"#log { user-select: text; } #other { height: 50px; }"_s);
+    QCOMPARE(copied(), u"nothing"_s);
+    const QImage before = m_window->grabWindow();
+    mark(u"a"_s, u"b"_s);
+    update();
+    QVERIFY(m_window->grabWindow() != before);
+    QCOMPARE(copied(), u"Ben: Hold it!\nWhat?"_s);
+
+    // The same from the end to the start.
+    const ElementItem *last = m_screen->item(u"b"_s);
+    const QPoint end = last->mapToScene({last->width() - 1, last->height() / 2}).toPoint();
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, end);
+    QTest::mouseMove(m_window.get(), {0, 5});
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, {0, 5});
+    QCOMPARE(copied(), u"Ben: Hold it!\nWhat?"_s);
+
+    mark(u"name"_s, u"name"_s);
+    QCOMPARE(copied(), u"Ben"_s);
+
+    click(u"other"_s);
+    update();
+    QCOMPARE(copied(), u"nothing"_s);
+    QCOMPARE(m_window->grabWindow(), before);
+}
+
+void LiveTest::aWrappedLineIsCopiedWhole()
+{
+    show(u"<div id=\"a\"><span>one two three four</span> <span>five six seven eight nine</span></div>"
+         "<div id=\"b\">one two three four five six seven</div>"_s,
+         {}, u"screen { user-select: text; } #a, #b { width: 80px; }"_s);
+    const QPoint end = m_screen->item(u"b"_s)->mapToScene({79, m_screen->item(u"b"_s)->height() - 3}).toPoint();
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, {0, 3});
+    QTest::mouseMove(m_window.get(), end);
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, end);
+    QCOMPARE(copied(), u"one two three four five six seven eight nine\none two three four five six seven"_s);
+}
+
+void LiveTest::aDoubleClickMarksAWord()
+{
+    show(u"<div id=\"a\"><span>Hold </span><span id=\"word\">everything</span><span> now</span></div>"_s, {},
+         u"#a { user-select: text; }"_s);
+    const ElementItem *word = m_screen->item(u"word"_s);
+    QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, word->mapToScene(word->boundingRect().center()).toPoint());
+    QCOMPARE(copied(), u"everything"_s);
+}
+
+void LiveTest::onlySelectableTextIsMarked()
+{
+    show(u"<div id=\"a\">one</div><div id=\"log\"><div id=\"b\">two</div><div id=\"c\">three</div>"
+         "<div id=\"d\">four</div></div><div id=\"e\">five</div>"_s,
+         {}, u"#log { user-select: text; } #c { user-select: none; }"_s);
+    mark(u"a"_s, u"d"_s);
+    QCOMPARE(copied(), u"nothing"_s);
+    mark(u"b"_s, u"e"_s);
+    QCOMPARE(copied(), u"two\nfour"_s);
+}
+
+void LiveTest::linksInMarkedTextStillWork()
+{
+    show(u"<div id=\"log\"><span id=\"a\">See </span><a id=\"link\" on-click=\"open\"><b id=\"inside\">this</b></a>"
+         "<span id=\"b\"> page</span></div>"_s,
+         {}, u"#log { user-select: text; }"_s);
+    const QSignalSpy actions(m_screen, &Screen::actionRequested);
+    mark(u"a"_s, u"b"_s);
+    QCOMPARE(copied(), u"See this page"_s);
+    QVERIFY(actions.isEmpty());
+    click(u"inside"_s);
+    QCOMPARE(actions.count(), 1);
+}
+
+void LiveTest::aFieldKeepsTheKeyboardWhileTextIsMarked()
+{
+    Model model;
+    model.texts.insert(u"written"_s, u"mine"_s);
+    show(u"<div id=\"a\">theirs</div><input id=\"field\" bind=\"written\">"_s, model, u"#a { user-select: text; }"_s);
+    click(u"field"_s);
+    QTest::keySequence(m_window.get(), QKeySequence::SelectAll);
+    QCOMPARE(copied(), u"mine"_s);
+    mark(u"a"_s, u"a"_s);
+    QCOMPARE(copied(), u"theirs"_s);
+    QCOMPARE(m_screen->focusedId(), u"field"_s);
+}
+
+void LiveTest::markedTextStaysWhileLinesCome()
+{
+    Model model = withNames({u"one"_s, u"two"_s, u"three"_s});
+    show(u"<div id=\"log\">"_s + playerList() + u"</div>"_s, model, u"#log { user-select: text; }"_s);
+    mark(u"two"_s, u"three"_s);
+    QCOMPARE(copied(), u"two\nthree"_s);
+
+    m_screen->setModel(withNames({u"two"_s, u"three"_s, u"four"_s}));
+    update();
+    QCOMPARE(copied(), u"two\nthree"_s);
+
+    m_screen->setModel(withNames({u"three"_s, u"four"_s}));
+    update();
+    QCOMPARE(copied(), u"nothing"_s);
+}
+
+void LiveTest::markingScrollsAtTheEdge()
+{
+    QStringList names;
+    constexpr int count = 60;
+    for (int i = 0; i < count; ++i) {
+        names.append(u"line%1"_s.arg(i));
+    }
+    show(u"<div id=\"log\">"_s + playerList() + u"</div>"_s, withNames(names),
+         u"#log { user-select: text; overflow: auto; height: 100px; }"_s);
+    constexpr QPoint outside(200, 280);
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, {0, 5});
+    QTest::mouseMove(m_window.get(), outside);
+    const auto lastIsSeen = [this] {
+        const ElementItem *last = m_screen->item(u"line59"_s);
+        return last->mapToItem(m_screen->item(u"log"_s), QPointF()).y() < 100;
+    };
+    QTRY_VERIFY(lastIsSeen());
+    QTRY_COMPARE(copied(), names.join(u'\n'));
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, outside);
 }
 
 void LiveTest::theMouseComesAndGoes()

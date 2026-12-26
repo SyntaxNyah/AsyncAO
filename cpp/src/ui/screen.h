@@ -132,8 +132,9 @@ private:
     PageScrolling m_scrolling{m_page};
     PageStates m_states{m_page, m_styles, m_scrolling};
     PageControls m_controls{m_page};
+    PageSelection m_selection{m_page};
     PageAssets m_assets;
-    PageElements m_elements{m_page, m_styles, m_scrolling, m_states, m_controls, m_assets};
+    PageElements m_elements{m_page, m_styles, m_scrolling, m_states, m_controls, m_selection, m_assets};
     PageLazy m_lazy{m_page, m_styles, m_elements};
     PageUpdate m_update{m_page, m_styles, m_elements};
 

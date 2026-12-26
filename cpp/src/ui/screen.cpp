@@ -7,6 +7,7 @@
 #include "ui/layers.h"
 
 #include <QAccessibilityHints>
+#include <QClipboard>
 #include <QFontDatabase>
 #include <QFontInfo>
 #include <QGuiApplication>
@@ -138,10 +139,13 @@ void Screen::deleteRemoved()
         m_styles.forget(gone);
         m_scrolling.forget(gone);
         m_states.forget(gone);
+        m_selection.forget(gone);
         m_assets.forget(gone);
         std::erase_if(m_soundPlayed, [&gone](const Node *node) { return gone.contains(node); });
         std::erase_if(m_withEffects, [&gone](const Node *node) { return gone.contains(node); });
     }
+    // While the texts that went still exist, no new one has the same address.
+    m_selection.update();
     m_elements.deleteRemoved(gone);
 }
 
@@ -451,16 +455,17 @@ void Screen::updatePolish()
         m_styles.restyleInContainers();
         m_page.showsAgain = true;
     }
-    const std::vector<Node *> newPictures = m_assets.takeChanged();
+    std::vector<Node *> newLooks = m_assets.takeChanged();
+    newLooks.append_range(m_selection.takeChanged());
     if (std::exchange(m_page.showsAgain, false)) {
         showNodes();
         fillLazyElements();
         askForAssets();
-    } else if (!newPictures.empty()) {
-        for (Node *node : newPictures) {
+    } else if (!newLooks.empty()) {
+        for (Node *node : newLooks) {
             showNode(*node);
         }
-        showNewLooks(newPictures);
+        showNewLooks(newLooks);
     }
     // Without this, no key would arrive any more after the focused element went or was hidden.
     if (heldFocus && !holdsFocus()) {
@@ -547,7 +552,9 @@ void Screen::advance()
 {
     const ScreenTime time = m_page.now();
     const PageStyles::Advanced looks = m_styles.advance(time);
-    const PageScrolling::Advanced scrolled = m_scrolling.advance(time);
+    const bool scrollsSelection = m_selection.advance(time);
+    PageScrolling::Advanced scrolled = m_scrolling.advance(time);
+    scrolled.hasScrolled = scrolled.hasScrolled || scrollsSelection;
     if (m_page.needsLayout) {
         // The new layout shows everything itself.
         polish();
@@ -575,7 +582,7 @@ void Screen::advance()
             askForAssets();
         }
     }
-    if (looks.isMoving || scrolled.isMoving || m_fillsMore || m_styles.movesInView()) {
+    if (looks.isMoving || scrolled.isMoving || scrollsSelection || m_fillsMore || m_styles.movesInView()) {
         m_page.requestFrame();
     }
     m_page.pictures.follow();
@@ -588,6 +595,10 @@ void Screen::wheelEvent(QWheelEvent *event)
 
 void Screen::keyPressEvent(QKeyEvent *event)
 {
+    if (event->matches(QKeySequence::Copy) && !m_selection.isEmpty()) {
+        QGuiApplication::clipboard()->setText(m_selection.text());
+        return;
+    }
     if (m_controls.useKey(event->key())) {
         return;
     }

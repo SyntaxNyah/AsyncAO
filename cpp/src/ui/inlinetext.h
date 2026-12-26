@@ -28,6 +28,8 @@ public:
     [[nodiscard]] NaturalWidths measure();
     // Returns the height.
     [[nodiscard]] double place(double width);
+    // Whether there is a space between this text and the one before it, which neither of them has.
+    [[nodiscard]] bool hasSpaceBefore(const Box &text) const;
     // Brings the boxes to where the paragraph is now.
     void follow();
 
@@ -97,5 +99,7 @@ private:
 
 // Finds the children of a box that share lines with others, and gives those that do so no longer their own text back.
 void findInlineText(Box &container);
+// Whose lines the text shares; nothing when it has its own.
+[[nodiscard]] const InlineText *inlineTextOf(const Box &text);
 
 } // namespace ao::ui

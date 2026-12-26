@@ -60,6 +60,13 @@ public:
     [[nodiscard]] bool reactsToState() const { return m_reactsToState; }
     // Tells where the mouse is, while a button is down on it.
     void setTracksPointer(bool tracks);
+    // Its text can be marked, and the mouse does nothing else with it.
+    [[nodiscard]] bool selectsText() const
+    {
+        return m_selectsText && m_takesPointer && !m_isClickable && !m_isDraggable && !m_tracksPointer;
+    }
+    // The left button is down on it.
+    [[nodiscard]] bool isPressed() const { return m_states.testFlag(State::Active); }
     // Whether a click gives it the keyboard.
     void setTakesFocus(bool takes) { m_takesFocus = takes; }
     // Tells when the mouse takes it away.
@@ -82,6 +89,7 @@ Q_SIGNALS:
     // Both in the coordinates of the screen. The first is followed by the second.
     void pointerPressed(QPointF position);
     void pointerMoved(QPointF position);
+    void textDoubleClicked(QPointF position);
     // As scrollLinesOf() counts them.
     void scrolled(QPointF lines);
 
@@ -103,6 +111,7 @@ private:
     [[nodiscard]] std::size_t framesOf(const QHash<QString, images::Animation> &moving) const;
 
     void applyPointer();
+    [[nodiscard]] bool isInsideOfButton() const;
     void takeFocus();
     void setUnderMouse(bool isUnder);
     std::vector<Painted> m_painted;
@@ -131,6 +140,8 @@ private:
     bool m_isSecondClick = false;
     bool m_takesPointer = true;
     std::optional<Qt::CursorShape> m_cursor;
+    bool m_selectsText = false;
+    bool m_hasText = false;
 };
 
 } // namespace ao::ui

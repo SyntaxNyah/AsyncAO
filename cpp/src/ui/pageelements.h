@@ -3,6 +3,7 @@
 #include "ui/pageassets.h"
 #include "ui/pagecontrols.h"
 #include "ui/pagescrolling.h"
+#include "ui/pageselection.h"
 #include "ui/pagestates.h"
 #include "ui/pagestyles.h"
 
@@ -20,9 +21,9 @@ class PageElements
 {
 public:
     PageElements(Page &page, PageStyles &styles, PageScrolling &scrolling, PageStates &states, PageControls &controls,
-                 const PageAssets &assets)
+                 PageSelection &selection, const PageAssets &assets)
         : m_page(page), m_styles(styles), m_scrolling(scrolling), m_states(states), m_controls(controls),
-          m_assets(assets)
+          m_selection(selection), m_assets(assets)
     {
     }
     ~PageElements() = default;
@@ -82,6 +83,7 @@ private:
     PageScrolling &m_scrolling;
     PageStates &m_states;
     PageControls &m_controls;
+    PageSelection &m_selection;
     const PageAssets &m_assets;
     std::vector<Removed> m_removed;
     // By the id of the element; attached whenever there is one.

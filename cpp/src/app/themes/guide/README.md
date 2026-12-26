@@ -332,7 +332,7 @@ mistake with file and line. A value it cannot use is left out, and `asyncao.log`
 | Pictures | `object-fit`, `object-position`, `image-rendering: pixelated` |
 | Motion | `transition`, `animation`, `translate`, `rotate`, `scale`, `transform` |
 | Effects | `opacity`, `filter`, `backdrop-filter`, `mix-blend-mode`, `clip-path` (`circle`, `ellipse`, `inset`, `polygon`), `mask` |
-| Mouse | `cursor` (keywords), `pointer-events`, `user-select: none` |
+| Mouse | `cursor` (keywords), `pointer-events`, `user-select` (`text` or `none`) |
 
 Does not work: `float`, tables, `subgrid`, `cqw` and other container units, relative colors (`from`), `color()`, pictures
 in `cursor`, WOFF2 fonts, `perspective` as a property, pictures in `var()`.
@@ -341,6 +341,8 @@ Different from a browser:
 
 - A word that is too long for its line is broken, unless `overflow-wrap: normal` says otherwise.
 - Spaces and line breaks between two tags are not kept.
+- Text can only be marked and copied where `user-select: text` says so, in the shipped themes in the logs. The elements
+  inside inherit it. What the mouse marks stays inside the outermost element that has it.
 - `@media (width)` asks for the size of the window that shows the screen, `vw` and `vh` as well.
 - `z-index`, `overflow` and rounded corners work, but `overflow: hidden` cuts straight, not along the round corner.
 - A page has the scrollbar of the first element with `overflow: auto`; the others scroll while the mouse is over them.
@@ -356,7 +358,7 @@ these:
 | Variable | What AsyncAO does with it |
 |---|---|
 | `--chat-green`, `--chat-red`, `--chat-orange`, `--chat-blue`, `--chat-yellow`, `--chat-pink`, `--chat-cyan`, `--chat-grey` | The colored words of messages |
-| `--selection-bg`, `--selection-color` | Selected text in a field |
+| `--selection-bg`, `--selection-color` | Marked text, in fields and in logs |
 | `--caret-width` | The line that shows where you write |
 | `--font`, `--font-size` | The usual letters of every screen |
 | `--message-size`, `--speaker-size`, `--log-size` | How large they are in messages, in the names above them and in logs |

@@ -320,6 +320,8 @@ struct ComputedStyle
     // Without one, clickable elements show a hand.
     std::optional<Qt::CursorShape> cursor;
     bool takesPointer = true;
+    // The mouse can mark the text, which can then be copied.
+    bool selectsText = false;
     // Both or none are visible, as in browsers.
     Overflow overflowX = Overflow::Visible;
     Overflow overflowY = Overflow::Visible;
@@ -398,6 +400,14 @@ struct ComputedStyle
             || direction == Direction::ColumnReverse;
     }
 };
+
+struct SelectionColors
+{
+    QColor background;
+    QColor letters;
+};
+// Those of ::selection, or else those of the system.
+[[nodiscard]] SelectionColors selectionColorsOf(const ComputedStyle &style);
 
 // The value with every var() in it replaced.
 [[nodiscard]] QString withVariables(QString value, const QHash<QString, QString> &variables);

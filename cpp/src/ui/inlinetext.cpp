@@ -476,6 +476,20 @@ void InlineText::placeInParents()
     }
 }
 
+bool InlineText::hasSpaceBefore(const Box &text) const
+{
+    qsizetype before = 0;
+    for (const Piece &piece : m_pieces) {
+        if (piece.box == &text) {
+            return QStringView(m_text).sliced(before, piece.start - before).contains(u' ');
+        }
+        if (piece.kind == Kind::Text) {
+            before = piece.end;
+        }
+    }
+    return false;
+}
+
 void InlineText::follow()
 {
     for (const Piece &piece : m_pieces) {
@@ -485,6 +499,25 @@ void InlineText::follow()
             piece.box->rect.moveTopLeft(m_paragraph.rect.topLeft() + piece.area.topLeft() + offset);
         }
     }
+}
+
+const InlineText *inlineTextOf(const Box &text)
+{
+    if (!text.sharesLines) {
+        return nullptr;
+    }
+    const Box *outermost = &text;
+    while (outermost->parent->sharesLines) {
+        outermost = outermost->parent;
+    }
+    const auto &children = outermost->parent->children;
+    const auto place = std::ranges::find(children, outermost, [](const auto &child) { return child.get(); });
+    const auto index = static_cast<std::size_t>(place - children.begin());
+    const auto &texts = outermost->parent->inlineTexts;
+    const auto found = std::ranges::find_if(texts, [index](const auto &lines) {
+        return index >= lines->first() && index < lines->first() + lines->count();
+    });
+    return found != texts.end() ? found->get() : nullptr;
 }
 
 void findInlineText(Box &container)

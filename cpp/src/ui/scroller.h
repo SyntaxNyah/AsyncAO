@@ -30,6 +30,7 @@ public:
     void reveal(const QRectF &part, ScreenTime now);
     // Without moving there.
     void jumpTo(QPointF position);
+    void jumpBy(QPointF distance) { jumpTo(position() + distance); }
     // Moves on to this time; true while it has not arrived.
     bool advance(ScreenTime now);
     [[nodiscard]] bool isMoving() const { return m_down.isMoving() || m_across.isMoving(); }

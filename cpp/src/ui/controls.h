@@ -30,6 +30,7 @@ public:
     [[nodiscard]] virtual QQuickItem &item() = 0;
     [[nodiscard]] virtual QString content() const = 0;
     virtual void setContent(const QString &text) = 0;
+    virtual void deselectText() = 0;
     // Follows the look and the size of the element around it.
     virtual void show(const Box &box, bool usesOwnLetters) = 0;
     // Whether the letters are drawn from their curves, as last shown.
@@ -75,6 +76,7 @@ public:
     [[nodiscard]] QQuickItem &item() override { return *this; }
     [[nodiscard]] QString content() const override { return text(); }
     void setContent(const QString &text) override { setText(text); }
+    void deselectText() override { deselect(); }
     void show(const Box &box, bool usesOwnLetters) override;
     [[nodiscard]] bool usesOwnLetters() const override { return renderType() == CurveRendering; }
     void setColors(const QList<ColoredText> &colors) override;
@@ -121,6 +123,7 @@ public:
     [[nodiscard]] QQuickItem &item() override { return *this; }
     [[nodiscard]] QString content() const override { return m_text->text(); }
     void setContent(const QString &text) override { m_text->setText(text); }
+    void deselectText() override { m_text->deselect(); }
     void show(const Box &box, bool usesOwnLetters) override;
     [[nodiscard]] bool usesOwnLetters() const override
     {
