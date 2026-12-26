@@ -756,6 +756,15 @@ struct PGI {
     bool operator==(const PGI &) const = default;
 };
 
+// Where the player stands now, for the others in their pair group, who get it with the next PG.
+struct PGP {
+    Offset offset;
+    Flip flip = Flip::none;
+    QJsonObject extras;
+
+    bool operator==(const PGP &) const = default;
+};
+
 // The pair group in which the MS that follows is spoken, sent right before that MS and its MEX.
 struct PGS {
     QString layout;
@@ -1093,6 +1102,7 @@ using PacketToServer = std::variant<
     MEXToServer,
     MSToServer,
     PE,
+    PGP,
     PGToServer,
     RC,
     RD,

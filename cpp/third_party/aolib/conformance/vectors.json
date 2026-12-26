@@ -1266,6 +1266,20 @@
     }
   },
   {
+    "id": "PGP",
+    "header": "PGP",
+    "receiver": "server",
+    "fanta": "PGP#20&-5#1#%",
+    "json": {
+      "$header": "PGP",
+      "offset": {
+        "x": 20,
+        "y": -5
+      },
+      "flip": "horizontal"
+    }
+  },
+  {
     "id": "PGToClient",
     "header": "PG",
     "receiver": "client",

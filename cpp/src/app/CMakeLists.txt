@@ -17,6 +17,7 @@ qt_add_library(ao_app STATIC
     emotepreview.cpp emotepreview.h
     fonts.cpp fonts.h
     pairpreview.cpp pairpreview.h
+    pairplacesender.cpp pairplacesender.h
     placeinput.cpp placeinput.h
     demoeditor.cpp demoeditor.h
     demoexport.cpp demoexport.h

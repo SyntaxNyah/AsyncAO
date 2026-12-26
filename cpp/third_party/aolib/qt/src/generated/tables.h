@@ -307,6 +307,8 @@ inline constexpr QLatin1StringView packetHeader<PE>{"PE"};
 template<>
 inline constexpr QLatin1StringView packetHeader<PGI>{"PGI"};
 template<>
+inline constexpr QLatin1StringView packetHeader<PGP>{"PGP"};
+template<>
 inline constexpr QLatin1StringView packetHeader<PGS>{"PGS"};
 template<>
 inline constexpr QLatin1StringView packetHeader<PGToClient>{"PG"};

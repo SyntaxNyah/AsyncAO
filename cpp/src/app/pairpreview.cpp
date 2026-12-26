@@ -2,6 +2,7 @@
 
 #include "courtroom/characterfile.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace ao::app {
@@ -43,7 +44,7 @@ PairPreview::PairPreview(ui::Screen &screen, Courtroom &courtroom, QObject *pane
     // Nothing is loaded for it before the theme shows it.
     connect(&m_viewport, &QQuickItem::windowChanged, this, &PairPreview::show);
     connect(&m_courtroom.sprites(), &stage::Sprites::changed, this, [this](const stage::SpritePointer &sprite) {
-        if (sprite == m_own || sprite == m_partner) {
+        if (sprite == m_own || m_ghosts.contains(sprite)) {
             show();
         }
     });
@@ -70,53 +71,65 @@ stage::SpritePointer PairPreview::pictureOf(const QString &character, const QStr
                                      media::Group::Sprite);
 }
 
-void PairPreview::askForPartner(const QString &character)
+QString PairPreview::firstEmoteOf(const QString &character)
 {
-    if (character == m_asked) {
-        return;
+    if (const auto known = m_firstEmotes.constFind(character); known != m_firstEmotes.cend()) {
+        return *known;
     }
-    m_asked = character;
-    m_firstEmote.clear();
     if (m_courtroom.room().assets().isEmpty()) {
-        return;
+        return {};
     }
+    m_firstEmotes.insert(character, {});
     m_courtroom.media()
         .get({.name = m_courtroom.room().assets().characterFile(character)}, media::Urgency::Now)
         .then(this, [this, character](const media::MediaResult &found) {
-            if (character != m_asked || !found) {
-                return;
+            if (const auto asked = m_firstEmotes.find(character); asked != m_firstEmotes.end() && found) {
+                *asked = courtroom::CharacterFile(found->bytes).emotes().value(0).picture;
+                show();
             }
-            m_firstEmote = courtroom::CharacterFile(found->bytes).emotes().value(0).picture;
-            show();
         });
+    return {};
+}
+
+std::optional<viewport::Layer> PairPreview::ghostOf(const PairFigure &figure)
+{
+    SeenFigure seen = m_courtroom.lastSeen(figure.character).value_or(SeenFigure());
+    if (seen.emote.isEmpty()) {
+        seen.folder = m_courtroom.room().characters().value(figure.character);
+        seen.emote = firstEmoteOf(seen.folder);
+    }
+    if (seen.emote.isEmpty()) {
+        return std::nullopt;
+    }
+    const stage::SpritePointer sprite = pictureOf(seen.folder, seen.emote);
+    m_ghosts.append(sprite);
+    look::Look look = seen.look;
+    look.opacity = look.opacity * partnerOpacity / look::Look::usual;
+    return viewport::Layer{
+        .picture = sprite->picture, .offset = shareOf(figure.offset), .isMirrored = figure.isFlipped, .look = look};
 }
 
 void PairPreview::show()
 {
     m_own.reset();
-    m_partner.reset();
+    m_ghosts.clear();
     if (m_viewport.window() == nullptr) {
         m_viewport.setLayers({});
         return;
     }
     const Pairing &pairing = m_courtroom.pairing();
+    const QList<PairFigure> others = m_courtroom.pairFigures();
+    m_firstEmotes.removeIf([&](const auto &known) {
+        return std::ranges::none_of(others, [&](const PairFigure &figure) {
+            return m_courtroom.room().characters().value(figure.character) == known.key();
+        });
+    });
     QList<viewport::Layer> figures;
-    if (const auto character = m_courtroom.partner(); character && character != m_courtroom.room().character()) {
-        SeenFigure partner = m_courtroom.lastSeen(*character).value_or(SeenFigure());
-        if (partner.emote.isEmpty()) {
-            const QString name = m_courtroom.room().characters().value(*character);
-            askForPartner(name);
-            partner.folder = name;
-            partner.emote = m_firstEmote;
-        }
-        if (!partner.emote.isEmpty()) {
-            m_partner = pictureOf(partner.folder, partner.emote);
-            look::Look look = partner.look;
-            look.opacity = look.opacity * partnerOpacity / look::Look::usual;
-            figures.append({.picture = m_partner->picture,
-                            .offset = shareOf(partner.offset),
-                            .isMirrored = partner.isFlipped,
-                            .look = look});
+    qsizetype behind = 0;
+    for (const PairFigure &figure : others) {
+        if (const auto ghost = ghostOf(figure)) {
+            figures.append(*ghost);
+            behind += figure.isInFront ? 0 : 1;
         }
     }
     if (const QList<courtroom::Emote> &emotes = m_courtroom.emotes(); !emotes.isEmpty()) {
@@ -125,7 +138,7 @@ void PairPreview::show()
                                   .offset = shareOf(pairing.offset),
                                   .isMirrored = pairing.isFlipped,
                                   .look = m_courtroom.look()};
-        figures.insert(pairing.isSpeakerInFront ? figures.size() : 0, own);
+        figures.insert(behind, own);
     }
     QList<viewport::Layer> layers = m_courtroom.stage().background() + figures + m_courtroom.stage().desk();
     for (viewport::Layer &layer : layers) {

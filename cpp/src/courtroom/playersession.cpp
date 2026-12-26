@@ -445,6 +445,11 @@ void PlayerSession::setHealth(ao2::PenaltyBar bar, int value)
     send(ao2::HPToServer{.bar = bar, .value = value, .extras = {}});
 }
 
+void PlayerSession::sendPairPlace(ao2::Offset offset, bool isFlipped)
+{
+    send(ao2::PGP{.offset = offset, .flip = isFlipped ? ao2::Flip::horizontal : ao2::Flip::none, .extras = {}});
+}
+
 void PlayerSession::playAnimation(ao2::RTAnimation animation, const QString &name)
 {
     const bool isVerdict = animation == ao2::RTAnimation::guilty || animation == ao2::RTAnimation::not_guilty;

@@ -779,12 +779,15 @@ void SessionTest::pairGroupsAreRead()
     QVERIFY(m_sent.contains(u"PG#%"_s));
 
     const QSignalSpy groups(m_player.get(), &PlayerSession::pairGroupChanged);
-    receive(uR"(PG#wide#3#7#Defence#{"uid":3}#{"uid":7,"pending":true}#%)"_s);
+    receive(uR"(PG#wide#3#7#Defence#{"uid":3}#{"uid":7,"pending":true}#{"uid":8,"x":20,"y":-5,"flip":true}#%)"_s);
     const PairGroup group{.layout = PairLayout::Wide,
                           .admin = 3,
                           .focus = 7,
                           .name = u"Defence"_s,
-                          .members = {{.number = 3, .isInvited = false}, {.number = 7, .isInvited = true}}};
+                          .members
+                          = {{.number = 3, .isInvited = false},
+                             {.number = 7, .isInvited = true},
+                             {.number = 8, .isInvited = false, .offset = {.x = 20, .y = -5}, .isFlipped = true}}};
     QCOMPARE(groups.constLast().constFirst().value<PairGroup>(), group);
     receive(u"PG##-1#-1##%"_s);
     QVERIFY(groups.constLast().constFirst().value<PairGroup>().members.isEmpty());

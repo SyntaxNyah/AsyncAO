@@ -6,6 +6,7 @@
 #include "app/evidencepictures.h"
 #include "app/inventory.h"
 #include "app/messagesound.h"
+#include "app/pairplacesender.h"
 #include "app/positions.h"
 #include "app/room.h"
 #include "app/stagevalues.h"
@@ -94,6 +95,16 @@ struct Pairing
     bool isXLocked = false;
     bool isYLocked = false;
     bool isFlipped = false;
+};
+
+// Somebody who appears next to the player.
+struct PairFigure
+{
+    // Their character, by its place in the list.
+    int character = 0;
+    ao2::Offset offset;
+    bool isFlipped = false;
+    bool isInFront = false;
 };
 
 // How a character of the list has last been on the stage.
@@ -209,6 +220,8 @@ public:
     [[nodiscard]] const Pairing &pairing() const { return m_pairing; }
     // The character next to the player: the chosen one, or on servers with pair groups that of the other player.
     [[nodiscard]] std::optional<int> partner() const;
+    // Everyone who stands next to the player with their next message, from back to front.
+    [[nodiscard]] QList<PairFigure> pairFigures() const;
     // The same partner again ends pairing.
     void choosePartner(int character);
     void setSpeakerInFront(bool isInFront);
@@ -328,6 +341,8 @@ private:
     void logSong(const courtroom::Song &song);
     void addToLog(LogLine line);
     void remember(const courtroom::ChatMessage &message);
+    // The character of a player, by its place in the list.
+    [[nodiscard]] std::optional<int> characterOf(int player) const;
     void shortenLogs();
     [[nodiscard]] bool hasCallword(const QString &text) const;
     // Gets the player's attention.
@@ -373,6 +388,7 @@ private:
     QString m_effectFolder;
     MessageSound m_messageSound;
     Pairing m_pairing;
+    PairPlaceSender m_pairPlace{*m_room, m_pairing};
     // By their places in the list of characters.
     QHash<int, SeenFigure> m_seen;
     Inventory &m_inventory;

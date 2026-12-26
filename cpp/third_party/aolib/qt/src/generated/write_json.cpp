@@ -430,6 +430,12 @@ static void writeJson(JsonWriter &out, const PGI &packet)
     out.field("group"_L1, packet.group);
 }
 
+static void writeJson(JsonWriter &out, const PGP &packet)
+{
+    out.field("offset"_L1, packet.offset);
+    out.field("flip"_L1, packet.flip);
+}
+
 static void writeJson(JsonWriter &out, const PGS &packet)
 {
     out.field("layout"_L1, packet.layout);

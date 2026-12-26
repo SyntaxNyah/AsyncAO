@@ -35,6 +35,9 @@ struct PairGroup
     {
         int number = 0;
         bool isInvited = false;
+        // Where they stand now, also when they have not said anything there yet.
+        ao2::Offset offset{};
+        bool isFlipped = false;
         bool operator==(const Member &) const = default;
     };
 

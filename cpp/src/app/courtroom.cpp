@@ -56,6 +56,8 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
         m_healthChanges.at(static_cast<std::size_t>(bar)) = {.number = ++m_healthChangeCount, .before = before};
         m_healthChangeEnd.start();
     });
+    connect(this, &Courtroom::changed, &m_pairPlace, &PairPlaceSender::follow);
+    connect(m_room.get(), &Room::pairGroupChanged, &m_pairPlace, &PairPlaceSender::follow);
     m_healthChangeEnd.setSingleShot(true);
     m_healthChangeEnd.setInterval(healthChangeTime);
     connect(&m_healthChangeEnd, &QTimer::timeout, this, [this] {
@@ -581,10 +583,48 @@ std::optional<int> Courtroom::partner() const
         return std::nullopt;
     }
     const int other = pair.constFirst() == m_room->number() ? pair.constLast() : pair.constFirst();
+    return characterOf(other);
+}
+
+std::optional<int> Courtroom::characterOf(int player) const
+{
     const QList<courtroom::Player> &players = m_room->players();
-    const auto player = std::ranges::find(players, other, &courtroom::Player::id);
-    const int character = player != players.end() ? m_room->characterNamed(player->character) : -1;
+    const auto known = std::ranges::find(players, player, &courtroom::Player::id);
+    const int character = known != players.end() ? m_room->characterNamed(known->character) : -1;
     return character >= 0 ? std::optional(character) : std::nullopt;
+}
+
+QList<PairFigure> Courtroom::pairFigures() const
+{
+    if (!m_room->features().has(courtroom::feature::pairGroups)) {
+        if (!m_pairing.partner || m_pairing.partner == m_room->character()) {
+            return {};
+        }
+        const SeenFigure seen = lastSeen(*m_pairing.partner).value_or(SeenFigure());
+        return {{.character = *m_pairing.partner,
+                 .offset = seen.offset,
+                 .isFlipped = seen.isFlipped,
+                 .isInFront = !m_pairing.isSpeakerInFront}};
+    }
+    const courtroom::PairGroup &group = m_room->pairGroup();
+    // There, everybody has the stage for themselves.
+    if (group.layout == courtroom::PairLayout::Commentary) {
+        return {};
+    }
+    const bool isPair = group.joined().size() == 2;
+    QList<PairFigure> figures;
+    bool isInFront = true;
+    for (const courtroom::PairGroup::Member &member : group.members) {
+        if (member.number == m_room->number()) {
+            isInFront = false;
+        } else if (const auto character = characterOf(member.number); character && !member.isInvited) {
+            figures.prepend({.character = *character,
+                             .offset = member.offset,
+                             .isFlipped = member.isFlipped,
+                             .isInFront = isPair ? !m_pairing.isSpeakerInFront : isInFront});
+        }
+    }
+    return figures;
 }
 
 void Courtroom::choosePartner(int character)

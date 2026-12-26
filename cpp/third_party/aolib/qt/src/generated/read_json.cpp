@@ -430,6 +430,12 @@ static void readJson(JsonReader &in, PGI &packet)
     in.string("group"_L1, packet.group, Need::Optional);
 }
 
+static void readJson(JsonReader &in, PGP &packet)
+{
+    in.object("offset"_L1, packet.offset, Need::Optional);
+    in.enumeration("flip"_L1, packet.flip, Need::Optional);
+}
+
 static void readJson(JsonReader &in, PGS &packet)
 {
     in.string("layout"_L1, packet.layout, Need::Optional);
@@ -680,6 +686,7 @@ static constexpr JsonEntry<PacketToServer> serverPackets[] = {
     {"MS"_L1, &readJsonAs<MSToServer, PacketToServer>},
     {"PE"_L1, &readJsonAs<PE, PacketToServer>},
     {"PG"_L1, &readJsonAs<PGToServer, PacketToServer>},
+    {"PGP"_L1, &readJsonAs<PGP, PacketToServer>},
     {"RC"_L1, &readJsonAs<RC, PacketToServer>},
     {"RD"_L1, &readJsonAs<RD, PacketToServer>},
     {"RM"_L1, &readJsonAs<RM, PacketToServer>},

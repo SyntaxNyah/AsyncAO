@@ -400,6 +400,12 @@ static void writeText(TextWriter &out, const PGI &packet)
     out.string(packet.group);
 }
 
+static void writeText(TextWriter &out, const PGP &packet)
+{
+    out.object(packet.offset, offsetWire, "offset"_L1);
+    out.wireEnum(packet.flip);
+}
+
 static void writeText(TextWriter &out, const PGS &packet)
 {
     out.string(packet.layout);

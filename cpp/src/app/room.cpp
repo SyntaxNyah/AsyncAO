@@ -215,6 +215,7 @@ void Room::sendRequests()
     connect(this, &Room::playSongRequested, player, &courtroom::PlayerSession::playSong);
     connect(this, &Room::goToAreaRequested, player, &courtroom::PlayerSession::goToArea);
     connect(this, &Room::setHealthRequested, player, &courtroom::PlayerSession::setHealth);
+    connect(this, &Room::sendPairPlaceRequested, player, &courtroom::PlayerSession::sendPairPlace);
     connect(this, &Room::playAnimationRequested, player, &courtroom::PlayerSession::playAnimation);
     connect(this, &Room::addEvidenceRequested, player, &courtroom::PlayerSession::addEvidence);
     connect(this, &Room::editEvidenceRequested, player, &courtroom::PlayerSession::editEvidence);
@@ -396,6 +397,11 @@ void Room::editEvidence(qsizetype index, const ao2::LEEvidenceItem &item)
 void Room::removeEvidence(qsizetype index)
 {
     Q_EMIT removeEvidenceRequested(static_cast<int>(index), QPrivateSignal());
+}
+
+void Room::sendPairPlace(ao2::Offset offset, bool isFlipped)
+{
+    Q_EMIT sendPairPlaceRequested(offset, isFlipped, QPrivateSignal());
 }
 
 void Room::setHealth(ao2::PenaltyBar bar, int value)

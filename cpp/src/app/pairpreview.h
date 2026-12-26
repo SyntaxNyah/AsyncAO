@@ -6,8 +6,12 @@
 #include "ui/screen.h"
 #include "viewport/viewport.h"
 
+#include <QHash>
+#include <QList>
 #include <QObject>
 #include <QString>
+
+#include <optional>
 
 namespace ao::app {
 
@@ -25,8 +29,10 @@ public:
 private:
     void move(ao2::Offset offset);
     void show();
-    // Finds out which emote the partner begins with, for one who has not been on the stage yet.
-    void askForPartner(const QString &character);
+    // Nothing until its picture is known.
+    [[nodiscard]] std::optional<viewport::Layer> ghostOf(const PairFigure &figure);
+    // The emote that a character begins with, for one who has not been on the stage yet; empty until that is known.
+    [[nodiscard]] QString firstEmoteOf(const QString &character);
     [[nodiscard]] stage::SpritePointer pictureOf(const QString &character, const QString &emote);
 
     Courtroom &m_courtroom;
@@ -35,10 +41,9 @@ private:
     // Where the player was when they were taken.
     ao2::Offset m_start;
     stage::SpritePointer m_own;
-    stage::SpritePointer m_partner;
-    // Whose first emote was asked for, and what it is; empty until that is known.
-    QString m_asked;
-    QString m_firstEmote;
+    QList<stage::SpritePointer> m_ghosts;
+    // By character. Only of those who stand next to the player.
+    QHash<QString, QString> m_firstEmotes;
 };
 
 } // namespace ao::app

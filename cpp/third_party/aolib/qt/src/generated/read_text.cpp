@@ -400,6 +400,12 @@ static void readText(TextReader &in, PGI &packet)
     in.string(packet.group);
 }
 
+static void readText(TextReader &in, PGP &packet)
+{
+    in.object(packet.offset, offsetWire, "offset"_L1);
+    in.wireEnum(packet.flip, "flip"_L1);
+}
+
 static void readText(TextReader &in, PGS &packet)
 {
     in.string(packet.layout);
@@ -637,6 +643,7 @@ static constexpr TextEntry<PacketToServer> serverPackets[] = {
     {"MS"_L1, &readTextAs<MSToServer, PacketToServer>},
     {"PE"_L1, &readTextAs<PE, PacketToServer>},
     {"PG"_L1, &readTextAs<PGToServer, PacketToServer>},
+    {"PGP"_L1, &readTextAs<PGP, PacketToServer>},
     {"RC"_L1, &readTextAs<RC, PacketToServer>},
     {"RD"_L1, &readTextAs<RD, PacketToServer>},
     {"RM"_L1, &readTextAs<RM, PacketToServer>},

@@ -29,6 +29,8 @@ private Q_SLOTS:
     void theAdminDecides();
     void theAdminNamesTheGroup();
     void theFirstInvitationHasTheName();
+    void theOthersAreToldWhereThePlayerStands();
+    void thePreviewShowsWhereTheOthersStand();
     void othersOnlyWatch();
     void onlyTheWaysOfTheServerAreOffered();
     void playersAreInvitedFromTheList();
@@ -42,6 +44,8 @@ private Q_SLOTS:
 private:
     void openPanel(const QString &panel, const QString &features = withGroups);
     void say(const QString &scene, const QString &who, const QString &text);
+    // The places that the server was told, in order.
+    [[nodiscard]] QStringList places() const;
     // The last command of the player.
     [[nodiscard]] QString command() const;
     [[nodiscard]] bool isShown(const QString &id) { return m_screen->item(id) != nullptr; }
@@ -200,6 +204,81 @@ void GroupPanelTest::theFirstInvitationHasTheName()
     send(u"PG##-1#-1##%"_s);
     QTRY_VERIFY(isShown(u"pair-next-name"_s));
     QVERIFY(text(u"pair.name"_s).isEmpty());
+}
+
+QStringList GroupPanelTest::places() const
+{
+    QStringList places;
+    for (const auto &frame : *m_received) {
+        if (const QString text = frame.constFirst().toString(); text.startsWith(u"PGP#")) {
+            places.append(text);
+        }
+    }
+    return places;
+}
+
+void GroupPanelTest::theOthersAreToldWhereThePlayerStands()
+{
+    openPanel(u"pairing"_s);
+    m_courtroom->setOffset({.x = 10, .y = 0});
+    send(uR"(PG#together#1#1##{"uid":1}#{"uid":5}#%)"_s);
+    QTRY_COMPARE(places(), QStringList(u"PGP#10&0#0#%"_s));
+    // A slider that is pulled is not sent with every step, but where it ends is.
+    constexpr int end = 50;
+    for (int x = 11; x <= end; ++x) {
+        m_courtroom->setOffset({.x = x, .y = -5});
+    }
+    m_courtroom->setFlipped(true);
+    QTRY_COMPARE(places().constLast(), u"PGP#50&-5#1#%"_s);
+    QCOMPARE(places().size(), 2);
+
+    // Without a group it is nobody's business.
+    send(u"PG##-1#-1##%"_s);
+    QTRY_VERIFY(!isShown(u"pair-group"_s));
+    m_courtroom->setOffset({.x = 0, .y = 0});
+    send(uR"(PG#together#5#5##{"uid":1}#{"uid":5}#%)"_s);
+    QTRY_COMPARE(places().constLast(), u"PGP#0&0#1#%"_s);
+    QCOMPARE(places().size(), 3);
+}
+
+void GroupPanelTest::thePreviewShowsWhereTheOthersStand()
+{
+    openPanel(u"pairing"_s);
+    send(u"PU#5#1#Maya#%"_s);
+    send(u"PR#6#0#%"_s);
+    send(u"PU#6#1#Phoenix#%"_s);
+    send(u"PU#6#3#0#%"_s);
+    const auto figures = [this] {
+        m_screen->ensurePolished();
+        const auto *place = m_screen->item(u"pairing-preview"_s);
+        const auto *view = qobject_cast<ao::viewport::Viewport *>(place->childItems().value(0));
+        QList<ao::viewport::Layer> shown = view != nullptr ? view->layers() : QList<ao::viewport::Layer>();
+        shown.removeIf([](const ao::viewport::Layer &layer) { return layer.picture.isEmpty(); });
+        return shown;
+    };
+    // The background, and the player themselves.
+    send(u"BN#court#def#%"_s);
+    constexpr qsizetype alone = 2;
+    QTRY_COMPARE(figures().size(), alone);
+    // Maya has said nothing yet.
+    send(uR"(PG#together#1#1##{"uid":1}#{"uid":5,"x":30,"y":-10,"flip":true}#%)"_s);
+    QTRY_COMPARE(figures().size(), alone + 1);
+    constexpr qsizetype ghost = 1;
+    QCOMPARE(figures().at(ghost).offset, QPointF(0.3, -0.1));
+    QVERIFY(figures().at(ghost).isMirrored);
+    send(uR"(PG#together#1#1##{"uid":1}#{"uid":5,"x":-40}#%)"_s);
+    QTRY_COMPARE(figures().at(ghost).offset, QPointF(-0.4, 0));
+    QVERIFY(!figures().at(ghost).isMirrored);
+
+    // In a bigger group everybody is there, in its order: Phoenix before the player, Maya behind.
+    send(uR"(PG#together#1#1##{"uid":6,"x":20}#{"uid":1}#{"uid":5,"x":-40}#%)"_s);
+    QTRY_COMPARE(figures().size(), alone + 2);
+    QCOMPARE(figures().at(ghost).offset, QPointF(-0.4, 0));
+    QVERIFY(figures().at(ghost + 1).look.isUsual());
+    QCOMPARE(figures().at(ghost + 2).offset, QPointF(0.2, 0));
+    // Commentators are in the corner.
+    send(uR"(PG#commentary#1#1##{"uid":6,"x":20}#{"uid":1}#{"uid":5,"x":-40}#%)"_s);
+    QTRY_COMPARE(figures().size(), alone);
 }
 
 void GroupPanelTest::othersOnlyWatch()

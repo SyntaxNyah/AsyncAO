@@ -64,9 +64,10 @@ std::expected<ReceivedPacket, ProtocolError> ServerProtocol::receive(QStringView
 
 std::expected<QString, ProtocolError> ServerProtocol::encode(const OutgoingPacket &packet) const
 {
-    // Servers know MEX only as text. In JSON, those with an older aolib refuse MC for its new field "no_repeat"; in
-    // text it is only one more bit.
+    // Servers know MEX and pair groups only as text. In JSON, those with an older aolib refuse MC for its new field
+    // "no_repeat"; in text it is only one more bit.
     const bool isAlwaysText = std::holds_alternative<ao2::MEXToServer>(packet.packet)
+        || std::holds_alternative<ao2::PGToServer>(packet.packet) || std::holds_alternative<ao2::PGP>(packet.packet)
         || std::holds_alternative<ao2::MCToServer>(packet.packet);
     const bool isJson = m_usesJson && !isAlwaysText;
     const auto format = isJson ? ao2::WireFormat::Json : ao2::WireFormat::Text;

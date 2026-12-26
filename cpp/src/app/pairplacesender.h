@@ -1,0 +1,42 @@
+#pragma once
+
+#include "app/room.h"
+
+#include <QObject>
+#include <QTimer>
+
+#include <ao2/packets.h>
+#include <optional>
+
+namespace ao::app {
+
+struct Pairing;
+
+// Tells the others in the pair group where the player stands, so that they need no message to see it.
+class PairPlaceSender : public QObject
+{
+    Q_OBJECT
+
+public:
+    PairPlaceSender(Room &room, const Pairing &pairing);
+    Q_DISABLE_COPY_MOVE(PairPlaceSender)
+    ~PairPlaceSender() override;
+
+    void follow();
+
+private:
+    struct Place
+    {
+        ao2::Offset offset;
+        bool isFlipped = false;
+        bool operator==(const Place &) const = default;
+    };
+
+    Room &m_room;
+    const Pairing &m_pairing;
+    // What the group knows; nothing outside of one.
+    std::optional<Place> m_sent;
+    QTimer m_pause;
+};
+
+} // namespace ao::app

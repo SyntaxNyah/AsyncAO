@@ -55,7 +55,10 @@ PairGroup readPairGroup(const ao2::PGToClient &packet)
     for (const QString &text : packet.members.first(std::min(packet.members.size(), mostMembers))) {
         const QJsonObject member = memberOf(text);
         if (const int number = member.value("uid"_L1).toInt(-1); number >= 0) {
-            group.members.append({.number = number, .isInvited = member.value("pending"_L1).toBool()});
+            group.members.append({.number = number,
+                                  .isInvited = member.value("pending"_L1).toBool(),
+                                  .offset = {.x = percentOf(member, "x"_L1), .y = percentOf(member, "y"_L1)},
+                                  .isFlipped = member.value("flip"_L1).toBool()});
         }
     }
     return group;

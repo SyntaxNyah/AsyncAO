@@ -109,6 +109,7 @@ public:
         return m_health.at(static_cast<std::size_t>(bar));
     }
     void setHealth(ao2::PenaltyBar bar, int value);
+    void sendPairPlace(ao2::Offset offset, bool isFlipped);
     // Who may use the controls of a judge.
     [[nodiscard]] ao2::JudgeState judgeState() const { return m_judgeState; }
     [[nodiscard]] bool recordsTestimony() const { return m_recordsTestimony; }
@@ -205,6 +206,7 @@ Q_SIGNALS:
     void editEvidenceRequested(int index, const ao2::LEEvidenceItem &item, QPrivateSignal);
     void removeEvidenceRequested(int index, QPrivateSignal);
     void setHealthRequested(ao2::PenaltyBar bar, int value, QPrivateSignal);
+    void sendPairPlaceRequested(ao2::Offset offset, bool isFlipped, QPrivateSignal);
     void playAnimationRequested(ao2::RTAnimation animation, const QString &name, QPrivateSignal);
     void playSongRequested(const QString &track, const QString &showname, const ao2::MusicEffects &effects,
                            QPrivateSignal);
