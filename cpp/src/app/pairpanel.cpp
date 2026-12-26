@@ -11,8 +11,7 @@ using namespace Qt::StringLiterals;
 using ui::flag;
 namespace feature = courtroom::feature;
 
-PairPanel::PairPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+PairPanel::PairPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     handleInput();
     const auto follow = [this] {
@@ -27,8 +26,6 @@ PairPanel::PairPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     connect(&m_courtroom, &Courtroom::changed, this, &PairPanel::updateList);
     updateList();
 }
-
-PairPanel::~PairPanel() = default;
 
 void PairPanel::handleInput()
 {

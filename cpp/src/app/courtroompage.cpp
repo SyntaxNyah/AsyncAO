@@ -15,35 +15,21 @@ using ui::flag;
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom,
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
-      m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_effects(screen, *m_courtroom, this),
-      m_sounds(screen, *m_courtroom, this), m_position(screen, *m_courtroom, this),
-      m_writing(screen, *m_courtroom, this), m_clocks(screen, this),
-      m_emotePreview(screen, *m_courtroom, *m_places, EmotePreview::Place::BesideTheEmotes, this),
-      m_stageView(screen, m_courtroom->stage(),
-                  {.viewport = &m_courtroom->viewport(),
-                   .overChatbox = &m_courtroom->overChatbox(),
-                   .sticker = &m_courtroom->sticker(),
-                   .comment = &m_courtroom->comment()},
-                  this)
+      m_panels(screen, *m_courtroom, *m_places, EmotePreview::Place::BesideTheEmotes, pictures, this),
+      m_clocks(screen, this), m_stageView(screen, m_courtroom->stage(),
+                                          {.viewport = &m_courtroom->viewport(),
+                                           .overChatbox = &m_courtroom->overChatbox(),
+                                           .sticker = &m_courtroom->sticker(),
+                                           .comment = &m_courtroom->comment()},
+                                          this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
-    connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
-    connect(&m_effects, &EffectPanel::changed, this, &CourtroomPage::show);
-    connect(&m_sounds, &MessageSoundPanel::changed, this, &CourtroomPage::show);
-    connect(&m_position, &PositionPanel::changed, this, &CourtroomPage::show);
-    connect(&m_writing, &WritingPanel::changed, this, &CourtroomPage::show);
     m_clocks.setClocks(m_courtroom->room().clocks());
     connect(&m_clocks, &ClockPanel::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->room(), &Room::clocksChanged, this,
             [this] { m_clocks.setClocks(m_courtroom->room().clocks()); });
     connect(m_courtroom.get(), &Courtroom::noticesChanged, this, &CourtroomPage::show);
-    connect(&m_screen, &ui::Screen::assetWanted, this,
-            [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
-    connect(&m_emotePreview, &EmotePreview::changed, this, &CourtroomPage::show);
-    connect(&m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
-    connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
-    connect(m_places.get(), &PanelPlaces::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::began, this, &CourtroomPage::show);
     connect(&m_courtroom->stage().comments(), &stage::Comments::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::effectsChanged, this, &CourtroomPage::show);
@@ -59,7 +45,6 @@ void CourtroomPage::handleInput()
         m_courtroom->chooseEmote(number.toInt() - 1);
         m_screen.focus(u"say"_s);
     });
-    m_places->handleActions(m_handlers);
     // From the stage to the panel.
     m_handlers.onAction(u"emote.use"_s, [this](const QString &which) {
         const auto emotes = m_courtroom->emotes();
@@ -126,7 +111,6 @@ ui::Model CourtroomPage::model() const
     if (!m_courtroom->notices().isEmpty()) {
         model.texts.insert(u"notice"_s, m_courtroom->notices().constFirst());
     }
-    m_places->addTo(model);
     QList<ui::Model::Entry> emotes;
     qsizetype number = 0;
     for (const courtroom::Emote &emote : m_courtroom->emotes()) {
@@ -140,13 +124,7 @@ ui::Model CourtroomPage::model() const
     }
     model.lists.insert(u"emotes"_s, emotes);
     m_panels.addTo(model);
-    m_shouts.addTo(model);
-    m_effects.addTo(model);
-    m_sounds.addTo(model);
-    m_position.addTo(model);
-    m_writing.addTo(model);
     m_clocks.addTo(model);
-    m_emotePreview.addTo(model);
     return model;
 }
 

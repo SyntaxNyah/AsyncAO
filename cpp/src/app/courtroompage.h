@@ -2,17 +2,11 @@
 
 #include "app/clockpanel.h"
 #include "app/courtroom.h"
-#include "app/effectpanel.h"
-#include "app/emotepreview.h"
 #include "app/handlers.h"
-#include "app/messagesoundpanel.h"
 #include "app/panelplaces.h"
 #include "app/panels.h"
 #include "app/pictures.h"
-#include "app/positionpanel.h"
-#include "app/shoutpanel.h"
 #include "app/stageview.h"
-#include "app/writingpanel.h"
 #include "ui/screen.h"
 
 #include <QObject>
@@ -46,13 +40,7 @@ private:
     std::shared_ptr<Courtroom> m_courtroom;
     std::shared_ptr<PanelPlaces> m_places;
     Panels m_panels;
-    ShoutPanel m_shouts;
-    EffectPanel m_effects;
-    MessageSoundPanel m_sounds;
-    PositionPanel m_position;
-    WritingPanel m_writing;
     ClockPanel m_clocks;
-    EmotePreview m_emotePreview;
     StageView m_stageView;
 };
 

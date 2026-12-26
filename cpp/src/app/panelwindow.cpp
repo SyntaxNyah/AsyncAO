@@ -1,6 +1,6 @@
 #include "app/panelwindow.h"
 
-#include "app/handlers.h"
+#include "app/emotepreview.h"
 #include "ui/condition.h"
 
 #include <QCursor>
@@ -29,8 +29,7 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
                          std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : m_panel(panel), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_screen(new ui::Screen(theme, screenName, {}, contentItem())),
-      m_panels(new Panels(*m_screen, *m_courtroom, m_screen)),
-      m_emotePreview(new EmotePreview(*m_screen, *m_courtroom, *m_places, EmotePreview::Place::Window, m_screen))
+      m_panels(new Panels(*m_screen, *m_courtroom, *m_places, EmotePreview::Place::Window, pictures, m_screen))
 {
     setTitle(u"%1 – %2"_s.arg(panel.first(1).toUpper() + panel.sliced(1), QGuiApplication::applicationName()));
     // Without a button to minimise it: it is not in the taskbar, so nobody could bring it back.
@@ -38,14 +37,7 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
              | Qt::WindowMaximizeButtonHint | Qt::WindowCloseButtonHint);
     setMinimumSize(smallestSize);
     resize(panel == EmotePreview::panel ? previewSize : usualSize);
-    connect(m_emotePreview, &EmotePreview::changed, this, &PanelWindow::showPanel);
     connect(m_panels, &Panels::changed, this, &PanelWindow::showPanel);
-    connect(m_courtroom.get(), &Courtroom::changed, this, &PanelWindow::showPanel);
-    connect(m_screen, &ui::Screen::assetWanted, this,
-            [this, &pictures](const QString &name) { pictures.showOfCourtroom(*m_screen, name); });
-    connect(m_screen, &ui::Screen::soundWanted, m_courtroom.get(), &Courtroom::playSound);
-    connect(m_places.get(), &PanelPlaces::changed, this, &PanelWindow::showPanel);
-    m_places->handleActions(*new Handlers(*m_screen, m_screen));
     showPanel();
     m_screen->setSize(size());
     m_screen->ensurePolished();
@@ -57,9 +49,7 @@ void PanelWindow::showPanel()
 {
     ui::Model model;
     model.texts = {{u"panel"_s, m_panel}, {u"panel.%1"_s.arg(m_panel), ui::flag(true)}};
-    m_places->addTo(model);
     m_panels->addTo(model);
-    m_emotePreview->addTo(model);
     m_screen->setModel(model);
 }
 

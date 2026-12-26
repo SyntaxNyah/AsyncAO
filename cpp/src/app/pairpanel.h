@@ -1,12 +1,9 @@
 #pragma once
 
-#include "app/courtroom.h"
-#include "app/handlers.h"
 #include "app/pairpreview.h"
-#include "ui/screen.h"
+#include "app/panel.h"
 
 #include <QList>
-#include <QObject>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -16,20 +13,16 @@
 namespace ao::app {
 
 // Who stands next to the player, and where both of them stand.
-class PairPanel : public QObject
+class PairPanel : public Panel
 {
     Q_OBJECT
 
 public:
     PairPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page);
-    Q_DISABLE_COPY_MOVE(PairPanel)
-    ~PairPanel() override;
 
-    // Adds what this part of the page shows.
-    void addTo(ui::Model &model) const;
+    void addTo(ui::Model &model) const override;
 
 Q_SIGNALS:
-    void changed();
     void playerChosen(int player);
 
 private:
@@ -52,9 +45,6 @@ private:
     bool updatePlayers();
     void sortCharacters();
 
-    ui::Screen &m_screen;
-    Courtroom &m_courtroom;
-    Handlers m_handlers{m_screen, this};
     PairPreview m_preview{m_screen, m_courtroom, this};
     QString m_search;
     // Every character by name, made once for each list of the server.

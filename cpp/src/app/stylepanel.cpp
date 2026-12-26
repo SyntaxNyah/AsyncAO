@@ -36,8 +36,7 @@ QString withHue(const QString &degrees)
 
 } // namespace
 
-StylePanel::StylePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+StylePanel::StylePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     handleInput();
     m_screen.embed(u"style-preview"_s, m_preview);
@@ -54,8 +53,6 @@ StylePanel::StylePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     });
     showPreview();
 }
-
-StylePanel::~StylePanel() = default;
 
 void StylePanel::handleInput()
 {

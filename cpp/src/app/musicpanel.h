@@ -1,32 +1,23 @@
 #pragma once
 
-#include "app/courtroom.h"
-#include "app/handlers.h"
-#include "ui/screen.h"
+#include "app/panel.h"
 #include "values/search.h"
 
 #include <QList>
-#include <QObject>
 #include <QSet>
 #include <QString>
 
 namespace ao::app {
 
 // The songs of the server, and playing one for everybody.
-class MusicPanel : public QObject
+class MusicPanel : public Panel
 {
     Q_OBJECT
 
 public:
     MusicPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page);
-    Q_DISABLE_COPY_MOVE(MusicPanel)
-    ~MusicPanel() override;
 
-    // Adds what this part of the page shows.
-    void addTo(ui::Model &model) const;
-
-Q_SIGNALS:
-    void changed();
+    void addTo(ui::Model &model) const override;
 
 private:
     void handleInput();
@@ -41,9 +32,6 @@ private:
     // The first one with this in its name.
     void playNamed(const QString &name);
 
-    ui::Screen &m_screen;
-    Courtroom &m_courtroom;
-    Handlers m_handlers{m_screen, this};
     QString m_searchText;
     values::Search m_search;
     // Names of the headings.

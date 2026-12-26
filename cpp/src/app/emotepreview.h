@@ -1,13 +1,10 @@
 #pragma once
 
-#include "app/courtroom.h"
-#include "app/handlers.h"
+#include "app/panel.h"
 #include "app/panelplaces.h"
 #include "stage/sprites.h"
-#include "ui/screen.h"
 #include "viewport/viewport.h"
 
-#include <QObject>
 #include <QTimer>
 
 #include <array>
@@ -19,7 +16,7 @@ namespace ao::app {
 // Shows the character with the emote that the mouse is on, before the player chooses it. Held, it stays and shows each
 // of the emote's pictures. It can have a window of its own, which shows the chosen emote until the player looks at
 // another.
-class EmotePreview : public QObject
+class EmotePreview : public Panel
 {
     Q_OBJECT
 
@@ -29,14 +26,8 @@ public:
     static constexpr QLatin1StringView panel{"emote"};
 
     EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, Place place, QObject *page);
-    Q_DISABLE_COPY_MOVE(EmotePreview)
-    ~EmotePreview() override;
 
-    // Adds what this part of the page shows.
-    void addTo(ui::Model &model) const;
-
-Q_SIGNALS:
-    void changed();
+    void addTo(ui::Model &model) const override;
 
 private:
     enum class Kind { Preanimation, Idle, Talking, AfterText };
@@ -58,11 +49,9 @@ private:
     void show();
     void showPicture();
 
-    Courtroom &m_courtroom;
     PanelPlaces &m_places;
     Place m_place;
     bool m_wasHere = true;
-    Handlers m_handlers;
     viewport::Viewport m_viewport{nullptr, viewport::Viewport::Ground::Clear};
     // Nothing is loaded for emotes that the mouse only passes.
     QTimer m_rest;

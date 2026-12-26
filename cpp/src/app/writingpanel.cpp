@@ -32,8 +32,7 @@ std::optional<ao2::TextColor> colorNamed(const QString &name)
 
 } // namespace
 
-WritingPanel::WritingPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+WritingPanel::WritingPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     m_handlers.onAction(u"color.list"_s, [this](const QString &) {
         m_isOpen = !m_isOpen;
@@ -43,27 +42,25 @@ WritingPanel::WritingPanel(ui::Screen &screen, Courtroom &courtroom, QObject *pa
         if (const auto color = colorNamed(name)) {
             m_isOpen = false;
             m_courtroom.pickColor(*color);
-            m_screen.focus(u"say"_s);
+            goOnWriting();
         }
     });
     m_handlers.onValue(u"additive"_s, [this](const QString &isOn) {
         m_courtroom.setAdditive(ui::isTrue(isOn));
-        m_screen.focus(u"say"_s);
+        goOnWriting();
     });
     m_handlers.onValue(u"immediate"_s, [this](const QString &isOn) {
         m_courtroom.setImmediate(ui::isTrue(isOn));
-        m_screen.focus(u"say"_s);
+        goOnWriting();
     });
     connect(&m_courtroom.room(), &Room::mutedChanged, this, [this] {
         Q_EMIT changed();
         // The field had to let go of the keyboard.
         if (!m_courtroom.room().isMuted()) {
-            m_screen.focus(u"say"_s);
+            goOnWriting();
         }
     });
 }
-
-WritingPanel::~WritingPanel() = default;
 
 void WritingPanel::addTo(ui::Model &model) const
 {

@@ -1,10 +1,7 @@
 #pragma once
 
-#include "app/courtroom.h"
-#include "app/handlers.h"
-#include "ui/screen.h"
+#include "app/panel.h"
 
-#include <QObject>
 #include <QString>
 #include <QTimer>
 
@@ -13,20 +10,14 @@
 namespace ao::app {
 
 // The evidence of the area or of the player: looking at it, presenting and changing it, and picking pictures for it.
-class EvidencePanel : public QObject
+class EvidencePanel : public Panel
 {
     Q_OBJECT
 
 public:
     EvidencePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page);
-    Q_DISABLE_COPY_MOVE(EvidencePanel)
-    ~EvidencePanel() override;
 
-    // Adds what this part of the page shows.
-    void addTo(ui::Model &model) const;
-
-Q_SIGNALS:
-    void changed();
+    void addTo(ui::Model &model) const override;
 
 private:
     void handleInput();
@@ -38,9 +29,6 @@ private:
     [[nodiscard]] QString pictureOf(const QString &image) const;
     void addPictures(ui::Model &model) const;
 
-    ui::Screen &m_screen;
-    Courtroom &m_courtroom;
-    Handlers m_handlers{m_screen, this};
     // The one under the mouse, which is shown instead of the chosen one.
     std::optional<qsizetype> m_looked;
     // The name of the open piece's picture. It follows what is typed after a pause, as every name is searched for.

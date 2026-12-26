@@ -25,8 +25,7 @@ const QHash<QString, int> &minutesOfUnits()
 
 } // namespace
 
-PlayerPanel::PlayerPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+PlayerPanel::PlayerPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     forgetTask();
     handleInput();
@@ -38,8 +37,6 @@ PlayerPanel::PlayerPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page
     connect(&m_courtroom, &Courtroom::mutedCharactersChanged, this, &PlayerPanel::follow);
     list();
 }
-
-PlayerPanel::~PlayerPanel() = default;
 
 void PlayerPanel::handleInput()
 {

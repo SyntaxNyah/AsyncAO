@@ -27,8 +27,7 @@ bool needsNothing(const courtroom::Command &command)
 
 } // namespace
 
-CommandPanel::CommandPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+CommandPanel::CommandPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     handleInput();
     connect(&m_courtroom.room(), &Room::commandsChanged, this, &CommandPanel::update);
@@ -47,8 +46,6 @@ CommandPanel::CommandPanel(ui::Screen &screen, Courtroom &courtroom, QObject *pa
     listGroups();
     listCommands();
 }
-
-CommandPanel::~CommandPanel() = default;
 
 void CommandPanel::handleInput()
 {

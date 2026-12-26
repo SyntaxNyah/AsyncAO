@@ -1,7 +1,6 @@
 #pragma once
 
 #include "app/courtroom.h"
-#include "app/emotepreview.h"
 #include "app/panelplaces.h"
 #include "app/panels.h"
 #include "app/pictures.h"
@@ -50,7 +49,6 @@ private:
     // Belongs to the window, and the panels to it.
     ui::Screen *m_screen = nullptr;
     Panels *m_panels = nullptr;
-    EmotePreview *m_emotePreview = nullptr;
 };
 
 } // namespace ao::app

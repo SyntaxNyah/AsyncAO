@@ -31,7 +31,7 @@ std::optional<EmotePreview::Kind> EmotePreview::kindNamed(const QString &name)
 }
 
 EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, Place place, QObject *page)
-    : QObject(page), m_courtroom(courtroom), m_places(places), m_place(place), m_handlers(screen, this)
+    : Panel(screen, courtroom, page), m_places(places), m_place(place)
 {
     screen.embed(u"emote-preview"_s, m_viewport);
     m_rest.setSingleShot(true);
@@ -88,8 +88,6 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces
     }
     follow();
 }
-
-EmotePreview::~EmotePreview() = default;
 
 void EmotePreview::look()
 {

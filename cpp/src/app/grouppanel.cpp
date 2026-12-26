@@ -12,8 +12,7 @@ using courtroom::PairLayout;
 using ui::flag;
 namespace feature = courtroom::feature;
 
-GroupPanel::GroupPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+GroupPanel::GroupPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     handleInput();
     m_countdown.setInterval(std::chrono::seconds(1));
@@ -24,8 +23,6 @@ GroupPanel::GroupPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     connect(&m_courtroom.room(), &Room::playersChanged, this, &GroupPanel::changed);
     followInvitation();
 }
-
-GroupPanel::~GroupPanel() = default;
 
 void GroupPanel::handleInput()
 {

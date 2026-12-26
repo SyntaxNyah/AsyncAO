@@ -18,8 +18,7 @@ constexpr std::array switches{std::pair{"flash"_L1, &SceneExtras::flashes}, std:
 
 } // namespace
 
-EffectPanel::EffectPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+EffectPanel::EffectPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     for (const auto &[name, part] : switches) {
         m_handlers.onValue(u"effects.%1"_s.arg(name), [this, part](const QString &isOn) {
@@ -40,11 +39,9 @@ EffectPanel::EffectPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page
         m_isOpen = false;
         m_courtroom.setSceneExtras(extras);
         Q_EMIT changed();
-        m_screen.focus(u"say"_s);
+        goOnWriting();
     });
 }
-
-EffectPanel::~EffectPanel() = default;
 
 void EffectPanel::addTo(ui::Model &model) const
 {

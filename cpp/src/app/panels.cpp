@@ -1,45 +1,76 @@
 #include "app/panels.h"
 
+#include "app/areapanel.h"
+#include "app/commandpanel.h"
+#include "app/effectpanel.h"
+#include "app/evidencepanel.h"
+#include "app/grouppanel.h"
+#include "app/judgepanel.h"
+#include "app/logpanel.h"
+#include "app/messagesoundpanel.h"
+#include "app/musicpanel.h"
+#include "app/oocpanel.h"
+#include "app/pairpanel.h"
+#include "app/playerpanel.h"
+#include "app/positionpanel.h"
+#include "app/serversettingspanel.h"
+#include "app/shoutpanel.h"
+#include "app/soundpanel.h"
+#include "app/stylepanel.h"
+#include "app/writingpanel.h"
+
+#include <utility>
+
 namespace ao::app {
 
-Panels::Panels(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_log(screen, courtroom, this), m_ooc(screen, courtroom, this), m_areas(screen, courtroom, this),
-      m_players(screen, courtroom, this), m_evidence(screen, courtroom, this), m_music(screen, courtroom, this),
-      m_pairing(screen, courtroom, this), m_group(screen, courtroom, this), m_style(screen, courtroom, this),
-      m_sound(screen, courtroom.settings(), this), m_judge(screen, courtroom, this),
-      m_commands(screen, courtroom, this), m_serverSettings(screen, courtroom, this)
+Panels::Panels(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, EmotePreview::Place emotePreview,
+               Pictures &pictures, QObject *page)
+    : QObject(page), m_places(places), m_handlers(screen, this)
 {
-    connect(&m_log, &LogPanel::changed, this, &Panels::changed);
-    connect(&m_ooc, &OocPanel::changed, this, &Panels::changed);
-    connect(&m_areas, &AreaPanel::changed, this, &Panels::changed);
-    connect(&m_players, &PlayerPanel::changed, this, &Panels::changed);
-    connect(&m_evidence, &EvidencePanel::changed, this, &Panels::changed);
-    connect(&m_music, &MusicPanel::changed, this, &Panels::changed);
-    connect(&m_pairing, &PairPanel::changed, this, &Panels::changed);
-    connect(&m_pairing, &PairPanel::playerChosen, &m_group, &GroupPanel::invite);
-    connect(&m_group, &GroupPanel::changed, this, &Panels::changed);
-    connect(&m_sound, &SoundPanel::changed, this, &Panels::changed);
-    connect(&m_commands, &CommandPanel::changed, this, &Panels::changed);
-    connect(&m_serverSettings, &ServerSettingsPanel::changed, this, &Panels::changed);
+    auto *pairing = new PairPanel(screen, courtroom, this);
+    auto *group = new GroupPanel(screen, courtroom, this);
+    connect(pairing, &PairPanel::playerChosen, group, &GroupPanel::invite);
+    m_panels = {
+        new LogPanel(screen, courtroom, this),
+        new OocPanel(screen, courtroom, this),
+        new AreaPanel(screen, courtroom, this),
+        new PlayerPanel(screen, courtroom, this),
+        new EvidencePanel(screen, courtroom, this),
+        new MusicPanel(screen, courtroom, this),
+        pairing,
+        group,
+        new StylePanel(screen, courtroom, this),
+        new SoundPanel(screen, courtroom, this),
+        new JudgePanel(screen, courtroom, this),
+        new CommandPanel(screen, courtroom, this),
+        new ServerSettingsPanel(screen, courtroom, this),
+        new ShoutPanel(screen, courtroom, this),
+        new EffectPanel(screen, courtroom, this),
+        new MessageSoundPanel(screen, courtroom, this),
+        new PositionPanel(screen, courtroom, this),
+        new WritingPanel(screen, courtroom, this),
+        new EmotePreview(screen, courtroom, places, emotePreview, this),
+    };
+    for (const Panel *panel : std::as_const(m_panels)) {
+        connect(panel, &Panel::changed, this, &Panels::changed);
+    }
+    m_places.handleActions(m_handlers);
+    connect(&m_places, &PanelPlaces::changed, this, &Panels::changed);
+    // After the panels, so that they have followed it.
+    connect(&courtroom, &Courtroom::changed, this, &Panels::changed);
+    connect(&screen, &ui::Screen::assetWanted, this,
+            [&screen, &pictures](const QString &name) { pictures.showOfCourtroom(screen, name); });
+    connect(&screen, &ui::Screen::soundWanted, &courtroom, &Courtroom::playSound);
 }
 
 Panels::~Panels() = default;
 
 void Panels::addTo(ui::Model &model) const
 {
-    m_log.addTo(model);
-    m_ooc.addTo(model);
-    m_areas.addTo(model);
-    m_players.addTo(model);
-    m_evidence.addTo(model);
-    m_music.addTo(model);
-    m_pairing.addTo(model);
-    m_group.addTo(model);
-    m_style.addTo(model);
-    m_sound.addTo(model);
-    m_judge.addTo(model);
-    m_commands.addTo(model);
-    m_serverSettings.addTo(model);
+    m_places.addTo(model);
+    for (const Panel *panel : m_panels) {
+        panel->addTo(model);
+    }
 }
 
 } // namespace ao::app

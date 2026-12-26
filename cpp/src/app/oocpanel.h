@@ -1,36 +1,23 @@
 #pragma once
 
 #include "app/commandhints.h"
-#include "app/courtroom.h"
-#include "app/handlers.h"
-#include "ui/screen.h"
-
-#include <QObject>
+#include "app/panel.h"
 
 namespace ao::app {
 
 // The out-of-character chat.
-class OocPanel : public QObject
+class OocPanel : public Panel
 {
     Q_OBJECT
 
 public:
     OocPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page);
-    Q_DISABLE_COPY_MOVE(OocPanel)
-    ~OocPanel() override;
 
-    // Adds what this part of the page shows.
-    void addTo(ui::Model &model) const;
-
-Q_SIGNALS:
-    void changed();
+    void addTo(ui::Model &model) const override;
 
 private:
     void list();
 
-    ui::Screen &m_screen;
-    Courtroom &m_courtroom;
-    Handlers m_handlers{m_screen, this};
     CommandHints m_hints;
     // The lines and the pieces of their texts.
     ui::Model::Lists m_lists;

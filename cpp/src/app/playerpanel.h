@@ -1,12 +1,9 @@
 #pragma once
 
-#include "app/courtroom.h"
-#include "app/handlers.h"
-#include "ui/screen.h"
+#include "app/panel.h"
 
 #include <QHash>
 #include <QList>
-#include <QObject>
 #include <QString>
 
 #include <optional>
@@ -14,20 +11,14 @@
 namespace ao::app {
 
 // Who is in the area, or for a moderator on the server, and what can be done about them.
-class PlayerPanel : public QObject
+class PlayerPanel : public Panel
 {
     Q_OBJECT
 
 public:
     PlayerPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page);
-    Q_DISABLE_COPY_MOVE(PlayerPanel)
-    ~PlayerPanel() override;
 
-    // Adds what this part of the page shows.
-    void addTo(ui::Model &model) const;
-
-Q_SIGNALS:
-    void changed();
+    void addTo(ui::Model &model) const override;
 
 private:
     enum class Task {
@@ -55,9 +46,6 @@ private:
     // Nothing when what is written is no length.
     [[nodiscard]] std::optional<int> banMinutes() const;
 
-    ui::Screen &m_screen;
-    Courtroom &m_courtroom;
-    Handlers m_handlers{m_screen, this};
     QString m_search;
     QList<ui::Model::Entry> m_entries;
 

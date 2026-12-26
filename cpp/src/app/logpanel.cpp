@@ -59,8 +59,7 @@ ui::Model::Entry entryOf(const LogLine &line, const QString &timeFormat)
 
 } // namespace
 
-LogPanel::LogPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+LogPanel::LogPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     handleSearch(m_handlers, m_screen,
                  {.value = u"log.search"_s, .clear = u"log.search.clear"_s, .id = u"log-search"_s},
@@ -80,8 +79,6 @@ LogPanel::LogPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     });
     list();
 }
-
-LogPanel::~LogPanel() = default;
 
 void LogPanel::relist()
 {

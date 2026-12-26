@@ -11,7 +11,7 @@ namespace ao::app {
 using namespace Qt::StringLiterals;
 
 OocPanel::OocPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom), m_hints(screen, courtroom, this)
+    : Panel(screen, courtroom, page), m_hints(screen, courtroom, this)
 {
     m_handlers.onAction(u"ooc-say"_s, [this](const QString &text) {
         if (!text.isEmpty() && m_courtroom.sayOoc(text)) {
@@ -39,8 +39,6 @@ OocPanel::OocPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     });
     list();
 }
-
-OocPanel::~OocPanel() = default;
 
 void OocPanel::list()
 {

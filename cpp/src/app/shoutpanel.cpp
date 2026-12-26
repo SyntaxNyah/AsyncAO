@@ -26,15 +26,14 @@ ao2::ShoutModifier shoutNamed(const QString &name)
 
 } // namespace
 
-ShoutPanel::ShoutPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+ShoutPanel::ShoutPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     m_handlers.onAction(u"shouts.choose"_s, [this](const QString &name) {
         if (const ao2::ShoutModifier shout = shoutNamed(name); shout != ao2::ShoutModifier::none) {
             m_isListOpen = false;
             m_courtroom.chooseShout(shout);
             Q_EMIT changed();
-            m_screen.focus(u"say"_s);
+            goOnWriting();
         }
     });
     // The same one again stays, and any other name takes it away.
@@ -54,11 +53,9 @@ ShoutPanel::ShoutPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
         m_isListOpen = false;
         m_courtroom.chooseCustomShout(number.toInt() - 1);
         Q_EMIT changed();
-        m_screen.focus(u"say"_s);
+        goOnWriting();
     });
 }
-
-ShoutPanel::~ShoutPanel() = default;
 
 void ShoutPanel::addTo(ui::Model &model) const
 {

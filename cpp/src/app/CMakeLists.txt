@@ -62,6 +62,7 @@ qt_add_library(ao_app STATIC
     playerpanel.cpp playerpanel.h
     positionpanel.cpp positionpanel.h
     positions.cpp positions.h
+    panel.cpp panel.h
     panels.cpp panels.h
     windowplace.cpp windowplace.h
     panelplaces.cpp panelplaces.h

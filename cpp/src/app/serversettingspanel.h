@@ -1,13 +1,10 @@
 #pragma once
 
-#include "app/courtroom.h"
-#include "app/handlers.h"
+#include "app/panel.h"
 #include "courtroom/serversettings.h"
-#include "ui/screen.h"
 
 #include <QHash>
 #include <QList>
-#include <QObject>
 #include <QString>
 
 #include <optional>
@@ -16,20 +13,14 @@ namespace ao::app {
 
 // The settings of the server and of the area the player is in. A switch or a choice counts at once, anything that is
 // written waits to be saved. Every change is a slash command, and it is done once the server sends the new value.
-class ServerSettingsPanel : public QObject
+class ServerSettingsPanel : public Panel
 {
     Q_OBJECT
 
 public:
     ServerSettingsPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page);
-    Q_DISABLE_COPY_MOVE(ServerSettingsPanel)
-    ~ServerSettingsPanel() override;
 
-    // Adds what this part of the page shows.
-    void addTo(ui::Model &model) const;
-
-Q_SIGNALS:
-    void changed();
+    void addTo(ui::Model &model) const override;
 
 private:
     // A setting and the page it is on. Both are only good until the server sends them again.
@@ -83,9 +74,6 @@ private:
     void listItems(const QList<Item> &items, const Sections &sections);
     [[nodiscard]] ui::Model::Entry entryOf(const Item &item);
 
-    ui::Screen &m_screen;
-    Courtroom &m_courtroom;
-    Handlers m_handlers{m_screen, this};
     QString m_search;
     QString m_section;
     QString m_area;

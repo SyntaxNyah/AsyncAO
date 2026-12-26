@@ -1,32 +1,23 @@
 #pragma once
 
-#include "app/courtroom.h"
-#include "app/handlers.h"
-#include "ui/screen.h"
+#include "app/panel.h"
 
 #include <QHash>
 #include <QList>
-#include <QObject>
 #include <QString>
 #include <QStringList>
 
 namespace ao::app {
 
 // Every slash command that the server lets the player use, with a field for each of its arguments.
-class CommandPanel : public QObject
+class CommandPanel : public Panel
 {
     Q_OBJECT
 
 public:
     CommandPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page);
-    Q_DISABLE_COPY_MOVE(CommandPanel)
-    ~CommandPanel() override;
 
-    // Adds what this part of the page shows.
-    void addTo(ui::Model &model) const;
-
-Q_SIGNALS:
-    void changed();
+    void addTo(ui::Model &model) const override;
 
 private:
     void handleInput();
@@ -60,9 +51,6 @@ private:
     void addForm(ui::Model &model) const;
     [[nodiscard]] QString lineToRead(const courtroom::CommandForm &form) const;
 
-    ui::Screen &m_screen;
-    Courtroom &m_courtroom;
-    Handlers m_handlers{m_screen, this};
     QString m_search;
     // Its place in the server's list; -1 for the favourites.
     qsizetype m_group = 0;

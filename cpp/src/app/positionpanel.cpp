@@ -10,8 +10,7 @@ namespace ao::app {
 using namespace Qt::StringLiterals;
 using ui::flag;
 
-PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     m_handlers.onAction(u"position.list"_s, [this](const QString &) {
         m_isListOpen = !m_isListOpen;
@@ -25,7 +24,7 @@ PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *
         m_isListOpen = false;
         m_courtroom.moveTo(name);
         Q_EMIT changed();
-        m_screen.focus(u"say"_s);
+        goOnWriting();
     });
     m_handlers.onAction(u"position.use"_s, [this](const QString &name) {
         if (m_courtroom.room().character()) {
@@ -54,8 +53,6 @@ PositionPanel::PositionPanel(ui::Screen &screen, Courtroom &courtroom, QObject *
         Q_EMIT changed();
     });
 }
-
-PositionPanel::~PositionPanel() = default;
 
 void PositionPanel::moveOn()
 {

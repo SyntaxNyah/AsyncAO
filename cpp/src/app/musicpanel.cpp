@@ -24,8 +24,7 @@ bool isListed(const QString &entry)
 
 } // namespace
 
-MusicPanel::MusicPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+MusicPanel::MusicPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     handleInput();
     connect(&m_courtroom.room(), &Room::musicListChanged, this, [this] {
@@ -36,8 +35,6 @@ MusicPanel::MusicPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     connect(&m_courtroom.music(), &stage::Music::changed, this, &MusicPanel::changed);
     list();
 }
-
-MusicPanel::~MusicPanel() = default;
 
 void MusicPanel::handleInput()
 {

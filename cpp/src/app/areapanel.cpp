@@ -22,8 +22,7 @@ QString className(const QString &value)
 
 } // namespace
 
-AreaPanel::AreaPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+AreaPanel::AreaPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     m_handlers.onAction(u"areas.go"_s, [this](const QString &id) { go(id); });
     handleSearch(m_handlers, m_screen, {.value = u"areas.search"_s, .clear = u"areas.clear"_s, .id = u"areas-search"_s},
@@ -33,8 +32,6 @@ AreaPanel::AreaPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
                  });
     connect(&m_courtroom.room(), &Room::areasChanged, this, &AreaPanel::changed);
 }
-
-AreaPanel::~AreaPanel() = default;
 
 void AreaPanel::addTo(ui::Model &model) const
 {

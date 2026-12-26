@@ -13,8 +13,7 @@ namespace ao::app {
 using namespace Qt::StringLiterals;
 using ui::flag;
 
-EvidencePanel::EvidencePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+EvidencePanel::EvidencePanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     handleInput();
     handleWriting();
@@ -36,8 +35,6 @@ EvidencePanel::EvidencePanel(ui::Screen &screen, Courtroom &courtroom, QObject *
     });
     connect(&m_courtroom.evidencePictures(), &EvidencePictures::changed, this, &EvidencePanel::changed);
 }
-
-EvidencePanel::~EvidencePanel() = default;
 
 void EvidencePanel::followDraft()
 {
@@ -77,7 +74,7 @@ void EvidencePanel::handleInput()
     m_handlers.onAction(u"evidence.present"_s, [this, &evidence](const QString &) {
         const bool canPresent = m_courtroom.room().character().has_value();
         evidence.setPresented(canPresent && !evidence.presented());
-        m_screen.focus(u"say"_s);
+        goOnWriting();
     });
     m_handlers.onAction(u"evidence.copy"_s, [&evidence](const QString &) { evidence.copy(); });
     m_handlers.onAction(u"evidence.show"_s, [this, &evidence](const QString &which) {

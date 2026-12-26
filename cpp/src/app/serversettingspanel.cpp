@@ -50,7 +50,7 @@ QString kindOf(Type type)
 } // namespace
 
 ServerSettingsPanel::ServerSettingsPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom), m_area(courtroom.room().areaName())
+    : Panel(screen, courtroom, page), m_area(courtroom.room().areaName())
 {
     handleInput();
     const Room *room = &m_courtroom.room();
@@ -65,8 +65,6 @@ ServerSettingsPanel::ServerSettingsPanel(ui::Screen &screen, Courtroom &courtroo
     });
     update();
 }
-
-ServerSettingsPanel::~ServerSettingsPanel() = default;
 
 void ServerSettingsPanel::handleInput()
 {

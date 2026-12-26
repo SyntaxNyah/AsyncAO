@@ -1,33 +1,18 @@
 #pragma once
 
-#include "app/handlers.h"
-#include "config/settings.h"
-#include "ui/screen.h"
-
-#include <QObject>
+#include "app/panel.h"
 
 namespace ao::app {
 
 // The volumes on the page of a courtroom, by the names they have on the page of the settings.
-class SoundPanel : public QObject
+class SoundPanel : public Panel
 {
     Q_OBJECT
 
 public:
-    // Belongs to the page.
-    SoundPanel(ui::Screen &screen, config::Settings &settings, QObject *page);
-    Q_DISABLE_COPY_MOVE(SoundPanel)
-    ~SoundPanel() override;
+    SoundPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page);
 
-    void addTo(ui::Model &model) const;
-
-Q_SIGNALS:
-    // The page has to show itself again.
-    void changed();
-
-private:
-    config::Settings &m_settings;
-    Handlers m_handlers;
+    void addTo(ui::Model &model) const override;
 };
 
 } // namespace ao::app

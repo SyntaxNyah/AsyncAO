@@ -24,28 +24,25 @@ constexpr std::array volumes{
 
 } // namespace
 
-SoundPanel::SoundPanel(ui::Screen &screen, config::Settings &settings, QObject *page)
-    : QObject(page), m_settings(settings), m_handlers(screen, this)
+SoundPanel::SoundPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     for (const Volume &volume : volumes) {
         m_handlers.onValue(volume.name, [this, setting = volume.setting](const QString &percent) {
-            (m_settings.*setting).set(percent.toInt());
+            (m_courtroom.settings().*setting).set(percent.toInt());
         });
-        connect(&m_settings, &config::Settings::valueChanged, this,
+        connect(&m_courtroom.settings(), &config::Settings::valueChanged, this,
                 [this, setting = volume.setting](const QString &key) {
-                    if (key == (m_settings.*setting).key()) {
+                    if (key == (m_courtroom.settings().*setting).key()) {
                         Q_EMIT changed();
                     }
                 });
     }
 }
 
-SoundPanel::~SoundPanel() = default;
-
 void SoundPanel::addTo(ui::Model &model) const
 {
     for (const Volume &volume : volumes) {
-        model.texts.insert(volume.name, QString::number((m_settings.*volume.setting)()));
+        model.texts.insert(volume.name, QString::number((m_courtroom.settings().*volume.setting)()));
     }
 }
 

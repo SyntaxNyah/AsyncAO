@@ -10,7 +10,7 @@ using namespace Qt::StringLiterals;
 using ui::flag;
 
 MessageSoundPanel::MessageSoundPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_screen(screen), m_courtroom(courtroom)
+    : Panel(screen, courtroom, page)
 {
     connect(&m_courtroom.messageSound(), &MessageSound::changed, this, &MessageSoundPanel::changed);
     m_handlers.onAction(u"sounds.list"_s, [this](const QString &) {
@@ -42,13 +42,11 @@ MessageSoundPanel::MessageSoundPanel(ui::Screen &screen, Courtroom &courtroom, Q
     });
 }
 
-MessageSoundPanel::~MessageSoundPanel() = default;
-
 void MessageSoundPanel::choose(const std::optional<QString> &sound)
 {
     m_isOpen = false;
     m_courtroom.messageSound().choose(sound);
-    m_screen.focus(u"say"_s);
+    goOnWriting();
 }
 
 QList<ui::Model::Entry> MessageSoundPanel::found() const

@@ -1,32 +1,27 @@
 #pragma once
 
-#include "app/areapanel.h"
-#include "app/commandpanel.h"
 #include "app/courtroom.h"
-#include "app/evidencepanel.h"
-#include "app/grouppanel.h"
-#include "app/judgepanel.h"
-#include "app/logpanel.h"
-#include "app/musicpanel.h"
-#include "app/oocpanel.h"
-#include "app/pairpanel.h"
-#include "app/playerpanel.h"
-#include "app/serversettingspanel.h"
-#include "app/soundpanel.h"
-#include "app/stylepanel.h"
+#include "app/emotepreview.h"
+#include "app/panel.h"
+#include "app/panelplaces.h"
+#include "app/pictures.h"
 #include "ui/screen.h"
 
+#include <QList>
 #include <QObject>
 
 namespace ao::app {
 
-// Every panel a theme can put on a screen of the courtroom, be it beside the stage or in a window of its own.
+// What every screen of a courtroom has, be it the one with the stage or a window with one panel: each part that a
+// theme can put there, where the panels are, and the pictures and sounds that the theme asks for.
 class Panels : public QObject
 {
     Q_OBJECT
 
 public:
-    Panels(ui::Screen &screen, Courtroom &courtroom, QObject *page);
+    // Everything it is given outlives it.
+    Panels(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, EmotePreview::Place emotePreview,
+           Pictures &pictures, QObject *page);
     Q_DISABLE_COPY_MOVE(Panels)
     ~Panels() override;
 
@@ -36,19 +31,10 @@ Q_SIGNALS:
     void changed();
 
 private:
-    LogPanel m_log;
-    OocPanel m_ooc;
-    AreaPanel m_areas;
-    PlayerPanel m_players;
-    EvidencePanel m_evidence;
-    MusicPanel m_music;
-    PairPanel m_pairing;
-    GroupPanel m_group;
-    StylePanel m_style;
-    SoundPanel m_sound;
-    JudgePanel m_judge;
-    CommandPanel m_commands;
-    ServerSettingsPanel m_serverSettings;
+    PanelPlaces &m_places;
+    Handlers m_handlers;
+    // They belong to this.
+    QList<const Panel *> m_panels;
 };
 
 } // namespace ao::app
