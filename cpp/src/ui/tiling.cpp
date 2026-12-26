@@ -101,6 +101,17 @@ Axis snappedAxis(Axis axis, double pixelRatio)
     return axis;
 }
 
+// The same tiles, counted from one beside the area: graphics cards count with few digits.
+Axis startingNear(Axis axis, double from)
+{
+    if (axis.repeats) {
+        const double period = axis.tile + axis.gap;
+        const double start = axis.start + (std::floor((from - axis.start) / period) * period);
+        axis.start = std::isfinite(start) ? start : axis.start;
+    }
+    return axis;
+}
+
 // A direction in which a tile reaches over everything that is drawn has no use for repeating.
 Axis withoutNeededRepeat(Axis axis, double clipStart, double clipEnd)
 {
@@ -380,6 +391,8 @@ std::optional<Tiling> placeTiles(const BackgroundLayer &layer, const BackgroundA
         x = snappedAxis(x, pixelRatio);
         y = snappedAxis(y, pixelRatio);
     }
+    x = startingNear(x, clip.left());
+    y = startingNear(y, clip.top());
     x = withoutNeededRepeat(x, clip.left(), clip.right());
     y = withoutNeededRepeat(y, clip.top(), clip.bottom());
 

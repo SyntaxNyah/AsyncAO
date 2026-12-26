@@ -308,7 +308,12 @@ void AboutScreenTest::nothingIsDrawnWhileNothingMoves()
 // Prints the GUI thread's time for what the plan sets targets for.
 void AboutScreenTest::speed()
 {
+#if __has_feature(address_sanitizer)
+    // Its times say nothing, but it still watches the work.
+    constexpr int rounds = 5;
+#else
     constexpr int rounds = 101;
+#endif
     constexpr double nanosecondsPerMillisecond = 1'000'000;
     const auto measure = [](const std::function<void()> &work) {
         QList<double> times;

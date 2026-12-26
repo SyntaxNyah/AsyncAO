@@ -406,8 +406,9 @@ void BackgroundTest::tilesLieWhereTheStyleSaysItDoes_data()
     row("at the far corner",
         layerOf(own, {.x = {.isAuto = false, .pixels = -10, .percent = 100}, .y = percent(100)}, repeatsNowhere))
         << QRectF(60, 60, 30, 20) << QPointF(60, 60) << QSizeF(30, 20) << QSizeF(0, 0) << false << false;
+    // The first one begins beside the area.
     row("repeating from the middle", layerOf(own, {.x = pixels(10), .y = pixels(0)}, repeatsBoth))
-        << theArea << QPointF(10, 0) << QSizeF(30, 20) << QSizeF(0, 0) << true << true;
+        << theArea << QPointF(-20, 0) << QSizeF(30, 20) << QSizeF(0, 0) << true << true;
     row("cover", layerOf({.kind = BackgroundSize::Kind::Cover, .width = {}, .height = {}}, start, repeatsNowhere))
         << theArea << QPointF(0, 0) << QSizeF(120, 80) << QSizeF(0, 0) << false << false;
     row("contain", layerOf({.kind = BackgroundSize::Kind::Contain, .width = {}, .height = {}}, start, repeatsNowhere))
@@ -570,7 +571,9 @@ void BackgroundTest::pictureColors_data()
     QTest::newRow("a layer without picture")
         << u"background-image: url(images/tile.png), none"_s << QPoint(2, 2) << red;
     QTest::newRow("a tile without size") << tile + u"background-size: 0 0"_s << QPoint(2, 2) << page;
-    QTest::newRow("a tile far away") << tile + u"background-position: 1000000000px 0"_s << QPoint(2, 2) << page;
+    QTest::newRow("a tile far away") << tile + u"background-position: 1000000000px 0"_s << QPoint(2, 5) << red;
+    QTest::newRow("the other half of a tile far away")
+        << tile + u"background-position: 1000000000px 0"_s << QPoint(7, 5) << green;
 }
 
 void BackgroundTest::pictureColors()

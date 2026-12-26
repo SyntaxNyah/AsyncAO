@@ -91,7 +91,8 @@ void ReleaseNotesTest::deepNotesDoNoHarm()
     QElapsedTimer timer;
     timer.start();
     QVERIFY(readNotes(part.repeated(longest / part.size()) + u"x"_s).size() <= 200);
-    QVERIFY2(timer.elapsed() < 2000, qPrintable(QString::number(timer.elapsed())));
+    // Far more than it takes, as sanitizers make it slow.
+    QVERIFY2(timer.elapsed() < 10000, qPrintable(QString::number(timer.elapsed())));
 }
 
 QTEST_MAIN(ReleaseNotesTest)

@@ -223,7 +223,8 @@ Screen *MainWindowTest::notice() const
 void MainWindowTest::openAndWait(const QString &screenName)
 {
     m_window->open(screenName);
-    QTRY_VERIFY(current() != nullptr);
+    // Sanitizers make themes slow.
+    QTRY_VERIFY_WITH_TIMEOUT(current() != nullptr, 20000);
     QTRY_VERIFY(m_window->isVisible());
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
