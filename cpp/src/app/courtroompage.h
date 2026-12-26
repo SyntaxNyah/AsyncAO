@@ -5,6 +5,7 @@
 #include "app/effectpanel.h"
 #include "app/emotepreview.h"
 #include "app/handlers.h"
+#include "app/messagesoundpanel.h"
 #include "app/panelplaces.h"
 #include "app/panels.h"
 #include "app/pictures.h"
@@ -47,6 +48,7 @@ private:
     Panels m_panels;
     ShoutPanel m_shouts;
     EffectPanel m_effects;
+    MessageSoundPanel m_sounds;
     PositionPanel m_position;
     WritingPanel m_writing;
     ClockPanel m_clocks;

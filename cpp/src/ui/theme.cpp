@@ -27,6 +27,7 @@ namespace {
 // What elements look like before any theme says something.
 constexpr QStringView baseStyles
     = u"screen { --caret-width: 1px; }"
+      "link { display: none; }"
       "span, a, label, abbr, cite, q, time, b, strong, i, em, u, ins, s, del, small, sub,"
       "  sup, code, kbd, samp, mark { display: inline; }"
       "b, strong { font-weight: bold; }"

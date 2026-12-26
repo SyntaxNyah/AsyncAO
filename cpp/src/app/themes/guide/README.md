@@ -396,6 +396,10 @@ and color:
 | list `shouts.list`: `id`, `name`, `on`; actions `shouts.choose(name)`, `shouts.pick(id)`, `shouts.list` | |
 | `effects.flash`, `effects.shake`, `effects.slide` (bind), `effects.can.shake`, `effects.can.slide` | What the next message does to the scene, and whether the server takes it |
 | list `effects.list`: `id`, `name`, `on`; `effects.chosen`, `effects.any`, `effects.off`, `effects.open`; actions `effects.list`, `effects.pick(id)` | Effects of the character and the server |
+| `sounds.changed`, `sounds.usual`, `sounds.chosen`, `sounds.silenced`, `sounds.off`, `sounds.open`; actions `sounds.list`, `sounds.usual`, `sounds.silent`, `sounds.pick(sound)`, `sounds.play(sound)` | The sound of the player's messages: another one than the emote's, its title, or none. `sounds.play` is only for the player to hear |
+| list `sounds.list`: `id`, `sound`, `title`, `on` | Those of the character and the server, while the menu is open |
+| `sounds.text` (bind); actions `sounds.clear`, `sounds.pick-text`, `sounds.play-text` | Searches the list, and can be the name of any other sound. The field needs the id `sounds-text` |
+| `sounds.always` (bind) | The chosen sound also plays without a preanimation |
 | `position`, `position.usual`, `position.changed`, `position.any`, `position.off`, `position.open`, `position.searching` | |
 | list `position.list`: `name`, `picture`, `on`; actions `position.list`, `position.pick(name)`, `position.next` | |
 
@@ -550,6 +554,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.ownChatboxes` (bind) | Whether the chatboxes that characters bring show |
 | `chat.stickers` (bind) | Whether the pictures that characters have over the chatbox show |
 | `chat.scaling` (bind) | How pictures are made larger that do not say it: empty to go by their size, `smooth`, or `pixel` |
+| `chat.soundWithoutPreanimation`, `chat.keepsSound` (bind) | The sound that the player chose for their messages also plays without a preanimation, and stays for the next ones |
 | `chat.emotePreview` (bind) | Whether the emote under the mouse is shown large |
 | `chat.commandHints` (bind) | Whether there is help while a command is written in the OOC chat |
 | `chat.shownames` (bind) | Whether the names that others have chosen show |

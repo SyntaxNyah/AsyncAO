@@ -38,7 +38,7 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
                      media::MediaManager &media, audio::Player &player)
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
       m_music(media, player), m_stage(m_viewport, m_overChatbox, m_sticker, media, m_sprites, m_sounds, player),
-      m_inventory(inventory), m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media),
+      m_messageSound(media), m_inventory(inventory), m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media),
       m_positions(*m_room, m_stage, media), m_announcements(m_stage, m_sprites, m_sounds, media, player),
       m_player(player), m_spareOocName(u"AsyncAO%1"_s.arg(QRandomGenerator::global()->bounded(spareNames)))
 {
@@ -124,6 +124,7 @@ void Courtroom::followRoom()
     m_character = character;
     m_position.clear();
     useCharacterFile({});
+    m_messageSound.setCharacter(m_room->assets(), character);
     if (character.isEmpty() || m_room->assets().isEmpty()) {
         return;
     }
@@ -212,6 +213,10 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &rec
             write(isAdditive() ? u" "_s : QString());
         }
         m_shout = ao2::ShoutModifier::none;
+        // As in AO2-Client: not when the message could not play it.
+        if (!m_settings.keepsSound() && (m_playsPreanimation || m_settings.soundWithoutPreanimation())) {
+            m_messageSound.choose(std::nullopt);
+        }
         m_playsPreanimation = false;
         m_evidence.setPresented(false);
         const QString effect = m_sceneExtras.effect;
@@ -759,6 +764,7 @@ bool Courtroom::send(const QString &text, const QList<look::EffectRange> &wordEf
         : isAtOnce                                 ? courtroom::PreanimationUse::WithText
                                                    : courtroom::PreanimationUse::BeforeText;
     courtroom::OutgoingChatMessage message = courtroom::messageWith(m_emotes.at(m_emote), preanimation);
+    m_messageSound.addTo(message, m_settings.soundWithoutPreanimation());
     message.textColor = m_textColor;
     message.isAdditive = isAdditive();
     message.character = m_character;
@@ -790,6 +796,9 @@ bool Courtroom::send(const QString &text, const QList<look::EffectRange> &wordEf
         QString sound = courtroom::effectProperty(m_effectFiles, effect, u"sound"_s);
         if (effect == flash && !m_characterFile.realizationSound().isEmpty()) {
             sound = m_characterFile.realizationSound();
+        }
+        if (!m_playsPreanimation && m_messageSound.replacesThatOfEffects()) {
+            sound = u"0"_s;
         }
         message.effect = {.name = effect, .folder = m_characterFile.effects(), .sound = sound};
     }

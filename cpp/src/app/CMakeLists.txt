@@ -43,6 +43,8 @@ qt_add_library(ao_app STATIC
     logspage.cpp logspage.h
     mainwindow.cpp mainwindow.h
     media.cpp media.h
+    messagesound.cpp messagesound.h
+    messagesoundpanel.cpp messagesoundpanel.h
     musicpanel.cpp musicpanel.h
     note.cpp note.h
     notifications.cpp notifications.h
@@ -136,6 +138,7 @@ set(theme_files
     modules/server-tabs.html
     modules/start-menu.html
     modules/shouts.html
+    modules/sounds.html
     modules/stage.html
     modules/style.html
     modules/volume.html
@@ -179,6 +182,7 @@ set(theme_files
     styles/writing.css
     styles/server-tabs.css
     styles/shouts.css
+    styles/sounds.css
     styles/stage.css
     styles/style.css
     styles/tokens.css

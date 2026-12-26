@@ -13,6 +13,7 @@
     animation: appear 160ms ease-out;
   }
   .tick { padding: 0 8px; }
+  .tick input { flex: none; }
   .entry { height: 28px; padding: 0 8px; line-height: 28px; border-radius: var(--radius-inner); }
   .entry div { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .entry:hover { background-color: var(--raised); color: var(--text); }

@@ -153,6 +153,10 @@ public:
     Setting<bool> objectionStopsMusic{this, QStringLiteral("chat/objectionStopsMusic"), false};
     // Lists of songs by the name of the server.
     Setting<QVariantMap> favoriteSongs{this, QStringLiteral("music/favorites"), QVariantMap()};
+    // Whether the sound that the player chose for their messages is also heard without a preanimation, and whether it
+    // stays for the messages after that.
+    Setting<bool> soundWithoutPreanimation{this, QStringLiteral("chat/soundWithoutPreanimation"), false};
+    Setting<bool> keepsSound{this, QStringLiteral("chat/keepsSound"), true};
     // Whether the emote under the mouse is shown large.
     Setting<bool> showsEmotePreview{this, QStringLiteral("chat/emotePreview"), true};
     // Help while the player writes a command, and the commands they have starred.

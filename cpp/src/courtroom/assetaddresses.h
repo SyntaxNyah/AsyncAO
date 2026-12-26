@@ -32,8 +32,19 @@ public:
     [[nodiscard]] QUrl characterIcon(const QString &character) const;
     // The number counts from 1.
     [[nodiscard]] QUrl emoteButton(const QString &character, qsizetype number, bool isChosen) const;
-    [[nodiscard]] QUrl characterFile(const QString &character) const;
-    [[nodiscard]] QUrl preanimation(const QString &character, const QString &name) const;
+    [[nodiscard]] QUrl characterFile(const QString &character) const
+    {
+        return ofCharacter(character, QStringLiteral("char.ini"));
+    }
+    // A file in the character's folder.
+    [[nodiscard]] QUrl ofCharacter(const QString &character, const QString &name) const
+    {
+        return file(QStringLiteral("characters/%1/%2").arg(character, name));
+    }
+    [[nodiscard]] QUrl preanimation(const QString &character, const QString &name) const
+    {
+        return ofCharacter(character, name);
+    }
     [[nodiscard]] QUrl backgroundFile(const QString &background) const;
     [[nodiscard]] QUrl backgroundPicture(const QString &background, const QString &picture) const;
     [[nodiscard]] QUrl sound(const QString &name) const;

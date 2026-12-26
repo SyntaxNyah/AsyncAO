@@ -82,16 +82,6 @@ QUrl AssetAddresses::emoteButton(const QString &character, qsizetype number, boo
     return file(u"characters/%1/emotions/button%2_%3"_s.arg(character).arg(number).arg(isChosen ? u"on"_s : u"off"_s));
 }
 
-QUrl AssetAddresses::characterFile(const QString &character) const
-{
-    return file(u"characters/%1/char.ini"_s.arg(character));
-}
-
-QUrl AssetAddresses::preanimation(const QString &character, const QString &name) const
-{
-    return file(u"characters/%1/%2"_s.arg(character, name));
-}
-
 QUrl AssetAddresses::backgroundFile(const QString &background) const
 {
     return backgroundPicture(background, u"design.ini"_s);

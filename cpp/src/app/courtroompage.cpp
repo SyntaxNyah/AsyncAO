@@ -16,17 +16,19 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_panels(screen, *m_courtroom, this), m_shouts(screen, *m_courtroom, this), m_effects(screen, *m_courtroom, this),
-      m_position(screen, *m_courtroom, this), m_writing(screen, *m_courtroom, this), m_clocks(screen, this),
-      m_emotePreview(screen, *m_courtroom, this), m_stageView(screen, m_courtroom->stage(),
-                                                              {.viewport = &m_courtroom->viewport(),
-                                                               .overChatbox = &m_courtroom->overChatbox(),
-                                                               .sticker = &m_courtroom->sticker()},
-                                                              this)
+      m_sounds(screen, *m_courtroom, this), m_position(screen, *m_courtroom, this),
+      m_writing(screen, *m_courtroom, this), m_clocks(screen, this), m_emotePreview(screen, *m_courtroom, this),
+      m_stageView(screen, m_courtroom->stage(),
+                  {.viewport = &m_courtroom->viewport(),
+                   .overChatbox = &m_courtroom->overChatbox(),
+                   .sticker = &m_courtroom->sticker()},
+                  this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
     connect(&m_shouts, &ShoutPanel::changed, this, &CourtroomPage::show);
     connect(&m_effects, &EffectPanel::changed, this, &CourtroomPage::show);
+    connect(&m_sounds, &MessageSoundPanel::changed, this, &CourtroomPage::show);
     connect(&m_position, &PositionPanel::changed, this, &CourtroomPage::show);
     connect(&m_writing, &WritingPanel::changed, this, &CourtroomPage::show);
     m_clocks.setClocks(m_courtroom->room().clocks());
@@ -137,6 +139,7 @@ ui::Model CourtroomPage::model() const
     m_panels.addTo(model);
     m_shouts.addTo(model);
     m_effects.addTo(model);
+    m_sounds.addTo(model);
     m_position.addTo(model);
     m_writing.addTo(model);
     m_clocks.addTo(model);

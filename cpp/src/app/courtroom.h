@@ -5,6 +5,7 @@
 #include "app/evidence.h"
 #include "app/evidencepictures.h"
 #include "app/inventory.h"
+#include "app/messagesound.h"
 #include "app/positions.h"
 #include "app/room.h"
 #include "app/stagevalues.h"
@@ -175,6 +176,8 @@ public:
     void setSceneExtras(const SceneExtras &extras);
     // The names of those that the character and the server bring, none where the server does not take them.
     [[nodiscard]] QStringList effects() const;
+
+    [[nodiscard]] MessageSound &messageSound() { return m_messageSound; }
 
     void goToArea(const QString &area) { m_room->goToArea(area); }
     void callModerator(const QString &reason) { m_room->callModerator(reason); }
@@ -359,6 +362,7 @@ private:
     // Of the server and of the character; the folder they are in tells whether they still belong to it.
     QList<courtroom::EffectFile> m_effectFiles;
     QString m_effectFolder;
+    MessageSound m_messageSound;
     Pairing m_pairing;
     // By their places in the list of characters.
     QHash<int, SeenFigure> m_seen;

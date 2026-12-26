@@ -1,0 +1,32 @@
+<link rel="stylesheet" href="styles/shouts.css">
+<link rel="stylesheet" href="styles/sounds.css">
+<div class="extras sounds pills">
+  <div id="sounds-list" class="pill" class.on="{sounds.changed}" disabled="{sounds.off}" on-click="sounds.list">
+    <div class="name" if="sounds.chosen">{sounds.chosen}</div>
+    <div class="name" if="sounds.silenced">No sound</div>
+    <div class="name" if="!sounds.changed">SFX</div>
+  </div>
+  <div id="sounds-cover" class="cover-all" if="sounds.open" on-click="sounds.list"></div>
+  <div class="menu" if="sounds.open">
+    <div class="search">
+      <div class="icon icon-find"></div>
+      <input id="sounds-text" bind="sounds.text" placeholder="Search, or name any sound" on-submit="sounds.pick-text">
+      <div id="sounds-clear" class="close" if="sounds.text" on-click="sounds.clear"><div class="icon icon-close"></div></div>
+    </div>
+    <div class="sound-entries">
+      <div id="sounds-pick-text" class="entry" if="sounds.text" on-click="sounds.pick-text">
+        <div>Use “{sounds.text}”</div>
+        <div id="sounds-play-text" class="listen" on-click="sounds.play-text"><div class="icon icon-note"></div></div>
+      </div>
+      <div id="sounds-usual" class="entry" class.on="{sounds.usual}" if="!sounds.text" on-click="sounds.usual"><div>The emote's own</div></div>
+      <div id="sounds-silent" class="entry" class.on="{sounds.silenced}" if="!sounds.text" on-click="sounds.silent"><div>No sound</div></div>
+      <repeat model="sounds.list" as="s">
+        <div id="sound-{s.id}" class="entry" class.on="{s.on}" lazy="yes" on-click="sounds.pick({s.sound})">
+          <div>{s.title}</div>
+          <div id="sound-{s.id}-play" class="listen" on-click="sounds.play({s.sound})"><div class="icon icon-note"></div></div>
+        </div>
+      </repeat>
+    </div>
+    <label class="tick"><input type="checkbox" id="sounds-always" bind="sounds.always">Also without preanimation</label>
+  </div>
+</div>
