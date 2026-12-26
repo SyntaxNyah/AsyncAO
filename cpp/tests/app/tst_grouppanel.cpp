@@ -78,8 +78,8 @@ void GroupPanelTest::say(const QString &scene, const QString &who, const QString
 {
     send(scene);
     const bool isMaya = who == u"Maya";
-    send(u"MS#1#-#%1#%2#%3#def#0#0#%4#0#0#0#0#0#0##-1###0&0#0#0#0#0#0####0###%"_s.arg(
-        who, isMaya ? u"happy"_s : u"normal"_s, text, isMaya ? u"1"_s : u"0"_s));
+    send(u"MS#1#-#%1#%2#%3#%5#0#0#%4#0#0#0#0#0#0##-1###0&0#0#0#0#0#0####0###%"_s.arg(
+        who, isMaya ? u"happy"_s : u"normal"_s, text, isMaya ? u"1"_s : u"0"_s, isMaya ? u"pro"_s : u"def"_s));
 }
 
 void GroupPanelTest::anInvitationCanBeAnswered()
@@ -190,6 +190,8 @@ void GroupPanelTest::aServerWithoutGroupsHasPairsAsBefore()
 void GroupPanelTest::aCommentatorComesIn()
 {
     openPanel(u"log"_s);
+    m_web->serve(u"/base/background/court/prosecutorempty.png"_s, ao::app::stubs::picture(Qt::darkRed));
+    m_web->serve(u"/base/background/court/prosecutiondesk.png"_s, ao::app::stubs::picture(QColor(90, 60, 30, 90)));
     const QSignalSpy sounds(m_screen, &ao::ui::Screen::soundWanted);
     say(QString::fromLatin1(mainScene), u"Phoenix"_s, QString(300, u'a'));
     QTRY_COMPARE(text(u"chat.name"_s), u"Nick"_s);
@@ -200,7 +202,8 @@ void GroupPanelTest::aCommentatorComesIn()
     QCOMPARE(sounds.size(), 1);
     QVERIFY(text(u"comment.again"_s).isEmpty());
     QCOMPARE(text(u"comment.name"_s), u"Maya"_s);
-    QTRY_COMPARE(m_courtroom->comment().layers().size(), 1);
+    // Behind them their own position, and before them its desk.
+    QTRY_COMPARE(m_courtroom->comment().layers().size(), 3);
     QTRY_VERIFY(m_courtroom->stage().comments().text().isFinished);
     QVERIFY(!m_courtroom->stage().text().isFinished);
     QCOMPARE(m_courtroom->log().constLast().text, u"Oh no"_s);

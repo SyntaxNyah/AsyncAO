@@ -90,6 +90,8 @@ private Q_SLOTS:
     void aWideCourtIsMadeOfItsPositions();
     void aWideCourtCanBeOnePicture();
     void commentsComeFromTheCorner();
+    void aCommentatorStandsAtTheirOwnPosition();
+    void nobodyHearsOfTheCornerAtTheEnd();
     void aCommentWaitsForWhatItIsAbout();
     void commentsCanStayInTheLog();
     void aNarratorLeavesTheSpeaker();
@@ -118,7 +120,8 @@ private:
     void addFile(const QString &path, const QByteArray &bytes);
     void add(const ChatMessage &message) { m_stage->add(std::make_shared<const ChatMessage>(message)); }
     // The layers from the farthest to the nearest, by the names of their pictures.
-    [[nodiscard]] QStringList layers() const;
+    [[nodiscard]] QStringList layers() const { return layersOf(*m_viewport); }
+    [[nodiscard]] QStringList layersOf(const Viewport &viewport) const;
 
     std::unique_ptr<QTemporaryDir> m_folder;
     QHash<QRgb, QString> m_names;
@@ -202,10 +205,10 @@ void StageTest::cleanup()
     m_media.reset();
 }
 
-QStringList StageTest::layers() const
+QStringList StageTest::layersOf(const Viewport &viewport) const
 {
     QStringList names;
-    for (const Layer &layer : m_viewport->layers()) {
+    for (const Layer &layer : viewport.layers()) {
         names.append(layer.picture.size() > 1 ? u"moving"_s : m_names.value(layer.picture.image(0).pixel(0, 0)));
     }
     return names;
@@ -455,7 +458,7 @@ void StageTest::commentsComeFromTheCorner()
     QCOMPARE(began.size(), 1);
     QCOMPARE(comments.player(), 2);
     QVERIFY(!comments.isKnown());
-    QTRY_COMPARE(m_comment->layers().size(), 1);
+    QTRY_COMPARE(layersOf(*m_comment), (QStringList{u"defenseempty"_s, u"(b)happy"_s, u"defensedesk"_s}));
     QTRY_VERIFY(comments.text().isFinished);
     QCOMPARE(comments.text().text.text, u"Hold on"_s);
     // Meanwhile the other one goes on.
@@ -473,6 +476,53 @@ void StageTest::commentsComeFromTheCorner()
     QVERIFY(comments.isKnown());
     m_stage->clear();
     QVERIFY(!comments.isVisible());
+}
+
+void StageTest::aCommentatorStandsAtTheirOwnPosition()
+{
+    addPicture(u"background/court/prosecutorempty"_s, Qt::darkRed);
+    addPicture(u"background/court/prosecutiondesk"_s, Qt::darkMagenta);
+    addPicture(u"background/other/prosecutorempty"_s, Qt::darkRed);
+    ChatMessage message = says(QString(200, u'a'));
+    message.group = groupShownAs(ao::courtroom::PairLayout::Commentary);
+    add(message);
+    ChatMessage comment = says(u"Hold on"_s);
+    comment.character = u"Maya"_s;
+    comment.emote = u"happy"_s;
+    comment.position = u"pro"_s;
+    comment.group = message.group;
+    comment.group->speaker = 2;
+    m_stage->setOptions({.textStay = milliseconds(0)});
+    add(comment);
+    QTRY_COMPARE(layersOf(*m_comment), (QStringList{u"prosecutorempty"_s, u"(a)happy"_s, u"prosecutiondesk"_s}));
+    QCOMPARE(layers().constFirst(), u"defenseempty"_s);
+
+    // Their desk goes when their emote hides it.
+    comment.desk = ao2::DeskModifier::hidden;
+    add(comment);
+    QTRY_COMPARE(layersOf(*m_comment), (QStringList{u"prosecutorempty"_s, u"(a)happy"_s}));
+
+    // They stay while the background changes behind them, and one without a desk has none.
+    comment.desk = ao2::DeskModifier::shown;
+    add(comment);
+    QTRY_COMPARE(m_comment->layers().size(), 3);
+    m_stage->setBackground({.name = u"other"_s, .position = std::nullopt});
+    QTRY_COMPARE(layersOf(*m_comment), (QStringList{u"prosecutorempty"_s, u"(a)happy"_s}));
+}
+
+// Whoever listens can be half gone by then.
+void StageTest::nobodyHearsOfTheCornerAtTheEnd()
+{
+    ChatMessage comment = says(u"Hold on"_s);
+    comment.group = groupShownAs(ao::courtroom::PairLayout::Commentary);
+    comment.group->speaker = 2;
+    add(comment);
+    QTRY_VERIFY(m_stage->comments().isVisible());
+    int told = 0;
+    connect(&m_stage->comments(), &Comments::changed, this, [&told] { ++told; });
+    connect(&m_stage->comments(), &Comments::textChanged, this, [&told] { ++told; });
+    m_stage.reset();
+    QCOMPARE(told, 0);
 }
 
 void StageTest::aCommentWaitsForWhatItIsAbout()

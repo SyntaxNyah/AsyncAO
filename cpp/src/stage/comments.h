@@ -1,9 +1,9 @@
 #pragma once
 
 #include "audio/player.h"
-#include "courtroom/assetaddresses.h"
 #include "courtroom/messageplan.h"
 #include "courtroom/picturescaling.h"
+#include "stage/background.h"
 #include "stage/preparedmessage.h"
 #include "stage/shown.h"
 #include "stage/sounds.h"
@@ -37,13 +37,14 @@ public:
     };
 
     // Whoever comments is shown in the viewport.
-    Comments(viewport::Viewport &viewport, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
-             audio::Player &player, QObject *parent = nullptr);
+    Comments(viewport::Viewport &viewport, const Background &background, media::MediaManager &media, Sprites &sprites,
+             Sounds &sounds, audio::Player &player, QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Comments)
     ~Comments() override;
 
     void setOptions(const Options &options);
-    void setAssets(const courtroom::AssetAddresses &assets) { m_assets = assets; }
+    // There is another background, or its file has come.
+    void followBackground();
     void setPaused(bool isPaused);
     void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
     // The corner is empty. Those who have been in it stay known.
@@ -72,26 +73,39 @@ private:
     using Time = images::Time;
     using MessagePointer = std::shared_ptr<PreparedMessage>;
 
+    struct Queued
+    {
+        MessagePointer message;
+        // Where they stand. Nothing while the file of the background is on its way.
+        std::optional<BackgroundPlace> place;
+    };
+
     void advance();
     [[nodiscard]] bool canBegin(Time now);
     void begin(Time now);
     void follow(Time now);
     void wakeForNext(Time now);
-    void showPicture(Time now);
+    void changePlace(Time now);
+    void showPicture();
+    void addPlace(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const;
     [[nodiscard]] Time nextStart() const;
 
     viewport::Viewport &m_viewport;
+    const Background &m_background;
     media::MediaManager &m_media;
     Sprites &m_sprites;
     Sounds &m_sounds;
     audio::Player &m_audio;
-    courtroom::AssetAddresses m_assets;
     Options m_options;
 
-    std::deque<MessagePointer> m_queue;
+    std::deque<Queued> m_queue;
     std::optional<Time> m_waitingSince;
     // The one that is said, or the last one that was.
     MessagePointer m_current;
+    std::optional<BackgroundPlace> m_place;
+    // Takes its place when it is ready.
+    std::optional<BackgroundPlace> m_nextPlace;
+    Time m_placeStart{0};
     courtroom::MessagePlan m_plan;
     Time m_start{0};
     audio::Clock::time_point m_soundStart;

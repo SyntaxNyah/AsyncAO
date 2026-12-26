@@ -19,4 +19,9 @@ namespace ao::stage {
     return viewport::Scaling::Automatic;
 }
 
+[[nodiscard]] constexpr viewport::Fit fitOf(bool isStretched)
+{
+    return isStretched ? viewport::Fit::Stretch : viewport::Fit::Height;
+}
+
 } // namespace ao::stage

@@ -8,11 +8,11 @@
   <div class="more" if="chat.finished"></div>
 </div>
 <div class="commentary" class.again="{comment.again}" if="comment" key="{comment}">
-  <div class="commentator">
-    <div id="comment-picture" class="comment-picture"></div>
+  <div id="comment-picture" class="comment-picture"></div>
+  <div class="comment" class.shown="{comment.shown}">
     <div id="comment-name" class="comment-name" if="comment.name">{comment.name}</div>
+    <div id="comment-message" class="comment-message"></div>
   </div>
-  <div class="comment" class.shown="{comment.shown}"><div id="comment-message" class="comment-message"></div></div>
 </div>
 <div if="comment && !comment.again" key="{comment}" sound="sfx-evidenceshoop"></div>
 <div id="sticker" class="court-picture" if="sticker"></div>

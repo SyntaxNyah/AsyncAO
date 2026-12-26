@@ -6,6 +6,7 @@
 #include "courtroom/messageplan.h"
 #include "courtroom/picturescaling.h"
 #include "courtroom/serverstate.h"
+#include "stage/background.h"
 #include "stage/comments.h"
 #include "stage/preparedmessage.h"
 #include "stage/sceneeffects.h"
@@ -106,7 +107,7 @@ public:
     // An empty one until it is there.
     [[nodiscard]] courtroom::BackgroundFile backgroundFile() const
     {
-        return m_backgroundFile.value_or(courtroom::BackgroundFile());
+        return m_background.file().value_or(courtroom::BackgroundFile());
     }
     // The background as it is on the stage now, for another viewport: what is behind the characters, and before them.
     [[nodiscard]] QList<viewport::Layer> background() const;
@@ -165,23 +166,12 @@ private:
         Time seenFrames{0};
     };
 
-    // What a position of the background looks like.
     struct Scenery
     {
-        courtroom::BackgroundFile file;
-        QString position;
-        SpritePointer picture;
-        // Which one it is, is known once the picture is found.
-        SpritePointer desk;
-        Time start{0};
+        BackgroundPlace place;
         // The positions beside it, in a wide court that is made of the pictures of single positions.
-        struct Side
-        {
-            QString position;
-            SpritePointer picture;
-            SpritePointer desk{}; // NOLINT(readability-redundant-member-init)
-        };
-        QList<Side> sides;
+        QList<BackgroundPlace> sides{}; // NOLINT(readability-redundant-member-init)
+        Time start{0};
     };
 
     // Where the stage looks in a pair group that moves it: at whoever speaks.
@@ -249,16 +239,12 @@ private:
     void sendBlips(Playing &playing, std::chrono::milliseconds time);
     void wakeForNext(Time now);
 
+    void loadBackground(const QString &name);
     void useBackgroundFile(const courtroom::BackgroundFile &file);
     void usePosition(const QString &position, const QStringList &sides);
-    [[nodiscard]] Scenery sceneryAt(const courtroom::BackgroundFile &file, const QString &position,
-                                    const QStringList &sides);
-    [[nodiscard]] SpritePointer sceneryPicture(const courtroom::BackgroundFile &file, const QString &position);
-    // False while the desk that belongs to the picture may still come.
-    [[nodiscard]] bool isReady(const courtroom::BackgroundFile &file, const SpritePointer &picture,
-                               SpritePointer &desk);
-    // Whether there is something to show, or nothing to wait for.
-    [[nodiscard]] bool isReady(Scenery &scenery);
+    // Nothing while the file of the background is on its way.
+    [[nodiscard]] std::optional<Scenery> sceneryAt(const QString &position, const QStringList &sides) const;
+    [[nodiscard]] bool isReady(Scenery &scenery) const;
     void changeScenery();
     void showLayers();
     [[nodiscard]] QList<viewport::Layer> layers(const Figures &figures) const;
@@ -266,9 +252,9 @@ private:
     [[nodiscard]] QList<viewport::Layer> slidingLayers(const Playing &playing,
                                                        const courtroom::MessagePlan::Slide &slide) const;
     // How far the background is moved for a position, as a share of the stage.
-    [[nodiscard]] double shiftFor(const QString &position) const;
-    void addScenery(QList<viewport::Layer> &layers, const SpritePointer &picture) const;
-    void addSides(QList<viewport::Layer> &layers, SpritePointer Scenery::Side::*picture) const;
+    [[nodiscard]] double shiftTo(const QString &position) const;
+    void addScenery(QList<viewport::Layer> &layers, const BackgroundPlace &place, const SpritePointer &picture) const;
+    void addSides(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const;
     void moveCamera(const courtroom::ChatMessage &message, Time now);
     // Whether both can be seen in one court, and how far one is from the other, in widths of the stage.
     [[nodiscard]] bool areConnected(const QString &from, const QString &to, courtroom::PairLayout layout) const;
@@ -288,10 +274,7 @@ private:
     Sounds &m_sounds;
     audio::Player &m_player;
 
-    courtroom::AssetAddresses m_assets;
-    courtroom::Background m_background;
-    // Nothing while it is on its way.
-    std::optional<courtroom::BackgroundFile> m_backgroundFile = courtroom::BackgroundFile();
+    Background m_background;
     QString m_position;
     QStringList m_sides;
     std::optional<Camera> m_camera;
