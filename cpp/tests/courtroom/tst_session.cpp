@@ -779,23 +779,25 @@ void SessionTest::pairGroupsAreRead()
     QVERIFY(m_sent.contains(u"PG#%"_s));
 
     const QSignalSpy groups(m_player.get(), &PlayerSession::pairGroupChanged);
-    receive(uR"(PG#wide#3#7#{"uid":3}#{"uid":7,"pending":true}#%)"_s);
+    receive(uR"(PG#wide#3#7#Defence#{"uid":3}#{"uid":7,"pending":true}#%)"_s);
     const PairGroup group{.layout = PairLayout::Wide,
                           .admin = 3,
                           .focus = 7,
+                          .name = u"Defence"_s,
                           .members = {{.number = 3, .isInvited = false}, {.number = 7, .isInvited = true}}};
     QCOMPARE(groups.constLast().constFirst().value<PairGroup>(), group);
-    receive(u"PG##-1#-1#%"_s);
+    receive(u"PG##-1#-1##%"_s);
     QVERIFY(groups.constLast().constFirst().value<PairGroup>().members.isEmpty());
 
     const QSignalSpy invitations(m_player.get(), &PlayerSession::pairInvitationChanged);
     const auto invitation
         = [&invitations] { return invitations.constLast().constFirst().value<std::optional<PairInvitation>>(); };
-    receive(u"PGI#3#Anna#commentary#2#60#%"_s);
+    receive(u"PGI#3#Anna#commentary#2#60#Defence#%"_s);
     QCOMPARE(invitation()->name, u"Anna"_s);
+    QCOMPARE(invitation()->group, u"Defence"_s);
     QCOMPARE(invitation()->layout, PairLayout::Commentary);
     QCOMPARE(invitation()->time, std::chrono::seconds(60));
-    receive(u"PGI#-1###0#0#%"_s);
+    receive(u"PGI#-1###0#0##%"_s);
     QVERIFY(!invitation());
 
     // It belongs to the message right behind it, with or without a style in between.
@@ -844,8 +846,8 @@ void SessionTest::badPairGroupsDoNoHarm()
             members.append(parts.at(random.bounded(parts.size())));
         }
         const QString rest = members.join(u'#') + u"#%"_s;
-        receive(u"PG#nonsense#-7#-3#"_s + rest);
-        receive(u"PGI#-9##wide#-1#99999999#%"_s);
+        receive(u"PG#nonsense#-7#-3##"_s + rest);
+        receive(u"PGI#-9##wide#-1#99999999##%"_s);
         receive(u"PGS#nonsense#3#3#"_s + rest);
         receive(u"MS#1#-#Phoenix#normal#Hi#def#0#0#0#0#0#0#0#0#0#%"_s);
     }

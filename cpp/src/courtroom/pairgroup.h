@@ -42,6 +42,8 @@ struct PairGroup
     // Numbers of players.
     int admin = -1;
     int focus = -1;
+    // Empty until the admin names it.
+    QString name{}; // NOLINT(readability-redundant-member-init)
     // The nearest first; none without a group.
     QList<Member> members;
 
@@ -58,6 +60,8 @@ struct PairInvitation
     int members = 0;
     // How long it can be answered.
     std::chrono::seconds time{0};
+    // The name of the group, which can be empty.
+    QString group{}; // NOLINT(readability-redundant-member-init)
 };
 
 // The group in which a message is said.

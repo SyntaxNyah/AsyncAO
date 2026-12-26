@@ -397,6 +397,7 @@ static void readText(TextReader &in, PGI &packet)
     in.string(packet.layout);
     in.integerOrDefault(packet.members, "members"_L1);
     in.integerOrDefault(packet.seconds, "seconds"_L1);
+    in.string(packet.group);
 }
 
 static void readText(TextReader &in, PGS &packet)
@@ -412,6 +413,7 @@ static void readText(TextReader &in, PGToClient &packet)
     in.string(packet.layout);
     in.integerOrDefault(packet.admin, "admin"_L1);
     in.integerOrDefault(packet.focus, "focus"_L1);
+    in.string(packet.name);
     in.rest(packet.members);
 }
 

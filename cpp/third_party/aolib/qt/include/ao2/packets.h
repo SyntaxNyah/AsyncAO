@@ -750,6 +750,7 @@ struct PGI {
     QString layout;
     int members = 0;
     int seconds = 0;
+    QString group;
     QJsonObject extras;
 
     bool operator==(const PGI &) const = default;
@@ -771,6 +772,7 @@ struct PGToClient {
     QString layout;
     int admin = -1;
     int focus = -1;
+    QString name;
     QStringList members;
     QJsonObject extras;
 

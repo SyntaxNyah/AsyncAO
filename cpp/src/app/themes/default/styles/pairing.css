@@ -16,6 +16,7 @@
   .options { display: flex; align-items: center; gap: 12px; height: 32px; }
 
   .group { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; padding: 8px 10px; }
+  .group-name { flex: 1; min-width: 0; height: 26px; }
   .member { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px 0 10px; background-color: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
   .member button { height: 24px; line-height: 22px; }
   .member .step { width: 26px; padding: 0; text-align: center; }

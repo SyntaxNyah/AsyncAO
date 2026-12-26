@@ -427,6 +427,7 @@ static void readJson(JsonReader &in, PGI &packet)
     in.string("layout"_L1, packet.layout, Need::Optional);
     in.integer("members"_L1, packet.members, Need::Optional);
     in.integer("seconds"_L1, packet.seconds, Need::Optional);
+    in.string("group"_L1, packet.group, Need::Optional);
 }
 
 static void readJson(JsonReader &in, PGS &packet)
@@ -442,6 +443,7 @@ static void readJson(JsonReader &in, PGToClient &packet)
     in.string("layout"_L1, packet.layout, Need::Optional);
     in.integer("admin"_L1, packet.admin, Need::Optional);
     in.integer("focus"_L1, packet.focus, Need::Optional);
+    in.string("name"_L1, packet.name, Need::Optional);
     in.list("members"_L1, packet.members, Need::Required);
 }
 

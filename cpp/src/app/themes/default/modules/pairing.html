@@ -30,7 +30,9 @@
   </div>
   <div id="pair-group" class="group" if="group.any">
     <div class="status">
-      <div class="with"><span if="group.more">Your group, from front to back</span><span if="!group.more">Your pair</span></div>
+      <div class="with" if="!group.admin"><span if="group.name">{group.name}</span><span if="group.more && !group.name">Your group, from front to back</span><span if="!group.more && !group.name">Your pair</span></div>
+      <input id="pair-name" class="group-name" if="group.admin" bind="pair.name" placeholder="Name of the group" on-submit="pair.rename">
+      <button id="pair-rename" if="group.admin && pair.name.changed" on-click="pair.rename">Save</button>
       <button id="pair-leave" on-click="pair.leave">Leave</button>
     </div>
     <div class="pills" if="group.admin">

@@ -397,6 +397,7 @@ static void writeText(TextWriter &out, const PGI &packet)
     out.string(packet.layout);
     out.integer(packet.members);
     out.integer(packet.seconds);
+    out.string(packet.group);
 }
 
 static void writeText(TextWriter &out, const PGS &packet)
@@ -412,6 +413,7 @@ static void writeText(TextWriter &out, const PGToClient &packet)
     out.string(packet.layout);
     out.integer(packet.admin);
     out.integer(packet.focus);
+    out.string(packet.name);
     out.rest(packet.members);
 }
 

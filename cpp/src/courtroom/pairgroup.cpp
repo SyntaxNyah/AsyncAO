@@ -47,8 +47,11 @@ PairLayout pairLayoutNamed(QStringView name)
 
 PairGroup readPairGroup(const ao2::PGToClient &packet)
 {
-    PairGroup group{
-        .layout = pairLayoutNamed(packet.layout), .admin = packet.admin, .focus = packet.focus, .members = {}};
+    PairGroup group{.layout = pairLayoutNamed(packet.layout),
+                    .admin = packet.admin,
+                    .focus = packet.focus,
+                    .name = packet.name,
+                    .members = {}};
     for (const QString &text : packet.members.first(std::min(packet.members.size(), mostMembers))) {
         const QJsonObject member = memberOf(text);
         if (const int number = member.value("uid"_L1).toInt(-1); number >= 0) {
@@ -68,7 +71,8 @@ std::optional<PairInvitation> readPairInvitation(const ao2::PGI &packet)
                           .name = packet.name,
                           .layout = pairLayoutNamed(packet.layout),
                           .members = packet.members,
-                          .time = std::chrono::seconds(std::min(packet.seconds, longest))};
+                          .time = std::chrono::seconds(std::min(packet.seconds, longest)),
+                          .group = packet.group};
 }
 
 PairScene readPairScene(const ao2::PGS &packet)

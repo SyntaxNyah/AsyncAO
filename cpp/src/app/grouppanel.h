@@ -7,6 +7,8 @@
 #include <QObject>
 #include <QTimer>
 
+#include <optional>
+
 namespace ao::app {
 
 // The pair group of the player, and the invitation to one. Everything the player does in it is a command to the server.
@@ -28,11 +30,14 @@ Q_SIGNALS:
 private:
     void handleInput();
     void followInvitation();
+    void followGroup();
     [[nodiscard]] QString nameOf(int player) const;
 
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
+    // What the admin types, until the group is called that.
+    std::optional<QString> m_typedName;
     // For the seconds that are left.
     QTimer m_countdown{this};
 };

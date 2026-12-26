@@ -369,7 +369,7 @@ and color:
 | `comment`, `comment.name`, `comment.shown`, `comment.again`, `comment.left`; elements `comment-picture`, `comment-message` | A member of a pair group comments while another one speaks: a number for each of them, so use it as `key`; whose comment it is; there is something to read; they have commented before; it belongs on the left, as the speaker stands on the right. The program shows the character and the text in the elements with these ids |
 | `shown.evidence`, `shown.name`, `shown.picture`, `shown.left`, `shown.again`; action `evidence.open(number)` | The evidence shown with a message, on which side, and whether it has shown before |
 | `judge` | The player may use the controls of a judge |
-| `invitation`, `invitation.members`, `invitation.commentary`, `invitation.seconds`; actions `pair.accept`, `pair.decline` | Who invites the player to a pair group; how many are in it; the player would comment from the corner; how long the invitation can still be answered |
+| `invitation`, `invitation.group`, `invitation.members`, `invitation.commentary`, `invitation.seconds`; actions `pair.accept`, `pair.decline` | Who invites the player to a pair group; the name of the group, which can be empty; how many are in it; the player would comment from the corner; how long the invitation can still be answered |
 
 **Panels.** The courtroom has these panels: `log`, `ooc`, `areas`, `players`, `evidence`, `music`, `sound`, `pairing`,
 `style`, `commands` and `server`. Each is a tab, a window of its own, over the scene, or closed.
@@ -508,6 +508,7 @@ On servers with pair groups, a pair is a group of two. The admin of a group deci
 | Name | |
 |---|---|
 | `group.can`, `group.any`, `group.more`, `group.admin` | The server has groups; the player is in one; it has more than two players; they are its admin |
+| `group.name`; `pair.name` (bind), `pair.name.changed`; action `pair.rename` | The name of the group, which can be empty; what its admin types, and whether that is another name; gives the group that name |
 | list `group`: `id`, `name`, `own`, `admin`, `focus`, `invited`, `first`, `last` | The members, the nearest first. `focus` has the stage while the others comment; one who is `invited` has not answered yet |
 | `group.together`, `group.follow`, `group.commentary`, `group.wide`; `group.can.follow`, `group.can.commentary`, `group.can.wide`; action `pair.layout(name)` | How the group is shown, and which other ways the server has |
 | actions `pair.focus(id)`, `pair.up(id)`, `pair.down(id)`, `pair.remove(id)`, `pair.leave` | |

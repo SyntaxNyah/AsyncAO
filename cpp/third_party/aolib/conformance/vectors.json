@@ -1245,14 +1245,15 @@
     "id": "PGI",
     "header": "PGI",
     "receiver": "client",
-    "fanta": "PGI#4#Phoenix#commentary#3#60#%",
+    "fanta": "PGI#4#Phoenix#commentary#3#60#Defence#%",
     "json": {
       "$header": "PGI",
       "uid": 4,
       "name": "Phoenix",
       "layout": "commentary",
       "members": 3,
-      "seconds": 60
+      "seconds": 60,
+      "group": "Defence"
     }
   },
   {
@@ -1268,12 +1269,13 @@
     "id": "PGToClient",
     "header": "PG",
     "receiver": "client",
-    "fanta": "PG#follow#4#4#{\"uid\":4}#{\"uid\":7,\"pending\":true}#%",
+    "fanta": "PG#follow#4#4#Defence#{\"uid\":4}#{\"uid\":7,\"pending\":true}#%",
     "json": {
       "$header": "PG",
       "layout": "follow",
       "admin": 4,
       "focus": 4,
+      "name": "Defence",
       "members": [
         "{\"uid\":4}",
         "{\"uid\":7,\"pending\":true}"

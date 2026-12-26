@@ -1,7 +1,7 @@
 <link rel="stylesheet" href="styles/server-notices.css">
 <div id="pair-invitation" class="server-question" if="invitation">
   <div class="notice-title">{invitation} wants to pair with you</div>
-  <div><span if="invitation.commentary">You would comment from the corner while somebody else speaks. </span>In the group: {invitation.members}</div>
+  <div><span if="invitation.commentary">You would comment from the corner while somebody else speaks. </span><span if="invitation.group">Group: {invitation.group}. </span>Members: {invitation.members}</div>
   <div class="notice-buttons">
     <div class="notice-time">{invitation.seconds} s</div>
     <button id="pair-decline" on-click="pair.decline">Decline</button>

@@ -427,6 +427,7 @@ static void writeJson(JsonWriter &out, const PGI &packet)
     out.field("layout"_L1, packet.layout);
     out.field("members"_L1, packet.members);
     out.field("seconds"_L1, packet.seconds);
+    out.field("group"_L1, packet.group);
 }
 
 static void writeJson(JsonWriter &out, const PGS &packet)
@@ -442,6 +443,7 @@ static void writeJson(JsonWriter &out, const PGToClient &packet)
     out.field("layout"_L1, packet.layout);
     out.field("admin"_L1, packet.admin);
     out.field("focus"_L1, packet.focus);
+    out.field("name"_L1, packet.name);
     out.field("members"_L1, packet.members);
 }
 

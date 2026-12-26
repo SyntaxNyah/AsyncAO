@@ -18,7 +18,7 @@ GroupPanel::GroupPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     handleInput();
     m_countdown.setInterval(std::chrono::seconds(1));
     connect(&m_countdown, &QTimer::timeout, this, &GroupPanel::followInvitation);
-    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, &GroupPanel::changed);
+    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, &GroupPanel::followGroup);
     connect(&m_courtroom.room(), &Room::pairInvitationChanged, this, &GroupPanel::followInvitation);
     // For the names.
     connect(&m_courtroom.room(), &Room::playersChanged, this, &GroupPanel::changed);
@@ -47,9 +47,28 @@ void GroupPanel::handleInput()
             }
         });
     }
+    m_handlers.onValue(u"pair.name"_s, [this](const QString &name) {
+        m_typedName = name;
+        Q_EMIT changed();
+    });
+    m_handlers.onAction(u"pair.rename"_s, [this](const QString &) {
+        if (m_typedName) {
+            m_courtroom.command(u"/pairname %1"_s.arg(m_typedName->simplified()).trimmed());
+        }
+    });
     m_handlers.onAction(u"pair.layout"_s, [this](const QString &name) {
         m_courtroom.command(u"/pairlayout %1"_s.arg(courtroom::nameOf(courtroom::pairLayoutNamed(name))));
     });
+}
+
+void GroupPanel::followGroup()
+{
+    const courtroom::PairGroup &group = m_courtroom.room().pairGroup();
+    if (group.members.isEmpty() || group.admin != m_courtroom.room().number()
+        || m_typedName.value_or(QString()).simplified() == group.name) {
+        m_typedName.reset();
+    }
+    Q_EMIT changed();
 }
 
 void GroupPanel::followInvitation()
@@ -82,6 +101,9 @@ void GroupPanel::addTo(ui::Model &model) const
                         {u"group.can.wide"_s, flag(features.has(feature::pairWide))},
                         {u"group.any"_s, flag(isInGroup)},
                         {u"group.more"_s, flag(group.joined().size() > 2)},
+                        {u"group.name"_s, group.name},
+                        {u"pair.name"_s, m_typedName.value_or(group.name)},
+                        {u"pair.name.changed"_s, flag(m_typedName && m_typedName->simplified() != group.name)},
                         {u"group.admin"_s, flag(isInGroup && group.admin == room.number())}});
     if (isInGroup) {
         model.texts.insert(u"group."_s + courtroom::nameOf(group.layout), flag(true));
@@ -101,6 +123,7 @@ void GroupPanel::addTo(ui::Model &model) const
     model.lists.insert(u"group"_s, members);
     if (const auto &invitation = room.pairInvitation()) {
         model.texts.insert({{u"invitation"_s, invitation->name},
+                            {u"invitation.group"_s, invitation->group},
                             {u"invitation.members"_s, QString::number(invitation->members)},
                             {u"invitation.commentary"_s, flag(invitation->layout == PairLayout::Commentary)},
                             {u"invitation.seconds"_s, QString::number(room.pairInvitationTime().count())}});
