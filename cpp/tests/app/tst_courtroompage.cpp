@@ -4,6 +4,7 @@
 #include "app/courtroompage.h"
 #include "app/hotkeys.h"
 #include "app/media.h"
+#include "app/panelwindow.h"
 #include "app/pictures.h"
 #include "app/room.h"
 #include "courtroomserver.h"
@@ -70,6 +71,7 @@ private Q_SLOTS:
     void emotesAreChosenByTheirButtons();
     void theEmoteUnderTheMouseIsShown();
     void aHeldPreviewShowsEveryPicture();
+    void thePreviewHasAWindowOfItsOwn();
     void anotherCharacterBringsItsEmotes();
     void whoWatchesCannotSpeak();
     void theStageGoesOnWithoutItsScreen();
@@ -467,6 +469,46 @@ void CourtroomPageTest::theEmoteUnderTheMouseIsShown()
     QCOMPARE(text(u"emote.preview"_s), QString());
 }
 
+void CourtroomPageTest::thePreviewHasAWindowOfItsOwn()
+{
+    m_web->serve(u"/base/characters/phoenix/(a)point.png"_s, ao::app::stubs::picture(Qt::red));
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(chosen(), u"*Normal Point"_s);
+    Q_EMIT m_screen->actionRequested(u"emote.hold(2)"_s);
+    QCOMPARE(text(u"emote.preview.name"_s), u"Point"_s);
+    click(u"emote-preview-window"_s);
+    // It leaves the courtroom. What was looked at goes on in the window.
+    QCOMPARE(m_places->inWindows(), QStringList{u"emote"_s});
+    QCOMPARE(text(u"emote.preview"_s), QString());
+    {
+        ao::app::PanelWindow window(*m_theme, u"emote"_s, m_courtroom, m_places, *m_pictures);
+        window.show();
+        Screen &page = window.page();
+        const auto shown = [&page](const QString &name) { return page.model().texts.value(name); };
+        QCOMPARE(shown(u"emote.preview.name"_s), u"Point"_s);
+        page.ensurePolished();
+        QVERIFY(page.item(u"emote-preview"_s) != nullptr);
+        QVERIFY(page.item(u"emote-preview-window"_s) == nullptr);
+
+        click(u"emote-1"_s);
+        QCOMPARE(shown(u"emote.preview.name"_s), u"Normal"_s);
+        Q_EMIT m_screen->actionRequested(u"emote.hold(2)"_s);
+        QCOMPARE(shown(u"emote.preview.name"_s), u"Point"_s);
+        QCOMPARE(text(u"emote.preview"_s), QString());
+        Q_EMIT m_screen->actionRequested(u"emote.look(1)"_s);
+        QTest::qWait(300);
+        QCOMPARE(text(u"emote.preview"_s), QString());
+        // Another character.
+        m_room->wear(u"Nobody"_s);
+        QTRY_COMPARE(shown(u"emote.preview"_s), QString());
+        m_room->wear({});
+        QTRY_COMPARE(shown(u"emote.preview.name"_s), u"Normal"_s);
+        Q_EMIT page.actionRequested(u"emote.preview.close"_s);
+    }
+    QVERIFY(m_places->inWindows().isEmpty());
+    QCOMPARE(text(u"emote.preview"_s), QString());
+}
+
 void CourtroomPageTest::aHeldPreviewShowsEveryPicture()
 {
     m_web->serve(u"/base/characters/phoenix/pointing.png"_s, ao::app::stubs::picture(Qt::red));
@@ -499,7 +541,17 @@ void CourtroomPageTest::aHeldPreviewShowsEveryPicture()
     Q_EMIT m_screen->actionRequested(u"emote.leave"_s);
     QCOMPARE(text(u"emote.preview.name"_s), u"Point"_s);
     QCOMPARE(chosen(), u"*Normal Point"_s);
+    // It goes along with what is chosen, and shows the same kind of picture where the emote has it.
+    click(u"emote-1"_s);
+    QCOMPARE(text(u"emote.preview.name"_s), u"Normal"_s);
+    QCOMPARE(text(u"emote.preview.idle"_s), u"true"_s);
+    click(u"emote-play-talking"_s);
+    click(u"emote-2"_s);
+    QCOMPARE(text(u"emote.preview.name"_s), u"Point"_s);
+    QCOMPARE(text(u"emote.preview.talking"_s), u"true"_s);
     click(u"emote-preview-close"_s);
+    QCOMPARE(text(u"emote.preview"_s), QString());
+    click(u"emote-1"_s);
     QCOMPARE(text(u"emote.preview"_s), QString());
 }
 

@@ -56,11 +56,10 @@ Q_SIGNALS:
     void changed();
 
 private:
-    QHash<QString, Place> m_places{{QStringLiteral("evidence"), Place::Closed},
-                                   {QStringLiteral("pairing"), Place::Closed},
-                                   {QStringLiteral("style"), Place::Closed},
-                                   {QStringLiteral("commands"), Place::Closed},
-                                   {QStringLiteral("server"), Place::Closed}};
+    QHash<QString, Place> m_places{
+        {QStringLiteral("evidence"), Place::Closed}, {QStringLiteral("pairing"), Place::Closed},
+        {QStringLiteral("style"), Place::Closed},    {QStringLiteral("commands"), Place::Closed},
+        {QStringLiteral("server"), Place::Closed},   {QStringLiteral("emote"), Place::Closed}};
     QHash<QString, QRect> m_windows;
     // Those that the player has opened from nothing.
     QStringList m_opened;

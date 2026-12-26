@@ -1202,7 +1202,7 @@ and color:
 | `clock.0` … `clock.4`, `clock.0.running` …, `clocks.any` | Which clocks the server shows, and which of them run |
 | list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; actions `emote(id)`, `emote.next` | |
 | `emote.preview`, `emote.preview.name`, `emote.preview.missing`; actions `emote.look(id)`, `emote.leave` | The emote under the mouse: `emote.look` in the `on-enter` of its button, `emote.leave` in the `on-leave`. The character appears in the element with the id `emote-preview` |
-| `emote.preview.held`; actions `emote.hold(id)`, `emote.preview.close` | The preview of this emote stays, for example after a right click, until it is closed |
+| `emote.preview.held`; actions `emote.hold(id)`, `emote.preview.close` | The preview of this emote stays, for example after a right click, until it is closed. It changes to the emote that the player chooses. `window(emote)` gives it a window of its own, which shows the chosen emote until the player holds another one |
 | `emote.preview.preanimation`, `.idle`, `.talking`, `.after`; `emote.preview.can.preanimation`, `.idle`, `.talking`, `.after`; action `emote.preview.play(name)` | Which picture of the held emote plays: before the text, without it, during it or after it; and which of them the emote has |
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
 | `box` | The picture of the chatbox that the speaker's character brings, for `asset`; empty for the theme's own |
@@ -1219,7 +1219,8 @@ and color:
 | `invitation`, `invitation.group`, `invitation.members`, `invitation.commentary`, `invitation.seconds`; actions `pair.accept`, `pair.decline` | Who invites the player to a pair group; the name of the group, which can be empty; how many are in it; the player would comment from the corner; how long the invitation can still be answered |
 
 **Panels.** The courtroom has these panels: `log`, `ooc`, `areas`, `players`, `evidence`, `music`, `sound`, `pairing`,
-`style`, `commands` and `server`. Each is a tab, a window of its own, over the scene, or closed.
+`style`, `commands` and `server`. Each is a tab, a window of its own, over the scene, or closed. The preview of an
+emote can have a window too, with the name `emote`, but it is no tab: put `modules/emote-preview.html` into `panel`.
 
 | Name | |
 |---|---|

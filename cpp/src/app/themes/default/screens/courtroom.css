@@ -1,4 +1,3 @@
-@keyframes emote-comes { from { opacity: 0; } to { opacity: 1; } }
 @keyframes record-comes { from { opacity: 0; translate: 0 -24px; } to { opacity: 1; translate: 0 0; } }
 
 .courtroom-screen {
@@ -30,21 +29,6 @@
   .emote img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .emote .text { visibility: hidden; padding: 4px 2px; font-size: 11px; line-height: 14px; line-clamp: 3; text-align: center; overflow: hidden; overflow-wrap: anywhere; color: var(--soft); }
   .emote img:placeholder-shown + .text { visibility: visible; }
-  /* Beside the emotes, over the stage. The mouse goes through it. */
-  .emote-preview {
-    position: absolute; right: calc(100% + 8px); top: 8px; z-index: 20; width: min(256px, 40vw); aspect-ratio: 4 / 3; overflow: hidden; pointer-events: none;
-    background-color: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: 0 6px 22px #000000c0; animation: emote-comes 120ms ease-out;
-  }
-  /* After a right click it stays, and the mouse can use it. */
-  .emote-preview.held { width: min(360px, 40vw); aspect-ratio: 360 / 308; pointer-events: auto; }
-  .emote-preview.held .emote-picture { height: calc(100% - 38px); }
-  .emote-preview.held .emote-name { bottom: 38px; }
-  .emote-preview .close { position: absolute; right: 6px; top: 6px; }
-  .emote-kinds { position: absolute; left: 6px; right: 6px; bottom: 5px; }
-  .emote-kinds .pill { flex: 1; justify-content: center; }
-  .emote-picture { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-  .emote-missing { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: var(--dim); }
-  .emote-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); background-color: #000000a0; }
   .no-emotes { grid-column: 1 / -1; padding: 12px; text-align: center; color: var(--dim); }
   input:not([type=checkbox]) { flex: 1; min-width: 0; }
   .line-between { width: 1px; height: 16px; flex-shrink: 0; margin: 0 4px; background-color: var(--line-strong); }

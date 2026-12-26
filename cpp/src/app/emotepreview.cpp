@@ -30,15 +30,15 @@ std::optional<EmotePreview::Kind> EmotePreview::kindNamed(const QString &name)
     return kind != kinds.end() ? std::optional(kind->second) : std::nullopt;
 }
 
-EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *page)
-    : QObject(page), m_courtroom(courtroom), m_handlers(screen, this)
+EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, Place place, QObject *page)
+    : QObject(page), m_courtroom(courtroom), m_places(places), m_place(place), m_handlers(screen, this)
 {
     screen.embed(u"emote-preview"_s, m_viewport);
     m_rest.setSingleShot(true);
     m_rest.setInterval(restTime);
     connect(&m_rest, &QTimer::timeout, this, &EmotePreview::look);
     m_handlers.onAction(u"emote.look"_s, [this](const QString &number) {
-        if (m_isHeld || !m_courtroom.settings().showsEmotePreview()) {
+        if (m_isHeld || !isHere() || !m_courtroom.settings().showsEmotePreview()) {
             return;
         }
         m_wanted = number.toLongLong() - 1;
@@ -53,19 +53,27 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *pa
             leave();
         }
     });
-    m_handlers.onAction(u"emote.hold"_s, [this](const QString &number) { hold(number.toLongLong() - 1); });
+    m_handlers.onAction(u"emote.hold"_s, [this](const QString &number) {
+        // Also when it is the same one, so that it begins again.
+        m_isHeld = false;
+        m_courtroom.lookAtEmote(number.toLongLong() - 1);
+        follow();
+    });
     m_handlers.onAction(u"emote.preview.play"_s, [this](const QString &name) {
         if (const auto kind = kindNamed(name); kind && m_isHeld && has(*kind)) {
             play(*kind);
         }
     });
-    m_handlers.onAction(u"emote.preview.close"_s, [this](const QString &) { leave(); });
+    m_handlers.onAction(u"emote.preview.close"_s, [this](const QString &) { close(); });
     connect(&m_courtroom, &Courtroom::changed, this, [this] {
         // Its emotes are gone, and the mouse never left them.
         if (!m_character.isEmpty() && m_character != m_courtroom.character()) {
             leave();
         }
+        follow();
+        showPicture();
     });
+    connect(&m_places, &PanelPlaces::changed, this, &EmotePreview::followPlaces);
     connect(&m_courtroom.sprites(), &stage::Sprites::changed, this, [this](const stage::SpritePointer &sprite) {
         if (sprite == m_sprite) {
             show();
@@ -73,6 +81,12 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *pa
             Q_EMIT changed();
         }
     });
+    m_wasHere = isHere();
+    if (m_place == Place::BesideTheEmotes && m_wasHere) {
+        // It went with the page before.
+        m_courtroom.lookAtEmote(std::nullopt);
+    }
+    follow();
 }
 
 EmotePreview::~EmotePreview() = default;
@@ -88,17 +102,53 @@ void EmotePreview::look()
     play(Kind::Idle);
 }
 
-void EmotePreview::hold(qsizetype emote)
+bool EmotePreview::isHere() const
 {
-    if (emote < 0 || emote >= m_courtroom.emotes().size()) {
+    return (m_places.of(panel) == PanelPlaces::Place::Window) == (m_place == Place::Window);
+}
+
+void EmotePreview::follow()
+{
+    std::optional<qsizetype> wanted = m_courtroom.lookedAtEmote();
+    if (m_place == Place::Window && !wanted && !m_courtroom.emotes().isEmpty()) {
+        wanted = m_courtroom.emote();
+    }
+    if (!wanted || !isHere()) {
+        if (m_isHeld) {
+            leave();
+        }
         return;
     }
+    if (m_isHeld && m_wanted == *wanted) {
+        return;
+    }
+    const bool goesOn = m_isHeld;
     m_rest.stop();
-    m_wanted = emote;
+    m_wanted = *wanted;
     m_isHeld = true;
     m_character = m_courtroom.character();
     m_afterText = picture(Kind::AfterText);
-    play(Kind::Idle);
+    play(goesOn && has(m_kind) ? m_kind : Kind::Idle);
+}
+
+void EmotePreview::followPlaces()
+{
+    // Closed there, it does not come back here.
+    const bool wasHere = std::exchange(m_wasHere, isHere());
+    if (m_place == Place::BesideTheEmotes && m_wasHere && !wasHere) {
+        m_courtroom.lookAtEmote(std::nullopt);
+    }
+    follow();
+}
+
+void EmotePreview::close()
+{
+    if (m_place == Place::Window) {
+        m_places.close(panel);
+    } else {
+        m_courtroom.lookAtEmote(std::nullopt);
+        leave();
+    }
 }
 
 void EmotePreview::play(Kind kind)
@@ -153,6 +203,12 @@ void EmotePreview::leave()
 
 void EmotePreview::show()
 {
+    showPicture();
+    Q_EMIT changed();
+}
+
+void EmotePreview::showPicture()
+{
     if (m_sprite == nullptr) {
         m_viewport.setLayers({});
     } else {
@@ -162,7 +218,6 @@ void EmotePreview::show()
                                .isMirrored = m_courtroom.pairing().isFlipped,
                                .look = m_courtroom.look()}});
     }
-    Q_EMIT changed();
 }
 
 void EmotePreview::addTo(ui::Model &model) const

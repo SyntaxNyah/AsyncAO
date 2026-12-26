@@ -19,6 +19,8 @@ using namespace Qt::StringLiterals;
 namespace {
 
 constexpr QSize usualSize{360, 560};
+// Its picture is as high as three quarters of its width.
+constexpr QSize previewSize{360, 308};
 constexpr QSize smallestSize{240, 160};
 
 } // namespace
@@ -27,14 +29,16 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
                          std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : m_panel(panel), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_screen(new ui::Screen(theme, screenName, {}, contentItem())),
-      m_panels(new Panels(*m_screen, *m_courtroom, m_screen))
+      m_panels(new Panels(*m_screen, *m_courtroom, m_screen)),
+      m_emotePreview(new EmotePreview(*m_screen, *m_courtroom, *m_places, EmotePreview::Place::Window, m_screen))
 {
     setTitle(u"%1 – %2"_s.arg(panel.first(1).toUpper() + panel.sliced(1), QGuiApplication::applicationName()));
     // Without a button to minimise it: it is not in the taskbar, so nobody could bring it back.
     setFlags(Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowSystemMenuHint
              | Qt::WindowMaximizeButtonHint | Qt::WindowCloseButtonHint);
     setMinimumSize(smallestSize);
-    resize(usualSize);
+    resize(panel == EmotePreview::panel ? previewSize : usualSize);
+    connect(m_emotePreview, &EmotePreview::changed, this, &PanelWindow::showPanel);
     connect(m_panels, &Panels::changed, this, &PanelWindow::showPanel);
     connect(m_courtroom.get(), &Courtroom::changed, this, &PanelWindow::showPanel);
     connect(m_screen, &ui::Screen::assetWanted, this,
@@ -55,6 +59,7 @@ void PanelWindow::showPanel()
     model.texts = {{u"panel"_s, m_panel}, {u"panel.%1"_s.arg(m_panel), ui::flag(true)}};
     m_places->addTo(model);
     m_panels->addTo(model);
+    m_emotePreview->addTo(model);
     m_screen->setModel(model);
 }
 

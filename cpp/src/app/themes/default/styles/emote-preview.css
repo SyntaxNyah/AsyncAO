@@ -1,0 +1,20 @@
+@keyframes emote-comes { from { opacity: 0; } to { opacity: 1; } }
+
+/* Beside the emotes, over the stage. The mouse goes through it. */
+.emote-preview {
+  position: absolute; right: calc(100% + 8px); top: 8px; z-index: 20; width: min(256px, 40vw); aspect-ratio: 4 / 3; overflow: hidden; pointer-events: none;
+  background-color: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: 0 6px 22px #000000c0; animation: emote-comes 120ms ease-out;
+
+  /* After a right click it stays, and the mouse can use it. */
+  &.held { width: min(360px, 40vw); aspect-ratio: 360 / 308; pointer-events: auto; }
+  &.held .emote-picture { height: calc(100% - 38px); }
+  &.held .emote-name { bottom: 38px; }
+  .close { position: absolute; right: 6px; top: 6px; }
+  .to-window { position: absolute; left: 6px; top: 6px; height: 22px; line-height: 22px; padding: 0 8px; font-size: 12px; border-radius: var(--radius-small); color: var(--soft); background-color: #000000a0; }
+  .to-window:hover { color: var(--text); background-color: var(--chosen); }
+  .emote-kinds { position: absolute; left: 6px; right: 6px; bottom: 5px; }
+  .emote-kinds .pill { flex: 1; justify-content: center; }
+  .emote-picture { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .emote-missing { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: var(--dim); }
+  .emote-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); background-color: #000000a0; }
+}

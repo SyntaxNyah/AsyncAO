@@ -201,6 +201,7 @@ void Courtroom::useCharacterFile(const courtroom::CharacterFile &file)
     m_characterFile = file;
     m_emotes = file.emotes();
     m_emote = 0;
+    m_lookedAtEmote.reset();
     m_playsPreanimation = false;
     findEffects();
     Q_EMIT changed();
@@ -439,7 +440,20 @@ void Courtroom::chooseEmote(qsizetype emote)
     }
     m_playsPreanimation = emote == m_emote ? !m_playsPreanimation : m_emotes.at(emote).wantsPreanimation();
     m_emote = emote;
+    if (m_lookedAtEmote) {
+        m_lookedAtEmote = emote;
+    }
     Q_EMIT changed();
+}
+
+void Courtroom::lookAtEmote(std::optional<qsizetype> emote)
+{
+    if (emote && (*emote < 0 || *emote >= m_emotes.size())) {
+        return;
+    }
+    if (std::exchange(m_lookedAtEmote, emote) != emote) {
+        Q_EMIT changed();
+    }
 }
 
 QList<courtroom::CustomShout> Courtroom::customShouts() const

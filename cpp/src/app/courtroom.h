@@ -157,6 +157,7 @@ public:
     [[nodiscard]] const QString &character() const { return m_character; }
     [[nodiscard]] const QList<courtroom::Emote> &emotes() const { return m_emotes; }
     [[nodiscard]] qsizetype emote() const { return m_emote; }
+    [[nodiscard]] std::optional<qsizetype> lookedAtEmote() const { return m_lookedAtEmote; }
     [[nodiscard]] bool playsPreanimation() const { return m_playsPreanimation; }
     // The text appears while the preanimation plays instead of after it.
     [[nodiscard]] bool isImmediate() const { return m_isImmediate; }
@@ -276,6 +277,8 @@ public:
 
     // The same emote again turns its preanimation on or off.
     void chooseEmote(qsizetype emote);
+    // The one whose pictures the player looks at; nothing for none. It goes along when they choose another one.
+    void lookAtEmote(std::optional<qsizetype> emote);
     void setPlaysPreanimation(bool plays);
     void write(const QString &text);
     // The part of it that the player has selected.
@@ -370,6 +373,7 @@ private:
     courtroom::CharacterFile m_characterFile;
     QList<courtroom::Emote> m_emotes;
     qsizetype m_emote = 0;
+    std::optional<qsizetype> m_lookedAtEmote;
     bool m_playsPreanimation = false;
     bool m_isImmediate = false;
     bool m_isAdditive = false;

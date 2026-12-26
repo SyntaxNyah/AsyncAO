@@ -2,6 +2,7 @@
 
 #include "app/courtroom.h"
 #include "app/handlers.h"
+#include "app/panelplaces.h"
 #include "stage/sprites.h"
 #include "ui/screen.h"
 #include "viewport/viewport.h"
@@ -16,13 +17,18 @@
 namespace ao::app {
 
 // Shows the character with the emote that the mouse is on, before the player chooses it. Held, it stays and shows each
-// of the emote's pictures.
+// of the emote's pictures. It can have a window of its own, which shows the chosen emote until the player looks at
+// another.
 class EmotePreview : public QObject
 {
     Q_OBJECT
 
 public:
-    EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *page);
+    enum class Place { BesideTheEmotes, Window };
+    // Its window has this name among the panels.
+    static constexpr QLatin1StringView panel{"emote"};
+
+    EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, Place place, QObject *page);
     Q_DISABLE_COPY_MOVE(EmotePreview)
     ~EmotePreview() override;
 
@@ -38,7 +44,11 @@ private:
     static const std::array<std::pair<QLatin1StringView, Kind>, 4> kinds;
     [[nodiscard]] static std::optional<Kind> kindNamed(const QString &name);
 
-    void hold(qsizetype emote);
+    // In the one of its two places where the player has it.
+    [[nodiscard]] bool isHere() const;
+    void follow();
+    void followPlaces();
+    void close();
     void play(Kind kind);
     [[nodiscard]] stage::SpritePointer picture(Kind kind) const;
     // Whether the emote has that picture; not known at once for the last one.
@@ -46,8 +56,12 @@ private:
     void look();
     void leave();
     void show();
+    void showPicture();
 
     Courtroom &m_courtroom;
+    PanelPlaces &m_places;
+    Place m_place;
+    bool m_wasHere = true;
     Handlers m_handlers;
     viewport::Viewport m_viewport{nullptr, viewport::Viewport::Ground::Clear};
     // Nothing is loaded for emotes that the mouse only passes.

@@ -122,6 +122,7 @@ set(theme_files
     modules/commands.html
     modules/court-state.html
     modules/effects.html
+    modules/emote-preview.html
     modules/evidence.html
     modules/face.html
     modules/hotkeys.html
@@ -174,6 +175,7 @@ set(theme_files
     styles/commands.css
     styles/controls.css
     styles/court-state.css
+    styles/emote-preview.css
     styles/evidence.css
     styles/hotkeys.css
     styles/icons.css
