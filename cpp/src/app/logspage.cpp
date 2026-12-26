@@ -32,21 +32,17 @@ LogsPage::LogsPage(ui::Screen &screen, ChatLogs &logs) : QObject(&screen), m_scr
         m_file = m_file == file || file.name.isEmpty() ? std::nullopt : std::optional(file);
         read();
     });
-    handleSearch(m_handlers, m_screen,
-                 {.value = u"logs.search"_s, .clear = u"logs.search.clear"_s, .id = u"logs-search"_s},
-                 [this](const QString &text) {
-                     const bool wasOpen = isOpen();
-                     m_searchText = text;
-                     if (isOpen() == wasOpen) {
-                         listLines();
-                         show();
-                     } else {
-                         read();
-                     }
-                 });
+    connect(&m_search, &SearchField::changed, this, [this] {
+        if (isOpen() == m_isRead) {
+            listLines();
+            show();
+        } else {
+            read();
+        }
+    });
     m_handlers.onAction(u"logs.close"_s, [this](const QString &) {
-        m_searchText.clear();
         m_file.reset();
+        m_search.clear();
         read();
     });
     m_handlers.onAction(u"logs.page.next"_s, [this](const QString &) {
@@ -100,11 +96,12 @@ QList<ChatLogFile> LogsPage::chosen() const
 
 bool LogsPage::isOpen() const
 {
-    return m_file.has_value() || !m_searchText.isEmpty();
+    return m_file.has_value() || !m_search.isEmpty();
 }
 
 void LogsPage::read()
 {
+    m_isRead = isOpen();
     if (!isOpen()) {
         ++m_request;
         m_isReading = false;
@@ -129,9 +126,8 @@ void LogsPage::listLines()
 {
     m_page = 0;
     m_found.clear();
-    const values::Search search(m_searchText);
     for (qsizetype i = 0; i < m_lines.size(); ++i) {
-        if (search.finds(m_lines.at(i).text)) {
+        if (m_search.finds(m_lines.at(i).text)) {
             m_found.append(i);
         }
     }
@@ -183,8 +179,7 @@ void LogsPage::show()
     const QString title = m_file ? tr("%1, %2").arg(m_file->server, m_file->when())
         : m_server.isEmpty()     ? tr("All servers")
                                  : m_server;
-    model.texts = {{u"logs.search"_s, m_searchText},
-                   {u"logs.open"_s, flag(isOpen())},
+    model.texts = {{u"logs.open"_s, flag(isOpen())},
                    {u"logs.title"_s, title},
                    {u"logs.demo.browsable"_s, flag(PathDialog::isAvailable())},
                    {u"logs.reading"_s, flag(m_isReading)},
@@ -197,6 +192,7 @@ void LogsPage::show()
                    {u"logs.unfound"_s, flag(!m_isReading && isOpen() && m_found.isEmpty())},
                    // The oldest are missing.
                    {u"logs.cut"_s, flag(m_lines.size() >= ChatLogs::mostLines)}};
+    m_search.addTo(model);
     m_screen.setModel(model);
 }
 

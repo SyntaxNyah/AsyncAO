@@ -7,6 +7,7 @@
 #include "app/handlers.h"
 #include "app/pathdialog.h"
 #include "app/pictures.h"
+#include "app/searchfield.h"
 #include "app/videopreview.h"
 #include "config/settings.h"
 #include "ui/screen.h"
@@ -67,7 +68,7 @@ private:
     VideoPreview m_preview;
     PathDialog m_videoDialog{this, PathDialog::Kind::NewFile, tr("Videos (*.mp4)")};
     PathDialog m_demoDialog{this, PathDialog::Kind::NewFile, tr("Demos (*.demo)")};
-    QString m_searchText;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("demo"), this};
     // The page builds its model often, but these only change with the line that plays, the search and the demo.
     QList<ui::Model::Entry> m_lines;
     // The places of those lines in the demo; nothing before they are listed.

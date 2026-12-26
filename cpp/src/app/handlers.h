@@ -54,17 +54,6 @@ private:
     QHash<QString, PartHandler> m_valueStarts;
 };
 
-// The names that a search field has in the theme.
-struct SearchField
-{
-    QString value;
-    // The button that empties it.
-    QString clear;
-    QString id;
-};
-// The function gets the text whenever it changes. After it was emptied, the player can type at once.
-void handleSearch(Handlers &handlers, ui::Screen &screen, const SearchField &field, const Handlers::Handler &search);
-
 // The actions and values of a theme's screen that none of the screen's pages knows, so the player would click in vain.
 [[nodiscard]] QStringList unknownNames(const ui::Element &markup, const QList<const Handlers *> &pages);
 

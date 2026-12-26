@@ -594,11 +594,11 @@ void WardrobePageTest::typedNamesAreAdded()
 void WardrobePageTest::searchingAndSorting()
 {
     open({u"Phoenix"_s, u"Maya"_s, u"Miles"_s});
-    type(u"search"_s, u"M"_s);
+    type(u"wardrobe-search"_s, u"M"_s);
     QCOMPARE(cards(), u"Maya, Miles"_s);
-    type(u"search"_s, u"nobody"_s);
+    type(u"wardrobe-search"_s, u"nobody"_s);
     QCOMPARE(text(u"empty"_s), u"No characters match."_s);
-    click(u"search-clear"_s);
+    click(u"wardrobe-search-clear"_s);
     QCOMPARE(cards(), u"Phoenix, Maya, Miles"_s);
 
     click(u"sort-name"_s);
@@ -619,12 +619,12 @@ void WardrobePageTest::whatIsFoundKeepsItsCard()
     const ao::ui::ElementItem *miles = m_screen->item(u"card-2"_s);
     QVERIFY(miles != nullptr);
 
-    type(u"search"_s, u"mi"_s);
+    type(u"wardrobe-search"_s, u"mi"_s);
     QCOMPARE(cards(), u"Miles"_s);
     QCOMPARE(m_screen->item(u"card-2"_s), miles);
     QCOMPARE(m_screen->item(u"card-0"_s), nullptr);
 
-    click(u"search-clear"_s);
+    click(u"wardrobe-search-clear"_s);
     QCOMPARE(cards(), u"Phoenix, Maya, Miles"_s);
     QCOMPARE(m_screen->item(u"card-2"_s), miles);
     QVERIFY(shows(u"card-0"_s));
@@ -638,11 +638,11 @@ void WardrobePageTest::whatIsNotFoundIsUpToDateLater()
     click(u"card-0"_s);
     QCOMPARE(cards(), u"*Phoenix, Maya, Miles"_s);
 
-    type(u"search"_s, u"m"_s);
+    type(u"wardrobe-search"_s, u"m"_s);
     QCOMPARE(cards(), u"Maya, Miles"_s);
     click(u"card-1"_s);
     m_wardrobe->setNickname(u"Phoenix"_s, u"Nick"_s);
-    click(u"search-clear"_s);
+    click(u"wardrobe-search-clear"_s);
     QCOMPARE(cards(), u"Nick, *Maya, Miles"_s);
 }
 
@@ -673,10 +673,10 @@ void WardrobePageTest::theKeyboardMovesPicksAndCloses()
     QVERIFY(m_received->constFirst().constFirst().toString().startsWith(u"CC#1#1#"));
 
     press(Qt::Key_2);
-    QCOMPARE(m_screen->focusedId(), u"search"_s);
-    QCOMPARE(text(u"search.text"_s), u"2"_s);
+    QCOMPARE(m_screen->focusedId(), u"wardrobe-search"_s);
+    QCOMPARE(text(u"wardrobe.search"_s), u"2"_s);
     press(Qt::Key_Escape);
-    QCOMPARE(text(u"search.text"_s), QString());
+    QCOMPARE(text(u"wardrobe.search"_s), QString());
     press(Qt::Key_Escape);
     QCOMPARE(place(), QString());
 }
@@ -755,10 +755,10 @@ void WardrobePageTest::speed()
     time(u"selecting:"_s, [this] { Q_EMIT m_screen->actionRequested(u"press(Character 5)"_s); });
     settle();
     time(u"selecting another one:"_s, [this] { Q_EMIT m_screen->actionRequested(u"press(Character 7)"_s); });
-    time(u"a letter:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, u"7"_s); });
-    time(u"clearing it:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, QString()); });
-    time(u"a word that few have:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, u"character 77"_s); });
-    time(u"clearing that:"_s, [this] { Q_EMIT m_screen->valueEdited(u"search.text"_s, QString()); });
+    time(u"a letter:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, u"7"_s); });
+    time(u"clearing it:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, QString()); });
+    time(u"a word that few have:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, u"character 77"_s); });
+    time(u"clearing that:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, QString()); });
     time(u"somebody takes one:"_s, [this] { Q_EMIT m_room->changed(); });
 }
 

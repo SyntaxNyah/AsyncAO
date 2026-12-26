@@ -9,7 +9,7 @@
   .music-state { font-size: 13px; color: var(--dim); }
   .music-state.problem { color: var(--danger-soft); }
   .music-tools { display: flex; gap: 6px; padding: 0 10px; flex-shrink: 0; }
-  .music-tools .search { flex: 1; width: auto; min-width: 0; }
+  .music-tools .search { flex: 1; }
   .music-all { width: var(--control); padding: 0; }
   .music-all .icon { font-size: 10px; text-align: center; line-height: calc(var(--control) - 2px); }
   .music-effects { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; padding: 2px 12px; flex-shrink: 0; }

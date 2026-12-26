@@ -80,10 +80,7 @@ void ServerListPage::handleActions()
     m_handlers.onAction(u"export"_s, [this](const QString &) { copySaved(); });
     m_handlers.onAction(u"import"_s, [this](const QString &) { pasteSaved(); });
     m_handlers.onAction(u"show-old"_s, [this](const QString &) { m_showsOld = true; });
-    m_handlers.onAction(u"search-clear"_s, [this](const QString &) {
-        setSearch({});
-        m_screen.focus(u"search"_s);
-    });
+    connect(&m_search, &SearchField::changed, this, &ServerListPage::followSearch);
     m_handlers.onAction(u"reload"_s, [this](const QString &) { fetch(); });
     m_handlers.onAction(u"browse"_s, [](const QString &link) { openWebPage(QUrl(link)); });
     m_handlers.onAction(u"problem-close"_s, [this](const QString &) {
@@ -98,7 +95,6 @@ void ServerListPage::handleActions()
 
 void ServerListPage::handleValues()
 {
-    m_handlers.onValue(u"search.text"_s, [this](const QString &text) { setSearch(text); });
     m_handlers.onValue(u"address.text"_s, [this](const QString &text) { m_form.setAddress(text); });
     m_handlers.onValue(u"address.name"_s, [this](const QString &name) { m_form.name = name; });
     m_handlers.onValue(u"address.secure"_s, [this](const QString &isOn) { m_form.isSecure = ui::isTrue(isOn); });
@@ -114,7 +110,7 @@ void ServerListPage::useKey(QKeyEvent *event)
     bool isUsed = false;
     if (event->key() == Qt::Key_Escape) {
         isUsed = closeNearest();
-    } else if (focused.isEmpty() || focused == u"search") {
+    } else if (focused.isEmpty() || m_search.hasFocus()) {
         isUsed = useMovingKey(event->key(), event->modifiers()) || (focused.isEmpty() && useListKey(*event));
     }
     if (isUsed) {
@@ -142,8 +138,8 @@ bool ServerListPage::useListKey(const QKeyEvent &event)
     if (text.isEmpty()) {
         return false;
     }
-    setSearch(m_search + text);
-    m_screen.focus(u"search"_s);
+    m_search.setText(m_search.text() + text);
+    m_search.focus();
     return true;
 }
 
@@ -189,7 +185,7 @@ bool ServerListPage::closeNearest()
     } else if (m_isOpen) {
         m_isOpen = false;
     } else if (!m_search.isEmpty()) {
-        setSearch({});
+        m_search.clear();
     } else if (m_isByAddress) {
         closeForm();
     } else if (!m_joinProblem.isEmpty()) {
@@ -299,14 +295,10 @@ void ServerListPage::press(const QString &id)
     m_screen.reveal(u"marked"_s);
 }
 
-void ServerListPage::setSearch(const QString &search)
+void ServerListPage::followSearch()
 {
-    if (search == m_search) {
-        return;
-    }
-    m_search = search;
     m_isOpen = false;
-    if (!m_search.trimmed().isEmpty()) {
+    if (!m_search.isEmpty()) {
         const QStringList ids = m_rows.ids(state());
         mark(ids.isEmpty() ? QString() : ids.constFirst());
     }
@@ -332,7 +324,7 @@ void ServerListPage::toggleSaved(const QString &id)
 
 void ServerListPage::openForm()
 {
-    setSearch({});
+    m_search.clear();
     mark({});
     m_edited.clear();
     m_isByAddress = true;
@@ -521,7 +513,7 @@ void ServerListPage::onReady()
     closeForm();
     m_edited.clear();
     m_isOpen = false;
-    setSearch({});
+    m_search.clear();
     show();
     m_attempt.reset();
     Q_EMIT joined(std::exchange(m_room, nullptr));
@@ -552,7 +544,7 @@ void ServerListPage::stop()
 ListState ServerListPage::state() const
 {
     const QString target = m_target.url.toString();
-    return {.search = m_search.trimmed(),
+    return {.search = m_search.search(),
             .marked = m_marked,
             .isOpen = m_isOpen,
             .showsOld = m_showsOld,
@@ -646,7 +638,7 @@ ui::Model ServerListPage::model() const
     const qsizetype old = m_rows.counts(false).old;
     texts.insert(u"list.old"_s, old > 0 ? tr("Show incompatible (%1)").arg(old) : QString());
     texts.insert(u"list.showsold"_s, flag(m_showsOld));
-    texts.insert(u"search.text"_s, m_search);
+    texts.insert(u"servers.search"_s, m_search.text());
     texts.insert(u"saved.any"_s, flag(!m_saved.saved().isEmpty()));
     const QList<ServerVisit> visits = m_saved.visits();
     const bool showsLast = !visits.isEmpty() && !m_isJoining && m_joinProblem.isEmpty();

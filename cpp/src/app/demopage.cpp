@@ -2,7 +2,6 @@
 
 #include "app/stagevalues.h"
 #include "ui/condition.h"
-#include "values/search.h"
 
 #include <QDir>
 #include <QTime>
@@ -68,12 +67,7 @@ void DemoPage::handleInput()
     m_handlers.onAction(u"demo.next"_s, [this](const QString &) { m_player->nextMessage(); });
     m_handlers.onAction(u"demo.previous"_s, [this](const QString &) { m_player->previousMessage(); });
     m_handlers.onAction(u"demo.line"_s, [this](const QString &line) { m_player->goToLine(line.toLongLong()); });
-    handleSearch(m_handlers, m_screen,
-                 {.value = u"demo.search"_s, .clear = u"demo.search.clear"_s, .id = u"demo-search"_s},
-                 [this](const QString &text) {
-                     m_searchText = text;
-                     listAgain();
-                 });
+    connect(&m_search, &SearchField::changed, this, &DemoPage::listAgain);
     m_handlers.onValue(u"demo.position"_s, [this](const QString &position) {
         m_player->seek(milliseconds(static_cast<qint64>(position.toDouble())));
     });
@@ -205,14 +199,13 @@ void DemoPage::exportTo(const QString &file)
 
 void DemoPage::listLines()
 {
-    const values::Search search(m_searchText);
     m_lines.clear();
     m_marked.reset();
     m_found.emplace();
     const QList<DemoLine> &lines = m_player->lines();
     for (qsizetype i = 0; i < lines.size(); ++i) {
         const DemoLine &line = lines.at(i);
-        if (!search.isEmpty() && !search.finds(line.name + u' ' + line.text)) {
+        if (!m_search.isEmpty() && !m_search.finds(line.name + u' ' + line.text)) {
             continue;
         }
         m_found->append(i);
@@ -247,10 +240,10 @@ ui::Model DemoPage::model() const
                    {u"demo.length"_s, QString::number(m_player->length().count())},
                    {u"demo.length.time"_s, textOf(m_player->length())},
                    {u"demo.skipsPauses"_s, flag(m_settings.demoSkipsPauses())},
-                   {u"demo.search"_s, m_searchText},
-                   {u"demo.search.nothing"_s, flag(!m_searchText.isEmpty() && m_lines.isEmpty())},
+                   {u"demo.unfound"_s, flag(!m_search.isEmpty() && m_lines.isEmpty())},
                    {u"demo.assets"_s, m_assets},
                    {u"demo.assets.wanted"_s, flag(state == DemoPlayer::State::Ready && !m_player->knowsAssets())}};
+    m_search.addTo(model);
     const DemoExport::State video = m_video->state();
     const auto rate = std::ranges::find(videoRates, m_settings.videoRate());
     QList<ui::Model::Entry> rates;

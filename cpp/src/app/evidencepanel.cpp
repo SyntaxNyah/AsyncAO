@@ -115,7 +115,7 @@ void EvidencePanel::handlePictures()
         m_picksPicture = !m_picksPicture && m_courtroom.evidence().draft();
         if (m_picksPicture) {
             m_courtroom.evidencePictures().find();
-            m_screen.focus(u"evidence-search"_s);
+            m_search.focus();
         }
         Q_EMIT changed();
     });
@@ -123,10 +123,7 @@ void EvidencePanel::handlePictures()
         m_draftPicture = name;
         m_courtroom.evidence().write(&Evidence::Item::image, name);
     });
-    m_handlers.onValue(u"evidence.search"_s, [this](const QString &text) {
-        m_search = text;
-        Q_EMIT changed();
-    });
+    connect(&m_search, &SearchField::changed, this, &EvidencePanel::changed);
 }
 
 void EvidencePanel::handleFiles()
@@ -217,6 +214,7 @@ void EvidencePanel::addTo(ui::Model &model) const
         model.texts.insert({{u"evidence.draft.name"_s, draft->name},
                             {u"evidence.draft.description"_s, draft->description},
                             {u"evidence.draft.image"_s, draft->image}});
+        m_search.addTo(model);
         addPictures(model);
     }
     QList<ui::Model::Entry> entries;
@@ -237,10 +235,9 @@ void EvidencePanel::addPictures(ui::Model &model) const
         return;
     }
     const EvidencePictures &pictures = m_courtroom.evidencePictures();
-    const QString wanted = m_search.trimmed();
     QList<ui::Model::Entry> entries;
     for (const EvidencePictures::Picture &picture : pictures.list()) {
-        if (picture.name.contains(wanted, Qt::CaseInsensitive)) {
+        if (m_search.finds(picture.name)) {
             entries.append({{u"name"_s, picture.name},
                             {u"picture"_s, pictureOf(picture.name)},
                             {u"own"_s, flag(picture.isOnlyOwn)},
@@ -249,7 +246,6 @@ void EvidencePanel::addPictures(ui::Model &model) const
     }
     model.lists.insert(u"evidence.pictures"_s, entries);
     model.texts.insert({{u"evidence.picking"_s, flag(true)},
-                        {u"evidence.search"_s, m_search},
                         {u"evidence.searching"_s, flag(pictures.isSearching() && pictures.list().isEmpty())},
                         {u"evidence.pictures.any"_s, flag(!entries.isEmpty())},
                         {u"evidence.pictures.count"_s, QString::number(entries.size())}});

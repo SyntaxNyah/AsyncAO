@@ -164,11 +164,11 @@ void MusicPanelTest::theSearchShowsTheHeadings()
     click(u"music-close"_s);
     type(u"storm"_s);
     QCOMPARE(listed(), u"[== Rain ==] Storm"_s);
-    click(u"music-clear"_s);
+    click(u"music-search-clear"_s);
     type(u"zzz"_s);
     QCOMPARE(listed(), QString());
     QVERIFY(!text(u"music.unfound"_s).isEmpty());
-    click(u"music-clear"_s);
+    click(u"music-search-clear"_s);
     // The folder is part of what is searched.
     type(u"trial"_s);
     QCOMPARE(listed(), u"[== Court ==] Cross"_s);
@@ -227,7 +227,7 @@ void MusicPanelTest::favoritesComeFirst()
     QCOMPARE(listed(), u"[] [== Court ==] Objection"_s);
     type(u"obj"_s);
     QCOMPARE(listed(), u"[== Court ==] Objection"_s);
-    click(u"music-clear"_s);
+    click(u"music-search-clear"_s);
     star(u"2-1"_s);
     QCOMPARE(listed(), u"[== Court ==] Objection"_s);
     QVERIFY(m_settings->favoriteSongs().isEmpty());

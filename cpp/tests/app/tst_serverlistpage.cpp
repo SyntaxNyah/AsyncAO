@@ -319,20 +319,20 @@ void ServerListPageTest::searching()
     open(serverList());
     QTRY_COMPARE(rows(), 2);
 
-    type(u"search"_s, u"CINder"_s);
+    type(u"servers-search"_s, u"CINder"_s);
     QCOMPARE(names(), u"*Cinder Hall"_s);
-    type(u"search"_s, u"evening"_s);
+    type(u"servers-search"_s, u"evening"_s);
     QCOMPARE(names(), u"*Phoenix Court"_s);
-    type(u"search"_s, u"127"_s);
+    type(u"servers-search"_s, u"127"_s);
     QCOMPARE(rows(), 2);
 
     // A hidden one is mentioned, and shows with a click.
-    type(u"search"_s, u"old"_s);
+    type(u"servers-search"_s, u"old"_s);
     QCOMPARE(rows(), 0);
     click(u"hidden-servers"_s);
     QCOMPARE(names(), u"Old Server"_s);
 
-    click(u"search-clear"_s);
+    click(u"servers-search-clear"_s);
     QCOMPARE(rows(), 3);
 }
 
@@ -342,7 +342,7 @@ void ServerListPageTest::searchingWithoutAResultSaysSo()
     QTRY_COMPARE(rows(), 2);
     QVERIFY(!shows(u"no-match"_s));
 
-    type(u"search"_s, u"zzz"_s);
+    type(u"servers-search"_s, u"zzz"_s);
     QCOMPARE(rows(), 0);
     QVERIFY(shows(u"no-match"_s));
     QVERIFY(!shows(u"load-error"_s));
@@ -562,10 +562,10 @@ void ServerListPageTest::typingSearches()
 
     press(Qt::Key_C);
     press(Qt::Key_I);
-    QCOMPARE(text(u"search.text"_s), u"ci"_s);
+    QCOMPARE(text(u"servers.search"_s), u"ci"_s);
     QCOMPARE(names(), u"*Cinder Hall"_s);
     press(Qt::Key_Escape);
-    QCOMPARE(text(u"search.text"_s), QString());
+    QCOMPARE(text(u"servers.search"_s), QString());
     QCOMPARE(rows(), 2);
 }
 
@@ -674,7 +674,7 @@ void ServerListPageTest::speed()
     }
 
     QList<double> letterTimes;
-    click(u"search"_s);
+    click(u"servers-search"_s);
     const QByteArray letters = "serverumbc";
     for (const char letter : letters) {
         // Each letter after the first narrows the list, so the search starts again from nothing now and then.
@@ -683,7 +683,7 @@ void ServerListPageTest::speed()
         QTest::keyClick(m_window.get(), letter);
         m_screen->ensurePolished();
         letterTimes.append(static_cast<double>(timer.nsecsElapsed()) / nanosecondsPerMillisecond);
-        QCOMPARE(text(u"search.text"_s), QString(QChar::fromLatin1(letter)));
+        QCOMPARE(text(u"servers.search"_s), QString(QChar::fromLatin1(letter)));
         QTest::keyClick(m_window.get(), Qt::Key_Backspace);
         m_screen->ensurePolished();
     }

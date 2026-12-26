@@ -7,11 +7,7 @@
   </div>
   <div class="tabs">
     <div class="title">Settings</div>
-    <div class="search">
-      <div class="icon icon-find"></div>
-      <input id="settings-search" bind="settings.search" placeholder="Search">
-      <div id="settings-search-clear" class="close" if="settings.search" on-click="settings.search.clear"><div class="icon icon-close"></div></div>
-    </div>
+    <module src="modules/search.html" of="settings" hint="Search" submit=""></module>
     <div id="tab-general" class="tab" class.on="{settings.tab.general}" on-click="settings.tab(general)">General</div>
     <div id="tab-theme" class="tab" class.on="{settings.tab.theme}" on-click="settings.tab(theme)">Theme</div>
     <div id="tab-assets" class="tab" class.on="{settings.tab.assets}" on-click="settings.tab(assets)">Assets</div>

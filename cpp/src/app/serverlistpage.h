@@ -5,6 +5,7 @@
 #include "app/note.h"
 #include "app/room.h"
 #include "app/savedservers.h"
+#include "app/searchfield.h"
 #include "app/serverrows.h"
 #include "config/settings.h"
 #include "network/serverlist.h"
@@ -75,7 +76,7 @@ private:
     void mark(const QString &id);
     void moveMark(qsizetype steps);
     void press(const QString &id);
-    void setSearch(const QString &search);
+    void followSearch();
 
     void toggleSaved(const QString &id);
     void openForm();
@@ -118,7 +119,7 @@ private:
     QString m_loadError;
     ServerRows m_rows;
 
-    QString m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("servers"), this};
     QString m_marked;
     // The list marks a server by itself only once, at the start.
     bool m_wasMarked = false;

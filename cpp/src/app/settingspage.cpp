@@ -105,12 +105,7 @@ void SettingsPage::handleValues()
         addFolder();
         show();
     });
-    handleSearch(m_handlers, m_screen,
-                 {.value = u"settings.search"_s, .clear = u"settings.search.clear"_s, .id = u"settings-search"_s},
-                 [this](const QString &text) {
-                     m_search = text;
-                     show();
-                 });
+    connect(&m_search, &SearchField::changed, this, &SettingsPage::show);
     m_handlers.onAction(u"media.folder.add"_s, [this](const QString &) { addFolder(); });
     m_handlers.onAction(u"media.folder.remove"_s, [this](const QString &number) {
         QStringList folders = m_settings.mediaFolders();
@@ -197,7 +192,7 @@ void SettingsPage::show()
         m_screen.setValue(nameOf(key), m_settings.value(key).toString());
     }
     m_screen.setValue(nameOf(m_settings.proxyAddress.key()), m_proxyAddress);
-    m_screen.setValue(u"settings.search"_s, m_search);
+    m_screen.setValue(u"settings.search"_s, m_search.text());
     showFolders();
     showDevices();
     const auto showTab = [this](bool isOn) {

@@ -1,7 +1,6 @@
 #include "app/pairpanel.h"
 
 #include "ui/condition.h"
-#include "values/search.h"
 
 #include <algorithm>
 
@@ -54,13 +53,10 @@ void PairPanel::handleInput()
             m_courtroom.setLocked(pairing.isXLocked, !pairing.isYLocked);
         }
     });
-    handleSearch(m_handlers, m_screen,
-                 {.value = u"pairing.search"_s, .clear = u"pairing.clear"_s, .id = u"pairing-search"_s},
-                 [this](const QString &text) {
-                     m_search = text;
-                     updateList();
-                     Q_EMIT changed();
-                 });
+    connect(&m_search, &SearchField::changed, this, [this] {
+        updateList();
+        Q_EMIT changed();
+    });
     m_handlers.onValue(u"pairing.x"_s, [this](const QString &value) {
         m_courtroom.setOffset({.x = value.toInt(), .y = m_courtroom.pairing().offset.y});
     });
@@ -102,13 +98,12 @@ bool PairPanel::updatePlayers()
 {
     const Room &room = m_courtroom.room();
     const auto &members = room.pairGroup().members;
-    const values::Search search(m_search);
     QList<ui::Model::Entry> shown;
     for (const courtroom::Player &player : room.playersHere()) {
         const QString name = courtroom::nameOf(player);
         const QStringList known{QString::number(player.id), name, player.character, player.oocName};
         const bool isMember = std::ranges::contains(members, player.id, &courtroom::PairGroup::Member::number);
-        if (player.id == room.number() || isMember || !search.finds(known.join(u' '))) {
+        if (player.id == room.number() || isMember || !m_search.finds(known.join(u' '))) {
             continue;
         }
         const QString icon
@@ -128,7 +123,7 @@ bool PairPanel::updatePlayers()
 bool PairPanel::updateCharacters()
 {
     const Room &room = m_courtroom.room();
-    const View view{.partner = m_courtroom.pairing().partner, .own = room.character(), .search = m_search};
+    const View view{.partner = m_courtroom.pairing().partner, .own = room.character(), .search = m_search.text()};
     const bool isNewList = room.characters() != m_characters || room.assets().base() != m_assetBase;
     if (!isNewList && view == m_view) {
         return false;
@@ -140,7 +135,7 @@ bool PairPanel::updateCharacters()
         sortCharacters();
     }
 
-    const values::Search search(m_search);
+    const values::Search &search = m_search.search();
     m_shown = m_sorted;
     if (!search.isEmpty()) {
         m_shown.removeIf([&search](const ui::Model::Entry &entry) { return !search.finds(entry.value(u"name"_s)); });
@@ -188,8 +183,8 @@ void PairPanel::addTo(ui::Model &model) const
                         {u"pairing.flipped"_s, flag(pairing.isFlipped)},
                         {u"pairing.partner"_s, pairing.partnerName},
                         {u"pairing.self"_s, flag(pairing.partner && pairing.partner == room.character())},
-                        {u"pairing.search"_s, m_search},
-                        {u"pairing.empty"_s, flag(m_shown.isEmpty() && !m_search.isEmpty())}});
+                        {u"pairing.unfound"_s, flag(m_shown.isEmpty() && !m_search.isEmpty())}});
+    m_search.addTo(model);
     model.lists.insert(u"pairing"_s, m_shown);
 }
 

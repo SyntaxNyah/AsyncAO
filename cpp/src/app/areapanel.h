@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/panel.h"
+#include "app/searchfield.h"
 
 #include <QString>
 
@@ -20,7 +21,7 @@ private:
     // The id is the number of the list and the index in it.
     void go(const QString &id);
 
-    QString m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("areas"), this};
 };
 
 } // namespace ao::app

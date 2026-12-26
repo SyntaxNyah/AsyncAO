@@ -211,6 +211,7 @@ void EvidencePanelTest::aPictureIsPicked()
     };
     QTRY_COMPARE(names(), QStringList({u"gun 1.png"_s, u"Knife.png"_s, u"mine.png (own)"_s, u"note.png"_s}));
     Q_EMIT m_screen->valueEdited(u"evidence.search"_s, u"GUN"_s);
+    QCOMPARE(text(u"evidence.search"_s), u"GUN"_s);
     QCOMPARE(names(), QStringList(u"gun 1.png"_s));
     click(u"evidence-pick-gun 1.png"_s);
     QCOMPARE(text(u"evidence.draft.image"_s), u"gun 1.png"_s);

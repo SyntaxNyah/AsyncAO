@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/panel.h"
+#include "app/searchfield.h"
 
 #include <QHash>
 #include <QList>
@@ -46,7 +47,7 @@ private:
     // Nothing when what is written is no length.
     [[nodiscard]] std::optional<int> banMinutes() const;
 
-    QString m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("players"), this};
     QList<ui::Model::Entry> m_entries;
 
     std::optional<int> m_chosen;

@@ -4,7 +4,6 @@
 #include "app/links.h"
 #include "config/settings.h"
 #include "ui/condition.h"
-#include "values/search.h"
 
 #include <algorithm>
 
@@ -61,12 +60,7 @@ ui::Model::Entry entryOf(const LogLine &line, const QString &timeFormat)
 
 LogPanel::LogPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
-    handleSearch(m_handlers, m_screen,
-                 {.value = u"log.search"_s, .clear = u"log.search.clear"_s, .id = u"log-search"_s},
-                 [this](const QString &text) {
-                     m_search = text;
-                     relist();
-                 });
+    connect(&m_search, &SearchField::changed, this, &LogPanel::relist);
     m_handlers.onValue(u"log.filter"_s, [this](const QString &name) {
         m_filter = name;
         relist();
@@ -88,7 +82,7 @@ void LogPanel::relist()
 
 bool LogPanel::isWanted(const LogLine &line) const
 {
-    if (const values::Search search(m_search); !search.isEmpty() && !search.finds(line.name + u' ' + line.text)) {
+    if (!m_search.isEmpty() && !m_search.finds(line.name + u' ' + line.text)) {
         return false;
     }
     if (m_filter.isEmpty()) {
@@ -135,8 +129,7 @@ void LogPanel::list()
     if (isNewestFirst) {
         std::ranges::reverse(entries);
     }
-    m_lists.texts = {{u"log.search"_s, m_search},
-                     {u"log.filter"_s, m_filter},
+    m_lists.texts = {{u"log.filter"_s, m_filter},
                      {u"log.reversed"_s, flag(isNewestFirst)},
                      {u"log.unfound"_s, flag(entries.isEmpty() && !lines.isEmpty())}};
     m_lists.lists.insert(u"log"_s, entries);
@@ -144,6 +137,7 @@ void LogPanel::list()
 
 void LogPanel::addTo(ui::Model &model) const
 {
+    m_search.addTo(model);
     model.texts.insert(m_lists.texts);
     model.lists.insert(m_lists.lists);
 }

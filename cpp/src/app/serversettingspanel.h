@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/panel.h"
+#include "app/searchfield.h"
 #include "courtroom/serversettings.h"
 
 #include <QHash>
@@ -74,7 +75,7 @@ private:
     void listItems(const QList<Item> &items, const Sections &sections);
     [[nodiscard]] ui::Model::Entry entryOf(const Item &item);
 
-    QString m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("server.settings"), this};
     QString m_section;
     QString m_area;
     // Written, but not saved.

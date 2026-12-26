@@ -1,11 +1,7 @@
 <link rel="stylesheet" href="styles/commands.css">
 <link rel="stylesheet" href="styles/server-settings.css">
 <div class="commands server-settings">
-  <div class="search">
-    <div class="icon icon-find"></div>
-    <input id="server-settings-search" bind="server.settings.search" placeholder="Search all settings">
-    <div id="server-settings-clear" class="close" if="server.settings.search" on-click="server.settings.clear"><div class="icon icon-close"></div></div>
-  </div>
+  <module src="modules/search.html" of="server.settings" hint="Search all settings" submit=""></module>
   <div class="no-commands" if="!server.settings.any">This server has no settings that you may see.</div>
   <div class="no-commands" if="server.settings.any && server.settings.nameless">To change a setting, write a name into the OOC chat first.</div>
   <div class="commands-body" if="server.settings.any">

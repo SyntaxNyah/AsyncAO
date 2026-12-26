@@ -22,7 +22,6 @@
   .member .step { width: 26px; padding: 0; text-align: center; }
 
   .choice { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 6px; padding: 8px 10px 0; }
-  .search { width: auto; flex: none; }
   .status { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .with { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tinted-text); }
   .status button { height: 24px; line-height: 22px; }

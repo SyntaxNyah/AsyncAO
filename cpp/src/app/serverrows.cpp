@@ -58,24 +58,22 @@ QString addressOf(const ShownServer &server)
     return server.isJoinable() ? server.url.authority() : server.id;
 }
 
-bool isFound(const ShownServer &server, const QString &search)
+bool isFound(const ShownServer &server, const values::Search &search)
 {
-    return search.isEmpty() || server.entry.name.contains(search, Qt::CaseInsensitive)
-        || server.entry.description.contains(search, Qt::CaseInsensitive)
-        || addressOf(server).contains(search, Qt::CaseInsensitive);
+    return search.finds(QStringList{server.entry.name, server.entry.description, addressOf(server)}.join(u' '));
 }
 
-// While searching, the text starts near the word that was found.
-QString aboutFor(const ShownServer &server, const QString &search)
+// While searching, the text starts near a word that was found.
+QString aboutFor(const ShownServer &server, const values::Search &search)
 {
     constexpr qsizetype mostAhead = 60;
     constexpr qsizetype lead = 12;
     QString line = server.line;
     if (!search.isEmpty()) {
-        qsizetype place = line.indexOf(search, 0, Qt::CaseInsensitive);
+        qsizetype place = search.placeIn(line);
         if (place < 0) {
             const QString all = QString(server.about).replace(u'\n', u' ');
-            place = all.indexOf(search, 0, Qt::CaseInsensitive);
+            place = search.placeIn(all);
             line = place < 0 ? line : all;
         }
         if (place > mostAhead) {

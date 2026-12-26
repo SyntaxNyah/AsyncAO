@@ -273,7 +273,7 @@ void ModelMaker::addDrawer()
 
 void ModelMaker::addToolbar()
 {
-    set(u"search.text"_s, m_view.search);
+    set(u"wardrobe.search"_s, m_view.search);
     set(u"as.list"_s, flag(m_view.isList));
     set(u"as.grid"_s, flag(!m_view.isList));
     set(u"source"_s,

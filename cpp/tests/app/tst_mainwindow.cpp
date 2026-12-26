@@ -242,7 +242,7 @@ void MainWindowTest::everyScreenOpens_data()
 {
     QTest::addColumn<QString>("screenName");
     QTest::addColumn<QString>("idOnIt");
-    QTest::newRow("servers") << u"servers"_s << u"search"_s;
+    QTest::newRow("servers") << u"servers"_s << u"servers-search"_s;
     QTest::newRow("settings") << u"settings"_s << u"settings-showname"_s;
     QTest::newRow("logs") << u"logs"_s << u"logs-search"_s;
     QTest::newRow("about") << u"about"_s << u"mayo"_s;
@@ -278,7 +278,7 @@ void MainWindowTest::theWindowOpensWithTheFirstScreen()
 
     QTRY_VERIFY(m_window->isVisible());
     QVERIFY(current() != nullptr);
-    QVERIFY(current()->item(u"search"_s) != nullptr);
+    QVERIFY(current()->item(u"servers-search"_s) != nullptr);
 }
 
 // The button removes the screen it was clicked on.
@@ -291,7 +291,7 @@ void MainWindowTest::buttonsLeadToTheOtherScreens()
     QTRY_COMPARE(screens().size(), 1);
 
     click(u"back"_s);
-    QTRY_VERIFY(current() != nullptr && current()->item(u"search"_s) != nullptr);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"servers-search"_s) != nullptr);
     QTRY_COMPARE(screens().size(), 1);
 
     click(u"show-logs"_s);
@@ -299,7 +299,7 @@ void MainWindowTest::buttonsLeadToTheOtherScreens()
     QTRY_COMPARE(screens().size(), 1);
 
     click(u"show-servers"_s);
-    QTRY_VERIFY(current() != nullptr && current()->item(u"search"_s) != nullptr);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"servers-search"_s) != nullptr);
     QTRY_COMPARE(screens().size(), 1);
 
     click(u"open-about"_s);
@@ -331,7 +331,7 @@ void MainWindowTest::hotkeysAreMadeInTheSettings()
     QTRY_VERIFY(current()->item(u"hotkey-0-1"_s) == nullptr);
     Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, u"open(servers)"_s);
     QTest::keyClick(m_window.get(), Qt::Key_F2);
-    QTRY_VERIFY(current() != nullptr && current()->item(u"search"_s) != nullptr);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"servers-search"_s) != nullptr);
 }
 
 void MainWindowTest::backLeadsToTheServerList()
@@ -340,7 +340,7 @@ void MainWindowTest::backLeadsToTheServerList()
 
     click(u"back"_s);
 
-    QTRY_VERIFY(current() != nullptr && current()->item(u"search"_s) != nullptr);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"servers-search"_s) != nullptr);
 }
 
 // Opening a screen of a loaded theme needs no event loop, so no file is read again.
@@ -349,7 +349,7 @@ void MainWindowTest::aRecordedVisitPlaysOnItsOwnScreen()
     // Without a demo there is no such screen.
     openAndWait(u"servers"_s);
     m_window->open(u"demo"_s);
-    QVERIFY(current()->item(u"search"_s) != nullptr);
+    QVERIFY(current()->item(u"servers-search"_s) != nullptr);
 
     const auto visit = ao::app::ChatLogs::start(u"Court"_s);
     for (const QString &record : {u"SC#Phoenix#%"_s, u"MS#1#-#Phoenix#normal#Hello#def#1#0#0#0#0#0#0#0#0#%"_s,
@@ -415,7 +415,7 @@ void MainWindowTest::aLoadedThemeIsNotLoadedAgain()
     m_window->open(u"settings"_s);
     QVERIFY(current()->item(u"settings-showname"_s) != nullptr);
     m_window->open(u"servers"_s);
-    QVERIFY(current()->item(u"search"_s) != nullptr);
+    QVERIFY(current()->item(u"servers-search"_s) != nullptr);
 }
 
 void MainWindowTest::aNewScreenIsReadyBeforeItShows()

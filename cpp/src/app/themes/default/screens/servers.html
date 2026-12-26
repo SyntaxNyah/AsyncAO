@@ -14,7 +14,7 @@
       <button id="join-last" on-click="join-last">Join again</button>
     </div>
     <div class="space"></div>
-    <module src="modules/search.html" hint="Search servers" submit="join-marked"></module>
+    <module src="modules/search.html" of="servers" hint="Search servers" submit="join-marked"></module>
     <button id="reload" class="reload" class.waiting="{list.busy}" on-click="reload"><div class="icon icon-reload"></div></button>
   </div>
   <div id="problem" class="strip" if="problem.text">
@@ -126,7 +126,7 @@
       </div>
       <div id="no-match" class="row notice first last" if="row.kind == 'no-match'">
         <div class="notice-text"><div class="notice-title">No server matches your search</div><div class="notice-about">The search looks at names, texts and addresses.</div></div>
-        <button id="no-match-clear" class="strong" on-click="search-clear">Clear the search</button>
+        <button id="no-match-clear" class="strong" on-click="servers.search.clear">Clear the search</button>
       </div>
       <div id="hidden-servers" class="row tools hidden first last" if="row.kind == 'hidden'" on-click="show-old">
         <div class="half"><div class="icon icon-plus"></div><div class="label">Incompatible servers</div><div class="after">{row.about}</div></div>

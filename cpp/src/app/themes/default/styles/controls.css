@@ -53,11 +53,12 @@ input[type=range]:focus::thumb { border: 2px solid var(--text); }
 .tick:hover { color: var(--text); }
 
 .search {
-  display: flex; align-items: center; width: 280px; min-width: 140px; height: var(--control); padding-left: 10px;
+  display: flex; align-items: center; min-width: 0; height: var(--control); padding-left: 10px; flex-shrink: 0;
   background-color: var(--inset); border: 1px solid var(--line); border-radius: var(--radius);
   .icon-find { font-size: 14px; color: var(--dim); }
   input { flex: 1; min-width: 0; height: calc(var(--control) - 2px); padding: 0 8px; background-color: transparent; border: none; }
 }
+.top, .toolbar { .search { width: 280px; min-width: 140px; flex-shrink: 1; } }
 .close {
   display: flex; align-items: center; justify-content: center; width: 28px; height: calc(var(--control) - 2px); flex-shrink: 0; color: var(--dim);
   .icon { font-size: 12px; }
@@ -120,4 +121,4 @@ img:placeholder-shown + .initials { visibility: visible; }
 .hint { font-size: 13px; color: var(--dim); }
 .problem { font-size: 13px; color: var(--danger-soft); }
 
-@media (max-width: 799px) { .search { flex: 1; width: auto; } }
+@media (max-width: 799px) { .top, .toolbar { .search { flex: 1; width: auto; } } }

@@ -49,10 +49,7 @@ void WardrobePage::handleActions()
     m_handlers.onAction(u"folder"_s, [this](const QString &id) { openFolder(id); });
     m_handlers.onAction(u"sort"_s, [this](const QString &name) { sortBy(name); });
     m_handlers.onAction(u"layout"_s, [this](const QString &name) { m_view.isList = name == u"list"; });
-    m_handlers.onAction(u"search-clear"_s, [this](const QString &) {
-        m_view.search.clear();
-        m_screen.focus(u"search"_s);
-    });
+    connect(&m_search, &SearchField::changed, this, [this] { m_view.search = m_search.text(); });
     m_handlers.onAction(u"watch"_s, [this](const QString &) { m_room->watch(); });
     m_handlers.onAction(u"take-off"_s, [this](const QString &) { takeOff(); });
     m_handlers.onAction(u"do-take-off"_s, [this](const QString &) { takeOff(); });
@@ -102,7 +99,6 @@ void WardrobePage::handleActions()
 
 void WardrobePage::handleValues()
 {
-    m_handlers.onValue(u"search.text"_s, [this](const QString &text) { m_view.search = text; });
     m_handlers.onValue(u"nickname"_s, [this](const QString &name) { m_view.nickname = name; });
     m_handlers.onValue(u"folder.name"_s, [this](const QString &name) { m_view.folderName = name; });
     m_handlers.onValue(u"add.text"_s, [this](const QString &names) { m_view.addText = names; });
@@ -117,7 +113,7 @@ void WardrobePage::useKey(QKeyEvent *event)
     bool isUsed = false;
     if (event->key() == Qt::Key_Escape) {
         isUsed = closeNearest();
-    } else if (!m_view.isAdding && (focused.isEmpty() || focused == u"search")) {
+    } else if (!m_view.isAdding && (focused.isEmpty() || m_search.hasFocus())) {
         isUsed = useListKey(*event);
     }
     if (isUsed) {
@@ -153,8 +149,8 @@ bool WardrobePage::useListKey(const QKeyEvent &event)
     if (isTyping || text.isEmpty()) {
         return false;
     }
-    m_view.search += text;
-    m_screen.focus(u"search"_s);
+    m_search.setText(m_search.text() + text);
+    m_search.focus();
     return true;
 }
 
@@ -167,8 +163,8 @@ bool WardrobePage::closeNearest()
         openTask(FolderTask::None, {});
     } else if (m_view.bar != Bar::Actions) {
         m_view.bar = Bar::Actions;
-    } else if (!m_view.search.isEmpty()) {
-        m_view.search.clear();
+    } else if (!m_search.isEmpty()) {
+        m_search.clear();
     } else if (!m_view.selected.isEmpty()) {
         select({});
     } else if (!isTyping) {

@@ -2,6 +2,7 @@
 
 #include "app/pairpreview.h"
 #include "app/panel.h"
+#include "app/searchfield.h"
 
 #include <QList>
 #include <QString>
@@ -46,7 +47,7 @@ private:
     void sortCharacters();
 
     PairPreview m_preview{m_screen, m_courtroom, this};
-    QString m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("pairing"), this};
     // Every character by name, made once for each list of the server.
     QList<ui::Model::Entry> m_sorted;
     QStringList m_characters;

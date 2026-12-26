@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/panel.h"
+#include "app/searchfield.h"
 
 #include <QHash>
 #include <QList>
@@ -51,7 +52,7 @@ private:
     void addForm(ui::Model &model) const;
     [[nodiscard]] QString lineToRead(const courtroom::CommandForm &form) const;
 
-    QString m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("commands"), this};
     // Its place in the server's list; -1 for the favourites.
     qsizetype m_group = 0;
     // The one that is open, and what is filled in.

@@ -4,6 +4,7 @@
 #include "app/note.h"
 #include "app/pictures.h"
 #include "app/room.h"
+#include "app/searchfield.h"
 #include "app/wardrobeview.h"
 #include "media/mediamanager.h"
 #include "ui/screen.h"
@@ -84,6 +85,7 @@ private:
     Pictures &m_pictures;
 
     WardrobeView m_view;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("wardrobe"), this};
     // How it was when the screen was last brought up to date, and what is in the list since then.
     WardrobeView m_shownView;
     QList<wardrobe::Group> m_groups;

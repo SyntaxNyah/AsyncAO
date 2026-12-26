@@ -823,7 +823,7 @@ void DemoPageTest::linesCanBeSearched()
 
     rewrite(u"demo.search"_s, u"nobody"_s);
     QCOMPARE(found(), QString());
-    QVERIFY(!shown(u"demo.search.nothing"_s).isEmpty());
+    QVERIFY(!shown(u"demo.unfound"_s).isEmpty());
     press(u"demo-search-clear"_s);
     QCOMPARE(found(), u"One Hello Two"_s);
     QCOMPARE(marked(), u"Hello"_s);

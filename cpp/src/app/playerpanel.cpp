@@ -1,7 +1,6 @@
 #include "app/playerpanel.h"
 
 #include "ui/condition.h"
-#include "values/search.h"
 
 #include <algorithm>
 #include <limits>
@@ -74,13 +73,10 @@ void PlayerPanel::handleInput()
         Q_EMIT changed();
     });
     m_handlers.onAction(u"players.send"_s, [this](const QString &) { send(); });
-    handleSearch(m_handlers, m_screen,
-                 {.value = u"players.search"_s, .clear = u"players.clear"_s, .id = u"players-search"_s},
-                 [this](const QString &text) {
-                     m_search = text;
-                     list();
-                     Q_EMIT changed();
-                 });
+    connect(&m_search, &SearchField::changed, this, [this] {
+        list();
+        Q_EMIT changed();
+    });
     const auto edit = [this](const QString &name, QString PlayerPanel::*value) {
         m_handlers.onValue(name, [this, value](const QString &text) {
             this->*value = text;
@@ -178,13 +174,12 @@ void PlayerPanel::list()
         });
     }
 
-    const values::Search search(m_search);
     m_entries.clear();
     std::optional<int> areaBefore;
     for (const courtroom::Player &player : std::as_const(players)) {
         const QStringList known{QString::number(player.id), player.showname, player.character, player.oocName,
                                 player.ipid};
-        if (!search.finds(known.join(u' '))) {
+        if (!m_search.finds(known.join(u' '))) {
             continue;
         }
         ui::Model::Entry entry = entryOf(player);
@@ -308,6 +303,7 @@ void PlayerPanel::addTo(ui::Model &model) const
             chosen->insert(u"on"_s, flag(true));
         }
     }
+    m_search.addTo(model);
     model.lists.insert(u"players"_s, entries);
     QList<ui::Model::Entry> muted;
     for (const int character : m_courtroom.mutedCharacters()) {
@@ -315,8 +311,7 @@ void PlayerPanel::addTo(ui::Model &model) const
     }
     std::ranges::sort(muted, {}, [](const ui::Model::Entry &entry) { return entry.value(u"name"_s).toLower(); });
     model.lists.insert(u"players.muted"_s, muted);
-    model.texts.insert({{u"players.search"_s, m_search},
-                        {u"players.muted.any"_s, flag(!muted.isEmpty())},
+    model.texts.insert({{u"players.muted.any"_s, flag(!muted.isEmpty())},
                         {u"players.mute.name"_s, m_nameToMute},
                         {u"players.mute.unknown"_s, flag(m_isNameUnknown)},
                         {u"players.count"_s, QString::number(m_entries.size())},

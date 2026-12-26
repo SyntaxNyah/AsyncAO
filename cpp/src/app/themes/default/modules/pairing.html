@@ -59,11 +59,7 @@
     <div class="status" if="pairing.players && !group.any">
       <input id="pair-next-name" class="group-name" bind="pair.name" placeholder="Name of your group, if you want one" on-submit="pair.rename">
     </div>
-    <div class="search">
-      <div class="icon icon-find"></div>
-      <input id="pairing-search" bind="pairing.search" placeholder="Search">
-      <div id="pairing-search-clear" class="close" if="pairing.search" on-click="pairing.clear"><div class="icon icon-close"></div></div>
-    </div>
+    <module src="modules/search.html" of="pairing" hint="Search" submit=""></module>
     <div class="status" if="pairing.partner">
       <div class="with" if="!pairing.self">Paired with {pairing.partner}</div>
       <div class="with" if="pairing.self">That is you, so you are not paired.</div>
@@ -71,7 +67,7 @@
     </div>
     <div class="hint" if="pairing.players && !group.any && !pairing.alone">Click somebody to pair with them.</div>
     <div class="partners">
-      <div class="empty" if="pairing.empty"><span if="pairing.players">Nobody here has that name.</span><span if="!pairing.players">No character has that name.</span></div>
+      <div class="empty" if="pairing.unfound"><span if="pairing.players">Nobody here has that name.</span><span if="!pairing.players">No character has that name.</span></div>
       <div class="empty" if="pairing.alone">Nobody else is in this area.</div>
       <repeat model="pairing" as="c">
         <div lazy="yes" id="pairing-{c.id}" class="partner" class.on="{c.on}" class.own="{c.own}" on-click="pairing.choose({c.id})">

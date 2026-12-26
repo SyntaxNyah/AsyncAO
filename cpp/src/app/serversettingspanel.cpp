@@ -2,7 +2,6 @@
 
 #include "app/knownvalues.h"
 #include "ui/condition.h"
-#include "values/search.h"
 
 #include <QTimer>
 
@@ -68,13 +67,7 @@ ServerSettingsPanel::ServerSettingsPanel(ui::Screen &screen, Courtroom &courtroo
 
 void ServerSettingsPanel::handleInput()
 {
-    handleSearch(
-        m_handlers, m_screen,
-        {.value = u"server.settings.search"_s, .clear = u"server.settings.clear"_s, .id = u"server-settings-search"_s},
-        [this](const QString &text) {
-            m_search = text;
-            update();
-        });
+    connect(&m_search, &SearchField::changed, this, &ServerSettingsPanel::update);
     m_handlers.onAction(u"server.settings.group"_s, [this](const QString &id) {
         if (const std::optional<Item> first = itemOf(id)) {
             m_section = first->section();
@@ -260,7 +253,7 @@ void ServerSettingsPanel::update()
     });
     const qsizetype drafts = std::ranges::count_if(all, draftOf);
     m_shown.texts.insert(u"server.settings.any"_s, flag(!all.isEmpty()));
-    m_shown.texts.insert(u"server.settings.search"_s, m_search);
+    m_search.addTo(m_shown);
     m_shown.texts.insert(u"server.settings.drafts"_s, drafts > 0 ? QString::number(drafts) : QString());
     m_shown.texts.insert(u"server.settings.wrong"_s, flag(isWrong));
     Q_EMIT changed();
@@ -307,13 +300,12 @@ void ServerSettingsPanel::listSections(const QList<Item> &items, const Sections 
 
 void ServerSettingsPanel::listItems(const QList<Item> &items, const Sections &sections)
 {
-    const values::Search search(m_search);
     QList<Item> shown;
-    std::ranges::copy_if(items, std::back_inserter(shown), [this, &search](const Item &item) {
+    std::ranges::copy_if(items, std::back_inserter(shown), [this](const Item &item) {
         const ServerSetting &setting = *item.setting;
-        return search.isEmpty()
+        return m_search.isEmpty()
             ? item.section() == m_section
-            : search.finds(u"%1 %2 %3 %4"_s.arg(setting.title, setting.name, setting.description, setting.group));
+            : m_search.finds(u"%1 %2 %3 %4"_s.arg(setting.title, setting.name, setting.description, setting.group));
     });
     // The groups of a page do not have to be in one piece.
     QStringList order;

@@ -4,6 +4,7 @@
 #include "app/servertext.h"
 #include "network/serverlist.h"
 #include "ui/theme.h"
+#include "values/search.h"
 
 #include <QHash>
 #include <QList>
@@ -39,7 +40,7 @@ struct ShownServer
 // What the player did to the list, which decides how its rows look.
 struct ListState
 {
-    QString search;
+    values::Search search;
     QString marked;
     bool isOpen = false;
     bool showsOld = false;

@@ -1,6 +1,6 @@
 .log-tools {
   display: flex; flex-shrink: 0; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line);
-  .search { flex: 1; width: auto; min-width: 0; }
+  .search { flex: 1; }
   select { width: 118px; flex-shrink: 0; }
   button { flex-shrink: 0; }
 }

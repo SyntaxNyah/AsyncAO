@@ -3,6 +3,7 @@
 #include "app/chatlogs.h"
 #include "app/handlers.h"
 #include "app/pathdialog.h"
+#include "app/searchfield.h"
 #include "ui/screen.h"
 #include "values/search.h"
 
@@ -48,8 +49,10 @@ private:
     // Counts what was asked for, because the player can choose something else before it is there.
     int m_request = 0;
     bool m_isReading = true;
+    // The lines of what is open have been asked for.
+    bool m_isRead = false;
     QList<SavedLine> m_lines;
-    QString m_searchText;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("logs"), this};
     // Places of the lines that the search finds.
     QList<qsizetype> m_found;
     qsizetype m_page = 0;

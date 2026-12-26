@@ -2,6 +2,7 @@
 
 #include "app/handlers.h"
 #include "app/pathdialog.h"
+#include "app/searchfield.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
 #include "ui/screen.h"
@@ -51,7 +52,7 @@ private:
     PathDialog m_folderDialog{this};
     // Only once they are to be seen, because asking the system for them takes a moment.
     std::unique_ptr<QMediaDevices> m_devices;
-    QString m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("settings"), this};
 };
 
 } // namespace ao::app

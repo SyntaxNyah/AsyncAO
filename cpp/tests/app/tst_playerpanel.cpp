@@ -137,7 +137,7 @@ void PlayerPanelTest::namesAreFound()
     QCOMPARE(text(u"players.count"_s), u"1"_s);
     type(u"players-search"_s, "nobody");
     QVERIFY(!text(u"players.unfound"_s).isEmpty());
-    click(u"players-clear"_s);
+    click(u"players-search-clear"_s);
     QCOMPARE(values(u"id"_s).size(), 2);
 }
 

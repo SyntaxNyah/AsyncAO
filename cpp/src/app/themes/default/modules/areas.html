@@ -1,10 +1,6 @@
 <link rel="stylesheet" href="styles/areas.css">
 <div class="areas">
-  <div class="search">
-    <div class="icon icon-find"></div>
-    <input id="areas-search" bind="areas.search" placeholder="Search areas">
-    <div id="areas-clear" class="close" if="areas.search" on-click="areas.clear"><div class="icon icon-close"></div></div>
-  </div>
+  <module src="modules/search.html" of="areas" hint="Search areas" submit=""></module>
   <div id="areas-list" class="area-list">
     <div class="no-areas" if="areas.none">This server has no areas.</div>
     <div class="no-areas" if="areas.unfound">No area has that name.</div>

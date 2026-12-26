@@ -72,6 +72,7 @@ qt_add_library(ao_app STATIC
     presence.cpp presence.h
     room.cpp room.h
     savedservers.cpp savedservers.h
+    searchfield.cpp searchfield.h
     server.cpp server.h
     serversettingspanel.cpp serversettingspanel.h
     serverlistpage.cpp serverlistpage.h

@@ -15,24 +15,21 @@ MessageSoundPanel::MessageSoundPanel(ui::Screen &screen, Courtroom &courtroom, Q
     connect(&m_courtroom.messageSound(), &MessageSound::changed, this, &MessageSoundPanel::changed);
     m_handlers.onAction(u"sounds.list"_s, [this](const QString &) {
         m_isOpen = !m_isOpen;
-        m_text.clear();
+        m_search.clear();
         Q_EMIT changed();
         if (m_isOpen) {
-            m_screen.focus(u"sounds-text"_s);
+            m_search.focus();
         }
     });
-    handleSearch(m_handlers, m_screen, {.value = u"sounds.text"_s, .clear = u"sounds.clear"_s, .id = u"sounds-text"_s},
-                 [this](const QString &text) {
-                     m_text = text;
-                     Q_EMIT changed();
-                 });
+    connect(&m_search, &SearchField::changed, this, &MessageSoundPanel::changed);
     m_handlers.onAction(u"sounds.usual"_s, [this](const QString &) { choose(std::nullopt); });
     m_handlers.onAction(u"sounds.silent"_s, [this](const QString &) { choose(QString()); });
     m_handlers.onAction(u"sounds.pick"_s, [this](const QString &sound) { choose(sound); });
     m_handlers.onAction(u"sounds.play"_s, [this](const QString &sound) { m_courtroom.playSound(sound); });
-    m_handlers.onAction(u"sounds.play-text"_s, [this](const QString &) { m_courtroom.playSound(m_text.trimmed()); });
+    m_handlers.onAction(u"sounds.play-text"_s,
+                        [this](const QString &) { m_courtroom.playSound(m_search.text().trimmed()); });
     m_handlers.onAction(u"sounds.pick-text"_s, [this](const QString &) {
-        if (const QString sound = m_text.trimmed(); !sound.isEmpty()) {
+        if (const QString sound = m_search.text().trimmed(); !sound.isEmpty()) {
             choose(sound);
         }
     });
@@ -52,11 +49,10 @@ void MessageSoundPanel::choose(const std::optional<QString> &sound)
 QList<ui::Model::Entry> MessageSoundPanel::found() const
 {
     QList<ui::Model::Entry> entries;
-    const QString search = m_text.trimmed();
     const auto &chosen = m_courtroom.messageSound().chosen();
     const QList<courtroom::ListedSound> sounds = m_courtroom.messageSound().list();
     for (const courtroom::ListedSound &sound : sounds) {
-        if (sound.title.contains(search, Qt::CaseInsensitive) || sound.sound.contains(search, Qt::CaseInsensitive)) {
+        if (m_search.finds(sound.title + u' ' + sound.sound)) {
             entries.append({{u"id"_s, QString::number(entries.size() + 1)},
                             {u"sound"_s, sound.sound},
                             {u"title"_s, sound.title},
@@ -74,7 +70,7 @@ void MessageSoundPanel::addTo(ui::Model &model) const
     model.texts.insert(u"sounds.changed"_s, flag(chosen.has_value()));
     model.texts.insert(u"sounds.usual"_s, flag(!chosen));
     model.texts.insert(u"sounds.silenced"_s, flag(chosen == QString()));
-    model.texts.insert(u"sounds.text"_s, m_text);
+    m_search.addTo(model);
     model.texts.insert(u"sounds.always"_s, flag(m_courtroom.settings().soundWithoutPreanimation()));
     const QList<courtroom::ListedSound> sounds = m_courtroom.messageSound().list();
     const auto known = std::ranges::find(sounds, chosen.value_or(QString()), &courtroom::ListedSound::sound);

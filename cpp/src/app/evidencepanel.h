@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/panel.h"
+#include "app/searchfield.h"
 
 #include <QString>
 #include <QTimer>
@@ -35,7 +36,7 @@ private:
     QString m_draftPicture;
     QTimer m_typed;
     bool m_picksPicture = false;
-    QString m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("evidence"), this};
     // Saving the player's own evidence under a name, and loading it.
     bool m_showsFiles = false;
     QString m_fileName;

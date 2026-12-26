@@ -37,6 +37,7 @@ struct WardrobeView
     wardrobe::Source source = wardrobe::Source::Characters;
     // The id of a folder, or one of the two that are always there. Only for what is saved.
     QString folder = wardrobe::allFolders;
+    // Follows the search field.
     QString search;
     wardrobe::Order order = wardrobe::Order::Custom;
     bool isReversed = false;

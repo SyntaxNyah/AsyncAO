@@ -2,7 +2,6 @@
 
 #include "app/knownvalues.h"
 #include "ui/condition.h"
-#include "values/search.h"
 
 #include <algorithm>
 
@@ -49,12 +48,7 @@ CommandPanel::CommandPanel(ui::Screen &screen, Courtroom &courtroom, QObject *pa
 
 void CommandPanel::handleInput()
 {
-    handleSearch(m_handlers, m_screen,
-                 {.value = u"commands.search"_s, .clear = u"commands.clear"_s, .id = u"commands-search"_s},
-                 [this](const QString &text) {
-                     m_search = text;
-                     update();
-                 });
+    connect(&m_search, &SearchField::changed, this, &CommandPanel::update);
     m_handlers.onAction(u"commands.group"_s, [this](const QString &group) {
         m_group = group.toLongLong();
         m_search.clear();
@@ -210,8 +204,8 @@ void CommandPanel::star(const QString &name)
 
 bool CommandPanel::isShown(const courtroom::Command &command) const
 {
-    if (const values::Search search(m_search); !search.isEmpty()) {
-        return search.finds(u"%1 %2 %3"_s.arg(command.name, command.aliases.join(u' '), command.description));
+    if (!m_search.isEmpty()) {
+        return m_search.finds(u"%1 %2 %3"_s.arg(command.name, command.aliases.join(u' '), command.description));
     }
     return m_group == favorites ? isFavorite(command.name)
                                 : command.group == m_courtroom.room().commands().groups().value(m_group);
@@ -391,7 +385,7 @@ void CommandPanel::addTo(ui::Model &model) const
 {
     const bool hasAny = !m_courtroom.room().commands().all().isEmpty();
     model.texts.insert(u"commands.any"_s, flag(hasAny));
-    model.texts.insert(u"commands.search"_s, m_search);
+    m_search.addTo(model);
     model.texts.insert(u"commands.unfound"_s,
                        flag(hasAny && !m_search.isEmpty() && m_lists.value(u"commands"_s).isEmpty()));
     model.texts.insert(u"commands.unstarred"_s,

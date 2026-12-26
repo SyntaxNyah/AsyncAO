@@ -81,10 +81,7 @@
 
   <div class="evidence-pictures" if="evidence.picking">
     <div class="evidence-find">
-      <div class="search">
-        <div class="icon icon-find"></div>
-        <input id="evidence-search" bind="evidence.search" placeholder="Search pictures">
-      </div>
+      <module src="modules/search.html" of="evidence" hint="Search pictures" submit=""></module>
       <div class="hint" if="evidence.pictures.any">{evidence.pictures.count}</div>
     </div>
     <div class="evidence-grid">

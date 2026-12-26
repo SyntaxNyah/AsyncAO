@@ -215,7 +215,7 @@ void ServerSettingsPanelTest::theSearchFindsEverywhere()
     QCOMPARE(field(u"open"_s, u"page"_s), u"Server"_s);
     change(u"server.settings.search"_s, u"nothing like it"_s);
     QCOMPARE(text(u"server.settings.unfound"_s), u"true"_s);
-    act(u"server.settings.clear"_s);
+    act(u"server.settings.search.clear"_s);
     QCOMPARE(column(u"server.settings"_s, u"name"_s).size(), 3);
 }
 

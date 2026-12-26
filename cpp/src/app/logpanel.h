@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/panel.h"
+#include "app/searchfield.h"
 
 #include <QList>
 
@@ -22,7 +23,7 @@ private:
     // Whether the player's search and filter leave it in.
     [[nodiscard]] bool isWanted(const LogLine &line) const;
 
-    QString m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("log"), this};
     // A kind of line or a color of the text, by the names that themes use; empty for everything.
     QString m_filter;
     // The page builds its model often, so these are only made when the log changes.

@@ -38,15 +38,10 @@ MusicPanel::MusicPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) 
 
 void MusicPanel::handleInput()
 {
-    handleSearch(m_handlers, m_screen, {.value = u"music.search"_s, .clear = u"music.clear"_s, .id = u"music-search"_s},
-                 [this](const QString &text) {
-                     m_searchText = text;
-                     m_search = values::Search(text);
-                     relist();
-                 });
+    connect(&m_search, &SearchField::changed, this, &MusicPanel::relist);
     // As in AO2-Client, Enter in an empty search closes every category.
     m_handlers.onAction(u"music.submit"_s, [this](const QString &) {
-        if (m_searchText.isEmpty()) {
+        if (m_search.isEmpty()) {
             setAllOpen(false);
         }
     });
@@ -251,7 +246,7 @@ void MusicPanel::addTo(ui::Model &model) const
     model.texts.insert(u"music.by"_s, by);
     model.texts.insert(u"music.loading"_s, flag(state == stage::Music::State::Loading));
     model.texts.insert(u"music.missing"_s, flag(state == stage::Music::State::Missing));
-    model.texts.insert(u"music.search"_s, m_searchText);
+    m_search.addTo(model);
     model.texts.insert(u"music.fadeout"_s, flag(effects.fade_out));
     model.texts.insert(u"music.fadein"_s, flag(effects.fade_in));
     model.texts.insert(u"music.sync"_s, flag(effects.sync_position));

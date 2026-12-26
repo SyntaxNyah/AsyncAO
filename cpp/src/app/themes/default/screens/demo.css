@@ -13,7 +13,7 @@
   .demo-assets .hint { color: var(--note); }
   .demo-address { display: flex; gap: 8px; margin-top: 8px; }
   .demo-address input { flex: 1; min-width: 0; }
-  .search { width: auto; min-width: 0; flex: none; margin: 8px 12px 2px; }
+  .demo-find { margin: 8px 12px 2px; }
   .demo-nothing { padding: 6px 12px; color: var(--dim); }
   .demo-lines { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; }
   .demo-line { height: 46px; padding: 4px 12px; line-height: 19px; white-space: nowrap; overflow: hidden; border-left: 3px solid transparent; }
@@ -25,7 +25,7 @@
   .demo-time { flex-shrink: 0; font-size: 12px; color: var(--dim); }
   .demo-said { overflow: hidden; text-overflow: ellipsis; }
   /* The transcript and the timeline show how far an export is, so they stay as they are. */
-  .demo-assets:disabled, .search:disabled, .tick:disabled { opacity: 0.4; }
+  .demo-assets:disabled, .demo-find:disabled, .tick:disabled { opacity: 0.4; }
   .demo-editor { flex-shrink: 0; padding: 8px 12px; border-top: 1px solid var(--line); }
   .demo-editor .hint { color: var(--dim); }
   .demo-editor .hint.warns { color: var(--note); }

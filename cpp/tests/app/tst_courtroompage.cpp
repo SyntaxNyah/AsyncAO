@@ -66,6 +66,7 @@ private Q_SLOTS:
     void anOwnMessageIsLoggedOnceHoweverItShows();
     void aMessageFollowsItsWholeStyle();
     void anEmptyThemeWorks();
+    void everySearchShowsItsText();
     void theChosenEmoteIsSent();
     void hotkeysLeaveTheDraftAlone();
     void hotkeysCanDoAllThatTheyOffer();
@@ -387,6 +388,18 @@ void CourtroomPageTest::hotkeysCanDoAllThatTheyOffer()
             QVERIFY2(std::ranges::any_of(pages, [&name](const auto *page) { return page->knowsAction(name); }),
                      qPrintable(name));
         }
+    }
+}
+
+void CourtroomPageTest::everySearchShowsItsText()
+{
+    for (const QString &of : {u"areas"_s, u"commands"_s, u"log"_s, u"music"_s, u"pairing"_s, u"players"_s,
+                              u"server.settings"_s, u"sounds"_s}) {
+        const QString name = of + u".search"_s;
+        Q_EMIT m_screen->valueEdited(name, u"a word"_s);
+        QCOMPARE(text(name), u"a word"_s);
+        Q_EMIT m_screen->actionRequested(name + u".clear"_s);
+        QCOMPARE(text(name), QString());
     }
 }
 

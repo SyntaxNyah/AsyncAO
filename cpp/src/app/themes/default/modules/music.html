@@ -12,11 +12,7 @@
     <button id="music-stop" on-click="music.stop">Stop</button>
   </div>
   <div class="music-tools">
-    <div class="search">
-      <div class="icon icon-find"></div>
-      <input id="music-search" bind="music.search" placeholder="Search songs" on-submit="music.submit">
-      <div id="music-clear" class="close" if="music.search" on-click="music.clear"><div class="icon icon-close"></div></div>
-    </div>
+    <module src="modules/search.html" of="music" hint="Search songs" submit="music.submit"></module>
     <button id="music-open" class="music-all" on-click="music.open"><div class="icon icon-down"></div></button>
     <button id="music-close" class="music-all" on-click="music.close"><div class="icon icon-up"></div></button>
   </div>

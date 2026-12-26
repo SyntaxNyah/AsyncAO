@@ -23,13 +23,11 @@
       <div class="hint">This demo does not say where its pictures and sounds are. Enter the address of the server's files:</div>
       <div class="demo-address"><input id="demo-assets" bind="demo.assets" placeholder="https://…/base/" on-submit="demo.assets.use"><button id="demo-assets-use" on-click="demo.assets.use">Use</button></div>
     </div>
-    <div class="search" disabled="{demo.video.running}">
-      <div class="icon icon-find"></div>
-      <input id="demo-search" bind="demo.search" placeholder="Search what was said">
-      <div id="demo-search-clear" class="close" if="demo.search" on-click="demo.search.clear"><div class="icon icon-close"></div></div>
+    <div class="demo-find" disabled="{demo.video.running}">
+      <module src="modules/search.html" of="demo" hint="Search what was said" submit=""></module>
     </div>
     <div id="demo-lines" class="demo-lines" disabled="{demo.video.running}">
-      <div class="demo-nothing" if="demo.search.nothing">Nothing was found.</div>
+      <div class="demo-nothing" if="demo.unfound">Nothing was found.</div>
       <repeat model="demo.lines" as="l">
         <div lazy="yes" id="demo-line-{l.id}" class="demo-line" class.on="{l.on}" class.aside="{l.ooc}{l.song}" on-click="demo.line({l.id})">
           <div class="demo-by"><div class="demo-who">{l.name}</div><div class="demo-time">{l.time}</div></div>

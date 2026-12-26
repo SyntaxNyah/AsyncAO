@@ -276,7 +276,7 @@ void CommandPanelTest::groupsSearchAndFavorites()
     QCOMPARE(column(u"commands"_s, u"id"_s), QStringList{u"ban"_s});
     change(u"commands.search"_s, u"nothing like it"_s);
     QCOMPARE(text(u"commands.unfound"_s), u"true"_s);
-    act(u"commands.clear"_s);
+    act(u"commands.search.clear"_s);
     act(u"commands.group(-1)"_s);
     QCOMPARE(text(u"commands.unstarred"_s), u"true"_s);
     act(u"command.star(login)"_s);

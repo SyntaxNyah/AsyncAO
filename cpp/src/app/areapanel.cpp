@@ -1,7 +1,6 @@
 #include "app/areapanel.h"
 
 #include "ui/condition.h"
-#include "values/search.h"
 
 #include <algorithm>
 
@@ -25,22 +24,17 @@ QString className(const QString &value)
 AreaPanel::AreaPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     m_handlers.onAction(u"areas.go"_s, [this](const QString &id) { go(id); });
-    handleSearch(m_handlers, m_screen, {.value = u"areas.search"_s, .clear = u"areas.clear"_s, .id = u"areas-search"_s},
-                 [this](const QString &text) {
-                     m_search = text;
-                     Q_EMIT changed();
-                 });
+    connect(&m_search, &SearchField::changed, this, &AreaPanel::changed);
     connect(&m_courtroom.room(), &Room::areasChanged, this, &AreaPanel::changed);
 }
 
 void AreaPanel::addTo(ui::Model &model) const
 {
     const Room &room = m_courtroom.room();
-    const values::Search search(m_search);
     QList<ui::Model::Entry> entries;
     for (qsizetype i = 0; i < room.areas().size(); ++i) {
         const courtroom::Area &area = room.areas().at(i);
-        if (!search.finds(area.name)) {
+        if (!m_search.finds(area.name)) {
             continue;
         }
         // Servers say "FREE" for an area without a case manager.
@@ -55,7 +49,7 @@ void AreaPanel::addTo(ui::Model &model) const
                         {u"lock.class"_s, className(area.lock)}});
     }
     model.lists.insert(u"areas"_s, entries);
-    model.texts.insert(u"areas.search"_s, m_search);
+    m_search.addTo(model);
     model.texts.insert(u"areas.none"_s, flag(room.areas().isEmpty()));
     model.texts.insert(u"areas.unfound"_s, flag(!room.areas().isEmpty() && entries.isEmpty()));
 }

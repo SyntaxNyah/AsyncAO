@@ -1,10 +1,6 @@
 <link rel="stylesheet" href="styles/commands.css">
 <div class="commands">
-  <div class="search">
-    <div class="icon icon-find"></div>
-    <input id="commands-search" bind="commands.search" placeholder="Search all commands">
-    <div id="commands-clear" class="close" if="commands.search" on-click="commands.clear"><div class="icon icon-close"></div></div>
-  </div>
+  <module src="modules/search.html" of="commands" hint="Search all commands" submit=""></module>
   <div class="no-commands" if="!commands.any">This server does not say which commands it has.</div>
   <div class="commands-body" if="commands.any">
     <div class="command-side">

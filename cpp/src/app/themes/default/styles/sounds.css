@@ -1,6 +1,5 @@
 .courtroom-screen .sounds {
   .menu { display: flex; flex-direction: column; gap: 4px; width: 280px; max-height: 360px; overflow: hidden; }
-  .search { width: auto; flex: none; }
   .sound-entries { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   .entry { display: flex; align-items: center; gap: 6px; > div:first-child { flex: 1; min-width: 0; } }
   .listen { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex-shrink: 0; color: var(--dim); }

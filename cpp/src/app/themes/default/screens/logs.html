@@ -10,11 +10,7 @@
       <div id="show-logs" class="pill on">Logs</div>
     </div>
     <div class="space"></div>
-    <div class="search">
-      <div class="icon icon-find"></div>
-      <input id="logs-search" bind="logs.search" placeholder="Search what was said">
-      <div id="logs-search-clear" class="close" if="logs.search" on-click="logs.search.clear"><div class="icon icon-close"></div></div>
-    </div>
+    <module src="modules/search.html" of="logs" hint="Search what was said" submit=""></module>
   </div>
   <div class="logs-body">
     <div class="logs-side">

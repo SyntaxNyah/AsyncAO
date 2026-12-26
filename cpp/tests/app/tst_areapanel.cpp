@@ -140,7 +140,7 @@ void AreaPanelTest::theSearchKeepsTheOrder()
     QCOMPARE(values(u"name"_s), QString());
     QCOMPARE(text(u"areas.unfound"_s), u"true"_s);
     m_screen->ensurePolished();
-    click(u"areas-clear"_s);
+    click(u"areas-search-clear"_s);
     QCOMPARE(areas().size(), 3);
     QCOMPARE(text(u"areas.search"_s), QString());
 }
@@ -194,7 +194,7 @@ void AreaPanelTest::anEmptyThemeWorks()
     m_screen->ensurePolished();
     send(u"ARUP#0#5#0#1#%"_s);
     QTRY_COMPARE(values(u"players"_s), u"5|0|1"_s);
-    Q_EMIT m_screen->actionRequested(u"areas.clear"_s);
+    Q_EMIT m_screen->actionRequested(u"areas.search.clear"_s);
     Q_EMIT m_screen->actionRequested(u"areas.go(%1)"_s.arg(areas().value(0).value(u"id"_s)));
     QTRY_COMPARE(gone(), QStringList{u"MC#Lobby#-1#%"_s});
     (void)m_window->grabWindow();

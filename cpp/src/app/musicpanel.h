@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/panel.h"
-#include "values/search.h"
+#include "app/searchfield.h"
 
 #include <QList>
 #include <QSet>
@@ -32,8 +32,7 @@ private:
     // The first one with this in its name.
     void playNamed(const QString &name);
 
-    QString m_searchText;
-    values::Search m_search;
+    SearchField m_search{m_handlers, m_screen, QStringLiteral("music"), this};
     // Names of the headings.
     QSet<QString> m_closed;
     bool m_showsFavorites = true;

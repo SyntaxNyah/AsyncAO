@@ -15,6 +15,8 @@ public:
     // Then it finds everything.
     [[nodiscard]] bool isEmpty() const { return m_words.isEmpty(); }
     [[nodiscard]] bool finds(const QString &name) const;
+    // Where the first of the words stands in it; -1 for none.
+    [[nodiscard]] qsizetype placeIn(const QString &text) const;
     // Such names are what the player most likely means, so they come before the others.
     [[nodiscard]] bool isStartOf(const QString &name) const;
 

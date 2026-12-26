@@ -277,7 +277,7 @@ void PairPanelTest::theSearchFindsNames()
     QCOMPARE(listed(), u"miles *Young Miles"_s);
     type(u"q"_s);
     QCOMPARE(listed(), QString());
-    QCOMPARE(text(u"pairing.empty"_s), u"true"_s);
+    QCOMPARE(text(u"pairing.unfound"_s), u"true"_s);
     click(u"pairing-search-clear"_s);
     QCOMPARE(listed(), u"Apollo miles Phoenix *Young Miles"_s);
 }
@@ -371,7 +371,7 @@ void PairPanelTest::anEmptyThemeWorks()
     m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
     m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
     m_screen->setSize(windowSize);
-    for (const QString &action : {u"pairing.choose(1)"_s, u"pairing.clear"_s, u"pairing.center"_s}) {
+    for (const QString &action : {u"pairing.choose(1)"_s, u"pairing.search.clear"_s, u"pairing.center"_s}) {
         Q_EMIT m_screen->actionRequested(action);
         m_screen->ensurePolished();
     }

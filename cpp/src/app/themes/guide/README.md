@@ -280,11 +280,15 @@ entries, and give each entry a fixed `height` in CSS.
 ### Modules with values of their own
 
 ```html
-<module src="modules/search.html" hint="Search servers" submit="join-marked"></module>
+<module src="modules/search.html" of="servers" hint="Search servers" submit="join-marked"></module>
 ```
 
 In that file, `{module.hint}` becomes `Search servers`. A module has to get every value it asks for, and none that it has
 no use for.
+
+This module is every search field of the default theme. All of them work alike: the one of `areas` has the text as
+`areas.search`, the action `areas.search.clear`, and an element with the id `areas-search`, which gets the keyboard. What
+is typed can be several words, in any order.
 
 ### What the player does
 
@@ -949,7 +953,7 @@ evidence and no music list, because [what a theme leaves out is not there](#a-th
 <screen name="servers">
   <div class="bar">
     <h1>Servers</h1>
-    <input id="search" bind="search.text" placeholder="Search">
+    <input id="servers-search" bind="servers.search" placeholder="Search">
     <button on-click="reload">Reload</button>
     <button on-click="open(settings)">Settings</button>
   </div>
@@ -974,7 +978,7 @@ evidence and no music list, because [what a theme leaves out is not there](#a-th
 <screen name="wardrobe">
   <div class="bar">
     <h1>Characters</h1>
-    <input id="search" bind="search.text" placeholder="Search">
+    <input id="servers-search" bind="servers.search" placeholder="Search">
     <button if="can.watch" on-click="watch">Spectate</button>
     <button on-click="leave">Leave</button>
   </div>
@@ -1159,7 +1163,7 @@ between each other.
 |---|---|
 | `list.count`, `list.busy`, `list.error` | How many servers; loading; why not loaded |
 | `list.old`, `list.showsold` (bind) | Text for the incompatible servers, and whether they show |
-| `search.text` (bind) | The search |
+| `servers.search` (bind) | The search |
 | `last.name` | The last server, while it can be joined again |
 | `problem.text`, `problem.again` | Why the connection ended, and whether joining again makes sense |
 | `address.text`, `address.name`, `address.secure` (bind), `address.wrong`, `address.label` | Connecting by address |
@@ -1171,7 +1175,7 @@ between each other.
 |---|---|
 | `press(id)`, `join(id)`, `star(id)`, `edit(id)` | Mark, join, save, change a server |
 | `join-marked`, `join-last`, `join-again` | |
-| `reload`, `search-clear`, `show-old`, `problem-close` | |
+| `reload`, `servers.search.clear`, `show-old`, `problem-close` | |
 | `address-open`, `address-join`, `address-save`, `address-close` | |
 | `edit-save`, `edit-cancel`, `edit-remove` | |
 | `export`, `import` | The saved servers as text |
@@ -1252,7 +1256,7 @@ emote can have a window too, with the name `emote`, but it is no tab: put `modul
 | list `effects.list`: `id`, `name`, `on`; `effects.chosen`, `effects.any`, `effects.off`, `effects.open`; actions `effects.list`, `effects.pick(id)` | Effects of the character and the server |
 | `sounds.changed`, `sounds.usual`, `sounds.chosen`, `sounds.silenced`, `sounds.off`, `sounds.open`; actions `sounds.list`, `sounds.usual`, `sounds.silent`, `sounds.pick(sound)`, `sounds.play(sound)` | The sound of the player's messages: another one than the emote's, its title, or none. `sounds.play` is only for the player to hear |
 | list `sounds.list`: `id`, `sound`, `title`, `on` | Those of the character and the server, while the menu is open |
-| `sounds.text` (bind); actions `sounds.clear`, `sounds.pick-text`, `sounds.play-text` | Searches the list, and can be the name of any other sound. The field needs the id `sounds-text` |
+| `sounds.search` (bind); actions `sounds.search.clear`, `sounds.pick-text`, `sounds.play-text` | Searches the list, and can be the name of any other sound. |
 | `sounds.always` (bind) | The chosen sound also plays without a preanimation |
 | `position`, `position.usual`, `position.changed`, `position.any`, `position.off`, `position.open`, `position.searching` | |
 | list `position.list`: `name`, `picture`, `on`; actions `position.list`, `position.pick(name)`, `position.next` | |
@@ -1274,7 +1278,7 @@ emote can have a window too, with the name `emote`, but it is no tab: put `modul
 
 | Name | |
 |---|---|
-| `commands.any`, `commands.unfound`, `commands.unstarred`, `commands.search` (bind); action `commands.clear` | Whether there are any; nothing matches the search; the favorites are empty |
+| `commands.any`, `commands.unfound`, `commands.unstarred`, `commands.search` (bind); action `commands.search.clear` | Whether there are any; nothing matches the search; the favorites are empty |
 | list `commands.groups`: `id`, `title`, `icon`, `color`, `section`, `favorites`, `count`, `on`; action `commands.group(id)` | The first one with a `section` begins it. `icon` is the server's name for the picture, such as `hammer`; give it the class `icon-any` too, which is for names that the theme does not know. `color` is 1 to 6 and the same in a section, 0 for the favorites |
 | list `commands`: `id`, `description`, `star`, `ready`, `on`, `first`, `last`, `group`, `icon`, `color`, `favorites`, `count`; actions `command.open(id)`, `command.star(id)`, `command.run(id)` | Those of the group, or all that match the search. The `first` of each group has what its heading shows, from `group` to `count`. A `ready` one needs nothing filled in |
 | list `command.forms`: `id`, `usage`, `on`; action `command.form(id)` | The ways to use the open command, when there are several |
@@ -1287,7 +1291,7 @@ emote can have a window too, with the name `emote`, but it is no tab: put `modul
 
 | Name | |
 |---|---|
-| `server.settings.any`, `server.settings.unfound`, `server.settings.nameless`, `server.settings.search` (bind); action `server.settings.clear` | Whether there are any that the player may see; nothing matches the search; the player has no OOC name, which every change needs |
+| `server.settings.any`, `server.settings.unfound`, `server.settings.nameless`, `server.settings.search` (bind); action `server.settings.search.clear` | Whether there are any that the player may see; nothing matches the search; the player has no OOC name, which every change needs |
 | list `server.settings.groups`: `id`, `title`, `page`, `icon`, `color`, `count`, `on`; action `server.settings.group(id)` | The first group of each page has its `page`. `icon` and `color` are like those of the commands |
 | list `server.settings`: `id`, `name`, `title`, `description`, `kind`, `refusal`, `restart`, `secret`, `set`, `clearable`, `first`, `last`, `group`, `page`, `icon`, `color` | Those of the group, or all that match the search. `kind` is `switch`, `choice`, `text`, `long`, `color`, `list` or `table`. With a `refusal` the player cannot change it. A `secret` has no value, only `set` |
 | the same list: `draft`, `problem`, `saved`, `answer`, `shade` | It is written but not saved; what is wrong with it; the server has just saved it; why the server has not. `shade` is the color of a `color` |
@@ -1301,9 +1305,9 @@ emote can have a window too, with the name `emote`, but it is no tab: put `modul
 | Name | |
 |---|---|
 | list `areas`: `id`, `name`, `players`, `status`, `status.class`, `manager`, `lock`, `lock.class`; action `areas.go(id)` | |
-| `areas.search` (bind), `areas.none`, `areas.unfound`; action `areas.clear` | |
+| `areas.search` (bind), `areas.none`, `areas.unfound`; action `areas.search.clear` | |
 | list `players`: `id`, `name`, `character`, `ooc`, `area`, `icon`, `initials`, `ipid`, `own`, `on`; action `players.choose(id)` | |
-| `players.count`, `players.none`, `players.unfound`, `players.search` (bind); action `players.clear` | |
+| `players.count`, `players.none`, `players.unfound`, `players.search` (bind); action `players.search.clear` | |
 | list `players`: `invitable`; action `pair.invite(id)` | Whether the chosen player can be invited to a pair group |
 | list `players`: `mutable`, `muted`; action `players.mute` | Whether the chosen player has a character to mute, and is muted. Their messages do not show then |
 | list `players.muted`: `id`, `name`; `players.muted.any`; action `players.unmute(id)` | The muted characters |
@@ -1321,7 +1325,7 @@ emote can have a window too, with the name `emote`, but it is no tab: put `modul
 | list `music`: `id`, `name`, `heading`, `open`, `on`, `favorite`; actions `music.play(id)`, `music.folder(id)`, `music.favorite(id)` | `favorites` marks the heading of the favorites, which has no `name` |
 | `music.song`, `music.by`, `music.loading`, `music.missing`, `music.none`, `music.unfound` | |
 | `music.search`, `music.fadein`, `music.fadeout`, `music.sync`, `music.once` (bind) | |
-| actions `music.stop`, `music.any`, `music.open`, `music.close`, `music.clear`, `music.submit` | `music.any` plays one of the songs listed right now. Open and close mean all folders |
+| actions `music.stop`, `music.any`, `music.open`, `music.close`, `music.search.clear`, `music.submit` | `music.any` plays one of the songs listed right now. Open and close mean all folders |
 | `audio.master`, `audio.music`, `audio.sounds`, `audio.blips`, `audio.background` (bind) | From 0 to 100. The first one is for everything, on top of the others, and the last one is what is left of all that while the player does something else |
 
 **Evidence.**
@@ -1330,7 +1334,7 @@ emote can have a window too, with the name `emote`, but it is no tab: put `modul
 |---|---|
 | list `evidence`: `id`, `name`, `picture`, `on`; action `evidence.choose(id)` | |
 | `evidence.chosen`, `evidence.name`, `evidence.description`, `evidence.picture`, `evidence.shown`, `evidence.new` | The one in front |
-| `evidence.search` (bind), `evidence.searching`, `evidence.none`, `evidence.playing`, `evidence.own`, `evidence.area` | The player's own collection, or that of the area |
+| `evidence.search` (bind), `evidence.search.clear` (action), `evidence.searching`, `evidence.none`, `evidence.playing`, `evidence.own`, `evidence.area` | The player's own collection, or that of the area |
 | `evidence.open`, `evidence.modified`, `evidence.changed`, `evidence.copied`, `evidence.asks` | The form is open, has changes, somebody else has changed the piece, it was copied, it asks before it closes |
 | `evidence.draft.name`, `evidence.draft.description`, `evidence.draft.image` (bind) | The form |
 | `evidence.presented` | Goes with the next message |
@@ -1347,11 +1351,11 @@ emote can have a window too, with the name `emote`, but it is no tab: put `modul
 |---|---|
 | list `pairing`: `id`, `name`, `icon`, `initials`, `own`, `on`; action `pairing.choose(id)` | The characters of the server, or on servers with pair groups the players in the area who can be invited |
 | `pairing.players`, `pairing.alone` | The list has players; nobody else can be invited |
-| `pairing.partner`, `pairing.partners`, `pairing.self`, `pairing.none`, `pairing.empty`, `pairing.search` (bind) | |
+| `pairing.partner`, `pairing.partners`, `pairing.self`, `pairing.none`, `pairing.unfound`, `pairing.search` (bind) | |
 | `pairing.x`, `pairing.y`, `pairing.flipped` (bind), `pairing.offsets`, `pairing.vertical`, `pairing.flip`, `pairing.place` | Where the player stands, and what the server allows |
 | `pairing.x.locked`, `pairing.y.locked`; actions `pairing.lock(x)`, `pairing.lock(y)` | Whether the player has locked how far they are to the side, or up |
 | `pairing.order`, `pairing.front`, `pairing.behind` | |
-| actions `pairing.order(front)`, `pairing.center`, `pairing.stop`, `pairing.clear` | |
+| actions `pairing.order(front)`, `pairing.center`, `pairing.stop`, `pairing.search.clear` | |
 
 On servers with pair groups, a pair is a group of two. The admin of a group decides about it.
 
@@ -1392,7 +1396,7 @@ is on for the one it shows. Without this screen, panels cannot leave the courtro
 | list `cards`: `id`, `element`, `name`, `real`, `character`, `icon`, `initials`, `kind`, `badge`, `count`, `folders`, `color`, `selected`, `starred`, `saved`, `taken`, `worn`; actions `press(id)`, `use(id)`, `star(id)` | The characters. `press` selects one, and plays it when it is a free one of the server; `use` plays or wears it, which is what a double click is for |
 | list `drawer`: `kind`, `id`, `element`, `name`, `icon`, `color`, `count`, `action`, `open`, `own`, `here`, `filled`, `with` | The folders on the left. `kind` is `head`, `row`, `look`, `delete`, `new` or `create`; a row has the action to do in `action` |
 | list `sorts`: `id`, `name`, `on`, `reversed`; action `sort(id)` | |
-| `search.text` (bind), `source`, `count`, `empty`, `hint`, `note`, `shows.taken` (bind); action `search-clear` | |
+| `wardrobe.search` (bind), `source`, `count`, `empty`, `hint`, `note`, `shows.taken` (bind); action `wardrobe.search.clear` | |
 | `as.grid`, `as.list`; action `layout(grid)` | |
 | `selected.name`, `selected.character`, `selected.real`; list `actions`: `id`, `name`, `main`, `risky` | What can be done with the selected character. The button has `on-click="do-{a.id}"` |
 | `bar`; actions `bar-close`, `remove` | What the bar asks for: `nickname` or `remove` |
@@ -1493,7 +1497,7 @@ values `chat.*`, `box`, `sticker`, `comment.*`, `effect`, `flash`, `shown.*`, `h
 | `demo.position` (bind), `demo.length` | In milliseconds, for a slider |
 | `demo.time`, `demo.length.time` | The same as text |
 | list `demo.lines`: `id`, `time`, `name`, `text`, `message`, `song`, `ooc`, `on`; action `demo.line(id)` | The transcript. `on` is the line that plays; the page scrolls to the element `demo-line-` with its `id`. A song without `text` stops the music. Demos are long, so these need `lazy="yes"` |
-| `demo.search` (bind), `demo.search.nothing`; action `demo.search.clear` | `demo.lines` has only the lines with these words; there are none. `clear` empties the element `demo-search` |
+| `demo.search` (bind), `demo.unfound`; action `demo.search.clear` | `demo.lines` has only the lines with these words; there are none |
 | `demo.skipsPauses` (bind) | Leaves out the time in which nothing happens |
 | `demo.assets.wanted`, `demo.assets` (bind); action `demo.assets.use` | The file does not say where its pictures and sounds are, so the player can |
 | `demo.edit.on`; action `demo.edit` | The player changes the demo; begins and ends that. What was changed stays |
@@ -1583,7 +1587,7 @@ help with that or stand in its way.
   every edge and border is moved to the nearest whole point. A border of `1px` stays one point wide at 150 %. Pictures
   that should stay sharp need twice the size; pixel art wants `image-rendering: pixelated`.
 - **What the ids of elements are for.** `viewport`, `message`, `effect`, `sticker`, `comment-picture`, `comment-message`, `announcement-picture`,
-  `testimony-picture`, `emote-preview`, `pairing-preview`, `pairing-place`, `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `search` and `address` get the
+  `testimony-picture`, `emote-preview`, `pairing-preview`, `pairing-place`, `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `servers-search` and `address` get the
   keyboard by their id. Everything else works without its id, and nothing breaks when an element is missing.
 
 ## When something does not work

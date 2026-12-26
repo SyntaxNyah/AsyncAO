@@ -83,7 +83,7 @@ void MessageSoundPanelTest::theCharacterAndTheServerOfferSounds()
     QCOMPARE(titles(), QStringList());
     click(u"sounds-list"_s);
     QCOMPARE(titles(), (QStringList{u"Desk slam"_s, u"Stab"_s, u"Ding"_s}));
-    Q_EMIT m_screen->valueEdited(u"sounds.text"_s, u"STAB"_s);
+    Q_EMIT m_screen->valueEdited(u"sounds.search"_s, u"STAB"_s);
     QCOMPARE(titles(), QStringList{u"Stab"_s});
     click(u"sound-1"_s);
     QCOMPARE(text(u"sounds.chosen"_s), u"Stab"_s);
@@ -147,7 +147,7 @@ void MessageSoundPanelTest::anySoundCanBeNamed()
     QCOMPARE(said().value(Field::Effect), u"hearts||sfx-squee"_s);
 
     click(u"sounds-list"_s);
-    Q_EMIT m_screen->valueEdited(u"sounds.text"_s, u" my/own "_s);
+    Q_EMIT m_screen->valueEdited(u"sounds.search"_s, u" my/own "_s);
     Q_EMIT m_screen->actionRequested(u"sounds.pick-text"_s);
 
     QCOMPARE(text(u"sounds.chosen"_s), u"my/own"_s);

@@ -1,7 +1,7 @@
 .commands {
   display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line);
 
-  > .search { width: auto; min-width: 0; flex: none; margin: 0 10px; }
+  > .search { margin: 0 10px; }
   .no-commands { padding: 12px; text-align: center; color: var(--dim); }
   .commands-body { display: flex; flex: 1; min-height: 0; border-top: 1px solid var(--line); }
 
