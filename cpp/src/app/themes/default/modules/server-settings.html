@@ -1,0 +1,70 @@
+<link rel="stylesheet" href="styles/commands.css">
+<link rel="stylesheet" href="styles/server-settings.css">
+<div class="commands server-settings">
+  <div class="search">
+    <div class="icon icon-find"></div>
+    <input id="server-settings-search" bind="server.settings.search" placeholder="Search all settings">
+    <div id="server-settings-clear" class="close" if="server.settings.search" on-click="server.settings.clear"><div class="icon icon-close"></div></div>
+  </div>
+  <div class="no-commands" if="!server.settings.any">This server has no settings that you may see.</div>
+  <div class="no-commands" if="server.settings.any && server.settings.nameless">To change a setting, write a name into the OOC chat first.</div>
+  <div class="commands-body" if="server.settings.any">
+    <div class="command-side">
+      <div id="size-server-settings" class="grip" resize="--commands-width" edge="right"></div>
+      <div class="command-groups">
+        <repeat model="server.settings.groups" as="g">
+          <div class="command-section" if="g.page">{g.page}</div>
+          <div id="server-settings-group-{g.id}" class="command-group command-color-{g.color}" class.on="{g.on}" on-click="server.settings.group({g.id})">
+            <div class="icon icon-any icon-{g.icon}"></div>
+            <div class="command-group-name">{g.title}</div><div class="command-count">{g.count}</div>
+          </div>
+        </repeat>
+      </div>
+    </div>
+    <div class="command-list">
+      <div class="no-commands" if="server.settings.unfound">No setting matches your search.</div>
+      <repeat model="server.settings" as="s">
+        <div class="command-head command-color-{s.color}" if="s.first">
+          <div class="command-head-icon"><div class="icon icon-any icon-{s.icon}"></div></div>
+          <div class="command-head-text"><div class="command-title">{s.group}</div><div class="command-count">{s.page}</div></div>
+        </div>
+        <div class="command server-setting" class.first="{s.first}" class.last="{s.last}" class.changed="{s.draft}">
+          <div class="setting-title">
+            <div class="setting-name">{s.title}</div>
+            <div class="setting-state saved" if="s.saved">Saved</div>
+            <div class="setting-state" if="s.draft && !s.problem">Not saved yet</div>
+            <div class="setting-state" if="s.restart">After a restart</div>
+          </div>
+          <label class="tick" if="s.kind == 'switch'"><input type="checkbox" id="server-setting-{s.id}" bind="server.setting.value.{s.id}" disabled="{s.refusal}{server.settings.nameless}">{s.description}</label>
+          <div class="command-help" if="s.description && s.kind != 'switch'">{s.description}</div>
+          <select id="server-setting-{s.id}" if="s.kind == 'choice'" bind="server.setting.value.{s.id}" disabled="{s.refusal}{server.settings.nameless}"><repeat model="server.setting.choices.{s.id}" as="c"><option value="{c.id}">{c.title}</option></repeat></select>
+          <textarea id="server-setting-{s.id}" if="s.kind == 'long'" bind="server.setting.value.{s.id}" disabled="{s.refusal}{server.settings.nameless}"></textarea>
+          <input id="server-setting-{s.id}" if="s.kind == 'text' && !s.secret || s.kind == 'list'" bind="server.setting.value.{s.id}" disabled="{s.refusal}{server.settings.nameless}" placeholder="Empty" on-submit="server.settings.save">
+          <div class="command-help" if="s.kind == 'list'">With commas between them.</div>
+          <div class="setting-secret" if="s.kind == 'text' && s.secret">
+            <input id="server-setting-{s.id}" type="password" if="s.set" bind="server.setting.value.{s.id}" disabled="{s.refusal}{server.settings.nameless}" placeholder="Set, not shown" on-submit="server.settings.save">
+            <input id="server-setting-{s.id}" type="password" if="!s.set" bind="server.setting.value.{s.id}" disabled="{s.refusal}{server.settings.nameless}" placeholder="Empty" on-submit="server.settings.save">
+            <button id="server-setting-{s.id}-clear" if="s.clearable" on-click="server.setting.clear({s.id})">Remove</button>
+          </div>
+          <div class="setting-color" if="s.kind == 'color'">
+            <div class="swatch" style="background-color: {s.shade}"></div>
+            <input id="server-setting-{s.id}" bind="server.setting.value.{s.id}" disabled="{s.refusal}{server.settings.nameless}" placeholder="#ff8800" on-submit="server.settings.save">
+          </div>
+          <div class="setting-table" if="s.kind == 'table'">
+            <repeat model="server.setting.rows.{s.id}" as="r">
+              <div class="setting-row" class.head="{r.head}"><repeat model="server.setting.cells.{s.id}.{r.id}" as="c"><div class="setting-cell">{c.text}</div></repeat></div>
+            </repeat>
+          </div>
+          <div class="problem" if="s.problem">{s.problem}</div>
+          <div class="problem" if="s.answer">{s.answer}</div>
+          <div class="command-help" if="s.refusal">{s.refusal}</div>
+        </div>
+      </repeat>
+    </div>
+  </div>
+  <div class="settings-to-save" if="server.settings.drafts">
+    <div class="space">Not saved: {server.settings.drafts}</div>
+    <button id="server-settings-undo" on-click="server.settings.undo">Undo</button>
+    <button id="server-settings-save" class="strong" disabled="{server.settings.wrong}" on-click="server.settings.save">Save</button>
+  </div>
+</div>

@@ -3,6 +3,7 @@
 #include "courtroom/chatmessage.h"
 #include "courtroom/commands.h"
 #include "courtroom/serverfeatures.h"
+#include "courtroom/serversettings.h"
 #include "courtroom/serverstate.h"
 #include "protocol/serverprotocol.h"
 
@@ -96,6 +97,8 @@ Q_SIGNALS:
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
     // Those the player may use, again whenever they change.
     void commandsChanged(const ao::courtroom::CommandList &commands);
+    // Those the player may see, again whenever they change.
+    void serverSettingsChanged(const QList<ao::courtroom::SettingPage> &pages);
     void animationPlayed(ao2::RTAnimation animation, const QString &name);
     void testimonyChanged(bool isRecording);
     void moderatorCalled(const QString &text);
@@ -128,6 +131,7 @@ private:
     void handle(const ao2::MEXToClient &packet);
     void handle(const ao2::CTToClient &packet);
     void handle(const ao2::CMLToClient &packet);
+    void handle(const ao2::STLToClient &packet);
     void handle(const ao2::ZZToClient &packet);
     void handle(const ao2::BB &packet);
     void handle(const ao2::MU &packet);
@@ -148,6 +152,7 @@ private:
     std::optional<int> m_characterId;
     QList<Area> m_areas;
     QStringList m_music;
+    QList<SettingPage> m_settingPages;
     std::array<ServerClock, clockCount> m_clocks;
     bool m_recordsTestimony = false;
     // They belong to the packet that comes right after them.

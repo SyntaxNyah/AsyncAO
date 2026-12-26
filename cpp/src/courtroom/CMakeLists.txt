@@ -15,6 +15,7 @@ qt_add_library(ao_courtroom STATIC
     playersession.cpp playersession.h
     serverfeatures.cpp serverfeatures.h
     serverstate.cpp serverstate.h
+    serversettings.cpp serversettings.h
     soundlist.cpp soundlist.h
     serversession.cpp serversession.h)
 target_include_directories(ao_courtroom PUBLIC "${PROJECT_SOURCE_DIR}/src")

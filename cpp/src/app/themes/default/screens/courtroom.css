@@ -46,7 +46,7 @@
   .emote-missing { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: var(--dim); }
   .emote-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); background-color: #000000a0; }
   .no-emotes { grid-column: 1 / -1; padding: 12px; text-align: center; color: var(--dim); }
-  input { flex: 1; min-width: 0; }
+  input:not([type=checkbox]) { flex: 1; min-width: 0; }
   .line-between { width: 1px; height: 16px; flex-shrink: 0; margin: 0 4px; background-color: var(--line-strong); }
   .banner button.on { background-color: var(--chosen); color: var(--text); }
   .write #showname { width: 130px; flex: none; }

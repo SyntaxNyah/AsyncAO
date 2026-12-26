@@ -87,6 +87,9 @@ void PlayerSession::handle(const ao2::DONE & /*packet*/)
         // From then on the server sends every change by itself.
         send(ao2::CMLToServer{});
     }
+    if (m_server->features.has(feature::settingsList)) {
+        send(ao2::STLToServer{});
+    }
     Q_EMIT ready();
 }
 
@@ -280,6 +283,28 @@ void PlayerSession::handle(const ao2::MEXToClient &packet)
 void PlayerSession::handle(const ao2::CMLToClient &packet)
 {
     Q_EMIT commandsChanged(CommandList(packet.commands));
+}
+
+void PlayerSession::handle(const ao2::STLToClient &packet)
+{
+    if (packet.page.isEmpty()) {
+        QList<SettingPage> pages = readSettingPages(packet.settings);
+        for (SettingPage &page : pages) {
+            const auto known = std::ranges::find(m_settingPages, page.id, &SettingPage::id);
+            if (known != m_settingPages.end()) {
+                page.settings = known->settings;
+            } else {
+                send(ao2::STLToServer{.page = page.id, .extras = {}});
+            }
+        }
+        m_settingPages = pages;
+    } else if (const auto page = std::ranges::find(m_settingPages, packet.page, &SettingPage::id);
+               page != m_settingPages.end()) {
+        page->settings = readServerSettings(packet.settings);
+    } else {
+        return;
+    }
+    Q_EMIT serverSettingsChanged(m_settingPages);
 }
 
 void PlayerSession::handle(const ao2::CTToClient &packet)

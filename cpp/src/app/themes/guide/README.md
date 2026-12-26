@@ -370,7 +370,7 @@ and color:
 | `judge` | The player may use the controls of a judge |
 
 **Panels.** The courtroom has these panels: `log`, `ooc`, `areas`, `players`, `evidence`, `music`, `sound`, `pairing`,
-`style` and `commands`. Each is a tab, a window of its own, over the scene, or closed.
+`style`, `commands` and `server`. Each is a tab, a window of its own, over the scene, or closed.
 
 | Name | |
 |---|---|
@@ -430,6 +430,19 @@ and color:
 | list `command.values.<id>`: `id`, `text`, `detail`, `on`; action `command.pick(argument.value)` | Values for one of them |
 | `command.aliases`, `command.line`, `command.missing`; actions `command.run`, `command.reset` | Its other names, the line it makes, and what is still needed |
 | `command.sent`, list `command.answers`: `text` | The line that ran, and what the server has said since |
+
+**Server settings.** Those of the server and of the area, on servers that send them.
+
+| Name | |
+|---|---|
+| `server.settings.any`, `server.settings.unfound`, `server.settings.nameless`, `server.settings.search` (bind); action `server.settings.clear` | Whether there are any that the player may see; nothing matches the search; the player has no OOC name, which every change needs |
+| list `server.settings.groups`: `id`, `title`, `page`, `icon`, `color`, `count`, `on`; action `server.settings.group(id)` | The first group of each page has its `page`. `icon` and `color` are like those of the commands |
+| list `server.settings`: `id`, `name`, `title`, `description`, `kind`, `refusal`, `restart`, `secret`, `set`, `clearable`, `first`, `last`, `group`, `page`, `icon`, `color` | Those of the group, or all that match the search. `kind` is `switch`, `choice`, `text`, `long`, `color`, `list` or `table`. With a `refusal` the player cannot change it. A `secret` has no value, only `set` |
+| the same list: `draft`, `problem`, `saved`, `answer`, `shade` | It is written but not saved; what is wrong with it; the server has just saved it; why the server has not. `shade` is the color of a `color` |
+| `server.setting.value.<id>` (bind); action `server.setting.clear(id)` | A `switch` and a `choice` count at once, the others wait to be saved |
+| list `server.setting.choices.<id>`: `id`, `title` | For a `choice` |
+| list `server.setting.rows.<id>`: `id`, `head`; list `server.setting.cells.<id>.<row>`: `text` | For a `table`, which is only to look at |
+| `server.settings.drafts`, `server.settings.wrong`; actions `server.settings.save`, `server.settings.undo` | How many are written and not saved; one of them cannot be saved |
 
 **Areas and players.**
 

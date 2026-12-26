@@ -70,6 +70,7 @@ qt_add_library(ao_app STATIC
     room.cpp room.h
     savedservers.cpp savedservers.h
     server.cpp server.h
+    serversettingspanel.cpp serversettingspanel.h
     serverlistpage.cpp serverlistpage.h
     serverrows.cpp serverrows.h
     servertext.cpp servertext.h
@@ -137,6 +138,7 @@ set(theme_files
     modules/text-color.html
     modules/search.html
     modules/server-notices.html
+    modules/server-settings.html
     modules/server-tabs.html
     modules/start-menu.html
     modules/shouts.html
@@ -183,6 +185,7 @@ set(theme_files
     styles/position.css
     styles/writing.css
     styles/server-notices.css
+    styles/server-settings.css
     styles/server-tabs.css
     styles/shouts.css
     styles/sounds.css

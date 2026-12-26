@@ -25,6 +25,8 @@ inline constexpr QLatin1StringView modcallReason{"modcall_reason"};
 inline constexpr QLatin1StringView preanimationZoom{"prezoom"};
 // More than one player on a connection.
 inline constexpr QLatin1StringView severalPlayers{"several_players"};
+// The settings of the server and its areas, in a packet of their own.
+inline constexpr QLatin1StringView settingsList{"settings_list"};
 // Shownames among them, in spite of the name.
 inline constexpr QLatin1StringView shownames{"cccc_ic_support"};
 inline constexpr QLatin1StringView verticalOffsets{"y_offset"};

@@ -6,7 +6,7 @@ Panels::Panels(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     : QObject(page), m_log(screen, courtroom, this), m_ooc(screen, courtroom, this), m_areas(screen, courtroom, this),
       m_players(screen, courtroom, this), m_evidence(screen, courtroom, this), m_music(screen, courtroom, this),
       m_pairing(screen, courtroom, this), m_style(screen, courtroom, this), m_sound(screen, courtroom.settings(), this),
-      m_judge(screen, courtroom, this), m_commands(screen, courtroom, this)
+      m_judge(screen, courtroom, this), m_commands(screen, courtroom, this), m_serverSettings(screen, courtroom, this)
 {
     connect(&m_log, &LogPanel::changed, this, &Panels::changed);
     connect(&m_ooc, &OocPanel::changed, this, &Panels::changed);
@@ -17,6 +17,7 @@ Panels::Panels(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     connect(&m_pairing, &PairPanel::changed, this, &Panels::changed);
     connect(&m_sound, &SoundPanel::changed, this, &Panels::changed);
     connect(&m_commands, &CommandPanel::changed, this, &Panels::changed);
+    connect(&m_serverSettings, &ServerSettingsPanel::changed, this, &Panels::changed);
 }
 
 Panels::~Panels() = default;
@@ -34,6 +35,7 @@ void Panels::addTo(ui::Model &model) const
     m_sound.addTo(model);
     m_judge.addTo(model);
     m_commands.addTo(model);
+    m_serverSettings.addTo(model);
 }
 
 } // namespace ao::app

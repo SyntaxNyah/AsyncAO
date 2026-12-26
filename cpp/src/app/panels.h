@@ -10,6 +10,7 @@
 #include "app/oocpanel.h"
 #include "app/pairpanel.h"
 #include "app/playerpanel.h"
+#include "app/serversettingspanel.h"
 #include "app/soundpanel.h"
 #include "app/stylepanel.h"
 #include "ui/screen.h"
@@ -45,6 +46,7 @@ private:
     SoundPanel m_sound;
     JudgePanel m_judge;
     CommandPanel m_commands;
+    ServerSettingsPanel m_serverSettings;
 };
 
 } // namespace ao::app

@@ -85,6 +85,7 @@ private Q_SLOTS:
     void onlyAReloadAsksForASubtheme();
     void looksAreOnlySentWhereTheyAreKnown();
     void commandsHaveTheirOwnPacket();
+    void settingsComeInPages();
     void itWorksOnAnotherThread();
 
 Q_SIGNALS:
@@ -734,6 +735,31 @@ void SessionTest::commandsHaveTheirOwnPacket()
     QCOMPARE(m_sent.constLast(), u"CMD#Nick#my##pass##%"_s);
     m_player->sendOoc(u"Nick"_s, u"/"_s);
     QCOMPARE(m_sent.constLast(), u"CT#Nick#/#%"_s);
+}
+
+void SessionTest::settingsComeInPages()
+{
+    receive(u"FL#settings_list#%"_s);
+    receive(u"DONE#%"_s);
+    QVERIFY(m_sent.contains(u"STL##%"_s));
+    const QSignalSpy lists(m_player.get(), &PlayerSession::serverSettingsChanged);
+    const auto last = [&lists] { return lists.constLast().constFirst().value<QList<ao::courtroom::SettingPage>>(); };
+    // Nobody asked for it.
+    receive(uR"(STL#server#{"name":"motd"}#%)"_s);
+    QCOMPARE(lists.size(), 0);
+
+    receive(uR"(STL##{"page":"area","title":"Area"}#%)"_s);
+    QCOMPARE(m_sent.constLast(), u"STL#area#%"_s);
+    receive(uR"(STL#area#{"name":"status"}#{"name":"lock"}#%)"_s);
+    QCOMPARE(last().constFirst().settings.size(), 2);
+
+    // More pages after a login. Those that are known stay.
+    m_sent.clear();
+    receive(uR"(STL##{"page":"area","title":"Area"}#{"page":"server","title":"Server"}#%)"_s);
+    QCOMPARE(m_sent, QStringList{u"STL#server#%"_s});
+    QCOMPARE(last().constFirst().settings.size(), 2);
+    receive(u"STL#area#%"_s);
+    QVERIFY(last().constFirst().settings.isEmpty());
 }
 
 void SessionTest::itWorksOnAnotherThread()

@@ -20,13 +20,6 @@ constexpr qsizetype favorites = -1;
 // Sections after these begin again with the first.
 constexpr qsizetype sectionColors = 6;
 
-// It becomes the name of a class.
-QString iconName(const QString &given)
-{
-    const bool isName = std::ranges::all_of(given, [](QChar letter) { return letter.isLetterOrNumber(); });
-    return isName ? given.toLower() : QString();
-}
-
 bool needsNothing(const courtroom::Command &command)
 {
     return command.forms.size() == 1 && command.forms.constFirst().arguments.isEmpty();

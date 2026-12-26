@@ -7,6 +7,12 @@ namespace ao::app {
 
 using namespace Qt::StringLiterals;
 
+QString iconName(const QString &given)
+{
+    const bool isName = std::ranges::all_of(given, [](QChar letter) { return letter.isLetterOrNumber(); });
+    return isName ? given.toLower() : QString();
+}
+
 QList<courtroom::CommandValue> knownValues(const Room &room, const QString &list)
 {
     QList<courtroom::CommandValue> values;

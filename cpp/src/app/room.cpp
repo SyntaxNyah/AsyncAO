@@ -113,6 +113,11 @@ void Room::followPlayer()
         m_commands = commands;
         Q_EMIT commandsChanged();
     });
+    connect(player, &courtroom::PlayerSession::serverSettingsChanged, this,
+            [this](const QList<courtroom::SettingPage> &pages) {
+                m_serverSettings = pages;
+                Q_EMIT serverSettingsChanged();
+            });
     connect(player, &courtroom::PlayerSession::songChanged, this, [this](const courtroom::Song &song) {
         m_songs.at(static_cast<std::size_t>(song.channel)) = song;
         Q_EMIT songChanged(song);
@@ -218,11 +223,13 @@ void Room::onConnectionMade()
     // The rest comes again with the new connection; this is what it only tells when there is something to tell.
     m_isMuted = false;
     m_commands = {};
+    m_serverSettings.clear();
     m_health.fill(std::nullopt);
     m_recordsTestimony = false;
     m_clocks.fill({});
     followPlayer();
     Q_EMIT commandsChanged();
+    Q_EMIT serverSettingsChanged();
     Q_EMIT courtChanged();
     Q_EMIT clocksChanged();
     Q_EMIT mutedChanged();

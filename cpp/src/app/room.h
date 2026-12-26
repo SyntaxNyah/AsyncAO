@@ -127,6 +127,8 @@ public:
 
     // The slash commands this player may use; none where the server does not tell.
     [[nodiscard]] const courtroom::CommandList &commands() const { return m_commands; }
+    // What the player may see of the settings of the server and of their area.
+    [[nodiscard]] const QList<courtroom::SettingPage> &serverSettings() const { return m_serverSettings; }
 
     void pick(int character);
     void watch();
@@ -176,6 +178,7 @@ Q_SIGNALS:
     void musicListChanged();
     void songChanged(const ao::courtroom::Song &song);
     void commandsChanged();
+    void serverSettingsChanged();
 
     void reportRequested(const QString &reason, std::optional<int> player, QPrivateSignal);
     void kickRequested(int player, const QString &reason, QPrivateSignal);
@@ -231,6 +234,7 @@ private:
     QString m_worn;
     QStringList m_musicList;
     courtroom::CommandList m_commands;
+    QList<courtroom::SettingPage> m_serverSettings;
     static constexpr std::size_t songChannels = 2;
     std::array<std::optional<courtroom::Song>, songChannels> m_songs;
     courtroom::Background m_background;
