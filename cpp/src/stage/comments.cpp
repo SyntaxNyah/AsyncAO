@@ -1,6 +1,6 @@
 #include "stage/comments.h"
 
-#include "stage/scaling.h"
+#include "stage/figurelayer.h"
 #include "stage/textprogress.h"
 
 #include <algorithm>
@@ -246,13 +246,12 @@ void Comments::showPicture()
     const bool isTalking = moment && moment->pose == courtroom::Pose::Talking && hasPicture(pictures.talking);
     const SpritePointer &picture = isTalking ? pictures.talking : pictures.idle;
     if (hasPicture(picture)) {
-        const courtroom::CharacterFile &file = m_current->speakerFile();
-        layers.append({.picture = picture->picture.playing(0),
-                       .start = m_start,
-                       .fit = fitOf(file.isStretched(message.emote)),
-                       .scaling = scalingOf(file.scaling(message.emote), m_options.usualScaling),
-                       .isMirrored = message.isFlipped,
-                       .look = message.look});
+        viewport::Layer layer
+            = figureLayer(picture->picture.playing(0), m_current->speakerFile(), message.emote, m_options.usualScaling);
+        layer.start = m_start;
+        layer.isMirrored = message.isFlipped;
+        layer.look = message.look;
+        layers.append(layer);
     }
     // As on the stage, where one who is seen from near has none.
     if (!message.zooms && (!moment || moment->hasDesk)) {
@@ -263,30 +262,25 @@ void Comments::showPicture()
 
 void Comments::wakeForNext(Time now)
 {
-    std::optional<Time> next;
-    const auto wakeAt = [&next, now](Time time) {
-        if (time > now) {
-            next = std::min(next.value_or(time), time);
-        }
-    };
+    if (m_isPaused) {
+        m_nextStep.stop();
+        return;
+    }
+    timing::NextMoment next(now);
     if (m_current != nullptr) {
         const auto time = std::chrono::floor<milliseconds>(now - m_start);
         if (const auto step = nextTextStep(m_plan, m_sentBlips, time)) {
-            wakeAt(m_start + *step);
+            next.add(m_start + *step);
         }
-        wakeAt(m_start + m_plan.end + readingTime);
+        next.add(m_start + m_plan.end + readingTime);
     }
     if (!m_queue.empty()) {
-        wakeAt(nextStart());
+        next.add(nextStart());
         if (m_waitingSince) {
-            wakeAt(*m_waitingSince + longestWait);
+            next.add(*m_waitingSince + longestWait);
         }
     }
-    if (next && !m_isPaused) {
-        m_nextStep.start(std::chrono::ceil<milliseconds>(*next - now));
-    } else {
-        m_nextStep.stop();
-    }
+    next.set(m_nextStep);
 }
 
 } // namespace ao::stage

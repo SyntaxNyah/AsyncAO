@@ -294,13 +294,13 @@ void GroupPanelTest::aMoveInThePreviewLeavesTheStageAlone()
         m_screen->ensurePolished();
         const auto *item = m_screen->item(u"viewport"_s);
         QStringList seen{QDebug::toString(item->mapRectToScene(item->boundingRect()))};
-        for (const ao::viewport::Layer &layer : m_courtroom->viewport().layers()) {
+        for (const ao::viewport::Layer &layer : m_courtroom->viewports().scene.layers()) {
             seen.append(QDebug::toString(layer.offset) + QDebug::toString(layer.isMirrored)
                         + QDebug::toString(layer.start.count()) + QDebug::toString(layer.picture.size()));
         }
         return seen;
     };
-    QTRY_VERIFY(m_courtroom->viewport().layers().size() >= 2);
+    QTRY_VERIFY(m_courtroom->viewports().scene.layers().size() >= 2);
     const QStringList before = stage();
     const auto *place = m_screen->item(u"pairing-place"_s);
     const QPoint middle = place->mapRectToScene(place->boundingRect()).center().toPoint();
@@ -440,7 +440,7 @@ void GroupPanelTest::aCommentatorComesIn()
     QVERIFY(text(u"comment.again"_s).isEmpty());
     QCOMPARE(text(u"comment.name"_s), u"Maya"_s);
     // Behind them their own position, and before them its desk.
-    QTRY_COMPARE(m_courtroom->comment().layers().size(), 3);
+    QTRY_COMPARE(m_courtroom->viewports().comment.layers().size(), 3);
     QTRY_VERIFY(m_courtroom->stage().comments().text().isFinished);
     QVERIFY(!m_courtroom->stage().text().isFinished);
     QCOMPARE(m_courtroom->log().constLast().text, u"Oh no"_s);

@@ -3,6 +3,7 @@
 qt_add_library(ao_values STATIC
     check.cpp check.h
     convert.cpp convert.h
+    delayedsaver.cpp delayedsaver.h
     savefile.cpp savefile.h
     search.cpp search.h
     webaddress.cpp webaddress.h)

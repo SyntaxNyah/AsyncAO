@@ -1,6 +1,7 @@
 #include "app/pairpreview.h"
 
 #include "courtroom/characterfile.h"
+#include "stage/figurelayer.h"
 
 #include <algorithm>
 #include <utility>
@@ -133,11 +134,13 @@ void PairPreview::show()
         }
     }
     if (const QList<courtroom::Emote> &emotes = m_courtroom.emotes(); !emotes.isEmpty()) {
-        m_own = pictureOf(m_courtroom.character(), emotes.at(m_courtroom.emote()).picture);
-        const viewport::Layer own{.picture = m_own->picture,
-                                  .offset = shareOf(pairing.offset),
-                                  .isMirrored = pairing.isFlipped,
-                                  .look = m_courtroom.look()};
+        const QString &emote = emotes.at(m_courtroom.emote()).picture;
+        m_own = pictureOf(m_courtroom.character(), emote);
+        viewport::Layer own = stage::figureLayer(m_own->picture, m_courtroom.characterFile(), emote,
+                                                 m_courtroom.stage().usualScaling());
+        own.offset = shareOf(pairing.offset);
+        own.isMirrored = pairing.isFlipped;
+        own.look = m_courtroom.look();
         figures.insert(behind, own);
     }
     QList<viewport::Layer> layers = m_courtroom.stage().background() + figures + m_courtroom.stage().desk();

@@ -46,16 +46,13 @@ void MovingPictures::follow()
         return;
     }
     const images::Time time = now();
-    std::optional<images::Time> next;
+    timing::NextMoment next(time);
     for (const images::Animation &picture : m_moving) {
-        const auto change = picture.nextChangeAfter(time);
-        if (change && (!next || *change < *next)) {
-            next = change;
+        if (const auto change = picture.nextChangeAfter(time)) {
+            next.add(*change);
         }
     }
-    if (next) {
-        m_nextFrame.start(std::chrono::ceil<std::chrono::milliseconds>(*next - time));
-    }
+    next.set(m_nextFrame);
 }
 
 // Elements that are seen and show another frame than before are drawn again, which leads to follow() again.

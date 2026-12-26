@@ -74,24 +74,22 @@ void Viewport::updatePolish()
 {
     m_shownTime = now();
     m_nextFrame.stop();
-    if (!isVisible()) {
+    if (!isVisible() || !m_runsSince) {
         return;
     }
-    std::optional<images::Time> next;
+    timing::NextMoment next(m_shownTime);
     for (const Layer &layer : std::as_const(m_layers)) {
         if (layer.picture.isEmpty()) {
             continue;
         }
         if (const auto movement = nextMovementAfter(layer, m_shownTime)) {
-            next = std::min(next.value_or(*movement), *movement);
+            next.add(*movement);
         }
         if (const auto change = layer.picture.nextChangeAfter(m_shownTime - layer.start)) {
-            next = std::min(next.value_or(*change + layer.start), *change + layer.start);
+            next.add(*change + layer.start);
         }
     }
-    if (next && m_runsSince) {
-        m_nextFrame.start(std::chrono::ceil<std::chrono::milliseconds>(*next - m_shownTime));
-    }
+    next.set(m_nextFrame);
 }
 
 void Viewport::itemChange(ItemChange change, const ItemChangeData &data)

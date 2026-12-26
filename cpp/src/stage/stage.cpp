@@ -1,5 +1,6 @@
 #include "stage/stage.h"
 
+#include "stage/figurelayer.h"
 #include "stage/scaling.h"
 #include "stage/textprogress.h"
 
@@ -105,12 +106,11 @@ QString nameOf(const SpritePointer &sprite)
 
 } // namespace
 
-Stage::Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, viewport::Viewport &sticker,
-             viewport::Viewport &comment, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
-             audio::Player &player, QObject *parent)
-    : QObject(parent), m_viewport(viewport), m_overChatbox(overChatbox), m_sticker(sticker), m_media(media),
-      m_sprites(sprites), m_sounds(sounds), m_player(player), m_background(sprites),
-      m_comments(comment, m_background, media, sprites, sounds, player)
+Stage::Stage(Viewports &viewports, media::MediaManager &media, Sprites &sprites, Sounds &sounds, audio::Player &player,
+             QObject *parent)
+    : QObject(parent), m_viewport(viewports.scene), m_overChatbox(viewports.overChatbox), m_sticker(viewports.sticker),
+      m_media(media), m_sprites(sprites), m_sounds(sounds), m_player(player), m_background(sprites),
+      m_comments(viewports.comment, m_background, media, sprites, sounds, player)
 {
     connect(&m_comments, &Comments::began, this, &Stage::began);
     connect(&m_comments, &Comments::skipped, this, &Stage::skipped);
@@ -802,44 +802,38 @@ void Stage::sendBlips(Playing &playing, milliseconds time)
 
 void Stage::wakeForNext(Time now)
 {
-    std::optional<Time> next;
-    const auto wakeAt = [&next, now](Time time) {
-        if (time > now) {
-            next = std::min(next.value_or(time), time);
-        }
-    };
+    if (m_isPaused) {
+        m_nextStep.stop();
+        return;
+    }
+    timing::NextMoment next(now);
     if (m_playing) {
         const courtroom::MessagePlan &plan = m_playing->plan;
         const Time start = m_playing->start;
         const auto time = std::chrono::floor<milliseconds>(now - start);
         const auto moment = std::ranges::upper_bound(plan.moments, time, {}, &StageMoment::time);
         if (moment != plan.moments.end()) {
-            wakeAt(start + moment->time);
+            next.add(start + moment->time);
         }
         if (const auto step = nextTextStep(plan, m_playing->sentBlips, time)) {
-            wakeAt(start + *step);
+            next.add(start + *step);
         }
-        wakeAt(start + plan.shoutEnd);
+        next.add(start + plan.shoutEnd);
         if (m_playing->shownEffects < plan.effects.size()) {
-            wakeAt(start + plan.effects.at(m_playing->shownEffects).time);
+            next.add(start + plan.effects.at(m_playing->shownEffects).time);
         }
-        forEachFrameEvent([&](const courtroom::FrameEvent &, Time event) { wakeAt(event); });
+        forEachFrameEvent([&](const courtroom::FrameEvent &, Time event) { next.add(event); });
     }
     if (const auto end = m_effects.nextEnd(now)) {
-        wakeAt(*end);
+        next.add(*end);
     }
     if (!m_queue.empty()) {
-        wakeAt(nextStart());
+        next.add(nextStart());
         if (m_waitingSince) {
-            wakeAt(*m_waitingSince + longestWait);
+            next.add(*m_waitingSince + longestWait);
         }
     }
-    if (next && !m_isPaused) {
-        // Never early, or it would wake twice.
-        m_nextStep.start(std::chrono::ceil<milliseconds>(*next - now));
-    } else {
-        m_nextStep.stop();
-    }
+    next.set(m_nextStep);
 }
 
 void Stage::showLayers()
@@ -1086,7 +1080,6 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
     const auto addSpeaker = [&] {
         layers += m_effects.layers(courtroom::EffectLook::Place::BehindSpeaker, now);
         if (hasPicture(picture)) {
-            const courtroom::CharacterFile &file = figures.message->speakerFile();
             const QString name = moment.pose == Pose::Preanimation && message.preanimation ? message.preanimation->name
                                                                                            : message.emote;
             QPointF place = shareOf(moment.offset);
@@ -1094,14 +1087,13 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
                 // In its middle wherever they stand, also in a zoom.
                 place.setX(m_camera->view.offset);
             }
-            viewport::Layer layer{.picture = picture->picture.playing(playsOnce ? 1 : 0),
-                                  .start = figures.poseStart,
-                                  .fit = fitOf(file.isStretched(name)),
-                                  .scaling = scalingOf(file.scaling(name), m_options.usualScaling),
-                                  .offset = place,
-                                  .isMirrored = message.isFlipped,
-                                  .look = message.look,
-                                  .shake = m_effects.shakeOf(SceneEffects::Shaken::Speaker, now)};
+            viewport::Layer layer = figureLayer(picture->picture.playing(playsOnce ? 1 : 0),
+                                                figures.message->speakerFile(), name, m_options.usualScaling);
+            layer.start = figures.poseStart;
+            layer.offset = place;
+            layer.isMirrored = message.isFlipped;
+            layer.look = message.look;
+            layer.shake = m_effects.shakeOf(SceneEffects::Shaken::Speaker, now);
             seeFromCamera(layer);
             layers.append(layer);
         }
@@ -1117,14 +1109,13 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
                 || !areConnected(message.position, position, courtroom::PairLayout::Wide)) {
                 continue;
             }
-            viewport::Layer layer{.picture = beside.picture->picture.playing(0),
-                                  .start = figures.start,
-                                  .fit = fitOf(beside.file.isStretched(who.emote)),
-                                  .scaling = scalingOf(beside.file.scaling(who.emote), m_options.usualScaling),
-                                  .offset = shareOf(who.offset) + QPointF(wayBetween(message.position, position), 0),
-                                  .isMirrored = who.isFlipped,
-                                  .look = who.look,
-                                  .shake = m_effects.shakeOf(SceneEffects::Shaken::Partner, now)};
+            viewport::Layer layer
+                = figureLayer(beside.picture->picture.playing(0), beside.file, who.emote, m_options.usualScaling);
+            layer.start = figures.start;
+            layer.offset = shareOf(who.offset) + QPointF(wayBetween(message.position, position), 0);
+            layer.isMirrored = who.isFlipped;
+            layer.look = who.look;
+            layer.shake = m_effects.shakeOf(SceneEffects::Shaken::Partner, now);
             seeFromCamera(layer);
             layers.append(layer);
         }

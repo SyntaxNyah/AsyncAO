@@ -22,8 +22,6 @@ namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcWardrobe, "ao.wardrobe", QtInfoMsg)
 
-// Dragging and adding many changes it often, but is only worth one file.
-constexpr std::chrono::seconds saveDelay{1};
 constexpr qint64 largestFile = qint64{16} * 1024 * 1024;
 constexpr qsizetype longestCharacter = 256;
 constexpr qsizetype longestLook = 64;
@@ -208,12 +206,7 @@ QByteArray toJson(const Content &content)
 
 Wardrobe::Wardrobe(const QString &file, QObject *parent) : QObject(parent), m_file(file)
 {
-    // One thread, so that the last save is the one that stays.
-    m_writer.setMaxThreadCount(1);
-    m_saveTimer.setSingleShot(true);
-    m_saveTimer.setInterval(saveDelay);
-    connect(&m_saveTimer, &QTimer::timeout, this, &Wardrobe::save);
-    QtConcurrent::run(&m_writer, readFile, file).then(this, [this](const FileContent &read) {
+    QtConcurrent::run(&m_saver.thread(), readFile, file).then(this, [this](const FileContent &read) {
         m_content = read.content;
         m_canSave = read.canSave;
         m_isLoaded = true;
@@ -221,25 +214,19 @@ Wardrobe::Wardrobe(const QString &file, QObject *parent) : QObject(parent), m_fi
     });
 }
 
-Wardrobe::~Wardrobe()
-{
-    if (m_saveTimer.isActive()) {
-        save();
-    }
-    m_writer.waitForDone();
-}
+Wardrobe::~Wardrobe() = default;
 
-void Wardrobe::save()
+values::DelayedSaver::Write Wardrobe::nextWrite() const
 {
-    m_saveTimer.stop();
-    if (m_canSave) {
-        m_writer.start([file = m_file, content = m_content] { writeFile(file, content); });
+    if (!m_canSave) {
+        return {};
     }
+    return [file = m_file, content = m_content] { writeFile(file, content); };
 }
 
 void Wardrobe::change()
 {
-    m_saveTimer.start();
+    m_saver.schedule();
     Q_EMIT changed();
 }
 

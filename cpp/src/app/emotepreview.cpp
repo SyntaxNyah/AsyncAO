@@ -1,5 +1,6 @@
 #include "app/emotepreview.h"
 
+#include "stage/figurelayer.h"
 #include "ui/condition.h"
 
 #include <algorithm>
@@ -210,11 +211,15 @@ void EmotePreview::showPicture()
     if (m_sprite == nullptr) {
         m_viewport.setLayers({});
     } else {
+        const courtroom::Emote emote = m_courtroom.emotes().value(m_wanted);
         // Again and again, also what plays only once on the stage.
-        m_viewport.setLayers({{.picture = m_sprite->picture.playing(0),
-                               .start = m_start,
-                               .isMirrored = m_courtroom.pairing().isFlipped,
-                               .look = m_courtroom.look()}});
+        viewport::Layer layer = stage::figureLayer(m_sprite->picture.playing(0), m_courtroom.characterFile(),
+                                                   m_kind == Kind::Preanimation ? emote.preanimation : emote.picture,
+                                                   m_courtroom.stage().usualScaling());
+        layer.start = m_start;
+        layer.isMirrored = m_courtroom.pairing().isFlipped;
+        layer.look = m_courtroom.look();
+        m_viewport.setLayers({layer});
     }
 }
 

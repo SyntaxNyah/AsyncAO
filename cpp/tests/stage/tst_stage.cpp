@@ -120,7 +120,7 @@ private:
     void addFile(const QString &path, const QByteArray &bytes);
     void add(const ChatMessage &message) { m_stage->add(std::make_shared<const ChatMessage>(message)); }
     // The layers from the farthest to the nearest, by the names of their pictures.
-    [[nodiscard]] QStringList layers() const { return layersOf(*m_viewport); }
+    [[nodiscard]] QStringList layers() const { return layersOf(m_viewports->scene); }
     [[nodiscard]] QStringList layersOf(const Viewport &viewport) const;
 
     std::unique_ptr<QTemporaryDir> m_folder;
@@ -130,10 +130,7 @@ private:
     std::unique_ptr<Sounds> m_sounds;
     std::unique_ptr<ao::audio::Player> m_player;
     std::unique_ptr<QQuickWindow> m_window;
-    Viewport *m_viewport = nullptr;
-    Viewport *m_overChatbox = nullptr;
-    Viewport *m_sticker = nullptr;
-    Viewport *m_comment = nullptr;
+    std::unique_ptr<ao::stage::Viewports> m_viewports;
     std::unique_ptr<Stage> m_stage;
 };
 
@@ -180,17 +177,14 @@ void StageTest::init()
     m_player = std::make_unique<ao::audio::Player>(ao::audio::Player::Device::None);
     m_window = std::make_unique<QQuickWindow>();
     m_window->resize(windowSize);
-    m_viewport = new Viewport(m_window->contentItem());
-    m_viewport->setSize(windowSize);
-    m_overChatbox = new Viewport(m_window->contentItem(), Viewport::Ground::Clear);
-    m_overChatbox->setSize(windowSize);
-    m_sticker = new Viewport(m_window->contentItem(), Viewport::Ground::Clear);
-    m_sticker->setSize(windowSize);
-    m_comment = new Viewport(m_window->contentItem(), Viewport::Ground::Clear);
-    m_comment->setSize(windowSize);
+    m_viewports = std::make_unique<ao::stage::Viewports>();
+    for (Viewport *viewport :
+         {&m_viewports->scene, &m_viewports->overChatbox, &m_viewports->sticker, &m_viewports->comment}) {
+        viewport->setParentItem(m_window->contentItem());
+        viewport->setSize(windowSize);
+    }
     m_window->show();
-    m_stage = std::make_unique<Stage>(*m_viewport, *m_overChatbox, *m_sticker, *m_comment, *m_media, *m_sprites,
-                                      *m_sounds, *m_player);
+    m_stage = std::make_unique<Stage>(*m_viewports, *m_media, *m_sprites, *m_sounds, *m_player);
     m_stage->setAssets(ao::courtroom::AssetAddresses(u"http://127.0.0.1:1/base/"_s));
     m_stage->setBackground({.name = u"Court"_s, .position = std::nullopt});
 }
@@ -198,6 +192,7 @@ void StageTest::init()
 void StageTest::cleanup()
 {
     m_stage.reset();
+    m_viewports.reset();
     m_window.reset();
     m_player.reset();
     m_sounds.reset();
@@ -289,7 +284,7 @@ void StageTest::theBackgroundNeverGoesInBetween()
 
     m_stage->setBackground({.name = u"office"_s, .position = u"def"_s});
     QCOMPARE(showsUntil(defense), (QList<QStringList>{witness, defense}));
-    QCOMPARE(m_viewport->layers().constFirst().picture.image(0).pixelColor(0, 0), QColor(Qt::white));
+    QCOMPARE(m_viewports->scene.layers().constFirst().picture.image(0).pixelColor(0, 0), QColor(Qt::white));
 
     // The same one again changes nothing.
     m_stage->setBackground({.name = u"office"_s, .position = std::nullopt});
@@ -302,13 +297,13 @@ void StageTest::aPreanimationPlaysBeforeTheText()
     ChatMessage message = says(u"abc"_s);
     message.preanimation = ao::courtroom::Preanimation{.name = u"point"_s, .textWaits = true};
     // It began between these two, and a busy computer sees it late.
-    const auto earliest = m_viewport->now();
+    const auto earliest = m_viewports->scene.now();
     add(message);
     QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"moving"_s, u"defensedesk"_s}));
-    const auto latest = m_viewport->now();
+    const auto latest = m_viewports->scene.now();
     QVERIFY(!m_stage->text().isVisible);
     QTRY_VERIFY(m_stage->text().isVisible);
-    const auto end = m_viewport->now();
+    const auto end = m_viewports->scene.now();
     QVERIFY2(end - earliest > milliseconds(400), qPrintable(QString::number((end - earliest).count())));
     QVERIFY2(end - latest < milliseconds(800), qPrintable(QString::number((end - latest).count())));
     QTRY_COMPARE(layers().value(1), u"(a)normal"_s);
@@ -335,9 +330,9 @@ void StageTest::thePartnerStandsBehindOrInFront()
         .characterId = 1, .folder = u"Maya"_s, .emote = u"happy"_s, .offset = {.x = -25, .y = 10}, .isFlipped = true};
     add(message);
     QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)happy"_s, u"(a)normal"_s, u"defensedesk"_s}));
-    QCOMPARE(m_viewport->layers().at(1).offset, QPointF(-0.25, 0.1));
-    QVERIFY(m_viewport->layers().at(1).isMirrored);
-    QCOMPARE(m_viewport->layers().at(2).offset, QPointF(0.25, 0));
+    QCOMPARE(m_viewports->scene.layers().at(1).offset, QPointF(-0.25, 0.1));
+    QVERIFY(m_viewports->scene.layers().at(1).isMirrored);
+    QCOMPARE(m_viewports->scene.layers().at(2).offset, QPointF(0.25, 0));
     message.partner->isSpeakerInFront = false;
     add(message);
     QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)normal"_s, u"(a)happy"_s, u"defensedesk"_s}));
@@ -353,8 +348,8 @@ void StageTest::aGroupStandsInItsOrder()
     add(message);
     QTRY_COMPARE(layers(),
                  (QStringList{u"defenseempty"_s, u"(a)happy"_s, u"(a)normal"_s, u"(a)stern"_s, u"defensedesk"_s}));
-    QCOMPARE(m_viewport->layers().at(1).offset, QPointF(-0.25, 0.1));
-    QCOMPARE(m_viewport->layers().at(3).offset, QPointF(0.3, 0));
+    QCOMPARE(m_viewports->scene.layers().at(1).offset, QPointF(-0.25, 0.1));
+    QCOMPARE(m_viewports->scene.layers().at(3).offset, QPointF(0.3, 0));
 }
 
 void StageTest::whoeverIsElsewhereIsNotBesideTheSpeaker()
@@ -372,7 +367,7 @@ void StageTest::whoeverIsElsewhereIsNotBesideTheSpeaker()
         message.position = u"pro"_s;
         add(message);
         QTRY_COMPARE(layers(), (QStringList{u"prosecutorempty"_s, u"(a)normal"_s, u"(a)stern"_s}));
-        QVERIFY(!m_viewport->layers().constFirst().slide);
+        QVERIFY(!m_viewports->scene.layers().constFirst().slide);
     }
 }
 
@@ -383,26 +378,26 @@ void StageTest::theCameraFollowsTheSpeakerOfAGroup()
     message.group = groupShownAs(ao::courtroom::PairLayout::Follow);
     message.group->figures.first().position = u"def"_s;
     add(message);
-    QTRY_COMPARE(m_viewport->layers().size(), 5);
-    const auto place = [this](qsizetype layer) { return m_viewport->layers().at(layer).offset; };
+    QTRY_COMPARE(m_viewports->scene.layers().size(), 5);
+    const auto place = [this](qsizetype layer) { return m_viewports->scene.layers().at(layer).offset; };
     QCOMPARE(place(0), QPointF(-0.2, 0));
     QCOMPARE(place(1), QPointF(-0.45, 0.1));
     QCOMPARE(place(2), QPointF(0, 0.05));
     QCOMPARE(place(4), QPointF(-0.2, 0));
     // It is there at once.
-    QVERIFY(!m_viewport->layers().at(0).slide);
+    QVERIFY(!m_viewports->scene.layers().at(0).slide);
 
     message.offset = {.x = -30, .y = 0};
     add(message);
     QTRY_COMPARE(place(0), QPointF(0.3, 0));
-    QCOMPARE(m_viewport->layers().at(0).slide->from, QPointF(-0.2, 0));
-    QCOMPARE(m_viewport->layers().at(2).slide->from, QPointF(-0.5, 0));
+    QCOMPARE(m_viewports->scene.layers().at(0).slide->from, QPointF(-0.2, 0));
+    QCOMPARE(m_viewports->scene.layers().at(2).slide->from, QPointF(-0.5, 0));
 
     m_stage->setOptions({.slides = false});
     message.offset = {.x = 10, .y = 0};
     add(message);
     QTRY_COMPARE(place(0), QPointF(-0.1, 0));
-    QVERIFY(!m_viewport->layers().at(0).slide);
+    QVERIFY(!m_viewports->scene.layers().at(0).slide);
 
     // Everybody else is where they were.
     message.group.reset();
@@ -421,7 +416,7 @@ void StageTest::aWideCourtIsMadeOfItsPositions()
     QTRY_COMPARE(layers(),
                  (QStringList{u"witnessempty"_s, u"prosecutorempty"_s, u"defenseempty"_s, u"(a)happy"_s, u"(a)normal"_s,
                               u"(a)stern"_s, u"stand"_s, u"prosecutiondesk"_s, u"defensedesk"_s}));
-    const auto place = [this](qsizetype layer) { return m_viewport->layers().at(layer).offset.x(); };
+    const auto place = [this](qsizetype layer) { return m_viewports->scene.layers().at(layer).offset.x(); };
     QCOMPARE(place(0), 1);
     QCOMPARE(place(1), 2);
     QCOMPARE(place(2), 0);
@@ -432,10 +427,10 @@ void StageTest::aWideCourtIsMadeOfItsPositions()
     add(message);
     QTRY_COMPARE(layers().at(2), u"prosecutorempty"_s);
     QCOMPARE(place(2), 0);
-    QCOMPARE(m_viewport->layers().at(2).slide->from.x(), 2);
+    QCOMPARE(m_viewports->scene.layers().at(2).slide->from.x(), 2);
     QCOMPARE(layers().at(0), u"defenseempty"_s);
     QCOMPARE(place(0), -2);
-    QCOMPARE(m_viewport->layers().at(0).slide->from.x(), 0);
+    QCOMPARE(m_viewports->scene.layers().at(0).slide->from.x(), 0);
 }
 
 void StageTest::aWideCourtCanBeOnePicture()
@@ -447,13 +442,13 @@ void StageTest::aWideCourtCanBeOnePicture()
     message.group = groupShownAs(ao::courtroom::PairLayout::Wide);
     add(message);
     QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)happy"_s, u"(a)normal"_s, u"(a)stern"_s}));
-    const double defence = m_viewport->layers().at(0).offset.x();
+    const double defence = m_viewports->scene.layers().at(0).offset.x();
     // Two of four pixels away, on a picture as wide as three quarters of the stage.
-    QCOMPARE(m_viewport->layers().at(3).offset.x(), 0.3 + (0.75 / 2));
+    QCOMPARE(m_viewports->scene.layers().at(3).offset.x(), 0.3 + (0.75 / 2));
     message.position = u"pro"_s;
     add(message);
-    QTRY_COMPARE(m_viewport->layers().at(0).offset.x(), -defence);
-    QCOMPARE(m_viewport->layers().at(0).slide->from.x(), defence);
+    QTRY_COMPARE(m_viewports->scene.layers().at(0).offset.x(), -defence);
+    QCOMPARE(m_viewports->scene.layers().at(0).slide->from.x(), defence);
 }
 
 void StageTest::commentsComeFromTheCorner()
@@ -479,19 +474,19 @@ void StageTest::commentsComeFromTheCorner()
     QCOMPARE(began.size(), 1);
     QCOMPARE(comments.player(), 2);
     QVERIFY(!comments.isKnown());
-    QTRY_COMPARE(layersOf(*m_comment), (QStringList{u"defenseempty"_s, u"(b)happy"_s, u"defensedesk"_s}));
+    QTRY_COMPARE(layersOf(m_viewports->comment), (QStringList{u"defenseempty"_s, u"(b)happy"_s, u"defensedesk"_s}));
     QTRY_VERIFY(comments.text().isFinished);
     QCOMPARE(comments.text().text.text, u"Hold on"_s);
     // Meanwhile the other one goes on.
     QVERIFY(!m_stage->text().isFinished);
     QCOMPARE(m_stage->text().text.text.size(), 200);
-    QVERIFY(m_viewport->layers().size() == 3);
+    QVERIFY(m_viewports->scene.layers().size() == 3);
 
     // Whoever is not in the group sends them away, but they are known when they come back.
     m_stage->setOptions({.textStay = milliseconds(0)});
     add(says(u"b"_s));
     QTRY_VERIFY(!comments.isVisible());
-    QVERIFY(m_comment->layers().isEmpty());
+    QVERIFY(m_viewports->comment.layers().isEmpty());
     // Nobody comments on them.
     add(comment);
     QTRY_COMPARE(layers().value(1), u"(b)happy"_s);
@@ -578,20 +573,21 @@ void StageTest::aCommentatorStandsAtTheirOwnPosition()
     comment.group->speaker = 2;
     m_stage->setOptions({.textStay = milliseconds(0)});
     add(comment);
-    QTRY_COMPARE(layersOf(*m_comment), (QStringList{u"prosecutorempty"_s, u"(a)happy"_s, u"prosecutiondesk"_s}));
+    QTRY_COMPARE(layersOf(m_viewports->comment),
+                 (QStringList{u"prosecutorempty"_s, u"(a)happy"_s, u"prosecutiondesk"_s}));
     QCOMPARE(layers().constFirst(), u"defenseempty"_s);
 
     // Their desk goes when their emote hides it.
     comment.desk = ao2::DeskModifier::hidden;
     add(comment);
-    QTRY_COMPARE(layersOf(*m_comment), (QStringList{u"prosecutorempty"_s, u"(a)happy"_s}));
+    QTRY_COMPARE(layersOf(m_viewports->comment), (QStringList{u"prosecutorempty"_s, u"(a)happy"_s}));
 
     // They stay while the background changes behind them, and one without a desk has none.
     comment.desk = ao2::DeskModifier::shown;
     add(comment);
-    QTRY_COMPARE(m_comment->layers().size(), 3);
+    QTRY_COMPARE(m_viewports->comment.layers().size(), 3);
     m_stage->setBackground({.name = u"other"_s, .position = std::nullopt});
-    QTRY_COMPARE(layersOf(*m_comment), (QStringList{u"prosecutorempty"_s, u"(a)happy"_s}));
+    QTRY_COMPARE(layersOf(m_viewports->comment), (QStringList{u"prosecutorempty"_s, u"(a)happy"_s}));
 }
 
 // Whoever listens can be half gone by then.
@@ -662,7 +658,7 @@ void StageTest::commentsCanStayInTheLog()
     add(comment);
     QTRY_COMPARE(began.size(), 1);
     QVERIFY(!m_stage->comments().isVisible());
-    QVERIFY(m_comment->layers().isEmpty());
+    QVERIFY(m_viewports->comment.layers().isEmpty());
 }
 
 void StageTest::aNarratorLeavesTheSpeaker()
@@ -684,9 +680,9 @@ void StageTest::messagesWaitForEachOther()
     QTRY_COMPARE(m_stage->text().text.text, u"abcde"_s);
     QCOMPARE(m_stage->waiting(), 1);
     QTRY_VERIFY(m_stage->text().isFinished);
-    const auto end = m_viewport->now();
+    const auto end = m_viewports->scene.now();
     QTRY_COMPARE(m_stage->text().text.text, u"fghij"_s);
-    const auto pause = m_viewport->now() - end;
+    const auto pause = m_viewports->scene.now() - end;
     QVERIFY2(pause > milliseconds(120) && pause < milliseconds(500), qPrintable(QString::number(pause.count())));
     QCOMPARE(m_stage->waiting(), 0);
 }
@@ -700,9 +696,9 @@ void StageTest::aShoutInterrupts()
     add(first);
     add(shout);
     QTRY_COMPARE(m_stage->text().text.text, first.text);
-    const auto start = m_viewport->now();
+    const auto start = m_viewports->scene.now();
     QTRY_COMPARE(m_stage->text().text.text, u"No"_s);
-    const auto took = m_viewport->now() - start;
+    const auto took = m_viewports->scene.now() - start;
     QVERIFY2(took > milliseconds(1300) && took < milliseconds(2000), qPrintable(QString::number(took.count())));
 }
 
@@ -711,16 +707,16 @@ void StageTest::nothingMovesWhilePaused()
     add(says(QString(40, u'a')));
     QTRY_VERIFY(m_stage->text().shown > 2);
     m_stage->setPaused(true);
-    const auto time = m_viewport->now();
+    const auto time = m_viewports->scene.now();
     const qsizetype shown = m_stage->text().shown;
     QTest::qWait(150);
-    QCOMPARE(m_viewport->now(), time);
+    QCOMPARE(m_viewports->scene.now(), time);
     QCOMPARE(m_stage->text().shown, shown);
 
     m_stage->setPaused(false);
     QTRY_VERIFY(m_stage->text().shown > shown);
     QTRY_VERIFY(m_stage->text().isFinished);
-    const auto took = m_viewport->now();
+    const auto took = m_viewports->scene.now();
     QVERIFY2(took < milliseconds(4000), qPrintable(QString::number(took.count())));
 }
 
@@ -799,7 +795,7 @@ void StageTest::aBackgroundWithAPositionStartsOver()
     QTRY_VERIFY(m_stage->text().isFinished);
     m_stage->setBackground({.name = u"office"_s, .position = u"wit"_s});
     QTRY_COMPARE(layers(), QStringList{u"witnessempty"_s});
-    QCOMPARE(m_viewport->layers().constFirst().picture.image(0).pixelColor(0, 0), QColor(Qt::white));
+    QCOMPARE(m_viewports->scene.layers().constFirst().picture.image(0).pixelColor(0, 0), QColor(Qt::white));
     QVERIFY(!m_stage->text().isVisible);
 }
 
@@ -809,11 +805,11 @@ void StageTest::theSceneShakes()
     message.shakes = {milliseconds(0)};
     add(message);
     QTRY_VERIFY(m_stage->isShaking());
-    QVERIFY(m_viewport->layers().at(0).shake.has_value());
-    QVERIFY(m_viewport->layers().at(1).shake.has_value());
-    QVERIFY(!m_viewport->layers().at(2).shake.has_value());
+    QVERIFY(m_viewports->scene.layers().at(0).shake.has_value());
+    QVERIFY(m_viewports->scene.layers().at(1).shake.has_value());
+    QVERIFY(!m_viewports->scene.layers().at(2).shake.has_value());
     QTRY_VERIFY(!m_stage->isShaking());
-    QVERIFY(!m_viewport->layers().at(0).shake.has_value());
+    QVERIFY(!m_viewports->scene.layers().at(0).shake.has_value());
 }
 
 void StageTest::aFlashIsLeftToTheTheme()
@@ -836,7 +832,7 @@ void StageTest::aFlashCanBeAPicture()
     add(message);
     QTRY_VERIFY(m_stage->hasEffectOverChatbox());
     QCOMPARE(m_stage->flashes(), 0);
-    QCOMPARE(m_overChatbox->layers().constFirst().fit, ao::viewport::Fit::Stretch);
+    QCOMPARE(m_viewports->overChatbox.layers().constFirst().fit, ao::viewport::Fit::Stretch);
 }
 
 void StageTest::effectsLieWhereTheirFileSays()
@@ -854,7 +850,7 @@ void StageTest::effectsLieWhereTheirFileSays()
     add(message);
     QTRY_VERIFY(m_stage->hasEffectOverChatbox());
     QVERIFY(!layers().contains(u"rain"_s));
-    QCOMPARE(m_overChatbox->layers().size(), 1);
+    QCOMPARE(m_viewports->overChatbox.layers().size(), 1);
     // Half a second later it has played.
     QTRY_VERIFY(!m_stage->hasEffectOverChatbox());
 }
@@ -871,9 +867,9 @@ void StageTest::framesDoSomethingEachTimeTheyShow()
     add(message);
     QTRY_COMPARE(m_stage->flashes(), 1);
     // The picture takes half a second and starts over.
-    const auto first = m_viewport->now();
+    const auto first = m_viewports->scene.now();
     QTRY_COMPARE(m_stage->flashes(), 2);
-    const auto took = m_viewport->now() - first;
+    const auto took = m_viewports->scene.now() - first;
     QVERIFY2(took > milliseconds(400) && took < milliseconds(650), qPrintable(QString::number(took.count())));
 }
 
@@ -887,7 +883,7 @@ void StageTest::theStageSlidesToTheSpeaker()
     QTRY_VERIFY(m_stage->text().isFinished);
     const QStringList standing{u"court"_s, u"(a)normal"_s};
     QCOMPARE(layers(), standing);
-    const double from = m_viewport->layers().constFirst().offset.x();
+    const double from = m_viewports->scene.layers().constFirst().offset.x();
 
     ChatMessage message = says(u"b"_s);
     message.character = u"Maya"_s;
@@ -896,8 +892,8 @@ void StageTest::theStageSlidesToTheSpeaker()
     message.slides = true;
     add(message);
     QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)normal"_s, u"(a)happy"_s}));
-    const auto start = m_viewport->now();
-    const QList<Layer> sliding = m_viewport->layers();
+    const auto start = m_viewports->scene.now();
+    const QList<Layer> sliding = m_viewports->scene.layers();
     const double way = sliding.at(0).offset.x() - from;
     QCOMPARE(sliding.at(0).slide->from.x(), from);
     QVERIFY(way < 0);
@@ -907,10 +903,10 @@ void StageTest::theStageSlidesToTheSpeaker()
     QCOMPARE(sliding.at(2).offset.x(), 0);
     QVERIFY(!m_stage->text().isVisible);
     QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)happy"_s}));
-    const auto took = m_viewport->now() - start;
+    const auto took = m_viewports->scene.now() - start;
     QVERIFY2(took > milliseconds(800) && took < milliseconds(1100), qPrintable(QString::number(took.count())));
-    QCOMPARE(m_viewport->layers().constFirst().offset.x(), from + way);
-    QVERIFY(!m_viewport->layers().constFirst().slide.has_value());
+    QCOMPARE(m_viewports->scene.layers().constFirst().offset.x(), from + way);
+    QVERIFY(!m_viewports->scene.layers().constFirst().slide.has_value());
 }
 
 void StageTest::thePlayerDecidesWhatShows()
@@ -957,7 +953,7 @@ void StageTest::aStickerComesWithTheChatbox()
     add(message);
     QTRY_VERIFY(m_stage->hasSticker());
     QVERIFY(m_stage->text().isVisible);
-    QCOMPARE(m_sticker->layers().size(), 1);
+    QCOMPARE(m_viewports->sticker.layers().size(), 1);
 
     // Nobody sees a chatbox without a text.
     add(says(QString()));
@@ -978,13 +974,13 @@ void StageTest::aStickerCanBeOfTheChatbox()
     addMoving(u"themes/default/sticker/nick"_s);
     add(says(u"a"_s));
     QTRY_VERIFY(m_stage->hasSticker());
-    QCOMPARE(m_sticker->layers().constFirst().picture.size(), 1);
-    QTRY_COMPARE(m_sticker->layers().constFirst().scaling, ao::viewport::Scaling::Smooth);
+    QCOMPARE(m_viewports->sticker.layers().constFirst().picture.size(), 1);
+    QTRY_COMPARE(m_viewports->sticker.layers().constFirst().scaling, ao::viewport::Scaling::Smooth);
 
     // Without the chatbox, its sticker is not there either.
     m_stage->setOptions({.ownChatboxes = false});
     add(says(u"b"_s));
-    QTRY_VERIFY(m_stage->hasSticker() && m_sticker->layers().constFirst().picture.size() > 1);
+    QTRY_VERIFY(m_stage->hasSticker() && m_viewports->sticker.layers().constFirst().picture.size() > 1);
 }
 
 void StageTest::whatDoesNotSayItsScalingHasTheUsualOne()
@@ -994,7 +990,7 @@ void StageTest::whatDoesNotSayItsScalingHasTheUsualOne()
     QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)normal"_s, u"defensedesk"_s}));
     const auto scalings = [this] {
         QList<ao::viewport::Scaling> found;
-        for (const Layer &layer : m_viewport->layers()) {
+        for (const Layer &layer : m_viewports->scene.layers()) {
             found.append(layer.scaling);
         }
         return found;

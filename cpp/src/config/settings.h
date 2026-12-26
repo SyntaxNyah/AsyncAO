@@ -2,12 +2,11 @@
 
 #include "network/proxy.h"
 #include "values/check.h"
+#include "values/delayedsaver.h"
 
 #include <QHash>
 #include <QObject>
 #include <QSettings>
-#include <QThreadPool>
-#include <QTimer>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -76,9 +75,6 @@ public:
 Q_SIGNALS:
     void valueChanged(const QString &key);
 
-private Q_SLOTS:
-    void save();
-
 private:
     struct Declaration
     {
@@ -120,8 +116,7 @@ private:
 
     Store m_store;
     QHash<QString, Declaration> m_declarations;
-    QTimer m_saveTimer{this};
-    QThreadPool m_writer;
+    values::DelayedSaver m_saver;
 
 public:
     // Below the rest, because each of them registers itself in it.

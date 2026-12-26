@@ -1,13 +1,13 @@
 #pragma once
 
+#include "values/delayedsaver.h"
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
-#include <QThreadPool>
-#include <QTimer>
 
 #include <expected>
 #include <optional>
@@ -118,7 +118,7 @@ Q_SIGNALS:
     void changed();
 
 private:
-    void save();
+    [[nodiscard]] values::DelayedSaver::Write nextWrite() const;
     void change();
     [[nodiscard]] qsizetype entryPlace(const QString &character) const;
     [[nodiscard]] qsizetype folderPlace(const QString &id) const;
@@ -128,8 +128,7 @@ private:
     bool m_isLoaded = false;
     // False when the file is there but could not be read: then it is not written over.
     bool m_canSave = true;
-    QTimer m_saveTimer{this};
-    QThreadPool m_writer;
+    values::DelayedSaver m_saver{[this] { return nextWrite(); }};
 };
 
 } // namespace ao::wardrobe

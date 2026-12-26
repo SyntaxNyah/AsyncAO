@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QTimer>
 
+#include <algorithm>
 #include <chrono>
 #include <optional>
 
@@ -59,6 +60,29 @@ private:
     bool m_isActive = false;
     // For the time of the computer.
     QTimer m_timer{this};
+};
+
+// Finds the first of several moments that are still to come.
+class NextMoment
+{
+public:
+    using Time = std::chrono::duration<double, std::milli>;
+
+    explicit NextMoment(Time now) : m_now(now) { }
+
+    // One that is past does not count.
+    void add(Time time)
+    {
+        if (time > m_now) {
+            m_next = std::min(m_next.value_or(time), time);
+        }
+    }
+    // Stops the alarm when nothing is to come. Never early, or whoever waits would wake twice.
+    void set(Alarm &alarm) const;
+
+private:
+    Time m_now;
+    std::optional<Time> m_next;
 };
 
 // Stands still until it is moved, so that things can be made to happen faster or slower than they would, and always in

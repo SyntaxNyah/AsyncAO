@@ -13,7 +13,7 @@
 #include "stage/shown.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
-#include "viewport/viewport.h"
+#include "stage/viewports.h"
 
 #include <QList>
 #include <QObject>
@@ -66,11 +66,8 @@ class Stage : public QObject
     Q_OBJECT
 
 public:
-    // overChatbox and sticker are shown before the chatbox: for the effects that belong there, and for a picture of
-    // the speaker. comment is for whoever comments from the corner.
-    Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, viewport::Viewport &sticker,
-          viewport::Viewport &comment, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
-          audio::Player &player, QObject *parent = nullptr);
+    Stage(Viewports &viewports, media::MediaManager &media, Sprites &sprites, Sounds &sounds, audio::Player &player,
+          QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Stage)
     ~Stage() override;
 

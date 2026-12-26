@@ -144,17 +144,11 @@ public:
     [[nodiscard]] const Room &room() const { return *m_room; }
     [[nodiscard]] const stage::Stage &stage() const { return m_stage; }
     // For the screen that shows it.
-    [[nodiscard]] viewport::Viewport &viewport() { return m_viewport; }
-    // What lies before the chatbox.
-    [[nodiscard]] viewport::Viewport &overChatbox() { return m_overChatbox; }
-    // The picture of whoever speaks, over the chatbox.
-    [[nodiscard]] viewport::Viewport &sticker() { return m_sticker; }
-
-    // Whoever comments from the corner.
-    [[nodiscard]] viewport::Viewport &comment() { return m_comment; }
+    [[nodiscard]] stage::Viewports &viewports() { return m_viewports; }
 
     // The folder of the character the player looks like; empty while they only watch.
     [[nodiscard]] const QString &character() const { return m_character; }
+    [[nodiscard]] const courtroom::CharacterFile &characterFile() const { return m_characterFile; }
     [[nodiscard]] const QList<courtroom::Emote> &emotes() const { return m_emotes; }
     [[nodiscard]] qsizetype emote() const { return m_emote; }
     [[nodiscard]] std::optional<qsizetype> lookedAtEmote() const { return m_lookedAtEmote; }
@@ -363,10 +357,7 @@ private:
     stage::Music m_music;
     // AO2-Client begins with these.
     ao2::MusicEffects m_songEffects{.fade_in = false, .fade_out = true, .sync_position = false};
-    viewport::Viewport m_viewport;
-    viewport::Viewport m_overChatbox{nullptr, viewport::Viewport::Ground::Clear};
-    viewport::Viewport m_sticker{nullptr, viewport::Viewport::Ground::Clear};
-    viewport::Viewport m_comment{nullptr, viewport::Viewport::Ground::Clear};
+    stage::Viewports m_viewports;
     stage::Stage m_stage;
 
     QString m_character;

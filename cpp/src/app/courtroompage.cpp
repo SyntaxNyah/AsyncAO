@@ -16,12 +16,7 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_panels(screen, *m_courtroom, *m_places, EmotePreview::Place::BesideTheEmotes, pictures, this),
-      m_clocks(screen, this), m_stageView(screen, m_courtroom->stage(),
-                                          {.viewport = &m_courtroom->viewport(),
-                                           .overChatbox = &m_courtroom->overChatbox(),
-                                           .sticker = &m_courtroom->sticker(),
-                                           .comment = &m_courtroom->comment()},
-                                          this)
+      m_clocks(screen, this), m_stageView(screen, m_courtroom->stage(), m_courtroom->viewports(), this)
 {
     handleInput();
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);

@@ -111,10 +111,7 @@ public:
     [[nodiscard]] CourtState courtState() const;
     [[nodiscard]] ClockPanel::Clocks clocks() const;
     [[nodiscard]] const std::optional<ShownEvidence> &shownEvidence() const { return m_shownEvidence; }
-    [[nodiscard]] viewport::Viewport &viewport() { return m_viewport; }
-    [[nodiscard]] viewport::Viewport &overChatbox() { return m_overChatbox; }
-    [[nodiscard]] viewport::Viewport &sticker() { return m_sticker; }
-    [[nodiscard]] viewport::Viewport &comment() { return m_comment; }
+    [[nodiscard]] stage::Viewports &viewports() { return m_viewports; }
     // By its name on the server.
     void playSound(const QString &name);
 
@@ -168,10 +165,7 @@ private:
     stage::Sprites m_sprites;
     stage::Sounds m_sounds;
     stage::Music m_music;
-    viewport::Viewport m_viewport{nullptr, viewport::Viewport::Ground::Black, m_time};
-    viewport::Viewport m_overChatbox{nullptr, viewport::Viewport::Ground::Clear, m_time};
-    viewport::Viewport m_sticker{nullptr, viewport::Viewport::Ground::Clear, m_time};
-    viewport::Viewport m_comment{nullptr, viewport::Viewport::Ground::Clear, m_time};
+    stage::Viewports m_viewports{m_time};
     stage::Stage m_stage;
     Announcements m_announcements;
     courtroom::AssetAddresses m_assets;

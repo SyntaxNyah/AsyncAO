@@ -136,11 +136,11 @@ void CourtroomPageTest::aMessageIsShown()
     QTRY_COMPARE(text(u"chat.name"_s), u"Nicky"_s);
     QTRY_VERIFY(!text(u"chat.finished"_s).isEmpty());
     QCOMPARE(m_courtroom->stage().text().text.text, u"Hello there"_s);
-    QTRY_COMPARE(m_courtroom->viewport().layers().size(), 2);
+    QTRY_COMPARE(m_courtroom->viewports().scene.layers().size(), 2);
     // It fills the stage of the page.
-    QCOMPARE(m_courtroom->viewport().parentItem(), m_screen->item(u"viewport"_s));
-    QVERIFY(m_courtroom->viewport().width() > 600);
-    QCOMPARE(m_courtroom->viewport().size(), m_screen->item(u"viewport"_s)->size());
+    QCOMPARE(m_courtroom->viewports().scene.parentItem(), m_screen->item(u"viewport"_s));
+    QVERIFY(m_courtroom->viewports().scene.width() > 600);
+    QCOMPARE(m_courtroom->viewports().scene.size(), m_screen->item(u"viewport"_s)->size());
 }
 
 void CourtroomPageTest::aMessageHasItsColor()
@@ -270,7 +270,7 @@ void CourtroomPageTest::longNamesGetAWiderChatbox()
 void CourtroomPageTest::stylesCanBeTurnedOff()
 {
     const auto isUsual = [this] {
-        return std::ranges::all_of(m_courtroom->viewport().layers(),
+        return std::ranges::all_of(m_courtroom->viewports().scene.layers(),
                                    [](const auto &layer) { return layer.look.isUsual(); });
     };
     const QString styled = u"MEX#scale=50###%"_s;
@@ -595,12 +595,12 @@ void CourtroomPageTest::whoWatchesCannotSpeak()
 void CourtroomPageTest::theStageGoesOnWithoutItsScreen()
 {
     delete m_screen;
-    QVERIFY(m_courtroom->viewport().parentItem() == nullptr);
+    QVERIFY(m_courtroom->viewports().scene.parentItem() == nullptr);
     send(u"MS#1#-#Phoenix#normal#Hello there#def#1#0#0#0#0#0#0#0#0#Nicky#-1#0#0#%"_s);
     QTRY_VERIFY(m_courtroom->stage().text().isFinished);
     openPage();
     QCOMPARE(text(u"chat.name"_s), u"Nicky"_s);
-    QCOMPARE(m_courtroom->viewport().parentItem(), m_screen->item(u"viewport"_s));
+    QCOMPARE(m_courtroom->viewports().scene.parentItem(), m_screen->item(u"viewport"_s));
 }
 
 void CourtroomPageTest::oocIsReadAndWritten()
@@ -800,7 +800,7 @@ void CourtroomPageTest::theLogTellsWhatHappened()
     const QString newest = m_page->model().lists.value(u"log"_s).constLast().value(u"id"_s);
     QVERIFY(isInView(u"log-"_s + newest));
     // In its own part of the page.
-    QVERIFY(m_screen->item(u"log"_s)->mapToScene({}).x() > m_courtroom->viewport().mapToScene({}).x());
+    QVERIFY(m_screen->item(u"log"_s)->mapToScene({}).x() > m_courtroom->viewports().scene.mapToScene({}).x());
 }
 
 void CourtroomPageTest::noOwnMessageKeepsWaitingInTheLog()

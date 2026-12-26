@@ -53,6 +53,15 @@ void Alarm::ring()
     Q_EMIT rang();
 }
 
+void NextMoment::set(Alarm &alarm) const
+{
+    if (m_next) {
+        alarm.start(std::chrono::ceil<std::chrono::milliseconds>(*m_next - m_now));
+    } else {
+        alarm.stop();
+    }
+}
+
 void SteppedTime::set(Alarm &alarm, std::chrono::milliseconds wait)
 {
     m_waiting.append({.alarm = &alarm, .due = m_now + wait});

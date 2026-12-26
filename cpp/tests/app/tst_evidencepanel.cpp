@@ -304,7 +304,7 @@ void EvidencePanelTest::whatIsPresentedIsShownAndLogged()
         const auto *shown = m_screen->item(u"shown-evidence"_s);
         return shown == nullptr ? 0 : shown->mapToScene({}).x() + (shown->width() / 2);
     };
-    const double stage = m_courtroom->viewport().mapToScene({m_courtroom->viewport().width() / 2, 0}).x();
+    const double stage = m_courtroom->viewports().scene.mapToScene({m_courtroom->viewports().scene.width() / 2, 0}).x();
     QVERIFY(middle() < stage);
     QCOMPARE(heard.size(), 1);
 

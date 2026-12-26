@@ -6,8 +6,6 @@
 #include <QEvent>
 #include <QLoggingCategory>
 
-#include <chrono>
-
 namespace ao::config {
 
 using namespace Qt::StringLiterals;
@@ -15,9 +13,6 @@ using namespace Qt::StringLiterals;
 namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcSettings, "ao.config", QtInfoMsg)
-
-// Moving a slider changes a setting many times, but is only worth one file.
-constexpr std::chrono::milliseconds saveDelay{500};
 
 // QSettings would write over a file it cannot read.
 QString withDamagedFileKept(const QString &file)
@@ -48,22 +43,12 @@ bool Settings::Store::event(QEvent *event)
 }
 
 Settings::Settings(const QString &file, QObject *parent)
-    : QObject(parent), m_store(withDamagedFileKept(file), jsonFormat())
+    : QObject(parent), m_store(withDamagedFileKept(file), jsonFormat()),
+      m_saver([this] { return [file = m_store.fileName()] { saveFile(file); }; })
 {
-    // One thread, so that two saves never wait for each other.
-    m_writer.setMaxThreadCount(1);
-    m_saveTimer.setSingleShot(true);
-    m_saveTimer.setInterval(saveDelay);
-    connect(&m_saveTimer, &QTimer::timeout, this, &Settings::save);
 }
 
-Settings::~Settings()
-{
-    if (m_saveTimer.isActive()) {
-        save();
-    }
-    m_writer.waitForDone();
-}
+Settings::~Settings() = default;
 
 QVariant Settings::value(const QString &key) const
 {
@@ -103,7 +88,7 @@ void Settings::setValue(const QString &key, const QVariant &value)
         const bool isEnum = usable->metaType().flags().testFlag(QMetaType::IsEnumeration);
         m_store.setValue(key, isEnum ? usable->toString() : *usable);
     }
-    m_saveTimer.start();
+    m_saver.schedule();
     Q_EMIT valueChanged(key);
 }
 
@@ -111,12 +96,6 @@ void Settings::declare(const QString &key, const Declaration &declaration)
 {
     Q_ASSERT_X(!m_declarations.contains(key), "Settings", "two settings have the same key");
     m_declarations.insert(key, declaration);
-}
-
-void Settings::save()
-{
-    m_saveTimer.stop();
-    m_writer.start([file = m_store.fileName()] { saveFile(file); });
 }
 
 } // namespace ao::config

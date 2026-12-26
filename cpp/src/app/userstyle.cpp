@@ -7,19 +7,16 @@
 #include <QMap>
 #include <QRegularExpression>
 
-#include <chrono>
 #include <utility>
 
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
-using namespace std::chrono_literals;
 
 namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcUserStyle, "ao.app.userstyle", QtInfoMsg)
 
-constexpr auto saveDelay = 500ms;
 constexpr QLatin1StringView blockStart{"/* Sizes that AsyncAO saves. It writes this part anew. */\n:root {\n"};
 constexpr QLatin1StringView blockEnd{"}\n/* The end of what AsyncAO writes. */\n"};
 
@@ -78,21 +75,13 @@ QString withSavedVariables(const QString &css, const QHash<QString, QString> &ch
     return text + blockEnd;
 }
 
-UserStyle::UserStyle(QString file, QObject *parent) : QObject(parent), m_file(std::move(file))
+UserStyle::UserStyle(QString file, QObject *parent)
+    : QObject(parent), m_file(std::move(file)),
+      m_saver([this] { return [file = m_file, changes = m_changes] { saveInto(file, changes); }; })
 {
-    m_writer.setMaxThreadCount(1);
-    m_saveTimer.setSingleShot(true);
-    m_saveTimer.setInterval(saveDelay);
-    connect(&m_saveTimer, &QTimer::timeout, this, &UserStyle::save);
 }
 
-UserStyle::~UserStyle()
-{
-    if (m_saveTimer.isActive()) {
-        save();
-    }
-    m_writer.waitForDone();
-}
+UserStyle::~UserStyle() = default;
 
 void UserStyle::setVariable(const QString &name, const QString &value)
 {
@@ -100,14 +89,8 @@ void UserStyle::setVariable(const QString &name, const QString &value)
         return;
     }
     m_changes.insert(name, value);
-    m_saveTimer.start();
+    m_saver.schedule();
     Q_EMIT changed();
-}
-
-void UserStyle::save()
-{
-    m_saveTimer.stop();
-    m_writer.start([file = m_file, changes = m_changes] { saveInto(file, changes); });
 }
 
 } // namespace ao::app

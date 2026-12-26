@@ -1,10 +1,10 @@
 #pragma once
 
+#include "values/delayedsaver.h"
+
 #include <QHash>
 #include <QObject>
 #include <QString>
-#include <QThreadPool>
-#include <QTimer>
 
 namespace ao::app {
 
@@ -35,13 +35,9 @@ Q_SIGNALS:
     void changed();
 
 private:
-    void save();
-
     QString m_file;
     QHash<QString, QString> m_changes;
-    QTimer m_saveTimer;
-    // One thread, so that the last save is the last to be written.
-    QThreadPool m_writer;
+    values::DelayedSaver m_saver;
 };
 
 } // namespace ao::app

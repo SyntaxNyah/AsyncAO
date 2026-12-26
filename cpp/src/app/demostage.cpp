@@ -9,12 +9,7 @@ using namespace Qt::StringLiterals;
 DemoStage::DemoStage(ui::Screen &screen, DemoPlayer &player, Pictures &pictures, QObject *parent)
     : QObject(parent), m_screen(screen), m_player(player),
       m_court(screen, player.announcements(), player.stage(), this), m_clocks(screen, this, player.time()),
-      m_view(screen, player.stage(),
-             {.viewport = &player.viewport(),
-              .overChatbox = &player.overChatbox(),
-              .sticker = &player.sticker(),
-              .comment = &player.comment()},
-             this, player.time())
+      m_view(screen, player.stage(), player.viewports(), this, player.time())
 {
     connect(&m_screen, &ui::Screen::assetWanted, this,
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });

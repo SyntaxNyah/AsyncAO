@@ -51,7 +51,7 @@ DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &m
     : m_settings(settings), m_media(media), m_name(QFileInfo(path).completeBaseName()),
       m_otherAssets(std::move(assets)), m_time(time), m_player(device, nullptr, time), m_volumes(settings, m_player),
       m_sprites(media.manager()), m_sounds(media.manager()), m_music(media.manager(), m_player),
-      m_stage(m_viewport, m_overChatbox, m_sticker, m_comment, media.manager(), m_sprites, m_sounds, m_player),
+      m_stage(m_viewports, media.manager(), m_sprites, m_sounds, m_player),
       m_announcements(m_stage, m_sprites, m_sounds, media.manager(), m_player)
 {
     m_stage.setPaused(true);
