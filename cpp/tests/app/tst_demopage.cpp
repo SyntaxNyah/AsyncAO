@@ -42,7 +42,6 @@ class DemoPageTest : public CourtroomTest
 public:
     static void initMain()
     {
-        useNoScreen();
         // Videos need the graphics card, which Qt would not use without a screen.
         if (!qEnvironmentVariableIsSet("QT_QUICK_BACKEND")) {
             qputenv("QT_QUICK_BACKEND", "rhi");

@@ -47,7 +47,6 @@ inline QByteArray picture(const QColor &color)
 class CourtroomTest : public QObject
 {
 protected:
-    static void useNoScreen() { qputenv("QT_QPA_PLATFORM", "offscreen"); }
     void loadDefaultTheme();
     // Connects to the server and opens the page. The player has not picked a character yet.
     void enter(const QString &features = QStringLiteral("cccc_ic_support#deskmod#flipping"),

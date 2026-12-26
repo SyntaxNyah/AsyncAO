@@ -46,7 +46,6 @@ class CourtroomPageTest : public CourtroomTest
     Q_OBJECT
 
 public:
-    static void initMain() { useNoScreen(); }
     // Instead of the browser.
     Q_INVOKABLE void takePage(const QUrl &page) { m_opened.append(page.toString()); }
 

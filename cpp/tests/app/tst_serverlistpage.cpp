@@ -66,9 +66,6 @@ class ServerListPageTest : public QObject
 {
     Q_OBJECT
 
-public:
-    static void initMain() { qputenv("QT_QPA_PLATFORM", "offscreen"); }
-
 private Q_SLOTS:
     void initTestCase();
     void init();

@@ -10,7 +10,7 @@ class ReconnectTest : public CourtroomTest
     Q_OBJECT
 
 private Q_SLOTS:
-    void initTestCase();
+    void initTestCase() { loadDefaultTheme(); }
     void init();
     void cleanup() { leave(); }
 
@@ -28,12 +28,6 @@ private:
     void acceptAgain(const QString &taken);
     [[nodiscard]] bool wasAsked(const QString &frame) const;
 };
-
-void ReconnectTest::initTestCase()
-{
-    useNoScreen();
-    loadDefaultTheme();
-}
 
 void ReconnectTest::init()
 {

@@ -51,9 +51,6 @@ class ControlsTest : public QObject
 {
     Q_OBJECT
 
-public:
-    static void initMain() { qputenv("QT_QPA_PLATFORM", "offscreen"); }
-
 private Q_SLOTS:
     void typingEditsTheValue();
     void inputMethodsWork();
@@ -1081,11 +1078,13 @@ void ControlsTest::theWheelScrollsAsManyLinesAsTheSystemSays()
         return text->y() - before;
     };
     QTest::keyClick(m_window.get(), Qt::Key_End, Qt::ControlModifier);
-    const double one = distance(1);
-    QVERIFY(one > 0);
-    QCOMPARE(distance(4), 4 * one);
+    const double line = QFontMetricsF(text->property("font").value<QFont>()).lineSpacing();
+    // The text moves by whole pixels.
+    constexpr double pixel = 1;
+    QCOMPARE_LT(std::abs(distance(1) - line), pixel);
+    QCOMPARE_LT(std::abs(distance(4) - 4 * line), pixel);
     // Windows says this for a whole page.
-    QCOMPARE(distance(-1), 3 * one);
+    QCOMPARE_LT(std::abs(distance(-1) - 3 * line), pixel);
 }
 
 void ControlsTest::aTextAreaKeepsItsSize()

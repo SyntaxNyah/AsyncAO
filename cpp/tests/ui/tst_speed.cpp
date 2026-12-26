@@ -36,6 +36,10 @@ class SpeedTest : public QObject
 {
     Q_OBJECT
 
+public:
+    // Otherwise Qt draws without the graphics card where there is no desktop.
+    static void initMain() { qputenv("QT_QUICK_BACKEND", "rhi"); }
+
 private Q_SLOTS:
     void init();
     void cleanup();

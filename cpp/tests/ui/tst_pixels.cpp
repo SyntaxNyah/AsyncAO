@@ -45,6 +45,10 @@ class PixelsTest : public QObject
 {
     Q_OBJECT
 
+public:
+    // Otherwise Qt draws without the graphics card where there is no desktop.
+    static void initMain() { qputenv("QT_QUICK_BACKEND", "rhi"); }
+
 private Q_SLOTS:
     void everyEdgeIsSharp_data();
     void everyEdgeIsSharp();
@@ -230,8 +234,8 @@ void PixelsTest::scrolledPagesStaySharp()
                                u"<div id=\"a\">%1</div>"_s.arg(u"<div class=\"row\"></div>"_s.repeated(60)));
     QVERIFY(!before.isNull());
 
-    m_window->show();
-    QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+    // Enough to scroll in, without showing it.
+    m_window->create();
     constexpr QPoint step(0, -120);
     QTest::wheelEvent(m_window.get(), QPointF(50, 50), step);
 

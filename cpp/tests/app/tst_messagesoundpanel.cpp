@@ -20,9 +20,6 @@ class MessageSoundPanelTest : public CourtroomTest
 {
     Q_OBJECT
 
-public:
-    static void initMain() { useNoScreen(); }
-
 private Q_SLOTS:
     void initTestCase() { loadDefaultTheme(); }
     void init();

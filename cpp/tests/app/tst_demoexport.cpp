@@ -86,7 +86,6 @@ class DemoExportTest : public QObject
 public:
     static void initMain()
     {
-        qputenv("QT_QPA_PLATFORM", "offscreen");
         // Without a screen, Qt would not use the graphics card unless it is told to.
         qputenv("QT_QUICK_BACKEND", "rhi");
     }

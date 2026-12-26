@@ -37,6 +37,10 @@ class AboutScreenTest : public QObject
 {
     Q_OBJECT
 
+public:
+    // Otherwise Qt draws without the graphics card where there is no desktop.
+    static void initMain() { qputenv("QT_QUICK_BACKEND", "rhi"); }
+
 private Q_SLOTS:
     void initTestCase();
     void init();
@@ -284,21 +288,15 @@ void AboutScreenTest::clickingALinkAsksForIt()
 void AboutScreenTest::nothingIsDrawnWhileNothingMoves()
 {
     connect(m_window.get(), &QQuickWindow::frameSwapped, this, [this] { ++m_frames; }, Qt::DirectConnection);
-    // Someone working on the same computer must not scroll it by accident.
-    m_window->setFlags(Qt::Window | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus);
     m_window->show();
-    if (!QTest::qWaitForWindowExposed(m_window.get())) {
-        QSKIP("this session cannot show windows, for example over SSH");
-    }
+    QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
     QTest::qWait(settleMilliseconds);
 
     m_frames = 0;
     constexpr double distance = 300;
     m_screen->scrollBy(distance);
     QTest::qWait(settleMilliseconds);
-    if (m_frames == 0) {
-        QSKIP("this desktop shows no frames, for example because it is locked");
-    }
+    QVERIFY(m_frames > 0);
     m_frames = 0;
     QTest::qWait(settleMilliseconds);
 

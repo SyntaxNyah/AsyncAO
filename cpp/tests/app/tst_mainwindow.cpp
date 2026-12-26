@@ -41,7 +41,6 @@ class MainWindowTest : public QObject
 public:
     static void initMain()
     {
-        qputenv("QT_QPA_PLATFORM", "offscreen");
         // Videos need the graphics card, which Qt would not use without a screen.
         qputenv("QT_QUICK_BACKEND", "rhi");
     }
