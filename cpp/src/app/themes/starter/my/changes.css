@@ -25,5 +25,5 @@ button:hover { translate: 0 -2px; }
 
 /* Something you never use can go. */
 /*
-#style-toggle { display: none; }
+#open-style, #panel-style { display: none; }
 */

@@ -6,37 +6,152 @@ a theme uses lies in its folder.
 
 This guide describes format 2 of the theme files.
 
-1. [Your first change](#your-first-change)
-2. [The files of a theme](#the-files-of-a-theme)
-3. [How the HTML works](#how-the-html-works)
-4. [Which CSS works](#which-css-works)
-5. [Subthemes](#subthemes)
-6. [Screens, values and actions](#screens-values-and-actions)
-7. [Recipes](#recipes)
-8. [Good habits](#good-habits)
-9. [Speed](#speed)
-10. [Compatibility](#compatibility)
-11. [When something does not work](#when-something-does-not-work)
+1. [Getting started](#getting-started)
+2. [Where is what](#where-is-what)
+3. [The files of a theme](#the-files-of-a-theme)
+4. [How the HTML works](#how-the-html-works)
+5. [Which CSS works](#which-css-works)
+6. [Subthemes](#subthemes)
+7. [Examples](#examples)
+8. [Recipes](#recipes)
+9. [Screens, values and actions](#screens-values-and-actions)
+10. [Good habits](#good-habits)
+11. [Speed](#speed)
+12. [Compatibility](#compatibility)
+13. [When something does not work](#when-something-does-not-work)
 
-## Your first change
+## Getting started
 
-1. In AsyncAO, open **Settings** and choose the theme **Starter**.
-2. Click **Copy this theme**. The copy is chosen at once and its folder opens.
-3. Open `my/changes.css` in any text editor and add:
+### What you need
+
+- **AsyncAO**, and a theme to begin with: **Starter**, which looks like the default one until you change it.
+- **A text editor.** Notepad will do. One that colors HTML and CSS, such as Notepad++ or Visual Studio Code, makes
+  mistakes easier to see. Word processors do not work.
+- For pictures, any program that saves PNG.
+
+Save the files as UTF-8, which is what these editors do anyway.
+
+You do not need to know HTML and CSS yet. [HTML and CSS in five minutes](#html-and-css-in-five-minutes) is enough for the
+first changes, and [MDN](https://developer.mozilla.org/docs/Learn_web_development) explains both from the beginning.
+What you learn there works here, except for what [Which CSS works](#which-css-works) leaves out.
+
+### Your first theme
+
+1. **Copy Starter.** In AsyncAO, open **Settings**, then **Theme**, and choose **Starter**. Click **Copy this theme**. The
+   copy, *My Starter*, is chosen at once and its folder opens.
+2. **Change a color.** Open `my/changes.css` in your editor, and write at the end:
 
    ```css
-   screen { --accent: #ff8fc7; }
+   screen { --accent: #ff8fc7; --accent-light: #ffb3d9; }
    ```
 
-4. Save. AsyncAO shows the change right away; there is nothing to restart or reload.
+   Save. AsyncAO shows the change right away; there is nothing to restart or reload. Keep both windows next to each other.
+3. **Make a mistake.** Take away the last `}` and save. AsyncAO names the file and the line, and goes on showing the last
+   version that worked. Put it back, and the notice goes.
+4. **Give it a name.** Open `layout.html`, and change the text in `<title>` and the `content` of `author`.
+5. **Change one part.** Find it in [Where is what](#where-is-what), and write a rule for it in `my/changes.css`:
 
-With a mistake in a file, AsyncAO names the file and the line and goes on showing the last version that worked.
+   ```css
+   .stage .chatbox { background-color: #301020d0; }
+   ```
 
-Your themes are in `themes` in AsyncAO's data folder; **Show my themes** in the settings opens it. To use somebody else's
-theme, put its folder there. To share yours, send the folder without `user.css`.
+6. **Go on with the [examples](#examples).** Each one can be copied into a new copy of Starter as it is.
 
-`--theme default` on the command line starts AsyncAO with the built-in theme. It also takes `square`, `starter` or the
-path of a folder.
+Join a server while you work on the courtroom, or play a demo under **Logs**: it shows the same scene, and you can go back to
+the same message as often as you like.
+
+**If nothing can be read or clicked any more,** start AsyncAO with `--theme default`. It uses the built-in theme then, and
+you can choose another one in the settings. `--theme` also takes `square`, `starter` or the path of a folder.
+
+### Where the files are
+
+Your themes are in the folder `themes` in AsyncAO's data folder; **Show my themes** in the settings opens it. On Windows, the
+data folder is `config-qt` next to the program. `asyncao.log` in it says what is wrong with a theme that loads but does not
+do what it should.
+
+To use somebody else's theme, put its folder into `themes`. To share yours, send its folder without `user.css`.
+
+### HTML and CSS in five minutes
+
+HTML is made of **elements**. Most have a start, some contents and an end, and they can be inside each other:
+
+```html
+<div class="hello">
+  <span class="name">Phoenix</span> is here.
+  <button id="wave" on-click="say">Wave</button>
+</div>
+```
+
+- `div`, `span` and `button` say what kind of element it is. `div` is a box, `span` a part of a line.
+- `class="hello"` is a name for the looks. Many elements can have the same, and one can have several: `class="pill on"`.
+- `id="wave"` is a name that only one element has.
+- `on-click="say"` is what happens. The names that AsyncAO knows are in [Screens, values and actions](#screens-values-and-actions).
+- `<!-- … -->` is a remark. It does nothing.
+
+CSS is made of **rules**. In front of the braces stands which elements are meant, and between them how they look:
+
+```css
+.hello { padding: 8px; background-color: #202028; }
+.hello .name { color: #ff8fc7; }
+.hello button:hover { background-color: #404050; }
+```
+
+- `.hello` means the class, `#wave` the id, `button` the kind of element.
+- `.hello .name` means every `name` inside a `hello`.
+- `:hover` means while the mouse is over it.
+- `--accent` is a **variable**. `screen { --accent: #ff8fc7; }` sets it for everything, and `var(--accent)` uses it.
+- When two rules disagree, the more exact one wins: an id before classes, two classes before one. When both are the same,
+  the later one wins. `my/changes.css` comes last.
+- `/* … */` is a remark.
+
+These are needed all the time:
+
+| To | Write |
+|---|---|
+| hide something | `display: none` |
+| put things in a row, or below each other | `display: flex; gap: 8px`, or with `flex-direction: column` |
+| let one of them take the room that is left | `flex: 1; min-width: 0` |
+| put something at a place of the box around it | `position: relative` for that box, and `position: absolute; right: 8px; top: 8px` for the thing |
+| keep the inside away from the edge, or the outside from others | `padding: 8px`, `margin: 8px` |
+| round the corners | `border-radius: 8px` |
+
+## Where is what
+
+The courtroom, with the classes and ids to use in CSS:
+
+```text
++-------------------------------------------------------------------+
+| .banner                      #open-evidence … #open-settings      |
++-----------------------------------------------+-------------------+
+| .court                                        | .side             |
+|  +-----------------------------------------+  |  .judge           |
+|  | .stage                     .commentary  |  |  .emotes .emote   |
+|  |   #viewport                             |  |  .message-options |
+|  |                                         |  |  .tabbed          |
+|  |  .chatbox .name                         |  |    .panels .pill  |
+|  |  .chatbox .message                      |  |    one panel, such|
+|  +-----------------------------------------+  |    as .log        |
++-----------------------------------------------+-------------------+
+| .write    .shouts … #showname .position #say #send                |
++-------------------------------------------------------------------+
+```
+
+| To change | Look in |
+|---|---|
+| Colors, corners, fonts and sizes of everything | `styles/tokens.css` |
+| All buttons, fields, lists, switches (`.pills`) and sliders | `styles/controls.css` |
+| Where the parts of the courtroom are | `screens/courtroom.css`, `screens/courtroom.html` |
+| The scene and the chatbox | `styles/stage.css`, `modules/stage.html` |
+| Health, clocks, *Witness testimony*, *Guilty* | `styles/court-state.css`, `modules/court-state.html` |
+| The log and the out-of-character chat | `styles/log.css`, `styles/ooc.css`, `modules/log-lines.html`, `modules/ooc-lines.html` |
+| Evidence | `styles/evidence.css`, `modules/evidence.html` |
+| Another panel | The files with its name in `styles/` and `modules/`; **Sound** is `volume` |
+| The line to write in | `.write` in `screens/courtroom.css`; its menus in `styles/shouts.css`, `position.css`, `sounds.css`, `writing.css` |
+| A panel in a window of its own | `screens/panel.html` |
+| The server list, the Wardrobe, the settings, the logs, demos | The files with that name in `screens/` |
+
+To find anything else, search the folder for a word that you see on the screen: *Take that* is in `modules/shouts.html`. The
+class next to it leads to its style. To see which element a rule means, give it `outline: 2px solid red` for a moment.
 
 ## The files of a theme
 
@@ -274,6 +389,416 @@ screen[subtheme=night] .banner { display: none; }
 ```
 
 Starter has a light one to look at. If a server asks for a subtheme that your theme does not have, nothing changes.
+
+## Examples
+
+Each example works in a new copy of Starter, except the last one, which is a theme of its own. A block shows the whole file
+that is named above it. Where it says *under* or *in place of* a line, only that line of the file matters.
+
+### Example: other colors and rounder corners
+
+Everything uses the variables in `styles/tokens.css`, so a few of them change every screen.
+
+`my/changes.css`:
+
+```css
+screen {
+  /* Backgrounds, from the lowest to the highest. */
+  --inset: #141019; --drawer: #1a1521; --panel: #201a29; --card: #2a2236; --hover: #30273e; --raised: #463a5a;
+  --line: #3a3049; --line-strong: #54466b;
+
+  /* What is chosen, and the text on it. */
+  --accent: #ff8fc7; --accent-light: #ffb3d9; --accent-ink: #2a1020; --chosen: #56364a;
+
+  --radius: 10px; --radius-inner: 8px;
+}
+```
+
+### Example: a chatbox of glass and gold
+
+`my/changes.css`:
+
+```css
+.stage { --chatbox-height: 34%; }
+
+.stage .chatbox {
+  left: 2%; right: 2%; bottom: 2%;
+  background-image: linear-gradient(#24345ce0, #0c1226f0);
+  border: 2px solid #d8b060; border-radius: 12px;
+}
+.stage .chatbox .name {
+  left: 50%; translate: -50% 50%; border-radius: 999px;
+  background-color: #d8b060; color: #20160a;
+}
+.stage .chatbox .message { top: 26px; }
+.stage .chatbox .more { background-color: #d8b060; }
+
+/* The words that players color. */
+.stage { --chat-green: #7dff9a; --chat-red: #ff7d8c; }
+```
+
+A chatbox that a character brings has the class `own` as well, and rules of its own in `styles/stage.css` that win over
+these. To see yours, speak as a character without one, or turn off the chatboxes of characters in the settings.
+
+### Example: the panels on the left
+
+The courtroom is a grid of two columns. This changes their places, and with them all that belongs to that edge.
+
+`my/changes.css`:
+
+```css
+.courtroom-screen {
+  grid-template-columns: var(--side) minmax(0, 1fr);
+
+  .side { grid-column: 1; border-left: none; border-right: 1px solid var(--line); }
+  .court { grid-column: 2; }
+
+  /* The emote under the mouse shows beside the panels, over the scene. */
+  .emote-preview { right: auto; left: calc(100% + 8px); }
+}
+```
+
+The edge that the mouse can pull is an element, so it moves in the HTML.
+
+`screens/courtroom.html`, in place of `<div id="size-side" class="grip" resize="--side-width" edge="left"></div>`:
+
+```html
+<div id="size-side" class="grip" resize="--side-width" edge="right"></div>
+```
+
+### Example: a part of your own
+
+The song that plays, with a slider and a button, at the top of the courtroom. The names `music.song`, `audio.music` and
+`music.stop` are in the tables under [courtroom](#courtroom).
+
+`my/now-playing.html`:
+
+```html
+<link rel="stylesheet" href="my/now-playing.css">
+<div class="now-playing" if="music.song">
+  <div class="icon icon-note"></div>
+  <div class="song">{music.song}</div>
+  <input type="range" min="0" max="100" bind="audio.music">
+  <button on-click="music.stop">Stop</button>
+</div>
+```
+
+`my/now-playing.css`:
+
+```css
+.now-playing {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px; color: var(--dim);
+
+  .song { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  input { width: 90px; flex: none; }
+  button { height: 22px; line-height: 20px; }
+}
+```
+
+`screens/courtroom.html`, under `<module src="modules/server-tabs.html"></module>`:
+
+```html
+<module src="my/now-playing.html"></module>
+```
+
+### Example: a list
+
+The players that the server lists, as a row of small pictures over the scene. The name shows under the mouse, and a click marks the
+player in the panel **Players**.
+
+`my/people.html`:
+
+```html
+<link rel="stylesheet" href="my/people.css">
+<div class="people">
+  <repeat model="players" as="p">
+    <div class="person" class.own="{p.own}" class.marked="{p.on}" on-click="players.choose({p.id})">
+      <div class="picture"><module src="modules/face.html" name="person-{p.id}" icon="{p.icon}" initials="{p.initials}"></module></div>
+      <div class="person-name">{p.name}</div>
+    </div>
+  </repeat>
+</div>
+```
+
+`my/people.css`:
+
+```css
+.people {
+  position: absolute; left: 0; right: 0; top: 7%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+
+  .person { position: relative; --icon: 34px; }
+  .picture { border: 2px solid #ffffff60; }
+  .own .picture { border-color: var(--gold); }
+  .marked .picture { border-color: var(--accent); }
+  .person-name {
+    position: absolute; left: 50%; top: 100%; translate: -50% 4px; padding: 2px 8px; white-space: nowrap; pointer-events: none;
+    background-color: #000000c0; border-radius: var(--radius); color: #ffffff; opacity: 0; transition: opacity 120ms;
+  }
+  .person:hover .person-name { opacity: 1; }
+}
+```
+
+`screens/courtroom.html`, under `<module src="modules/stage.html"></module>`:
+
+```html
+<module src="my/people.html"></module>
+```
+
+`modules/face.html` belongs to the theme: it shows a picture, and the first letters of the name while there is none. It
+gets the three values that it asks for.
+
+### Example: something that moves
+
+The name over the chatbox comes in from the left whenever somebody else speaks. With another `key`, AsyncAO makes the
+element anew, and its animation begins again.
+
+`modules/stage.html`, in place of `<div id="chat-name" class="name" class.sized="{box.name.sized}" if="chat.name">{chat.name}</div>`:
+
+```html
+<div id="chat-name" class="name" class.sized="{box.name.sized}" if="chat.name" key="{chat.name}">{chat.name}</div>
+```
+
+`my/changes.css`:
+
+```css
+@keyframes name-comes { from { opacity: 0; translate: -40px 0; } to { opacity: 1; translate: 0 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage .chatbox .name { animation: name-comes 220ms ease-out; }
+}
+```
+
+For a sound at the same moment, put `sound="sfx-blink"` or another sound of the server into the element.
+
+### Example: a night version
+
+A [subtheme](#subthemes) with other colors. Players find it in the settings under **Variant**, and servers can ask for it by
+the name of its folder, `night`.
+
+`layout.html`, under `<link rel="subtheme" href="subthemes/light/" title="Light">`:
+
+```html
+<link rel="subtheme" href="subthemes/night/" title="Night">
+```
+
+`subthemes/night/subtheme.css`:
+
+```css
+screen {
+  --inset: #05060a; --drawer: #0a0c14; --panel: #0d101a; --card: #141826; --hover: #1a2032; --raised: #28304a;
+  --line: #1c2234; --line-strong: #2e3854;
+  --accent: #8f9dff; --accent-light: #b0baff; --chosen: #262e52;
+}
+.stage .viewport { filter: brightness(0.75) saturate(0.8); }
+```
+
+### Example: a whole theme from nothing
+
+Six small files that you can play with: a server list, the characters, the courtroom and the settings. It has no windows, no
+evidence and no music list, because [what a theme leaves out is not there](#a-theme-is-whole). Make a folder `tiny` in your
+`themes` folder, put these files into it, and choose **Tiny** in the settings.
+
+`layout.html`:
+
+```html
+<html>
+<head>
+<title>Tiny</title>
+<meta name="format" content="2">
+<meta name="version" content="1.0">
+<meta name="author" content="You">
+<meta name="description" content="As little as possible.">
+<link rel="stylesheet" href="look.css">
+</head>
+<body>
+<module src="servers.html"></module>
+<module src="wardrobe.html"></module>
+<module src="courtroom.html"></module>
+<module src="settings.html"></module>
+</body>
+</html>
+```
+
+`servers.html`: the list `rows` has more than servers in it, so the `if` picks them out.
+
+```html
+<screen name="servers">
+  <div class="bar">
+    <h1>Servers</h1>
+    <input id="search" bind="search.text" placeholder="Search">
+    <button on-click="reload">Reload</button>
+    <button on-click="open(settings)">Settings</button>
+  </div>
+  <div class="problem" if="problem.text">{problem.text}</div>
+  <div class="page">
+    <div if="list.busy">Loading…</div>
+    <div class="problem" if="list.error">{list.error}</div>
+    <repeat model="rows" as="r">
+      <div class="entry" if="r.kind == 'server' && !r.old" on-double-click="join({r.id})">
+        <div class="grow">{r.name}</div>
+        <div>{r.players}</div>
+        <button on-click="join({r.id})">{r.label}</button>
+      </div>
+    </repeat>
+  </div>
+</screen>
+```
+
+`wardrobe.html`: this screen opens after joining a server.
+
+```html
+<screen name="wardrobe">
+  <div class="bar">
+    <h1>Characters</h1>
+    <input id="search" bind="search.text" placeholder="Search">
+    <button if="can.watch" on-click="watch">Spectate</button>
+    <button on-click="leave">Leave</button>
+  </div>
+  <div class="page cards">
+    <repeat model="cards" as="c">
+      <div lazy="yes" class="card" class.taken="{c.taken}" if="c.kind == 'card'" on-click="use({c.character})">
+        <img asset="{c.icon}">
+        <div class="card-name">{c.name}</div>
+      </div>
+    </repeat>
+  </div>
+</screen>
+```
+
+`courtroom.html`: AsyncAO puts the scene into `viewport` and the text into `message`.
+
+```html
+<screen name="courtroom">
+  <div class="bar">
+    <h1>{server}</h1>
+    <button on-click="open(wardrobe)">Characters</button>
+    <button on-click="open(settings)">Settings</button>
+    <button on-click="leave">Leave</button>
+  </div>
+  <div class="problem" if="server.away">{server.problem} <button on-click="server.reconnect">Try again</button></div>
+  <div class="problem" if="notice">{notice} <button on-click="notice.close">OK</button></div>
+  <div class="room">
+    <div class="scene">
+      <div id="viewport" class="viewport"></div>
+      <div class="chatbox" if="chat.shown">
+        <div class="speaker">{chat.name}</div>
+        <div id="message" class="message"></div>
+      </div>
+    </div>
+    <div class="log" stays-at-end="yes">
+      <repeat model="log" as="l">
+        <div>
+          <span class="speaker">{l.name}: </span><span if="!l.message">{l.text}</span>
+          <repeat model="log.{l.id}" as="part"><span class="words" style="color: {part.color}">{part.text}</span></repeat>
+        </div>
+      </repeat>
+    </div>
+  </div>
+  <div class="emotes">
+    <repeat model="emotes" as="e">
+      <button class.on="{e.on}" on-click="emote({e.id})">{e.name}</button>
+    </repeat>
+  </div>
+  <div class="bar">
+    <button class.on="{shouts.objection}" on-click="shouts.choose(objection)">Objection!</button>
+    <input id="say" class="grow" bind="say" placeholder="Say something" on-submit="say">
+    <button on-click="say">Send</button>
+  </div>
+</screen>
+```
+
+`settings.html`: without this screen, players of the theme could not choose another one.
+
+```html
+<screen name="settings">
+  <div class="bar"><h1>Settings</h1><button on-click="back">Back</button></div>
+  <div class="page">
+    <label class="entry"><div class="grow">Theme</div>
+      <select bind="theme.name"><repeat model="themes" as="t"><option value="{t.id}">{t.title}</option></repeat></select>
+    </label>
+    <label class="entry"><div class="grow">Volume</div><input type="range" min="0" max="100" bind="audio.master"></label>
+    <label class="entry"><div class="grow">Showname</div><input bind="chat.showname"></label>
+  </div>
+</screen>
+```
+
+`look.css`: here the scene is as large as the window allows, and always 4 by 3.
+
+```css
+screen {
+  --accent: #ffcf70;
+  --chat-green: #7dff9a; --chat-red: #ff7d8c; --chat-orange: #ffae70; --chat-blue: #80c8ff;
+  --chat-yellow: #fff27a; --chat-pink: #ff9cf0; --chat-cyan: #8af0f0; --chat-grey: #a8b4c4;
+  display: flex; flex-direction: column; height: 100vh; background-color: #1d1a24; color: #e8e4f0;
+  font-family: "Segoe UI", "Noto Sans", sans-serif; font-size: 15px;
+}
+h1 { flex: 1; min-width: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button, input, select {
+  height: 30px; padding: 0 12px; line-height: 28px; white-space: nowrap; color: #e8e4f0; background-color: #35304a;
+  border: 1px solid #4b4566; border-radius: 6px;
+}
+button:hover, button.on { border-color: var(--accent); }
+input[type=range] { width: 160px; height: 4px; padding: 0; color: var(--accent); }
+input[type=range]::thumb { width: 14px; height: 14px; border-radius: 7px; background-color: var(--accent); }
+options { background-color: #35304a; border: 1px solid #4b4566; }
+option { padding: 0 12px; line-height: 28px; }
+option:hover { background-color: #4b4566; }
+
+.grow { flex: 1; min-width: 0; }
+.bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 8px 12px; background-color: #28233a; }
+.problem { flex-shrink: 0; padding: 8px 12px; background-color: #5a2630; }
+.page { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
+.entry { display: flex; align-items: center; gap: 12px; min-height: 42px; margin-bottom: 4px; padding: 6px 12px; background-color: #28233a; border-radius: 6px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, 90px); gap: 8px; align-content: start; }
+.card { height: 90px; text-align: center; background-color: #28233a; border-radius: 6px; overflow: hidden; }
+.card:hover { background-color: #35304a; }
+.card.taken { opacity: 0.4; }
+.card img { width: 60px; height: 60px; }
+.card-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.room { display: flex; flex: 1; min-height: 0; }
+.scene { position: relative; height: min(100vh - 146px, 66vw * 3 / 4); aspect-ratio: 4 / 3; background-color: #000000; }
+.viewport { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.chatbox { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; padding: 8px 14px; background-color: #000000c0; }
+.message { height: calc(100% - 22px); overflow: hidden; font-size: 20px; }
+.speaker { font-weight: 700; color: var(--accent); }
+.log { flex: 1; min-width: 0; overflow: auto; padding: 8px 12px; }
+.words { white-space: pre-wrap; }
+.emotes { display: flex; gap: 6px; flex-shrink: 0; padding: 6px 12px; overflow: auto; }
+```
+
+## Recipes
+
+Shorter ones, for `my/changes.css` or a style sheet of your own.
+
+### Your own font
+
+```css
+@font-face { font-family: "Court"; src: url("../fonts/Court.ttf"); }
+screen { font-family: "Court", "Inter"; }
+```
+
+In a theme that has the `styles/tokens.css` of the default one, `screen { --font: "Court"; }` does the same. A subtheme can
+have another font, as `subthemes/opendyslexic/` does. Chatboxes that characters bring name their own fonts.
+
+### A chatbox from a picture
+
+`border-image` keeps the corners as they are and stretches what is between them. The numbers are pixels of the picture.
+
+```css
+.courtroom-screen .chatbox {
+  background: none; border: 24px solid transparent; border-top-width: 24px;
+  border-image: url("../images/chatbox.png") 24 fill / 24px / 0 stretch;
+}
+```
+
+### A button that shows only under the mouse
+
+```css
+.tools { opacity: 0; transition: opacity 120ms; }
+.row:hover .tools { opacity: 1; }
+```
 
 ## Screens, values and actions
 
@@ -675,67 +1200,6 @@ high, whatever the size of the video is, so texts are as large in a video as in 
 `about.version`, and the lists `about.links.asyncao`, `about.links.ao`, `about.links.art`, `about.links.framework`,
 `about.links.libraries` and `about.links.qt`, each with `label` and `url`. If you share your theme, please leave the
 credits in.
-
-## Recipes
-
-### Other colors everywhere
-
-```css
-screen { --panel: #1d2433; --drawer: #182030; --card: #24304a; --accent: #f0b45a; --accent-ink: #20160a; }
-```
-
-### Your own font
-
-```css
-@font-face { font-family: "Court"; src: url("../fonts/Court.ttf"); }
-screen { font-family: "Court", "Inter"; }
-```
-
-In a theme that has the `styles/tokens.css` of the default one, `screen { --font: "Court"; }` does the same. A subtheme can
-have another font, as `subthemes/opendyslexic/` does. Chatboxes that characters bring name their own fonts.
-
-### A chatbox from a picture
-
-`border-image` keeps the corners as they are and stretches what is between them. The numbers are pixels of the picture.
-
-```css
-.courtroom-screen .chatbox {
-  background: none; border: 24px solid transparent; border-top-width: 24px;
-  border-image: url("../images/chatbox.png") 24 fill / 24px / 0 stretch;
-}
-```
-
-### The panels on the left
-
-```css
-.courtroom-screen { --side-width: 420px; }
-.courtroom-screen .side { order: -1; }
-```
-
-Look at `screens/courtroom.css` first to see whether the screen is a grid or a row; `grid-area` and `order` move things
-without touching the HTML.
-
-### An element of your own
-
-`my/hello.html`:
-
-```html
-<link rel="stylesheet" href="my/hello.css">
-<div class="hello" if="playing">Good luck, {character}!</div>
-```
-
-Then, where it should be in `screens/courtroom.html`:
-
-```html
-<module src="my/hello.html"></module>
-```
-
-### A button that shows only under the mouse
-
-```css
-.tools { opacity: 0; transition: opacity 120ms; }
-.row:hover .tools { opacity: 1; }
-```
 
 ## Good habits
 
