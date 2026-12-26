@@ -490,6 +490,12 @@ void StageTest::commentsComeFromTheCorner()
     add(says(u"b"_s));
     QTRY_VERIFY(!comments.isVisible());
     QVERIFY(m_comment->layers().isEmpty());
+    // Nobody comments on them.
+    add(comment);
+    QTRY_COMPARE(layers().value(1), u"(b)happy"_s);
+    QCOMPARE(m_stage->text().text.text, u"Hold on"_s);
+    QVERIFY(!comments.isVisible());
+    add(message);
     add(comment);
     QTRY_VERIFY(comments.isVisible());
     QVERIFY(comments.isKnown());
@@ -534,6 +540,7 @@ void StageTest::nobodyHearsOfTheCornerAtTheEnd()
 {
     ChatMessage comment = says(u"Hold on"_s);
     comment.group = groupShownAs(ao::courtroom::PairLayout::Commentary);
+    add(comment);
     comment.group->speaker = 2;
     add(comment);
     QTRY_VERIFY(m_stage->comments().isVisible());

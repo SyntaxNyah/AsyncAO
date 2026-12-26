@@ -141,6 +141,7 @@ void Stage::leavePlaying()
 void Stage::clear()
 {
     leavePlaying();
+    m_newestSpeaker = -1;
     m_comments.clear();
     m_figures = {};
     m_camera.reset();
@@ -157,6 +158,7 @@ void Stage::jumpTo(const std::shared_ptr<const courtroom::ChatMessage> &message,
 {
     leavePlaying();
     m_comments.clear();
+    m_newestSpeaker = message->group ? message->group->speaker : -1;
     m_queue.push_back({.message = message,
                        .prepared = nullptr,
                        .scenery = std::nullopt,
@@ -353,7 +355,8 @@ QList<viewport::Layer> Stage::desk() const
 
 void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
 {
-    if (isComment(*message)) {
+    // Nobody comments on what somebody outside of the group says.
+    if (message->group && message->group->isComment() && message->group->focus == m_newestSpeaker) {
         // Not before what it is about.
         if (m_queue.empty()) {
             m_comments.add(message);
@@ -370,6 +373,7 @@ void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
             Q_EMIT skipped(*comment);
         }
     }
+    m_newestSpeaker = message->group ? message->group->speaker : -1;
     m_queue.push_back({.message = message, .prepared = nullptr, .scenery = std::nullopt, .jump = std::nullopt});
     prepareNext();
     advance();
@@ -482,7 +486,8 @@ void Stage::play(const MessagePointer &message, Time now, const std::optional<Ju
     m_shownMoment.reset();
     m_effects.clear();
 
-    if (!content.group || content.group->layout != courtroom::PairLayout::Commentary) {
+    if (!content.group || content.group->layout != courtroom::PairLayout::Commentary
+        || content.group->speaker == m_comments.player()) {
         m_comments.leave();
     }
     m_player.stop(audio::Group::Blips);

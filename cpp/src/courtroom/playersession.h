@@ -61,7 +61,7 @@ public Q_SLOTS:
     // Without a length, for good.
     void ban(int player, std::optional<int> minutes, const QString &reason);
     void setHealth(ao2::PenaltyBar bar, int value);
-    // Where the player stands, for the others in their pair group.
+    // Where the player will stand with their next message, for the previews of their pair group.
     void sendPairPlace(ao2::Offset offset, bool isFlipped);
     // The name is only for animations of a server's own.
     void playAnimation(ao2::RTAnimation animation, const QString &name);

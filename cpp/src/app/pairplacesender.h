@@ -12,7 +12,7 @@ namespace ao::app {
 
 struct Pairing;
 
-// Tells the others in the pair group where the player stands, so that they need no message to see it.
+// Tells the others in the pair group where the player will stand with their next message, for their previews.
 class PairPlaceSender : public QObject
 {
     Q_OBJECT

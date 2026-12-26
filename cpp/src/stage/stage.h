@@ -286,6 +286,8 @@ private:
     bool m_hasDesk = true;
 
     std::deque<Queued> m_queue;
+    // Who speaks in the newest message for the stage, if they are in a pair group.
+    int m_newestSpeaker = -1;
     // Since when the next message could play if its files were there.
     std::optional<Time> m_waitingSince;
     std::optional<Playing> m_playing;

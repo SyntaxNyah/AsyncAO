@@ -31,6 +31,7 @@ private Q_SLOTS:
     void theFirstInvitationHasTheName();
     void theOthersAreToldWhereThePlayerStands();
     void thePreviewShowsWhereTheOthersStand();
+    void aMoveInThePreviewLeavesTheStageAlone();
     void othersOnlyWatch();
     void onlyTheWaysOfTheServerAreOffered();
     void playersAreInvitedFromTheList();
@@ -281,6 +282,42 @@ void GroupPanelTest::thePreviewShowsWhereTheOthersStand()
     QTRY_COMPARE(figures().size(), alone);
 }
 
+void GroupPanelTest::aMoveInThePreviewLeavesTheStageAlone()
+{
+    openPanel(u"pairing"_s);
+    send(u"PU#5#1#Maya#%"_s);
+    send(uR"(PG#together#1#1##{"uid":1}#{"uid":5,"x":30}#%)"_s);
+    say(uR"(PGS#together#1#5#{"uid":1,"name":"Phoenix","emote":"normal","pos":"pro","x":-20,"y":0}#{"uid":5}#%)"_s,
+        u"Maya"_s, u"Hi"_s);
+    QTRY_VERIFY(m_courtroom->stage().text().isFinished);
+    const auto stage = [this] {
+        m_screen->ensurePolished();
+        const auto *item = m_screen->item(u"viewport"_s);
+        QStringList seen{QDebug::toString(item->mapRectToScene(item->boundingRect()))};
+        for (const ao::viewport::Layer &layer : m_courtroom->viewport().layers()) {
+            seen.append(QDebug::toString(layer.offset) + QDebug::toString(layer.isMirrored)
+                        + QDebug::toString(layer.start.count()) + QDebug::toString(layer.picture.size()));
+        }
+        return seen;
+    };
+    QTRY_VERIFY(m_courtroom->viewport().layers().size() >= 2);
+    const QStringList before = stage();
+    const auto *place = m_screen->item(u"pairing-place"_s);
+    const QPoint middle = place->mapRectToScene(place->boundingRect()).center().toPoint();
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, middle);
+    QCOMPARE(stage(), before);
+    for (int step = 1; step <= 5; ++step) {
+        QTest::mouseMove(m_window.get(), middle + QPoint(step * 4, -step));
+        QCOMPARE(stage(), before);
+    }
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, middle);
+    QTRY_VERIFY(!places().isEmpty());
+    // The server tells the group.
+    send(uR"(PG#together#1#1##{"uid":1,"x":10}#{"uid":5,"x":-60,"flip":true}#%)"_s);
+    QTRY_COMPARE(m_courtroom->pairFigures().value(0).offset.x, -60);
+    QCOMPARE(stage(), before);
+}
+
 void GroupPanelTest::othersOnlyWatch()
 {
     openPanel(u"pairing"_s);
@@ -448,6 +485,11 @@ void GroupPanelTest::everyGroupCanBeACommentary()
     QTRY_COMPARE(text(u"chat.name"_s), u"Maya"_s);
     QVERIFY(!isShown(u"comment-picture"_s));
     m_settings->showsGroupsAsCommentary.set(true);
+    // The one to comment on has said nothing yet.
+    say(scene, u"Maya"_s, u"Still there"_s);
+    QTRY_COMPARE(m_courtroom->stage().text().text.text, u"Still there"_s);
+    QVERIFY(!isShown(u"comment-picture"_s));
+    say(QString::fromLatin1(mainScene).replace(u"commentary"_s, u"together"_s), u"Phoenix"_s, u"Hi"_s);
     say(scene, u"Maya"_s, u"From the corner"_s);
     QTRY_VERIFY(isShown(u"comment-picture"_s));
 }
