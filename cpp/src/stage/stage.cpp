@@ -138,9 +138,21 @@ void Stage::leavePlaying()
     m_playing.reset();
 }
 
+void Stage::skip(const Queued &queued)
+{
+    Q_EMIT skipped(*queued.message);
+    for (const auto &comment : queued.comments) {
+        Q_EMIT skipped(*comment);
+    }
+}
+
 void Stage::clear()
 {
+    const std::deque<Queued> dropped = m_queue;
     leavePlaying();
+    for (const Queued &queued : dropped) {
+        skip(queued);
+    }
     m_newest.reset();
     m_comments.clear();
     m_figures = {};
@@ -408,10 +420,7 @@ void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
     if (m_queue.size() >= mostQueued) {
         const Queued oldest = m_queue.front();
         m_queue.pop_front();
-        Q_EMIT skipped(*oldest.message);
-        for (const auto &comment : oldest.comments) {
-            Q_EMIT skipped(*comment);
-        }
+        skip(oldest);
     }
     m_newest = message;
     m_queue.push_back({.message = message, .prepared = nullptr, .scenery = std::nullopt, .jump = std::nullopt});

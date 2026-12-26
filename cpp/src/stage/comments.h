@@ -63,7 +63,7 @@ public:
 
 Q_SIGNALS:
     void began(const ao::stage::PreparedMessage &message);
-    // It is never said, because too many wait.
+    // It is never said, because too many wait or the corner is empty now.
     void skipped(const ao::courtroom::ChatMessage &message);
     // Somebody else is in the corner, or nobody.
     void changed();

@@ -92,6 +92,7 @@ private Q_SLOTS:
     void aCommentatorStandsAtTheirOwnPosition();
     void nobodyHearsOfTheCornerAtTheEnd();
     void aCommentWaitsForWhatItIsAbout();
+    void whatNeverPlaysIsToldOf();
     void commentsCanStayInTheLog();
     void aNarratorLeavesTheSpeaker();
     void messagesWaitForEachOther();
@@ -607,6 +608,30 @@ void StageTest::nobodyHearsOfTheCornerAtTheEnd()
     connect(&m_stage->comments(), &Comments::textChanged, this, [&told] { ++told; });
     m_stage.reset();
     QCOMPARE(told, 0);
+}
+
+void StageTest::whatNeverPlaysIsToldOf()
+{
+    QStringList skipped;
+    connect(m_stage.get(), &Stage::skipped, this, [&](const ChatMessage &message) { skipped.append(message.text); });
+    ChatMessage message = says(u"a"_s);
+    message.group = groupShownAs(ao::courtroom::PairLayout::Commentary);
+    ChatMessage comment = says(QString(200, u'c'));
+    comment.group = message.group;
+    comment.group->speaker = 2;
+    add(message);
+    add(comment);
+    QTRY_VERIFY(m_stage->comments().isVisible());
+    comment.text = u"waits"_s;
+    add(comment);
+    // Somebody who is not in the group closes the corner.
+    add(says(QString(200, u'b')));
+    QTRY_COMPARE(skipped, QStringList{u"waits"_s});
+    QVERIFY(!m_stage->comments().isVisible());
+
+    add(message);
+    m_stage->clear();
+    QCOMPARE(skipped, (QStringList{u"waits"_s, u"a"_s}));
 }
 
 void StageTest::aCommentWaitsForWhatItIsAbout()

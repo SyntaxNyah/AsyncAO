@@ -97,8 +97,11 @@ void Comments::followBackground()
 void Comments::leave()
 {
     m_audio.stop(audio::Group::CommentBlips);
-    m_queue.clear();
     m_waitingSince.reset();
+    const std::deque<Queued> dropped = std::exchange(m_queue, {});
+    for (const Queued &queued : dropped) {
+        Q_EMIT skipped(queued.message->message());
+    }
     if (m_current == nullptr) {
         return;
     }

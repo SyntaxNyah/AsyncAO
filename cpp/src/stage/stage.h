@@ -122,7 +122,7 @@ public:
 Q_SIGNALS:
     // It plays from now on, on the stage or as a comment.
     void began(const ao::stage::PreparedMessage &message);
-    // It never plays, because too many wait.
+    // It never plays, because too many wait or the stage is empty now.
     void skipped(const ao::courtroom::ChatMessage &message);
     void textChanged();
     void evidenceChanged();
@@ -224,6 +224,7 @@ private:
     // The others go when they are still there.
     [[nodiscard]] bool isForCorner(const courtroom::ChatMessage &message);
     void leavePlaying();
+    void skip(const Queued &queued);
     void prepareNext();
     void advance();
     // The same moment on the player's clock.
