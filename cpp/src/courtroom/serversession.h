@@ -42,7 +42,7 @@ public Q_SLOTS:
     void addPlayer(const std::shared_ptr<ao::courtroom::PlayerSession> &player);
     void removePlayer(const std::shared_ptr<ao::courtroom::PlayerSession> &player);
 
-    // The connection is gone. Players that still wait for an answer are refused. Only the first call counts.
+    // The connection is gone, for all of its players. Only the first call counts.
     void end(const QString &error);
 
 Q_SIGNALS:
@@ -55,8 +55,6 @@ Q_SIGNALS:
     void assetAddressChanged(const QString &address);
     void featuresChanged(const ao::courtroom::ServerFeatures &features);
     void charactersChanged(const QList<ao::courtroom::Character> &characters);
-    // Which of the players on the server the first player of the connection is.
-    void numberGiven(int number);
     void playersChanged(const QList<ao::courtroom::Player> &players);
     // A login counts for all players of the connection.
     void moderatorStateChanged(ao2::AuthState state);
@@ -105,7 +103,7 @@ private:
     // From the server's greeting; also the mark of the first player once there are others.
     int m_firstNumber = 0;
     std::vector<Member> m_members;
-    // The server answers in the order it was asked.
+    // The server answers in the order it was asked. Null for one that does not want to join any more.
     std::deque<std::shared_ptr<PlayerSession>> m_waiting;
     // Whom the packet at hand is for; nothing for everyone.
     std::optional<int> m_recipient;

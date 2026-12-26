@@ -69,6 +69,7 @@ MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses)
             Q_EMIT m_screen->actionRequested(action);
         }
     });
+    connect(&m_note, &Note::ended, this, &MainWindow::showSessions);
     // Queued, because a connection can end while its screen goes.
     connect(m_services.connections, &Connections::openChanged, this, &MainWindow::showUpdate, Qt::QueuedConnection);
 }
@@ -76,11 +77,15 @@ MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses)
 void MainWindow::enter(const std::shared_ptr<Room> &room)
 {
     m_services.media->useServer(room->assets().base(), room->server().name);
-    Session *session = m_sessions
-                           .emplace_back(std::make_unique<Session>(++m_lastSession, room, *m_services.settings,
-                                                                   *m_services.inventory, *m_services.chatLogs,
-                                                                   m_services.media->manager(), m_services.sound))
-                           .get();
+    // Beside the others on the same connection.
+    const auto last = std::ranges::find_if(m_sessions.rbegin(), m_sessions.rend(),
+                                           [&room](const auto &each) { return each->room()->isConnectedWith(*room); });
+    Session *session
+        = m_sessions
+              .insert(last != m_sessions.rend() ? last.base() : m_sessions.end(),
+                      std::make_unique<Session>(++m_lastSession, room, *m_services.settings, *m_services.inventory,
+                                                *m_services.chatLogs, m_services.media->manager(), m_services.sound))
+              ->get();
     connect(session, &Session::changed, this, &MainWindow::showSessions);
     const auto showPlaceInFront = [this, session] {
         if (session == m_session) {
@@ -158,19 +163,81 @@ void MainWindow::bringToFront(Session *session)
     openPlaceOf(session);
 }
 
+bool MainWindow::canAddPlayer() const
+{
+    return m_session != nullptr && !m_session->isLost() && !room()->isAway()
+        && room()->features().has(courtroom::feature::severalPlayers);
+}
+
+void MainWindow::addPlayer()
+{
+    if (!canAddPlayer() || m_newPlayer != nullptr) {
+        return;
+    }
+    m_note.clear();
+    m_newPlayer = room()->another();
+    connect(m_newPlayer.get(), &Room::ready, this, [this] {
+        const std::shared_ptr<Room> added = std::exchange(m_newPlayer, nullptr);
+        added->disconnect(this);
+        enter(added);
+    });
+    // Queued, because the room goes with it.
+    connect(
+        m_newPlayer.get(), &Room::ended, this,
+        [this](const QString &reason) {
+            m_newPlayer.reset();
+            m_note.say(reason);
+            showSessions();
+        },
+        Qt::QueuedConnection);
+    m_newPlayer->open();
+    showSessions();
+}
+
+std::function<bool(const std::unique_ptr<Session> &)> MainWindow::endsWith(const Session &session) const
+{
+    return [&session](const std::unique_ptr<Session> &other) {
+        return other.get() == &session
+            || (session.room()->isFirstPlayer() && other->room()->isConnectedWith(*session.room()));
+    };
+}
+
 void MainWindow::leave(const Session &session)
 {
-    const auto place = std::ranges::find(m_sessions, &session, &std::unique_ptr<Session>::get);
+    const auto isLeaving = endsWith(session);
+    if (m_newPlayer != nullptr && session.room()->isFirstPlayer() && m_newPlayer->isConnectedWith(*session.room())) {
+        m_newPlayer->disconnect(this);
+        m_newPlayer.reset();
+    }
+    const auto place = std::distance(m_sessions.begin(), std::ranges::find_if(m_sessions, isLeaving));
+    std::vector<std::unique_ptr<Session>> staying;
     // The Wardrobe screen keeps the room for a moment longer.
-    const std::unique_ptr<Session> ended = std::move(*place);
-    ended->room()->disconnect(this);
-    ended->disconnect(this);
-    const auto next = m_sessions.erase(place);
-    if (ended.get() == m_session) {
-        const auto beside = next != m_sessions.end() || m_sessions.empty() ? next : std::prev(next);
-        bringToFront(beside != m_sessions.end() ? beside->get() : nullptr);
-    } else {
+    std::vector<std::unique_ptr<Session>> ended;
+    for (std::unique_ptr<Session> &each : m_sessions) {
+        (isLeaving(each) ? ended : staying).push_back(std::move(each));
+    }
+    m_sessions = std::move(staying);
+    for (const auto &each : ended) {
+        each->room()->disconnect(this);
+        each->disconnect(this);
+    }
+    if (std::ranges::contains(ended, m_session, &std::unique_ptr<Session>::get)) {
+        const auto last = std::ssize(m_sessions) - 1;
+        bringToFront(m_sessions.empty() ? nullptr
+                                        : m_sessions.at(static_cast<std::size_t>(std::min(place, last))).get());
+    }
+    showSessions();
+}
+
+void MainWindow::askToLeave(const Session &session)
+{
+    const bool endsOthers = std::ranges::count_if(m_sessions, endsWith(session)) > 1;
+    // A theme that cannot ask does not keep the player here.
+    if (endsOthers && !session.isLost() && hasAction(*theme()->screen(m_screenName), u"server.leave.sure"_s)) {
+        m_leaving = session.number();
         showSessions();
+    } else {
+        leave(session);
     }
 }
 
@@ -178,7 +245,11 @@ void MainWindow::showLost(const Session &session)
 {
     // Copies, because the session goes.
     const auto [server, reason] = std::pair(session.room()->server(), session.lostReason());
-    leave(session);
+    // When the whole connection is gone, the others have nothing else to say.
+    const auto first = std::ranges::find_if(m_sessions, [&session](const auto &each) {
+        return each->isLost() && each->room()->isFirstPlayer() && each->room()->isConnectedWith(*session.room());
+    });
+    leave(first != m_sessions.end() ? **first : session);
     open(QString(firstScreen));
     if (auto *page = m_screen->findChild<ServerListPage *>(Qt::FindDirectChildrenOnly)) {
         page->showLost(server, reason);
@@ -205,7 +276,22 @@ ui::Model MainWindow::sessionsModel() const
         entries.append(session->entry());
     }
     const bool isAway = m_session != nullptr && room()->isAway();
+    const Session *leaving = m_leaving ? sessionOf(QString::number(*m_leaving)) : nullptr;
+    QStringList leavingToo;
+    if (leaving != nullptr) {
+        for (const auto &session : m_sessions) {
+            if (session.get() != leaving && endsWith(*leaving)(session)) {
+                const QString character = session->entry().value(u"character"_s);
+                leavingToo.append(character.isEmpty() ? tr("one without a character") : character);
+            }
+        }
+    }
     return {.texts = {{u"servers.any"_s, ui::flag(!m_sessions.empty())},
+                      {u"server.players.can"_s, ui::flag(canAddPlayer())},
+                      {u"server.players.waiting"_s, ui::flag(m_newPlayer != nullptr)},
+                      {u"server.players.problem"_s, m_note.text()},
+                      {u"server.leaving"_s, leaving != nullptr ? leaving->room()->server().name : QString()},
+                      {u"server.leaving.too"_s, leavingToo.join(u", "_s)},
                       {u"server.away"_s, ui::flag(isAway)},
                       {u"server.problem"_s, isAway ? room()->problem() : QString()}},
             .lists = {{u"servers.open"_s, entries}}};
@@ -392,7 +478,7 @@ void MainWindow::addActions(ui::Screen &screen)
     });
     onLeaving(u"leave"_s, [this](const QString &) {
         if (m_session != nullptr) {
-            leave(*m_session);
+            askToLeave(*m_session);
         }
     });
     onLeaving(u"server"_s, [this](const QString &number) {
@@ -404,9 +490,20 @@ void MainWindow::addActions(ui::Screen &screen)
     });
     onLeaving(u"server.leave"_s, [this](const QString &number) {
         if (const Session *session = sessionOf(number)) {
+            askToLeave(*session);
+        }
+    });
+    onLeaving(u"server.leave.sure"_s, [this](const QString &) {
+        const auto number = std::exchange(m_leaving, std::nullopt);
+        if (const Session *session = number ? sessionOf(QString::number(*number)) : nullptr) {
             leave(*session);
         }
     });
+    actions.onAction(u"server.leave.cancel"_s, [this](const QString &) {
+        m_leaving.reset();
+        showSessions();
+    });
+    onLeaving(u"server.add-player"_s, [this](const QString &) { addPlayer(); });
     actions.onAction(u"server.reconnect"_s, [this](const QString &) {
         if (m_session != nullptr) {
             room()->reconnect();

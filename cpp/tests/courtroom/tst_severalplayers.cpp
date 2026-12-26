@@ -36,6 +36,8 @@ private Q_SLOTS:
     void packetsForUnknownPlayersAreIgnored();
     void addedPlayersSendWithTheirNumber();
     void answersComeInTheOrderOfTheRequests();
+    void theListsOfTheConnectionAreForEveryone();
+    void aPlayerCanLeaveBeforeTheAnswer();
     void aRefusedPlayerHearsWhy();
     void serversWithoutTheFeatureAreNotAsked();
     void aPlayerNobodyAskedForIsIgnored();
@@ -170,6 +172,47 @@ void SeveralPlayersTest::answersComeInTheOrderOfTheRequests()
 
     QCOMPARE(secondReady.size(), 0);
     QCOMPARE(thirdReady.size(), 1);
+}
+
+void SeveralPlayersTest::theListsOfTheConnectionAreForEveryone()
+{
+    receive(u"SM#Lobby#Cellar#Songs#a.mp3#%"_s);
+    const std::shared_ptr<PlayerSession> second = PlayerSession::create(thread());
+    const QSignalSpy numbers(second.get(), &PlayerSession::numberGiven);
+    const QSignalSpy areas(second.get(), &PlayerSession::areasChanged);
+    const QSignalSpy music(second.get(), &PlayerSession::musicListChanged);
+    m_session->addPlayer(second);
+    constexpr int number = 4;
+    constexpr int playersInTheCellar = 7;
+
+    receive(u"@3#AP#4#%"_s);
+    receive(u"@4#ARUP#0#2#7#%"_s);
+
+    QCOMPARE(numbers.constLast().constFirst().toInt(), number);
+    QCOMPARE(music.constLast().constFirst().toStringList(), (QStringList{u"Songs"_s, u"a.mp3"_s}));
+    const auto shown = areas.constLast().constFirst().value<QList<Area>>();
+    QCOMPARE(shown.size(), 2);
+    QCOMPARE(shown.constLast().name, u"Cellar"_s);
+    QCOMPARE(shown.constLast().playerCount, playersInTheCellar);
+}
+
+void SeveralPlayersTest::aPlayerCanLeaveBeforeTheAnswer()
+{
+    const std::shared_ptr<PlayerSession> second = PlayerSession::create(thread());
+    m_session->addPlayer(second);
+    m_session->removePlayer(second);
+    const std::shared_ptr<PlayerSession> third = PlayerSession::create(thread());
+    const QSignalSpy ready(third.get(), &PlayerSession::ready);
+    m_session->addPlayer(third);
+    m_sent.clear();
+
+    receive(u"@3#AP#4#%"_s);
+    QCOMPARE(m_sent, QStringList{u"@4#RP#%"_s});
+
+    // The order of the others stays right.
+    receive(u"@3#AP#5#%"_s);
+    receive(u"@5#DONE#%"_s);
+    QCOMPARE(ready.size(), 1);
 }
 
 void SeveralPlayersTest::aRefusedPlayerHearsWhy()

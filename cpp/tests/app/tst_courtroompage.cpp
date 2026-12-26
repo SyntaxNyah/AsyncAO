@@ -380,7 +380,7 @@ void CourtroomPageTest::hotkeysCanDoAllThatTheyOffer()
     for (const ao::app::Hotkeys::Action &action : ao::app::Hotkeys::actions()) {
         const QString name = action.id.section(u'(', 0, 0);
         // These belong to the hotkeys themselves and to the window.
-        if (name != u"wait" && name != u"open") {
+        if (name != u"wait" && name != u"open" && name != u"server.add-player") {
             QVERIFY2(std::ranges::any_of(pages, [&name](const auto *page) { return page->knowsAction(name); }),
                      qPrintable(name));
         }

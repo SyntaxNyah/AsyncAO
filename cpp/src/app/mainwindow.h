@@ -7,6 +7,7 @@
 #include "app/demoplayer.h"
 #include "app/hotkeys.h"
 #include "app/media.h"
+#include "app/note.h"
 #include "app/notifications.h"
 #include "app/pictures.h"
 #include "app/presence.h"
@@ -31,6 +32,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace ao::ui {
@@ -133,10 +135,17 @@ private:
     // Lets the panels of the courtroom have windows.
     void followPanels();
     void enter(const std::shared_ptr<Room> &room);
+    // Another player on the connection to the server in front. It gets a tab once the server has agreed.
+    [[nodiscard]] bool canAddPlayer() const;
+    void addPlayer();
     // Goes to that server, or to the server list with null.
     void bringToFront(Session *session);
-    // Ends the connection. If it was in front, the one beside it comes there.
+    // Those that end when this one does, itself among them: the first player takes the whole connection along.
+    [[nodiscard]] std::function<bool(const std::unique_ptr<Session> &)> endsWith(const Session &session) const;
+    // If it was in front, the one beside it comes there.
     void leave(const Session &session);
+    // The same, but asks first when others would end with it.
+    void askToLeave(const Session &session);
     void showLost(const Session &session);
     // Of the server in front, on the player's Discord profile.
     void showPlace() const;
@@ -162,6 +171,12 @@ private:
     // The servers the player is on, in the order they joined them.
     std::vector<std::unique_ptr<Session>> m_sessions;
     int m_lastSession = 0;
+    // The added player that the server has not answered yet.
+    std::shared_ptr<Room> m_newPlayer;
+    // Why the last one could not be added.
+    Note m_note{this};
+    // The session that the player is asked about, by its number.
+    std::optional<int> m_leaving;
     // The one in front; null while there is none.
     Session *m_session = nullptr;
     std::shared_ptr<DemoPlayer> m_demo;

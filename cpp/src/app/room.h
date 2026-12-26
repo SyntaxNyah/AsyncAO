@@ -1,6 +1,6 @@
 #pragma once
 
-#include "app/connections.h"
+#include "app/server.h"
 #include "courtroom/assetaddresses.h"
 #include "courtroom/chatmessage.h"
 #include "courtroom/commands.h"
@@ -12,63 +12,54 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
-#include <QUrl>
 
 #include <array>
-#include <chrono>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <utility>
 
 namespace ao::app {
 
-struct RoomServer
-{
-    QUrl url;
-    QString name;
-    // As the public lists name it; empty for any other server.
-    QString listedName;
-};
-
-// The player on one server: the connection, and what the server has said. It outlives the screens that show it, and
-// its connections: when one is lost, it can make another and take the player back to where they were.
+// A player on a server, and what the server has said to them. It outlives the screens that show it, and the connections
+// to the server: after another one was made, it takes the player back to where they were.
 class Room : public QObject
 {
     Q_OBJECT
 
 public:
-    // Makes a connection to the server, a new one each time.
-    using Dial = std::function<std::unique_ptr<Connection>()>;
-
-    // Connect to its signals, then open it.
-    Room(Dial dial, RoomServer server);
+    // For the first player on a new connection. Connect to its signals, then open it.
+    Room(Server::Dial dial, RoomServer about);
     Q_DISABLE_COPY_MOVE(Room)
     ~Room() override;
 
-    void open() { m_connection->open(); }
+    void open();
+
+    // For another player on the same connection, which not every server allows. It ends with the first player.
+    [[nodiscard]] std::shared_ptr<Room> another() const;
+    [[nodiscard]] bool isFirstPlayer() const { return m_isFirst; }
+    [[nodiscard]] bool isConnectedWith(const Room &other) const { return m_server == other.m_server; }
 
     // Whether it tries again when the connection is lost. Never after a kick or a ban.
-    void setReconnects(bool reconnects);
-    // The connection is lost, and it tries to get another one.
+    void setReconnects(bool reconnects) { m_server->setReconnects(reconnects); }
+    // The connection is lost, and the player waits to get back in with another one.
     [[nodiscard]] bool isAway() const { return m_isAway; }
     // Why, while it is away.
-    [[nodiscard]] const QString &problem() const { return m_problem; }
+    [[nodiscard]] const QString &problem() const { return m_server->problem(); }
     // Tries at once instead of waiting for the next time.
-    void reconnect();
+    void reconnect() { m_server->reconnect(); }
 
-    [[nodiscard]] const RoomServer &server() const { return m_server; }
-    [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
+    [[nodiscard]] const RoomServer &server() const { return m_server->about(); }
+    [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_server->assets(); }
 
-    [[nodiscard]] const courtroom::ServerFeatures &features() const { return m_features; }
+    [[nodiscard]] const courtroom::ServerFeatures &features() const { return m_server->features(); }
 
     // The server's, by the number it has for each.
-    [[nodiscard]] const QStringList &characters() const { return m_characters; }
+    [[nodiscard]] const QStringList &characters() const { return m_server->characters(); }
     // Somebody has it, which can be this player.
     [[nodiscard]] bool isTaken(int character) const { return m_taken.value(character); }
     // The player's own; nothing while they only watch, or have not picked yet.
     [[nodiscard]] std::optional<int> character() const { return m_character; }
-    [[nodiscard]] QString characterName() const { return m_character ? m_characters.value(*m_character) : QString(); }
+    [[nodiscard]] QString characterName() const { return m_character ? characters().value(*m_character) : QString(); }
     // Whether the server has let the player in, with a character or to watch.
     [[nodiscard]] bool hasEntered() const { return m_hasEntered; }
     // The character the player looks like instead of their own; empty for none.
@@ -89,11 +80,11 @@ public:
     void goToArea(const QString &area);
 
     // Everyone on the server, by their number; empty where the server does not tell.
-    [[nodiscard]] const QList<courtroom::Player> &players() const { return m_players; }
+    [[nodiscard]] const QList<courtroom::Player> &players() const { return m_server->players(); }
     // The number of this one.
     [[nodiscard]] int number() const { return m_number; }
     // After a login the server has agreed to.
-    [[nodiscard]] bool isModerator() const { return m_isModerator; }
+    [[nodiscard]] bool isModerator() const { return m_server->isModerator(); }
     void report(int player, const QString &reason);
     void callModerator(const QString &reason);
     void kick(int player, const QString &reason);
@@ -212,29 +203,27 @@ private:
         bool isWatching = false;
     };
 
-    void followConnection();
+    Room(std::shared_ptr<Server> server, bool isFirst);
+
+    void followServer();
+    // Of the connection that there is now.
+    void followPlayer();
+    void sendRequests();
     void end(const QString &reason);
-    void onClosed(const QString &reason);
+    void onLost(const QString &reason);
+    void onConnectionMade();
     void onReady();
     // Asks for the character the player had, as soon as nobody else has it.
     void takePlace();
     void onPicked(int character);
     void takeAreas(const QList<courtroom::Area> &areas);
 
-    RoomServer m_server;
-    Dial m_dial;
-    std::unique_ptr<Connection> m_connection;
-    QTimer m_retryTimer;
-    std::chrono::milliseconds m_pause;
-    bool m_reconnects = false;
+    std::shared_ptr<Server> m_server;
+    bool m_isFirst = true;
+    std::shared_ptr<courtroom::PlayerSession> m_player;
     bool m_wasReady = false;
     bool m_isAway = false;
-    bool m_isDialing = false;
-    QString m_problem;
     std::optional<Place> m_place;
-    courtroom::AssetAddresses m_assets;
-    courtroom::ServerFeatures m_features;
-    QStringList m_characters;
     QList<bool> m_taken;
     std::optional<int> m_character;
     bool m_hasEntered = false;
@@ -249,9 +238,7 @@ private:
     QStringList m_positions;
     QList<courtroom::Area> m_areas;
     int m_areaList = 0;
-    QList<courtroom::Player> m_players;
     int m_number = 0;
-    bool m_isModerator = false;
     QTimer m_playersTimer;
     QList<ao2::LEEvidenceItem> m_evidence;
     static constexpr std::size_t healthBars = 2;

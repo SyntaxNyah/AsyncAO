@@ -88,8 +88,15 @@ void ServerSession::handle(const ao2::APToClient &packet)
     }
     const std::shared_ptr<PlayerSession> player = m_waiting.front();
     m_waiting.pop_front();
-    if (packet.player_id >= 0) {
+    const bool isAdmitted = packet.player_id >= 0;
+    if (player == nullptr) {
+        if (isAdmitted) {
+            Q_EMIT packetReady({.player = packet.player_id, .packet = ao2::RP(), .legacy = {}});
+        }
+    } else if (isAdmitted) {
         admit(packet.player_id, player);
+        // The server sends these lists only once for a connection.
+        player->copyLists(*m_members.front().player);
     } else {
         Q_EMIT player->refused(packet.refusal);
     }
@@ -99,6 +106,7 @@ void ServerSession::removePlayer(const std::shared_ptr<PlayerSession> &player)
 {
     const auto member = std::ranges::find(m_members, player, &Member::player);
     if (member == m_members.end()) {
+        std::ranges::replace(m_waiting, player, nullptr);
         return;
     }
     if (!member->mark) {
@@ -117,9 +125,7 @@ void ServerSession::end(const QString &error)
     }
     m_pingTimer.stop();
     m_answerTimer.stop();
-    for (const std::shared_ptr<PlayerSession> &player : std::exchange(m_waiting, {})) {
-        Q_EMIT player->refused(tr("The connection to the server ended."));
-    }
+    m_waiting.clear();
     Q_EMIT ended(error);
 }
 
@@ -134,7 +140,6 @@ void ServerSession::handle(const ao2::IDToClient &packet)
 {
     m_firstNumber = packet.player_id;
     m_members.front().player->setServer(m_firstNumber, m_details);
-    Q_EMIT numberGiven(m_firstNumber);
     qCInfo(lcServer) << "server software" << packet.software << packet.version;
 
     // Servers read the start of the version as the AO2 version whose features the client has.

@@ -42,6 +42,8 @@ public:
     // For the ServerSession, on the courtroom thread.
     void setServer(int number, std::shared_ptr<const ServerDetails> server);
     void receive(const ao2::PacketToClient &packet);
+    // The areas and the music of another player on the same connection.
+    void copyLists(const PlayerSession &other);
     [[nodiscard]] int characterId() const;
 
 public Q_SLOTS:
@@ -66,6 +68,8 @@ public Q_SLOTS:
 Q_SIGNALS:
     void packetReady(const ao::protocol::OutgoingPacket &packet);
 
+    // Which of the players on the server it is.
+    void numberGiven(int number);
     // Everything needed to pick a character is there.
     void ready();
     // The server does not want this player.
@@ -134,6 +138,7 @@ private:
 
     void send(ao2::PacketToServer packet, protocol::LegacyFields legacy = {});
     void setAreas(const QStringList &names);
+    void setMusic(const QStringList &music);
     void setTestimony(bool isRecording);
     // For a character, or for everyone.
     void setMuted(int characterId, bool isMuted);
@@ -142,6 +147,7 @@ private:
     std::shared_ptr<const ServerDetails> m_server = std::make_shared<const ServerDetails>();
     std::optional<int> m_characterId;
     QList<Area> m_areas;
+    QStringList m_music;
     std::array<ServerClock, clockCount> m_clocks;
     bool m_recordsTestimony = false;
     // They belong to the packet that comes right after them.

@@ -65,6 +65,9 @@ private Q_SLOTS:
     void joiningOpensTheWardrobe();
     void aLostConnectionLeadsBackToTheServerList();
     void severalServersAreOpenAtOnce();
+    void aServerCanHaveSeveralPlayers();
+    void aServerCanRefuseAnotherPlayer();
+    void addedPlayersReturnAfterALostConnection();
     void edgesFollowTheMouse_data();
     void edgesFollowTheMouse();
     void sizesAreKept();
@@ -94,6 +97,10 @@ private:
     void join();
     // The same from any screen that shows it, as the player does with "+".
     [[nodiscard]] std::unique_ptr<QWebSocket> joinListed();
+    // Joins a server that takes several players and has given the first one Phoenix, and asks for another one.
+    void askForAnother();
+    // The characters of all tabs, with a star at the one in front.
+    [[nodiscard]] QString tabs() const;
     void click(const QString &id);
     [[nodiscard]] QList<Screen *> screens() const;
     // The one that is shown.
@@ -667,6 +674,122 @@ void MainWindowTest::severalServersAreOpenAtOnce()
     QTRY_COMPARE(closed.size(), 1);
     QCOMPARE(current()->model().lists.value(u"servers.open"_s).size(), 1);
     QCOMPARE(second->state(), QAbstractSocket::ConnectedState);
+}
+
+QString MainWindowTest::tabs() const
+{
+    QStringList shown;
+    for (const auto &tab : current()->model().lists.value(u"servers.open"_s)) {
+        shown.append((tab.value(u"on"_s).isEmpty() ? QString() : u"*"_s) + tab.value(u"character"_s));
+    }
+    return shown.join(u'|');
+}
+
+void MainWindowTest::askForAnother()
+{
+    join();
+    current()->ensurePolished();
+    QVERIFY(current()->item(u"tab-add-player"_s) == nullptr);
+    m_player->sendTextMessage(u"FL#several_players#%"_s);
+    m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
+    QTRY_VERIFY(current()->item(u"tab-add-player"_s) != nullptr);
+    QSignalSpy requests(m_player.get(), &QWebSocket::textMessageReceived);
+    click(u"tab-add-player"_s);
+    QTRY_VERIFY(std::ranges::contains(requests, QList<QVariant>{u"AP#%"_s}));
+    QVERIFY(!current()->model().texts.value(u"server.players.waiting"_s).isEmpty());
+}
+
+void MainWindowTest::aServerCanHaveSeveralPlayers()
+{
+    askForAnother();
+    for (const auto *frame : {"@1#AP#7#%", "@7#CharsCheck#0#%", "@7#DONE#%"}) {
+        m_player->sendTextMessage(QString::fromLatin1(frame));
+    }
+    QTRY_VERIFY(current() != nullptr && current()->item(u"cards"_s) != nullptr);
+    QCOMPARE(tabs(), u"Phoenix|*"_s);
+    m_player->sendTextMessage(u"@7#PV#7#CID#0#%"_s);
+    QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
+    QVERIFY(!m_game->hasPendingConnections());
+
+    // Each hears only what is for them.
+    m_player->sendTextMessage(u"@1#MS#0#-#Phoenix#normal#Hello#wit#1#0#0#0#0#0#0#0#0#%"_s);
+    const auto unread = [this](qsizetype index) {
+        return current()->model().lists.value(u"servers.open"_s).value(index).value(u"unread"_s);
+    };
+    QTRY_COMPARE(unread(0), u"1"_s);
+    QVERIFY(unread(1).isEmpty());
+
+    // The first one takes the other along, so the player is asked.
+    click(u"tab-1-leave"_s);
+    QTRY_VERIFY(current()->item(u"leave-cancel"_s) != nullptr);
+    QCOMPARE(current()->model().texts.value(u"server.leaving.too"_s), u"Phoenix"_s);
+    click(u"leave-cancel"_s);
+    QCOMPARE(tabs(), u"Phoenix|*Phoenix"_s);
+
+    // The other one just goes.
+    QSignalSpy requests(m_player.get(), &QWebSocket::textMessageReceived);
+    click(u"tab-2-leave"_s);
+    QTRY_COMPARE(tabs(), u"*Phoenix"_s);
+    QTRY_VERIFY(std::ranges::contains(requests, QList<QVariant>{u"@7#RP#%"_s}));
+    QCOMPARE(m_player->state(), QAbstractSocket::ConnectedState);
+
+    click(u"tab-add-player"_s);
+    for (const auto *frame : {"@1#AP#8#%", "@8#CharsCheck#0#%", "@8#DONE#%"}) {
+        m_player->sendTextMessage(QString::fromLatin1(frame));
+    }
+    QTRY_VERIFY(current() != nullptr && current()->item(u"cards"_s) != nullptr);
+    QSignalSpy closed(m_player.get(), &QWebSocket::disconnected);
+    click(u"tab-1-leave"_s);
+    QTRY_VERIFY(current()->item(u"leave-sure"_s) != nullptr);
+    click(u"leave-sure"_s);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"by-address"_s) != nullptr);
+    QVERIFY(tabs().isEmpty());
+    QTRY_COMPARE(closed.size(), 1);
+}
+
+void MainWindowTest::aServerCanRefuseAnotherPlayer()
+{
+    askForAnother();
+
+    m_player->sendTextMessage(u"AP#-1#The server is full.#%"_s);
+
+    const auto text = [this](const QString &name) { return current()->model().texts.value(name); };
+    QTRY_VERIFY(text(u"server.players.problem"_s).contains(u"The server is full."_s));
+    QVERIFY(text(u"server.players.waiting"_s).isEmpty());
+    QCOMPARE(tabs(), u"*Phoenix"_s);
+    QVERIFY(current()->item(u"say"_s) != nullptr);
+}
+
+void MainWindowTest::addedPlayersReturnAfterALostConnection()
+{
+    askForAnother();
+    for (const auto *frame : {"@1#AP#7#%", "@7#CharsCheck#0#%", "@7#DONE#%", "@7#PV#7#CID#0#%"}) {
+        m_player->sendTextMessage(QString::fromLatin1(frame));
+    }
+    QTRY_COMPARE(tabs(), u"Phoenix|*Phoenix"_s);
+
+    m_player->close();
+    QTRY_VERIFY(current()->item(u"connection-now"_s) != nullptr);
+    click(u"connection-now"_s);
+    QTRY_VERIFY(m_game->hasPendingConnections());
+    m_player.reset(m_game->nextPendingConnection());
+    QSignalSpy requests(m_player.get(), &QWebSocket::textMessageReceived);
+    for (const auto *frame : {"decryptor#34#%", "ID#3#akashi#1#%", "PN#2#100#%", "FL#several_players#%", "SI#1#0#0#%",
+                              "SC#Phoenix#%", "CharsCheck#0#%", "SM#Lobby#a.mp3#%", "DONE#%"}) {
+        m_player->sendTextMessage(QString::fromLatin1(frame));
+    }
+    QTRY_VERIFY(std::ranges::contains(requests, QList<QVariant>{u"AP#%"_s}));
+    for (const auto *frame : {"@3#AP#9#%", "@9#CharsCheck#0#%", "@9#DONE#%"}) {
+        m_player->sendTextMessage(QString::fromLatin1(frame));
+    }
+
+    // With their character of before.
+    QTRY_VERIFY(std::ranges::any_of(
+        requests, [](const auto &request) { return request.constFirst().toString().startsWith(u"@9#CC#9#0#"); }));
+    QTRY_VERIFY(current()->item(u"connection-now"_s) == nullptr);
+    QCOMPARE(tabs(), u"Phoenix|*Phoenix"_s);
+    QVERIFY(current()->item(u"say"_s) != nullptr);
 }
 
 void MainWindowTest::edgesFollowTheMouse_data()

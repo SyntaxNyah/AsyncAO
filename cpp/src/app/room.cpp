@@ -10,62 +10,81 @@ namespace {
 
 // Joining a full server brings hundreds of changes.
 constexpr std::chrono::milliseconds playersPause{50};
-// Before the first new connection. It doubles each time, up to the longest.
-constexpr std::chrono::milliseconds firstPause{2000};
-constexpr std::chrono::milliseconds longestPause{30000};
 
 } // namespace
 
-Room::Room(Dial dial, RoomServer server)
-    : m_server(std::move(server)), m_dial(std::move(dial)), m_connection(m_dial()), m_pause(firstPause)
+Room::Room(Server::Dial dial, RoomServer about)
+    : Room(std::make_shared<Server>(std::move(dial), std::move(about)), true)
 {
-    m_retryTimer.setSingleShot(true);
-    connect(&m_retryTimer, &QTimer::timeout, this, &Room::reconnect);
+}
+
+Room::Room(std::shared_ptr<Server> server, bool isFirst) : m_server(std::move(server)), m_isFirst(isFirst)
+{
     m_playersTimer.setSingleShot(true);
     m_playersTimer.setInterval(playersPause);
     connect(&m_playersTimer, &QTimer::timeout, this, &Room::playersChanged);
-    followConnection();
+    followServer();
+    followPlayer();
 }
 
-void Room::followConnection()
+Room::~Room()
 {
-    const courtroom::ServerSession *session = m_connection->server();
-    const courtroom::PlayerSession *player = m_connection->firstPlayer().get();
-    connect(session, &courtroom::ServerSession::received, this,
-            [this](const protocol::ReceivedPacket &received) { Q_EMIT packetReceived(received.packet); });
-    connect(session, &courtroom::ServerSession::assetAddressChanged, this, [this](const QString &address) {
-        m_assets = courtroom::AssetAddresses(address);
-        Q_EMIT changed();
+    disconnect(m_server.get(), nullptr, this, nullptr);
+    if (m_isFirst) {
+        m_server->close();
+    } else {
+        m_server->removePlayer(m_player);
+    }
+}
+
+void Room::open()
+{
+    if (m_isFirst) {
+        m_server->open();
+    } else {
+        m_server->addPlayer(m_player);
+    }
+}
+
+std::shared_ptr<Room> Room::another() const
+{
+    return std::shared_ptr<Room>(new Room(m_server, false));
+}
+
+void Room::followServer()
+{
+    const Server *server = m_server.get();
+    connect(server, &Server::packetReceived, this, [this](const protocol::ReceivedPacket &received) {
+        if (!received.player || received.player == m_number) {
+            Q_EMIT packetReceived(received.packet);
+        }
     });
-    connect(session, &courtroom::ServerSession::featuresChanged, this,
-            [this](const courtroom::ServerFeatures &features) {
-                m_features = features;
-                Q_EMIT changed();
-            });
-    connect(session, &courtroom::ServerSession::charactersChanged, this,
-            [this](const QList<courtroom::Character> &characters) {
-                m_characters.clear();
-                for (const courtroom::Character &character : characters) {
-                    m_characters.append(character.name);
-                }
-                Q_EMIT changed();
-            });
-    connect(session, &courtroom::ServerSession::playersChanged, this, [this](const QList<courtroom::Player> &players) {
-        m_players = players;
+    connect(server, &Server::changed, this, &Room::changed);
+    connect(server, &Server::playersChanged, this, [this] {
         if (!m_playersTimer.isActive()) {
             m_playersTimer.start();
         }
     });
-    connect(session, &courtroom::ServerSession::numberGiven, this, [this](int number) {
+    connect(server, &Server::moderatorChanged, this, &Room::playersChanged);
+    connect(server, &Server::ended, this, &Room::end);
+    connect(server, &Server::lost, this, &Room::onLost);
+    connect(server, &Server::connectionMade, this, &Room::onConnectionMade);
+    connect(server, &Server::joined, this, [this] {
+        if (m_isAway && !m_isFirst) {
+            m_server->addPlayer(m_player);
+        }
+    });
+}
+
+void Room::followPlayer()
+{
+    const Connection *connection = m_server->connection();
+    m_player = m_isFirst ? connection->firstPlayer() : connection->createPlayer();
+    m_number = 0;
+    const courtroom::PlayerSession *player = m_player.get();
+    connect(player, &courtroom::PlayerSession::numberGiven, this, [this](int number) {
         m_number = number;
         Q_EMIT playersChanged();
-    });
-    connect(session, &courtroom::ServerSession::moderatorStateChanged, this, [this](ao2::AuthState state) {
-        // A login that fails does not end an earlier one.
-        if (state != ao2::AuthState::failed) {
-            m_isModerator = state == ao2::AuthState::success;
-            Q_EMIT playersChanged();
-        }
     });
     connect(player, &courtroom::PlayerSession::takenCharactersChanged, this, [this](const QList<bool> &taken) {
         m_taken = taken;
@@ -146,102 +165,67 @@ void Room::followConnection()
     });
     connect(player, &courtroom::PlayerSession::noticeReceived, this, &Room::noticeReceived);
     connect(player, &courtroom::PlayerSession::animationPlayed, this, &Room::animationPlayed);
-    connect(this, &Room::setHealthRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::setHealth);
-    connect(this, &Room::playAnimationRequested, m_connection->firstPlayer().get(),
-            &courtroom::PlayerSession::playAnimation);
-    connect(this, &Room::addEvidenceRequested, m_connection->firstPlayer().get(),
-            &courtroom::PlayerSession::addEvidence);
-    connect(this, &Room::editEvidenceRequested, m_connection->firstPlayer().get(),
-            &courtroom::PlayerSession::editEvidence);
-    connect(this, &Room::removeEvidenceRequested, m_connection->firstPlayer().get(),
-            &courtroom::PlayerSession::removeEvidence);
-    connect(this, &Room::reportRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::callModerator);
-    connect(this, &Room::kickRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::kick);
-    connect(this, &Room::banRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::ban);
-    connect(this, &Room::goToAreaRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::goToArea);
     connect(player, &courtroom::PlayerSession::refused, this,
-            [this](const QString &reason) { end(tr("%1 refused you: %2").arg(m_server.name, reason)); });
-    connect(session, &courtroom::ServerSession::removed, this,
-            [this](courtroom::RemovalKind kind, const QString &reason) {
-                end((kind == courtroom::RemovalKind::Banned ? tr("%1 has banned you: %2") : tr("%1 has kicked you: %2"))
-                        .arg(m_server.name, reason));
-            });
-    const Connection *closing = m_connection.get();
-    connect(closing, &Connection::closed, this, [this](const QString &error) {
-        onClosed(error.isEmpty() ? tr("%1 closed the connection.").arg(m_server.name)
-                                 : tr("%1: %2").arg(m_server.name, error));
-    });
-    connect(this, &Room::pickRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::pickCharacter);
-    connect(this, &Room::sayOocRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::sendOoc);
-    connect(this, &Room::playSongRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::playSong);
-    connect(this, &Room::sayRequested, m_connection->firstPlayer().get(), &courtroom::PlayerSession::sendChatMessage);
+            [this](const QString &reason) { end(tr("%1 refused you: %2").arg(server().name, reason)); });
+    sendRequests();
 }
 
-Room::~Room() = default;
+void Room::sendRequests()
+{
+    const courtroom::PlayerSession *player = m_player.get();
+    connect(this, &Room::pickRequested, player, &courtroom::PlayerSession::pickCharacter);
+    connect(this, &Room::sayRequested, player, &courtroom::PlayerSession::sendChatMessage);
+    connect(this, &Room::sayOocRequested, player, &courtroom::PlayerSession::sendOoc);
+    connect(this, &Room::playSongRequested, player, &courtroom::PlayerSession::playSong);
+    connect(this, &Room::goToAreaRequested, player, &courtroom::PlayerSession::goToArea);
+    connect(this, &Room::setHealthRequested, player, &courtroom::PlayerSession::setHealth);
+    connect(this, &Room::playAnimationRequested, player, &courtroom::PlayerSession::playAnimation);
+    connect(this, &Room::addEvidenceRequested, player, &courtroom::PlayerSession::addEvidence);
+    connect(this, &Room::editEvidenceRequested, player, &courtroom::PlayerSession::editEvidence);
+    connect(this, &Room::removeEvidenceRequested, player, &courtroom::PlayerSession::removeEvidence);
+    connect(this, &Room::reportRequested, player, &courtroom::PlayerSession::callModerator);
+    connect(this, &Room::kickRequested, player, &courtroom::PlayerSession::kick);
+    connect(this, &Room::banRequested, player, &courtroom::PlayerSession::ban);
+}
 
 void Room::end(const QString &reason)
 {
-    // The first reason is the real one; the end of the connection comes after it.
     if (!std::exchange(m_hasEnded, true)) {
         Q_EMIT ended(reason);
     }
 }
 
-void Room::setReconnects(bool reconnects)
+void Room::onLost(const QString &reason)
 {
-    m_reconnects = reconnects;
-    if (!reconnects && m_isAway) {
-        m_retryTimer.stop();
-        end(m_problem);
-    }
-}
-
-void Room::onClosed(const QString &reason)
-{
-    if (m_hasEnded) {
-        return;
-    }
-    if (!m_reconnects || !m_wasReady) {
+    if (!m_wasReady) {
         end(reason);
         return;
     }
-    m_problem = reason;
-    m_isDialing = false;
     if (!std::exchange(m_isAway, true)) {
         // One who was still waiting for their character waits on.
         if (m_hasEntered && !m_place) {
             m_place = Place{.character = characterName(), .worn = m_worn};
         }
-        Q_EMIT oocReceived(m_server.name, tr("%1 Trying to connect again.").arg(reason), true);
+        Q_EMIT oocReceived(server().name, tr("%1 Trying to connect again.").arg(reason), true);
     }
-    m_retryTimer.start(m_pause);
-    m_pause = std::min(2 * m_pause, longestPause);
     Q_EMIT awayChanged();
 }
 
-void Room::reconnect()
+void Room::onConnectionMade()
 {
-    if (!m_isAway || std::exchange(m_isDialing, true)) {
-        return;
-    }
-    m_retryTimer.stop();
-    disconnect(m_connection->firstPlayer().get());
-    // The new server state comes with the new connection; this is what it only tells when there is something to tell.
-    m_isModerator = false;
+    m_player->disconnect(this);
+    disconnect(m_player.get());
+    // The rest comes again with the new connection; this is what it only tells when there is something to tell.
     m_isMuted = false;
-    m_players.clear();
     m_commands = {};
     m_health.fill(std::nullopt);
     m_recordsTestimony = false;
     m_clocks.fill({});
-    m_connection = m_dial();
-    followConnection();
-    Q_EMIT playersChanged();
+    followPlayer();
     Q_EMIT commandsChanged();
     Q_EMIT courtChanged();
     Q_EMIT clocksChanged();
     Q_EMIT mutedChanged();
-    m_connection->open();
 }
 
 void Room::onReady()
@@ -252,10 +236,7 @@ void Room::onReady()
         return;
     }
     m_isAway = false;
-    m_isDialing = false;
-    m_problem.clear();
-    m_pause = firstPause;
-    Q_EMIT oocReceived(m_server.name, tr("Connected again."), true);
+    Q_EMIT oocReceived(server().name, tr("Connected again."), true);
     Q_EMIT awayChanged();
     takePlace();
 }
@@ -265,7 +246,7 @@ void Room::takePlace()
     if (!m_place || m_isAway) {
         return;
     }
-    const auto character = static_cast<int>(m_characters.indexOf(m_place->character));
+    const auto character = static_cast<int>(characters().indexOf(m_place->character));
     // The server can take a while to notice that the old connection is gone, and the character is taken until then.
     if (character < 0 || isTaken(character)) {
         if (!m_place->isWatching) {
@@ -280,7 +261,7 @@ void Room::takePlace()
 
 void Room::onPicked(int character)
 {
-    m_character = character >= 0 && character < m_characters.size() ? std::optional(character) : std::nullopt;
+    m_character = character >= 0 && character < characters().size() ? std::optional(character) : std::nullopt;
     m_hasEntered = true;
     const auto next = std::exchange(m_wearNext, std::nullopt);
     m_worn = next && next->first == character ? next->second : QString();
@@ -311,8 +292,8 @@ void Room::takeAreas(const QList<courtroom::Area> &areas)
 
 QString Room::areaName() const
 {
-    const auto own = std::ranges::find(m_players, m_number, &courtroom::Player::id);
-    return own != m_players.cend() ? m_areas.value(own->areaId).name : QString();
+    const auto own = std::ranges::find(players(), m_number, &courtroom::Player::id);
+    return own != players().cend() ? m_areas.value(own->areaId).name : QString();
 }
 
 void Room::callModerator(const QString &reason)

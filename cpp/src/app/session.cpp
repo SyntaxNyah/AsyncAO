@@ -107,6 +107,7 @@ ui::Model::Entry Session::entry() const
             {u"character"_s, m_room->worn().isEmpty() ? m_room->characterName() : m_room->worn()},
             {u"unread"_s, m_unread > 0 ? unread : QString()},
             {u"on"_s, ui::flag(m_isInFront)},
+            {u"added"_s, ui::flag(!m_room->isFirstPlayer())},
             {u"away"_s, ui::flag(m_room->isAway())},
             {u"lost"_s, ui::flag(isLost())}};
 }

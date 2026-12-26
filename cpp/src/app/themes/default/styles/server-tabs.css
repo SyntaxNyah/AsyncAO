@@ -15,5 +15,9 @@
   .tab-leave, .tab-add { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; font-size: 10px; color: var(--dim); border-radius: var(--radius-small); }
   .tab-leave:hover { color: #ffffff; background-color: var(--danger); }
   .tab-add { width: 24px; height: 22px; margin-bottom: 2px; font-size: 12px; }
+  .server-tab.added { margin-left: -3px; border-left-style: dashed; }
+  .tab-add-player { display: flex; align-items: center; gap: 5px; flex-shrink: 0; height: 22px; margin-bottom: 2px; padding: 0 7px; font-size: 12px; color: var(--dim); border-radius: var(--radius-small); .icon { font-size: 9px; } }
+  .tab-add-player:hover { color: var(--text); background-color: var(--raised); }
+  .tab-add-player:disabled { color: var(--faint); background-color: transparent; }
   .tab-add:hover { color: var(--text); background-color: var(--raised); }
 }

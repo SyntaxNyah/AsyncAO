@@ -27,7 +27,6 @@ private Q_SLOTS:
     void theSameServerCanBeJoinedTwice();
     void oneConnectionEndsWithoutTheOther();
     void aSecondPlayerSharesTheSocketWhereAllowed();
-    void aWaitingPlayerIsRefusedWhenTheConnectionEnds();
     void theReasonForAKickComesBeforeTheEnd();
     void everySocketHasItsOwnThread();
     void connectionsCanGoWhilePacketsArrive();
@@ -135,7 +134,7 @@ void ConnectionsTest::aSecondPlayerSharesTheSocketWhereAllowed()
     serverSide(0)->sendTextMessage(u"CT#Server#hello#1#%"_s);
     const QSignalSpy firstOoc(connection->firstPlayer().get(), &PlayerSession::oocReceived);
     QTRY_COMPARE(firstOoc.size(), 1);
-    const std::shared_ptr<PlayerSession> player = m_connections->createPlayer();
+    const std::shared_ptr<PlayerSession> player = connection->createPlayer();
     const QSignalSpy ready(player.get(), &PlayerSession::ready);
 
     connection->addPlayer(player);
@@ -146,25 +145,6 @@ void ConnectionsTest::aSecondPlayerSharesTheSocketWhereAllowed()
 
     QTRY_COMPARE(ready.size(), 1);
     QVERIFY(!m_server->hasPendingConnections());
-}
-
-void ConnectionsTest::aWaitingPlayerIsRefusedWhenTheConnectionEnds()
-{
-    const auto connection = connectToServer();
-    QCOMPARE(m_serverSides.size(), 1U);
-    QSignalSpy requests(serverSide(0), &QWebSocket::textMessageReceived);
-    serverSide(0)->sendTextMessage(u"FL#several_players#%"_s);
-    serverSide(0)->sendTextMessage(u"CT#Server#hello#1#%"_s);
-    const QSignalSpy firstOoc(connection->firstPlayer().get(), &PlayerSession::oocReceived);
-    QTRY_COMPARE(firstOoc.size(), 1);
-    const std::shared_ptr<PlayerSession> player = m_connections->createPlayer();
-    const QSignalSpy refused(player.get(), &PlayerSession::refused);
-    connection->addPlayer(player);
-    QVERIFY(requests.wait());
-
-    serverSide(0)->close();
-
-    QTRY_COMPARE(refused.size(), 1);
 }
 
 void ConnectionsTest::theReasonForAKickComesBeforeTheEnd()

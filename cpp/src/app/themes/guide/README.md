@@ -287,9 +287,11 @@ Every screen can use:
 | action `open(…)` | Goes to a screen: `servers`, `settings`, `logs`, `about`; `wardrobe` and `courtroom` while on a server; `demo` while one plays |
 | action `back` | To the courtroom, or to the server list while on no server |
 | action `leave` | Leaves the server in front |
-| list `servers.open` | The servers the player is on: `id`, `name`, `character`, `on` (in front), `away` (tries to connect again), `lost`, `unread` (number of new messages) |
+| list `servers.open` | The servers the player is on: `id`, `name`, `character`, `on` (in front), `away` (tries to connect again), `lost`, `unread` (number of new messages), `added` (another player on the connection of the one before it) |
 | `servers.any` | On while there is one |
 | actions `server(id)`, `server.leave(id)` | Brings one to the front, or leaves it |
+| `server.players.can`, `server.players.waiting`, `server.players.problem`; action `server.add-player` | The server in front takes several players from one connection; it has not answered yet; why it did not take one, for a few seconds |
+| `server.leaving`, `server.leaving.too`; actions `server.leave.sure`, `server.leave.cancel` | The server that the player is about to leave, and the characters they have there that would leave as well. Without `server.leave.sure` on a screen nobody is asked |
 | `server.away`, `server.problem`; action `server.reconnect` | The connection to the server in front is lost and the program tries to get another one, and why it was lost; tries at once |
 | action `sizes.reset` | Every size that was pulled goes back |
 | action `about.open(address)` | Opens a page in the browser |

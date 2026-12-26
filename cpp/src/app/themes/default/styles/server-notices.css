@@ -1,0 +1,7 @@
+.server-question {
+  position: absolute; left: 50%; top: 64px; z-index: 40; width: 400px; translate: -50% 0; display: flex; flex-direction: column; gap: 10px; padding: 16px;
+  color: var(--soft); background-color: var(--card); border: 1px solid var(--accent); border-radius: var(--radius-large); box-shadow: 0 8px 28px #000000a0; animation: appear 160ms ease-out;
+  .notice-title { font-weight: 700; color: var(--text); }
+  .notice-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+}
+.server-question.problem { color: var(--danger-soft); border-color: var(--danger-line); }

@@ -33,7 +33,12 @@ public:
 
     void open() { Q_EMIT openRequested(); }
     void close() { Q_EMIT closeRequested(); }
-    // For servers that allow several players on one socket; any other server needs another connection.
+    // For servers that allow several players on one socket; any other server needs another connection. Connect to the
+    // player before adding it.
+    [[nodiscard]] std::shared_ptr<courtroom::PlayerSession> createPlayer() const
+    {
+        return courtroom::PlayerSession::create(m_firstPlayer->thread());
+    }
     void addPlayer(const std::shared_ptr<courtroom::PlayerSession> &player) { Q_EMIT playerAdded(player); }
     void removePlayer(const std::shared_ptr<courtroom::PlayerSession> &player) { Q_EMIT playerRemoved(player); }
 
@@ -80,8 +85,6 @@ public:
     [[nodiscard]] std::unique_ptr<Connection> create(const ServerAddress &address);
     // Whether any connection is still open or being opened.
     [[nodiscard]] bool isAnyOpen() const { return m_openCount > 0; }
-    // For Connection::addPlayer().
-    [[nodiscard]] std::shared_ptr<courtroom::PlayerSession> createPlayer();
 
 private:
     QThread *startThread(const QString &name);

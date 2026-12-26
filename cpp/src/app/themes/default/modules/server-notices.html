@@ -1,0 +1,11 @@
+<!-- What concerns the servers that the player is on. It lies over the screen, so it stands at the end of each one with the tabs. -->
+<link rel="stylesheet" href="styles/server-notices.css">
+<div id="player-problem" class="server-question problem" if="server.players.problem">{server.players.problem}</div>
+<div id="leave-question" class="server-question" if="server.leaving">
+  <div class="notice-title">Leave {server.leaving}?</div>
+  <div>Your other players there leave with this one, because they came through it: {server.leaving.too}.</div>
+  <div class="notice-buttons">
+    <button id="leave-cancel" on-click="server.leave.cancel">Stay</button>
+    <button id="leave-sure" class="danger" on-click="server.leave.sure">Leave with all</button>
+  </div>
+</div>

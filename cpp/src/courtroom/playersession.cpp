@@ -33,8 +33,17 @@ std::shared_ptr<PlayerSession> PlayerSession::create(QThread *courtroomThread)
 
 void PlayerSession::setServer(int number, std::shared_ptr<const ServerDetails> server)
 {
-    m_number = number;
     m_server = std::move(server);
+    if (std::exchange(m_number, number) != number) {
+        Q_EMIT numberGiven(number);
+    }
+}
+
+void PlayerSession::copyLists(const PlayerSession &other)
+{
+    m_areas = other.m_areas;
+    Q_EMIT areasChanged(m_areas);
+    setMusic(other.m_music);
 }
 
 int PlayerSession::characterId() const
@@ -95,7 +104,7 @@ void PlayerSession::handle(const ao2::SM &packet)
 {
     const AreasAndMusic lists = splitAreasAndMusic(packet.music_list);
     setAreas(lists.areas);
-    Q_EMIT musicListChanged(lists.music);
+    setMusic(lists.music);
 }
 
 void PlayerSession::handle(const ao2::FM &packet)
@@ -104,7 +113,13 @@ void PlayerSession::handle(const ao2::FM &packet)
     for (const ao2::FMMusicListItem &item : packet.music_list) {
         music.append(item.name);
     }
-    Q_EMIT musicListChanged(music);
+    setMusic(music);
+}
+
+void PlayerSession::setMusic(const QStringList &music)
+{
+    m_music = music;
+    Q_EMIT musicListChanged(m_music);
 }
 
 void PlayerSession::handle(const ao2::FA &packet)

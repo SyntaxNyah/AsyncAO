@@ -77,11 +77,6 @@ std::unique_ptr<Connection> Connections::create(const ServerAddress &address)
     return connection;
 }
 
-std::shared_ptr<PlayerSession> Connections::createPlayer()
-{
-    return PlayerSession::create(m_courtroomThread);
-}
-
 } // namespace ao::app
 
 #include "moc_connections.cpp"
