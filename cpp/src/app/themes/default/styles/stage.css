@@ -46,6 +46,7 @@
     border: 2px solid #f0f0e8; border-radius: var(--radius-small); box-shadow: 0 4px 14px #00000090;
     transform-origin: 100% 0; animation: evidence-comes 260ms ease-out; --letters: calc(var(--message-size) * 0.7);
   }
+  .commentary.left { right: auto; left: 3%; transform-origin: 0 0; }
   .commentary.again { animation: none; }
   .comment-picture { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .comment { position: absolute; left: 0; right: 0; bottom: 0; height: 36%; visibility: hidden; background-color: #101014d0; border-top: 1px solid #ffffff40; }
@@ -61,6 +62,7 @@
   /* Beside whoever comments. */
   .shown-evidence.beside { right: 40%; }
   .shown-evidence.left { right: auto; left: 4%; transform-origin: 0 0; }
+  .shown-evidence.left.right-of-comment { left: 40%; }
   .shown-evidence.again { animation: none; }
   .shown-evidence:hover { border-color: var(--accent); }
   .shown-name { visibility: hidden; padding: 4px; text-align: center; font-size: 13px; overflow-wrap: anywhere; color: #303030; }

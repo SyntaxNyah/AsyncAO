@@ -96,6 +96,8 @@ public:
     [[nodiscard]] bool isLoading() const;
 
     [[nodiscard]] const ShownText &text() const { return m_text; }
+    // Whoever has the stage stands on the right of it, so that a comment belongs on the left.
+    [[nodiscard]] bool isRightTaken() const;
     [[nodiscard]] const Comments &comments() const { return m_comments; }
     [[nodiscard]] const std::optional<PresentedEvidence> &evidence() const { return m_evidence; }
     // The chatbox shakes with the scene.

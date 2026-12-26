@@ -366,7 +366,7 @@ and color:
 | `flash` | A flash that nobody has a picture for. It is a number that counts up: use it as `key` so that it starts again |
 | `effect`; element `effect` | There is an effect that belongs before the chatbox; the program shows it in the element with this id |
 | `sticker`; element `sticker` | The speaker's character has a picture to lie over the chatbox; the program shows it in the element with this id |
-| `comment`, `comment.name`, `comment.shown`, `comment.again`; elements `comment-picture`, `comment-message` | A member of a pair group comments while another one speaks: a number for each of them, so use it as `key`; whose comment it is; there is something to read; they have commented before. The program shows the character and the text in the elements with these ids |
+| `comment`, `comment.name`, `comment.shown`, `comment.again`, `comment.left`; elements `comment-picture`, `comment-message` | A member of a pair group comments while another one speaks: a number for each of them, so use it as `key`; whose comment it is; there is something to read; they have commented before; it belongs on the left, as the speaker stands on the right. The program shows the character and the text in the elements with these ids |
 | `shown.evidence`, `shown.name`, `shown.picture`, `shown.left`, `shown.again`; action `evidence.open(number)` | The evidence shown with a message, on which side, and whether it has shown before |
 | `judge` | The player may use the controls of a judge |
 | `invitation`, `invitation.members`, `invitation.commentary`, `invitation.seconds`; actions `pair.accept`, `pair.decline` | Who invites the player to a pair group; how many are in it; the player would comment from the corner; how long the invitation can still be answered |

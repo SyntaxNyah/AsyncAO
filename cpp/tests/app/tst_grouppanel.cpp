@@ -35,6 +35,7 @@ private Q_SLOTS:
     void playersAreInvitedFromTheList();
     void aServerWithoutGroupsHasPairsAsBefore();
     void aCommentatorComesIn();
+    void aCommentDoesNotCoverTheSpeaker();
     void everyGroupCanBeACommentary();
 
 private:
@@ -208,10 +209,36 @@ void GroupPanelTest::aCommentatorComesIn()
     QVERIFY(!m_courtroom->stage().text().isFinished);
     QCOMPARE(m_courtroom->log().constLast().text, u"Oh no"_s);
 
+    QVERIFY(text(u"comment.left"_s).isEmpty());
+
     // They only come in once.
     say(QString::fromLatin1(commentScene), u"Maya"_s, u"Again"_s);
     QTRY_COMPARE(m_courtroom->log().constLast().text, u"Again"_s);
     QCOMPARE(sounds.size(), 1);
+}
+
+void GroupPanelTest::aCommentDoesNotCoverTheSpeaker()
+{
+    openPanel(u"log"_s);
+    const auto isLeft = [this] {
+        const auto *picture = m_screen->item(u"comment-picture"_s);
+        const auto *stage = m_screen->item(u"viewport"_s);
+        return picture->mapToScene(picture->boundingRect().center()).x()
+            < stage->mapToScene(stage->boundingRect().center()).x();
+    };
+    // The one with the stage is the prosecutor, and then the defence.
+    const QString message = u"MS#1#-#Phoenix#normal#Hi#%1#0#0#0#0#0#0#0#0#0##-1###0&0#0#0#0#0#0####0###%"_s;
+    send(QString::fromLatin1(mainScene));
+    send(message.arg(u"pro"_s));
+    say(QString::fromLatin1(commentScene), u"Maya"_s, u"Oh no"_s);
+    QTRY_VERIFY(isShown(u"comment-picture"_s));
+    m_screen->ensurePolished();
+    QVERIFY(isLeft());
+    send(QString::fromLatin1(mainScene));
+    send(message.arg(u"def"_s));
+    QTRY_VERIFY(text(u"comment.left"_s).isEmpty());
+    m_screen->ensurePolished();
+    QVERIFY(!isLeft());
 }
 
 void GroupPanelTest::everyGroupCanBeACommentary()

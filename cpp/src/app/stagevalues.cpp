@@ -60,19 +60,25 @@ QHash<QString, QString> stageValues(const stage::Stage &stage)
                    {u"effect"_s, flag(stage.hasEffectOverChatbox())},
                    {u"sticker"_s, flag(stage.hasSticker())},
                    {u"flash"_s, flashes > 0 ? QString::number(flashes) : QString()}});
-    values.insert(commentValues(stage.comments()));
+    values.insert(commentValues(stage));
     values.insert(chatboxValues(stage.text().chatbox));
     return values;
 }
 
-QHash<QString, QString> commentValues(const stage::Comments &comments)
+QHash<QString, QString> commentValues(const stage::Stage &stage)
 {
+    const stage::Comments &comments = stage.comments();
     if (!comments.isVisible()) {
-        return {{u"comment"_s, {}}, {u"comment.again"_s, {}}, {u"comment.name"_s, {}}, {u"comment.shown"_s, {}}};
+        return {{u"comment"_s, {}},
+                {u"comment.again"_s, {}},
+                {u"comment.left"_s, {}},
+                {u"comment.name"_s, {}},
+                {u"comment.shown"_s, {}}};
     }
     const stage::ShownText &text = comments.text();
     return {{u"comment"_s, QString::number(comments.player())},
             {u"comment.again"_s, flag(comments.isKnown())},
+            {u"comment.left"_s, flag(stage.isRightTaken())},
             {u"comment.name"_s, text.showname},
             {u"comment.shown"_s, flag(text.isVisible)}};
 }

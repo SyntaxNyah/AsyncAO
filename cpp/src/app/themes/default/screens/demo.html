@@ -9,7 +9,7 @@
   <div class="court">
     <div class="stage">
       <module src="modules/stage.html"></module>
-      <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.beside="{comment}" if="shown.evidence">
+      <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.beside="{comment}" class.right-of-comment="{comment.left}" if="shown.evidence">
         <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>
       </div>
       <div id="demo-video-picture" class="demo-video-picture" if="demo.video.running"></div>

@@ -36,9 +36,8 @@ void StageView::showText()
 
 void StageView::showComment()
 {
-    const stage::Comments &comments = m_stage.comments();
-    m_comment.show(comments.text());
-    const QHash<QString, QString> values = commentValues(comments);
+    m_comment.show(m_stage.comments().text());
+    const QHash<QString, QString> values = commentValues(m_stage);
     for (const auto &[name, value] : values.asKeyValueRange()) {
         m_screen.setValue(name, value);
     }

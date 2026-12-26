@@ -16,7 +16,7 @@
     <div class="stage">
       <module src="modules/stage.html"></module>
       <div if="shown.evidence && !shown.again" sound="sfx-evidenceshoop"></div>
-      <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.beside="{comment}" class.again="{shown.again}" if="shown.evidence" on-click="evidence.open({shown.evidence})">
+      <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.beside="{comment}" class.right-of-comment="{comment.left}" class.again="{shown.again}" if="shown.evidence" on-click="evidence.open({shown.evidence})">
         <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>
       </div>
       <div class="over-stage" if="over.evidence"><module src="modules/evidence.html"></module><div id="size-record" class="grip" resize="--record-height" edge="bottom"></div></div>

@@ -186,6 +186,14 @@ bool Stage::isIdle() const
     return m_queue.empty() && m_viewport.now() >= nextStart() && m_comments.isIdle();
 }
 
+bool Stage::isRightTaken() const
+{
+    // The stage may still be on its way there.
+    const bool hasSpeaker = m_playing && !m_playing->message->message().emote.isEmpty();
+    const QString &position = hasSpeaker ? m_playing->message->message().position : m_position;
+    return position.startsWith(u"pro") || position == u"hld";
+}
+
 bool Stage::isLoading() const
 {
     const auto waits = [](const MessagePointer &message) { return message != nullptr && !message->isReady(); };
