@@ -58,6 +58,9 @@ void sortServers(QList<ServerListEntry> &servers);
 
 // The public lists, most important first.
 [[nodiscard]] QList<QUrl> defaultServerListAddresses();
+// Of the list that this master server has: the address of the server, as in AO2-Client, or of the list itself. Not
+// valid when it is no web address.
+[[nodiscard]] QUrl serverListAddress(const QString &text);
 
 // Downloads several lists at once and gives the servers of all that could be read.
 // It lives on the thread that created it and needs an event loop there.

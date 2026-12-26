@@ -177,6 +177,14 @@ void ElementItem::setInteractive(bool reactsToState, bool isClickable)
     applyPointer();
 }
 
+void ElementItem::setRightClickable(bool isRightClickable)
+{
+    if (m_isRightClickable != isRightClickable) {
+        m_isRightClickable = isRightClickable;
+        applyPointer();
+    }
+}
+
 void ElementItem::setDraggable(bool isDraggable)
 {
     if (m_isDraggable != isDraggable) {
@@ -195,7 +203,10 @@ void ElementItem::applyPointer()
 {
     const bool isPressable = m_takesPointer && (m_isClickable || m_isDraggable || m_tracksPointer);
     setAcceptHoverEvents(m_takesPointer && m_reactsToState);
-    setAcceptedMouseButtons(isPressable ? Qt::LeftButton : Qt::NoButton);
+    Qt::MouseButtons buttons;
+    buttons.setFlag(Qt::LeftButton, isPressable);
+    buttons.setFlag(Qt::RightButton, m_takesPointer && m_isRightClickable);
+    setAcceptedMouseButtons(buttons);
     if (!m_takesPointer) {
         setUnderMouse(false);
     }
@@ -276,6 +287,9 @@ void ElementItem::click()
 
 void ElementItem::mousePressEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::RightButton) {
+        return;
+    }
     m_isSecondClick = false;
     m_pressedAt = event->globalPosition();
     if (m_isClickable) {
@@ -290,6 +304,9 @@ void ElementItem::mousePressEvent(QMouseEvent *event)
 
 void ElementItem::mouseMoveEvent(QMouseEvent *event)
 {
+    if (!event->buttons().testFlag(Qt::LeftButton)) {
+        return;
+    }
     // Further than a hand slips while it clicks.
     constexpr double pullDistance = 16;
     const QRectF near = boundingRect().adjusted(-pullDistance, -pullDistance, pullDistance, pullDistance);
@@ -315,6 +332,12 @@ void ElementItem::wheelEvent(QWheelEvent *event)
 
 void ElementItem::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::RightButton) {
+        if (contains(event->position())) {
+            Q_EMIT rightClicked();
+        }
+        return;
+    }
     setState(State::Active, false);
     if (!contains(event->position())) {
         return;
@@ -327,9 +350,9 @@ void ElementItem::mouseReleaseEvent(QMouseEvent *event)
 }
 
 // Comes after the second press.
-void ElementItem::mouseDoubleClickEvent(QMouseEvent * /*event*/)
+void ElementItem::mouseDoubleClickEvent(QMouseEvent *event)
 {
-    m_isSecondClick = true;
+    m_isSecondClick = event->button() == Qt::LeftButton;
 }
 
 // What a mouse can click, the keyboard can as well.

@@ -108,6 +108,7 @@ private Q_SLOTS:
     void hiddenOverflowIsCutOff();
     void theMouseComesAndGoes();
     void aDoubleClickIsNoSecondClick();
+    void theRightButtonHasItsOwnAction();
     void aClickIsHeard();
     void whatIsCommonStaysWithEveryModel();
     void theZoomChangesPixelsOnly();
@@ -1002,6 +1003,20 @@ void LiveTest::aDoubleClickIsNoSecondClick()
     actions.clear();
     QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, placeOf(u"single"_s));
     QCOMPARE(actions, QStringList({u"one"_s, u"one"_s}));
+}
+
+void LiveTest::theRightButtonHasItsOwnAction()
+{
+    show(u"<div id=\"both\" on-click=\"one\" on-right-click=\"menu\"><div id=\"inside\" on-click=\"in\">b</div></div>"
+         u"<div id=\"left\" on-click=\"one\">l</div>"_s);
+    QStringList actions;
+    connect(m_screen, &Screen::actionRequested, this, [&actions](const QString &action) { actions.append(action); });
+    const auto placeOf = [this](const QString &id) { return m_screen->item(id)->mapToScene({5, 5}).toPoint(); };
+    // What is inside does not know the right button and leaves it to what is around it.
+    QTest::mouseClick(m_window.get(), Qt::RightButton, {}, placeOf(u"inside"_s));
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, placeOf(u"inside"_s));
+    QTest::mouseClick(m_window.get(), Qt::RightButton, {}, placeOf(u"left"_s));
+    QCOMPARE(actions, QStringList({u"menu"_s, u"in"_s}));
 }
 
 void LiveTest::aClickIsHeard()

@@ -25,9 +25,12 @@ private Q_SLOTS:
     void aServerWithoutAPublicNameIsNotNamed();
     void theServerCanStayUnnamed();
     void leavingAServerLeadsBackToTheLobby();
+    void thePlayerShowsAsFarAsTheyLike();
+    void aNameLikeTheCharacterIsSaidOnce();
 
 private:
     [[nodiscard]] QString details() const { return m_discord->activity().value(u"details"_s).toString(); }
+    [[nodiscard]] QString state() const { return m_discord->activity().value(u"state"_s).toString(); }
 
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<Settings> m_settings;
@@ -116,6 +119,38 @@ void PresenceTest::leavingAServerLeadsBackToTheLobby()
 
     QTRY_COMPARE(details(), u"In the lobby"_s);
     QVERIFY(!m_discord->activity().contains(u"timestamps"_s));
+}
+
+void PresenceTest::thePlayerShowsAsFarAsTheyLike()
+{
+    m_settings->discordPresence.set(true);
+    m_presence->enterServer(u"Phoenix Court"_s);
+    QTRY_COMPARE(details(), u"Phoenix Court"_s);
+    QCOMPARE(state(), QString());
+
+    m_presence->setPlace({.character = u"Phoenix"_s, .showname = u"Nick"_s, .area = u"Courtroom 1"_s});
+    QTRY_COMPARE(state(), u"Nick as Phoenix"_s);
+    m_settings->discordArea.set(true);
+    QTRY_COMPARE(state(), u"Nick as Phoenix — Courtroom 1"_s);
+    m_settings->discordShowname.set(false);
+    QTRY_COMPARE(state(), u"As Phoenix — Courtroom 1"_s);
+    m_settings->discordCharacter.set(false);
+    QTRY_COMPARE(state(), u"Courtroom 1"_s);
+
+    // Nothing of it is taken along.
+    m_presence->enterServer(u"Another Court"_s);
+    QTRY_COMPARE(details(), u"Another Court"_s);
+    QCOMPARE(state(), QString());
+}
+
+void PresenceTest::aNameLikeTheCharacterIsSaidOnce()
+{
+    m_settings->discordPresence.set(true);
+    m_presence->enterServer(u"Phoenix Court"_s);
+
+    m_presence->setPlace({.character = u"phoenix"_s, .showname = u"Phoenix"_s, .area = {}});
+
+    QTRY_COMPARE(state(), u"Phoenix"_s);
 }
 
 QTEST_GUILESS_MAIN(PresenceTest)

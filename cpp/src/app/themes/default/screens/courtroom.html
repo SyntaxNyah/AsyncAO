@@ -28,16 +28,23 @@
     <div class="emotes">
       <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
       <repeat model="emotes" as="e">
-        <div id="emote-{e.id}" class="emote" class.on="{e.on}" on-click="emote({e.id})" on-enter="emote.look({e.id})" on-leave="emote.leave">
+        <div id="emote-{e.id}" class="emote" class.on="{e.on}" on-click="emote({e.id})" on-right-click="emote.hold({e.id})" on-enter="emote.look({e.id})" on-leave="emote.leave">
           <img asset="{e.icon}"><div class="text">{e.name}</div>
           <img if="e.on" asset="{e.icon.on}">
         </div>
       </repeat>
     </div>
-      <div class="emote-preview" if="emote.preview">
+      <div class="emote-preview" class.held="{emote.preview.held}" if="emote.preview">
         <div id="emote-preview" class="emote-picture"></div>
         <div class="emote-missing" if="emote.preview.missing">No picture</div>
         <div class="emote-name">{emote.preview.name}</div>
+        <div class="pills emote-kinds" if="emote.preview.held">
+          <div id="emote-play-preanimation" class="pill" class.on="{emote.preview.preanimation}" if="emote.preview.can.preanimation" on-click="emote.preview.play(preanimation)">Before</div>
+          <div id="emote-play-idle" class="pill" class.on="{emote.preview.idle}" on-click="emote.preview.play(idle)">Idle</div>
+          <div id="emote-play-talking" class="pill" class.on="{emote.preview.talking}" on-click="emote.preview.play(talking)">Talking</div>
+          <div id="emote-play-after" class="pill" class.on="{emote.preview.after}" if="emote.preview.can.after" on-click="emote.preview.play(after)">After</div>
+        </div>
+        <div id="emote-preview-close" class="close" if="emote.preview.held" on-click="emote.preview.close"><div class="icon icon-close"></div></div>
       </div>
       <div id="size-emotes" class="grip" resize="--emotes-height" edge="bottom"></div>
     </div>

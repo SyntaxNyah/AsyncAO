@@ -309,6 +309,12 @@ void Room::takeAreas(const QList<courtroom::Area> &areas)
     Q_EMIT areasChanged();
 }
 
+QString Room::areaName() const
+{
+    const auto own = std::ranges::find(m_players, m_number, &courtroom::Player::id);
+    return own != m_players.cend() ? m_areas.value(own->areaId).name : QString();
+}
+
 void Room::callModerator(const QString &reason)
 {
     Q_EMIT reportRequested(reason, std::nullopt, QPrivateSignal());

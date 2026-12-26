@@ -70,6 +70,7 @@ private Q_SLOTS:
     void hotkeysCanDoAllThatTheyOffer();
     void emotesAreChosenByTheirButtons();
     void theEmoteUnderTheMouseIsShown();
+    void aHeldPreviewShowsEveryPicture();
     void anotherCharacterBringsItsEmotes();
     void whoWatchesCannotSpeak();
     void theStageGoesOnWithoutItsScreen();
@@ -464,6 +465,42 @@ void CourtroomPageTest::theEmoteUnderTheMouseIsShown()
     m_settings->showsEmotePreview.set(false);
     point(u"emote-1"_s);
     QTest::qWait(400);
+    QCOMPARE(text(u"emote.preview"_s), QString());
+}
+
+void CourtroomPageTest::aHeldPreviewShowsEveryPicture()
+{
+    m_web->serve(u"/base/characters/phoenix/pointing.png"_s, ao::app::stubs::picture(Qt::red));
+    m_web->serve(u"/base/characters/phoenix/(c)point.png"_s, ao::app::stubs::picture(Qt::yellow));
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(chosen(), u"*Normal Point"_s);
+    const auto rightClick = [this](const QString &id) {
+        m_screen->ensurePolished();
+        const auto *item = m_screen->item(id);
+        QTest::mouseClick(m_window.get(), Qt::RightButton, {},
+                          item->mapToScene(item->boundingRect().center()).toPoint());
+    };
+    rightClick(u"emote-1"_s);
+    QCOMPARE(text(u"emote.preview.name"_s), u"Normal"_s);
+    QCOMPARE(text(u"emote.preview.idle"_s), u"true"_s);
+    // It has none.
+    QCOMPARE(text(u"emote.preview.can.preanimation"_s), QString());
+
+    rightClick(u"emote-2"_s);
+    QCOMPARE(text(u"emote.preview.name"_s), u"Point"_s);
+    click(u"emote-play-preanimation"_s);
+    QCOMPARE(text(u"emote.preview.preanimation"_s), u"true"_s);
+    QCOMPARE(text(u"emote.preview.idle"_s), QString());
+    QTRY_COMPARE(text(u"emote.preview.can.after"_s), u"true"_s);
+    click(u"emote-play-after"_s);
+    QCOMPARE(text(u"emote.preview.after"_s), u"true"_s);
+    QCOMPARE(text(u"emote.preview.missing"_s), QString());
+    // The mouse on another one changes nothing, and nothing was chosen.
+    Q_EMIT m_screen->actionRequested(u"emote.look(1)"_s);
+    Q_EMIT m_screen->actionRequested(u"emote.leave"_s);
+    QCOMPARE(text(u"emote.preview.name"_s), u"Point"_s);
+    QCOMPARE(chosen(), u"*Normal Point"_s);
+    click(u"emote-preview-close"_s);
     QCOMPARE(text(u"emote.preview"_s), QString());
 }
 

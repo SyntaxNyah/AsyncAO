@@ -110,8 +110,10 @@ QStringList unknownNames(const ui::Element &markup, const QList<const Handlers *
             unknown.append(name);
         }
     };
-    check(parseAction(markup.attributes.value(u"on-click"_s)).name, &Handlers::knowsAction);
-    check(parseAction(markup.attributes.value(u"on-submit"_s)).name, &Handlers::knowsAction);
+    for (const auto &attribute :
+         {u"on-click"_s, u"on-double-click"_s, u"on-right-click"_s, u"on-submit"_s, u"on-enter"_s, u"on-leave"_s}) {
+        check(parseAction(markup.attributes.value(attribute)).name, &Handlers::knowsAction);
+    }
     check(markup.attributes.value(u"bind"_s), &Handlers::knowsValue);
     for (const auto &child : markup.children) {
         unknown.append(unknownNames(*child, pages));

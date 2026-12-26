@@ -221,11 +221,14 @@ public:
     Setting<int> musicVolume{this, QStringLiteral("audio/music"), usualVolume, values::inRange(0, fullVolume)};
     Setting<int> soundVolume{this, QStringLiteral("audio/sounds"), usualVolume, values::inRange(0, fullVolume)};
     Setting<int> blipVolume{this, QStringLiteral("audio/blips"), usualVolume, values::inRange(0, fullVolume)};
-    // Off, because it tells others what the player does.
     // The id that the system has for it; empty for the one the system uses.
     Setting<QString> audioDevice{this, QStringLiteral("audio/device"), QString()};
+    // Off, because it tells others what the player does. The rest is what it tells.
     Setting<bool> discordPresence{this, QStringLiteral("discord/presence"), false};
     Setting<bool> discordServer{this, QStringLiteral("discord/server"), true};
+    Setting<bool> discordCharacter{this, QStringLiteral("discord/character"), true};
+    Setting<bool> discordShowname{this, QStringLiteral("discord/showname"), true};
+    Setting<bool> discordArea{this, QStringLiteral("discord/area"), false};
     // Where pictures and sounds are searched for. The folders and zip packs are the player's own.
     // More addresses for the files of a server, by the address that it gives itself.
     Setting<QVariantMap> extraHosts{this, QStringLiteral("media/extraHosts"), QVariantMap()};
@@ -242,6 +245,8 @@ public:
     Setting<QString> themeSubtheme{this, QStringLiteral("theme/subtheme"), QString()};
     // The names of the themes in which the mouse gives nothing another size or place.
     Setting<QStringList> lockedLayouts{this, QStringLiteral("theme/lockedLayouts"), QStringList()};
+    // Where the list of public servers comes from instead of the usual places; empty for those.
+    Setting<QString> serverListAddress{this, QStringLiteral("servers/listAddress"), QString()};
     // Read and written by app::SavedServers.
     Setting<QVariantList> savedServers{this, QStringLiteral("servers/saved"), QVariantList()};
     Setting<QVariantList> serverVisits{this, QStringLiteral("servers/visits"), QVariantList()};

@@ -12,8 +12,18 @@
 
 namespace ao::app {
 
-// Shows on the player's Discord profile that they play and on which server, as far as the settings allow. It lives on
-// the GUI thread; the connection to Discord gets a thread once it is needed for the first time.
+// Who the player is on a server, and where. Any of it can be empty.
+struct PlayerPlace
+{
+    QString character;
+    QString showname;
+    QString area;
+
+    bool operator==(const PlayerPlace &) const = default;
+};
+
+// Shows on the player's Discord profile that they play, on which server and as whom, as far as the settings allow. It
+// lives on the GUI thread; the connection to Discord gets a thread once it is needed for the first time.
 class Presence : public QObject
 {
     Q_OBJECT
@@ -26,6 +36,7 @@ public:
 
     // The name is empty for a server that is on no public list, because its address is nobody else's business.
     void enterServer(const QString &name);
+    void setPlace(const PlayerPlace &place);
     void leaveServer();
 
 Q_SIGNALS:
@@ -34,6 +45,8 @@ Q_SIGNALS:
 private:
     void update();
     [[nodiscard]] presence::Activity activity() const;
+    // As much of the place as the settings allow.
+    [[nodiscard]] QString placeText() const;
     void startConnection();
 
     config::Settings &m_settings;
@@ -41,6 +54,7 @@ private:
     QThread m_thread;
     bool m_isOnServer = false;
     QString m_serverName;
+    PlayerPlace m_place;
     QDateTime m_enteredAt;
 };
 

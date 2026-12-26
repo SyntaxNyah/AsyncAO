@@ -83,6 +83,7 @@ private Q_SLOTS:
     void aFailedFetchCanBeTriedAgain();
     void loadingAgainKeepsTheList();
     void theListWaitsForTheProxyPassword();
+    void anotherMasterServerCanBeUsed();
     void savedServersStayOnTop();
     void aSavedServerCanBeEdited();
     void savedServersAreSharedAsText();
@@ -407,6 +408,22 @@ void ServerListPageTest::theListWaitsForTheProxyPassword()
 
     QTRY_COMPARE(rows(), 2);
     QCOMPARE(m_web->requests(), 1);
+}
+
+void ServerListPageTest::anotherMasterServerCanBeUsed()
+{
+    m_settings->serverListAddress.set(u"http://127.0.0.1:%1/ours/"_s.arg(m_web->port()));
+    m_web->serve(u"/ours/servers"_s, listOf({entry(u"Our Court"_s, 1, m_game->serverPort(), 20001, {})}));
+
+    open(serverList());
+
+    QTRY_COMPARE(names(), u"*Our Court"_s);
+    QCOMPARE(m_web->asked(), QStringList{u"/ours/servers"_s});
+
+    // What cannot be used counts as none.
+    m_settings->serverListAddress.set(u"our court"_s);
+    open(serverList());
+    QTRY_COMPARE(names(), u"*Phoenix Court, Cinder Hall"_s);
 }
 
 void ServerListPageTest::savedServersStayOnTop()

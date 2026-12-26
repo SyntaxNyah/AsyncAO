@@ -82,6 +82,14 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
                                                                    m_services.media->manager(), m_services.sound))
                            .get();
     connect(session, &Session::changed, this, &MainWindow::showSessions);
+    const auto showPlaceInFront = [this, session] {
+        if (session == m_session) {
+            showPlace();
+        }
+    };
+    connect(session->courtroom().get(), &Courtroom::changed, session, showPlaceInFront);
+    connect(room.get(), &Room::playersChanged, session, showPlaceInFront);
+    connect(room.get(), &Room::areasChanged, session, showPlaceInFront);
     // Until the player comes back to it; a window in use does not blink.
     connect(session->courtroom().get(), &Courtroom::playerCalled, session, [this, session](const QString &text) {
         alert(0);
@@ -114,6 +122,16 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
     bringToFront(session);
 }
 
+void MainWindow::showPlace() const
+{
+    const Courtroom &courtroom = *m_session->courtroom();
+    PlayerPlace place{.character = courtroom.character(), .showname = {}, .area = room()->areaName()};
+    if (!place.character.isEmpty()) {
+        place.showname = courtroom.showname().isEmpty() ? courtroom.usualShowname() : courtroom.showname();
+    }
+    m_services.presence->setPlace(place);
+}
+
 void MainWindow::openPlaceOf(const Session *session)
 {
     open(session == nullptr ? QString(firstScreen) : session->room()->hasEntered() ? u"courtroom"_s : u"wardrobe"_s);
@@ -131,6 +149,7 @@ void MainWindow::bringToFront(Session *session)
         if (session != nullptr) {
             session->setInFront(true);
             m_services.presence->enterServer(room()->server().listedName);
+            showPlace();
         } else {
             m_services.presence->leaveServer();
         }

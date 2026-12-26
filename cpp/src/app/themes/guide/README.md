@@ -172,6 +172,7 @@ no use for.
 | Attribute | When |
 |---|---|
 | `on-click`, `on-double-click` | The element is clicked. The first of two clicks also counts as one |
+| `on-right-click` | The same with the right button |
 | `on-submit` | Enter in a line to write in |
 | `on-enter`, `on-leave` | The mouse comes to the element, or leaves it |
 | `bind="…"` | What is written, ticked, moved or chosen here is this value, in both directions |
@@ -352,6 +353,8 @@ and color:
 | `clock.0` … `clock.4`, `clock.0.running` …, `clocks.any` | Which clocks the server shows, and which of them run |
 | list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; actions `emote(id)`, `emote.next` | |
 | `emote.preview`, `emote.preview.name`, `emote.preview.missing`; actions `emote.look(id)`, `emote.leave` | The emote under the mouse: `emote.look` in the `on-enter` of its button, `emote.leave` in the `on-leave`. The character appears in the element with the id `emote-preview` |
+| `emote.preview.held`; actions `emote.hold(id)`, `emote.preview.close` | The preview of this emote stays, for example after a right click, until it is closed |
+| `emote.preview.preanimation`, `.idle`, `.talking`, `.after`; `emote.preview.can.preanimation`, `.idle`, `.talking`, `.after`; action `emote.preview.play(name)` | Which picture of the held emote plays: before the text, without it, during it or after it; and which of them the emote has |
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
 | `box` | The picture of the chatbox that the speaker's character brings, for `asset`; empty for the theme's own |
 | `box.left`, `.top`, `.width`, `.height`; `box.name.left` … and `box.text.left` … | Where it belongs on the scene, and the name and the text in it: numbers, in percent |
@@ -557,7 +560,9 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `network.reconnects` (bind) | Whether a lost connection is made again |
 | `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
 | `network.proxy.problem`, `network.proxy.password.forgotten` | |
-| `discord.presence`, `discord.server`, `updates.check`, `updates.prereleases` (bind) | |
+| `servers.listAddress` (bind), `servers.listAddress.wrong` | Another master server for the public list; what is typed is no web address |
+| `discord.presence`, `discord.server`, `discord.character`, `discord.showname`, `discord.area` (bind) | Whether the player's Discord profile shows that they play, and what of it |
+| `updates.check`, `updates.prereleases` (bind) | |
 | `update.version`, `update.kind`, `update.prerelease`, `update.development`, `update.checking`, `update.check.label`, `update.status`, `update.status.failed`; action `update.check` | |
 | `update.offer`, `update.offer.version`, `update.offer.kind`, `update.offer.prerelease`; action `update.open` | There is a new version |
 

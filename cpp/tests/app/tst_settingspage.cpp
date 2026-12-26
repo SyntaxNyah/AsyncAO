@@ -53,6 +53,7 @@ private Q_SLOTS:
     void editingChangesTheSettings();
     void anUnusableAddressIsNotSaved_data();
     void anUnusableAddressIsNotSaved();
+    void aMasterServerNeedsAWebAddress();
     void thePasswordOnlyGoesToThePasswordStore();
     void withoutAPasswordStoreThePageSaysSo();
     void aProxyWithoutAUserNeedsNoPassword_data();
@@ -167,6 +168,18 @@ void SettingsPageTest::anUnusableAddressIsNotSaved()
     QCOMPARE(m_settings->proxyAddress(), QString());
     // The player can go on and correct it.
     QCOMPARE(m_window->activeFocusItem()->property("text").toString(), address);
+}
+
+void SettingsPageTest::aMasterServerNeedsAWebAddress()
+{
+    type(u"server-list-address"_s, u"list.test"_s);
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"server-list-wrong"_s) != nullptr);
+
+    type(u"server-list-address"_s, u"https://list.test"_s);
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"server-list-wrong"_s) == nullptr);
+    QCOMPARE(m_settings->serverListAddress(), u"https://list.test"_s);
 }
 
 void SettingsPageTest::thePasswordOnlyGoesToThePasswordStore()

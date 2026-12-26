@@ -26,7 +26,8 @@ class ServerListPage : public QObject
     Q_OBJECT
 
 public:
-    // It belongs to the screen. The lists are fetched from the addresses once the page is open, and again on request.
+    // It belongs to the screen. The lists are fetched once the page is open, and again on request: from
+    // the address in the settings, or else from these.
     ServerListPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords,
                    Connections &connections, QList<QUrl> listAddresses);
     ~ServerListPage() override;

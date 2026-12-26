@@ -49,7 +49,7 @@ public:
     void forget(const NodeSet &gone);
 
 Q_SIGNALS:
-    // The text of an element's on-click, on-double-click or on-submit.
+    // The text of an element's on-click, on-double-click, on-right-click or on-submit.
     void actionRequested(const QString &action);
     void soundWanted(const QString &name);
     // The mouse pulls at an element with resize="…". Without a value it is the theme's own again.

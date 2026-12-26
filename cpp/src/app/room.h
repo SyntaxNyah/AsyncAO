@@ -84,6 +84,8 @@ public:
     [[nodiscard]] const QList<courtroom::Area> &areas() const { return m_areas; }
     // Another number whenever the names have changed, and with them which area an index means.
     [[nodiscard]] int areaList() const { return m_areaList; }
+    // The name of the one the player is in; empty where the server does not tell.
+    [[nodiscard]] QString areaName() const;
     void goToArea(const QString &area);
 
     // Everyone on the server, by their number; empty where the server does not tell.

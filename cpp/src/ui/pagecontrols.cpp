@@ -118,6 +118,7 @@ void PageControls::add(Node &node)
         act(u"on-click"_s);
     });
     connect(node.item, &ElementItem::doubleClicked, &m_page.screen, [act] { act(u"on-double-click"_s); });
+    connect(node.item, &ElementItem::rightClicked, &m_page.screen, [act] { act(u"on-right-click"_s); });
     connect(node.item, &ElementItem::pulledAway, &m_page.screen, [this, &node](QPointF start, QPointF pointer) {
         Q_EMIT pulledAway(node.element->attributes.value(u"drag"_s), start, pointer);
     });

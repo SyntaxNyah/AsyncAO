@@ -53,6 +53,7 @@ public:
     void setInteractive(bool reactsToState, bool isClickable);
     // Whether the second of two quick clicks is a double click instead of a click.
     void setDoubleClickable(bool isDoubleClickable) { m_isDoubleClickable = isDoubleClickable; }
+    void setRightClickable(bool isRightClickable);
     void setState(State state, bool isOn);
     // The mouse is on it, and not on an item inside it that reacts as well.
     [[nodiscard]] bool hasMouse() const { return m_hasMouse; }
@@ -77,6 +78,7 @@ Q_SIGNALS:
     void pulledAway(QPointF start, QPointF pointer);
     void clicked();
     void doubleClicked();
+    void rightClicked();
     // Both in the coordinates of the screen. The first is followed by the second.
     void pointerPressed(QPointF position);
     void pointerMoved(QPointF position);
@@ -124,6 +126,7 @@ private:
     bool m_reactsToState = false;
     bool m_isClickable = false;
     bool m_isDoubleClickable = false;
+    bool m_isRightClickable = false;
     // The button is down for the second time.
     bool m_isSecondClick = false;
     bool m_takesPointer = true;

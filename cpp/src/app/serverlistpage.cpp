@@ -211,8 +211,10 @@ void ServerListPage::fetch()
     show();
     withProxySettings(m_settings, m_passwords, this, [this](const network::ProxySettings &proxy) {
         delete m_fetcher;
-        m_fetcher = new network::ServerListFetcher(m_listAddresses, proxy,
-                                                   network::ServerListFetcher::defaultTransferTimeout, this);
+        const QUrl chosen = network::serverListAddress(m_settings.serverListAddress());
+        const QList<QUrl> addresses = chosen.isValid() ? QList{chosen} : m_listAddresses;
+        m_fetcher = new network::ServerListFetcher(addresses, proxy, network::ServerListFetcher::defaultTransferTimeout,
+                                                   this);
         connect(m_fetcher, &network::ServerListFetcher::fetched, this, &ServerListPage::onFetched);
         connect(m_fetcher, &network::ServerListFetcher::failed, this, &ServerListPage::onFailed);
         m_fetcher->fetch();

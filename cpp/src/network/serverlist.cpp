@@ -220,6 +220,21 @@ QList<QUrl> defaultServerListAddresses()
             QUrl(QStringLiteral("https://servers.umineko.online/servers"))};
 }
 
+QUrl serverListAddress(const QString &text)
+{
+    constexpr QLatin1StringView listPath("/servers");
+    QUrl url(text.trimmed(), QUrl::StrictMode);
+    if ((url.scheme() != u"https" && url.scheme() != u"http") || url.host().isEmpty()) {
+        return {};
+    }
+    QString path = url.path();
+    while (path.endsWith(u'/')) {
+        path.chop(1);
+    }
+    url.setPath(path.endsWith(listPath) ? path : path + listPath);
+    return url;
+}
+
 ServerListFetcher::ServerListFetcher(QList<QUrl> addresses, ProxySettings proxySettings,
                                      std::chrono::milliseconds transferTimeout, QObject *parent)
     : QObject(parent), m_addresses(std::move(addresses)), m_proxySettings(std::move(proxySettings)),

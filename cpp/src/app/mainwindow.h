@@ -138,6 +138,8 @@ private:
     // Ends the connection. If it was in front, the one beside it comes there.
     void leave(const Session &session);
     void showLost(const Session &session);
+    // Of the server in front, on the player's Discord profile.
+    void showPlace() const;
     void showSessions();
     // For the tabs, which every screen can have.
     [[nodiscard]] ui::Model sessionsModel() const;

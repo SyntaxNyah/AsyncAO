@@ -53,6 +53,9 @@
           <div class="value">
             <label class="tick"><input type="checkbox" id="discord-server" bind="discord.server">With the name of the server</label>
             <div class="hint">A server you joined by its address is never named.</div>
+            <label class="tick"><input type="checkbox" id="discord-character" bind="discord.character">With my character</label>
+            <label class="tick"><input type="checkbox" id="discord-showname" bind="discord.showname">With my showname</label>
+            <label class="tick"><input type="checkbox" id="discord-area" bind="discord.area">With the area I am in</label>
           </div>
         </div>
       </div>
@@ -362,6 +365,14 @@
         <div class="line">
           <div class="name">Lost connections</div>
           <div class="value"><label class="tick"><input type="checkbox" id="network-reconnects" bind="network.reconnects">Connect again and take my character back</label></div>
+        </div>
+        <div class="line">
+          <div class="name">Server list</div>
+          <div class="value">
+            <input id="server-list-address" bind="servers.listAddress" class.wrong="{servers.listAddress.wrong}" placeholder="https://…">
+            <div id="server-list-wrong" class="problem" if="servers.listAddress.wrong">The address must start with https:// or http://. The usual list is used.</div>
+            <div class="hint">Another master server to get the public servers from. Empty for the usual ones.</div>
+          </div>
         </div>
       </div>
       <div class="box" found-by="{settings.search}">

@@ -1,5 +1,6 @@
 #include "app/settingspage.h"
 
+#include "network/serverlist.h"
 #include "ui/condition.h"
 
 #include <QAudioDevice>
@@ -206,6 +207,10 @@ void SettingsPage::show()
     m_shownTab = m_settings.settingsTab();
     showTab(m_search.isEmpty());
     m_screen.setValue(u"network.proxy.problem"_s, problemWith(m_proxyAddress));
+
+    const QString listAddress = m_settings.serverListAddress();
+    m_screen.setValue(u"servers.listAddress.wrong"_s,
+                      ui::flag(!listAddress.trimmed().isEmpty() && !network::serverListAddress(listAddress).isValid()));
 
     const bool isStored = m_passwords.storage(proxyPasswordKey()) == passwords::PasswordStore::Storage::Stored;
     m_screen.setValue(nameOf(proxyPasswordKey()), m_passwords.password(proxyPasswordKey()));
