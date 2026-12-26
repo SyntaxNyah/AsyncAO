@@ -196,6 +196,8 @@ Q_SIGNALS:
     void commandsChanged();
     void serverSettingsChanged();
     void pairGroupChanged();
+    // One member of the pair group has the stage from now on, and the others comment.
+    void commentaryBegan(int focus);
     void pairInvitationChanged();
 
     void reportRequested(const QString &reason, std::optional<int> player, QPrivateSignal);

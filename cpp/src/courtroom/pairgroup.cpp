@@ -45,6 +45,12 @@ PairLayout pairLayoutNamed(QStringView name)
     return known != layoutNames.end() ? known->first : PairLayout::Together;
 }
 
+const PairScene::Figure *PairScene::figureOf(int player) const
+{
+    const auto figure = std::ranges::find(figures, player, &Figure::number);
+    return figure == figures.end() ? nullptr : &*figure;
+}
+
 PairGroup readPairGroup(const ao2::PGToClient &packet)
 {
     PairGroup group{.layout = pairLayoutNamed(packet.layout),

@@ -88,6 +88,7 @@ private Q_SLOTS:
     void aWideCourtIsMadeOfItsPositions();
     void aWideCourtCanBeOnePicture();
     void commentsComeFromTheCorner();
+    void whoeverCommentsLeavesTheStage();
     void aCommentatorStandsAtTheirOwnPosition();
     void nobodyHearsOfTheCornerAtTheEnd();
     void aCommentWaitsForWhatItIsAbout();
@@ -501,6 +502,63 @@ void StageTest::commentsComeFromTheCorner()
     QVERIFY(comments.isKnown());
     m_stage->clear();
     QVERIFY(!comments.isVisible());
+}
+
+void StageTest::whoeverCommentsLeavesTheStage()
+{
+    using ao::courtroom::PairLayout;
+    const QStringList everybody{u"defenseempty"_s, u"(a)happy"_s, u"(a)normal"_s, u"defensedesk"_s};
+    const QStringList phoenix{u"defenseempty"_s, u"(a)normal"_s, u"defensedesk"_s};
+    const QStringList maya{u"defenseempty"_s, u"(a)happy"_s, u"defensedesk"_s};
+    const Comments &comments = m_stage->comments();
+    ChatMessage message = says(u"a"_s);
+    message.group = groupShownAs(PairLayout::Together);
+    add(message);
+    QTRY_COMPARE(layers(), everybody);
+    m_stage->giveStageTo(1);
+    QCOMPARE(layers(), phoenix);
+
+    // The one who spoke last goes, and comments before the other one has said anything.
+    add(message);
+    QTRY_COMPARE(layers(), everybody);
+    m_stage->giveStageTo(2);
+    QCOMPARE(layers(), maya);
+    ChatMessage comment = says(u"b"_s);
+    comment.group = groupShownAs(PairLayout::Commentary);
+    comment.group->focus = 2;
+    add(comment);
+    QTRY_VERIFY(comments.isVisible());
+    QCOMPARE(layers(), maya);
+
+    // Who is not in the group finds out with the first comment.
+    add(message);
+    QTRY_COMPARE(layers(), everybody);
+    QVERIFY(!comments.isVisible());
+    add(comment);
+    QTRY_VERIFY(comments.isVisible());
+    QCOMPARE(layers(), maya);
+
+    // Somebody else has the stage while Maya gets it.
+    message.group = groupShownAs(PairLayout::Commentary);
+    add(message);
+    QTRY_COMPARE(layers(), phoenix);
+    m_stage->giveStageTo(2);
+    QCOMPARE(layers(), maya);
+
+    // A message from before the group.
+    message.group.reset();
+    add(message);
+    QTRY_COMPARE(layers(), phoenix);
+    add(comment);
+    QTRY_VERIFY(comments.isVisible());
+    QCOMPARE(layers(), (QStringList{u"defenseempty"_s, u"defensedesk"_s}));
+
+    // Nobody knows how that player looks.
+    message.group = groupShownAs(PairLayout::Together);
+    add(message);
+    QTRY_COMPARE(layers(), everybody);
+    m_stage->giveStageTo(7);
+    QCOMPARE(layers(), everybody);
 }
 
 void StageTest::aCommentatorStandsAtTheirOwnPosition()

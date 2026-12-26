@@ -79,6 +79,8 @@ public:
     void setAssets(const courtroom::AssetAddresses &assets);
     void setBackground(const courtroom::Background &background);
     void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
+    // The others of the pair group comment from now on, so they leave the stage.
+    void giveStageTo(int member);
 
     // What it goes by.
     [[nodiscard]] timing::TimeSource &time() const { return m_viewport.time(); }
@@ -168,6 +170,14 @@ private:
         Time seenFrames{0};
     };
 
+    // The one member of a pair group who is still there after a message, as the others comment since then.
+    struct Alone
+    {
+        std::shared_ptr<const courtroom::ChatMessage> message;
+        int member = -1;
+        bool isSpeaker = false;
+    };
+
     struct Scenery
     {
         BackgroundPlace place;
@@ -209,6 +219,10 @@ private:
         QList<std::shared_ptr<const courtroom::ChatMessage>> comments{}; // NOLINT(readability-redundant-member-init)
     };
 
+    // The member of a pair group who has the stage after the newest message, or -1.
+    [[nodiscard]] int stageHolder() const;
+    // The others go when they are still there.
+    [[nodiscard]] bool isForCorner(const courtroom::ChatMessage &message);
     void leavePlaying();
     void prepareNext();
     void advance();
@@ -286,8 +300,9 @@ private:
     bool m_hasDesk = true;
 
     std::deque<Queued> m_queue;
-    // Who speaks in the newest message for the stage, if they are in a pair group.
-    int m_newestSpeaker = -1;
+    // The newest one for the stage.
+    std::shared_ptr<const courtroom::ChatMessage> m_newest;
+    std::optional<Alone> m_alone;
     // Since when the next message could play if its files were there.
     std::optional<Time> m_waitingSince;
     std::optional<Playing> m_playing;

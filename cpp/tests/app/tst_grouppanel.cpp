@@ -485,13 +485,14 @@ void GroupPanelTest::everyGroupCanBeACommentary()
     QTRY_COMPARE(text(u"chat.name"_s), u"Maya"_s);
     QVERIFY(!isShown(u"comment-picture"_s));
     m_settings->showsGroupsAsCommentary.set(true);
-    // The one to comment on has said nothing yet.
-    say(scene, u"Maya"_s, u"Still there"_s);
-    QTRY_COMPARE(m_courtroom->stage().text().text.text, u"Still there"_s);
-    QVERIFY(!isShown(u"comment-picture"_s));
-    say(QString::fromLatin1(mainScene).replace(u"commentary"_s, u"together"_s), u"Phoenix"_s, u"Hi"_s);
+    // The one to comment on has said nothing yet, but stands there.
     say(scene, u"Maya"_s, u"From the corner"_s);
     QTRY_VERIFY(isShown(u"comment-picture"_s));
+    QCOMPARE(m_courtroom->stage().text().text.text, u"On stage"_s);
+    say(QString::fromLatin1(mainScene).replace(u"commentary"_s, u"together"_s), u"Phoenix"_s, u"Hi"_s);
+    QTRY_COMPARE(m_courtroom->stage().text().text.text, u"Hi"_s);
+    say(scene, u"Maya"_s, u"Again"_s);
+    QTRY_COMPARE(m_courtroom->stage().comments().text().text.text, u"Again"_s);
 }
 
 QTEST_MAIN(GroupPanelTest)

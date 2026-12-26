@@ -90,6 +90,9 @@ struct PairScene
     // How many of them stand before the speaker.
     qsizetype inFront = 0;
 
+    // Nothing when nobody knows how they look.
+    [[nodiscard]] const Figure *figureOf(int player) const;
+    [[nodiscard]] bool has(int player) const { return player == speaker || figureOf(player) != nullptr; }
     [[nodiscard]] bool isComment() const { return layout == PairLayout::Commentary && speaker != focus; }
 };
 

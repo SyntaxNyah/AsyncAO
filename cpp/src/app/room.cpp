@@ -121,8 +121,13 @@ void Room::followPlayer()
                 Q_EMIT serverSettingsChanged();
             });
     connect(player, &courtroom::PlayerSession::pairGroupChanged, this, [this](const courtroom::PairGroup &group) {
-        m_pairGroup = group;
+        using courtroom::PairLayout;
+        const courtroom::PairGroup before = std::exchange(m_pairGroup, group);
         Q_EMIT pairGroupChanged();
+        if (!before.members.isEmpty() && group.layout == PairLayout::Commentary
+            && (before.layout != group.layout || before.focus != group.focus)) {
+            Q_EMIT commentaryBegan(group.focus);
+        }
         // Whoever has joined has no invitation any more.
         if (!group.members.isEmpty()) {
             takePairInvitation({});

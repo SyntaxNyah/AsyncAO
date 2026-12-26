@@ -307,16 +307,14 @@ QList<Companion> companionsOf(const ChatMessage &message)
     QList<Companion> companions;
     if (message.group) {
         const PairScene &group = *message.group;
-        if (group.layout == PairLayout::Commentary) {
-            return {};
-        }
         for (qsizetype i = group.figures.size() - 1; i >= 0; --i) {
             const PairScene::Figure &figure = group.figures.at(i);
             // Whoever is somewhere else is not to be seen from here, except in a court that shows it all.
             if (group.layout != PairLayout::Wide && figure.position != message.position) {
                 continue;
             }
-            companions.append({.folder = figure.folder,
+            companions.append({.number = figure.number,
+                               .folder = figure.folder,
                                .emote = figure.emote,
                                .position = group.layout == PairLayout::Wide ? figure.position : QString(),
                                .offset = figure.offset,
@@ -326,7 +324,8 @@ QList<Companion> companionsOf(const ChatMessage &message)
         }
     } else if (message.partner) {
         const Partner &partner = *message.partner;
-        companions.append({.folder = partner.folder,
+        companions.append({.number = -1,
+                           .folder = partner.folder,
                            .emote = partner.emote,
                            .position = {},
                            .offset = partner.offset,

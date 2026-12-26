@@ -112,6 +112,8 @@ struct ChatMessage
 // Somebody who stands next to the speaker.
 struct Companion
 {
+    // Of the player in a pair group; -1 in an ordinary pair.
+    int number = -1;
     QString folder;
     QString emote;
     // Empty for that of the speaker.

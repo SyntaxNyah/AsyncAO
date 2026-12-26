@@ -141,7 +141,7 @@ void Stage::leavePlaying()
 void Stage::clear()
 {
     leavePlaying();
-    m_newestSpeaker = -1;
+    m_newest.reset();
     m_comments.clear();
     m_figures = {};
     m_camera.reset();
@@ -158,7 +158,7 @@ void Stage::jumpTo(const std::shared_ptr<const courtroom::ChatMessage> &message,
 {
     leavePlaying();
     m_comments.clear();
-    m_newestSpeaker = message->group ? message->group->speaker : -1;
+    m_newest = message;
     m_queue.push_back({.message = message,
                        .prepared = nullptr,
                        .scenery = std::nullopt,
@@ -353,10 +353,50 @@ QList<viewport::Layer> Stage::desk() const
     return layers;
 }
 
+int Stage::stageHolder() const
+{
+    if (m_alone && m_alone->message == m_newest) {
+        return m_alone->member;
+    }
+    return m_newest != nullptr && m_newest->group ? m_newest->group->speaker : -1;
+}
+
+void Stage::giveStageTo(int member)
+{
+    if (m_newest != nullptr && m_newest->group && m_newest->group->has(member)) {
+        m_alone = Alone{.message = m_newest, .member = member, .isSpeaker = m_newest->group->speaker == member};
+        showLayers();
+    }
+}
+
+bool Stage::isForCorner(const courtroom::ChatMessage &message)
+{
+    if (!message.group || !message.group->isComment() || m_newest == nullptr) {
+        return false;
+    }
+    const courtroom::PairScene &group = *message.group;
+    if (const auto &last = m_newest->group) {
+        // Only members are told when the others begin to comment.
+        if (last->layout != group.layout || last->focus != group.focus) {
+            giveStageTo(group.focus);
+        }
+        // Nobody comments on what somebody outside of the group says.
+        return stageHolder() == group.focus;
+    }
+    // It can be from before the group.
+    const courtroom::PairScene::Figure *focus = group.figureOf(group.focus);
+    const bool isOfFocus = focus != nullptr && m_newest->character == focus->folder;
+    if (!isOfFocus && m_newest->character != message.character) {
+        return stageHolder() == group.focus;
+    }
+    m_alone = Alone{.message = m_newest, .member = group.focus, .isSpeaker = isOfFocus};
+    showLayers();
+    return true;
+}
+
 void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
 {
-    // Nobody comments on what somebody outside of the group says.
-    if (message->group && message->group->isComment() && message->group->focus == m_newestSpeaker) {
+    if (isForCorner(*message)) {
         // Not before what it is about.
         if (m_queue.empty()) {
             m_comments.add(message);
@@ -373,7 +413,7 @@ void Stage::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
             Q_EMIT skipped(*comment);
         }
     }
-    m_newestSpeaker = message->group ? message->group->speaker : -1;
+    m_newest = message;
     m_queue.push_back({.message = message, .prepared = nullptr, .scenery = std::nullopt, .jump = std::nullopt});
     prepareNext();
     advance();
@@ -1021,7 +1061,9 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
     const courtroom::ChatMessage &message = figures.message->message();
     const PreparedMessage::Pictures &pictures = figures.message->pictures();
     const StageMoment &moment = figures.moment;
-    if (moment.hasSpeedLines && hasPicture(pictures.speedLines)) {
+    const Alone *alone = m_alone && m_alone->message.get() == &message ? &*m_alone : nullptr;
+    const bool hasSpeaker = alone == nullptr || alone->isSpeaker;
+    if (hasSpeaker && moment.hasSpeedLines && hasPicture(pictures.speedLines)) {
         layers.append({.picture = pictures.speedLines->picture.playing(0), .start = figures.poseStart});
     }
 
@@ -1059,7 +1101,10 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
         for (const PreparedMessage::Beside &beside : figures.message->beside()) {
             const courtroom::Companion &who = beside.who;
             const QString position = who.position.isEmpty() ? message.position : who.position;
-            if (who.isInFront != isInFront || !moment.hasPartner || !hasPicture(beside.picture)
+            const bool isThere = alone != nullptr
+                ? who.number == alone->member
+                : moment.hasPartner && (!message.group || message.group->layout != courtroom::PairLayout::Commentary);
+            if (who.isInFront != isInFront || !isThere || !hasPicture(beside.picture)
                 || !areConnected(message.position, position, courtroom::PairLayout::Wide)) {
                 continue;
             }
@@ -1076,7 +1121,9 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
         }
     };
     addBeside(false);
-    addSpeaker();
+    if (hasSpeaker) {
+        addSpeaker();
+    }
     addBeside(true);
 }
 

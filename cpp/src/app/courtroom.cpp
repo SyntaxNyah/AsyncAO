@@ -58,6 +58,7 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
     });
     connect(this, &Courtroom::changed, &m_pairPlace, &PairPlaceSender::follow);
     connect(m_room.get(), &Room::pairGroupChanged, &m_pairPlace, &PairPlaceSender::follow);
+    connect(m_room.get(), &Room::commentaryBegan, &m_stage, &stage::Stage::giveStageTo);
     m_healthChangeEnd.setSingleShot(true);
     m_healthChangeEnd.setInterval(healthChangeTime);
     connect(&m_healthChangeEnd, &QTimer::timeout, this, [this] {
