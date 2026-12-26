@@ -45,3 +45,9 @@ asyncao_add_test(writingpanel LIBRARIES ao_app)
 asyncao_add_test(clockpanel LIBRARIES ao_app)
 asyncao_add_test(reconnect LIBRARIES ao_app)
 asyncao_add_test(windowplace LIBRARIES ao_app)
+
+# Draws the pictures of the guide for those who make themes: build it, and run it. Tests do not need it.
+qt_add_executable(guide_pictures EXCLUDE_FROM_ALL guidepictures.cpp)
+target_link_libraries(guide_pictures PRIVATE asyncao_options test_without_desktop Qt6::Test ao_app)
+target_compile_definitions(guide_pictures PRIVATE GUIDE_FOLDER="${PROJECT_SOURCE_DIR}/src/app/themes/guide")
+asyncao_clazy(guide_pictures DISABLE ctor-missing-parent-argument lambda-in-connect)

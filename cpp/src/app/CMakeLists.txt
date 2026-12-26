@@ -198,6 +198,35 @@ set(theme_files
     styles/volume.css
     subthemes/opendyslexic/subtheme.css)
 
+# The guide for those who make themes. The program guide_pictures of the tests draws its pictures.
+set(guide_files
+    README.md
+    guide/courtroom.png
+    guide/example-chatbox.png
+    guide/example-colors.png
+    guide/example-left.png
+    guide/example-night.png
+    guide/example-people.png
+    guide/example-playing.png
+    guide/example-tiny-servers.png
+    guide/example-tiny.png
+    guide/layout-cards.png
+    guide/layout-column.png
+    guide/layout-ends.png
+    guide/layout-over.png
+    guide/layout-page.png
+    guide/layout-rest.png
+    guide/layout-room.png
+    guide/layout-row.png
+    guide/layout-scroll.png
+    guide/layout-text.png
+    guide/look-boxes.png
+    guide/parts-buttons.png
+    guide/parts-fields.png
+    guide/parts-icons.png
+    guide/parts-switch.png)
+list(TRANSFORM guide_files PREPEND "themes/guide/")
+
 function(asyncao_theme name)
     set(own_files ${ARGN})
     set(shared_files ${theme_files})
@@ -208,7 +237,7 @@ function(asyncao_theme name)
     if(shared_files)
         qt_add_resources(ao_app ${name}_theme_shared PREFIX /themes/${name} BASE themes/default FILES ${shared_files})
     endif()
-    qt_add_resources(ao_app ${name}_theme_guide PREFIX /themes/${name} BASE themes/guide FILES themes/guide/README.md)
+    qt_add_resources(ao_app ${name}_theme_guide PREFIX /themes/${name} BASE themes/guide FILES ${guide_files})
 endfunction()
 
 asyncao_theme(default ${theme_files})

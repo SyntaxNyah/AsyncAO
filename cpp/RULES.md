@@ -68,7 +68,8 @@
   mistake the program shows the notice in `src/app/themes/notice`, with the last version that worked behind it.
 - `src/app/themes/default` is the only full copy. `square` and `starter` have the files in which they differ; the build
   adds the others (`asyncao_theme` in `src/app/CMakeLists.txt`). `--theme <name or folder>` tries one out.
-- `src/app/themes/guide/README.md` is for those who make themes and comes with each of them. New names of values,
+- `src/app/themes/guide/README.md` is for those who make themes and comes with each of them. `guide_pictures` draws its
+  pictures: build and run it when the guide or the looks change. New names of values,
   actions and lists belong in it, and in the default theme; a test compares the two.
 - In long lists, give each entry `lazy="yes"` and a height in CSS. Far from the view it then only has its place and its
   style, and an animation of the entry starts when it comes close again.

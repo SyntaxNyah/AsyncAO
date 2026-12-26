@@ -17,8 +17,8 @@ It needs a 64-bit Windows 10 (1809 or newer) or Windows 11.
   in the settings takes back all of them. The sizes are in config-qt/themes, in the folder of the theme in use, as
   user.css, where you can add style rules of your own.
 - To make your own theme: Settings, Theme, choose "Starter", then "Copy this theme". The folder of the copy opens.
-  What you save there shows at once, and its README.md explains everything. Should a theme make the program unusable,
-  start it with: asyncao.exe --theme default
+  What you save there shows at once, and its README.md explains everything, with pictures in a Markdown viewer.
+  Should a theme make the program unusable, start it with: asyncao.exe --theme default
 - Visits to servers can be watched again and saved as MP4 videos: "Logs" in the server list. They are kept in
   config-qt/logs with everything that was said, so think of the others before you share one.
 - When something goes wrong, config-qt/asyncao.log and asyncao.previous.log help. They can hold names of

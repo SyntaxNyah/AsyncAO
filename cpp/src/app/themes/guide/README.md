@@ -11,14 +11,16 @@ This guide describes format 2 of the theme files.
 3. [The files of a theme](#the-files-of-a-theme)
 4. [How the HTML works](#how-the-html-works)
 5. [Which CSS works](#which-css-works)
-6. [Subthemes](#subthemes)
-7. [Examples](#examples)
-8. [Recipes](#recipes)
-9. [Screens, values and actions](#screens-values-and-actions)
-10. [Good habits](#good-habits)
-11. [Speed](#speed)
-12. [Compatibility](#compatibility)
-13. [When something does not work](#when-something-does-not-work)
+6. [Layout](#layout)
+7. [Ready-made parts](#ready-made-parts)
+8. [Subthemes](#subthemes)
+9. [Examples](#examples)
+10. [Recipes](#recipes)
+11. [Screens, values and actions](#screens-values-and-actions)
+12. [Good habits](#good-habits)
+13. [Speed](#speed)
+14. [Compatibility](#compatibility)
+15. [When something does not work](#when-something-does-not-work)
 
 ## Getting started
 
@@ -29,7 +31,8 @@ This guide describes format 2 of the theme files.
   mistakes easier to see. Word processors do not work.
 - For pictures, any program that saves PNG.
 
-Save the files as UTF-8, which is what these editors do anyway.
+Save the files as UTF-8, which is what these editors do anyway. Read this guide in a Markdown viewer, which shows its
+pictures; Visual Studio Code has one, with Ctrl+Shift+V.
 
 You do not need to know HTML and CSS yet. [HTML and CSS in five minutes](#html-and-css-in-five-minutes) is enough for the
 first changes, and [MDN](https://developer.mozilla.org/docs/Learn_web_development) explains both from the beginning.
@@ -117,24 +120,25 @@ These are needed all the time:
 
 ## Where is what
 
-The courtroom, with the classes and ids to use in CSS:
+![The courtroom with numbers on its parts](guide/courtroom.png)
 
-```text
-+-------------------------------------------------------------------+
-| .banner                      #open-evidence … #open-settings      |
-+-----------------------------------------------+-------------------+
-| .court                                        | .side             |
-|  +-----------------------------------------+  |  .judge           |
-|  | .stage                     .commentary  |  |  .emotes .emote   |
-|  |   #viewport                             |  |  .message-options |
-|  |                                         |  |  .tabbed          |
-|  |  .chatbox .name                         |  |    .panels .pill  |
-|  |  .chatbox .message                      |  |    one panel, such|
-|  +-----------------------------------------+  |    as .log        |
-+-----------------------------------------------+-------------------+
-| .write    .shouts … #showname .position #say #send                |
-+-------------------------------------------------------------------+
-```
+| | Part | In CSS |
+|---|---|---|
+| 1 | The buttons at the top | `.banner` |
+| 2 | The scene | `.stage`, and `#viewport` for what AsyncAO draws |
+| 3 | The name of who speaks | `.chatbox .name` |
+| 4 | The message | `.chatbox .message` |
+| 5 | The emotes | `.emotes`, `.emote` |
+| 6 | The options of the next message | `.message-options` |
+| 7 | The tabs, and the panel below them | `.panels .pill`, `.tabbed` |
+| 8 | The panel in front, here the log | `.log`, `.log-line` |
+| 9 | The shouts | `.shouts` |
+| 10 | The showname | `#showname` |
+| 11 | The position | `.position` |
+| 12 | The line to write in | `#say` |
+
+5 to 8 are inside `.side`, and 9 to 12 inside `.write`. Comments of a pair group show in `.commentary`, in a corner of the
+scene.
 
 | To change | Look in |
 |---|---|
@@ -364,6 +368,308 @@ interface, which players choose in the settings, needs nothing from you: at 125 
 These set sizes that players may pull, or that you may want to change: `--side-width`, `--emotes-height`,
 `--record-height`, `--drawer-width`, `--chatbox-height` (a part of the scene, `30%` unless you say otherwise).
 
+## Layout
+
+Each part shows the HTML, the CSS and what AsyncAO makes of them. To try one, put the HTML into a file in `my/`, the CSS into
+`my/changes.css`, and name the file with a `<module>` where it should be, as in
+[a part of your own](#example-a-part-of-your-own).
+
+The boxes in the pictures look like this:
+
+```css
+.box { padding: 8px 12px; background-color: var(--tinted); border: 1px solid var(--tinted-line); border-radius: 6px; color: var(--tinted-text); }
+```
+
+### In a row
+
+```html
+<div class="row">
+  <div class="box">One</div>
+  <div class="box">Two</div>
+  <div class="box">Three</div>
+</div>
+```
+
+```css
+.row { display: flex; align-items: center; gap: 8px; }
+```
+
+![Three boxes next to each other](guide/layout-row.png)
+
+`gap` is the room between them. `align-items: center` puts low and high ones on one middle line.
+
+### Below each other
+
+```html
+<div class="column">
+  <div class="box">One</div>
+  <div class="box">Two</div>
+  <div class="box">Three</div>
+</div>
+```
+
+```css
+.column { display: flex; flex-direction: column; gap: 8px; }
+```
+
+![Three boxes below each other, as wide as there is room](guide/layout-column.png)
+
+### One takes the room that is left
+
+```html
+<div class="row">
+  <div class="box">Name</div>
+  <div class="box wide">Takes the rest</div>
+  <div class="box">Send</div>
+</div>
+```
+
+```css
+.row { display: flex; gap: 8px; }
+.row .wide { flex: 1; min-width: 0; }
+```
+
+![The box in the middle is stretched](guide/layout-rest.png)
+
+This is how the line to write in works. `min-width: 0` lets it become smaller than its text.
+
+### At both ends, or in the middle
+
+```html
+<div class="ends">
+  <div class="box">Left</div>
+  <div class="box">Right</div>
+</div>
+<div class="middle">
+  <div class="box">In the middle</div>
+</div>
+```
+
+```css
+.ends { display: flex; justify-content: space-between; }
+.middle { display: flex; justify-content: center; align-items: center; height: 90px; margin-top: 8px; background-color: var(--inset); }
+```
+
+![Two boxes at the ends of a row, and one in the middle of an area](guide/layout-ends.png)
+
+### As many in a row as fit
+
+```html
+<div class="cards">
+  <div class="box">1</div><div class="box">2</div><div class="box">3</div><div class="box">4</div>
+  <div class="box">5</div><div class="box">6</div><div class="box">7</div>
+</div>
+```
+
+```css
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+```
+
+![Seven boxes in two rows of equal columns](guide/layout-cards.png)
+
+The emotes and the characters are laid out like this. In a wider window, more of them stand next to each other.
+
+### A whole screen
+
+```html
+<div class="page">
+  <div class="box top">top</div>
+  <div class="box main">main</div>
+  <div class="box side">side</div>
+  <div class="box bottom">bottom</div>
+</div>
+```
+
+```css
+.page {
+  display: grid; height: 240px; gap: 6px;
+  grid-template-columns: 1fr 140px;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "top    top"
+                       "main   side"
+                       "bottom bottom";
+}
+.page .top { grid-area: top; }
+.page .main { grid-area: main; }
+.page .side { grid-area: side; }
+.page .bottom { grid-area: bottom; }
+```
+
+![Top and bottom over the whole width, main and side between them](guide/layout-page.png)
+
+To put the side on the left, write `"side main"` and swap the two columns. No HTML changes.
+
+### On top of something
+
+```html
+<div class="picture-area">
+  <div class="box corner">In the corner</div>
+  <div class="box across">Across the bottom</div>
+</div>
+```
+
+```css
+.picture-area { position: relative; height: 160px; background-color: var(--inset); }
+.picture-area .corner { position: absolute; right: 8px; top: 8px; }
+.picture-area .across { position: absolute; left: 0; right: 0; bottom: 0; }
+```
+
+![One box in the top right corner, one along the bottom](guide/layout-over.png)
+
+The chatbox lies on the scene in this way. `left`, `right`, `top` and `bottom` count from the nearest box around it that has a
+`position`.
+
+### Room inside and outside
+
+```html
+<div class="frame"><div class="box">No room</div></div>
+<div class="frame inside"><div class="box">padding of the frame</div></div>
+<div class="frame"><div class="box outside">margin of the box</div></div>
+```
+
+```css
+.frame { margin-bottom: 8px; border: 1px dashed var(--dim); }
+.inside { padding: 16px; }
+.outside { margin: 4px 40px; }
+```
+
+![A box without room around it, one with room on all sides, and one with more on the left and right](guide/layout-room.png)
+
+### Text that is too long
+
+```html
+<div class="box cut">A very long name of a character that nobody has room for in a small box like this one</div>
+<div class="box">A very long name of a character that nobody has room for in a small box like this one</div>
+```
+
+```css
+.box { width: 300px; margin-bottom: 8px; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+```
+
+![The first text ends in dots, the second goes on in a second line](guide/layout-text.png)
+
+### A list that scrolls
+
+```html
+<div class="scrolls">
+  <div class="line-of">Phoenix</div><div class="line-of">Maya</div><div class="line-of">Edgeworth</div>
+  <div class="line-of">Franziska</div><div class="line-of">Gumshoe</div><div class="line-of">Apollo</div>
+</div>
+```
+
+```css
+.scrolls { height: 110px; overflow: auto; background-color: var(--inset); }
+.line-of { height: 30px; padding: 0 12px; line-height: 30px; border-bottom: 1px solid var(--line); }
+```
+
+![Four of six names, with a scrollbar](guide/layout-scroll.png)
+
+It needs a height, or `flex: 1; min-height: 0` inside a column that has one.
+
+### Lines, shadows and gradients
+
+```html
+<div class="row">
+  <div class="look line">border</div>
+  <div class="look round">border-radius</div>
+  <div class="look shadow">box-shadow</div>
+  <div class="look fade">gradient</div>
+</div>
+```
+
+```css
+.row { display: flex; gap: 16px; padding: 8px; }
+.look { flex: 1; height: 70px; line-height: 70px; text-align: center; background-color: var(--card); color: var(--text); }
+.line { border: 2px solid var(--gold); line-height: 66px; }
+.round { border-radius: 20px; }
+.shadow { box-shadow: 0 6px 16px #000000c0; }
+.fade { background-image: linear-gradient(90deg, #4a3a8c, #a04a7c); }
+```
+
+![Four boxes, one with each of these looks](guide/look-boxes.png)
+
+## Ready-made parts
+
+A theme that began as a copy of Starter has these in `styles/controls.css` and `styles/icons.css`. Use the classes, and your
+own parts match the others.
+
+### Buttons
+
+```html
+<div class="row">
+  <button>Usual</button>
+  <button class="strong">Most important</button>
+  <button class="danger">Cannot be undone</button>
+  <button disabled="yes">Not now</button>
+</div>
+```
+
+```css
+.row { display: flex; gap: 8px; }
+```
+
+![A gray, a blue, a red and a faint button](guide/parts-buttons.png)
+
+### Fields
+
+```html
+<div class="column">
+  <input placeholder="A line to write in">
+  <select bind="log.filter"><option value="">A list to choose from</option></select>
+  <label class="tick"><input type="checkbox">Something to tick</label>
+  <input type="range" min="0" max="100">
+</div>
+```
+
+```css
+.column { display: flex; flex-direction: column; gap: 10px; width: 260px; }
+```
+
+![A text field, a list, a box to tick and a slider](guide/parts-fields.png)
+
+With `bind="…"`, each of them shows and changes a value.
+
+### A switch, a search and a face
+
+```html
+<div class="row">
+  <div class="pills"><div class="pill on">Log</div><div class="pill">OOC</div><div class="pill">Music</div></div>
+  <div class="search"><div class="icon icon-find"></div><input placeholder="Search"></div>
+  <div class="picture"><img asset="phoenix"><div class="initials">Ph</div></div>
+</div>
+```
+
+```css
+.row { display: flex; align-items: center; gap: 12px; }
+.row .search { width: 180px; }
+.row .picture { --icon: 40px; }
+```
+
+![Three choices with one marked, a search field, and the first letters of a name](guide/parts-switch.png)
+
+In a real part, `class.on="{…}"` marks the choice, and `on-click` makes it. The picture gets its address from a value, as in
+`asset="{p.icon}"`; until it is there, the letters show.
+
+### Icons
+
+```html
+<div class="icons">
+  <div class="icon icon-star"></div><div class="icon icon-heart"></div><div class="icon icon-note"></div>
+  <div class="icon icon-gear"></div><div class="icon icon-person"></div><div class="icon icon-picture"></div>
+  <div class="icon icon-hammer"></div><div class="icon icon-scales"></div><div class="icon icon-shield"></div>
+  <div class="icon icon-lock"></div><div class="icon icon-edit"></div><div class="icon icon-delete"></div>
+</div>
+```
+
+```css
+.icons { display: flex; gap: 18px; font-size: 22px; }
+```
+
+![A star, a heart, a note, a gear, a person, a picture, a hammer, scales, a shield, a lock, a pen and a bin](guide/parts-icons.png)
+
+An icon is a letter of a font, so `font-size` and `color` change it. `styles/icons.css` has all of them.
+
 ## Subthemes
 
 A subtheme is another look of the same theme, such as a night version or the colors of one case. The player picks one
@@ -399,6 +705,8 @@ that is named above it. Where it says *under* or *in place of* a line, only that
 
 Everything uses the variables in `styles/tokens.css`, so a few of them change every screen.
 
+![The courtroom in violet and pink](guide/example-colors.png)
+
 `my/changes.css`:
 
 ```css
@@ -415,6 +723,8 @@ screen {
 ```
 
 ### Example: a chatbox of glass and gold
+
+![A blue chatbox with a gold frame, and the name in the middle of its edge](guide/example-chatbox.png)
 
 `my/changes.css`:
 
@@ -444,6 +754,8 @@ these. To see yours, speak as a character without one, or turn off the chatboxes
 
 The courtroom is a grid of two columns. This changes their places, and with them all that belongs to that edge.
 
+![The emotes and the log on the left, the scene on the right](guide/example-left.png)
+
 `my/changes.css`:
 
 ```css
@@ -470,6 +782,8 @@ The edge that the mouse can pull is an element, so it moves in the HTML.
 
 The song that plays, with a slider and a button, at the top of the courtroom. The names `music.song`, `audio.music` and
 `music.stop` are in the tables under [courtroom](#courtroom).
+
+![A song, a slider and a button at the top left](guide/example-playing.png)
 
 `my/now-playing.html`:
 
@@ -505,6 +819,8 @@ The song that plays, with a slider and a button, at the top of the courtroom. Th
 
 The players that the server lists, as a row of small pictures over the scene. The name shows under the mouse, and a click marks the
 player in the panel **Players**.
+
+![Pictures of the players at the top of the scene](guide/example-people.png)
 
 `my/people.html`:
 
@@ -575,6 +891,8 @@ For a sound at the same moment, put `sound="sfx-blink"` or another sound of the 
 A [subtheme](#subthemes) with other colors. Players find it in the settings under **Variant**, and servers can ask for it by
 the name of its folder, `night`.
 
+![The courtroom in dark blue, with a darker scene](guide/example-night.png)
+
 `layout.html`, under `<link rel="subtheme" href="subthemes/light/" title="Light">`:
 
 ```html
@@ -597,6 +915,10 @@ screen {
 Six small files that you can play with: a server list, the characters, the courtroom and the settings. It has no windows, no
 evidence and no music list, because [what a theme leaves out is not there](#a-theme-is-whole). Make a folder `tiny` in your
 `themes` folder, put these files into it, and choose **Tiny** in the settings.
+
+![The server list of the small theme](guide/example-tiny-servers.png)
+
+![Its courtroom](guide/example-tiny.png)
 
 `layout.html`:
 

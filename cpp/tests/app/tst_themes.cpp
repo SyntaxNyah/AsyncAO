@@ -1,3 +1,4 @@
+#include "guide.h"
 #include "ui/theme.h"
 
 #include <QDir>
@@ -11,6 +12,7 @@
 #include <utility>
 
 using namespace Qt::StringLiterals;
+using namespace ao::app::stubs;
 
 // The themes that come with the program, and the guide for those who make their own.
 class ThemesTest : public QObject
@@ -23,26 +25,12 @@ private Q_SLOTS:
     void theGuideKnowsWhatTheThemesUse();
     void theExamplesOfTheGuideWork_data();
     void theExamplesOfTheGuideWork();
+    void theSnippetsOfTheGuideWork_data();
+    void theSnippetsOfTheGuideWork();
+    void theGuideHasItsPictures();
 };
 
 namespace {
-
-QString read(const QString &path)
-{
-    QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
-}
-
-QString guide()
-{
-    return read(u":/themes/default/README.md"_s);
-}
-
-bool write(const QString &path, const QString &text)
-{
-    QFile file(path);
-    return QDir().mkpath(QFileInfo(path).path()) && file.open(QIODevice::WriteOnly) && file.write(text.toUtf8()) != -1;
-}
 
 // The actions, values and lists in the HTML files of a theme that the guide says nothing about.
 QStringList namesTheGuideLacks(const QString &folder)
@@ -62,30 +50,6 @@ QStringList namesTheGuideLacks(const QString &folder)
     }
     names.removeDuplicates();
     return names;
-}
-
-// Does what an example says with the files of a theme: a block is a whole file, or belongs under or in place of a line.
-void applyExample(const QString &example, const QString &folder)
-{
-    static const QRegularExpression block(
-        uR"re(^`([^`\n]+)`(?:, (under|in place of) `([^`\n]+)`)?:[^\n]*\n\n```\w+\n(.*?)^```$)re"_s,
-        QRegularExpression::MultilineOption | QRegularExpression::DotMatchesEverythingOption);
-    int count = 0;
-    for (const QRegularExpressionMatch &match : block.globalMatch(example)) {
-        ++count;
-        const QString path = folder + u'/' + match.captured(1);
-        const QString place = match.captured(2);
-        const QString line = match.captured(3);
-        QString text = match.captured(4);
-        if (!place.isEmpty()) {
-            QString file = read(path);
-            QVERIFY2(file.count(line) == 1, qPrintable(line));
-            text = file.replace(line, place == u"under"_s ? line + u'\n' + text : text);
-        }
-        QVERIFY2(write(path, text), qPrintable(path));
-    }
-    QCOMPARE(count, example.count(u"\n```\n"_s));
-    QVERIFY(count > 0);
 }
 
 } // namespace
@@ -128,10 +92,7 @@ void ThemesTest::theGuideKnowsWhatTheThemesUse()
 void ThemesTest::theExamplesOfTheGuideWork_data()
 {
     QTest::addColumn<QString>("example");
-    const QString text = guide();
-    const qsizetype start = text.indexOf(u"\n## Examples\n"_s);
-    const QStringList examples
-        = text.sliced(start, text.indexOf(u"\n## "_s, start + 1) - start).split(u"\n### Example: "_s).sliced(1);
+    const QStringList examples = partsOfGuide(u"Examples"_s);
     QVERIFY(!examples.isEmpty());
     for (const QString &example : examples) {
         QTest::newRow(qPrintable(example.section(u'\n', 0, 0))) << example;
@@ -144,17 +105,7 @@ void ThemesTest::theExamplesOfTheGuideWork()
     // The log says so when a value of the CSS cannot be used.
     QTest::failOnWarning(QRegularExpression(u".*"_s));
     const QTemporaryDir folder;
-    if (!example.contains(u"\n`layout.html`:"_s)) {
-        QDirIterator files(u":/themes/starter"_s, QDir::Files, QDirIterator::Subdirectories);
-        while (files.hasNext()) {
-            const QString file = files.next();
-            const QString copy = folder.filePath(file.sliced(u":/themes/starter/"_s.size()));
-            QVERIFY(QDir().mkpath(QFileInfo(copy).path()) && QFile::copy(file, copy));
-            QVERIFY(QFile::setPermissions(copy, QFile::ReadOwner | QFile::WriteOwner));
-        }
-    }
-
-    applyExample(example, folder.path());
+    makeExample(example, folder.path());
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -170,6 +121,45 @@ void ThemesTest::theExamplesOfTheGuideWork()
         QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
     }
     QCOMPARE(namesTheGuideLacks(folder.path()).join(u' '), QString());
+}
+
+void ThemesTest::theSnippetsOfTheGuideWork_data()
+{
+    QTest::addColumn<QString>("part");
+    const QStringList parts = partsOfGuide(u"Layout"_s) + partsOfGuide(u"Ready-made parts"_s);
+    QVERIFY(!parts.isEmpty());
+    for (const QString &part : parts) {
+        QTest::newRow(qPrintable(part.section(u'\n', 0, 0))) << part;
+    }
+}
+
+void ThemesTest::theSnippetsOfTheGuideWork()
+{
+    QFETCH(QString, part);
+    QTest::failOnWarning(QRegularExpression(u".*"_s));
+    const QTemporaryDir folder;
+
+    makeSnippet(part, boxesOfLayout(), folder.path());
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    const auto theme = ao::ui::loadTheme(folder.path());
+    QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+    QCOMPARE(picturesIn(part).size(), 1);
+}
+
+// The program guide_pictures draws them.
+void ThemesTest::theGuideHasItsPictures()
+{
+    QStringList named = picturesIn(guide());
+    QStringList there;
+    for (const QString &file : QDir(u":/themes/default/guide"_s).entryList(QDir::Files)) {
+        there.append(u"guide/"_s + file);
+    }
+    named.sort();
+    there.sort();
+    QCOMPARE(there, named);
 }
 
 QTEST_MAIN(ThemesTest)
