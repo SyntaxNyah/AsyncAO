@@ -7,6 +7,14 @@
   <div id="message" class="message" class.sized="{box.text.sized}" class.placed="{box.text.placed}"></div>
   <div class="more" if="chat.finished"></div>
 </div>
+<div class="commentary" class.again="{comment.again}" if="comment" key="{comment}">
+  <div class="commentator">
+    <div id="comment-picture" class="comment-picture"></div>
+    <div id="comment-name" class="comment-name" if="comment.name">{comment.name}</div>
+  </div>
+  <div class="comment" class.shown="{comment.shown}"><div id="comment-message" class="comment-message"></div></div>
+</div>
+<div if="comment && !comment.again" key="{comment}" sound="sfx-evidenceshoop"></div>
 <div id="sticker" class="court-picture" if="sticker"></div>
 <div id="effect" class="court-picture" if="effect"></div>
 <div id="flash" class="flash" if="flash" key="{flash}"></div>

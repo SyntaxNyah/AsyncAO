@@ -21,7 +21,8 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
       m_stageView(screen, m_courtroom->stage(),
                   {.viewport = &m_courtroom->viewport(),
                    .overChatbox = &m_courtroom->overChatbox(),
-                   .sticker = &m_courtroom->sticker()},
+                   .sticker = &m_courtroom->sticker(),
+                   .comment = &m_courtroom->comment()},
                   this)
 {
     handleInput();
@@ -43,6 +44,7 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
     connect(m_courtroom.get(), &Courtroom::changed, this, &CourtroomPage::show);
     connect(m_places.get(), &PanelPlaces::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::began, this, &CourtroomPage::show);
+    connect(&m_courtroom->stage().comments(), &stage::Comments::changed, this, &CourtroomPage::show);
     connect(&m_courtroom->stage(), &stage::Stage::effectsChanged, this, &CourtroomPage::show);
     show();
     m_screen.focus(u"say"_s);

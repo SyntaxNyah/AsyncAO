@@ -186,6 +186,26 @@ private Q_SLOTS:
         QCOMPARE(wordsOf(script.at(1))->text, u"One"_s);
     }
 
+    void aGroupStaysWithItsMessage()
+    {
+        const QString group = uR"(PGS#commentary#1#2#{"uid":2}#%)"_s;
+        const Script script = scriptOf(
+            QStringList{group, u"MEX#style#%"_s, says(u"One"_s), u"wait#5#%"_s, group, says(u"Two"_s)}.join(u'\n'));
+        QCOMPARE(script.size(), 2);
+        QCOMPARE(script.at(0).packets, (QStringList{group, u"MEX#style#%"_s, says(u"One"_s)}));
+        QCOMPARE(script.at(1).packets, (QStringList{group, says(u"Two"_s)}));
+
+        // A comment leaves the stage to whoever has it.
+        const auto demo = readDemo(scriptOf(QStringList{says(u"Main"_s), group, says(u"Comment"_s)}.join(u'\n')));
+        QVERIFY(demo.has_value());
+        QCOMPARE(demo->events.size(), 2);
+        QCOMPARE(ao::demo::momentAfter(*demo, 1).message, 0);
+        // What only concerned the player is not in the file.
+        QVERIFY(!ao::demo::recordOf(ao2::PGToClient{}));
+        QVERIFY(!ao::demo::recordOf(ao2::PGI{}));
+        QVERIFY(ao::demo::recordOf(ao2::PGS{}));
+    }
+
     void wordsCanBeChanged_data()
     {
         QTest::addColumn<QString>("packet");

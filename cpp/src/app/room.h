@@ -4,6 +4,7 @@
 #include "courtroom/assetaddresses.h"
 #include "courtroom/chatmessage.h"
 #include "courtroom/commands.h"
+#include "courtroom/pairgroup.h"
 #include "courtroom/serverfeatures.h"
 #include "courtroom/serverstate.h"
 
@@ -14,6 +15,7 @@
 #include <QTimer>
 
 #include <array>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -130,6 +132,13 @@ public:
     // What the player may see of the settings of the server and of their area.
     [[nodiscard]] const QList<courtroom::SettingPage> &serverSettings() const { return m_serverSettings; }
 
+    // Without members while the player is in none.
+    [[nodiscard]] const courtroom::PairGroup &pairGroup() const { return m_pairGroup; }
+    // To a group, until the player or their time has answered it.
+    [[nodiscard]] const std::optional<courtroom::PairInvitation> &pairInvitation() const { return m_pairInvitation; }
+    // What is left of it.
+    [[nodiscard]] std::chrono::seconds pairInvitationTime() const;
+
     void pick(int character);
     void watch();
     void wear(const QString &character);
@@ -179,6 +188,8 @@ Q_SIGNALS:
     void songChanged(const ao::courtroom::Song &song);
     void commandsChanged();
     void serverSettingsChanged();
+    void pairGroupChanged();
+    void pairInvitationChanged();
 
     void reportRequested(const QString &reason, std::optional<int> player, QPrivateSignal);
     void kickRequested(int player, const QString &reason, QPrivateSignal);
@@ -219,6 +230,7 @@ private:
     // Asks for the character the player had, as soon as nobody else has it.
     void takePlace();
     void onPicked(int character);
+    void takePairInvitation(const std::optional<courtroom::PairInvitation> &invitation);
     void takeAreas(const QList<courtroom::Area> &areas);
 
     std::shared_ptr<Server> m_server;
@@ -235,6 +247,9 @@ private:
     QStringList m_musicList;
     courtroom::CommandList m_commands;
     QList<courtroom::SettingPage> m_serverSettings;
+    courtroom::PairGroup m_pairGroup;
+    std::optional<courtroom::PairInvitation> m_pairInvitation;
+    QTimer m_pairInvitationEnd;
     static constexpr std::size_t songChannels = 2;
     std::array<std::optional<courtroom::Song>, songChannels> m_songs;
     courtroom::Background m_background;

@@ -2,6 +2,7 @@
 
 #include "courtroom/chatmessage.h"
 #include "courtroom/commands.h"
+#include "courtroom/pairgroup.h"
 #include "courtroom/serverfeatures.h"
 #include "courtroom/serversettings.h"
 #include "courtroom/serverstate.h"
@@ -99,6 +100,10 @@ Q_SIGNALS:
     void commandsChanged(const ao::courtroom::CommandList &commands);
     // Those the player may see, again whenever they change.
     void serverSettingsChanged(const QList<ao::courtroom::SettingPage> &pages);
+    // One without members when the player is in none.
+    void pairGroupChanged(const ao::courtroom::PairGroup &group);
+    // Nothing once it is over.
+    void pairInvitationChanged(const std::optional<ao::courtroom::PairInvitation> &invitation);
     void animationPlayed(ao2::RTAnimation animation, const QString &name);
     void testimonyChanged(bool isRecording);
     void moderatorCalled(const QString &text);
@@ -129,6 +134,9 @@ private:
     void handle(const ao2::SD &packet);
     void handle(const ao2::MSToClient &packet);
     void handle(const ao2::MEXToClient &packet);
+    void handle(const ao2::PGS &packet);
+    void handle(const ao2::PGToClient &packet);
+    void handle(const ao2::PGI &packet);
     void handle(const ao2::CTToClient &packet);
     void handle(const ao2::CMLToClient &packet);
     void handle(const ao2::STLToClient &packet);
@@ -155,8 +163,9 @@ private:
     QList<SettingPage> m_settingPages;
     std::array<ServerClock, clockCount> m_clocks;
     bool m_recordsTestimony = false;
-    // They belong to the packet that comes right after them.
+    // They belong to the message that comes right after them.
     std::optional<ao2::MEXToClient> m_extras;
+    std::optional<PairScene> m_scene;
 };
 
 } // namespace ao::courtroom

@@ -1,5 +1,6 @@
 #include "courtroom/serversession.h"
 
+#include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTest>
 #include <QThread>
@@ -86,6 +87,8 @@ private Q_SLOTS:
     void looksAreOnlySentWhereTheyAreKnown();
     void commandsHaveTheirOwnPacket();
     void settingsComeInPages();
+    void pairGroupsAreRead();
+    void badPairGroupsDoNoHarm();
     void itWorksOnAnotherThread();
 
 Q_SIGNALS:
@@ -760,6 +763,101 @@ void SessionTest::settingsComeInPages()
     QCOMPARE(last().constFirst().settings.size(), 2);
     receive(u"STL#area#%"_s);
     QVERIFY(last().constFirst().settings.isEmpty());
+}
+
+void SessionTest::pairGroupsAreRead()
+{
+    receive(u"SI#3#0#10#%"_s);
+    receive(u"SC#Phoenix#Edgeworth#Maya#%"_s);
+    using ao::courtroom::PairGroup;
+    using ao::courtroom::PairInvitation;
+    using ao::courtroom::PairLayout;
+    receive(u"DONE#%"_s);
+    QVERIFY(!m_sent.contains(u"PG#%"_s));
+    receive(u"FL#pair_groups#cccc_ic_support#%"_s);
+    receive(u"DONE#%"_s);
+    QVERIFY(m_sent.contains(u"PG#%"_s));
+
+    const QSignalSpy groups(m_player.get(), &PlayerSession::pairGroupChanged);
+    receive(uR"(PG#wide#3#7#{"uid":3}#{"uid":7,"pending":true}#%)"_s);
+    const PairGroup group{.layout = PairLayout::Wide,
+                          .admin = 3,
+                          .focus = 7,
+                          .members = {{.number = 3, .isInvited = false}, {.number = 7, .isInvited = true}}};
+    QCOMPARE(groups.constLast().constFirst().value<PairGroup>(), group);
+    receive(u"PG##-1#-1#%"_s);
+    QVERIFY(groups.constLast().constFirst().value<PairGroup>().members.isEmpty());
+
+    const QSignalSpy invitations(m_player.get(), &PlayerSession::pairInvitationChanged);
+    const auto invitation
+        = [&invitations] { return invitations.constLast().constFirst().value<std::optional<PairInvitation>>(); };
+    receive(u"PGI#3#Anna#commentary#2#60#%"_s);
+    QCOMPARE(invitation()->name, u"Anna"_s);
+    QCOMPARE(invitation()->layout, PairLayout::Commentary);
+    QCOMPARE(invitation()->time, std::chrono::seconds(60));
+    receive(u"PGI#-1###0#0#%"_s);
+    QVERIFY(!invitation());
+
+    // It belongs to the message right behind it, with or without a style in between.
+    const QSignalSpy messages(m_player.get(), &PlayerSession::chatMessageReceived);
+    const auto scene
+        = [&messages] { return messages.constLast().constFirst().value<std::shared_ptr<const ChatMessage>>()->group; };
+    const QString message = u"MS#1#-#Phoenix#normal#Hi#def#0#0#0#0#0#0#0#0#0#%"_s;
+    receive(
+        uR"(PGS#follow#3#3#{"uid":7,"name":"Maya","emote":"happy","pos":"pro","x":20,"y":-5,"flip":true,"look":"mirror"}#{"uid":3}#{"uid":9,"name":"Ema","emote":"calm"}#%)"_s);
+    receive(u"MEX#mirror###%"_s);
+    receive(message);
+    QCOMPARE(scene()->layout, PairLayout::Follow);
+    QCOMPARE(scene()->inFront, 1);
+    QCOMPARE(scene()->figures.size(), 2);
+    QCOMPARE(scene()->figures.at(0).folder, u"Maya"_s);
+    QCOMPARE(scene()->figures.at(0).offset.x, 20);
+    QVERIFY(scene()->figures.at(0).isFlipped);
+    QVERIFY(!scene()->isComment());
+    receive(message);
+    QVERIFY(!scene());
+}
+
+void SessionTest::badPairGroupsDoNoHarm()
+{
+    receive(u"SI#3#0#10#%"_s);
+    receive(u"SC#Phoenix#Edgeworth#Maya#%"_s);
+    const QStringList parts{u"{}"_s,
+                            u"{"_s,
+                            uR"({"uid":"x"})"_s,
+                            uR"({"uid":-5,"name":"a","emote":"b"})"_s,
+                            uR"([1,2])"_s,
+                            u""_s,
+                            uR"({"uid":1e99})"_s,
+                            uR"({"uid":2,"name":[],"emote":{},"x":1e300})"_s,
+                            u"null"_s,
+                            u"\0"_s,
+                            uR"({"uid":3,"name":"a","emote":"b","x":999999,"look":7})"_s};
+    const QSignalSpy groups(m_player.get(), &PlayerSession::pairGroupChanged);
+    const QSignalSpy messages(m_player.get(), &PlayerSession::chatMessageReceived);
+    QRandomGenerator random(1);
+    constexpr int rounds = 300;
+    constexpr int mostParts = 60;
+    for (int i = 0; i < rounds; ++i) {
+        QStringList members;
+        for (int count = random.bounded(mostParts); count > 0; --count) {
+            members.append(parts.at(random.bounded(parts.size())));
+        }
+        const QString rest = members.join(u'#') + u"#%"_s;
+        receive(u"PG#nonsense#-7#-3#"_s + rest);
+        receive(u"PGI#-9##wide#-1#99999999#%"_s);
+        receive(u"PGS#nonsense#3#3#"_s + rest);
+        receive(u"MS#1#-#Phoenix#normal#Hi#def#0#0#0#0#0#0#0#0#0#%"_s);
+    }
+    for (const auto &group : groups) {
+        QVERIFY(group.constFirst().value<ao::courtroom::PairGroup>().members.size() <= 16);
+    }
+    for (const auto &message : messages) {
+        const auto scene = message.constFirst().value<std::shared_ptr<const ChatMessage>>()->group;
+        if (scene) {
+            QVERIFY(scene->figures.size() <= 16);
+        }
+    }
 }
 
 void SessionTest::itWorksOnAnotherThread()

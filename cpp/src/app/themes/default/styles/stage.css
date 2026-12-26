@@ -40,12 +40,23 @@
       &.sized { font-size: calc(var(--stage) * var(--text-size) / 100); }
     }
   }
+  /* Whoever comments while another member of the pair group speaks. */
+  .commentary { position: absolute; right: 3%; top: 4%; width: 28%; transform-origin: 100% 0; animation: evidence-comes 260ms ease-out; }
+  .commentary.again { animation: none; }
+  .commentator { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background-color: #1c2230; border: 2px solid #f0f0e8; border-radius: var(--radius-small); box-shadow: 0 4px 14px #00000090; }
+  .comment-picture { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .comment-name { position: absolute; left: 0; bottom: 0; max-width: 100%; padding: 1px 6px; font-size: calc(var(--message-size) * 0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffffff; background-color: #2f4f8fd0; }
+  .comment { visibility: hidden; height: calc(var(--stage) * 0.13); margin-top: 3px; padding: 4px 6px; background-color: #101014d0; border-radius: var(--radius-small); }
+  .comment.shown { visibility: visible; }
+  .comment-message { width: 100%; height: 100%; overflow: hidden; font-size: calc(var(--message-size) * 0.72); color: #f7f7f7; }
   .shown-evidence {
     position: absolute; right: 4%; top: 6%; width: 19%; aspect-ratio: 1; padding: 3px; overflow: hidden;
     background-color: #f0f0e8; border: 2px solid #303030; border-radius: var(--radius-small); box-shadow: 0 4px 14px #00000090;
     transform-origin: 100% 0; animation: evidence-comes 260ms ease-out;
     img { position: absolute; left: 3px; right: 3px; top: 3px; bottom: 3px; object-fit: contain; }
   }
+  /* Beside whoever comments. */
+  .shown-evidence.beside { right: 34%; }
   .shown-evidence.left { right: auto; left: 4%; transform-origin: 0 0; }
   .shown-evidence.again { animation: none; }
   .shown-evidence:hover { border-color: var(--accent); }

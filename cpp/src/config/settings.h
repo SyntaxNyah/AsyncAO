@@ -145,6 +145,10 @@ public:
     Setting<bool> slides{this, QStringLiteral("chat/slides"), true};
     // The chatboxes that characters bring.
     Setting<bool> ownChatboxes{this, QStringLiteral("chat/ownChatboxes"), true};
+    // Members of a pair group who comment while another one speaks; and every group like that, whatever the server
+    // says.
+    Setting<bool> comments{this, QStringLiteral("chat/comments"), true};
+    Setting<bool> showsGroupsAsCommentary{this, QStringLiteral("chat/groupsAsCommentary"), false};
     // Pictures over the chatbox for whoever speaks.
     Setting<bool> stickers{this, QStringLiteral("chat/stickers"), true};
     // "smooth" or "pixel", for pictures whose files do not say it; empty to go by their size.

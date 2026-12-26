@@ -743,6 +743,47 @@ struct PE {
     bool operator==(const PE &) const = default;
 };
 
+// Somebody invites the player into their pair group; the answer is the command `/accept` or `/deny`.
+struct PGI {
+    int uid = -1;
+    QString name;
+    QString layout;
+    int members = 0;
+    int seconds = 0;
+    QJsonObject extras;
+
+    bool operator==(const PGI &) const = default;
+};
+
+// The pair group in which the MS that follows is spoken, sent right before that MS and its MEX.
+struct PGS {
+    QString layout;
+    int focus = -1;
+    int speaker = -1;
+    QStringList members;
+    QJsonObject extras;
+
+    bool operator==(const PGS &) const = default;
+};
+
+// The pair group of the player, sent again whenever it changes; without members they are in none.
+struct PGToClient {
+    QString layout;
+    int admin = -1;
+    int focus = -1;
+    QStringList members;
+    QJsonObject extras;
+
+    bool operator==(const PGToClient &) const = default;
+};
+
+// Asks for PG, PGI and PGS, which are only sent to clients that asked.
+struct PGToServer {
+    QJsonObject extras;
+
+    bool operator==(const PGToServer &) const = default;
+};
+
 // Player count and server description, shown in the lobby.
 struct PN {
     int player_count = 0;
@@ -1008,6 +1049,9 @@ using PacketToClient = std::variant<
     MEXToClient,
     MSToClient,
     MU,
+    PGI,
+    PGS,
+    PGToClient,
     PN,
     PR,
     PU,
@@ -1047,6 +1091,7 @@ using PacketToServer = std::variant<
     MEXToServer,
     MSToServer,
     PE,
+    PGToServer,
     RC,
     RD,
     RM,

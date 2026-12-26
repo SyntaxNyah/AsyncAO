@@ -23,6 +23,8 @@ Room::Room(std::shared_ptr<Server> server, bool isFirst) : m_server(std::move(se
     m_playersTimer.setSingleShot(true);
     m_playersTimer.setInterval(playersPause);
     connect(&m_playersTimer, &QTimer::timeout, this, &Room::playersChanged);
+    m_pairInvitationEnd.setSingleShot(true);
+    connect(&m_pairInvitationEnd, &QTimer::timeout, this, [this] { takePairInvitation({}); });
     followServer();
     followPlayer();
 }
@@ -118,6 +120,15 @@ void Room::followPlayer()
                 m_serverSettings = pages;
                 Q_EMIT serverSettingsChanged();
             });
+    connect(player, &courtroom::PlayerSession::pairGroupChanged, this, [this](const courtroom::PairGroup &group) {
+        m_pairGroup = group;
+        Q_EMIT pairGroupChanged();
+        // Whoever has joined has no invitation any more.
+        if (!group.members.isEmpty()) {
+            takePairInvitation({});
+        }
+    });
+    connect(player, &courtroom::PlayerSession::pairInvitationChanged, this, &Room::takePairInvitation);
     connect(player, &courtroom::PlayerSession::songChanged, this, [this](const courtroom::Song &song) {
         m_songs.at(static_cast<std::size_t>(song.channel)) = song;
         Q_EMIT songChanged(song);
@@ -175,6 +186,26 @@ void Room::followPlayer()
     sendRequests();
 }
 
+void Room::takePairInvitation(const std::optional<courtroom::PairInvitation> &invitation)
+{
+    if (!invitation && !m_pairInvitation) {
+        return;
+    }
+    m_pairInvitation = invitation;
+    if (invitation) {
+        m_pairInvitationEnd.start(invitation->time);
+    } else {
+        m_pairInvitationEnd.stop();
+    }
+    Q_EMIT pairInvitationChanged();
+}
+
+std::chrono::seconds Room::pairInvitationTime() const
+{
+    return std::chrono::ceil<std::chrono::seconds>(
+        std::max(m_pairInvitationEnd.remainingTimeAsDuration(), std::chrono::milliseconds(0)));
+}
+
 void Room::sendRequests()
 {
     const courtroom::PlayerSession *player = m_player.get();
@@ -224,12 +255,15 @@ void Room::onConnectionMade()
     m_isMuted = false;
     m_commands = {};
     m_serverSettings.clear();
+    m_pairGroup = {};
     m_health.fill(std::nullopt);
     m_recordsTestimony = false;
     m_clocks.fill({});
     followPlayer();
     Q_EMIT commandsChanged();
     Q_EMIT serverSettingsChanged();
+    Q_EMIT pairGroupChanged();
+    takePairInvitation({});
     Q_EMIT courtChanged();
     Q_EMIT clocksChanged();
     Q_EMIT mutedChanged();

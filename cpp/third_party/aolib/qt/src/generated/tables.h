@@ -305,6 +305,14 @@ inline constexpr QLatin1StringView packetHeader<MU>{"MU"};
 template<>
 inline constexpr QLatin1StringView packetHeader<PE>{"PE"};
 template<>
+inline constexpr QLatin1StringView packetHeader<PGI>{"PGI"};
+template<>
+inline constexpr QLatin1StringView packetHeader<PGS>{"PGS"};
+template<>
+inline constexpr QLatin1StringView packetHeader<PGToClient>{"PG"};
+template<>
+inline constexpr QLatin1StringView packetHeader<PGToServer>{"PG"};
+template<>
 inline constexpr QLatin1StringView packetHeader<PN>{"PN"};
 template<>
 inline constexpr QLatin1StringView packetHeader<PR>{"PR"};

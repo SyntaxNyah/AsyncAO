@@ -194,7 +194,7 @@ void MainWindow::addPlayer()
     showSessions();
 }
 
-std::function<bool(const std::unique_ptr<Session> &)> MainWindow::endsWith(const Session &session) const
+std::function<bool(const std::unique_ptr<Session> &)> MainWindow::endsWith(const Session &session)
 {
     return [&session](const std::unique_ptr<Session> &other) {
         return other.get() == &session

@@ -54,6 +54,7 @@ qt_add_library(ao_app STATIC
     knownvalues.cpp knownvalues.h
     offscreenwindow.cpp offscreenwindow.h
     oocpanel.cpp oocpanel.h
+    grouppanel.cpp grouppanel.h
     pairpanel.cpp pairpanel.h
     pathdialog.cpp pathdialog.h
     pathinput.cpp pathinput.h
@@ -130,6 +131,7 @@ set(theme_files
     modules/music.html
     modules/ooc.html
     modules/ooc-lines.html
+    modules/pair-invitation.html
     modules/pairing.html
     modules/players.html
     modules/connection.html

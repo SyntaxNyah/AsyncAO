@@ -36,6 +36,7 @@
         <div class="player-task" if="p.on">
           <div class="player-actions">
             <button id="players-report" class.on="{players.reporting}" on-click="players.report">Report</button>
+            <button id="players-pair" if="p.invitable" on-click="pair.invite({p.id})">Pair</button>
             <button id="players-mute" class.on="{p.muted}" if="p.mutable" on-click="players.mute"><span if="!p.muted">Mute</span><span if="p.muted">Unmute</span></button>
             <button id="players-kick" class.on="{players.kicking}" if="players.moderator" on-click="players.kick">Kick</button>
             <button id="players-ban" class.on="{players.banning}" if="players.moderator" on-click="players.ban">Ban</button>

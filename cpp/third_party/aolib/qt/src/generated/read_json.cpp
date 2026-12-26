@@ -420,6 +420,35 @@ static void readJson(JsonReader &in, PE &packet)
     in.string("image"_L1, packet.image, Need::Required);
 }
 
+static void readJson(JsonReader &in, PGI &packet)
+{
+    in.integer("uid"_L1, packet.uid, Need::Optional);
+    in.string("name"_L1, packet.name, Need::Optional);
+    in.string("layout"_L1, packet.layout, Need::Optional);
+    in.integer("members"_L1, packet.members, Need::Optional);
+    in.integer("seconds"_L1, packet.seconds, Need::Optional);
+}
+
+static void readJson(JsonReader &in, PGS &packet)
+{
+    in.string("layout"_L1, packet.layout, Need::Optional);
+    in.integer("focus"_L1, packet.focus, Need::Optional);
+    in.integer("speaker"_L1, packet.speaker, Need::Optional);
+    in.list("members"_L1, packet.members, Need::Required);
+}
+
+static void readJson(JsonReader &in, PGToClient &packet)
+{
+    in.string("layout"_L1, packet.layout, Need::Optional);
+    in.integer("admin"_L1, packet.admin, Need::Optional);
+    in.integer("focus"_L1, packet.focus, Need::Optional);
+    in.list("members"_L1, packet.members, Need::Required);
+}
+
+static void readJson(JsonReader &, PGToServer &)
+{
+}
+
 static void readJson(JsonReader &in, PN &packet)
 {
     in.integer("player_count"_L1, packet.player_count, Need::Required);
@@ -602,6 +631,9 @@ static constexpr JsonEntry<PacketToClient> clientPackets[] = {
     {"MEX"_L1, &readJsonAs<MEXToClient, PacketToClient>},
     {"MS"_L1, &readJsonAs<MSToClient, PacketToClient>},
     {"MU"_L1, &readJsonAs<MU, PacketToClient>},
+    {"PG"_L1, &readJsonAs<PGToClient, PacketToClient>},
+    {"PGI"_L1, &readJsonAs<PGI, PacketToClient>},
+    {"PGS"_L1, &readJsonAs<PGS, PacketToClient>},
     {"PN"_L1, &readJsonAs<PN, PacketToClient>},
     {"PR"_L1, &readJsonAs<PR, PacketToClient>},
     {"PU"_L1, &readJsonAs<PU, PacketToClient>},
@@ -645,6 +677,7 @@ static constexpr JsonEntry<PacketToServer> serverPackets[] = {
     {"MEX"_L1, &readJsonAs<MEXToServer, PacketToServer>},
     {"MS"_L1, &readJsonAs<MSToServer, PacketToServer>},
     {"PE"_L1, &readJsonAs<PE, PacketToServer>},
+    {"PG"_L1, &readJsonAs<PGToServer, PacketToServer>},
     {"RC"_L1, &readJsonAs<RC, PacketToServer>},
     {"RD"_L1, &readJsonAs<RD, PacketToServer>},
     {"RM"_L1, &readJsonAs<RM, PacketToServer>},

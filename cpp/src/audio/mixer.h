@@ -19,12 +19,12 @@ namespace ao::audio {
 using Clock = std::chrono::steady_clock;
 
 // Short sounds that are limited, turned down and stopped together.
-enum class Group : quint8 { Blips, Shouts, Effects, Alerts };
-inline constexpr std::size_t groupCount = 4;
+enum class Group : quint8 { Blips, Shouts, Effects, Alerts, CommentBlips };
+inline constexpr std::size_t groupCount = 5;
 
 // How many sounds of a group are heard at once; one more ends the oldest. AO2-Client has five blips (aoblipplayer.h)
 // and five other sounds (aosfxplayer.h).
-inline constexpr std::array<std::size_t, groupCount> voices{5, 2, 14, 2};
+inline constexpr std::array<std::size_t, groupCount> voices{5, 2, 14, 2, 5};
 
 // The music, and what is heard under it, as in AO2-Client (aomusicplayer.h).
 inline constexpr std::size_t musicChannels = 2;

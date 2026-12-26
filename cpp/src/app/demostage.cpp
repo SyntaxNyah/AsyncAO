@@ -10,13 +10,17 @@ DemoStage::DemoStage(ui::Screen &screen, DemoPlayer &player, Pictures &pictures,
     : QObject(parent), m_screen(screen), m_player(player),
       m_court(screen, player.announcements(), player.stage(), this), m_clocks(screen, this, player.time()),
       m_view(screen, player.stage(),
-             {.viewport = &player.viewport(), .overChatbox = &player.overChatbox(), .sticker = &player.sticker()}, this,
-             player.time())
+             {.viewport = &player.viewport(),
+              .overChatbox = &player.overChatbox(),
+              .sticker = &player.sticker(),
+              .comment = &player.comment()},
+             this, player.time())
 {
     connect(&m_screen, &ui::Screen::assetWanted, this,
             [this, &pictures](const QString &name) { pictures.showOfCourtroom(m_screen, name); });
     connect(&m_screen, &ui::Screen::soundWanted, &m_player, &DemoPlayer::playSound);
     connect(&m_player, &DemoPlayer::changed, this, &DemoStage::changed);
+    connect(&m_player.stage().comments(), &stage::Comments::changed, this, &DemoStage::changed);
     connect(&m_player, &DemoPlayer::clocksChanged, this, [this] { m_clocks.setClocks(m_player.clocks()); });
     connect(&m_clocks, &ClockPanel::changed, this, &DemoStage::changed);
     m_clocks.setClocks(m_player.clocks());

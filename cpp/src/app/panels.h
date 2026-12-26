@@ -4,6 +4,7 @@
 #include "app/commandpanel.h"
 #include "app/courtroom.h"
 #include "app/evidencepanel.h"
+#include "app/grouppanel.h"
 #include "app/judgepanel.h"
 #include "app/logpanel.h"
 #include "app/musicpanel.h"
@@ -42,6 +43,7 @@ private:
     EvidencePanel m_evidence;
     MusicPanel m_music;
     PairPanel m_pairing;
+    GroupPanel m_group;
     StylePanel m_style;
     SoundPanel m_sound;
     JudgePanel m_judge;

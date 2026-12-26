@@ -38,6 +38,7 @@ struct StageMoment
     std::chrono::milliseconds poseStart{0};
     ao2::Offset offset{}; // NOLINT(readability-redundant-member-init)
     bool hasDesk = true;
+    // Those next to the speaker show, if there are any.
     bool hasPartner = false;
     bool hasSpeedLines = false;
     bool hasChatbox = false;

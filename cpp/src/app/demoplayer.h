@@ -114,6 +114,7 @@ public:
     [[nodiscard]] viewport::Viewport &viewport() { return m_viewport; }
     [[nodiscard]] viewport::Viewport &overChatbox() { return m_overChatbox; }
     [[nodiscard]] viewport::Viewport &sticker() { return m_sticker; }
+    [[nodiscard]] viewport::Viewport &comment() { return m_comment; }
     // By its name on the server.
     void playSound(const QString &name);
 
@@ -170,6 +171,7 @@ private:
     viewport::Viewport m_viewport{nullptr, viewport::Viewport::Ground::Black, m_time};
     viewport::Viewport m_overChatbox{nullptr, viewport::Viewport::Ground::Clear, m_time};
     viewport::Viewport m_sticker{nullptr, viewport::Viewport::Ground::Clear, m_time};
+    viewport::Viewport m_comment{nullptr, viewport::Viewport::Ground::Clear, m_time};
     stage::Stage m_stage;
     Announcements m_announcements;
     courtroom::AssetAddresses m_assets;

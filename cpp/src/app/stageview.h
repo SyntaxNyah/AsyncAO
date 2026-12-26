@@ -16,6 +16,8 @@ struct StageItems
     viewport::Viewport *viewport = nullptr;
     viewport::Viewport *overChatbox = nullptr;
     viewport::Viewport *sticker = nullptr;
+    // Whoever comments from the corner.
+    viewport::Viewport *comment = nullptr;
 };
 
 // A stage and the text of its chatbox, in the places that the theme has for them.
@@ -32,10 +34,12 @@ public:
 
 private:
     void showText();
+    void showComment();
 
     ui::Screen &m_screen;
     const stage::Stage &m_stage;
     ChatText m_text;
+    ChatText m_comment;
 };
 
 } // namespace ao::app

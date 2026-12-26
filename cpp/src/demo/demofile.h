@@ -25,8 +25,8 @@ struct Record
 {
     // Before it.
     std::chrono::milliseconds pause{0};
-    // As they are in the file: one, or a message behind the packet with its style. None where one was deleted, and in
-    // the last record when the file ends with a pause.
+    // As they are in the file: one, or a message behind the packets with its group and its style. None where one was
+    // deleted, and in the last record when the file ends with a pause.
     QStringList packets;
 
     bool operator==(const Record &) const = default;

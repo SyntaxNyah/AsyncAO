@@ -19,7 +19,7 @@
       <div id="pairing-lock-y" class="lock" class.on="{pairing.y.locked}" on-click="pairing.lock(y)"><div class="icon icon-lock" if="pairing.y.locked"></div><div class="icon icon-lock-open" if="!pairing.y.locked"></div></div>
     </div>
     <div class="options">
-      <div class="pills" if="pairing.order">
+      <div class="pills" if="pairing.order && !group.any">
         <div id="pairing-front" class="pill" class.on="{pairing.front}" on-click="pairing.order(front)">In front</div>
         <div id="pairing-behind" class="pill" class.on="{pairing.behind}" on-click="pairing.order(behind)">Behind</div>
       </div>
@@ -28,7 +28,33 @@
       <button id="pairing-center" if="pairing.offsets" on-click="pairing.center">Center</button>
     </div>
   </div>
-  <div class="choice" if="pairing.partners">
+  <div id="pair-group" class="group" if="group.any">
+    <div class="status">
+      <div class="with">Your group, from front to back</div>
+      <button id="pair-leave" on-click="pair.leave">Leave</button>
+    </div>
+    <div class="pills" if="group.admin">
+      <div id="pair-together" class="pill" class.on="{group.together}" on-click="pair.layout(together)">Together</div>
+      <div id="pair-follow" class="pill" class.on="{group.follow}" if="group.can.follow" on-click="pair.layout(follow)">Follow</div>
+      <div id="pair-commentary" class="pill" class.on="{group.commentary}" if="group.can.commentary" on-click="pair.layout(commentary)">Commentary</div>
+      <div id="pair-wide" class="pill" class.on="{group.wide}" if="group.can.wide" on-click="pair.layout(wide)">Wide court</div>
+    </div>
+    <repeat model="group" as="m">
+      <div id="member-{m.id}" class="member">
+        <div class="name">{m.name}</div>
+        <div class="you" if="m.own">You</div>
+        <div class="you" if="m.admin">Admin</div>
+        <div class="you" if="m.invited">Invited</div>
+        <div class="you" if="group.commentary && m.focus">On stage</div>
+        <button id="member-focus-{m.id}" if="group.admin && group.commentary && !m.focus && !m.invited" on-click="pair.focus({m.id})">On stage</button>
+        <button id="member-up-{m.id}" class="step" if="group.admin && !group.commentary" disabled="{m.first}" on-click="pair.up({m.id})">↑</button>
+        <button id="member-down-{m.id}" class="step" if="group.admin && !group.commentary" disabled="{m.last}" on-click="pair.down({m.id})">↓</button>
+        <div id="member-remove-{m.id}" class="close" if="group.admin && !m.own" on-click="pair.remove({m.id})"><div class="icon icon-close"></div></div>
+      </div>
+    </repeat>
+  </div>
+  <div class="note" if="group.can && !group.any">For a group, pick somebody in Players and click Pair.</div>
+  <div class="choice" if="pairing.partners && !group.any">
     <div class="search">
       <div class="icon icon-find"></div>
       <input id="pairing-search" bind="pairing.search" placeholder="Search characters to pair with">

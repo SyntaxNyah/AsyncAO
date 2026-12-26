@@ -37,7 +37,8 @@ LogLine lineOf(const courtroom::ChatMessage &message, const QString &name)
 Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
                      media::MediaManager &media, audio::Player &player)
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
-      m_music(media, player), m_stage(m_viewport, m_overChatbox, m_sticker, media, m_sprites, m_sounds, player),
+      m_music(media, player),
+      m_stage(m_viewport, m_overChatbox, m_sticker, m_comment, media, m_sprites, m_sounds, player),
       m_messageSound(media), m_inventory(inventory), m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media),
       m_positions(*m_room, m_stage, media), m_announcements(m_stage, m_sprites, m_sounds, media, player),
       m_player(player), m_spareOocName(u"AsyncAO%1"_s.arg(QRandomGenerator::global()->bounded(spareNames)))
@@ -76,6 +77,11 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
             m_notices.append(text);
             Q_EMIT noticesChanged();
             Q_EMIT playerCalled(text);
+        }
+    });
+    connect(m_room.get(), &Room::pairInvitationChanged, this, [this] {
+        if (const auto &invitation = m_room->pairInvitation()) {
+            Q_EMIT playerCalled(tr("%1 wants to pair with you.").arg(invitation->name));
         }
     });
     connect(&m_stage, &stage::Stage::began, this, [this](const stage::PreparedMessage &message) {
@@ -664,9 +670,14 @@ void Courtroom::moveTo(const QString &position)
     stand(position);
     // Also when it stays the same here, as the server can have another one.
     if (const QString now = this->position(); !now.isEmpty()) {
-        const QString name = oocName().trimmed();
-        m_room->sayOoc(name.isEmpty() ? m_spareOocName : name, u"/pos %1"_s.arg(now));
+        command(u"/pos %1"_s.arg(now));
     }
+}
+
+void Courtroom::command(const QString &command)
+{
+    const QString name = oocName().trimmed();
+    m_room->sayOoc(name.isEmpty() ? m_spareOocName : name, command);
 }
 
 void Courtroom::write(const QString &text)

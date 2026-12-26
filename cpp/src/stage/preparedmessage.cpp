@@ -45,8 +45,11 @@ PreparedMessage::PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> m
       m_sprites(sprites), m_sounds(sounds)
 {
     readFile(m_speakerFile, m_message->character);
-    if (m_message->partner) {
-        readFile(m_partnerFile, m_message->partner->folder);
+    for (const courtroom::Companion &who : courtroom::companionsOf(*m_message)) {
+        m_beside.push_back({.who = who, .picture = nullptr, .file = {}});
+    }
+    for (Beside &beside : m_beside) {
+        readFile(beside.file, beside.who.folder);
     }
     if (m_message->frameEffects) {
         m_frameEvents = courtroom::readFrameEffects(*m_message->frameEffects);
@@ -95,8 +98,8 @@ void PreparedMessage::askForPictures()
         m_pictures.talking = emote(message.character, message.emote, EmotePicture::Talking);
         m_pictures.afterText = emote(message.character, message.emote, EmotePicture::AfterText);
     }
-    if (message.partner) {
-        m_pictures.partner = emote(message.partner->folder, message.partner->emote, EmotePicture::Idle);
+    for (Beside &beside : m_beside) {
+        beside.picture = emote(beside.who.folder, beside.who.emote, EmotePicture::Idle);
     }
 }
 
@@ -313,11 +316,11 @@ std::optional<PreparedChatbox> PreparedMessage::chatbox() const
 bool PreparedMessage::isReady() const
 {
     const std::array complete{&m_pictures.shout, &m_pictures.preanimation};
-    const std::array begun{&m_pictures.idle,       &m_pictures.talking, &m_pictures.partner,
-                           &m_pictures.speedLines, &m_effect.picture,   &m_flash.picture,
-                           &m_chatbox.usual,       &m_chatbox.wide,     &m_chatbox.widest};
+    const std::array begun{&m_pictures.idle, &m_pictures.talking, &m_pictures.speedLines, &m_effect.picture,
+                           &m_flash.picture, &m_chatbox.usual,    &m_chatbox.wide,        &m_chatbox.widest};
     return m_missing == 0 && std::ranges::all_of(complete, [](const auto *sprite) { return isComplete(*sprite); })
-        && std::ranges::all_of(begun, [](const auto *sprite) { return canBeShown(*sprite); });
+        && std::ranges::all_of(begun, [](const auto *sprite) { return canBeShown(*sprite); })
+        && std::ranges::all_of(m_beside, canBeShown, &Beside::picture);
 }
 
 courtroom::PictureLengths PreparedMessage::lengths() const

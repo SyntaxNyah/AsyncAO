@@ -34,6 +34,8 @@ asWanted(const std::shared_ptr<const courtroom::ChatMessage> &message, const con
 [[nodiscard]] QHash<QString, QString> stageValues(const stage::Stage &stage);
 // Those that change while a text appears.
 [[nodiscard]] QHash<QString, QString> textValues(const stage::ShownText &text);
+// Whoever comments from the corner.
+[[nodiscard]] QHash<QString, QString> commentValues(const stage::Comments &comments);
 [[nodiscard]] QHash<QString, QString> evidenceValues(const std::optional<ShownEvidence> &evidence,
                                                      const courtroom::AssetAddresses &assets);
 

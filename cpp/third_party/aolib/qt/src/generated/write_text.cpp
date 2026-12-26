@@ -390,6 +390,35 @@ static void writeText(TextWriter &out, const PE &packet)
     out.string(packet.image);
 }
 
+static void writeText(TextWriter &out, const PGI &packet)
+{
+    out.integer(packet.uid);
+    out.string(packet.name);
+    out.string(packet.layout);
+    out.integer(packet.members);
+    out.integer(packet.seconds);
+}
+
+static void writeText(TextWriter &out, const PGS &packet)
+{
+    out.string(packet.layout);
+    out.integer(packet.focus);
+    out.integer(packet.speaker);
+    out.rest(packet.members);
+}
+
+static void writeText(TextWriter &out, const PGToClient &packet)
+{
+    out.string(packet.layout);
+    out.integer(packet.admin);
+    out.integer(packet.focus);
+    out.rest(packet.members);
+}
+
+static void writeText(TextWriter &, const PGToServer &)
+{
+}
+
 static void writeText(TextWriter &out, const PN &packet)
 {
     out.integer(packet.player_count);

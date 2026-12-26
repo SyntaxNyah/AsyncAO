@@ -33,6 +33,8 @@ PlayerPanel::PlayerPanel(ui::Screen &screen, Courtroom &courtroom, QObject *page
     connect(&m_courtroom.room(), &Room::playersChanged, this, &PlayerPanel::follow);
     // For the names of the areas.
     connect(&m_courtroom.room(), &Room::areasChanged, this, &PlayerPanel::follow);
+    // For who can be invited.
+    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, &PlayerPanel::follow);
     connect(&m_courtroom, &Courtroom::mutedCharactersChanged, this, &PlayerPanel::follow);
     list();
 }
@@ -157,8 +159,13 @@ ui::Model::Entry PlayerPanel::entryOf(const courtroom::Player &player) const
     // What the name already says is not said again.
     const auto unlessNamed = [&name](const QString &other) { return other == name ? QString() : other; };
     const int character = characterNamed(player.character);
+    const courtroom::PairGroup &group = room.pairGroup();
+    const bool canInvite = room.features().has(courtroom::feature::pairGroups)
+        && (group.members.isEmpty() || group.admin == room.number())
+        && !std::ranges::contains(group.members, player.id, &courtroom::PairGroup::Member::number);
     return {
         {u"id"_s, QString::number(player.id)},
+        {u"invitable"_s, flag(canInvite)},
         {u"mutable"_s, flag(character >= 0)},
         {u"muted"_s, flag(m_courtroom.mutedCharacters().contains(character))},
         {u"name"_s, name},

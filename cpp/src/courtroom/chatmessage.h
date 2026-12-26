@@ -1,5 +1,6 @@
 #pragma once
 
+#include "courtroom/pairgroup.h"
 #include "courtroom/serverfeatures.h"
 #include "look/look.h"
 #include "look/texteffects.h"
@@ -82,6 +83,8 @@ struct ChatMessage
     bool hasRealization = false;
     ao2::TextColor textColor = ao2::TextColor::white;
     std::optional<Partner> partner;
+    // Takes the place of the partner.
+    std::optional<PairScene> group;
     ao2::Offset offset;
     // Speed lines come when the character begins to speak, and the partner goes away.
     bool zooms = false;
@@ -99,6 +102,27 @@ struct ChatMessage
     // Over the text with its markup.
     QList<look::EffectRange> letterEffects;
 };
+
+// Whether a member of a pair group says it from the corner.
+[[nodiscard]] inline bool isComment(const ChatMessage &message)
+{
+    return message.group && message.group->isComment();
+}
+
+// Somebody who stands next to the speaker.
+struct Companion
+{
+    QString folder;
+    QString emote;
+    // Empty for that of the speaker.
+    QString position;
+    ao2::Offset offset;
+    bool isFlipped = false;
+    bool isInFront = false;
+    look::Look look;
+};
+// From the farthest to the nearest.
+[[nodiscard]] QList<Companion> companionsOf(const ChatMessage &message);
 
 // What the player says. Only what the server's features allow reaches the server.
 struct OutgoingChatMessage
@@ -152,6 +176,9 @@ struct OutgoingChatMessage
 
 // Adds what came with the message.
 void addExtras(ChatMessage &message, const ao2::MEXToClient &extras);
+
+// The same with one member of the group on the stage, and the others in the corner.
+[[nodiscard]] std::shared_ptr<const ChatMessage> asCommentary(ChatMessage message);
 
 // The same without anybody's style or letter effects.
 [[nodiscard]] std::shared_ptr<const ChatMessage> withoutStyles(ChatMessage message);

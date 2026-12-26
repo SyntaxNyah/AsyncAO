@@ -18,8 +18,11 @@ void advance(Moment &moment, const Demo &demo)
     using Clock = courtroom::ServerClock::Clock;
     const qsizetype number = moment.next++;
     const Event &event = demo.events.at(number);
-    if (std::holds_alternative<Message>(event.what)) {
-        moment.message = number;
+    if (const auto *message = std::get_if<Message>(&event.what)) {
+        // A comment leaves the stage to the one who speaks there.
+        if (!isComment(**message)) {
+            moment.message = number;
+        }
     } else if (const auto *background = std::get_if<courtroom::Background>(&event.what)) {
         moment.background = *background;
         if (background->position) {

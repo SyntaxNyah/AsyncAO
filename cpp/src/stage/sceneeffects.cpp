@@ -27,7 +27,7 @@ void SceneEffects::flash()
     m_isFlashing = true;
 }
 
-void SceneEffects::show(const PreparedEffect &effect, const courtroom::ChatMessage &message,
+void SceneEffects::show(const PreparedEffect &effect, bool isFlipped, QPointF speakerPlace,
                         courtroom::PictureScaling usualScaling, Time now)
 {
     m_shown.reset();
@@ -39,10 +39,9 @@ void SceneEffects::show(const PreparedEffect &effect, const courtroom::ChatMessa
                           .start = now,
                           .fit = look.isStretched ? viewport::Fit::Stretch : viewport::Fit::Height,
                           .scaling = scalingOf(look.scaling, usualScaling),
-                          .isMirrored = look.isMirroredWithSpeaker && message.isFlipped};
+                          .isMirrored = look.isMirroredWithSpeaker && isFlipped};
     if (look.isMovedWithSpeaker) {
-        constexpr double percent = 100;
-        layer.offset = {message.offset.x / percent, message.offset.y / percent};
+        layer.offset = speakerPlace;
     }
     m_shown = {.effect = effect, .layer = layer};
 }

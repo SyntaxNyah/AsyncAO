@@ -40,6 +40,26 @@ ChatMessage says(const QString &text)
     return message;
 }
 
+// Player 1 speaks. Maya is player 2 and stands behind them, Edgeworth is player 3 and before them.
+ao::courtroom::PairScene groupShownAs(ao::courtroom::PairLayout layout)
+{
+    using Figure = ao::courtroom::PairScene::Figure;
+    return {.layout = layout,
+            .focus = 1,
+            .speaker = 1,
+            .figures = {Figure{.number = 3,
+                               .folder = u"Edgeworth"_s,
+                               .emote = u"stern"_s,
+                               .position = u"pro"_s,
+                               .offset = {.x = 30, .y = 0}},
+                        Figure{.number = 2,
+                               .folder = u"Maya"_s,
+                               .emote = u"happy"_s,
+                               .position = u"def"_s,
+                               .offset = {.x = -25, .y = 10}}},
+            .inFront = 1};
+}
+
 } // namespace
 
 // Whole messages with files from a folder: what lies on the stage at which time, and what the chatbox shows.
@@ -65,6 +85,13 @@ private Q_SLOTS:
     void aPreanimationPlaysBeforeTheText();
     void aShoutLiesOverTheLastScene();
     void thePartnerStandsBehindOrInFront();
+    void aGroupStandsInItsOrder();
+    void theCameraFollowsTheSpeakerOfAGroup();
+    void aWideCourtIsMadeOfItsPositions();
+    void aWideCourtCanBeOnePicture();
+    void commentsComeFromTheCorner();
+    void aCommentWaitsForWhatItIsAbout();
+    void commentsCanStayInTheLog();
     void aNarratorLeavesTheSpeaker();
     void messagesWaitForEachOther();
     void aShoutInterrupts();
@@ -103,6 +130,7 @@ private:
     Viewport *m_viewport = nullptr;
     Viewport *m_overChatbox = nullptr;
     Viewport *m_sticker = nullptr;
+    Viewport *m_comment = nullptr;
     std::unique_ptr<Stage> m_stage;
 };
 
@@ -136,6 +164,7 @@ void StageTest::init()
     addPicture(u"characters/nick/(a)normal"_s, Qt::green);
     addPicture(u"characters/nick/(b)normal"_s, Qt::yellow);
     addPicture(u"characters/maya/(a)happy"_s, Qt::magenta);
+    addPicture(u"characters/edgeworth/(a)stern"_s, Qt::red);
     addFile(u"characters/nick/char.ini"_s, "[Options]\nshowname=Phoenix\nblips=male\n");
     addFile(u"sounds/blips/male.wav"_s, wavFile(ao::audio::Frames(1000), ao::audio::mixRate));
 
@@ -154,9 +183,11 @@ void StageTest::init()
     m_overChatbox->setSize(windowSize);
     m_sticker = new Viewport(m_window->contentItem(), Viewport::Ground::Clear);
     m_sticker->setSize(windowSize);
+    m_comment = new Viewport(m_window->contentItem(), Viewport::Ground::Clear);
+    m_comment->setSize(windowSize);
     m_window->show();
-    m_stage
-        = std::make_unique<Stage>(*m_viewport, *m_overChatbox, *m_sticker, *m_media, *m_sprites, *m_sounds, *m_player);
+    m_stage = std::make_unique<Stage>(*m_viewport, *m_overChatbox, *m_sticker, *m_comment, *m_media, *m_sprites,
+                                      *m_sounds, *m_player);
     m_stage->setAssets(ao::courtroom::AssetAddresses(u"http://127.0.0.1:1/base/"_s));
     m_stage->setBackground({.name = u"Court"_s, .position = std::nullopt});
 }
@@ -307,6 +338,172 @@ void StageTest::thePartnerStandsBehindOrInFront()
     message.partner->isSpeakerInFront = false;
     add(message);
     QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)normal"_s, u"(a)happy"_s, u"defensedesk"_s}));
+}
+
+void StageTest::aGroupStandsInItsOrder()
+{
+    ChatMessage message = says(u"a"_s);
+    message.group = groupShownAs(ao::courtroom::PairLayout::Together);
+    // Of an old client.
+    message.partner = ao::courtroom::Partner{.characterId = 1, .folder = u"Maya"_s, .emote = u"happy"_s, .offset = {}};
+    add(message);
+    QTRY_COMPARE(layers(),
+                 (QStringList{u"defenseempty"_s, u"(a)happy"_s, u"(a)normal"_s, u"(a)stern"_s, u"defensedesk"_s}));
+    QCOMPARE(m_viewport->layers().at(1).offset, QPointF(-0.25, 0.1));
+    QCOMPARE(m_viewport->layers().at(3).offset, QPointF(0.3, 0));
+}
+
+void StageTest::theCameraFollowsTheSpeakerOfAGroup()
+{
+    ChatMessage message = says(u"a"_s);
+    message.offset = {.x = 20, .y = 5};
+    message.group = groupShownAs(ao::courtroom::PairLayout::Follow);
+    add(message);
+    QTRY_COMPARE(m_viewport->layers().size(), 5);
+    const auto place = [this](qsizetype layer) { return m_viewport->layers().at(layer).offset; };
+    QCOMPARE(place(0), QPointF(-0.2, 0));
+    QCOMPARE(place(1), QPointF(-0.45, 0.1));
+    QCOMPARE(place(2), QPointF(0, 0.05));
+    QCOMPARE(place(4), QPointF(-0.2, 0));
+    // It is there at once.
+    QVERIFY(!m_viewport->layers().at(0).slide);
+
+    message.offset = {.x = -30, .y = 0};
+    add(message);
+    QTRY_COMPARE(place(0), QPointF(0.3, 0));
+    QCOMPARE(m_viewport->layers().at(0).slide->from, QPointF(-0.2, 0));
+    QCOMPARE(m_viewport->layers().at(2).slide->from, QPointF(-0.5, 0));
+
+    m_stage->setOptions({.slides = false});
+    message.offset = {.x = 10, .y = 0};
+    add(message);
+    QTRY_COMPARE(place(0), QPointF(-0.1, 0));
+    QVERIFY(!m_viewport->layers().at(0).slide);
+
+    // Everybody else is where they were.
+    message.group.reset();
+    add(message);
+    QTRY_COMPARE(place(0), QPointF());
+    QCOMPARE(place(1), QPointF(0.1, 0));
+}
+
+void StageTest::aWideCourtIsMadeOfItsPositions()
+{
+    addPicture(u"background/court/prosecutorempty"_s, Qt::darkRed);
+    addPicture(u"background/court/prosecutiondesk"_s, Qt::darkMagenta);
+    ChatMessage message = says(u"a"_s);
+    message.group = groupShownAs(ao::courtroom::PairLayout::Wide);
+    add(message);
+    QTRY_COMPARE(layers(),
+                 (QStringList{u"witnessempty"_s, u"prosecutorempty"_s, u"defenseempty"_s, u"(a)happy"_s, u"(a)normal"_s,
+                              u"(a)stern"_s, u"stand"_s, u"prosecutiondesk"_s, u"defensedesk"_s}));
+    const auto place = [this](qsizetype layer) { return m_viewport->layers().at(layer).offset.x(); };
+    QCOMPARE(place(0), 1);
+    QCOMPARE(place(1), 2);
+    QCOMPARE(place(2), 0);
+    QCOMPARE(place(5), 2.3);
+
+    // The camera goes to the other bench.
+    message.position = u"pro"_s;
+    add(message);
+    QTRY_COMPARE(layers().at(2), u"prosecutorempty"_s);
+    QCOMPARE(place(2), 0);
+    QCOMPARE(m_viewport->layers().at(2).slide->from.x(), 2);
+    QCOMPARE(layers().at(0), u"defenseempty"_s);
+    QCOMPARE(place(0), -2);
+    QCOMPARE(m_viewport->layers().at(0).slide->from.x(), 0);
+}
+
+void StageTest::aWideCourtCanBeOnePicture()
+{
+    addFile(u"background/hall/design.ini"_s, "[court:def]\norigin=1\n[court:pro]\norigin=3\n");
+    addPicture(u"background/hall/court"_s, Qt::darkGreen);
+    m_stage->setBackground({.name = u"hall"_s, .position = std::nullopt});
+    ChatMessage message = says(u"a"_s);
+    message.group = groupShownAs(ao::courtroom::PairLayout::Wide);
+    add(message);
+    QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)happy"_s, u"(a)normal"_s, u"(a)stern"_s}));
+    const double defence = m_viewport->layers().at(0).offset.x();
+    // Two of four pixels away, on a picture as wide as three quarters of the stage.
+    QCOMPARE(m_viewport->layers().at(3).offset.x(), 0.3 + (0.75 / 2));
+    message.position = u"pro"_s;
+    add(message);
+    QTRY_COMPARE(m_viewport->layers().at(0).offset.x(), -defence);
+    QCOMPARE(m_viewport->layers().at(0).slide->from.x(), defence);
+}
+
+void StageTest::commentsComeFromTheCorner()
+{
+    addPicture(u"characters/maya/(b)happy"_s, Qt::white);
+    ChatMessage message = says(QString(200, u'a'));
+    message.group = groupShownAs(ao::courtroom::PairLayout::Commentary);
+    add(message);
+    const Comments &comments = m_stage->comments();
+    // One who has the stage stands there alone.
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"(b)normal"_s, u"defensedesk"_s}));
+    QVERIFY(!comments.isVisible());
+
+    QSignalSpy began(m_stage.get(), &Stage::began);
+    ChatMessage comment = says(u"Hold on"_s);
+    comment.character = u"Maya"_s;
+    comment.emote = u"happy"_s;
+    comment.shout = ao2::ShoutModifier::objection;
+    comment.group = message.group;
+    comment.group->speaker = 2;
+    add(comment);
+    QTRY_VERIFY(comments.isVisible());
+    QCOMPARE(began.size(), 1);
+    QCOMPARE(comments.player(), 2);
+    QVERIFY(!comments.isKnown());
+    QTRY_COMPARE(m_comment->layers().size(), 1);
+    QTRY_VERIFY(comments.text().isFinished);
+    QCOMPARE(comments.text().text.text, u"Hold on"_s);
+    // Meanwhile the other one goes on.
+    QVERIFY(!m_stage->text().isFinished);
+    QCOMPARE(m_stage->text().text.text.size(), 200);
+    QVERIFY(m_viewport->layers().size() == 3);
+
+    // Whoever is not in the group sends them away, but they are known when they come back.
+    m_stage->setOptions({.textStay = milliseconds(0)});
+    add(says(u"b"_s));
+    QTRY_VERIFY(!comments.isVisible());
+    QVERIFY(m_comment->layers().isEmpty());
+    add(comment);
+    QTRY_VERIFY(comments.isVisible());
+    QVERIFY(comments.isKnown());
+    m_stage->clear();
+    QVERIFY(!comments.isVisible());
+}
+
+void StageTest::aCommentWaitsForWhatItIsAbout()
+{
+    ChatMessage message = says(u"first"_s);
+    message.group = groupShownAs(ao::courtroom::PairLayout::Commentary);
+    ChatMessage comment = message;
+    comment.text = u"comment"_s;
+    comment.group->speaker = 2;
+    QStringList said;
+    connect(m_stage.get(), &Stage::began, this,
+            [&said](const PreparedMessage &begun) { said.append(begun.message().text); });
+    add(message);
+    QTRY_COMPARE(said.size(), 1);
+    message.text = u"second"_s;
+    add(message);
+    add(comment);
+    QTRY_COMPARE(said, (QStringList{u"first"_s, u"second"_s, u"comment"_s}));
+}
+
+void StageTest::commentsCanStayInTheLog()
+{
+    m_stage->setOptions({.comments = false});
+    ChatMessage comment = says(u"comment"_s);
+    comment.group = groupShownAs(ao::courtroom::PairLayout::Commentary);
+    comment.group->speaker = 2;
+    QSignalSpy began(m_stage.get(), &Stage::began);
+    add(comment);
+    QTRY_COMPARE(began.size(), 1);
+    QVERIFY(!m_stage->comments().isVisible());
+    QVERIFY(m_comment->layers().isEmpty());
 }
 
 void StageTest::aNarratorLeavesTheSpeaker()

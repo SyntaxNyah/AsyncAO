@@ -390,6 +390,35 @@ static void readText(TextReader &in, PE &packet)
     in.string(packet.image);
 }
 
+static void readText(TextReader &in, PGI &packet)
+{
+    in.integerOrDefault(packet.uid, "uid"_L1);
+    in.string(packet.name);
+    in.string(packet.layout);
+    in.integerOrDefault(packet.members, "members"_L1);
+    in.integerOrDefault(packet.seconds, "seconds"_L1);
+}
+
+static void readText(TextReader &in, PGS &packet)
+{
+    in.string(packet.layout);
+    in.integerOrDefault(packet.focus, "focus"_L1);
+    in.integerOrDefault(packet.speaker, "speaker"_L1);
+    in.rest(packet.members);
+}
+
+static void readText(TextReader &in, PGToClient &packet)
+{
+    in.string(packet.layout);
+    in.integerOrDefault(packet.admin, "admin"_L1);
+    in.integerOrDefault(packet.focus, "focus"_L1);
+    in.rest(packet.members);
+}
+
+static void readText(TextReader &, PGToServer &)
+{
+}
+
 static void readText(TextReader &in, PN &packet)
 {
     in.integer(packet.player_count, "player_count"_L1);
@@ -559,6 +588,9 @@ static constexpr TextEntry<PacketToClient> clientPackets[] = {
     {"MEX"_L1, &readTextAs<MEXToClient, PacketToClient>},
     {"MS"_L1, &readTextAs<MSToClient, PacketToClient>},
     {"MU"_L1, &readTextAs<MU, PacketToClient>},
+    {"PG"_L1, &readTextAs<PGToClient, PacketToClient>},
+    {"PGI"_L1, &readTextAs<PGI, PacketToClient>},
+    {"PGS"_L1, &readTextAs<PGS, PacketToClient>},
     {"PN"_L1, &readTextAs<PN, PacketToClient>},
     {"PR"_L1, &readTextAs<PR, PacketToClient>},
     {"PU"_L1, &readTextAs<PU, PacketToClient>},
@@ -602,6 +634,7 @@ static constexpr TextEntry<PacketToServer> serverPackets[] = {
     {"MEX"_L1, &readTextAs<MEXToServer, PacketToServer>},
     {"MS"_L1, &readTextAs<MSToServer, PacketToServer>},
     {"PE"_L1, &readTextAs<PE, PacketToServer>},
+    {"PG"_L1, &readTextAs<PGToServer, PacketToServer>},
     {"RC"_L1, &readTextAs<RC, PacketToServer>},
     {"RD"_L1, &readTextAs<RD, PacketToServer>},
     {"RM"_L1, &readTextAs<RM, PacketToServer>},

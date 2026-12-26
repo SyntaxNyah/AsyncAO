@@ -366,8 +366,10 @@ and color:
 | `flash` | A flash that nobody has a picture for. It is a number that counts up: use it as `key` so that it starts again |
 | `effect`; element `effect` | There is an effect that belongs before the chatbox; the program shows it in the element with this id |
 | `sticker`; element `sticker` | The speaker's character has a picture to lie over the chatbox; the program shows it in the element with this id |
+| `comment`, `comment.name`, `comment.shown`, `comment.again`; elements `comment-picture`, `comment-message` | A member of a pair group comments while another one speaks: a number for each of them, so use it as `key`; whose comment it is; there is something to read; they have commented before. The program shows the character and the text in the elements with these ids |
 | `shown.evidence`, `shown.name`, `shown.picture`, `shown.left`, `shown.again`; action `evidence.open(number)` | The evidence shown with a message, on which side, and whether it has shown before |
 | `judge` | The player may use the controls of a judge |
+| `invitation`, `invitation.members`, `invitation.commentary`, `invitation.seconds`; actions `pair.accept`, `pair.decline` | Who invites the player to a pair group; how many are in it; the player would comment from the corner; how long the invitation can still be answered |
 
 **Panels.** The courtroom has these panels: `log`, `ooc`, `areas`, `players`, `evidence`, `music`, `sound`, `pairing`,
 `style`, `commands` and `server`. Each is a tab, a window of its own, over the scene, or closed.
@@ -452,6 +454,7 @@ and color:
 | `areas.search` (bind), `areas.none`, `areas.unfound`; action `areas.clear` | |
 | list `players`: `id`, `name`, `character`, `ooc`, `area`, `icon`, `initials`, `ipid`, `own`, `on`; action `players.choose(id)` | |
 | `players.count`, `players.none`, `players.unfound`, `players.search` (bind); action `players.clear` | |
+| list `players`: `invitable`; action `pair.invite(id)` | Whether the chosen player can be invited to a pair group |
 | list `players`: `mutable`, `muted`; action `players.mute` | Whether the chosen player has a character to mute, and is muted. Their messages do not show then |
 | list `players.muted`: `id`, `name`; `players.muted.any`; action `players.unmute(id)` | The muted characters |
 | `players.mute.name` (bind), `players.mute.unknown`; action `players.mute.add` | Muting a character by its name, for servers that do not tell who is there |
@@ -498,6 +501,15 @@ and color:
 | `pairing.x.locked`, `pairing.y.locked`; actions `pairing.lock(x)`, `pairing.lock(y)` | Whether the player has locked how far they are to the side, or up |
 | `pairing.order`, `pairing.front`, `pairing.behind` | |
 | actions `pairing.order(front)`, `pairing.center`, `pairing.stop`, `pairing.clear` | |
+
+A pair group is for more than two players, on servers that know them. Its admin decides about it.
+
+| Name | |
+|---|---|
+| `group.can`, `group.any`, `group.admin` | The server has groups; the player is in one; they are its admin |
+| list `group`: `id`, `name`, `own`, `admin`, `focus`, `invited`, `first`, `last` | The members, the nearest first. `focus` has the stage while the others comment; one who is `invited` has not answered yet |
+| `group.together`, `group.follow`, `group.commentary`, `group.wide`; `group.can.follow`, `group.can.commentary`, `group.can.wide`; action `pair.layout(name)` | How the group is shown, and which other ways the server has |
+| actions `pair.focus(id)`, `pair.up(id)`, `pair.down(id)`, `pair.remove(id)`, `pair.leave` | |
 
 The element with the id `pairing-preview` shows the player and their partner on the stage. Put one with the id
 `pairing-place` over it, of the same size, and the player can be pulled to another place there or moved with the arrow keys.
@@ -568,6 +580,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.objectionStopsMusic` (bind) | Whether the player's own "Objection!" stops the music |
 | `chat.ownChatboxes` (bind) | Whether the chatboxes that characters bring show |
 | `chat.stickers` (bind) | Whether the pictures that characters have over the chatbox show |
+| `chat.comments`, `chat.groupsAsCommentary` (bind) | Whether comments of pair groups show on the scene or only in the log; whether every group is shown as commentary |
 | `chat.scaling` (bind) | How pictures are made larger that do not say it: empty to go by their size, `smooth`, or `pixel` |
 | `chat.soundWithoutPreanimation`, `chat.keepsSound` (bind) | The sound that the player chose for their messages also plays without a preanimation, and stays for the next ones |
 | `chat.emotePreview` (bind) | Whether the emote under the mouse is shown large |
@@ -616,8 +629,8 @@ The servers with the visits to them, and what was said there, from the files in 
 ### demo
 
 Plays a recorded visit. The scene is the one of the courtroom: `modules/stage.html` shows it on both screens, with the
-values `chat.*`, `box`, `sticker`, `effect`, `flash`, `shown.*`, `health.*`, `testimony`, `announced.*` and `clock.*` of
-[courtroom](#courtroom), and the embedded `viewport`, `message`, `sticker` and `effect`.
+values `chat.*`, `box`, `sticker`, `comment.*`, `effect`, `flash`, `shown.*`, `health.*`, `testimony`, `announced.*` and `clock.*` of
+[courtroom](#courtroom), and the embedded `viewport`, `message`, `sticker`, `effect`, `comment-picture` and `comment-message`.
 
 | Name | |
 |---|---|
@@ -778,7 +791,7 @@ help with that or stand in its way.
 - **The scale of the display** (125 %, 150 %) is taken care of: 1 `px` is then larger than a point of the screen, and
   every edge and border is moved to the nearest whole point. A border of `1px` stays one point wide at 150 %. Pictures
   that should stay sharp need twice the size; pixel art wants `image-rendering: pixelated`.
-- **What the ids of elements are for.** `viewport`, `message`, `effect`, `sticker`, `announcement-picture`,
+- **What the ids of elements are for.** `viewport`, `message`, `effect`, `sticker`, `comment-picture`, `comment-message`, `announcement-picture`,
   `testimony-picture`, `emote-preview`, `pairing-preview`, `pairing-place`, `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `search` and `address` get the
   keyboard by their id. Everything else works without its id, and nothing breaks when an element is missing.
 

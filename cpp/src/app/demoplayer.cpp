@@ -51,7 +51,7 @@ DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &m
     : m_settings(settings), m_media(media), m_name(QFileInfo(path).completeBaseName()),
       m_otherAssets(std::move(assets)), m_time(time), m_player(device, nullptr, time), m_volumes(settings, m_player),
       m_sprites(media.manager()), m_sounds(media.manager()), m_music(media.manager(), m_player),
-      m_stage(m_viewport, m_overChatbox, m_sticker, media.manager(), m_sprites, m_sounds, m_player),
+      m_stage(m_viewport, m_overChatbox, m_sticker, m_comment, media.manager(), m_sprites, m_sounds, m_player),
       m_announcements(m_stage, m_sprites, m_sounds, media.manager(), m_player)
 {
     m_stage.setPaused(true);
@@ -69,7 +69,9 @@ DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &m
     connect(&m_songWait, &timing::Alarm::rang, this, &DemoPlayer::followSongs);
     connect(&m_stage, &stage::Stage::began, this, [this](const stage::PreparedMessage &message) {
         if (const auto event = m_waiting.constFind(&message.message()); event != m_waiting.constEnd()) {
-            m_shownMessage = *event;
+            if (!isComment(message.message())) {
+                m_shownMessage = *event;
+            }
             setLineOf(*event);
             m_waiting.erase(event);
         }
@@ -386,7 +388,8 @@ demo::Message DemoPlayer::messageAt(qsizetype event) const
 std::optional<qsizetype> DemoPlayer::messageBeside(qsizetype event, int direction) const
 {
     for (qsizetype i = event + direction; i >= 0 && i < m_demo.events.size(); i += direction) {
-        if (std::holds_alternative<demo::Message>(m_demo.events.at(i).what)) {
+        const auto *message = std::get_if<demo::Message>(&m_demo.events.at(i).what);
+        if (message != nullptr && !isComment(**message)) {
             return i;
         }
     }

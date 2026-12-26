@@ -22,6 +22,11 @@ inline constexpr QLatin1StringView loopingSounds{"looping_sfx"};
 // How characters and texts look, in a packet of its own.
 inline constexpr QLatin1StringView messageExtras{"message_extras"};
 inline constexpr QLatin1StringView modcallReason{"modcall_reason"};
+// Pair groups, and the ways to show them besides standing together. Pairs of two need none of these.
+inline constexpr QLatin1StringView pairCommentary{"pair_commentary"};
+inline constexpr QLatin1StringView pairFollow{"pair_follow"};
+inline constexpr QLatin1StringView pairGroups{"pair_groups"};
+inline constexpr QLatin1StringView pairWide{"pair_wide"};
 inline constexpr QLatin1StringView preanimationZoom{"prezoom"};
 // More than one player on a connection.
 inline constexpr QLatin1StringView severalPlayers{"several_players"};

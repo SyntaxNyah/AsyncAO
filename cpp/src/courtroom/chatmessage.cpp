@@ -302,12 +302,56 @@ void addExtras(ChatMessage &message, const ao2::MEXToClient &extras)
     }
 }
 
+QList<Companion> companionsOf(const ChatMessage &message)
+{
+    QList<Companion> companions;
+    if (message.group) {
+        const PairScene &group = *message.group;
+        if (group.layout == PairLayout::Commentary) {
+            return {};
+        }
+        for (qsizetype i = group.figures.size() - 1; i >= 0; --i) {
+            const PairScene::Figure &figure = group.figures.at(i);
+            companions.append({.folder = figure.folder,
+                               .emote = figure.emote,
+                               .position = group.layout == PairLayout::Wide ? figure.position : QString(),
+                               .offset = figure.offset,
+                               .isFlipped = figure.isFlipped,
+                               .isInFront = i < group.inFront,
+                               .look = figure.look});
+        }
+    } else if (message.partner) {
+        const Partner &partner = *message.partner;
+        companions.append({.folder = partner.folder,
+                           .emote = partner.emote,
+                           .position = {},
+                           .offset = partner.offset,
+                           .isFlipped = partner.isFlipped,
+                           .isInFront = !partner.isSpeakerInFront,
+                           .look = partner.look});
+    }
+    return companions;
+}
+
+std::shared_ptr<const ChatMessage> asCommentary(ChatMessage message)
+{
+    if (message.group) {
+        message.group->layout = PairLayout::Commentary;
+    }
+    return std::make_shared<const ChatMessage>(std::move(message));
+}
+
 std::shared_ptr<const ChatMessage> withoutStyles(ChatMessage message)
 {
     message.look = {};
     message.letterEffects.clear();
     if (message.partner) {
         message.partner->look = {};
+    }
+    if (message.group) {
+        for (PairScene::Figure &figure : message.group->figures) {
+            figure.look = {};
+        }
     }
     return std::make_shared<const ChatMessage>(std::move(message));
 }

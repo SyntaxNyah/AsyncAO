@@ -16,6 +16,7 @@
 #include <QObject>
 
 #include <memory>
+#include <vector>
 
 namespace ao::stage {
 
@@ -42,7 +43,6 @@ public:
         SpritePointer idle;
         SpritePointer talking;
         SpritePointer afterText;
-        SpritePointer partner;
         SpritePointer speedLines;
         // The message does not wait for it.
         SpritePointer sticker;
@@ -54,6 +54,14 @@ public:
         audio::SoundPointer blip;
         // Comes with the effect or the flash.
         audio::SoundPointer effect;
+    };
+
+    // Somebody next to the speaker, with their pictures.
+    struct Beside
+    {
+        courtroom::Companion who;
+        SpritePointer picture;
+        courtroom::CharacterFile file;
     };
 
     // What a character may bring besides.
@@ -69,7 +77,8 @@ public:
 
     [[nodiscard]] const courtroom::ChatMessage &message() const { return *m_message; }
     [[nodiscard]] const courtroom::CharacterFile &speakerFile() const { return m_speakerFile; }
-    [[nodiscard]] const courtroom::CharacterFile &partnerFile() const { return m_partnerFile; }
+    // From the farthest to the nearest.
+    [[nodiscard]] const std::vector<Beside> &beside() const { return m_beside; }
     [[nodiscard]] const Pictures &pictures() const { return m_pictures; }
     [[nodiscard]] const Heard &sounds() const { return m_heard; }
     // Without a picture when there is no such effect.
@@ -118,7 +127,8 @@ private:
     Sprites &m_sprites;
     Sounds &m_sounds;
     courtroom::CharacterFile m_speakerFile;
-    courtroom::CharacterFile m_partnerFile;
+    // Never longer once it is made, as files are read into it.
+    std::vector<Beside> m_beside;
     Pictures m_pictures;
     Heard m_heard;
     PreparedEffect m_effect;

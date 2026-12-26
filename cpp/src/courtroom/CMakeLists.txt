@@ -11,6 +11,7 @@ qt_add_library(ao_courtroom STATIC
     inifile.cpp inifile.h
     messageplan.cpp messageplan.h
     messagetext.cpp messagetext.h
+    pairgroup.cpp pairgroup.h
     picturescaling.h
     playersession.cpp playersession.h
     serverfeatures.cpp serverfeatures.h

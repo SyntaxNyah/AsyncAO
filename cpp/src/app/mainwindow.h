@@ -141,7 +141,7 @@ private:
     // Goes to that server, or to the server list with null.
     void bringToFront(Session *session);
     // Those that end when this one does, itself among them: the first player takes the whole connection along.
-    [[nodiscard]] std::function<bool(const std::unique_ptr<Session> &)> endsWith(const Session &session) const;
+    [[nodiscard]] static std::function<bool(const std::unique_ptr<Session> &)> endsWith(const Session &session);
     // If it was in front, the one beside it comes there.
     void leave(const Session &session);
     // The same, but asks first when others would end with it.

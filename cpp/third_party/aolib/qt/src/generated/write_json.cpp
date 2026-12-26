@@ -420,6 +420,35 @@ static void writeJson(JsonWriter &out, const PE &packet)
     out.field("image"_L1, packet.image);
 }
 
+static void writeJson(JsonWriter &out, const PGI &packet)
+{
+    out.field("uid"_L1, packet.uid);
+    out.field("name"_L1, packet.name);
+    out.field("layout"_L1, packet.layout);
+    out.field("members"_L1, packet.members);
+    out.field("seconds"_L1, packet.seconds);
+}
+
+static void writeJson(JsonWriter &out, const PGS &packet)
+{
+    out.field("layout"_L1, packet.layout);
+    out.field("focus"_L1, packet.focus);
+    out.field("speaker"_L1, packet.speaker);
+    out.field("members"_L1, packet.members);
+}
+
+static void writeJson(JsonWriter &out, const PGToClient &packet)
+{
+    out.field("layout"_L1, packet.layout);
+    out.field("admin"_L1, packet.admin);
+    out.field("focus"_L1, packet.focus);
+    out.field("members"_L1, packet.members);
+}
+
+static void writeJson(JsonWriter &, const PGToServer &)
+{
+}
+
 static void writeJson(JsonWriter &out, const PN &packet)
 {
     out.field("player_count"_L1, packet.player_count);

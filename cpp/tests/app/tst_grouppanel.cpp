@@ -1,0 +1,228 @@
+#include "courtroomserver.h"
+#include "ui/elementitem.h"
+
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+using ao::app::stubs::CourtroomTest;
+
+namespace {
+
+const QString withGroups = u"cccc_ic_support#flipping#effects#y_offset#pair_groups#pair_follow#pair_commentary"_s;
+constexpr auto mainScene = R"(PGS#commentary#1#1#{"uid":1}#{"uid":5,"name":"Maya","emote":"happy","pos":"wit"}#%)";
+constexpr auto commentScene = R"(PGS#commentary#1#5#{"uid":1,"name":"Phoenix","emote":"normal"}#{"uid":5}#%)";
+
+} // namespace
+
+// The pair group of the player in the pairing panel, the invitation to one, and the corner for comments. The player is
+// number 1 on the server.
+class GroupPanelTest : public CourtroomTest
+{
+    Q_OBJECT
+
+public:
+    static void initMain() { useNoScreen(); }
+
+private Q_SLOTS:
+    void initTestCase() { loadDefaultTheme(); }
+    void cleanup() { leave(); }
+
+    void anInvitationCanBeAnswered();
+    void anInvitationRunsOut();
+    void theAdminDecides();
+    void othersOnlyWatch();
+    void onlyTheWaysOfTheServerAreOffered();
+    void playersAreInvitedFromTheList();
+    void aServerWithoutGroupsHasPairsAsBefore();
+    void aCommentatorComesIn();
+    void everyGroupCanBeACommentary();
+
+private:
+    void openPanel(const QString &panel, const QString &features = withGroups);
+    void say(const QString &scene, const QString &who, const QString &text);
+    // The last command of the player.
+    [[nodiscard]] QString command() const;
+    [[nodiscard]] bool isShown(const QString &id) { return m_screen->item(id) != nullptr; }
+};
+
+void GroupPanelTest::openPanel(const QString &panel, const QString &features)
+{
+    enter(features);
+    m_web->serve(u"/base/characters/maya/(a)happy.png"_s, ao::app::stubs::picture(Qt::red));
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(!m_courtroom->emotes().isEmpty());
+    send(u"PR#1#0#%"_s);
+    send(u"PU#1#0#Nick#%"_s);
+    send(u"PR#5#0#%"_s);
+    send(u"PU#5#0#Anna#%"_s);
+    send(u"PU#1#3#0#%"_s);
+    send(u"PU#5#3#0#%"_s);
+    QTRY_COMPARE(m_room->players().size(), 2);
+    m_places->put(panel, ao::app::PanelPlaces::Place::Tab);
+    m_places->choose(panel);
+    m_screen->ensurePolished();
+}
+
+QString GroupPanelTest::command() const
+{
+    for (qsizetype i = m_received->size() - 1; i >= 0; --i) {
+        const QStringList parts = m_received->at(i).constFirst().toString().split(u'#');
+        if (parts.constFirst() == u"CT") {
+            return parts.value(2);
+        }
+    }
+    return {};
+}
+
+void GroupPanelTest::say(const QString &scene, const QString &who, const QString &text)
+{
+    send(scene);
+    const bool isMaya = who == u"Maya";
+    send(u"MS#1#-#%1#%2#%3#def#0#0#%4#0#0#0#0#0#0##-1###0&0#0#0#0#0#0####0###%"_s.arg(
+        who, isMaya ? u"happy"_s : u"normal"_s, text, isMaya ? u"1"_s : u"0"_s));
+}
+
+void GroupPanelTest::anInvitationCanBeAnswered()
+{
+    openPanel(u"pairing"_s);
+    QTRY_VERIFY(std::ranges::any_of(*m_received, [](const auto &frame) { return frame.constFirst() == u"PG#%"_s; }));
+    const QSignalSpy calls(m_courtroom.get(), &ao::app::Courtroom::playerCalled);
+    QVERIFY(!isShown(u"pair-invitation"_s));
+    send(u"PGI#5#Anna#commentary#2#60#%"_s);
+    QTRY_COMPARE(text(u"invitation"_s), u"Anna"_s);
+    QCOMPARE(calls.size(), 1);
+    QCOMPARE(text(u"invitation.members"_s), u"2"_s);
+    QVERIFY(text(u"invitation.seconds"_s).toInt() > 50);
+    click(u"pair-decline"_s);
+    QTRY_COMPARE(command(), u"/deny"_s);
+    click(u"pair-accept"_s);
+    QTRY_COMPARE(command(), u"/accept"_s);
+    // The group is the answer.
+    send(uR"(PG#commentary#5#5#{"uid":5}#{"uid":1}#%)"_s);
+    QTRY_VERIFY(text(u"invitation"_s).isEmpty());
+    QVERIFY(isShown(u"pair-group"_s));
+}
+
+void GroupPanelTest::anInvitationRunsOut()
+{
+    openPanel(u"pairing"_s);
+    send(u"PGI#5#Anna#together#1#1#%"_s);
+    QTRY_COMPARE(text(u"invitation"_s), u"Anna"_s);
+    QTRY_VERIFY(text(u"invitation"_s).isEmpty());
+    send(u"PGI#5#Anna#together#1#60#%"_s);
+    QTRY_COMPARE(text(u"invitation"_s), u"Anna"_s);
+    send(u"PGI#-1###0#0#%"_s);
+    QTRY_VERIFY(text(u"invitation"_s).isEmpty());
+}
+
+void GroupPanelTest::theAdminDecides()
+{
+    openPanel(u"pairing"_s);
+    send(uR"(PG#together#1#1#{"uid":1}#{"uid":5}#{"uid":9,"pending":true}#%)"_s);
+    QTRY_VERIFY(isShown(u"member-9"_s));
+    const auto members = m_page->model().lists.value(u"group"_s);
+    QCOMPARE(members.at(1).value(u"name"_s), u"Anna"_s);
+    QVERIFY(!members.at(2).value(u"invited"_s).isEmpty());
+    click(u"member-up-5"_s);
+    QTRY_COMPARE(command(), u"/pairorder 5 up"_s);
+    click(u"member-down-1"_s);
+    QTRY_COMPARE(command(), u"/pairorder 1 down"_s);
+    click(u"pair-commentary"_s);
+    QTRY_COMPARE(command(), u"/pairlayout commentary"_s);
+    click(u"member-remove-9"_s);
+    QTRY_COMPARE(command(), u"/pairremove 9"_s);
+    send(uR"(PG#commentary#1#1#{"uid":1}#{"uid":5}#%)"_s);
+    QTRY_VERIFY(isShown(u"member-focus-5"_s));
+    click(u"member-focus-5"_s);
+    QTRY_COMPARE(command(), u"/pairfocus 5"_s);
+    click(u"pair-leave"_s);
+    QTRY_COMPARE(command(), u"/leavegroup"_s);
+    send(u"PG##-1#-1#%"_s);
+    QTRY_VERIFY(!isShown(u"pair-group"_s));
+    QVERIFY(isShown(u"pairing-search"_s));
+}
+
+void GroupPanelTest::othersOnlyWatch()
+{
+    openPanel(u"pairing"_s);
+    send(uR"(PG#together#5#5#{"uid":1}#{"uid":5}#%)"_s);
+    QTRY_VERIFY(isShown(u"pair-leave"_s));
+    for (const QString &id : {u"pair-together"_s, u"member-up-5"_s, u"member-remove-5"_s}) {
+        QVERIFY2(!isShown(id), qPrintable(id));
+    }
+}
+
+void GroupPanelTest::onlyTheWaysOfTheServerAreOffered()
+{
+    openPanel(u"pairing"_s);
+    send(uR"(PG#together#1#1#{"uid":1}#{"uid":5}#%)"_s);
+    QTRY_VERIFY(isShown(u"pair-follow"_s));
+    QVERIFY(isShown(u"pair-commentary"_s));
+    QVERIFY(!isShown(u"pair-wide"_s));
+}
+
+void GroupPanelTest::playersAreInvitedFromTheList()
+{
+    openPanel(u"players"_s);
+    QTRY_VERIFY(isShown(u"player-5"_s));
+    click(u"player-5"_s);
+    click(u"players-pair"_s);
+    QTRY_COMPARE(command(), u"/grouppair 5"_s);
+    send(uR"(PG#together#1#1#{"uid":1}#{"uid":5,"pending":true}#%)"_s);
+    QTRY_VERIFY(!isShown(u"players-pair"_s));
+}
+
+void GroupPanelTest::aServerWithoutGroupsHasPairsAsBefore()
+{
+    openPanel(u"players"_s, u"cccc_ic_support#flipping"_s);
+    QTRY_VERIFY(isShown(u"player-5"_s));
+    click(u"player-5"_s);
+    QTRY_VERIFY(isShown(u"players-report"_s));
+    QVERIFY(!isShown(u"players-pair"_s));
+    m_places->put(u"pairing"_s, ao::app::PanelPlaces::Place::Tab);
+    m_places->choose(u"pairing"_s);
+    m_screen->ensurePolished();
+    click(u"pairing-1"_s);
+    QCOMPARE(text(u"pairing.partner"_s), u"Maya"_s);
+    QVERIFY(std::ranges::none_of(*m_received, [](const auto &frame) { return frame.constFirst() == u"PG#%"_s; }));
+}
+
+void GroupPanelTest::aCommentatorComesIn()
+{
+    openPanel(u"log"_s);
+    const QSignalSpy sounds(m_screen, &ao::ui::Screen::soundWanted);
+    say(QString::fromLatin1(mainScene), u"Phoenix"_s, QString(300, u'a'));
+    QTRY_COMPARE(text(u"chat.name"_s), u"Nick"_s);
+    QVERIFY(!isShown(u"comment-picture"_s));
+
+    say(QString::fromLatin1(commentScene), u"Maya"_s, u"Oh no"_s);
+    QTRY_VERIFY(isShown(u"comment-picture"_s));
+    QCOMPARE(sounds.size(), 1);
+    QVERIFY(text(u"comment.again"_s).isEmpty());
+    QCOMPARE(text(u"comment.name"_s), u"Maya"_s);
+    QTRY_COMPARE(m_courtroom->comment().layers().size(), 1);
+    QTRY_VERIFY(m_courtroom->stage().comments().text().isFinished);
+    QVERIFY(!m_courtroom->stage().text().isFinished);
+    QCOMPARE(m_courtroom->log().constLast().text, u"Oh no"_s);
+
+    // They only come in once.
+    say(QString::fromLatin1(commentScene), u"Maya"_s, u"Again"_s);
+    QTRY_COMPARE(m_courtroom->log().constLast().text, u"Again"_s);
+    QCOMPARE(sounds.size(), 1);
+}
+
+void GroupPanelTest::everyGroupCanBeACommentary()
+{
+    openPanel(u"log"_s);
+    const QString scene = QString::fromLatin1(commentScene).replace(u"commentary"_s, u"together"_s);
+    say(scene, u"Maya"_s, u"On stage"_s);
+    QTRY_COMPARE(text(u"chat.name"_s), u"Maya"_s);
+    QVERIFY(!isShown(u"comment-picture"_s));
+    m_settings->showsGroupsAsCommentary.set(true);
+    say(scene, u"Maya"_s, u"From the corner"_s);
+    QTRY_VERIFY(isShown(u"comment-picture"_s));
+}
+
+QTEST_MAIN(GroupPanelTest)
+
+#include "tst_grouppanel.moc"

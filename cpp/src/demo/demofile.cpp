@@ -23,6 +23,7 @@ Q_STATIC_LOGGING_CATEGORY(lcDemo, "ao.demo", QtInfoMsg)
 
 constexpr QLatin1StringView pauseStart{"wait#"};
 constexpr QLatin1StringView charactersStart{"SC#"};
+constexpr QLatin1StringView groupStart{"PGS#"};
 constexpr QLatin1StringView styleStart{"MEX#"};
 constexpr QLatin1StringView messageStart{"MS#"};
 
@@ -192,7 +193,7 @@ std::optional<QString> recordOf(const ao2::PacketToClient &packet)
 {
     if (isAnyOf<ao2::decryptor, ao2::IDToClient, ao2::FL, ao2::PN, ao2::SI, ao2::CharsCheck, ao2::SM, ao2::FM, ao2::FA,
                 ao2::DONE, ao2::ARUP, ao2::MU, ao2::UM, ao2::BB, ao2::KK, ao2::KB, ao2::BD, ao2::CHECK, ao2::AUTH,
-                ao2::CMLToClient, ao2::STLToClient, ao2::APToClient>(packet)) {
+                ao2::CMLToClient, ao2::STLToClient, ao2::APToClient, ao2::PGToClient, ao2::PGI>(packet)) {
         return std::nullopt;
     }
     if (const auto *player = std::get_if<ao2::PU>(&packet);
@@ -218,9 +219,12 @@ Script scriptOf(const QString &text)
             pause += pauseOf(record);
             continue;
         }
-        const bool isStyled = record.startsWith(messageStart) && !script.isEmpty()
-            && script.constLast().packets.size() == 1 && script.constLast().packets.constFirst().startsWith(styleStart);
-        if (isStyled) {
+        const QString before
+            = script.isEmpty() ? QString() : script.constLast().packets.value(script.constLast().packets.size() - 1);
+        const bool isStyled = record.startsWith(messageStart) && before.startsWith(styleStart);
+        const bool isInGroup
+            = (record.startsWith(messageStart) || record.startsWith(styleStart)) && before.startsWith(groupStart);
+        if (isStyled || isInGroup) {
             script.last().pause += std::exchange(pause, {});
             script.last().packets.append(record);
         } else {

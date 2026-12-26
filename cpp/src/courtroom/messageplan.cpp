@@ -131,7 +131,7 @@ StageMoment momentAt(milliseconds time, const ChatMessage &message, const Times 
             .poseStart = time,
             .offset = isCentered || (isZoomed && !isBackAtSide) ? ao2::Offset() : message.offset,
             .hasDesk = hasDesk(message.desk, isText) && !isZoomedAgain,
-            .hasPartner = message.partner && !isPartnerAway,
+            .hasPartner = !isPartnerAway,
             .hasSpeedLines = isZoomed,
             // An additive message without text shows the text before it again.
             .hasChatbox = isText && (!message.text.isEmpty() || message.isAdditive)};

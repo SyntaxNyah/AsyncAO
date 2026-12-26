@@ -6,8 +6,10 @@
 #include "courtroom/messageplan.h"
 #include "courtroom/picturescaling.h"
 #include "courtroom/serverstate.h"
+#include "stage/comments.h"
 #include "stage/preparedmessage.h"
 #include "stage/sceneeffects.h"
+#include "stage/shown.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
 #include "viewport/viewport.h"
@@ -23,28 +25,6 @@
 #include <optional>
 
 namespace ao::stage {
-
-// The messages that an additive one goes on from.
-struct PastText
-{
-    QString text{}; // NOLINT(readability-redundant-member-init)
-    QList<courtroom::StyledPart> styles{}; // NOLINT(readability-redundant-member-init)
-};
-
-// What the chatbox shows.
-struct ShownText
-{
-    bool isVisible = false;
-    QString showname;
-    // Nothing for the theme's own.
-    std::optional<PreparedChatbox> chatbox{}; // NOLINT(readability-redundant-member-init)
-    PastText before;
-    courtroom::MessageText text;
-    // How much of the text has appeared.
-    qsizetype shown = 0;
-    // The arrow that says so.
-    bool isFinished = false;
-};
 
 // The evidence that a message presents. It is shown from the start of its text until the next message.
 struct PresentedEvidence
@@ -65,6 +45,8 @@ struct StageOptions
     bool slides = true;
     // Those that characters bring.
     bool ownChatboxes = true;
+    // Members of a pair group who comment from the corner.
+    bool comments = true;
     // Pictures of characters over the chatbox.
     bool stickers = true;
     // For everything that does not say how it wants to be made larger or smaller.
@@ -84,10 +66,10 @@ class Stage : public QObject
 
 public:
     // overChatbox and sticker are shown before the chatbox: for the effects that belong there, and for a picture of
-    // the speaker.
+    // the speaker. comment is for whoever comments from the corner.
     Stage(viewport::Viewport &viewport, viewport::Viewport &overChatbox, viewport::Viewport &sticker,
-          media::MediaManager &media, Sprites &sprites, Sounds &sounds, audio::Player &player,
-          QObject *parent = nullptr);
+          viewport::Viewport &comment, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
+          audio::Player &player, QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Stage)
     ~Stage() override;
 
@@ -113,6 +95,7 @@ public:
     [[nodiscard]] bool isLoading() const;
 
     [[nodiscard]] const ShownText &text() const { return m_text; }
+    [[nodiscard]] const Comments &comments() const { return m_comments; }
     [[nodiscard]] const std::optional<PresentedEvidence> &evidence() const { return m_evidence; }
     // The chatbox shakes with the scene.
     [[nodiscard]] bool isShaking() const { return m_isShaking; }
@@ -132,7 +115,7 @@ public:
     [[nodiscard]] std::size_t waiting() const { return m_queue.size(); }
 
 Q_SIGNALS:
-    // It plays from now on.
+    // It plays from now on, on the stage or as a comment.
     void began(const ao::stage::PreparedMessage &message);
     // It never plays, because too many wait.
     void skipped(const ao::courtroom::ChatMessage &message);
@@ -191,6 +174,30 @@ private:
         // Which one it is, is known once the picture is found.
         SpritePointer desk;
         Time start{0};
+        // The positions beside it, in a wide court that is made of the pictures of single positions.
+        struct Side
+        {
+            QString position;
+            SpritePointer picture;
+            SpritePointer desk{}; // NOLINT(readability-redundant-member-init)
+        };
+        QList<Side> sides;
+    };
+
+    // Where the stage looks in a pair group that moves it: at whoever speaks.
+    struct View
+    {
+        QString position;
+        // As a share of the stage.
+        double offset = 0;
+    };
+    struct Camera
+    {
+        courtroom::PairLayout layout = courtroom::PairLayout::Follow;
+        View view;
+        // Where it comes from; nothing when it is there at once.
+        std::optional<View> before;
+        Time start{0};
     };
 
     struct Jump
@@ -206,6 +213,8 @@ private:
         MessagePointer prepared;
         std::optional<Scenery> scenery;
         std::optional<Jump> jump{}; // NOLINT(readability-redundant-member-init)
+        // Those that came while this one was the last.
+        QList<std::shared_ptr<const courtroom::ChatMessage>> comments{}; // NOLINT(readability-redundant-member-init)
     };
 
     void leavePlaying();
@@ -241,8 +250,13 @@ private:
     void wakeForNext(Time now);
 
     void useBackgroundFile(const courtroom::BackgroundFile &file);
-    void usePosition(const QString &position);
-    [[nodiscard]] Scenery sceneryAt(const courtroom::BackgroundFile &file, const QString &position);
+    void usePosition(const QString &position, const QStringList &sides);
+    [[nodiscard]] Scenery sceneryAt(const courtroom::BackgroundFile &file, const QString &position,
+                                    const QStringList &sides);
+    [[nodiscard]] SpritePointer sceneryPicture(const courtroom::BackgroundFile &file, const QString &position);
+    // False while the desk that belongs to the picture may still come.
+    [[nodiscard]] bool isReady(const courtroom::BackgroundFile &file, const SpritePointer &picture,
+                               SpritePointer &desk);
     // Whether there is something to show, or nothing to wait for.
     [[nodiscard]] bool isReady(Scenery &scenery);
     void changeScenery();
@@ -254,6 +268,14 @@ private:
     // How far the background is moved for a position, as a share of the stage.
     [[nodiscard]] double shiftFor(const QString &position) const;
     void addScenery(QList<viewport::Layer> &layers, const SpritePointer &picture) const;
+    void addSides(QList<viewport::Layer> &layers, SpritePointer Scenery::Side::*picture) const;
+    void moveCamera(const courtroom::ChatMessage &message, Time now);
+    // Whether both can be seen in one court, and how far one is from the other, in widths of the stage.
+    [[nodiscard]] bool areConnected(const QString &from, const QString &to, courtroom::PairLayout layout) const;
+    [[nodiscard]] double wayBetween(const QString &from, const QString &to) const;
+    // Puts what stands in the court where the camera sees it.
+    void seeFromCamera(viewport::Layer &layer) const;
+    [[nodiscard]] QPointF placeOfSpeaker(const courtroom::ChatMessage &message) const;
     [[nodiscard]] QList<viewport::Layer> stickerLayers() const;
     void addFigures(QList<viewport::Layer> &layers, const Figures &figures) const;
     [[nodiscard]] static Time poseStartOf(const Figures &before, const Figures &after);
@@ -271,6 +293,8 @@ private:
     // Nothing while it is on its way.
     std::optional<courtroom::BackgroundFile> m_backgroundFile = courtroom::BackgroundFile();
     QString m_position;
+    QStringList m_sides;
+    std::optional<Camera> m_camera;
     Scenery m_scenery;
     // Takes its place when it is ready, so that the stage is never without a background in between.
     std::optional<Scenery> m_nextScenery;
@@ -288,6 +312,7 @@ private:
     std::optional<PresentedEvidence> m_evidence;
     StageOptions m_options;
     SceneEffects m_effects;
+    Comments m_comments;
     bool m_isShaking = false;
     bool m_isPaused = false;
     timing::Alarm m_nextStep{m_viewport.time(), this};

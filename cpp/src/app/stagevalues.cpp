@@ -21,6 +21,7 @@ stage::StageOptions stageOptions(const config::Settings &settings)
             .frameEffects = settings.frameEffects(),
             .slides = settings.slides() && !isStill,
             .ownChatboxes = settings.ownChatboxes(),
+            .comments = settings.comments(),
             .stickers = settings.stickers(),
             .usualScaling = courtroom::pictureScaling(settings.usualScaling()),
             .textSpeed = {.letterTime = std::chrono::milliseconds(settings.letterTime()),
@@ -33,6 +34,9 @@ std::shared_ptr<const courtroom::ChatMessage> asWanted(const std::shared_ptr<con
                                                        const config::Settings &settings)
 {
     auto styled = settings.showsStyles() ? message : courtroom::withoutStyles(*message);
+    if (settings.showsGroupsAsCommentary() && styled->group) {
+        styled = courtroom::asCommentary(*styled);
+    }
     if (settings.showsShownames() || styled->showname.isEmpty()) {
         return styled;
     }
@@ -56,8 +60,21 @@ QHash<QString, QString> stageValues(const stage::Stage &stage)
                    {u"effect"_s, flag(stage.hasEffectOverChatbox())},
                    {u"sticker"_s, flag(stage.hasSticker())},
                    {u"flash"_s, flashes > 0 ? QString::number(flashes) : QString()}});
+    values.insert(commentValues(stage.comments()));
     values.insert(chatboxValues(stage.text().chatbox));
     return values;
+}
+
+QHash<QString, QString> commentValues(const stage::Comments &comments)
+{
+    if (!comments.isVisible()) {
+        return {{u"comment"_s, {}}, {u"comment.again"_s, {}}, {u"comment.name"_s, {}}, {u"comment.shown"_s, {}}};
+    }
+    const stage::ShownText &text = comments.text();
+    return {{u"comment"_s, QString::number(comments.player())},
+            {u"comment.again"_s, flag(comments.isKnown())},
+            {u"comment.name"_s, text.showname},
+            {u"comment.shown"_s, flag(text.isVisible)}};
 }
 
 QHash<QString, QString> evidenceValues(const std::optional<ShownEvidence> &evidence,

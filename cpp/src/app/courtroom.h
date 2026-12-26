@@ -139,6 +139,9 @@ public:
     // The picture of whoever speaks, over the chatbox.
     [[nodiscard]] viewport::Viewport &sticker() { return m_sticker; }
 
+    // Whoever comments from the corner.
+    [[nodiscard]] viewport::Viewport &comment() { return m_comment; }
+
     // The folder of the character the player looks like; empty while they only watch.
     [[nodiscard]] const QString &character() const { return m_character; }
     [[nodiscard]] const QList<courtroom::Emote> &emotes() const { return m_emotes; }
@@ -284,6 +287,9 @@ public:
     // Leaves what the player is writing as it is, as say(text) does.
     [[nodiscard]] bool sayOoc(const QString &text);
 
+    // One of the server, also without a name.
+    void command(const QString &command);
+
     // The text stays until the server has sent the message to everyone.
     void say();
     void say(const QString &text);
@@ -340,6 +346,7 @@ private:
     viewport::Viewport m_viewport;
     viewport::Viewport m_overChatbox{nullptr, viewport::Viewport::Ground::Clear};
     viewport::Viewport m_sticker{nullptr, viewport::Viewport::Ground::Clear};
+    viewport::Viewport m_comment{nullptr, viewport::Viewport::Ground::Clear};
     stage::Stage m_stage;
 
     QString m_character;

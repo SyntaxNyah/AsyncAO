@@ -58,6 +58,9 @@ void Volumes::apply()
     const auto part = [heard](int percent) { return heard * percent / full; };
     const double sounds = part(m_settings.soundVolume());
     m_player.setVolume(audio::Group::Blips, part(m_settings.blipVolume()));
+    // Under those of whoever has the stage.
+    constexpr double quieter = 0.5;
+    m_player.setVolume(audio::Group::CommentBlips, part(m_settings.blipVolume()) * quieter);
     m_player.setVolume(audio::Group::Shouts, sounds);
     m_player.setVolume(audio::Group::Effects, sounds);
     m_player.setVolume(audio::Group::Alerts, master * m_settings.soundVolume() / full);
