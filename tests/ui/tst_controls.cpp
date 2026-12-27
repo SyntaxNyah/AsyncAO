@@ -738,7 +738,11 @@ void ControlsTest::aPlaceholderDoesNotChangeTheSize()
          + field(tag, u"id=\"b\" placeholder=\"%1\""_s.arg(hint)) + u"</div>"_s);
     QVERIFY(m_screen != nullptr);
 
-    QCOMPARE(m_screen->item(u"b"_s)->size(), m_screen->item(u"a"_s)->size());
+    const QSizeF without = m_screen->item(u"a"_s)->size();
+    const QSizeF with = m_screen->item(u"b"_s)->size();
+    QCOMPARE(with.height(), without.height());
+    // Both edges stand on whole pixels.
+    QVERIFY(std::abs(with.width() - without.width()) <= 1);
     // It stays inside the element.
     const ElementItem *placeholder = partOf(u"b"_s, u"placeholder"_s);
     QVERIFY(placeholder->width() <= m_screen->item(u"b"_s)->width());

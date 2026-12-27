@@ -1,5 +1,6 @@
 #include "../audio/wavfile.h"
 #include "app/demoexport.h"
+#include "app/videofile.h"
 #include "audio/soundfile.h"
 #include "courtroomserver.h"
 
@@ -17,6 +18,7 @@ using namespace std::chrono_literals;
 using ao::app::DemoExport;
 using ao::app::Media;
 using ao::app::Pictures;
+using ao::app::VideoFile;
 using ao::app::stubs::PasswordStub;
 using ao::app::stubs::picture;
 using ao::app::stubs::WebStub;
@@ -27,6 +29,8 @@ using std::chrono::milliseconds;
 namespace {
 
 constexpr QSize videoSize(320, 240);
+// A computer without a graphics card draws about 60 in a second.
+constexpr int fewPictures = 15;
 
 QString says(const QString &text)
 {
@@ -156,6 +160,9 @@ void DemoExportTest::openDemo(const QStringList &records)
 
 void DemoExportTest::aVideoHasEverythingAtItsTime()
 {
+    if (!VideoFile::isSupported()) {
+        QSKIP("This computer has no H.264.");
+    }
     constexpr int rate = 48000;
     constexpr std::size_t length = 4;
     constexpr double pitch = 440;
@@ -223,6 +230,9 @@ void DemoExportTest::aVideoHasEverythingAtItsTime()
 
 void DemoExportTest::aVideoHasTheRateAskedForAndNoSoundUnlessWanted()
 {
+    if (!VideoFile::isSupported()) {
+        QSKIP("This computer has no H.264.");
+    }
     openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, u"MC#beep.wav#0#%"_s, u"wait#2000#%"_s,
               u"CT#Maya#The end#0#%"_s});
     const QString path = m_folder->filePath(u"silent.mp4"_s);
@@ -246,16 +256,22 @@ void DemoExportTest::aVideoHasTheRateAskedForAndNoSoundUnlessWanted()
 
 void DemoExportTest::aVideoIsFasterThanTheDemo()
 {
+    if (!VideoFile::isSupported()) {
+        QSKIP("This computer has no H.264.");
+    }
     openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, says(u"One"_s), u"wait#60000#%"_s, says(u"Two"_s)});
-    m_video->start(m_folder->filePath(u"long.mp4"_s), {.size = videoSize}, *m_theme);
+    m_video->start(m_folder->filePath(u"long.mp4"_s), {.size = videoSize, .picturesPerSecond = fewPictures}, *m_theme);
     constexpr auto longest = 30s;
     QTRY_COMPARE_WITH_TIMEOUT(m_video->state(), DemoExport::State::Done, longest);
 }
 
 void DemoExportTest::aVideoCanBeCancelled()
 {
-    openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, u"wait#600000#%"_s, says(u"One"_s)});
-    m_video->start(m_folder->filePath(u"never.mp4"_s), {.size = videoSize}, *m_theme);
+    if (!VideoFile::isSupported()) {
+        QSKIP("This computer has no H.264.");
+    }
+    openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, u"wait#120000#%"_s, says(u"One"_s)});
+    m_video->start(m_folder->filePath(u"never.mp4"_s), {.size = videoSize, .picturesPerSecond = fewPictures}, *m_theme);
     QTRY_VERIFY(m_video->percent() > 0);
     QTRY_VERIFY(QFile::exists(m_folder->filePath(u"never.part.mp4"_s)));
     m_video->cancel();

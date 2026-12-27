@@ -49,7 +49,11 @@ private:
     [[nodiscard]] QStringList places() const;
     // The last command of the player.
     [[nodiscard]] QString command() const;
-    [[nodiscard]] bool isShown(const QString &id) { return m_screen->item(id) != nullptr; }
+    [[nodiscard]] bool isShown(const QString &id)
+    {
+        m_screen->ensurePolished();
+        return m_screen->item(id) != nullptr;
+    }
 };
 
 void GroupPartTest::openPanel(const QString &panel, const QString &features)

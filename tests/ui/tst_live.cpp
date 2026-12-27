@@ -1587,8 +1587,14 @@ void LiveTest::picturesOfTheProgramAreAskedForInView()
     QVERIFY(atFirst < 60);
     QCOMPARE(wanted.constFirst().constFirst().toString(), u"n0"_s);
 
+    const auto lastWanted = [this, &wanted] {
+        // Without a screen no frame comes by itself.
+        Q_EMIT m_window->afterAnimating();
+        m_screen->ensurePolished();
+        return wanted.constLast().constFirst().toString();
+    };
     m_screen->scrollBy(100'000);
-    QTRY_COMPARE(wanted.constLast().constFirst().toString(), u"n99"_s);
+    QTRY_COMPARE(lastWanted(), u"n99"_s);
     // Each only once, however often it comes into view.
     m_screen->scrollBy(-100'000);
     QTest::qWait(500);

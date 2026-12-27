@@ -134,13 +134,10 @@ void WebMountTest::aRefusalFailsWithoutAnotherTry()
 
 void WebMountTest::aFailureIsTriedOnceMore()
 {
-    m_server->on("/base/a.png", {.status = "502 Bad Gateway", .body = "", .header = {}});
-    const QFuture<ReadResult> future = m_mount->get(u"a.png"_s);
-    QTRY_COMPARE(m_server->requests().size(), 1);
+    m_server->on("/base/a.png", {.body = "now", .header = {}, .failures = 1});
 
-    m_server->on("/base/a.png", {.body = "now", .header = {}});
-
-    QCOMPARE(wait(future), ReadResult("now"));
+    QCOMPARE(read(u"a.png"_s), ReadResult("now"));
+    QCOMPARE(m_server->requests().size(), 2);
 }
 
 void WebMountTest::aServerThatFailsIsLeftAlone()

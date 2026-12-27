@@ -25,6 +25,8 @@ public:
         qsizetype stallAfter = -1;
         // Ends the connection after this much, once; negative for never.
         qsizetype breakAfter = -1;
+        // So many requests fail before this.
+        int failures = 0;
         // Can go on in the middle of the file.
         bool hasRanges = false;
     };
@@ -58,7 +60,12 @@ private:
         m_requests.append(path);
         Answer reply = m_answers.value(path, {.status = "404 Not Found", .body = "no", .header = {}});
         if (const auto known = m_answers.find(path); known != m_answers.end()) {
-            known->breakAfter = -1;
+            if (reply.failures > 0) {
+                --known->failures;
+                reply = {.status = "502 Bad Gateway", .body = {}, .header = {}};
+            } else {
+                known->breakAfter = -1;
+            }
         }
         constexpr QByteArrayView rangeStart = "Range: bytes=";
         if (const qsizetype range = request.indexOf(rangeStart, 0); range >= 0 && reply.hasRanges) {

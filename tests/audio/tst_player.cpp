@@ -4,6 +4,7 @@
 
 #include <QElapsedTimer>
 #include <QFile>
+#include <QMediaDevices>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -76,6 +77,9 @@ private:
     }
 
 private Q_SLOTS:
+    // Qt deletes its list of devices in this thread. On Windows it crashes there if a thread that has ended made it.
+    static void initTestCase() { (void)QMediaDevices::audioOutputs(); }
+
     void loopsOnTheFrame_data()
     {
         QTest::addColumn<int>("frames");

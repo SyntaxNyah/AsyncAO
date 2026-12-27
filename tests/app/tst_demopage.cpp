@@ -4,6 +4,7 @@
 #include "app/demopage.h"
 #include "app/demorecord.h"
 #include "app/pathdialog.h"
+#include "app/videofile.h"
 #include "courtroomserver.h"
 #include "demo/demofile.h"
 #include "input.h"
@@ -19,6 +20,7 @@ using ao::app::DemoExport;
 using ao::app::DemoPage;
 using ao::app::DemoPlayer;
 using ao::app::DemoRecord;
+using ao::app::VideoFile;
 using ao::app::stubs::CourtroomTest;
 using ao::app::stubs::windowSize;
 using ao::ui::ElementItem;
@@ -463,6 +465,9 @@ void DemoPageTest::aVideoNeedsAGraphicsCard()
 
 void DemoPageTest::onlyCancelWorksDuringAnExport()
 {
+    if (!VideoFile::isSupported()) {
+        QSKIP("This computer has no H.264.");
+    }
     openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#90000#%"_s, says(u"Two"_s)});
     exportTo(m_folder->filePath(u"court.mp4"_s));
     QVERIFY(m_video->isRunning());
@@ -490,12 +495,15 @@ void DemoPageTest::onlyCancelWorksDuringAnExport()
 
 void DemoPageTest::theTimelineFollowsAnExport()
 {
+    if (!VideoFile::isSupported()) {
+        QSKIP("This computer has no H.264.");
+    }
     m_settings->videoRate.set(15);
     m_settings->videoWidth.set(320);
     m_settings->videoHeight.set(240);
     QStringList records{u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#5000#%"_s, says(u"Two"_s)};
     for (int i = 0; i < 100; ++i) {
-        records.append({u"wait#40000#%"_s, says(u"More"_s)});
+        records.append({u"wait#10000#%"_s, says(u"More"_s)});
     }
     openDemo(records);
     // Without a screen no frame gets done, so they are only announced.

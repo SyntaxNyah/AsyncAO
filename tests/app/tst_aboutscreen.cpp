@@ -1,3 +1,4 @@
+#include "../texturewindow.h"
 #include "app/aboutmodel.h"
 #include "ui/screen.h"
 
@@ -7,7 +8,6 @@
 #include <QTest>
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -66,8 +66,6 @@ private:
     ao::ui::LoadedTheme m_theme;
     std::unique_ptr<QQuickWindow> m_window;
     Screen *m_screen = nullptr;
-    // Counted on the render thread, which can still draw one after a test has ended.
-    std::atomic<int> m_frames = 0;
 };
 
 void AboutScreenTest::initTestCase()
@@ -286,20 +284,28 @@ void AboutScreenTest::clickingALinkAsksForIt()
 
 void AboutScreenTest::nothingIsDrawnWhileNothingMoves()
 {
-    connect(m_window.get(), &QQuickWindow::frameSwapped, this, [this] { ++m_frames; }, Qt::DirectConnection);
-    m_window->show();
-    QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
-    QTest::qWait(settleMilliseconds);
+    TextureWindow window(windowSize);
+    auto *screen = new Screen(*m_theme, QStringLiteral("about"), ao::app::aboutModel(), window.contentItem());
+    screen->setSize(windowSize);
+    // Draws what is asked for, as a window would.
+    const auto framesUntilSettled = [&window] {
+        int frames = 0;
+        const QDeadlineTimer end(settleMilliseconds);
+        while (!end.hasExpired()) {
+            if (window.isFrameWanted()) {
+                window.drawFrame();
+                ++frames;
+            }
+            QTest::qWait(1);
+        }
+        return frames;
+    };
+    (void)framesUntilSettled();
 
-    m_frames = 0;
     constexpr double distance = 300;
-    m_screen->scrollBy(distance);
-    QTest::qWait(settleMilliseconds);
-    QVERIFY(m_frames > 0);
-    m_frames = 0;
-    QTest::qWait(settleMilliseconds);
-
-    QCOMPARE(m_frames.load(), 0);
+    screen->scrollBy(distance);
+    QVERIFY(framesUntilSettled() > 0);
+    QCOMPARE(framesUntilSettled(), 0);
 }
 
 // Prints the GUI thread's time for what the plan sets targets for.
