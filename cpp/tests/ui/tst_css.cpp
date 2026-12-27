@@ -167,6 +167,7 @@ private Q_SLOTS:
     void transformsWithOtherFunctionsMoveThroughMatrices();
     void aKeyframeCanHaveItsOwnTiming();
     void transitionsRunEachWithTheirOwnTiming();
+    void filtersAndShapesChangeSmoothly();
     void aTransitionTurnsAroundWhereItIs();
     void animationsFollowTheirKeyframes_data();
     void animationsFollowTheirKeyframes();
@@ -1492,6 +1493,28 @@ void CssTest::transitionsRunEachWithTheirOwnTiming()
     QCOMPARE(motion.styleAt(ScreenTime(1200)).width.pixels, 50.0);
     QVERIFY(motion.removeEnded(ScreenTime(1299)));
     QVERIFY(!motion.removeEnded(ScreenTime(1300)));
+}
+
+void CssTest::filtersAndShapesChangeSmoothly()
+{
+    const QString timing = u"transition: all 100ms linear;"_s;
+    const auto halfway = [&timing](const QString &from, const QString &to) {
+        Motion motion;
+        motion.setTarget(styleFrom(timing + from), ScreenTime(0));
+        motion.setTarget(styleFrom(timing + to), ScreenTime(0));
+        return motion.styleAt(ScreenTime(50));
+    };
+
+    QCOMPARE(halfway(u"filter: blur(2px)"_s, u"filter: blur(6px)"_s).filter.constFirst().amount, 4.0);
+    // From nothing it begins with what changes nothing.
+    QCOMPARE(halfway({}, u"filter: brightness(2)"_s).filter.constFirst().amount, 1.5);
+    QCOMPARE(halfway({}, u"filter: blur(6px)"_s).filter.constFirst().amount, 3.0);
+    const ClipShape shape
+        = halfway(u"clip-path: inset(10px round 2px)"_s, u"clip-path: inset(30px round 6px)"_s).clipPath;
+    QCOMPARE(shape.lengths.constFirst().pixels, 20.0);
+    QCOMPARE(shape.radius.pixels, 4.0);
+    QCOMPARE(halfway(u"font-size: 10px"_s, u"font-size: 20px"_s).font.pixelSize(), 15);
+    QCOMPARE(halfway(u"border-radius: 4px"_s, u"border-radius: 8px"_s).radius.topLeft.across.pixels, 6.0);
 }
 
 void CssTest::aTransitionTurnsAroundWhereItIs()

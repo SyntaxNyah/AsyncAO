@@ -85,7 +85,9 @@ private Q_SLOTS:
     void anotherMasterServerCanBeUsed();
     void savedServersStayOnTop();
     void aSavedServerCanBeEdited();
+    void formsCloseWithoutSaving();
     void savedServersAreSharedAsText();
+    void anAddressIsSavedWithItsName();
     void theTypedAddressIsChecked_data();
     void theTypedAddressIsChecked();
     void theKeyboardMovesAndJoins();
@@ -93,6 +95,7 @@ private Q_SLOTS:
     void typingSearches();
     void joiningShowsEveryStateAndCanBeCancelled();
     void joiningByAddress();
+    void aFailedConnectionIsTriedAgain();
     void aRefusedConnectionShowsItsReason();
     void speed();
     void anEmptyThemeWorks();
@@ -492,6 +495,27 @@ void ServerListPageTest::aSavedServerCanBeEdited()
     QVERIFY(!shows(u"edit"_s));
 }
 
+void ServerListPageTest::formsCloseWithoutSaving()
+{
+    SavedServers saved(*m_settings);
+    saved.save({.name = u"Mine"_s, .url = QUrl(u"ws://mine.test:1"_s), .description = {}});
+    open(serverList());
+    QTRY_COMPARE(rows(), 3);
+
+    click(u"server-0"_s);
+    click(u"edit"_s);
+    type(u"edit-name"_s, u"ours"_s);
+    Q_EMIT m_screen->actionRequested(u"edit-cancel"_s);
+    QVERIFY(!shows(u"edit-name"_s));
+    QCOMPARE(saved.saved().constFirst().name, u"Mine"_s);
+
+    click(u"by-address"_s);
+    QVERIFY(shows(u"address"_s));
+    Q_EMIT m_screen->actionRequested(u"address-close"_s);
+    QVERIFY(!shows(u"address"_s));
+    QCOMPARE(saved.saved().size(), 1);
+}
+
 void ServerListPageTest::savedServersAreSharedAsText()
 {
     open(serverList());
@@ -507,6 +531,22 @@ void ServerListPageTest::savedServersAreSharedAsText()
     QGuiApplication::clipboard()->setText(u"nothing"_s);
     click(u"import"_s);
     QVERIFY(text(u"hint"_s).contains(u"no servers"));
+}
+
+void ServerListPageTest::anAddressIsSavedWithItsName()
+{
+    open(serverList());
+    QTRY_COMPARE(rows(), 2);
+    click(u"by-address"_s);
+    type(u"address"_s, u"example.org:50001"_s);
+    Q_EMIT m_screen->valueEdited(u"address.name"_s, u"Ours"_s);
+    Q_EMIT m_screen->valueEdited(u"address.secure"_s, u"true"_s);
+    click(u"address-save"_s);
+
+    const auto saved = SavedServers(*m_settings).saved();
+    QCOMPARE(saved.size(), 1);
+    QCOMPARE(saved.constFirst().name, u"Ours"_s);
+    QCOMPARE(saved.constFirst().url, QUrl(u"wss://example.org:50001"_s));
 }
 
 void ServerListPageTest::theTypedAddressIsChecked_data()
@@ -645,6 +685,22 @@ void ServerListPageTest::joiningByAddress()
     // The address is nobody else's business.
     QCOMPARE(room->server().listedName, QString());
     QVERIFY(SavedServers(*m_settings).saved().isEmpty());
+}
+
+void ServerListPageTest::aFailedConnectionIsTriedAgain()
+{
+    open(serverList());
+    QTRY_COMPARE(rows(), 2);
+    const quint16 port = m_game->serverPort();
+    m_game->close();
+    click(u"server-0-join"_s);
+    QTRY_VERIFY(shows(u"join-again"_s));
+
+    QVERIFY(m_game->listen(QHostAddress::LocalHost, port));
+    click(u"join-again"_s);
+
+    QVERIFY(!shows(u"problem"_s));
+    QTRY_VERIFY(m_game->hasPendingConnections());
 }
 
 void ServerListPageTest::aRefusedConnectionShowsItsReason()

@@ -61,6 +61,7 @@ private Q_SLOTS:
     void installingDuringACheckEndsTheCheck();
     void noCheckOnStartWhenTurnedOff();
     void aPrereleaseTicksPrereleasesOnce();
+    void aFailedCheckSaysSo();
     void changingPrereleasesChecksAgain();
     void closingDuringADownloadChangesNothing();
 
@@ -389,6 +390,17 @@ void UpdatesTest::aPrereleaseTicksPrereleasesOnce()
     open(candidate);
     m_updates->start();
     QVERIFY(!m_settings->updatesPrereleases());
+}
+
+void UpdatesTest::aFailedCheckSaysSo()
+{
+    m_web->on("/releases", {.body = "no list", .header = {}});
+    open(options(), u"settings"_s);
+
+    m_updates->start();
+
+    QTRY_VERIFY(!current()->model().texts.value(u"update.status.failed"_s).isEmpty());
+    QVERIFY(overlay() == nullptr);
 }
 
 void UpdatesTest::changingPrereleasesChecksAgain()

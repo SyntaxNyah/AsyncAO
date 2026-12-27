@@ -25,6 +25,7 @@ private Q_SLOTS:
     void nothingIsSentByMistake();
     void whoLeavesIsForgotten();
     void playersAreMuted();
+    void charactersAreMutedByName();
     void aServerCanSayNothing();
     void aJoinIsOneChange();
 
@@ -285,6 +286,29 @@ void PlayerPartTest::playersAreMuted()
     send(words.arg(u"Two"_s));
     QTRY_COMPARE(m_courtroom->log().size(), 1);
     QCOMPARE(m_courtroom->log().constFirst().text, u"Two"_s);
+}
+
+void PlayerPartTest::charactersAreMutedByName()
+{
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(m_room->character().has_value());
+    const auto mute = [this](const QString &name) {
+        Q_EMIT m_screen->valueEdited(u"players.mute.name"_s, name);
+        Q_EMIT m_screen->actionRequested(u"players.mute.add"_s);
+    };
+
+    mute(u"nobody"_s);
+    QVERIFY(!text(u"players.mute.unknown"_s).isEmpty());
+    QCOMPARE(text(u"players.mute.name"_s), u"nobody"_s);
+    // The player cannot mute their own character.
+    mute(u"Phoenix"_s);
+    QCOMPARE(values(u"muted"_s), (QStringList{QString(), QString()}));
+
+    // A part is enough when only one has it.
+    mute(u" ma "_s);
+    QCOMPARE(values(u"muted"_s), (QStringList{QString(), u"true"_s}));
+    QCOMPARE(text(u"players.mute.unknown"_s), QString());
+    QCOMPARE(text(u"players.mute.name"_s), QString());
 }
 
 void PlayerPartTest::aServerCanSayNothing()

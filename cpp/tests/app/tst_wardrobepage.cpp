@@ -59,6 +59,7 @@ private Q_SLOTS:
     void iniswapsComeFromTheServersList();
     void charactersAreSavedInFolders();
     void aFolderIsNamedAndColoured();
+    void formsCloseWithoutSaving();
     void aFolderIsDeletedWithOrWithoutItsCharacters();
     void nicknamesAndRemoving();
     void typedNamesAreAdded();
@@ -85,6 +86,7 @@ private:
     void hover(const QString &id);
     void type(const QString &id, const QString &text);
     void press(Qt::Key key);
+    void act(const QString &action) { Q_EMIT m_screen->actionRequested(action); }
 
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<Settings> m_settings;
@@ -326,7 +328,7 @@ void WardrobePageTest::aTakenCharacterIsWorn()
     // The server hears of it with the next message.
     QCOMPARE(m_received->size(), 0);
 
-    click(u"take-off"_s);
+    act(u"do-take-off"_s);
     QVERIFY(m_room->worn().isEmpty());
     QCOMPARE(text(u"note"_s), u"Back to Phoenix."_s);
 
@@ -517,6 +519,22 @@ void WardrobePageTest::aFolderIsNamedAndColoured()
     QCOMPARE(folder.icon, u"scales"_s);
     QCOMPARE(folder.color, u"red"_s);
     QVERIFY(!shows(u"folder-done"_s));
+}
+
+void WardrobePageTest::formsCloseWithoutSaving()
+{
+    open({u"Phoenix"_s});
+    act(u"folder-new"_s);
+    QVERIFY(shows(u"folder-create"_s));
+    type(u"folder-name"_s, u"Lawyers"_s);
+    act(u"folder-cancel"_s);
+    QVERIFY(!shows(u"folder-create"_s));
+    QVERIFY(m_wardrobe->content().folders.isEmpty());
+
+    act(u"add-open"_s);
+    QVERIFY(!text(u"add"_s).isEmpty());
+    act(u"add-close"_s);
+    QVERIFY(text(u"add"_s).isEmpty());
 }
 
 void WardrobePageTest::aFolderIsDeletedWithOrWithoutItsCharacters()

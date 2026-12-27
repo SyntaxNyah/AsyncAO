@@ -14,6 +14,7 @@ private Q_SLOTS:
     void cleanup() { leave(); }
 
     void theChoicesAreSent();
+    void colorsAreChosenByTheirHue();
     void theLookStays();
     void aSecondColorNeedsPaint();
     void glitchesKeepTheirColors();
@@ -77,6 +78,13 @@ void StylePartTest::theChoicesAreSent()
     change(u"look.motion"_s, u"sway"_s);
     change(u"look.letters"_s, u"wave"_s);
     QCOMPARE(say(), u"MEX#tint=ff8c28;glow;scale=70;motion=sway#0.5.wave#%"_s);
+}
+
+void StylePartTest::colorsAreChosenByTheirHue()
+{
+    openStyle();
+    change(u"look.outline.hue"_s, u"120"_s);
+    QCOMPARE(say(), u"MEX#outline=00ff00##%"_s);
 }
 
 void StylePartTest::theLookStays()

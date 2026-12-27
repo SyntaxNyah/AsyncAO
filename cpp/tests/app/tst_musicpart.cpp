@@ -43,9 +43,11 @@ private Q_SLOTS:
 
     void songsAreListedByCategory();
     void categoriesOpenAndClose();
+    void enterInAnEmptySearchClosesTheCategories();
     void theSearchShowsTheHeadings();
     void aClickAsksTheServerForTheSong();
     void theTicksAreSentAsFlags();
+    void aSongIsPlayedByAPartOfItsName();
     void favoritesComeFirst();
     void anySongIsOneOfTheListed();
     void anObjectionStopsTheMusic();
@@ -158,6 +160,19 @@ void MusicPartTest::categoriesOpenAndClose()
     QCOMPARE(listed(), u"[== Court ==] Cross Objection [== Rain ==] Storm"_s);
 }
 
+void MusicPartTest::enterInAnEmptySearchClosesTheCategories()
+{
+    open();
+    const QString all = listed();
+
+    Q_EMIT m_screen->actionRequested(u"music.submit"_s);
+    const QString closed = listed();
+    QVERIFY(closed.contains(u'[') && !closed.contains(u"Storm"));
+
+    Q_EMIT m_screen->actionRequested(u"music.open"_s);
+    QCOMPARE(listed(), all);
+}
+
 void MusicPartTest::theSearchShowsTheHeadings()
 {
     open();
@@ -199,6 +214,23 @@ void MusicPartTest::theTicksAreSentAsFlags()
     click(u"music-once"_s);
     click(u"music-0-2"_s);
     QTRY_COMPARE(lastAsked(), u"MC#Objection.mp3#-1##13#%"_s);
+}
+
+void MusicPartTest::aSongIsPlayedByAPartOfItsName()
+{
+    open();
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_VERIFY(m_room->character().has_value());
+
+    Q_EMIT m_screen->actionRequested(u"music.song( storm )"_s);
+    QTRY_VERIFY(lastAsked().startsWith(u"MC#Storm.ogg#"));
+    m_received->clear();
+    // Neither a heading nor a name that is not there asks for anything.
+    for (const QString &name : {u"Rain"_s, u"nothing"_s, QString(), u"cross"_s}) {
+        Q_EMIT m_screen->actionRequested(u"music.song(%1)"_s.arg(name));
+    }
+    QTRY_COMPARE(m_received->size(), 1);
+    QVERIFY(lastAsked().startsWith(u"MC#Trial/Cross.opus#"));
 }
 
 void MusicPartTest::favoritesComeFirst()

@@ -19,6 +19,7 @@ private Q_SLOTS:
     void theServerCanSayWhichThereAre();
     void theNextOneComesAfterTheLast();
     void thePlayerCanGoBack();
+    void aPositionCanBeNamed();
     void theServerMovesThePlayer();
     void theServerIsToldAtOnce();
     void aNewBackgroundHasOtherPlaces();
@@ -130,6 +131,14 @@ void PositionPartTest::thePlayerCanGoBack()
     click(u"position-usual"_s);
     QCOMPARE(text(u"position"_s), u"def"_s);
     QVERIFY(!m_courtroom->isJudge());
+}
+
+void PositionPartTest::aPositionCanBeNamed()
+{
+    play();
+    Q_EMIT m_screen->actionRequested(u"position.use( hld )"_s);
+    QCOMPARE(text(u"position"_s), u"hld"_s);
+    QCOMPARE(sent(), u"hld"_s);
 }
 
 void PositionPartTest::theServerMovesThePlayer()

@@ -48,6 +48,8 @@ void EffectsTest::pixels_data()
     QTest::newRow("grayscale") << u"background: #ff0000; filter: grayscale(1)"_s << middle << QColor(54, 54, 54);
     QTest::newRow("invert") << u"background: #ff0000; filter: invert(1)"_s << middle << QColor(0, 255, 255);
     QTest::newRow("brightness") << u"background: #ff8000; filter: brightness(0.5)"_s << middle << QColor(128, 64, 0);
+    QTest::newRow("sepia") << u"background: #ff0000; filter: sepia(1)"_s << middle << QColor(100, 89, 69);
+    QTest::newRow("hue") << u"background: #ff0000; filter: hue-rotate(180deg)"_s << middle << QColor(0, 109, 109);
     QTest::newRow("blur keeps the middle")
         << u"background: #ff0000; filter: blur(2px)"_s << middle << QColor(255, 0, 0);
     QTest::newRow("blur softens the edge")
@@ -60,6 +62,10 @@ void EffectsTest::pixels_data()
                                     << QPoint(20, 20) << QColor(255, 0, 0);
     QTest::newRow("polygon outside") << u"background: #ff0000; clip-path: polygon(0 0, 100% 0, 0 100%)"_s
                                      << QPoint(80, 80) << page;
+    const QString within = u"background: #ff0000; clip-path: inset(10px 20px 30px 40px)"_s;
+    QTest::newRow("inset inside") << within << QPoint(45, 65) << QColor(255, 0, 0);
+    QTest::newRow("inset at the left") << within << QPoint(35, 50) << page;
+    QTest::newRow("inset at the bottom") << within << QPoint(50, 75) << page;
     QTest::newRow("mask") << u"background: #ff0000; mask-image: linear-gradient(to right, #000, #000 50%, #0000 50%)"_s
                           << QPoint(80, 50) << page;
     const QString half = u"background: #ff0000; mask: url(half.png) no-repeat"_s;

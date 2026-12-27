@@ -332,11 +332,27 @@ void MainWindowTest::hotkeysAreMadeInTheSettings()
 
     click(u"hotkey-0-add"_s);
     QTRY_VERIFY(current()->item(u"hotkey-0-1"_s) != nullptr);
+    Q_EMIT current()->valueEdited(u"hotkey.0.1.do"_s, u"music.any"_s);
+    const auto doneAt
+        = [this](const QString &step) { return current()->model().texts.value(u"hotkey.0.%1.do"_s.arg(step)); };
+    Q_EMIT current()->actionRequested(u"hotkey.step.up(0.1)"_s);
+    QTRY_COMPARE(doneAt(u"0"_s), u"music.any"_s);
+    QCOMPARE(doneAt(u"1"_s), u"say"_s);
     click(u"hotkey-0-0-remove"_s);
     QTRY_VERIFY(current()->item(u"hotkey-0-1"_s) == nullptr);
+    QCOMPARE(doneAt(u"0"_s), u"say"_s);
+
     Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, u"open(servers)"_s);
     QTest::keyClick(m_window.get(), Qt::Key_F2);
     QTRY_VERIFY(current() != nullptr && current()->item(u"servers-search"_s) != nullptr);
+
+    openAndWait(u"settings"_s);
+    Q_EMIT current()->actionRequested(u"hotkey.change(0)"_s);
+    QTest::qWait(50);
+    QTest::keyClick(m_window.get(), Qt::Key_F3);
+    QCOMPARE(current()->model().lists.value(u"hotkeys"_s).constFirst().value(u"key"_s), u"F3"_s);
+    Q_EMIT current()->actionRequested(u"hotkey.remove(0)"_s);
+    QTRY_VERIFY(current()->model().lists.value(u"hotkeys"_s).isEmpty());
 }
 
 void MainWindowTest::backLeadsToTheServerList()
