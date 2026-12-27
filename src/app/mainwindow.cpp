@@ -74,6 +74,12 @@ MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses)
     connect(m_services.connections, &Connections::openChanged, this, &MainWindow::showUpdate, Qt::QueuedConnection);
 }
 
+MainWindow::~MainWindow()
+{
+    // Their pages use what the window has.
+    qDeleteAll(contentItem()->findChildren<ui::Screen *>(Qt::FindDirectChildrenOnly));
+}
+
 void MainWindow::enter(const std::shared_ptr<Room> &room)
 {
     m_services.media->useServer(room->assets().base(), room->server().name);

@@ -71,6 +71,8 @@ public:
 
     // The lists are those of the server list screen.
     MainWindow(Services services, QList<QUrl> serverListAddresses);
+    ~MainWindow() override;
+    Q_DISABLE_COPY_MOVE(MainWindow)
 
     // Shows the screen of that name: servers, settings, logs or about, wardrobe or courtroom while the player is on a
     // server, and demo while one plays.

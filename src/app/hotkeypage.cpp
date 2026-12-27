@@ -50,7 +50,8 @@ HotkeyPage::HotkeyPage(ui::Screen &screen, Hotkeys &hotkeys) : QObject(&screen),
 
 HotkeyPage::~HotkeyPage()
 {
-    // Nobody sees any more that a key is asked for.
+    // The screen is already half gone, and nobody sees any more that a key is asked for.
+    disconnect(&m_hotkeys, nullptr, this, nullptr);
     m_hotkeys.stopChanging();
 }
 
