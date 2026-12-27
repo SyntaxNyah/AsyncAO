@@ -849,13 +849,12 @@ void MainWindowTest::edgesFollowTheMouse()
         const auto *grip = current()->item(id);
         return grip->mapToScene(grip->boundingRect().center()).toPoint();
     };
-    // The court record slides in.
-    const auto stands = [&place] {
-        const QPoint before = place();
-        QTest::qWait(50);
-        return place() == before;
+    // The court record slides in, up to where the layout has it.
+    const auto isThere = [this, &id, &place] {
+        const QPointF end = current()->placeOf(id).value_or(QRectF()).center();
+        return (QPointF(place()) - end).manhattanLength() <= 2;
     };
-    QTRY_VERIFY(stands());
+    QTRY_VERIFY(isThere());
     const QPoint start = place();
 
     QTest::mousePress(m_window.get(), Qt::LeftButton, {}, start);

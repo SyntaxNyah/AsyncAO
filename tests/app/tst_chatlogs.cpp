@@ -288,6 +288,7 @@ void ChatLogsTest::linesHaveTimesAndAnOrder()
     send(u"MC#a.mp3#1#Sis#1#0#0#%"_s);
     send(u"MC#b.mp3#1#Sis#1#0#0#%"_s);
     QTRY_COMPARE(entries(u"log"_s, u"text"_s), QStringList({u"b"_s, u"a"_s}));
+    m_screen->ensurePolished();
     QVERIFY(m_screen->item(u"log"_s) == nullptr);
     QVERIFY(m_screen->item(u"log-reversed"_s) != nullptr);
 }
