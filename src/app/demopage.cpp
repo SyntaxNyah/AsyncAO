@@ -66,7 +66,7 @@ void DemoPage::handleInput()
     m_handlers.onAction(u"demo.stop"_s, [this](const QString &) { m_player->stop(); });
     m_handlers.onAction(u"demo.next"_s, [this](const QString &) { m_player->nextMessage(); });
     m_handlers.onAction(u"demo.previous"_s, [this](const QString &) { m_player->previousMessage(); });
-    m_handlers.onNumber(u"demo.line"_s, [this](int line) { m_player->goToLine(line); });
+    m_handlers.onNumber(u"demo.line"_s, {{u"demo.lines"_s}}, [this](int line) { m_player->goToLine(line); });
     connect(&m_search, &SearchText::changed, this, &DemoPage::listAgain);
     m_handlers.onValue(u"demo.position"_s, [this](const QString &position) {
         m_player->seek(milliseconds(static_cast<qint64>(position.toDouble())));
@@ -114,12 +114,12 @@ void DemoPage::addEditing(ui::Model &model) const
 {
     const DemoEditor::Form form = m_editor->form().value_or(DemoEditor::Form());
     const bool isUnsaved = m_editor->isUnsaved();
+    model.fields.insert(u"demo.edit.name"_s, form.words.name);
+    model.fields.insert(u"demo.edit.text"_s, form.words.text.value_or(QString()));
+    model.fields.insert(u"demo.edit.pause"_s, form.pause);
     model.texts.insert({{u"demo.edit.on"_s, flag(m_editor->isOpen())},
                         {u"demo.edit.line"_s, flag(m_editor->form().has_value())},
-                        {u"demo.edit.name"_s, form.words.name},
-                        {u"demo.edit.text"_s, form.words.text.value_or(QString())},
                         {u"demo.edit.text.any"_s, flag(form.words.text.has_value())},
-                        {u"demo.edit.pause"_s, form.pause},
                         {u"demo.edit.pause.wrong"_s, flag(!m_editor->isPausePossible())},
                         {u"demo.edit.first"_s, flag(!m_editor->canMove(-1))},
                         {u"demo.edit.last"_s, flag(!m_editor->canMove(1))},
@@ -237,8 +237,9 @@ ui::Model DemoPage::model() const
                    {u"demo.length.time"_s, textOf(m_player->length())},
                    {u"demo.skipsPauses"_s, flag(m_settings.demoSkipsPauses())},
                    {u"demo.unfound"_s, flag(!m_search.isEmpty() && m_lines.isEmpty())},
-                   {u"demo.assets"_s, m_assets},
                    {u"demo.assets.wanted"_s, flag(state == DemoPlayer::State::Ready && !m_player->knowsAssets())}};
+    model.fields = {
+        {u"demo.assets"_s, m_assets}, {u"demo.video.width"_s, m_videoWidth}, {u"demo.video.height"_s, m_videoHeight}};
     m_search.addTo(model);
     const DemoExport::State video = m_video->state();
     const auto rate = std::ranges::find(videoRates, m_settings.videoRate());
@@ -247,9 +248,7 @@ ui::Model DemoPage::model() const
         rates.append({{u"rate"_s, QString::number(each)}, {u"on"_s, flag(each == *rate)}});
     }
     model.lists.insert(u"demo.video.rates"_s, rates);
-    model.texts.insert({{u"demo.video.width"_s, m_videoWidth},
-                        {u"demo.video.height"_s, m_videoHeight},
-                        {u"demo.video.rate"_s, QString::number(rate - videoRates.begin())},
+    model.texts.insert({{u"demo.video.rate"_s, QString::number(rate - videoRates.begin())},
                         {u"demo.video.rate.last"_s, QString::number(videoRates.size() - 1)},
                         {u"demo.video.sound"_s, flag(m_settings.videoHasSound())},
                         {u"demo.video.running"_s, flag(m_video->isRunning())},

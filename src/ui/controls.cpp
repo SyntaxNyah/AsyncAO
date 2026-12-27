@@ -260,21 +260,6 @@ void TextArea::wheelEvent(QWheelEvent *event)
     event->setAccepted(m_scrolled != before);
 }
 
-ClickCatcher::ClickCatcher(QQuickItem *parent) : QQuickItem(parent)
-{
-    setAcceptedMouseButtons(Qt::AllButtons);
-}
-
-void ClickCatcher::mousePressEvent(QMouseEvent * /*event*/)
-{
-    Q_EMIT clicked();
-}
-
-void ClickCatcher::wheelEvent(QWheelEvent * /*event*/)
-{
-    Q_EMIT clicked();
-}
-
 } // namespace ao::ui
 
 #include "moc_controls.cpp"

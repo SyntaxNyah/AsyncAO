@@ -38,13 +38,6 @@ void openWebPage(const QUrl &address)
     }
 }
 
-bool hasLink(const QString &text, const QString &address)
-{
-    return std::ranges::any_of(findLinks(text), [&address](const TextPiece &piece) {
-        return !piece.page.isEmpty() && piece.page.toString(QUrl::FullyEncoded) == address;
-    });
-}
-
 QList<TextPiece> findLinks(const QString &text)
 {
     static const QRegularExpression start(uR"((?<!\w)(?:https?://|www\.)[^\s<>"]+)"_s,

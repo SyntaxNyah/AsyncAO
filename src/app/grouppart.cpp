@@ -37,9 +37,10 @@ void GroupPart::handleInput()
     for (const auto &[action, command] :
          {std::pair(u"pair.remove"_s, u"/pairremove %1"_s), std::pair(u"pair.focus"_s, u"/pairfocus %1"_s),
           std::pair(u"pair.up"_s, u"/pairorder %1 up"_s), std::pair(u"pair.down"_s, u"/pairorder %1 down"_s)}) {
-        m_handlers.onNumber(action, [this, command](int player) { m_courtroom.command(command.arg(player)); });
+        m_handlers.onNumber(action, {{u"group"_s}},
+                            [this, command](int player) { m_courtroom.command(command.arg(player)); });
     }
-    m_handlers.onNumber(u"pair.invite"_s, [this](int player) { invite(player); });
+    m_handlers.onNumber(u"pair.invite"_s, {{u"players"_s}}, [this](int player) { invite(player); });
     m_handlers.onValue(u"pair.name"_s, [this](const QString &name) {
         m_typedName = name;
         Q_EMIT changed();
@@ -100,6 +101,7 @@ void GroupPart::addTo(ui::Model &model) const
     const courtroom::ServerFeatures &features = room.features();
     const courtroom::PairGroup &group = room.pairGroup();
     const bool isInGroup = !group.members.isEmpty();
+    model.fields.insert(u"pair.name"_s, m_typedName.value_or(group.name));
     model.texts.insert({{u"group.can"_s, flag(features.has(feature::pairGroups))},
                         {u"group.can.follow"_s, flag(features.has(feature::pairFollow))},
                         {u"group.can.commentary"_s, flag(features.has(feature::pairCommentary))},
@@ -107,7 +109,6 @@ void GroupPart::addTo(ui::Model &model) const
                         {u"group.any"_s, flag(isInGroup)},
                         {u"group.more"_s, flag(group.joined().size() > 2)},
                         {u"group.name"_s, group.name},
-                        {u"pair.name"_s, m_typedName.value_or(group.name)},
                         {u"pair.name.changed"_s, flag(m_typedName && m_typedName->simplified() != group.name)},
                         {u"group.admin"_s, flag(isInGroup && group.admin == room.number())}});
     if (isInGroup) {

@@ -1,5 +1,6 @@
 #include "ui/pagecontrols.h"
 
+#include "ui/clickcatcher.h"
 #include "ui/controls.h"
 #include "ui/range.h"
 #include "ui/scroller.h"
@@ -26,11 +27,6 @@ QString textOf(const Element &option)
     return option.children.empty() ? QString() : option.children.front()->text;
 }
 
-QString valueOf(const Element &option)
-{
-    return option.attributes.value(u"value"_s, textOf(option));
-}
-
 bool hasControl(const Element &element)
 {
     return std::ranges::any_of(element.children,
@@ -48,7 +44,7 @@ qsizetype pickedIn(const Element &select, const QString &value)
 {
     const auto &options = optionsOf(select);
     const auto picked
-        = std::ranges::find_if(options, [&value](const auto &option) { return valueOf(*option) == value; });
+        = std::ranges::find_if(options, [&value](const auto &option) { return optionValue(*option) == value; });
     return picked != options.end() ? std::distance(options.begin(), picked) : -1;
 }
 
@@ -106,13 +102,13 @@ QSizeF controlSizeOf(const Node &node)
 void PageControls::add(Node &node)
 {
     const auto act = [this, &node](const QString &attribute) {
-        if (const QString action = node.element->attributes.value(attribute); !action.isEmpty()) {
-            Q_EMIT actionRequested(action);
+        if (const auto request = Request::writtenFor(*node.element, attribute)) {
+            Q_EMIT actionRequested(*request);
         }
     };
     connect(node.item, &ElementItem::clicked, &m_page.screen, [this, act, &node] {
         // The action can take the element away.
-        if (const QString sound = node.element->attributes.value(u"click-sound"_s); !sound.isEmpty()) {
+        if (const QString sound = wordFor(*node.element, u"click-sound"_s); !sound.isEmpty()) {
             Q_EMIT soundWanted(sound);
         }
         act(u"on-click"_s);
@@ -120,7 +116,7 @@ void PageControls::add(Node &node)
     connect(node.item, &ElementItem::doubleClicked, &m_page.screen, [act] { act(u"on-double-click"_s); });
     connect(node.item, &ElementItem::rightClicked, &m_page.screen, [act] { act(u"on-right-click"_s); });
     connect(node.item, &ElementItem::pulledAway, &m_page.screen, [this, &node](QPointF start, QPointF pointer) {
-        Q_EMIT pulledAway(node.element->attributes.value(u"drag"_s), start, pointer);
+        Q_EMIT pulledAway(wordFor(*node.element, u"drag"_s), start, pointer);
     });
     const Element &element = *node.element;
     const QString type = element.attributes.value(u"type"_s, u"text"_s);
@@ -144,13 +140,13 @@ void PageControls::add(Node &node)
         node.item->setInteractive(true, true);
         connect(node.item, &ElementItem::clicked, &m_page.screen, [this, &node, isCheckbox, isSelect] {
             if (isCheckbox) {
-                edit(node, node.element->states.testFlag(State::Checked) ? QString() : u"true"_s);
+                choose(node, Argument::ofPlayer(node.element->states.testFlag(State::Checked) ? QString() : u"true"_s));
             } else if (isSelect) {
                 toggleList(node);
             } else {
                 const Node &select = *m_page.nodes.find(node.box->parent->parent);
                 closeList();
-                edit(select, valueOf(*node.element));
+                pick(select, *node.element);
             }
         });
     } else if (isLabel(element)) {
@@ -183,8 +179,9 @@ void PageControls::addEditor(Node &node, TextEditor &editor)
 void PageControls::addTextField(Node &node, bool isPassword)
 {
     auto *field = new TextField(isPassword, node.item);
+    field->setReadOnly(node.element->attributes.contains(u"readonly"_s));
     addEditor(node, *field);
-    connect(field, &TextField::textEdited, &m_page.screen, [this, &node] { edit(node, node.editor->content()); });
+    connect(field, &TextField::textEdited, &m_page.screen, [this, &node] { write(node); });
     connect(field, &TextField::textChanged, &m_page.screen,
             [&node] { node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty()); });
     const auto tellSelection = [this, &node, field] {
@@ -195,8 +192,8 @@ void PageControls::addTextField(Node &node, bool isPassword)
     connect(field, &TextField::selectionEndChanged, &m_page.screen, tellSelection);
     connect(field, &TextField::tabPressed, this, &PageControls::tabPressed);
     connect(field, &TextField::accepted, &m_page.screen, [this, &node] {
-        if (const QString action = node.element->attributes.value(u"on-submit"_s); !action.isEmpty()) {
-            Q_EMIT actionRequested(action);
+        if (const auto request = Request::writtenFor(*node.element, u"on-submit"_s)) {
+            Q_EMIT actionRequested(*request);
         }
     });
 }
@@ -207,7 +204,7 @@ void PageControls::addTextArea(Node &node)
     addEditor(node, *area);
     connect(area, &TextArea::textChanged, &m_page.screen, [this, &node] {
         node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty());
-        edit(node, node.editor->content());
+        write(node);
     });
 }
 
@@ -226,25 +223,61 @@ void PageControls::addThumb(Node &slider, Node &thumb)
             [this, &slider](QPointF position) { slideTo(slider, position); });
 }
 
-void PageControls::edit(const Node &node, const QString &value)
+void PageControls::write(const Node &editor)
+{
+    const QString name = editor.element->attributes.value(u"bind"_s);
+    // Everywhere else the theme could read it.
+    if (!name.isEmpty() && !m_page.model.isTyped(name)) {
+        qCWarning(lcUi).noquote() << "nothing can be typed into" << name;
+        return;
+    }
+    edit(editor, Argument::ofPlayer(editor.editor->content()));
+}
+
+void PageControls::choose(const Node &control, const Argument &value)
+{
+    const QString name = control.element->attributes.value(u"bind"_s);
+    // What is typed there would be the theme's.
+    if (!name.isEmpty() && (m_page.model.isTyped(name) || !m_page.model.has(name))) {
+        qCWarning(lcUi).noquote() << "nothing can be chosen for" << name;
+        return;
+    }
+    edit(control, value);
+}
+
+void PageControls::pick(const Node &select, const Element &option)
+{
+    if (option.source == nullptr) {
+        return;
+    }
+    if (const auto value = Argument::writtenFor(option, optionValue(*option.source))) {
+        choose(select, *value);
+    }
+}
+
+void PageControls::edit(const Node &node, const Argument &value)
 {
     const QString name = node.element->attributes.value(u"bind"_s);
     if (name.isEmpty()) {
         qCWarning(lcUi) << "a control without bind= cannot be changed";
         return;
     }
-    if (m_page.model.texts.value(name) != value) {
-        setValue(name, value);
+    if (m_page.valueOf(node) != value.shown()) {
+        setValue(name, value.shown());
         Q_EMIT valueEdited(name, value);
     }
 }
 
 void PageControls::setValue(const QString &name, const QString &value)
 {
-    if (m_page.model.texts.contains(name) && m_page.model.texts.value(name) == value) {
+    Model &model = m_page.model;
+    Model::Entry &values = model.fields.contains(name) ? model.fields
+        : model.searches.contains(name)                ? model.searches
+                                                       : model.texts;
+    if (values.contains(name) && values.value(name) == value) {
         return;
     }
-    m_page.model.texts.insert(name, value);
+    values.insert(name, value);
     m_page.needsRefresh = true;
     m_page.screen.polish();
     for (const auto &node : m_page.nodes) {
@@ -267,7 +300,7 @@ void PageControls::showValue(Node &node)
         for (const auto &child : listOf(node)->box->children) {
             const Node *option = m_page.nodes.find(child.get());
             if (option != nullptr && child->generatedBox.isEmpty() && isOption(*option->element)) {
-                option->item->setState(State::Checked, valueOf(*option->element) == value);
+                option->item->setState(State::Checked, optionValue(*option->element) == value);
             }
         }
         showLabel(node);
@@ -306,8 +339,9 @@ void PageControls::showValues()
 void PageControls::showTexts()
 {
     for (const auto &node : m_page.nodes) {
+        const QString name = node->element->attributes.value(u"bind"_s);
         // One without a value is about to go.
-        if (node->editor != nullptr && m_page.model.texts.contains(node->element->attributes.value(u"bind"_s))) {
+        if (node->editor != nullptr && m_page.model.has(name)) {
             showValue(*node);
         }
     }
@@ -367,7 +401,7 @@ void PageControls::pickOption(const Node &select, qsizetype index)
 {
     const auto &options = optionsOf(*select.element);
     if (index >= 0 && std::cmp_less(index, options.size())) {
-        edit(select, valueOf(*options.at(static_cast<std::size_t>(index))));
+        pick(select, *options.at(static_cast<std::size_t>(index)));
         revealPicked(select, false);
     }
 }
@@ -496,11 +530,11 @@ void PageControls::addGrip(Node &node)
         const double whole = isUpright ? window.height() : window.width();
         const double size = (isUpright ? hold->size.height() : hold->size.width()) + (growsBackwards ? -moved : moved);
         const double share = std::clamp(size / whole, 0.0, 1.0) * percent;
-        Q_EMIT variableEdited(node.element->attributes.value(u"resize"_s),
+        Q_EMIT variableEdited(wordFor(*node.element, u"resize"_s),
                               QString::number(share, 'f', digits) + (isUpright ? u"vh"_s : u"vw"_s));
     });
     connect(node.item, &ElementItem::doubleClicked, &m_page.screen,
-            [this, &node] { Q_EMIT variableEdited(node.element->attributes.value(u"resize"_s), {}); });
+            [this, &node] { Q_EMIT variableEdited(wordFor(*node.element, u"resize"_s), {}); });
 }
 
 void PageControls::slideTo(Node &slider, QPointF position)
@@ -518,7 +552,7 @@ void PageControls::slideTo(Node &slider, QPointF position)
     // The middle of the thumb follows the mouse.
     const double fraction = (slider.item->mapFromScene(position).x() - (thumbWidth / 2)) / usable;
     const RangeValues values = RangeValues::of(*slider.element);
-    edit(slider, values.textOf(values.atFraction(fraction)));
+    choose(slider, Argument::ofPlayer(values.textOf(values.atFraction(fraction))));
 }
 
 bool PageControls::slideByKey(const Node &slider, int key)
@@ -552,7 +586,7 @@ bool PageControls::slideByKey(const Node &slider, int key)
     default:
         return false;
     }
-    edit(slider, values.textOf(values.snapped(wanted)));
+    choose(slider, Argument::ofPlayer(values.textOf(values.snapped(wanted))));
     return true;
 }
 

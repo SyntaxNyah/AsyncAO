@@ -1,3 +1,4 @@
+#include "typedfields.h"
 #include "ui/condition.h"
 #include "ui/screen.h"
 #include "ui/theme.h"
@@ -18,15 +19,25 @@
 #include <vector>
 
 using namespace Qt::StringLiterals;
+using ao::ui::Argument;
 using ao::ui::Condition;
 using ao::ui::ElementItem;
 using ao::ui::loadTheme;
 using ao::ui::Model;
+using ao::ui::Request;
 using ao::ui::Screen;
 
 namespace {
 
 constexpr QSize windowSize(400, 300);
+
+QString textOf(const Request &request)
+{
+    return request.argument().isEmpty() ? request.name() : request.name() + u'(' + request.argument().shown() + u')';
+}
+
+// Nothing but the engine makes one out of a text.
+static_assert(!std::is_constructible_v<Argument, QString> && !std::is_constructible_v<Request, QString>);
 
 void edit(Model &model, const QString &name, const std::function<void(QList<Model::Entry> &)> &change)
 {
@@ -67,6 +78,11 @@ private Q_SLOTS:
     void conditions();
     void brokenConditions_data();
     void brokenConditions();
+    void typedTextOnlyShows();
+    void nothingIsTypedIntoOtherValues();
+    void anActionSaysWhereItsTextIsFrom();
+    void aChoiceChangesNoOtherValue();
+    void aFieldCanOnlyShow();
     void textFollowsItsValue();
     void conditionsShowAndHide();
     void classesFollowTheirValue();
@@ -184,7 +200,7 @@ void LiveTest::show(const QString &content, const Model &model, const QString &c
 
     m_window = std::make_unique<QQuickWindow>();
     m_window->resize(windowSize);
-    m_screen = freshScreen(model).release();
+    m_screen = freshScreen(withFields(content, model)).release();
     m_window->show();
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
@@ -593,6 +609,99 @@ void LiveTest::hiddenAnimationsGoOnInView()
     m_screen->reveal(u"moving"_s);
 
     QTRY_COMPARE(item->opacity(), 0.5);
+}
+
+void LiveTest::typedTextOnlyShows()
+{
+    show(u"<div class=\"line\"><div id=\"read\" class.on=\"{note}\">[{note}]</div></div><div id=\"asked\" "
+         u"if=\"note\">!</div>"
+         "<div id=\"found\" found-by=\"{find}\">Apple pie</div><div id=\"lost\" found-by=\"{find}\">Bread</div>"
+         "<div id=\"noted\" found-by=\"{note}\">Bread</div><input id=\"note\" bind=\"note\">"_s,
+         {.texts = {}, .lists = {}, .fields = {}, .searches = {{u"find"_s, u"apple"_s}}},
+         u".line { display: flex; } .on { height: 90px; }"_s);
+    QVERIFY(m_screen != nullptr);
+    const auto before = m_screen->placeOf(u"read"_s);
+    click(u"note"_s);
+    for (const char letter : QByteArray("apple")) {
+        QTest::keyClick(m_window.get(), letter);
+    }
+    update();
+    QCOMPARE(m_screen->model().fields.value(u"note"_s), u"apple"_s);
+
+    QCOMPARE(m_screen->placeOf(u"read"_s), before);
+    QVERIFY(m_screen->item(u"asked"_s) == nullptr);
+    QVERIFY(m_screen->item(u"found"_s) != nullptr);
+    QVERIFY(m_screen->item(u"lost"_s) == nullptr);
+    // Only searches find something.
+    QVERIFY(m_screen->item(u"noted"_s) != nullptr);
+}
+
+void LiveTest::nothingIsTypedIntoOtherValues()
+{
+    show(u"<input id=\"a\" bind=\"mode\"><div id=\"b\">{mode}</div>"_s,
+         {.texts = {}, .lists = {}, .fields = {{u"mode"_s, {}}}});
+    QVERIFY(m_screen != nullptr);
+    m_screen->setModel({.texts = {{u"mode"_s, u"manual"_s}}, .lists = {}});
+    update();
+    const QSignalSpy edits(m_screen, &Screen::valueEdited);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"nothing can be typed into"_s));
+    click(u"a"_s);
+    QTest::keyClick(m_window.get(), 'x');
+    update();
+    QVERIFY(edits.isEmpty());
+    QCOMPARE(m_screen->model().texts.value(u"mode"_s), u"manual"_s);
+}
+
+void LiveTest::anActionSaysWhereItsTextIsFrom()
+{
+    show(u"<div id=\"word\" on-click=\"go(1)\">a</div>"
+         "<repeat model=\"names\" as=\"n\"><div id=\"entry\" on-click=\"go({n.name})\">b</div></repeat>"_s,
+         {.texts = {}, .lists = {{u"names"_s, {{{u"name"_s, u"Maya"_s}}}}}});
+    QVERIFY(m_screen != nullptr);
+    QList<Argument> arguments;
+    connect(m_screen, &Screen::actionRequested, this,
+            [&arguments](const Request &request) { arguments.append(request.argument()); });
+    click(u"word"_s);
+    click(u"entry"_s);
+    QCOMPARE(arguments.size(), 2);
+    QCOMPARE(arguments.at(0).text(), u"1"_s);
+    QCOMPARE(arguments.at(0).playerText(), std::nullopt);
+    QCOMPARE(arguments.at(1).text(), std::nullopt);
+    QCOMPARE(arguments.at(1).playerText(), std::nullopt);
+    QCOMPARE(arguments.at(1).entryOf({{u"names"_s, u"name"_s}}), u"Maya"_s);
+    QCOMPARE(arguments.at(1).entryOf({{u"name"_s, u"name"_s}, {u"names"_s, u"id"_s}, {u"others."_s, u"name"_s}}),
+             std::nullopt);
+}
+
+void LiveTest::aChoiceChangesNoOtherValue()
+{
+    show(u"<input id=\"a\" type=\"checkbox\" bind=\"note\"><input id=\"b\" type=\"checkbox\" bind=\"nobody\">"
+         "<input id=\"c\" type=\"checkbox\" bind=\"known\"><input bind=\"note\">"_s,
+         {.texts = {{u"known"_s, QString()}}, .lists = {}});
+    QVERIFY(m_screen != nullptr);
+    m_screen->setModel({.texts = {{u"known"_s, QString()}}, .lists = {}, .fields = {{u"note"_s, QString()}}});
+    update();
+    const QSignalSpy edits(m_screen, &Screen::valueEdited);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"note"_s));
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"nobody"_s));
+    click(u"a"_s);
+    click(u"b"_s);
+    click(u"c"_s);
+    QCOMPARE(edits.size(), 1);
+    QCOMPARE(edits.constFirst().constFirst().toString(), u"known"_s);
+}
+
+void LiveTest::aFieldCanOnlyShow()
+{
+    show(u"<input id=\"a\" readonly=\"yes\" bind=\"line\">"_s,
+         {.texts = {}, .lists = {}, .fields = {{u"line"_s, u"/roll"_s}}});
+    QVERIFY(m_screen != nullptr);
+    const QSignalSpy edits(m_screen, &Screen::valueEdited);
+    click(u"a"_s);
+    QTest::keyClick(m_window.get(), 'x');
+    QTest::keyClick(m_window.get(), Qt::Key_Backspace);
+    QVERIFY(edits.isEmpty());
+    QCOMPARE(m_screen->model().fields.value(u"line"_s), u"/roll"_s);
 }
 
 void LiveTest::typingSurvivesAChange()
@@ -1125,22 +1234,27 @@ void LiveTest::markingScrollsAtTheEdge()
 
 void LiveTest::theMouseComesAndGoes()
 {
-    show(u"<div id=\"a\" on-enter=\"in(a)\" on-leave=\"out(a)\"><div id=\"inside\" on-click=\"x\"></div></div>"
-         "<div id=\"b\" on-enter=\"in(b)\"></div>"_s,
-         {}, u"#a, #b { height: 50px; } #inside { width: 20px; height: 20px; }"_s);
-    QStringList actions;
-    connect(m_screen, &Screen::actionRequested, this, [&actions](const QString &action) { actions.append(action); });
+    show(u"<repeat model=\"names\" as=\"n\"><div class=\"row\" preview=\"{n.name}\"><div class=\"inside\" "
+         "on-click=\"x\"></div></div></repeat><div id=\"none\"></div>"_s,
+         {.texts = {}, .lists = {{u"names"_s, {{{u"name"_s, u"a"_s}}, {{u"name"_s, u"b"_s}}}}}},
+         u".row, #none { height: 50px; } .inside { width: 20px; height: 20px; }"_s);
+    QStringList shown;
+    const QSignalSpy actions(m_screen, &Screen::actionRequested);
+    connect(m_screen, &Screen::pointedAt, this, [&shown](const Argument &preview) { shown.append(preview.shown()); });
     const auto moveTo = [this](const QPoint &place) {
         QTest::mouseMove(m_window.get(), place);
         m_screen->ensurePolished();
         QCoreApplication::processEvents();
     };
     moveTo({100, 30});
-    QTRY_COMPARE(actions, QStringList(u"in(a)"_s));
+    QTRY_COMPARE(shown, QStringList(u"a"_s));
     // What is inside belongs to it.
     moveTo({10, 10});
     moveTo({100, 80});
-    QTRY_COMPARE(actions, QStringList({u"in(a)"_s, u"out(a)"_s, u"in(b)"_s}));
+    QTRY_COMPARE(shown, QStringList({u"a"_s, u"b"_s}));
+    moveTo({100, 120});
+    QTRY_COMPARE(shown, QStringList({u"a"_s, u"b"_s, QString()}));
+    QVERIFY(actions.isEmpty());
 }
 
 void LiveTest::aDoubleClickIsNoSecondClick()
@@ -1148,7 +1262,8 @@ void LiveTest::aDoubleClickIsNoSecondClick()
     show(
         u"<div id=\"both\" on-click=\"one\" on-double-click=\"two\">b</div><div id=\"single\" on-click=\"one\">s</div>"_s);
     QStringList actions;
-    connect(m_screen, &Screen::actionRequested, this, [&actions](const QString &action) { actions.append(action); });
+    connect(m_screen, &Screen::actionRequested, this,
+            [&actions](const Request &request) { actions.append(textOf(request)); });
     const auto placeOf = [this](const QString &id) { return m_screen->item(id)->mapToScene({5, 5}).toPoint(); };
     QTest::mouseDClick(m_window.get(), Qt::LeftButton, {}, placeOf(u"both"_s));
     QCOMPARE(actions, QStringList({u"one"_s, u"two"_s}));
@@ -1162,7 +1277,8 @@ void LiveTest::theRightButtonHasItsOwnAction()
     show(u"<div id=\"both\" on-click=\"one\" on-right-click=\"menu\"><div id=\"inside\" on-click=\"in\">b</div></div>"
          u"<div id=\"left\" on-click=\"one\">l</div>"_s);
     QStringList actions;
-    connect(m_screen, &Screen::actionRequested, this, [&actions](const QString &action) { actions.append(action); });
+    connect(m_screen, &Screen::actionRequested, this,
+            [&actions](const Request &request) { actions.append(textOf(request)); });
     const auto placeOf = [this](const QString &id) { return m_screen->item(id)->mapToScene({5, 5}).toPoint(); };
     // What is inside does not know the right button and leaves it to what is around it.
     QTest::mouseClick(m_window.get(), Qt::RightButton, {}, placeOf(u"inside"_s));
@@ -1521,7 +1637,8 @@ void LiveTest::aListStaysWhenWhatIsBeforeItGoes()
 void LiveTest::whatComesIsHeard()
 {
     show(u"<div id=\"a\" if=\"verdict\" key=\"{verdict}\" sound=\"gavel\"></div>"
-         "<repeat model=\"notes\" as=\"n\"><div sound=\"{n.sound}\">x</div></repeat>"_s,
+         "<repeat model=\"notes\" as=\"n\"><div if=\"n.sound == 'there'\" sound=\"there\">x</div>"
+         "<div if=\"n.sound == 'new'\" sound=\"new\">x</div></repeat>"_s,
          {.texts = {}, .lists = {{u"notes"_s, {{{u"sound"_s, u"there"_s}}}}}}, u"#a { height: 9px; }"_s);
     QSignalSpy heard(m_screen, &Screen::soundWanted);
     const auto change = [this, &heard](const QString &verdict, const QStringList &notes) {

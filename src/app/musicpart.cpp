@@ -48,7 +48,7 @@ void MusicPart::handleInput()
     });
     m_handlers.onAction(u"music.open"_s, [this](const QString &) { setAllOpen(true); });
     m_handlers.onAction(u"music.close"_s, [this](const QString &) { setAllOpen(false); });
-    m_handlers.onAction(u"music.folder"_s, [this](const QString &id) {
+    m_handlers.onAction(u"music.folder"_s, {{u"music"_s}}, [this](const QString &id) {
         if (id.endsWith(favoritesHeading)) {
             m_showsFavorites = !m_showsFavorites;
             relist();
@@ -62,7 +62,7 @@ void MusicPart::handleInput()
             relist();
         }
     });
-    m_handlers.onAction(u"music.play"_s, [this](const QString &id) {
+    m_handlers.onAction(u"music.play"_s, {{u"music"_s}}, [this](const QString &id) {
         const QString song = entryOf(id);
         if (!song.isEmpty()) {
             m_courtroom.playSong(song);
@@ -71,7 +71,7 @@ void MusicPart::handleInput()
     m_handlers.onAction(u"music.song"_s, [this](const QString &name) { playNamed(name.trimmed()); });
     m_handlers.onAction(u"music.stop"_s, [this](const QString &) { m_courtroom.stopSong(m_courtroom.songEffects()); });
     m_handlers.onAction(u"music.any"_s, [this](const QString &) { playAny(); });
-    m_handlers.onAction(u"music.favorite"_s, [this](const QString &id) {
+    m_handlers.onAction(u"music.favorite"_s, {{u"music"_s}}, [this](const QString &id) {
         const QString song = entryOf(id);
         if (!song.isEmpty() && !courtroom::isCategory(song)) {
             toggleFavorite(song);

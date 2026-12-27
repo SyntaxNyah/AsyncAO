@@ -121,7 +121,8 @@ void StylePart::handleInput()
     m_handlers.onValue(u"look.words"_s, [this](const QString &effect) {
         m_courtroom.setSelectedEffect(look::letterEffectNamed(effect));
     });
-    m_handlers.onNumber(u"look.words.remove"_s, [this](int index) { m_courtroom.removeWordEffect(index); });
+    m_handlers.onNumber(u"look.words.remove"_s, {{u"look.words"_s}},
+                        [this](int index) { m_courtroom.removeWordEffect(index); });
     m_handlers.onAction(u"look.reset"_s, [this](const QString &) {
         m_courtroom.setLetterEffect(look::LetterEffect::None);
         m_courtroom.setLook({});
@@ -213,7 +214,7 @@ void StylePart::addTo(ui::Model &model) const
          {u"look.split.hue"_s, hueOf(split)},
          {u"look.motion"_s, look::nameOf(look.path.isEmpty() ? look.motion : look::Motion::None)},
          {u"look.path"_s, flag(!look.path.isEmpty())},
-         {u"look.selected"_s, m_courtroom.selectedText()},
+         {u"look.selected"_s, flag(!m_courtroom.selectedText().isEmpty())},
          {u"look.words"_s, look::nameOf(m_courtroom.selectedEffect())},
          {u"look.words.any"_s, flag(!m_courtroom.wordEffects().isEmpty())},
          {u"look.letters"_s, look::nameOf(m_courtroom.letterEffect())},
@@ -222,9 +223,9 @@ void StylePart::addTo(ui::Model &model) const
     QList<ui::Model::Entry> words;
     qsizetype index = 0;
     for (const look::EffectRange &range : m_courtroom.wordEffects()) {
-        words.append({{u"id"_s, QString::number(index)},
-                      {u"text"_s, m_courtroom.text().mid(range.start, range.length)},
-                      {u"effect"_s, look::nameOf(range.effect)}});
+        const QString id = QString::number(index);
+        model.fields.insert(u"look.word."_s + id, m_courtroom.text().mid(range.start, range.length));
+        words.append({{u"id"_s, id}, {u"effect"_s, look::nameOf(range.effect)}});
         ++index;
     }
     model.lists.insert(u"look.words"_s, words);

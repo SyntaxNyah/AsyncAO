@@ -41,7 +41,7 @@ PlayerPart::PlayerPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) 
 
 void PlayerPart::handleInput()
 {
-    m_handlers.onNumber(u"players.choose"_s, [this](int player) { choose(player); });
+    m_handlers.onNumber(u"players.choose"_s, {{u"players"_s}}, [this](int player) { choose(player); });
     m_handlers.onAction(u"players.call"_s, [this](const QString &) {
         m_chosen.reset();
         begin(Task::CallModerator);
@@ -59,7 +59,8 @@ void PlayerPart::handleInput()
         }
     });
     m_handlers.onAction(u"players.mute.add"_s, [this](const QString &) { muteByName(); });
-    m_handlers.onNumber(u"players.unmute"_s, [this](int character) { m_courtroom.muteCharacter(character, false); });
+    m_handlers.onNumber(u"players.unmute"_s, {{u"players.muted"_s}},
+                        [this](int character) { m_courtroom.muteCharacter(character, false); });
     m_handlers.onValue(u"players.mute.name"_s, [this](const QString &name) {
         m_nameToMute = name;
         m_isNameUnknown = false;
@@ -298,8 +299,10 @@ void PlayerPart::addTo(ui::Model &model) const
     }
     std::ranges::sort(muted, {}, [](const ui::Model::Entry &entry) { return entry.value(u"name"_s).toLower(); });
     model.lists.insert(u"players.muted"_s, muted);
+    model.fields.insert(u"players.mute.name"_s, m_nameToMute);
+    model.fields.insert(u"players.reason"_s, m_reason);
+    model.fields.insert(u"players.length"_s, m_length);
     model.texts.insert({{u"players.muted.any"_s, flag(!muted.isEmpty())},
-                        {u"players.mute.name"_s, m_nameToMute},
                         {u"players.mute.unknown"_s, flag(m_isNameUnknown)},
                         {u"players.count"_s, QString::number(m_entries.size())},
                         {u"players.none"_s, flag(room.players().isEmpty())},
@@ -311,9 +314,7 @@ void PlayerPart::addTo(ui::Model &model) const
                         {u"players.reporting"_s, flag(m_task == Task::Report)},
                         {u"players.kicking"_s, flag(m_task == Task::Kick)},
                         {u"players.banning"_s, flag(isBan)},
-                        {u"players.reason"_s, m_reason},
                         {u"players.reason.long"_s, flag(isTooLong)},
-                        {u"players.length"_s, m_length},
                         {u"players.length.wrong"_s, flag(isWrongLength)},
                         {u"players.unit"_s, m_unit},
                         {u"players.forever"_s, flag(m_isForever)},

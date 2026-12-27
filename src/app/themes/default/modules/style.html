@@ -97,7 +97,7 @@
   <div class="hint" if="!look.selected && !look.words.any">Select words in your message to give only them an effect.</div>
   <div class="words" if="look.words.any">
     <repeat model="look.words" as="w">
-      <div class="word"><div class="word-text">{w.text}</div><div class="word-effect">{w.effect}</div><div id="style-word-{w.id}" class="close" on-click="look.words.remove({w.id})"><div class="icon icon-close"></div></div></div>
+      <div class="word"><input class="word-text" readonly="yes" bind="look.word.{w.id}"><div class="word-effect">{w.effect}</div><div id="style-word-{w.id}" class="close" on-click="look.words.remove({w.id})"><div class="icon icon-close"></div></div></div>
     </repeat>
   </div>
   </div>

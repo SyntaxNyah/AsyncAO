@@ -2,6 +2,7 @@
 
 #include "stage/figurelayer.h"
 #include "ui/flag.h"
+#include "values/convert.h"
 
 #include <QQuickWindow>
 
@@ -40,19 +41,23 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *pa
     m_rest.setSingleShot(true);
     m_rest.setInterval(restTime);
     connect(&m_rest, &QTimer::timeout, this, [this] { setHovered(m_restingOn); });
-    m_handlers.onNumber(u"emote.look"_s, [this](int number) {
+    m_handlers.onPreview({u"emotes"_s}, [this](const std::optional<QString> &emote) {
+        const std::optional<int> number = emote ? values::numberIn(*emote) : std::nullopt;
+        if (!number) {
+            setHovered(std::nullopt);
+            return;
+        }
         if (m_courtroom.lookedAtEmote() || !m_courtroom.settings().showsEmotePreview()) {
             return;
         }
         if (m_hovered) {
-            setHovered(number - 1);
+            setHovered(*number - 1);
         } else {
-            m_restingOn = number - 1;
+            m_restingOn = *number - 1;
             m_rest.start();
         }
     });
-    m_handlers.onAction(u"emote.leave"_s, [this](const QString &) { setHovered(std::nullopt); });
-    m_handlers.onNumber(u"emote.hold"_s, [this](int number) {
+    m_handlers.onNumber(u"emote.hold"_s, {{u"emotes"_s}}, [this](int number) {
         // Also when it is the same one, so that it begins again.
         m_character.clear();
         m_courtroom.lookAtEmote(number - 1);

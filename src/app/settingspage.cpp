@@ -29,6 +29,16 @@ bool isYesOrNo(const config::Settings &settings, const QString &key)
     return settings.value(key).typeId() == QMetaType::Bool;
 }
 
+// The texts that the player chooses instead of typing them, with the lists they are in.
+QHash<QString, Handlers::Offers> choicesOf(const config::Settings &settings)
+{
+    return {{settings.themeName.key(), {{u"themes"_s}}},
+            {settings.themeSubtheme.key(), {{u"theme.subthemes"_s}}},
+            {settings.audioDevice.key(), {{u"audio.devices"_s}}},
+            {settings.usualScaling.key(), {}},
+            {settings.settingsTab.key(), {}}};
+}
+
 // Why no server can be reached through this address; empty when nothing is wrong.
 QString problemWith(const QString &proxyAddress)
 {
@@ -52,10 +62,12 @@ SettingsPage::SettingsPage(ui::Screen &screen, config::Settings &settings, passw
 void SettingsPage::handleValues()
 {
     const QStringList keys = m_settings.keys();
+    const auto choices = choicesOf(m_settings);
     for (const QString &key : keys) {
-        m_handlers.onValue(nameOf(key), [this, key, isCheckbox = isYesOrNo(m_settings, key)](const QString &value) {
-            m_settings.setValue(key, isCheckbox ? QVariant(ui::isTrue(value)) : QVariant(value));
-        });
+        m_handlers.onValue(nameOf(key), choices.value(key),
+                           [this, key, isCheckbox = isYesOrNo(m_settings, key)](const QString &value) {
+                               m_settings.setValue(key, isCheckbox ? QVariant(ui::isTrue(value)) : QVariant(value));
+                           });
     }
     m_handlers.onAction(nameOf(m_settings.settingsTab.key()), [this](const QString &tab) {
         m_search.clear();
@@ -75,7 +87,7 @@ void SettingsPage::handleValues()
     });
     connect(&m_search, &SearchText::changed, this, &SettingsPage::show);
     m_handlers.onAction(u"media.folder.add"_s, [this](const QString &) { addFolder(); });
-    m_handlers.onNumber(u"media.folder.remove"_s, [this](int number) {
+    m_handlers.onNumber(u"media.folder.remove"_s, {{u"media.folders"_s}}, [this](int number) {
         QStringList folders = m_settings.mediaFolders();
         if (number >= 0 && number < folders.size()) {
             folders.remove(number);
@@ -118,7 +130,7 @@ void SettingsPage::showFolders()
     ui::Model model = m_screen.model();
     model.lists.insert(u"media.folders"_s, entries);
     model.texts.insert(u"media.folders.none"_s, ui::flag(entries.isEmpty()));
-    model.texts.insert(u"media.folder"_s, m_folder);
+    model.fields.insert(u"media.folder"_s, m_folder);
     model.texts.insert(u"media.folder.browsable"_s, ui::flag(PathDialog::isAvailable()));
     model.texts.insert(u"media.folder.unusable"_s, ui::flag(newFolder().isEmpty()));
     m_screen.setModel(model);
@@ -141,9 +153,11 @@ void SettingsPage::showDevices()
         entries.append(ui::Model::Entry{{u"id"_s, id}, {u"name"_s, device.description()}});
         isThere = isThere || id == m_settings.audioDevice();
     }
+    if (!isThere) {
+        entries.prepend(ui::Model::Entry{{u"id"_s, m_settings.audioDevice()}, {u"name"_s, tr("Not connected")}});
+    }
     ui::Model model = m_screen.model();
     model.lists.insert(u"audio.devices"_s, entries);
-    model.texts.insert(u"audio.device.missing"_s, ui::flag(!isThere));
     m_screen.setModel(model);
 }
 
@@ -157,12 +171,18 @@ void SettingsPage::editProxyAddress(const QString &address)
 
 void SettingsPage::show()
 {
+    ui::Model model = m_screen.model();
     const QStringList keys = m_settings.keys();
+    const auto choices = choicesOf(m_settings);
     for (const QString &key : keys) {
-        m_screen.setValue(nameOf(key), m_settings.value(key).toString());
+        const QVariant value = m_settings.value(key);
+        const bool isTyped = value.typeId() == QMetaType::QString && !choices.contains(key);
+        (isTyped ? model.fields : model.texts).insert(nameOf(key), value.toString());
     }
-    m_screen.setValue(nameOf(m_settings.proxyAddress.key()), m_proxyAddress);
-    m_screen.setValue(u"settings.search"_s, m_search.text());
+    model.fields.insert(nameOf(m_settings.proxyAddress.key()), m_proxyAddress);
+    model.fields.insert(nameOf(proxyPasswordKey()), m_passwords.password(proxyPasswordKey()));
+    m_search.addTo(model);
+    m_screen.setModel(model);
     showFolders();
     showDevices();
     const auto showTab = [this](bool isOn) {
@@ -178,7 +198,6 @@ void SettingsPage::show()
                       ui::flag(!listAddress.trimmed().isEmpty() && !network::serverListAddress(listAddress).isValid()));
 
     const bool isStored = m_passwords.storage(proxyPasswordKey()) == passwords::PasswordStore::Storage::Stored;
-    m_screen.setValue(nameOf(proxyPasswordKey()), m_passwords.password(proxyPasswordKey()));
     m_screen.setValue(u"network.proxy.password.forgotten"_s, ui::flag(!isStored));
 }
 

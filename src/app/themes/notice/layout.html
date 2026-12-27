@@ -18,5 +18,18 @@
     </div>
   </div>
 </screen>
+<!-- Asks before a page that somebody else has linked opens in the browser. -->
+<screen name="link">
+  <div class="question">
+    <div class="title">Open this page in your browser?</div>
+    <div id="link-host" class="host">{link.host}</div>
+    <div id="link-address" class="address">{link.address}</div>
+    <div class="hint">This link is not from AsyncAO. The page will see your internet address.</div>
+    <div class="buttons">
+      <button id="link-yes" on-click="link.yes">Open the page</button>
+      <button id="link-no" on-click="link.no">Cancel</button>
+    </div>
+  </div>
+</screen>
 </body>
 </html>

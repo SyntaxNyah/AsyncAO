@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/settings.h"
+#include "ui/request.h"
 #include "ui/theme.h"
 
 #include <QKeyCombination>
@@ -76,7 +77,7 @@ public:
 
 Q_SIGNALS:
     void changed();
-    void requested(const QString &action);
+    void requested(const ao::ui::Request &request);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

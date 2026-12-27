@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <cstdint>
 
@@ -58,7 +59,7 @@ QStringList MessageSoundPartTest::said()
     const qsizetype before = m_received->size();
     // Longer than the pause in which a second Enter is the same one.
     QTest::qWait(350);
-    Q_EMIT m_screen->actionRequested(u"say"_s);
+    Q_EMIT m_screen->actionRequested(written(u"say"_s));
     return QTest::qWaitFor([this, before] { return m_received->size() > before; }) ? lastSaid() : QStringList();
 }
 
@@ -83,7 +84,7 @@ void MessageSoundPartTest::theCharacterAndTheServerOfferSounds()
     QCOMPARE(titles(), QStringList());
     click(u"sounds-list"_s);
     QCOMPARE(titles(), (QStringList{u"Desk slam"_s, u"Stab"_s, u"Ding"_s}));
-    Q_EMIT m_screen->valueEdited(u"sounds.search"_s, u"STAB"_s);
+    Q_EMIT m_screen->valueEdited(u"sounds.search"_s, typed(u"STAB"_s));
     QCOMPARE(titles(), QStringList{u"Stab"_s});
     click(u"sound-1"_s);
     QCOMPARE(text(u"sounds.chosen"_s), u"Stab"_s);
@@ -147,8 +148,8 @@ void MessageSoundPartTest::anySoundCanBeNamed()
     QCOMPARE(said().value(Field::Effect), u"hearts||sfx-squee"_s);
 
     click(u"sounds-list"_s);
-    Q_EMIT m_screen->valueEdited(u"sounds.search"_s, u" my/own "_s);
-    Q_EMIT m_screen->actionRequested(u"sounds.pick-text"_s);
+    Q_EMIT m_screen->valueEdited(u"sounds.search"_s, typed(u" my/own "_s));
+    Q_EMIT m_screen->actionRequested(written(u"sounds.pick-text"_s));
 
     QCOMPARE(text(u"sounds.chosen"_s), u"my/own"_s);
     const QStringList message = said();

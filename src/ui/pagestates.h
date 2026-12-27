@@ -2,7 +2,9 @@
 
 #include "ui/pagescrolling.h"
 #include "ui/pagestyles.h"
+#include "ui/request.h"
 
+#include <optional>
 #include <vector>
 
 namespace ao::ui {
@@ -21,12 +23,14 @@ public:
     void follow(Node &node);
     // For a generated box that the mouse can move.
     void followPart(Node &part);
-    // Returns the actions of the elements that the mouse has left, and then of those it has come to.
-    [[nodiscard]] QStringList updateHover();
+    // Returns the preview= of the innermost element under the mouse when it is another one, and empty when there is
+    // none.
+    [[nodiscard]] std::optional<Argument> updateHover();
     // To be called before these are deleted.
     void forget(const NodeSet &gone);
 
 private:
+    [[nodiscard]] Argument previewUnderMouse() const;
     void onStatesChanged(Node &node, States states);
     void showFocusWithin(const Node &node, bool hasFocus);
 
@@ -35,6 +39,7 @@ private:
     PageScrolling &m_scrolling;
     NodeSet m_underMouse;
     std::vector<const Node *> m_hovered;
+    Argument m_pointedAt;
     // The mouse came to an element or left one.
     bool m_needsHover = false;
 };

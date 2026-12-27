@@ -6,6 +6,7 @@
 #include "app/media.h"
 #include "app/pictures.h"
 #include "app/updates.h"
+#include "input.h"
 #include "stubs.h"
 #include "ui/screen.h"
 
@@ -256,13 +257,13 @@ void UpdatesTest::anUpdateIsAnnouncedOnce()
     click(current(), u"open-settings"_s);
     QTRY_VERIFY(has(current(), u"update-open"_s));
     // Its button is in view only after scrolling to it.
-    Q_EMIT current()->actionRequested(u"update.check"_s);
+    Q_EMIT current()->actionRequested(written(u"update.check"_s));
     QTRY_COMPARE(m_web->requests().count("/releases"), 2);
     QTest::qWait(enoughForNothing);
     QVERIFY(overlay() == nullptr);
 
     // The screen's button is in view only after scrolling to it, so it is asked for directly.
-    Q_EMIT current()->actionRequested(u"update.open"_s);
+    Q_EMIT current()->actionRequested(written(u"update.open"_s));
     QTRY_VERIFY(overlay() != nullptr);
     QTest::keyClick(m_window.get(), Qt::Key_Escape);
     QTRY_VERIFY(overlay() == nullptr);
@@ -408,10 +409,10 @@ void UpdatesTest::changingPrereleasesChecksAgain()
     open(options(), u"settings"_s);
     m_updates->start();
     QTRY_VERIFY(overlay() != nullptr);
-    Q_EMIT overlay()->actionRequested(u"update.later"_s);
+    Q_EMIT overlay()->actionRequested(written(u"update.later"_s));
     QTRY_VERIFY(overlay() == nullptr);
 
-    Q_EMIT current()->valueEdited(u"updates.prereleases"_s, u"true"_s);
+    Q_EMIT current()->valueEdited(u"updates.prereleases"_s, typed(u"true"_s));
 
     QVERIFY(m_settings->updatesPrereleases());
     QTRY_COMPARE(m_web->requests().count("/releases"), 2);

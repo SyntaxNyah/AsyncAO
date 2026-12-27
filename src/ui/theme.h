@@ -130,6 +130,22 @@ struct Model
 
     Entry texts;
     Lists lists;
+    // Both have a value, so that a model can be written without them.
+    // NOLINTBEGIN(readability-redundant-member-init)
+    // What the player types. Only the text field with the name in bind= shows it, in a size that does not depend on it:
+    // from anything else the theme could tell what is written there.
+    Entry fields = {};
+    // The same for what the player searches for, which the theme can also search with, in found-by=.
+    Entry searches = {};
+    // NOLINTEND(readability-redundant-member-init)
+
+    [[nodiscard]] bool isTyped(const QString &name) const { return fields.contains(name) || searches.contains(name); }
+    // Of any kind.
+    [[nodiscard]] bool has(const QString &name) const { return isTyped(name) || texts.contains(name); }
+    [[nodiscard]] QString valueOf(const QString &name) const
+    {
+        return fields.value(name, searches.value(name, texts.value(name)));
+    }
 };
 
 // A copy of the markup with its values filled in, its lists repeated, and its if= conditions applied.

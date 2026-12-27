@@ -57,13 +57,13 @@ void Pictures::show(ui::Screen &screen, const QString &name, const QUrl &address
     ++m_together;
 }
 
-void Pictures::showOfCourtroom(ui::Screen &screen, const QString &name)
+void Pictures::showOfCourtroom(ui::Screen &screen, const QString &name, const QString &address)
 {
-    const media::Group group = name.endsWith(u"/char_icon")        ? media::Group::CharacterIcon
-        : name.contains(u"/background/")                           ? media::Group::Background
-        : name.contains(u"/evidence/") || name.contains(u"/misc/") ? media::Group::Exact
-                                                                   : media::Group::EmoteButton;
-    show(screen, name, QUrl(name), group);
+    const media::Group group = address.endsWith(u"/char_icon")           ? media::Group::CharacterIcon
+        : address.contains(u"/background/")                              ? media::Group::Background
+        : address.contains(u"/evidence/") || address.contains(u"/misc/") ? media::Group::Exact
+                                                                         : media::Group::EmoteButton;
+    show(screen, name, QUrl(address), group);
 }
 
 bool Pictures::isLoading(const ui::Screen &screen) const

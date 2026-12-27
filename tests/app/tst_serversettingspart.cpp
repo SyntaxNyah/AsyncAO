@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <QTest>
 
@@ -73,13 +74,13 @@ void ServerSettingsPartTest::enterWithSettings()
 
 void ServerSettingsPartTest::change(const QString &name, const QString &value)
 {
-    Q_EMIT m_screen->valueEdited(name, value);
+    Q_EMIT m_screen->valueEdited(name, typed(value));
     m_screen->ensurePolished();
 }
 
 void ServerSettingsPartTest::act(const QString &action)
 {
-    Q_EMIT m_screen->actionRequested(action);
+    Q_EMIT m_screen->actionRequested(written(action));
     m_screen->ensurePolished();
 }
 

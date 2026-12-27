@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 using namespace Qt::StringLiterals;
 using ao::app::CourtroomPage;
@@ -64,7 +65,7 @@ QString ShoutPartTest::sentShout()
     const qsizetype before = m_received->size();
     // Longer than the pause in which a second Enter is the same one.
     QTest::qWait(350);
-    Q_EMIT m_screen->actionRequested(u"say"_s);
+    Q_EMIT m_screen->actionRequested(written(u"say"_s));
     if (!QTest::qWaitFor([this, before] { return m_received->size() > before; })) {
         return {};
     }
@@ -187,7 +188,7 @@ void ShoutPartTest::aServerWithoutCustomShouts()
     play("custom_name=Gotcha\nwait_name=Wait\n", u"cccc_ic_support"_s);
     QVERIFY(m_screen->item(u"shout-custom"_s) == nullptr);
     QVERIFY(m_screen->item(u"shout-more"_s) == nullptr);
-    Q_EMIT m_screen->actionRequested(u"shouts.choose(custom)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"shouts.choose(custom)"_s));
     QVERIFY(!isOn(u"custom"_s));
     click(u"shout-objection"_s);
     QCOMPARE(sentShout(), u"2"_s);
@@ -200,7 +201,7 @@ void ShoutPartTest::whoWatchesCannotShout()
     QTRY_VERIFY(m_room->hasEntered());
     click(u"shout-objection"_s);
     QVERIFY(!isOn(u"objection"_s));
-    Q_EMIT m_screen->actionRequested(u"shouts.choose(holdit)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"shouts.choose(holdit)"_s));
     QVERIFY(!isOn(u"holdit"_s));
 
     // Nothing stays chosen when the character is given up.
@@ -222,7 +223,7 @@ void ShoutPartTest::anEmptyThemeWorks()
     m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
     m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
     m_screen->setSize(windowSize);
-    Q_EMIT m_screen->actionRequested(u"shouts.choose(custom)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"shouts.choose(custom)"_s));
     m_screen->ensurePolished();
     QCOMPARE(sentShout(), u"4"_s);
 }
@@ -235,7 +236,7 @@ void ShoutPartTest::hostileNamesDoNoHarm()
     (void)m_window->grabWindow();
     QVERIFY(m_screen->item(u"say"_s)->width() >= 200);
     for (const QString &name : {u"shouts.choose(nothing)"_s, u"shouts.choose()"_s}) {
-        Q_EMIT m_screen->actionRequested(name);
+        Q_EMIT m_screen->actionRequested(written(name));
     }
     QVERIFY(!isOn(u"custom"_s));
     m_courtroom->chooseCustomShout(-1);

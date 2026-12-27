@@ -21,13 +21,13 @@ constexpr qsizetype linesOnPage = 300;
 
 LogsPage::LogsPage(ui::Screen &screen, ChatLogs &logs) : QObject(&screen), m_screen(screen), m_logs(logs)
 {
-    m_handlers.onNumber(u"logs.server"_s, [this](int number) {
+    m_handlers.onNumber(u"logs.server"_s, {{u"logs.servers"_s}}, [this](int number) {
         const QString server = m_servers.value(number);
         m_server = server == m_server ? QString() : server;
         m_file.reset();
         read();
     });
-    m_handlers.onNumber(u"logs.visit"_s, [this](int number) {
+    m_handlers.onNumber(u"logs.visit"_s, {{u"logs.visits"_s}}, [this](int number) {
         const auto file = m_files.value(number);
         m_file = m_file == file || file.name.isEmpty() ? std::nullopt : std::optional(file);
         read();
@@ -53,13 +53,13 @@ LogsPage::LogsPage(ui::Screen &screen, ChatLogs &logs) : QObject(&screen), m_scr
         m_page = std::max<qsizetype>(m_page - 1, 0);
         show();
     });
-    m_handlers.onNumber(u"logs.copy"_s, [this](int line) {
+    m_handlers.onNumber(u"logs.copy"_s, {{u"logs.lines"_s}}, [this](int line) {
         if (line >= 0 && line < m_lines.size()) {
             QGuiApplication::clipboard()->setText(m_lines.at(line).text);
         }
     });
     m_handlers.onAction(u"logs.folder"_s, [this](const QString &) { Q_EMIT folderWanted(m_logs.folder()); });
-    m_handlers.onNumber(u"logs.demo.play"_s, [this](int number) {
+    m_handlers.onNumber(u"logs.demo.play"_s, {{u"logs.visits"_s}}, [this](int number) {
         if (const auto file = m_files.value(number); file.hasDemo) {
             Q_EMIT demoWanted(m_logs.demoPath(file));
         }

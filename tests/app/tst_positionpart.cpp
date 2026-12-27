@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <QRegularExpression>
 #include <QTest>
@@ -114,9 +115,9 @@ void PositionPartTest::theNextOneComesAfterTheLast()
     send(u"BN#hall#%"_s);
     QTRY_COMPARE(m_room->background().name, u"hall"_s);
     // Nobody has asked yet which there are.
-    Q_EMIT m_screen->actionRequested(u"position.next"_s);
+    Q_EMIT m_screen->actionRequested(written(u"position.next"_s));
     QTRY_COMPARE(text(u"position"_s), u"wit"_s);
-    Q_EMIT m_screen->actionRequested(u"position.next"_s);
+    Q_EMIT m_screen->actionRequested(written(u"position.next"_s));
     QTRY_COMPARE(text(u"position"_s), u"def"_s);
 }
 
@@ -136,7 +137,7 @@ void PositionPartTest::thePlayerCanGoBack()
 void PositionPartTest::aPositionCanBeNamed()
 {
     play();
-    Q_EMIT m_screen->actionRequested(u"position.use( hld )"_s);
+    Q_EMIT m_screen->actionRequested(written(u"position.use( hld )"_s));
     QCOMPARE(text(u"position"_s), u"hld"_s);
     QCOMPARE(sent(), u"hld"_s);
 }

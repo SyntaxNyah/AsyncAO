@@ -223,6 +223,11 @@ private:
 
 } // namespace
 
+QString optionValue(const Element &option)
+{
+    return option.attributes.value(u"value"_s, option.children.empty() ? QString() : option.children.front()->text);
+}
+
 Element &Element::append(std::unique_ptr<Element> child)
 {
     return insert(children.size(), std::move(child));

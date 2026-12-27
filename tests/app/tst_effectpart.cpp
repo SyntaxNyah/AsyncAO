@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <cstdint>
 
@@ -60,7 +61,7 @@ QStringList EffectPartTest::said()
     const qsizetype before = m_received->size();
     // Longer than the pause in which a second Enter is the same one.
     QTest::qWait(350);
-    Q_EMIT m_screen->actionRequested(u"say"_s);
+    Q_EMIT m_screen->actionRequested(written(u"say"_s));
     return QTest::qWaitFor([this, before] { return m_received->size() > before; }) ? lastSaid() : QStringList();
 }
 
@@ -102,7 +103,7 @@ void EffectPartTest::effectsComeFromTheServerAndTheCharacter()
     click(u"effects-list"_s);
     click(u"effect-3"_s);
     QCOMPARE(text(u"effects.chosen"_s), QString());
-    Q_EMIT m_screen->valueEdited(u"effects.flash"_s, u"true"_s);
+    Q_EMIT m_screen->valueEdited(u"effects.flash"_s, typed(u"true"_s));
     QCOMPARE(said().value(Field::Effect), u"realization|fire|sfx-realization"_s);
 }
 

@@ -10,12 +10,12 @@
   <div class="menu" if="sounds.open">
     <module src="modules/search.html" of="sounds" hint="Search, or name any sound" submit="sounds.pick-text"></module>
     <div class="sound-entries">
-      <div id="sounds-pick-text" class="entry" if="sounds.search" on-click="sounds.pick-text">
-        <div>Use “{sounds.search}”</div>
+      <div id="sounds-pick-text" class="entry" if="sounds.search.any" on-click="sounds.pick-text">
+        <div>Use what you have typed</div>
         <div id="sounds-play-text" class="listen" on-click="sounds.play-text"><div class="icon icon-note"></div></div>
       </div>
-      <div id="sounds-usual" class="entry" class.on="{sounds.usual}" if="!sounds.search" on-click="sounds.usual"><div>The emote's own</div></div>
-      <div id="sounds-silent" class="entry" class.on="{sounds.silenced}" if="!sounds.search" on-click="sounds.silent"><div>No sound</div></div>
+      <div id="sounds-usual" class="entry" class.on="{sounds.usual}" if="!sounds.search.any" on-click="sounds.usual"><div>The emote's own</div></div>
+      <div id="sounds-silent" class="entry" class.on="{sounds.silenced}" if="!sounds.search.any" on-click="sounds.silent"><div>No sound</div></div>
       <repeat model="sounds.list" as="s">
         <div id="sound-{s.id}" class="entry" class.on="{s.on}" lazy="yes" on-click="sounds.pick({s.sound})">
           <div>{s.title}</div>

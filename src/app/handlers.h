@@ -1,44 +1,61 @@
 #pragma once
 
 #include "ui/markup.h"
+#include "ui/request.h"
 #include "ui/screen.h"
 
 #include <QHash>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
 
 #include <functional>
+#include <optional>
 #include <utility>
 
 namespace ao::app {
 
 // What a page does when the player uses its screen, by the names that stand in the theme: actions from on-click and
-// on-submit, values from bind.
+// on-submit, values from bind. A handler gets what the player wrote, or a word that stands in the theme like that. The
+// value of an entry only gets to one that offers the list and the key, so that a theme cannot send the text of a
+// private message as the name of a position.
 class Handlers : public QObject
 {
     Q_OBJECT
 
 public:
     using Handler = std::function<void(const QString &argument)>;
+    using NumberHandler = std::function<void(int number)>;
     using PartHandler = std::function<void(const QString &part, const QString &value)>;
+    using PreviewHandler = std::function<void(const std::optional<QString> &entry)>;
+    using Offers = QList<ui::Offer>;
 
     // It belongs to the page. An action that can take the screen away has to be queued.
     Handlers(const ui::Screen &screen, QObject *page, Qt::ConnectionType actions = Qt::DirectConnection);
 
     // "press(3)" calls the handler of "press" with "3".
-    void onAction(const QString &name, Handler handler);
+    void onAction(const QString &name, Handler handler) { onAction(name, {}, std::move(handler)); }
+    void onAction(const QString &name, const Offers &offers, Handler handler);
+    // For a message to others: only what the player wrote themselves, also for a hotkey, and no words of the theme.
+    void onMessage(const QString &name, Handler handler);
     // For an action about a number: "press(3)" calls the handler with 3, and "press(all)" does nothing.
-    void onNumber(const QString &name, std::function<void(int number)> handler);
-    void onValue(const QString &name, Handler handler);
+    void onNumber(const QString &name, NumberHandler handler) { onNumber(name, {}, std::move(handler)); }
+    void onNumber(const QString &name, const Offers &offers, NumberHandler handler);
+    void onValue(const QString &name, Handler handler) { onValue(name, {}, std::move(handler)); }
+    void onValue(const QString &name, const Offers &offers, Handler handler);
     // All values with names that start like this, such as "in-folder.". The part is the rest of the name.
-    void onValues(const QString &start, PartHandler handler);
+    void onValues(const QString &start, PartHandler handler) { onValues(start, {}, std::move(handler)); }
+    void onValues(const QString &start, const Offers &offers, PartHandler handler);
+    // The mouse is on an element with a preview= of this list, or on none any more. The handler may show something, but
+    // nothing that others notice: the page can also have moved under the mouse.
+    void onPreview(const ui::Offer &offer, const PreviewHandler &handler);
 
     // While this is true, nothing that the player does here has an effect, whatever the theme lets them click.
     void lockWhile(std::function<bool()> isLocked) { m_isLocked = std::move(isLocked); }
 
-    // The name can go on with something that is only known later: "do-{a.id}".
-    [[nodiscard]] bool knowsAction(const QString &name) const;
+    [[nodiscard]] bool knowsAction(const QString &name) const { return m_actions.contains(name); }
+    // The name can go on with something that is only known later: "in-folder.{f.id}".
     [[nodiscard]] bool knowsValue(const QString &name) const;
 
 Q_SIGNALS:
@@ -47,13 +64,25 @@ Q_SIGNALS:
     void finished();
 
 private:
-    void runAction(const QString &action);
-    void takeValue(const QString &name, const QString &value);
+    struct Action
+    {
+        std::function<std::optional<QString>(const ui::Argument &)> read;
+        Handler handler;
+    };
+    struct Value
+    {
+        Offers offers;
+        PartHandler handler;
+    };
 
+    void runAction(const ui::Request &request);
+    void takeValue(const QString &name, const ui::Argument &value);
+
+    const ui::Screen &m_screen;
     std::function<bool()> m_isLocked = [] { return false; };
-    QHash<QString, Handler> m_actions;
-    QHash<QString, Handler> m_values;
-    QHash<QString, PartHandler> m_valueStarts;
+    QHash<QString, Action> m_actions;
+    QHash<QString, Value> m_values;
+    QHash<QString, Value> m_valueStarts;
 };
 
 // The actions and values of a theme's screen that none of the screen's pages knows, so the player would click in vain.
@@ -61,8 +90,5 @@ private:
 
 // Whether the player can click this somewhere in it.
 [[nodiscard]] bool hasAction(const ui::Element &markup, const QString &name);
-
-// Whether the theme has this action with its argument written out, and not as a {value}.
-[[nodiscard]] bool isWrittenOut(const ui::Element &markup, const QString &action);
 
 } // namespace ao::app

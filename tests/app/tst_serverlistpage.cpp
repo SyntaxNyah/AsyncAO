@@ -1,6 +1,8 @@
 #include "app/connections.h"
+#include "app/linkquestion.h"
 #include "app/savedservers.h"
 #include "app/serverlistpage.h"
+#include "input.h"
 #include "stubs.h"
 #include "ui/theme.h"
 
@@ -9,6 +11,7 @@
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -78,6 +81,7 @@ private Q_SLOTS:
     void theSecondClickJoins();
     void incompatibleServersShowOnRequest();
     void searching();
+    void theThemeGetsNothingTyped();
     void searchingWithoutAResultSaysSo();
     void aFailedFetchCanBeTriedAgain();
     void loadingAgainKeepsTheList();
@@ -106,7 +110,7 @@ private:
     void open(const QByteArray &list);
     void open(const QList<WebStub::Answer> &answers);
     [[nodiscard]] ao::ui::Model model() const { return m_page->model(); }
-    [[nodiscard]] QString text(const QString &name) const { return model().texts.value(name); }
+    [[nodiscard]] QString text(const QString &name) const { return shownIn(model(), name); }
     // Of the servers only, without headings and tools.
     [[nodiscard]] QList<ao::ui::Model::Entry> servers() const;
     [[nodiscard]] qsizetype rows() const { return servers().size(); }
@@ -291,10 +295,13 @@ void ServerListPageTest::onlyLinksOfTheTextOpen()
     QTRY_COMPARE(rows(), 1);
     click(u"server-0"_s);
 
-    Q_EMIT m_screen->actionRequested(u"browse(https://court.example/typed)"_s);
-    Q_EMIT m_screen->actionRequested(u"browse(https://court.example/rules)"_s);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"browse does not take"_s));
+    Q_EMIT m_screen->actionRequested(clickedIn(u"rows"_s, u"name"_s, u"browse"_s, u"https://court.example/typed"_s));
+    Q_EMIT m_screen->actionRequested(clickedIn(u"words"_s, u"link"_s, u"browse"_s, u"https://court.example/rules"_s));
 
-    QCOMPARE(m_opened, QStringList{u"https://court.example/rules"_s});
+    // The player is asked first.
+    QCOMPARE(m_window->findChildren<ao::app::LinkQuestion *>().size(), 1);
+    QVERIFY(m_opened.isEmpty());
 }
 
 void ServerListPageTest::theSecondClickJoins()
@@ -505,13 +512,13 @@ void ServerListPageTest::formsCloseWithoutSaving()
     click(u"server-0"_s);
     click(u"edit"_s);
     type(u"edit-name"_s, u"ours"_s);
-    Q_EMIT m_screen->actionRequested(u"edit-cancel"_s);
+    Q_EMIT m_screen->actionRequested(written(u"edit-cancel"_s));
     QVERIFY(!shows(u"edit-name"_s));
     QCOMPARE(saved.saved().constFirst().name, u"Mine"_s);
 
     click(u"by-address"_s);
     QVERIFY(shows(u"address"_s));
-    Q_EMIT m_screen->actionRequested(u"address-close"_s);
+    Q_EMIT m_screen->actionRequested(written(u"address-close"_s));
     QVERIFY(!shows(u"address"_s));
     QCOMPARE(saved.saved().size(), 1);
 }
@@ -539,8 +546,8 @@ void ServerListPageTest::anAddressIsSavedWithItsName()
     QTRY_COMPARE(rows(), 2);
     click(u"by-address"_s);
     type(u"address"_s, u"example.org:50001"_s);
-    Q_EMIT m_screen->valueEdited(u"address.name"_s, u"Ours"_s);
-    Q_EMIT m_screen->valueEdited(u"address.secure"_s, u"true"_s);
+    Q_EMIT m_screen->valueEdited(u"address.name"_s, typed(u"Ours"_s));
+    Q_EMIT m_screen->valueEdited(u"address.secure"_s, typed(u"true"_s));
     click(u"address-save"_s);
 
     const auto saved = SavedServers(*m_settings).saved();
@@ -789,6 +796,15 @@ void ServerListPageTest::anEmptyThemeWorks()
         screen->ensurePolished();
     }
     (void)m_window->grabWindow();
+}
+
+// Not in anything that a theme can show, or give to an action.
+void ServerListPageTest::theThemeGetsNothingTyped()
+{
+    open(listOf({entry(u"Court"_s, 1, m_game->serverPort(), 20001, u"See https://court.example/rules"_s)}));
+    QTRY_COMPARE(rows(), 1);
+    QVERIFY(typeEverywhere(*m_screen).contains(u"servers.search"_s));
+    QCOMPARE(readableIn(m_screen->model()), QStringList());
 }
 
 QTEST_MAIN(ServerListPageTest)

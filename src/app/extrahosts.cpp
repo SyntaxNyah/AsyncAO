@@ -18,7 +18,7 @@ constexpr qsizetype mostHosts = 8;
 ExtraHosts::ExtraHosts(ui::Screen &screen, config::Settings &settings, Media &media)
     : QObject(&screen), m_screen(screen), m_settings(settings), m_media(media)
 {
-    m_handlers.onValue(u"media.hosts.server"_s, [this](const QString &server) {
+    m_handlers.onValue(u"media.hosts.server"_s, {{u"media.hosts.servers"_s}}, [this](const QString &server) {
         m_chosen = server;
         show();
     });
@@ -27,14 +27,14 @@ ExtraHosts::ExtraHosts(ui::Screen &screen, config::Settings &settings, Media &me
         show();
     });
     m_handlers.onAction(u"media.host.add"_s, [this](const QString &) { add(); });
-    m_handlers.onNumber(u"media.host.remove"_s, [this](int number) {
+    m_handlers.onNumber(u"media.host.remove"_s, {{u"media.hosts"_s}}, [this](int number) {
         QStringList all = hosts();
         if (number >= 0 && number < all.size()) {
             all.remove(number);
             set(all);
         }
     });
-    m_handlers.onNumber(u"media.host.up"_s, [this](int number) {
+    m_handlers.onNumber(u"media.host.up"_s, {{u"media.hosts"_s}}, [this](int number) {
         QStringList all = hosts();
         if (number > 0 && number < all.size()) {
             all.swapItemsAt(number, number - 1);
@@ -136,7 +136,7 @@ void ExtraHosts::show()
     model.lists.insert(u"media.hosts.servers"_s, servers);
     model.lists.insert(u"media.hosts"_s, entries);
     model.texts.insert(u"media.hosts.server"_s, server());
-    model.texts.insert(u"media.host"_s, m_typed);
+    model.fields.insert(u"media.host"_s, m_typed);
     model.texts.insert(u"media.host.unusable"_s, ui::flag(!reason.isEmpty()));
     model.texts.insert(u"media.host.problem"_s, m_typed.trimmed().isEmpty() ? QString() : reason);
     m_screen.setModel(model);

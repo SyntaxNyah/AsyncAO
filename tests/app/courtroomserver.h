@@ -7,6 +7,7 @@
 #include "app/panelplaces.h"
 #include "app/pictures.h"
 #include "app/room.h"
+#include "input.h"
 #include "stubs.h"
 #include "ui/elementitem.h"
 #include "ui/theme.h"
@@ -54,7 +55,7 @@ protected:
     void leave();
     void openPage();
     void send(const QString &frame) { m_player->sendTextMessage(frame); }
-    [[nodiscard]] QString text(const QString &name) const { return m_page->model().texts.value(name); }
+    [[nodiscard]] QString text(const QString &name) const { return shownIn(m_page->model(), name); }
     // The last message the server got from the player, in its parts.
     [[nodiscard]] QStringList lastSaid() const;
     void click(const QString &id);

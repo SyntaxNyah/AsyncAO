@@ -1,7 +1,9 @@
 #include "app/connections.h"
+#include "app/linkquestion.h"
 #include "app/mainwindow.h"
 #include "app/panelwindow.h"
 #include "app/pathdialog.h"
+#include "input.h"
 #include "stubs.h"
 #include "ui/screen.h"
 
@@ -322,36 +324,44 @@ void MainWindowTest::hotkeysAreMadeInTheSettings()
     QCOMPARE(current()->model().lists.value(u"hotkeys"_s).constFirst().value(u"key"_s), u"F2"_s);
 
     QVERIFY(current()->item(u"hotkey-0-0-text"_s) == nullptr);
-    Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, u"say"_s);
+    Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, typed(u"say"_s));
     QTRY_VERIFY(current()->item(u"hotkey-0-0-text"_s) != nullptr);
     click(u"hotkey-0-0-text"_s);
     for (const char letter : QByteArray("Hi")) {
         QTest::keyClick(m_window.get(), letter);
     }
-    QCOMPARE(current()->model().texts.value(u"hotkey.0.0.text"_s), u"Hi"_s);
+    QCOMPARE(shownIn(current()->model(), u"hotkey.0.0.text"_s), u"Hi"_s);
 
     click(u"hotkey-0-add"_s);
     QTRY_VERIFY(current()->item(u"hotkey-0-1"_s) != nullptr);
-    Q_EMIT current()->valueEdited(u"hotkey.0.1.do"_s, u"music.any"_s);
+    Q_EMIT current()->valueEdited(u"hotkey.0.1.do"_s, typed(u"music.any"_s));
     const auto doneAt
         = [this](const QString &step) { return current()->model().texts.value(u"hotkey.0.%1.do"_s.arg(step)); };
-    Q_EMIT current()->actionRequested(u"hotkey.step.up(0.1)"_s);
+    Q_EMIT current()->actionRequested(written(u"hotkey.step.up(0.1)"_s));
     QTRY_COMPARE(doneAt(u"0"_s), u"music.any"_s);
     QCOMPARE(doneAt(u"1"_s), u"say"_s);
     click(u"hotkey-0-0-remove"_s);
     QTRY_VERIFY(current()->item(u"hotkey-0-1"_s) == nullptr);
     QCOMPARE(doneAt(u"0"_s), u"say"_s);
 
-    Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, u"open(servers)"_s);
-    QTest::keyClick(m_window.get(), Qt::Key_F2);
+    Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, typed(u"open(servers)"_s));
+    // No theme can make up an action.
+    QCOMPARE(doneAt(u"0"_s), u"say"_s);
+    Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, typed(u"open(wardrobe)"_s));
+    QCOMPARE(doneAt(u"0"_s), u"open(wardrobe)"_s);
+    Q_EMIT current()->valueEdited(u"hotkey.0.0.do"_s, typed(u"open(settings)"_s));
+    openAndWait(u"servers"_s);
     QTRY_VERIFY(current() != nullptr && current()->item(u"servers-search"_s) != nullptr);
+    QTRY_COMPARE(screens().size(), 1);
+    QTest::keyClick(m_window.get(), Qt::Key_F2);
+    QTRY_VERIFY(current() != nullptr && current()->item(u"hotkey-add"_s) != nullptr);
+    QTRY_COMPARE(screens().size(), 1);
 
-    openAndWait(u"settings"_s);
-    Q_EMIT current()->actionRequested(u"hotkey.change(0)"_s);
+    Q_EMIT current()->actionRequested(written(u"hotkey.change(0)"_s));
     QTest::qWait(50);
     QTest::keyClick(m_window.get(), Qt::Key_F3);
     QCOMPARE(current()->model().lists.value(u"hotkeys"_s).constFirst().value(u"key"_s), u"F3"_s);
-    Q_EMIT current()->actionRequested(u"hotkey.remove(0)"_s);
+    Q_EMIT current()->actionRequested(written(u"hotkey.remove(0)"_s));
     QTRY_VERIFY(current()->model().lists.value(u"hotkeys"_s).isEmpty());
 }
 
@@ -388,7 +398,7 @@ void MainWindowTest::aRecordedVisitPlaysOnItsOwnScreen()
     const QTemporaryDir videos;
     Q_EMIT m_window->findChild<ao::app::PathDialog *>()->chosen(videos.filePath(u"court.mp4"_s));
     QTRY_VERIFY(current()->item(u"demo-video-cancel"_s) != nullptr);
-    Q_EMIT current()->actionRequested(u"open(logs)"_s);
+    Q_EMIT current()->actionRequested(written(u"open(logs)"_s));
     QCoreApplication::processEvents();
     QVERIFY(current()->item(u"demo-video-cancel"_s) != nullptr);
     click(u"demo-video-cancel"_s);
@@ -415,7 +425,7 @@ void MainWindowTest::anEditedDemoIsNotLost()
     QTRY_VERIFY(current()->item(u"demo-line-0"_s) != nullptr);
     click(u"demo-edit"_s);
     click(u"demo-line-0"_s);
-    Q_EMIT current()->valueEdited(u"demo.edit.text"_s, u"Hey"_s);
+    Q_EMIT current()->valueEdited(u"demo.edit.text"_s, typed(u"Hey"_s));
 
     // Whatever the way out is.
     click(u"back"_s);
@@ -607,17 +617,17 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
     QTRY_VERIFY(isShown(u"panel-ooc"_s) && isShown(u"ooc-text"_s));
 
     // The evidence lies over the stage, and can be pulled out of there.
-    Q_EMIT current()->actionRequested(u"over(evidence)"_s);
+    Q_EMIT current()->actionRequested(written(u"over(evidence)"_s));
     QTRY_VERIFY(isShown(u"evidence-heading"_s));
     QVERIFY(!isShown(u"panel-evidence"_s));
     QCOMPARE(panels().size(), 0);
     drag(*current(), u"evidence-heading"_s, {outside});
     QCOMPARE(panels().size(), 1);
     QTRY_VERIFY(!isShown(u"evidence-heading"_s));
-    Q_EMIT current()->actionRequested(u"over(evidence)"_s);
+    Q_EMIT current()->actionRequested(written(u"over(evidence)"_s));
     QCOMPARE(panels().size(), 0);
     QTRY_VERIFY(isShown(u"evidence-put-away"_s));
-    Q_EMIT current()->actionRequested(u"over(evidence)"_s);
+    Q_EMIT current()->actionRequested(written(u"over(evidence)"_s));
     QTRY_VERIFY(!isShown(u"evidence-put-away"_s) && !isShown(u"panel-evidence"_s));
 
     // The pairing panel begins with a window.
@@ -644,7 +654,7 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
     // They belong to the server.
     drag(*current(), u"panel-log"_s, {outside});
     QCOMPARE(panels().size(), 1);
-    Q_EMIT current()->actionRequested(u"leave"_s);
+    Q_EMIT current()->actionRequested(written(u"leave"_s));
     QTRY_COMPARE(panels().size(), 0);
 }
 
@@ -831,7 +841,7 @@ void MainWindowTest::edgesFollowTheMouse()
     join();
     m_player->sendTextMessage(u"PV#1#CID#0#%"_s);
     QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
-    Q_EMIT current()->actionRequested(u"over(evidence)"_s);
+    Q_EMIT current()->actionRequested(written(u"over(evidence)"_s));
     QTRY_VERIFY(current()->item(id) != nullptr);
     (void)m_window->grabWindow();
     const auto place = [this, &id] {
@@ -1042,7 +1052,7 @@ void MainWindowTest::whatAThemeDoesNotHaveIsNotThere()
 
     QTRY_VERIFY(notice() != nullptr);
     QVERIFY(current()->item(u"mine"_s) != nullptr);
-    Q_EMIT notice()->actionRequested(u"theme.default"_s);
+    Q_EMIT notice()->actionRequested(written(u"theme.default"_s));
     QTRY_VERIFY(notice() == nullptr);
     QTRY_VERIFY(current()->item(u"by-address"_s) != nullptr);
 }
@@ -1075,7 +1085,7 @@ void MainWindowTest::whatIsSavedShowsAtOnce()
     (void)writeTheme(u"<screen name=\"settings\"><div id=\"broken\"></screen>"_s);
     QTRY_VERIFY(notice() != nullptr);
     QVERIFY(current()->item(u"after"_s) != nullptr);
-    Q_EMIT notice()->actionRequested(u"notice.close"_s);
+    Q_EMIT notice()->actionRequested(written(u"notice.close"_s));
     QTRY_VERIFY(notice() == nullptr);
 
     // A file that the theme did not have before, too.
@@ -1098,7 +1108,7 @@ void MainWindowTest::anotherThemeCanBeChosen()
     QTRY_COMPARE(choices().size(), shippedAndMine);
     QCOMPARE(choices().constLast().value(u"id"_s), u"folder/mine"_s);
 
-    Q_EMIT current()->valueEdited(u"theme.name"_s, u"folder/mine"_s);
+    Q_EMIT current()->valueEdited(u"theme.name"_s, typed(u"folder/mine"_s));
     QTRY_VERIFY(current()->item(u"mine"_s) != nullptr);
     m_settings->settingsTab.set(u"theme"_s);
     m_settings->themeName.set(u"square"_s);
@@ -1184,15 +1194,16 @@ void MainWindowTest::onlyKnownPagesOpen()
     QDesktopServices::setUrlHandler(u"https"_s, this, "takePage");
     const auto handlerGoes = qScopeGuard([] { QDesktopServices::unsetUrlHandler(u"https"_s); });
     makeWindow(writeTheme(u"<screen name=\"settings\"><div on-click=\"about.open(https://maker.example/)\">Maker</div>"
-                          "<div on-enter=\"about.open(https://maker.example/{settings.find})\"></div></screen>"_s));
+                          "</screen>"_s));
     openAndWait(u"settings"_s);
 
-    for (const QString &page : {u"https://maker.example/typed"_s, u"https://maker.example/"_s,
-                                u"https://github.com/SyntaxNyah/AsyncAO"_s, u"https://www.qt.io/typed"_s}) {
-        Q_EMIT current()->actionRequested(u"about.open(%1)"_s.arg(page));
-    }
-
-    QTRY_COMPARE(m_opened, QStringList({u"https://maker.example/"_s, u"https://github.com/SyntaxNyah/AsyncAO"_s}));
+    const auto page = [](const QString &address) { return u"about.open(%1)"_s.arg(address); };
+    // Its own ones open at once, and the player is asked about those of a theme.
+    Q_EMIT current()->actionRequested(written(page(u"https://github.com/SyntaxNyah/AsyncAO"_s)));
+    QTRY_COMPARE(m_opened, QStringList{u"https://github.com/SyntaxNyah/AsyncAO"_s});
+    Q_EMIT current()->actionRequested(written(page(u"https://maker.example/"_s)));
+    QTRY_COMPARE(m_window->findChildren<ao::app::LinkQuestion *>().size(), 1);
+    QCOMPARE(m_opened.size(), 1);
 }
 
 QTEST_MAIN(MainWindowTest)

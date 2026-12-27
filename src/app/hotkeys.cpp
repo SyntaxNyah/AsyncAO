@@ -278,8 +278,7 @@ void Hotkeys::goOn()
             return;
         }
         if (!step.action.isEmpty()) {
-            const bool takesText = !step.action.endsWith(u')') && !step.text.isEmpty();
-            Q_EMIT requested(takesText ? step.action + u'(' + step.text + u')' : step.action);
+            Q_EMIT requested(ui::Request::ofPlayer(step.action, step.text));
         }
     }
 }

@@ -74,6 +74,7 @@ private:
     void saveFolder();
     void deleteFolder(bool keepsCharacters);
     void openNickname();
+    void act(const QString &action);
     void openForm();
     void addNames();
 

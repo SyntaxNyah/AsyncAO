@@ -70,14 +70,18 @@ Q_SIGNALS:
     // A key that no control has used, or Tab in a field. The page itself scrolls with it, or goes to the next control,
     // unless the event is accepted here.
     void keyPressed(QKeyEvent *event);
-    // The text of an element's on-click, such as "about.open(https://…)", or of another of its actions.
-    void actionRequested(const QString &action);
+    // The player has clicked an element with on-click="about.open(…)", or used another of its actions. Nothing else
+    // makes an action run: the mouse can come to an element only because the page moves.
+    void actionRequested(const ao::ui::Request &request);
+    // The mouse has come to an element with preview="{e.id}", or left the last one; then it is empty. This is for
+    // showing something, and for nothing that others could notice.
+    void pointedAt(const ao::ui::Argument &preview);
     // The mouse has taken an element with drag= away and moves. The first position on the desktop is where the button
     // went down. The element itself can go meanwhile.
     void dragged(const QString &name, QPointF pointer);
     void dropped(const QString &name, QPointF pointer);
     // The player changed what a control is bound to.
-    void valueEdited(const QString &name, const QString &value);
+    void valueEdited(const QString &name, const ao::ui::Argument &value);
     // The player selects another part of the text in the <input> that is bound to this. It stays while something else
     // has the keyboard.
     void textSelected(const QString &name, qsizetype start, qsizetype length);

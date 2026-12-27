@@ -1,3 +1,4 @@
+#include "typedfields.h"
 #include "ui/screen.h"
 #include "ui/theme.h"
 
@@ -150,7 +151,7 @@ void ControlsTest::show(const QString &content, const Model &model, const QStrin
 
     m_window = std::make_unique<QQuickWindow>();
     m_window->resize(windowSize);
-    m_screen = new Screen(*theme, u"test"_s, model, m_window->contentItem());
+    m_screen = new Screen(*theme, u"test"_s, withFields(content, model), m_window->contentItem());
     m_screen->setSize(windowSize);
     if (isShown) {
         m_window->show();
@@ -182,7 +183,9 @@ void ControlsTest::type(const QString &text)
 
 QString ControlsTest::lastEdit(const QSignalSpy &edits) const
 {
-    return edits.isEmpty() ? QString() : edits.constLast().at(0).toString() + u'=' + edits.constLast().at(1).toString();
+    return edits.isEmpty()
+        ? QString()
+        : edits.constLast().at(0).toString() + u'=' + edits.constLast().at(1).value<ao::ui::Argument>().shown();
 }
 
 QImage ControlsTest::picture() const
@@ -305,7 +308,7 @@ void ControlsTest::aFieldColorsItsText()
     QCoreApplication::sendEvent(field, &done);
     QTRY_VERIFY(has(Qt::red) && has(Qt::yellow));
 
-    m_screen->setModel({.texts = {{u"a"_s, u"HHHHHH"_s}}, .lists = {}});
+    m_screen->setModel({.texts = {}, .lists = {}, .fields = {{u"a"_s, u"HHHHHH"_s}}});
     QTRY_VERIFY(has(Qt::green));
     QVERIFY(!has(Qt::red) && !has(Qt::yellow));
 }
@@ -349,7 +352,7 @@ void ControlsTest::enterSubmits()
     QTest::keyClick(m_window.get(), Qt::Key_Return);
 
     QCOMPARE(actions.size(), 1);
-    QCOMPARE(actions.constFirst().constFirst().toString(), u"ooc.send"_s);
+    QCOMPARE(actions.constFirst().constFirst().value<ao::ui::Request>().name(), u"ooc.send"_s);
 }
 
 void ControlsTest::valuesFromOutsideAreShown()
@@ -981,7 +984,7 @@ void ControlsTest::aLongListScrollsWithTheKeyboard()
     Q_EMIT m_window->afterAnimating();
 
     QVERIFY(!edits.isEmpty());
-    const int picked = edits.constLast().at(1).toInt();
+    const int picked = edits.constLast().at(1).value<ao::ui::Argument>().shown().toInt();
     QVERIFY(picked >= least && picked <= most);
     const QString expected = QString::number(picked);
     const QRect place = rectOf(u"o"_s + expected);
@@ -1189,7 +1192,7 @@ QString sliderStyle()
 
 QString valueOfEdit(const QSignalSpy &edits)
 {
-    return edits.isEmpty() ? QString() : edits.constLast().at(1).toString();
+    return edits.isEmpty() ? QString() : edits.constLast().at(1).value<ao::ui::Argument>().shown();
 }
 
 } // namespace

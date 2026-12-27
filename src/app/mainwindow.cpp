@@ -6,6 +6,7 @@
 #include "app/extrahosts.h"
 #include "app/handlers.h"
 #include "app/hotkeypage.h"
+#include "app/linkquestion.h"
 #include "app/links.h"
 #include "app/logspage.h"
 #include "app/serverlistpage.h"
@@ -64,9 +65,9 @@ MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses)
     m_place = std::make_unique<WindowPlace>(*this, *m_services.settings);
     connect(m_services.themes, &Themes::changed, this, &MainWindow::followTheme);
     connect(m_services.updates, &Updates::changed, this, &MainWindow::showUpdate);
-    connect(&m_hotkeys, &Hotkeys::requested, this, [this](const QString &action) {
+    connect(&m_hotkeys, &Hotkeys::requested, this, [this](const ui::Request &request) {
         if (m_screen != nullptr && m_overlay == nullptr) {
-            Q_EMIT m_screen->actionRequested(action);
+            Q_EMIT m_screen->actionRequested(request);
         }
     });
     connect(&m_note, &Note::ended, this, &MainWindow::showSessions);
@@ -471,8 +472,10 @@ void MainWindow::addActions(ui::Screen &screen)
     Handlers &actions = handlersFor(screen);
     // For those that lead to another screen.
     const auto onLeaving = [this, &actions](const QString &name, const Handlers::Handler &handler) {
-        actions.onAction(
-            name, [this, handler](const QString &argument) { leaveDemo([handler, argument] { handler(argument); }); });
+        // Those with a number are about one of the servers.
+        actions.onAction(name, {{u"servers.open"_s}}, [this, handler](const QString &argument) {
+            leaveDemo([handler, argument] { handler(argument); });
+        });
     };
     onLeaving(u"open"_s, [this](const QString &screenName) { open(screenName); });
     onLeaving(u"back"_s, [this](const QString &) {
@@ -516,10 +519,12 @@ void MainWindow::addActions(ui::Screen &screen)
         }
     });
     actions.onAction(u"sizes.reset"_s, [this](const QString &) { resetSizes(); });
-    actions.onAction(u"about.open"_s, [this](const QString &page) {
-        const ui::Element *markup = theme()->screen(m_screenName);
-        if (isAboutLink(page) || (markup != nullptr && isWrittenOut(*markup, u"about.open(%1)"_s.arg(page)))) {
+    actions.onAction(u"about.open"_s, {{u"about.links."_s, u"url"_s}}, [&screen](const QString &page) {
+        if (isAboutLink(page)) {
             openWebPage(QUrl(page));
+        } else if (screen.window() != nullptr) {
+            // One of the theme's.
+            LinkQuestion::ask(*screen.window(), QUrl(page));
         }
     });
 }

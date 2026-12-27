@@ -34,6 +34,8 @@ struct RepeatEntry
     const struct Element *repeat = nullptr;
     // Its name in the theme with a dot, such as "c.".
     QString prefix;
+    // Of the model.
+    QString list;
     QHash<QString, QString> values;
     // Of the <repeat> around that one.
     std::shared_ptr<RepeatEntry> around;
@@ -83,6 +85,9 @@ private:
     mutable unsigned m_positionRevision = 0;
     mutable SiblingPosition m_position;
 };
+
+// What picking an <option> gives: its value=, or else the text in it.
+[[nodiscard]] QString optionValue(const Element &option);
 
 // Everything that works through elements calls itself for those inside, and the stack has an end.
 constexpr int deepestElement = 100;

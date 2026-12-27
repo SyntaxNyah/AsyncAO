@@ -19,6 +19,8 @@ public:
     EvidencePart(ui::Screen &screen, Courtroom &courtroom, QObject *page);
 
     void addTo(ui::Model &model) const override;
+    // Of a picture that the page asks for. The one of the open piece has a name that does not say what is typed.
+    [[nodiscard]] QString addressOf(const QString &picture) const;
 
 private:
     void handleInput();
@@ -28,6 +30,7 @@ private:
     void show(const std::optional<qsizetype> &looked);
     void followDraft();
     [[nodiscard]] QString pictureOf(const QString &image) const;
+    [[nodiscard]] QString draftPicture() const;
     void addPictures(ui::Model &model) const;
 
     // The one under the mouse, which is shown instead of the chosen one.

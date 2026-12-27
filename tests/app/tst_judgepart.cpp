@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 using namespace Qt::StringLiterals;
 using ao::app::CourtroomPage;
@@ -141,7 +142,7 @@ void JudgePartTest::judgesChangeTheHealth()
     click(u"judge-prosecution-less"_s);
     QTRY_COMPARE(lastSent(), u"HP#2#9#%"_s);
     QCOMPARE(m_received->size() - m_received->indexOf(m_received->constLast()), 1);
-    Q_EMIT m_screen->actionRequested(u"judge.defense(-2147483648)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"judge.defense(-2147483648)"_s));
     QTRY_COMPARE(lastSent(), u"HP#1#0#%"_s);
 }
 
@@ -283,7 +284,7 @@ void JudgePartTest::anEmptyThemeWorks()
     send(u"HP#1#3#%"_s);
     send(u"RT#judgeruling#1#%"_s);
     QTRY_VERIFY(!text(u"announced.guilty"_s).isEmpty());
-    Q_EMIT m_screen->actionRequested(u"judge.defense(1)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"judge.defense(1)"_s));
     QTRY_COMPARE(lastSent(), u"HP#1#4#%"_s);
 }
 

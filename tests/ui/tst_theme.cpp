@@ -62,6 +62,8 @@ private Q_SLOTS:
     void theHeadNamesThePanels();
     void aNewerFormatIsRefused();
     void assetsAreOneValue();
+    void nothingTellsWhatIsTyped_data();
+    void nothingTellsWhatIsTyped();
     void aSubthemeReplacesLooks();
     void aSubthemeCannotHavePages();
     void anUnknownSubthemeIsNone();
@@ -286,7 +288,7 @@ void ThemeTest::theHeadNamesThePanels()
 
 void ThemeTest::aNewerFormatIsRefused()
 {
-    write(u"layout.html"_s, "<html><head>\n<meta name=\"format\" content=\"3\"></head><body></body></html>");
+    write(u"layout.html"_s, "<html><head>\n<meta name=\"format\" content=\"4\"></head><body></body></html>");
 
     const auto theme = loadTheme(m_folder->filePath(u"theme"_s));
 
@@ -309,6 +311,51 @@ void ThemeTest::assetsAreOneValue()
         const auto refused = load(asset);
         QVERIFY2(!refused.has_value(), asset.constData());
         QCOMPARE(refused.error().line, 2);
+    }
+}
+
+void ThemeTest::nothingTellsWhatIsTyped_data()
+{
+    QTest::addColumn<QByteArray>("markup");
+    QTest::addColumn<bool>("works");
+    QTest::newRow("a sound") << R"(<div sound="sfx-stab" click-sound="sfx-ding"></div>)"_ba << true;
+    QTest::newRow("a sound with a value") << "<div sound=\"{ooc.text}\"></div>"_ba << false;
+    QTest::newRow("a click with a value") << "<div click-sound=\"x{ooc.text}\"></div>"_ba << false;
+    QTest::newRow("a word") << "<div on-click=\"go(there)\"></div>"_ba << true;
+    QTest::newRow("a value") << "<div on-click=\"go({ooc.text})\"></div>"_ba << false;
+    QTest::newRow("an entry") << "<repeat model=\"a\" as=\"e\"><b on-click=\"go({e.id})\"></b></repeat>"_ba << true;
+    QTest::newRow("an entry around it")
+        << R"html(<repeat model="a" as="e"><repeat model="b" as="f"><b on-click="go({e.id})"></b></repeat></repeat>)html"_ba
+        << true;
+    QTest::newRow("an entry after its list")
+        << "<repeat model=\"a\" as=\"e\"></repeat><b on-click=\"go({e.id})\"></b>"_ba << false;
+    QTest::newRow("two entries") << "<repeat model=\"a\" as=\"e\"><b on-click=\"go({e.a}{e.b})\"></b></repeat>"_ba
+                                 << false;
+    QTest::newRow("an entry with a word")
+        << "<repeat model=\"a\" as=\"e\"><b on-submit=\"go(x{e.id})\"></b></repeat>"_ba << false;
+    QTest::newRow("a value as the action")
+        << R"(<repeat model="a" as="e"><b on-right-click="{e.id}"></b></repeat>)"_ba << false;
+    QTest::newRow("an action without a click") << "<div on-enter=\"go\"></div>"_ba << false;
+    QTest::newRow("a preview") << R"(<repeat model="a" as="e"><b preview="{e.id}"></b></repeat>)"_ba << true;
+    QTest::newRow("a preview of a value") << "<b preview=\"{ooc.text}\"></b>"_ba << false;
+    QTest::newRow("an option") << R"(<select bind="a"><option value="b">B</option></select>)"_ba << true;
+    QTest::newRow("an option of a value")
+        << R"(<select bind="a"><option value="{ooc.text}">B</option></select>)"_ba << false;
+    QTest::newRow("an option that shows a value")
+        << "<select bind=\"a\"><option>{ooc.text}</option></select>"_ba << false;
+    QTest::newRow("a drag") << "<div drag=\"{ooc.text}\"></div>"_ba << false;
+    QTest::newRow("a size") << "<div resize=\"--{ooc.text}\"></div>"_ba << false;
+}
+
+void ThemeTest::nothingTellsWhatIsTyped()
+{
+    QFETCH(const QByteArray, markup);
+    QFETCH(const bool, works);
+    write(u"layout.html"_s, "<html><head></head><body><screen name=\"test\">\n" + markup + "</screen></body></html>");
+    const auto theme = loadTheme(m_folder->filePath(u"theme"_s));
+    QCOMPARE(theme.has_value(), works);
+    if (!works) {
+        QCOMPARE(theme.error().line, 2);
     }
 }
 

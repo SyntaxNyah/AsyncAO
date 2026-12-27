@@ -57,7 +57,7 @@
       <button id="evidence-file-save" click-sound="sfx-saveblip" on-click="evidence.files.save"><span if="!evidence.file.known">Save</span><span if="evidence.file.known">Replace</span></button>
       <button id="evidence-folder" on-click="evidence.files.folder">Open folder</button>
     </div>
-    <div class="problem" if="evidence.file.failed">“{evidence.file.failed}” does not work. Try another name.</div>
+    <div class="problem" if="evidence.file.failed">This name does not work. Try another one.</div>
     <div class="hint" if="evidence.files.any">Loading a list replaces what is below.</div>
     <div class="evidence-saved" if="evidence.files.any">
       <repeat model="evidence.files" as="f" key="name">
@@ -68,7 +68,7 @@
 
   <div class="evidence-grid" if="!evidence.open">
     <repeat model="evidence" as="e">
-      <div lazy="yes" id="evidence-{e.id}" click-sound="sfx-selectblip" class="evidence-item" class.on="{e.on}" on-click="evidence.choose({e.id})" on-double-click="evidence.examine({e.id})" on-enter="evidence.look({e.id})" on-leave="evidence.look">
+      <div lazy="yes" id="evidence-{e.id}" click-sound="sfx-selectblip" class="evidence-item" class.on="{e.on}" on-click="evidence.choose({e.id})" on-double-click="evidence.examine({e.id})" preview="{e.id}">
         <img asset="{e.picture}"><div class="evidence-blank">{e.name}</div>
       </div>
     </repeat>

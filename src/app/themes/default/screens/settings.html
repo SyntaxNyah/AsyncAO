@@ -18,7 +18,7 @@
     <div id="tab-updates" class="tab" class.on="{settings.tab.updates}" on-click="settings.tab(updates)">Updates</div>
   </div>
   <div id="settings-content" class="content" key="{settings.tab}">
-    <div class="page" if="settings.search || settings.tab == 'general'">
+    <div class="page" if="settings.search.any || settings.tab == 'general'">
       <div class="box" found-by="{settings.search}">
         <div class="box-title">Identity</div>
         <div class="line">
@@ -56,7 +56,7 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.search || settings.tab == 'theme'">
+    <div class="page" if="settings.search.any || settings.tab == 'theme'">
       <div class="box" found-by="{settings.search}">
         <div class="box-title">Theme</div>
         <div class="line">
@@ -115,7 +115,7 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.search || settings.tab == 'assets'">
+    <div class="page" if="settings.search.any || settings.tab == 'assets'">
       <div class="box" found-by="{settings.search}">
         <div class="box-title">Where pictures and sounds come from</div>
         <div class="line">
@@ -174,7 +174,7 @@
         <div class="hint">Asked in this order for files that the server does not have.</div>
       </div>
     </div>
-    <div class="page" if="settings.search || settings.tab == 'audio'">
+    <div class="page" if="settings.search.any || settings.tab == 'audio'">
       <div class="box" found-by="{settings.search}">
         <div class="box-title">Volume</div>
         <module src="modules/volume.html"></module>
@@ -186,7 +186,6 @@
           <div class="value">
             <select id="audio-device" bind="audio.device">
               <option value="">As the system has it</option>
-              <option value="{audio.device}" if="audio.device.missing">Not connected</option>
               <repeat model="audio.devices" as="d"><option value="{d.id}">{d.name}</option></repeat>
             </select>
             <div class="hint">While the chosen one is not connected, the system's own plays.</div>
@@ -205,7 +204,7 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.search || settings.tab == 'chat'">
+    <div class="page" if="settings.search.any || settings.tab == 'chat'">
       <div class="box" found-by="{settings.search}">
         <div class="box-title">Messages</div>
         <div class="line">
@@ -365,13 +364,13 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.search || settings.tab == 'hotkeys'">
+    <div class="page" if="settings.search.any || settings.tab == 'hotkeys'">
       <div class="box" found-by="{settings.search}">
         <div class="box-title">Hotkeys</div>
         <module src="modules/hotkeys.html"></module>
       </div>
     </div>
-    <div class="page" if="settings.search || settings.tab == 'network'">
+    <div class="page" if="settings.search.any || settings.tab == 'network'">
       <div class="box" found-by="{settings.search}">
         <div class="box-title">Connection</div>
         <div class="line">
@@ -431,7 +430,7 @@
         </div>
       </div>
     </div>
-    <div class="page" if="settings.search || settings.tab == 'updates'">
+    <div class="page" if="settings.search.any || settings.tab == 'updates'">
       <div class="box" found-by="{settings.search}">
         <div class="box-title">This version</div>
         <div class="version-line">

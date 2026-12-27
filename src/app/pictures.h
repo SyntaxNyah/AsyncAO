@@ -26,8 +26,8 @@ public:
 
     // Gives the screen the still picture at an address without a format, now or once it is found.
     void show(ui::Screen &screen, const QString &name, const QUrl &address, media::Group group);
-    // One of the courtroom, whose name is its address.
-    void showOfCourtroom(ui::Screen &screen, const QString &name);
+    // One of the courtroom, whose name mostly is its address.
+    void showOfCourtroom(ui::Screen &screen, const QString &name, const QString &address);
     // A picture for this screen is not there yet.
     [[nodiscard]] bool isLoading(const ui::Screen &screen) const;
 

@@ -23,8 +23,10 @@ MessageSoundPart::MessageSoundPart(ui::Screen &screen, Courtroom &courtroom, QOb
     connect(&m_search, &SearchText::changed, this, &MessageSoundPart::changed);
     m_handlers.onAction(u"sounds.usual"_s, [this](const QString &) { choose(std::nullopt); });
     m_handlers.onAction(u"sounds.silent"_s, [this](const QString &) { choose(QString()); });
-    m_handlers.onAction(u"sounds.pick"_s, [this](const QString &sound) { choose(sound); });
-    m_handlers.onAction(u"sounds.play"_s, [this](const QString &sound) { m_courtroom.playSound(sound); });
+    m_handlers.onAction(u"sounds.pick"_s, {{u"sounds.list"_s, u"sound"_s}},
+                        [this](const QString &sound) { choose(sound); });
+    m_handlers.onAction(u"sounds.play"_s, {{u"sounds.list"_s, u"sound"_s}},
+                        [this](const QString &sound) { m_courtroom.playSound(sound); });
     m_handlers.onAction(u"sounds.play-text"_s,
                         [this](const QString &) { m_courtroom.playSound(m_search.text().trimmed()); });
     m_handlers.onAction(u"sounds.pick-text"_s, [this](const QString &) {

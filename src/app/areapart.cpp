@@ -24,7 +24,7 @@ QString className(const QString &value)
 
 AreaPart::AreaPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : CourtroomPart(screen, courtroom, page)
 {
-    m_handlers.onAction(u"areas.go"_s, [this](const QString &id) { go(id); });
+    m_handlers.onAction(u"areas.go"_s, {{u"areas"_s}}, [this](const QString &id) { go(id); });
     connect(&m_search, &SearchText::changed, this, &AreaPart::changed);
     connect(&m_courtroom.room(), &Room::areasChanged, this, &AreaPart::changed);
 }

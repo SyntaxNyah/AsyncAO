@@ -29,7 +29,7 @@ EffectPart::EffectPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) 
     }
     connect(&m_list, &OpenState::changed, this, &EffectPart::changed);
     // The entries count from 1. The same one again takes it back.
-    m_handlers.onNumber(u"effects.pick"_s, [this](int number) {
+    m_handlers.onNumber(u"effects.pick"_s, {{u"effects.list"_s}}, [this](int number) {
         const QString effect = m_courtroom.effects().value(number - 1);
         SceneExtras extras = m_courtroom.sceneExtras();
         extras.effect = extras.effect == effect ? QString() : effect;

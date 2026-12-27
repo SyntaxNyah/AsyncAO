@@ -1,10 +1,10 @@
 #include "app/handlers.h"
 
-#include "app/action.h"
 #include "values/convert.h"
 
+#include <QLoggingCategory>
+
 #include <algorithm>
-#include <optional>
 #include <utility>
 
 namespace ao::app {
@@ -13,90 +13,122 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-// Whether one of the names is this one, or can be once the theme has filled it in.
-template<typename Value> bool hasName(const QHash<QString, Value> &known, const QString &name)
+Q_STATIC_LOGGING_CATEGORY(lcTheme, "ao.app.theme", QtInfoMsg)
+
+std::optional<QString> read(const ui::Argument &argument, const Handlers::Offers &offers)
 {
-    const qsizetype filled = name.indexOf(u'{');
-    if (filled < 0) {
-        return known.contains(name);
-    }
-    const QString start = name.first(filled);
-    return std::ranges::any_of(known.keyBegin(), known.keyEnd(),
-                               [&start](const QString &candidate) { return candidate.startsWith(start); });
+    const std::optional<QString> entry = argument.entryOf(offers);
+    return entry ? entry : argument.text();
+}
+
+void refuse(const QString &name)
+{
+    qCWarning(lcTheme).noquote() << name << "does not take what the theme gives it";
 }
 
 } // namespace
 
-Handlers::Handlers(const ui::Screen &screen, QObject *page, Qt::ConnectionType actions) : QObject(page)
+Handlers::Handlers(const ui::Screen &screen, QObject *page, Qt::ConnectionType actions)
+    : QObject(page), m_screen(screen)
 {
     connect(&screen, &ui::Screen::actionRequested, this, &Handlers::runAction, actions);
     connect(&screen, &ui::Screen::valueEdited, this, &Handlers::takeValue);
 }
 
-void Handlers::onAction(const QString &name, Handler handler)
+void Handlers::onAction(const QString &name, const Offers &offers, Handler handler)
 {
-    m_actions.insert(name, std::move(handler));
+    m_actions.insert(name,
+                     {.read = [offers](const ui::Argument &argument) { return read(argument, offers); },
+                      .handler = std::move(handler)});
 }
 
-void Handlers::onNumber(const QString &name, std::function<void(int number)> handler)
+void Handlers::onMessage(const QString &name, Handler handler)
 {
-    onAction(name, [handler = std::move(handler)](const QString &argument) {
+    m_actions.insert(name, {.read = &ui::Argument::playerText, .handler = std::move(handler)});
+}
+
+void Handlers::onNumber(const QString &name, const Offers &offers, NumberHandler handler)
+{
+    onAction(name, offers, [handler = std::move(handler)](const QString &argument) {
         if (const std::optional<int> number = values::numberIn(argument)) {
             handler(*number);
         }
     });
 }
 
-void Handlers::onValue(const QString &name, Handler handler)
+void Handlers::onValue(const QString &name, const Offers &offers, Handler handler)
 {
-    m_values.insert(name, std::move(handler));
+    m_values.insert(
+        name, {.offers = offers, .handler = [handler = std::move(handler)](const QString &, const QString &value) {
+                   handler(value);
+               }});
 }
 
-void Handlers::onValues(const QString &start, PartHandler handler)
+void Handlers::onValues(const QString &start, const Offers &offers, PartHandler handler)
 {
-    m_valueStarts.insert(start, std::move(handler));
+    m_valueStarts.insert(start, {.offers = offers, .handler = std::move(handler)});
 }
 
-bool Handlers::knowsAction(const QString &name) const
+void Handlers::onPreview(const ui::Offer &offer, const PreviewHandler &handler)
 {
-    return hasName(m_actions, name);
+    connect(&m_screen, &ui::Screen::pointedAt, this, [this, offer, handler](const ui::Argument &preview) {
+        if (!m_isLocked()) {
+            handler(preview.entryOf({offer}));
+        }
+    });
 }
 
 bool Handlers::knowsValue(const QString &name) const
 {
-    const auto isStart = [&name](const QString &start) { return name.startsWith(start); };
-    return hasName(m_values, name) || std::ranges::any_of(m_valueStarts.keyBegin(), m_valueStarts.keyEnd(), isStart);
+    const QString start = name.section(u'{', 0, 0);
+    return m_values.contains(name)
+        || (start != name
+            && std::ranges::any_of(m_values.keyBegin(), m_values.keyEnd(),
+                                   [&start](const QString &known) { return known.startsWith(start); }))
+        || std::ranges::any_of(m_valueStarts.keyBegin(), m_valueStarts.keyEnd(),
+                               [&name](const QString &known) { return name.startsWith(known); });
 }
 
-void Handlers::runAction(const QString &text)
+void Handlers::runAction(const ui::Request &request)
+{
+    const auto action = m_actions.constFind(request.name());
+    if (m_isLocked() || action == m_actions.cend()) {
+        return;
+    }
+    const std::optional<QString> argument = action->read(request.argument());
+    if (!argument) {
+        refuse(request.name());
+        return;
+    }
+    // It can be replaced while it runs.
+    const Handler handler = action->handler;
+    Q_EMIT starting();
+    handler(*argument);
+    Q_EMIT finished();
+}
+
+void Handlers::takeValue(const QString &name, const ui::Argument &value)
 {
     if (m_isLocked()) {
         return;
     }
-    const Action action = parseAction(text);
-    if (const Handler handler = m_actions.value(action.name)) {
+    const auto run = [this, &name, &value](const Value &known, const QString &part) {
+        const std::optional<QString> taken = read(value, known.offers);
+        if (!taken) {
+            refuse(name);
+            return;
+        }
         Q_EMIT starting();
-        handler(action.argument);
+        known.handler(part, *taken);
         Q_EMIT finished();
-    }
-}
-
-void Handlers::takeValue(const QString &name, const QString &value)
-{
-    if (m_isLocked()) {
+    };
+    if (const auto known = m_values.constFind(name); known != m_values.cend()) {
+        run(Value(*known), name);
         return;
     }
-    if (const Handler handler = m_values.value(name)) {
-        Q_EMIT starting();
-        handler(value);
-        Q_EMIT finished();
-        return;
-    }
-    for (const auto &[start, handler] : m_valueStarts.asKeyValueRange()) {
+    for (const auto &[start, known] : m_valueStarts.asKeyValueRange()) {
         if (name.startsWith(start)) {
-            Q_EMIT starting();
-            handler(name.sliced(start.size()), value);
-            Q_EMIT finished();
+            run(Value(known), name.sliced(start.size()));
             return;
         }
     }
@@ -112,11 +144,12 @@ QStringList unknownNames(const ui::Element &markup, const QList<const Handlers *
             unknown.append(name);
         }
     };
-    for (const auto &attribute :
-         {u"on-click"_s, u"on-double-click"_s, u"on-right-click"_s, u"on-submit"_s, u"on-enter"_s, u"on-leave"_s}) {
-        check(parseAction(markup.attributes.value(attribute)).name, &Handlers::knowsAction);
+    for (const auto &attribute : {u"on-click"_s, u"on-double-click"_s, u"on-right-click"_s, u"on-submit"_s}) {
+        check(ui::parseAction(markup.attributes.value(attribute)).name, &Handlers::knowsAction);
     }
-    check(markup.attributes.value(u"bind"_s), &Handlers::knowsValue);
+    if (!markup.attributes.contains(u"readonly"_s)) {
+        check(markup.attributes.value(u"bind"_s), &Handlers::knowsValue);
+    }
     for (const auto &child : markup.children) {
         unknown.append(unknownNames(*child, pages));
     }
@@ -126,18 +159,8 @@ QStringList unknownNames(const ui::Element &markup, const QList<const Handlers *
 
 bool hasAction(const ui::Element &markup, const QString &name)
 {
-    return parseAction(markup.attributes.value(u"on-click"_s)).name == name
+    return ui::parseAction(markup.attributes.value(u"on-click"_s)).name == name
         || std::ranges::any_of(markup.children, [&name](const auto &child) { return hasAction(*child, name); });
-}
-
-bool isWrittenOut(const ui::Element &markup, const QString &action)
-{
-    for (const auto &[name, value] : markup.attributes.asKeyValueRange()) {
-        if (name.startsWith(u"on-") && value == action) {
-            return true;
-        }
-    }
-    return std::ranges::any_of(markup.children, [&action](const auto &child) { return isWrittenOut(*child, action); });
 }
 
 } // namespace ao::app

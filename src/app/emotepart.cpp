@@ -11,7 +11,7 @@ using namespace Qt::StringLiterals;
 
 EmotePart::EmotePart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : CourtroomPart(screen, courtroom, page)
 {
-    m_handlers.onNumber(u"emote"_s, [this](int number) {
+    m_handlers.onNumber(u"emote"_s, {{u"emotes"_s}}, [this](int number) {
         m_courtroom.chooseEmote(number - 1);
         goOnWriting();
     });

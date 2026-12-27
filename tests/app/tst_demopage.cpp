@@ -6,6 +6,7 @@
 #include "app/pathdialog.h"
 #include "courtroomserver.h"
 #include "demo/demofile.h"
+#include "input.h"
 
 #include <QFile>
 #include <QTimer>
@@ -82,15 +83,16 @@ private Q_SLOTS:
     void theChatStaysWhenThereIsNothingElse();
     void namesCanBeChangedEverywhere();
     void linesCanBeSearched();
+    void theThemeGetsNothingTyped();
 
 private:
     void openDemo(const QStringList &records);
     void press(const QString &id);
-    [[nodiscard]] QString shown(const QString &name) const { return m_demoPage->model().texts.value(name); }
+    [[nodiscard]] QString shown(const QString &name) const { return shownIn(m_demoPage->model(), name); }
     [[nodiscard]] QString message() const { return m_demo->stage().text().text.text; }
     // As if the player had chosen the file.
     void exportTo(const QString &path);
-    void rewrite(const QString &name, const QString &value) { Q_EMIT m_demoScreen->valueEdited(name, value); }
+    void rewrite(const QString &name, const QString &value) { Q_EMIT m_demoScreen->valueEdited(name, typed(value)); }
     // Time and text of each.
     [[nodiscard]] QString allLines() const;
     // The text of the marked line.
@@ -433,15 +435,15 @@ void DemoPageTest::theSizeOfItsVideoCanBeGiven()
     QCOMPARE(shown(u"demo.video.width"_s), u"1280"_s);
     QCOMPARE(shown(u"demo.video.height"_s), u"1080"_s);
     m_video->cancel();
-    Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, u"3"_s);
-    Q_EMIT m_demoScreen->valueEdited(u"demo.video.sound"_s, QString());
+    Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, typed(u"3"_s));
+    Q_EMIT m_demoScreen->valueEdited(u"demo.video.sound"_s, typed(QString()));
     QCOMPARE(m_settings->videoRate(), 60);
     QVERIFY(!m_settings->videoHasSound());
     QCOMPARE(shown(u"demo.video.rate"_s), u"3"_s);
-    Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, u"0"_s);
+    Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, typed(u"0"_s));
     QCOMPARE(m_settings->videoRate(), 15);
     // A theme can have a longer slider.
-    Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, u"7"_s);
+    Q_EMIT m_demoScreen->valueEdited(u"demo.video.rate"_s, typed(u"7"_s));
     QCOMPARE(m_settings->videoRate(), 60);
 }
 
@@ -472,9 +474,9 @@ void DemoPageTest::onlyCancelWorksDuringAnExport()
     press(u"demo-skip"_s);
     // Nor for a theme that disables nothing.
     for (const QString &action : {u"demo.play"_s, u"demo.next"_s, u"demo.line(1)"_s}) {
-        Q_EMIT m_demoScreen->actionRequested(action);
+        Q_EMIT m_demoScreen->actionRequested(written(action));
     }
-    Q_EMIT m_demoScreen->valueEdited(u"demo.position"_s, u"5000"_s);
+    Q_EMIT m_demoScreen->valueEdited(u"demo.position"_s, typed(u"5000"_s));
     QVERIFY(!m_demo->isPlaying());
     QCOMPARE(m_demo->position(), position);
     QCOMPARE(m_settings->demoSkipsPauses(), skipped);
@@ -592,18 +594,18 @@ void DemoPageTest::linesCanBeMoved()
     press(u"demo-line-2"_s);
     QVERIFY(!shown(u"demo.edit.last"_s).isEmpty());
     // Twice, before the lines have followed.
-    Q_EMIT m_demoScreen->actionRequested(u"demo.edit.up"_s);
-    Q_EMIT m_demoScreen->actionRequested(u"demo.edit.up"_s);
+    Q_EMIT m_demoScreen->actionRequested(written(u"demo.edit.up"_s));
+    Q_EMIT m_demoScreen->actionRequested(written(u"demo.edit.up"_s));
     QVERIFY(!shown(u"demo.edit.first"_s).isEmpty());
     QTRY_COMPARE(allLines(), u"Three@0 One@1000 Aside@6000"_s);
     QCOMPARE(marked(), u"Three"_s);
     QCOMPARE(shown(u"demo.edit.text"_s), u"Three"_s);
-    Q_EMIT m_demoScreen->actionRequested(u"demo.edit.up"_s);
-    Q_EMIT m_demoScreen->actionRequested(u"demo.edit.down"_s);
+    Q_EMIT m_demoScreen->actionRequested(written(u"demo.edit.up"_s));
+    Q_EMIT m_demoScreen->actionRequested(written(u"demo.edit.down"_s));
     QTRY_COMPARE(allLines(), u"One@0 Three@1000 Aside@6000"_s);
     QCOMPARE(marked(), u"Three"_s);
     for (int i = 0; i < 3; ++i) {
-        Q_EMIT m_demoScreen->actionRequested(u"demo.edit.undo"_s);
+        Q_EMIT m_demoScreen->actionRequested(written(u"demo.edit.undo"_s));
     }
     QTRY_COMPARE(allLines(), u"One@0 Aside@1000 Three@6000"_s);
     QVERIFY(shown(u"demo.edit.unsaved"_s).isEmpty());
@@ -624,7 +626,7 @@ void DemoPageTest::linesCanBeDeleted()
     QVERIFY(!ao::demo::textOf(m_demo->script()).contains(u"MEX"));
 
     // Before the lines have followed: the one just deleted is no neighbour any more, and the last one stays.
-    const auto act = [this](const QString &action) { Q_EMIT m_demoScreen->actionRequested(action); };
+    const auto act = [this](const QString &action) { Q_EMIT m_demoScreen->actionRequested(written(action)); };
     act(u"demo.edit.delete"_s);
     QCOMPARE(shown(u"demo.edit.text"_s), u"One"_s);
     QVERIFY(!shown(u"demo.edit.only"_s).isEmpty());
@@ -827,6 +829,15 @@ void DemoPageTest::linesCanBeSearched()
     press(u"demo-search-clear"_s);
     QCOMPARE(found(), u"One Hello Two"_s);
     QCOMPARE(marked(), u"Hello"_s);
+}
+
+// Not in anything that a theme can show, or give to an action.
+void DemoPageTest::theThemeGetsNothingTyped()
+{
+    openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#1000#%"_s, says(u"Two"_s)});
+    Q_EMIT m_demoScreen->actionRequested(written(u"demo.edit"_s));
+    QVERIFY(typeEverywhere(*m_demoScreen).contains(u"demo.search"_s));
+    QCOMPARE(readableIn(m_demoPage->model()), QStringList());
 }
 
 QTEST_MAIN(DemoPageTest)

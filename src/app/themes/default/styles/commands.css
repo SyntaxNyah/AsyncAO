@@ -61,9 +61,9 @@
   .chip-detail { color: var(--dim); }
 
   .command-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .command-written { flex: 1; min-width: 120px; overflow-wrap: anywhere; color: var(--text); }
+  .command-end .command-written { flex: 0 0 100%; min-width: 0; }
   .command-missing { font-size: 12px; color: var(--dim); }
   .command-answers { padding: 8px 10px; background-color: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-small); }
-  .command-sent { color: var(--accent); overflow-wrap: anywhere; }
+  .command-sent { display: flex; gap: 4px; color: var(--accent); input { flex: 1; min-width: 0; color: inherit; } }
   .command-answer { user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 }

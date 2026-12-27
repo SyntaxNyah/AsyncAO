@@ -281,8 +281,7 @@ void AboutScreenTest::clickingALinkAsksForIt()
     Q_EMIT link->clicked();
 
     QCOMPARE(actions.count(), 1);
-    QCOMPARE(actions.constFirst().constFirst().toString(),
-             QStringLiteral("about.open(https://github.com/SyntaxNyah/AsyncAO)"));
+    QCOMPARE(actions.constFirst().constFirst().value<ao::ui::Request>().name(), QStringLiteral("about.open"));
 }
 
 void AboutScreenTest::nothingIsDrawnWhileNothingMoves()

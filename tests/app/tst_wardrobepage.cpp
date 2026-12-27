@@ -3,6 +3,7 @@
 #include "app/pictures.h"
 #include "app/room.h"
 #include "app/wardrobepage.h"
+#include "input.h"
 #include "stubs.h"
 #include "ui/elementitem.h"
 #include "ui/theme.h"
@@ -53,6 +54,7 @@ private Q_SLOTS:
     void aTakenCharacterIsWorn();
     void wearingWithoutACharacterPicksOneFirst();
     void spectating();
+    void theThemeGetsNothingTyped();
     void anEmptyThemeWorks();
     void iconsAskedForLastComeFirst();
     void iconsComeFromTheServer();
@@ -72,7 +74,7 @@ private Q_SLOTS:
 private:
     void open(const QStringList &characters);
     void send(const QString &frame) { m_player->sendTextMessage(frame); }
-    [[nodiscard]] QString text(const QString &name) const { return m_page->model().texts.value(name); }
+    [[nodiscard]] QString text(const QString &name) const { return shownIn(m_page->model(), name); }
     // The names on the cards, with a star in front of the selected one.
     [[nodiscard]] QString cards() const;
     // One value of the card with that name.
@@ -86,7 +88,7 @@ private:
     void hover(const QString &id);
     void type(const QString &id, const QString &text);
     void press(Qt::Key key);
-    void act(const QString &action) { Q_EMIT m_screen->actionRequested(action); }
+    void act(const QString &action) { Q_EMIT m_screen->actionRequested(written(action)); }
 
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<Settings> m_settings;
@@ -328,7 +330,7 @@ void WardrobePageTest::aTakenCharacterIsWorn()
     // The server hears of it with the next message.
     QCOMPARE(m_received->size(), 0);
 
-    act(u"do-take-off"_s);
+    act(u"do(take-off)"_s);
     QVERIFY(m_room->worn().isEmpty());
     QCOMPARE(text(u"note"_s), u"Back to Phoenix."_s);
 
@@ -386,8 +388,8 @@ void WardrobePageTest::anEmptyThemeWorks()
         QTest::keyClick(m_window.get(), static_cast<Qt::Key>(key));
         m_screen->ensurePolished();
     }
-    Q_EMIT m_screen->actionRequested(u"star(Maya)"_s);
-    Q_EMIT m_screen->actionRequested(u"press(Phoenix)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"star(Maya)"_s));
+    Q_EMIT m_screen->actionRequested(written(u"press(Phoenix)"_s));
     m_screen->ensurePolished();
     (void)m_window->grabWindow();
 }
@@ -770,14 +772,32 @@ void WardrobePageTest::speed()
             m_screen->ensurePolished();
         }
     });
-    time(u"selecting:"_s, [this] { Q_EMIT m_screen->actionRequested(u"press(Character 5)"_s); });
+    time(u"selecting:"_s, [this] { Q_EMIT m_screen->actionRequested(written(u"press(Character 5)"_s)); });
     settle();
-    time(u"selecting another one:"_s, [this] { Q_EMIT m_screen->actionRequested(u"press(Character 7)"_s); });
-    time(u"a letter:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, u"7"_s); });
-    time(u"clearing it:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, QString()); });
-    time(u"a word that few have:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, u"character 77"_s); });
-    time(u"clearing that:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, QString()); });
+    time(u"selecting another one:"_s, [this] { Q_EMIT m_screen->actionRequested(written(u"press(Character 7)"_s)); });
+    time(u"a letter:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, typed(u"7"_s)); });
+    time(u"clearing it:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, typed(QString())); });
+    time(u"a word that few have:"_s,
+         [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, typed(u"character 77"_s)); });
+    time(u"clearing that:"_s, [this] { Q_EMIT m_screen->valueEdited(u"wardrobe.search"_s, typed(QString())); });
     time(u"somebody takes one:"_s, [this] { Q_EMIT m_room->changed(); });
+}
+
+// Not in anything that a theme can show, or give to an action.
+void WardrobePageTest::theThemeGetsNothingTyped()
+{
+    open({u"Phoenix"_s, u"Maya"_s});
+    act(u"press(Phoenix)"_s);
+    act(u"do(nickname)"_s);
+    QVERIFY(typeEverywhere(*m_screen).contains(u"nickname"_s));
+    QCOMPARE(readableIn(m_page->model()), QStringList());
+    act(u"folder-new"_s);
+    QVERIFY(typeEverywhere(*m_screen).contains(u"folder.name"_s));
+    QCOMPARE(readableIn(m_page->model()), QStringList());
+    act(u"add-open"_s);
+    QVERIFY(typeEverywhere(*m_screen).contains(u"add.text"_s));
+    QVERIFY(!m_page->model().lists.value(u"names"_s).isEmpty());
+    QCOMPARE(readableIn(m_page->model()), QStringList());
 }
 
 QTEST_MAIN(WardrobePageTest)

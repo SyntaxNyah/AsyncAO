@@ -4,6 +4,7 @@
 #include "ui/background.h"
 #include "ui/condition.h"
 #include "ui/flag.h"
+#include "ui/request.h"
 
 #include <QDir>
 #include <QDirListing>
@@ -96,7 +97,7 @@ std::expected<QString, QString> readFile(const QString &path)
 }
 
 // The version of what src/app/themes/guide/README.md describes. Themes that ask for a newer one are refused.
-constexpr int themeFormat = 2;
+constexpr int themeFormat = 3;
 
 constexpr QLatin1StringView subthemeStyleName{"subtheme.css"};
 
@@ -587,6 +588,9 @@ private:
         if (const auto problem = problemIn(element.attributes.value(u"style"_s))) {
             return errorAt(element, *problem);
         }
+        if (const auto problem = forbiddenIn(element)) {
+            return errorAt(element, *problem);
+        }
         if (element.tag == u"link") {
             const QString kind = element.attributes.value(u"rel"_s, u"stylesheet"_s);
             if (kind == u"subtheme") {
@@ -637,12 +641,21 @@ private:
 
     std::expected<void, LoadError> loadChildren(const Element &element, Theme &theme, int depth)
     {
+        const bool isRepeat = element.tag == u"repeat";
+        if (isRepeat) {
+            m_repeats.append(element.attributes.value(u"as"_s));
+        }
+        std::expected<void, LoadError> loaded;
         for (const auto &child : element.children) {
-            if (const auto loaded = loadParts(*child, theme, depth + 1); !loaded) {
-                return loaded;
+            loaded = loadParts(*child, theme, depth + 1);
+            if (!loaded) {
+                break;
             }
         }
-        return {};
+        if (isRepeat) {
+            m_repeats.removeLast();
+        }
+        return loaded;
     }
 
     [[nodiscard]] std::expected<void, LoadError> addModule(Element &element, const QString &path,
@@ -677,6 +690,41 @@ private:
         return loaded;
     }
 
+    // Nothing that the theme puts together from values gets to the program, because the theme could choose one that
+    // nobody else may see. Request and Argument do not let it through either; this says so when the theme is loaded.
+    [[nodiscard]] std::optional<QString> forbiddenIn(const Element &element) const
+    {
+        const auto isAllowed = [this](const QString &written) { return Argument::isAllowed(written, m_repeats); };
+        for (const QString &attribute : {u"sound"_s, u"click-sound"_s, u"resize"_s, u"drag"_s}) {
+            if (element.attributes.value(attribute).contains(u'{')) {
+                return u"%1= is a name, without a {value}"_s.arg(attribute);
+            }
+        }
+        for (const QString &attribute : {u"on-click"_s, u"on-double-click"_s, u"on-right-click"_s, u"on-submit"_s}) {
+            const ActionText action = parseAction(element.attributes.value(attribute));
+            if (action.name.contains(u'{')) {
+                return u"the action in %1= has a {value} in its name"_s.arg(attribute);
+            }
+            if (!isAllowed(action.argument)) {
+                return u"%1= has words of the theme in its brackets, or a single {value} of a <repeat> around it"_s.arg(
+                    attribute);
+            }
+        }
+        for (const QString &attribute : {u"on-enter"_s, u"on-leave"_s}) {
+            if (element.attributes.contains(attribute)) {
+                return u"%1= is not supported, only a click runs an action; preview= shows what is under the mouse"_s
+                    .arg(attribute);
+            }
+        }
+        if (!isAllowed(element.attributes.value(u"preview"_s))) {
+            return u"preview= is a single {value} of a <repeat> around it"_s;
+        }
+        if (element.tag == u"option" && !isAllowed(optionValue(element))) {
+            return u"the value of an <option> is written out, or a single {value} of a <repeat> around it"_s;
+        }
+        return std::nullopt;
+    }
+
     // Values that are only filled in later cannot be checked here.
     static std::optional<QString> problemIn(const QString &style)
     {
@@ -703,6 +751,8 @@ private:
     QList<FontFace> m_faces;
     // The files that are being read right now: the layout, and modules inside each other.
     QStringList m_files;
+    // The as= of every <repeat> around the element that is being read.
+    QStringList m_repeats;
 };
 
 // The values an element can use: those of the model, and inside a <repeat> also those of its entry.
@@ -774,6 +824,19 @@ QString withValues(const QString &text, const Values &values)
     return position == 0 ? text : result + QStringView(text).sliced(position);
 }
 
+// The {values} of found-by=, which can also be what the player searches for.
+QString searchIn(const QString &text, const Values &values)
+{
+    const QStringView name = QStringView(text).trimmed();
+    if (name.startsWith(u'{') && name.endsWith(u'}')) {
+        const auto search = values.model().searches.constFind(name.sliced(1, name.size() - 2).toString());
+        if (search != values.model().searches.cend()) {
+            return *search;
+        }
+    }
+    return withValues(text, values);
+}
+
 bool isShown(const Element &element, const Values &values)
 {
     return !element.condition || element.condition->holds([&values](const QString &name) { return values.of(name); });
@@ -782,11 +845,14 @@ bool isShown(const Element &element, const Values &values)
 std::unique_ptr<Element> fillInElement(const Element &element, const Values &values);
 void fillInChildren(const Element &from, const Values &values, Element &to);
 
-std::shared_ptr<RepeatEntry> entryOf(const Element &repeat, const Model::Entry &entry,
+std::shared_ptr<RepeatEntry> entryOf(const Element &repeat, const QString &list, const Model::Entry &entry,
                                      const std::shared_ptr<RepeatEntry> &around)
 {
-    return std::make_shared<RepeatEntry>(RepeatEntry{
-        .repeat = &repeat, .prefix = repeat.attributes.value(u"as"_s) + u'.', .values = entry, .around = around});
+    return std::make_shared<RepeatEntry>(RepeatEntry{.repeat = &repeat,
+                                                     .prefix = repeat.attributes.value(u"as"_s) + u'.',
+                                                     .list = list,
+                                                     .values = entry,
+                                                     .around = around});
 }
 
 // What the theme itself says in it, no matter which conditions hold.
@@ -805,7 +871,7 @@ bool isFound(const Element &element, const Values &values)
     if (search == element.attributes.cend()) {
         return true;
     }
-    const QStringList wanted = withValues(*search, values).split(u' ', Qt::SkipEmptyParts);
+    const QStringList wanted = searchIn(*search, values).split(u' ', Qt::SkipEmptyParts);
     if (wanted.isEmpty()) {
         return true;
     }
@@ -832,9 +898,10 @@ void fillInChild(const Element &child, const Values &values, Element &to)
             to.append(std::move(outline));
             return;
         }
-        const auto entries = values.model().lists.value(withValues(child.attributes.value(u"model"_s), values));
+        const QString list = withValues(child.attributes.value(u"model"_s), values);
+        const auto entries = values.model().lists.value(list);
         for (const Model::Entry &entry : entries) {
-            fillInChildren(child, Values(values.model(), entryOf(child, entry, values.entry())), to);
+            fillInChildren(child, Values(values.model(), entryOf(child, list, entry, values.entry())), to);
         }
         return;
     }
@@ -974,22 +1041,26 @@ std::unique_ptr<Element> outline(const Element &element, const Model &model)
 std::unique_ptr<Element> fillInEntry(const Element &repeat, const Model::Entry &entry, const Model &model)
 {
     auto filled = std::make_unique<Element>();
-    fillInChildren(repeat, Values(model, entryOf(repeat, entry, {})), *filled);
+    fillInChildren(repeat, Values(model, entryOf(repeat, repeat.attributes.value(u"model"_s), entry, {})), *filled);
     return filled;
 }
 
 ModelChanges::ModelChanges(const Model &before, const Model &after) : m_before(&before), m_after(&after)
 {
-    for (const auto &[name, value] : after.texts.asKeyValueRange()) {
-        if (const auto known = before.texts.constFind(name); known == before.texts.cend() || *known != value) {
-            m_texts.append(name);
+    const auto addChanged = [this](const Model::Entry &old, const Model::Entry &fresh) {
+        for (const auto &[name, value] : fresh.asKeyValueRange()) {
+            if (const auto known = old.constFind(name); known == old.cend() || *known != value) {
+                m_texts.append(name);
+            }
         }
-    }
-    for (const auto &[name, value] : before.texts.asKeyValueRange()) {
-        if (!after.texts.contains(name)) {
-            m_texts.append(name);
+        for (const auto &[name, value] : old.asKeyValueRange()) {
+            if (!fresh.contains(name)) {
+                m_texts.append(name);
+            }
         }
-    }
+    };
+    addChanged(before.texts, after.texts);
+    addChanged(before.searches, after.searches);
 }
 
 bool ModelChanges::reach(const Element &repeat)

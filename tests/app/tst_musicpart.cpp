@@ -1,6 +1,7 @@
 #include "../audio/wavfile.h"
 #include "audio/player.h"
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <QTest>
 
@@ -165,11 +166,11 @@ void MusicPartTest::enterInAnEmptySearchClosesTheCategories()
     open();
     const QString all = listed();
 
-    Q_EMIT m_screen->actionRequested(u"music.submit"_s);
+    Q_EMIT m_screen->actionRequested(written(u"music.submit"_s));
     const QString closed = listed();
     QVERIFY(closed.contains(u'[') && !closed.contains(u"Storm"));
 
-    Q_EMIT m_screen->actionRequested(u"music.open"_s);
+    Q_EMIT m_screen->actionRequested(written(u"music.open"_s));
     QCOMPARE(listed(), all);
 }
 
@@ -222,12 +223,12 @@ void MusicPartTest::aSongIsPlayedByAPartOfItsName()
     send(u"PV#1#CID#0#%"_s);
     QTRY_VERIFY(m_room->character().has_value());
 
-    Q_EMIT m_screen->actionRequested(u"music.song( storm )"_s);
+    Q_EMIT m_screen->actionRequested(written(u"music.song( storm )"_s));
     QTRY_VERIFY(lastAsked().startsWith(u"MC#Storm.ogg#"));
     m_received->clear();
     // Neither a heading nor a name that is not there asks for anything.
     for (const QString &name : {u"Rain"_s, u"nothing"_s, QString(), u"cross"_s}) {
-        Q_EMIT m_screen->actionRequested(u"music.song(%1)"_s.arg(name));
+        Q_EMIT m_screen->actionRequested(written(u"music.song(%1)"_s.arg(name)));
     }
     QTRY_COMPARE(m_received->size(), 1);
     QVERIFY(lastAsked().startsWith(u"MC#Trial/Cross.opus#"));
@@ -340,9 +341,9 @@ void MusicPartTest::anOldIdPlaysNothing()
     open();
     send(u"FM#== New ==#Other.opus#Second.opus#%"_s);
     QTRY_COMPARE(listed(), u"[== New ==] Other Second"_s);
-    Q_EMIT m_screen->actionRequested(u"music.play(0-1)"_s);
-    Q_EMIT m_screen->actionRequested(u"music.play(1-99)"_s);
-    Q_EMIT m_screen->actionRequested(u"music.play(nonsense)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"music.play(0-1)"_s));
+    Q_EMIT m_screen->actionRequested(written(u"music.play(1-99)"_s));
+    Q_EMIT m_screen->actionRequested(written(u"music.play(nonsense)"_s));
     click(u"music-1-2"_s);
     QTRY_COMPARE(lastAsked(), u"MC#Second.opus#-1#%"_s);
     const auto isSong = [](const QList<QVariant> &call) { return call.constFirst().toString().startsWith(u"MC#"); };

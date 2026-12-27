@@ -97,7 +97,7 @@ void PageElements::applyAttributes(Node &node)
         const auto has = [&element](QStringView action) { return !element.attributes.value(action).isEmpty(); };
         const bool isDoubleClickable = has(u"on-double-click");
         const bool isGrip = has(u"resize");
-        const bool followsMouse = has(u"on-enter") || has(u"on-leave");
+        const bool followsMouse = has(u"preview");
         node.item->setInteractive(followsMouse || m_page.theme->styles.hasStateRules(element),
                                   has(u"on-click") || isDoubleClickable);
         node.item->setDoubleClickable(isDoubleClickable || isGrip);

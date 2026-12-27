@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 #include "ui/elementitem.h"
 
 #include <QTest>
@@ -349,11 +350,11 @@ void PairPartTest::badInputDoesNoHarm()
     openPairing();
     for (const QString &action : {u"pairing.choose(99)"_s, u"pairing.choose(-1)"_s, u"pairing.choose(Maya)"_s,
                                   u"pairing.choose"_s, u"pairing.stop"_s, u"pairing.order"_s}) {
-        Q_EMIT m_screen->actionRequested(action);
+        Q_EMIT m_screen->actionRequested(written(action));
     }
     QCOMPARE(text(u"pairing.partner"_s), QString());
-    Q_EMIT m_screen->valueEdited(u"pairing.x"_s, u"100000"_s);
-    Q_EMIT m_screen->valueEdited(u"pairing.y"_s, u"-100000"_s);
+    Q_EMIT m_screen->valueEdited(u"pairing.x"_s, typed(u"100000"_s));
+    Q_EMIT m_screen->valueEdited(u"pairing.y"_s, typed(u"-100000"_s));
     QCOMPARE(text(u"pairing.x"_s), u"100"_s);
     QCOMPARE(text(u"pairing.y"_s), u"-100"_s);
     changeCharacters({QString(), u"../.."_s, u"Phoenix"_s});
@@ -372,7 +373,7 @@ void PairPartTest::anEmptyThemeWorks()
     m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
     m_screen->setSize(windowSize);
     for (const QString &action : {u"pairing.choose(1)"_s, u"pairing.search.clear"_s, u"pairing.center"_s}) {
-        Q_EMIT m_screen->actionRequested(action);
+        Q_EMIT m_screen->actionRequested(written(action));
         m_screen->ensurePolished();
     }
     QCOMPARE(say().value(partnerField), u"1^0"_s);

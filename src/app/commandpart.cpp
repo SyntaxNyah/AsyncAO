@@ -50,14 +50,15 @@ CommandPart::CommandPart(ui::Screen &screen, Courtroom &courtroom, QObject *page
 void CommandPart::handleInput()
 {
     connect(&m_search, &SearchText::changed, this, &CommandPart::update);
-    m_handlers.onNumber(u"commands.group"_s, [this](int group) {
+    m_handlers.onNumber(u"commands.group"_s, {{u"commands.groups"_s}}, [this](int group) {
         m_group = group;
         m_search.clear();
         update();
     });
-    m_handlers.onAction(u"command.open"_s, [this](const QString &name) { open(name == m_name ? QString() : name); });
-    m_handlers.onAction(u"command.star"_s, [this](const QString &name) { star(name); });
-    m_handlers.onNumber(u"command.form"_s, [this](int form) {
+    m_handlers.onAction(u"command.open"_s, {{u"commands"_s}},
+                        [this](const QString &name) { open(name == m_name ? QString() : name); });
+    m_handlers.onAction(u"command.star"_s, {{u"commands"_s}}, [this](const QString &name) { star(name); });
+    m_handlers.onNumber(u"command.form"_s, {{u"command.forms"_s}}, [this](int form) {
         // The forms of a command mostly begin the same, so what is filled in stays.
         m_form = form;
         Q_EMIT changed();
@@ -65,10 +66,10 @@ void CommandPart::handleInput()
     m_handlers.onValues(u"command.value."_s, [this](const QString &argument, const QString &value) {
         fillIn(argument.toLongLong(), value);
     });
-    m_handlers.onAction(u"command.pick"_s, [this](const QString &which) {
+    m_handlers.onAction(u"command.pick"_s, {{u"command.values."_s, u"place"_s}}, [this](const QString &which) {
         pick(which.section(u'.', 0, 0).toLongLong(), which.section(u'.', 1).toLongLong());
     });
-    m_handlers.onAction(u"command.run"_s, [this](const QString &name) {
+    m_handlers.onAction(u"command.run"_s, {{u"commands"_s}}, [this](const QString &name) {
         if (!name.isEmpty()) {
             open(name);
         }
@@ -352,12 +353,14 @@ void CommandPart::addForm(ui::Model &model) const
                           {u"optional"_s, flag(argument.isOptional)},
                           {u"secret"_s, flag(argument.isSecret)},
                           {u"picked"_s, flag(argument.isPicked())}});
-        model.texts.insert(u"command.value.%1"_s.arg(id), typed);
+        model.fields.insert(u"command.value.%1"_s.arg(id), typed);
         const auto [given, written] = argument.read(typed);
         QList<ui::Model::Entry> values;
         const QList<courtroom::CommandValue> possible = valuesFor(i);
         for (const courtroom::CommandValue &value : possible) {
-            values.append({{u"id"_s, QString::number(values.size())},
+            const QString number = QString::number(values.size());
+            values.append({{u"id"_s, number},
+                           {u"place"_s, id + u'.' + number},
                            {u"text"_s, value.text},
                            {u"detail"_s, value.detail},
                            {u"on"_s, flag(value.text == written || given.contains(value.text))}});
@@ -366,10 +369,11 @@ void CommandPart::addForm(ui::Model &model) const
     }
     model.lists.insert(u"command.arguments"_s, arguments);
     model.texts.insert(u"command.aliases"_s, command->aliases.join(u", "_s));
-    model.texts.insert(u"command.line"_s, lineToRead(*form));
+    model.fields.insert(u"command.line"_s, lineToRead(*form));
     const auto line = form->line(command->name, m_typed);
     model.texts.insert(u"command.missing"_s, line ? QString() : line.error());
-    model.texts.insert(u"command.sent"_s, m_sent);
+    model.texts.insert(u"command.sent"_s, flag(!m_sent.isEmpty()));
+    model.fields.insert(u"command.sent.line"_s, m_sent);
     if (m_sent.isEmpty()) {
         return;
     }

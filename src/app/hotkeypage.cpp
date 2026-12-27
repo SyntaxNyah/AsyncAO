@@ -25,20 +25,25 @@ std::pair<qsizetype, qsizetype> stepIn(const QString &name)
 HotkeyPage::HotkeyPage(ui::Screen &screen, Hotkeys &hotkeys) : QObject(&screen), m_screen(screen), m_hotkeys(hotkeys)
 {
     m_handlers.onAction(u"hotkey.add"_s, [this](const QString &) { m_hotkeys.add(); });
-    m_handlers.onNumber(u"hotkey.change"_s, [this](int hotkey) { m_hotkeys.change(hotkey); });
-    m_handlers.onNumber(u"hotkey.remove"_s, [this](int hotkey) { m_hotkeys.remove(hotkey); });
-    m_handlers.onNumber(u"hotkey.step.add"_s, [this](int hotkey) { m_hotkeys.addStep(hotkey); });
-    m_handlers.onAction(u"hotkey.step.remove"_s, [this](const QString &name) {
+    m_handlers.onNumber(u"hotkey.change"_s, {{u"hotkeys"_s}}, [this](int hotkey) { m_hotkeys.change(hotkey); });
+    m_handlers.onNumber(u"hotkey.remove"_s, {{u"hotkeys"_s}}, [this](int hotkey) { m_hotkeys.remove(hotkey); });
+    m_handlers.onNumber(u"hotkey.step.add"_s, {{u"hotkeys"_s}}, [this](int hotkey) { m_hotkeys.addStep(hotkey); });
+    m_handlers.onAction(u"hotkey.step.remove"_s, {{u"hotkey."_s, u"place"_s}}, [this](const QString &name) {
         const auto [hotkey, step] = stepIn(name);
         m_hotkeys.removeStep(hotkey, step);
     });
-    m_handlers.onAction(u"hotkey.step.up"_s, [this](const QString &name) {
+    m_handlers.onAction(u"hotkey.step.up"_s, {{u"hotkey."_s, u"place"_s}}, [this](const QString &name) {
         const auto [hotkey, step] = stepIn(name);
         m_hotkeys.moveStepUp(hotkey, step);
     });
-    m_handlers.onValues(nameStart, [this](const QString &name, const QString &value) {
+    m_handlers.onValues(nameStart, {{u"hotkey.actions"_s}}, [this](const QString &name, const QString &value) {
         const auto [hotkey, step] = stepIn(name);
         if (name.endsWith(u".do")) {
+            // Only what it can be, so that no theme makes up a message for a key.
+            const QList<Hotkeys::Action> actions = Hotkeys::actions(m_screen.theme().info.panels);
+            if (!value.isEmpty() && !std::ranges::contains(actions, value, &Hotkeys::Action::id)) {
+                return;
+            }
             m_hotkeys.setAction(hotkey, step, value);
         } else if (name.endsWith(u".text")) {
             m_hotkeys.setText(hotkey, step, value);
@@ -60,6 +65,7 @@ void HotkeyPage::show()
     ui::Model model = m_screen.model();
     const auto isOurs = [](const auto &entry) { return entry.key().startsWith(nameStart); };
     model.texts.removeIf(isOurs);
+    model.fields.removeIf(isOurs);
     model.lists.removeIf(isOurs);
 
     const QList<Hotkeys::Action> actions = Hotkeys::actions(m_screen.theme().info.panels);
@@ -84,8 +90,9 @@ void HotkeyPage::show()
             const auto action = std::ranges::find(actions, step.action, &Hotkeys::Action::id);
             const QString name = nameStart + id + u'.' + number;
             model.texts.insert(name + u".do"_s, step.action);
-            model.texts.insert(name + u".text"_s, step.text);
+            model.fields.insert(name + u".text"_s, step.text);
             steps.append(ui::Model::Entry{{u"id"_s, number},
+                                          {u"place"_s, id + u'.' + number},
                                           {u"number"_s, QString::number(steps.size() + 1)},
                                           {u"first"_s, flag(steps.isEmpty())},
                                           {u"hint"_s, action != actions.end() ? action->hint : QString()}});

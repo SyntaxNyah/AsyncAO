@@ -68,16 +68,16 @@ ServerSettingsPart::ServerSettingsPart(ui::Screen &screen, Courtroom &courtroom,
 void ServerSettingsPart::handleInput()
 {
     connect(&m_search, &SearchText::changed, this, &ServerSettingsPart::update);
-    m_handlers.onAction(u"server.settings.group"_s, [this](const QString &id) {
+    m_handlers.onAction(u"server.settings.group"_s, {{u"server.settings.groups"_s}}, [this](const QString &id) {
         if (const std::optional<Item> first = itemOf(id)) {
             m_section = first->section();
             m_search.clear();
             update();
         }
     });
-    m_handlers.onValues(u"server.setting.value."_s,
+    m_handlers.onValues(u"server.setting.value."_s, {{u"server.setting.choices."_s}},
                         [this](const QString &id, const QString &written) { write(id, written); });
-    m_handlers.onAction(u"server.setting.clear"_s, [this](const QString &id) {
+    m_handlers.onAction(u"server.setting.clear"_s, {{u"server.settings"_s}}, [this](const QString &id) {
         if (const std::optional<Item> item = itemOf(id)) {
             send(*item, {});
             update();
@@ -345,8 +345,14 @@ ui::Model::Entry ServerSettingsPart::entryOf(const Item &item)
     const bool wasSent = sent != m_sent.cend();
     const bool isRefused = wasSent && sent->state == Sent::State::Refused;
 
-    m_shown.texts.insert(u"server.setting.value.%1"_s.arg(item.id),
-                         setting.type == Type::YesNo ? flag(written == u"yes") : written);
+    const QString value = u"server.setting.value.%1"_s.arg(item.id);
+    if (setting.type == Type::YesNo) {
+        m_shown.texts.insert(value, flag(written == u"yes"));
+    } else if (setting.type == Type::Choice) {
+        m_shown.texts.insert(value, written);
+    } else {
+        m_shown.fields.insert(value, written);
+    }
     if (setting.type == Type::Choice) {
         QList<ui::Model::Entry> choices;
         for (const QString &choice : setting.choices) {
@@ -387,6 +393,8 @@ ui::Model::Entry ServerSettingsPart::entryOf(const Item &item)
 void ServerSettingsPart::addTo(ui::Model &model) const
 {
     model.texts.insert(m_shown.texts);
+    model.fields.insert(m_shown.fields);
+    model.searches.insert(m_shown.searches);
     model.texts.insert(u"server.settings.nameless"_s, flag(m_courtroom.oocName().trimmed().isEmpty()));
     model.lists.insert(m_shown.lists);
 }

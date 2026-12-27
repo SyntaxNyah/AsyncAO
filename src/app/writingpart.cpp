@@ -51,7 +51,7 @@ WritingPart::WritingPart(ui::Screen &screen, Courtroom &courtroom, QObject *page
         m_courtroom.setImmediate(ui::isTrue(isOn));
         goOnWriting();
     });
-    m_handlers.onAction(u"say"_s, [this](const QString &text) {
+    m_handlers.onMessage(u"say"_s, [this](const QString &text) {
         if (text.isEmpty()) {
             m_courtroom.say();
         } else {
@@ -82,9 +82,9 @@ void WritingPart::addTo(ui::Model &model) const
 {
     const courtroom::ServerFeatures &features = m_courtroom.room().features();
     const QString color = nameOf(m_courtroom.textColor());
-    model.texts.insert({{u"say"_s, m_courtroom.text()},
-                        {u"showname"_s, m_courtroom.showname()},
-                        {u"showname.usual"_s, m_courtroom.usualShowname()},
+    model.fields.insert(u"say"_s, m_courtroom.text());
+    model.fields.insert(u"showname"_s, m_courtroom.showname());
+    model.texts.insert({{u"showname.usual"_s, m_courtroom.usualShowname()},
                         {u"shownames"_s, flag(features.has(courtroom::feature::shownames))},
                         {u"preanimation"_s, flag(m_courtroom.playsPreanimation())},
                         {u"color"_s, color},

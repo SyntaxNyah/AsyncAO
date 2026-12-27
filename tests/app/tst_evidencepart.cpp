@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <QDir>
 #include <QFile>
@@ -30,6 +31,7 @@ private Q_SLOTS:
     void aDoubleClickOpensAPiece();
     void changesAreNotLostByAccident();
     void aPictureIsPicked();
+    void theThemeGetsNothingTyped();
     void aServerCanListItsPicturesInAFile();
     void aTypedPictureIsLookedForAfterAPause();
     void presentingEndsWithTheMessage();
@@ -80,7 +82,7 @@ void EvidencePartTest::use(const QString &evidence)
 
 void EvidencePartTest::act(const QString &action)
 {
-    Q_EMIT m_screen->actionRequested(action);
+    Q_EMIT m_screen->actionRequested(written(action));
     m_screen->ensurePolished();
 }
 
@@ -166,11 +168,10 @@ void EvidencePartTest::changesAreNotLostByAccident()
 {
     const auto writeSomething = [this] {
         act(u"evidence.examine(1)"_s);
-        Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Burnt"_s);
+        Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, typed(u"Burnt"_s));
     };
     writeSomething();
-    for (const QString &action :
-         {u"evidence.close"_s, u"evidence.show(own)"_s, u"evidence.open(0)"_s, u"evidence.add"_s}) {
+    for (const QString &action : {u"evidence.close"_s, u"evidence.show(own)"_s, u"evidence.add"_s}) {
         act(action);
         QVERIFY2(!text(u"evidence.asks"_s).isEmpty(), qPrintable(action));
         QCOMPARE(text(u"evidence.draft.description"_s), u"Burnt"_s);
@@ -210,12 +211,12 @@ void EvidencePartTest::aPictureIsPicked()
         return names;
     };
     QTRY_COMPARE(names(), QStringList({u"gun 1.png"_s, u"Knife.png"_s, u"mine.png (own)"_s, u"note.png"_s}));
-    Q_EMIT m_screen->valueEdited(u"evidence.search"_s, u"GUN"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.search"_s, typed(u"GUN"_s));
     QCOMPARE(text(u"evidence.search"_s), u"GUN"_s);
     QCOMPARE(names(), QStringList(u"gun 1.png"_s));
     click(u"evidence-pick-gun 1.png"_s);
     QCOMPARE(text(u"evidence.draft.image"_s), u"gun 1.png"_s);
-    QVERIFY(text(u"evidence.picture"_s).contains(u"gun"));
+    QVERIFY(!text(u"evidence.picture"_s).contains(u"gun"));
     click(u"evidence-choose-picture"_s);
     m_screen->ensurePolished();
     QVERIFY(m_screen->item(u"evidence-description"_s) != nullptr);
@@ -235,11 +236,16 @@ void EvidencePartTest::aServerCanListItsPicturesInAFile()
 void EvidencePartTest::aTypedPictureIsLookedForAfterAPause()
 {
     act(u"evidence.examine(0)"_s);
-    for (const QString &typed : {u"g"_s, u"gu"_s, u"gun.png"_s}) {
-        Q_EMIT m_screen->valueEdited(u"evidence.draft.image"_s, typed);
+    const QString before = text(u"evidence.picture"_s);
+    for (const QString &name : {u"g"_s, u"gu"_s, u"gun.png"_s}) {
+        Q_EMIT m_screen->valueEdited(u"evidence.draft.image"_s, typed(name));
     }
-    QVERIFY(text(u"evidence.picture"_s).endsWith(u"knife.png"));
-    QTRY_VERIFY(text(u"evidence.picture"_s).endsWith(u"gun.png"));
+    QCOMPARE(text(u"evidence.picture"_s), before);
+    QTRY_VERIFY(m_web->asked().join(u' ').contains(u"/evidence/gun.png"));
+    QVERIFY(!m_web->asked().join(u' ').contains(u"/evidence/gu."));
+    // The page has no name of it that says what is typed.
+    QVERIFY(text(u"evidence.picture"_s) != before);
+    QVERIFY(!text(u"evidence.picture"_s).contains(u"gun"));
 }
 
 void EvidencePartTest::presentingEndsWithTheMessage()
@@ -268,8 +274,8 @@ void EvidencePartTest::newEvidenceIsAdded()
     for (const char letter : QByteArray("Gun")) {
         QTest::keyClick(m_window.get(), letter);
     }
-    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Loud\n& heavy"_s);
-    Q_EMIT m_screen->valueEdited(u"evidence.draft.image"_s, QString());
+    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, typed(u"Loud\n& heavy"_s));
+    Q_EMIT m_screen->valueEdited(u"evidence.draft.image"_s, typed(QString()));
     click(u"evidence-save"_s);
     QTRY_COMPARE(lastSent(u"PE#"_s), u"PE#Gun#Loud\n<and> heavy#empty.png#%"_s);
     QVERIFY(text(u"evidence.open"_s).isEmpty());
@@ -279,7 +285,7 @@ void EvidencePartTest::evidenceIsEditedAndDeleted()
 {
     act(u"evidence.examine(1)"_s);
     QCOMPARE(text(u"evidence.draft.description"_s), u"Read me"_s);
-    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Burnt"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, typed(u"Burnt"_s));
     click(u"evidence-save"_s);
     QTRY_COMPARE(lastSent(u"EE#"_s), u"EE#1#Note#Burnt#note.png#%"_s);
     use(u"LE#Knife&Sharp.&knife.png#Note&Burnt&note.png#%"_s);
@@ -390,7 +396,7 @@ void EvidencePartTest::anotherVersionIsTold()
 {
     act(u"evidence.choose(1)"_s);
     act(u"evidence.examine"_s);
-    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Mine"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, typed(u"Mine"_s));
     // The others are no matter.
     use(u"LE#Knife&Blunt.&knife.png#Note&Read me&note.png#%"_s);
     QVERIFY(text(u"evidence.changed"_s).isEmpty());
@@ -406,7 +412,7 @@ void EvidencePartTest::whatIsWrittenSurvivesADeletion()
 {
     act(u"evidence.choose(1)"_s);
     act(u"evidence.examine"_s);
-    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"A long text"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, typed(u"A long text"_s));
     use(u"LE#Knife&Sharp.&knife.png#%"_s);
     QVERIFY(!text(u"evidence.new"_s).isEmpty());
     click(u"evidence-save"_s);
@@ -430,7 +436,7 @@ void EvidencePartTest::ownEvidenceIsOnlyThePlayers()
     QVERIFY(!text(u"evidence.none"_s).isEmpty());
     m_received->clear();
     act(u"evidence.add"_s);
-    Q_EMIT m_screen->valueEdited(u"evidence.draft.name"_s, u"Idea"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.draft.name"_s, typed(u"Idea"_s));
     act(u"evidence.save"_s);
     QCOMPARE(m_inventory->list().value(0).name, u"Idea"_s);
     click(u"evidence-0"_s);
@@ -440,7 +446,7 @@ void EvidencePartTest::ownEvidenceIsOnlyThePlayers()
     QVERIFY(!m_courtroom->evidence().presented());
 
     act(u"evidence.examine"_s);
-    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, u"Mine"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.draft.description"_s, typed(u"Mine"_s));
     // The area's evidence is another matter.
     use(u"LE#Letter&Torn.&letter.png#%"_s);
     act(u"evidence.save"_s);
@@ -473,10 +479,10 @@ void EvidencePartTest::ownEvidenceIsSavedUnderAName()
     m_inventory->add({.name = u"Idea"_s, .description = {}, .image = u"empty.png"_s});
     click(u"evidence-own"_s);
     click(u"evidence-files"_s);
-    Q_EMIT m_screen->valueEdited(u"evidence.file"_s, u"../case"_s);
+    Q_EMIT m_screen->valueEdited(u"evidence.file"_s, typed(u"../case"_s));
     act(u"evidence.files.save"_s);
-    QCOMPARE(text(u"evidence.file.failed"_s), u"../case"_s);
-    Q_EMIT m_screen->valueEdited(u"evidence.file"_s, u"Case 1"_s);
+    QVERIFY(!text(u"evidence.file.failed"_s).isEmpty());
+    Q_EMIT m_screen->valueEdited(u"evidence.file"_s, typed(u"Case 1"_s));
     act(u"evidence.files.save"_s);
     QVERIFY(text(u"evidence.file.failed"_s).isEmpty());
     QTRY_VERIFY(!text(u"evidence.file.known"_s).isEmpty());
@@ -485,7 +491,7 @@ void EvidencePartTest::ownEvidenceIsSavedUnderAName()
     click(u"evidence-load-Case 1"_s);
     QTRY_COMPARE(m_page->model().lists.value(u"evidence"_s).size(), 1);
     act(u"evidence.files.load(gone)"_s);
-    QTRY_COMPARE(text(u"evidence.file.failed"_s), u"gone"_s);
+    QTRY_VERIFY(!text(u"evidence.file.failed"_s).isEmpty());
 }
 
 void EvidencePartTest::anEmptyThemeWorks()
@@ -523,6 +529,16 @@ void EvidencePartTest::hostileEvidenceDoesNoHarm()
     QVERIFY(m_screen->item(u"evidence-close"_s) != nullptr);
     QVERIFY(m_screen->item(u"evidence-close"_s)->width() > 20);
     QVERIFY(m_screen->item(u"say"_s)->width() >= 200);
+}
+
+// Not in anything that a theme can show, or give to an action.
+void EvidencePartTest::theThemeGetsNothingTyped()
+{
+    act(u"evidence.examine(0)"_s);
+    act(u"evidence.pictures"_s);
+    QVERIFY(typeEverywhere(*m_screen).contains(u"evidence.draft.image"_s));
+    QTRY_VERIFY(m_web->asked().join(u' ').contains(typedMarker()));
+    QCOMPARE(readableIn(m_page->model()), QStringList());
 }
 
 QTEST_MAIN(EvidencePartTest)

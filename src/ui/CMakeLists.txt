@@ -6,6 +6,7 @@ qt_add_library(ao_ui STATIC
     colorspace.cpp colorspace.h
     colortransform.cpp colortransform.h
     condition.cpp condition.h
+    clickcatcher.cpp clickcatcher.h
     controls.cpp controls.h
     culling.cpp culling.h
     effectlayer.cpp effectlayer.h
@@ -38,6 +39,7 @@ qt_add_library(ao_ui STATIC
     picturenode.cpp picturenode.h
     quads.h
     range.cpp range.h
+    request.cpp request.h
     screen.cpp screen.h
     scrollaxis.cpp scrollaxis.h
     scroller.cpp scroller.h

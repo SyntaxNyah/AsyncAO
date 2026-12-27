@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <QQuickWindow>
 #include <QTest>
@@ -80,13 +81,13 @@ void CommandPartTest::openPanel()
 
 void CommandPartTest::change(const QString &name, const QString &value)
 {
-    Q_EMIT m_screen->valueEdited(name, value);
+    Q_EMIT m_screen->valueEdited(name, typed(value));
     m_screen->ensurePolished();
 }
 
 void CommandPartTest::act(const QString &action)
 {
-    Q_EMIT m_screen->actionRequested(action);
+    Q_EMIT m_screen->actionRequested(written(action));
     m_screen->ensurePolished();
 }
 
@@ -216,7 +217,7 @@ void CommandPartTest::aCommandIsFilledInAndRun()
     QTRY_COMPARE(m_courtroom->oocLines().size(), 1);
     act(u"command.run"_s);
     QTRY_COMPARE(lastCommand(), u"CMD#Nick#ban#3#being#rude#%"_s);
-    QCOMPARE(text(u"command.sent"_s), u"/ban 3 being rude"_s);
+    QCOMPARE(text(u"command.sent.line"_s), u"/ban 3 being rude"_s);
 
     send(u"CT#Server#Banned.#1#%"_s);
     send(u"CT#Maya#What?#0#%"_s);
@@ -243,7 +244,7 @@ void CommandPartTest::secretsDoNotShow()
     QCOMPARE(text(u"command.line"_s), u"/login ••••"_s);
     act(u"command.run"_s);
     QTRY_COMPARE(lastCommand(), u"CMD#Nick#login#swordfish#%"_s);
-    QCOMPARE(text(u"command.sent"_s), u"/login ••••"_s);
+    QCOMPARE(text(u"command.sent.line"_s), u"/login ••••"_s);
 }
 
 void CommandPartTest::severalValuesArePicked()

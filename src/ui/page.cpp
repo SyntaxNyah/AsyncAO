@@ -46,7 +46,7 @@ MediaEnvironment Page::environment() const
 
 QString Page::valueOf(const Node &control) const
 {
-    return model.texts.value(control.element->attributes.value(u"bind"_s));
+    return model.valueOf(control.element->attributes.value(u"bind"_s));
 }
 
 Node *Page::partOf(const Node &node, QStringView generatedBox) const

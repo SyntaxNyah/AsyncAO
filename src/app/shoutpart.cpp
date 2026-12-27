@@ -46,7 +46,7 @@ ShoutPart::ShoutPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : 
     });
     connect(&m_list, &OpenState::changed, this, &ShoutPart::changed);
     // The entries count from 1.
-    m_handlers.onNumber(u"shouts.pick"_s, [this](int number) {
+    m_handlers.onNumber(u"shouts.pick"_s, {{u"shouts.list"_s}}, [this](int number) {
         m_list.close();
         m_courtroom.chooseCustomShout(number - 1);
         Q_EMIT changed();

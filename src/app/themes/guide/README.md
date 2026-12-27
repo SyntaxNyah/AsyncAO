@@ -4,7 +4,7 @@ A theme is a folder with HTML and CSS files. HTML says what is on a screen and i
 and AsyncAO does what the player asks for. There is no JavaScript, and nothing is loaded from the internet: every file
 a theme uses lies in its folder.
 
-This guide describes format 2 of the theme files.
+This guide describes format 3 of the theme files.
 
 1. [Getting started](#getting-started)
 2. [Where is what](#where-is-what)
@@ -186,7 +186,7 @@ can lead out of the folder.
 <html>
 <head>
 <title>Night Court</title>
-<meta name="format" content="2">
+<meta name="format" content="3">
 <meta name="version" content="1.0">
 <meta name="author" content="You">
 <meta name="license" content="CC-BY-4.0">
@@ -258,6 +258,8 @@ around: AsyncAO names the file and the line.
 
 A value that counts as *on* is `true`, or any other text. *Off* is empty.
 
+What the player writes is not such a value. See [What a theme cannot see](#what-a-theme-cannot-see).
+
 ### Showing something only sometimes
 
 ```html
@@ -269,7 +271,8 @@ A value that counts as *on* is `true`, or any other text. *Off* is empty.
 `&&`, `||`, `!`, `==`, `!=` and parentheses work. `if=` also works on `<module>` and `<repeat>`.
 
 `found-by="{settings.search}"` leaves an element out unless every word of that value is somewhere in the text that your
-theme gives it. An empty value finds everything.
+theme gives it. An empty value finds everything. It takes one of the texts for searching, such as `log.search`, and
+nothing else. `settings.search.any` is on while something is searched for, and every other search has the same.
 
 ### Classes that come and go
 
@@ -312,11 +315,28 @@ is typed can be several words, in any order.
 | `on-click`, `on-double-click` | The element is clicked. The first of two clicks also counts as one |
 | `on-right-click` | The same with the right button |
 | `on-submit` | Enter in a line to write in |
-| `on-enter`, `on-leave` | The mouse comes to the element, or leaves it |
+| `preview="{e.id}"` | The mouse is on the element. AsyncAO shows what the entry is, for emotes and evidence |
 | `bind="…"` | What is written, ticked, moved or chosen here is this value, in both directions |
+| `readonly="yes"` | An `<input>` that shows its text and cannot be written in |
 | `disabled="{…}"` | While the value is on, the control cannot be used, nor anything inside the element |
 
-Each has the name of an action, some with something in parentheses: `on-click="open(settings)"`.
+The first three have the name of an action, some with something in parentheses: `on-click="open(settings)"`.
+
+### What a theme cannot see
+
+Themes come from anywhere, so none can find out what the player writes, or send it to anybody:
+
+- The text of an `<input>` or `<textarea>` shows only in fields with its name in `bind`. As `{ooc.text}`, in `if=` or
+  in a class it is empty. To show it somewhere else, use an `<input readonly="yes" bind="…">`.
+- An action gets words that you have written, as in `open(settings)`, or one value of an entry, as in
+  `players.choose({p.id})`. Anything put together, such as `open({a}{b})`, is a mistake in the theme. The same goes for
+  the `value` of an `<option>`.
+- An action takes only the values that are meant for it, which are those in the tables below. With another one it does
+  nothing, and the log says so.
+- `say` and `ooc-say` send what is in their field. They take no words from the theme.
+- Only a click or a key makes an action run.
+- `sound`, `click-sound`, `resize` and `drag` have no `{value}` in them.
+- AsyncAO shows the address of a link that somebody has written, and asks before it opens.
 
 ### More attributes
 
@@ -1004,7 +1024,7 @@ evidence and no music list, because [what a theme leaves out is not there](#a-th
 <html>
 <head>
 <title>Tiny</title>
-<meta name="format" content="2">
+<meta name="format" content="3">
 <meta name="version" content="1.0">
 <meta name="author" content="You">
 <meta name="description" content="As little as possible.">
@@ -1219,7 +1239,7 @@ Every screen can use:
 | `server.leaving`, `server.leaving.too`; actions `server.leave.sure`, `server.leave.cancel` | The server that the player is about to leave, and the characters they have there that would leave as well. Without `server.leave.sure` on a screen nobody is asked |
 | `server.away`, `server.problem`; action `server.reconnect` | The connection to the server in front is lost and the program tries to get another one, and why it was lost; tries at once |
 | action `sizes.reset` | Every size that was pulled goes back |
-| action `about.open(address)` | Opens a page in the browser: one of the links of the screen `about`, or one that is written out in the theme, without a `{value}` |
+| action `about.open(address)` | Opens a page in the browser: one of the links of the screen `about`, or one that is written out in the theme. The player is asked before one of the theme opens |
 
 ### servers
 
@@ -1251,7 +1271,7 @@ between each other.
 | `address-open`, `address-join`, `address-save`, `address-close` | |
 | `edit-save`, `edit-cancel`, `edit-remove` | |
 | `export`, `import` | The saved servers as text |
-| `browse(address)`, `fanat` | Opens a link of the server's text in the browser; Phone Fanat |
+| `browse(address)`, `fanat` | Opens the `link` of one of the `words` in the browser, after a question; Phone Fanat |
 
 ### courtroom
 
@@ -1279,7 +1299,7 @@ and color:
 | `notice`; action `notice.close` | What the server has to tell the player; closing it brings the next one |
 | `clock.0` … `clock.4`, `clock.0.running` …, `clocks.any` | Which clocks the server shows, and which of them run |
 | list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; actions `emote(id)`, `emote.next` | |
-| `emote.preview`, `emote.preview.name`, `emote.preview.missing`; actions `emote.look(id)`, `emote.leave` | The player looks at an emote, with the mouse or because it is held, and `emote.preview.name` is its name: `emote.look` in the `on-enter` of its button, `emote.leave` in the `on-leave`. The character appears in the element with the id `emote-preview`. Where the element is shown all the time, it has the chosen emote while the player looks at none |
+| `emote.preview`, `emote.preview.name`, `emote.preview.missing` | The player looks at an emote, with the mouse or because it is held, and `emote.preview.name` is its name. For the mouse, its button needs `preview="{e.id}"`. The character appears in the element with the id `emote-preview`. Where the element is shown all the time, it has the chosen emote while the player looks at none |
 | `emote.preview.held`; actions `emote.hold(id)`, `emote.preview.close` | The preview of this emote stays, for example after a right click, until it is closed. It changes to the emote that the player chooses. |
 | `emote.preview.preanimation`, `.idle`, `.talking`, `.after`; `emote.preview.can.preanimation`, `.idle`, `.talking`, `.after`; action `emote.preview.play(name)` | Which picture of the held emote plays: before the text, without it, during it or after it; and which of them the emote has |
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
@@ -1292,7 +1312,7 @@ and color:
 | `effect`; element `effect` | There is an effect that belongs before the chatbox; the program shows it in the element with this id |
 | `sticker`; element `sticker` | The speaker's character has a picture to lie over the chatbox; the program shows it in the element with this id |
 | `comment`, `comment.name`, `comment.shown`, `comment.again`, `comment.left`; elements `comment-picture`, `comment-message` | A member of a pair group comments while another one speaks: a number for each of them, so use it as `key`; whose comment it is; there is something to read; they have commented before; it belongs on the left, as the speaker stands on the right. The program shows the character and the text in the elements with these ids |
-| `shown.evidence`, `shown.name`, `shown.picture`, `shown.left`, `shown.again`; action `evidence.open(number)` | The evidence shown with a message, on which side, and whether it has shown before |
+| `shown.evidence`, `shown.name`, `shown.picture`, `shown.left`, `shown.again`; action `evidence.open` | The evidence shown with a message, on which side, and whether it has shown before. The action opens it in the court record |
 | `judge` | The player may use the controls of a judge |
 | `invitation`, `invitation.group`, `invitation.members`, `invitation.commentary`, `invitation.seconds`; actions `pair.accept`, `pair.decline` | Who invites the player to a pair group; the name of the group, which can be empty; how many are in it; the player would comment from the corner; how long the invitation can still be answered |
 
@@ -1339,7 +1359,7 @@ and color:
 | `log.search` (bind), `log.filter` (bind), `log.unfound`; action `log.search.clear` | What the log shows. The filter is empty, `messages`, `songs`, `evidence`, `called`, `own` or the name of a text color, such as `green` |
 | `log.reversed` | The newest line comes first, in this log and in `ooc` |
 | list `log`: `id`, `name`, `time` (empty unless the player wants it), `own`, `waiting`, `called`, `message`, `text`, `shout`, `song`, `silence`, `evidence` | One entry for each thing that has happened; `called` when one of the player's call words is in it |
-| list `log.<id>`: `text`, `color`, `bold`, `italic`, `link`; action `link.open(address)` | The parts of its message; those of a web address have `link`, and only these can be opened |
+| list `log.<id>`: `text`, `color`, `bold`, `italic`, `link`; action `link.open(address)` | The parts of its message; those of a web address have `link`, and only these can be opened, after a question |
 | list `ooc`: `id`, `name`, `time`, `server`; list `ooc.<id>`: `text`, `link` | |
 | `ooc.name`, `ooc.text` (bind); actions `ooc-say`, `link.open(address)` | |
 | list `ooc.hints`: `id`, `text`, `detail`, `on`; `ooc.hints.any`; action `ooc.hint.take(id)` | What can follow in the command that is being written in the field `ooc-text`. Up, Down and Tab choose one; give each the id `ooc-hint-{h.id}` so that the list scrolls to it |
@@ -1354,9 +1374,9 @@ and color:
 | list `commands`: `id`, `description`, `star`, `ready`, `on`, `first`, `last`, `group`, `icon`, `color`, `favorites`, `count`; actions `command.open(id)`, `command.star(id)`, `command.run(id)` | Those of the group, or all that match the search. The `first` of each group has what its heading shows, from `group` to `count`. A `ready` one needs nothing filled in |
 | list `command.forms`: `id`, `usage`, `on`; action `command.form(id)` | The ways to use the open command, when there are several |
 | list `command.arguments`: `id`, `name`, `description`, `usual`, `optional`, `secret`, `picked`; `command.value.<id>` (bind) | What it needs. A `picked` one has no field, only values. The field `command-value-0` gets the keyboard |
-| list `command.values.<id>`: `id`, `text`, `detail`, `on`; action `command.pick(argument.value)` | Values for one of them |
-| `command.aliases`, `command.line`, `command.missing`; actions `command.run`, `command.reset` | Its other names, the line it makes, and what is still needed |
-| `command.sent`, list `command.answers`: `text` | The line that ran, and what the server has said since |
+| list `command.values.<id>`: `id`, `place`, `text`, `detail`, `on`; action `command.pick(place)` | Values for one of them |
+| `command.aliases`, `command.line`, `command.missing`; actions `command.run`, `command.reset` | Its other names, the line it makes (bind, for an `<input readonly="yes">`), and what is still needed |
+| `command.sent`, `command.sent.line` (bind, readonly), list `command.answers`: `text` | Whether a line ran, which one, and what the server has said since |
 
 **Server settings.** Those of the server and of the area, on servers that send them.
 
@@ -1411,7 +1431,7 @@ and color:
 | `evidence.presented` | Goes with the next message |
 | list `evidence.pictures`: `name`, `picture`, `own`, `on`; `evidence.picking`, `evidence.pictures.any`, `evidence.pictures.count`, `evidence.unpicked` | Choosing a picture |
 | list `evidence.files`: `name`, `on`; `evidence.file` (bind), `evidence.file.known`, `evidence.file.failed`, `evidence.files.any` | Saved collections |
-| actions `evidence.look(id)`, `evidence.examine(id)`, `evidence.present`, `evidence.show(own)`, `evidence.close` | |
+| actions `evidence.examine(id)`, `evidence.present`, `evidence.show(own)`, `evidence.close` | `preview="{e.id}"` shows a piece while the mouse is on it |
 | actions `evidence.add`, `evidence.save`, `evidence.discard`, `evidence.keep-writing`, `evidence.newer`, `evidence.delete`, `evidence.copy` | |
 | actions `evidence.pictures`, `evidence.pictures.pick(name)` | |
 | actions `evidence.files`, `evidence.files.load(name)`, `evidence.files.save`, `evidence.files.folder` | |
@@ -1451,7 +1471,7 @@ The element with the id `pairing-preview` shows the player and their partner on 
 | `look.tint.hue`, `look.split`, `look.split.from`, `look.split.hue`, `look.glitch` (bind) | |
 | `look.tint.<color>`, `look.outline.<color>`, `look.split.color.<color>`, `look.glitch-colors.<colors>` | The chosen color, written like `ff4646`, or `none` |
 | actions `look.tint(color)`, `look.outline(color)`, `look.split.color(color)`, `look.glitch-colors(colors)` | |
-| `look.letters`, `look.words` (bind), `look.selected`, `look.words.any`; list `look.words`: `id`, `text`, `effect`; action `look.words.remove(id)` | Effects of the letters: of all, and of the selected words |
+| `look.letters`, `look.words` (bind), `look.selected`, `look.words.any`; list `look.words`: `id`, `effect`, with the words in `look.word.<id>` (bind, readonly); action `look.words.remove(id)` | Effects of the letters: of all, and of the selected words. `look.selected` is on while there are some |
 | list `look.path`: `x`, `y`, `length`, `angle`; action `look.path.clear` | The way the character moves |
 | `look.usual`, `look.known`; action `look.reset` | Nothing is changed; the server passes styles on |
 
@@ -1465,17 +1485,17 @@ it shows. Without this screen, panels cannot leave the courtroom.
 | Name | |
 |---|---|
 | list `cards`: `id`, `element`, `name`, `real`, `character`, `icon`, `initials`, `kind`, `badge`, `count`, `folders`, `color`, `selected`, `starred`, `saved`, `taken`, `worn`; actions `press(id)`, `use(id)`, `star(id)` | The characters. `press` selects one, and plays it when it is a free one of the server; `use` plays or wears it, which is what a double click is for |
-| list `drawer`: `kind`, `id`, `element`, `name`, `icon`, `color`, `count`, `action`, `open`, `own`, `here`, `filled`, `with` | The folders on the left. `kind` is `head`, `row`, `look`, `delete`, `new` or `create`; a row has the action to do in `action` |
+| list `drawer`: `kind`, `id`, `element`, `name`, `icon`, `color`, `count`, `row`, `open`, `own`, `here`, `filled`, `with`; action `drawer(row)` | The folders on the left. `kind` is `head`, `row`, `look`, `delete`, `new` or `create`; the action opens a row |
 | list `sorts`: `id`, `name`, `on`, `reversed`; action `sort(id)` | |
 | `wardrobe.search` (bind), `source`, `count`, `empty`, `hint`, `note`, `shows.taken` (bind); action `wardrobe.search.clear` | |
 | `as.grid`, `as.list`; action `layout(grid)` | |
-| `selected.name`, `selected.character`, `selected.real`; list `actions`: `id`, `name`, `main`, `risky` | What can be done with the selected character. The button has `on-click="do-{a.id}"` |
+| `selected.name`, `selected.character`, `selected.real`; list `actions`: `id`, `name`, `main`, `risky`; action `do(id)` | What can be done with the selected character |
 | `bar`; actions `bar-close`, `remove` | What the bar asks for: `nickname` or `remove` |
 | `nickname` (bind), `nickname.has`; actions `nickname-save`, `nickname-clear` | |
 | `menu`, `menu.empty`; list `choices`: `id`, `name`, `icon`, `color`; `in-folder.<id>` (bind) | In which folders it is |
 | `you.shown`, `you.name`, `you.text`, `you.icon`, `you.initials`, `you.worn`, `entered`, `can.watch`; actions `take-off`, `watch` | The player |
 | `folder.name` (bind), `folder.problem`; lists `icons`, `colors`: `id`, `on`; actions `folder-new`, `folder-save`, `folder-cancel`, `folder-look(id)`, `folder-icon(id)`, `folder-color(id)`, `folder-delete(id)`, `folder-delete-all`, `folder-delete-keep` | |
-| `add`, `add.text`, `add.folder` (bind), `add.fresh`, `add.label`, `add.import`; list `names`: `name`, `about`, `icon`, `initials`, `saved`; list `targets`: `id`, `name`; actions `add-open`, `add-save`, `add-close` | Adding characters |
+| `add`, `add.text`, `add.folder` (bind), `add.fresh`, `add.label`, `add.import`; list `names`: `id`, `about`, `icon`, `saved`, with the name in `add.name.<id>` (bind, readonly); list `targets`: `id`, `name`; actions `add-open`, `add-save`, `add-close` | Adding characters |
 
 ### settings
 
@@ -1493,7 +1513,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `text.interfaceSize` (bind) | The size of everything in percent, from 75 to 200 |
 | `settings.search` (bind); action `settings.search.clear` | What the player looks for. No part of the settings is on meanwhile |
 | list `hotkeys`: `id`, `key`, `waiting`, `refused`; `hotkeys.any`; actions `hotkey.add`, `hotkey.change(id)`, `hotkey.remove(id)` | The keys that the player has given something to do. While one is waiting, the next key becomes its key; one that is needed for writing is refused |
-| list `hotkey.<id>`: `id`, `number`, `first`, `hint`; `hotkey.<id>.<step>.do`, `hotkey.<id>.<step>.text` (bind); actions `hotkey.step.add(id)`, `hotkey.step.remove(id.step)`, `hotkey.step.up(id.step)` | What one does, step by step. With a `hint`, the step needs a text |
+| list `hotkey.<id>`: `id`, `place`, `number`, `first`, `hint`; `hotkey.<id>.<step>.do`, `hotkey.<id>.<step>.text` (bind); actions `hotkey.step.add(id)`, `hotkey.step.remove(place)`, `hotkey.step.up(place)` | What one does, step by step. With a `hint`, the step needs a text |
 | list `hotkey.actions`: `id`, `title` | What a step can do. This comes from the program and is the same in every theme |
 | `chat.showname`, `chat.oocName` (bind) | The names that the player goes by |
 | `media.useFolders`, `media.usePackages`, `media.useWeb` (bind) | Where pictures and sounds may come from |
@@ -1651,7 +1671,9 @@ help with that or stand in its way.
 - **A newer AsyncAO** may bring new parts of screens. Your theme goes on working without them, since it is whole; players
   just do not see them. To add them, copy the new files over yours and keep `my/`, or take over the module that you miss.
   The list of changes in each release names new values and actions.
-- **The number in `format`** goes up only when old themes would no longer work.
+- **The number in `format`** goes up only when old themes would no longer work. Since 3, a theme no longer sees what the
+  player writes: `on-enter`, `on-leave` and `<output>` are gone, and actions take no values that are put together. See
+  [What a theme cannot see](#what-a-theme-cannot-see).
 - **Windows, Linux and macOS** show the same picture as long as the theme brings its fonts. A font such as `"Segoe UI"` is
   only there on some systems, so name another one after it.
 - **Capital letters in file names count** on Linux, not on Windows. Write `Logo.png` the same way everywhere, or better use

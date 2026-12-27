@@ -1,6 +1,7 @@
 #include "app/chatlogs.h"
 #include "app/logspage.h"
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -195,25 +196,25 @@ void ChatLogsTest::thePageFindsWhatWasSaid()
     QVERIFY(!isShown(u"logs-visit-1"_s));
     QVERIFY(!isShown(u"logs-lines"_s));
     // The search looks at all servers while none is open.
-    Q_EMIT screen->valueEdited(u"logs.search"_s, u"hold"_s);
+    Q_EMIT screen->valueEdited(u"logs.search"_s, typed(u"hold"_s));
     QTRY_VERIFY(isShown(u"logs-line-1"_s));
     QVERIFY(isShown(u"logs-line-0"_s));
-    Q_EMIT screen->valueEdited(u"logs.search"_s, u"nick"_s);
+    Q_EMIT screen->valueEdited(u"logs.search"_s, typed(u"nick"_s));
     QVERIFY(isShown(u"logs-line-0"_s));
     QVERIFY(!isShown(u"logs-line-1"_s));
-    Q_EMIT screen->actionRequested(u"logs.server(1)"_s);
+    Q_EMIT screen->actionRequested(written(u"logs.server(1)"_s));
     QTRY_VERIFY(!isShown(u"logs-line-0"_s));
     QVERIFY(isShown(u"logs-visit-1"_s));
     QVERIFY(!isShown(u"logs-visit-0"_s));
-    Q_EMIT screen->actionRequested(u"logs.close"_s);
+    Q_EMIT screen->actionRequested(written(u"logs.close"_s));
     QVERIFY(!isShown(u"logs-lines"_s));
-    Q_EMIT screen->actionRequested(u"logs.visit(1)"_s);
+    Q_EMIT screen->actionRequested(written(u"logs.visit(1)"_s));
     QTRY_VERIFY(isShown(u"logs-line-1"_s));
 
-    Q_EMIT screen->actionRequested(u"logs.copy(1)"_s);
+    Q_EMIT screen->actionRequested(written(u"logs.copy(1)"_s));
     QCOMPARE(QGuiApplication::clipboard()->text(), u"[x] Maya: Burgers"_s);
     // Choosing it again closes it, with what was said there.
-    Q_EMIT screen->actionRequested(u"logs.server(1)"_s);
+    Q_EMIT screen->actionRequested(written(u"logs.server(1)"_s));
     QVERIFY(!isShown(u"logs-visit-1"_s));
     QVERIFY(!isShown(u"logs-lines"_s));
 }
@@ -235,15 +236,15 @@ void ChatLogsTest::longLogsHavePages()
         return screen->item(id) != nullptr;
     };
     QTRY_VERIFY(isShown(u"logs-server-0"_s));
-    Q_EMIT screen->actionRequested(u"logs.visit(0)"_s);
+    Q_EMIT screen->actionRequested(written(u"logs.visit(0)"_s));
     QTRY_VERIFY(isShown(u"logs-line-299"_s));
     QVERIFY(!isShown(u"logs-line-300"_s));
     for (int i = 0; i < 2; ++i) {
-        Q_EMIT screen->actionRequested(u"logs.page.next"_s);
+        Q_EMIT screen->actionRequested(written(u"logs.page.next"_s));
         QVERIFY(isShown(u"logs-line-309"_s));
         QVERIFY(!isShown(u"logs-line-299"_s));
     }
-    Q_EMIT screen->valueEdited(u"logs.search"_s, u"12"_s);
+    Q_EMIT screen->valueEdited(u"logs.search"_s, typed(u"12"_s));
     QVERIFY(isShown(u"logs-line-12"_s));
     QVERIFY(!isShown(u"logs-line-13"_s));
 }
@@ -259,16 +260,16 @@ void ChatLogsTest::theLogCanBeSearched()
         all.sort();
         return all;
     };
-    Q_EMIT m_screen->valueEdited(u"log.search"_s, u"maya burg"_s);
+    Q_EMIT m_screen->valueEdited(u"log.search"_s, typed(u"maya burg"_s));
     QCOMPARE(texts(), QStringList(u"Burgers"_s));
-    Q_EMIT m_screen->valueEdited(u"log.search"_s, u"nobody"_s);
+    Q_EMIT m_screen->valueEdited(u"log.search"_s, typed(u"nobody"_s));
     QVERIFY(!text(u"log.unfound"_s).isEmpty());
-    Q_EMIT m_screen->valueEdited(u"log.search"_s, QString());
-    Q_EMIT m_screen->valueEdited(u"log.filter"_s, u"songs"_s);
+    Q_EMIT m_screen->valueEdited(u"log.search"_s, typed(QString()));
+    Q_EMIT m_screen->valueEdited(u"log.filter"_s, typed(u"songs"_s));
     QCOMPARE(texts(), QStringList(u"Trial"_s));
-    Q_EMIT m_screen->valueEdited(u"log.filter"_s, u"red"_s);
+    Q_EMIT m_screen->valueEdited(u"log.filter"_s, typed(u"red"_s));
     QCOMPARE(texts(), QStringList(u"Some red text"_s));
-    Q_EMIT m_screen->valueEdited(u"log.filter"_s, QString());
+    Q_EMIT m_screen->valueEdited(u"log.filter"_s, typed(QString()));
     QCOMPARE(texts().size(), 3);
 }
 

@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <QTest>
 
@@ -216,7 +217,7 @@ void PlayerPartTest::moderatorsBan()
     click(u"players-ban"_s);
     type(u"players-reason"_s, "x");
     type(u"players-length"_s, length);
-    Q_EMIT m_screen->valueEdited(u"players.unit"_s, unit);
+    Q_EMIT m_screen->valueEdited(u"players.unit"_s, typed(unit));
     if (isForever) {
         click(u"players-forever"_s);
         click(u"players-send"_s);
@@ -230,7 +231,7 @@ void PlayerPartTest::nothingIsSentByMistake()
 {
     // Only for moderators.
     click(u"player-2"_s);
-    Q_EMIT m_screen->actionRequested(u"players.ban"_s);
+    Q_EMIT m_screen->actionRequested(written(u"players.ban"_s));
     QVERIFY(text(u"players.task"_s).isEmpty());
 
     logIn();
@@ -239,19 +240,19 @@ void PlayerPartTest::nothingIsSentByMistake()
     for (const QByteArray &length : {"0"_ba, "-5"_ba, "abc"_ba, "9999999999"_ba, "2000000"_ba}) {
         type(u"players-length"_s, length);
         QVERIFY2(!text(u"players.length.wrong"_s).isEmpty(), length.constData());
-        Q_EMIT m_screen->actionRequested(u"players.send"_s);
+        Q_EMIT m_screen->actionRequested(written(u"players.send"_s));
     }
     // The login ends in between.
     send(u"AUTH#-1#%"_s);
     QTRY_VERIFY(text(u"players.task"_s).isEmpty());
-    Q_EMIT m_screen->actionRequested(u"players.send"_s);
+    Q_EMIT m_screen->actionRequested(written(u"players.send"_s));
 
     click(u"players-report"_s);
-    Q_EMIT m_screen->valueEdited(u"players.reason"_s, QString(256, u'x'));
+    Q_EMIT m_screen->valueEdited(u"players.reason"_s, typed(QString(256, u'x')));
     QVERIFY(!text(u"players.reason.long"_s).isEmpty());
-    Q_EMIT m_screen->actionRequested(u"players.send"_s);
-    Q_EMIT m_screen->valueEdited(u"players.reason"_s, u"last"_s);
-    Q_EMIT m_screen->actionRequested(u"players.send"_s);
+    Q_EMIT m_screen->actionRequested(written(u"players.send"_s));
+    Q_EMIT m_screen->valueEdited(u"players.reason"_s, typed(u"last"_s));
+    Q_EMIT m_screen->actionRequested(written(u"players.send"_s));
     QTRY_COMPARE(sent(u"ZZ"_s), QStringList{u"ZZ#last#2#%"_s});
     QVERIFY(sent(u"MA"_s).isEmpty());
 }
@@ -293,8 +294,8 @@ void PlayerPartTest::charactersAreMutedByName()
     send(u"PV#1#CID#0#%"_s);
     QTRY_VERIFY(m_room->character().has_value());
     const auto mute = [this](const QString &name) {
-        Q_EMIT m_screen->valueEdited(u"players.mute.name"_s, name);
-        Q_EMIT m_screen->actionRequested(u"players.mute.add"_s);
+        Q_EMIT m_screen->valueEdited(u"players.mute.name"_s, typed(name));
+        Q_EMIT m_screen->actionRequested(written(u"players.mute.add"_s));
     };
 
     mute(u"nobody"_s);

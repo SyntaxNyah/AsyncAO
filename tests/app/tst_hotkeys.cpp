@@ -69,7 +69,9 @@ QStringList HotkeysTest::requested()
 {
     QStringList actions;
     for (const QList<QVariant> &arguments : std::as_const(*m_requested)) {
-        actions.append(arguments.constFirst().toString());
+        const auto request = arguments.constFirst().value<ao::ui::Request>();
+        const QString text = request.argument().shown();
+        actions.append(text.isEmpty() ? request.name() : request.name() + u'(' + text + u')');
     }
     m_requested->clear();
     return actions;

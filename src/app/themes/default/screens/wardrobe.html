@@ -48,7 +48,7 @@
       <div class="hint-text" if="bar == 'hint'">{hint}</div>
       <div class="chosen" if="bar == 'actions'"><div class="name">{selected.name}</div><div class="real" if="selected.real">{selected.real}</div></div>
       <repeat model="actions" as="a">
-        <button id="do-{a.id}" class.strong="{a.main}" class.danger="{a.risky}" on-click="do-{a.id}">{a.name}</button>
+        <button id="do-{a.id}" class.strong="{a.main}" class.danger="{a.risky}" on-click="do({a.id})">{a.name}</button>
       </repeat>
       <div class="ask" if="bar == 'nickname'">Nickname for {selected.character}</div>
       <input id="nickname" if="bar == 'nickname'" bind="nickname" placeholder="Only you see it" on-submit="nickname-save">
@@ -78,7 +78,7 @@
     <div class="folder-list">
       <repeat model="drawer" as="d">
         <div class="drawer-head" if="d.kind == 'head'">{d.name}</div>
-        <div id="{d.element}" class="folder {d.color}" class.open="{d.open}" class.own="{d.own}" if="d.kind == 'row'" on-click="{d.action}">
+        <div id="{d.element}" class="folder {d.color}" class.open="{d.open}" class.own="{d.own}" if="d.kind == 'row'" on-click="drawer({d.row})">
           <div class="icon icon-{d.icon} {d.color}"></div>
           <div class="name">{d.name}</div>
           <div class="here" if="d.here"><div class="icon icon-check"></div></div>
@@ -118,7 +118,7 @@
         <div class="dim" if="!add.import">What the server has no character for is saved as an iniswap.</div>
         <div class="added" if="!add.import">
           <repeat model="names" as="n">
-            <div class="added-row" class.known="{n.saved}"><div class="picture"><module src="modules/face.html" name="add-{n.name}" icon="{n.icon}" initials="{n.initials}"></module></div><div class="name">{n.name}</div><div class="dim">{n.about}</div></div>
+            <div class="added-row" class.known="{n.saved}"><div class="picture"><module src="modules/face.html" name="add-{n.id}" icon="{n.icon}" initials=""></module></div><input class="name" readonly="yes" bind="add.name.{n.id}"><div class="dim">{n.about}</div></div>
           </repeat>
         </div>
       </div>

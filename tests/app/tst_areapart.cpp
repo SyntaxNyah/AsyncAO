@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <QSignalSpy>
 #include <QTest>
@@ -116,9 +117,9 @@ void AreaPartTest::anOldListSendsNothing()
     const QString old = u"areas.go(%1)"_s.arg(areas().value(1).value(u"id"_s));
     send(u"FA#Attic#Cellar#%"_s);
     QTRY_COMPARE(values(u"name"_s), u"Attic|Cellar"_s);
-    Q_EMIT m_screen->actionRequested(old);
+    Q_EMIT m_screen->actionRequested(written(old));
     for (const QString &bad : {u"areas.go()"_s, u"areas.go(1)"_s, u"areas.go(x-y)"_s, u"areas.go(1-99)"_s}) {
-        Q_EMIT m_screen->actionRequested(bad);
+        Q_EMIT m_screen->actionRequested(written(bad));
     }
     m_screen->ensurePolished();
     click(id(0));
@@ -194,8 +195,8 @@ void AreaPartTest::anEmptyThemeWorks()
     m_screen->ensurePolished();
     send(u"ARUP#0#5#0#1#%"_s);
     QTRY_COMPARE(values(u"players"_s), u"5|0|1"_s);
-    Q_EMIT m_screen->actionRequested(u"areas.search.clear"_s);
-    Q_EMIT m_screen->actionRequested(u"areas.go(%1)"_s.arg(areas().value(0).value(u"id"_s)));
+    Q_EMIT m_screen->actionRequested(written(u"areas.search.clear"_s));
+    Q_EMIT m_screen->actionRequested(written(u"areas.go(%1)"_s.arg(areas().value(0).value(u"id"_s))));
     QTRY_COMPARE(gone(), QStringList{u"MC#Lobby#-1#%"_s});
     (void)m_window->grabWindow();
 }

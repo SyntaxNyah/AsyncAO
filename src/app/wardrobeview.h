@@ -64,6 +64,10 @@ struct WardrobeView
 [[nodiscard]] bool showsSameCards(const WardrobeView &view, const WardrobeView &other);
 
 inline constexpr qsizetype mostAddedNames = 200;
+// What the page calls the icon of a character whose name is being typed. It does not say which.
+[[nodiscard]] QString addedIconName(const QString &character);
+// The rows of the drawer that are no folders.
+inline constexpr std::array sourceRows{QLatin1StringView("characters"), QLatin1StringView("iniswaps")};
 
 [[nodiscard]] QList<wardrobe::Group> shownCards(const WardrobeView &view, const Room &room,
                                                 const wardrobe::Wardrobe &saved, const QStringList &iniswaps);

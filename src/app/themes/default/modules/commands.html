@@ -46,18 +46,18 @@
                 <input id="command-value-{a.id}" type="password" if="!a.picked && a.secret" bind="command.value.{a.id}" on-submit="command.run">
                 <div class="command-help" if="a.description">{a.description}</div>
                 <div class="command-values">
-                  <repeat model="command.values.{a.id}" as="v"><div id="command-pick-{a.id}-{v.id}" class="chip" class.on="{v.on}" on-click="command.pick({a.id}.{v.id})">{v.text}<span class="chip-detail" if="v.detail"> {v.detail}</span></div></repeat>
+                  <repeat model="command.values.{a.id}" as="v"><div id="command-pick-{a.id}-{v.id}" class="chip" class.on="{v.on}" on-click="command.pick({v.place})">{v.text}<span class="chip-detail" if="v.detail"> {v.detail}</span></div></repeat>
                 </div>
               </div>
             </repeat>
             <div class="command-end">
-              <div class="command-written">{command.line}</div>
+              <input id="command-line" class="command-written" readonly="yes" bind="command.line">
               <div class="command-missing" if="command.missing">Still needed: {command.missing}</div>
               <button id="command-reset" on-click="command.reset">Clear</button>
               <button id="command-run" class="strong" disabled="{command.missing}" on-click="command.run">Run</button>
             </div>
             <div class="command-answers" if="command.sent">
-              <div class="command-sent">Sent {command.sent}</div>
+              <div class="command-sent"><div>Sent</div><input id="command-sent-line" readonly="yes" bind="command.sent.line"></div>
               <repeat model="command.answers" as="w"><div class="command-answer">{w.text}</div></repeat>
             </div>
           </div>

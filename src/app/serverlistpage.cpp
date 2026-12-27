@@ -1,6 +1,6 @@
 #include "app/serverlistpage.h"
 
-#include "app/links.h"
+#include "app/linkquestion.h"
 #include "app/proxysettings.h"
 #include "app/typing.h"
 #include "identity/hardwareid.h"
@@ -63,13 +63,13 @@ ServerListPage::~ServerListPage() = default;
 
 void ServerListPage::handleActions()
 {
-    m_handlers.onAction(u"press"_s, [this](const QString &id) { press(id); });
-    m_handlers.onAction(u"join"_s, [this](const QString &id) { joinServer(id); });
+    m_handlers.onAction(u"press"_s, {{u"rows"_s}}, [this](const QString &id) { press(id); });
+    m_handlers.onAction(u"join"_s, {{u"rows"_s}}, [this](const QString &id) { joinServer(id); });
     m_handlers.onAction(u"join-marked"_s, [this](const QString &) { joinServer(m_marked); });
     m_handlers.onAction(u"join-last"_s, [this](const QString &) { joinLast(); });
     m_handlers.onAction(u"join-again"_s, [this](const QString &) { joinAgain(); });
-    m_handlers.onAction(u"star"_s, [this](const QString &id) { toggleSaved(id); });
-    m_handlers.onAction(u"edit"_s, [this](const QString &id) { startEdit(id); });
+    m_handlers.onAction(u"star"_s, {{u"rows"_s}}, [this](const QString &id) { toggleSaved(id); });
+    m_handlers.onAction(u"edit"_s, {{u"rows"_s}}, [this](const QString &id) { startEdit(id); });
     m_handlers.onAction(u"edit-save"_s, [this](const QString &) { saveEdit(); });
     m_handlers.onAction(u"edit-cancel"_s, [this](const QString &) { m_edited.clear(); });
     m_handlers.onAction(u"edit-remove"_s, [this](const QString &) { toggleSaved(std::exchange(m_edited, QString())); });
@@ -82,10 +82,9 @@ void ServerListPage::handleActions()
     m_handlers.onAction(u"show-old"_s, [this](const QString &) { m_showsOld = true; });
     connect(&m_search, &SearchText::changed, this, &ServerListPage::followSearch);
     m_handlers.onAction(u"reload"_s, [this](const QString &) { fetch(); });
-    m_handlers.onAction(u"browse"_s, [this](const QString &link) {
-        const ShownServer *marked = m_rows.find(m_marked);
-        if (marked != nullptr && std::ranges::contains(wordsOf(marked->about), link, &Word::link)) {
-            openWebPage(QUrl(link));
+    m_handlers.onAction(u"browse"_s, {{u"words"_s, u"link"_s}}, [this](const QString &page) {
+        if (m_screen.window() != nullptr) {
+            LinkQuestion::ask(*m_screen.window(), QUrl(page));
         }
     });
     m_handlers.onAction(u"problem-close"_s, [this](const QString &) {
@@ -606,13 +605,13 @@ void ServerListPage::addStrip(ui::Model &model) const
 void ServerListPage::addForms(ui::Model &model) const
 {
     auto &texts = model.texts;
-    texts.insert(u"address.text"_s, m_form.address);
-    texts.insert(u"address.name"_s, m_form.name);
+    model.fields.insert(u"address.text"_s, m_form.address);
+    model.fields.insert(u"address.name"_s, m_form.name);
     texts.insert(u"address.secure"_s, flag(m_form.isSecure));
     texts.insert(u"address.wrong"_s, flag(m_form.isWrong));
     texts.insert(u"address.label"_s, m_isJoining ? tr("Joining…") : tr("Connect"));
-    texts.insert(u"edit.text"_s, m_edit.address);
-    texts.insert(u"edit.name"_s, m_edit.name);
+    model.fields.insert(u"edit.text"_s, m_edit.address);
+    model.fields.insert(u"edit.name"_s, m_edit.name);
     texts.insert(u"edit.secure"_s, flag(m_edit.isSecure));
     texts.insert(u"edit.wrong"_s, flag(m_edit.isWrong));
 }
@@ -643,7 +642,7 @@ ui::Model ServerListPage::model() const
     const qsizetype old = m_rows.counts(false).old;
     texts.insert(u"list.old"_s, old > 0 ? tr("Show incompatible (%1)").arg(old) : QString());
     texts.insert(u"list.showsold"_s, flag(m_showsOld));
-    texts.insert(u"servers.search"_s, m_search.text());
+    m_search.addTo(model);
     texts.insert(u"saved.any"_s, flag(!m_saved.saved().isEmpty()));
     const QList<ServerVisit> visits = m_saved.visits();
     const bool showsLast = !visits.isEmpty() && !m_isJoining && m_joinProblem.isEmpty();

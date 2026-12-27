@@ -1,4 +1,5 @@
 #include "courtroomserver.h"
+#include "input.h"
 
 #include <cstdint>
 
@@ -53,7 +54,7 @@ QStringList WritingPartTest::said()
     const qsizetype before = m_received->size();
     // Longer than the pause in which a second Enter is the same one.
     QTest::qWait(350);
-    Q_EMIT m_screen->actionRequested(u"say"_s);
+    Q_EMIT m_screen->actionRequested(written(u"say"_s));
     return QTest::qWaitFor([this, before] { return m_received->size() > before; }) ? lastSaid() : QStringList();
 }
 
@@ -85,10 +86,10 @@ void WritingPartTest::theWholeTextHasAColor()
     QTRY_COMPARE(text(u"say"_s), QString());
     QCOMPARE(text(u"color"_s), u"red"_s);
 
-    Q_EMIT m_screen->actionRequested(u"color.pick( Green )"_s);
+    Q_EMIT m_screen->actionRequested(written(u"color.pick( Green )"_s));
     QCOMPARE(text(u"color"_s), u"green"_s);
     for (const QString &wrong : {u"rainbow"_s, u"mauve"_s, QString()}) {
-        Q_EMIT m_screen->actionRequested(u"color.pick(%1)"_s.arg(wrong));
+        Q_EMIT m_screen->actionRequested(written(u"color.pick(%1)"_s.arg(wrong)));
         QCOMPARE(text(u"color"_s), u"green"_s);
     }
 }

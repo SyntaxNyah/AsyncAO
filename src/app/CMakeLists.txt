@@ -2,7 +2,6 @@
 
 qt_add_library(ao_app STATIC
     aboutmodel.cpp aboutmodel.h
-    action.cpp action.h
     areapart.cpp areapart.h
     chattext.cpp chattext.h
     chatlogs.cpp chatlogs.h
@@ -40,6 +39,7 @@ qt_add_library(ao_app STATIC
     evidencepictures.cpp evidencepictures.h
     judgepart.cpp judgepart.h
     handlers.cpp handlers.h
+    linkquestion.cpp linkquestion.h
     links.cpp links.h
     releasenotes.cpp releasenotes.h
     lettermotion.cpp lettermotion.h

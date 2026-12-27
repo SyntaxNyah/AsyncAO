@@ -20,7 +20,7 @@ PositionPart::PositionPart(ui::Screen &screen, Courtroom &courtroom, QObject *pa
         Q_EMIT changed();
     });
     // Without a name, the usual one of the character.
-    m_handlers.onAction(u"position.pick"_s, [this](const QString &name) {
+    m_handlers.onAction(u"position.pick"_s, {{u"position.list"_s, u"name"_s}}, [this](const QString &name) {
         m_list.close();
         m_courtroom.moveTo(name);
         Q_EMIT changed();

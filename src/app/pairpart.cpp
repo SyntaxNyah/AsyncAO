@@ -29,7 +29,7 @@ PairPart::PairPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Co
 
 void PairPart::handleInput()
 {
-    m_handlers.onNumber(u"pairing.choose"_s, [this](int number) {
+    m_handlers.onNumber(u"pairing.choose"_s, {{u"pairing"_s}}, [this](int number) {
         if (pairsPlayers()) {
             Q_EMIT playerChosen(number);
         } else {

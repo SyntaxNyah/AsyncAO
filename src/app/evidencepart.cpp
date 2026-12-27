@@ -62,15 +62,18 @@ void EvidencePart::show(const std::optional<qsizetype> &looked)
 void EvidencePart::handleInput()
 {
     Evidence &evidence = m_courtroom.evidence();
-    m_handlers.onNumber(u"evidence.choose"_s, [&evidence](int id) { evidence.choose(id); });
-    // From the stage.
-    m_handlers.onNumber(u"evidence.open"_s, [&evidence](int id) {
-        evidence.setOwn(false);
-        evidence.choose(id);
-        evidence.open();
+    m_handlers.onNumber(u"evidence.choose"_s, {{u"evidence"_s}}, [&evidence](int id) { evidence.choose(id); });
+    // What is on the stage.
+    m_handlers.onAction(u"evidence.open"_s, [this, &evidence](const QString &) {
+        if (const auto &shown = m_courtroom.shownEvidence()) {
+            evidence.setOwn(false);
+            evidence.choose(shown->index);
+            evidence.open();
+        }
     });
-    m_handlers.onAction(u"evidence.look"_s, [this](const QString &id) { show(values::numberIn(id)); });
-    m_handlers.onAction(u"evidence.examine"_s, [this, &evidence](const QString &id) {
+    m_handlers.onPreview({u"evidence"_s},
+                         [this](const std::optional<QString> &id) { show(id ? values::numberIn(*id) : std::nullopt); });
+    m_handlers.onAction(u"evidence.examine"_s, {{u"evidence"_s}}, [this, &evidence](const QString &id) {
         show(std::nullopt);
         if (const std::optional<int> piece = values::numberIn(id)) {
             evidence.choose(*piece);
@@ -125,10 +128,11 @@ void EvidencePart::handlePictures()
         }
         Q_EMIT changed();
     });
-    m_handlers.onAction(u"evidence.pictures.pick"_s, [this](const QString &name) {
-        m_draftPicture = name;
-        m_courtroom.evidence().write(&Evidence::Item::image, name);
-    });
+    m_handlers.onAction(u"evidence.pictures.pick"_s, {{u"evidence.pictures"_s, u"name"_s}},
+                        [this](const QString &name) {
+                            m_draftPicture = name;
+                            m_courtroom.evidence().write(&Evidence::Item::image, name);
+                        });
     connect(&m_search, &SearchText::changed, this, &EvidencePart::changed);
 }
 
@@ -162,12 +166,13 @@ void EvidencePart::handleFiles()
         }
         Q_EMIT changed();
     });
-    m_handlers.onAction(u"evidence.files.load"_s, [this, &inventory](const QString &name) {
-        m_fileName = name;
-        m_failedFile.clear();
-        inventory.load(name);
-        Q_EMIT changed();
-    });
+    m_handlers.onAction(u"evidence.files.load"_s, {{u"evidence.files"_s, u"name"_s}},
+                        [this, &inventory](const QString &name) {
+                            m_fileName = name;
+                            m_failedFile.clear();
+                            inventory.load(name);
+                            Q_EMIT changed();
+                        });
     m_handlers.onAction(u"evidence.files.folder"_s, [&inventory](const QString &) {
         // Nothing has been saved in it before the first time.
         QDir().mkpath(inventory.folder());
@@ -178,6 +183,17 @@ void EvidencePart::handleFiles()
 QString EvidencePart::pictureOf(const QString &image) const
 {
     return m_courtroom.room().assets().evidence(image).toString();
+}
+
+QString EvidencePart::draftPicture() const
+{
+    // Another one for every text, and nothing that says which.
+    return u"evidence.draft:%1"_s.arg(qHash(m_draftPicture, QHashSeed::globalSeed()));
+}
+
+QString EvidencePart::addressOf(const QString &picture) const
+{
+    return picture == draftPicture() ? pictureOf(m_draftPicture) : picture;
 }
 
 void EvidencePart::addTo(ui::Model &model) const
@@ -194,7 +210,7 @@ void EvidencePart::addTo(ui::Model &model) const
                         {u"evidence.shown"_s, flag(shown.has_value())},
                         {u"evidence.name"_s, item.name},
                         {u"evidence.description"_s, item.description},
-                        {u"evidence.picture"_s, pictureOf(draft ? m_draftPicture : item.image)},
+                        {u"evidence.picture"_s, draft ? draftPicture() : pictureOf(item.image)},
                         {u"evidence.presented"_s, flag(evidence.presented().has_value())},
                         {u"evidence.playing"_s, flag(m_courtroom.room().character().has_value())},
                         {u"evidence.open"_s, flag(draft.has_value())},
@@ -203,23 +219,23 @@ void EvidencePart::addTo(ui::Model &model) const
                         {u"evidence.asks"_s, flag(evidence.isAsking())},
                         {u"evidence.changed"_s, flag(evidence.hasNewer())}});
     const QStringList &files = m_courtroom.inventory().saved();
+    model.fields.insert(u"evidence.file"_s, m_fileName);
     model.texts.insert({{u"evidence.own"_s, flag(evidence.isOwn())},
                         {u"evidence.area"_s, flag(!evidence.isOwn())},
                         {u"evidence.copied"_s, flag(evidence.isCopied())},
                         {u"evidence.files"_s, flag(m_showsFiles && evidence.isOwn())},
                         {u"evidence.files.any"_s, flag(!files.isEmpty())},
-                        {u"evidence.file"_s, m_fileName},
                         {u"evidence.file.known"_s, flag(files.contains(m_fileName.trimmed(), Qt::CaseInsensitive))},
-                        {u"evidence.file.failed"_s, m_failedFile}});
+                        {u"evidence.file.failed"_s, flag(!m_failedFile.isEmpty())}});
     QList<ui::Model::Entry> fileList;
     for (const QString &file : files) {
         fileList.append({{u"name"_s, file}, {u"on"_s, flag(file == m_fileName)}});
     }
     model.lists.insert(u"evidence.files"_s, fileList);
     if (draft) {
-        model.texts.insert({{u"evidence.draft.name"_s, draft->name},
-                            {u"evidence.draft.description"_s, draft->description},
-                            {u"evidence.draft.image"_s, draft->image}});
+        model.fields.insert({{u"evidence.draft.name"_s, draft->name},
+                             {u"evidence.draft.description"_s, draft->description},
+                             {u"evidence.draft.image"_s, draft->image}});
         m_search.addTo(model);
         addPictures(model);
     }

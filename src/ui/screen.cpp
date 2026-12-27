@@ -98,7 +98,7 @@ QStringList Screen::collect()
     for (const auto &node : m_page.nodes) {
         m_lazy.addInside(*node);
         m_assets.add(*node);
-        const QString sound = node->element->attributes.value(u"sound"_s);
+        const QString sound = wordFor(*node->element, u"sound"_s);
         if (!sound.isEmpty() && node->box->generatedBox.isEmpty() && m_soundPlayed.insert(node.get()).second) {
             sounds.append(sound);
         }
@@ -418,10 +418,9 @@ void Screen::updatePolish()
     } else if (std::exchange(m_page.needsRefresh, false)) {
         refresh();
     }
-    const QStringList actions = m_states.updateHover();
-    for (const QString &action : actions) {
-        // They can change the page, which is being brought up to date right now.
-        QMetaObject::invokeMethod(this, &Screen::actionRequested, Qt::QueuedConnection, action);
+    if (const auto pointed = m_states.updateHover()) {
+        // It can change the page, which is being brought up to date right now.
+        QMetaObject::invokeMethod(this, &Screen::pointedAt, Qt::QueuedConnection, *pointed);
     }
     m_styles.restyleByAnswersInside();
     m_elements.restyleChanged();

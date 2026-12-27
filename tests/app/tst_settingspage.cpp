@@ -2,6 +2,7 @@
 #include "app/media.h"
 #include "app/proxysettings.h"
 #include "app/settingspage.h"
+#include "input.h"
 #include "stubs.h"
 #include "ui/theme.h"
 
@@ -64,6 +65,7 @@ private Q_SLOTS:
     void extraHostsCanBeAddedAndMoved();
     void theSearchFindsSettings();
     void aMissingDeviceStaysChosen();
+    void theThemeGetsNothingTyped();
     void anEmptyThemeWorks();
 
 private:
@@ -129,7 +131,7 @@ void SettingsPageTest::onlyAManualProxyHasAnAddress()
 {
     QVERIFY(m_screen->item(u"proxy-address"_s) != nullptr);
 
-    Q_EMIT m_screen->valueEdited(u"network.proxy.mode"_s, u"Direct"_s);
+    Q_EMIT m_screen->valueEdited(u"network.proxy.mode"_s, typed(u"Direct"_s));
     m_screen->ensurePolished();
     QVERIFY(m_screen->item(u"proxy-address"_s) == nullptr);
     QCOMPARE(m_settings->proxyMode(), ProxyMode::Direct);
@@ -283,7 +285,7 @@ void SettingsPageTest::nobodyIsCalledWhenTheContextIsGone()
 
 void SettingsPageTest::checkboxesTurnTheirSettingOnAndOff()
 {
-    Q_EMIT m_screen->actionRequested(u"settings.tab(general)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"settings.tab(general)"_s));
     m_screen->ensurePolished();
     QVERIFY(m_screen->item(u"proxy-mode"_s) == nullptr);
     QCOMPARE(m_screen->model().texts.value(u"settings.tab.network"_s), QString());
@@ -309,7 +311,7 @@ void SettingsPageTest::theSearchFindsSettings()
     QVERIFY(m_screen->item(u"audio-blips-on-spaces"_s) != nullptr);
     QVERIFY(m_screen->item(u"proxy-mode"_s) == nullptr);
     QVERIFY(m_screen->item(u"audio-device"_s) == nullptr);
-    Q_EMIT m_screen->actionRequested(u"settings.tab(network)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"settings.tab(network)"_s));
     m_screen->ensurePolished();
     QVERIFY(m_screen->item(u"proxy-mode"_s) != nullptr);
     QVERIFY(m_screen->item(u"audio-blips-on-spaces"_s) == nullptr);
@@ -319,10 +321,14 @@ void SettingsPageTest::aMissingDeviceStaysChosen()
 {
     m_settings->audioDevice.set(u"gone"_s);
     m_settings->settingsTab.set(u"audio"_s);
-    QCOMPARE(m_screen->model().texts.value(u"audio.device.missing"_s), u"true"_s);
+    const auto isMissing = [this] {
+        const QList<ao::ui::Model::Entry> devices = m_screen->model().lists.value(u"audio.devices"_s);
+        return !devices.isEmpty() && devices.constFirst().value(u"id"_s) == u"gone";
+    };
+    QVERIFY(isMissing());
     QCOMPARE(m_screen->model().texts.value(u"audio.device"_s), u"gone"_s);
     m_settings->audioDevice.set(QString());
-    QCOMPARE(m_screen->model().texts.value(u"audio.device.missing"_s), QString());
+    QVERIFY(!isMissing());
 }
 
 void SettingsPageTest::foldersCanBeAddedAndRemoved()
@@ -333,22 +339,22 @@ void SettingsPageTest::foldersCanBeAddedAndRemoved()
     const QString second = m_folder->filePath(u"base"_s);
     QVERIFY(QDir().mkpath(second));
     const auto add = [this](const QString &path) {
-        Q_EMIT m_screen->valueEdited(u"media.folder"_s, path);
-        Q_EMIT m_screen->actionRequested(u"media.folder.add"_s);
+        Q_EMIT m_screen->valueEdited(u"media.folder"_s, typed(path));
+        Q_EMIT m_screen->actionRequested(written(u"media.folder.add"_s));
     };
 
     add(first);
     // Windows puts a copied path in quotes.
     add(u'"' + QDir::toNativeSeparators(second) + u'"');
     QCOMPARE(m_settings->mediaFolders(), (QStringList{first, second}));
-    QCOMPARE(m_screen->model().texts.value(u"media.folder"_s), QString());
+    QCOMPARE(shownIn(m_screen->model(), u"media.folder"_s), QString());
 
     add(second);
     add(u"base"_s);
     add(m_folder->filePath(u"missing"_s));
     QCOMPARE(m_settings->mediaFolders().size(), 2);
 
-    Q_EMIT m_screen->actionRequested(u"media.folder.remove(0)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"media.folder.remove(0)"_s));
     QCOMPARE(m_settings->mediaFolders(), QStringList{second});
     QCOMPARE(m_screen->model().lists.value(u"media.folders"_s).size(), 1);
 }
@@ -359,11 +365,11 @@ void SettingsPageTest::extraHostsCanBeAddedAndMoved()
     new ao::app::ExtraHosts(*m_screen, *m_settings, media);
     m_settings->settingsTab.set(u"assets"_s);
     m_screen->ensurePolished();
-    const auto text = [this](const QString &name) { return m_screen->model().texts.value(name); };
+    const auto text = [this](const QString &name) { return shownIn(m_screen->model(), name); };
     const auto add = [this](const QString &address) {
-        Q_EMIT m_screen->valueEdited(u"media.host"_s, address);
+        Q_EMIT m_screen->valueEdited(u"media.host"_s, typed(address));
         m_screen->ensurePolished();
-        Q_EMIT m_screen->actionRequested(u"media.host.add"_s);
+        Q_EMIT m_screen->actionRequested(written(u"media.host.add"_s));
         m_screen->ensurePolished();
     };
     const auto hosts = [this](const QString &server) { return m_settings->extraHosts().value(server).toStringList(); };
@@ -386,15 +392,21 @@ void SettingsPageTest::extraHostsCanBeAddedAndMoved()
     QCOMPARE(text(u"media.host.problem"_s), u"address"_s);
     QCOMPARE(hosts(second).size(), 2);
 
-    Q_EMIT m_screen->actionRequested(u"media.host.up(1)"_s);
-    Q_EMIT m_screen->actionRequested(u"media.host.up(0)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"media.host.up(1)"_s));
+    Q_EMIT m_screen->actionRequested(written(u"media.host.up(0)"_s));
     QCOMPARE(hosts(second), (QStringList{u"http://b.example/"_s, u"https://a.example/files/"_s}));
-    Q_EMIT m_screen->valueEdited(u"media.hosts.server"_s, u"https://first.example/base/"_s);
+    Q_EMIT m_screen->valueEdited(u"media.hosts.server"_s, typed(u"https://first.example/base/"_s));
     QVERIFY(m_screen->model().lists.value(u"media.hosts"_s).isEmpty());
-    Q_EMIT m_screen->valueEdited(u"media.hosts.server"_s, second);
-    Q_EMIT m_screen->actionRequested(u"media.host.remove(0)"_s);
-    Q_EMIT m_screen->actionRequested(u"media.host.remove(0)"_s);
+    Q_EMIT m_screen->valueEdited(u"media.hosts.server"_s, typed(second));
+    Q_EMIT m_screen->actionRequested(written(u"media.host.remove(0)"_s));
+    Q_EMIT m_screen->actionRequested(written(u"media.host.remove(0)"_s));
     QVERIFY(m_settings->extraHosts().isEmpty());
+}
+
+void SettingsPageTest::theThemeGetsNothingTyped()
+{
+    typeEverywhere(*m_screen);
+    QCOMPARE(readableIn(m_screen->model()), QStringList());
 }
 
 void SettingsPageTest::anEmptyThemeWorks()

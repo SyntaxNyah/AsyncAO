@@ -75,7 +75,14 @@ public:
 
     [[nodiscard]] QQuickItem &item() override { return *this; }
     [[nodiscard]] QString content() const override { return text(); }
-    void setContent(const QString &text) override { setText(text); }
+    void setContent(const QString &text) override
+    {
+        setText(text);
+        if (isReadOnly()) {
+            // Too long a text shows its beginning.
+            setCursorPosition(0);
+        }
+    }
     void deselectText() override { deselect(); }
     void show(const Box &box, bool usesOwnLetters) override;
     [[nodiscard]] bool usesOwnLetters() const override { return renderType() == CurveRendering; }
@@ -147,22 +154,6 @@ private:
     // Where the first line stands, as in any other text of the same style.
     double m_firstLine = 0;
     double m_scrolled = 0;
-};
-
-// Lies over the whole screen while a list is open, so that a click anywhere else closes the list.
-class ClickCatcher : public QQuickItem
-{
-    Q_OBJECT
-
-public:
-    explicit ClickCatcher(QQuickItem *parent);
-
-Q_SIGNALS:
-    void clicked();
-
-protected:
-    void mousePressEvent(QMouseEvent *event) override;
-    void wheelEvent(QWheelEvent *event) override;
 };
 
 } // namespace ao::ui

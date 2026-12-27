@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/page.h"
+#include "ui/request.h"
 
 #include <QObject>
 
@@ -50,14 +51,14 @@ public:
 
 Q_SIGNALS:
     // The text of an element's on-click, on-double-click, on-right-click or on-submit.
-    void actionRequested(const QString &action);
+    void actionRequested(const Request &request);
     void soundWanted(const QString &name);
     // The mouse pulls at an element with resize="…". Without a value it is the theme's own again.
     void variableEdited(const QString &name, const QString &value);
     // The mouse takes an element with this drag= away.
     void pulledAway(const QString &name, QPointF start, QPointF pointer);
     // The player changed what a control is bound to.
-    void valueEdited(const QString &name, const QString &value);
+    void valueEdited(const QString &name, const Argument &value);
     void textSelected(const QString &name, qsizetype start, qsizetype length);
     // Before it goes to the next control.
     void tabPressed(QKeyEvent *event);
@@ -69,7 +70,12 @@ private:
     void addTextField(Node &node, bool isPassword);
     void addTextArea(Node &node);
     void addSlider(Node &node);
-    void edit(const Node &node, const QString &value);
+    // What the player has typed.
+    void write(const Node &editor);
+    // With the other controls.
+    void choose(const Node &control, const Argument &value);
+    void pick(const Node &select, const Element &option);
+    void edit(const Node &node, const Argument &value);
     void showColors(const Node &field) const;
     void showLabel(Node &select);
     void toggleList(Node &select);

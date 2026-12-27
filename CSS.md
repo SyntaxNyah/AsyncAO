@@ -65,9 +65,12 @@ of the theme. Every `<screen>` then has the attribute `subtheme`. The guide for 
 
 A click on a `<label>` is a click on the control inside it.
 
-Besides `on-click`, an element can have `on-double-click`, `on-enter` and `on-leave`. The first of two quick clicks is still a
-click. The other two come when the mouse gets to the element, with everything inside it, and when it goes; an element that
-is taken off the page does not tell that the mouse has left it.
+Besides `on-click`, an element can have `on-double-click` and `on-right-click`. The first of two quick clicks is still a
+click. Only a click or a key runs an action. With `preview="{e.id}"`, the program can show the entry that the mouse is on.
+
+A page does not know what is typed: `Model::fields` and `Model::searches` show only in text fields, whose size does not
+depend on it, and `found-by=` finds with a search. What goes to the program is an `Argument` (`src/ui/request.h`): a word
+of the theme's file, the value of one entry, or what the player wrote. `<input readonly="yes">` only shows its text.
 
 A class can come from the model, as in `class="folder {f.color}"`; `class.open="{f.open}"` adds one while the value is not
 empty.

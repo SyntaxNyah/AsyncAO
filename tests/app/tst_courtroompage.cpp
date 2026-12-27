@@ -8,6 +8,7 @@
 #include "app/pictures.h"
 #include "app/room.h"
 #include "courtroomserver.h"
+#include "input.h"
 #include "ui/elementitem.h"
 #include "ui/embeddeditem.h"
 #include "ui/theme.h"
@@ -20,7 +21,9 @@
 #include <QFile>
 #include <QFontMetricsF>
 #include <QImage>
+#include <QPointer>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -71,6 +74,9 @@ private Q_SLOTS:
     void anEmptyThemeWorks();
     void everySearchShowsItsText();
     void theChosenEmoteIsSent();
+    void onlyThePlayerSendsMessages();
+    void noActionTakesAMessage();
+    void theThemeGetsNothingTyped();
     void hotkeysLeaveTheDraftAlone();
     void hotkeysCanDoAllThatTheyOffer();
     void emotesAreChosenByTheirButtons();
@@ -99,6 +105,11 @@ private:
     [[nodiscard]] QString chosen() const;
     // The lines of the log with their kinds.
     [[nodiscard]] QStringList log() const;
+
+    // The question before a link opens, once it is there.
+    [[nodiscard]] ao::ui::Screen *question() const;
+    [[nodiscard]] QString askedFor() const;
+    void answer(const QString &button);
 
     QStringList m_opened;
 };
@@ -359,10 +370,72 @@ void CourtroomPageTest::anEmptyThemeWorks()
     send(u"CT#Maya#Hi#%"_s);
     QTRY_VERIFY(!text(u"chat.finished"_s).isEmpty());
     for (const QString &action : {u"emote(1)"_s, u"say"_s, u"ooc-say"_s}) {
-        Q_EMIT m_screen->actionRequested(action);
+        Q_EMIT m_screen->actionRequested(written(action));
         m_screen->ensurePolished();
     }
     (void)m_window->grabWindow();
+}
+
+void CourtroomPageTest::onlyThePlayerSendsMessages()
+{
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(chosen(), u"*Normal Point"_s);
+    m_courtroom->setOocName(u"Nick"_s);
+    m_received->clear();
+    // A theme gives them words of its own, and things that others wrote.
+    for (const QString &name : {u"say"_s, u"ooc-say"_s}) {
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(name + u" does not take"_s));
+        Q_EMIT m_screen->actionRequested(written(name + u"(/pm 5 hello)"_s));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(name + u" does not take"_s));
+        Q_EMIT m_screen->actionRequested(clickedIn(u"ooc"_s, u"text"_s, name, u"others wrote it"_s));
+    }
+    Q_EMIT m_screen->actionRequested(ao::ui::Request::ofPlayer(u"ooc-say"_s, u"/coinflip"_s));
+    QTRY_VERIFY(!m_received->isEmpty());
+    QCOMPARE(m_received->size(), 1);
+    QCOMPARE(m_received->constFirst().constFirst().toString(), u"CT#Nick#/coinflip#%"_s);
+}
+
+// Whatever a theme gives an action, none takes the text of a message.
+void CourtroomPageTest::noActionTakesAMessage()
+{
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(chosen(), u"*Normal Point"_s);
+    m_received->clear();
+    const QString secret = u"others wrote it"_s;
+    const QStringList refused{u"position.pick"_s,
+                              u"position.use"_s,
+                              u"sounds.play"_s,
+                              u"sounds.pick"_s,
+                              u"areas.go"_s,
+                              u"music.play"_s,
+                              u"command.open"_s,
+                              u"command.pick"_s,
+                              u"players.choose"_s,
+                              u"pair.layout"_s,
+                              u"server.setting.clear"_s,
+                              u"color.pick"_s,
+                              u"evidence.pictures.pick"_s,
+                              u"evidence.files.load"_s,
+                              u"ooc.hint.take"_s};
+    for (const QString &name : refused) {
+        for (const QString &list : {u"ooc"_s, u"log"_s, u"log.1"_s}) {
+            QTest::ignoreMessage(QtWarningMsg, QRegularExpression(name + u" does not take"_s));
+            Q_EMIT m_screen->actionRequested(clickedIn(list, u"text"_s, name, secret));
+        }
+    }
+    const QList<const ao::app::Handlers *> pages = m_page->findChildren<const ao::app::Handlers *>();
+    for (const QString &name : refused) {
+        QVERIFY2(std::ranges::any_of(pages, [&name](const auto *page) { return page->knowsAction(name); }),
+                 qPrintable(name));
+    }
+    QTest::qWait(100);
+    QCOMPARE(m_received->size(), 0);
+}
+
+void CourtroomPageTest::theThemeGetsNothingTyped()
+{
+    QVERIFY(!typeEverywhere(*m_screen).isEmpty());
+    QCOMPARE(readableIn(m_page->model()), QStringList());
 }
 
 void CourtroomPageTest::hotkeysLeaveTheDraftAlone()
@@ -370,12 +443,12 @@ void CourtroomPageTest::hotkeysLeaveTheDraftAlone()
     send(u"PV#1#CID#0#%"_s);
     QTRY_COMPARE(chosen(), u"*Normal Point"_s);
     m_courtroom->write(u"My draft"_s);
-    Q_EMIT m_screen->actionRequested(u"emote.use(point)"_s);
-    Q_EMIT m_screen->actionRequested(u"emote.use(2)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"emote.use(point)"_s));
+    Q_EMIT m_screen->actionRequested(written(u"emote.use(2)"_s));
     QCOMPARE(chosen(), u"Normal *Point"_s);
-    Q_EMIT m_screen->actionRequested(u"shouts.use(objection)"_s);
-    Q_EMIT m_screen->actionRequested(u"shouts.use(objection)"_s);
-    Q_EMIT m_screen->actionRequested(u"say(Take (that))"_s);
+    Q_EMIT m_screen->actionRequested(written(u"shouts.use(objection)"_s));
+    Q_EMIT m_screen->actionRequested(written(u"shouts.use(objection)"_s));
+    Q_EMIT m_screen->actionRequested(ao::ui::Request::ofPlayer(u"say"_s, u"Take (that)"_s));
     QTRY_VERIFY(!lastSaid().isEmpty());
     QCOMPARE(lastSaid().first(11).join(u'|'), u"1|pointing|Phoenix|point|Take (that)|def|sfx-objection|1|0|3|2"_s);
     send(u"MS#1#pointing#Phoenix#point#Take (that)#def#sfx-objection#1#0#3#2#0#0#0#0#Nick#-1#0#0#%"_s);
@@ -401,9 +474,9 @@ void CourtroomPageTest::everySearchShowsItsText()
     for (const QString &of : {u"areas"_s, u"commands"_s, u"log"_s, u"music"_s, u"pairing"_s, u"players"_s,
                               u"server.settings"_s, u"sounds"_s}) {
         const QString name = of + u".search"_s;
-        Q_EMIT m_screen->valueEdited(name, u"a word"_s);
-        QCOMPARE(text(name), u"a word"_s);
-        Q_EMIT m_screen->actionRequested(name + u".clear"_s);
+        Q_EMIT m_screen->valueEdited(name, typed(u"a word"_s));
+        QVERIFY2(text(name) == u"a word", qPrintable(name));
+        Q_EMIT m_screen->actionRequested(written(name + u".clear"_s));
         QCOMPARE(text(name), QString());
     }
 }
@@ -412,9 +485,9 @@ void CourtroomPageTest::theChosenEmoteIsSent()
 {
     send(u"PV#1#CID#0#%"_s);
     QTRY_COMPARE(chosen(), u"*Normal Point"_s);
-    Q_EMIT m_screen->actionRequested(u"emote.next"_s);
+    Q_EMIT m_screen->actionRequested(written(u"emote.next"_s));
     QCOMPARE(chosen(), u"Normal *Point"_s);
-    Q_EMIT m_screen->actionRequested(u"emote.next"_s);
+    Q_EMIT m_screen->actionRequested(written(u"emote.next"_s));
     QCOMPARE(chosen(), u"*Normal Point"_s);
     click(u"emote-2"_s);
     QCOMPARE(chosen(), u"Normal *Point"_s);
@@ -494,7 +567,7 @@ void CourtroomPageTest::thePreviewHasAWindowOfItsOwn()
     m_web->serve(u"/base/characters/phoenix/(a)point.png"_s, ao::app::stubs::picture(Qt::red));
     send(u"PV#1#CID#0#%"_s);
     QTRY_COMPARE(chosen(), u"*Normal Point"_s);
-    Q_EMIT m_screen->actionRequested(u"emote.hold(2)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"emote.hold(2)"_s));
     QCOMPARE(text(u"emote.preview.name"_s), u"Point"_s);
     click(u"emote-preview-window"_s);
     // It leaves the courtroom. What was looked at goes on in the window.
@@ -516,9 +589,9 @@ void CourtroomPageTest::thePreviewHasAWindowOfItsOwn()
 
         click(u"emote-1"_s);
         QCOMPARE(shown(u"emote.preview.name"_s), u"Normal"_s);
-        Q_EMIT m_screen->actionRequested(u"emote.hold(2)"_s);
+        Q_EMIT m_screen->actionRequested(written(u"emote.hold(2)"_s));
         QCOMPARE(shown(u"emote.preview.name"_s), u"Point"_s);
-        Q_EMIT m_screen->actionRequested(u"emote.look(1)"_s);
+        Q_EMIT m_screen->pointedAt(clickedIn(u"emotes"_s, u"id"_s, u"look"_s, u"1"_s).argument());
         QTest::qWait(300);
         QCOMPARE(shown(u"emote.preview.name"_s), u"Point"_s);
         QVERIFY(!isInCourtroom());
@@ -527,7 +600,7 @@ void CourtroomPageTest::thePreviewHasAWindowOfItsOwn()
         QTRY_COMPARE(shown(u"emote.preview.name"_s), QString());
         m_room->wear({});
         QTRY_COMPARE(shown(u"emote.preview.name"_s), u"Normal"_s);
-        Q_EMIT m_screen->actionRequested(u"emote.hold(2)"_s);
+        Q_EMIT m_screen->actionRequested(written(u"emote.hold(2)"_s));
         window.hide();
     }
     m_places->close(u"emote"_s);
@@ -564,8 +637,8 @@ void CourtroomPageTest::aHeldPreviewShowsEveryPicture()
     QCOMPARE(text(u"emote.preview.after"_s), u"true"_s);
     QCOMPARE(text(u"emote.preview.missing"_s), QString());
     // The mouse on another one changes nothing, and nothing was chosen.
-    Q_EMIT m_screen->actionRequested(u"emote.look(1)"_s);
-    Q_EMIT m_screen->actionRequested(u"emote.leave"_s);
+    Q_EMIT m_screen->pointedAt(clickedIn(u"emotes"_s, u"id"_s, u"look"_s, u"1"_s).argument());
+    Q_EMIT m_screen->pointedAt({});
     QCOMPARE(text(u"emote.preview.name"_s), u"Point"_s);
     QCOMPARE(chosen(), u"*Normal Point"_s);
     // It goes along with what is chosen, and shows the same kind of picture where the emote has it.
@@ -655,6 +728,30 @@ void CourtroomPageTest::oocIsReadAndWritten()
     QCOMPARE(m_courtroom->oocLines().size(), 200);
 }
 
+ao::ui::Screen *CourtroomPageTest::question() const
+{
+    const QList<QQuickItem *> items = m_window->contentItem()->childItems();
+    const auto screen = std::ranges::find_if(items, [](const QQuickItem *item) {
+        const auto *page = qobject_cast<const ao::ui::Screen *>(item);
+        return page != nullptr && page->isVisible() && page->model().texts.contains(u"link.address"_s);
+    });
+    return screen != items.end() ? qobject_cast<ao::ui::Screen *>(*screen) : nullptr;
+}
+
+QString CourtroomPageTest::askedFor() const
+{
+    (void)QTest::qWaitFor([this] { return question() != nullptr; });
+    return question() != nullptr ? question()->model().texts.value(u"link.address"_s) : QString();
+}
+
+void CourtroomPageTest::answer(const QString &button)
+{
+    question()->ensurePolished();
+    const auto *item = question()->item(button);
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, item->mapToScene(item->boundingRect().center()).toPoint());
+    QTRY_COMPARE(question(), nullptr);
+}
+
 void CourtroomPageTest::linksInTheLogOpen()
 {
     QDesktopServices::setUrlHandler(u"https"_s, this, "takePage");
@@ -672,11 +769,23 @@ void CourtroomPageTest::linksInTheLogOpen()
     const ao::ui::ElementItem *line = m_screen->item(u"log-1"_s);
     // After "N: ".
     QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, line->mapToScene({80, 8}).toPoint());
+    // The player sees where it leads first.
+    QCOMPARE(askedFor(), page);
+    QVERIFY(m_opened.isEmpty());
+    answer(u"link-no"_s);
+    QVERIFY(m_opened.isEmpty());
+    Q_EMIT m_screen->actionRequested(clickedIn(u"log.1"_s, u"link"_s, u"link.open"_s, page));
+    QCOMPARE(askedFor(), page);
+    answer(u"link-yes"_s);
     QCOMPARE(m_opened, QStringList{page});
-    // A theme can put together an address with what the player writes.
-    Q_EMIT m_screen->actionRequested(u"link.open(https://example.com/secret)"_s);
-    Q_EMIT m_screen->actionRequested(u"link.open()"_s);
-    QCOMPARE(m_opened, QStringList{page});
+    // The address is no text of somebody else.
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"link.open does not take"_s));
+    Q_EMIT m_screen->actionRequested(clickedIn(u"log.1"_s, u"text"_s, u"link.open"_s, page));
+    for (const QString &other : {u"file:///C:/Windows/notepad.exe"_s, QString()}) {
+        Q_EMIT m_screen->actionRequested(clickedIn(u"log.1"_s, u"link"_s, u"link.open"_s, other));
+    }
+    QTest::qWait(100);
+    QCOMPARE(question(), nullptr);
 }
 
 void CourtroomPageTest::wordsCallThePlayer()
@@ -727,8 +836,18 @@ void CourtroomPageTest::linksInOocOpen()
     clickAt(2.5);
     QVERIFY(m_opened.isEmpty());
     clickAt(3.5);
-    QCOMPARE(m_opened, QStringList{u"https://example.com/a_(b)?c=1"_s});
-    Q_EMIT m_screen->actionRequested(u"link.open(https://example.com/a_(b)?c=2)"_s);
+    QCOMPARE(askedFor(), u"https://example.com/a_(b)?c=1"_s);
+    QTest::keyClick(m_window.get(), Qt::Key_Escape);
+    QTRY_COMPARE(question(), nullptr);
+    clickAt(3.5);
+    QCOMPARE(askedFor(), u"https://example.com/a_(b)?c=1"_s);
+    // Nothing below it can be clicked.
+    const QPointer<ao::ui::Screen> asked = question();
+    clickAt(3.5);
+    QTest::qWait(100);
+    QVERIFY(asked != nullptr);
+    QCOMPARE(question(), asked.get());
+    answer(u"link-yes"_s);
     QCOMPARE(m_opened, QStringList{u"https://example.com/a_(b)?c=1"_s});
 }
 
@@ -937,17 +1056,17 @@ void CourtroomPageTest::aThemeCanPutAnythingIntoOnePanel()
         screen.ensurePolished();
         QVERIFY(screen.item(u"ooc-text"_s) != nullptr);
         QVERIFY(screen.item(u"volume-master"_s) != nullptr);
-        Q_EMIT screen.valueEdited(u"ooc.text"_s, u"hello"_s);
+        Q_EMIT screen.valueEdited(u"ooc.text"_s, typed(u"hello"_s));
         QCOMPARE(m_courtroom->oocText(), u"hello"_s);
         m_courtroom->writeOoc({});
         const int volume = m_settings->masterVolume() == 30 ? 40 : 30;
-        Q_EMIT screen.valueEdited(u"audio.master"_s, QString::number(volume));
+        Q_EMIT screen.valueEdited(u"audio.master"_s, typed(QString::number(volume)));
         QCOMPARE(m_settings->masterVolume(), volume);
     };
     // The first that the theme names.
     QCOMPARE(text(u"panel"_s), u"talk"_s);
     worksOn(*m_screen);
-    Q_EMIT m_screen->actionRequested(u"window(talk)"_s);
+    Q_EMIT m_screen->actionRequested(written(u"window(talk)"_s));
     QCOMPARE(m_places->inWindows(), QStringList{u"talk"_s});
     ao::app::PanelWindow window(*m_theme, u"talk"_s, m_courtroom, m_places, *m_pictures);
     window.show();
@@ -968,13 +1087,13 @@ void CourtroomPageTest::aPanelWindowHasAllThatTheCourtroomHas()
         QVERIFY2(there.texts.contains(name) || name.startsWith(u"panel."), qPrintable(name));
     }
     QCOMPARE(there.lists.value(u"emotes"_s), here.lists.value(u"emotes"_s));
-    Q_EMIT window.page().actionRequested(u"emote(2)"_s);
+    Q_EMIT window.page().actionRequested(written(u"emote(2)"_s));
     QCOMPARE(chosen(), u"Normal *Point"_s);
-    Q_EMIT window.page().valueEdited(u"say"_s, u"Hello"_s);
+    Q_EMIT window.page().valueEdited(u"say"_s, typed(u"Hello"_s));
     QCOMPARE(text(u"say"_s), u"Hello"_s);
     // What the theme wants to see with an action.
     QCOMPARE(text(u"over.evidence"_s), QString());
-    Q_EMIT window.page().actionRequested(u"evidence.open(0)"_s);
+    Q_EMIT window.page().actionRequested(written(u"evidence.open(0)"_s));
     QCOMPARE(text(u"over.evidence"_s), u"true"_s);
 }
 

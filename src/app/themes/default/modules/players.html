@@ -4,7 +4,7 @@
     <div class="icon icon-find"></div>
     <input id="players-search" bind="players.search" placeholder="Search players">
     <div class="player-count">{players.count}</div>
-    <div id="players-search-clear" class="close" if="players.search" on-click="players.search.clear"><div class="icon icon-close"></div></div>
+    <div id="players-search-clear" class="close" if="players.search.any" on-click="players.search.clear"><div class="icon icon-close"></div></div>
   </div>
   <div class="call-moderator">
     <button id="players-call" if="!players.calling" on-click="players.call">Call a moderator</button>

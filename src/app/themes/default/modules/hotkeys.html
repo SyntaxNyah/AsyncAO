@@ -16,8 +16,8 @@
             <repeat model="hotkey.actions" as="a"><option value="{a.id}">{a.title}</option></repeat>
           </select>
           <div class="hotkey-text"><input id="hotkey-{h.id}-{s.id}-text" if="s.hint" bind="hotkey.{h.id}.{s.id}.text" placeholder="{s.hint}"></div>
-          <div id="hotkey-{h.id}-{s.id}-up" class="close" class.off="{s.first}" on-click="hotkey.step.up({h.id}.{s.id})"><div class="icon icon-up"></div></div>
-          <div id="hotkey-{h.id}-{s.id}-remove" class="close" on-click="hotkey.step.remove({h.id}.{s.id})"><div class="icon icon-close"></div></div>
+          <div id="hotkey-{h.id}-{s.id}-up" class="close" class.off="{s.first}" on-click="hotkey.step.up({s.place})"><div class="icon icon-up"></div></div>
+          <div id="hotkey-{h.id}-{s.id}-remove" class="close" on-click="hotkey.step.remove({s.place})"><div class="icon icon-close"></div></div>
         </div>
       </repeat>
       <button id="hotkey-{h.id}-add" class="hotkey-more" on-click="hotkey.step.add({h.id})">Add a step</button>

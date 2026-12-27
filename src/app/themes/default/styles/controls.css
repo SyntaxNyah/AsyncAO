@@ -22,6 +22,7 @@ input, select, textarea {
 }
 input:focus, select:focus, select:open, textarea:focus { border-color: var(--accent); }
 input.wrong, input.wrong:focus { border-color: var(--danger); }
+input[readonly], input[readonly]:focus { height: auto; padding: 0; background-color: transparent; border: none; border-radius: 0; }
 textarea { padding: 8px 10px; }
 
 select { position: relative; line-height: calc(var(--control) - 2px); }

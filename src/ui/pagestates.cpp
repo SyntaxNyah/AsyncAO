@@ -77,7 +77,7 @@ void PageStates::showFocusWithin(const Node &node, bool hasFocus)
 
 // Only the innermost item knows that the mouse is on it, and everything around it is hovered as well. Done once the
 // mouse has both left the one and come to the other, so nothing blinks in between.
-QStringList PageStates::updateHover()
+std::optional<Argument> PageStates::updateHover()
 {
     if (!std::exchange(m_needsHover, false)) {
         return {};
@@ -91,21 +91,31 @@ QStringList PageStates::updateHover()
         }
     }
     const std::vector<const Node *> before = std::exchange(m_hovered, {hovered.begin(), hovered.end()});
-    QStringList actions;
     for (const Node *node : before) {
         if (!hovered.contains(node)) {
             node->item->setState(State::Hover, false);
-            actions.append(node->element->attributes.value(u"on-leave"_s));
         }
     }
     for (const Node *node : std::as_const(m_hovered)) {
         node->item->setState(State::Hover, true);
-        if (std::ranges::find(before, node) == before.end()) {
-            actions.append(node->element->attributes.value(u"on-enter"_s));
+    }
+    const Argument pointedAt = previewUnderMouse();
+    return std::exchange(m_pointedAt, pointedAt) == pointedAt ? std::nullopt : std::optional(pointedAt);
+}
+
+Argument PageStates::previewUnderMouse() const
+{
+    for (const Node *node : m_underMouse) {
+        for (const Box *box = node->box; box != nullptr; box = box->parent) {
+            const Node *around = m_page.nodes.find(box);
+            const Element *source = around != nullptr ? around->element->source : nullptr;
+            if (source == nullptr || !source->attributes.contains(u"preview"_s)) {
+                continue;
+            }
+            return Argument::writtenFor(*around->element, source->attributes.value(u"preview"_s)).value_or(Argument());
         }
     }
-    actions.removeAll(QString());
-    return actions;
+    return {};
 }
 
 void PageStates::forget(const NodeSet &gone)

@@ -1,6 +1,5 @@
 #include "app/courtroomparts.h"
 
-#include "app/action.h"
 #include "app/areapart.h"
 #include "app/commandpart.h"
 #include "app/effectpart.h"
@@ -34,12 +33,13 @@ CourtroomParts::CourtroomParts(ui::Screen &screen, Courtroom &courtroom, PanelPl
     auto *pairing = new PairPart(screen, courtroom, this);
     auto *group = new GroupPart(screen, courtroom, this);
     connect(pairing, &PairPart::playerChosen, group, &GroupPart::invite);
+    const auto *evidence = new EvidencePart(screen, courtroom, this);
     m_parts = {
         new LogPart(screen, courtroom, this),
         new OocPart(screen, courtroom, this),
         new AreaPart(screen, courtroom, this),
         new PlayerPart(screen, courtroom, this),
-        new EvidencePart(screen, courtroom, this),
+        evidence,
         new MusicPart(screen, courtroom, this),
         pairing,
         group,
@@ -62,12 +62,13 @@ CourtroomParts::CourtroomParts(ui::Screen &screen, Courtroom &courtroom, PanelPl
     }
     m_places.handleActions(m_handlers);
     connect(&screen, &ui::Screen::actionRequested, this,
-            [this](const QString &action) { m_places.showFor(parseAction(action).name); });
+            [this](const ui::Request &request) { m_places.showFor(request.name()); });
     connect(&m_places, &PanelPlaces::changed, this, &CourtroomParts::changed);
     // After the parts, so that they have followed it.
     connect(&courtroom, &Courtroom::changed, this, &CourtroomParts::changed);
-    connect(&screen, &ui::Screen::assetWanted, this,
-            [&screen, &pictures](const QString &name) { pictures.showOfCourtroom(screen, name); });
+    connect(&screen, &ui::Screen::assetWanted, this, [&screen, &pictures, evidence](const QString &name) {
+        pictures.showOfCourtroom(screen, name, evidence->addressOf(name));
+    });
     connect(&screen, &ui::Screen::soundWanted, &courtroom, &Courtroom::playSound);
 }
 
