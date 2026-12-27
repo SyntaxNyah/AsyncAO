@@ -102,7 +102,7 @@ touches the block that it marks as its own. With a mistake in it the theme is sh
 mistake is.
 
 `<img asset="{a.value}">` shows a picture that the program finds, such as a character's icon, instead of one of the
-theme. It is only asked for once it is in view. Until it comes, and when there is none, the element is
+theme. The attribute is one value and nothing else. It is only asked for once it is in view. Until it comes, and when there is none, the element is
 `:placeholder-shown`, so `img:placeholder-shown + .initials` can show something in its place.
 
 A page scrolls with its first element that has `overflow-y: auto`; any other one scrolls while the mouse is over it and

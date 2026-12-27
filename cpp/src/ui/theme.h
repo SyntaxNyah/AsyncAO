@@ -114,6 +114,8 @@ struct Model
     class Lists : private QHash<QString, QList<Entry>>
     {
     public:
+        using QHash::cbegin;
+        using QHash::cend;
         using QHash::clear;
         using QHash::constFind;
         using QHash::contains;

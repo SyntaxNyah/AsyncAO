@@ -82,7 +82,12 @@ void ServerListPage::handleActions()
     m_handlers.onAction(u"show-old"_s, [this](const QString &) { m_showsOld = true; });
     connect(&m_search, &SearchText::changed, this, &ServerListPage::followSearch);
     m_handlers.onAction(u"reload"_s, [this](const QString &) { fetch(); });
-    m_handlers.onAction(u"browse"_s, [](const QString &link) { openWebPage(QUrl(link)); });
+    m_handlers.onAction(u"browse"_s, [this](const QString &link) {
+        const ShownServer *marked = m_rows.find(m_marked);
+        if (marked != nullptr && std::ranges::contains(wordsOf(marked->about), link, &Word::link)) {
+            openWebPage(QUrl(link));
+        }
+    });
     m_handlers.onAction(u"problem-close"_s, [this](const QString &) {
         m_joinProblem.clear();
         m_form.isWrong = false;

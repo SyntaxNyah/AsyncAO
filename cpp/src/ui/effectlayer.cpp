@@ -5,6 +5,7 @@
 #include "ui/tiling.h"
 
 // Qt has no public way to draw an item into a texture from C++; this class behind ShaderEffectSource is stable.
+#include <QQuickWindow>
 #include <QtQuick/private/qquickshadereffectsource_p.h>
 
 #include <algorithm>
@@ -36,6 +37,18 @@ double reachOf(const Filter &filter)
         }
     }
     return reach;
+}
+
+// The size for a picture that would need too much memory, and none for all others, which get their own. A shadow that
+// lies far away makes a small element this large.
+QSize limitedSize(const QSizeF &size)
+{
+    constexpr double mostPixels = 1 << 24;
+    // What graphics cards can do.
+    constexpr double longestSide = 1 << 14;
+    const double scale = std::min({1.0, std::sqrt(mostPixels / size.width() / size.height()),
+                                   longestSide / std::max(size.width(), size.height())});
+    return scale < 1 ? (size * scale).toSize().expandedTo({1, 1}) : QSize(0, 0);
 }
 
 // Everything the element draws, with room for its shadows and filters.
@@ -261,9 +274,7 @@ void EffectLayer::show(const Box &box, const std::vector<Underlay> &underlays)
 
 const QQuickItem *EffectLayer::capture(QQuickItem &item, const QRectF &area, bool hidesItem)
 {
-    Capture &picture = nextCapture();
-    picture.setSourceItem(&item);
-    picture.setSourceRect(area);
+    Capture &picture = nextCapture(item, area);
     picture.setHideSource(hidesItem);
     // Without a size it only provides its picture and draws nothing itself.
     picture.setParentItem(this);
@@ -290,9 +301,7 @@ const QQuickItem *EffectLayer::captureBackdrop(const std::vector<Underlay> &unde
             copy.showOwnBox(*underlay.ownBoxOnly, underlay.offset);
             copy.setZ(order);
         } else {
-            Capture &copy = nextCapture();
-            copy.setSourceItem(underlay.item);
-            copy.setSourceRect(seen.translated(-underlay.offset));
+            Capture &copy = nextCapture(*underlay.item, seen.translated(-underlay.offset));
             copy.setHideSource(false);
             copy.setParentItem(m_backdrop);
             copy.setPosition(seen.topLeft());
@@ -429,12 +438,17 @@ ShaderItem &EffectLayer::nextShader(Shader shader, QQuickItem &parent)
     return *item;
 }
 
-EffectLayer::Capture &EffectLayer::nextCapture()
+EffectLayer::Capture &EffectLayer::nextCapture(QQuickItem &item, const QRectF &area)
 {
     if (m_usedCaptures == m_captures.size()) {
         m_captures.push_back(new Capture(this));
     }
-    return *m_captures.at(m_usedCaptures++);
+    Capture &picture = *m_captures.at(m_usedCaptures++);
+    picture.setSourceItem(&item);
+    picture.setSourceRect(area);
+    picture.setTextureSize(
+        limitedSize(area.size() * (window() != nullptr ? window()->effectiveDevicePixelRatio() : 1)));
+    return picture;
 }
 
 ElementItem &EffectLayer::nextBox(QQuickItem &parent)

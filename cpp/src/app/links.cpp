@@ -5,6 +5,8 @@
 #include <QDesktopServices>
 #include <QRegularExpression>
 
+#include <algorithm>
+
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
@@ -34,6 +36,13 @@ void openWebPage(const QUrl &address)
     if (values::isWebPage(address)) {
         QDesktopServices::openUrl(address);
     }
+}
+
+bool hasLink(const QString &text, const QString &address)
+{
+    return std::ranges::any_of(findLinks(text), [&address](const TextPiece &piece) {
+        return !piece.page.isEmpty() && piece.page.toString(QUrl::FullyEncoded) == address;
+    });
 }
 
 QList<TextPiece> findLinks(const QString &text)

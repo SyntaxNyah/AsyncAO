@@ -61,6 +61,7 @@ private Q_SLOTS:
     void theHeadTellsAboutTheTheme();
     void theHeadNamesThePanels();
     void aNewerFormatIsRefused();
+    void assetsAreOneValue();
     void aSubthemeReplacesLooks();
     void aSubthemeCannotHavePages();
     void anUnknownSubthemeIsNone();
@@ -291,6 +292,24 @@ void ThemeTest::aNewerFormatIsRefused()
 
     QVERIFY(!theme.has_value());
     QCOMPARE(theme.error().line, 2);
+}
+
+void ThemeTest::assetsAreOneValue()
+{
+    const auto load = [this](const QByteArray &asset) {
+        write(u"layout.html"_s,
+              "<html><head></head><body><screen name=\"test\">\n<img asset=\"" + asset + "\"></screen></body></html>");
+        return loadTheme(m_folder->filePath(u"theme"_s));
+    };
+
+    for (const QByteArray &asset : {"{p.icon}"_ba, "phoenix"_ba}) {
+        QVERIFY2(load(asset).has_value(), asset.constData());
+    }
+    for (const QByteArray &asset : {"https://a.example/misc/x{ooc.text}"_ba, "{a}{b}"_ba, "{a}/b"_ba, "{a"_ba}) {
+        const auto refused = load(asset);
+        QVERIFY2(!refused.has_value(), asset.constData());
+        QCOMPARE(refused.error().line, 2);
+    }
 }
 
 void ThemeTest::aSubthemeReplacesLooks()

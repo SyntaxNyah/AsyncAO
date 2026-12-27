@@ -5,6 +5,7 @@
 #include "ui/theme.h"
 
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QQuickWindow>
@@ -73,6 +74,7 @@ private Q_SLOTS:
 
     void loadingShowsUntilTheListArrives();
     void rowsShowTheirServer();
+    void onlyLinksOfTheTextOpen();
     void theSecondClickJoins();
     void incompatibleServersShowOnRequest();
     void searching();
@@ -95,6 +97,8 @@ private Q_SLOTS:
     void speed();
     void anEmptyThemeWorks();
 
+    Q_INVOKABLE void takePage(const QUrl &page) { m_opened.append(page.toString()); }
+
 private:
     void open(const QByteArray &list);
     void open(const QList<WebStub::Answer> &answers);
@@ -113,6 +117,7 @@ private:
     [[nodiscard]] QByteArray serverList() const;
 
     std::unique_ptr<QTemporaryDir> m_folder;
+    QStringList m_opened;
     std::unique_ptr<Settings> m_settings;
     PasswordStub *m_backend = nullptr;
     std::unique_ptr<PasswordStore> m_passwords;
@@ -273,6 +278,20 @@ void ServerListPageTest::rowsShowTheirServer()
     QVERIFY(place.has_value() && star.has_value());
     constexpr double borders = 2;
     QCOMPARE_LE(place->height(), star->height() + borders);
+}
+
+void ServerListPageTest::onlyLinksOfTheTextOpen()
+{
+    QDesktopServices::setUrlHandler(u"https"_s, this, "takePage");
+    const auto handlerGoes = qScopeGuard([] { QDesktopServices::unsetUrlHandler(u"https"_s); });
+    open(listOf({entry(u"Court"_s, 1, m_game->serverPort(), 20001, u"See https://court.example/rules"_s)}));
+    QTRY_COMPARE(rows(), 1);
+    click(u"server-0"_s);
+
+    Q_EMIT m_screen->actionRequested(u"browse(https://court.example/typed)"_s);
+    Q_EMIT m_screen->actionRequested(u"browse(https://court.example/rules)"_s);
+
+    QCOMPARE(m_opened, QStringList{u"https://court.example/rules"_s});
 }
 
 void ServerListPageTest::theSecondClickJoins()

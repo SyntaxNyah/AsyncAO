@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QStringView>
 
+#include <algorithm>
 #include <initializer_list>
 
 namespace ao::app {
@@ -95,6 +96,15 @@ ui::Model aboutModel()
             {.label = u"PCRE2 — regular expressions (BSD-3)", .url = u"https://www.pcre.org"},
         }));
     return model;
+}
+
+bool isAboutLink(const QString &address)
+{
+    const ui::Model model = aboutModel();
+    return std::any_of(model.lists.cbegin(), model.lists.cend(), [&address](const QList<ui::Model::Entry> &links) {
+        return std::ranges::any_of(
+            links, [&address](const ui::Model::Entry &link) { return link.value(u"url"_s) == address; });
+    });
 }
 
 } // namespace ao::app

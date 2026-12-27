@@ -130,6 +130,16 @@ bool hasAction(const ui::Element &markup, const QString &name)
         || std::ranges::any_of(markup.children, [&name](const auto &child) { return hasAction(*child, name); });
 }
 
+bool isWrittenOut(const ui::Element &markup, const QString &action)
+{
+    for (const auto &[name, value] : markup.attributes.asKeyValueRange()) {
+        if (name.startsWith(u"on-") && value == action) {
+            return true;
+        }
+    }
+    return std::ranges::any_of(markup.children, [&action](const auto &child) { return isWrittenOut(*child, action); });
+}
+
 } // namespace ao::app
 
 #include "moc_handlers.cpp"

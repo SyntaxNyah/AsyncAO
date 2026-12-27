@@ -603,8 +603,15 @@ private:
 
         const QString source = element.attributes.value(sources.value(element.tag));
         if (element.tag == u"img" && element.attributes.contains(u"asset"_s)) {
-            return source.isEmpty() ? std::expected<void, LoadError>()
-                                    : errorAt(element, u"a picture has either src= or asset="_s);
+            if (!source.isEmpty()) {
+                return errorAt(element, u"a picture has either src= or asset="_s);
+            }
+            // Anything put together could send what the player writes to whoever made the theme.
+            const QString asset = element.attributes.value(u"asset"_s);
+            const bool isOneValue = asset.startsWith(u'{') && asset.indexOf(u'}') == asset.size() - 1;
+            return !asset.contains(u'{') || isOneValue
+                ? std::expected<void, LoadError>()
+                : errorAt(element, u"asset= is a single {value}, with nothing around it"_s);
         }
         const auto path = pathOf(source);
         if (!path) {

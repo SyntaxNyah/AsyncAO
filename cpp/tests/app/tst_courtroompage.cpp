@@ -673,6 +673,10 @@ void CourtroomPageTest::linksInTheLogOpen()
     // After "N: ".
     QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, line->mapToScene({80, 8}).toPoint());
     QCOMPARE(m_opened, QStringList{page});
+    // A theme can put together an address with what the player writes.
+    Q_EMIT m_screen->actionRequested(u"link.open(https://example.com/secret)"_s);
+    Q_EMIT m_screen->actionRequested(u"link.open()"_s);
+    QCOMPARE(m_opened, QStringList{page});
 }
 
 void CourtroomPageTest::wordsCallThePlayer()
@@ -723,6 +727,8 @@ void CourtroomPageTest::linksInOocOpen()
     clickAt(2.5);
     QVERIFY(m_opened.isEmpty());
     clickAt(3.5);
+    QCOMPARE(m_opened, QStringList{u"https://example.com/a_(b)?c=1"_s});
+    Q_EMIT m_screen->actionRequested(u"link.open(https://example.com/a_(b)?c=2)"_s);
     QCOMPARE(m_opened, QStringList{u"https://example.com/a_(b)?c=1"_s});
 }
 

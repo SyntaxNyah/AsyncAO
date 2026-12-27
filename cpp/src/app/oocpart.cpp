@@ -26,7 +26,12 @@ OocPart::OocPart(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     });
     connect(&m_hints, &CommandHints::changed, this, &OocPart::changed);
     m_handlers.onValue(u"ooc.name"_s, [this](const QString &name) { m_courtroom.setOocName(name); });
-    m_handlers.onAction(u"link.open"_s, [](const QString &address) { openWebPage(QUrl(address)); });
+    m_handlers.onAction(u"link.open"_s, [this](const QString &address) {
+        const auto isThere = [&address](const auto &line) { return hasLink(line.text, address); };
+        if (std::ranges::any_of(m_courtroom.oocLines(), isThere) || std::ranges::any_of(m_courtroom.log(), isThere)) {
+            openWebPage(QUrl(address));
+        }
+    });
     connect(&m_courtroom, &Courtroom::oocChanged, this, [this] {
         list();
         Q_EMIT changed();

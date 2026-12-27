@@ -68,7 +68,8 @@ private:
 
     // Items are kept from one time to the next, and handed out in the same order.
     ShaderItem &nextShader(Shader shader, QQuickItem &parent);
-    Capture &nextCapture();
+    // A picture of this area of the item.
+    Capture &nextCapture(QQuickItem &item, const QRectF &area);
     ElementItem &nextBox(QQuickItem &parent);
     void removeUnused();
 

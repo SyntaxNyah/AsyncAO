@@ -46,6 +46,7 @@ private Q_SLOTS:
     void whatIsNeededNowGoesFirst();
     void aCancelledSearchStops();
     void aSongFromElsewhere();
+    void nothingElseFromElsewhere();
     void aSongIsHandedOutWhileItArrives();
     void aStreamedSongIsKept();
     void aSongAnywhereKeepsItsQuery();
@@ -409,7 +410,23 @@ void MediaManagerTest::aSongFromElsewhere()
     WebServer other;
     other.on("/songs/trial.opus", {.body = "song", .header = {}});
 
-    QCOMPARE(bytesOf(find({.name = other.url(u"/songs/trial.opus"_s), .otherSpellings = {}})), "song");
+    const auto song = find({.name = other.url(u"/songs/trial.opus"_s), .otherSpellings = {}, .isStream = true});
+
+    QVERIFY(song && *song && (*song)->stream);
+    QTRY_COMPARE((*song)->stream->bytes(), "song");
+}
+
+void MediaManagerTest::nothingElseFromElsewhere()
+{
+    WebServer other;
+    other.on("/misc/typed.png", {.body = "picture", .header = {}});
+    QVERIFY(write(u"misc/a.opus"_s, "song"));
+    const QUrl file = QUrl::fromLocalFile(m_folder->filePath(u"misc/a.opus"_s));
+
+    QVERIFY(isKind(find({.name = other.url(u"/misc/typed.png"_s), .otherSpellings = {}}), MediaError::Kind::Missing));
+    QVERIFY(isKind(find({.name = file, .otherSpellings = {}}), MediaError::Kind::Missing));
+    QVERIFY(isKind(find({.name = file, .otherSpellings = {}, .isStream = true}), MediaError::Kind::Missing));
+    QCOMPARE(other.requests().size(), 0);
 }
 
 void MediaManagerTest::aSongIsHandedOutWhileItArrives()
@@ -451,13 +468,21 @@ void MediaManagerTest::aSongAnywhereKeepsItsQuery()
     m_web->on("/files/a%20b.opus?ex=1&hm=2%2F3", {.body = "song", .header = {}});
     const QUrl address = m_web->url(u"/files/"_s).resolved(QUrl(u"a%20b.opus?ex=1&hm=2%2F3"_s));
 
-    QCOMPARE(bytesOf(find({.name = address, .otherSpellings = {}})), "song");
     // It is kept, and another query is another file.
-    QCOMPARE(bytesOf(find({.name = address, .otherSpellings = {}})), "song");
+    for (int i = 0; i < 2; ++i) {
+        {
+            const auto song = find({.name = address, .otherSpellings = {}, .isStream = true});
+            QVERIFY(song && *song && (*song)->stream);
+            QTRY_COMPARE((*song)->stream->available() > 4, true);
+            QCOMPARE((*song)->stream->bytes(), "song");
+        }
+        m_media.reset();
+        open();
+    }
     QCOMPARE(requests(), QList<QByteArray>{"/files/a%20b.opus?ex=1&hm=2%2F3"});
     QUrl other = address;
     other.setQuery(u"ex=2"_s);
-    QVERIFY(isKind(find({.name = other, .otherSpellings = {}}), MediaError::Kind::Missing));
+    QVERIFY(isKind(find({.name = other, .otherSpellings = {}, .isStream = true}), MediaError::Kind::Missing));
 }
 
 void MediaManagerTest::aServerThatIsNotThereDoesNotHoldUpFolders()
@@ -475,7 +500,7 @@ void MediaManagerTest::aProxyThatCannotBeUsed()
         {.mode = ao::network::ProxyMode::Manual, .address = u"no address:x"_s, .bypass = {}, .login = {}});
 
     // Addresses on this computer never go through a proxy.
-    const auto result = find({.name = QUrl(u"http://media.invalid/a.txt"_s), .otherSpellings = {}});
+    const auto result = find({.name = QUrl(u"http://media.invalid/a.txt"_s), .otherSpellings = {}, .isStream = true});
 
     QVERIFY(isKind(result, MediaError::Kind::Failed));
     QCOMPARE(result->error().text, ao::network::manualProxy(u"no address:x"_s, {}).error());
@@ -489,7 +514,8 @@ void MediaManagerTest::manyFailuresAtOnce()
         {.mode = ao::network::ProxyMode::Manual, .address = u"no address:x"_s, .bypass = {}, .login = {}});
     QList<QFuture<MediaResult>> results;
     for (int i = 0; i < files; ++i) {
-        results.append(m_media->get({.name = QUrl(u"http://media.invalid/%1"_s.arg(i)), .otherSpellings = {}}));
+        results.append(
+            m_media->get({.name = QUrl(u"http://media.invalid/%1"_s.arg(i)), .otherSpellings = {}, .isStream = true}));
     }
     for (const auto &result : std::as_const(results)) {
         QVERIFY(isKind(wait(result), MediaError::Kind::Failed));

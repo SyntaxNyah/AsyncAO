@@ -62,4 +62,7 @@ private:
 // Whether the player can click this somewhere in it.
 [[nodiscard]] bool hasAction(const ui::Element &markup, const QString &name);
 
+// Whether the theme has this action with its argument written out, and not as a {value}.
+[[nodiscard]] bool isWrittenOut(const ui::Element &markup, const QString &action);
+
 } // namespace ao::app

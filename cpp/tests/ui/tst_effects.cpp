@@ -93,6 +93,8 @@ void EffectsTest::pixels_data()
     QTest::newRow("inset spread") << inset + u"0 0 0 10px #00ff00"_s << QPoint(95, 50) << QColor(0, 255, 0);
     QTest::newRow("inset below the border")
         << u"border: 10px solid #ffffff; "_s + inset + u"20px 0 0 #00ff00"_s << QPoint(5, 50) << QColor(255, 255, 255);
+    QTest::newRow("a shadow far away") << u"background: #ff0000; opacity: 0.5; box-shadow: 50000px 0 #00ff00"_s
+                                       << middle << QColor(128, 0, 127);
     const QString dashed = u"border-top: 10px dashed #ffffff"_s;
     QTest::newRow("dash") << dashed << QPoint(10, 5) << QColor(255, 255, 255);
     QTest::newRow("between dashes") << dashed << QPoint(23, 5) << page;

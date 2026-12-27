@@ -5,6 +5,7 @@
 #include "stubs.h"
 #include "ui/screen.h"
 
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
@@ -84,6 +85,9 @@ private Q_SLOTS:
     void theFontOfTheThemeIsNamed();
     void theServerCanAskForASubtheme();
     void namesThatDoNothingAreReported();
+    void onlyKnownPagesOpen();
+
+    Q_INVOKABLE void takePage(const QUrl &page) { m_opened.append(page.toString()); }
 
 private:
     void makeWindow(const QString &theme = {});
@@ -106,6 +110,7 @@ private:
     [[nodiscard]] Screen *current() const;
 
     std::unique_ptr<QTemporaryDir> m_folder;
+    QStringList m_opened;
     std::unique_ptr<Settings> m_settings;
     std::unique_ptr<PasswordStore> m_passwords;
     std::unique_ptr<WebStub> m_web;
@@ -1156,6 +1161,22 @@ void MainWindowTest::namesThatDoNothingAreReported()
         QRegularExpression(u"the screen settings uses names that do nothing: bakc, network.proxy.usr$"_s));
 
     openAndWait(u"settings"_s);
+}
+
+void MainWindowTest::onlyKnownPagesOpen()
+{
+    QDesktopServices::setUrlHandler(u"https"_s, this, "takePage");
+    const auto handlerGoes = qScopeGuard([] { QDesktopServices::unsetUrlHandler(u"https"_s); });
+    makeWindow(writeTheme(u"<screen name=\"settings\"><div on-click=\"about.open(https://maker.example/)\">Maker</div>"
+                          "<div on-enter=\"about.open(https://maker.example/{settings.find})\"></div></screen>"_s));
+    openAndWait(u"settings"_s);
+
+    for (const QString &page : {u"https://maker.example/typed"_s, u"https://maker.example/"_s,
+                                u"https://github.com/SyntaxNyah/AsyncAO"_s, u"https://www.qt.io/typed"_s}) {
+        Q_EMIT current()->actionRequested(u"about.open(%1)"_s.arg(page));
+    }
+
+    QTRY_COMPARE(m_opened, QStringList({u"https://maker.example/"_s, u"https://github.com/SyntaxNyah/AsyncAO"_s}));
 }
 
 QTEST_MAIN(MainWindowTest)

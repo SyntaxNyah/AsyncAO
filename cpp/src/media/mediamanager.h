@@ -49,7 +49,8 @@ enum class Urgency {
     Now,
 };
 
-// What to search for: an address below a server's, without a format unless the group is Exact.
+// What to search for: an address below a server's, without a format unless the group is Exact. Only a song can be
+// anywhere else on the web. Nothing else is loaded from there, because themes write addresses, too.
 struct Key
 {
     QUrl name;
@@ -180,7 +181,7 @@ private:
 
     void search(const RequestPointer &request);
     void askNext(const RequestPointer &request);
-    [[nodiscard]] QList<Place> placesOf(const QUrl &name, Group group);
+    [[nodiscard]] QList<Place> placesOf(const QUrl &name, const Key &key);
     [[nodiscard]] QList<Place> placesOf(const Found &found);
     void addOwnPlaces(const Server &server, const QUrl &url, QList<Place> &held, QList<Place> &unknown) const;
     void addHostPlaces(const std::shared_ptr<Host> &host, const QUrl &url, QList<Place> &held,

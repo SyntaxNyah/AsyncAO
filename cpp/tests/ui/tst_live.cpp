@@ -126,6 +126,7 @@ private Q_SLOTS:
     void theThemeStylesTheScrollbar();
     void aThemeHidesTheScrollbar();
     void picturesOfTheProgramAreAskedForInView();
+    void picturesOfElementsHaveALimit();
     void whatComesIsHeard();
     void aListStaysWhenWhatIsBeforeItGoes();
     void aLongListOpensWithoutWhatIsFar();
@@ -1430,6 +1431,26 @@ void LiveTest::aThemeHidesTheScrollbar()
     m_screen->scrollBy(100);
     QTRY_COMPARE(m_screen->item(u"long"_s)->mapToScene({}).y(), m_screen->item(u"list"_s)->mapToScene({}).y() - 100);
     QVERIFY(!partOf(*m_screen->item(u"list"_s), u"scrollbar-thumb"_s)->isVisible());
+}
+
+// Without a graphics card nothing else limits them, and this one would have 40 gigabytes.
+void LiveTest::picturesOfElementsHaveALimit()
+{
+    const auto sizeWith = [this](const QString &shadow) {
+        show(u"<div id=\"a\"><div></div></div>"_s, {},
+             u"#a { width: 100px; height: 50px; opacity: 0.5; box-shadow: %1; }"_s.arg(shadow));
+        const QList<QQuickItem *> items = m_window->contentItem()->findChildren<QQuickItem *>();
+        const auto capture = std::ranges::find_if(
+            items, [](const QQuickItem *item) { return item->inherits("QQuickShaderEffectSource"); });
+        return capture != items.end() ? (*capture)->property("textureSize").toSize() : QSize(-1, -1);
+    };
+
+    // Its own size.
+    QCOMPARE(sizeWith(u"5px 0 #0f0"_s), QSize(0, 0));
+    const QSize limited = sizeWith(u"50000px 0 #0f0"_s);
+    QVERIFY(!limited.isEmpty());
+    constexpr int most = 1 << 24;
+    QCOMPARE_LE(limited.width() * limited.height(), most * 1.01);
 }
 
 void LiveTest::picturesOfTheProgramAreAskedForInView()

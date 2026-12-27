@@ -4,6 +4,7 @@
 #include "media/diskcache.h"
 #include "media/foldermount.h"
 #include "media/folderpage.h"
+#include "values/webaddress.h"
 
 #include <QDir>
 #include <QLoggingCategory>
@@ -315,7 +316,7 @@ void MediaManager::askNext(const RequestPointer &request)
                 return;
             }
         }
-        request->places = placesOf(request->names.takeFirst(), request->key.group);
+        request->places = placesOf(request->names.takeFirst(), request->key);
     }
     ask(request, request->places.takeFirst());
 }
@@ -357,7 +358,7 @@ void MediaManager::addHostPlaces(const std::shared_ptr<Host> &host, const QUrl &
     }
 }
 
-QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, Group group)
+QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, const Key &key)
 {
     // First what is known to exist, then what has to be tried, each in the order of the places.
     QList<Place> held;
@@ -369,8 +370,8 @@ QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, Group group)
     if (server != nullptr) {
         hosts = server->hosts;
         path = pathBelow(hosts.front()->address, name);
-    } else if (group == Group::Exact) {
-        // A song can be anywhere on the web. Some addresses, as those of Discord, only work with their query.
+    } else if (key.isStream && values::isWebPage(name)) {
+        // Some addresses, as those of Discord, only work with their query.
         QUrl address = name.adjusted(QUrl::RemovePath | QUrl::RemoveFragment);
         address.setPath(u"/"_s);
         hosts = {hostOf(address, false)};
@@ -380,7 +381,7 @@ QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, Group group)
         return {};
     }
     for (const auto &host : hosts) {
-        const QStringList formats = host->formats.of(group);
+        const QStringList formats = host->formats.of(key.group);
         for (const QString &format : formats) {
             const QUrl url = withFormat(below(host->address, *path), format);
             addHostPlaces(host, url, held, unknown);
@@ -393,7 +394,7 @@ QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, Group group)
     }
     if (server != nullptr) {
         // The server's list describes its files, not the player's.
-        const QStringList formats = everyFormat(group);
+        const QStringList formats = everyFormat(key.group);
         for (const QString &format : formats) {
             addOwnPlaces(*server, withFormat(name, format), held, unknown);
         }

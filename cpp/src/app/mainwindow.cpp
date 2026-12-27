@@ -510,7 +510,12 @@ void MainWindow::addActions(ui::Screen &screen)
         }
     });
     actions.onAction(u"sizes.reset"_s, [this](const QString &) { resetSizes(); });
-    actions.onAction(u"about.open"_s, [](const QString &page) { openWebPage(QUrl(page)); });
+    actions.onAction(u"about.open"_s, [this](const QString &page) {
+        const ui::Element *markup = theme()->screen(m_screenName);
+        if (isAboutLink(page) || (markup != nullptr && isWrittenOut(*markup, u"about.open(%1)"_s.arg(page)))) {
+            openWebPage(QUrl(page));
+        }
+    });
 }
 
 void MainWindow::reportUnknownNames(const ui::Screen &screen, const QString &screenName)

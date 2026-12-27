@@ -244,7 +244,7 @@ around: AsyncAO names the file and the line.
 | `<select>` with `<option value="…">` | A list to choose from |
 | `<label>` | A click on it is a click on the control inside |
 | `<img src="…">` | A picture of the theme |
-| `<img asset="{…}">` | A picture that AsyncAO finds: a character, an emote, a piece of evidence |
+| `<img asset="{…}">` | A picture that AsyncAO finds: a character, an emote, a piece of evidence. The address is a single `{value}`, and only the servers the player has joined are asked for it |
 | `<module src="…">` | The elements of another file |
 | `<repeat model="…" as="…">` | Its contents once for each entry of a list |
 
@@ -1219,7 +1219,7 @@ Every screen can use:
 | `server.leaving`, `server.leaving.too`; actions `server.leave.sure`, `server.leave.cancel` | The server that the player is about to leave, and the characters they have there that would leave as well. Without `server.leave.sure` on a screen nobody is asked |
 | `server.away`, `server.problem`; action `server.reconnect` | The connection to the server in front is lost and the program tries to get another one, and why it was lost; tries at once |
 | action `sizes.reset` | Every size that was pulled goes back |
-| action `about.open(address)` | Opens a page in the browser |
+| action `about.open(address)` | Opens a page in the browser: one of the links of the screen `about`, or one that is written out in the theme, without a `{value}` |
 
 ### servers
 
@@ -1251,7 +1251,7 @@ between each other.
 | `address-open`, `address-join`, `address-save`, `address-close` | |
 | `edit-save`, `edit-cancel`, `edit-remove` | |
 | `export`, `import` | The saved servers as text |
-| `browse(address)`, `fanat` | Opens a page in the browser; Phone Fanat |
+| `browse(address)`, `fanat` | Opens a link of the server's text in the browser; Phone Fanat |
 
 ### courtroom
 
@@ -1339,7 +1339,7 @@ and color:
 | `log.search` (bind), `log.filter` (bind), `log.unfound`; action `log.search.clear` | What the log shows. The filter is empty, `messages`, `songs`, `evidence`, `called`, `own` or the name of a text color, such as `green` |
 | `log.reversed` | The newest line comes first, in this log and in `ooc` |
 | list `log`: `id`, `name`, `time` (empty unless the player wants it), `own`, `waiting`, `called`, `message`, `text`, `shout`, `song`, `silence`, `evidence` | One entry for each thing that has happened; `called` when one of the player's call words is in it |
-| list `log.<id>`: `text`, `color`, `bold`, `italic`, `link`; action `link.open(address)` | The parts of its message; those of a web address have `link` |
+| list `log.<id>`: `text`, `color`, `bold`, `italic`, `link`; action `link.open(address)` | The parts of its message; those of a web address have `link`, and only these can be opened |
 | list `ooc`: `id`, `name`, `time`, `server`; list `ooc.<id>`: `text`, `link` | |
 | `ooc.name`, `ooc.text` (bind); actions `ooc-say`, `link.open(address)` | |
 | list `ooc.hints`: `id`, `text`, `detail`, `on`; `ooc.hints.any`; action `ooc.hint.take(id)` | What can follow in the command that is being written in the field `ooc-text`. Up, Down and Tab choose one; give each the id `ooc-hint-{h.id}` so that the list scrolls to it |
