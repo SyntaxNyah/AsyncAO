@@ -250,7 +250,7 @@ void FontsTest::theFontsNameMeansNothingOutsideTheTheme()
 // It is read on another thread, which must leave the fonts of the program alone.
 void FontsTest::readingAThemeRegistersNoFont()
 {
-    (void)load(u"@font-face { font-family: Title; src: url(fonts/test.otf); }"_s);
+    QVERIFY(load(u"@font-face { font-family: Title; src: url(fonts/test.otf); }"_s).has_value());
     const ao::ui::ReadTheme read = ao::ui::readTheme(m_folder->filePath(u"theme"_s));
     QVERIFY(read.has_value());
     QCOMPARE(read->faces.size(), 1);
