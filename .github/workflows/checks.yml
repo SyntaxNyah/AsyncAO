@@ -74,9 +74,8 @@ jobs:
         run: |
           # The log has lines like "12:mainwindow"; pixels_2 is another run of tst_pixels.
           cut -d: -f2 build/tests/Testing/Temporary/LastTestsFailed.log | while read -r name; do
-            program=build/tests/tst_$name
-            [ -x "$program" ] || program=${program%_*}
-            [ -x "$program" ] || continue
+            program=$(find build/tests -type f \( -name "tst_$name" -o -name "tst_${name%_*}" \) -perm -u+x | head -n 1)
+            [ -n "$program" ] || continue
             echo "::group::$name"
             # macOS has no timeout command.
             perl -e 'alarm 240; exec @ARGV' lldb --batch -o run -k 'bt all' -k quit -- "$program" < /dev/null 2>&1 \
