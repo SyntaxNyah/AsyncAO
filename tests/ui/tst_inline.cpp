@@ -183,7 +183,7 @@ void InlineTest::onlyThePartsAreClicked()
 {
     show(
         u"#box { width: 120px; }"_s,
-        u"<div id=\"box\">A few <span id=\"link\" on-click=\"open\">words that go on for quite a while</span></div>"_s);
+        u"<div id=\"box\">A <span id=\"link\" on-click=\"open\">is the first of many letters that go on for a while</span></div>"_s);
     const QSignalSpy clicks(m_screen, &Screen::actionRequested);
     const QRectF link = placeOf(u"link"_s);
     QVERIFY(link.height() > 60);

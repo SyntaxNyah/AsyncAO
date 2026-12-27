@@ -122,13 +122,19 @@ void TextTest::theFirstLineIsIndented()
 
 void TextTest::balancedLinesAreEquallyLong()
 {
-    const QString text = u"i i i i i i i i i i i i i i i i i i"_s;
-    const QImage plain = drawText({}, text);
-    const QImage balanced = drawText(u"text-wrap: balance"_s, text);
-
     const auto widthOf = [](const QImage &picture, int line) {
         return areaOf(picture.copy(0, line * 30, 100, 30), Qt::white).width();
     };
+    // As many words as put a single one in the second line, whatever font this computer has.
+    constexpr int mostWords = 50;
+    QString text = u"i"_s;
+    QImage plain = drawText({}, text);
+    for (int words = 1; words < mostWords && widthOf(plain, 1) <= 0; ++words) {
+        text += u" i"_s;
+        plain = drawText({}, text);
+    }
+    const QImage balanced = drawText(u"text-wrap: balance"_s, text);
+
     QVERIFY(widthOf(plain, 0) - widthOf(plain, 1) > widthOf(balanced, 0) - widthOf(balanced, 1));
     QVERIFY(widthOf(balanced, 1) > 0);
     QVERIFY(std::abs(widthOf(balanced, 0) - widthOf(balanced, 1)) < 15);

@@ -3,6 +3,7 @@
 #include "app/mainwindow.h"
 #include "app/panelwindow.h"
 #include "app/pathdialog.h"
+#include "app/videofile.h"
 #include "input.h"
 #include "stubs.h"
 #include "ui/screen.h"
@@ -394,15 +395,17 @@ void MainWindowTest::aRecordedVisitPlaysOnItsOwnScreen()
     click(u"logs-demo-0"_s);
     QTRY_VERIFY(current()->item(u"demo-line-0"_s) != nullptr);
 
-    // Another screen would end an export.
-    const QTemporaryDir videos;
-    Q_EMIT m_window->findChild<ao::app::PathDialog *>()->chosen(videos.filePath(u"court.mp4"_s));
-    QTRY_VERIFY(current()->item(u"demo-video-cancel"_s) != nullptr);
-    Q_EMIT current()->actionRequested(written(u"open(logs)"_s));
-    QCoreApplication::processEvents();
-    QVERIFY(current()->item(u"demo-video-cancel"_s) != nullptr);
-    click(u"demo-video-cancel"_s);
-    QTRY_VERIFY(current()->item(u"demo-video-cancel"_s) == nullptr);
+    // Another screen would end an export, which needs a computer that can make videos.
+    if (ao::app::VideoFile::isSupported()) {
+        const QTemporaryDir videos;
+        Q_EMIT m_window->findChild<ao::app::PathDialog *>()->chosen(videos.filePath(u"court.mp4"_s));
+        QTRY_VERIFY(current()->item(u"demo-video-cancel"_s) != nullptr);
+        Q_EMIT current()->actionRequested(written(u"open(logs)"_s));
+        QCoreApplication::processEvents();
+        QVERIFY(current()->item(u"demo-video-cancel"_s) != nullptr);
+        click(u"demo-video-cancel"_s);
+        QTRY_VERIFY(current()->item(u"demo-video-cancel"_s) == nullptr);
+    }
 
     click(u"back"_s);
     QTRY_VERIFY(current()->item(u"logs-search"_s) != nullptr);
