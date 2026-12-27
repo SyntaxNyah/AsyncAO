@@ -4,11 +4,11 @@ What changed, newest first. The "What's New" screen renders this embedded file,
 so every build ships its own history offline. The version you're running is
 tagged "installed" below.
 
-## v2.3.0-rc.6 - 2026-12-27
+## v2.3.0 - 2026-12-27
 
-The sixth test build for v2.3.0. Only players with **Include pre-releases**
-switched on get this update. Restyle now stays on everyone in a group pair, tab
-labels can be changed, and the theme editor and AO2 themes are gone.
+A new server list, the Wardrobe as the character select, windows for a server's
+commands and settings, and popups you can move to a second monitor. Restyles now
+work with pairing, and sound keeps its time however fast AsyncAO draws.
 
 ### Before you update
 - **AO2 themes no longer work.** Only AsyncAO themes, which have an
@@ -16,164 +16,25 @@ labels can be changed, and the theme editor and AO2 themes are gone.
   that it was not applied.
 - **The theme editor is gone**, with making, copying and exporting themes and the
   gallery of presets. Importing an `.aotheme` file still works.
-
-### Restyle
-- **Restyle stays on everyone in a group pair** while somebody else speaks, as it
-  does on a pair partner. In a group of three or more, somebody who last spoke
-  before you joined can look plain until they speak again.
-
-### Tabs
-- **Settings ▸ General ▸ Tab labels** chooses what a tab shows: the server name,
-  the character and the area. Click a part to show or hide it, drag the parts into
-  another order, and set what is between them. Open tabs change at once.
-
-### Emote preview
-- The preview you get by resting the mouse on an emote always stays in the main
-  window. One that you keep open with a right-click can still have a window of its
-  own.
-
-## v2.3.0-rc.5 - 2026-12-16
-
-The fifth test build for v2.3.0. Only players with **Include pre-releases**
-switched on get this update. Several features and many Power user settings are
-gone, tabs work in a new way underneath, and the server list and the Wardrobe
-have small changes. Please report tabs that behave differently from before.
-
-### Before you update
-- **Do Not Disturb is gone**, with its Ctrl+D hotkey and the badge in OOC. Toasts
-  and alerts work as they did; mute AsyncAO if you want quiet.
-- **Streamer mode is gone**, so names and addresses in OOC are no longer masked.
 - **Friends are gone**: the friend lists, buttons, highlights, alerts and sounds.
-  Group Chat and private messages stay.
-- **The emoji picker button in the IC bar is gone.** You can still type emoji.
-- **Music history is gone**, with the OOC + Jukebox quick-save button. Jukebox
-  playlists, favourites, adding by hand, export and import stay.
-- **The option to skip WSS certificate checks is gone.** wss:// connections always
-  check the server's certificate.
-- **The Origin settings in Power user are gone.** AsyncAO no longer sends a made-up
-  Origin or Referer.
-- **Characters are always looked up in lowercase folders.** The folder casing
-  option is gone, so art on a server with capitalised folders may not load.
-- **Mac builds need macOS 13 or newer.** AsyncAO is built with Go 1.27 now.
-
-### Power user
-- **These are built in now, at their usual values:** shout length,
-  preanim wait, the IC queue depth, the catch-up flash, slow-host patience, the
-  sprite downscale and animated sprite limits, texture compression and the clip
-  of sprites to the stage.
-- Reset all Power user options keeps working for what is left.
-
-### Tabs
-- **Tabs were rebuilt underneath.** Each tab keeps its own room and log, the room
-  of a background tab stays hidden and silent, and every tab handles messages the
-  same way.
-- **Shift+click a tab to rename it.** An empty name brings the automatic one
-  back.
-- **A tab you close shows who you added to it** in the question that asks first.
-- **Coming back to a tab no longer resets your /pos.**
-
-### Pair menu
-- **Reset Position** puts Offset X and Offset Y back at 0.
-- **Each axis has a lock** next to its − and + buttons. A closed lock means the
-  axis is locked; an open lock means it is not. A locked axis stays where it is
-  when you type, use − and +, scroll the wheel, drag your sprite, press the arrow
-  keys or use `/offset`, while the other axis still moves. Reset Position still
-  sets a locked axis to 0.
-- The menu can no longer be made narrower or shorter than its controls need.
-
-### Server list
-- **Connect by address and sharing saved servers are one row now**, split in the
-  middle. The left half opens the address form, the right half has **Export**
-  and **Import**.
-
-### Wardrobe
-- Settings ▸ General ▸ Wardrobe ▸ **Padding** sets the space inside each card of
-  the Grid view and each row of the List view, from 0 to 16 px. 8 px is what it
-  was before.
-
-## v2.3.0-rc.4 - 2026-12-15
-
-The fourth test build for v2.3.0. Only players with **Include pre-releases**
-switched on get this update. Restyle and Text FX now travel in a packet of their
-own on servers that support it, and **Restyle now works with pairing**.
-
-### Restyle and Text FX
-- **Restyles now work with pairing.** On servers with MEX, everyone sees your
-  partner in their own Restyle look next to you, not only the one who is
-  speaking, even if they haven't seen your partner speak before.
-- On Akashi and Nyathena servers with **MEX**, your Restyle look and Text FX go in
-  a packet of their own instead of hidden characters in your message. Other
-  clients no longer type them out with blips, and they no longer use up the
-  length limit of a message.
-- Your look now goes with every message there, so someone who joins late sees it
-  right away.
-- On servers without MEX they still travel as hidden characters in the message,
-  so older AsyncAO versions keep seeing them. Settings ▸ General has a switch to
-  stop that; it is on for now.
-- Where neither works, the Restyle box and the FX button say that others won't
-  see it.
-
-### Before you update
-- Akashi and Nyathena need their newest builds for MEX. Until a server is
-  updated, everything works as in rc.3.
-
-## v2.3.0-rc.3 - 2026-12-15
-
-The third test build for v2.3.0. Only players with **Include pre-releases**
-switched on get this update. Popups can have windows of their own, and sound no
-longer depends on how fast AsyncAO draws. Please report blips, music or sprites
-that play at the wrong time.
-
-### Before you update
+  Group Chat and private messages stay, and Group Chat offers every player in
+  your area.
 - **Reactions, character profiles and the AFK / Busy status are gone**, and so is
-  the mark for other AsyncAO users. They travelled as hidden characters in the
-  chat, which other clients typed out with blips.
-- Group Chat offers every player in your area now, as it can't tell who uses
-  AsyncAO.
-- The place of the old sprite preview window is forgotten once.
-
-### Windows
-- **Popups can open in windows of their own**, for example on a second monitor:
-  the sprite preview, Sprite Style, Pair, favourite emotes, evidence, the timer,
-  Mod / CM and Debug. They look the same there, without a system title bar, and
-  their place and size are remembered. On Linux with Wayland the place is not.
-- Settings ▸ General ▸ **Open popups in windows of their own** decides for all of
-  them and is off by default. The arrow button on a popup switches only that one.
-- The sprite preview in its own window stays open and follows the emotes you pick.
-
-### Servers and commands
-- **The + button can join a server you are already on again.** In rc.2 it
-  could only go to the open tab.
-- **Command suggestions in OOC can be switched off** under Settings ▸ Chat ▸
-  Text & typing.
-- Suggestions list the players in your own area first.
-- Where a command takes several values, such as `4,7,12`, suggestions go on after
-  each one. It needs a server that says so in its command list.
-
-### Wardrobe
-- Settings ▸ General ▸ Wardrobe ▸ **Spacing** sets the space between characters in
-  the Grid view, from 0 to 48 px.
-
-### Sound and drawing
-- **Blips, emote sounds and music keep their time** when AsyncAO draws slowly, at a
-  low frame rate cap or in the background. Blips no longer come in batches.
-- Shouts are no longer cut off when many sounds play.
-- **Messages type in AO2's rhythm**, with its pauses after punctuation.
-- Sprites no longer run slow in busy rooms.
-- **Memory no longer grows by gigabytes** while AsyncAO is minimized in a busy area.
-
-## v2.3.0-rc.2 - 2026-12-14
-
-The second test build for v2.3.0. Only players with **Include pre-releases**
-switched on get this update. It brings a new server list, makes the Wardrobe the
-character select, and adds windows for commands and server settings.
-
-### Before you update
-- **The Phone Book page is gone.** Your saved servers are in the server list
-  itself now, and so is connecting by address.
-- **Rehearsal mode is gone.**
-- **The courtroom's Character button is gone.** The Wardrobe button, the hotkey
-  and the Extras menu open the same window.
+  the mark for other AsyncAO users. Other clients typed them out with blips.
+- **Do Not Disturb, Streamer mode and Rehearsal mode are gone.** Names and
+  addresses in OOC are no longer masked.
+- **The emoji picker button and the music history are gone.** You can still type
+  emoji, and the Jukebox playlists and favourites stay.
+- **The Phone Book page and the courtroom's Character button are gone.** The
+  server list and the Wardrobe do their work now.
+- **Some Power user settings are gone.** Shout length, preanim wait, the IC queue
+  depth, the catch-up flash, slow-host patience, texture compression and the
+  sprite limits are built in at their usual values.
+- **Connections are always checked.** The option to skip WSS certificate checks
+  is gone, and so are the Origin settings.
+- **Characters are always looked up in lowercase folders**, so art on a server
+  with capitalised folders may not load.
+- **Mac builds need macOS 13 or newer.**
 
 ### Server list
 - **Saved servers, public servers and connecting by address are in one list.**
@@ -181,64 +42,81 @@ character select, and adds windows for commands and server settings.
   first.
 - A click shows a server's whole description. A second click or **Join** joins it,
   and pressing the button again while it connects stops that.
-- Put saved servers in order by dragging them, or with Alt+Up and Alt+Down. Copy
-  them as text to share them, and add servers from copied text.
+- Put saved servers in order by dragging them, or with Alt+Up and Alt+Down.
+  **Export** copies them as text and **Import** adds them from text.
 - The search looks at names, descriptions and addresses.
 - Servers AsyncAO cannot connect to are hidden until you ask for them.
 - Servers you visited are remembered, and shown when the public list does not
   load.
 
-### Characters
+### Characters and Wardrobe
 - **The Wardrobe is now the character select.** It lists the server's characters
   next to its iniswaps and your own folders. One click takes a free character; a
   double-click on a taken one wears it as an iniswap. Themes with their own
   character select keep it.
-- Settings ▸ General ▸ Wardrobe ▸ Opens on chooses between the server's characters
-  and your favourites.
-- **Icons in the Wardrobe are 64 px now**, as in the old character select. Settings ▸
-  General ▸ Wardrobe ▸ Icon size also has 40, 80 and 120, for both views.
 - **Take off an iniswap with one click**, on the X of the courtroom's Wardrobe
   button or in the Wardrobe.
+- Settings ▸ General ▸ Wardrobe chooses what it opens on, the icon size (now
+  64 px), and the space between and inside the cards.
 
-### Commands and settings
+### Commands and server settings
 These windows are in the Extras menu and stay open beside the courtroom.
 
 - **Quick commands**, on every server: your macros as buttons, with your favourite
-  and last used commands. **New** lets you pick a command and keep it as a button.
-  What you leave empty is asked for when you press it.
-- **Export** copies your quick commands as text and **Import** adds them from text.
-  Commands that may hold a password, and the keys, are left out.
+  and last used commands. What you leave empty is asked for when you press one.
+  **Export** and **Import** share them as text, without the keys and without
+  commands that may hold a password.
 - **Commands**: every command you may use, with a field for each thing it needs,
   and the server's answer. It needs a server that sends its command list, such as
   Akashi 2.1.0 or a recent Nyathena.
 - **Server settings**: the settings of your area and of the server in one form, as
   far as you may see them. It needs Akashi 2.1.0.
+- Command suggestions in OOC list the players in your own area first, and can be
+  switched off under Settings ▸ Chat ▸ Text & typing.
 
-## v2.3.0-rc.1 - 2026-12-14
+### Restyle and pairing
+- **Restyles now work with pairing.** Everyone sees your partner, or everyone in
+  your pair group, in their own look while somebody else speaks. It needs a server
+  with **MEX**, such as the newest Akashi or Nyathena.
+- On those servers your look and Text FX no longer travel as hidden characters in
+  your message, so other clients don't type them out and they don't use up its
+  length. Elsewhere they still do; Settings ▸ General has a switch to stop that.
+- Where neither works, the Restyle box and the FX button say that others won't
+  see it.
+- **Reset Position** in the Pair menu puts both offsets back at 0, and **each axis
+  has a lock** that keeps it where it is while the other one moves.
 
-A test build for v2.3.0. Only players with **Include pre-releases** switched on
-get this update. It changes how windows, buttons and sliders react to the mouse,
-so please report anything that no longer responds to a click.
-
-### Windows
-- **Clicks no longer go through a window.** With two windows over each other,
-  such as Pair and Restyle, one click could press buttons in both. Now only the
-  front one reacts.
-- **Clicking a window brings it to the front**, and a newly opened window starts
-  there.
-- Esc closes the front window first.
-- Windows behind the quit question can no longer be clicked.
-
-### Buttons and sliders
-- **A button only reacts if you pressed the mouse on it.** Letting go over a
-  button after selecting text no longer presses it, and sliding off a button
-  before letting go cancels the click. Checkboxes, dropdowns and list rows work
-  the same way.
+### Windows and controls
+- **Popups can open in windows of their own**, for example on a second monitor:
+  the emote preview, Sprite Style, Pair, favourite emotes, evidence, the timer,
+  Mod / CM and Debug. The arrow button on a popup switches that one; Settings ▸
+  General ▸ **Open popups in windows of their own** switches all of them and is
+  off by default. Their place and size are remembered, except the place on Linux
+  with Wayland.
+- **Clicks no longer go through a window** to the one behind it. Clicking a window
+  brings it to the front, and Esc closes the front one first.
+- **A button only reacts if you pressed the mouse on it**, so letting go over one
+  after selecting text no longer presses it. Sliding off before letting go cancels
+  the click.
 - Sliders and scrollbars no longer jump when you grab them near the edge of the
-  handle, or when a drag from somewhere else passes over them.
-- Buttons darken while held, and checkboxes light up under the mouse.
-- The mouse cursor changes over text fields and over the edges and corners that
-  resize something.
+  handle.
+- Buttons and checkboxes show that they are held or under the mouse, and the
+  cursor changes over text fields and edges that resize something.
+
+### Tabs
+- **Settings ▸ General ▸ Tab labels** chooses what a tab shows: the server name,
+  the character and the area, in the order you like.
+- **Shift+click a tab to rename it.** An empty name brings the automatic one back.
+- Each tab keeps its own room and log, and coming back to one no longer resets
+  your /pos.
+
+### Sound and drawing
+- **Blips, emote sounds and music keep their time** when AsyncAO draws slowly, at a
+  low frame rate cap or in the background. Blips no longer come in batches.
+- **Messages type in AO2's rhythm**, with its pauses after punctuation.
+- Shouts are no longer cut off when many sounds play.
+- Sprites no longer run slow in busy rooms.
+- **Memory no longer grows by gigabytes** while AsyncAO is minimized in a busy area.
 
 ## v2.2.0 - 2026-12-13
 

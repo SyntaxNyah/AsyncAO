@@ -55,9 +55,9 @@ everything in memory and on disk, and renders without allocating.
   client auto-detects the wire per frame and answers the server in kind.
 - **Full pairing** — two characters with offsets, flip and z-order, fetched in
   parallel so a paired message costs the same wall-clock as a solo one.
-- **Looks the way you want** — AO2 theme support (point it at your `themes/`
-  folder and `courtroom_design.ini` keeps working, while `courtroom_fonts.ini`
-  sets the family, size and weight of the chat, log and list text), chrome colour presets
+- **Looks the way you want** — AsyncAO themes (a folder in `themes/` with an
+  `asyncao_theme.ini`, or an imported `.aotheme` file; plain AO2 themes are not
+  supported), chrome colour presets
   including eye-friendly **Soft Dark** and **Warm**, plus optional visual FX:
   shout punch, chatbox tint, outlines & shadows, vignette / scanlines / grain,
   animated chat text and inline emoji.
@@ -122,7 +122,7 @@ asyncao -debug          # pprof on localhost:6060
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | The AO2 wire protocol as implemented |
 | [docs/DISCORD.md](docs/DISCORD.md) | Discord Rich Presence: setup, privacy, building without it |
 | [docs/user/lobby.md](docs/user/lobby.md) | Server list, connecting by address, character select |
-| [docs/user/themes.md](docs/user/themes.md) | Using AO2 themes + the `asyncao_ic_*` keys for placing IC controls |
+| [docs/user/themes.md](docs/user/themes.md) | Where themes go, what they can set, and the `asyncao_ic_*` keys for placing IC controls |
 | [docs/user/asset-preferences.md](docs/user/asset-preferences.md) | Format settings guide |
 | [docs/user/pairing.md](docs/user/pairing.md) | Pairing guide |
 | [docs/user/music.md](docs/user/music.md) | Music fade, sync, and custom loop points |

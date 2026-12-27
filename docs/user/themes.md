@@ -1,10 +1,12 @@
-# Migrating AO2 themes
+# Themes
 
-AsyncAO reads standard AO2-Client theme folders.
+AsyncAO uses its own themes: folders with an `asyncao_theme.ini` beside the files
+described below. A plain AO2 theme, which has no such file, is not listed and not
+applied.
 
 ## Where to put them
 
-Copy your theme directory (the one containing `courtroom_design.ini`) into:
+Copy your theme directory (the one containing `asyncao_theme.ini`) into:
 
 - `<config dir>/AsyncAO/themes/<theme name>/`
   - Windows: `%APPDATA%\AsyncAO\themes\...`
@@ -34,7 +36,7 @@ theme folder.
 - Theme images (chatbox, chat arrow, shout bubbles...) in any of
   `.webp/.apng/.gif/.png`, looked up theme-first then default.
 
-## The rule: an AO2 theme gets AO2's layout
+## The rule: a theme gets AO2's layout
 
 Inside your theme's design canvas, **only AO2 widgets draw, at the rects you
 declare**. AsyncAO does not mix its own arrangement into your layout.
@@ -77,7 +79,7 @@ place it, in the same `x, y, w, h` design-space format as any AO2 element:
 | `asyncao_tabbar` | the server-tab strip |
 
 These are an **override tier**: where one overlaps an AO2 key for the same
-control, the `asyncao_` key wins. They are opt-in, so a stock AO2 theme that
+control, the `asyncao_` key wins. They are opt-in, so a theme that
 declares none of them is unaffected by their existence.
 
 In the DEFAULT (non-themed) layout these same pieces are instead each draggable
