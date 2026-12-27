@@ -27,7 +27,7 @@ using namespace std::chrono_literals;
 
 namespace {
 
-constexpr QLatin1StringView assetName{"AsyncAO-Qt-windows-x86_64.zip"};
+constexpr QLatin1StringView assetName{"asyncao-windows-x86_64-bundle.zip"};
 // Longer than a test needs to see that nothing comes.
 constexpr std::chrono::milliseconds enoughForNothing{300};
 
@@ -122,7 +122,7 @@ UpdaterOptions UpdaterTest::options() const
 
 Offer UpdaterTest::offer() const
 {
-    return {.version = u"2.0.0"_s,
+    return {.version = u"3.0.0"_s,
             .notes = {},
             .page = {},
             .isPrerelease = false,
@@ -149,7 +149,7 @@ void UpdaterTest::publish(const QByteArray &download)
         return QJsonObject{{u"name"_s, name}, {u"browser_download_url"_s, m_web->url(path).toString()}};
     };
     const QJsonObject release{
-        {u"tag_name"_s, u"v2.0.0"_s},
+        {u"tag_name"_s, u"v3.0.0"_s},
         {u"assets"_s, QJsonArray{asset(assetName, u"/asset"_s), asset(u"SHA256SUMS.txt"_s, u"/sums"_s)}}};
     m_web->on("/releases", {.body = QJsonDocument(QJsonArray{release}).toJson(), .header = {}});
     m_web->on("/asset", {.body = download, .header = {}});
@@ -164,7 +164,7 @@ void UpdaterTest::aCheckOffersTheRelease()
     QCOMPARE(m_checked->first().at(0).toBool(), false);
     const auto found = m_checked->first().at(1).value<std::optional<Offer>>();
     QVERIFY(found);
-    QCOMPARE(found->version, u"2.0.0");
+    QCOMPARE(found->version, u"3.0.0");
     QCOMPARE(m_checked->first().at(2).toBool(), true);
 
     // Without an installation the offer stands, but cannot be installed.
@@ -182,7 +182,7 @@ void UpdaterTest::aCheckOffersTheRelease()
 void UpdaterTest::aCheckWithNothingNewer()
 {
     UpdaterOptions newest = options();
-    newest.current = parseVersion(u"2.0.0");
+    newest.current = parseVersion(u"3.0.0");
     start(newest);
 
     m_updater->check(false, direct());

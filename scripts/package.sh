@@ -22,7 +22,10 @@ STAGE=dist/stage
 ASSETS=dist/assets
 SMOKE=dist/smoke
 TOOLS=dist/tools
-APPIMAGE=AsyncAO-Qt-linux-x86_64.AppImage
+APPIMAGE=AsyncAO-linux-x86_64.AppImage
+ZIP=asyncao-windows-x86_64-bundle.zip
+TARBALL=asyncao-macos-bundle-arm64.tar.gz
+DMG=AsyncAO-macos.dmg
 
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*) PLATFORM=windows ;;
@@ -66,8 +69,14 @@ build() {
 }
 
 pack_windows() {
-	# The updater expects the program at the top of the archive.
-	(cd "$STAGE" && cmake -E tar cf "$root/$ASSETS/AsyncAO-Qt-windows-x86_64.zip" --format=zip -- *)
+	# The updater of AsyncAO 2 refuses an archive with folders, so the program unpacks them at its first start.
+	(
+		cd "$STAGE"
+		rm -f asyncao.files
+		cmake -E tar cf asyncao.files --format=zip -- */
+		find . -maxdepth 1 -type f -printf '%P\n' | LC_ALL=C sort >"$root/dist/files.txt"
+		cmake -E tar cf "$root/$ASSETS/$ZIP" --format=zip --files-from="$root/dist/files.txt"
+	)
 }
 
 fetch() { # url sha256 file
@@ -152,13 +161,21 @@ flatpak_linux() {
 		--talk-name=org.freedesktop.secrets --talk-name=org.freedesktop.Notifications \
 		--filesystem=xdg-run/discord-ipc-0
 	flatpak build-export "$work/repo" "$work/app"
-	flatpak build-bundle "$work/repo" "$ASSETS/AsyncAO-Qt-linux-x86_64.flatpak" "$id" \
+	flatpak build-bundle "$work/repo" "$ASSETS/AsyncAO-linux-x86_64.flatpak" "$id" \
 		--runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
 }
 
 pack_macos() {
+	# For the updater of AsyncAO 2, which knows a program and a folder lib and drops the links that Qt needs.
+	local upgrade=dist/upgrade
+	rm -rf "$upgrade"
+	mkdir -p "$upgrade/lib"
+	tar -cf "$upgrade/lib/asyncao.app.tar" -C "$STAGE" asyncao.app
+	install -m 755 packaging/macos-upgrade.sh "$upgrade/asyncao-macos-arm64"
+	tar -czf "$ASSETS/$TARBALL" -C "$upgrade" asyncao-macos-arm64 lib/asyncao.app.tar
+
 	ln -s /Applications "$STAGE/Applications"
-	hdiutil create -volname AsyncAO -srcfolder "$STAGE" -format UDZO -ov "$ASSETS/AsyncAO-Qt-macos-arm64.dmg"
+	hdiutil create -volname AsyncAO -srcfolder "$STAGE" -format UDZO -ov "$ASSETS/$DMG"
 }
 
 # The start screen would load the public server lists.
@@ -166,7 +183,7 @@ first_frame=(--exit-after-first-frame --screen settings)
 
 # With only the system's own folders in PATH, so that a missing library is noticed.
 smoke_windows() {
-	(cd "$SMOKE" && cmake -E tar xf "$root/$ASSETS/AsyncAO-Qt-windows-x86_64.zip")
+	(cd "$SMOKE" && cmake -E tar xf "$root/$ASSETS/$ZIP")
 	PATH="$(cygpath -u "$SYSTEMROOT")/System32" "$SMOKE/asyncao.exe" "${first_frame[@]}"
 }
 
@@ -177,9 +194,13 @@ smoke_linux() {
 }
 
 smoke_macos() {
-	hdiutil attach "$ASSETS/AsyncAO-Qt-macos-arm64.dmg" -mountpoint "$SMOKE" -nobrowse -readonly
+	hdiutil attach "$ASSETS/$DMG" -mountpoint "$SMOKE" -nobrowse -readonly
 	"$SMOKE/asyncao.app/Contents/MacOS/asyncao" "${first_frame[@]}"
 	hdiutil detach "$SMOKE"
+
+	tar -xzf "$ASSETS/$TARBALL" -C "$SMOKE"
+	ASYNCAO_OPEN=no "$SMOKE/asyncao-macos-arm64"
+	"$SMOKE/asyncao.app/Contents/MacOS/asyncao" "${first_frame[@]}"
 }
 
 case "$COMMAND" in

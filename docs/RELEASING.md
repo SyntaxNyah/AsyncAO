@@ -57,7 +57,7 @@ Publishing creates the tag, if a pushed tag didn't already.
 A stable version must be on `main`. Without a CHANGELOG section it still releases,
 with a warning: the notes fall back to the tag annotation, and the program shows
 those when it offers the update. A hyphenated
-version (`v2.1.0-test.1`) publishes a prerelease and may come from any branch:
+version (`v3.0.0-test.1`) publishes a prerelease and may come from any branch:
 only players who turned on pre-releases get it.
 
 The checks run again because a green PR only tested its own merge: several PRs
@@ -73,12 +73,23 @@ together may never have run, and a direct push to `main` never ran at all.
 
 ## Asset names
 
-The updater looks for a file by its name (`src/update/release.cpp`): the Windows zip and the Linux AppImage. The names
-have `Qt` in them, so that AsyncAO 2 does not install this program as its own update. A release has to keep them, and
-the program has to be at the top of the zip.
+The updater looks for a file by its name (`src/update/release.cpp`). The names are those of AsyncAO 2, so **the first
+stable release of this program is offered to every player of AsyncAO 2**, and installed over it on Windows and macOS. A
+pre-release is offered to those who turned pre-releases on. There is no way back: this program ignores releases below
+version 3, and CMake refuses to build one.
 
-On macOS players update by hand: the updater refuses archives with links in them, and Qt's frameworks need links. The
-disk image therefore does not have the name that the updater looks for.
+What AsyncAO 2 can install decides how the packages look:
+
+- **Windows:** a zip without folders. Those of the package are in `asyncao.files` in it, which the program unpacks at
+  its first start. That name has to sort after `asyncao.exe`.
+- **macOS:** a program and a folder `lib`, without links. The program is `packaging/macos-upgrade.sh`, which unpacks the
+  app out of `lib` and opens it. New players get the disk image.
+- **Linux:** AsyncAO 2 cannot replace its AppImage and opens the release page.
+- At most 256 MiB, downloaded within 5 minutes.
+
+What AsyncAO 2 leaves behind is cleaned up by `src/update/version2.cpp`.
+
+On macOS players of this program update by hand: its updater refuses archives with links, and Qt's frameworks need them.
 
 ## Requiring manual approval later
 

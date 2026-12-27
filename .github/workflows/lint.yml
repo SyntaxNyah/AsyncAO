@@ -21,4 +21,4 @@ jobs:
           pipx install clang-format==22.1.8
           git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp' 'tests/*.h' | xargs clang-format --dry-run -Werror
       - name: shellcheck
-        run: shellcheck scripts/*.sh
+        run: shellcheck scripts/*.sh packaging/*.sh

@@ -69,7 +69,7 @@ ThreadSanitizer does not exist for Windows targets; it runs in the Linux build.
 ```sh
 export CMAKE_PREFIX_PATH=<Qt kit>
 scripts/package.sh build   # compile, and collect the program and its libraries in dist/stage
-scripts/package.sh pack    # dist/assets/AsyncAO-Qt-…
+scripts/package.sh pack    # dist/assets/…
 scripts/package.sh smoke   # start the package and wait for its first frame
 ```
 

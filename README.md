@@ -11,7 +11,7 @@ Made by **SyntaxNyah**, because people shouldn't have to download 20 gigabytes o
 </p>
 
 > **This is a preview.** The released versions 1 and 2 of AsyncAO were written in Go; this is the client that
-> follows them. The two share no settings and can be used next to each other. The code of version 2 is in the
+> follows them. The two share no settings. The code of version 2 is in the
 > [`v2.*` tags](https://github.com/SyntaxNyah/AsyncAO/tags).
 
 ## Highlights
@@ -36,16 +36,19 @@ AsyncAO speaks both wire formats of AO2, the classic one and JSON. It connects o
 ## Install
 
 Packages are on the [release page](https://github.com/SyntaxNyah/AsyncAO/releases). Those of this client have
-`Qt` in their name.
+version 3 or higher.
 
 | System | File | How |
 |---|---|---|
-| Windows 10 (1809 or newer) and 11 | `AsyncAO-Qt-windows-x86_64.zip` | Unpack the whole folder, start `asyncao.exe` |
-| Linux: Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 or newer | `AsyncAO-Qt-linux-x86_64.AppImage` | `chmod +x`, then start it |
-| Any Linux with Flatpak | `AsyncAO-Qt-linux-x86_64.flatpak` | `flatpak install --user` with the file |
-| macOS 14.4 or newer, Apple Silicon | `AsyncAO-Qt-macos-arm64.dmg` | Drag it to Applications. The first time, macOS may ask you to allow it under Privacy & Security |
+| Windows 10 (1809 or newer) and 11 | `asyncao-windows-x86_64-bundle.zip` | Unpack the whole folder, start `asyncao.exe` |
+| Linux: Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 or newer | `AsyncAO-linux-x86_64.AppImage` | `chmod +x`, then start it |
+| Any Linux with Flatpak | `AsyncAO-linux-x86_64.flatpak` | `flatpak install --user` with the file |
+| macOS 14.4 or newer, Apple Silicon | `AsyncAO-macos.dmg` | Drag it to Applications. The first time, macOS may ask you to allow it under Privacy & Security |
 
 On Windows and as an AppImage AsyncAO updates itself. For macOS and Flatpak, download the new version.
+
+AsyncAO 2 updates to this client on Windows and macOS like to any other version. What happens to its files is in
+[Where your data is](docs/user/config-location.md#after-asyncao-2). `asyncao-macos-bundle-arm64.tar.gz` is only for that.
 
 To build it yourself, see [BUILDING.md](BUILDING.md).
 

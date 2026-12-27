@@ -16,7 +16,7 @@ using ao::update::Release;
 
 namespace {
 
-constexpr QStringView windowsAsset = u"AsyncAO-Qt-windows-x86_64.zip";
+constexpr QStringView windowsAsset = u"asyncao-windows-x86_64-bundle.zip";
 
 QJsonObject asset(const QString &name)
 {
@@ -164,21 +164,21 @@ void ReleaseTest::theReleaseToMoveTo_data()
         = [](const char *name, const char *current, const QStringList &tags, bool prereleases, const char *chosen) {
               QTest::newRow(name) << QString::fromLatin1(current) << tags << prereleases << QString::fromLatin1(chosen);
           };
-    row("stable moves up", "2.0.0", {u"v2.1.0"_s, u"v2.0.0"_s}, false, "2.1.0");
-    row("stable stays", "2.1.0", {u"v2.1.0"_s, u"v2.0.0"_s}, false, "");
-    row("stable never moves down", "2.2.0", {u"v2.1.0"_s}, false, "");
-    row("stable ignores pre-releases", "2.0.0", {u"v2.1.0-rc.1"_s, u"v2.0.0"_s}, false, "");
-    row("stable with pre-releases on", "2.0.0", {u"v2.1.0-rc.1"_s, u"v2.0.0"_s}, true, "2.1.0-rc.1");
-    row("the highest, not the newest", "2.0.0", {u"v2.0.1"_s, u"v2.1.0"_s}, false, "2.1.0");
-    row("stable above with pre-releases on", "2.0.0", {u"v2.0.3"_s, u"v2.1.0-rc.1"_s}, true, "2.1.0-rc.1");
-    row("rc to its release", "2.1.0-rc.2", {u"v2.2.0-rc.1"_s, u"v2.1.0"_s}, true, "2.1.0");
-    row("rc to the highest stable above", "2.1.0-rc.2", {u"v2.1.1"_s, u"v2.1.0"_s}, false, "2.1.1");
-    row("rc.2 to rc.10", "2.1.0-rc.2", {u"v2.1.0-rc.10"_s, u"v2.1.0-rc.2"_s}, true, "2.1.0-rc.10");
-    row("rc back to stable", "2.1.0-rc.2", {u"v2.0.0"_s}, false, "2.0.0");
-    row("newest rc stays", "2.1.0-rc.2", {u"v2.1.0-rc.2"_s, u"v2.0.0"_s}, true, "");
-    row("rc with nothing", "2.1.0-rc.2", {u"v3.0.0-rc.1"_s}, false, "");
-    row("malformed is never newer", "2.0.0", {u"v9"_s, u"nightly"_s}, true, "");
-    row("nothing published", "2.0.0", {}, true, "");
+    row("stable moves up", "4.0.0", {u"v4.1.0"_s, u"v4.0.0"_s}, false, "4.1.0");
+    row("stable stays", "4.1.0", {u"v4.1.0"_s, u"v4.0.0"_s}, false, "");
+    row("stable never moves down", "4.2.0", {u"v4.1.0"_s}, false, "");
+    row("stable ignores pre-releases", "4.0.0", {u"v4.1.0-rc.1"_s, u"v4.0.0"_s}, false, "");
+    row("stable with pre-releases on", "4.0.0", {u"v4.1.0-rc.1"_s, u"v4.0.0"_s}, true, "4.1.0-rc.1");
+    row("the highest, not the newest", "4.0.0", {u"v4.0.1"_s, u"v4.1.0"_s}, false, "4.1.0");
+    row("stable above with pre-releases on", "4.0.0", {u"v4.0.3"_s, u"v4.1.0-rc.1"_s}, true, "4.1.0-rc.1");
+    row("rc to its release", "4.1.0-rc.2", {u"v4.2.0-rc.1"_s, u"v4.1.0"_s}, true, "4.1.0");
+    row("rc to the highest stable above", "4.1.0-rc.2", {u"v4.1.1"_s, u"v4.1.0"_s}, false, "4.1.1");
+    row("rc.2 to rc.10", "4.1.0-rc.2", {u"v4.1.0-rc.10"_s, u"v4.1.0-rc.2"_s}, true, "4.1.0-rc.10");
+    row("rc back to stable", "4.1.0-rc.2", {u"v4.0.0"_s}, false, "4.0.0");
+    row("newest rc stays", "4.1.0-rc.2", {u"v4.1.0-rc.2"_s, u"v4.0.0"_s}, true, "");
+    row("rc with nothing", "4.1.0-rc.2", {u"v5.0.0-rc.1"_s}, false, "");
+    row("malformed is never newer", "4.0.0", {u"v9"_s, u"nightly"_s}, true, "");
+    row("nothing published", "4.0.0", {}, true, "");
 }
 
 void ReleaseTest::theReleaseToMoveTo()
@@ -199,46 +199,42 @@ void ReleaseTest::theReleaseToMoveTo()
 
 void ReleaseTest::theGoClientIsNeverOffered()
 {
-    const QStringList goAssets{u"AsyncAO-windows-x86_64-bundle.zip"_s, u"AsyncAO-linux-x86_64.AppImage"_s,
-                               u"AsyncAO-macos-bundle-arm64.tar.gz"_s, u"asyncao-qt-windows-x86_64.zip"_s,
-                               u"AsyncAO-Qt-windows-x86_64.zip.sig"_s, u"SHA256SUMS.txt"_s};
-    const auto releases = parsed({release(u"v9.0.0"_s, goAssets), release(u"v2.0.0"_s)});
+    // Its files have the same names.
+    const auto older = parsed({release(u"v2.9.0"_s), release(u"v2.3.0"_s)});
+    QVERIFY(!chooseRelease(older, *parseVersion(u"3.0.0-rc.1"), true, windowsAsset.toString()));
+    QVERIFY(!chooseRelease(older, *parseVersion(u"3.0.0-rc.1"), false, windowsAsset.toString()));
 
-    for (const char16_t *system : {u"winnt", u"linux", u"darwin"}) {
-        const QString processor = QStringView(system) == u"darwin" ? u"arm64"_s : u"x86_64"_s;
-        const QString name = assetNameFor(QStringView(system), processor);
-        QVERIFY(!name.isEmpty());
-        const auto offer = chooseRelease(releases, *parseVersion(u"1.0.0"), true, name);
-        // Only the release that has an asset of its own kind counts.
-        QVERIFY(!offer || offer->version == u"2.0.0");
-    }
+    const auto both = parsed({release(u"v2.9.0"_s), release(u"v3.0.0"_s)});
+    const auto offer = chooseRelease(both, *parseVersion(u"3.0.0-rc.1"), false, windowsAsset.toString());
+    QVERIFY(offer);
+    QCOMPARE(offer->version, u"3.0.0");
 }
 
 void ReleaseTest::draftsAndMalformedTagsAreLeftOut()
 {
-    QJsonObject draft = release(u"v3.0.0"_s);
+    QJsonObject draft = release(u"v5.0.0"_s);
     draft.insert(u"draft"_s, true);
 
-    const auto releases = parsed({draft, release(u"latest"_s), release(u"v2.0.0"_s)});
+    const auto releases = parsed({draft, release(u"latest"_s), release(u"v4.0.0"_s)});
 
     QCOMPARE(releases.size(), 1);
-    QCOMPARE(releases.constFirst().tag, u"v2.0.0");
+    QCOMPARE(releases.constFirst().tag, u"v4.0.0");
 }
 
 void ReleaseTest::anOfferSaysWhatToDownload()
 {
     const auto offer
-        = chooseRelease(parsed({release(u"v2.0.0"_s)}), *parseVersion(u"1.0.0"), false, windowsAsset.toString());
+        = chooseRelease(parsed({release(u"v4.0.0"_s)}), *parseVersion(u"1.0.0"), false, windowsAsset.toString());
 
     QVERIFY(offer);
-    QCOMPARE(offer->notes, u"notes of v2.0.0");
-    QCOMPARE(offer->page, QUrl(u"https://example.org/release/v2.0.0"_s));
+    QCOMPARE(offer->notes, u"notes of v4.0.0");
+    QCOMPARE(offer->page, QUrl(u"https://example.org/release/v4.0.0"_s));
     QCOMPARE(offer->assetName, windowsAsset.toString());
-    QCOMPARE(offer->asset, QUrl(u"https://example.org/AsyncAO-Qt-windows-x86_64.zip"_s));
+    QCOMPARE(offer->asset, QUrl(u"https://example.org/asyncao-windows-x86_64-bundle.zip"_s));
     QCOMPARE(offer->sums, QUrl(u"https://example.org/SHA256SUMS.txt"_s));
     QVERIFY(!offer->isPrerelease);
     // Without sums it is still offered, and not installed.
-    const auto unchecked = chooseRelease(parsed({release(u"v2.0.0"_s, {windowsAsset.toString()})}),
+    const auto unchecked = chooseRelease(parsed({release(u"v4.0.0"_s, {windowsAsset.toString()})}),
                                          *parseVersion(u"1.0.0"), false, windowsAsset.toString());
     QVERIFY(unchecked && unchecked->sums.isEmpty());
 }
@@ -246,11 +242,11 @@ void ReleaseTest::anOfferSaysWhatToDownload()
 void ReleaseTest::eachSystemHasItsOwnAsset()
 {
     QCOMPARE(assetNameFor(u"winnt", u"x86_64"), windowsAsset.toString());
-    QCOMPARE(assetNameFor(u"darwin", u"arm64"), u"AsyncAO-Qt-macos-arm64.zip");
-    QCOMPARE(assetNameFor(u"linux", u"x86_64"), u"AsyncAO-Qt-linux-x86_64.AppImage");
+    QCOMPARE(assetNameFor(u"darwin", u"arm64"), u"asyncao-macos-bundle-arm64.tar.gz");
+    QCOMPARE(assetNameFor(u"linux", u"x86_64"), u"AsyncAO-linux-x86_64.AppImage");
     QCOMPARE(assetNameFor(u"winnt", u"arm64"), QString());
     QCOMPARE(assetNameFor(u"freebsd", u"x86_64"), QString());
-    QVERIFY(!chooseRelease(parsed({release(u"v2.0.0"_s)}), *parseVersion(u"1.0.0"), false, QString()));
+    QVERIFY(!chooseRelease(parsed({release(u"v4.0.0"_s)}), *parseVersion(u"1.0.0"), false, QString()));
 }
 
 void ReleaseTest::sums_data()
@@ -303,7 +299,7 @@ void ReleaseTest::damagedInputDoesNoHarm()
     constexpr quint32 seed = 20261223;
     constexpr int rounds = 3000;
     QRandomGenerator random(seed);
-    const QByteArray json = feed({release(u"v2.1.0-rc.1"_s), release(u"v2.0.0"_s)});
+    const QByteArray json = feed({release(u"v4.1.0-rc.1"_s), release(u"v4.0.0"_s)});
     const QByteArray sums = QByteArray(64, 'a') + " *app.zip\n";
     const QByteArray version = "v10.2.3-rc.10+build.5";
     const auto current = *parseVersion(u"1.0.0");

@@ -181,14 +181,11 @@ std::optional<Installation> installationFor(QStringView system, const QString &p
                             .isSingleFile = true,
                             .dataFolderName = dataFolderName};
     }
-    QDir folder = QFileInfo(programPath).absoluteDir();
+    // Qt's frameworks for macOS need links, which unpack() refuses.
     if (system == u"darwin") {
-        // The program is in Name.app/Contents/MacOS, and the whole bundle is updated.
-        folder = QDir(QDir::cleanPath(folder.filePath(u"../.."_s)));
-        if (!folder.dirName().endsWith(u".app")) {
-            return std::nullopt;
-        }
+        return std::nullopt;
     }
+    const QDir folder = QFileInfo(programPath).absoluteDir();
     return Installation{.folder = folder.absolutePath(),
                         .program = folder.relativeFilePath(programPath),
                         .isSingleFile = false,
@@ -316,6 +313,40 @@ std::expected<void, QString> swapIn(const QString &staged, const QStringList &fi
                 .arg(path));
     }
     return {};
+}
+
+std::expected<void, QString> unpackFolders(const Installation &installation)
+{
+    const QDir folder(installation.folder);
+    const QString archive = folder.filePath(foldersArchiveName);
+    if (!QFile::exists(archive)) {
+        return {};
+    }
+    QLockFile lock(folder.filePath(lockFileName));
+    lock.setStaleLockTime(std::chrono::milliseconds::zero());
+    // A second start waits for the first, which may be doing the same.
+    constexpr std::chrono::seconds longestWait{30};
+    if (!lock.tryLock(longestWait)) {
+        return std::unexpected(installText(QT_TRANSLATE_NOOP("Updater", "%1 could not be written.")).arg(lockFileName));
+    }
+    if (!QFile::exists(archive)) {
+        return {};
+    }
+
+    QDir staging(folder.filePath(stagingFolderName));
+    staging.removeRecursively();
+    const QString staged = staging.filePath(u"folders"_s);
+    if (!staging.mkpath(staged)) {
+        return std::unexpected(
+            installText(QT_TRANSLATE_NOOP("Updater", "%1 could not be written.")).arg(stagingFolderName));
+    }
+    const auto files = unpack(archive, staged, installation.dataFolderName, [] { return false; });
+    auto swapped = files ? swapIn(staged, *files, installation) : std::unexpected(files.error());
+    staging.removeRecursively();
+    if (swapped && !QFile::remove(archive)) {
+        qCWarning(lcInstall).noquote() << archive << "could not be removed and is unpacked again at the next start";
+    }
+    return swapped;
 }
 
 void removeLeftovers(const Installation &installation)

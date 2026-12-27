@@ -27,6 +27,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QProcess>
@@ -35,7 +36,14 @@
 #include <QSysInfo>
 
 #include <cstdlib>
+#include <expected>
 #include <print>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+
+#include <string>
+#endif
 
 using namespace Qt::StringLiterals;
 
@@ -46,6 +54,7 @@ Q_STATIC_LOGGING_CATEGORY(lcApp, "ao.app", QtInfoMsg)
 // Not "config" and "AsyncAO": those belong to AsyncAO 2, whose settings have another format.
 constexpr QLatin1StringView portableFolderName{"config-qt"};
 constexpr QLatin1StringView systemFolderName{"AsyncAO-Qt"};
+constexpr QLatin1StringView version2FolderName{"AsyncAO"};
 
 constexpr QLatin1StringView settingsFileName{"settings.json"};
 constexpr QLatin1StringView wardrobeFileName{"wardrobe.json"};
@@ -107,6 +116,53 @@ QString dataFolderPath()
     return systemDataFolder.filePath(systemFolderName);
 }
 
+// Next to an AppImage there is nothing of AsyncAO 2, whose updater cannot replace one.
+ao::update::Version2Remains version2Remains()
+{
+#if defined(Q_OS_WIN)
+    const QFileInfo program(QCoreApplication::applicationFilePath());
+    const auto inFolderOf = [](const char *variable) {
+        const QString folder = qEnvironmentVariable(variable);
+        return folder.isEmpty() ? QString() : QDir(folder).filePath(version2FolderName);
+    };
+    return {.folder = program.absolutePath(),
+            .program = program.fileName(),
+            .settings = inFolderOf("APPDATA"),
+            .cache = inFolderOf("LOCALAPPDATA"),
+            .registryParent = uR"(HKEY_CURRENT_USER\Software\Classes\AppUserModelId)"_s,
+            .registryKey = u"io.github.SyntaxNyah.AsyncAO"_s};
+#elif defined(Q_OS_MACOS)
+    // Next to the app is the file that starts it, with the name of AsyncAO 2's program.
+    const QDir programFolder(QCoreApplication::applicationDirPath());
+    const QDir systemDataFolder(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
+    const QDir systemCacheFolder(QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation));
+    return {.folder = QDir::cleanPath(programFolder.filePath(u"../../.."_s)),
+            .program = u"asyncao-macos-arm64"_s,
+            .settings = systemDataFolder.filePath(version2FolderName),
+            .cache = systemCacheFolder.filePath(version2FolderName),
+            .registryParent = {},
+            .registryKey = {}};
+#else
+    return {};
+#endif
+}
+
+// Before Qt looks for its plugins, which are among these files.
+std::expected<void, QString> unpackFolders()
+{
+#ifdef Q_OS_WIN
+    // Qt knows this path only once there is an application.
+    constexpr DWORD longestPath = 32'768;
+    std::wstring path(longestPath, L'\0');
+    path.resize(GetModuleFileNameW(nullptr, path.data(), longestPath));
+    if (const auto installation
+        = ao::update::installationFor(u"winnt", QString::fromStdWString(path), {}, portableFolderName)) {
+        return ao::update::unpackFolders(*installation);
+    }
+#endif
+    return {};
+}
+
 ao::update::UpdaterOptions updaterOptions()
 {
     const QString system = QSysInfo::kernelType();
@@ -114,7 +170,8 @@ ao::update::UpdaterOptions updaterOptions()
             .current = ao::update::parseVersion(QString(ao::app::build::releaseVersion)),
             .assetName = ao::update::assetNameFor(system, QSysInfo::buildCpuArchitecture()),
             .installation = ao::update::installationFor(system, QCoreApplication::applicationFilePath(),
-                                                        qEnvironmentVariable("APPIMAGE"), portableFolderName)};
+                                                        qEnvironmentVariable("APPIMAGE"), portableFolderName),
+            .version2 = version2Remains()};
 }
 
 void quitAfterFirstFrame(QQuickWindow &window, const QElapsedTimer &sinceStart)
@@ -134,6 +191,7 @@ int run(int argc, char **argv, QString &restartProgram)
     QElapsedTimer sinceStart;
     sinceStart.start();
 
+    const auto unpacked = unpackFolders();
     const QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(u"AsyncAO"_s);
     QGuiApplication::setApplicationVersion(ao::app::build::version);
@@ -151,6 +209,9 @@ int run(int argc, char **argv, QString &restartProgram)
     const ao::app::LogHandler logHandler(logFile);
     qCInfo(lcApp).noquote() << QGuiApplication::applicationName() << QGuiApplication::applicationVersion()
                             << "data folder" << dataFolder;
+    if (!unpacked) {
+        qCWarning(lcApp).noquote() << "files of the program could not be unpacked:" << unpacked.error();
+    }
 
     ao::config::Settings settings(folder.filePath(settingsFileName));
 

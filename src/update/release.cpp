@@ -21,11 +21,15 @@ struct PlatformAsset
     QStringView name;
 };
 
+// Also the names of AsyncAO 2, whose updater looks for them.
 constexpr std::array platformAssets{
-    PlatformAsset{.system = u"winnt", .processor = u"x86_64", .name = u"AsyncAO-Qt-windows-x86_64.zip"},
-    PlatformAsset{.system = u"darwin", .processor = u"arm64", .name = u"AsyncAO-Qt-macos-arm64.zip"},
-    PlatformAsset{.system = u"linux", .processor = u"x86_64", .name = u"AsyncAO-Qt-linux-x86_64.AppImage"},
+    PlatformAsset{.system = u"winnt", .processor = u"x86_64", .name = u"asyncao-windows-x86_64-bundle.zip"},
+    PlatformAsset{.system = u"darwin", .processor = u"arm64", .name = u"asyncao-macos-bundle-arm64.tar.gz"},
+    PlatformAsset{.system = u"linux", .processor = u"x86_64", .name = u"AsyncAO-linux-x86_64.AppImage"},
 };
+
+// Releases before it are AsyncAO 1 and 2, another program with the same names of files.
+constexpr quint64 firstMajorVersion = 3;
 
 constexpr qsizetype longestNotes = qsizetype{64} * 1024;
 // A SHA-256 written as text.
@@ -93,8 +97,8 @@ std::optional<Offer> chooseRelease(const QList<Release> &releases, const Version
 {
     QList<const Release *> usable;
     for (const Release &release : releases) {
-        if (!assetName.isEmpty() && !urlOf(release, assetName).isEmpty()
-            && (includePrereleases || !release.isPrerelease)) {
+        if (!assetName.isEmpty() && release.version.core.front() >= firstMajorVersion
+            && !urlOf(release, assetName).isEmpty() && (includePrereleases || !release.isPrerelease)) {
             usable.append(&release);
         }
     }

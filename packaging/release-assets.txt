@@ -1,7 +1,9 @@
 # Every file a release publishes, besides SHA256SUMS.txt. A missing or an unlisted file stops the release before
-# anything is published. The updater looks for the first two by name (src/update/release.cpp). They must not have the
-# names of AsyncAO 2's files, or its updater would install this program over it.
-required AsyncAO-Qt-windows-x86_64.zip
-required AsyncAO-Qt-linux-x86_64.AppImage
-required AsyncAO-Qt-macos-arm64.dmg
-required AsyncAO-Qt-linux-x86_64.flatpak
+# anything is published. The updaters of this program (src/update/release.cpp) and of AsyncAO 2 look for the first three
+# by name, so AsyncAO 2 installs a release that has them over itself.
+# No name may have "windows-x86_64.exe" or "macos-arm64" in it: AsyncAO 1 puts such a file in the place of its program.
+required asyncao-windows-x86_64-bundle.zip
+required AsyncAO-linux-x86_64.AppImage
+required asyncao-macos-bundle-arm64.tar.gz
+required AsyncAO-macos.dmg
+required AsyncAO-linux-x86_64.flatpak

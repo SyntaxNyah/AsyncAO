@@ -8,8 +8,8 @@ Windows may warn about an unknown publisher, because the program is not signed: 
 It needs a 64-bit Windows 10 (1809 or newer) or Windows 11.
 
 - It connects only to servers with WebSocket.
-- Settings, favourites and logs are in the folder config-qt next to the program. It shares nothing with the
-  AsyncAO you may have already, so both can stay.
+- Settings, favourites and logs are in the folder config-qt next to the program. If AsyncAO 2 updated itself to this
+  version, its settings, logs and themes are in the folder asyncao-2-data. This version does not read them.
 - Your own characters, sounds and more go into the folder packages next to the program, each package a folder.
 - Fonts belong to the theme; "OpenDyslexic" is a variant of it in the settings, under Theme. Fonts that chatboxes of
   characters ask for go into the folder fonts next to the program.
@@ -25,7 +25,8 @@ It needs a 64-bit Windows 10 (1809 or newer) or Windows 11.
   servers and folders on your computer, so read them before you share them.
 - To remove it, delete the folder. A saved proxy password stays in the Windows Credential Manager.
 
-AsyncAO is free software under the GNU Affero General Public License, version 3 (licenses/AsyncAO-AGPL-3.0.txt).
+AsyncAO is free software under the GNU Affero General Public License, version 3 (licenses/AsyncAO-AGPL-3.0.txt,
+there after the first start).
 Its source is at https://github.com/SyntaxNyah/AsyncAO. The libraries it uses and their licences are listed in
 licenses/THIRD-PARTY-LICENSES.md.
 The sources of Qt are at https://download.qt.io and those of FFmpeg at https://ffmpeg.org.

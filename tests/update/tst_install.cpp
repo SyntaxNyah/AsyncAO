@@ -17,6 +17,7 @@ using ao::update::isSafePath;
 using ao::update::removeLeftovers;
 using ao::update::swapIn;
 using ao::update::unpack;
+using ao::update::unpackFolders;
 using namespace ao::update::stubs;
 
 class InstallTest : public QObject
@@ -41,6 +42,8 @@ private Q_SLOTS:
     void onlyWhatTheUpdaterNamesIsRemoved();
     void cleaningWaitsForARunningUpdate();
     void damagedArchivesDoNoHarm();
+    void theFirstStartUnpacksTheFolders();
+    void aDamagedFoldersArchiveIsTriedAgain();
     void aDamagedListRemovesNothingElse();
 
 private:
@@ -87,11 +90,7 @@ void InstallTest::whereTheProgramIsInstalled()
     QCOMPARE(windows->program, u"asyncao.exe");
     QVERIFY(!windows->isSingleFile);
 
-    const auto mac = installationFor(u"darwin", root + u"Applications/AsyncAO.app/Contents/MacOS/asyncao"_s, {}, data);
-    QVERIFY(mac);
-    QCOMPARE(mac->folder, root + u"Applications/AsyncAO.app"_s);
-    QCOMPARE(mac->program, u"Contents/MacOS/asyncao");
-    QVERIFY(!installationFor(u"darwin", root + u"build/bin/asyncao"_s, {}, data));
+    QVERIFY(!installationFor(u"darwin", root + u"Applications/AsyncAO.app/Contents/MacOS/asyncao"_s, {}, data));
 
     const auto linux
         = installationFor(u"linux", u"/tmp/.mount/usr/bin/asyncao"_s, root + u"home/AsyncAO.AppImage"_s, data);
@@ -349,6 +348,36 @@ void InstallTest::damagedArchivesDoNoHarm()
         }
         QCOMPARE(readFile(inFolder(u"config-qt/settings.json"_s)), "the player's");
     }
+}
+
+void InstallTest::theFirstStartUnpacksTheFolders()
+{
+    const QByteArray zip
+        = zipOf({{.name = "platforms/q.dll", .data = "new plugin"}, {.name = "licenses/Qt.txt", .data = "licence"}});
+    QVERIFY(writeFile(inFolder(u"asyncao.files"_s), zip));
+
+    QVERIFY(unpackFolders(m_installation));
+    removeLeftovers(m_installation);
+
+    const QMap<QString, QByteArray> expected{{u"asyncao.exe"_s, "old program"},
+                                             {u"config-qt/settings.json"_s, "the player's"},
+                                             {u"licenses/Qt.txt"_s, "licence"},
+                                             {u"platforms/q.dll"_s, "new plugin"}};
+    QCOMPARE(contentsOf(m_installation.folder), expected);
+
+    // Later starts have nothing to do.
+    QVERIFY(unpackFolders(m_installation));
+    QCOMPARE(contentsOf(m_installation.folder), expected);
+}
+
+void InstallTest::aDamagedFoldersArchiveIsTriedAgain()
+{
+    QVERIFY(writeFile(inFolder(u"asyncao.files"_s), "no zip"));
+    const auto before = contentsOf(m_installation.folder);
+
+    QVERIFY(!unpackFolders(m_installation));
+
+    QCOMPARE(contentsOf(m_installation.folder), before);
 }
 
 void InstallTest::aDamagedListRemovesNothingElse()

@@ -48,6 +48,13 @@ struct Installation
 [[nodiscard]] std::expected<void, QString> swapIn(const QString &staged, const QStringList &files,
                                                   const Installation &installation);
 
+// The zip file for Windows has no folders, because the updater of AsyncAO 2 refuses them. What belongs in folders is in
+// this archive, and goes into place at the first start.
+inline constexpr QLatin1StringView foldersArchiveName{"asyncao.files"};
+
+// Unpacks that archive over the installation and removes it. Without one there is nothing to do.
+[[nodiscard]] std::expected<void, QString> unpackFolders(const Installation &installation);
+
 // Removes what earlier updates left. What is still in use stays for the next time.
 void removeLeftovers(const Installation &installation);
 

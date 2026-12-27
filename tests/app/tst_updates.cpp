@@ -39,7 +39,7 @@ using namespace ao::update::stubs;
 
 namespace {
 
-constexpr QLatin1StringView assetName{"AsyncAO-Qt-windows-x86_64.zip"};
+constexpr QLatin1StringView assetName{"asyncao-windows-x86_64-bundle.zip"};
 constexpr std::chrono::milliseconds enoughForNothing{300};
 
 } // namespace
@@ -148,7 +148,7 @@ void UpdatesTest::publish(const QString &page)
         return QJsonObject{{u"name"_s, name}, {u"browser_download_url"_s, m_web->url(path).toString()}};
     };
     const QJsonObject release{
-        {u"tag_name"_s, u"v2.0.0"_s},
+        {u"tag_name"_s, u"v3.0.0"_s},
         {u"body"_s,
          u"## Faster\n\n- Pictures show **sooner** than they did before, also with a long line that "
          "has to wrap\n- {update.title} <b>stays text</b>\n\nThanks for playing."_s},
@@ -165,7 +165,7 @@ void UpdatesTest::publish(const QString &page)
 
 void UpdatesTest::open(const UpdaterOptions &options, const QString &screenName)
 {
-    const QString version = options.current && options.current->isPrerelease() ? u"2.0.0-rc.1"_s : u"1.0.0"_s;
+    const QString version = options.current && options.current->isPrerelease() ? u"3.0.0-rc.1"_s : u"1.0.0"_s;
     m_updates = std::make_unique<Updates>(*m_settings, *m_passwords, options, version,
                                           [this](const QUrl &page) { m_pages.append(page); });
     m_window.reset();
@@ -374,13 +374,13 @@ void UpdatesTest::noCheckOnStartWhenTurnedOff()
 void UpdatesTest::aPrereleaseTicksPrereleasesOnce()
 {
     UpdaterOptions candidate = options();
-    candidate.current = ao::update::parseVersion(u"2.0.0-rc.1");
+    candidate.current = ao::update::parseVersion(u"3.0.0-rc.1");
     open(candidate);
 
     m_updates->start();
 
     QVERIFY(m_settings->updatesPrereleases());
-    QCOMPARE(m_settings->updatesTickedFor(), u"2.0.0-rc.1");
+    QCOMPARE(m_settings->updatesTickedFor(), u"3.0.0-rc.1");
     QTRY_VERIFY(overlay() != nullptr);
     QCOMPARE(m_web->requests().count("/releases"), 1);
 

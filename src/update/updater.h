@@ -3,6 +3,7 @@
 #include "network/proxy.h"
 #include "update/install.h"
 #include "update/release.h"
+#include "update/version2.h"
 
 #include <QElapsedTimer>
 #include <QNetworkAccessManager>
@@ -58,6 +59,7 @@ struct UpdaterOptions
     QString assetName;
     // Nothing when the program cannot replace itself.
     std::optional<Installation> installation;
+    Version2Remains version2 = {};
     Transport transport = Transport::HttpsOnly;
     Limits limits = {};
 };
@@ -77,6 +79,7 @@ public:
     void cancel();
 
 public Q_SLOTS:
+    // Those of earlier updates, and of AsyncAO 2.
     void removeLeftovers();
     // Replaces a check that is still running; ignored while an update is being installed.
     void check(bool includePrereleases, const ao::network::ProxySettings &proxy);

@@ -125,9 +125,13 @@ void Updater::endRequest()
 
 void Updater::removeLeftovers()
 {
-    if (m_options.current && m_options.installation && !m_job) {
+    if (!m_options.current || m_job) {
+        return;
+    }
+    if (m_options.installation) {
         update::removeLeftovers(*m_options.installation);
     }
+    removeVersion2(m_options.version2);
 }
 
 bool Updater::isAllowed(const QUrl &url) const

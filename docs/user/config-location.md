@@ -24,4 +24,18 @@ Linux and macOS.
 
 Close AsyncAO before you change `settings.json`. Passwords are not in it: they are in the password store of your system.
 
-AsyncAO 2 keeps its data in other folders. This version neither reads nor changes them.
+## After AsyncAO 2
+
+This version does not read the settings of AsyncAO 2. When AsyncAO 2 updated itself to this version on Windows or macOS,
+the first start
+
+- moves everything of yours into the folder `asyncao-2-data` next to the program: its settings, themes, logs,
+  recordings, screenshots, playlists and exported settings. Nothing in it is deleted; remove the folder when you no
+  longer need it;
+- deletes its libraries, its downloaded files, and its entry for notifications in Windows.
+
+`packages` stays where it is, because this version uses it too. A folder that you chose for the downloads yourself also
+stays.
+
+Otherwise nothing of AsyncAO 2 is touched. That is so when it is in another folder, and on Linux, where its updater only
+opens the release page.
