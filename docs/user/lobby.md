@@ -1,50 +1,34 @@
-# Server list
+# Server list and characters
 
-This is the first screen. It shows your saved servers, the public list, and lets you connect by address.
+The first screen shows your saved servers and the public list.
 
-- **Click** a server to read about it. A second click, **Enter** or the **Join** button joins it.
-- The number on the right is how many players are on it.
-- Type to search. The search looks at names, texts and addresses.
-- The button at the top right loads the list again.
-
-| Shield | Meaning |
-|---|---|
-| Green, filled | The connection is encrypted (`wss`). |
-| Yellow, empty | The connection is not encrypted (`ws`). You can still join. |
-
-Some servers only take old connections, which AsyncAO cannot make. They are hidden; tick
-**Show incompatible** to see them. Their owners find a guide there under **Is one of these yours?**
+- **Click** a server to read about it, and join it from there.
+- The search looks at names, texts and addresses.
+- The shield says whether the connection is encrypted (`wss://`) or not (`ws://`).
+- Servers that AsyncAO cannot connect to, because they only take the old kind of connection, are listed as incompatible.
 
 ## Saved servers
 
-- The star saves a server or removes it.
-- Drag saved servers to reorder them, or press **Alt+Up** and **Alt+Down**.
-- The right half of the last row of the saved servers is **Share saved servers**. **Export** copies them as text for a friend, **Import** adds the ones a friend sent you.
-- **Settings ▸ General ▸ Server list** puts the saved or the public servers first.
+The star saves a server or removes it. **Export** copies your saved servers as text for a friend, **Import** adds those
+that a friend sent you.
 
 ## Connect by address
 
-The left half of the last row of the saved servers is **Connect by address**, for servers that are not in the list:
+For servers that are not in the list. The port is required:
 
 ```
-51.81.186.2:27014          → connects as ws:// (tick "Encrypted" for wss://)
+51.81.186.2:27014
 my.private.server:50001
-ws://host:port
 wss://host:port
 ```
 
-The port is required. Give the server a name to save it. To change or remove it later, click it and
-press **Edit**.
+Without `ws://` or `wss://`, tick **Encrypted** if the server has encryption. Give it a name to save it.
 
-## Character select
+## Characters
 
-This is the Wardrobe window, unless your theme has its own character select screen.
+After joining you choose a character, or **Spectate**. This page is also your wardrobe:
 
-- Click a free character to play it. Double-click a taken one to wear it as an iniswap.
-- Your saved characters are on the left, under **My folders**. The star on a character saves it.
-- **Settings ▸ General ▸ Wardrobe ▸ Opens on** picks whether you see the server's characters or your favourites first.
-- **Settings ▸ General ▸ Wardrobe ▸ Padding** sets the space inside each character's card and row, from 0 to 16 px. 8 px is the default; with less of it more characters fit on the screen.
-- Search box filters the list live; icons stream in as they download.
-- Taken characters are greyed out; **Spectate** joins without a character.
-- Hover an icon for 3 seconds — or right-click it — to pop up the full-size
-  character sprite. Same for emote buttons in the courtroom.
+- A click takes a free character. A double click on a taken one wears it: others see that character, and you keep yours.
+  **Take off iniswap** takes that back.
+- The star makes a character a favourite. Favourites can have a nickname and be in several folders.
+- **Add…** and **Import…** bring in characters that the server does not list.

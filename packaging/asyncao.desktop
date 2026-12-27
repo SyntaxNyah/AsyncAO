@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=AsyncAO
+GenericName=Attorney Online 2 Client
+Comment=A client for Attorney Online 2
+Exec=asyncao
+Icon=asyncao
+Terminal=false
+Categories=Game;Network;
+Keywords=AttorneyOnline;AO2;AO;courtroom;visual-novel;
+StartupWMClass=asyncao

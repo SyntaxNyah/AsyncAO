@@ -1,9 +1,0 @@
--- case --
-name: <textarea/> is invalid HTML (it starts raw text that swallows the file); a load error, never repaired
-read: markup
--- m.html --
-<div>before</div>
-<textarea bind="ic.message"/>
-<div>after</div>
--- problems --
-m.html:2: error: textarea

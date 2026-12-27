@@ -1,15 +1,11 @@
 # AO2 Protocol — as implemented by AsyncAO
 
 Reference: AO2-Client 2.11 source (which wins every conflict) and live server
-behavior. Everything here is implemented in `internal/protocol` and
-`internal/courtroom/session.go`, with tests pinning each rule.
+behavior. It is implemented in `src/protocol`, `src/courtroom` and `src/network`.
 
-> **Dual wire.** AsyncAO speaks **both** wire formats — the classic FantaCode
-> (documented below) and the JSON wire used by Nyathena/LemmyAO — via
-> [`aolib-go`](https://github.com/AO-Underground/aolib/tree/main/go). The wire
-> encoding, JSON schema validation, enum/offset/bool typing, and the MS
-> custom codec are all owned by that library. See
-> [AOLIBGO.md](AOLIBGO.md) for the full contract and how it's wired in.
+AsyncAO speaks both wire formats, the classic FantaCode (below) and JSON, through
+[aolib](https://github.com/AO-Underground/aolib), which owns the encoding. The
+client finds out for each frame which one it is, and answers in the same.
 
 ## Transport
 
@@ -37,7 +33,7 @@ then percent-decoded *again* per sub-element (AO legacy double decode).
 
 | Server → client | Client replies | Notes |
 |---|---|---|
-| `decryptor#…` | `HI#<hdid>` | FantaCrypt is dead; HI goes plain. `<hdid>` is per-server: `asyncao-` + sha256(this server's address + the device hash) — see internal/hwid |
+| `decryptor#…` | `HI#<hdid>` | FantaCrypt is dead; HI goes plain. `<hdid>` is per-server: `asyncao-` + sha256(this server's address + the device hash) — see `src/identity` |
 | `ID#<player id>#<software>#…` | `ID#AsyncAO#<version>` | |
 | `PN#<cur>#<max>[#desc]` | `askchaa` | player counts; the reply is what requests SI (webAO handshake.ts; AO2-Client networkmanager.cpp `join_to_server`) |
 | `FL#<feature>…` | — | see Features |
@@ -63,15 +59,13 @@ Outgoing actions: `CC#<player id>#<char id>#<hdid>` (pick character),
 
 Iniswap: the `char_name` field of outgoing `MS` is the folder receivers
 stream sprites from; it need not match the server-slot character (servers
-relay it as-is). AsyncAO populates it from the active iniswap override —
-the slot, `CC`, and `PV` are untouched. The custom list itself comes from
-`<asset origin>/iniswap.txt`, one folder name per line.
+relay it as-is). AsyncAO takes it from the character that is worn —
+the slot, `CC`, and `PV` are untouched.
 
 Desk visibility: the outgoing `MS` `desk_mod` (field 0) is the SELECTED emote's
 char.ini `desk_mod` (the optional 5th `[Emotions]` field), defaulting to **show**
 (`1`) when the emote omits it — AO2 `get_desk_mod` parity (an absent field reads
-as a non-hide value). Only an explicit `0`/`3`/`5` hides the desk. A hardcoded
-`1` previously meant a no-desk emote never hid the desk for the room (fixed).
+as a non-hide value). Only an explicit `0`/`3`/`5` hides the desk.
 
 ## `PU` type 4 — the mod-only IPID field
 
@@ -131,10 +125,7 @@ The implementer's rule: **never emit a burst of automated commands.** Anything
 sent without a keypress behind it — roster polls, login sequences, macros —
 needs a hard minimum gap enforced where the packet is *sent*, not where it is
 scheduled, because a queue that stalls and then flushes its due entries is
-indistinguishable from flooding. AsyncAO's automated OOC path (`oocSendMinGap`,
-`internal/ui/macros.go`) releases one line per second and is drained from both
-the frame loop and the background pump, so the rate never depends on window
-state; see KNOWN-ISSUES.md for the disconnect this caused when it didn't.
+indistinguishable from flooding.
 
 ## Features (`FL`), wire names
 
@@ -187,9 +178,8 @@ picture of that group (the names are under Settings below, and also `home hammer
 and the heading above several groups. The groups show in the order in which they first
 come in the list.
 
-The list drives the hints above the OOC field (wheel or Up/Down to go through them, Tab
-or a click takes one; a setting turns them off), the `Ctrl+Space` palette, Extras → Commands and Extras → Quick
-commands. It is only a help: the server checks every command.
+The list drives the hints above the OOC field (Tab takes one; a setting turns them off) and the
+panel of commands. It is only a help: the server checks every command.
 
 ## Settings (`settings_list`, Akashi)
 
@@ -228,7 +218,7 @@ picture of that group, on its first setting: `gear`, `person`, `chat`, `dice`,
 
 An unknown type is edited as `text`. `secret` entries have `is_set` in place of a
 value, and `restart` means that a change counts after a restart. Refusals by the
-command itself come as OOC text. The window is Extras → Server settings.
+command itself come as OOC text.
 
 ## Several players on one connection (`several_players`, Akashi)
 
@@ -245,13 +235,11 @@ all of them (`PR`, `PU`, `KK`, `AUTH`, …); an unmarked one from the client is
 from the first player. With a single player nothing is marked.
 
 The connection belongs to its first player: when that one leaves, all do. In
-AsyncAO one `protocol.Conn` is the socket transport (one `Incoming` queue,
-`SendAs` adds a mark); `connection.Connection` owns its ordered players, and each
-player has a tab of its own beside the tabs of other servers.
+AsyncAO each player has a tab of its own beside the tabs of other servers.
 
 ## Sprite look and animated text (`message_extras`)
 
-Akashi, Nyathena and AsyncAO have it. `MEX` carries what AsyncAO used to hide as
+Akashi, Nyathena and AsyncAO have it. `MEX` carries what AsyncAO 2 hid as
 invisible characters in the chat text. `MS` stays as it is.
 
 | Client → server | Server → client |
@@ -308,10 +296,7 @@ sparkle`.
 - `MEX` has this form on JSON connections too.
 - A `MEX` and the `MS` after it count as one packet for the rate limit.
 
-With `message_extras` in `FL`, AsyncAO uses only `MEX`: invisible characters in the
-text are taken out and ignored. Without it, AsyncAO sends neither the look nor the
-effects, unless the setting that hides them in the text as older versions did is on
-(it is by default for now); it reads such characters from others there.
+AsyncAO sends and shows looks and effects only on servers with `message_extras` in `FL`.
 
 ## MS — in-character message
 
@@ -366,7 +351,7 @@ The client never sends `other_name`, `other_emote`, `other_offset`,
 `other_flip` — the server injects the partner's data when relaying. The
 outgoing CCCC block is exactly: showname, other_charid(±`^order`), offset,
 immediate. Field count therefore varies by server features (15 bare → 28
-full); see `OutgoingMS.Fields`.
+full).
 
 ## Music list — display name vs wire name
 
@@ -392,9 +377,9 @@ Two classifications ride on the same transform:
 - **Category headers.** `QString::left(-1)` returns the whole string, so an
   entry with no `.` comes back unchanged, and AO2 reads `listname == entry` as a
   category — a top-level tree item that the following entries nest under.
-  AsyncAO classifies headers by audio extension instead
-  (`courtroom.HasAudioExt`, the same rule the `SM` area/music split uses), which
-  cannot mis-cut a header that happens to contain a dot.
+  AsyncAO classifies headers by audio extension instead, the same rule the `SM`
+  area/music split uses, which cannot mis-cut a header that happens to contain a
+  dot.
 - **Stop sentinels.** `~stop.mp3`, and any entry that reads "stop" once `=` is
   stripped (`=stop=`), are not tracks — AO2 has no stop packet, so stopping is
   requesting one of those fake entries (courtroom.cpp `music_stop`), and
@@ -425,8 +410,7 @@ A blip name walks all three spellings, each in the lowercase identity casing the
 the authored one: AO2's `get_blips` probes the same three against a
 case-insensitive local disk (`text_file_functions.cpp:515-527`), and the char.ini
 key it came from (`blips` or the legacy `gender`) does not choose between them —
-`get_blipname` returns a bare name (`:487-514`). `URLBuilder.BlipRef` is the only
-place any of it is built.
+`get_blipname` returns a bare name (`:487-514`).
 
 All segments lowercased and encodeURI-escaped (parentheses literal). Side →
 part mapping and the 2.8 unique-position convention (`<pos>` /

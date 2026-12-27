@@ -2,7 +2,7 @@
 
 ## What happened
 
-Windows Defender flagged an AsyncAO release binary as
+Windows Defender flagged a release of AsyncAO 2 as
 `Trojan:Win32/Bearfoos.A!ml`. The `!ml` suffix means it is a **low-confidence
 cloud machine-learning verdict**, not a signature match — Defender's model
 scored an unsigned, unfamiliar binary as *probably* suspicious. It is a false
@@ -18,38 +18,15 @@ Each of these is a legitimate feature that also happens to be a heuristic signal
 - **HDID hardware-ID registry query.** AO2 requires a per-machine hardware ID;
   we derive it from a registry read (`MachineGuid`). Reading machine identifiers
   is a behaviour droppers also exhibit.
-- **Self-update.** The client downloads a release asset and replaces its own
-  running executable — "a program that rewrites its own binary" is textbook
-  malware shape, even though ours is a bounded, checksum-verified (when the
-  release ships a `SHA256SUMS.txt`), rename-with-rollback swap over HTTPS
-  (GitHub's asset URLs).
-- **Hidden PowerShell.** Desktop toast notifications shell out to
-  `powershell -WindowStyle Hidden -EncodedCommand <base64>` (Unicode-safe
-  transport of user shownames — see `internal/ui/ostoast.go`). "Hidden
-  PowerShell running an encoded command" is a top dropper heuristic.
+- **Self-update.** The client downloads a release and replaces its own files. Every
+  download is checked against the release's `SHA256SUMS.txt` first, and undone
+  when it fails half-way.
 
-None of these is going away — they are core to the client. The goal is to lower
-the *provenance* surface (make the binary look like what it is) and to build
-signing reputation.
-
-## What changed this milestone
-
-Provenance and verification fixes that shrink the false-positive surface without
-touching HDID, self-update, or the hidden-PowerShell mechanism:
-
-- **Checksum-verified self-update.** The release workflow now publishes a
-  `SHA256SUMS.txt` asset; the in-app updater fetches it and verifies the
-  download against the published digest before the swap, aborting on mismatch
-  (`internal/update`, `internal/ui/update_ui.go`). Releases cut before this
-  proceed unverified as before.
-- **Windows VERSIONINFO resource.** The `.exe` now carries real
-  CompanyName / ProductName / FileDescription / LegalCopyright metadata
-  (`cmd/asyncao/versioninfo_windows.syso`) instead of blank publisher fields.
-- **Documented the hidden-PowerShell toast** as a deliberate, injection-safe
-  Unicode-transport necessity (not obfuscation) at the exec site.
+None of these is going away. AsyncAO 2 also started a hidden PowerShell for its
+notifications, which this client does not.
 
 The one thing that actually clears an ML verdict for good is **code signing**;
-everything above is groundwork that makes signing reputation accrue faster.
+nothing else does.
 
 ## Maintainer checklist (non-code)
 
@@ -78,7 +55,7 @@ everything above is groundwork that makes signing reputation accrue faster.
 4. **Do NOT recommend end-user Defender exclusions.** Telling users to exclude
    the binary or a folder is a security anti-pattern and trains bad habits — fix
    provenance and signing instead. A narrow *build-output-directory* exclusion
-   (e.g. `bin\`) on a **developer's own machine** is a local convenience only,
+   (e.g. `build\`) on a **developer's own machine** is a local convenience only,
    never guidance shipped to users.
 
 See also `docs/CODE-SIGNING.md` for the signing setup this checklist references.

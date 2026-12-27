@@ -1,70 +1,15 @@
-# Build output
-/bin/
-*.exe
-*.dll
-*.so
-*.dylib
-*.zip
+/build/
+/dist/
 
-# Test & profiling artifacts
-*.test
-*.prof
-*.pprof
-*.out
-*.log
-
-# Local CGO dev dependencies (SDL2, libwebp, ...) fetched by scripts/
-/.deps/
-
-# Editor noise
+# What Qt Creator and other editors keep for each developer
+/.qtcreator/
+CMakeLists.txt.user*
 .vscode/
 .idea/
 *.swp
 
-# Local release packages (CI artifacts are the shipping builds)
-/dist/
+# Scratch files at the root begin with an underscore.
+/_*
 
-# AppImage build scratch (scripts/build-appimage.sh)
-/AppDir/
-*.AppImage
-
-# Flatpak generated manifest (scripts/build-flatpak.sh substitutes the template)
-/packaging/flatpak/_build.yaml
-*.flatpak
-
-# Root-level SCRATCH DIRECTORIES, matched by SHAPE for the same reason the
-# script/log patterns below are: every session invents another name, and naming
-# them one at a time never kept up. Exactly two were ever named — _emojibuild
-# (nanoemoji venv + ~4000 upstream SVGs) and _wfsalv (workflow-journal salvage),
-# both added in a single commit. _prof (pprof output) and _gate (the
-# CGO-environment shim a wave writes when the command classifier is down) were
-# never covered at all: they sat untracked-but-stageable, and a landing had to
-# exclude `_gate/gate.go` BY NAME to keep agent scratch out of a commit. That
-# by-name exclusion is the defect this rule closes.
-#
-# A root directory whose name starts with _ is scratch. The go tool already
-# ignores such directories, so nothing under one can be part of a build.
-/_*/
-
-# Work-in-progress dossiers and reference art for the wave in flight. NEVER
-# committed: the folder holds third-party reference material gathered for
-# measurement only, so a stray `git add -A` must not be able to publish it.
+# Reference material of others, never to be published
 /docs/wip/
-
-# Local gate/dev helpers written per session at the repo root, and their logs
-# (_gate.ps1, _w14gate.sh, _r2checks.ps1, _r2gate.log, ...). The committed entry
-# point is scripts/, not these.
-#
-# Matched by SHAPE, not by name. The patterns here used to spell out the two
-# prefixes that existed when they were written (_gate, _w<N>gate), and a later
-# review round invented a third: _r2checks.ps1 and _r2gate.log sat untracked and
-# stageable because "_r2checks" is neither of them. Every round invents another,
-# so the rule is now "a root-level file whose name starts with _ and is a script
-# or a log" — which needs no upkeep.
-/_*.ps1
-/_*.sh
-/_*.cmd
-/_*.log
-
-# Pre-edit backups left by the wave tooling beside the file they copy.
-*.r3bak

@@ -1,8 +1,0 @@
--- case --
-name: names are lowercased, dotted attribute names kept, entities decoded, spaces collapsed
-read: markup
--- m.html --
-<BUTTON Class.Taken="{char.taken}" ON-CLICK=charselect.pick({char.id})>a &lt;b&gt; &amp;  &copy;   &#x41;</BUTTON>
--- want --
-<button class.taken="{char.taken}" on-click="charselect.pick({char.id})">
-  "a <b> & © A"

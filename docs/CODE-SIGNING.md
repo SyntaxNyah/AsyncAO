@@ -1,8 +1,7 @@
 # Code signing (Windows SmartScreen + macOS notarization)
 
 The release pipeline (`.github/workflows/build.yml`) signs the Windows `.exe`
-and codesigns/notarizes the macOS binary **and its bundled dylibs** **when the
-signing secrets are present**.
+and signs and notarizes the macOS app **when the signing secrets are present**.
 
 Signing is fully optional: with no secrets, the pipeline ships **unsigned**
 builds exactly as before — Windows users may see a SmartScreen "unknown
@@ -65,37 +64,13 @@ base64 -i developer_id_application.p12 | pbcopy
 Codesigning works with just the first three secrets; add the `APPLE_NOTARY_*`
 three to also notarize.
 
-**What gets signed.** The macOS build is self-contained: `scripts/bundle-macos.sh`
-collects the SDL3/libwebp/libavif dylib closure into a `lib/` folder beside the
-binary (the macOS analogue of the Windows DLL staging). The codesign step then
-signs **inside-out** — every `lib/*.dylib` first, then the binary that loads
-them — because notarization rejects a Mach-O whose nested code is unsigned. With
-no secrets the bundle script has already *ad-hoc* signed everything, so the build
-still runs on a clean Mac (Gatekeeper just warns).
-
-**What gets notarized.** The notarize `.zip` contains the **whole staged folder**
-(binary + `lib/`), not just the bare binary, so Gatekeeper's online check covers
-the nested dylibs. A folder/bare binary can't be *stapled* (stapling needs an
-`.app`/`.dmg`/`.pkg`), so verification happens online on first run. Packaging a
-`.dmg` for offline stapling is a future step.
-
-Two macOS assets ship: the bundle tarball
-(`asyncao-macos-bundle-arm64.tar.gz`, binary + bundled `lib/` + `INSTALL.txt`),
-which installs without Homebrew and is what the in-app updater downloads, and
-the Homebrew edition tarball (`asyncao-macos-homebrew-arm64.tar.gz`, the binary
-+ `INSTALL.txt`, libraries from `brew`). No bare binary ships, because clients
-up to v1.95.1 would copy it over themselves without its libraries. Both tarballs' `INSTALL.txt`
-carries the `xattr -dr com.apple.quarantine .` relief for the first-launch
-Gatekeeper prompts an unsigned/unnotarized download triggers per bundled Mach-O.
-
-> **Self-update and `lib/`.** The in-app updater downloads the bundle tarball and
-> replaces the binary and every dylib in `lib/` together (`internal/update.StageBundle`),
-> so a library version change (`libavif.16.dylib` → `libavif.17.dylib`) can't leave a
-> new binary beside an old `lib/`. `preflightDarwinSwap` still refuses a single-binary
-> swap whose `@rpath` imports are missing from a sibling `lib/`.
+**What gets signed.** Everything in `asyncao.app`, from the inside out: libraries and plugins, then frameworks, then the
+app, because notarization refuses unsigned code inside. Then the app is notarized and the ticket stapled to it, so it also
+starts on a Mac that is offline. Without the secrets the app gets an ad-hoc signature, which Macs with Apple Silicon need
+to start it at all; macOS then asks the player to allow it.
 
 ## What is NOT signed
 
-- **Linux** AppImage / Flatpak — Linux uses repo/distro trust, not per-binary
+- **Linux** AppImage — Linux uses repo/distro trust, not per-binary
   Authenticode-style signing; nothing to configure.
-- **Local dev builds** (`scripts\build.ps1`) — unsigned by design.
+- **Builds at home** — unsigned.

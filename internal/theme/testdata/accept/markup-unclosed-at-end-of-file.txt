@@ -1,8 +1,0 @@
--- case --
-name: an element still open at the end of the file is an error, reported at its start tag
-read: markup
--- m.html --
-<div class="a">
-  <span>one</span>
--- problems --
-m.html:1: error: div

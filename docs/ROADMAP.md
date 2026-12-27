@@ -1,15 +1,8 @@
 # ROADMAP — requested features
 
-Playtest-driven backlog (Skrapegropen / Discord). Newest requests at the top of
-each section. This is the single place every ask is captured so nothing is lost;
-items move to `docs/FEATURES.md` as they ship.
-
-**Standing constraints (every item):**
-- **Zero performance degradation** — nothing added may cost the live render loop;
-  `BenchmarkRenderFrame` must stay at **0 allocs/op**. New work lives off the hot
-  path (settings, popups, overlays, off-thread I/O).
-- Commits stay local until the maintainer pushes; `go test -race ./...` is green
-  before each commit; document every shipped item in `docs/FEATURES.md`.
+What players asked for, newest at the top of each section. The entries were written for AsyncAO 2, the Go client, and name
+its files and settings. The wishes still count; how to build them, and which of them this client has already, has to be
+looked at for each.
 
 ---
 
