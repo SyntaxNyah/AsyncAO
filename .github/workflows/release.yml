@@ -8,7 +8,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: [internal/ui/assets/CHANGELOG.md]
+    paths: [CHANGELOG.md]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -56,34 +56,9 @@ jobs:
       sign: true
     secrets: inherit
 
-  # Optional: a failure here leaves the Flatpak out and blocks nothing.
-  build-flatpak:
-    name: Flatpak
-    needs: [resolve, checks]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install flatpak
-        # flatpak-builder strips module debuginfo with elfutils' eu-strip.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder elfutils
-      - name: Build
-        env:
-          ASYNCAO_VERSION: ${{ needs.resolve.outputs.version }}
-        run: bash scripts/build-flatpak.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-flatpak
-          path: dist/*.flatpak
-          if-no-files-found: error
-
   publish:
     name: Publish
-    needs: [resolve, build, build-flatpak]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [resolve, build]
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 20
@@ -106,7 +81,7 @@ jobs:
           merge-multiple: true
       - name: Check the assets against the manifest
         run: bash scripts/check-release-assets.sh dist
-      # The in-app updater verifies its download against this file (internal/update.FetchSums).
+      # The in-app updater verifies its download against this file (src/update).
       - name: Compute SHA256SUMS
         run: |
           ( cd dist && sha256sum -- * ) > SHA256SUMS.txt

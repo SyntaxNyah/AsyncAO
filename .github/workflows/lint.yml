@@ -1,5 +1,5 @@
-# Formatting, vet and the linters: the cheapest checks, so callers run them first and start nothing slower until
-# they pass.
+# The cheapest check, so callers run it first and start nothing slower until it passes. clang-tidy needs a whole
+# build and is in checks.yml.
 name: Lint
 
 on:
@@ -12,30 +12,13 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-build
-        with:
-          go-cache-key-file: .golangci.yml
-      - name: gofmt
+      # Another version formats differently; this is the one of the reference compiler.
+      - name: clang-format
         run: |
-          unformatted="$(gofmt -l .)"
-          if [ -n "$unformatted" ]; then
-            echo "$unformatted"
-            exit 1
-          fi
-      - run: go vet ./...
-      # Lint versions are pinned so an upstream release can't turn CI red by itself.
-      # To bump: install the version locally, clear what it finds, move the pin in the same commit.
-      # Go 1.27 needs staticcheck v0.8 and golangci-lint v2.16 or newer: older ones can't read its export data.
-      - name: staticcheck
-        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
-        with:
-          version: v2.16.0
-      # Exported internal/ API that no production code calls: an extraction that was built and tested but never wired
-      # in looks finished to every other check. The baseline is what already existed; it only shrinks.
-      - name: Unused exported API
-        run: go -C tools run ./unusedapi -baseline ../.unusedapi-baseline.txt ..
+          pipx install clang-format==22.1.8
+          git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp' 'tests/*.h' | xargs clang-format --dry-run -Werror
+      - name: shellcheck
+        run: shellcheck scripts/*.sh

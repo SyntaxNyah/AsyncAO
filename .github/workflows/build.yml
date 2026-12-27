@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: Version stamped into the binary.
+        description: Version of the program, like v2.0.0. dev never looks for updates.
         type: string
         required: false
         default: dev
@@ -29,26 +29,23 @@ jobs:
     name: ${{ matrix.target.name }}
     runs-on: ${{ matrix.target.os }}
     environment: ${{ inputs.sign && 'release' || '' }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         target:
-          # bundle is the one file a tester downloads from a test build.
-          - { name: Windows, os: windows-2025, shell: "msys2 {0}", packages: "", bundle: asyncao-windows-x86_64-bundle.zip }
-          - { name: Linux, os: ubuntu-24.04, shell: bash, packages: patchelf desktop-file-utils, bundle: AsyncAO-linux-x86_64.AppImage }
-          - { name: macOS, os: macos-15, shell: bash, packages: dylibbundler, bundle: asyncao-macos-bundle-arm64.tar.gz }
+          # file is what a tester downloads from a test build.
+          - { name: Windows, os: windows-2025, file: AsyncAO-Qt-windows-x86_64.zip }
+          - { name: Linux, os: ubuntu-24.04, file: AsyncAO-Qt-linux-x86_64.AppImage }
+          - { name: macOS, os: macos-26, file: AsyncAO-Qt-macos-arm64.dmg }
     defaults:
       run:
-        shell: ${{ matrix.target.shell }}
+        shell: bash
     env:
       VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-build
-        with:
-          extra-packages: ${{ matrix.target.packages }}
-          go-cache-key-file: scripts/package.sh
       - name: Build
         run: bash scripts/package.sh build "$VERSION"
       - name: Sign (Windows)
@@ -58,8 +55,9 @@ jobs:
           WIN_CERT_BASE64: ${{ secrets.WINDOWS_CODESIGN_PFX_BASE64 }}
           WIN_CERT_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PASSWORD }}
         run: scripts/sign-windows.ps1
+      # Without the secrets, as in a test build, this only makes the app start at all.
       - name: Sign (macOS)
-        if: inputs.sign && runner.os == 'macOS'
+        if: runner.os == 'macOS'
         env:
           APPLE_P12_BASE64: ${{ secrets.APPLE_CODESIGN_P12_BASE64 }}
           APPLE_P12_PASSWORD: ${{ secrets.APPLE_CODESIGN_PASSWORD }}
@@ -69,10 +67,12 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_NOTARY_TEAM_ID }}
         run: bash scripts/sign-macos.sh
       - name: Pack
-        run: bash scripts/package.sh pack "$VERSION"
+        run: bash scripts/package.sh pack
       - name: Smoke test
         if: inputs.smoke-test
-        run: bash scripts/package.sh smoke "$VERSION"
+        # A program that never draws would wait for ever.
+        timeout-minutes: 3
+        run: bash scripts/package.sh smoke
       # A release needs every asset, so the publish job downloads them as one zipped artifact per platform.
       - if: inputs.sign
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -81,11 +81,11 @@ jobs:
           path: dist/assets/*
           if-no-files-found: error
           retention-days: 14
-      # A test build uploads only the bundle, unzipped, so a tester does not unpack a zip to find another zip.
+      # A test build uploads the file as it is, so a tester does not unpack a zip to find another zip.
       - if: ${{ !inputs.sign }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: dist/assets/${{ matrix.target.bundle }}
+          path: dist/assets/${{ matrix.target.file }}
           archive: false
           if-no-files-found: error
           retention-days: 14

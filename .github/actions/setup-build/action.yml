@@ -1,128 +1,62 @@
-# Go plus AsyncAO's C dependencies. Windows uses MSYS2's packages. Linux and macOS
-# use a cached libsdl-org/setup-sdl build: Ubuntu's packages are older than the
-# SDL 3.4 AsyncAO needs, and Homebrew's sdl3_mixer links LGPL tracker and MIDI
-# libraries that would all get bundled. Versions and mixer options match
-# scripts/build-sdl3.sh.
+# The one place where CI's versions of Qt and the compilers are set. Windows uses Qt's own llvm-mingw, the reference
+# compiler; Linux the same version of clang; macOS the one in Xcode.
 name: Set up build
-description: Install Go and AsyncAO's C dependencies, and point cgo at them.
-inputs:
-  extra-packages:
-    description: More apt (Linux) or brew (macOS) packages the job needs.
-    required: false
-    default: ""
-  go-cache-key-file:
-    description: >-
-      A file naming this job's Go cache. Compiler flags decide what a cache can reuse, and setup-go
-      saves only under a new key, so jobs with different flags need different files. The C compiler's
-      version joins the key too, because Go won't reuse results from a different compiler.
-    required: true
+description: Install Qt, a C++23 compiler and the libraries that AsyncAO needs.
 runs:
   using: composite
   steps:
-    # path-type inherit makes setup-go's toolchain visible inside the MSYS2 shell.
-    - if: runner.os == 'Windows'
-      uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        msystem: UCRT64
-        # Without it, pacman installs from the action's stale package list (SDL 3.4.16 with 3.4.18 out).
-        update: true
-        path-type: inherit
-        install: >-
-          mingw-w64-ucrt-x86_64-gcc
-          mingw-w64-ucrt-x86_64-pkgconf
-          mingw-w64-ucrt-x86_64-sdl3
-          mingw-w64-ucrt-x86_64-sdl3-ttf
-          mingw-w64-ucrt-x86_64-sdl3-mixer
-          mingw-w64-ucrt-x86_64-libwebp
-          mingw-w64-ucrt-x86_64-libavif
-          mingw-w64-ucrt-x86_64-opus
-          mingw-w64-ucrt-x86_64-opusfile
-    - name: Install C dependencies (Linux)
+        python-version: "3.13"
+    - name: Install Qt
+      shell: bash
+      env:
+        QT_VERSION: 6.12.0
+        QT_MODULES: qtimageformats qtmultimedia qtshadertools qtwebsockets
+        # aqtinstall 3.3.0 does not find Qt's llvm-mingw build; its next release will.
+        AQT: git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4
+      run: |
+        python -m pip install --quiet "aqtinstall @ $AQT"
+        folder="$RUNNER_TEMP/qt"
+        if [ "$RUNNER_OS" = Windows ]; then
+          folder="$(cygpath -m "$folder")"
+          aqt install-qt windows desktop "$QT_VERSION" win64_llvm_mingw -m $QT_MODULES -O "$folder"
+          aqt install-tool windows desktop tools_llvm_mingw2217 qt.tools.win64_llvm_mingw2217 -O "$folder"
+          kit="$folder/$QT_VERSION/llvm-mingw_64"
+          # Only programs that run on Windows need these in PATH: the tests, and Qt's own tools.
+          cygpath -w "$kit/bin" "$folder/Tools/llvm-mingw2217_64/bin" >> "$GITHUB_PATH"
+          echo "CC=clang" >> "$GITHUB_ENV"
+          echo "CXX=clang++" >> "$GITHUB_ENV"
+        elif [ "$RUNNER_OS" = Linux ]; then
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -m $QT_MODULES -O "$folder"
+          kit="$folder/$QT_VERSION/gcc_64"
+        else
+          aqt install-qt mac desktop "$QT_VERSION" clang_64 -m $QT_MODULES -O "$folder"
+          kit="$folder/$QT_VERSION/macos"
+          # The oldest macOS that Qt 6.12 supports.
+          echo "MACOSX_DEPLOYMENT_TARGET=14.4" >> "$GITHUB_ENV"
+        fi
+        echo "CMAKE_PREFIX_PATH=$kit" >> "$GITHUB_ENV"
+        echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
+    - name: Find the shader compiler (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $fxc = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\fxc.exe" | Sort-Object FullName | Select-Object -Last 1
+        if (-not $fxc) { throw "fxc.exe not found in the Windows SDK" }
+        $fxc.DirectoryName >> $env:GITHUB_PATH
+    # Next to what a build needs: the libraries that Qt's plugins load, and a screen for the smoke test.
+    - name: Install clang and libraries (Linux)
       if: runner.os == 'Linux'
       shell: bash
-      env:
-        EXTRA_PACKAGES: ${{ inputs.extra-packages }}
       run: |
+        sudo curl -fsSL --retry 5 https://apt.llvm.org/llvm-snapshot.gpg.key -o /etc/apt/trusted.gpg.d/llvm.asc
+        echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
         sudo apt-get update
-        # shellcheck disable=SC2086 # one word per package
         sudo apt-get install -y --no-install-recommends \
-          libwebp-dev libavif-dev libopus-dev libopusfile-dev libfreetype-dev libharfbuzz-dev \
-          cmake ninja-build pkg-config $EXTRA_PACKAGES
-    - name: Install C dependencies (macOS)
-      if: runner.os == 'macOS'
-      shell: bash
-      env:
-        EXTRA_PACKAGES: ${{ inputs.extra-packages }}
-      run: |
-        # shellcheck disable=SC2086 # one word per package
-        brew install webp libavif opus opusfile freetype harfbuzz ninja pkg-config $EXTRA_PACKAGES
-    # Mixer: zlib-only built-in decoders plus Opus linked at build time so ldd
-    # bundling sees it. SDL and SDL_ttf ignore the SDLMIXER_* arguments.
-    - id: sdl
-      if: runner.os != 'Windows'
-      uses: libsdl-org/setup-sdl@30cb786f3595c27d05018cd374b679f2313c59d3 # v1.0.1
-      with:
-        version: 3.4.18
-        version-sdl-ttf: 3.2.2
-        version-sdl-mixer: 3.2.4
-        # The cache key ignores the OS version, but the build links against the runner's
-        # glibc. Change this with the pinned runner images.
-        discriminator: ubuntu-24.04-macos-15
-        pre-release: false
-        build-type: Release
-        install-linux-dependencies: true
-        add-to-environment: true
-        cmake-generator: Ninja
-        cmake-arguments: >-
-          -DSDL_TESTS=OFF -DSDLTTF_VENDORED=OFF -DSDLTTF_HARFBUZZ=ON -DSDLTTF_SAMPLES=OFF
-          -DSDLMIXER_VENDORED=OFF -DSDLMIXER_TESTS=OFF -DSDLMIXER_EXAMPLES=OFF
-          -DSDLMIXER_MIDI=OFF -DSDLMIXER_MOD=OFF -DSDLMIXER_GME=OFF -DSDLMIXER_WAVPACK=OFF
-          -DSDLMIXER_FLAC_LIBFLAC=OFF -DSDLMIXER_MP3_MPG123=OFF -DSDLMIXER_VORBIS_VORBISFILE=OFF
-          -DSDLMIXER_OPUS=ON -DSDLMIXER_DEPS_SHARED=OFF
-    - name: Point cgo at SDL3
-      if: runner.os != 'Windows'
-      shell: bash
-      env:
-        SDL_PREFIX: ${{ steps.sdl.outputs.prefix }}
-      run: |
-        # setup-sdl unpacks under TMPDIR, which differs between macOS runners, and Go's build cache
-        # keeps the link flags pkg-config gave. So every package is reached through $HOME/sdl, the
-        # same on every runner, and its .pc files name that path instead of where it was built.
-        mkdir -p "$HOME/sdl"
-        paths=""
-        for root in "$SDL3_ROOT" "$SDL3_ttf_ROOT" "$SDL3_mixer_ROOT"; do
-          [ -n "$root" ] || continue
-          stable="$HOME/sdl/$(basename "$(dirname "$root")")"
-          ln -sfn "$root" "$stable"
-          for pc in "$root"/lib/pkgconfig/*.pc "$root"/lib64/pkgconfig/*.pc; do
-            [ -f "$pc" ] || continue
-            old=$(sed -n 's/^prefix=//p' "$pc")
-            if [ -n "$old" ] && [ "$old" != "$stable" ]; then
-              sed -i.bak "s|$old|$stable|g" "$pc" && rm -f "$pc.bak"
-            fi
-          done
-          paths="$paths:$stable/lib/pkgconfig:$stable/lib64/pkgconfig"
-        done
-        sdl="$HOME/sdl/$(basename "$(dirname "$SDL_PREFIX")")"
-        echo "PKG_CONFIG_PATH=${paths#:}${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
-        echo "SDL3_PREFIX=$sdl" >> "$GITHUB_ENV"
-        echo "LD_LIBRARY_PATH=$sdl/lib:$sdl/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
-    - name: Record the C compiler version (Windows)
-      if: runner.os == 'Windows'
-      shell: msys2 {0}
-      run: mkdir -p .deps && gcc --version > .deps/c-compiler-version
-    - name: Record the C compiler version
-      if: runner.os != 'Windows'
-      shell: bash
-      # The SDL path joins the Go cache key, so a cache whose link flags name another path isn't reused.
-      run: mkdir -p .deps && cc --version > .deps/c-compiler-version && echo "sdl=$HOME/sdl" >> .deps/c-compiler-version
-    # Last, because the key needs the compiler above. The one place the Go version is
-    # set. A minor version, not go.mod's exact one, so CI gets security patches. Keep the
-    # minor in step with go.mod.
-    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-      with:
-        go-version: "1.27"
-        cache-dependency-path: |
-          go.sum
-          .deps/c-compiler-version
-          ${{ inputs.go-cache-key-file }}
+          clang-22 g++-14 ninja-build libsecret-1-dev libgl-dev libegl-dev libxkbcommon-dev \
+          libfontconfig1 libdbus-1-3 libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+          libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libgl1-mesa-dri xvfb \
+          desktop-file-utils
+        echo "CC=clang-22" >> "$GITHUB_ENV"
+        echo "CXX=clang++-22" >> "$GITHUB_ENV"

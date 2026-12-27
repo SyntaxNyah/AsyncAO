@@ -6,7 +6,7 @@
 set -euo pipefail
 
 SOURCE="${1:?usage: release-resolve.sh changelog|<version>}"
-CHANGELOG=internal/ui/assets/CHANGELOG.md
+CHANGELOG=CHANGELOG.md
 
 fail() {
 	echo "::error::$1"
@@ -39,7 +39,7 @@ else
 	git merge-base --is-ancestor HEAD origin/main ||
 		fail "stable version $version must be released from main; only hyphenated prereleases may come from other branches"
 	awk -v ver="$version" '$1 == "##" && $2 == ver { found = 1 } END { exit !found }' "$CHANGELOG" ||
-		echo "::warning::$CHANGELOG has no '## $version' section: the notes fall back to the tag annotation, and What's New won't list it."
+		echo "::warning::$CHANGELOG has no '## $version' section: the notes fall back to the tag annotation."
 fi
 
 # A published version is never replaced; a leftover draft is, by the publish job.

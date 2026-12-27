@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Developer ID codesign and notarize. Skips with no certificate, because
-# bundle-macos.sh already ad-hoc signed everything; fails if a certificate exists
-# and signing breaks. See docs/CODE-SIGNING.md for the secrets.
+# Signs the app with a Developer ID and has Apple notarize it. Without a certificate it gets the signature that ARM
+# Macs need to start it at all. Fails if a certificate exists and signing breaks. See docs/CODE-SIGNING.md.
 set -euo pipefail
 
-BINARY=asyncao-macos-arm64
-STAGE=dist/stage
+APP=dist/stage/asyncao.app
 
 if [[ -z "${APPLE_P12_BASE64:-}" ]]; then
+	codesign --force --deep --sign - "$APP"
 	echo "::notice::No APPLE_CODESIGN_P12_BASE64 secret: shipping an ad-hoc-signed, unnotarized macOS build."
 	exit 0
 fi
@@ -29,17 +28,21 @@ sign() {
 }
 
 # Notarization requires nested code to be signed before the code that loads it.
-for dylib in "$STAGE"/lib/*.dylib; do
-	sign "$dylib"
+find "$APP/Contents" -name '*.dylib' -type f | while read -r library; do
+	sign "$library"
 done
-sign "$STAGE/$BINARY"
-codesign --verify --strict --verbose=2 "$STAGE/$BINARY"
+for framework in "$APP"/Contents/Frameworks/*.framework; do
+	sign "$framework"
+done
+sign "$APP"
+codesign --verify --deep --strict --verbose=2 "$APP"
 
 if [[ -z "${APPLE_ID:-}" || -z "${APPLE_ID_PASSWORD:-}" || -z "${APPLE_TEAM_ID:-}" ]]; then
 	echo "::notice::Codesigned but not notarized: no APPLE_NOTARY_* secrets."
 	exit 0
 fi
-# A bare binary can't be stapled, so Gatekeeper verifies online on first run.
-ditto -c -k --keepParent "$STAGE" "$RUNNER_TEMP/notarize.zip"
+ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
 xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
 	--apple-id "$APPLE_ID" --password "$APPLE_ID_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+# With this the app also starts on a Mac that is offline.
+xcrun stapler staple "$APP"

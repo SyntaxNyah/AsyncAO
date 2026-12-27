@@ -45,7 +45,7 @@ jobs:
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
 
-  # Lint runs alone first, drafts included: the race tests and the three platform builds wait for it, so a lint
+  # Lint runs alone first, drafts included: the tests and the three platform builds wait for it, so a lint
   # failure starts none of them.
   lint:
     needs: scope
@@ -65,29 +65,6 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       smoke-test: ${{ needs.scope.outputs.mode == 'full' }}
-
-  # Only after a first attempt that ran everything it was going to: a partial re-run
-  # would make the jobs it skipped look unused.
-  clean-caches:
-    name: Remove unused caches
-    needs: [scope, lint, checks, build]
-    # !cancelled(): without a status function, the skipped checks job would skip this too.
-    if: >-
-      !cancelled() && github.run_attempt == 1 && needs.build.result == 'success' &&
-      (needs.lint.result == 'success' || needs.lint.result == 'skipped') &&
-      (needs.checks.result == 'success' || needs.checks.result == 'skipped') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          REF: ${{ github.ref }}
-        run: bash scripts/clean-caches.sh "$REF" "$GITHUB_RUN_ID"
 
   ci-ok:
     name: ci-ok

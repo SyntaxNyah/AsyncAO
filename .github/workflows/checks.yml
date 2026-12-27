@@ -19,38 +19,45 @@ jobs:
 
   test:
     name: Tests (${{ matrix.os }})
-    # A lint failure is cheaper to find than three race runs, so they wait for it; skipped is fine when the caller
-    # linted already.
+    # Skipped is fine when the caller linted already.
     needs: lint
     if: ${{ !cancelled() && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-24.04, shell: bash }
-          - { os: windows-2025, shell: "msys2 {0}" }
-          - { os: macos-15, shell: bash }
+        os: [windows-2025, ubuntu-24.04, macos-26]
     defaults:
       run:
-        shell: ${{ matrix.shell }}
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-build
-        with:
-          go-cache-key-file: .github/workflows/checks.yml
-      - name: Race tests
-        run: go test -race -timeout 600s -count=1 ./...
-      # Linux only, sharing this job's setup; !cancelled() so failed tests don't hide the gates.
-      - name: Benchmarks
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: go test -run=NONE -bench=. -benchmem -benchtime=200ms -count=6 ./... | tee bench.txt
-      - name: Benchmark alloc gates
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: bash scripts/check-bench.sh bench.txt
-      - if: ${{ !cancelled() && runner.os == 'Linux' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: benchmarks
-          path: bench.txt
+      - name: Configure
+        run: cmake -S . -B build/tests -DCMAKE_BUILD_TYPE=Release -DASYNCAO_QT_CHECKS=ON
+      - name: Build
+        run: cmake --build build/tests
+      - name: Tests
+        run: ctest --test-dir build/tests --parallel 3 --timeout 300 --output-on-failure
+
+  # A build of its own: clang-tidy takes longer than the compiler.
+  strict:
+    name: Warnings and clang-tidy
+    needs: lint
+    if: ${{ !cancelled() && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
+    runs-on: windows-2025
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-build
+      - name: Configure
+        run: >-
+          cmake -S . -B build/strict -DCMAKE_BUILD_TYPE=Release
+          -DASYNCAO_CLANG_TIDY=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+      # Past the first error, so that one run shows all of them.
+      - name: Build
+        run: cmake --build build/strict -- -k 0
