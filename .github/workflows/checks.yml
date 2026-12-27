@@ -43,10 +43,30 @@ jobs:
       - name: Build
         run: cmake --build build/tests
       - name: Tests
+        env:
+          QTEST_FUNCTION_TIMEOUT: 120000 # A test that hangs crashes, which shows where.
         run: |
           # On Linux, Qt only gets OpenGL from an X server.
           if [ "$RUNNER_OS" = Linux ]; then display=(xvfb-run -a); fi
           "${display[@]}" ctest --test-dir build/tests --parallel 3 --timeout 300 --output-on-failure
+      # Qt prints no stack there, but macOS writes one into a file.
+      - name: Crashes on macOS
+        if: ${{ failure() && runner.os == 'macOS' }}
+        run: |
+          sleep 20 # macOS takes a moment to write them
+          python3 - <<'EOF'
+          import glob, json, os
+          for path in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*.ips')):
+              with open(path) as file:
+                  file.readline()
+                  report = json.load(file)
+              print(f"\n{report['procName']}: {report.get('exception')}")
+              for number, thread in enumerate(report['threads']):
+                  print(f"Thread {number}{' crashed' if thread.get('triggered') else ''}")
+                  for frame in thread['frames'][:60 if thread.get('triggered') else 12]:
+                      image = report['usedImages'][frame['imageIndex']].get('name', '?')
+                      print(f"  {image}: {frame.get('symbol', hex(frame['imageOffset']))}")
+          EOF
 
   # A build of its own: clang-tidy takes longer than the compiler.
   strict:
