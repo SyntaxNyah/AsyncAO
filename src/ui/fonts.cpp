@@ -183,7 +183,31 @@ const FontFace *bestFace(const QList<FontFace> &faces, const QString &name, cons
 
 } // namespace
 
-std::expected<FontFace, QString> FontFace::add(const QByteArray &font, const QString &name, int weight, bool isItalic)
+// What all copies of a face share.
+struct FontFace::Font
+{
+    Font(QString familyName, QByteArray file) : family(std::move(familyName)), content(std::move(file)) { }
+    Q_DISABLE_COPY_MOVE(Font)
+    ~Font()
+    {
+        // Fonts cannot be taken back once the application is gone.
+        if (id && qGuiApp != nullptr) {
+            QFontDatabase::removeApplicationFont(*id);
+        }
+    }
+
+    QString family;
+    // Until it is registered.
+    QByteArray content;
+    std::optional<int> id;
+};
+
+const QString &FontFace::family() const
+{
+    return m_font->family;
+}
+
+std::expected<FontFace, QString> FontFace::read(const QByteArray &font, const QString &name, int weight, bool isItalic)
 {
     constexpr qsizetype hashLetters = 16;
     const QByteArray hash = QCryptographicHash::hash(font, QCryptographicHash::Sha1).toHex().first(hashLetters);
@@ -196,22 +220,24 @@ std::expected<FontFace, QString> FontFace::add(const QByteArray &font, const QSt
     if (!own) {
         return std::unexpected(u"is not a TrueType, OpenType or WOFF font"_s);
     }
-    const int id = QFontDatabase::addApplicationFontFromData(*own);
-    if (id < 0) {
-        return std::unexpected(u"cannot be read"_s);
-    }
     FontFace face;
-    face.m_family = std::shared_ptr<const QString>(new QString(family), [id](const QString *text) {
-        // Fonts cannot be taken back once the application is gone.
-        if (qGuiApp != nullptr) {
-            QFontDatabase::removeApplicationFont(id);
-        }
-        delete text;
-    });
+    face.m_font = std::make_shared<Font>(family, *own);
     face.m_name = name;
     face.m_weight = weight;
     face.m_isItalic = isItalic;
     return face;
+}
+
+bool FontFace::registerFont()
+{
+    if (!m_font->id) {
+        const int id = QFontDatabase::addApplicationFontFromData(std::exchange(m_font->content, {}));
+        if (id < 0) {
+            return false;
+        }
+        m_font->id = id;
+    }
+    return true;
 }
 
 QFont withFaces(const QFont &font, const QList<FontFace> &faces)

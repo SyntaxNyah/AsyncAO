@@ -78,6 +78,7 @@ private Q_SLOTS:
     void childrenGetTheFontAsWritten();
     void textIsSetInTheThemesFontFromTheStart();
     void theFontsNameMeansNothingOutsideTheTheme();
+    void readingAThemeRegistersNoFont();
     void woffFontsAreUnpacked();
     void brokenWoffFontsAreErrors_data();
     void brokenWoffFontsAreErrors();
@@ -168,7 +169,7 @@ void FontsTest::theFaceThatFitsBestIsTaken()
     const QList<std::pair<int, bool>> made{{300, false}, {400, false}, {700, false}, {400, true}};
     for (const auto &[faceWeight, faceItalic] : made) {
         const auto added
-            = FontFace::add(testFont() + QByteArray(faces.size() + 1, ' '), u"Title"_s, faceWeight, faceItalic);
+            = FontFace::read(testFont() + QByteArray(faces.size() + 1, ' '), u"Title"_s, faceWeight, faceItalic);
         QVERIFY2(added.has_value(), qPrintable(added.has_value() ? QString() : added.error()));
         faces.append(*added);
     }
@@ -186,7 +187,7 @@ void FontsTest::theFaceThatFitsBestIsTaken()
 
 void FontsTest::otherFamiliesStay()
 {
-    const auto face = FontFace::add(testFont(), u"Title"_s, QFont::Normal, false);
+    const auto face = FontFace::read(testFont(), u"Title"_s, QFont::Normal, false);
     QVERIFY(face.has_value());
     QFont font;
     font.setFamilies({u"Arial"_s, u"Title"_s});
@@ -244,6 +245,21 @@ void FontsTest::theFontsNameMeansNothingOutsideTheTheme()
     theme = load({});
 
     QVERIFY(!isRegistered(family));
+}
+
+// It is read on another thread, which must leave the fonts of the program alone.
+void FontsTest::readingAThemeRegistersNoFont()
+{
+    (void)load(u"@font-face { font-family: Title; src: url(fonts/test.otf); }"_s);
+    const ao::ui::ReadTheme read = ao::ui::readTheme(m_folder->filePath(u"theme"_s));
+    QVERIFY(read.has_value());
+    QCOMPARE(read->faces.size(), 1);
+    const QString family = read->faces.constFirst().face.family();
+    QVERIFY(!isRegistered(family));
+
+    const LoadedTheme theme = ao::ui::finishTheme(read);
+    QVERIFY(theme.has_value());
+    QVERIFY(isRegistered(family));
 }
 
 void FontsTest::woffFontsAreUnpacked()

@@ -98,9 +98,9 @@ void ThemeNotice::show()
     }
     if (m_look == nullptr) {
         QtConcurrent::run([] {
-            return ui::loadTheme(u":/themes/notice"_s);
-        }).then(this, [this](const ui::LoadedTheme &look) {
-            m_look = look.value_or(nullptr);
+            return ui::readTheme(u":/themes/notice"_s);
+        }).then(this, [this](const ui::ReadTheme &read) {
+            m_look = ui::finishTheme(read).value_or(nullptr);
             if (m_look != nullptr) {
                 show();
             }

@@ -15,17 +15,22 @@ namespace ao::ui {
 class FontFace
 {
 public:
-    // The text says what is wrong with the font. TrueType and OpenType fonts can be read.
-    [[nodiscard]] static std::expected<FontFace, QString> add(const QByteArray &font, const QString &name, int weight,
-                                                              bool isItalic);
+    // The text says what is wrong with the font. TrueType and OpenType fonts can be read. Any thread can do this.
+    [[nodiscard]] static std::expected<FontFace, QString> read(const QByteArray &font, const QString &name, int weight,
+                                                               bool isItalic);
+    // Before that, nothing can be written with it. Only in the GUI thread, as Qt tells the application of it. Returns
+    // whether Qt can read the font.
+    [[nodiscard]] bool registerFont();
 
     [[nodiscard]] const QString &name() const { return m_name; }
-    [[nodiscard]] const QString &family() const { return *m_family; }
+    [[nodiscard]] const QString &family() const;
     [[nodiscard]] int weight() const { return m_weight; }
     [[nodiscard]] bool isItalic() const { return m_isItalic; }
 
 private:
-    std::shared_ptr<const QString> m_family;
+    struct Font;
+
+    std::shared_ptr<Font> m_font;
     QString m_name;
     int m_weight = QFont::Normal;
     bool m_isItalic = false;

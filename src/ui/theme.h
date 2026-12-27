@@ -89,6 +89,23 @@ struct Theme
 
 using LoadedTheme = std::expected<std::shared_ptr<const Theme>, LoadError>;
 
+// A theme whose fonts are not registered yet.
+struct UnfinishedTheme
+{
+    // One @font-face, and where it is written.
+    struct Face
+    {
+        FontFace face;
+        QString file;
+        int line = 0;
+    };
+
+    std::shared_ptr<Theme> theme;
+    QList<Face> faces;
+};
+
+using ReadTheme = std::expected<UnfinishedTheme, LoadError>;
+
 struct ThemeOptions
 {
     // The player's own style sheet, which comes after those of the theme. There need not be one.
@@ -101,6 +118,12 @@ struct ThemeOptions
 inline constexpr QLatin1StringView layoutName{"layout.html"};
 
 // Reads layout.html and everything it names. It reads files, so it runs on the thread pool.
+[[nodiscard]] ReadTheme readTheme(const QString &folder, const ThemeOptions &options = {});
+
+// Registers its fonts, which only the GUI thread can do.
+[[nodiscard]] LoadedTheme finishTheme(const ReadTheme &read);
+
+// Both at once.
 [[nodiscard]] LoadedTheme loadTheme(const QString &folder, const ThemeOptions &options = {});
 
 // Only what the <head> of its layout.html says.

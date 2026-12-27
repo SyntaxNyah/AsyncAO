@@ -35,10 +35,8 @@ void LinkQuestion::ask(QQuickWindow &window, const QUrl &page)
 LinkQuestion::LinkQuestion(QQuickWindow &window, QUrl page)
     : QObject(&window), m_window(window), m_page(std::move(page))
 {
-    QtConcurrent::run([] {
-        return ui::loadTheme(u":/themes/notice"_s);
-    }).then(this, [this](const ui::LoadedTheme &look) {
-        if (look) {
+    QtConcurrent::run([] { return ui::readTheme(u":/themes/notice"_s); }).then(this, [this](const ui::ReadTheme &read) {
+        if (const ui::LoadedTheme look = ui::finishTheme(read)) {
             show(*look);
         }
     });

@@ -272,7 +272,7 @@ class Loader
 public:
     Loader(const QString &folder, ThemeOptions options) : m_folder(folder), m_options(std::move(options)) { }
 
-    LoadedTheme load()
+    ReadTheme load()
     {
         auto theme = loadFiles();
         if (!theme) {
@@ -283,7 +283,7 @@ public:
     }
 
 private:
-    LoadedTheme loadFiles()
+    ReadTheme loadFiles()
     {
         auto theme = std::make_shared<Theme>();
         const QString layoutPath = m_folder.filePath(layoutName);
@@ -316,10 +316,7 @@ private:
         }
         addUserStyle(*theme);
         theme->styles.sortBySpecificity();
-        if (!m_faces.isEmpty()) {
-            theme->faces = std::make_shared<const QList<FontFace>>(m_faces);
-        }
-        return theme;
+        return UnfinishedTheme{.theme = std::move(theme), .faces = m_faces};
     }
 
     // A subtheme changes how things look, never which there are.
@@ -516,7 +513,7 @@ private:
             if (!face) {
                 return std::unexpected(LoadError{.file = file, .line = rule.line, .message = face.error()});
             }
-            m_faces.append(*face);
+            m_faces.append({.face = *face, .file = file, .line = rule.line});
         }
         return {};
     }
@@ -546,7 +543,7 @@ private:
             const auto path = pathNextTo(file, source.name);
             const auto data
                 = path ? readBytes(onDisk(*path)) : std::unexpected(u"is not a file in the theme's folder"_s);
-            auto face = data ? FontFace::add(*data, name, weight, style != u"normal") : std::unexpected(data.error());
+            auto face = data ? FontFace::read(*data, name, weight, style != u"normal") : std::unexpected(data.error());
             if (face) {
                 return face;
             }
@@ -748,7 +745,7 @@ private:
     QString m_subthemeFolder;
     // In the order in which the theme names them, so that the first one with a mistake is always the same.
     QList<Picture> m_pictures;
-    QList<FontFace> m_faces;
+    QList<UnfinishedTheme::Face> m_faces;
     // The files that are being read right now: the layout, and modules inside each other.
     QStringList m_files;
     // The as= of every <repeat> around the element that is being read.
@@ -998,9 +995,33 @@ const Subtheme *ThemeInfo::subtheme(const QString &name) const
     return known != subthemes.end() ? &*known : nullptr;
 }
 
-LoadedTheme loadTheme(const QString &folder, const ThemeOptions &options)
+ReadTheme readTheme(const QString &folder, const ThemeOptions &options)
 {
     return Loader(folder, options).load();
+}
+
+LoadedTheme finishTheme(const ReadTheme &read)
+{
+    if (!read) {
+        return std::unexpected(read.error());
+    }
+    QList<FontFace> faces;
+    for (UnfinishedTheme::Face found : read->faces) {
+        if (!found.face.registerFont()) {
+            return std::unexpected(
+                LoadError{.file = found.file, .line = found.line, .message = u"the font cannot be read"_s});
+        }
+        faces.append(found.face);
+    }
+    if (!faces.isEmpty()) {
+        read->theme->faces = std::make_shared<const QList<FontFace>>(faces);
+    }
+    return read->theme;
+}
+
+LoadedTheme loadTheme(const QString &folder, const ThemeOptions &options)
+{
+    return finishTheme(readTheme(folder, options));
 }
 
 std::expected<ThemeInfo, LoadError> readThemeInfo(const QString &folder)

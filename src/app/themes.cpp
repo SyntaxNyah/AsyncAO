@@ -152,7 +152,7 @@ struct Themes::Reading
     QString folder;
     QString userStyle;
     Files files;
-    ui::LoadedTheme theme;
+    ui::ReadTheme theme;
 };
 
 Themes::Themes(config::Settings &settings, QString folder, const QString &started)
@@ -281,7 +281,7 @@ void Themes::load()
         return Reading{.folder = folder,
                        .userStyle = userStyle,
                        .files = std::move(files),
-                       .theme = ui::loadTheme(folder, {.userStyle = userStyle, .subtheme = subtheme})};
+                       .theme = ui::readTheme(folder, {.userStyle = userStyle, .subtheme = subtheme})};
     }).then(this, [this](const Reading &reading) {
         m_isLoading = false;
         if (m_isOutdated) {
@@ -299,14 +299,15 @@ void Themes::take(const Reading &reading)
     const auto warn = [](const ui::LoadError &error) {
         qCWarning(lcThemes).noquote() << u"%1:%2: %3"_s.arg(error.file).arg(error.line).arg(error.message);
     };
-    if (!reading.theme) {
-        m_problem = reading.theme.error();
+    const ui::LoadedTheme theme = ui::finishTheme(reading.theme);
+    if (!theme) {
+        m_problem = theme.error();
         warn(*m_problem);
         Q_EMIT problemChanged();
         return;
     }
     m_problem.reset();
-    m_theme = *reading.theme;
+    m_theme = *theme;
     if (m_theme->userStyleError) {
         warn(*m_theme->userStyleError);
     }
