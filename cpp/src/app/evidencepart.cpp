@@ -1,6 +1,6 @@
 #include "app/evidencepart.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 #include "values/convert.h"
 
 #include <QDesktopServices>

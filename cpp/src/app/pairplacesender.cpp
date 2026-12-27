@@ -1,7 +1,5 @@
 #include "app/pairplacesender.h"
 
-#include "app/courtroom.h"
-
 #include <chrono>
 
 namespace ao::app {

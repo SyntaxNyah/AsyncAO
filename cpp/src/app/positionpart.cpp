@@ -1,6 +1,6 @@
 #include "app/positionpart.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <algorithm>
 #include <iterator>

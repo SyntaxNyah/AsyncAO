@@ -1,8 +1,9 @@
 #include "app/courtview.h"
 
 #include "app/courtsides.h"
+#include "courtroom/serverstate.h"
 #include "stage/scaling.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <cstdlib>
 #include <utility>

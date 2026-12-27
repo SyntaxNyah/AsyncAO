@@ -114,7 +114,7 @@ public:
     [[nodiscard]] ao2::JudgeState judgeState() const { return m_judgeState; }
     [[nodiscard]] bool recordsTestimony() const { return m_recordsTestimony; }
     // Each with the number that the server has for it.
-    [[nodiscard]] const auto &clocks() const { return m_clocks; }
+    [[nodiscard]] const courtroom::ServerClocks &clocks() const { return m_clocks; }
     // The server takes no messages, songs and announcements from this player.
     [[nodiscard]] bool isMuted() const { return m_isMuted; }
     // Whether anything the player says or plays would arrive.
@@ -274,7 +274,7 @@ private:
     std::array<std::optional<int>, healthBars> m_health;
     ao2::JudgeState m_judgeState = ao2::JudgeState::by_position;
     bool m_recordsTestimony = false;
-    std::array<courtroom::ServerClock, courtroom::clockCount> m_clocks;
+    courtroom::ServerClocks m_clocks;
     bool m_isMuted = false;
     // What to wear once the server gives the player this character.
     std::optional<std::pair<int, QString>> m_wearNext;

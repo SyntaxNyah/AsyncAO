@@ -1,7 +1,7 @@
 #include "app/wardrobepage.h"
 
 #include "app/typing.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QDateTime>
 

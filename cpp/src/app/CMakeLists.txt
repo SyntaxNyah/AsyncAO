@@ -11,6 +11,7 @@ qt_add_library(ao_app STATIC
     desktopnotifier.cpp desktopnotifier.h
     courtroom.cpp courtroom.h
     courtsides.h
+    courtstate.h
     courtview.cpp courtview.h
     courtroompage.cpp courtroompage.h
     chatboxvalues.cpp chatboxvalues.h
@@ -18,6 +19,7 @@ qt_add_library(ao_app STATIC
     emotepreview.cpp emotepreview.h
     fonts.cpp fonts.h
     pairpreview.cpp pairpreview.h
+    pairing.h
     pairplacesender.cpp pairplacesender.h
     placeinput.cpp placeinput.h
     demoeditor.cpp demoeditor.h
@@ -60,6 +62,7 @@ qt_add_library(ao_app STATIC
     oocpart.cpp oocpart.h
     grouppart.cpp grouppart.h
     pairpart.cpp pairpart.h
+    packages.cpp packages.h
     pathdialog.cpp pathdialog.h
     pathinput.cpp pathinput.h
     playerpart.cpp playerpart.h
@@ -73,6 +76,7 @@ qt_add_library(ao_app STATIC
     panelwindows.cpp panelwindows.h
     pictures.cpp pictures.h
     presence.cpp presence.h
+    proxysettings.cpp proxysettings.h
     room.cpp room.h
     savedservers.cpp savedservers.h
     searchtext.cpp searchtext.h
@@ -85,6 +89,7 @@ qt_add_library(ao_app STATIC
     session.cpp session.h
     settingspage.cpp settingspage.h
     shoutpart.cpp shoutpart.h
+    shownevidence.h
     soundpart.cpp soundpart.h
     themenotice.cpp themenotice.h
     themes.cpp themes.h
@@ -92,6 +97,7 @@ qt_add_library(ao_app STATIC
     typing.cpp typing.h
     updatepage.cpp updatepage.h
     writingpart.cpp writingpart.h
+    stageoptions.cpp stageoptions.h
     stagevalues.cpp stagevalues.h
     stageview.cpp stageview.h
     stylepart.cpp stylepart.h
@@ -104,7 +110,7 @@ qt_add_library(ao_app STATIC
     wardrobeview.cpp wardrobeview.h)
 target_include_directories(ao_app PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_app
-    PUBLIC ao_audio ao_config ao_courtroom ao_demo ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_stage ao_ui ao_update ao_values ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
+    PUBLIC ao_audio ao_config ao_courtroom ao_demo ao_identity ao_images ao_look ao_media ao_network ao_passwords ao_presence ao_protocol ao_stage ao_timing ao_ui ao_update ao_values ao_viewport ao_wardrobe Qt6::Core Qt6::Quick
     PRIVATE asyncao_options Qt6::Concurrent Qt6::GuiPrivate Qt6::Multimedia)
 if(WIN32)
     # The notifications of Windows.

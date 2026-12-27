@@ -1,5 +1,7 @@
 #include "app/courtroom.h"
 
+#include "app/stageoptions.h"
+
 #include <QRandomGenerator>
 
 #include <algorithm>

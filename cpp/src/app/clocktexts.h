@@ -16,13 +16,11 @@ class ClockTexts : public QObject
     Q_OBJECT
 
 public:
-    using Clocks = std::array<courtroom::ServerClock, courtroom::clockCount>;
-
     ClockTexts(ui::Screen &screen, QObject *page, timing::TimeSource &time = timing::TimeSource::ofComputer());
     Q_DISABLE_COPY_MOVE(ClockTexts)
     ~ClockTexts() override;
 
-    void setClocks(const Clocks &clocks);
+    void setClocks(const courtroom::ServerClocks &clocks);
     // Adds what this part of the page shows.
     void addTo(ui::Model &model) const;
     // What it shows right now.
@@ -34,7 +32,7 @@ Q_SIGNALS:
 private:
     void showTimes();
 
-    Clocks m_clocks;
+    courtroom::ServerClocks m_clocks;
     std::array<ChatText, courtroom::clockCount> m_texts;
     timing::TimeSource &m_time;
     timing::Alarm m_nextTime{m_time, this};

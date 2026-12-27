@@ -1,10 +1,10 @@
 #include "app/serverlistpage.h"
 
 #include "app/links.h"
-#include "app/settingspage.h"
+#include "app/proxysettings.h"
 #include "app/typing.h"
 #include "identity/hardwareid.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QClipboard>
 #include <QGuiApplication>

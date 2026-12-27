@@ -1,7 +1,7 @@
 #include "app/musicpart.h"
 
 #include "app/entries.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QRandomGenerator>
 

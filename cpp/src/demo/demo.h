@@ -84,7 +84,7 @@ struct Moment
     Evidence evidence;
     bool recordsTestimony = false;
     // They count the time of the demo from the epoch of their clock.
-    std::array<courtroom::ServerClock, courtroom::clockCount> clocks;
+    courtroom::ServerClocks clocks;
 };
 
 // Lets the next event happen.

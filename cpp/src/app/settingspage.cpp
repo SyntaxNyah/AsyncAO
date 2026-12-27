@@ -1,13 +1,13 @@
 #include "app/settingspage.h"
 
+#include "app/proxysettings.h"
+#include "network/proxy.h"
 #include "network/serverlist.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QAudioDevice>
 #include <QDir>
 #include <QFileInfo>
-
-#include <memory>
 
 namespace ao::app {
 
@@ -18,22 +18,9 @@ namespace {
 constexpr QChar keySeparator = u'/';
 constexpr QChar nameSeparator = u'.';
 
-QString proxyPasswordKey()
-{
-    return u"network/proxy/password"_s;
-}
-
 QString nameOf(QString key)
 {
     return key.replace(keySeparator, nameSeparator);
-}
-
-network::ProxySettings proxySettingsNow(const config::Settings &settings, const passwords::PasswordStore &passwords)
-{
-    return {.mode = settings.proxyMode(),
-            .address = settings.proxyAddress(),
-            .bypass = settings.proxyBypass(),
-            .login = {.user = settings.proxyUser(), .password = passwords.password(proxyPasswordKey())}};
 }
 
 // Its checkbox gives "true" or nothing.
@@ -50,25 +37,6 @@ QString problemWith(const QString &proxyAddress)
 }
 
 } // namespace
-
-void withProxySettings(config::Settings &settings, passwords::PasswordStore &passwords, QObject *context,
-                       const std::function<void(const network::ProxySettings &)> &use)
-{
-    passwords.read(proxyPasswordKey());
-    const bool needsPassword = settings.proxyMode() == network::ProxyMode::Manual && !settings.proxyUser().isEmpty();
-    if (!needsPassword || passwords.isKnown(proxyPasswordKey())) {
-        use(proxySettingsNow(settings, passwords));
-        return;
-    }
-    const auto connection = std::make_shared<QMetaObject::Connection>();
-    *connection = QObject::connect(&passwords, &passwords::PasswordStore::changed, context,
-                                   [&settings, &passwords, use, connection] {
-                                       if (passwords.isKnown(proxyPasswordKey())) {
-                                           QObject::disconnect(*connection);
-                                           use(proxySettingsNow(settings, passwords));
-                                       }
-                                   });
-}
 
 SettingsPage::SettingsPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords)
     : QObject(&screen), m_screen(screen), m_settings(settings), m_passwords(passwords),

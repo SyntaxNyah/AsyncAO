@@ -1,5 +1,6 @@
 #include "app/extrahosts.h"
 #include "app/media.h"
+#include "app/proxysettings.h"
 #include "app/settingspage.h"
 #include "stubs.h"
 #include "ui/theme.h"

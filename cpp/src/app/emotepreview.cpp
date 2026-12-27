@@ -1,7 +1,7 @@
 #include "app/emotepreview.h"
 
 #include "stage/figurelayer.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QQuickWindow>
 

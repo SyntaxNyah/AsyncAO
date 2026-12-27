@@ -2,6 +2,7 @@ qt_add_library(ao_ui STATIC
     background.cpp background.h
     borderimage.cpp borderimage.h
     boxnode.cpp boxnode.h
+    boxshape.cpp boxshape.h
     colorspace.cpp colorspace.h
     colortransform.cpp colortransform.h
     condition.cpp condition.h
@@ -11,6 +12,7 @@ qt_add_library(ao_ui STATIC
     elementitem.cpp elementitem.h
     embeddeditem.cpp embeddeditem.h
     entrymatch.cpp entrymatch.h
+    flag.cpp flag.h
     fonts.cpp fonts.h
     layernode.cpp layernode.h
     layers.cpp layers.h

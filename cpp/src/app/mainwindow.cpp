@@ -13,7 +13,7 @@
 #include "app/themespage.h"
 #include "app/updatepage.h"
 #include "app/wardrobepage.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 #include "ui/screen.h"
 
 #include <QCloseEvent>

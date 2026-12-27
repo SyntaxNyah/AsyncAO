@@ -5,6 +5,7 @@
 #include <QStringList>
 
 #include <ao2/packets.h>
+#include <array>
 #include <chrono>
 #include <optional>
 
@@ -92,6 +93,7 @@ struct ServerClock
 
 // AO2-Client has as many.
 inline constexpr std::size_t clockCount = 5;
+using ServerClocks = std::array<ServerClock, clockCount>;
 
 enum class RemovalKind {
     Kicked,

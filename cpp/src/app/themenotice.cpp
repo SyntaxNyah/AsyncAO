@@ -1,7 +1,7 @@
 #include "app/themenotice.h"
 
 #include "app/handlers.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QDir>
 #include <QtConcurrentRun>

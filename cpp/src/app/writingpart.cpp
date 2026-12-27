@@ -1,7 +1,7 @@
 #include "app/writingpart.h"
 
 #include "app/chattext.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QMetaEnum>
 

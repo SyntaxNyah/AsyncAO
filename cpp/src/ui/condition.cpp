@@ -1,5 +1,7 @@
 #include "ui/condition.h"
 
+#include "ui/flag.h"
+
 #include <QRegularExpression>
 #include <QStringList>
 
@@ -114,16 +116,6 @@ private:
 };
 
 } // namespace
-
-bool isTrue(const QString &value)
-{
-    return !value.isEmpty() && value != u"false";
-}
-
-QString flag(bool isOn)
-{
-    return isOn ? u"true"_s : QString();
-}
 
 std::expected<Condition, QString> Condition::read(const QString &text)
 {

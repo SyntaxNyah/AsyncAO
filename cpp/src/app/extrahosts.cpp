@@ -1,6 +1,6 @@
 #include "app/extrahosts.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 #include "values/webaddress.h"
 
 #include <algorithm>

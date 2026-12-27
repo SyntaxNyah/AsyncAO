@@ -1,6 +1,6 @@
 #include "app/panelwindow.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QCursor>
 #include <QGuiApplication>

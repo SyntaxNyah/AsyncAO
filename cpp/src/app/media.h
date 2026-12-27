@@ -12,10 +12,6 @@
 
 namespace ao::app {
 
-// The folders below `folder`, first those that its sorting.txt names, in that order, then the others by name. Reads the
-// disk.
-[[nodiscard]] QStringList packagesIn(const QString &folder);
-
 // The media manager on a thread of its own, following the settings.
 class Media : public QObject
 {

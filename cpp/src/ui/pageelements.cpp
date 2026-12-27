@@ -1,8 +1,8 @@
 #include "ui/pageelements.h"
 
-#include "ui/condition.h"
 #include "ui/controls.h"
 #include "ui/effectlayer.h"
+#include "ui/flag.h"
 #include "ui/scroller.h"
 
 #include <algorithm>

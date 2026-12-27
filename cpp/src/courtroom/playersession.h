@@ -163,7 +163,7 @@ private:
     QList<Area> m_areas;
     QStringList m_music;
     QList<SettingPage> m_settingPages;
-    std::array<ServerClock, clockCount> m_clocks;
+    ServerClocks m_clocks;
     bool m_recordsTestimony = false;
     // They belong to the message that comes right after them.
     std::optional<ao2::MEXToClient> m_extras;

@@ -1,6 +1,6 @@
 #include "ui/effectlayer.h"
 
-#include "ui/boxnode.h"
+#include "ui/boxshape.h"
 #include "ui/colortransform.h"
 #include "ui/tiling.h"
 

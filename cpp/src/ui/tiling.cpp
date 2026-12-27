@@ -1,6 +1,6 @@
 #include "ui/tiling.h"
 
-#include "ui/boxnode.h"
+#include "ui/boxshape.h"
 
 #include <algorithm>
 #include <array>

@@ -14,4 +14,8 @@ std::expected<void, QString> saveFile(const QString &path, const QByteArray &byt
 // The name with the ending, or with a number between them while there is such a file: "court (2).mp4".
 [[nodiscard]] QString unusedFile(const QString &name, const QString &ending);
 
+// Renames a file that cannot be used, so that saving does not write over it. Returns the new name; empty when it could
+// not be renamed.
+[[nodiscard]] QString keepDamagedFile(const QString &file);
+
 } // namespace ao::values

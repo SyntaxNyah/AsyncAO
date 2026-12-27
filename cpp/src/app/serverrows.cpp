@@ -1,6 +1,6 @@
 #include "app/serverrows.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QCoreApplication>
 

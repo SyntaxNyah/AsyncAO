@@ -1,6 +1,6 @@
 #include "ui/picturenode.h"
 
-#include "ui/boxnode.h"
+#include "ui/boxshape.h"
 #include "ui/quads.h"
 #include "ui/shadernode.h"
 

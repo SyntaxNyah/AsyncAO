@@ -1,7 +1,7 @@
 #include "app/updates.h"
 
-#include "app/settingspage.h"
-#include "ui/condition.h"
+#include "app/proxysettings.h"
+#include "ui/flag.h"
 
 #include <QLocale>
 

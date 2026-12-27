@@ -1,15 +1,16 @@
 #pragma once
 
 #include "app/announcements.h"
-#include "app/courtview.h"
+#include "app/courtstate.h"
 #include "app/evidence.h"
 #include "app/evidencepictures.h"
 #include "app/inventory.h"
 #include "app/messagesound.h"
+#include "app/pairing.h"
 #include "app/pairplacesender.h"
 #include "app/positions.h"
 #include "app/room.h"
-#include "app/stagevalues.h"
+#include "app/shownevidence.h"
 #include "audio/player.h"
 #include "config/settings.h"
 #include "courtroom/characterfile.h"
@@ -79,32 +80,6 @@ struct LogLine
     // One of the player's words is in it.
     bool hasCallword = false;
     QDateTime time{};
-};
-
-// Who stands next to the player, and where both of them stand. It stays until the player changes it.
-struct Pairing
-{
-    // The partner's place in the list of characters.
-    std::optional<int> partner;
-    // Tells whether that place still means the same character.
-    QString partnerName;
-    bool isSpeakerInFront = true;
-    // In percent of the stage, as servers take it: y grows downwards.
-    ao2::Offset offset;
-    // A locked one stays as it is until the player centres themselves.
-    bool isXLocked = false;
-    bool isYLocked = false;
-    bool isFlipped = false;
-};
-
-// Somebody who appears next to the player.
-struct PairFigure
-{
-    // Their character, by its place in the list.
-    int character = 0;
-    ao2::Offset offset;
-    bool isFlipped = false;
-    bool isInFront = false;
 };
 
 // How a character of the list has last been on the stage.

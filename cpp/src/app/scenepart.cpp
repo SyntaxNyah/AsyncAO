@@ -1,7 +1,7 @@
 #include "app/scenepart.h"
 
 #include "app/stagevalues.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 namespace ao::app {
 

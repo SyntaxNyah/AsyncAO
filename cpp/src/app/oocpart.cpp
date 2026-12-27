@@ -2,7 +2,7 @@
 
 #include "app/links.h"
 #include "config/settings.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <algorithm>
 

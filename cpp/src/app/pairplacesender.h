@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/pairing.h"
 #include "app/room.h"
 
 #include <QObject>
@@ -9,8 +10,6 @@
 #include <optional>
 
 namespace ao::app {
-
-struct Pairing;
 
 // Tells the others in the pair group where the player will stand with their next message, for their previews.
 class PairPlaceSender : public QObject

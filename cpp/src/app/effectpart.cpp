@@ -1,6 +1,6 @@
 #include "app/effectpart.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <array>
 #include <utility>

@@ -1,4 +1,5 @@
 #include "app/media.h"
+#include "app/packages.h"
 #include "stubs.h"
 
 #include <QDir>

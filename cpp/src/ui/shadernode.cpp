@@ -1,6 +1,6 @@
 #include "ui/shadernode.h"
 
-#include "ui/boxnode.h"
+#include "ui/boxshape.h"
 
 #include <QSGMaterial>
 #include <QSGMaterialShader>

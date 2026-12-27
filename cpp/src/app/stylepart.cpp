@@ -1,6 +1,6 @@
 #include "app/stylepart.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QLineF>
 

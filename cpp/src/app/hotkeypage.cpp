@@ -1,6 +1,6 @@
 #include "app/hotkeypage.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <algorithm>
 #include <utility>

@@ -1,7 +1,7 @@
 #include "app/serversettingspart.h"
 
 #include "app/knownvalues.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QTimer>
 

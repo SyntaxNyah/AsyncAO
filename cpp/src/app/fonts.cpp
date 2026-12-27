@@ -1,6 +1,6 @@
 #include "app/fonts.h"
 
-#include "app/media.h"
+#include "app/packages.h"
 
 #include <QDir>
 #include <QDirListing>

@@ -2,10 +2,13 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
 
 namespace ao::values {
+
+using namespace Qt::StringLiterals;
 
 std::expected<void, QString> saveFile(const QString &path, const QByteArray &bytes)
 {
@@ -27,6 +30,17 @@ QString unusedFile(const QString &name, const QString &ending)
         file = QStringLiteral("%1 (%2)%3").arg(name).arg(number).arg(ending);
     }
     return file;
+}
+
+QString keepDamagedFile(const QString &file)
+{
+    // The first free name, so that no earlier one is lost.
+    int number = 1;
+    while (QFile::exists(u"%1.broken%2"_s.arg(file).arg(number))) {
+        ++number;
+    }
+    const QString name = u"%1.broken%2"_s.arg(file).arg(number);
+    return QFile::rename(file, name) ? name : QString();
 }
 
 } // namespace ao::values

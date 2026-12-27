@@ -3,6 +3,7 @@
 #include "images/decoder.h"
 #include "ui/background.h"
 #include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QDir>
 #include <QDirListing>

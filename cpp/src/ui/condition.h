@@ -8,11 +8,6 @@
 
 namespace ao::ui {
 
-// A value counts as true unless it is empty or "false".
-[[nodiscard]] bool isTrue(const QString &value);
-// The value that says so.
-[[nodiscard]] QString flag(bool isOn);
-
 // An if= attribute, such as "server.can_flip && !(ic.mode == 'shout' || ic.locked)". Nothing at all is true.
 class Condition
 {

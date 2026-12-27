@@ -1,6 +1,6 @@
 #include "app/logspage.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QClipboard>
 #include <QGuiApplication>

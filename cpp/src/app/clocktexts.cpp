@@ -1,6 +1,6 @@
 #include "app/clocktexts.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QTime>
 
@@ -35,7 +35,7 @@ ClockTexts::ClockTexts(ui::Screen &screen, QObject *page, timing::TimeSource &ti
 
 ClockTexts::~ClockTexts() = default;
 
-void ClockTexts::setClocks(const Clocks &clocks)
+void ClockTexts::setClocks(const courtroom::ServerClocks &clocks)
 {
     m_clocks = clocks;
     showTimes();

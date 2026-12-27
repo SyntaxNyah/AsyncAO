@@ -1,5 +1,6 @@
 #include "app/demoplayer.h"
 
+#include "app/stageoptions.h"
 #include "courtroom/messagetext.h"
 
 #include <QFileInfo>
@@ -462,10 +463,10 @@ CourtState DemoPlayer::courtState() const
     return {.recordsTestimony = m_moment.recordsTestimony, .health = m_moment.health, .changes = {}};
 }
 
-ClockTexts::Clocks DemoPlayer::clocks() const
+courtroom::ServerClocks DemoPlayer::clocks() const
 {
     using Clock = courtroom::ServerClock::Clock;
-    ClockTexts::Clocks clocks = m_moment.clocks;
+    courtroom::ServerClocks clocks = m_moment.clocks;
     const milliseconds now = position();
     for (courtroom::ServerClock &clock : clocks) {
         const milliseconds left = clock.remaining(Clock::time_point(now));

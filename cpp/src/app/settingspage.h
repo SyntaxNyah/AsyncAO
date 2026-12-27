@@ -10,16 +10,9 @@
 #include <QMediaDevices>
 #include <QObject>
 
-#include <functional>
 #include <memory>
 
 namespace ao::app {
-
-// Hands `use` the proxy for new connections: the settings with the proxy's password, which the password store may still
-// be reading. A manual proxy with a user name waits for it; every other one is used at once. Nothing is called when
-// `context` is gone before the password arrives.
-void withProxySettings(config::Settings &settings, passwords::PasswordStore &passwords, QObject *context,
-                       const std::function<void(const network::ProxySettings &)> &use);
 
 // Connects the controls of an open screen with the settings, in both directions. A setting has its key as its name,
 // with dots instead of slashes, as in bind="network.proxy.mode".

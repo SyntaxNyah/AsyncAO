@@ -1,7 +1,7 @@
 #include "config/settings.h"
 
-#include "config/damagedfile.h"
 #include "config/jsonformat.h"
+#include "values/savefile.h"
 
 #include <QEvent>
 #include <QLoggingCategory>
@@ -18,7 +18,7 @@ Q_STATIC_LOGGING_CATEGORY(lcSettings, "ao.config", QtInfoMsg)
 QString withDamagedFileKept(const QString &file)
 {
     if (QSettings(file, jsonFormat()).status() == QSettings::FormatError) {
-        const QString kept = keepDamagedFile(file);
+        const QString kept = values::keepDamagedFile(file);
         qCWarning(lcSettings).noquote() << "the settings in" << file << "are damaged and start over; the old file"
                                         << (kept.isEmpty() ? u"could not be kept"_s : u"is now "_s + kept);
     }

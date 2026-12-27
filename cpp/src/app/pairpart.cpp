@@ -1,7 +1,7 @@
 #include "app/pairpart.h"
 
 #include "app/entries.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <algorithm>
 

@@ -1,7 +1,6 @@
 #include "app/demopage.h"
 
-#include "app/stagevalues.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 #include "values/convert.h"
 
 #include <QDir>

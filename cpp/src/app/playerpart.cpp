@@ -1,7 +1,7 @@
 #include "app/playerpart.h"
 
 #include "app/entries.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 #include "values/convert.h"
 
 #include <algorithm>

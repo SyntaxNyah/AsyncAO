@@ -1,6 +1,6 @@
 #include "app/shoutpart.h"
 
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <algorithm>
 #include <array>

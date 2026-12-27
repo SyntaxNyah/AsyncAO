@@ -2,7 +2,7 @@
 
 #include "app/demorecord.h"
 #include "app/volumes.h"
-#include "ui/condition.h"
+#include "ui/flag.h"
 
 #include <QLoggingCategory>
 

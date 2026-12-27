@@ -1,6 +1,5 @@
 #include "wardrobe/wardrobe.h"
 
-#include "config/damagedfile.h"
 #include "values/savefile.h"
 
 #include <QFile>
@@ -119,7 +118,7 @@ FileContent readFile(const QString &path)
         return {.content = *content};
     }
     file.close();
-    const QString kept = config::keepDamagedFile(path);
+    const QString kept = values::keepDamagedFile(path);
     qCWarning(lcWardrobe).noquote() << path << "is damaged and starts over; the old file"
                                     << (kept.isEmpty() ? u"could not be kept"_s : u"is now "_s + kept);
     return {.content = {}, .canSave = !kept.isEmpty()};
