@@ -277,48 +277,6 @@ func TestGeneratorKeyIsResizeInvariant(t *testing.T) {
 	}
 }
 
-// assertGenParamsAllResolve is the whole rule, applied to one element list:
-// every `gen_params` key must resolve to a slot, and no two keys in one element
-// may land on the same one.
-//
-// It is a function taking a corpus because there are TWO of them, and the second
-// one arrived with the gate pointed at the first. An unrecognised key is ignored
-// with no note anywhere ("a generator ignores what it does not use"), and aliases
-// like `pitch`/`dot` or `pct`/`fade` share a slot under a later-wins rule, so a
-// dead parameter is invisible from every direction except this one.
-func assertGenParamsAllResolve(t *testing.T, where string, elements []theme.Element) int {
-	t.Helper()
-	checked := 0
-	for i := range elements {
-		el := &elements[i]
-		if el.Gen == "" {
-			continue
-		}
-		checked++
-		spec := theme.GeneratorSpecOf(el)
-		seen := map[genParamSlot]string{}
-		for j := 0; j < spec.NP; j++ {
-			key := spec.Params[j].Key
-			slot, known := genParamSlots[key]
-			if !known {
-				t.Errorf("%s [element.%s] generator %q: param %q is in no slot — it is silently "+
-					"ignored, with no note anywhere", where, el.ID, spec.Name, key)
-				continue
-			}
-			if prev, dup := seen[slot]; dup {
-				t.Errorf("%s [element.%s] generator %q: %q and %q share a GenParams slot, so the "+
-					"author wrote two values and only one survives", where, el.ID, spec.Name, prev, key)
-			}
-			seen[slot] = key
-		}
-		if !GeneratorKnown(spec.Name) {
-			t.Errorf("%s [element.%s] names generator %q, which this build does not rasterise — "+
-				"the element degrades to a flat fill", where, el.ID, spec.Name)
-		}
-	}
-	return checked
-}
-
 // genInkedPixels counts the pixels a tile actually paints. Coverage rather than a
 // pixel-by-pixel expectation: what these knobs claim is "more ink" or "less ink",
 // and a hand-written bitmap would pin the anti-aliasing instead of the parameter.

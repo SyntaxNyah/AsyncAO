@@ -73,12 +73,6 @@ func classicTarget(key string) editTarget { return newEditTarget(spaceClassic, k
 func designTarget(key string) editTarget  { return newEditTarget(spaceDesign, key, elemTargetNone) }
 func elementTarget(idx int) editTarget    { return newEditTarget(spaceElement, "", idx) }
 
-// fontTarget is a row of the theme's type tables, by index.
-func fontTarget(idx int) editTarget { return newEditTarget(spaceFont, "", idx) }
-
-// mediaTarget is a row of the theme's [media] table, by index.
-func mediaTarget(idx int) editTarget { return newEditTarget(spaceMedia, "", idx) }
-
 func (t editTarget) armed() bool { return t.space != spaceNone }
 
 // classicKey and designKey answer only for their own space, and "" otherwise.
@@ -99,22 +93,6 @@ func (t editTarget) designKey() string {
 // elemIdx is the element index, with ok=false for every non-element target.
 func (t editTarget) elemIdx() (int, bool) {
 	if t.space == spaceElement {
-		return t.elem, true
-	}
-	return elemTargetNone, false
-}
-
-// fontIdx is the type-table row index, with ok=false for every non-font target.
-func (t editTarget) fontIdx() (int, bool) {
-	if t.space == spaceFont {
-		return t.elem, true
-	}
-	return elemTargetNone, false
-}
-
-// mediaIdx is the [media] row index, with ok=false for every non-media target.
-func (t editTarget) mediaIdx() (int, bool) {
-	if t.space == spaceMedia {
 		return t.elem, true
 	}
 	return elemTargetNone, false

@@ -45,7 +45,7 @@ func TestSpriteViewResetsAnimationAndScalingOnSourceChange(t *testing.T) {
 func TestSpriteStageRectMatchesHeightBoundFit(t *testing.T) {
 	stage := sdl.Rect{X: 100, Y: 50, W: 200, H: 150}
 	got := spriteStageRect(stage, 256, 192, spriteLayout{offXPct: 25, offYPct: -50})
-	want := sdl.Rect{X: 100 + (200-200)/2 + 50, Y: 50 - 75, W: 200, H: 150}
+	want := sdl.Rect{X: 100 + 50, Y: 50 - 75, W: 200, H: 150}
 	if got != want {
 		t.Errorf("spriteStageRect = %+v, want %+v", got, want)
 	}
