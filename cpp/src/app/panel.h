@@ -8,7 +8,7 @@
 
 namespace ao::app {
 
-// A part of the courtroom's screen: what it shows there, and what the player can do with it.
+// The base of the parts that Panels makes for a screen of the courtroom. What only helps one of them is no Panel.
 class Panel : public QObject
 {
     Q_OBJECT

@@ -17,7 +17,8 @@ constexpr qsizetype mostUsages = 3;
 
 } // namespace
 
-CommandHints::CommandHints(ui::Screen &screen, Courtroom &courtroom, QObject *parent) : Panel(screen, courtroom, parent)
+CommandHints::CommandHints(ui::Screen &screen, Courtroom &courtroom, QObject *parent)
+    : QObject(parent), m_screen(screen), m_courtroom(courtroom)
 {
     m_handlers.onNumber(u"ooc.hint.take"_s, [this](int hint) { take(hint); });
     connect(&m_screen, &ui::Screen::keyPressed, this, &CommandHints::useKey);
@@ -30,6 +31,8 @@ CommandHints::CommandHints(ui::Screen &screen, Courtroom &courtroom, QObject *pa
     });
     follow();
 }
+
+CommandHints::~CommandHints() = default;
 
 void CommandHints::follow()
 {
