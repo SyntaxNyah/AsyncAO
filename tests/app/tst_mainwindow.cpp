@@ -845,25 +845,24 @@ void MainWindowTest::edgesFollowTheMouse()
     Q_EMIT current()->actionRequested(written(u"over(evidence)"_s));
     QTRY_VERIFY(current()->item(id) != nullptr);
     current()->ensurePolished();
-    const auto place = [this, &id] {
+    // Where the layout has it. The court record slides in, up to there.
+    const auto place = [this, &id] { return current()->placeOf(id).value_or(QRectF()).center(); };
+    const auto shownPlace = [this, &id] {
         const auto *grip = current()->item(id);
-        return grip->mapToScene(grip->boundingRect().center()).toPoint();
+        return grip->mapToScene(grip->boundingRect().center());
     };
-    // The court record slides in, up to where the layout has it.
-    const auto isThere = [this, &id, &place] {
-        const QPointF end = current()->placeOf(id).value_or(QRectF()).center();
-        return (QPointF(place()) - end).manhattanLength() <= 2;
-    };
-    QTRY_VERIFY(isThere());
-    const QPoint start = place();
+    QTRY_COMPARE_LE((shownPlace() - place()).manhattanLength(), 1);
+    const QPointF before = place();
+    const QPoint start = shownPlace().toPoint();
 
     QTest::mousePress(m_window.get(), Qt::LeftButton, {}, start);
     QTest::mouseMove(m_window.get(), start + way);
     QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, start + way);
     current()->ensurePolished();
 
-    const QPoint moved = place() - start;
-    const int along = way.x() != 0 ? moved.x() - way.x() : moved.y() - way.y();
+    const QPointF moved = place() - before;
+    QTRY_COMPARE_LE((shownPlace() - place()).manhattanLength(), 1);
+    const double along = way.x() != 0 ? moved.x() - way.x() : moved.y() - way.y();
     QVERIFY2(std::abs(along) <= 1, qPrintable(u"it moved by %1, %2"_s.arg(moved.x()).arg(moved.y())));
 }
 
