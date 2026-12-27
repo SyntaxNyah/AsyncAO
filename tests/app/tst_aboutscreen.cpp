@@ -302,9 +302,13 @@ void AboutScreenTest::nothingIsDrawnWhileNothingMoves()
     };
     (void)framesUntilSettled();
 
+    const QQuickItem *content = screen->item(QStringLiteral("reading-column"));
+    QVERIFY(content != nullptr);
+    const double before = content->mapToScene({0, 0}).y();
     constexpr double distance = 300;
     screen->scrollBy(distance);
-    QVERIFY(framesUntilSettled() > 0);
+    QVERIFY(framesUntilSettled() > 1);
+    QCOMPARE(content->mapToScene({0, 0}).y(), before - distance);
     QCOMPARE(framesUntilSettled(), 0);
 }
 

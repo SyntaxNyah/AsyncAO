@@ -19,7 +19,7 @@ public:
     {
         m_window.setGeometry(QRect({0, 0}, size));
         m_window.contentItem()->setSize(size);
-        const auto want = [this] { m_isFrameWanted = true; };
+        const auto want = [this] { m_isFrameWanted = m_isFrameWanted || !m_isPreparing; };
         QObject::connect(&m_control, &QQuickRenderControl::renderRequested, &m_window, want);
         QObject::connect(&m_control, &QQuickRenderControl::sceneChanged, &m_window, want);
         if (!m_control.initialize()) {
@@ -73,12 +73,15 @@ public:
 private:
     void draw(QRhiReadbackResult *result)
     {
+        // What moves asks for the next frame from here on.
+        m_isFrameWanted = false;
         Q_EMIT m_window.afterAnimating();
+        // What asks while Qt collects the changes of this frame is still a part of it.
+        m_isPreparing = true;
         m_control.polishItems();
         m_control.beginFrame();
         m_control.sync();
-        // What asked for this frame until now gets it. While it is drawn, items can ask for the next one.
-        m_isFrameWanted = false;
+        m_isPreparing = false;
         m_control.render();
         if (result != nullptr) {
             QRhiResourceUpdateBatch *batch = m_control.rhi()->nextResourceUpdateBatch();
@@ -98,4 +101,5 @@ private:
     std::unique_ptr<QRhiRenderPassDescriptor> m_pass;
     std::unique_ptr<QRhiTextureRenderTarget> m_target;
     bool m_isFrameWanted = false;
+    bool m_isPreparing = false;
 };
