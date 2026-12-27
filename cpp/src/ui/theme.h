@@ -9,7 +9,9 @@
 #include <QHash>
 #include <QImage>
 #include <QList>
+#include <QSize>
 #include <QString>
+#include <QStringList>
 
 #include <expected>
 #include <memory>
@@ -26,6 +28,31 @@ struct Subtheme
     QString folder;
 };
 
+// Where a panel of the courtroom is.
+enum class PanelPlace {
+    Tab,
+    Window,
+    // Over the stage.
+    Over,
+    Closed,
+};
+
+// A panel that the theme has. What is in it is up to its screens.
+struct PanelInfo
+{
+    QString name;
+    // Of its window and of its hotkey.
+    QString title = {};
+    // Of its window; empty for the usual one.
+    QSize size = {};
+    PanelPlace start = PanelPlace::Tab;
+    // Where it goes when it is shown while it is closed: into a window or over the stage.
+    PanelPlace opens = PanelPlace::Window;
+    // The actions that also show it.
+    QStringList shownBy = {};
+    bool operator==(const PanelInfo &) const = default;
+};
+
 // What the <head> of a theme says about it.
 struct ThemeInfo
 {
@@ -35,6 +62,8 @@ struct ThemeInfo
     QString license;
     QString description;
     QList<Subtheme> subthemes;
+    // In the order of their tabs.
+    QList<PanelInfo> panels;
 
     // Whether it is written with capital letters does not count, as in AO2 on Windows.
     [[nodiscard]] const Subtheme *subtheme(const QString &name) const;

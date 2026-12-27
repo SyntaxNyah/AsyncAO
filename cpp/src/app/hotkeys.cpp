@@ -68,9 +68,9 @@ Hotkeys::Hotkeys(config::Settings &settings) : m_settings(settings), m_wait(this
 
 Hotkeys::~Hotkeys() = default;
 
-QList<Hotkeys::Action> Hotkeys::actions()
+QList<Hotkeys::Action> Hotkeys::actions(const QList<ui::PanelInfo> &panels)
 {
-    return {
+    QList<Action> actions{
         {.id = u"say"_s, .title = tr("Say"), .hint = tr("Your message; empty sends what you have written")},
         {.id = u"ooc-say"_s,
          .title = tr("Write in the OOC chat"),
@@ -97,20 +97,22 @@ QList<Hotkeys::Action> Hotkeys::actions()
         {.id = u"judge.examination"_s, .title = tr("Judge: Cross-examination"), .hint = {}},
         {.id = u"judge.notguilty"_s, .title = tr("Judge: Not guilty"), .hint = {}},
         {.id = u"judge.guilty"_s, .title = tr("Judge: Guilty"), .hint = {}},
-        {.id = u"panel(log)"_s, .title = tr("Show the log"), .hint = {}},
-        {.id = u"panel(ooc)"_s, .title = tr("Show the OOC chat"), .hint = {}},
-        {.id = u"panel(areas)"_s, .title = tr("Show the areas"), .hint = {}},
-        {.id = u"panel(players)"_s, .title = tr("Show the players"), .hint = {}},
-        {.id = u"panel(music)"_s, .title = tr("Show the music"), .hint = {}},
-        {.id = u"over(evidence)"_s, .title = tr("Evidence on or off"), .hint = {}},
-        {.id = u"window(pairing)"_s, .title = tr("Pairing on or off"), .hint = {}},
-        {.id = u"window(style)"_s, .title = tr("Style on or off"), .hint = {}},
-        {.id = u"window(commands)"_s, .title = tr("Commands on or off"), .hint = {}},
-        {.id = u"window(server)"_s, .title = tr("Server settings on or off"), .hint = {}},
         {.id = u"open(wardrobe)"_s, .title = tr("Open the wardrobe"), .hint = {}},
         {.id = u"server.add-player"_s, .title = tr("Another player on this server"), .hint = {}},
         {.id = u"open(settings)"_s, .title = tr("Open the settings"), .hint = {}},
     };
+    for (const ui::PanelInfo &panel : panels) {
+        const QString title = panel.title.isEmpty() ? panel.name : panel.title;
+        if (panel.start == ui::PanelPlace::Tab) {
+            actions.append(
+                {.id = u"panel(%1)"_s.arg(panel.name), .title = tr("Show panel: %1").arg(title), .hint = {}});
+        } else {
+            const QString opens = panel.opens == ui::PanelPlace::Over ? u"over"_s : u"window"_s;
+            actions.append(
+                {.id = u"%1(%2)"_s.arg(opens, panel.name), .title = tr("%1 on or off").arg(title), .hint = {}});
+        }
+    }
+    return actions;
 }
 
 QList<Hotkeys::Hotkey> Hotkeys::list() const

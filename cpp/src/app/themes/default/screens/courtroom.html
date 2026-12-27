@@ -35,7 +35,7 @@
         </div>
       </repeat>
     </div>
-      <module src="modules/emote-preview.html"></module>
+      <module src="modules/emote-preview.html" if="emote.preview && !window.emote"></module>
       <div id="size-emotes" class="grip" resize="--emotes-height" edge="bottom"></div>
     </div>
     <div class="message-options" if="playing">

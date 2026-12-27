@@ -191,6 +191,9 @@ can lead out of the folder.
 <meta name="author" content="You">
 <meta name="license" content="CC-BY-4.0">
 <meta name="description" content="Dark wood and brass.">
+<meta name="panel" content="log" title="Log">
+<meta name="panel" content="talk" title="Talk and sound" size="420 600">
+<meta name="panel" content="evidence" title="Evidence" start="closed" opens="over" shown-by="evidence.open">
 <link rel="stylesheet" href="styles/tokens.css">
 <link rel="subtheme" href="subthemes/snow/" title="Snow">
 </head>
@@ -203,6 +206,18 @@ can lead out of the folder.
 
 `title`, `author`, `version` and `description` show in the settings. `format` is the version of these rules; AsyncAO
 refuses a theme with a higher number than it knows.
+
+Each `panel` is one that the courtroom has, in the order of the tabs. The first one is in front at the beginning. What is
+in it is up to your screens; see [the example](#example-a-panel-of-your-own).
+
+| Attribute | |
+|---|---|
+| `content` | Its name, for `panel(talk)`, `window.talk` and so on |
+| `title` | The title of its window, and its name among the hotkeys |
+| `start` | Where it is at the beginning: `tab`, `window`, `over` (the scene) or `closed`. Without it, a tab |
+| `opens` | Where it goes when it is shown while it is closed: `window` or `over`. Without it, a window |
+| `size` | The width and height of its window at first |
+| `shown-by` | The actions that also show it, such as `evidence.open` when the player clicks the evidence on the stage |
 
 ### A theme is whole
 
@@ -784,6 +799,63 @@ The edge that the mouse can pull is an element, so it moves in the HTML.
 <div id="size-side" class="grip" resize="--side-width" edge="right"></div>
 ```
 
+### Example: a panel of your own
+
+A panel can have anything in it, also what other panels have. This one, `talk`, has the OOC chat and the volume. Every value and
+action of the courtroom works in every panel, as a tab and in a window.
+
+`my/talk.html`:
+
+```html
+<link rel="stylesheet" href="my/talk.css">
+<div class="talk">
+  <module src="modules/ooc.html"></module>
+  <module src="modules/volume.html"></module>
+</div>
+```
+
+`my/talk.css`:
+
+```css
+.talk { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+```
+
+`layout.html`, under `<meta name="panel" content="ooc" title="OOC">`:
+
+```html
+<meta name="panel" content="talk" title="Talk and sound" size="420 600">
+```
+
+It needs a tab, a place below the tabs, and one in the screen for windows.
+
+`screens/courtroom.html`, under `<div class="pills panels">`:
+
+```html
+<div id="panel-talk" class="pill" class.on="{panel.talk}" if="!window.talk" on-click="panel(talk)" drag="talk">Talk</div>
+```
+
+`screens/courtroom.html`, under `<module src="modules/ooc.html" if="panel.ooc"></module>`:
+
+```html
+<module src="my/talk.html" if="panel.talk"></module>
+```
+
+`screens/panel.html`, under `<module src="modules/ooc.html" if="panel.ooc"></module>`:
+
+```html
+<module src="my/talk.html" if="panel.talk"></module>
+```
+
+So that its window can be dropped on the tabs again:
+
+`screens/courtroom.html`, in place of `drop="log ooc areas players evidence music sound pairing style commands server"`:
+
+```html
+drop="log ooc talk areas players evidence music sound pairing style commands server"
+```
+
+Only the pictures of the scene cannot be in a window: `viewport`, `effect`, `sticker` and `comment-picture`.
+
 ### Example: a part of your own
 
 The song that plays, with a slider and a button, at the top of the courtroom. The names `music.song`, `audio.music` and
@@ -1207,8 +1279,8 @@ and color:
 | `notice`; action `notice.close` | What the server has to tell the player; closing it brings the next one |
 | `clock.0` … `clock.4`, `clock.0.running` …, `clocks.any` | Which clocks the server shows, and which of them run |
 | list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; actions `emote(id)`, `emote.next` | |
-| `emote.preview`, `emote.preview.name`, `emote.preview.missing`; actions `emote.look(id)`, `emote.leave` | The emote under the mouse: `emote.look` in the `on-enter` of its button, `emote.leave` in the `on-leave`. The character appears in the element with the id `emote-preview` |
-| `emote.preview.held`; actions `emote.hold(id)`, `emote.preview.close` | The preview of this emote stays, for example after a right click, until it is closed. It changes to the emote that the player chooses. `window(emote)` gives it a window of its own, which shows the chosen emote until the player holds another one |
+| `emote.preview`, `emote.preview.name`, `emote.preview.missing`; actions `emote.look(id)`, `emote.leave` | The player looks at an emote, with the mouse or because it is held, and `emote.preview.name` is its name: `emote.look` in the `on-enter` of its button, `emote.leave` in the `on-leave`. The character appears in the element with the id `emote-preview`. Where the element is shown all the time, it has the chosen emote while the player looks at none |
+| `emote.preview.held`; actions `emote.hold(id)`, `emote.preview.close` | The preview of this emote stays, for example after a right click, until it is closed. It changes to the emote that the player chooses. |
 | `emote.preview.preanimation`, `.idle`, `.talking`, `.after`; `emote.preview.can.preanimation`, `.idle`, `.talking`, `.after`; action `emote.preview.play(name)` | Which picture of the held emote plays: before the text, without it, during it or after it; and which of them the emote has |
 | `chat.shown`, `chat.name`, `chat.finished` | The chatbox: there is a message, whose, and all of it is there |
 | `box` | The picture of the chatbox that the speaker's character brings, for `asset`; empty for the theme's own |
@@ -1224,9 +1296,8 @@ and color:
 | `judge` | The player may use the controls of a judge |
 | `invitation`, `invitation.group`, `invitation.members`, `invitation.commentary`, `invitation.seconds`; actions `pair.accept`, `pair.decline` | Who invites the player to a pair group; the name of the group, which can be empty; how many are in it; the player would comment from the corner; how long the invitation can still be answered |
 
-**Panels.** The courtroom has these panels: `log`, `ooc`, `areas`, `players`, `evidence`, `music`, `sound`, `pairing`,
-`style`, `commands` and `server`. Each is a tab, a window of its own, over the scene, or closed. The preview of an
-emote can have a window too, with the name `emote`, but it is no tab: put `modules/emote-preview.html` into `panel`.
+**Panels.** The panels are those that `layout.html` names. In the default theme they are `log`, `ooc`, `areas`, `players`,
+`evidence`, `music`, `sound`, `pairing`, `style`, `commands`, `server` and `emote`.
 
 | Name | |
 |---|---|
@@ -1386,8 +1457,8 @@ The element with the id `pairing-preview` shows the player and their partner on 
 
 ### panel
 
-One panel of the courtroom in a window of its own. It has the values and actions of the panels above, and `panel.<name>`
-is on for the one it shows. Without this screen, panels cannot leave the courtroom.
+A panel in a window of its own. It has all the values and actions of the courtroom, and `panel.<name>` is on for the one
+it shows. Without this screen, panels cannot leave the courtroom.
 
 ### wardrobe
 
@@ -1570,6 +1641,8 @@ help with that or stand in its way.
 
 ## Compatibility
 
+- **A theme that began as a copy of an older version** may not name its panels in [layout.html](#layouthtml). Then all of
+  them are tabs and none is in front at the beginning. Copy the `panel` lines from the default theme.
 - **Themes of AO2 and of the older AsyncAO** (`courtroom_design.ini`, `asyncao_theme.ini`) do not work. Their pictures can
   be used in a new theme.
 - **Chatboxes of characters** come with the character (`misc/` in AO2), so a theme only says how they fit into the scene:

@@ -59,6 +59,7 @@ private Q_SLOTS:
     void brokenThemesNameFileAndLine();
     void filesInFoldersAreFound();
     void theHeadTellsAboutTheTheme();
+    void theHeadNamesThePanels();
     void aNewerFormatIsRefused();
     void aSubthemeReplacesLooks();
     void aSubthemeCannotHavePages();
@@ -253,6 +254,33 @@ void ThemeTest::theHeadTellsAboutTheTheme()
     QCOMPARE(info->subthemes.size(), 1);
     QCOMPARE(info->subthemes.constFirst().name, u"night"_s);
     QCOMPARE(info->subthemes.constFirst().title, u"Late"_s);
+}
+
+void ThemeTest::theHeadNamesThePanels()
+{
+    const auto panelsOf = [this](const QByteArray &panels) {
+        write(u"layout.html"_s, "<html><head>\n" + panels + "</head><body></body></html>");
+        return ao::ui::readThemeInfo(m_folder->filePath(u"theme"_s));
+    };
+    const auto info = panelsOf(R"(<meta name="panel" content="talk" title="Talk" size="420 600" start="window">)"
+                               R"(<meta name="panel" content="proof" start="closed" opens="over" shown-by="a b">)");
+    QVERIFY(info.has_value());
+    const QList<ao::ui::PanelInfo> expected{
+        {.name = u"talk"_s, .title = u"Talk"_s, .size = QSize(420, 600), .start = ao::ui::PanelPlace::Window},
+        {.name = u"proof"_s,
+         .start = ao::ui::PanelPlace::Closed,
+         .opens = ao::ui::PanelPlace::Over,
+         .shownBy = {u"a"_s, u"b"_s}}};
+    QCOMPARE(info->panels, expected);
+
+    for (const QByteArray &wrong :
+         {R"(<meta name="panel">)"_ba, R"(<meta name="panel" content="a" start="left">)"_ba,
+          R"(<meta name="panel" content="a" opens="tab">)"_ba, R"(<meta name="panel" content="a" size="big">)"_ba,
+          R"(<meta name="panel" content="a"><meta name="panel" content="a">)"_ba}) {
+        const auto refused = panelsOf(wrong);
+        QVERIFY2(!refused.has_value(), wrong.constData());
+        QCOMPARE(refused.error().line, 2);
+    }
 }
 
 void ThemeTest::aNewerFormatIsRefused()

@@ -62,6 +62,12 @@ void EvidencePanel::handleInput()
 {
     Evidence &evidence = m_courtroom.evidence();
     m_handlers.onNumber(u"evidence.choose"_s, [&evidence](int id) { evidence.choose(id); });
+    // From the stage.
+    m_handlers.onNumber(u"evidence.open"_s, [&evidence](int id) {
+        evidence.setOwn(false);
+        evidence.choose(id);
+        evidence.open();
+    });
     m_handlers.onAction(u"evidence.look"_s, [this](const QString &id) { show(values::numberIn(id)); });
     m_handlers.onAction(u"evidence.examine"_s, [this, &evidence](const QString &id) {
         show(std::nullopt);

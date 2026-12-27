@@ -5,8 +5,8 @@
 
 namespace ao::app {
 
-// How the text of the next message looks and appears: its color, whether it goes on after the last one, and whether it
-// waits for the preanimation.
+// The next message: its text and its color, the name above it, whether it goes on after the last one, and how it goes
+// with the preanimation.
 class WritingPanel : public Panel
 {
     Q_OBJECT

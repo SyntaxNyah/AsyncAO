@@ -3,6 +3,8 @@
 #include "stage/figurelayer.h"
 #include "ui/condition.h"
 
+#include <QQuickWindow>
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -31,32 +33,27 @@ std::optional<EmotePreview::Kind> EmotePreview::kindNamed(const QString &name)
     return kind != kinds.end() ? std::optional(kind->second) : std::nullopt;
 }
 
-EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, Place place, QObject *page)
-    : Panel(screen, courtroom, page), m_places(places), m_place(place)
+EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
 {
     screen.embed(u"emote-preview"_s, m_viewport);
     m_rest.setSingleShot(true);
     m_rest.setInterval(restTime);
-    connect(&m_rest, &QTimer::timeout, this, &EmotePreview::look);
+    connect(&m_rest, &QTimer::timeout, this, [this] { setHovered(m_restingOn); });
     m_handlers.onNumber(u"emote.look"_s, [this](int number) {
-        if (m_isHeld || !isHere() || !m_courtroom.settings().showsEmotePreview()) {
+        if (m_courtroom.lookedAtEmote() || !m_courtroom.settings().showsEmotePreview()) {
             return;
         }
-        m_wanted = number - 1;
-        if (m_character.isEmpty()) {
-            m_rest.start();
+        if (m_hovered) {
+            setHovered(number - 1);
         } else {
-            look();
+            m_restingOn = number - 1;
+            m_rest.start();
         }
     });
-    m_handlers.onAction(u"emote.leave"_s, [this](const QString &) {
-        if (!m_isHeld) {
-            leave();
-        }
-    });
+    m_handlers.onAction(u"emote.leave"_s, [this](const QString &) { setHovered(std::nullopt); });
     m_handlers.onNumber(u"emote.hold"_s, [this](int number) {
         // Also when it is the same one, so that it begins again.
-        m_isHeld = false;
+        m_character.clear();
         m_courtroom.lookAtEmote(number - 1);
         follow();
     });
@@ -65,16 +62,28 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces
             play(*kind);
         }
     });
-    m_handlers.onAction(u"emote.preview.close"_s, [this](const QString &) { close(); });
+    m_handlers.onAction(u"emote.preview.close"_s, [this](const QString &) { m_courtroom.lookAtEmote(std::nullopt); });
     connect(&m_courtroom, &Courtroom::changed, this, [this] {
         // Its emotes are gone, and the mouse never left them.
-        if (!m_character.isEmpty() && m_character != m_courtroom.character()) {
-            leave();
+        if (m_character != m_courtroom.character()) {
+            m_hovered.reset();
         }
         follow();
         showPicture();
     });
-    connect(&m_places, &PanelPlaces::changed, this, &EmotePreview::followPlaces);
+    connect(&m_viewport, &QQuickItem::windowChanged, this, [this](QQuickWindow *window) {
+        // It also leaves its window when the whole page goes, which must not show anything any more.
+        if (window == nullptr) {
+            return;
+        }
+        follow();
+        // Closed with its window, it does not come up somewhere else.
+        connect(window, &QWindow::visibleChanged, this, [this, window](bool isVisible) {
+            if (!isVisible && m_viewport.window() == window) {
+                m_courtroom.lookAtEmote(std::nullopt);
+            }
+        });
+    });
     connect(&m_courtroom.sprites(), &stage::Sprites::changed, this, [this](const stage::SpritePointer &sprite) {
         if (sprite == m_sprite) {
             show();
@@ -82,72 +91,49 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, PanelPlaces
             Q_EMIT changed();
         }
     });
-    m_wasHere = isHere();
-    if (m_place == Place::BesideTheEmotes && m_wasHere) {
-        // It went with the page before.
-        m_courtroom.lookAtEmote(std::nullopt);
-    }
     follow();
 }
 
-void EmotePreview::look()
+void EmotePreview::setHovered(std::optional<qsizetype> emote)
 {
-    const QList<courtroom::Emote> &emotes = m_courtroom.emotes();
-    if (m_wanted < 0 || m_wanted >= emotes.size()) {
-        leave();
-        return;
+    m_rest.stop();
+    if (m_hovered != emote) {
+        m_hovered = emote;
+        follow();
     }
-    m_character = m_courtroom.character();
-    play(Kind::Idle);
-}
-
-bool EmotePreview::isHere() const
-{
-    return (m_places.of(panel) == PanelPlaces::Place::Window) == (m_place == Place::Window);
 }
 
 void EmotePreview::follow()
 {
-    std::optional<qsizetype> wanted = m_courtroom.lookedAtEmote();
-    if (m_place == Place::Window && !wanted && !m_courtroom.emotes().isEmpty()) {
-        wanted = m_courtroom.emote();
+    const std::optional<qsizetype> held = m_courtroom.lookedAtEmote();
+    if (held) {
+        m_hovered.reset();
     }
-    if (!wanted || !isHere()) {
-        if (m_isHeld) {
-            leave();
+    const qsizetype wanted = held.value_or(m_hovered.value_or(m_courtroom.emote()));
+    const bool isHeld = held || !m_hovered;
+    // The chosen one is only loaded where it is seen.
+    const bool isWanted = isLookedAt() || m_viewport.window() != nullptr;
+    if (!isWanted || wanted < 0 || wanted >= m_courtroom.emotes().size()) {
+        if (!m_character.isEmpty()) {
+            m_character.clear();
+            m_isHeld = false;
+            m_sprite.reset();
+            m_afterText.reset();
+            show();
         }
         return;
     }
-    if (m_isHeld && m_wanted == *wanted) {
+    if (m_character == m_courtroom.character() && m_wanted == wanted && m_isHeld == isHeld) {
         return;
     }
-    const bool goesOn = m_isHeld;
-    m_rest.stop();
-    m_wanted = *wanted;
-    m_isHeld = true;
+    const bool goesOn = m_isHeld && isHeld;
+    m_wanted = wanted;
+    m_isHeld = isHeld;
     m_character = m_courtroom.character();
-    m_afterText = picture(Kind::AfterText);
+    if (isHeld) {
+        m_afterText = picture(Kind::AfterText);
+    }
     play(goesOn && has(m_kind) ? m_kind : Kind::Idle);
-}
-
-void EmotePreview::followPlaces()
-{
-    // Closed there, it does not come back here.
-    const bool wasHere = std::exchange(m_wasHere, isHere());
-    if (m_place == Place::BesideTheEmotes && m_wasHere && !wasHere) {
-        m_courtroom.lookAtEmote(std::nullopt);
-    }
-    follow();
-}
-
-void EmotePreview::close()
-{
-    if (m_place == Place::Window) {
-        m_places.close(panel);
-    } else {
-        m_courtroom.lookAtEmote(std::nullopt);
-        leave();
-    }
 }
 
 void EmotePreview::play(Kind kind)
@@ -187,19 +173,6 @@ bool EmotePreview::has(Kind kind) const
     return kind != Kind::AfterText || stage::hasPicture(m_afterText);
 }
 
-void EmotePreview::leave()
-{
-    m_rest.stop();
-    if (m_character.isEmpty()) {
-        return;
-    }
-    m_character.clear();
-    m_isHeld = false;
-    m_sprite.reset();
-    m_afterText.reset();
-    show();
-}
-
 void EmotePreview::show()
 {
     showPicture();
@@ -227,7 +200,7 @@ void EmotePreview::addTo(ui::Model &model) const
 {
     const QList<courtroom::Emote> &emotes = m_courtroom.emotes();
     const bool isShown = m_sprite != nullptr && m_wanted < emotes.size();
-    model.texts.insert(u"emote.preview"_s, ui::flag(isShown));
+    model.texts.insert(u"emote.preview"_s, ui::flag(isShown && isLookedAt()));
     model.texts.insert(u"emote.preview.name"_s, isShown ? emotes.at(m_wanted).name : QString());
     model.texts.insert(u"emote.preview.missing"_s,
                        ui::flag(isShown && m_sprite->isDone && m_sprite->picture.isEmpty()));

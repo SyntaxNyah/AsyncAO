@@ -50,6 +50,24 @@ WritingPanel::WritingPanel(ui::Screen &screen, Courtroom &courtroom, QObject *pa
         m_courtroom.setImmediate(ui::isTrue(isOn));
         goOnWriting();
     });
+    m_handlers.onAction(u"say"_s, [this](const QString &text) {
+        if (text.isEmpty()) {
+            m_courtroom.say();
+        } else {
+            m_courtroom.say(text);
+        }
+    });
+    m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom.write(text); });
+    connect(&m_screen, &ui::Screen::textSelected, this, [this](const QString &name, qsizetype start, qsizetype length) {
+        if (name == u"say") {
+            m_courtroom.select(start, length);
+        }
+    });
+    m_handlers.onValue(u"showname"_s, [this](const QString &name) { m_courtroom.setShowname(name); });
+    m_handlers.onValue(u"preanimation"_s, [this](const QString &isOn) {
+        m_courtroom.setPlaysPreanimation(ui::isTrue(isOn));
+        goOnWriting();
+    });
     connect(&m_courtroom.room(), &Room::mutedChanged, this, [this] {
         Q_EMIT changed();
         // The field had to let go of the keyboard.
@@ -63,7 +81,12 @@ void WritingPanel::addTo(ui::Model &model) const
 {
     const courtroom::ServerFeatures &features = m_courtroom.room().features();
     const QString color = nameOf(m_courtroom.textColor());
-    model.texts.insert({{u"color"_s, color},
+    model.texts.insert({{u"say"_s, m_courtroom.text()},
+                        {u"showname"_s, m_courtroom.showname()},
+                        {u"showname.usual"_s, m_courtroom.usualShowname()},
+                        {u"shownames"_s, flag(features.has(courtroom::feature::shownames))},
+                        {u"preanimation"_s, flag(m_courtroom.playsPreanimation())},
+                        {u"color"_s, color},
                         {u"color.%1"_s.arg(color), flag(true)},
                         {u"color.selected"_s, flag(!m_courtroom.selectedText().isEmpty())},
                         {u"additive"_s, flag(m_courtroom.isAdditive())},

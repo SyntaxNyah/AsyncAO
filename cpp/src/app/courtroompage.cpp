@@ -1,125 +1,32 @@
 #include "app/courtroompage.h"
 
-#include "app/stagevalues.h"
 #include "ui/condition.h"
 
-#include <algorithm>
-#include <iterator>
 #include <utility>
 
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
-using ui::flag;
 
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom,
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
-      m_panels(screen, *m_courtroom, *m_places, EmotePreview::Place::BesideTheEmotes, pictures, this),
-      m_clocks(screen, this), m_stageView(screen, m_courtroom->stage(), m_courtroom->viewports(), this)
+      m_panels(screen, *m_courtroom, *m_places, &m_courtroom->viewports(), pictures, this)
 {
-    handleInput();
+    m_places->setPanels(screen.theme().info.panels);
     connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
-    m_clocks.setClocks(m_courtroom->room().clocks());
-    connect(&m_clocks, &ClockPanel::changed, this, &CourtroomPage::show);
-    connect(&m_courtroom->room(), &Room::clocksChanged, this,
-            [this] { m_clocks.setClocks(m_courtroom->room().clocks()); });
-    connect(m_courtroom.get(), &Courtroom::noticesChanged, this, &CourtroomPage::show);
-    connect(&m_courtroom->stage(), &stage::Stage::began, this, &CourtroomPage::show);
-    connect(&m_courtroom->stage().comments(), &stage::Comments::changed, this, &CourtroomPage::show);
-    connect(&m_courtroom->stage(), &stage::Stage::effectsChanged, this, &CourtroomPage::show);
     show();
     m_screen.focus(u"say"_s);
 }
 
 CourtroomPage::~CourtroomPage() = default;
 
-void CourtroomPage::handleInput()
-{
-    m_handlers.onNumber(u"emote"_s, [this](int number) {
-        m_courtroom->chooseEmote(number - 1);
-        m_screen.focus(u"say"_s);
-    });
-    // From the stage to the panel.
-    m_handlers.onAction(u"emote.use"_s, [this](const QString &which) {
-        const auto emotes = m_courtroom->emotes();
-        const auto named = std::ranges::find_if(emotes, [&which](const courtroom::Emote &emote) {
-            return emote.name.compare(which.trimmed(), Qt::CaseInsensitive) == 0;
-        });
-        const qsizetype emote = named != emotes.end() ? std::distance(emotes.begin(), named) : which.toInt() - 1;
-        if (emote >= 0 && emote < emotes.size()) {
-            m_courtroom->chooseEmote(emote);
-            // Choosing the same one again would turn it around.
-            m_courtroom->setPlaysPreanimation(emotes.at(emote).wantsPreanimation());
-        }
-    });
-    m_handlers.onAction(u"emote.next"_s, [this](const QString &) {
-        if (const qsizetype count = m_courtroom->emotes().size(); count > 0) {
-            m_courtroom->chooseEmote((m_courtroom->emote() + 1) % count);
-        }
-    });
-    m_handlers.onNumber(u"evidence.open"_s, [this](int id) {
-        m_courtroom->evidence().setOwn(false);
-        m_courtroom->evidence().choose(id);
-        m_courtroom->evidence().open();
-        m_places->show(u"evidence"_s);
-    });
-    m_handlers.onAction(u"say"_s, [this](const QString &text) {
-        if (text.isEmpty()) {
-            m_courtroom->say();
-        } else {
-            m_courtroom->say(text);
-        }
-    });
-    m_handlers.onAction(u"notice.close"_s, [this](const QString &) { m_courtroom->closeNotice(); });
-    m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom->write(text); });
-    connect(&m_screen, &ui::Screen::textSelected, this, [this](const QString &name, qsizetype start, qsizetype length) {
-        if (name == u"say") {
-            m_courtroom->select(start, length);
-        }
-    });
-    m_handlers.onValue(u"showname"_s, [this](const QString &name) { m_courtroom->setShowname(name); });
-    m_handlers.onValue(u"preanimation"_s, [this](const QString &isOn) {
-        m_courtroom->setPlaysPreanimation(ui::isTrue(isOn));
-        m_screen.focus(u"say"_s);
-    });
-}
-
 ui::Model CourtroomPage::model() const
 {
-    const bool isPlaying = m_courtroom->room().character().has_value();
-    const QString &character = m_courtroom->character();
-    const QString panel = m_places->open(m_screen.droppedWith(u"log"_s));
+    const QString panel = m_places->open();
     ui::Model model;
-    model.texts = {{u"server"_s, m_courtroom->room().server().name},
-                   {u"character"_s, character},
-                   {u"playing"_s, flag(isPlaying)},
-                   {u"panel"_s, panel},
-                   {u"panel.%1"_s.arg(panel), flag(true)},
-                   {u"say"_s, m_courtroom->text()},
-                   {u"shownames"_s, flag(m_courtroom->room().features().has(courtroom::feature::shownames))},
-                   {u"showname"_s, m_courtroom->showname()},
-                   {u"showname.usual"_s, m_courtroom->usualShowname()},
-                   {u"preanimation"_s, flag(m_courtroom->playsPreanimation())}};
-    model.texts.insert(stageValues(m_courtroom->stage()));
-    model.texts.insert(evidenceValues(m_courtroom->shownEvidence(), m_courtroom->room().assets()));
-    if (!m_courtroom->notices().isEmpty()) {
-        model.texts.insert(u"notice"_s, m_courtroom->notices().constFirst());
-    }
-    QList<ui::Model::Entry> emotes;
-    qsizetype number = 0;
-    for (const courtroom::Emote &emote : m_courtroom->emotes()) {
-        ++number;
-        const courtroom::AssetAddresses &assets = m_courtroom->room().assets();
-        emotes.append({{u"id"_s, QString::number(number)},
-                       {u"name"_s, emote.name},
-                       {u"icon"_s, assets.emoteButton(character, number, false).toString()},
-                       {u"icon.on"_s, assets.emoteButton(character, number, true).toString()},
-                       {u"on"_s, flag(number - 1 == m_courtroom->emote())}});
-    }
-    model.lists.insert(u"emotes"_s, emotes);
+    model.texts = {{u"panel"_s, panel}, {u"panel.%1"_s.arg(panel), ui::flag(true)}};
     m_panels.addTo(model);
-    m_clocks.addTo(model);
     return model;
 }
 

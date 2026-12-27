@@ -1,10 +1,10 @@
 #pragma once
 
 #include "app/courtroom.h"
-#include "app/emotepreview.h"
 #include "app/panel.h"
 #include "app/panelplaces.h"
 #include "app/pictures.h"
+#include "stage/viewports.h"
 #include "ui/screen.h"
 
 #include <QList>
@@ -19,8 +19,8 @@ class Panels : public QObject
     Q_OBJECT
 
 public:
-    // Everything it is given outlives it.
-    Panels(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, EmotePreview::Place emotePreview,
+    // Everything it is given outlives it. The viewports can only be on one screen; the others get none.
+    Panels(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, stage::Viewports *viewports,
            Pictures &pictures, QObject *page);
     Q_DISABLE_COPY_MOVE(Panels)
     ~Panels() override;

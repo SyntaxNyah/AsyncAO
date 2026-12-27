@@ -108,6 +108,41 @@ QString textIn(const Element &element)
     return text.simplified();
 }
 
+// The text says what is wrong.
+std::expected<PanelInfo, QString> panelIn(const Element &element)
+{
+    static const QHash<QString, PanelPlace> places{{u"tab"_s, PanelPlace::Tab},
+                                                   {u"window"_s, PanelPlace::Window},
+                                                   {u"over"_s, PanelPlace::Over},
+                                                   {u"closed"_s, PanelPlace::Closed}};
+    const auto attribute = [&element](const QString &name) { return element.attributes.value(name); };
+    PanelInfo panel{.name = attribute(u"content"_s),
+                    .title = attribute(u"title"_s),
+                    .shownBy = attribute(u"shown-by"_s).split(u' ', Qt::SkipEmptyParts)};
+    if (panel.name.isEmpty()) {
+        return std::unexpected(u"a panel needs its name in content="_s);
+    }
+    if (const QString start = attribute(u"start"_s); !start.isEmpty()) {
+        if (!places.contains(start)) {
+            return std::unexpected(u"start= can be tab, window, over or closed"_s);
+        }
+        panel.start = places.value(start);
+    }
+    if (const QString opens = attribute(u"opens"_s); !opens.isEmpty()) {
+        if (opens != u"window" && opens != u"over") {
+            return std::unexpected(u"opens= can be window or over"_s);
+        }
+        panel.opens = places.value(opens);
+    }
+    if (const QStringList size = attribute(u"size"_s).split(u' ', Qt::SkipEmptyParts); !size.isEmpty()) {
+        panel.size = QSize(size.value(0).toInt(), size.value(1).toInt());
+        if (size.size() != 2 || panel.size.isEmpty()) {
+            return std::unexpected(u"size= needs a width and a height, as in 360 560"_s);
+        }
+    }
+    return panel;
+}
+
 std::expected<void, LoadError> addInfo(const Element &element, const QString &file, ThemeInfo &info)
 {
     const auto attribute = [&element](const QString &name) { return element.attributes.value(name); };
@@ -125,7 +160,16 @@ std::expected<void, LoadError> addInfo(const Element &element, const QString &fi
                                                {u"description"_s, &info.description}};
         const QString name = attribute(u"name"_s);
         const QString content = attribute(u"content"_s);
-        if (QString *place = places.value(name)) {
+        if (name == u"panel") {
+            const auto panel = panelIn(element);
+            if (!panel) {
+                return problem(panel.error());
+            }
+            if (std::ranges::contains(info.panels, panel->name, &PanelInfo::name)) {
+                return problem(u"there are two panels with the name "_s + panel->name);
+            }
+            info.panels.append(*panel);
+        } else if (QString *place = places.value(name)) {
             *place = content;
         } else if (name == u"format" && content.section(u'.', 0, 0).toInt() > themeFormat) {
             return problem(u"this theme is for a newer AsyncAO (format %1)"_s.arg(content));

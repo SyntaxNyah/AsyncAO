@@ -16,8 +16,8 @@ class StageView : public QObject
     Q_OBJECT
 
 public:
-    // Everything it is given outlives it.
-    StageView(ui::Screen &screen, const stage::Stage &stage, stage::Viewports &viewports, QObject *parent,
+    // Everything it is given outlives it. Without viewports there is only the text.
+    StageView(ui::Screen &screen, const stage::Stage &stage, stage::Viewports *viewports, QObject *parent,
               timing::TimeSource &time = timing::TimeSource::ofComputer());
     Q_DISABLE_COPY_MOVE(StageView)
     ~StageView() override;

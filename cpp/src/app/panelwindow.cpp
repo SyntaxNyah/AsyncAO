@@ -1,6 +1,5 @@
 #include "app/panelwindow.h"
 
-#include "app/emotepreview.h"
 #include "ui/condition.h"
 
 #include <QCursor>
@@ -10,6 +9,7 @@
 #include <qt_windows.h>
 #endif
 
+#include <algorithm>
 #include <utility>
 
 namespace ao::app {
@@ -19,8 +19,6 @@ using namespace Qt::StringLiterals;
 namespace {
 
 constexpr QSize usualSize{360, 560};
-// Its picture is as high as three quarters of its width.
-constexpr QSize previewSize{360, 308};
 constexpr QSize smallestSize{240, 160};
 
 } // namespace
@@ -29,14 +27,17 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
                          std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : m_panel(panel), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_screen(new ui::Screen(theme, screenName, {}, contentItem())),
-      m_panels(new Panels(*m_screen, *m_courtroom, *m_places, EmotePreview::Place::Window, pictures, m_screen))
+      m_panels(new Panels(*m_screen, *m_courtroom, *m_places, nullptr, pictures, m_screen))
 {
-    setTitle(u"%1 – %2"_s.arg(panel.first(1).toUpper() + panel.sliced(1), QGuiApplication::applicationName()));
+    const auto &panels = theme->info.panels;
+    const auto known = std::ranges::find(panels, panel, &ui::PanelInfo::name);
+    const ui::PanelInfo info = known != panels.end() ? *known : ui::PanelInfo{.name = panel};
+    setTitle(u"%1 – %2"_s.arg(info.title.isEmpty() ? panel : info.title, QGuiApplication::applicationName()));
     // Without a button to minimise it: it is not in the taskbar, so nobody could bring it back.
     setFlags(Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowSystemMenuHint
              | Qt::WindowMaximizeButtonHint | Qt::WindowCloseButtonHint);
     setMinimumSize(smallestSize);
-    resize(panel == EmotePreview::panel ? previewSize : usualSize);
+    resize(info.size.isEmpty() ? usualSize : info.size);
     connect(m_panels, &Panels::changed, this, &PanelWindow::showPanel);
     showPanel();
     m_screen->setSize(size());

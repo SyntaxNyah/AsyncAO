@@ -61,7 +61,7 @@ void HotkeyPage::show()
     model.texts.removeIf(isOurs);
     model.lists.removeIf(isOurs);
 
-    const QList<Hotkeys::Action> actions = Hotkeys::actions();
+    const QList<Hotkeys::Action> actions = Hotkeys::actions(m_screen.theme().info.panels);
     QList<ui::Model::Entry> choices;
     for (const Hotkeys::Action &action : actions) {
         choices.append(ui::Model::Entry{{u"id"_s, action.id}, {u"title"_s, action.title}});

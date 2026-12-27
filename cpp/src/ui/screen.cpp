@@ -36,20 +36,6 @@ QStringList namesIn(const Element &element)
     return element.attributes.value(u"drop"_s).split(u' ', Qt::SkipEmptyParts);
 }
 
-// Of the first element in the markup that has this name in its drop=.
-QStringList namesBeside(const Element &element, const QString &name)
-{
-    if (const QStringList names = namesIn(element); names.contains(name)) {
-        return names;
-    }
-    for (const auto &child : element.children) {
-        if (const QStringList names = namesBeside(*child, name); !names.isEmpty()) {
-            return names;
-        }
-    }
-    return {};
-}
-
 } // namespace
 
 Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQuickItem *parent,
@@ -310,12 +296,6 @@ bool Screen::takes(const QString &name, QPointF position) const
     return !m_page.isLayoutLocked && std::ranges::any_of(m_page.nodes, [&](const std::unique_ptr<Node> &node) {
         return namesIn(*node->element).contains(name) && node->item->contains(node->item->mapFromItem(this, position));
     });
-}
-
-QStringList Screen::droppedWith(const QString &name) const
-{
-    const Element *screen = m_page.theme->screen(m_name);
-    return screen != nullptr ? namesBeside(*screen, name) : QStringList();
 }
 
 void Screen::beginDrag(const QString &name, QPointF start, QPointF pointer)

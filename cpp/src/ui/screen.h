@@ -29,6 +29,7 @@ public:
     ~Screen() override;
     Q_DISABLE_COPY_MOVE(Screen)
 
+    [[nodiscard]] const Theme &theme() const { return *m_page.theme; }
     // Nothing for one with the attribute "lazy" that is far from the view.
     [[nodiscard]] ElementItem *item(const QString &id) const;
     // Where the element is while nothing is scrolled, whether it has an item or not.
@@ -62,8 +63,6 @@ public:
     void setAsset(const QString &name, const QImage &picture);
     // Whether what has this name in drag= can be dropped there: on an element with the name in its drop=.
     [[nodiscard]] bool takes(const QString &name, QPointF position) const;
-    // All names in that drop=, in the order of the theme.
-    [[nodiscard]] QStringList droppedWith(const QString &name) const;
     // The control that has the keyboard; empty when none has it.
     [[nodiscard]] QString focusedId() const;
 

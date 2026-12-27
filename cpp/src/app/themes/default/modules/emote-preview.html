@@ -1,8 +1,8 @@
 <link rel="stylesheet" href="styles/emote-preview.css">
-<div class="emote-preview" class.held="{emote.preview.held}" if="emote.preview">
+<div class="emote-preview" class.held="{emote.preview.held}">
   <div id="emote-preview" class="emote-picture"></div>
   <div class="emote-missing" if="emote.preview.missing">No picture</div>
-  <div class="emote-name">{emote.preview.name}</div>
+  <div class="emote-name" if="emote.preview.name">{emote.preview.name}</div>
   <div class="pills emote-kinds" if="emote.preview.held">
     <div id="emote-play-preanimation" class="pill" class.on="{emote.preview.preanimation}" if="emote.preview.can.preanimation" on-click="emote.preview.play(preanimation)">Before</div>
     <div id="emote-play-idle" class="pill" class.on="{emote.preview.idle}" on-click="emote.preview.play(idle)">Idle</div>

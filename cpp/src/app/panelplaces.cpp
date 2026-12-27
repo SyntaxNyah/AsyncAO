@@ -4,23 +4,47 @@
 #include "ui/condition.h"
 
 #include <algorithm>
+#include <iterator>
+#include <utility>
 
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
 
+void PanelPlaces::setPanels(const QList<ui::PanelInfo> &panels)
+{
+    if (m_panels != panels) {
+        m_panels = panels;
+        Q_EMIT changed();
+    }
+}
+
+ui::PanelInfo PanelPlaces::infoOf(const QString &panel) const
+{
+    const auto known = std::ranges::find(m_panels, panel, &ui::PanelInfo::name);
+    return known != m_panels.end() ? *known : ui::PanelInfo{.name = panel};
+}
+
+PanelPlaces::Place PanelPlaces::of(const QString &panel) const
+{
+    const auto moved = m_places.constFind(panel);
+    return moved != m_places.constEnd() ? *moved : infoOf(panel).start;
+}
+
 QStringList PanelPlaces::inWindows() const
 {
-    return m_places.keys(Place::Window);
+    QStringList panels = m_places.keys(Place::Window);
+    for (const ui::PanelInfo &panel : m_panels) {
+        if (panel.start == Place::Window && !m_places.contains(panel.name)) {
+            panels.append(panel.name);
+        }
+    }
+    return panels;
 }
 
 void PanelPlaces::put(const QString &panel, Place place)
 {
-    const Place before = of(panel);
-    if (before != place) {
-        if (before == Place::Closed) {
-            m_opened.append(panel);
-        }
+    if (of(panel) != place) {
         m_places.insert(panel, place);
         Q_EMIT changed();
     }
@@ -28,7 +52,7 @@ void PanelPlaces::put(const QString &panel, Place place)
 
 void PanelPlaces::close(const QString &panel)
 {
-    put(panel, m_opened.removeAll(panel) > 0 ? Place::Closed : Place::Tab);
+    put(panel, infoOf(panel).start == Place::Tab ? Place::Tab : Place::Closed);
 }
 
 void PanelPlaces::toggle(const QString &panel, Place place)
@@ -40,18 +64,20 @@ void PanelPlaces::toggle(const QString &panel, Place place)
     }
 }
 
-QString PanelPlaces::open(const QStringList &tabs) const
+QString PanelPlaces::open() const
 {
-    const auto isThere = [this](const QString &tab) { return of(tab) == Place::Tab; };
-    if (isThere(m_chosen)) {
+    const auto isThere = [this](const ui::PanelInfo &panel) { return of(panel.name) == Place::Tab; };
+    if (!m_chosen.isEmpty() && of(m_chosen) == Place::Tab) {
         return m_chosen;
     }
-    const auto chosen = std::ranges::find(tabs, m_chosen);
-    if (const auto after = std::find_if(chosen, tabs.end(), isThere); after != tabs.end()) {
-        return *after;
+    // The chosen one, or the first while there is none.
+    const auto known = std::ranges::find(m_panels, m_chosen, &ui::PanelInfo::name);
+    const auto chosen = known != m_panels.end() ? known : m_panels.begin();
+    if (const auto after = std::find_if(chosen, m_panels.end(), isThere); after != m_panels.end()) {
+        return after->name;
     }
-    const auto before = std::find_if(std::make_reverse_iterator(chosen), tabs.rend(), isThere);
-    return before != tabs.rend() ? *before : QString();
+    const auto before = std::find_if(std::make_reverse_iterator(chosen), m_panels.rend(), isThere);
+    return before != m_panels.rend() ? before->name : QString();
 }
 
 void PanelPlaces::choose(const QString &tab)
@@ -65,9 +91,19 @@ void PanelPlaces::choose(const QString &tab)
 void PanelPlaces::show(const QString &panel)
 {
     if (of(panel) == Place::Closed) {
-        put(panel, Place::Over);
+        put(panel, infoOf(panel).opens);
     } else if (of(panel) == Place::Tab) {
         choose(panel);
+    }
+}
+
+void PanelPlaces::showFor(const QString &action)
+{
+    const QList<ui::PanelInfo> panels = m_panels;
+    for (const ui::PanelInfo &panel : panels) {
+        if (panel.shownBy.contains(action)) {
+            show(panel.name);
+        }
     }
 }
 
@@ -89,7 +125,12 @@ void PanelPlaces::handleActions(Handlers &handlers)
 
 void PanelPlaces::addTo(ui::Model &model) const
 {
-    for (const auto &[panel, place] : m_places.asKeyValueRange()) {
+    QStringList panels = m_places.keys();
+    for (const ui::PanelInfo &panel : m_panels) {
+        panels.append(panel.name);
+    }
+    for (const QString &panel : std::as_const(panels)) {
+        const Place place = of(panel);
         model.texts.insert(u"closed.%1"_s.arg(panel), ui::flag(place == Place::Closed));
         model.texts.insert(u"window.%1"_s.arg(panel), ui::flag(place == Place::Window));
         model.texts.insert(u"over.%1"_s.arg(panel), ui::flag(place == Place::Over));

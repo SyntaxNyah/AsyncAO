@@ -14,6 +14,7 @@ qt_add_library(ao_app STATIC
     courtview.cpp courtview.h
     courtroompage.cpp courtroompage.h
     chatboxvalues.cpp chatboxvalues.h
+    emotepanel.cpp emotepanel.h
     emotepreview.cpp emotepreview.h
     fonts.cpp fonts.h
     pairpreview.cpp pairpreview.h
@@ -76,6 +77,7 @@ qt_add_library(ao_app STATIC
     savedservers.cpp savedservers.h
     searchfield.cpp searchfield.h
     server.cpp server.h
+    scenepanel.cpp scenepanel.h
     serversettingspanel.cpp serversettingspanel.h
     serverlistpage.cpp serverlistpage.h
     serverrows.cpp serverrows.h

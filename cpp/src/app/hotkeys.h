@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/settings.h"
+#include "ui/theme.h"
 
 #include <QKeyCombination>
 #include <QKeyEvent>
@@ -48,8 +49,8 @@ public:
     Q_DISABLE_COPY_MOVE(Hotkeys)
     ~Hotkeys() override;
 
-    // Everything that a step can do.
-    [[nodiscard]] static QList<Action> actions();
+    // Everything that a step can do, with the panels of the theme.
+    [[nodiscard]] static QList<Action> actions(const QList<ui::PanelInfo> &panels);
     [[nodiscard]] QList<Hotkey> list() const;
     // For the player to read; empty for none.
     [[nodiscard]] static QString textOf(QKeyCombination keys);

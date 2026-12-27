@@ -93,6 +93,7 @@ private Q_SLOTS:
     void theLogTakesManyMessages();
     void theShownameIsThePlayers();
     void aThemeCanPutAnythingIntoOnePanel();
+    void aPanelWindowHasAllThatTheCourtroomHas();
 
 private:
     [[nodiscard]] QString chosen() const;
@@ -385,7 +386,7 @@ void CourtroomPageTest::hotkeysLeaveTheDraftAlone()
 void CourtroomPageTest::hotkeysCanDoAllThatTheyOffer()
 {
     const QList<const ao::app::Handlers *> pages = m_page->findChildren<const ao::app::Handlers *>();
-    for (const ao::app::Hotkeys::Action &action : ao::app::Hotkeys::actions()) {
+    for (const ao::app::Hotkeys::Action &action : ao::app::Hotkeys::actions((*m_theme)->info.panels)) {
         const QString name = action.id.section(u'(', 0, 0);
         // These belong to the hotkeys themselves and to the window.
         if (name != u"wait" && name != u"open" && name != u"server.add-player") {
@@ -498,7 +499,11 @@ void CourtroomPageTest::thePreviewHasAWindowOfItsOwn()
     click(u"emote-preview-window"_s);
     // It leaves the courtroom. What was looked at goes on in the window.
     QCOMPARE(m_places->inWindows(), QStringList{u"emote"_s});
-    QCOMPARE(text(u"emote.preview"_s), QString());
+    const auto isInCourtroom = [this] {
+        m_screen->ensurePolished();
+        return m_screen->item(u"emote-preview"_s) != nullptr;
+    };
+    QVERIFY(!isInCourtroom());
     {
         ao::app::PanelWindow window(*m_theme, u"emote"_s, m_courtroom, m_places, *m_pictures);
         window.show();
@@ -513,18 +518,21 @@ void CourtroomPageTest::thePreviewHasAWindowOfItsOwn()
         QCOMPARE(shown(u"emote.preview.name"_s), u"Normal"_s);
         Q_EMIT m_screen->actionRequested(u"emote.hold(2)"_s);
         QCOMPARE(shown(u"emote.preview.name"_s), u"Point"_s);
-        QCOMPARE(text(u"emote.preview"_s), QString());
         Q_EMIT m_screen->actionRequested(u"emote.look(1)"_s);
         QTest::qWait(300);
-        QCOMPARE(text(u"emote.preview"_s), QString());
+        QCOMPARE(shown(u"emote.preview.name"_s), u"Point"_s);
+        QVERIFY(!isInCourtroom());
         // Another character.
         m_room->wear(u"Nobody"_s);
-        QTRY_COMPARE(shown(u"emote.preview"_s), QString());
+        QTRY_COMPARE(shown(u"emote.preview.name"_s), QString());
         m_room->wear({});
         QTRY_COMPARE(shown(u"emote.preview.name"_s), u"Normal"_s);
-        Q_EMIT page.actionRequested(u"emote.preview.close"_s);
+        Q_EMIT m_screen->actionRequested(u"emote.hold(2)"_s);
+        window.hide();
     }
-    QVERIFY(m_places->inWindows().isEmpty());
+    m_places->close(u"emote"_s);
+    // It went with its window.
+    QVERIFY(!isInCourtroom());
     QCOMPARE(text(u"emote.preview"_s), QString());
 }
 
@@ -903,6 +911,10 @@ void CourtroomPageTest::aThemeCanPutAnythingIntoOnePanel()
             QVERIFY(text.contains(log));
             text.replace(log, QByteArray(log + both));
         }
+        if (name == u"layout.html") {
+            const QByteArray panel = R"(<meta name="panel" content="talk" title="Talk and sound" size="420 600">)";
+            text.replace("<head>", QByteArray("<head>" + panel));
+        }
         const QString copy = folder.filePath(name);
         QVERIFY(QDir().mkpath(QFileInfo(copy).path()));
         QFile written(copy);
@@ -926,13 +938,38 @@ void CourtroomPageTest::aThemeCanPutAnythingIntoOnePanel()
         Q_EMIT screen.valueEdited(u"audio.master"_s, QString::number(volume));
         QCOMPARE(m_settings->masterVolume(), volume);
     };
-    Q_EMIT m_screen->actionRequested(u"panel(talk)"_s);
+    // The first that the theme names.
+    QCOMPARE(text(u"panel"_s), u"talk"_s);
     worksOn(*m_screen);
     Q_EMIT m_screen->actionRequested(u"window(talk)"_s);
     QCOMPARE(m_places->inWindows(), QStringList{u"talk"_s});
     ao::app::PanelWindow window(*m_theme, u"talk"_s, m_courtroom, m_places, *m_pictures);
     window.show();
+    QVERIFY(window.title().startsWith(u"Talk and sound"));
+    QCOMPARE(window.size(), QSize(420, 600));
     worksOn(window.page());
+}
+
+void CourtroomPageTest::aPanelWindowHasAllThatTheCourtroomHas()
+{
+    send(u"PV#1#CID#0#%"_s);
+    QTRY_COMPARE(chosen(), u"*Normal Point"_s);
+    ao::app::PanelWindow window(*m_theme, u"log"_s, m_courtroom, m_places, *m_pictures);
+    const auto &there = window.page().model();
+    const auto &here = m_page->model();
+    for (const QString &name : here.texts.keys()) {
+        // Which tab is in front.
+        QVERIFY2(there.texts.contains(name) || name.startsWith(u"panel."), qPrintable(name));
+    }
+    QCOMPARE(there.lists.value(u"emotes"_s), here.lists.value(u"emotes"_s));
+    Q_EMIT window.page().actionRequested(u"emote(2)"_s);
+    QCOMPARE(chosen(), u"Normal *Point"_s);
+    Q_EMIT window.page().valueEdited(u"say"_s, u"Hello"_s);
+    QCOMPARE(text(u"say"_s), u"Hello"_s);
+    // What the theme wants to see with an action.
+    QCOMPARE(text(u"over.evidence"_s), QString());
+    Q_EMIT window.page().actionRequested(u"evidence.open(0)"_s);
+    QCOMPARE(text(u"over.evidence"_s), u"true"_s);
 }
 
 QTEST_MAIN(CourtroomPageTest)

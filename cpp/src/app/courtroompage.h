@@ -1,12 +1,9 @@
 #pragma once
 
-#include "app/clockpanel.h"
 #include "app/courtroom.h"
-#include "app/handlers.h"
 #include "app/panelplaces.h"
 #include "app/panels.h"
 #include "app/pictures.h"
-#include "app/stageview.h"
 #include "ui/screen.h"
 
 #include <QObject>
@@ -16,7 +13,7 @@
 
 namespace ao::app {
 
-// The screen of a courtroom: the stage with its chatbox, the emotes and the line to write in.
+// The main screen of a courtroom.
 class CourtroomPage : public QObject
 {
     Q_OBJECT
@@ -32,16 +29,12 @@ public:
     [[nodiscard]] ui::Model model() const;
 
 private:
-    void handleInput();
     void show();
 
     ui::Screen &m_screen;
-    Handlers m_handlers{m_screen, this};
     std::shared_ptr<Courtroom> m_courtroom;
     std::shared_ptr<PanelPlaces> m_places;
     Panels m_panels;
-    ClockPanel m_clocks;
-    StageView m_stageView;
 };
 
 } // namespace ao::app

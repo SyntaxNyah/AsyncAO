@@ -525,6 +525,11 @@ void MainWindow::reportUnknownNames(const ui::Screen &screen, const QString &scr
         qCWarning(lcWindow).noquote() << u"%1: the screen %2 uses names that do nothing: %3"_s.arg(
             m_services.themes->folder(), screenName, unknown.join(u", "));
     }
+    if (theme()->info.panels.isEmpty() && hasAction(*markup, u"panel"_s)) {
+        qCWarning(lcWindow).noquote()
+            << u"%1: layout.html does not name the panels, so none of them is in front at the beginning"_s.arg(
+                   m_services.themes->folder());
+    }
 }
 
 void MainWindow::showScreen(const ScreenKind &kind)
