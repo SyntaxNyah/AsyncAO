@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <iterator>
-#include <numeric>
 #include <utility>
 
 namespace ao::ui {
@@ -238,7 +237,7 @@ void PageElements::putInOrder(const Node &parent, const Node &added, std::size_t
 void PageElements::removeChildren(Node &node, std::size_t index, std::size_t count)
 {
     std::vector<std::size_t> indexes(count);
-    std::iota(indexes.begin(), indexes.end(), index);
+    std::ranges::generate(indexes, [next = index]() mutable { return next++; });
     removeChildren(node, indexes);
 }
 
