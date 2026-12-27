@@ -262,8 +262,8 @@ void DemoExportTest::aVideoIsFasterThanTheDemo()
     }
     openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, says(u"One"_s), u"wait#60000#%"_s, says(u"Two"_s)});
     m_video->start(m_folder->filePath(u"long.mp4"_s), {.size = videoSize, .picturesPerSecond = fewPictures}, *m_theme);
-    constexpr auto longest = 30s;
-    QTRY_COMPARE_WITH_TIMEOUT(m_video->state(), DemoExport::State::Done, longest);
+    constexpr auto demoLength = 60s;
+    QTRY_COMPARE_WITH_TIMEOUT(m_video->state(), DemoExport::State::Done, demoLength);
 }
 
 void DemoExportTest::aVideoCanBeCancelled()

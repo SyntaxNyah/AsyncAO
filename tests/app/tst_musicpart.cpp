@@ -391,10 +391,13 @@ void MusicPartTest::theLoopFileIsUsed()
     constexpr std::size_t loopStart = 1000;
     constexpr std::size_t loopEnd = 200'000;
     open();
+    const QSignalSpy loops(m_sound.get(), &ao::audio::Player::loopChanged);
     serveSong(u"loop.wav"_s, length);
     m_web->serve(u"/base/sounds/music/loop.wav.txt"_s, "loop_start=1000\nloop_end=200000\n");
     send(u"MC#loop.wav#0##1#0#0#%"_s);
     QTRY_VERIFY(m_web->asked().contains(u"/base/sounds/music/loop.wav.txt"_s));
+    // The song is heard faster than usual below, so its end could come before the file.
+    QTRY_COMPARE(loops.size(), 1);
 
     ao::audio::Frames heard;
     // As fast as it is decoded, and not as fast as it would be played.

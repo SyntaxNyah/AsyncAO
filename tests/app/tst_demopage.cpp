@@ -504,7 +504,11 @@ void DemoPageTest::theTimelineFollowsAnExport()
     m_settings->videoRate.set(15);
     m_settings->videoWidth.set(320);
     m_settings->videoHeight.set(240);
-    QStringList records{u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#5000#%"_s, says(u"Two"_s)};
+    QStringList records{u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#5000#%"_s, says(u"Two"_s), u"wait#10000#%"_s};
+    // Soon there are more lines than fit into the window, and then there is time to scroll to each.
+    for (int i = 0; i < 20; ++i) {
+        records.append({u"wait#200#%"_s, says(u"More"_s)});
+    }
     for (int i = 0; i < 100; ++i) {
         records.append({u"wait#10000#%"_s, says(u"More"_s)});
     }

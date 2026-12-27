@@ -3,6 +3,8 @@
 #include <QDateTime>
 #include <QDirListing>
 #include <QFile>
+#include <QScopeGuard>
+#include <QSemaphore>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThreadPool>
@@ -91,6 +93,11 @@ QStringList DiskCacheTest::files() const
 void DiskCacheTest::itKeepsFilesBetweenSessions()
 {
     {
+        // Its list waits for this.
+        QSemaphore isLookedAt;
+        m_pool.setMaxThreadCount(1);
+        m_pool.start([&isLookedAt] { isLookedAt.acquire(); });
+        const auto goOn = qScopeGuard([&isLookedAt] { isLookedAt.release(); });
         DiskCache cache(m_folder->path(), m_pool);
         QCOMPARE(cache.has(m_first), Answer::Unknown);
         cache.put(m_first, "one");
