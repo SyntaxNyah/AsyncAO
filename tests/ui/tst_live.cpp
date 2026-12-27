@@ -1,4 +1,3 @@
-#include "../firstframe.h"
 #include "typedfields.h"
 #include "ui/condition.h"
 #include "ui/screen.h"
@@ -206,7 +205,6 @@ void LiveTest::show(const QString &content, const Model &model, const QString &c
     m_window->show();
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
-    QVERIFY(waitForFrame(*m_window));
     update();
 }
 

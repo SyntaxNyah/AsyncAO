@@ -1,4 +1,3 @@
-#include "../firstframe.h"
 #include "app/connections.h"
 #include "app/linkquestion.h"
 #include "app/mainwindow.h"
@@ -236,13 +235,11 @@ void MainWindowTest::openAndWait(const QString &screenName)
     QTRY_VERIFY(m_window->isVisible());
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
-    QVERIFY(waitForFrame(*m_window));
 }
 
 void MainWindowTest::click(const QString &id)
 {
     current()->ensurePolished();
-    (void)m_window->grabWindow();
     const auto *item = current()->item(id);
     QVERIFY2(item != nullptr, qPrintable(id));
     QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, item->mapToScene(item->boundingRect().center()).toPoint());
@@ -566,8 +563,6 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
     // From the middle of an element over several places in the window it is in, which can be outside of it.
     const auto drag = [&middleOf](const Screen &screen, const QString &id, const QList<QPoint> &path) {
         QQuickWindow *window = screen.window();
-        QVERIFY(waitForFrame(*window));
-        (void)window->grabWindow();
         QTest::mousePress(window, Qt::LeftButton, {}, middleOf(screen, id));
         for (const QPoint &position : path) {
             QTest::mouseMove(window, position);
@@ -849,7 +844,7 @@ void MainWindowTest::edgesFollowTheMouse()
     QTRY_VERIFY(current()->item(u"say"_s) != nullptr);
     Q_EMIT current()->actionRequested(written(u"over(evidence)"_s));
     QTRY_VERIFY(current()->item(id) != nullptr);
-    (void)m_window->grabWindow();
+    current()->ensurePolished();
     const auto place = [this, &id] {
         const auto *grip = current()->item(id);
         return grip->mapToScene(grip->boundingRect().center()).toPoint();
@@ -886,7 +881,6 @@ void MainWindowTest::sizesAreKept()
     };
     openCourtroom();
     const double before = widthOfSide();
-    (void)m_window->grabWindow();
     const auto *grip = current()->item(u"size-side"_s);
     const QPoint hold = grip->mapToScene(grip->boundingRect().center()).toPoint();
     QTest::mousePress(m_window.get(), Qt::LeftButton, {}, hold);

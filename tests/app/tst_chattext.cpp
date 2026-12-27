@@ -1,4 +1,3 @@
-#include "../firstframe.h"
 #include "app/chattext.h"
 #include "app/lettermotion.h"
 #include "courtroom/messagetext.h"
@@ -74,7 +73,6 @@ void ChatTextTest::init()
     m_text->followStyle(style);
     m_window->show();
     QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
-    QVERIFY(waitForFrame(*m_window));
 }
 
 void ChatTextTest::cleanup()

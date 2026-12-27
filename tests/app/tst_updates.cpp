@@ -1,4 +1,3 @@
-#include "../firstframe.h"
 #include "../update/files.h"
 #include "../update/webserver.h"
 #include "../update/zipbuilder.h"
@@ -186,7 +185,6 @@ void UpdatesTest::open(const UpdaterOptions &options, const QString &screenName)
     QTRY_VERIFY(m_window->isVisible());
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
-    QVERIFY(waitForFrame(*m_window));
 }
 
 Screen *UpdatesTest::current() const

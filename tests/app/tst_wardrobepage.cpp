@@ -1,4 +1,3 @@
-#include "../firstframe.h"
 #include "app/connections.h"
 #include "app/media.h"
 #include "app/pictures.h"
@@ -179,7 +178,6 @@ void WardrobePageTest::open(const QStringList &characters)
     m_window->show();
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
-    QVERIFY(waitForFrame(*m_window));
     m_screen->ensurePolished();
 }
 
