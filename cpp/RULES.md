@@ -58,6 +58,8 @@
 
 ## Themes
 
+- What is a panel, and what is in it, is up to the theme. C++ only gives it values and runs its actions, and both work
+  wherever the theme uses them.
 - C++ has the behaviour, HTML the items and their layout, CSS the styling. No item has its appearance or design in C++:
   no colors, sizes, spacing, opacity, fonts or pictures.
 - No window comes with an item that a theme cannot remove, move or change. A page works without any element that the

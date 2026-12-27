@@ -15,6 +15,9 @@
 #include <QBuffer>
 #include <QClipboard>
 #include <QDesktopServices>
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
 #include <QFontMetricsF>
 #include <QImage>
 #include <QQuickWindow>
@@ -89,6 +92,7 @@ private Q_SLOTS:
     void noOwnMessageKeepsWaitingInTheLog();
     void theLogTakesManyMessages();
     void theShownameIsThePlayers();
+    void aThemeCanPutAnythingIntoOnePanel();
 
 private:
     [[nodiscard]] QString chosen() const;
@@ -879,6 +883,56 @@ void CourtroomPageTest::theShownameIsThePlayers()
         });
     };
     QTRY_VERIFY(wasSent());
+}
+
+// OOC and the volume in a panel that only this theme has.
+void CourtroomPageTest::aThemeCanPutAnythingIntoOnePanel()
+{
+    const QTemporaryDir folder;
+    const QDir source(u":/themes/default"_s);
+    QDirIterator files(source.path(), QDir::Files, QDirIterator::Subdirectories);
+    while (files.hasNext()) {
+        QFile file(files.next());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QString name = source.relativeFilePath(file.fileName());
+        QByteArray text = file.readAll();
+        const QByteArray both = "<div class=\"talk\" if=\"panel.talk\"><module src=\"modules/ooc.html\"></module>"
+                                "<module src=\"modules/volume.html\"></module></div>";
+        if (name == u"screens/courtroom.html" || name == u"screens/panel.html") {
+            const QByteArray log = "<module src=\"modules/log.html\" if=\"panel.log\"></module>";
+            QVERIFY(text.contains(log));
+            text.replace(log, QByteArray(log + both));
+        }
+        const QString copy = folder.filePath(name);
+        QVERIFY(QDir().mkpath(QFileInfo(copy).path()));
+        QFile written(copy);
+        QVERIFY(written.open(QIODevice::WriteOnly));
+        written.write(text);
+    }
+    const auto original = std::exchange(m_theme, ao::ui::loadTheme(folder.path()));
+    const auto restore = qScopeGuard([this, original] { m_theme = original; });
+    QVERIFY2(m_theme.has_value(), m_theme.has_value() ? "" : qPrintable(m_theme.error().message));
+    delete m_screen;
+    openPage();
+
+    const auto worksOn = [this](Screen &screen) {
+        screen.ensurePolished();
+        QVERIFY(screen.item(u"ooc-text"_s) != nullptr);
+        QVERIFY(screen.item(u"volume-master"_s) != nullptr);
+        Q_EMIT screen.valueEdited(u"ooc.text"_s, u"hello"_s);
+        QCOMPARE(m_courtroom->oocText(), u"hello"_s);
+        m_courtroom->writeOoc({});
+        const int volume = m_settings->masterVolume() == 30 ? 40 : 30;
+        Q_EMIT screen.valueEdited(u"audio.master"_s, QString::number(volume));
+        QCOMPARE(m_settings->masterVolume(), volume);
+    };
+    Q_EMIT m_screen->actionRequested(u"panel(talk)"_s);
+    worksOn(*m_screen);
+    Q_EMIT m_screen->actionRequested(u"window(talk)"_s);
+    QCOMPARE(m_places->inWindows(), QStringList{u"talk"_s});
+    ao::app::PanelWindow window(*m_theme, u"talk"_s, m_courtroom, m_places, *m_pictures);
+    window.show();
+    worksOn(window.page());
 }
 
 QTEST_MAIN(CourtroomPageTest)
