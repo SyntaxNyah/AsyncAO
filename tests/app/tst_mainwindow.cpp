@@ -3,10 +3,10 @@
 #include "app/mainwindow.h"
 #include "app/panelwindow.h"
 #include "app/pathdialog.h"
-#include "app/videofile.h"
 #include "input.h"
 #include "stubs.h"
 #include "ui/screen.h"
+#include "videosupport.h"
 
 #include <QDesktopServices>
 #include <QDir>
@@ -396,7 +396,7 @@ void MainWindowTest::aRecordedVisitPlaysOnItsOwnScreen()
     QTRY_VERIFY(current()->item(u"demo-line-0"_s) != nullptr);
 
     // Another screen would end an export, which needs a computer that can make videos.
-    if (ao::app::VideoFile::isSupported()) {
+    if (ao::app::stubs::canMakeVideos()) {
         const QTemporaryDir videos;
         Q_EMIT m_window->findChild<ao::app::PathDialog *>()->chosen(videos.filePath(u"court.mp4"_s));
         QTRY_VERIFY(current()->item(u"demo-video-cancel"_s) != nullptr);

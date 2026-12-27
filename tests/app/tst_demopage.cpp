@@ -4,10 +4,10 @@
 #include "app/demopage.h"
 #include "app/demorecord.h"
 #include "app/pathdialog.h"
-#include "app/videofile.h"
 #include "courtroomserver.h"
 #include "demo/demofile.h"
 #include "input.h"
+#include "videosupport.h"
 
 #include <QFile>
 #include <QTimer>
@@ -20,7 +20,7 @@ using ao::app::DemoExport;
 using ao::app::DemoPage;
 using ao::app::DemoPlayer;
 using ao::app::DemoRecord;
-using ao::app::VideoFile;
+using ao::app::stubs::canMakeVideos;
 using ao::app::stubs::CourtroomTest;
 using ao::app::stubs::windowSize;
 using ao::ui::ElementItem;
@@ -455,6 +455,9 @@ void DemoPageTest::aVideoNeedsAGraphicsCard()
     if (qEnvironmentVariable("QT_QUICK_BACKEND") != u"software"_s) {
         QSKIP("This has a graphics card.");
     }
+    if (!canMakeVideos()) {
+        QSKIP("This computer has no H.264.");
+    }
     openDemo({u"SC#Phoenix#%"_s, says(u"One"_s)});
     exportTo(m_folder->filePath(u"court.mp4"_s));
     QCOMPARE(m_video->state(), DemoExport::State::Failed);
@@ -465,7 +468,7 @@ void DemoPageTest::aVideoNeedsAGraphicsCard()
 
 void DemoPageTest::onlyCancelWorksDuringAnExport()
 {
-    if (!VideoFile::isSupported()) {
+    if (!canMakeVideos()) {
         QSKIP("This computer has no H.264.");
     }
     openDemo({u"SC#Phoenix#%"_s, says(u"One"_s), u"wait#90000#%"_s, says(u"Two"_s)});
@@ -495,7 +498,7 @@ void DemoPageTest::onlyCancelWorksDuringAnExport()
 
 void DemoPageTest::theTimelineFollowsAnExport()
 {
-    if (!VideoFile::isSupported()) {
+    if (!canMakeVideos()) {
         QSKIP("This computer has no H.264.");
     }
     m_settings->videoRate.set(15);

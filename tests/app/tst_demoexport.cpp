@@ -1,8 +1,8 @@
 #include "../audio/wavfile.h"
 #include "app/demoexport.h"
-#include "app/videofile.h"
 #include "audio/soundfile.h"
 #include "courtroomserver.h"
+#include "videosupport.h"
 
 #include <QFile>
 #include <QMediaPlayer>
@@ -18,7 +18,7 @@ using namespace std::chrono_literals;
 using ao::app::DemoExport;
 using ao::app::Media;
 using ao::app::Pictures;
-using ao::app::VideoFile;
+using ao::app::stubs::canMakeVideos;
 using ao::app::stubs::PasswordStub;
 using ao::app::stubs::picture;
 using ao::app::stubs::WebStub;
@@ -109,6 +109,7 @@ private Q_SLOTS:
     void aVideoCanBeCancelled();
     void aVideoThatCannotBeWrittenSaysSo();
     void aBrokenDemoSaysSo();
+    void aComputerThatCannotMakeVideosSaysSo();
     void noOtherFileIsReplacedUnasked();
     void theSizeOfAVideoIsAlwaysPossible();
 
@@ -160,7 +161,7 @@ void DemoExportTest::openDemo(const QStringList &records)
 
 void DemoExportTest::aVideoHasEverythingAtItsTime()
 {
-    if (!VideoFile::isSupported()) {
+    if (!canMakeVideos()) {
         QSKIP("This computer has no H.264.");
     }
     constexpr int rate = 48000;
@@ -230,7 +231,7 @@ void DemoExportTest::aVideoHasEverythingAtItsTime()
 
 void DemoExportTest::aVideoHasTheRateAskedForAndNoSoundUnlessWanted()
 {
-    if (!VideoFile::isSupported()) {
+    if (!canMakeVideos()) {
         QSKIP("This computer has no H.264.");
     }
     openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, u"MC#beep.wav#0#%"_s, u"wait#2000#%"_s,
@@ -256,7 +257,7 @@ void DemoExportTest::aVideoHasTheRateAskedForAndNoSoundUnlessWanted()
 
 void DemoExportTest::aVideoIsFasterThanTheDemo()
 {
-    if (!VideoFile::isSupported()) {
+    if (!canMakeVideos()) {
         QSKIP("This computer has no H.264.");
     }
     openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, says(u"One"_s), u"wait#60000#%"_s, says(u"Two"_s)});
@@ -267,7 +268,7 @@ void DemoExportTest::aVideoIsFasterThanTheDemo()
 
 void DemoExportTest::aVideoCanBeCancelled()
 {
-    if (!VideoFile::isSupported()) {
+    if (!canMakeVideos()) {
         QSKIP("This computer has no H.264.");
     }
     openDemo({u"SC#Phoenix#%"_s, assets(), u"BN#court#def#%"_s, u"wait#120000#%"_s, says(u"One"_s)});
@@ -281,6 +282,9 @@ void DemoExportTest::aVideoCanBeCancelled()
 
 void DemoExportTest::aVideoThatCannotBeWrittenSaysSo()
 {
+    if (!canMakeVideos()) {
+        QSKIP("This computer has no H.264.");
+    }
     openDemo({u"SC#Phoenix#%"_s, u"CT#Maya#Hello#0#%"_s});
     m_video->start(m_folder->filePath(u"nowhere/court.mp4"_s), {.size = videoSize}, *m_theme);
     QTRY_COMPARE(m_video->state(), DemoExport::State::Failed);
@@ -289,11 +293,26 @@ void DemoExportTest::aVideoThatCannotBeWrittenSaysSo()
 
 void DemoExportTest::aBrokenDemoSaysSo()
 {
+    if (!canMakeVideos()) {
+        QSKIP("This computer has no H.264.");
+    }
     openDemo({u"Dear diary"_s});
     m_video->start(m_folder->filePath(u"court.mp4"_s), {.size = videoSize}, *m_theme);
     QTRY_COMPARE(m_video->state(), DemoExport::State::Failed);
     QVERIFY(!m_video->problem().isEmpty());
     QTRY_VERIFY(QDir(m_folder->path()).entryList({u"*.mp4"_s}).isEmpty());
+}
+
+void DemoExportTest::aComputerThatCannotMakeVideosSaysSo()
+{
+    if (canMakeVideos()) {
+        QSKIP("This computer has H.264.");
+    }
+    openDemo({u"SC#Phoenix#%"_s, u"CT#Maya#Hello#0#%"_s});
+    m_video->start(m_folder->filePath(u"court.mp4"_s), {.size = videoSize}, *m_theme);
+    QCOMPARE(m_video->state(), DemoExport::State::Failed);
+    QVERIFY(m_video->problem().contains(u"H.264"_s));
+    QVERIFY(QDir(m_folder->path()).entryList({u"court*"_s}).isEmpty());
 }
 
 void DemoExportTest::noOtherFileIsReplacedUnasked()
