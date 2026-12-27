@@ -1,3 +1,4 @@
+#include "../firstframe.h"
 #include "app/connections.h"
 #include "app/linkquestion.h"
 #include "app/savedservers.h"
@@ -194,6 +195,7 @@ void ServerListPageTest::open(const QList<WebStub::Answer> &answers)
     m_window->show();
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    QVERIFY(waitForFrame(*m_window));
     m_screen->ensurePolished();
 }
 

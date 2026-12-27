@@ -1,3 +1,4 @@
+#include "../firstframe.h"
 #include "typedfields.h"
 #include "ui/condition.h"
 #include "ui/screen.h"
@@ -14,6 +15,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -204,6 +206,7 @@ void LiveTest::show(const QString &content, const Model &model, const QString &c
     m_window->show();
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    QVERIFY(waitForFrame(*m_window));
     update();
 }
 
@@ -1587,14 +1590,15 @@ void LiveTest::picturesOfTheProgramAreAskedForInView()
     QVERIFY(atFirst < 60);
     QCOMPARE(wanted.constFirst().constFirst().toString(), u"n0"_s);
 
-    const auto lastWanted = [this, &wanted] {
+    const auto isWanted = [this, &wanted](const QString &name) {
         // Without a screen no frame comes by itself.
         Q_EMIT m_window->afterAnimating();
         m_screen->ensurePolished();
-        return wanted.constLast().constFirst().toString();
+        return std::ranges::any_of(wanted, [&name](const auto &call) { return call.constFirst().toString() == name; });
     };
+    QVERIFY(!isWanted(u"n99"_s));
     m_screen->scrollBy(100'000);
-    QTRY_COMPARE(lastWanted(), u"n99"_s);
+    QTRY_VERIFY(isWanted(u"n99"_s));
     // Each only once, however often it comes into view.
     m_screen->scrollBy(-100'000);
     QTest::qWait(500);

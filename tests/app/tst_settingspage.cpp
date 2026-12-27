@@ -1,3 +1,4 @@
+#include "../firstframe.h"
 #include "app/extrahosts.h"
 #include "app/media.h"
 #include "app/proxysettings.h"
@@ -112,6 +113,7 @@ void SettingsPageTest::open(BackendStatus passwordStatus)
     m_window->show();
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    QVERIFY(waitForFrame(*m_window));
     m_screen->ensurePolished();
 }
 

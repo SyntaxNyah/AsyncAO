@@ -1,3 +1,4 @@
+#include "../firstframe.h"
 #include "app/connections.h"
 #include "app/linkquestion.h"
 #include "app/mainwindow.h"
@@ -235,6 +236,7 @@ void MainWindowTest::openAndWait(const QString &screenName)
     QTRY_VERIFY(m_window->isVisible());
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    QVERIFY(waitForFrame(*m_window));
 }
 
 void MainWindowTest::click(const QString &id)
@@ -564,6 +566,7 @@ void MainWindowTest::panelsArePulledOutAndDroppedBack()
     // From the middle of an element over several places in the window it is in, which can be outside of it.
     const auto drag = [&middleOf](const Screen &screen, const QString &id, const QList<QPoint> &path) {
         QQuickWindow *window = screen.window();
+        QVERIFY(waitForFrame(*window));
         (void)window->grabWindow();
         QTest::mousePress(window, Qt::LeftButton, {}, middleOf(screen, id));
         for (const QPoint &position : path) {

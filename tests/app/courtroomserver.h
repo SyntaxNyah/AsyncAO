@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../firstframe.h"
 #include "app/connections.h"
 #include "app/courtroom.h"
 #include "app/courtroompage.h"
@@ -135,6 +136,7 @@ inline void CourtroomTest::enter(const QString &features, const QString &areasAn
     openPage();
     m_window->show();
     QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+    QVERIFY(waitForFrame(*m_window));
 }
 
 inline void CourtroomTest::openPage()
