@@ -896,10 +896,10 @@ void CourtroomPageTest::aThemeCanPutAnythingIntoOnePanel()
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QString name = source.relativeFilePath(file.fileName());
         QByteArray text = file.readAll();
-        const QByteArray both = "<div class=\"talk\" if=\"panel.talk\"><module src=\"modules/ooc.html\"></module>"
-                                "<module src=\"modules/volume.html\"></module></div>";
+        const QByteArray both = R"(<div class="talk" if="panel.talk"><module src="modules/ooc.html"></module>)"
+                                R"(<module src="modules/volume.html"></module></div>)";
         if (name == u"screens/courtroom.html" || name == u"screens/panel.html") {
-            const QByteArray log = "<module src=\"modules/log.html\" if=\"panel.log\"></module>";
+            const QByteArray log = R"(<module src="modules/log.html" if="panel.log"></module>)";
             QVERIFY(text.contains(log));
             text.replace(log, QByteArray(log + both));
         }

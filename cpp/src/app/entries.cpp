@@ -31,7 +31,12 @@ QString shownName(const courtroom::Player &player)
 QString shownName(const Room &room, int player)
 {
     const auto known = std::ranges::find(room.players(), player, &courtroom::Player::id);
-    return shownName(known != room.players().end() ? *known : courtroom::Player{.id = player});
+    if (known != room.players().end()) {
+        return shownName(*known);
+    }
+    courtroom::Player unknown;
+    unknown.id = player;
+    return shownName(unknown);
 }
 
 QString searchedText(const courtroom::Player &player)

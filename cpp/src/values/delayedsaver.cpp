@@ -22,6 +22,8 @@ DelayedSaver::DelayedSaver(std::function<Write()> prepare, QObject *parent)
     connect(&m_timer, &QTimer::timeout, this, &DelayedSaver::save);
 }
 
+// Only an empty function would throw, and there is always one.
+// NOLINTNEXTLINE(bugprone-exception-escape)
 DelayedSaver::~DelayedSaver()
 {
     if (m_timer.isActive()) {
