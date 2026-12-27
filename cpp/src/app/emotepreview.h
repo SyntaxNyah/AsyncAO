@@ -1,6 +1,6 @@
 #pragma once
 
-#include "app/panel.h"
+#include "app/courtroompart.h"
 #include "stage/sprites.h"
 #include "viewport/viewport.h"
 
@@ -15,7 +15,7 @@ namespace ao::app {
 // Shows the character with the emote that the mouse is on, before the player chooses it. Held, it stays and shows each
 // of the emote's pictures. Where a theme shows it all the time, it has the chosen emote until the player looks at
 // another.
-class EmotePreview : public Panel
+class EmotePreview : public CourtroomPart
 {
     Q_OBJECT
 

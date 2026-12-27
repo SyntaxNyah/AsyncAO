@@ -68,7 +68,7 @@ void DemoPage::handleInput()
     m_handlers.onAction(u"demo.next"_s, [this](const QString &) { m_player->nextMessage(); });
     m_handlers.onAction(u"demo.previous"_s, [this](const QString &) { m_player->previousMessage(); });
     m_handlers.onNumber(u"demo.line"_s, [this](int line) { m_player->goToLine(line); });
-    connect(&m_search, &SearchField::changed, this, &DemoPage::listAgain);
+    connect(&m_search, &SearchText::changed, this, &DemoPage::listAgain);
     m_handlers.onValue(u"demo.position"_s, [this](const QString &position) {
         m_player->seek(milliseconds(static_cast<qint64>(position.toDouble())));
     });

@@ -32,7 +32,7 @@ LogsPage::LogsPage(ui::Screen &screen, ChatLogs &logs) : QObject(&screen), m_scr
         m_file = m_file == file || file.name.isEmpty() ? std::nullopt : std::optional(file);
         read();
     });
-    connect(&m_search, &SearchField::changed, this, [this] {
+    connect(&m_search, &SearchText::changed, this, [this] {
         if (isOpen() == m_isRead) {
             listLines();
             show();

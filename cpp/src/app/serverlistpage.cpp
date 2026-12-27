@@ -80,7 +80,7 @@ void ServerListPage::handleActions()
     m_handlers.onAction(u"export"_s, [this](const QString &) { copySaved(); });
     m_handlers.onAction(u"import"_s, [this](const QString &) { pasteSaved(); });
     m_handlers.onAction(u"show-old"_s, [this](const QString &) { m_showsOld = true; });
-    connect(&m_search, &SearchField::changed, this, &ServerListPage::followSearch);
+    connect(&m_search, &SearchText::changed, this, &ServerListPage::followSearch);
     m_handlers.onAction(u"reload"_s, [this](const QString &) { fetch(); });
     m_handlers.onAction(u"browse"_s, [](const QString &link) { openWebPage(QUrl(link)); });
     m_handlers.onAction(u"problem-close"_s, [this](const QString &) {

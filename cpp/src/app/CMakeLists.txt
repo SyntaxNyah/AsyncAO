@@ -3,10 +3,10 @@
 qt_add_library(ao_app STATIC
     aboutmodel.cpp aboutmodel.h
     action.cpp action.h
-    areapanel.cpp areapanel.h
+    areapart.cpp areapart.h
     chattext.cpp chattext.h
     chatlogs.cpp chatlogs.h
-    clockpanel.cpp clockpanel.h
+    clocktexts.cpp clocktexts.h
     connections.cpp connections.h
     desktopnotifier.cpp desktopnotifier.h
     courtroom.cpp courtroom.h
@@ -14,7 +14,7 @@ qt_add_library(ao_app STATIC
     courtview.cpp courtview.h
     courtroompage.cpp courtroompage.h
     chatboxvalues.cpp chatboxvalues.h
-    emotepanel.cpp emotepanel.h
+    emotepart.cpp emotepart.h
     emotepreview.cpp emotepreview.h
     fonts.cpp fonts.h
     pairpreview.cpp pairpreview.h
@@ -26,47 +26,47 @@ qt_add_library(ao_app STATIC
     demoplayer.cpp demoplayer.h
     demorecord.cpp demorecord.h
     demostage.cpp demostage.h
-    effectpanel.cpp effectpanel.h
+    effectpart.cpp effectpart.h
     entries.cpp entries.h
-    menu.cpp menu.h
+    openstate.cpp openstate.h
     hotkeypage.cpp hotkeypage.h
     hotkeys.cpp hotkeys.h
     evidence.cpp evidence.h
     inventory.cpp inventory.h
     announcements.cpp announcements.h
-    evidencepanel.cpp evidencepanel.h
+    evidencepart.cpp evidencepart.h
     evidencepictures.cpp evidencepictures.h
-    judgepanel.cpp judgepanel.h
+    judgepart.cpp judgepart.h
     handlers.cpp handlers.h
     links.cpp links.h
     releasenotes.cpp releasenotes.h
     lettermotion.cpp lettermotion.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
-    logpanel.cpp logpanel.h
+    logpart.cpp logpart.h
     logspage.cpp logspage.h
     mainwindow.cpp mainwindow.h
     media.cpp media.h
     messagesound.cpp messagesound.h
-    messagesoundpanel.cpp messagesoundpanel.h
-    musicpanel.cpp musicpanel.h
+    messagesoundpart.cpp messagesoundpart.h
+    musicpart.cpp musicpart.h
     note.cpp note.h
     notifications.cpp notifications.h
     commandhints.cpp commandhints.h
-    commandpanel.cpp commandpanel.h
+    commandpart.cpp commandpart.h
     extrahosts.cpp extrahosts.h
     knownvalues.cpp knownvalues.h
     offscreenwindow.cpp offscreenwindow.h
-    oocpanel.cpp oocpanel.h
-    grouppanel.cpp grouppanel.h
-    pairpanel.cpp pairpanel.h
+    oocpart.cpp oocpart.h
+    grouppart.cpp grouppart.h
+    pairpart.cpp pairpart.h
     pathdialog.cpp pathdialog.h
     pathinput.cpp pathinput.h
-    playerpanel.cpp playerpanel.h
-    positionpanel.cpp positionpanel.h
+    playerpart.cpp playerpart.h
+    positionpart.cpp positionpart.h
     positions.cpp positions.h
-    panel.cpp panel.h
-    panels.cpp panels.h
+    courtroompart.cpp courtroompart.h
+    courtroomparts.cpp courtroomparts.h
     windowplace.cpp windowplace.h
     panelplaces.cpp panelplaces.h
     panelwindow.cpp panelwindow.h
@@ -75,26 +75,26 @@ qt_add_library(ao_app STATIC
     presence.cpp presence.h
     room.cpp room.h
     savedservers.cpp savedservers.h
-    searchfield.cpp searchfield.h
+    searchtext.cpp searchtext.h
     server.cpp server.h
-    scenepanel.cpp scenepanel.h
-    serversettingspanel.cpp serversettingspanel.h
+    scenepart.cpp scenepart.h
+    serversettingspart.cpp serversettingspart.h
     serverlistpage.cpp serverlistpage.h
     serverrows.cpp serverrows.h
     servertext.cpp servertext.h
     session.cpp session.h
     settingspage.cpp settingspage.h
-    shoutpanel.cpp shoutpanel.h
-    soundpanel.cpp soundpanel.h
+    shoutpart.cpp shoutpart.h
+    soundpart.cpp soundpart.h
     themenotice.cpp themenotice.h
     themes.cpp themes.h
     themespage.cpp themespage.h
     typing.cpp typing.h
     updatepage.cpp updatepage.h
-    writingpanel.cpp writingpanel.h
+    writingpart.cpp writingpart.h
     stagevalues.cpp stagevalues.h
     stageview.cpp stageview.h
-    stylepanel.cpp stylepanel.h
+    stylepart.cpp stylepart.h
     updates.cpp updates.h
     userstyle.cpp userstyle.h
     videofile.cpp videofile.h

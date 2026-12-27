@@ -1,6 +1,6 @@
 #pragma once
 
-#include "app/clockpanel.h"
+#include "app/clocktexts.h"
 #include "app/courtview.h"
 #include "app/demoplayer.h"
 #include "app/pictures.h"
@@ -32,7 +32,7 @@ private:
     ui::Screen &m_screen;
     DemoPlayer &m_player;
     CourtView m_court;
-    ClockPanel m_clocks;
+    ClockTexts m_clocks;
     StageView m_view;
 };
 

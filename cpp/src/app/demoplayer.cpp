@@ -462,10 +462,10 @@ CourtState DemoPlayer::courtState() const
     return {.recordsTestimony = m_moment.recordsTestimony, .health = m_moment.health, .changes = {}};
 }
 
-ClockPanel::Clocks DemoPlayer::clocks() const
+ClockTexts::Clocks DemoPlayer::clocks() const
 {
     using Clock = courtroom::ServerClock::Clock;
-    ClockPanel::Clocks clocks = m_moment.clocks;
+    ClockTexts::Clocks clocks = m_moment.clocks;
     const milliseconds now = position();
     for (courtroom::ServerClock &clock : clocks) {
         const milliseconds left = clock.remaining(Clock::time_point(now));

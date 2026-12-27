@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/announcements.h"
-#include "app/clockpanel.h"
+#include "app/clocktexts.h"
 #include "app/courtview.h"
 #include "app/media.h"
 #include "app/stagevalues.h"
@@ -109,7 +109,7 @@ public:
     [[nodiscard]] const stage::Stage &stage() const { return m_stage; }
     [[nodiscard]] const Announcements &announcements() const { return m_announcements; }
     [[nodiscard]] CourtState courtState() const;
-    [[nodiscard]] ClockPanel::Clocks clocks() const;
+    [[nodiscard]] ClockTexts::Clocks clocks() const;
     [[nodiscard]] const std::optional<ShownEvidence> &shownEvidence() const { return m_shownEvidence; }
     [[nodiscard]] stage::Viewports &viewports() { return m_viewports; }
     // By its name on the server.

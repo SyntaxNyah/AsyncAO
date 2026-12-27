@@ -105,7 +105,7 @@ void SettingsPage::handleValues()
         addFolder();
         show();
     });
-    connect(&m_search, &SearchField::changed, this, &SettingsPage::show);
+    connect(&m_search, &SearchText::changed, this, &SettingsPage::show);
     m_handlers.onAction(u"media.folder.add"_s, [this](const QString &) { addFolder(); });
     m_handlers.onNumber(u"media.folder.remove"_s, [this](int number) {
         QStringList folders = m_settings.mediaFolders();

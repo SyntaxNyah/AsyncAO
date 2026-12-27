@@ -11,10 +11,10 @@ using namespace Qt::StringLiterals;
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom,
                              std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
-      m_panels(screen, *m_courtroom, *m_places, &m_courtroom->viewports(), pictures, this)
+      m_parts(screen, *m_courtroom, *m_places, &m_courtroom->viewports(), pictures, this)
 {
     m_places->setPanels(screen.theme().info.panels);
-    connect(&m_panels, &Panels::changed, this, &CourtroomPage::show);
+    connect(&m_parts, &CourtroomParts::changed, this, &CourtroomPage::show);
     show();
     m_screen.focus(u"say"_s);
 }
@@ -26,7 +26,7 @@ ui::Model CourtroomPage::model() const
     const QString panel = m_places->open();
     ui::Model model;
     model.texts = {{u"panel"_s, panel}, {u"panel.%1"_s.arg(panel), ui::flag(true)}};
-    m_panels.addTo(model);
+    m_parts.addTo(model);
     return model;
 }
 

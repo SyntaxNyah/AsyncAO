@@ -1,8 +1,8 @@
 #pragma once
 
 #include "app/courtroom.h"
+#include "app/courtroomparts.h"
 #include "app/panelplaces.h"
-#include "app/panels.h"
 #include "app/pictures.h"
 #include "ui/screen.h"
 #include "ui/theme.h"
@@ -46,9 +46,9 @@ private:
     bool m_isMoved = false;
     std::shared_ptr<Courtroom> m_courtroom;
     std::shared_ptr<PanelPlaces> m_places;
-    // Belongs to the window, and the panels to it.
+    // Belongs to the window, and the parts to it.
     ui::Screen *m_screen = nullptr;
-    Panels *m_panels = nullptr;
+    CourtroomParts *m_parts = nullptr;
 };
 
 } // namespace ao::app

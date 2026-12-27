@@ -1,8 +1,8 @@
 #pragma once
 
 #include "app/courtroom.h"
+#include "app/courtroomparts.h"
 #include "app/panelplaces.h"
-#include "app/panels.h"
 #include "app/pictures.h"
 #include "ui/screen.h"
 
@@ -34,7 +34,7 @@ private:
     ui::Screen &m_screen;
     std::shared_ptr<Courtroom> m_courtroom;
     std::shared_ptr<PanelPlaces> m_places;
-    Panels m_panels;
+    CourtroomParts m_parts;
 };
 
 } // namespace ao::app

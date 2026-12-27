@@ -17,7 +17,7 @@ DemoStage::DemoStage(ui::Screen &screen, DemoPlayer &player, Pictures &pictures,
     connect(&m_player, &DemoPlayer::changed, this, &DemoStage::changed);
     connect(&m_player.stage().comments(), &stage::Comments::changed, this, &DemoStage::changed);
     connect(&m_player, &DemoPlayer::clocksChanged, this, [this] { m_clocks.setClocks(m_player.clocks()); });
-    connect(&m_clocks, &ClockPanel::changed, this, &DemoStage::changed);
+    connect(&m_clocks, &ClockTexts::changed, this, &DemoStage::changed);
     m_clocks.setClocks(m_player.clocks());
 }
 

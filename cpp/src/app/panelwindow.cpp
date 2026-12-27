@@ -27,7 +27,7 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
                          std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures)
     : m_panel(panel), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_screen(new ui::Screen(theme, screenName, {}, contentItem())),
-      m_panels(new Panels(*m_screen, *m_courtroom, *m_places, nullptr, pictures, m_screen))
+      m_parts(new CourtroomParts(*m_screen, *m_courtroom, *m_places, nullptr, pictures, m_screen))
 {
     const auto &panels = theme->info.panels;
     const auto known = std::ranges::find(panels, panel, &ui::PanelInfo::name);
@@ -38,7 +38,7 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
              | Qt::WindowMaximizeButtonHint | Qt::WindowCloseButtonHint);
     setMinimumSize(smallestSize);
     resize(info.size.isEmpty() ? usualSize : info.size);
-    connect(m_panels, &Panels::changed, this, &PanelWindow::showPanel);
+    connect(m_parts, &CourtroomParts::changed, this, &PanelWindow::showPanel);
     showPanel();
     m_screen->setSize(size());
     m_screen->ensurePolished();
@@ -50,7 +50,7 @@ void PanelWindow::showPanel()
 {
     ui::Model model;
     model.texts = {{u"panel"_s, m_panel}, {u"panel.%1"_s.arg(m_panel), ui::flag(true)}};
-    m_panels->addTo(model);
+    m_parts->addTo(model);
     m_screen->setModel(model);
 }
 

@@ -49,7 +49,7 @@ void WardrobePage::handleActions()
     m_handlers.onAction(u"folder"_s, [this](const QString &id) { openFolder(id); });
     m_handlers.onAction(u"sort"_s, [this](const QString &name) { sortBy(name); });
     m_handlers.onAction(u"layout"_s, [this](const QString &name) { m_view.isList = name == u"list"; });
-    connect(&m_search, &SearchField::changed, this, [this] { m_view.search = m_search.text(); });
+    connect(&m_search, &SearchText::changed, this, [this] { m_view.search = m_search.text(); });
     m_handlers.onAction(u"watch"_s, [this](const QString &) { m_room->watch(); });
     m_handlers.onAction(u"take-off"_s, [this](const QString &) { takeOff(); });
     m_handlers.onAction(u"do-take-off"_s, [this](const QString &) { takeOff(); });

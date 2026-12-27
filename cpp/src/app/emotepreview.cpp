@@ -33,7 +33,8 @@ std::optional<EmotePreview::Kind> EmotePreview::kindNamed(const QString &name)
     return kind != kinds.end() ? std::optional(kind->second) : std::nullopt;
 }
 
-EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *page) : Panel(screen, courtroom, page)
+EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *page)
+    : CourtroomPart(screen, courtroom, page)
 {
     screen.embed(u"emote-preview"_s, m_viewport);
     m_rest.setSingleShot(true);

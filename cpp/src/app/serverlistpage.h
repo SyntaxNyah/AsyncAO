@@ -5,7 +5,7 @@
 #include "app/note.h"
 #include "app/room.h"
 #include "app/savedservers.h"
-#include "app/searchfield.h"
+#include "app/searchtext.h"
 #include "app/serverrows.h"
 #include "config/settings.h"
 #include "network/serverlist.h"
@@ -119,7 +119,7 @@ private:
     QString m_loadError;
     ServerRows m_rows;
 
-    SearchField m_search{m_handlers, m_screen, QStringLiteral("servers"), this};
+    SearchText m_search{m_handlers, m_screen, QStringLiteral("servers"), this};
     QString m_marked;
     // The list marks a server by itself only once, at the start.
     bool m_wasMarked = false;
