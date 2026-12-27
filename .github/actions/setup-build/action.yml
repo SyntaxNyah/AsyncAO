@@ -14,9 +14,10 @@ runs:
       run: |
         dnf install -y --setopt=install_weak_deps=False epel-release dnf-plugins-core
         dnf config-manager --set-enabled crb
+        # With gdb, a test that crashes shows its stack.
         # The image leaves out documents, and some packages have their licences there.
         dnf install -y --setopt=install_weak_deps=False --setopt=tsflags= \
-          clang gcc-toolset-14-gcc-c++ cmake ninja-build git python3.11 python3.11-pip file findutils diffutils \
+          clang gcc-toolset-14-gcc-c++ cmake ninja-build gdb-headless git python3.11 python3.11-pip file findutils diffutils \
           libsecret-devel libglvnd-devel libxkbcommon-devel \
           fontconfig freetype dbus-libs glib2 pulseaudio-libs openssl-libs krb5-libs brotli libzstd bzip2-libs \
           libX11 libX11-xcb libXext libXrandr libxcb libxkbcommon-x11 libwayland-client libwayland-cursor \
