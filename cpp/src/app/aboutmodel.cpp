@@ -101,10 +101,12 @@ ui::Model aboutModel()
 bool isAboutLink(const QString &address)
 {
     const ui::Model model = aboutModel();
-    return std::any_of(model.lists.cbegin(), model.lists.cend(), [&address](const QList<ui::Model::Entry> &links) {
-        return std::ranges::any_of(
-            links, [&address](const ui::Model::Entry &link) { return link.value(u"url"_s) == address; });
-    });
+    return std::ranges::any_of(model.lists.cbegin(), model.lists.cend(),
+                               [&address](const QList<ui::Model::Entry> &links) {
+                                   return std::ranges::any_of(links, [&address](const ui::Model::Entry &link) {
+                                       return link.value(u"url"_s) == address;
+                                   });
+                               });
 }
 
 } // namespace ao::app
