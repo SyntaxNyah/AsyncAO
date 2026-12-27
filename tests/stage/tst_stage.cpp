@@ -890,9 +890,15 @@ void StageTest::theStageSlidesToTheSpeaker()
     message.emote = u"happy"_s;
     message.position = u"pro"_s;
     message.slides = true;
+    std::optional<decltype(m_viewports->scene.now())> speaks;
+    connect(m_stage.get(), &Stage::textChanged, this, [this, &speaks] {
+        if (!speaks && m_stage->text().isVisible) {
+            speaks = m_viewports->scene.now();
+        }
+    });
     add(message);
     QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)normal"_s, u"(a)happy"_s}));
-    const auto start = m_viewports->scene.now();
+    speaks.reset();
     const QList<Layer> sliding = m_viewports->scene.layers();
     const double way = sliding.at(0).offset.x() - from;
     QCOMPARE(sliding.at(0).slide->from.x(), from);
@@ -903,8 +909,10 @@ void StageTest::theStageSlidesToTheSpeaker()
     QCOMPARE(sliding.at(2).offset.x(), 0);
     QVERIFY(!m_stage->text().isVisible);
     QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)happy"_s}));
-    const auto took = m_viewports->scene.now() - start;
-    QVERIFY2(took > milliseconds(800) && took < milliseconds(1100), qPrintable(QString::number(took.count())));
+    // 300 ms of sliding and as long a rest. This test may look late, so it does not measure by itself.
+    QTRY_VERIFY(speaks);
+    const auto took = *speaks - sliding.at(0).slide->start;
+    QVERIFY2(took >= milliseconds(600) && took < milliseconds(900), qPrintable(QString::number(took.count())));
     QCOMPARE(m_viewports->scene.layers().constFirst().offset.x(), from + way);
     QVERIFY(!m_viewports->scene.layers().constFirst().slide.has_value());
 }
