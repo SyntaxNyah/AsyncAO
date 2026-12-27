@@ -2,9 +2,11 @@
 
 #include "ui/boxshape.h"
 
+#include <QCoreApplication>
 #include <QSGMaterial>
 #include <QSGMaterialShader>
 #include <QSGTexture>
+#include <QSurfaceFormat>
 #include <QtMath>
 
 #include <algorithm>
@@ -25,6 +27,17 @@ constexpr qsizetype valuesOffset = 80;
 constexpr int firstTextureBinding = 1;
 constexpr std::size_t shaderCount = static_cast<std::size_t>(Shader::Composite) + 1;
 constexpr int cornerCount = 4;
+
+// The oldest one whose shaders know flat and %. Qt asks for 2.0 otherwise, and some systems take that by its word.
+void askForOpenGl()
+{
+    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+    format.setVersion(3, 0);
+    // Qt Quick still uses some of them below 3.2.
+    format.setOption(QSurfaceFormat::DeprecatedFunctions);
+    QSurfaceFormat::setDefaultFormat(format);
+}
+Q_COREAPP_STARTUP_FUNCTION(askForOpenGl)
 
 template<typename Value> void write(QByteArray &buffer, qsizetype offset, const Value &value)
 {
