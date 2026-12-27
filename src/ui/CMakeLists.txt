@@ -71,6 +71,7 @@ qt_add_shaders(ao_ui shaders
     ${precompile}
     BATCHABLE
     ZORDER_LOC 11 # the first vertex input that box.vert leaves free
+    GLSL "300es,130,150" # the default is 100es,120,150, but the oldest two know neither flat nor %
     PREFIX /
     FILES
         shaders/blur.frag
