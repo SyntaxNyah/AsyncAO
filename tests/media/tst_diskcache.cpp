@@ -97,7 +97,11 @@ void DiskCacheTest::itKeepsFilesBetweenSessions()
         QSemaphore isLookedAt;
         m_pool.setMaxThreadCount(1);
         m_pool.start([&isLookedAt] { isLookedAt.acquire(); });
-        const auto goOn = qScopeGuard([&isLookedAt] { isLookedAt.release(); });
+        const auto goOn = qScopeGuard([this, &isLookedAt] {
+            isLookedAt.release();
+            // The thread still uses it until then.
+            m_pool.waitForDone();
+        });
         DiskCache cache(m_folder->path(), m_pool);
         QCOMPARE(cache.has(m_first), Answer::Unknown);
         cache.put(m_first, "one");
