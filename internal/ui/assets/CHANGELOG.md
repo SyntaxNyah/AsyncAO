@@ -4,6 +4,34 @@ What changed, newest first. The "What's New" screen renders this embedded file,
 so every build ships its own history offline. The version you're running is
 tagged "installed" below.
 
+## v2.3.0-rc.6 - 2026-12-27
+
+The sixth test build for v2.3.0. Only players with **Include pre-releases**
+switched on get this update. Restyle now stays on everyone in a group pair, tab
+labels can be changed, and the theme editor and AO2 themes are gone.
+
+### Before you update
+- **AO2 themes no longer work.** Only AsyncAO themes, which have an
+  `asyncao_theme.ini`, are listed and used. If you use an AO2 theme, AsyncAO says
+  that it was not applied.
+- **The theme editor is gone**, with making, copying and exporting themes and the
+  gallery of presets. Importing an `.aotheme` file still works.
+
+### Restyle
+- **Restyle stays on everyone in a group pair** while somebody else speaks, as it
+  does on a pair partner. In a group of three or more, somebody who last spoke
+  before you joined can look plain until they speak again.
+
+### Tabs
+- **Settings ▸ General ▸ Tab labels** chooses what a tab shows: the server name,
+  the character and the area. Click a part to show or hide it, drag the parts into
+  another order, and set what is between them. Open tabs change at once.
+
+### Emote preview
+- The preview you get by resting the mouse on an emote always stays in the main
+  window. One that you keep open with a right-click can still have a window of its
+  own.
+
 ## v2.3.0-rc.5 - 2026-12-16
 
 The fifth test build for v2.3.0. Only players with **Include pre-releases**
