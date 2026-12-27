@@ -43,7 +43,10 @@ jobs:
       - name: Build
         run: cmake --build build/tests
       - name: Tests
-        run: ctest --test-dir build/tests --parallel 3 --timeout 300 --output-on-failure
+        run: |
+          # On Linux, Qt only gets OpenGL from an X server.
+          if [ "$RUNNER_OS" = Linux ]; then display=(xvfb-run -a); fi
+          "${display[@]}" ctest --test-dir build/tests --parallel 3 --timeout 300 --output-on-failure
 
   # A build of its own: clang-tidy takes longer than the compiler.
   strict:
