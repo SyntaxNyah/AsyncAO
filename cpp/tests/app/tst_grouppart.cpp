@@ -280,6 +280,14 @@ void GroupPartTest::thePreviewShowsWhereTheOthersStand()
     // Commentators are in the corner.
     send(uR"(PG#commentary#1#1##{"uid":6,"x":20}#{"uid":1}#{"uid":5,"x":-40}#%)"_s);
     QTRY_COMPARE(figures().size(), alone);
+    send(uR"(PG#together#1#1##{"uid":6,"x":20}#{"uid":1}#{"uid":5,"x":-40}#%)"_s);
+    // Somebody's message tells how the others look, also of those who said nothing since the player came.
+    say(uR"(PGS#together#1#5#{"uid":6,"name":"Phoenix","emote":"normal","pos":"def","x":20,"y":0,"look":"mirror"}#{"uid":5}#%)"_s,
+        u"Maya"_s, u"Hi"_s);
+    const auto mirrored = [&] {
+        return std::ranges::count_if(figures(), [](const ao::viewport::Layer &layer) { return layer.look.isMirrored; });
+    };
+    QTRY_COMPARE(mirrored(), 1);
 }
 
 void GroupPartTest::aMoveInThePreviewLeavesTheStageAlone()

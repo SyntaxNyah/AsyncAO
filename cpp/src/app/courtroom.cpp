@@ -709,6 +709,12 @@ void Courtroom::remember(const courtroom::ChatMessage &message)
     if (const auto &partner = message.partner) {
         add(partner->characterId, partner->folder, partner->emote, partner->offset, partner->isFlipped, partner->look);
     }
+    if (const auto &group = message.group) {
+        for (const courtroom::PairScene::Figure &figure : group->figures) {
+            add(characterOf(figure.number).value_or(-1), figure.folder, figure.emote, figure.offset, figure.isFlipped,
+                figure.look);
+        }
+    }
 }
 
 void Courtroom::setFlipped(bool isFlipped)

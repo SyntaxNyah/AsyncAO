@@ -49,7 +49,7 @@ struct PanelInfo
     // Where it goes when it is shown while it is closed: into a window or over the stage.
     PanelPlace opens = PanelPlace::Window;
     // The actions that also show it.
-    QStringList shownBy = {};
+    QStringList shownBy{}; // NOLINT(readability-redundant-member-init)
     bool operator==(const PanelInfo &) const = default;
 };
 
