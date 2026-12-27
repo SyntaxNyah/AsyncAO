@@ -3026,3 +3026,65 @@ func TestEventMusicPlumbsLoopEffects(t *testing.T) {
 		t.Errorf("second play = {loop:%v effects:%d}, want {true 0}", audio.musicLoop[1], audio.musicEffects[1])
 	}
 }
+
+// TestGroupMembersKeepTheirStyles: whoever does not speak keeps the style of their last message.
+func TestGroupMembersKeepTheirStyles(t *testing.T) {
+	const member, partner = 2, 1
+	memberStyle := scene.SpriteStyle{Tint: true, R: 255, G: 40, B: 20}
+	withGroup := func(msg *protocol.ChatMessage) *protocol.ChatMessage {
+		msg.Additional = []protocol.GroupPairMember{
+			{CharID: 0, Name: "Phoenix", Emote: "normal"},
+			{CharID: partner, Name: "Maya", Emote: "normal", Order: 1},
+			{CharID: member, Name: "Edgeworth", Emote: "normal", Order: 2},
+		}
+		return msg
+	}
+	styles := func(room *Courtroom) map[string]scene.SpriteStyle {
+		shown := map[string]scene.SpriteStyle{}
+		for _, layer := range room.Scene.Group {
+			shown[layer.Name] = layer.Style
+		}
+		return shown
+	}
+
+	t.Run("in the text", func(t *testing.T) {
+		room, sess, _, _ := newCourtroomRig(t)
+		setupReadySession(t, sess)
+		spoken := pairedMS(t, sess, EncodeStyleMarker(memberStyle)+"Hi")
+		spoken.CharID = member
+		room.begin(spoken)
+		room.begin(withGroup(pairedMS(t, sess, "Take that!")))
+		if got := styles(room)["Edgeworth"]; got != memberStyle {
+			t.Errorf("style = %+v, want %+v", got, memberStyle)
+		}
+		room.HideSpriteStyles = true
+		room.begin(withGroup(pairedMS(t, sess, "Hold it!")))
+		if got := styles(room)["Edgeworth"]; got.Active() {
+			t.Errorf("a hidden style shows: %+v", got)
+		}
+	})
+
+	t.Run("in a packet", func(t *testing.T) {
+		room, sess, _, _ := newCourtroomRig(t)
+		setupReadySession(t, sess)
+		say := func(charID int, look, partnerLook string) *protocol.ChatMessage {
+			msg := pairedMS(t, sess, "Hi")
+			msg.CharID, msg.HasMEX, msg.Look, msg.PartnerLook = charID, true, look, partnerLook
+			return msg
+		}
+		room.begin(say(member, "tint=ff2814", ""))
+		room.begin(withGroup(say(0, "", "mirror")))
+		if got := styles(room)["Edgeworth"]; got != ParseLook("tint=ff2814") {
+			t.Errorf("style = %+v", got)
+		}
+		// The server tells about the partner, also when they said nothing since we came.
+		if got := styles(room)["Maya"]; got != ParseLook("mirror") || !got.Active() {
+			t.Errorf("partner style = %+v", got)
+		}
+		room.begin(say(member, "", ""))
+		room.begin(withGroup(say(0, "", "")))
+		if got := styles(room)["Edgeworth"]; got.Active() {
+			t.Errorf("a style that was taken off shows: %+v", got)
+		}
+	})
+}

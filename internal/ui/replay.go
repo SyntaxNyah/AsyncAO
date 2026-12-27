@@ -111,7 +111,7 @@ func (a *App) recEventFrom(ev courtroom.Event) recEvent {
 	// still needs the style re-injected. DecodeSpriteStyle scans all frames, so appending after a profile marker
 	// decodes fine.
 	if ev.Kind == courtroom.EventMessage && ev.Message != nil && a.activeState().room != nil &&
-		!courtroom.HasStyleMarker(ev.Message.Message) {
+		!ev.Message.HasMEX && !courtroom.HasStyleMarker(ev.Message.Message) {
 		if style := a.activeState().room.RecalledStyle(ev.Message.CharID); style.Active() {
 			msgCopy := *ev.Message
 			msgCopy.Message = ev.Message.Message + courtroom.EncodeStyleMarker(style)

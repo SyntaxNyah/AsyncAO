@@ -772,7 +772,9 @@ func isNoSpaceRune(r rune) bool {
 func (c *Courtroom) lookOf(msg *protocol.ChatMessage) (style scene.SpriteStyle, text string, effects []scene.TextEffectSpan) {
 	style, text = DecodeSpriteStyle(msg.Message)
 	if msg.HasMEX {
-		return ParseLook(msg.Look), text, DisplaySpans(text, ReadTextEffects(msg.TextEffects, text))
+		style = ParseLook(msg.Look)
+		c.rememberStyle(msg.CharID, style)
+		return style, text, DisplaySpans(text, ReadTextEffects(msg.TextEffects, text))
 	}
 	// Without MEX a style comes only when it changes: remember it, else reuse the last one.
 	if HasStyleMarker(msg.Message) {
@@ -784,12 +786,12 @@ func (c *Courtroom) lookOf(msg *protocol.ChatMessage) (style scene.SpriteStyle, 
 	return style, text, effects
 }
 
-// partnerStyle is the look of the speaker's partner.
-func (c *Courtroom) partnerStyle(msg *protocol.ChatMessage) scene.SpriteStyle {
-	if msg.HasMEX {
+// companionStyle is the look of somebody beside the speaker. MEX only tells that of the partner.
+func (c *Courtroom) companionStyle(msg *protocol.ChatMessage, charID int) scene.SpriteStyle {
+	if msg.HasMEX && charID == msg.Pair.CharID {
 		return ParseLook(msg.PartnerLook)
 	}
-	return c.RecalledStyle(msg.Pair.CharID)
+	return c.RecalledStyle(charID)
 }
 
 func (c *Courtroom) begin(msg *protocol.ChatMessage) {
@@ -963,7 +965,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 			OffsetX:  msg.Pair.OffsetX,
 			OffsetY:  msg.Pair.OffsetY,
 			Visible:  true,
-			Style:    c.filterStyleForViewer(c.partnerStyle(msg)),
+			Style:    c.filterStyleForViewer(c.companionStyle(msg, msg.Pair.CharID)),
 			Scaling:  c.scalingFor(msg.Pair.Name),
 		}
 	} else {
@@ -987,6 +989,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 			OffsetY:  m.OffsetY,
 			Side:     m.Side,
 			Visible:  true,
+			Style:    c.filterStyleForViewer(c.companionStyle(msg, m.CharID)),
 			Scaling:  c.scalingFor(m.Name),
 		})
 	}
