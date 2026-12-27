@@ -1,11 +1,34 @@
 # The one place where CI's versions of Qt and the compilers are set. Windows uses Qt's own llvm-mingw, the reference
-# compiler; Linux the same version of clang; macOS the one in Xcode.
+# compiler; Linux the clang of AlmaLinux 9; macOS the one in Xcode.
 name: Set up build
 description: Install Qt, a C++23 compiler and the libraries that AsyncAO needs.
 runs:
   using: composite
   steps:
+    # Linux jobs run in AlmaLinux 9, whose glibc and libstdc++ are the oldest that Qt works with. What is built on a newer
+    # system does not start on older ones. gcc-toolset has the newer C++ library, and links into the program what the
+    # system's own one lacks. The second half of the list are libraries that Qt loads; the AppImage gets them from here.
+    - name: Install clang and libraries (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        dnf install -y --setopt=install_weak_deps=False epel-release dnf-plugins-core
+        dnf config-manager --set-enabled crb
+        # The image leaves out documents, and some packages have their licences there.
+        dnf install -y --setopt=install_weak_deps=False --setopt=tsflags= \
+          clang gcc-toolset-14-gcc-c++ cmake ninja-build git python3.11 python3.11-pip file findutils diffutils \
+          libsecret-devel libglvnd-devel libxkbcommon-devel \
+          fontconfig freetype dbus-libs glib2 pulseaudio-libs openssl-libs krb5-libs brotli libzstd bzip2-libs \
+          libX11 libX11-xcb libXext libXrandr libxcb libxkbcommon-x11 libwayland-client libwayland-cursor \
+          libwayland-egl xcb-util xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
+          mesa-dri-drivers mesa-libEGL mesa-libGL mesa-libgbm xorg-x11-server-Xvfb desktop-file-utils
+        python3.11 -m venv "$RUNNER_TEMP/python"
+        echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
+        gcc="--gcc-install-dir=/opt/rh/gcc-toolset-14/root/usr/lib/gcc/x86_64-redhat-linux/14"
+        echo "CC=clang $gcc" >> "$GITHUB_ENV"
+        echo "CXX=clang++ $gcc" >> "$GITHUB_ENV"
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      if: runner.os != 'Linux'
       with:
         python-version: "3.13"
     - name: Install Qt
@@ -45,18 +68,3 @@ runs:
         $fxc = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\fxc.exe" | Sort-Object FullName | Select-Object -Last 1
         if (-not $fxc) { throw "fxc.exe not found in the Windows SDK" }
         $fxc.DirectoryName >> $env:GITHUB_PATH
-    # Next to what a build needs: the libraries that Qt's plugins load, and a screen for the smoke test.
-    - name: Install clang and libraries (Linux)
-      if: runner.os == 'Linux'
-      shell: bash
-      run: |
-        sudo curl -fsSL --retry 5 https://apt.llvm.org/llvm-snapshot.gpg.key -o /etc/apt/trusted.gpg.d/llvm.asc
-        echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends \
-          clang-22 g++-14 ninja-build libsecret-1-dev libgl-dev libegl-dev libxkbcommon-dev \
-          libfontconfig1 libdbus-1-3 libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
-          libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libgl1-mesa-dri xvfb \
-          desktop-file-utils
-        echo "CC=clang-22" >> "$GITHUB_ENV"
-        echo "CXX=clang++-22" >> "$GITHUB_ENV"

@@ -18,16 +18,20 @@ jobs:
     uses: ./.github/workflows/lint.yml
 
   test:
-    name: Tests (${{ matrix.os }})
+    name: Tests (${{ matrix.target.os }})
     # Skipped is fine when the caller linted already.
     needs: lint
     if: ${{ !cancelled() && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.target.os }}
+    container: ${{ matrix.target.container }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04, macos-26]
+        target:
+          - { os: windows-2025 }
+          - { os: ubuntu-24.04, container: "almalinux:9" }
+          - { os: macos-26 }
     defaults:
       run:
         shell: bash

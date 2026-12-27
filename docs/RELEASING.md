@@ -25,8 +25,10 @@ already pushed builds that commit a second time; later pushes build once.
   the packages. Every build waits for lint, so that a mistake in the format starts nothing slower.
 - `.github/workflows/release.yml` publishes.
 - `.github/actions/setup-build` installs Qt and the compilers. It is the one place where CI's versions are set. Windows
-  uses Qt's llvm-mingw 22, Linux clang 22 with libstdc++ 14, macOS the clang in Xcode.
+  uses Qt's llvm-mingw 22, Linux the clang of AlmaLinux 9 with libstdc++ 14, macOS the clang in Xcode.
 - `scripts/package.sh build|pack|smoke` is the one way to a package, also at home.
+- Linux is built in a container with AlmaLinux 9, so that the packages start on every distribution that Qt 6.12 supports.
+  `build.yml` then starts the AppImage on Ubuntu 22.04, Debian 12 and Fedora, and makes the Flatpak out of it.
 - `packaging/release-assets.txt` lists every file a release publishes.
 
 ## Libraries from outside

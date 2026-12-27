@@ -4,3 +4,4 @@
 required AsyncAO-Qt-windows-x86_64.zip
 required AsyncAO-Qt-linux-x86_64.AppImage
 required AsyncAO-Qt-macos-arm64.dmg
+required AsyncAO-Qt-linux-x86_64.flatpak

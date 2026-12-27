@@ -41,10 +41,11 @@ Packages are on the [release page](https://github.com/SyntaxNyah/AsyncAO/release
 | System | File | How |
 |---|---|---|
 | Windows 10 (1809 or newer) and 11 | `AsyncAO-Qt-windows-x86_64.zip` | Unpack the whole folder, start `asyncao.exe` |
-| Linux, glibc 2.39 or newer | `AsyncAO-Qt-linux-x86_64.AppImage` | `chmod +x`, then start it |
+| Linux: Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 or newer | `AsyncAO-Qt-linux-x86_64.AppImage` | `chmod +x`, then start it |
+| Any Linux with Flatpak | `AsyncAO-Qt-linux-x86_64.flatpak` | `flatpak install --user` with the file |
 | macOS 14.4 or newer, Apple Silicon | `AsyncAO-Qt-macos-arm64.dmg` | Drag it to Applications. The first time, macOS may ask you to allow it under Privacy & Security |
 
-On Windows and Linux AsyncAO updates itself. On macOS, download the new version.
+On Windows and as an AppImage AsyncAO updates itself. For macOS and Flatpak, download the new version.
 
 To build it yourself, see [BUILDING.md](BUILDING.md).
 

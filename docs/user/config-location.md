@@ -3,7 +3,8 @@
 | System | Folder |
 |---|---|
 | Windows | `config-qt`, next to `asyncao.exe` |
-| Linux | `~/.local/share/AsyncAO-Qt` |
+| Linux, AppImage | `~/.local/share/AsyncAO-Qt` |
+| Linux, Flatpak | `~/.var/app/io.github.SyntaxNyah.AsyncAO.Qt/data/AsyncAO-Qt` |
 | macOS | `~/Library/Application Support/AsyncAO-Qt` |
 
 On Windows the program and everything of yours are in one folder, which you can copy to another computer.

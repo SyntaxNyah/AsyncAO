@@ -73,6 +73,12 @@ scripts/package.sh pack    # dist/assets/AsyncAO-Qt-…
 scripts/package.sh smoke   # start the package and wait for its first frame
 ```
 
-It makes a zip on Windows (in Git Bash), an AppImage on Linux and a disk image on macOS, and CI uses it too. With a
+It makes a zip on Windows (in Git Bash), an AppImage on Linux and a disk image on macOS, and CI uses it too.
+`scripts/package.sh flatpak` makes a Flatpak out of the AppImage.
+
+A Linux package brings all libraries along except for the ones listed in `scripts/check-linux-package.sh`: glibc, the
+graphics driver and what the driver shares with the program. Build it on AlmaLinux 9, or it will not start on older
+distributions; the script stops when a library is missing or needs a newer system than Qt.
+ With a
 version after `build`, such as `v3.0.0-rc.1`, the program looks for updates; without one it never does. Whoever gets a
 package has to be able to get its source as well, for example with `git archive`.

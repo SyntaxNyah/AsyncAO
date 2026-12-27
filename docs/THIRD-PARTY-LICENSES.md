@@ -41,6 +41,9 @@ Nothing AsyncAO ships is under a proprietary or AGPL-incompatible licence.
 | [libjpeg-turbo](https://libjpeg-turbo.org) | JPEG codec, in Qt | IJG / BSD-3-Clause |
 | [PCRE2](https://www.pcre.org) | regular expressions, in Qt | BSD-3-Clause |
 
+The Linux packages also bring libraries of AlmaLinux 9 that Qt needs, such as OpenSSL, GLib, D-Bus, PulseAudio, Kerberos
+and those for X11 and Wayland. Their licences are in the package, in `usr/share/doc/asyncao`, one folder for each.
+
 ## Embedded assets
 
 - **Mayo** — the mascot / app-icon art (`src/app/themes/default/images/mayo.png`),
