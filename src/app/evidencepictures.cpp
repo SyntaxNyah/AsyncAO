@@ -78,7 +78,8 @@ void EvidencePictures::finish(const QStringList &ofServer, const QStringList &ow
     add(used, false);
     // A server that tells nothing can still have them.
     add(own, !ofServer.isEmpty());
-    QCollator order;
+    // The system's own language can be "C", which does not sort by numbers.
+    QCollator order(QLocale::English);
     order.setNumericMode(true);
     order.setCaseSensitivity(Qt::CaseInsensitive);
     std::ranges::stable_sort(
