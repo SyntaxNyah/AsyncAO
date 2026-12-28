@@ -45,8 +45,8 @@ class DemoExport::Work : public QObject
 public:
     Work(const DemoExport &owner, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme,
          const demo::Script &script)
-        : m_player(owner.m_demo, owner.m_settings, owner.m_media, owner.m_assets, audio::Player::Device::None, m_time,
-                   script),
+        : m_player(owner.m_demo, owner.m_settings, owner.m_media, owner.m_assets, audio::AudioPlayer::Device::None,
+                   m_time, script),
           m_window(format.size, format.size.height() / sceneHeight), m_pictures(owner.m_pictures),
           m_screen(theme, screenName, {}, m_window.contentItem(), m_time),
           m_stage(m_screen, m_player, m_pictures, this), m_format(format), m_video(owner.m_file, format),

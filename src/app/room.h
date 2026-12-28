@@ -30,7 +30,7 @@ class Room : public QObject
 
 public:
     // For the first player on a new connection. Connect to its signals, then open it.
-    Room(Server::Dial dial, RoomServer about);
+    Room(Server::Dial dial, ServerInfo info);
     Q_DISABLE_COPY_MOVE(Room)
     ~Room() override;
 
@@ -50,7 +50,7 @@ public:
     // Tries at once instead of waiting for the next time.
     void reconnect() { m_server->reconnect(); }
 
-    [[nodiscard]] const RoomServer &server() const { return m_server->info(); }
+    [[nodiscard]] const ServerInfo &server() const { return m_server->info(); }
     [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_server->assets(); }
 
     [[nodiscard]] const courtroom::ServerFeatures &features() const { return m_server->features(); }
@@ -69,7 +69,7 @@ public:
     // The character the player looks like instead of their own; empty for none.
     [[nodiscard]] const QString &worn() const { return m_worn; }
 
-    [[nodiscard]] const courtroom::Background &background() const { return m_background; }
+    [[nodiscard]] const courtroom::AreaBackground &background() const { return m_background; }
     // The look that the server asks for; empty for none.
     [[nodiscard]] const QString &subtheme() const { return m_subtheme; }
     // What the server offers on this background; empty for one that leaves it to the background.
@@ -84,9 +84,9 @@ public:
     void goToArea(const QString &area);
 
     // Everyone on the server, by their number; empty where the server does not tell.
-    [[nodiscard]] const QList<courtroom::Player> &players() const { return m_server->players(); }
+    [[nodiscard]] const QList<courtroom::PlayerInfo> &players() const { return m_server->players(); }
     // Those in the player's own area, or everyone while that is not known.
-    [[nodiscard]] QList<courtroom::Player> playersHere() const;
+    [[nodiscard]] QList<courtroom::PlayerInfo> playersHere() const;
     // The number of this one.
     [[nodiscard]] int number() const { return m_number; }
     // After a login the server has agreed to.
@@ -262,7 +262,7 @@ private:
     QTimer m_pairInvitationEnd;
     static constexpr std::size_t songChannels = 2;
     std::array<std::optional<courtroom::Song>, songChannels> m_songs;
-    courtroom::Background m_background;
+    courtroom::AreaBackground m_background;
     QString m_subtheme;
     QStringList m_positions;
     QList<courtroom::Area> m_areas;

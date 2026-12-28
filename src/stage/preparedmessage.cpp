@@ -46,10 +46,10 @@ PreparedMessage::PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> m
 {
     readFile(m_speakerFile, m_message->character);
     for (const courtroom::Companion &who : courtroom::companionsOf(*m_message)) {
-        m_beside.push_back({.who = who, .picture = nullptr, .file = {}});
+        m_companions.push_back({.companion = who, .picture = nullptr, .file = {}});
     }
-    for (Beside &beside : m_beside) {
-        readFile(beside.file, beside.who.folder);
+    for (PreparedCompanion &beside : m_companions) {
+        readFile(beside.file, beside.companion.folder);
     }
     if (m_message->frameEffects) {
         m_frameEvents = courtroom::readFrameEffects(*m_message->frameEffects);
@@ -57,7 +57,7 @@ PreparedMessage::PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> m
     }
     askForPictures();
     if (m_message->sound) {
-        askForSound(&Heard::message, {m_assets.sound(m_message->sound->name)}, media::Group::Sound);
+        askForSound(&SoundSet::message, {m_assets.sound(m_message->sound->name)}, media::Group::Sound);
     }
 }
 
@@ -98,8 +98,8 @@ void PreparedMessage::askForPictures()
         m_pictures.talking = emote(message.character, message.emote, EmotePicture::Talking);
         m_pictures.afterText = emote(message.character, message.emote, EmotePicture::AfterText);
     }
-    for (Beside &beside : m_beside) {
-        beside.picture = emote(beside.who.folder, beside.who.emote, EmotePicture::Idle);
+    for (PreparedCompanion &beside : m_companions) {
+        beside.picture = emote(beside.companion.folder, beside.companion.emote, EmotePicture::Idle);
     }
 }
 
@@ -114,7 +114,8 @@ void PreparedMessage::useSpeakerFile()
         m_pictures.shout
             = m_sprites.get(m_assets.shoutPicture(message.character, chatbox, message.shout, message.customShout),
                             media::Group::Picture);
-        askForSound(&Heard::shout, m_assets.shoutSound(message.character, chatbox, message.shout, message.customShout),
+        askForSound(&SoundSet::shout,
+                    m_assets.shoutSound(message.character, chatbox, message.shout, message.customShout),
                     media::Group::Sound);
     }
     if (message.zooms) {
@@ -122,7 +123,8 @@ void PreparedMessage::useSpeakerFile()
             = m_sprites.get(m_assets.speedLines(message.character, chatbox, message.position), media::Group::Picture);
     }
     if (!message.text.isEmpty()) {
-        askForSound(&Heard::blip, m_assets.blips(message.blipName.isEmpty() ? m_speakerFile.blips() : message.blipName),
+        askForSound(&SoundSet::blip,
+                    m_assets.blips(message.blipName.isEmpty() ? m_speakerFile.blips() : message.blipName),
                     media::Group::Blip);
     }
 }
@@ -169,7 +171,7 @@ void PreparedMessage::askForEffects()
         }
     }
     if (courtroom::isSound(sound)) {
-        askForSound(&Heard::effect, {m_assets.sound(sound)}, media::Group::Sound);
+        askForSound(&SoundSet::effect, {m_assets.sound(sound)}, media::Group::Sound);
     }
 }
 
@@ -194,11 +196,11 @@ void PreparedMessage::askForEffect(PreparedEffect &target, const QString &folder
     }
 }
 
-void PreparedMessage::askForSound(audio::SoundPointer Heard::*target, const QList<QUrl> &names, media::Group group)
+void PreparedMessage::askForSound(audio::SoundPointer SoundSet::*target, const QList<QUrl> &names, media::Group group)
 {
     ++m_missing;
     m_sounds.get(names, group).then(this, [this, target](const audio::SoundPointer &sound) {
-        m_heard.*target = sound;
+        m_soundSet.*target = sound;
         finishOne();
     });
 }
@@ -320,7 +322,7 @@ bool PreparedMessage::isReady() const
                            &m_flash.picture, &m_chatbox.usual,    &m_chatbox.wide,        &m_chatbox.widest};
     return m_missing == 0 && std::ranges::all_of(complete, [](const auto *sprite) { return isComplete(*sprite); })
         && std::ranges::all_of(begun, [](const auto *sprite) { return canBeShown(*sprite); })
-        && std::ranges::all_of(m_beside, canBeShown, &Beside::picture);
+        && std::ranges::all_of(m_companions, canBeShown, &PreparedCompanion::picture);
 }
 
 courtroom::PictureLengths PreparedMessage::lengths() const

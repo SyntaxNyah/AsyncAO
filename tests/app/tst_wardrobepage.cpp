@@ -155,7 +155,7 @@ void WardrobePageTest::open(const QStringList &characters)
     const QUrl url(u"ws://127.0.0.1:%1"_s.arg(m_game->serverPort()));
     m_room = std::make_shared<Room>(
         [this, url] { return m_connections->create({.url = url, .proxy = {}, .hardwareId = u"id"_s}); },
-        ao::app::RoomServer{.url = url, .name = u"Court"_s, .listedName = {}});
+        ao::app::ServerInfo{.url = url, .name = u"Court"_s, .listedName = {}});
     const QSignalSpy ready(m_room.get(), &Room::ready);
     m_room->open();
     QTRY_VERIFY(m_game->hasPendingConnections());

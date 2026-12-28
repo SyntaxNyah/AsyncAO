@@ -262,7 +262,7 @@ void Updater::check(bool includePrereleases, const network::ProxySettings &proxy
          0);
 }
 
-void Updater::install(const Offer &offer, const network::ProxySettings &proxy)
+void Updater::install(const AvailableUpdate &offer, const network::ProxySettings &proxy)
 {
     if (!m_options.current || m_job) {
         return;
@@ -291,7 +291,7 @@ void Updater::install(const Offer &offer, const network::ProxySettings &proxy)
     downloadSums(offer, proxy);
 }
 
-void Updater::downloadSums(const Offer &offer, const network::ProxySettings &proxy)
+void Updater::downloadSums(const AvailableUpdate &offer, const network::ProxySettings &proxy)
 {
     send({.url = offer.sums,
           .proxy = proxy,
@@ -320,7 +320,7 @@ void Updater::downloadSums(const Offer &offer, const network::ProxySettings &pro
          0);
 }
 
-void Updater::downloadAsset(const Offer &offer, const network::ProxySettings &proxy)
+void Updater::downloadAsset(const AvailableUpdate &offer, const network::ProxySettings &proxy)
 {
     m_job->file.setFileName(m_job->staging.filePath(downloadName));
     if (!m_job->file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {

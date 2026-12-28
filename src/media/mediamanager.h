@@ -51,7 +51,7 @@ enum class Urgency {
 
 // What to search for: an address below a server's, without a format unless the group is Exact. Only a song can be
 // anywhere else on the web. Nothing else is loaded from there, because themes write addresses, too.
-struct Key
+struct MediaKey
 {
     QUrl name;
     // Other names for the same thing. One is only asked for when all before it are known not to exist.
@@ -61,7 +61,7 @@ struct Key
     bool isStream = false;
 };
 
-struct File
+struct MediaFile
 {
     // Empty for a stream.
     QByteArray bytes = {};
@@ -93,7 +93,7 @@ struct FolderList
     QStringList own;
 };
 
-using MediaResult = std::expected<File, MediaError>;
+using MediaResult = std::expected<MediaFile, MediaError>;
 
 struct MediaOptions
 {
@@ -125,14 +125,14 @@ public:
     ~MediaManager() override;
 
     // From every thread. Asks for the same key are answered together. The future is cancelled when the manager goes.
-    [[nodiscard]] QFuture<MediaResult> get(const Key &key, Urgency urgency = Urgency::Later);
+    [[nodiscard]] QFuture<MediaResult> get(const MediaKey &key, Urgency urgency = Urgency::Later);
 
     // From every thread. An address below a server's, without a slash at the end. Asks the server every time.
     [[nodiscard]] QFuture<FolderList> list(const QUrl &folder);
 
     // From every thread: this file cannot be used, for example because it is no picture. The next get() of its key goes
     // on to the next place.
-    void reject(const File &file);
+    void reject(const MediaFile &file);
 
 public Q_SLOTS:
     // The address ends in a slash, and so do those of the mirrors.
@@ -181,7 +181,7 @@ private:
 
     void search(const RequestPointer &request);
     void askNext(const RequestPointer &request);
-    [[nodiscard]] QList<Candidate> candidatesOf(const QUrl &name, const Key &key);
+    [[nodiscard]] QList<Candidate> candidatesOf(const QUrl &name, const MediaKey &key);
     [[nodiscard]] QList<Candidate> candidatesOf(const Found &found);
     void addOwnCandidates(const Server &server, const QUrl &url, QList<Candidate> &held,
                           QList<Candidate> &unknown) const;

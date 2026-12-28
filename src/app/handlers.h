@@ -29,27 +29,27 @@ public:
     using NumberHandler = std::function<void(int number)>;
     using PartHandler = std::function<void(const QString &part, const QString &value)>;
     using PreviewHandler = std::function<void(const std::optional<QString> &entry)>;
-    using Offers = QList<ui::Offer>;
+    using AllowedLists = QList<ui::AllowedList>;
 
     // It belongs to the page. An action that can take the screen away has to be queued.
     Handlers(const ui::Screen &screen, QObject *page, Qt::ConnectionType actions = Qt::DirectConnection);
 
     // "press(3)" calls the handler of "press" with "3".
     void onAction(const QString &name, Handler handler) { onAction(name, {}, std::move(handler)); }
-    void onAction(const QString &name, const Offers &offers, Handler handler);
+    void onAction(const QString &name, const AllowedLists &offers, Handler handler);
     // For a message to others: only what the player wrote themselves, also for a hotkey, and no words of the theme.
     void onMessage(const QString &name, Handler handler);
     // For an action about a number: "press(3)" calls the handler with 3, and "press(all)" does nothing.
     void onNumber(const QString &name, NumberHandler handler) { onNumber(name, {}, std::move(handler)); }
-    void onNumber(const QString &name, const Offers &offers, NumberHandler handler);
+    void onNumber(const QString &name, const AllowedLists &offers, NumberHandler handler);
     void onValue(const QString &name, Handler handler) { onValue(name, {}, std::move(handler)); }
-    void onValue(const QString &name, const Offers &offers, Handler handler);
+    void onValue(const QString &name, const AllowedLists &offers, Handler handler);
     // All values with names that start like this, such as "in-folder.". The part is the rest of the name.
     void onValues(const QString &start, PartHandler handler) { onValues(start, {}, std::move(handler)); }
-    void onValues(const QString &start, const Offers &offers, PartHandler handler);
+    void onValues(const QString &start, const AllowedLists &offers, PartHandler handler);
     // The mouse is on an element with a preview= of this list, or on none any more. The handler may show something, but
     // nothing that others notice: the page can also have moved under the mouse.
-    void onPreview(const ui::Offer &offer, const PreviewHandler &handler);
+    void onPreview(const ui::AllowedList &offer, const PreviewHandler &handler);
 
     // While this is true, nothing that the player does here has an effect, whatever the theme lets them click.
     void lockWhile(std::function<bool()> isLocked) { m_isLocked = std::move(isLocked); }
@@ -71,7 +71,7 @@ private:
     };
     struct Value
     {
-        Offers offers;
+        AllowedLists offers;
         PartHandler handler;
     };
 

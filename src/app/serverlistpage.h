@@ -38,7 +38,7 @@ public:
     [[nodiscard]] ui::Model model() const;
 
     // Says why the player is not on this server any more, and offers to join it again.
-    void showLost(const RoomServer &server, const QString &reason);
+    void showLost(const ServerInfo &server, const QString &reason);
 
 Q_SIGNALS:
     // The server has let the player in. The room is the receiver's.
@@ -93,7 +93,7 @@ private:
     void joinServer(const QString &id);
     void joinLast();
     void joinAgain();
-    void join(const RoomServer &target);
+    void join(const ServerInfo &target);
     void start(const network::ProxySettings &proxy);
     void onReady();
     void fail(const QString &reason);
@@ -134,7 +134,7 @@ private:
 
     bool m_isJoining = false;
     // Of the last attempt, also after it failed.
-    RoomServer m_target;
+    ServerInfo m_target;
     QString m_joinProblem;
     QElapsedTimer m_sinceJoin;
     // The listener of the attempt that is going on. Ending it ends the callbacks, also those already on their way.

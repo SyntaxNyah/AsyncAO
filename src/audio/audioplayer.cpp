@@ -1,8 +1,8 @@
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 
 #include "audio/output.h"
-#include "audio/song.h"
 #include "audio/songfeed.h"
+#include "audio/songreader.h"
 
 #include <QtAudio>
 
@@ -20,7 +20,7 @@ constexpr std::size_t songAhead = mixRate;
 
 } // namespace
 
-struct Player::PlayingSong
+struct AudioPlayer::PlayingSong
 {
     quint64 id = 0;
     std::size_t channel = 0;
@@ -37,11 +37,11 @@ struct Player::PlayingSong
     QThread thread;
 };
 
-Player::Player(Device device, QObject *parent, timing::TimeSource &time)
+AudioPlayer::AudioPlayer(Device device, QObject *parent, timing::TimeSource &time)
     : QObject(parent), m_time(time), m_mixer(std::make_shared<Mixer>()), m_watch(this)
 {
     m_watch.setInterval(watchTime);
-    connect(&m_watch, &QTimer::timeout, this, &Player::check);
+    connect(&m_watch, &QTimer::timeout, this, &AudioPlayer::check);
     if (device == Device::None) {
         return;
     }
@@ -49,14 +49,14 @@ Player::Player(Device device, QObject *parent, timing::TimeSource &time)
     auto *output = new Output(m_mixer);
     output->moveToThread(&m_outputThread);
     connect(&m_outputThread, &QThread::finished, output, &QObject::deleteLater);
-    connect(this, &Player::deviceWanted, output, &Output::setDevice, Qt::QueuedConnection);
-    connect(output, &Output::devicesChanged, this, &Player::devicesChanged, Qt::QueuedConnection);
-    connect(output, &Output::failed, this, &Player::outputFailed, Qt::QueuedConnection);
+    connect(this, &AudioPlayer::deviceWanted, output, &Output::setDevice, Qt::QueuedConnection);
+    connect(output, &Output::devicesChanged, this, &AudioPlayer::devicesChanged, Qt::QueuedConnection);
+    connect(output, &Output::failed, this, &AudioPlayer::outputFailed, Qt::QueuedConnection);
     m_outputThread.start();
     setDevice({});
 }
 
-Player::~Player()
+AudioPlayer::~AudioPlayer()
 {
     for (const auto &song : m_songs) {
         *song->isCancelled = true;
@@ -69,42 +69,42 @@ Player::~Player()
     m_outputThread.wait();
 }
 
-void Player::setDevice(const QByteArray &id)
+void AudioPlayer::setDevice(const QByteArray &id)
 {
     Q_EMIT deviceWanted(id, QPrivateSignal());
 }
 
-void Player::play(Group group, const SoundPointer &sound, Clock::time_point at, bool isLooping)
+void AudioPlayer::play(Group group, const SoundPointer &sound, Clock::time_point at, bool isLooping)
 {
     // It is only refused after a thousand others in one block.
     (void)m_mixer->send(PlaySound{.group = group, .sound = sound, .at = at, .isLooping = isLooping});
 }
 
-void Player::stop(Group group)
+void AudioPlayer::stop(Group group)
 {
     (void)m_mixer->send(StopSounds{.group = group});
 }
 
-void Player::stopLooping(Group group)
+void AudioPlayer::stopLooping(Group group)
 {
     (void)m_mixer->send(StopSounds{.group = group, .isOnlyLooping = true});
 }
 
-void Player::setVolume(Group group, double volume)
+void AudioPlayer::setVolume(Group group, double volume)
 {
     m_mixer->setVolume(group,
                        QtAudio::convertVolume(static_cast<float>(volume), QtAudio::LogarithmicVolumeScale,
                                               QtAudio::LinearVolumeScale));
 }
 
-void Player::setMusicVolume(std::size_t channel, double volume)
+void AudioPlayer::setMusicVolume(std::size_t channel, double volume)
 {
     m_mixer->setMusicVolume(channel,
                             QtAudio::convertVolume(static_cast<float>(volume), QtAudio::LogarithmicVolumeScale,
                                                    QtAudio::LinearVolumeScale));
 }
 
-Player::PlayingSong *Player::latest(std::size_t channel) const
+AudioPlayer::PlayingSong *AudioPlayer::latest(std::size_t channel) const
 {
     for (const auto &song : std::views::reverse(m_songs)) {
         if (song->channel == channel && !song->isDropped) {
@@ -114,14 +114,14 @@ Player::PlayingSong *Player::latest(std::size_t channel) const
     return nullptr;
 }
 
-void Player::drop(PlayingSong &song)
+void AudioPlayer::drop(PlayingSong &song)
 {
     song.isDropped = true;
     *song.isCancelled = true;
     song.thread.quit();
 }
 
-void Player::playSong(std::size_t channel, const SongRequest &request)
+void AudioPlayer::playSong(std::size_t channel, const SongRequest &request)
 {
     if (channel >= musicChannels || !request.file) {
         return;
@@ -151,19 +151,19 @@ void Player::playSong(std::size_t channel, const SongRequest &request)
     playing->id = id;
     playing->channel = channel;
     playing->feed = feed;
-    auto *song = new Song(request.file, feed, options);
+    auto *song = new SongReader(request.file, feed, options);
     playing->isCancelled = song->isCancelled();
     QThread &thread = playing->thread;
     thread.setObjectName(QStringLiteral("song"));
     song->moveToThread(&thread);
-    connect(&thread, &QThread::started, song, &Song::start);
+    connect(&thread, &QThread::started, song, &SongReader::start);
     connect(&thread, &QThread::finished, song, &QObject::deleteLater);
     connect(
         &thread, &QThread::finished, this,
         [this, id] { std::erase_if(m_songs, [id](const auto &one) { return one->id == id && one->thread.wait(); }); },
         Qt::QueuedConnection);
     connect(
-        this, &Player::loopChanged, song,
+        this, &AudioPlayer::loopChanged, song,
         [song, id](quint64 changed, const LoopPoints &loop) {
             if (changed == id) {
                 song->setLoop(loop);
@@ -171,7 +171,8 @@ void Player::playSong(std::size_t channel, const SongRequest &request)
         },
         Qt::QueuedConnection);
     connect(
-        song, &Song::failed, this, [this, id](const QString &text) { onSongFailed(id, text); }, Qt::QueuedConnection);
+        song, &SongReader::failed, this, [this, id](const QString &text) { onSongFailed(id, text); },
+        Qt::QueuedConnection);
     m_songs.push_back(std::move(playing));
     thread.start();
     m_watch.start();
@@ -183,7 +184,7 @@ void Player::playSong(std::size_t channel, const SongRequest &request)
                                  .inStepFrom = inStepFrom});
 }
 
-Player::PlayingSong *Player::find(quint64 id) const
+AudioPlayer::PlayingSong *AudioPlayer::find(quint64 id) const
 {
     for (const auto &song : m_songs) {
         if (song->id == id && !song->isDropped) {
@@ -193,7 +194,7 @@ Player::PlayingSong *Player::find(quint64 id) const
     return nullptr;
 }
 
-void Player::check()
+void AudioPlayer::check()
 {
     m_mixer->collect();
     // By id, as a slot can start or stop songs.
@@ -219,7 +220,7 @@ void Player::check()
     }
 }
 
-void Player::onSongStarted(PlayingSong &song)
+void AudioPlayer::onSongStarted(PlayingSong &song)
 {
     song.wasStarted = true;
     const std::size_t channel = song.channel;
@@ -232,7 +233,7 @@ void Player::onSongStarted(PlayingSong &song)
     Q_EMIT songStarted(channel);
 }
 
-void Player::onSongFailed(quint64 id, const QString &text)
+void AudioPlayer::onSongFailed(quint64 id, const QString &text)
 {
     PlayingSong *song = find(id);
     if (song == nullptr) {
@@ -248,7 +249,7 @@ void Player::onSongFailed(quint64 id, const QString &text)
     Q_EMIT songFailed(channel, text);
 }
 
-void Player::stopSong(std::size_t channel, std::chrono::milliseconds fadeOut)
+void AudioPlayer::stopSong(std::size_t channel, std::chrono::milliseconds fadeOut)
 {
     if (channel >= musicChannels) {
         return;
@@ -261,14 +262,14 @@ void Player::stopSong(std::size_t channel, std::chrono::milliseconds fadeOut)
     (void)m_mixer->send(StopSong{.channel = channel, .fadeOut = fadeOut});
 }
 
-void Player::setLoop(std::size_t channel, const LoopPoints &loop)
+void AudioPlayer::setLoop(std::size_t channel, const LoopPoints &loop)
 {
     if (const PlayingSong *song = latest(channel)) {
         Q_EMIT loopChanged(song->id, loop, QPrivateSignal());
     }
 }
 
-bool Player::hasSongsAhead() const
+bool AudioPlayer::hasSongsAhead() const
 {
     return std::ranges::all_of(m_songs, [](const auto &song) {
         return song->isDropped || song->hasFailed || song->feed->isComplete
@@ -276,7 +277,7 @@ bool Player::hasSongsAhead() const
     });
 }
 
-std::optional<SongPosition> Player::position(std::size_t channel) const
+std::optional<SongPosition> AudioPlayer::position(std::size_t channel) const
 {
     const PlayingSong *heard = nullptr;
     for (const auto &song : m_songs) {
@@ -292,4 +293,4 @@ std::optional<SongPosition> Player::position(std::size_t channel) const
 
 } // namespace ao::audio
 
-#include "moc_player.cpp"
+#include "moc_audioplayer.cpp"

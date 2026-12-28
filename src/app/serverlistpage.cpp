@@ -480,10 +480,10 @@ void ServerListPage::joinLast()
 
 void ServerListPage::joinAgain()
 {
-    join(RoomServer(m_target));
+    join(ServerInfo(m_target));
 }
 
-void ServerListPage::join(const RoomServer &target)
+void ServerListPage::join(const ServerInfo &target)
 {
     m_attempt.reset();
     m_room.reset();
@@ -523,7 +523,7 @@ void ServerListPage::onReady()
     Q_EMIT joined(std::exchange(m_room, nullptr));
 }
 
-void ServerListPage::showLost(const RoomServer &server, const QString &reason)
+void ServerListPage::showLost(const ServerInfo &server, const QString &reason)
 {
     m_target = server;
     m_joinProblem = reason;

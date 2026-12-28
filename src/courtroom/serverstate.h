@@ -33,7 +33,7 @@ struct Area
     bool operator==(const Area &) const = default;
 };
 
-struct Player
+struct PlayerInfo
 {
     int id = 0;
     QString oocName;
@@ -42,11 +42,11 @@ struct Player
     int areaId = 0;
     // What moderators recognise the player by; empty for everyone else.
     QString ipid;
-    bool operator==(const Player &) const = default;
+    bool operator==(const PlayerInfo &) const = default;
 };
 
 // What the player is called in lists; empty while nothing is known.
-[[nodiscard]] QString nameOf(const Player &player);
+[[nodiscard]] QString nameOf(const PlayerInfo &player);
 
 struct Song
 {
@@ -67,12 +67,12 @@ struct Song
 // The song servers know as silence.
 inline constexpr QLatin1StringView stopSong{"~stop.mp3"};
 
-struct Background
+struct AreaBackground
 {
     QString name;
     // Nothing when the background comes without one. With a position, even an empty one, the stage starts over.
     std::optional<QString> position;
-    bool operator==(const Background &) const = default;
+    bool operator==(const AreaBackground &) const = default;
 };
 
 // One of the clocks a server can show. It holds when it ends, so that it runs on without more packets.

@@ -1,5 +1,5 @@
 #include "../audio/wavfile.h"
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "courtroomserver.h"
 #include "input.h"
 
@@ -391,7 +391,7 @@ void MusicPartTest::theLoopFileIsUsed()
     constexpr std::size_t loopStart = 1000;
     constexpr std::size_t loopEnd = 200'000;
     open();
-    const QSignalSpy loops(m_sound.get(), &ao::audio::Player::loopChanged);
+    const QSignalSpy loops(m_sound.get(), &ao::audio::AudioPlayer::loopChanged);
     serveSong(u"loop.wav"_s, length);
     m_web->serve(u"/base/sounds/music/loop.wav.txt"_s, "loop_start=1000\nloop_end=200000\n");
     send(u"MC#loop.wav#0##1#0#0#%"_s);

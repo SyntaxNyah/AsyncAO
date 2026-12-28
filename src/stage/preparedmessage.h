@@ -47,7 +47,7 @@ public:
         // The message does not wait for it.
         SpritePointer sticker;
     };
-    struct Heard
+    struct SoundSet
     {
         audio::SoundPointer shout;
         audio::SoundPointer message;
@@ -57,9 +57,9 @@ public:
     };
 
     // Somebody next to the speaker, with their pictures.
-    struct Beside
+    struct PreparedCompanion
     {
-        courtroom::Companion who;
+        courtroom::Companion companion;
         SpritePointer picture;
         courtroom::CharacterFile file;
     };
@@ -78,9 +78,9 @@ public:
     [[nodiscard]] const courtroom::ChatMessage &message() const { return *m_message; }
     [[nodiscard]] const courtroom::CharacterFile &speakerFile() const { return m_speakerFile; }
     // From the farthest to the nearest.
-    [[nodiscard]] const std::vector<Beside> &beside() const { return m_beside; }
+    [[nodiscard]] const std::vector<PreparedCompanion> &companions() const { return m_companions; }
     [[nodiscard]] const Pictures &pictures() const { return m_pictures; }
-    [[nodiscard]] const Heard &sounds() const { return m_heard; }
+    [[nodiscard]] const SoundSet &sounds() const { return m_soundSet; }
     // Without a picture when there is no such effect.
     [[nodiscard]] const PreparedEffect &effect() const { return m_effect; }
     // Of all flashes in the message.
@@ -106,7 +106,7 @@ private:
     void askForPictures();
     // For what the speaker's file decides.
     void useSpeakerFile();
-    void askForSound(audio::SoundPointer Heard::*target, const QList<QUrl> &names, media::Group group);
+    void askForSound(audio::SoundPointer SoundSet::*target, const QList<QUrl> &names, media::Group group);
     void readFile(courtroom::CharacterFile &target, const QString &character);
     void askForEffects();
     void askForEffect(PreparedEffect &target, const QString &folder, const QString &name);
@@ -128,9 +128,9 @@ private:
     Sounds &m_sounds;
     courtroom::CharacterFile m_speakerFile;
     // Never longer once it is made, as files are read into it.
-    std::vector<Beside> m_beside;
+    std::vector<PreparedCompanion> m_companions;
     Pictures m_pictures;
-    Heard m_heard;
+    SoundSet m_soundSet;
     PreparedEffect m_effect;
     PreparedEffect m_flash;
     QList<courtroom::FrameEvent> m_frameEvents;

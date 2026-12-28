@@ -48,7 +48,7 @@ std::expected<ReadDemo, QString> read(const QString &path, const demo::Script &k
 } // namespace
 
 DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &media, QString assets,
-                       audio::Player::Device device, timing::TimeSource &time, const demo::Script &script)
+                       audio::AudioPlayer::Device device, timing::TimeSource &time, const demo::Script &script)
     : m_settings(settings), m_media(media), m_name(QFileInfo(path).completeBaseName()),
       m_otherAssets(std::move(assets)), m_time(time), m_player(device, nullptr, time), m_volumes(settings, m_player),
       m_sprites(media.manager()), m_sounds(media.manager()), m_music(media.manager(), m_player),
@@ -186,7 +186,7 @@ void DemoPlayer::listLines()
             line.kind = DemoLine::Kind::Song;
             line.name = nameOf(*song);
             line.text = courtroom::songName(song->track);
-        } else if (const auto *ooc = std::get_if<demo::OocLine>(&event.what)) {
+        } else if (const auto *ooc = std::get_if<demo::OocMessage>(&event.what)) {
             line.kind = DemoLine::Kind::Ooc;
             line.name = ooc->name;
             line.text = ooc->text;
@@ -285,12 +285,12 @@ void DemoPlayer::processNextEvent()
         const demo::Message wanted = asWanted(*message, m_settings);
         m_waiting.insert(wanted.get(), number);
         m_stage.add(wanted);
-    } else if (const auto *background = std::get_if<courtroom::Background>(&event.what)) {
+    } else if (const auto *background = std::get_if<courtroom::AreaBackground>(&event.what)) {
         m_stage.setBackground(*background);
     } else if (std::holds_alternative<courtroom::Song>(event.what)) {
         updateSongs();
         setLineOf(number);
-    } else if (std::holds_alternative<demo::OocLine>(event.what)) {
+    } else if (std::holds_alternative<demo::OocMessage>(event.what)) {
         setLineOf(number);
     } else if (const auto *announcement = std::get_if<demo::Announcement>(&event.what)) {
         m_announcements.announce(announcement->animation, announcement->name);
@@ -340,7 +340,7 @@ void DemoPlayer::show(const demo::Moment &moment, milliseconds position, millise
     m_waiting.clear();
     m_shownMessage = moment.message;
 
-    courtroom::Background background = moment.background;
+    courtroom::AreaBackground background = moment.background;
     if (moment.message) {
         // The stage goes from one message to the other, and does not start over.
         background.position.reset();

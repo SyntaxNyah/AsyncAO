@@ -33,8 +33,8 @@ courtroom::ChatMessage wordsOf(const courtroom::ChatMessage &message)
 
 } // namespace
 
-Comments::Comments(viewport::Viewport &viewport, const Background &background, media::MediaManager &media,
-                   Sprites &sprites, Sounds &sounds, audio::Player &player, QObject *parent)
+Comments::Comments(viewport::Viewport &viewport, const BackgroundLoader &background, media::MediaManager &media,
+                   Sprites &sprites, Sounds &sounds, audio::AudioPlayer &player, QObject *parent)
     : QObject(parent), m_viewport(viewport), m_background(background), m_media(media), m_sprites(sprites),
       m_sounds(sounds), m_audio(player)
 {
@@ -79,17 +79,17 @@ void Comments::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
     const auto prepared = std::make_shared<PreparedMessage>(message, PreparedMessage::Extras(), m_background.assets(),
                                                             m_media, m_sprites, m_sounds);
     connect(prepared.get(), &PreparedMessage::changed, this, &Comments::advance, Qt::QueuedConnection);
-    m_queue.push_back({.message = prepared, .place = m_background.at(message->position)});
+    m_queue.push_back({.message = prepared, .view = m_background.at(message->position)});
     advance();
 }
 
 void Comments::onBackgroundChanged()
 {
     for (Queued &queued : m_queue) {
-        queued.place = m_background.at(queued.message->message().position);
+        queued.view = m_background.at(queued.message->message().position);
     }
     if (m_current != nullptr) {
-        m_nextPlace = m_background.at(m_current->message().position);
+        m_nextView = m_background.at(m_current->message().position);
     }
     advance();
 }
@@ -106,8 +106,8 @@ void Comments::emptyCorner()
         return;
     }
     m_current.reset();
-    m_place.reset();
-    m_nextPlace.reset();
+    m_view.reset();
+    m_nextView.reset();
     m_player = -1;
     m_text = {};
     advance();
@@ -159,7 +159,7 @@ bool Comments::canBegin(Time now)
     const Time since = m_waitingSince.value_or(now);
     m_waitingSince = since;
     Queued &next = m_queue.front();
-    const bool hasPlace = next.place && m_background.isReady(*next.place);
+    const bool hasPlace = next.view && m_background.isReady(*next.view);
     return (hasPlace && next.message->isReady()) || now >= since + longestWait;
 }
 
@@ -167,7 +167,7 @@ void Comments::begin(Time now)
 {
     m_waitingSince.reset();
     m_current = m_queue.front().message;
-    m_nextPlace = m_queue.front().place;
+    m_nextView = m_queue.front().view;
     m_queue.pop_front();
     const courtroom::ChatMessage &message = m_current->message();
     m_plan = courtroom::planMessage(wordsOf(message), {}, std::nullopt, m_options.textSpeed);
@@ -215,20 +215,20 @@ void Comments::updatePlayback(Time now)
 
 void Comments::changePosition(Time now)
 {
-    if (!m_nextPlace || !m_background.isReady(*m_nextPlace)) {
+    if (!m_nextView || !m_background.isReady(*m_nextView)) {
         return;
     }
-    if (!m_place || m_place->picture != m_nextPlace->picture) {
-        m_placeStart = now;
+    if (!m_view || m_view->picture != m_nextView->picture) {
+        m_viewStart = now;
     }
-    m_place = std::exchange(m_nextPlace, std::nullopt);
+    m_view = std::exchange(m_nextView, std::nullopt);
 }
 
-void Comments::addBackground(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const
+void Comments::addBackground(QList<viewport::Layer> &layers, SpritePointer BackgroundView::*picture) const
 {
-    if (m_place && hasPicture((*m_place).*picture)) {
-        layers.append(layerOf(*m_place, (*m_place).*picture, m_viewport.size(), m_options.usualScaling));
-        layers.last().start = m_placeStart;
+    if (m_view && hasPicture((*m_view).*picture)) {
+        layers.append(layerOf(*m_view, (*m_view).*picture, m_viewport.size(), m_options.usualScaling));
+        layers.last().start = m_viewStart;
     }
 }
 
@@ -241,7 +241,7 @@ void Comments::showPicture()
     const courtroom::ChatMessage &message = m_current->message();
     const auto moment = m_plan.at(std::chrono::floor<milliseconds>(m_viewport.now() - m_start));
     QList<viewport::Layer> layers;
-    addBackground(layers, &BackgroundPlace::picture);
+    addBackground(layers, &BackgroundView::picture);
     const PreparedMessage::Pictures &pictures = m_current->pictures();
     const bool isTalking = moment && moment->pose == courtroom::Pose::Talking && hasPicture(pictures.talking);
     const SpritePointer &picture = isTalking ? pictures.talking : pictures.idle;
@@ -255,7 +255,7 @@ void Comments::showPicture()
     }
     // As on the stage, where one who is seen from near has none.
     if (!message.zooms && (!moment || moment->hasDesk)) {
-        addBackground(layers, &BackgroundPlace::desk);
+        addBackground(layers, &BackgroundView::desk);
     }
     m_viewport.setLayers(layers);
 }

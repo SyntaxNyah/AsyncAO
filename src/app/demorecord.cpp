@@ -48,7 +48,7 @@ void DemoRecord::begin()
     }
     write(characters);
     write(ao2::ASS{.asset_url = m_room.assets().base().toString(), .extras = {}});
-    const courtroom::Background &background = m_room.background();
+    const courtroom::AreaBackground &background = m_room.background();
     write(ao2::BN{.background = background.name, .position = background.position, .extras = {}});
     if (!m_room.evidence().isEmpty()) {
         write(ao2::LE{.evidence = m_room.evidence(), .extras = {}});

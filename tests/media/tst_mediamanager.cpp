@@ -62,8 +62,8 @@ private Q_SLOTS:
 private:
     void open();
     [[nodiscard]] QUrl url(const QString &path) const { return m_web->url(u"/base/"_s + path); }
-    [[nodiscard]] Key sprite(const QString &name) const;
-    std::optional<MediaResult> find(const Key &key);
+    [[nodiscard]] MediaKey sprite(const QString &name) const;
+    std::optional<MediaResult> find(const MediaKey &key);
     static std::optional<MediaResult> wait(const QFuture<MediaResult> &future);
     [[nodiscard]] bool write(const QString &path, const QByteArray &bytes) const;
     // What was asked of the server, without its list of formats.
@@ -112,7 +112,7 @@ void MediaManagerTest::open()
     m_media->useServer(url({}), {});
 }
 
-Key MediaManagerTest::sprite(const QString &name) const
+MediaKey MediaManagerTest::sprite(const QString &name) const
 {
     return {.name = url(u"characters/phoenix/"_s + name), .otherSpellings = {}, .group = Group::Sprite};
 }
@@ -125,7 +125,7 @@ std::optional<MediaResult> MediaManagerTest::wait(const QFuture<MediaResult> &fu
     return future.result();
 }
 
-std::optional<MediaResult> MediaManagerTest::find(const Key &key)
+std::optional<MediaResult> MediaManagerTest::find(const MediaKey &key)
 {
     return wait(m_media->get(key));
 }
@@ -204,7 +204,7 @@ void MediaManagerTest::theFirstSpellingWins()
 {
     m_web->on("/base/extensions.json", {.body = R"({"emote_extensions": [".png"]})", .header = {}});
     m_web->on("/base/characters/phoenix/plain.png", {.body = "plain", .header = {}});
-    Key key = sprite(u"(a)plain"_s);
+    MediaKey key = sprite(u"(a)plain"_s);
     key.otherSpellings = {sprite(u"(a)/plain"_s).name, sprite(u"plain"_s).name, sprite(u"never"_s).name};
 
     QCOMPARE(bytesOf(find(key)), "plain");
@@ -219,7 +219,7 @@ void MediaManagerTest::aFailureIsNotTakenForAMissingFile()
     m_web->on("/base/extensions.json", {.body = R"({"emote_extensions": [".png"]})", .header = {}});
     m_web->on("/base/characters/phoenix/(a)x.png", {.status = "403 Forbidden", .body = "no", .header = {}});
     m_web->on("/base/characters/phoenix/x.png", {.body = "another picture", .header = {}});
-    Key key = sprite(u"(a)x"_s);
+    MediaKey key = sprite(u"(a)x"_s);
     key.otherSpellings = {sprite(u"x"_s).name};
 
     const auto result = find(key);
@@ -375,7 +375,7 @@ void MediaManagerTest::whatIsNeededNowGoesFirst()
 {
     constexpr int count = 40;
     QList<QFuture<MediaResult>> futures;
-    const auto exact = [this](const QString &name) { return Key{.name = url(name), .otherSpellings = {}}; };
+    const auto exact = [this](const QString &name) { return MediaKey{.name = url(name), .otherSpellings = {}}; };
     for (int i = 0; i < count; ++i) {
         futures.append(m_media->get(exact(u"later%1"_s.arg(i))));
     }
@@ -432,7 +432,7 @@ void MediaManagerTest::nothingElseFromElsewhere()
 void MediaManagerTest::aSongIsHandedOutWhileItArrives()
 {
     m_web->on("/base/a.opus", {.body = QByteArray(1000, 'a'), .header = {}, .stallAfter = 400});
-    const Key song{.name = url(u"a.opus"_s), .otherSpellings = {}, .isStream = true};
+    const MediaKey song{.name = url(u"a.opus"_s), .otherSpellings = {}, .isStream = true};
 
     const auto first = find(song);
     QVERIFY(first && *first && (*first)->stream);
@@ -448,7 +448,7 @@ void MediaManagerTest::aStreamedSongIsKept()
 {
     const QByteArray bytes(100'000, 'a');
     m_web->on("/base/a.opus", {.body = bytes, .header = {}});
-    const Key song{.name = url(u"a.opus"_s), .otherSpellings = {}, .isStream = true};
+    const MediaKey song{.name = url(u"a.opus"_s), .otherSpellings = {}, .isStream = true};
     {
         const auto first = find(song);
         QVERIFY(first && *first);
@@ -528,7 +528,7 @@ void MediaManagerTest::manySpellings()
     m_media->setSources(Source::Folders);
     m_media->setFolders({m_folder->path()}, {});
     QVERIFY(write(u"last/a"_s, "found"));
-    Key key{.name = url(u"first/a"_s), .otherSpellings = {}};
+    MediaKey key{.name = url(u"first/a"_s), .otherSpellings = {}};
     for (int i = 0; i < spellings; ++i) {
         key.otherSpellings.append(url(u"%1/a"_s.arg(i)));
     }

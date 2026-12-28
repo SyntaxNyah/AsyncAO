@@ -55,7 +55,7 @@ Q_SIGNALS:
     void assetAddressChanged(const QString &address);
     void featuresChanged(const ao::courtroom::ServerFeatures &features);
     void charactersChanged(const QList<ao::courtroom::Character> &characters);
-    void playersChanged(const QList<ao::courtroom::Player> &players);
+    void playersChanged(const QList<ao::courtroom::PlayerInfo> &players);
     // A login counts for all players of the connection.
     void moderatorStateChanged(ao2::AuthState state);
     void removed(ao::courtroom::RemovalKind kind, const QString &reason);
@@ -109,7 +109,7 @@ private:
     std::optional<int> m_recipient;
 
     QList<Character> m_characters;
-    std::map<int, Player> m_players;
+    std::map<int, PlayerInfo> m_players;
 
     QTimer m_pingTimer{this};
     // A network that is gone can take minutes to say so.

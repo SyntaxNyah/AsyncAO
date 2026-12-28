@@ -14,14 +14,14 @@ namespace ao::audio {
 
 // Reads a song into its feed, a few seconds ahead of what is heard. The thread this lives on waits for a file that is
 // still arriving, so each song has a thread of its own.
-class Song : public QObject
+class SongReader : public QObject
 {
     Q_OBJECT
 
 public:
-    Song(std::shared_ptr<media::GrowingFile> file, std::shared_ptr<SongFeed> feed, const SoundOptions &options);
-    Q_DISABLE_COPY_MOVE(Song)
-    ~Song() override = default;
+    SongReader(std::shared_ptr<media::GrowingFile> file, std::shared_ptr<SongFeed> feed, const SoundOptions &options);
+    Q_DISABLE_COPY_MOVE(SongReader)
+    ~SongReader() override = default;
 
     // Setting it, from any thread, ends a wait for the file. It outlives the song.
     [[nodiscard]] const std::shared_ptr<std::atomic<bool>> &isCancelled() const { return m_isCancelled; }

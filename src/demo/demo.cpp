@@ -23,7 +23,7 @@ void advance(Moment &moment, const Demo &demo)
         if (!isComment(**message)) {
             moment.message = number;
         }
-    } else if (const auto *background = std::get_if<courtroom::Background>(&event.what)) {
+    } else if (const auto *background = std::get_if<courtroom::AreaBackground>(&event.what)) {
         moment.background = *background;
         if (background->position) {
             // The stage starts over.

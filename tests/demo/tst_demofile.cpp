@@ -58,8 +58,8 @@ private Q_SLOTS:
         QCOMPARE(demo->characters, (QStringList{u"Phoenix"_s, u"Maya"_s}));
         QCOMPARE(messagesOf(*demo), u"One@1000 Three@3500"_s);
         QCOMPARE(demo->events.size(), 4);
-        QCOMPARE(std::get<ao::courtroom::Background>(demo->events.at(0).what).name, u"court"_s);
-        QCOMPARE(std::get<OocLine>(demo->events.at(2).what).text, u"Two\nlines"_s);
+        QCOMPARE(std::get<ao::courtroom::AreaBackground>(demo->events.at(0).what).name, u"court"_s);
+        QCOMPARE(std::get<OocMessage>(demo->events.at(2).what).text, u"Two\nlines"_s);
         QVERIFY(demo->length > milliseconds(3500));
         QCOMPARE(demo->length, milliseconds(3500) + lengthOf(*std::get<Message>(demo->events.at(3).what)));
     }

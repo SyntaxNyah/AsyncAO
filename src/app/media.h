@@ -23,7 +23,7 @@ public:
     Q_DISABLE_COPY_MOVE(Media)
     ~Media() override;
 
-    struct Server
+    struct AssetServer
     {
         // The address of its files.
         QUrl assets;
@@ -34,7 +34,7 @@ public:
     // Besides those it has. Does nothing without an address.
     void useServer(const QUrl &assets, const QString &name);
     // In the order in which they were joined.
-    [[nodiscard]] const QList<Server> &servers() const { return m_servers; }
+    [[nodiscard]] const QList<AssetServer> &servers() const { return m_servers; }
 
 Q_SIGNALS:
     void serverChanged(const QUrl &assets, const QList<QUrl> &mirrors);
@@ -53,7 +53,7 @@ private:
     config::Settings &m_settings;
     passwords::PasswordStore &m_passwords;
     QStringList m_packages;
-    QList<Server> m_servers;
+    QList<AssetServer> m_servers;
     QThread m_thread;
     // Deleted on its thread.
     media::MediaManager *m_manager;

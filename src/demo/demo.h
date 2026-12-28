@@ -38,7 +38,7 @@ struct Testimony
     bool isRecorded = false;
 };
 
-struct OocLine
+struct OocMessage
 {
     QString name;
     QString text;
@@ -51,8 +51,8 @@ struct Event
     std::chrono::milliseconds time{0};
     // The place in the script of what it comes from.
     qsizetype record = 0;
-    std::variant<Message, courtroom::Background, courtroom::Song, Health, Evidence, ao2::TI, Announcement, Testimony,
-                 OocLine>
+    std::variant<Message, courtroom::AreaBackground, courtroom::Song, Health, Evidence, ao2::TI, Announcement,
+                 Testimony, OocMessage>
         what;
 };
 
@@ -77,7 +77,7 @@ struct Moment
     qsizetype next = 0;
     // The event with the last message; nothing while nobody is on the stage.
     std::optional<qsizetype> message;
-    courtroom::Background background;
+    courtroom::AreaBackground background;
     // The events with the last songs of the channels.
     std::array<std::optional<qsizetype>, 2> songs;
     std::array<std::optional<int>, 2> health;

@@ -22,7 +22,7 @@ std::optional<int> entryIndex(const QString &id, int list)
     return isOfList ? values::numberIn(id.section(u'-', 1, 1)) : std::nullopt;
 }
 
-QString shownName(const courtroom::Player &player)
+QString shownName(const courtroom::PlayerInfo &player)
 {
     const QString name = courtroom::nameOf(player);
     return name.isEmpty() ? QCoreApplication::translate("Entries", "Player %1").arg(player.id) : name;
@@ -30,22 +30,22 @@ QString shownName(const courtroom::Player &player)
 
 QString shownName(const Room &room, int player)
 {
-    const auto known = std::ranges::find(room.players(), player, &courtroom::Player::id);
+    const auto known = std::ranges::find(room.players(), player, &courtroom::PlayerInfo::id);
     if (known != room.players().end()) {
         return shownName(*known);
     }
-    courtroom::Player unknown;
+    courtroom::PlayerInfo unknown;
     unknown.id = player;
     return shownName(unknown);
 }
 
-QString searchedText(const courtroom::Player &player)
+QString searchedText(const courtroom::PlayerInfo &player)
 {
     return QStringList{QString::number(player.id), player.showname, player.character, player.oocName, player.ipid}.join(
         u' ');
 }
 
-ui::Model::Entry playerEntry(const Room &room, const courtroom::Player &player)
+ui::Model::Entry playerEntry(const Room &room, const courtroom::PlayerInfo &player)
 {
     const QString name = shownName(player);
     const bool hasCharacter = !player.character.isEmpty();

@@ -47,7 +47,7 @@ Media::~Media()
 
 void Media::useServer(const QUrl &assets, const QString &name)
 {
-    if (!assets.isEmpty() && !std::ranges::contains(m_servers, assets, &Server::assets)) {
+    if (!assets.isEmpty() && !std::ranges::contains(m_servers, assets, &AssetServer::assets)) {
         m_servers.append({.assets = assets, .name = name});
         sendServer(assets);
     }
@@ -68,7 +68,7 @@ void Media::onSettingChanged(const QString &key)
     } else if (key == m_settings.mediaFolders.key()) {
         sendFolders();
     } else if (key == m_settings.extraHosts.key()) {
-        for (const Server &server : std::as_const(m_servers)) {
+        for (const AssetServer &server : std::as_const(m_servers)) {
             sendServer(server.assets);
         }
     } else if (key.startsWith(u"media/")) {

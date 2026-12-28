@@ -30,7 +30,7 @@ struct Release
 };
 
 // The release to move to.
-struct Offer
+struct AvailableUpdate
 {
     // The tag without its v.
     QString version;
@@ -51,8 +51,8 @@ struct Offer
 
 // Releases without the asset are not looked at. A stable version only moves up. A pre-release moves to the highest
 // stable release above it, else to the newest one. Without pre-releases only stable releases count.
-[[nodiscard]] std::optional<Offer> chooseRelease(const QList<Release> &releases, const Version &current,
-                                                 bool includePrereleases, const QString &assetName);
+[[nodiscard]] std::optional<AvailableUpdate> chooseRelease(const QList<Release> &releases, const Version &current,
+                                                           bool includePrereleases, const QString &assetName);
 
 // The SHA-256 that the list of sums gives for this file name.
 [[nodiscard]] std::optional<QByteArray> parseSums(const QByteArray &sums, const QString &assetName);

@@ -60,7 +60,7 @@ Q_SIGNALS:
 
     void removeLeftoversRequested();
     void checkRequested(bool includePrereleases, const ao::network::ProxySettings &proxy);
-    void installRequested(const ao::update::Offer &offer, const ao::network::ProxySettings &proxy);
+    void installRequested(const ao::update::AvailableUpdate &offer, const ao::network::ProxySettings &proxy);
 
 private:
     enum class Check {
@@ -78,7 +78,7 @@ private:
 
     [[nodiscard]] bool isDevelopment() const { return !m_current; }
     void onSettingChanged(const QString &key);
-    void onChecked(bool includePrereleases, const std::optional<update::Offer> &offer, bool canInstall);
+    void onChecked(bool includePrereleases, const std::optional<update::AvailableUpdate> &offer, bool canInstall);
     void onCheckFailed(bool includePrereleases, const QString &error);
     void onProgress(qint64 received, qint64 total);
     void onInstalled(const QString &program);
@@ -96,7 +96,7 @@ private:
     Check m_check = Check::NotYet;
     QString m_checkError;
     QDateTime m_checkedAt;
-    std::optional<update::Offer> m_offer;
+    std::optional<update::AvailableUpdate> m_offer;
     // Those of the offer.
     QList<NoteBlock> m_notes;
     bool m_canInstall = false;

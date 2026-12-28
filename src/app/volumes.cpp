@@ -9,7 +9,7 @@
 
 namespace ao::app {
 
-Volumes::Volumes(const config::Settings &settings, audio::Player &player) : m_settings(settings), m_player(player)
+Volumes::Volumes(const config::Settings &settings, audio::AudioPlayer &player) : m_settings(settings), m_player(player)
 {
     connect(&settings, &config::Settings::valueChanged, this, &Volumes::apply);
     apply();

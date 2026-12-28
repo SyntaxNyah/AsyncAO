@@ -124,7 +124,7 @@ void DemoPageTest::openDemo(const QStringList &records)
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(records.join(u'\n').toUtf8());
     file.close();
-    m_demo = std::make_shared<DemoPlayer>(path, *m_settings, *m_media, QString(), ao::audio::Player::Device::None);
+    m_demo = std::make_shared<DemoPlayer>(path, *m_settings, *m_media, QString(), ao::audio::AudioPlayer::Device::None);
     m_editor = std::make_shared<DemoEditor>(path, m_demo);
     m_video = std::make_shared<DemoExport>(path, *m_settings, *m_media, *m_pictures, QString());
     m_demoWindow = std::make_unique<QQuickWindow>();

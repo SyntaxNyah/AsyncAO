@@ -34,7 +34,7 @@ private:
     void handleInput();
     void updateChosenPlayer();
     void list();
-    [[nodiscard]] ui::Model::Entry entryOf(const courtroom::Player &player) const;
+    [[nodiscard]] ui::Model::Entry entryOf(const courtroom::PlayerInfo &player) const;
     [[nodiscard]] QString areaName(int area) const;
     [[nodiscard]] bool isThere(int player) const;
     void muteByName();

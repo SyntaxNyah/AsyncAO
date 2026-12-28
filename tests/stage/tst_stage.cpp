@@ -128,7 +128,7 @@ private:
     std::unique_ptr<MediaManager> m_media;
     std::unique_ptr<Sprites> m_sprites;
     std::unique_ptr<Sounds> m_sounds;
-    std::unique_ptr<ao::audio::Player> m_player;
+    std::unique_ptr<ao::audio::AudioPlayer> m_player;
     std::unique_ptr<QQuickWindow> m_window;
     std::unique_ptr<ao::stage::Viewports> m_viewports;
     std::unique_ptr<Stage> m_stage;
@@ -174,7 +174,7 @@ void StageTest::init()
     m_media->setFolders({m_folder->path()}, {});
     m_sprites = std::make_unique<Sprites>(*m_media);
     m_sounds = std::make_unique<Sounds>(*m_media);
-    m_player = std::make_unique<ao::audio::Player>(ao::audio::Player::Device::None);
+    m_player = std::make_unique<ao::audio::AudioPlayer>(ao::audio::AudioPlayer::Device::None);
     m_window = std::make_unique<QQuickWindow>();
     m_window->resize(windowSize);
     m_viewports = std::make_unique<ao::stage::Viewports>();
@@ -1014,9 +1014,9 @@ void StageTest::aLateSoundFindsNobody()
 {
     constexpr int often = 50;
     for (int i = 0; i < often; ++i) {
-        const ao::media::Key key{.name = QUrl(u"http://127.0.0.1:1/base/sounds/general/%1"_s.arg(i)),
-                                 .otherSpellings = {},
-                                 .group = ao::media::Group::Sound};
+        const ao::media::MediaKey key{.name = QUrl(u"http://127.0.0.1:1/base/sounds/general/%1"_s.arg(i)),
+                                      .otherSpellings = {},
+                                      .group = ao::media::Group::Sound};
         auto sounds = std::make_unique<Sounds>(*m_media);
         const auto sound = sounds->get({key.name}, key.group);
         const auto file = m_media->get(key);

@@ -30,7 +30,7 @@ bool isYesOrNo(const config::Settings &settings, const QString &key)
 }
 
 // The texts that the player chooses instead of typing them, with the lists they are in.
-QHash<QString, Handlers::Offers> choicesOf(const config::Settings &settings)
+QHash<QString, Handlers::AllowedLists> choicesOf(const config::Settings &settings)
 {
     return {{settings.themeName.key(), {{u"themes"_s}}},
             {settings.themeSubtheme.key(), {{u"theme.subthemes"_s}}},

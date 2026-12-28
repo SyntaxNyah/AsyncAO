@@ -72,10 +72,10 @@ std::optional<QString> Argument::playerText() const
     return m_source == Source::Player || m_text.isEmpty() ? std::optional(m_text) : std::nullopt;
 }
 
-std::optional<QString> Argument::entryOf(const QList<Offer> &offers) const
+std::optional<QString> Argument::entryOf(const QList<AllowedList> &offers) const
 {
     const bool isOffered
-        = m_source == Source::Entry && std::ranges::any_of(offers, [this](const Offer &offer) {
+        = m_source == Source::Entry && std::ranges::any_of(offers, [this](const AllowedList &offer) {
               return offer.key == m_key
                   && (offer.list.endsWith(u'.') ? m_list.startsWith(offer.list) : m_list == offer.list);
           });

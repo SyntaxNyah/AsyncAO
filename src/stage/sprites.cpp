@@ -34,7 +34,7 @@ qsizetype bytesOf(const images::Animation &picture)
 
 struct Sprites::Loading
 {
-    media::Key key;
+    media::MediaKey key;
     std::shared_ptr<Sprite> sprite = std::make_shared<Sprite>();
 };
 
@@ -79,7 +79,7 @@ void Sprites::find(const std::shared_ptr<Loading> &loading)
     });
 }
 
-void Sprites::decode(const std::shared_ptr<Loading> &loading, const media::File &file)
+void Sprites::decode(const std::shared_ptr<Loading> &loading, const media::MediaFile &file)
 {
     auto *watcher = new QFutureWatcher<images::Decoded>(this);
     connect(watcher, &QFutureWatcher<images::Decoded>::resultReadyAt, this,

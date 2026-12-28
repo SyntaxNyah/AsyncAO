@@ -52,7 +52,7 @@ void PlayerPart::handleInput()
     // One that is chosen, or every message of its character.
     m_handlers.onAction(u"players.mute"_s, [this](const QString &) {
         const auto &players = m_courtroom.room().players();
-        const auto chosen = std::ranges::find(players, m_chosen.value_or(-1), &courtroom::Player::id);
+        const auto chosen = std::ranges::find(players, m_chosen.value_or(-1), &courtroom::PlayerInfo::id);
         if (const int character = chosen != players.end() ? m_courtroom.room().characterNamed(chosen->character) : -1;
             character >= 0) {
             m_courtroom.muteCharacter(character, !m_courtroom.mutedCharacters().contains(character));
@@ -127,7 +127,7 @@ void PlayerPart::updateChosenPlayer()
 
 bool PlayerPart::isThere(int player) const
 {
-    return std::ranges::contains(m_courtroom.room().players(), player, &courtroom::Player::id);
+    return std::ranges::contains(m_courtroom.room().players(), player, &courtroom::PlayerInfo::id);
 }
 
 QString PlayerPart::areaName(int area) const
@@ -136,7 +136,7 @@ QString PlayerPart::areaName(int area) const
     return area >= 0 && area < areas.size() ? areas.at(area).name : QString::number(area);
 }
 
-ui::Model::Entry PlayerPart::entryOf(const courtroom::Player &player) const
+ui::Model::Entry PlayerPart::entryOf(const courtroom::PlayerInfo &player) const
 {
     const Room &room = m_courtroom.room();
     ui::Model::Entry entry = playerEntry(room, player);
@@ -157,19 +157,19 @@ ui::Model::Entry PlayerPart::entryOf(const courtroom::Player &player) const
 void PlayerPart::list()
 {
     const Room &room = m_courtroom.room();
-    QList<courtroom::Player> players = room.isModerator() ? room.players() : room.playersHere();
+    QList<courtroom::PlayerInfo> players = room.isModerator() ? room.players() : room.playersHere();
     if (room.isModerator()) {
-        const auto own = std::ranges::find(std::as_const(players), room.number(), &courtroom::Player::id);
+        const auto own = std::ranges::find(std::as_const(players), room.number(), &courtroom::PlayerInfo::id);
         const std::optional<int> area = own != players.cend() ? std::optional(own->areaId) : std::nullopt;
         // The area the player is in comes first.
-        std::ranges::stable_sort(players, {}, [area](const courtroom::Player &player) {
+        std::ranges::stable_sort(players, {}, [area](const courtroom::PlayerInfo &player) {
             return std::pair(player.areaId != area, player.areaId);
         });
     }
 
     m_entries.clear();
     std::optional<int> areaBefore;
-    for (const courtroom::Player &player : std::as_const(players)) {
+    for (const courtroom::PlayerInfo &player : std::as_const(players)) {
         if (!m_search.finds(searchedText(player))) {
             continue;
         }

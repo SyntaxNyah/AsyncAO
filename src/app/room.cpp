@@ -13,8 +13,7 @@ constexpr std::chrono::milliseconds playersPause{50};
 
 } // namespace
 
-Room::Room(Server::Dial dial, RoomServer about)
-    : Room(std::make_shared<Server>(std::move(dial), std::move(about)), true)
+Room::Room(Server::Dial dial, ServerInfo info) : Room(std::make_shared<Server>(std::move(dial), std::move(info)), true)
 {
 }
 
@@ -95,7 +94,7 @@ void Room::connectPlayerSession()
     });
     connect(player, &courtroom::PlayerSession::characterPicked, this, &Room::onPicked);
     connect(player, &courtroom::PlayerSession::backgroundChanged, this,
-            [this](const courtroom::Background &background) {
+            [this](const courtroom::AreaBackground &background) {
                 m_background = background;
                 m_positions.clear();
                 Q_EMIT backgroundChanged();
@@ -348,19 +347,19 @@ int Room::characterNamed(const QString &name) const
     return name.isEmpty() ? -1 : static_cast<int>(characters().indexOf(name, 0, Qt::CaseInsensitive));
 }
 
-QList<courtroom::Player> Room::playersHere() const
+QList<courtroom::PlayerInfo> Room::playersHere() const
 {
-    QList<courtroom::Player> here = players();
-    const auto own = std::ranges::find(std::as_const(here), m_number, &courtroom::Player::id);
+    QList<courtroom::PlayerInfo> here = players();
+    const auto own = std::ranges::find(std::as_const(here), m_number, &courtroom::PlayerInfo::id);
     if (own != here.cend()) {
-        here.removeIf([area = own->areaId](const courtroom::Player &player) { return player.areaId != area; });
+        here.removeIf([area = own->areaId](const courtroom::PlayerInfo &player) { return player.areaId != area; });
     }
     return here;
 }
 
 QString Room::areaName() const
 {
-    const auto own = std::ranges::find(players(), m_number, &courtroom::Player::id);
+    const auto own = std::ranges::find(players(), m_number, &courtroom::PlayerInfo::id);
     return own != players().cend() ? m_areas.value(own->areaId).name : QString();
 }
 

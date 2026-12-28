@@ -95,7 +95,7 @@ void Pictures::find(const QUrl &address, media::Group group)
         });
 }
 
-void Pictures::decode(const QUrl &address, media::Group group, const media::File &file)
+void Pictures::decode(const QUrl &address, media::Group group, const media::MediaFile &file)
 {
     const QFuture<images::Decoded> decoded = images::decode(m_decoders, file.bytes);
     auto *watcher = new QFutureWatcher<images::Decoded>(this);

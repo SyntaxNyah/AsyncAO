@@ -46,7 +46,7 @@ private:
 
     void findNext();
     void find(const QUrl &address, media::Group group);
-    void decode(const QUrl &address, media::Group group, const media::File &file);
+    void decode(const QUrl &address, media::Group group, const media::MediaFile &file);
     void finish(const QUrl &address, const QImage &picture);
 
     media::MediaManager &m_media;

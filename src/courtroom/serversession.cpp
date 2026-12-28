@@ -217,7 +217,7 @@ void ServerSession::handle(const ao2::PR &packet)
 void ServerSession::handle(const ao2::PU &packet)
 {
     // This can come before the packet that adds the player.
-    Player &player = m_players[packet.id];
+    PlayerInfo &player = m_players[packet.id];
     player.id = packet.id;
     switch (packet.type) {
     case ao2::PlayerDataType::ooc_name:
@@ -241,8 +241,8 @@ void ServerSession::handle(const ao2::PU &packet)
 
 void ServerSession::announcePlayers()
 {
-    QList<Player> players;
-    std::ranges::transform(m_players, std::back_inserter(players), &std::pair<const int, Player>::second);
+    QList<PlayerInfo> players;
+    std::ranges::transform(m_players, std::back_inserter(players), &std::pair<const int, PlayerInfo>::second);
     Q_EMIT playersChanged(players);
 }
 

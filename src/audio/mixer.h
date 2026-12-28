@@ -115,14 +115,14 @@ private:
         bool hasStarted = false;
     };
 
-    struct Voices
+    struct VoiceGroup
     {
         std::atomic<float> volume = 1;
         Fade fade;
         std::vector<Voice> voices;
     };
 
-    struct Song
+    struct ActiveSong
     {
         enum class State { None, Waiting, Playing, Leaving } state = State::None;
         std::shared_ptr<SongFeed> feed;
@@ -134,14 +134,14 @@ private:
         bool isStarved = false;
     };
 
-    struct Music
+    struct ChannelSongs
     {
         // One that plays, one that waits, and some that fade out.
         static constexpr std::size_t mostSongs = 5;
 
         std::atomic<float> volume = 1;
         Fade fade;
-        std::array<Song, mostSongs> songs;
+        std::array<ActiveSong, mostSongs> songs;
     };
 
     void execute(Command &command);
@@ -149,22 +149,22 @@ private:
     void add(PlaySong &song);
     // Each frame of the part as loud as the volume is by then.
     static void addTo(std::span<Frame> block, std::span<const Frame> part, Fade &fade);
-    void mixVoices(Voices &group, std::size_t most, std::span<Frame> block) const;
-    static void begin(Voices &group, Voice &voice, std::size_t most);
+    void mixVoices(VoiceGroup &group, std::size_t most, std::span<Frame> block) const;
+    static void begin(VoiceGroup &group, Voice &voice, std::size_t most);
     void mixVoice(const Voice &voice, std::span<Frame> block) const;
-    void mixMusic(Music &music, std::span<Frame> block);
-    static void startWaiting(Music &music, std::size_t frames);
-    void mixSong(Song &song, std::span<Frame> block);
-    static Song *find(Music &music, Song::State state);
-    static void fadeOut(Song &song, std::chrono::milliseconds fade);
+    void mixMusic(ChannelSongs &music, std::span<Frame> block);
+    static void startWaiting(ChannelSongs &music, std::size_t frames);
+    void mixSong(ActiveSong &song, std::span<Frame> block);
+    static ActiveSong *find(ChannelSongs &music, ActiveSong::State state);
+    static void fadeOut(ActiveSong &song, std::chrono::milliseconds fade);
     void updateClock(Clock::time_point now);
 
     Ring<Command> m_commands;
-    std::array<Voices, groupCount> m_groups;
+    std::array<VoiceGroup, groupCount> m_groups;
     std::atomic<bool> m_isPaused = false;
     // Down to nothing when it pauses, so that this makes no click.
     Fade m_running;
-    std::array<Music, musicChannels> m_music;
+    std::array<ChannelSongs, musicChannels> m_music;
 
     // How many frames were mixed, and when the first one was, going by all blocks so far.
     qint64 m_mixed = 0;

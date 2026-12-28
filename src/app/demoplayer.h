@@ -5,12 +5,12 @@
 #include "app/media.h"
 #include "app/shownevidence.h"
 #include "app/volumes.h"
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "config/settings.h"
 #include "courtroom/assetaddresses.h"
 #include "demo/demo.h"
 #include "demo/demofile.h"
-#include "stage/music.h"
+#include "stage/musicplayer.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
 #include "stage/stage.h"
@@ -54,7 +54,7 @@ public:
     // Reads the file in the background. The assets are for a demo that does not say where its files are, and for which
     // the player has given no address. With a script, it plays that instead of what is in the file.
     DemoPlayer(const QString &path, config::Settings &settings, Media &media, QString assets,
-               audio::Player::Device device, timing::TimeSource &time = timing::TimeSource::ofComputer(),
+               audio::AudioPlayer::Device device, timing::TimeSource &time = timing::TimeSource::ofComputer(),
                const demo::Script &script = {});
     Q_DISABLE_COPY_MOVE(DemoPlayer)
     ~DemoPlayer() override;
@@ -159,11 +159,11 @@ private:
     QList<DemoLine> m_lines;
 
     timing::TimeSource &m_time;
-    audio::Player m_player;
+    audio::AudioPlayer m_player;
     Volumes m_volumes;
     stage::Sprites m_sprites;
     stage::Sounds m_sounds;
-    stage::Music m_music;
+    stage::MusicPlayer m_music;
     stage::Viewports m_viewports{m_time};
     stage::Stage m_stage;
     Announcements m_announcements;

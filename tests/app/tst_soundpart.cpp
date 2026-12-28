@@ -1,6 +1,6 @@
 #include "../audio/wavfile.h"
 #include "app/volumes.h"
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "courtroomserver.h"
 
 #include <QTest>
@@ -12,9 +12,9 @@
 using namespace Qt::StringLiterals;
 using ao::app::Volumes;
 using ao::app::stubs::CourtroomTest;
+using ao::audio::AudioPlayer;
 using ao::audio::Frames;
 using ao::audio::Group;
-using ao::audio::Player;
 
 namespace {
 
@@ -22,7 +22,7 @@ constexpr int rate = 48000;
 constexpr float height = 0.5F;
 
 // The loudest that is heard once a volume had the time to change.
-float loudest(Player &player)
+float loudest(AudioPlayer &player)
 {
     constexpr std::size_t block = 4800;
     std::vector<float> samples(2 * block);
@@ -93,7 +93,7 @@ void SoundPartTest::eachSoundHasItsVolume()
         m_settings->setValue(key, 0);
     }
     m_settings->setValue(setting, 100);
-    Player player(Player::Device::None);
+    AudioPlayer player(AudioPlayer::Device::None);
     Volumes volumes(*m_settings, player);
     (void)loudest(player);
     player.play(group, std::make_shared<const Frames>(rate, ao::audio::Frame{.left = height, .right = height}),
@@ -146,7 +146,7 @@ void SoundPartTest::eachMusicChannelHasItsVolume()
         m_settings->setValue(key, 0);
     }
     m_settings->setValue(setting, 100);
-    Player player(Player::Device::None);
+    AudioPlayer player(AudioPlayer::Device::None);
     const Volumes volumes(*m_settings, player);
     const Frames steady(rate, ao::audio::Frame{.left = height, .right = height});
     player.playSong(static_cast<std::size_t>(channel),

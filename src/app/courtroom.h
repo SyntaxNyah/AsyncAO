@@ -5,13 +5,13 @@
 #include "app/evidence.h"
 #include "app/evidencepictures.h"
 #include "app/inventory.h"
-#include "app/messagesound.h"
+#include "app/messagesoundchoice.h"
 #include "app/pairing.h"
 #include "app/pairplacesender.h"
 #include "app/positions.h"
 #include "app/room.h"
 #include "app/shownevidence.h"
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "config/settings.h"
 #include "courtroom/characterfile.h"
 #include "courtroom/effectfile.h"
@@ -20,7 +20,7 @@
 #include "look/look.h"
 #include "look/texteffects.h"
 #include "media/mediamanager.h"
-#include "stage/music.h"
+#include "stage/musicplayer.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
 #include "stage/stage.h"
@@ -112,7 +112,7 @@ class Courtroom : public QObject
 
 public:
     Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory, media::MediaManager &media,
-              audio::Player &player);
+              audio::AudioPlayer &player);
     Q_DISABLE_COPY_MOVE(Courtroom)
     ~Courtroom() override;
 
@@ -161,7 +161,7 @@ public:
     // The names of those that the character and the server bring, none where the server does not take them.
     [[nodiscard]] QStringList effects() const;
 
-    [[nodiscard]] MessageSound &messageSound() { return m_messageSound; }
+    [[nodiscard]] MessageSoundChoice &messageSound() { return m_messageSound; }
 
     void goToArea(const QString &area) { m_room->goToArea(area); }
     void callModerator(const QString &reason) { m_room->callModerator(reason); }
@@ -169,7 +169,7 @@ public:
     void kick(int player, const QString &reason) { m_room->kick(player, reason); }
     void ban(int player, std::optional<int> minutes, const QString &reason) { m_room->ban(player, minutes, reason); }
 
-    [[nodiscard]] const stage::Music &music() const { return m_music; }
+    [[nodiscard]] const stage::MusicPlayer &music() const { return m_music; }
     // How the song the player asks for next should begin.
     [[nodiscard]] const ao2::MusicEffects &songEffects() const { return m_songEffects; }
     void setSongEffects(const ao2::MusicEffects &effects) { m_songEffects = effects; }
@@ -329,7 +329,7 @@ private:
     media::MediaManager &m_media;
     stage::Sprites m_sprites;
     stage::Sounds m_sounds;
-    stage::Music m_music;
+    stage::MusicPlayer m_music;
     // AO2-Client begins with these.
     ao2::MusicEffects m_songEffects{.fade_in = false, .fade_out = true, .sync_position = false};
     stage::Viewports m_viewports;
@@ -356,7 +356,7 @@ private:
     // Of the server and of the character; the folder they are in tells whether they still belong to it.
     QList<courtroom::EffectFile> m_effectFiles;
     QString m_effectFolder;
-    MessageSound m_messageSound;
+    MessageSoundChoice m_messageSound;
     Pairing m_pairing;
     PairPlaceSender m_pairPlace{*m_room, m_pairing};
     // By their places in the list of characters.
@@ -372,7 +372,7 @@ private:
     std::array<std::optional<HealthChange>, 2> m_healthChanges;
     int m_healthChangeCount = 0;
     QTimer m_healthChangeEnd{this};
-    audio::Player &m_player;
+    audio::AudioPlayer &m_player;
     QString m_text;
     // Its effect is never used.
     look::EffectRange m_selection;

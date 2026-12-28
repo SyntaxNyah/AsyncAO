@@ -16,8 +16,8 @@
 using namespace Qt::StringLiterals;
 using ao::network::ProxyMode;
 using ao::network::ProxySettings;
+using ao::update::AvailableUpdate;
 using ao::update::Installation;
-using ao::update::Offer;
 using ao::update::parseVersion;
 using ao::update::Transport;
 using ao::update::Updater;
@@ -75,7 +75,7 @@ private:
 
     [[nodiscard]] QString inFolder(const QString &path) const { return m_folder->filePath(path); }
     [[nodiscard]] UpdaterOptions options() const;
-    [[nodiscard]] Offer offer() const;
+    [[nodiscard]] AvailableUpdate offer() const;
     void start(const UpdaterOptions &options);
     // The feed with one release that is newer, and its download with the right sum.
     void publish(const QByteArray &download);
@@ -120,7 +120,7 @@ UpdaterOptions UpdaterTest::options() const
             .transport = Transport::HttpsOrLocalHttp};
 }
 
-Offer UpdaterTest::offer() const
+AvailableUpdate UpdaterTest::offer() const
 {
     return {.version = u"3.0.0"_s,
             .notes = {},
@@ -162,7 +162,7 @@ void UpdaterTest::aCheckOffersTheRelease()
 
     QTRY_COMPARE(m_checked->size(), 1);
     QCOMPARE(m_checked->first().at(0).toBool(), false);
-    const auto found = m_checked->first().at(1).value<std::optional<Offer>>();
+    const auto found = m_checked->first().at(1).value<std::optional<AvailableUpdate>>();
     QVERIFY(found);
     QCOMPARE(found->version, u"3.0.0");
     QCOMPARE(m_checked->first().at(2).toBool(), true);
@@ -173,7 +173,7 @@ void UpdaterTest::aCheckOffersTheRelease()
     start(without);
     m_updater->check(true, direct());
     QTRY_COMPARE(m_checked->size(), 1);
-    QVERIFY(m_checked->first().at(1).value<std::optional<Offer>>());
+    QVERIFY(m_checked->first().at(1).value<std::optional<AvailableUpdate>>());
     QCOMPARE(m_checked->first().at(2).toBool(), false);
     m_updater->install(offer(), direct());
     QCOMPARE(m_failed->size(), 1);
@@ -188,7 +188,7 @@ void UpdaterTest::aCheckWithNothingNewer()
     m_updater->check(false, direct());
 
     QTRY_COMPARE(m_checked->size(), 1);
-    QVERIFY(!m_checked->first().at(1).value<std::optional<Offer>>());
+    QVERIFY(!m_checked->first().at(1).value<std::optional<AvailableUpdate>>());
 }
 
 void UpdaterTest::aDevelopmentBuildDoesNothing()
@@ -350,7 +350,7 @@ void UpdaterTest::aBadDownloadInstallsNothing()
     small.limits.download = 1000;
     small.limits.wholeDownload = 500ms;
     start(small);
-    Offer wanted = offer();
+    AvailableUpdate wanted = offer();
     const QByteArray good = zipOf({{.name = "asyncao.exe", .data = "new program"}});
     publish(good);
     if (fault == u"wrong sum") {

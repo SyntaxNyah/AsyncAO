@@ -18,11 +18,11 @@ namespace ao::app {
 [[nodiscard]] std::optional<int> entryIndex(const QString &id, int list);
 
 // As they are called everywhere; by their number when they have no name at all.
-[[nodiscard]] QString shownName(const courtroom::Player &player);
+[[nodiscard]] QString shownName(const courtroom::PlayerInfo &player);
 [[nodiscard]] QString shownName(const Room &room, int player);
 // Everything that a player can be found by.
-[[nodiscard]] QString searchedText(const courtroom::Player &player);
+[[nodiscard]] QString searchedText(const courtroom::PlayerInfo &player);
 // "id", "name", and what modules/face.html shows: "icon" and "initials".
-[[nodiscard]] ui::Model::Entry playerEntry(const Room &room, const courtroom::Player &player);
+[[nodiscard]] ui::Model::Entry playerEntry(const Room &room, const courtroom::PlayerInfo &player);
 
 } // namespace ao::app

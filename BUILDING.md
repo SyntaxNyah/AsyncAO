@@ -37,6 +37,17 @@ A portable build (the default) keeps its data in `config-qt` next to the program
 user's data folder. The log of the current run is `asyncao.log`, the one before it `asyncao.previous.log`.
 `QT_LOGGING_RULES="ao.*.debug=true"` turns on debug messages.
 
+### Who is on which server
+
+| Class | What it is |
+|---|---|
+| `app::Connection` | One socket to a server, with the network thread it runs on |
+| `app::Server` | A server and its current connection, shared by all players on it; makes a new connection when one is lost |
+| `app::Room` | One player on a server, and everything the server has told them |
+| `app::Session` | One tab of the window: a `Room` with its `Courtroom`, panels and volumes |
+| `courtroom::ServerSession` | Reads and answers the packets of one connection, on the courtroom thread |
+| `courtroom::PlayerSession` | The part of that for one player |
+
 ## Build and test
 
 Open `CMakeLists.txt` in Qt Creator with the Qt 6.12 `llvm-mingw_64` kit; the kit supplies Qt, the

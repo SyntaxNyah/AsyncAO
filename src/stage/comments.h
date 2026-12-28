@@ -1,9 +1,9 @@
 #pragma once
 
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "courtroom/messageplan.h"
 #include "courtroom/picturescaling.h"
-#include "stage/background.h"
+#include "stage/backgroundloader.h"
 #include "stage/preparedmessage.h"
 #include "stage/shown.h"
 #include "stage/sounds.h"
@@ -37,8 +37,8 @@ public:
     };
 
     // Whoever comments is shown in the viewport.
-    Comments(viewport::Viewport &viewport, const Background &background, media::MediaManager &media, Sprites &sprites,
-             Sounds &sounds, audio::Player &player, QObject *parent = nullptr);
+    Comments(viewport::Viewport &viewport, const BackgroundLoader &background, media::MediaManager &media,
+             Sprites &sprites, Sounds &sounds, audio::AudioPlayer &player, QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Comments)
     ~Comments() override;
 
@@ -77,7 +77,7 @@ private:
     {
         MessagePointer message;
         // Where they stand. Nothing while the file of the background is on its way.
-        std::optional<BackgroundPlace> place;
+        std::optional<BackgroundView> view;
     };
 
     void advance();
@@ -87,25 +87,25 @@ private:
     void wakeForNext(Time now);
     void changePosition(Time now);
     void showPicture();
-    void addBackground(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const;
+    void addBackground(QList<viewport::Layer> &layers, SpritePointer BackgroundView::*picture) const;
     [[nodiscard]] Time nextStart() const;
 
     viewport::Viewport &m_viewport;
-    const Background &m_background;
+    const BackgroundLoader &m_background;
     media::MediaManager &m_media;
     Sprites &m_sprites;
     Sounds &m_sounds;
-    audio::Player &m_audio;
+    audio::AudioPlayer &m_audio;
     Options m_options;
 
     std::deque<Queued> m_queue;
     std::optional<Time> m_waitingSince;
     // The one that is said, or the last one that was.
     MessagePointer m_current;
-    std::optional<BackgroundPlace> m_place;
+    std::optional<BackgroundView> m_view;
     // Takes its place when it is ready.
-    std::optional<BackgroundPlace> m_nextPlace;
-    Time m_placeStart{0};
+    std::optional<BackgroundView> m_nextView;
+    Time m_viewStart{0};
     courtroom::MessagePlan m_plan;
     Time m_start{0};
     audio::Clock::time_point m_soundStart;

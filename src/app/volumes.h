@@ -1,6 +1,6 @@
 #pragma once
 
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "config/settings.h"
 
 #include <QObject>
@@ -13,7 +13,7 @@ class Volumes : public QObject
     Q_OBJECT
 
 public:
-    Volumes(const config::Settings &settings, audio::Player &player);
+    Volumes(const config::Settings &settings, audio::AudioPlayer &player);
     Q_DISABLE_COPY_MOVE(Volumes)
     ~Volumes() override;
 
@@ -31,7 +31,7 @@ private:
     void apply();
 
     const config::Settings &m_settings;
-    audio::Player &m_player;
+    audio::AudioPlayer &m_player;
     bool m_isSilent = false;
     bool m_isInBackground = false;
     bool m_isRecorded = false;

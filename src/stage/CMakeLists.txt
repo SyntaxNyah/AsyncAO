@@ -1,8 +1,8 @@
 qt_add_library(ao_stage STATIC
-    background.cpp background.h
+    backgroundloader.cpp backgroundloader.h
     comments.cpp comments.h
     figurelayer.cpp figurelayer.h
-    music.cpp music.h
+    musicplayer.cpp musicplayer.h
     preparedmessage.cpp preparedmessage.h
     sceneeffects.cpp sceneeffects.h
     shown.h

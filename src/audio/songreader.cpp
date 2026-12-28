@@ -1,4 +1,4 @@
-#include "audio/song.h"
+#include "audio/songreader.h"
 
 #include <chrono>
 #include <span>
@@ -11,30 +11,31 @@ constexpr std::chrono::milliseconds refillTime{50};
 
 } // namespace
 
-Song::Song(std::shared_ptr<media::GrowingFile> file, std::shared_ptr<SongFeed> feed, const SoundOptions &options)
+SongReader::SongReader(std::shared_ptr<media::GrowingFile> file, std::shared_ptr<SongFeed> feed,
+                       const SoundOptions &options)
     : m_feed(std::move(feed)), m_reader(std::move(file), m_isCancelled, options, this)
 {
     m_timer.setInterval(refillTime);
-    connect(&m_timer, &QTimer::timeout, this, &Song::feedMore);
-    connect(&m_reader, &SoundReader::ready, this, &Song::feedMore);
-    connect(&m_reader, &SoundReader::failed, this, &Song::fail);
+    connect(&m_timer, &QTimer::timeout, this, &SongReader::feedMore);
+    connect(&m_reader, &SoundReader::ready, this, &SongReader::feedMore);
+    connect(&m_reader, &SoundReader::failed, this, &SongReader::fail);
     connect(&m_reader, &SoundReader::passBegan, this,
             [this](qint64 frame, double second) { m_feed->addPass(frame, second); });
     connect(&m_reader, &SoundReader::lengthKnown, this, [this](double seconds) { m_feed->setLength(seconds); });
 }
 
-void Song::start()
+void SongReader::start()
 {
     m_timer.start();
     m_reader.start();
 }
 
-void Song::setLoop(const LoopPoints &loop)
+void SongReader::setLoop(const LoopPoints &loop)
 {
     m_reader.setLoop(loop);
 }
 
-void Song::fail(const QString &text)
+void SongReader::fail(const QString &text)
 {
     // What was decoded before is still played.
     if (!m_feed->hasStarted) {
@@ -46,7 +47,7 @@ void Song::fail(const QString &text)
     }
 }
 
-void Song::feedMore()
+void SongReader::feedMore()
 {
     while (!m_isOver && !*m_isCancelled) {
         m_pendingDone += m_feed->frames.write(std::span(m_pending).subspan(m_pendingDone));
@@ -69,4 +70,4 @@ void Song::feedMore()
 
 } // namespace ao::audio
 
-#include "moc_song.cpp"
+#include "moc_songreader.cpp"

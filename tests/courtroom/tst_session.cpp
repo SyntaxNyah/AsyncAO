@@ -227,19 +227,19 @@ void SessionTest::playersComeChangeAndLeave()
     receive(u"PU#9#1#Edgeworth#%"_s);
     receive(u"PR#9#0#%"_s);
 
-    const auto list = last<QList<Player>>(players);
+    const auto list = last<QList<PlayerInfo>>(players);
     QCOMPARE(list.size(), 2);
-    const Player alice{.id = first,
-                       .oocName = u"Alice"_s,
-                       .character = u"Phoenix"_s,
-                       .showname = u"Nick Wright"_s,
-                       .areaId = area,
-                       .ipid = u"a1b2c3"_s};
+    const PlayerInfo alice{.id = first,
+                           .oocName = u"Alice"_s,
+                           .character = u"Phoenix"_s,
+                           .showname = u"Nick Wright"_s,
+                           .areaId = area,
+                           .ipid = u"a1b2c3"_s};
     QCOMPARE(list.constFirst(), alice);
 
     receive(u"PR#7#1#%"_s);
-    QCOMPARE(last<QList<Player>>(players).size(), 1);
-    QCOMPARE(last<QList<Player>>(players).constFirst().id, second);
+    QCOMPARE(last<QList<PlayerInfo>>(players).size(), 1);
+    QCOMPARE(last<QList<PlayerInfo>>(players).constFirst().id, second);
 }
 
 void SessionTest::aNegativePlayerCountIsUnknown()
@@ -260,7 +260,7 @@ void SessionTest::anAreaThatIsNoNumberIsTheFirst()
 
     receive(u"PU#7#3#basement#%"_s);
 
-    QCOMPARE(last<QList<Player>>(players).constFirst().areaId, 0);
+    QCOMPARE(last<QList<PlayerInfo>>(players).constFirst().areaId, 0);
 }
 
 void SessionTest::damagedFramesNeverReachTheSession_data()
@@ -413,13 +413,13 @@ void SessionTest::aBackgroundWithAPositionClearsTheStage()
     const QSignalSpy backgrounds(m_player.get(), &PlayerSession::backgroundChanged);
 
     receive(u"BN#gs4#%"_s);
-    QCOMPARE(last<Background>(backgrounds), (Background{.name = u"gs4"_s, .position = std::nullopt}));
+    QCOMPARE(last<AreaBackground>(backgrounds), (AreaBackground{.name = u"gs4"_s, .position = std::nullopt}));
 
     receive(u"BN#gs4#wit#%"_s);
-    QCOMPARE(last<Background>(backgrounds), (Background{.name = u"gs4"_s, .position = u"wit"_s}));
+    QCOMPARE(last<AreaBackground>(backgrounds), (AreaBackground{.name = u"gs4"_s, .position = u"wit"_s}));
 
     receive(u"BN#gs4##%"_s);
-    QCOMPARE(last<Background>(backgrounds), (Background{.name = u"gs4"_s, .position = u""_s}));
+    QCOMPARE(last<AreaBackground>(backgrounds), (AreaBackground{.name = u"gs4"_s, .position = u""_s}));
 }
 
 void SessionTest::aServerCanHavePositionsOfItsOwn()
@@ -444,11 +444,11 @@ void SessionTest::aBackgroundInJsonDiffersTheSameWay()
     };
 
     receiveJson(uR"({"$header":"BN","background":"gs4"})"_s);
-    QCOMPARE(last<Background>(backgrounds), (Background{.name = u"gs4"_s, .position = std::nullopt}));
+    QCOMPARE(last<AreaBackground>(backgrounds), (AreaBackground{.name = u"gs4"_s, .position = std::nullopt}));
     QCOMPARE(testimony.size(), 2);
 
     receiveJson(uR"({"$header":"BN","background":"gs4","position":""})"_s);
-    QCOMPARE(last<Background>(backgrounds), (Background{.name = u"gs4"_s, .position = u""_s}));
+    QCOMPARE(last<AreaBackground>(backgrounds), (AreaBackground{.name = u"gs4"_s, .position = u""_s}));
     QCOMPARE(testimony.size(), 2);
 }
 

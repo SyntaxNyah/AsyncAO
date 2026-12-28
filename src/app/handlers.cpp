@@ -15,7 +15,7 @@ namespace {
 
 Q_STATIC_LOGGING_CATEGORY(lcTheme, "ao.app.theme", QtInfoMsg)
 
-std::optional<QString> read(const ui::Argument &argument, const Handlers::Offers &offers)
+std::optional<QString> read(const ui::Argument &argument, const Handlers::AllowedLists &offers)
 {
     const std::optional<QString> entry = argument.entryOf(offers);
     return entry ? entry : argument.text();
@@ -35,7 +35,7 @@ Handlers::Handlers(const ui::Screen &screen, QObject *page, Qt::ConnectionType a
     connect(&screen, &ui::Screen::valueEdited, this, &Handlers::runValue);
 }
 
-void Handlers::onAction(const QString &name, const Offers &offers, Handler handler)
+void Handlers::onAction(const QString &name, const AllowedLists &offers, Handler handler)
 {
     m_actions.insert(name,
                      {.read = [offers](const ui::Argument &argument) { return read(argument, offers); },
@@ -47,7 +47,7 @@ void Handlers::onMessage(const QString &name, Handler handler)
     m_actions.insert(name, {.read = &ui::Argument::playerText, .handler = std::move(handler)});
 }
 
-void Handlers::onNumber(const QString &name, const Offers &offers, NumberHandler handler)
+void Handlers::onNumber(const QString &name, const AllowedLists &offers, NumberHandler handler)
 {
     onAction(name, offers, [handler = std::move(handler)](const QString &argument) {
         if (const std::optional<int> number = values::numberIn(argument)) {
@@ -56,7 +56,7 @@ void Handlers::onNumber(const QString &name, const Offers &offers, NumberHandler
     });
 }
 
-void Handlers::onValue(const QString &name, const Offers &offers, Handler handler)
+void Handlers::onValue(const QString &name, const AllowedLists &offers, Handler handler)
 {
     m_values.insert(
         name, {.offers = offers, .handler = [handler = std::move(handler)](const QString &, const QString &value) {
@@ -64,12 +64,12 @@ void Handlers::onValue(const QString &name, const Offers &offers, Handler handle
                }});
 }
 
-void Handlers::onValues(const QString &start, const Offers &offers, PartHandler handler)
+void Handlers::onValues(const QString &start, const AllowedLists &offers, PartHandler handler)
 {
     m_valueStarts.insert(start, {.offers = offers, .handler = std::move(handler)});
 }
 
-void Handlers::onPreview(const ui::Offer &offer, const PreviewHandler &handler)
+void Handlers::onPreview(const ui::AllowedList &offer, const PreviewHandler &handler)
 {
     connect(&m_screen, &ui::Screen::pointedAt, this, [this, offer, handler](const ui::Argument &preview) {
         if (!m_isLocked()) {

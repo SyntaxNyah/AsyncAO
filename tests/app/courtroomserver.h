@@ -70,7 +70,7 @@ protected:
     std::unique_ptr<Connections> m_connections;
     std::unique_ptr<Media> m_media;
     std::unique_ptr<Pictures> m_pictures;
-    std::unique_ptr<ao::audio::Player> m_sound;
+    std::unique_ptr<ao::audio::AudioPlayer> m_sound;
     std::unique_ptr<Inventory> m_inventory;
     std::shared_ptr<Room> m_room;
     std::shared_ptr<Courtroom> m_courtroom;
@@ -108,12 +108,12 @@ inline void CourtroomTest::enter(const QString &features, const QString &areasAn
     m_connections = std::make_unique<Connections>();
     m_media = std::make_unique<Media>(*m_settings, *m_passwords, ao::media::MediaOptions(), QString());
     m_pictures = std::make_unique<Pictures>(m_media->manager());
-    m_sound = std::make_unique<ao::audio::Player>(ao::audio::Player::Device::None);
+    m_sound = std::make_unique<ao::audio::AudioPlayer>(ao::audio::AudioPlayer::Device::None);
 
     const QUrl url(u"ws://127.0.0.1:%1"_s.arg(m_game->serverPort()));
     m_room = std::make_shared<Room>(
         [this, url] { return m_connections->create({.url = url, .proxy = {}, .hardwareId = u"id"_s}); },
-        ao::app::RoomServer{.url = url, .name = u"Court"_s, .listedName = {}});
+        ao::app::ServerInfo{.url = url, .name = u"Court"_s, .listedName = {}});
     const QSignalSpy ready(m_room.get(), &Room::ready);
     m_room->open();
     QTRY_VERIFY(m_game->hasPendingConnections());

@@ -92,8 +92,8 @@ std::expected<QList<Release>, QString> parseReleases(const QByteArray &json)
     return releases;
 }
 
-std::optional<Offer> chooseRelease(const QList<Release> &releases, const Version &current, bool includePrereleases,
-                                   const QString &assetName)
+std::optional<AvailableUpdate> chooseRelease(const QList<Release> &releases, const Version &current,
+                                             bool includePrereleases, const QString &assetName)
 {
     QList<const Release *> usable;
     for (const Release &release : releases) {
@@ -124,13 +124,13 @@ std::optional<Offer> chooseRelease(const QList<Release> &releases, const Version
     if (version.startsWith(u'v') || version.startsWith(u'V')) {
         version = version.sliced(1);
     }
-    return Offer{.version = version.toString(),
-                 .notes = chosen->notes,
-                 .page = chosen->page,
-                 .isPrerelease = chosen->isPrerelease,
-                 .assetName = assetName,
-                 .asset = urlOf(*chosen, assetName),
-                 .sums = urlOf(*chosen, u"SHA256SUMS.txt")};
+    return AvailableUpdate{.version = version.toString(),
+                           .notes = chosen->notes,
+                           .page = chosen->page,
+                           .isPrerelease = chosen->isPrerelease,
+                           .assetName = assetName,
+                           .asset = urlOf(*chosen, assetName),
+                           .sums = urlOf(*chosen, u"SHA256SUMS.txt")};
 }
 
 std::optional<QByteArray> parseSums(const QByteArray &sums, const QString &assetName)

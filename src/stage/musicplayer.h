@@ -1,6 +1,6 @@
 #pragma once
 
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "courtroom/assetaddresses.h"
 #include "courtroom/serverstate.h"
 #include "media/mediamanager.h"
@@ -13,7 +13,7 @@
 namespace ao::stage {
 
 // Plays the songs a server asks for, on the music channel and on the one for ambience.
-class Music : public QObject
+class MusicPlayer : public QObject
 {
     Q_OBJECT
 
@@ -21,10 +21,10 @@ public:
     // Of the newest song of the music channel.
     enum class State { Silent, Loading, Playing, Missing };
 
-    Music(media::MediaManager &media, audio::Player &player, QObject *parent = nullptr);
-    Q_DISABLE_COPY_MOVE(Music)
+    MusicPlayer(media::MediaManager &media, audio::AudioPlayer &player, QObject *parent = nullptr);
+    Q_DISABLE_COPY_MOVE(MusicPlayer)
     // Stops what it started.
-    ~Music() override;
+    ~MusicPlayer() override;
 
     void play(const courtroom::Song &song, const courtroom::AssetAddresses &assets);
     [[nodiscard]] State state() const { return m_channels.front().state; }
@@ -45,12 +45,12 @@ private:
         std::chrono::milliseconds fadeOut{0};
     };
 
-    void start(std::size_t channel, const courtroom::Song &song, const media::File &file);
-    void findLoop(std::size_t channel, const media::File &file);
+    void start(std::size_t channel, const courtroom::Song &song, const media::MediaFile &file);
+    void findLoop(std::size_t channel, const media::MediaFile &file);
     void stop(std::size_t channel, State state);
 
     media::MediaManager &m_media;
-    audio::Player &m_player;
+    audio::AudioPlayer &m_player;
     std::array<Channel, audio::musicChannels> m_channels;
     int m_searches = 0;
 };

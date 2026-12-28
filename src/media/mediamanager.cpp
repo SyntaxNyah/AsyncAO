@@ -71,7 +71,7 @@ QString formatOf(const QUrl &url)
 
 struct MediaManager::Ask
 {
-    Key key;
+    MediaKey key;
     Urgency urgency = Urgency::Later;
     QPromise<MediaResult> promise;
 };
@@ -136,7 +136,7 @@ struct MediaManager::Candidate
 // One search, for all who asked for the same.
 struct MediaManager::Request
 {
-    Key key;
+    MediaKey key;
     Urgency urgency = Urgency::Later;
     std::vector<std::shared_ptr<Ask>> asks;
     // Where it was found last, then the names not looked at yet.
@@ -173,7 +173,7 @@ MediaManager::~MediaManager()
     m_files.waitForDone();
 }
 
-QFuture<MediaResult> MediaManager::get(const Key &key, Urgency urgency)
+QFuture<MediaResult> MediaManager::get(const MediaKey &key, Urgency urgency)
 {
     const auto ask = std::make_shared<Ask>();
     ask->key = key;
@@ -220,7 +220,7 @@ QFuture<FolderList> MediaManager::listHere(const QUrl &folder)
     });
 }
 
-void MediaManager::reject(const File &file)
+void MediaManager::reject(const MediaFile &file)
 {
     Q_EMIT rejected(file.url, file.isOwn, QPrivateSignal());
 }
@@ -360,7 +360,7 @@ void MediaManager::addHostCandidates(const std::shared_ptr<Host> &host, const QU
     }
 }
 
-QList<MediaManager::Candidate> MediaManager::candidatesOf(const QUrl &name, const Key &key)
+QList<MediaManager::Candidate> MediaManager::candidatesOf(const QUrl &name, const MediaKey &key)
 {
     // First what is known to exist, then what has to be tried, each in the order of the places.
     QList<Candidate> held;
@@ -445,7 +445,7 @@ void MediaManager::readFrom(const RequestPointer &request, const Candidate &plac
     case Candidate::Kind::Web:
         if (request->key.isStream) {
             if (const auto running = m_streams.value(place.url).lock()) {
-                end(request, File{.stream = running, .url = place.url});
+                end(request, MediaFile{.stream = running, .url = place.url});
                 return;
             }
         }
@@ -523,7 +523,7 @@ void MediaManager::askForStream(const std::shared_ptr<Host> &host, const Request
             release();
         });
         countFound(request, place);
-        end(request, File{.stream = result->file, .url = place.url});
+        end(request, MediaFile{.stream = result->file, .url = place.url});
     });
 }
 
@@ -539,9 +539,9 @@ void MediaManager::succeed(const RequestPointer &request, const Candidate &place
     countFound(request, place);
     const bool isOwn = place.kind == Candidate::Kind::Own;
     if (request->key.isStream) {
-        end(request, File{.stream = std::make_shared<GrowingFile>(bytes), .url = place.url, .isOwn = isOwn});
+        end(request, MediaFile{.stream = std::make_shared<GrowingFile>(bytes), .url = place.url, .isOwn = isOwn});
     } else {
-        end(request, File{.bytes = bytes, .url = place.url, .isOwn = isOwn});
+        end(request, MediaFile{.bytes = bytes, .url = place.url, .isOwn = isOwn});
     }
 }
 

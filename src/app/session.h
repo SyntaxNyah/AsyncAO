@@ -6,7 +6,7 @@
 #include "app/panelplaces.h"
 #include "app/panelwindows.h"
 #include "app/room.h"
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "config/settings.h"
 #include "media/mediamanager.h"
 #include "ui/theme.h"
@@ -27,7 +27,7 @@ class Session : public QObject
 public:
     // The number is its own for as long as the program runs.
     Session(int number, std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory, ChatLogs &logs,
-            media::MediaManager &media, audio::Player::Device device);
+            media::MediaManager &media, audio::AudioPlayer::Device device);
     Q_DISABLE_COPY_MOVE(Session)
     ~Session() override;
 

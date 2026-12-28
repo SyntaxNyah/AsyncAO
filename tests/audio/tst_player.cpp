@@ -1,4 +1,4 @@
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "audio/soundfile.h"
 #include "wavfile.h"
 
@@ -50,7 +50,7 @@ class TestPlayer : public QObject
 
 private:
     // Takes sound from the player faster than it would be played, and as soon as it is decoded. Silence is left out.
-    static Frames listen(Player &player, std::size_t count)
+    static Frames listen(AudioPlayer &player, std::size_t count)
     {
         Frames heard;
         const QDeadlineTimer end(20s);
@@ -107,7 +107,7 @@ private Q_SLOTS:
         const auto last = end > start && end * unit <= frames ? static_cast<std::size_t>(end * unit)
                                                               : static_cast<std::size_t>(frames);
         const Frames song = counted(static_cast<std::size_t>(frames));
-        Player player(Player::Device::None);
+        AudioPlayer player(AudioPlayer::Device::None);
         player.playSong(0,
                         {.file = complete(wavFile(song, mixRate)),
                          .isLooping = true,
@@ -143,7 +143,7 @@ private Q_SLOTS:
     {
         QFETCH(const QString, name);
         QFETCH(const double, height);
-        Player player(Player::Device::None);
+        AudioPlayer player(AudioPlayer::Device::None);
         player.playSong(0, {.file = complete(fileNamed(name)), .isLooping = true});
         const Frames heard = listen(player, std::size_t{mixRate} * 7);
         constexpr double tone = 441;
@@ -167,9 +167,9 @@ private Q_SLOTS:
         const QByteArray bytes = wavFile(song, mixRate);
         const auto file = std::make_shared<GrowingFile>(bytes.size());
         file->append(bytes.first(bytes.size() / 2));
-        Player player(Player::Device::None);
-        const QSignalSpy started(&player, &Player::songStarted);
-        const QSignalSpy ended(&player, &Player::songEnded);
+        AudioPlayer player(AudioPlayer::Device::None);
+        const QSignalSpy started(&player, &AudioPlayer::songStarted);
+        const QSignalSpy ended(&player, &AudioPlayer::songEnded);
         player.playSong(0, {.file = file});
         Frames heard = listen(player, std::size_t{mixRate} * 2);
         QTRY_COMPARE(started.size(), 1);
@@ -191,7 +191,7 @@ private Q_SLOTS:
         file->append(bytes.first(bytes.size() / 4));
         QElapsedTimer time;
         {
-            Player player(Player::Device::None);
+            AudioPlayer player(AudioPlayer::Device::None);
             player.playSong(0, {.file = file});
             QVERIFY(!listen(player, mixRate).empty());
             time.start();
@@ -204,8 +204,8 @@ private Q_SLOTS:
 
     void aBadSongLeavesTheLastOne()
     {
-        Player player(Player::Device::None);
-        const QSignalSpy failed(&player, &Player::songFailed);
+        AudioPlayer player(AudioPlayer::Device::None);
+        const QSignalSpy failed(&player, &AudioPlayer::songFailed);
         player.playSong(0, {.file = complete(wavFile(counted(30000), mixRate)), .isLooping = true});
         QVERIFY(!listen(player, block).empty());
         player.playSong(0, {.file = complete("no song")});
@@ -217,7 +217,7 @@ private Q_SLOTS:
     void changesTheLoopWhilePlaying()
     {
         const Frames song = counted(std::size_t{mixRate} * 3);
-        Player player(Player::Device::None);
+        AudioPlayer player(AudioPlayer::Device::None);
         player.playSong(0, {.file = complete(wavFile(song, mixRate)), .isLooping = true});
         (void)listen(player, std::size_t{mixRate} * 5);
         player.setLoop(0, {.start = {.samples = 1000}, .end = {.samples = 3000}});
@@ -230,9 +230,9 @@ private Q_SLOTS:
 
     void channelsPlayTogether()
     {
-        Player player(Player::Device::None);
+        AudioPlayer player(AudioPlayer::Device::None);
         const Frames steady(mixRate, {.left = 0.25F, .right = 0});
-        const QSignalSpy started(&player, &Player::songStarted);
+        const QSignalSpy started(&player, &AudioPlayer::songStarted);
         for (std::size_t channel = 0; channel < musicChannels; ++channel) {
             player.playSong(channel, {.file = complete(wavFile(steady, mixRate)), .isLooping = true});
         }
@@ -246,9 +246,9 @@ private Q_SLOTS:
 
     void itOpensTheDefaultDeviceByItself()
     {
-        const Player player;
-        const QSignalSpy devices(&player, &Player::devicesChanged);
-        const QSignalSpy answered(&player, &Player::outputFailed);
+        const AudioPlayer player;
+        const QSignalSpy devices(&player, &AudioPlayer::devicesChanged);
+        const QSignalSpy answered(&player, &AudioPlayer::outputFailed);
         // A computer without a device says that there is none.
         QTRY_VERIFY(!devices.isEmpty());
         QTRY_VERIFY(!answered.isEmpty());

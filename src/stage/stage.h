@@ -1,12 +1,12 @@
 #pragma once
 
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "courtroom/assetaddresses.h"
 #include "courtroom/backgroundfile.h"
 #include "courtroom/messageplan.h"
 #include "courtroom/picturescaling.h"
 #include "courtroom/serverstate.h"
-#include "stage/background.h"
+#include "stage/backgroundloader.h"
 #include "stage/comments.h"
 #include "stage/preparedmessage.h"
 #include "stage/sceneeffects.h"
@@ -66,15 +66,15 @@ class Stage : public QObject
     Q_OBJECT
 
 public:
-    Stage(Viewports &viewports, media::MediaManager &media, Sprites &sprites, Sounds &sounds, audio::Player &player,
-          QObject *parent = nullptr);
+    Stage(Viewports &viewports, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
+          audio::AudioPlayer &player, QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Stage)
     ~Stage() override;
 
     void setOptions(const StageOptions &options);
     [[nodiscard]] courtroom::PictureScaling usualScaling() const { return m_options.usualScaling; }
     void setAssets(const courtroom::AssetAddresses &assets);
-    void setBackground(const courtroom::Background &background);
+    void setBackground(const courtroom::AreaBackground &background);
     void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
     // The others of the pair group comment from now on, so they leave the stage.
     void giveStageTo(int member);
@@ -168,7 +168,7 @@ private:
     };
 
     // The one member of a pair group who is still there after a message, as the others comment since then.
-    struct Alone
+    struct RemainingMember
     {
         std::shared_ptr<const courtroom::ChatMessage> message;
         int member = -1;
@@ -177,14 +177,14 @@ private:
 
     struct Scenery
     {
-        BackgroundPlace place;
+        BackgroundView view;
         // The positions beside it, in a wide court that is made of the pictures of single positions.
-        QList<BackgroundPlace> sides{}; // NOLINT(readability-redundant-member-init)
+        QList<BackgroundView> sides{}; // NOLINT(readability-redundant-member-init)
         Time start{0};
     };
 
     // Where the stage looks in a pair group that moves it: at whoever speaks.
-    struct View
+    struct CameraView
     {
         QString position;
         // As a share of the stage.
@@ -193,9 +193,9 @@ private:
     struct Camera
     {
         courtroom::PairLayout layout = courtroom::PairLayout::Follow;
-        View view;
+        CameraView view;
         // Where it comes from; nothing when it is there at once.
-        std::optional<View> before;
+        std::optional<CameraView> before;
         Time start{0};
     };
 
@@ -267,8 +267,8 @@ private:
                                                        const courtroom::MessagePlan::Slide &slide) const;
     // How far the background is moved for a position, as a share of the stage.
     [[nodiscard]] double shiftTo(const QString &position) const;
-    void addScenery(QList<viewport::Layer> &layers, const BackgroundPlace &place, const SpritePointer &picture) const;
-    void addSides(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const;
+    void addScenery(QList<viewport::Layer> &layers, const BackgroundView &place, const SpritePointer &picture) const;
+    void addSides(QList<viewport::Layer> &layers, SpritePointer BackgroundView::*picture) const;
     void moveCamera(const courtroom::ChatMessage &message, Time now);
     // Whether both can be seen in one court, and how far one is from the other, in widths of the stage.
     [[nodiscard]] bool areConnected(const QString &from, const QString &to, courtroom::PairLayout layout) const;
@@ -286,9 +286,9 @@ private:
     media::MediaManager &m_media;
     Sprites &m_sprites;
     Sounds &m_sounds;
-    audio::Player &m_player;
+    audio::AudioPlayer &m_player;
 
-    Background m_background;
+    BackgroundLoader m_background;
     QString m_position;
     QStringList m_sides;
     std::optional<Camera> m_camera;
@@ -300,7 +300,7 @@ private:
     std::deque<Queued> m_queue;
     // The newest one for the stage.
     std::shared_ptr<const courtroom::ChatMessage> m_newest;
-    std::optional<Alone> m_alone;
+    std::optional<RemainingMember> m_remainingMember;
     // Since when the next message could play if its files were there.
     std::optional<Time> m_waitingSince;
     std::optional<Playing> m_playing;

@@ -1,4 +1,4 @@
-#include "stage/music.h"
+#include "stage/musicplayer.h"
 
 #include "audio/looppoints.h"
 #include "values/webaddress.h"
@@ -25,17 +25,17 @@ QUrl addressOf(const QString &track, const courtroom::AssetAddresses &assets)
 
 } // namespace
 
-Music::Music(media::MediaManager &media, audio::Player &player, QObject *parent)
+MusicPlayer::MusicPlayer(media::MediaManager &media, audio::AudioPlayer &player, QObject *parent)
     : QObject(parent), m_media(media), m_player(player)
 {
-    connect(&m_player, &audio::Player::songStarted, this, [this](std::size_t index) {
+    connect(&m_player, &audio::AudioPlayer::songStarted, this, [this](std::size_t index) {
         Channel &channel = m_channels.at(index);
         if (channel.state == State::Loading && channel.given == channel.asked) {
             channel.state = State::Playing;
             Q_EMIT changed();
         }
     });
-    connect(&m_player, &audio::Player::songFailed, this, [this](std::size_t index, const QString &text) {
+    connect(&m_player, &audio::AudioPlayer::songFailed, this, [this](std::size_t index, const QString &text) {
         qCInfo(lcMusic).noquote() << "a song cannot be played:" << text;
         // The song before goes, as it does when there is no file.
         const Channel &channel = m_channels.at(index);
@@ -45,7 +45,7 @@ Music::Music(media::MediaManager &media, audio::Player &player, QObject *parent)
     });
 }
 
-Music::~Music()
+MusicPlayer::~MusicPlayer()
 {
     std::size_t index = 0;
     for (const Channel &channel : m_channels) {
@@ -56,7 +56,7 @@ Music::~Music()
     }
 }
 
-void Music::play(const courtroom::Song &song, const courtroom::AssetAddresses &assets)
+void MusicPlayer::play(const courtroom::Song &song, const courtroom::AssetAddresses &assets)
 {
     const auto index = static_cast<std::size_t>(song.channel);
     if (index >= m_channels.size()) {
@@ -92,7 +92,7 @@ void Music::play(const courtroom::Song &song, const courtroom::AssetAddresses &a
         });
 }
 
-void Music::start(std::size_t channel, const courtroom::Song &song, const media::File &file)
+void MusicPlayer::start(std::size_t channel, const courtroom::Song &song, const media::MediaFile &file)
 {
     m_channels.at(channel).given = m_channels.at(channel).asked;
     // As in AO2-Client, whoever plays a song has the last word on it.
@@ -109,7 +109,7 @@ void Music::start(std::size_t channel, const courtroom::Song &song, const media:
     }
 }
 
-void Music::findLoop(std::size_t channel, const media::File &file)
+void MusicPlayer::findLoop(std::size_t channel, const media::MediaFile &file)
 {
     QUrl address = file.url;
     address.setPath(address.path(QUrl::FullyDecoded) + u".txt"_s, QUrl::DecodedMode);
@@ -126,7 +126,7 @@ void Music::findLoop(std::size_t channel, const media::File &file)
             });
 }
 
-void Music::stop(std::size_t channel, State state)
+void MusicPlayer::stop(std::size_t channel, State state)
 {
     m_channels.at(channel).given = 0;
     m_channels.at(channel).state = state;
@@ -136,4 +136,4 @@ void Music::stop(std::size_t channel, State state)
 
 } // namespace ao::stage
 
-#include "moc_music.cpp"
+#include "moc_musicplayer.cpp"

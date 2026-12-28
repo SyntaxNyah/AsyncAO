@@ -86,7 +86,7 @@ Q_SIGNALS:
     void evidenceChanged(const QList<ao2::LEEvidenceItem> &evidence);
     void clockChanged(int index, const ao::courtroom::ServerClock &clock);
     void healthChanged(ao2::PenaltyBar bar, int value);
-    void backgroundChanged(const ao::courtroom::Background &background);
+    void backgroundChanged(const ao::courtroom::AreaBackground &background);
     void songChanged(const ao::courtroom::Song &song);
 
     void characterPicked(int characterId);

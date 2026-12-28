@@ -13,8 +13,8 @@ constexpr std::chrono::milliseconds longestPause{30000};
 
 } // namespace
 
-Server::Server(Dial dial, RoomServer about)
-    : m_info(std::move(about)), m_dial(std::move(dial)), m_connection(m_dial()), m_pause(firstPause)
+Server::Server(Dial dial, ServerInfo info)
+    : m_info(std::move(info)), m_dial(std::move(dial)), m_connection(m_dial()), m_pause(firstPause)
 {
     m_retryTimer.setSingleShot(true);
     connect(&m_retryTimer, &QTimer::timeout, this, &Server::reconnect);
@@ -44,10 +44,11 @@ void Server::connectServerSession()
                 }
                 Q_EMIT changed();
             });
-    connect(session, &courtroom::ServerSession::playersChanged, this, [this](const QList<courtroom::Player> &players) {
-        m_players = players;
-        Q_EMIT playersChanged();
-    });
+    connect(session, &courtroom::ServerSession::playersChanged, this,
+            [this](const QList<courtroom::PlayerInfo> &players) {
+                m_players = players;
+                Q_EMIT playersChanged();
+            });
     connect(session, &courtroom::ServerSession::moderatorStateChanged, this, [this](ao2::AuthState state) {
         // A login that fails does not end an earlier one.
         if (state != ao2::AuthState::failed) {

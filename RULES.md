@@ -68,7 +68,7 @@
   theme that no page knows.
 - A theme gets nothing that the player types, and gives nothing to the program that it has put together. Typed texts go
   into `Model::fields`, those of a search into `Model::searches`, never into `texts` or `lists`. An action or a value that
-  takes the value of an entry says from which list (`Handlers`, `ui::Offer`); without that it is refused. What is sent as
+  takes the value of an entry says from which list (`Handlers`, `ui::AllowedList`); without that it is refused. What is sent as
   a message is an `onMessage`.
 - A theme is whole: what it leaves out is not there, and nothing comes from another theme. For a missing screen or a
   mistake the program shows the notice in `src/app/themes/notice`, with the last version that worked behind it.

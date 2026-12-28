@@ -14,7 +14,7 @@
 namespace ao::stage {
 
 // What a position of a background looks like.
-struct BackgroundPlace
+struct BackgroundView
 {
     courtroom::BackgroundFile file;
     QString position;
@@ -24,12 +24,12 @@ struct BackgroundPlace
 };
 
 // The background of the area, for everything that shows a part of it.
-class Background
+class BackgroundLoader
 {
 public:
-    explicit Background(Sprites &sprites) : m_sprites(sprites) { }
-    Q_DISABLE_COPY_MOVE(Background)
-    ~Background() = default;
+    explicit BackgroundLoader(Sprites &sprites) : m_sprites(sprites) { }
+    Q_DISABLE_COPY_MOVE(BackgroundLoader)
+    ~BackgroundLoader() = default;
 
     [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
     void setAssets(const courtroom::AssetAddresses &assets) { m_assets = assets; }
@@ -40,9 +40,9 @@ public:
     void setFile(const courtroom::BackgroundFile &file) { m_file = file; }
 
     // Asks for its picture. Nothing while the file is on its way.
-    [[nodiscard]] std::optional<BackgroundPlace> at(const QString &position) const;
+    [[nodiscard]] std::optional<BackgroundView> at(const QString &position) const;
     // Whether there is something to show, or nothing to wait for. False while the desk may still come.
-    [[nodiscard]] bool isReady(BackgroundPlace &place) const;
+    [[nodiscard]] bool isReady(BackgroundView &place) const;
 
 private:
     Sprites &m_sprites;
@@ -52,10 +52,10 @@ private:
 };
 
 // How far a wide picture is moved so that the position is in the middle, as a share of the stage.
-[[nodiscard]] double shiftFor(const BackgroundPlace &place, const QString &position, QSizeF stage);
+[[nodiscard]] double shiftFor(const BackgroundView &place, const QString &position, QSizeF stage);
 
 // The picture or the desk of a place.
-[[nodiscard]] viewport::Layer layerOf(const BackgroundPlace &place, const SpritePointer &picture, QSizeF stage,
+[[nodiscard]] viewport::Layer layerOf(const BackgroundView &place, const SpritePointer &picture, QSizeF stage,
                                       courtroom::PictureScaling usualScaling);
 
 } // namespace ao::stage

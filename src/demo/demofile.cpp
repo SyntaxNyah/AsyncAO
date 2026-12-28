@@ -124,7 +124,7 @@ Reader::Reader()
     QObject::connect(player, &PlayerSession::chatMessageReceived, player,
                      [this](const Message &message) { add(message); });
     QObject::connect(player, &PlayerSession::backgroundChanged, player,
-                     [this](const courtroom::Background &background) { add(background); });
+                     [this](const courtroom::AreaBackground &background) { add(background); });
     QObject::connect(player, &PlayerSession::songChanged, player, [this](const courtroom::Song &song) { add(song); });
     QObject::connect(player, &PlayerSession::healthChanged, player,
                      [this](ao2::PenaltyBar bar, int value) { add(Health{.bar = bar, .value = value}); });
@@ -138,7 +138,7 @@ Reader::Reader()
                      [this](bool isRecording) { add(Testimony{.isRecorded = isRecording}); });
     QObject::connect(player, &PlayerSession::oocReceived, player,
                      [this](const QString &name, const QString &text, bool isFromServer) {
-                         add(OocLine{.name = name, .text = text, .isFromServer = isFromServer});
+                         add(OocMessage{.name = name, .text = text, .isFromServer = isFromServer});
                      });
 }
 

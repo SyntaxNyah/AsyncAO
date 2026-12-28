@@ -68,7 +68,7 @@ QString ExtraHosts::server() const
     if (!m_chosen.isEmpty()) {
         return m_chosen;
     }
-    const QList<Media::Server> &joined = m_media.servers();
+    const QList<Media::AssetServer> &joined = m_media.servers();
     return joined.isEmpty() ? m_settings.extraHosts().keys().value(0) : joined.constLast().assets.toString();
 }
 
@@ -113,13 +113,13 @@ void ExtraHosts::set(const QStringList &hosts)
 void ExtraHosts::show()
 {
     QList<ui::Model::Entry> servers;
-    for (const Media::Server &joined : m_media.servers()) {
+    for (const Media::AssetServer &joined : m_media.servers()) {
         servers.prepend({{u"id"_s, joined.assets.toString()}, {u"title"_s, joined.name}});
     }
     // Those of earlier times have no name any more.
     const QStringList saved = m_settings.extraHosts().keys();
     for (const QString &address : saved) {
-        if (!std::ranges::contains(m_media.servers(), QUrl(address), &Media::Server::assets)) {
+        if (!std::ranges::contains(m_media.servers(), QUrl(address), &Media::AssetServer::assets)) {
             servers.append({{u"id"_s, address}, {u"title"_s, address}});
         }
     }

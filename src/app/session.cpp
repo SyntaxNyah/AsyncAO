@@ -22,14 +22,14 @@ Q_STATIC_LOGGING_CATEGORY(lcSound, "ao.app.sound", QtInfoMsg)
 struct Session::Stage
 {
     Stage(const std::shared_ptr<Room> &room, config::Settings &settings, Inventory &inventory, ChatLogs &logs,
-          media::MediaManager &media, audio::Player::Device device)
+          media::MediaManager &media, audio::AudioPlayer::Device device)
         : player(device), volumes(settings, player), courtroom(room, settings, inventory, media, player),
           file(ChatLogs::start(room->server().name)), record(logs, *room, courtroom, settings, file),
           demo(logs, *room, settings, file)
     {
     }
 
-    audio::Player player;
+    audio::AudioPlayer player;
     Volumes volumes;
     Courtroom courtroom;
     ChatLogFile file;
@@ -38,12 +38,12 @@ struct Session::Stage
 };
 
 Session::Session(int number, std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
-                 ChatLogs &logs, media::MediaManager &media, audio::Player::Device device)
+                 ChatLogs &logs, media::MediaManager &media, audio::AudioPlayer::Device device)
     : m_number(number), m_room(std::move(room)),
       m_stage(std::make_shared<Stage>(m_room, settings, inventory, logs, media, device)),
       m_courtroom(m_stage, &m_stage->courtroom), m_places(std::make_shared<PanelPlaces>())
 {
-    connect(&m_stage->player, &audio::Player::outputFailed, this, [](const QString &problem) {
+    connect(&m_stage->player, &audio::AudioPlayer::outputFailed, this, [](const QString &problem) {
         if (problem.isEmpty()) {
             qCInfo(lcSound) << "sound is on";
         } else {

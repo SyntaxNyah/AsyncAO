@@ -83,12 +83,12 @@ public Q_SLOTS:
     void removeLeftovers();
     // Replaces a check that is still running; ignored while an update is being installed.
     void check(bool includePrereleases, const ao::network::ProxySettings &proxy);
-    void install(const ao::update::Offer &offer, const ao::network::ProxySettings &proxy);
+    void install(const ao::update::AvailableUpdate &offer, const ao::network::ProxySettings &proxy);
 
 Q_SIGNALS:
     // The first value is that of check(). Without an offer the program is up to date; the last value says whether
     // install() can do it.
-    void checked(bool includePrereleases, const std::optional<ao::update::Offer> &offer, bool canInstall);
+    void checked(bool includePrereleases, const std::optional<ao::update::AvailableUpdate> &offer, bool canInstall);
     void checkFailed(bool includePrereleases, const QString &error);
     void progressed(qint64 received, qint64 total);
     // Everything is in place; the program to start is the new one.
@@ -119,8 +119,8 @@ private:
     void endRequest();
     [[nodiscard]] bool isAllowed(const QUrl &url) const;
 
-    void downloadSums(const Offer &offer, const network::ProxySettings &proxy);
-    void downloadAsset(const Offer &offer, const network::ProxySettings &proxy);
+    void downloadSums(const AvailableUpdate &offer, const network::ProxySettings &proxy);
+    void downloadAsset(const AvailableUpdate &offer, const network::ProxySettings &proxy);
     void finishInstall();
     void failInstall(const QString &error);
 

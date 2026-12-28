@@ -22,7 +22,7 @@ constexpr qsizetype mostBytes = qsizetype{64} * 1024 * 1024;
 
 struct Sounds::Decoded
 {
-    media::File file;
+    media::MediaFile file;
     // Nothing when there was no file.
     std::expected<audio::SoundPointer, QString> sound;
 };
@@ -38,7 +38,7 @@ Sounds::~Sounds()
     m_decoders.waitForDone();
 }
 
-void Sounds::play(const QUrl &name, audio::Player &player)
+void Sounds::play(const QUrl &name, audio::AudioPlayer &player)
 {
     get({name}, media::Group::Sound).then(this, [&player](const audio::SoundPointer &sound) {
         if (sound != nullptr) {

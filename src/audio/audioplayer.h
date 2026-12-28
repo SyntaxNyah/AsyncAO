@@ -20,7 +20,7 @@
 namespace ao::audio {
 
 class Output;
-class Song; // NOLINT(bugprone-forward-declaration-namespace): the courtroom has another one
+class SongReader; // NOLINT(bugprone-forward-declaration-namespace): the courtroom has another one
 
 struct SongRequest
 {
@@ -44,7 +44,7 @@ struct SongPosition
 
 // Plays sounds and music. All of it is called from one thread and never waits: devices are opened, songs are decoded
 // and everything is mixed on other threads.
-class Player : public QObject
+class AudioPlayer : public QObject
 {
     Q_OBJECT
 
@@ -52,10 +52,10 @@ public:
     // It opens the system's default device. Without one it does everything but be heard.
     enum class Device { Open, None };
 
-    explicit Player(Device device = Device::Open, QObject *parent = nullptr,
-                    timing::TimeSource &time = timing::TimeSource::ofComputer());
-    Q_DISABLE_COPY_MOVE(Player)
-    ~Player() override;
+    explicit AudioPlayer(Device device = Device::Open, QObject *parent = nullptr,
+                         timing::TimeSource &time = timing::TimeSource::ofComputer());
+    Q_DISABLE_COPY_MOVE(AudioPlayer)
+    ~AudioPlayer() override;
 
     // Sounds planned for a time start on the exact frame, each as far from the others as was asked for.
     void play(Group group, const SoundPointer &sound, Clock::time_point at, bool isLooping = false);

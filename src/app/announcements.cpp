@@ -39,7 +39,7 @@ constexpr QLatin1StringView testimonyPicture{"testimony"};
 } // namespace
 
 Announcements::Announcements(const stage::Stage &stage, stage::Sprites &sprites, stage::Sounds &sounds,
-                             media::MediaManager &media, audio::Player &player)
+                             media::MediaManager &media, audio::AudioPlayer &player)
     : m_stage(stage), m_sprites(sprites), m_sounds(sounds), m_media(media), m_player(player)
 {
     connect(&stage, &stage::Stage::backgroundFileChanged, this, &Announcements::onBackgroundChanged);
@@ -133,7 +133,8 @@ QString Announcements::soundOf(ao2::RTAnimation animation, const QString &name) 
 
 void Announcements::announce(ao2::RTAnimation animation, const QString &name)
 {
-    Announcement next{.number = ++m_count, .animation = animation, .name = name, .picture = nullptr, .hasSound = false};
+    ShownAnnouncement next{
+        .number = ++m_count, .animation = animation, .name = name, .picture = nullptr, .hasSound = false};
     m_waiting.reset();
     QList<QUrl> pictures;
     const auto *const known = std::ranges::find(files, animation, &Files::animation);
@@ -155,7 +156,7 @@ void Announcements::announce(ao2::RTAnimation animation, const QString &name)
     show(next);
 }
 
-void Announcements::show(Announcement announcement)
+void Announcements::show(ShownAnnouncement announcement)
 {
     std::chrono::milliseconds time = usualTime;
     if (!stage::hasPicture(announcement.picture)) {

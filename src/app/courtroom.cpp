@@ -37,7 +37,7 @@ LogLine lineOf(const courtroom::ChatMessage &message, const QString &name)
 } // namespace
 
 Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
-                     media::MediaManager &media, audio::Player &player)
+                     media::MediaManager &media, audio::AudioPlayer &player)
     : m_room(std::move(room)), m_settings(settings), m_media(media), m_sprites(media), m_sounds(media),
       m_music(media, player), m_stage(m_viewports, media, m_sprites, m_sounds, player), m_messageSound(media),
       m_inventory(inventory), m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media),
@@ -604,8 +604,8 @@ std::optional<int> Courtroom::partner() const
 
 std::optional<int> Courtroom::characterOf(int player) const
 {
-    const QList<courtroom::Player> &players = m_room->players();
-    const auto known = std::ranges::find(players, player, &courtroom::Player::id);
+    const QList<courtroom::PlayerInfo> &players = m_room->players();
+    const auto known = std::ranges::find(players, player, &courtroom::PlayerInfo::id);
     const int character = known != players.end() ? m_room->characterNamed(known->character) : -1;
     return character >= 0 ? std::optional(character) : std::nullopt;
 }

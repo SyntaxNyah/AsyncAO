@@ -68,7 +68,7 @@ float Mixer::Fade::next()
 
 Mixer::Mixer() : m_commands(mostCommands), m_block(blockFrames), m_part(blockFrames)
 {
-    for (Voices &group : m_groups) {
+    for (VoiceGroup &group : m_groups) {
         group.voices.reserve(mostVoices);
     }
 }
@@ -126,7 +126,7 @@ void Mixer::mix(std::span<float> output, Clock::time_point now)
         for (std::size_t i = 0; i < groupCount; ++i) {
             mixVoices(m_groups.at(i), voices.at(i), block);
         }
-        for (Music &music : m_music) {
+        for (ChannelSongs &music : m_music) {
             mixMusic(music, block);
         }
         for (std::size_t i = 0; i < frames; ++i) {
@@ -169,10 +169,10 @@ void Mixer::execute(Command &command)
             }
         }
     } else if (const auto *stopSong = std::get_if<StopSong>(&command)) {
-        for (Song &one : m_music.at(stopSong->channel).songs) {
-            if (one.state == Song::State::Waiting) {
+        for (ActiveSong &one : m_music.at(stopSong->channel).songs) {
+            if (one.state == ActiveSong::State::Waiting) {
                 one = {};
-            } else if (one.state == Song::State::Playing && !stopSong->isOnlyWaiting) {
+            } else if (one.state == ActiveSong::State::Playing && !stopSong->isOnlyWaiting) {
                 fadeOut(one, stopSong->fadeOut);
             }
         }
@@ -192,7 +192,7 @@ void Mixer::add(PlaySound &sound)
                    .isLooping = sound.isLooping});
 }
 
-void Mixer::begin(Voices &group, Voice &voice, std::size_t most)
+void Mixer::begin(VoiceGroup &group, Voice &voice, std::size_t most)
 {
     voice.hasStarted = true;
     Voice *oldest = nullptr;
@@ -221,7 +221,7 @@ void Mixer::addTo(std::span<Frame> block, std::span<const Frame> part, Fade &fad
     }
 }
 
-void Mixer::mixVoices(Voices &group, std::size_t most, std::span<Frame> block) const
+void Mixer::mixVoices(VoiceGroup &group, std::size_t most, std::span<Frame> block) const
 {
     const qint64 end = m_mixed + std::ssize(block);
     // The earliest first, as each one can end an older one.
@@ -278,29 +278,29 @@ void Mixer::mixVoice(const Voice &voice, std::span<Frame> block) const
     }
 }
 
-Mixer::Song *Mixer::find(Music &music, Song::State state)
+Mixer::ActiveSong *Mixer::find(ChannelSongs &music, ActiveSong::State state)
 {
-    const auto song = std::ranges::find(music.songs, state, &Song::state);
+    const auto song = std::ranges::find(music.songs, state, &ActiveSong::state);
     return song == music.songs.end() ? nullptr : &*song;
 }
 
-void Mixer::fadeOut(Song &song, milliseconds fade)
+void Mixer::fadeOut(ActiveSong &song, milliseconds fade)
 {
-    song.state = Song::State::Leaving;
+    song.state = ActiveSong::State::Leaving;
     song.fade.moveTo(0, framesIn(std::max(fade, shortestFade)));
 }
 
 void Mixer::add(PlaySong &song)
 {
-    Music &music = m_music.at(song.channel);
-    Song *free = find(music, Song::State::Waiting);
+    ChannelSongs &music = m_music.at(song.channel);
+    ActiveSong *free = find(music, ActiveSong::State::Waiting);
     if (free == nullptr) {
-        free = find(music, Song::State::None);
+        free = find(music, ActiveSong::State::None);
     }
     if (free == nullptr) {
         // All others fade out; the quietest will be missed least.
-        for (Song &one : music.songs) {
-            if (one.state == Song::State::Leaving && (free == nullptr || one.fade.value < free->fade.value)) {
+        for (ActiveSong &one : music.songs) {
+            if (one.state == ActiveSong::State::Leaving && (free == nullptr || one.fade.value < free->fade.value)) {
                 free = &one;
             }
         }
@@ -308,7 +308,7 @@ void Mixer::add(PlaySong &song)
     if (free == nullptr) {
         return;
     }
-    *free = {.state = Song::State::Waiting,
+    *free = {.state = ActiveSong::State::Waiting,
              .feed = std::move(song.feed),
              .fade = {},
              .fadeIn = song.fadeIn,
@@ -316,13 +316,13 @@ void Mixer::add(PlaySong &song)
              .inStepFrom = song.inStepFrom};
 }
 
-void Mixer::startWaiting(Music &music, std::size_t frames)
+void Mixer::startWaiting(ChannelSongs &music, std::size_t frames)
 {
-    Song *song = find(music, Song::State::Waiting);
+    ActiveSong *song = find(music, ActiveSong::State::Waiting);
     if (song == nullptr) {
         return;
     }
-    Song *last = find(music, Song::State::Playing);
+    ActiveSong *last = find(music, ActiveSong::State::Playing);
     SongFeed &feed = *song->feed;
     if (song->inStepFrom && last != nullptr) {
         const qint64 behind = last->feed->taken - *song->inStepFrom;
@@ -340,32 +340,32 @@ void Mixer::startWaiting(Music &music, std::size_t frames)
     if (last != nullptr) {
         fadeOut(*last, song->fadeLastOut);
     }
-    song->state = Song::State::Playing;
+    song->state = ActiveSong::State::Playing;
     song->fade = {.value = song->fadeIn.count() > 0 ? 0.F : 1.F};
     song->fade.moveTo(1, framesIn(song->fadeIn));
     feed.hasStarted = true;
 }
 
-void Mixer::mixMusic(Music &music, std::span<Frame> block)
+void Mixer::mixMusic(ChannelSongs &music, std::span<Frame> block)
 {
     startWaiting(music, block.size());
     music.fade.moveTo(music.volume, volumeFrames);
     std::array<Frame, blockFrames> sum{};
     const std::span part = std::span(sum).first(block.size());
-    for (Song &song : music.songs) {
-        if (song.state == Song::State::Playing || song.state == Song::State::Leaving) {
+    for (ActiveSong &song : music.songs) {
+        if (song.state == ActiveSong::State::Playing || song.state == ActiveSong::State::Leaving) {
             mixSong(song, part);
         }
     }
     addTo(block, part, music.fade);
 }
 
-void Mixer::mixSong(Song &song, std::span<Frame> block)
+void Mixer::mixSong(ActiveSong &song, std::span<Frame> block)
 {
     SongFeed &feed = *song.feed;
     const bool isComplete = feed.isComplete;
     if (song.isStarved && !isComplete && feed.frames.readable() < enoughFrames) {
-        if (song.state == Song::State::Leaving) {
+        if (song.state == ActiveSong::State::Leaving) {
             song = {};
         }
         return;
@@ -376,7 +376,7 @@ void Mixer::mixSong(Song &song, std::span<Frame> block)
     song.isStarved = count < block.size();
     for (std::size_t i = 0; i < count; ++i) {
         float volume = song.fade.next();
-        if (song.state == Song::State::Leaving) {
+        if (song.state == ActiveSong::State::Leaving) {
             // Loudness is not heard in even steps; this sounds like an even fade.
             volume *= volume;
         }
@@ -384,7 +384,7 @@ void Mixer::mixSong(Song &song, std::span<Frame> block)
         block[i].right += frames[i].right * volume;
     }
     const bool isOver = isComplete && count < block.size();
-    if (isOver || (song.state == Song::State::Leaving && song.fade.value == 0)) {
+    if (isOver || (song.state == ActiveSong::State::Leaving && song.fade.value == 0)) {
         song = {};
     }
 }

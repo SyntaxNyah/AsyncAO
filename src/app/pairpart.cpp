@@ -97,7 +97,7 @@ bool PairPart::updatePlayers()
 {
     const Room &room = m_courtroom.room();
     QList<ui::Model::Entry> shown;
-    for (const courtroom::Player &player : room.playersHere()) {
+    for (const courtroom::PlayerInfo &player : room.playersHere()) {
         if (player.id != room.number() && !room.pairGroup().has(player.id) && m_search.finds(searchedText(player))) {
             shown.append(playerEntry(room, player));
         }

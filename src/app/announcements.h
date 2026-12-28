@@ -1,6 +1,6 @@
 #pragma once
 
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "courtroom/assetaddresses.h"
 #include "courtroom/inifile.h"
 #include "media/mediamanager.h"
@@ -16,7 +16,7 @@
 namespace ao::app {
 
 // Something large over the stage, like a verdict.
-struct Announcement
+struct ShownAnnouncement
 {
     // Counts all of the courtroom.
     int number = 0;
@@ -37,7 +37,7 @@ class Announcements : public QObject
 
 public:
     Announcements(const stage::Stage &stage, stage::Sprites &sprites, stage::Sounds &sounds, media::MediaManager &media,
-                  audio::Player &player);
+                  audio::AudioPlayer &player);
     Q_DISABLE_COPY_MOVE(Announcements)
     ~Announcements() override;
 
@@ -48,7 +48,7 @@ public:
     void announce(ao2::RTAnimation animation, const QString &name);
 
     // The one that shows right now.
-    [[nodiscard]] const std::optional<Announcement> &current() const { return m_current; }
+    [[nodiscard]] const std::optional<ShownAnnouncement> &current() const { return m_current; }
     // The background's sign that a testimony is being recorded; null while none is, or when it has no such sign.
     [[nodiscard]] stage::SpritePointer testimony() const;
     [[nodiscard]] courtroom::PictureScaling scaling() const;
@@ -62,14 +62,14 @@ private:
     void onBackgroundChanged();
     void updateTestimony();
     // Once it is known whether there is a picture.
-    void show(Announcement announcement);
+    void show(ShownAnnouncement announcement);
     [[nodiscard]] QString soundOf(ao2::RTAnimation animation, const QString &name) const;
 
     const stage::Stage &m_stage;
     stage::Sprites &m_sprites;
     stage::Sounds &m_sounds;
     media::MediaManager &m_media;
-    audio::Player &m_player;
+    audio::AudioPlayer &m_player;
 
     courtroom::AssetAddresses m_assets;
     bool m_recordsTestimony = false;
@@ -79,8 +79,8 @@ private:
     courtroom::IniFile m_folderFile;
     stage::SpritePointer m_testimony;
 
-    std::optional<Announcement> m_waiting;
-    std::optional<Announcement> m_current;
+    std::optional<ShownAnnouncement> m_waiting;
+    std::optional<ShownAnnouncement> m_current;
     int m_count = 0;
     int m_searches = 0;
     timing::Alarm m_end{m_stage.time(), this};

@@ -12,7 +12,7 @@ using ui::flag;
 MessageSoundPart::MessageSoundPart(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     : CourtroomPart(screen, courtroom, page)
 {
-    connect(&m_courtroom.messageSound(), &MessageSound::changed, this, &MessageSoundPart::changed);
+    connect(&m_courtroom.messageSound(), &MessageSoundChoice::changed, this, &MessageSoundPart::changed);
     connect(&m_list, &OpenState::changed, this, [this] {
         m_search.clear();
         Q_EMIT changed();

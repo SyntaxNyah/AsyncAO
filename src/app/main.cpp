@@ -13,7 +13,7 @@
 #include "app/presence.h"
 #include "app/themes.h"
 #include "app/updates.h"
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "config/settings.h"
 #include "network/serverlist.h"
 #include "passwords/passwordstore.h"

@@ -9,7 +9,7 @@ namespace ao::app {
 
 using namespace Qt::StringLiterals;
 using ui::flag;
-using update::Offer;
+using update::AvailableUpdate;
 using update::Updater;
 
 Updates::Updates(config::Settings &settings, passwords::PasswordStore &passwords, update::UpdaterOptions options,
@@ -149,7 +149,7 @@ void Updates::onSettingChanged(const QString &key)
     check();
 }
 
-void Updates::onChecked(bool includePrereleases, const std::optional<Offer> &offer, bool canInstall)
+void Updates::onChecked(bool includePrereleases, const std::optional<AvailableUpdate> &offer, bool canInstall)
 {
     // Another check is on its way when the choice has changed.
     if (includePrereleases != m_settings.updatesPrereleases() || m_install == Install::Running
@@ -239,7 +239,7 @@ ui::Model Updates::model() const
     texts.insert(u"update.status.failed"_s, flag(m_check == Check::Failed && !m_offer));
 
     texts.insert(u"update.offer"_s, flag(m_offer.has_value()));
-    const Offer offer = m_offer.value_or(Offer());
+    const AvailableUpdate offer = m_offer.value_or(AvailableUpdate());
     texts.insert(u"update.title"_s,
                  (offer.isPrerelease ? tr("Pre-release %1 available") : tr("Update %1 available")).arg(offer.version));
     texts.insert(u"update.offer.version"_s, offer.version);

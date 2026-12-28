@@ -106,8 +106,8 @@ QString nameOf(const SpritePointer &sprite)
 
 } // namespace
 
-Stage::Stage(Viewports &viewports, media::MediaManager &media, Sprites &sprites, Sounds &sounds, audio::Player &player,
-             QObject *parent)
+Stage::Stage(Viewports &viewports, media::MediaManager &media, Sprites &sprites, Sounds &sounds,
+             audio::AudioPlayer &player, QObject *parent)
     : QObject(parent), m_viewport(viewports.scene), m_overChatbox(viewports.overChatbox), m_sticker(viewports.sticker),
       m_media(media), m_sprites(sprites), m_sounds(sounds), m_player(player), m_background(sprites),
       m_comments(viewports.comment, m_background, media, sprites, sounds, player)
@@ -242,7 +242,7 @@ void Stage::setAssets(const courtroom::AssetAddresses &assets)
     loadBackground(m_background.name());
 }
 
-void Stage::setBackground(const courtroom::Background &background)
+void Stage::setBackground(const courtroom::AreaBackground &background)
 {
     if (background.position) {
         // The stage starts over.
@@ -311,7 +311,7 @@ std::optional<Stage::Scenery> Stage::sceneryAt(const QString &position, const QS
     if (!place) {
         return std::nullopt;
     }
-    Scenery scenery{.place = *place};
+    Scenery scenery{.view = *place};
     // A picture of the whole court has them already.
     if (!place->file.origin(position)) {
         for (const QString &side : sides) {
@@ -325,9 +325,9 @@ std::optional<Stage::Scenery> Stage::sceneryAt(const QString &position, const QS
 
 bool Stage::isReady(Scenery &scenery) const
 {
-    bool areReady = m_background.isReady(scenery.place);
+    bool areReady = m_background.isReady(scenery.view);
     // All of them are asked for at once.
-    for (BackgroundPlace &side : scenery.sides) {
+    for (BackgroundView &side : scenery.sides) {
         areReady = m_background.isReady(side) && areReady;
     }
     return areReady;
@@ -343,7 +343,7 @@ void Stage::changeScenery()
         m_nextScenery = std::move(next);
         return;
     }
-    next.start = next.place.picture == m_scenery.place.picture ? m_scenery.start : m_viewport.now();
+    next.start = next.view.picture == m_scenery.view.picture ? m_scenery.start : m_viewport.now();
     m_scenery = std::move(next);
     m_nextScenery.reset();
     Q_EMIT sceneryChanged();
@@ -352,7 +352,7 @@ void Stage::changeScenery()
 QList<viewport::Layer> Stage::background() const
 {
     QList<viewport::Layer> layers;
-    addScenery(layers, m_scenery.place, m_scenery.place.picture);
+    addScenery(layers, m_scenery.view, m_scenery.view.picture);
     return layers;
 }
 
@@ -360,15 +360,15 @@ QList<viewport::Layer> Stage::desk() const
 {
     QList<viewport::Layer> layers;
     if (m_hasDesk) {
-        addScenery(layers, m_scenery.place, m_scenery.place.desk);
+        addScenery(layers, m_scenery.view, m_scenery.view.desk);
     }
     return layers;
 }
 
 int Stage::stageHolder() const
 {
-    if (m_alone && m_alone->message == m_newest) {
-        return m_alone->member;
+    if (m_remainingMember && m_remainingMember->message == m_newest) {
+        return m_remainingMember->member;
     }
     return m_newest != nullptr && m_newest->group ? m_newest->group->speaker : -1;
 }
@@ -376,7 +376,8 @@ int Stage::stageHolder() const
 void Stage::giveStageTo(int member)
 {
     if (m_newest != nullptr && m_newest->group && m_newest->group->has(member)) {
-        m_alone = Alone{.message = m_newest, .member = member, .isSpeaker = m_newest->group->speaker == member};
+        m_remainingMember
+            = RemainingMember{.message = m_newest, .member = member, .isSpeaker = m_newest->group->speaker == member};
         showLayers();
     }
 }
@@ -401,7 +402,7 @@ bool Stage::isForCorner(const courtroom::ChatMessage &message)
     if (!isOfFocus && m_newest->character != message.character) {
         return stageHolder() == group.focus;
     }
-    m_alone = Alone{.message = m_newest, .member = group.focus, .isSpeaker = isOfFocus};
+    m_remainingMember = RemainingMember{.message = m_newest, .member = group.focus, .isSpeaker = isOfFocus};
     showLayers();
     return true;
 }
@@ -540,7 +541,7 @@ void Stage::play(const MessagePointer &message, Time now, const std::optional<Ju
         m_comments.emptyCorner();
     }
     m_player.stop(audio::Group::Blips);
-    const PreparedMessage::Heard &sounds = message->sounds();
+    const PreparedMessage::SoundSet &sounds = message->sounds();
     if (content.shout != ao2::ShoutModifier::none) {
         m_player.stop(audio::Group::Effects);
         if (sounds.shout != nullptr && !playing.isPast(milliseconds(0))) {
@@ -893,13 +894,13 @@ void Stage::showLayers()
 QList<viewport::Layer> Stage::layers(const Figures &figures) const
 {
     QList<viewport::Layer> layers;
-    addSides(layers, &BackgroundPlace::picture);
-    addScenery(layers, m_scenery.place, m_scenery.place.picture);
+    addSides(layers, &BackgroundView::picture);
+    addScenery(layers, m_scenery.view, m_scenery.view.picture);
     addFigures(layers, figures);
     layers += m_effects.layers(courtroom::EffectLook::Layer::BehindDesk, m_viewport.now());
-    addSides(layers, &BackgroundPlace::desk);
+    addSides(layers, &BackgroundView::desk);
     if (m_hasDesk) {
-        addScenery(layers, m_scenery.place, m_scenery.place.desk);
+        addScenery(layers, m_scenery.view, m_scenery.view.desk);
     }
     return layers;
 }
@@ -909,7 +910,7 @@ QList<viewport::Layer> Stage::layers(const Figures &figures) const
 QList<viewport::Layer> Stage::slidingLayers(const Playing &playing, const courtroom::MessagePlan::Slide &slide) const
 {
     const courtroom::ChatMessage &next = playing.message->message();
-    const double way = shiftTo(next.position) - shiftTo(m_scenery.place.position);
+    const double way = shiftTo(next.position) - shiftTo(m_scenery.view.position);
     const Time start = playing.start + slide.start;
     const Time length = slide.length;
     const auto addStill = [&](QList<viewport::Layer> &layers, const MessagePointer &message, double from, double to) {
@@ -933,7 +934,7 @@ QList<viewport::Layer> Stage::slidingLayers(const Playing &playing, const courtr
     };
     const auto addMoving = [&](QList<viewport::Layer> &layers, const SpritePointer &picture) {
         const qsizetype known = layers.size();
-        addScenery(layers, m_scenery.place, picture);
+        addScenery(layers, m_scenery.view, picture);
         for (qsizetype i = known; i < layers.size(); ++i) {
             const QPointF from = layers.at(i).offset;
             layers[i].slide = {.from = from, .start = start, .length = length};
@@ -941,18 +942,18 @@ QList<viewport::Layer> Stage::slidingLayers(const Playing &playing, const courtr
         }
     };
     QList<viewport::Layer> layers;
-    addMoving(layers, m_scenery.place.picture);
+    addMoving(layers, m_scenery.view.picture);
     addStill(layers, m_figures.message, 0, way);
     addStill(layers, playing.message, -way, 0);
     if (playing.plan.moments.constFirst().hasDesk) {
-        addMoving(layers, m_scenery.place.desk);
+        addMoving(layers, m_scenery.view.desk);
     }
     return layers;
 }
 
 double Stage::shiftTo(const QString &position) const
 {
-    return shiftFor(m_scenery.place, position, m_viewport.size());
+    return shiftFor(m_scenery.view, position, m_viewport.size());
 }
 
 // It comes and goes with the chatbox.
@@ -966,7 +967,7 @@ QList<viewport::Layer> Stage::stickerLayers() const
              .scaling = scalingOf(m_playing->message->stickerScaling(), m_options.usualScaling)}};
 }
 
-void Stage::addScenery(QList<viewport::Layer> &layers, const BackgroundPlace &place, const SpritePointer &picture) const
+void Stage::addScenery(QList<viewport::Layer> &layers, const BackgroundView &place, const SpritePointer &picture) const
 {
     if (!hasPicture(picture)) {
         return;
@@ -974,21 +975,21 @@ void Stage::addScenery(QList<viewport::Layer> &layers, const BackgroundPlace &pl
     viewport::Layer layer = layerOf(place, picture, m_viewport.size(), m_options.usualScaling);
     layer.start = m_scenery.start;
     // The desk stands still.
-    if (picture == m_scenery.place.picture) {
+    if (picture == m_scenery.view.picture) {
         layer.shake = m_effects.shakeOf(SceneEffects::Shaken::Background, m_viewport.now());
     }
     seeFromCamera(layer);
     layers.append(layer);
 }
 
-void Stage::addSides(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const
+void Stage::addSides(QList<viewport::Layer> &layers, SpritePointer BackgroundView::*picture) const
 {
-    for (const BackgroundPlace &side : m_scenery.sides) {
+    for (const BackgroundView &side : m_scenery.sides) {
         const qsizetype known = layers.size();
         addScenery(layers, side, side.*picture);
         if (layers.size() > known) {
             viewport::Layer &layer = layers.last();
-            const double way = distanceBetween(m_scenery.place.position, side.position);
+            const double way = distanceBetween(m_scenery.view.position, side.position);
             layer.offset.rx() += way;
             if (layer.slide) {
                 layer.slide->from.rx() += way;
@@ -999,7 +1000,7 @@ void Stage::addSides(QList<viewport::Layer> &layers, SpritePointer BackgroundPla
 
 bool Stage::areConnected(const QString &from, const QString &to, courtroom::PairLayout layout) const
 {
-    return from == to || (m_scenery.place.file.origin(from) && m_scenery.place.file.origin(to))
+    return from == to || (m_scenery.view.file.origin(from) && m_scenery.view.file.origin(to))
         || (layout == courtroom::PairLayout::Wide && placesInCourt().contains(from) && placesInCourt().contains(to));
 }
 
@@ -1008,7 +1009,7 @@ double Stage::distanceBetween(const QString &from, const QString &to) const
     if (from == to) {
         return 0;
     }
-    if (m_scenery.place.file.origin(from) && m_scenery.place.file.origin(to)) {
+    if (m_scenery.view.file.origin(from) && m_scenery.view.file.origin(to)) {
         return shiftTo(from) - shiftTo(to);
     }
     return static_cast<double>(placesInCourt().indexOf(to) - placesInCourt().indexOf(from));
@@ -1039,7 +1040,7 @@ void Stage::seeFromCamera(viewport::Layer &layer) const
     if (!m_camera) {
         return;
     }
-    const View &view = m_camera->view;
+    const CameraView &view = m_camera->view;
     layer.offset.rx() -= view.offset;
     if (const auto &before = m_camera->before) {
         const double way = distanceBetween(before->position, view.position) + view.offset - before->offset;
@@ -1064,7 +1065,8 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
     const courtroom::ChatMessage &message = figures.message->message();
     const PreparedMessage::Pictures &pictures = figures.message->pictures();
     const StageMoment &moment = figures.moment;
-    const Alone *alone = m_alone && m_alone->message.get() == &message ? &*m_alone : nullptr;
+    const RemainingMember *alone
+        = m_remainingMember && m_remainingMember->message.get() == &message ? &*m_remainingMember : nullptr;
     const bool hasSpeaker = alone == nullptr || alone->isSpeaker;
     if (hasSpeaker && moment.hasSpeedLines && hasPicture(pictures.speedLines)) {
         layers.append({.picture = pictures.speedLines->picture.playing(0), .start = figures.poseStart});
@@ -1099,8 +1101,8 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
         }
     };
     const auto addBeside = [&](bool isInFront) {
-        for (const PreparedMessage::Beside &beside : figures.message->beside()) {
-            const courtroom::Companion &who = beside.who;
+        for (const PreparedMessage::PreparedCompanion &beside : figures.message->companions()) {
+            const courtroom::Companion &who = beside.companion;
             const QString position = who.position.isEmpty() ? message.position : who.position;
             const bool isThere = alone != nullptr
                 ? who.number == alone->member

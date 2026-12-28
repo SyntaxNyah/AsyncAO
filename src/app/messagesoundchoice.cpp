@@ -1,4 +1,4 @@
-#include "app/messagesound.h"
+#include "app/messagesoundchoice.h"
 
 #include <algorithm>
 #include <chrono>
@@ -7,7 +7,7 @@ namespace ao::app {
 
 using namespace Qt::StringLiterals;
 
-void MessageSound::setCharacter(const courtroom::AssetAddresses &assets, const QString &character)
+void MessageSoundChoice::setCharacter(const courtroom::AssetAddresses &assets, const QString &character)
 {
     m_folder = character.isEmpty() ? QUrl() : assets.characterFile(character);
     m_ofCharacter.clear();
@@ -16,13 +16,14 @@ void MessageSound::setCharacter(const courtroom::AssetAddresses &assets, const Q
     if (!m_folder.isEmpty()) {
         // The second name is that of Danganronpa Online.
         load(assets.ofCharacter(character, u"soundlist.ini"_s), assets.ofCharacter(character, u"sounds.ini"_s),
-             &MessageSound::m_ofCharacter);
-        load(assets.unsorted(u"soundlist.ini"_s), {}, &MessageSound::m_ofServer);
+             &MessageSoundChoice::m_ofCharacter);
+        load(assets.unsorted(u"soundlist.ini"_s), {}, &MessageSoundChoice::m_ofServer);
     }
     Q_EMIT changed();
 }
 
-void MessageSound::load(const QUrl &file, const QUrl &otherFile, QList<courtroom::ListedSound> MessageSound::*list)
+void MessageSoundChoice::load(const QUrl &file, const QUrl &otherFile,
+                              QList<courtroom::ListedSound> MessageSoundChoice::*list)
 {
     m_media.get({.name = file}).then(this, [this, folder = m_folder, otherFile, list](const media::MediaResult &found) {
         if (folder != m_folder) {
@@ -37,19 +38,19 @@ void MessageSound::load(const QUrl &file, const QUrl &otherFile, QList<courtroom
     });
 }
 
-void MessageSound::choose(const std::optional<QString> &sound)
+void MessageSoundChoice::choose(const std::optional<QString> &sound)
 {
     m_chosen = sound;
     Q_EMIT changed();
 }
 
-bool MessageSound::replacesThatOfEffects() const
+bool MessageSoundChoice::replacesThatOfEffects() const
 {
     return m_chosen && !std::ranges::contains(list(), *m_chosen, &courtroom::ListedSound::sound);
 }
 
 // As AO2-Client does it (courtroom.cpp, on_chat_return_pressed).
-void MessageSound::addTo(courtroom::OutgoingChatMessage &message, bool isAlwaysHeard) const
+void MessageSoundChoice::addTo(courtroom::OutgoingChatMessage &message, bool isAlwaysHeard) const
 {
     if (!m_chosen) {
         return;
@@ -68,4 +69,4 @@ void MessageSound::addTo(courtroom::OutgoingChatMessage &message, bool isAlwaysH
 
 } // namespace ao::app
 
-#include "moc_messagesound.cpp"
+#include "moc_messagesoundchoice.cpp"

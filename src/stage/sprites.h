@@ -54,7 +54,7 @@ private:
     struct Loading;
 
     void find(const std::shared_ptr<Loading> &loading);
-    void decode(const std::shared_ptr<Loading> &loading, const media::File &file);
+    void decode(const std::shared_ptr<Loading> &loading, const media::MediaFile &file);
     void onDecoded(const std::shared_ptr<Loading> &loading, const images::Decoded &result);
     void finish(const std::shared_ptr<Loading> &loading);
 

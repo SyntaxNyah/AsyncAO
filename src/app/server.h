@@ -19,7 +19,7 @@
 
 namespace ao::app {
 
-struct RoomServer
+struct ServerInfo
 {
     QUrl url;
     QString name;
@@ -38,11 +38,11 @@ public:
     using Dial = std::function<std::unique_ptr<Connection>()>;
 
     // The first connection is there at once. It opens with open().
-    Server(Dial dial, RoomServer about);
+    Server(Dial dial, ServerInfo info);
     Q_DISABLE_COPY_MOVE(Server)
     ~Server() override;
 
-    [[nodiscard]] const RoomServer &info() const { return m_info; }
+    [[nodiscard]] const ServerInfo &info() const { return m_info; }
 
     void open();
     // For good, because the first player leaves.
@@ -64,7 +64,7 @@ public:
     [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
     [[nodiscard]] const courtroom::ServerFeatures &features() const { return m_features; }
     [[nodiscard]] const QStringList &characters() const { return m_characters; }
-    [[nodiscard]] const QList<courtroom::Player> &players() const { return m_players; }
+    [[nodiscard]] const QList<courtroom::PlayerInfo> &players() const { return m_players; }
     [[nodiscard]] bool isModerator() const { return m_isModerator; }
 
 Q_SIGNALS:
@@ -89,7 +89,7 @@ private:
     void onJoined();
     void end(const QString &reason);
 
-    RoomServer m_info;
+    ServerInfo m_info;
     Dial m_dial;
     std::unique_ptr<Connection> m_connection;
     QTimer m_retryTimer;
@@ -103,7 +103,7 @@ private:
     courtroom::AssetAddresses m_assets;
     courtroom::ServerFeatures m_features;
     QStringList m_characters;
-    QList<courtroom::Player> m_players;
+    QList<courtroom::PlayerInfo> m_players;
     bool m_isModerator = false;
 };
 

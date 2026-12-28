@@ -33,7 +33,7 @@ MusicPart::MusicPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : 
         relist();
     });
     connect(&m_courtroom.room(), &Room::songChanged, this, &MusicPart::relist);
-    connect(&m_courtroom.music(), &stage::Music::changed, this, &MusicPart::changed);
+    connect(&m_courtroom.music(), &stage::MusicPlayer::changed, this, &MusicPart::changed);
     list();
 }
 
@@ -235,12 +235,12 @@ void MusicPart::addTo(ui::Model &model) const
     if (isSong) {
         by = song->showname.isEmpty() ? room.characters().value(song->characterId) : song->showname;
     }
-    const stage::Music::State state = m_courtroom.music().state();
+    const stage::MusicPlayer::State state = m_courtroom.music().state();
     const ao2::MusicEffects &effects = m_courtroom.songEffects();
     model.texts.insert(u"music.song"_s, isSong ? courtroom::songName(song->track) : QString());
     model.texts.insert(u"music.by"_s, by);
-    model.texts.insert(u"music.loading"_s, flag(state == stage::Music::State::Loading));
-    model.texts.insert(u"music.missing"_s, flag(state == stage::Music::State::Missing));
+    model.texts.insert(u"music.loading"_s, flag(state == stage::MusicPlayer::State::Loading));
+    model.texts.insert(u"music.missing"_s, flag(state == stage::MusicPlayer::State::Missing));
     m_search.addTo(model);
     model.texts.insert(u"music.fadeout"_s, flag(effects.fade_out));
     model.texts.insert(u"music.fadein"_s, flag(effects.fade_in));

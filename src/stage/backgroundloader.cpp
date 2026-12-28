@@ -1,4 +1,4 @@
-#include "stage/background.h"
+#include "stage/backgroundloader.h"
 
 #include "stage/scaling.h"
 
@@ -6,13 +6,13 @@
 
 namespace ao::stage {
 
-void Background::setName(const QString &name)
+void BackgroundLoader::setName(const QString &name)
 {
     m_name = name;
     m_file.reset();
 }
 
-std::optional<BackgroundPlace> Background::at(const QString &position) const
+std::optional<BackgroundView> BackgroundLoader::at(const QString &position) const
 {
     if (!m_file) {
         return std::nullopt;
@@ -24,11 +24,11 @@ std::optional<BackgroundPlace> Background::at(const QString &position) const
             names.append(m_assets.backgroundPicture(m_name, picture));
         }
     }
-    return BackgroundPlace{
+    return BackgroundView{
         .file = *m_file, .position = position, .picture = m_sprites.get(names, media::Group::Background)};
 }
 
-bool Background::isReady(BackgroundPlace &place) const
+bool BackgroundLoader::isReady(BackgroundView &place) const
 {
     if (!hasPicture(place.picture)) {
         return place.picture->isDone;
@@ -41,7 +41,7 @@ bool Background::isReady(BackgroundPlace &place) const
     return hasPicture(place.desk) || place.desk->isDone;
 }
 
-double shiftFor(const BackgroundPlace &place, const QString &position, QSizeF stage)
+double shiftFor(const BackgroundView &place, const QString &position, QSizeF stage)
 {
     const auto origin = place.file.origin(position);
     if (!origin || !hasPicture(place.picture) || stage.width() <= 0) {
@@ -52,7 +52,7 @@ double shiftFor(const BackgroundPlace &place, const QString &position, QSizeF st
     return fromMiddle * stage.height() / size.height() / stage.width();
 }
 
-viewport::Layer layerOf(const BackgroundPlace &place, const SpritePointer &picture, QSizeF stage,
+viewport::Layer layerOf(const BackgroundView &place, const SpritePointer &picture, QSizeF stage,
                         courtroom::PictureScaling usualScaling)
 {
     viewport::Layer layer{.picture = picture->picture.playing(0),

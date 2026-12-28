@@ -15,12 +15,12 @@
 namespace ao::app {
 
 // The sound that the player gives their messages instead of the emote's, and those that there are to choose from.
-class MessageSound : public QObject
+class MessageSoundChoice : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit MessageSound(media::MediaManager &media) : m_media(media) { }
+    explicit MessageSoundChoice(media::MediaManager &media) : m_media(media) { }
 
     // Back to the emote's own, and other sounds to choose from. The character is empty for somebody who only watches.
     void setCharacter(const courtroom::AssetAddresses &assets, const QString &character);
@@ -41,7 +41,7 @@ Q_SIGNALS:
     void changed();
 
 private:
-    void load(const QUrl &file, const QUrl &otherFile, QList<courtroom::ListedSound> MessageSound::*list);
+    void load(const QUrl &file, const QUrl &otherFile, QList<courtroom::ListedSound> MessageSoundChoice::*list);
 
     media::MediaManager &m_media;
     // The folder of the character that the lists are for.

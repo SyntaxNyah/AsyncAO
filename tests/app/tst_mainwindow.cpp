@@ -182,7 +182,7 @@ void MainWindowTest::makeWindow(const QString &theme)
                                                      .inventory = m_inventory.get(),
                                                      .chatLogs = m_chatLogs.get(),
                                                      .themes = m_themes.get(),
-                                                     .sound = ao::audio::Player::Device::None},
+                                                     .sound = ao::audio::AudioPlayer::Device::None},
                                             QList<QUrl>{m_web->url()});
 }
 

@@ -4,11 +4,11 @@ qt_add_library(ao_audio STATIC
     looppoints.cpp looppoints.h
     mixer.cpp mixer.h
     output.cpp output.h
-    player.cpp player.h
+    audioplayer.cpp audioplayer.h
     resampler.cpp resampler.h
     ring.h
     silence.cpp silence.h
-    song.cpp song.h
+    songreader.cpp songreader.h
     songfeed.cpp songfeed.h
     soundfile.cpp soundfile.h
     soundreader.cpp soundreader.h)

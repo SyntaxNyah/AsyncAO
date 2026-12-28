@@ -12,10 +12,10 @@ namespace ao::ui {
 
 // The entries of a list that the program puts into the model, by one of their values. A list that ends in a dot stands
 // for all whose names start like that, such as "log.".
-struct Offer
+struct AllowedList
 {
     // NOLINTNEXTLINE(google-explicit-constructor): lists of them are written as {{list, key}, {list}}.
-    Offer(QString from, QString by = QStringLiteral("id")) : list(std::move(from)), key(std::move(by)) { }
+    AllowedList(QString from, QString by = QStringLiteral("id")) : list(std::move(from)), key(std::move(by)) { }
 
     QString list;
     QString key;
@@ -42,7 +42,7 @@ public:
     // Only what the player wrote, or empty.
     [[nodiscard]] std::optional<QString> playerText() const;
     // Only the value of an entry that is offered.
-    [[nodiscard]] std::optional<QString> entryOf(const QList<Offer> &offers) const;
+    [[nodiscard]] std::optional<QString> entryOf(const QList<AllowedList> &offers) const;
     bool operator==(const Argument &) const = default;
 
 private:

@@ -49,7 +49,7 @@ qt_add_library(ao_app STATIC
     logspage.cpp logspage.h
     mainwindow.cpp mainwindow.h
     media.cpp media.h
-    messagesound.cpp messagesound.h
+    messagesoundchoice.cpp messagesoundchoice.h
     messagesoundpart.cpp messagesoundpart.h
     musicpart.cpp musicpart.h
     note.cpp note.h

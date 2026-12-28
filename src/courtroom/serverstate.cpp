@@ -12,7 +12,7 @@ namespace ao::courtroom {
 
 using namespace Qt::StringLiterals;
 
-QString nameOf(const Player &player)
+QString nameOf(const PlayerInfo &player)
 {
     for (const QString &name : {player.showname, player.character, player.oocName}) {
         if (!name.trimmed().isEmpty()) {

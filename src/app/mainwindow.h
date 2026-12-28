@@ -18,7 +18,7 @@
 #include "app/updates.h"
 #include "app/userstyle.h"
 #include "app/windowplace.h"
-#include "audio/player.h"
+#include "audio/audioplayer.h"
 #include "config/settings.h"
 #include "passwords/passwordstore.h"
 #include "ui/theme.h"
@@ -57,7 +57,7 @@ struct Services
     ChatLogs *chatLogs = nullptr;
     Themes *themes = nullptr;
     // What the courtrooms are heard on.
-    audio::Player::Device sound = audio::Player::Device::Open;
+    audio::AudioPlayer::Device sound = audio::AudioPlayer::Device::Open;
 };
 
 // The application's window. It opens once the theme of its first screen is loaded, so nothing pops in later, and a
