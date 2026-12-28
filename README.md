@@ -129,8 +129,8 @@ Thank you everyone for spending the time to read this.
 
 ## License & free software
 
-AsyncAO is **free software**, licensed under the **[GNU AGPL v3](LICENSE)**. Every library it uses is open source
-under a licence that fits the AGPL v3: Qt and FFmpeg (LGPL), aolib (MIT), QtKeychain, QtApng, libwebp and PCRE2
+AsyncAO is **free software**, licensed under the **[GNU GPL v3](LICENSE)**. Every library it uses is open source
+under a licence that fits the GPL v3: Qt and FFmpeg (LGPL), aolib (MIT), QtKeychain, QtApng, libwebp and PCRE2
 (BSD), LLVM's libc++ (Apache-2.0 with the LLVM exception), and FreeType, HarfBuzz, libpng, zlib and libjpeg-turbo
 under their own. The fonts Inter and OpenDyslexic are under the SIL OFL 1.1.
 **The full list: [docs/THIRD-PARTY-LICENSES.md](docs/THIRD-PARTY-LICENSES.md).**
@@ -138,5 +138,5 @@ under their own. The fonts Inter and OpenDyslexic are under the SIL OFL 1.1.
 The protocol follows the GPLv3 [AO2-Client](https://github.com/AttorneyOnline/AO2-Client).
 
 **Copyright © 2026 SyntaxNyah and the AsyncAO contributors.** You may redistribute AsyncAO, also as a binary, under
-the AGPL v3. Include the licence notices of the libraries and a link to this source; the packages have them already.
+the GPL v3. Include the licence notices of the libraries and a link to this source; the packages have them already.
 See [NOTICE](NOTICE) for the short version.

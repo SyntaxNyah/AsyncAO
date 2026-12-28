@@ -1,26 +1,26 @@
 # Third-party licences — AsyncAO is free software, top to bottom
 
 **Copyright © 2026 SyntaxNyah and the AsyncAO contributors. Licensed under the
-[GNU AGPL v3](../LICENSE).** This document lists
+[GNU GPL v3](../LICENSE).** This document lists
 every dependency and its licence, and explains why the whole stack is compatible
-with the AGPL v3 — i.e. AsyncAO is *genuinely* free/libre software with no
+with the GPL v3 — i.e. AsyncAO is *genuinely* free/libre software with no
 proprietary or licence-incompatible pieces.
 
 > This is a good-faith summary maintained by the project, not legal advice. Each
 > linked project's own licence text is authoritative.
 
-## Why it's AGPL-v3-compatible
+## Why it's GPL-v3-compatible
 
-The AGPL v3 lets you combine in:
+The GPL v3 lets you combine in:
 
 - **Permissive licences** — MIT, BSD (2-/3-clause), ISC, zlib, the libpng and
   FreeType licences. One-way compatible: permissive code can be included in an
-  AGPL work.
-- **GNU family** — (L)GPL v3 and AGPL v3 code, and **LGPL** libraries (an AGPL
+  GPL work.
+- **GNU family** — GPL v3 code, and **LGPL** libraries (a GPL
   program may use LGPL libraries freely).
 - **Apache 2.0** — compatible with version 3 of the GNU licences.
 
-Nothing AsyncAO ships is under a proprietary or AGPL-incompatible licence.
+Nothing AsyncAO ships is under a proprietary or GPL-incompatible licence.
 
 ## Libraries
 
@@ -57,15 +57,14 @@ not themselves copyrightable, as a **clean-room reimplementation** — it does
 not copy source from these projects:
 
 - **[AO2-Client](https://github.com/AttorneyOnline/AO2-Client)** — GPL v3, the
-  canonical protocol reference. (Even if any GPLv3 material were involved, GPL v3
-  is upward-compatible with AGPL v3.)
+  canonical protocol reference. (It is under the GPL v3 too.)
 - **[webAO](https://github.com/AttorneyOnline/webAO)** — asset-URL conventions.
 
 ## Compliance notes
 
 - The full text of each permissive/LGPL licence is available from the linked
   upstream projects; binary distributions should include those notices alongside
-  the bundled libraries (the AGPL does not override their attribution requirements).
+  the bundled libraries (the GPL does not override their attribution requirements).
 - When you distribute AsyncAO (modified or not), provide the corresponding
-  source under the AGPL v3 — for unmodified builds, a link to
+  source under the GPL v3 — for unmodified builds, a link to
   <https://github.com/SyntaxNyah/AsyncAO> suffices.

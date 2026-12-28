@@ -36,7 +36,7 @@ ui::Model aboutModel()
     model.lists.insert(
         u"about.links.asyncao"_s,
         entries({
-            {.label = u"AsyncAO — source & pull requests (AGPL-3.0)", .url = u"https://github.com/SyntaxNyah/AsyncAO"},
+            {.label = u"AsyncAO — source & pull requests (GPL-3.0)", .url = u"https://github.com/SyntaxNyah/AsyncAO"},
         }));
     model.lists.insert(
         u"about.links.ao"_s,

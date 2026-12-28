@@ -25,7 +25,7 @@ It needs a 64-bit Windows 10 (1809 or newer) or Windows 11.
   servers and folders on your computer, so read them before you share them.
 - To remove it, delete the folder. A saved proxy password stays in the Windows Credential Manager.
 
-AsyncAO is free software under the GNU Affero General Public License, version 3 (licenses/AsyncAO-AGPL-3.0.txt,
+AsyncAO is free software under the GNU General Public License, version 3 (licenses/AsyncAO-GPL-3.0.txt,
 there after the first start).
 Its source is at https://github.com/SyntaxNyah/AsyncAO. The libraries it uses and their licences are listed in
 licenses/THIRD-PARTY-LICENSES.md.

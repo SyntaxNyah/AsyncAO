@@ -6,7 +6,7 @@ Windows Defender flagged a release of AsyncAO 2 as
 `Trojan:Win32/Bearfoos.A!ml`. The `!ml` suffix means it is a **low-confidence
 cloud machine-learning verdict**, not a signature match — Defender's model
 scored an unsigned, unfamiliar binary as *probably* suspicious. It is a false
-positive: AsyncAO is AGPL-3.0 free software with public source.
+positive: AsyncAO is GPL-3.0 free software with public source.
 
 ## Why AsyncAO trips it
 
