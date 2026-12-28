@@ -341,6 +341,7 @@ install(FILES "${PROJECT_SOURCE_DIR}/docs/THIRD-PARTY-LICENSES.md" DESTINATION $
 install(FILES "${PROJECT_SOURCE_DIR}/LICENSE" DESTINATION ${licenses_folder} RENAME AsyncAO-GPL-3.0.txt)
 install(FILES themes/default/fonts/Inter-LICENSE.txt DESTINATION ${licenses_folder} RENAME Inter.txt)
 install(FILES themes/default/fonts/OpenDyslexic-LICENSE.txt DESTINATION ${licenses_folder} RENAME OpenDyslexic.txt)
+install(FILES "${aolib_SOURCE_DIR}/cpp/LICENSE" DESTINATION ${licenses_folder} RENAME aolib.txt)
 install(FILES "${qtkeychain_SOURCE_DIR}/COPYING" DESTINATION ${licenses_folder} RENAME QtKeychain.txt)
 install(FILES "${qtapng_SOURCE_DIR}/LICENSE" DESTINATION ${licenses_folder} RENAME QtApng.txt)
 install(FILES "${libpng_apng_SOURCE_DIR}/LICENSE" DESTINATION ${licenses_folder} RENAME libpng.txt)

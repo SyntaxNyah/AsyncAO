@@ -33,9 +33,9 @@ already pushed builds that commit a second time; later pushes build once.
 
 ## Libraries from outside
 
-CMake downloads QtKeychain, libpng and QtApng, each with a fixed version and SHA-256, and applies the patches in
+CMake downloads aolib, QtKeychain, libpng and QtApng, each with a fixed version and SHA-256, and applies the patches in
 `third_party/apng` to the last two. The build stops when a patch did not go in, so CI and releases always have them.
-aolib is in `third_party/aolib`. Nothing checks these versions for known security holes: look at their releases before
+Nothing checks these versions for known security holes: look at their releases before
 one of ours.
 
 ## Cutting a release

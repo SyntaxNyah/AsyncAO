@@ -53,9 +53,8 @@ user's data folder. The log of the current run is `asyncao.log`, the one before 
 Open `CMakeLists.txt` in Qt Creator with the Qt 6.12 `llvm-mingw_64` kit; the kit supplies Qt, the
 compiler and Ninja. Tests run from Qt Creator's test panel or with `ctest` in the build folder.
 
-[aolib](https://github.com/AO-Underground/aolib), the AO2 protocol library, is built from the copy in `third_party/aolib`;
-see `third_party/README.md`. CMake downloads QtKeychain, and libpng and QtApng for animated PNG, and applies our
-patches to the last two. It stops when a patch is missing.
+CMake downloads [aolib](https://github.com/AO-Underground/aolib), the AO2 protocol library, QtKeychain, and libpng and
+QtApng for animated PNG, and applies our patches to the last two. It stops when a patch is missing.
 
 Options, set in the build settings' CMake variables or with `-D` on the command line:
 

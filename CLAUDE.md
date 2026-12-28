@@ -73,7 +73,8 @@ Things in the protocol that look wrong and are right. Don't "fix" them:
 - Comments are the exception: none when the code says it, one line otherwise, more only for a real trap. Keep what code
   cannot show: an invariant, a reason, a quirk of a system or library, the place in AO2-Client. How it got here belongs
   in the commit message.
-- Changes to aolib belong into https://github.com/AO-Underground/aolib, never into the copy in `third_party/aolib`.
+- Changes to aolib belong into https://github.com/AO-Underground/aolib, never into the downloaded files. A new release needs its
+  version and SHA-256 in `CMakeLists.txt`.
 - New dependencies need a reason, and a line in `docs/THIRD-PARTY-LICENSES.md`.
 - What players notice goes into `CHANGELOG.md`.
 - New names of values, actions and lists for themes belong in the theme guide (`src/app/themes/guide/README.md`).

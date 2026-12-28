@@ -1,9 +1,5 @@
 # Copies of other projects
 
-`aolib` is the Qt part of https://github.com/AO-Underground/aolib (`qt/`, without its tests) and its `conformance/`
-vectors, at the local commit 526ae23 (branch `qt-codegen`). It is only here until aolib releases these changes; then
-`CMakeLists.txt` downloads the release again and this folder goes. Changes belong into aolib itself, never into the copy.
-
 `apng` builds animated PNG support from two downloads and holds the patches for them:
 
 - `libpng-apng.patch` is the APNG patch for libpng 1.6.59 from https://sourceforge.net/projects/apng/, unchanged. A newer

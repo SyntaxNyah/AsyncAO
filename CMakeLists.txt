@@ -144,16 +144,23 @@ function(asyncao_clazy target)
 endfunction()
 
 
-# aolib, the AO2 wire protocol. The copy is only here until aolib releases its changes, see third_party/README.md.
-# It is built without our checks, and its warnings stay out of ours because its headers count as system headers.
-block(SCOPE_FOR VARIABLES)
+include(FetchContent)
+
+# aolib, the AO2 wire protocol. It is built without our checks, and its warnings stay out of ours because its headers
+# count as system headers.
+FetchContent_Declare(aolib
+    URL https://github.com/AO-Underground/aolib/archive/refs/tags/v2.7.0.tar.gz
+    URL_HASH SHA256=f2e05534d07f669934bcfb34e6ec32b48293c64673e092b07e9a1914b3fea3a6
+    SOURCE_SUBDIR qt
+    EXCLUDE_FROM_ALL
+    SYSTEM)
+
+block(SCOPE_FOR VARIABLES PROPAGATE aolib_SOURCE_DIR)
     set(CMAKE_CXX_CLANG_TIDY "")
     set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
-    add_subdirectory(third_party/aolib/qt EXCLUDE_FROM_ALL SYSTEM)
+    FetchContent_MakeAvailable(aolib)
 endblock()
 
-
-include(FetchContent)
 
 # QtKeychain keeps passwords in the system's password store. It is built as a static library, without our checks,
 # its tests, example program or translations.
