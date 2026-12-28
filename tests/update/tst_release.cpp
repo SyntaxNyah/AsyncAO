@@ -207,6 +207,18 @@ void ReleaseTest::theGoClientIsNeverOffered()
     QVERIFY(!chooseRelease(older, *parseVersion(u"3.0.0-rc.1"), true, windowsAsset.toString()));
     QVERIFY(!chooseRelease(older, *parseVersion(u"3.0.0-rc.1"), false, windowsAsset.toString()));
 
+    // 2.9.9 is this program already, and its pre-releases go on to 3.0.0.
+    const auto preview = *parseVersion(u"2.9.9-rc.1");
+    QVERIFY(!chooseRelease(older, preview, true, windowsAsset.toString()));
+    QVERIFY(!chooseRelease(parsed({release(u"v2.9.8"_s), release(u"v2.9.9-rc.1"_s)}), preview, true,
+                           windowsAsset.toString()));
+    for (const QString &next : {u"2.9.9-rc.2"_s, u"3.0.0-rc.1"_s, u"3.0.0"_s}) {
+        const auto found = chooseRelease(parsed({release(u"v"_s + next), release(u"v2.3.0"_s)}), preview, true,
+                                         windowsAsset.toString());
+        QVERIFY(found.has_value());
+        QCOMPARE(found->version, next);
+    }
+
     const auto both = parsed({release(u"v2.9.0"_s), release(u"v3.0.0"_s)});
     const auto offer = chooseRelease(both, *parseVersion(u"3.0.0-rc.1"), false, windowsAsset.toString());
     QVERIFY(offer);

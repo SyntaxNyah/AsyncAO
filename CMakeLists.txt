@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.30)
 
 project(AsyncAO
-    VERSION 0.1.0
+    VERSION 2.9.9
     DESCRIPTION "Attorney Online 2 client"
     HOMEPAGE_URL "https://github.com/SyntaxNyah/AsyncAO"
     LANGUAGES CXX)
@@ -26,8 +26,11 @@ option(ASYNCAO_CLANG_TIDY "Run clang-tidy on every file while compiling" OFF)
 option(ASYNCAO_QT_CHECKS "Stop at an index out of range in Qt's containers; for the build that runs the tests" OFF)
 set(ASYNCAO_SANITIZERS "" CACHE STRING "Sanitizers to build with, for example address;undefined")
 set(ASYNCAO_RELEASE_VERSION "" CACHE STRING "The version of a release, for example 3.0.0-rc.1; empty for development")
-if(ASYNCAO_RELEASE_VERSION AND NOT ASYNCAO_RELEASE_VERSION MATCHES "^([3-9]|[1-9][0-9]+)\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$")
-    message(FATAL_ERROR "ASYNCAO_RELEASE_VERSION has to look like 3.0.0 or 3.0.0-rc.1; lower versions are AsyncAO 1 and 2")
+# 2.9.9 stands for the end of AsyncAO 2 and only has pre-releases; the first stable version is 3.0.0.
+if(ASYNCAO_RELEASE_VERSION
+        AND NOT ASYNCAO_RELEASE_VERSION MATCHES "^2\\.9\\.9-[0-9A-Za-z.-]+$"
+        AND NOT ASYNCAO_RELEASE_VERSION MATCHES "^([3-9]|[1-9][0-9]+)\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$")
+    message(FATAL_ERROR "ASYNCAO_RELEASE_VERSION has to look like 3.0.0, 3.0.0-rc.1 or 2.9.9-rc.1; others are AsyncAO 1 and 2")
 endif()
 
 

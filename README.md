@@ -36,7 +36,7 @@ AsyncAO speaks both wire formats of AO2, the classic one and JSON. It connects o
 ## Install
 
 Packages are on the [release page](https://github.com/SyntaxNyah/AsyncAO/releases). Those of this client have
-version 3 or higher.
+version 2.9.9 or higher; 2.9.9 is the preview of version 3.
 
 | System | File | How |
 |---|---|---|
@@ -47,7 +47,8 @@ version 3 or higher.
 
 On Windows and as an AppImage AsyncAO updates itself. For macOS and Flatpak, download the new version.
 
-AsyncAO 2 updates to this client on Windows and macOS like to any other version. What happens to its files is in
+AsyncAO 2 updates to this client on Windows and macOS like to any other version. **There is no way back**, and your
+settings do not come along. To only try it, unpack it into a new folder. What happens to its files is in
 [Where your data is](docs/user/config-location.md#after-asyncao-2). `asyncao-macos-bundle-arm64.tar.gz` is only for that.
 
 To build it yourself, see [BUILDING.md](BUILDING.md).

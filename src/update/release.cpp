@@ -32,7 +32,7 @@ constexpr std::array platformAssets{
 };
 
 // Releases before it are AsyncAO 1 and 2, another program with the same names of files.
-constexpr quint64 firstMajorVersion = 3;
+constexpr std::array<quint64, coreParts> firstVersion{2, 9, 9};
 
 constexpr qsizetype longestNotes = qsizetype{64} * 1024;
 // A SHA-256 written as text.
@@ -100,8 +100,8 @@ std::optional<AvailableUpdate> chooseRelease(const QList<Release> &releases, con
 {
     QList<const Release *> usable;
     for (const Release &release : releases) {
-        if (!assetName.isEmpty() && release.version.core.front() >= firstMajorVersion
-            && !urlOf(release, assetName).isEmpty() && (includePrereleases || !release.isPrerelease)) {
+        if (!assetName.isEmpty() && release.version.core >= firstVersion && !urlOf(release, assetName).isEmpty()
+            && (includePrereleases || !release.isPrerelease)) {
             usable.append(&release);
         }
     }

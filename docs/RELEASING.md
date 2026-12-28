@@ -76,7 +76,8 @@ together may never have run, and a direct push to `main` never ran at all.
 The updater looks for a file by its name (`src/update/release.cpp`). The names are those of AsyncAO 2, so **the first
 stable release of this program is offered to every player of AsyncAO 2**, and installed over it on Windows and macOS. A
 pre-release is offered to those who turned pre-releases on. There is no way back: this program ignores releases below
-version 3, and CMake refuses to build one.
+2.9.9, and CMake refuses to build one. 2.9.9 stands for the end of AsyncAO 2: it only has pre-releases, and the first
+stable version is 3.0.0.
 
 What AsyncAO 2 can install decides how the packages look:
 

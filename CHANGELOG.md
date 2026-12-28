@@ -3,6 +3,63 @@
 What changed, newest first. The notes of a release are its section here.
 Everything up to v2.3 is about AsyncAO 1 and 2, which were written in Go.
 
+## v2.9.9-rc.1 - 2026-12-28
+
+# ⚠️ WARNING: THERE IS NO WAY BACK ⚠️
+
+**UPDATING TO THIS PRE-RELEASE IS A ONE-WAY STREET. DOWNGRADING IS NOT SUPPORTED.**
+
+- **This is a different program**, written from scratch. It replaces AsyncAO 2 and will never offer you an older
+  version again.
+- **Your settings do not come along.** You start fresh: saved servers, favourites, macros, hotkeys and themes have to be
+  set up again.
+- **The first start clears AsyncAO 2 away.** On Windows and macOS it moves your old settings, logs and recordings into
+  the folder `asyncao-2-data` next to the program, and deletes the old libraries and downloaded files.
+- **It is a preview.** Features are missing, and there will be bugs.
+
+**Only want to try it? Do not press Update.** Download it from the release page and unpack it into a **new, empty
+folder**. Your AsyncAO 2 then stays as it is.
+
+**Not sure? Stay on v2.3.0.**
+
+### About this version
+AsyncAO is now written in C++ with Qt instead of Go. The number 2.9.9 stands for the end of AsyncAO 2; the finished
+version will be 3.0.
+
+### What it brings
+- **Themes are HTML and CSS.** They decide what everything looks like and which panels there are. Copy one under
+  Settings ▸ Theme and change it: what you save shows at once. A guide with pictures comes with every copy.
+- **Panels can be pulled to another size or into windows of their own**, and the layout can be locked.
+- **Demos**: visits to servers are recorded if you like, and can be watched again, edited and saved as MP4 videos.
+- **Make your own hotkeys**, each with one or several steps, such as an emote, a wait and a message. None are set at
+  the start.
+- **The Commands panel** and the help while you type show the commands of servers that list theirs.
+- **Pair groups** can have a name, commentary from a corner of the scene, and a wide court.
+- **An interface size** from 75 % to 200 %, and the font OpenDyslexic as a variant of the theme.
+- **Passwords** of a proxy are kept in the password store of your system.
+- **Linux** has a Flatpak next to the AppImage, which starts on Ubuntu 22.04, Debian 12 and newer.
+
+### Different
+- **Messages play as in AO2**, with its text speed and its pauses between messages.
+- **Your data is in `config-qt`** next to the program on Windows. On Linux and macOS it is in the data folder of your
+  user, under `AsyncAO-Qt`.
+- **AsyncAO is under the GPL v3 or later** instead of the AGPL v3.
+
+### Not there any more
+- Themes for AsyncAO 2 and `.aotheme` files
+- Group Chat
+- Macros and quick commands; hotkeys with several steps do part of their work
+- The scene maker, and exports as comics and GIFs
+- The notebook, the Jukebox playlists, screenshots and favourite emotes
+- Logging in to servers by itself, and case announcements
+- Names of your own for tabs
+- AVIF pictures
+
+### What you need
+- Windows 10 (1809 or newer) or 11, 64-bit
+- macOS 14.4 or newer on Apple Silicon
+- Linux as new as Ubuntu 22.04, Debian 12, Fedora 35 or RHEL 9
+
 ## v2.3.0 - 2026-12-27
 
 A new server list, the Wardrobe as the character select, windows for a server's
