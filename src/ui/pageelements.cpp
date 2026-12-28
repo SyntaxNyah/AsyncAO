@@ -17,11 +17,11 @@ namespace {
 
 // Where the box of the element at this index belongs: after the one before it, or after what a rule or a control puts
 // first.
-std::size_t placeForBox(const Node &node, std::size_t index)
+std::size_t indexForBox(const Node &node, std::size_t index)
 {
     const auto &boxes = node.box->children;
     if (index > 0) {
-        return placeOfBox(*node.box, *node.element->children.at(index - 1), index - 1) + 1;
+        return indexOfBox(*node.box, *node.element->children.at(index - 1), index - 1) + 1;
     }
     const auto first = std::ranges::find_if(
         boxes, [](const auto &box) { return box->generatedBox != beforeBox && box->element != nullptr; });
@@ -36,7 +36,7 @@ QString nameOf(const Element &element, const QString &generatedBox)
 
 } // namespace
 
-std::size_t placeOfBox(const Box &parent, const Element &element, std::size_t likely)
+std::size_t indexOfBox(const Box &parent, const Element &element, std::size_t likely)
 {
     const auto isIt = [&element](const auto &child) {
         return child != nullptr && child->element == &element && child->generatedBox.isEmpty();
@@ -61,11 +61,11 @@ Node &PageElements::addNode(Element &element, Box &box, QQuickItem *parentItem)
     item->setObjectName(nameOf(element, box.generatedBox));
     box.element = &element;
     Node &node = m_page.nodes.add(element, box, *item);
-    m_states.follow(node);
+    m_states.connectNode(node);
     if (box.generatedBox.isEmpty()) {
         m_controls.add(node);
         applyAttributes(node);
-        m_selection.follow(node);
+        m_selection.connectNode(node);
         attachEmbedded(node);
     }
     m_styles.styleNode(node);
@@ -177,7 +177,7 @@ std::size_t PageElements::addUnfilled(Node &node, std::size_t index, std::size_t
     m_page.needsLayout = true;
     forgetLayout(*node.box);
     const std::size_t count = added.size();
-    const std::size_t position = placeForBox(node, index);
+    const std::size_t position = indexForBox(node, index);
     auto &boxes = node.box->children;
     boxes.insert(boxes.begin() + static_cast<std::ptrdiff_t>(position), std::make_move_iterator(added.begin()),
                  std::make_move_iterator(added.end()));
@@ -191,7 +191,7 @@ std::size_t PageElements::addUnfilled(Node &node, std::size_t index, std::size_t
 void PageElements::insertChild(Node &node, std::size_t index)
 {
     Element &element = *node.element->children.at(index);
-    const std::size_t position = placeForBox(node, index);
+    const std::size_t position = indexForBox(node, index);
 
     m_page.needsLayout = true;
     if (element.isText()) {
@@ -250,9 +250,9 @@ void PageElements::removeChildren(Node &node, const std::vector<std::size_t> &in
     forgetLayout(*node.box);
     auto &boxes = node.box->children;
     std::size_t place = indexes.front();
-    for (auto &element : node.element->take(indexes)) {
+    for (auto &element : node.element->takeChildren(indexes)) {
         // The boxes are in the same order as their elements.
-        place = placeOfBox(*node.box, *element, place);
+        place = indexOfBox(*node.box, *element, place);
         m_removed.push_back({.element = std::move(element), .contents = {}, .box = std::move(boxes.at(place))});
         ++place;
     }
@@ -260,7 +260,7 @@ void PageElements::removeChildren(Node &node, const std::vector<std::size_t> &in
     m_styles.changedChildren(node);
 }
 
-void PageElements::fill(Element &element, Box &box)
+void PageElements::fillContent(Element &element, Box &box)
 {
     const Node &parent = *m_page.nodes.find(box.parent);
     Node &node = addNode(element, box, itemFor(parent));
@@ -269,7 +269,7 @@ void PageElements::fill(Element &element, Box &box)
     putInOrder(parent, node, static_cast<std::size_t>(std::distance(parent.box->children.begin(), place)));
 }
 
-void PageElements::empty(Element &element, Box &box)
+void PageElements::clearContent(Element &element, Box &box)
 {
     const auto place = std::ranges::find(box.parent->children, &box, [](const auto &child) { return child.get(); });
     auto fresh = std::make_unique<Box>();
@@ -386,10 +386,10 @@ void PageElements::addGeneratedBox(Node &node, QStringView name)
         added.box->anchor = name == placeholderBox ? Box::Anchor::ContentBox : Box::Anchor::PaddingBox;
     }
     if (name == thumbBox) {
-        m_states.followPart(added);
+        m_states.connectPart(added);
         m_controls.addThumb(node, added);
     } else if (isScrollbar) {
-        m_states.followPart(added);
+        m_states.connectPart(added);
         m_scrolling.addScrollbar(node, added);
     }
     if (isFirst && node.item->childItems().constFirst() != added.item) {

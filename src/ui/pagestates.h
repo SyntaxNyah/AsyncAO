@@ -20,9 +20,9 @@ public:
     ~PageStates() = default;
     Q_DISABLE_COPY_MOVE(PageStates)
 
-    void follow(Node &node);
+    void connectNode(Node &node);
     // For a generated box that the mouse can move.
-    void followPart(Node &part);
+    void connectPart(Node &part);
     // Returns the preview= of the innermost element under the mouse when it is another one, and empty when there is
     // none.
     [[nodiscard]] std::optional<Argument> updateHover();

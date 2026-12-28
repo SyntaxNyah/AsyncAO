@@ -170,7 +170,8 @@ void Player::playSong(std::size_t channel, const SongRequest &request)
             }
         },
         Qt::QueuedConnection);
-    connect(song, &Song::failed, this, [this, id](const QString &text) { takeFailed(id, text); }, Qt::QueuedConnection);
+    connect(
+        song, &Song::failed, this, [this, id](const QString &text) { onSongFailed(id, text); }, Qt::QueuedConnection);
     m_songs.push_back(std::move(playing));
     thread.start();
     m_watch.start();
@@ -207,7 +208,7 @@ void Player::check()
     for (const quint64 id : ids) {
         PlayingSong *song = find(id);
         if (song != nullptr && !song->wasStarted && song->feed->hasStarted) {
-            takeStarted(*song);
+            onSongStarted(*song);
         }
         song = find(id);
         if (song != nullptr && song->wasStarted && song->feed->isComplete && song->feed->frames.readable() == 0) {
@@ -218,7 +219,7 @@ void Player::check()
     }
 }
 
-void Player::takeStarted(PlayingSong &song)
+void Player::onSongStarted(PlayingSong &song)
 {
     song.wasStarted = true;
     const std::size_t channel = song.channel;
@@ -231,7 +232,7 @@ void Player::takeStarted(PlayingSong &song)
     Q_EMIT songStarted(channel);
 }
 
-void Player::takeFailed(quint64 id, const QString &text)
+void Player::onSongFailed(quint64 id, const QString &text)
 {
     PlayingSong *song = find(id);
     if (song == nullptr) {

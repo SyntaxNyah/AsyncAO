@@ -19,7 +19,7 @@ public:
 
 private:
     // The id is the number of the list and the index in it.
-    void go(const QString &id);
+    void goToArea(const QString &id);
 
     SearchText m_search{m_handlers, m_screen, QStringLiteral("areas"), this};
 };

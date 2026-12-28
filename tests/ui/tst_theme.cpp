@@ -537,9 +537,9 @@ void ThemeTest::unusualGridsAreLaidOut()
          u"<div id=\"grid\"><div id=\"item\"></div></div>"_s);
     QVERIFY(m_screen != nullptr);
 
-    const QRectF found = m_screen->placeOf(u"item"_s).value_or(QRectF());
+    const QRectF found = m_screen->areaOf(u"item"_s).value_or(QRectF());
     QCOMPARE(found.width(), width);
-    QCOMPARE(found.x() - m_screen->placeOf(u"grid"_s).value_or(QRectF()).x(), left);
+    QCOMPARE(found.x() - m_screen->areaOf(u"grid"_s).value_or(QRectF()).x(), left);
 }
 
 // As Edge 143 does it.
@@ -720,7 +720,7 @@ void ThemeTest::flexAndGridPlaceBoxes()
 
     const QStringList names{u"a"_s, u"b"_s, u"c"_s};
     for (qsizetype i = 0; i < names.size(); ++i) {
-        const QRectF actual = m_screen->placeOf(names.at(i)).value_or(QRectF());
+        const QRectF actual = m_screen->areaOf(names.at(i)).value_or(QRectF());
         const QRectF &wanted = expected.at(i);
         // Edge places in 64ths of a pixel.
         constexpr double tolerance = 0.05;

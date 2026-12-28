@@ -846,7 +846,7 @@ void MainWindowTest::edgesFollowTheMouse()
     QTRY_VERIFY(current()->item(id) != nullptr);
     current()->ensurePolished();
     // Where the layout has it. The court record slides in, up to there.
-    const auto place = [this, &id] { return current()->placeOf(id).value_or(QRectF()).center(); };
+    const auto place = [this, &id] { return current()->areaOf(id).value_or(QRectF()).center(); };
     const auto shownPlace = [this, &id] {
         const auto *grip = current()->item(id);
         return grip->mapToScene(grip->boundingRect().center());
@@ -870,7 +870,7 @@ void MainWindowTest::sizesAreKept()
 {
     const auto widthOfSide = [this] {
         current()->ensurePolished();
-        return current()->placeOf(u"tabbed"_s).value_or(QRectF()).width();
+        return current()->areaOf(u"tabbed"_s).value_or(QRectF()).width();
     };
     const auto openCourtroom = [this] {
         join();
@@ -946,7 +946,7 @@ void MainWindowTest::theInterfaceHasTheSizeOfThePlayer()
     current()->ensurePolished();
     const auto height = [this] {
         current()->ensurePolished();
-        return current()->placeOf(u"text-interface-size"_s)->height();
+        return current()->areaOf(u"text-interface-size"_s)->height();
     };
     const double before = height();
     m_settings->interfaceSize.set(150);

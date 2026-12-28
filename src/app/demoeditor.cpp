@@ -101,7 +101,7 @@ private:
 DemoEditor::DemoEditor(QString path, std::shared_ptr<DemoPlayer> player)
     : m_path(std::move(path)), m_player(std::move(player))
 {
-    connect(m_player.get(), &DemoPlayer::lineChanged, this, &DemoEditor::follow);
+    connect(m_player.get(), &DemoPlayer::lineChanged, this, &DemoEditor::onRecordChanged);
 }
 
 DemoEditor::~DemoEditor() = default;
@@ -120,7 +120,7 @@ void DemoEditor::setOpen(bool isOpen)
     Q_EMIT changed();
 }
 
-void DemoEditor::follow()
+void DemoEditor::onRecordChanged()
 {
     const std::optional<qsizetype> record = m_player->record();
     if (!m_isOpen || record == m_record) {
@@ -389,7 +389,7 @@ void DemoEditor::save(const QString &file)
     });
 }
 
-void DemoEditor::leave(const std::function<void()> &go)
+void DemoEditor::askBeforeLeaving(const std::function<void()> &go)
 {
     if (!isUnsaved()) {
         go();

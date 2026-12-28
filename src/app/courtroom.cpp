@@ -44,9 +44,9 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
       m_positions(*m_room, m_stage, media), m_announcements(m_stage, m_sprites, m_sounds, media, player),
       m_player(player), m_spareOocName(u"AsyncAO%1"_s.arg(QRandomGenerator::global()->bounded(spareNames)))
 {
-    connect(m_room.get(), &Room::changed, this, &Courtroom::followRoom);
+    connect(m_room.get(), &Room::changed, this, &Courtroom::onRoomChanged);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });
-    connect(m_room.get(), &Room::positionForced, this, &Courtroom::stand);
+    connect(m_room.get(), &Room::positionForced, this, &Courtroom::setPosition);
     connect(m_room.get(), &Room::courtChanged, this, [this] {
         m_announcements.setTestimony(m_room->recordsTestimony());
         Q_EMIT changed();
@@ -57,8 +57,8 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
         m_healthChanges.at(static_cast<std::size_t>(bar)) = {.number = ++m_healthChangeCount, .before = before};
         m_healthChangeEnd.start();
     });
-    connect(this, &Courtroom::changed, &m_pairPlace, &PairPlaceSender::follow);
-    connect(m_room.get(), &Room::pairGroupChanged, &m_pairPlace, &PairPlaceSender::follow);
+    connect(this, &Courtroom::changed, &m_pairPlace, &PairPlaceSender::sendIfChanged);
+    connect(m_room.get(), &Room::pairGroupChanged, &m_pairPlace, &PairPlaceSender::sendIfChanged);
     connect(m_room.get(), &Room::commentaryBegan, &m_stage, &stage::Stage::giveStageTo);
     m_healthChangeEnd.setSingleShot(true);
     m_healthChangeEnd.setInterval(healthChangeTime);
@@ -72,7 +72,7 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
     connect(m_room.get(), &Room::moderatorCalled, this, [this](const QString &text) {
         receiveOoc({}, text, true);
         if (m_settings.moderatorCalls()) {
-            call(m_settings.moderatorCallSound(), text);
+            alertPlayer(m_settings.moderatorCallSound(), text);
         }
     });
     connect(m_room.get(), &Room::noticeReceived, this, [this](const QString &text) {
@@ -94,14 +94,14 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
     });
     connect(&m_stage, &stage::Stage::skipped, this,
             [this](const courtroom::ChatMessage &message) { logMessage(message, {}); });
-    connect(&m_stage, &stage::Stage::evidenceChanged, this, &Courtroom::followShownEvidence);
+    connect(&m_stage, &stage::Stage::evidenceChanged, this, &Courtroom::updateShownEvidence);
     connect(m_room.get(), &Room::songChanged, this, [this](const courtroom::Song &song) {
         m_music.play(song, m_room->assets());
         logSong(song);
     });
     connect(&m_settings, &config::Settings::valueChanged, this, &Courtroom::useSettings);
     useSettings();
-    followRoom();
+    onRoomChanged();
     m_announcements.setTestimony(m_room->recordsTestimony());
     m_stage.setBackground(m_room->background());
     // Those the server asked for while the player was joining.
@@ -115,7 +115,7 @@ Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inv
 
 Courtroom::~Courtroom() = default;
 
-void Courtroom::followRoom()
+void Courtroom::onRoomChanged()
 {
     m_announcements.setAssets(m_room->assets());
     m_stage.setAssets(m_room->assets());
@@ -219,7 +219,7 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &rec
     }
     m_stage.add(message);
     if (m_room->character() == message->characterId) {
-        if (!std::exchange(m_wasSaidApart, false)) {
+        if (!std::exchange(m_lastMessageWasNotDraft, false)) {
             // As in AO2-Client, so that the next text does not stick to this one.
             write(isAdditive() ? u" "_s : QString());
         }
@@ -237,7 +237,7 @@ void Courtroom::receive(const std::shared_ptr<const courtroom::ChatMessage> &rec
     }
 }
 
-void Courtroom::followShownEvidence()
+void Courtroom::updateShownEvidence()
 {
     m_shownEvidence.reset();
     const auto &evidence = m_stage.evidence();
@@ -337,7 +337,7 @@ void Courtroom::logMessage(const courtroom::ChatMessage &message, const courtroo
     line.isOwn = isOwn;
     line.hasCallword = hasCallword(message.text);
     if (line.hasCallword) {
-        call(m_settings.callwordSound(), u"%1: %2"_s.arg(name, line.text));
+        alertPlayer(m_settings.callwordSound(), u"%1: %2"_s.arg(name, line.text));
     }
     // Somebody who only changes their pose is there once.
     const bool isRepeated = !m_log.isEmpty() && line.text.trimmed().isEmpty() && m_log.constLast().name == name
@@ -358,7 +358,7 @@ bool Courtroom::hasCallword(const QString &text) const
     });
 }
 
-void Courtroom::call(const QString &sound, const QString &text)
+void Courtroom::alertPlayer(const QString &sound, const QString &text)
 {
     if (!sound.isEmpty()) {
         playSound(sound);
@@ -671,7 +671,7 @@ void Courtroom::setOffset(ao2::Offset offset)
     Q_EMIT changed();
 }
 
-void Courtroom::center()
+void Courtroom::centerOffset()
 {
     m_pairing.offset = {.x = 0, .y = 0};
     Q_EMIT changed();
@@ -737,7 +737,7 @@ void Courtroom::setLetterEffect(look::LetterEffect effect)
     Q_EMIT changed();
 }
 
-void Courtroom::stand(const QString &position)
+void Courtroom::setPosition(const QString &position)
 {
     m_position = position;
     Q_EMIT changed();
@@ -745,14 +745,14 @@ void Courtroom::stand(const QString &position)
 
 void Courtroom::moveTo(const QString &position)
 {
-    stand(position);
+    setPosition(position);
     // Also when it stays the same here, as the server can have another one.
     if (const QString now = this->position(); !now.isEmpty()) {
-        command(u"/pos %1"_s.arg(now));
+        sendServerCommand(u"/pos %1"_s.arg(now));
     }
 }
 
-void Courtroom::command(const QString &command)
+void Courtroom::sendServerCommand(const QString &command)
 {
     const QString name = oocName().trimmed();
     m_room->sayOoc(name.isEmpty() ? m_spareOocName : name, command);
@@ -768,7 +768,7 @@ void Courtroom::write(const QString &text)
     }
 }
 
-void Courtroom::select(qsizetype start, qsizetype length)
+void Courtroom::selectText(qsizetype start, qsizetype length)
 {
     if (m_selection.start != start || m_selection.length != length) {
         m_selection.start = start;
@@ -829,14 +829,14 @@ void Courtroom::stopSong(const ao2::MusicEffects &effects)
 void Courtroom::say()
 {
     if (send(m_text, m_wordEffects)) {
-        m_wasSaidApart = false;
+        m_lastMessageWasNotDraft = false;
     }
 }
 
 void Courtroom::say(const QString &text)
 {
     if (send(text, {})) {
-        m_wasSaidApart = true;
+        m_lastMessageWasNotDraft = true;
     }
 }
 

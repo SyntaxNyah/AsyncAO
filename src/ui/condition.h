@@ -15,7 +15,7 @@ public:
     // The error says what cannot be read.
     [[nodiscard]] static std::expected<Condition, QString> read(const QString &text);
 
-    [[nodiscard]] bool holds(const std::function<QString(const QString &name)> &valueOf) const;
+    [[nodiscard]] bool isMet(const std::function<QString(const QString &name)> &valueOf) const;
 
 private:
     QStringList m_pieces;

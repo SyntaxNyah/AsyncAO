@@ -43,7 +43,7 @@ void PairPart::handleInput()
     });
     m_handlers.onAction(u"pairing.order"_s,
                         [this](const QString &order) { m_courtroom.setSpeakerInFront(order != u"behind"); });
-    m_handlers.onAction(u"pairing.center"_s, [this](const QString &) { m_courtroom.center(); });
+    m_handlers.onAction(u"pairing.center"_s, [this](const QString &) { m_courtroom.centerOffset(); });
     m_handlers.onAction(u"pairing.lock"_s, [this](const QString &axis) {
         const Pairing &pairing = m_courtroom.pairing();
         if (axis == u"x") {

@@ -44,7 +44,7 @@ public:
         m_fixed.clear();
     }
     // To be called after every layout, with every sticky and fixed element of the page.
-    void followLayout(const NodeList &nodes, const std::vector<const Node *> &pinned);
+    void onLayoutChanged(const NodeList &nodes, const std::vector<const Node *> &pinned);
     // Puts everything where the current position asks for.
     void place();
     // How far this part of the content is from what is shown, in sizes of the area; 0 when it is in view.

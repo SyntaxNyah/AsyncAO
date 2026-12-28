@@ -49,10 +49,10 @@ public:
     explicit Caret(QQuickItem *parent);
 
     // Its color, and its width from --caret-width.
-    void followStyle(const ComputedStyle &style);
+    void applyStyle(const ComputedStyle &style);
     void setFocused(bool isFocused);
     // To the rectangle that Qt gives the cursor; it stays on while it moves.
-    void follow(const QRectF &cursor);
+    void moveTo(const QRectF &cursor);
 
 private:
     void redraw();
@@ -146,7 +146,7 @@ protected:
 
 private:
     // Moves the text so that the cursor is inside.
-    void followCursor();
+    void scrollToCursor();
     void placeText();
 
     LinesEditor *m_text = nullptr;

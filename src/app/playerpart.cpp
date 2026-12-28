@@ -30,12 +30,12 @@ PlayerPart::PlayerPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) 
 {
     forgetTask();
     handleInput();
-    connect(&m_courtroom.room(), &Room::playersChanged, this, &PlayerPart::follow);
+    connect(&m_courtroom.room(), &Room::playersChanged, this, &PlayerPart::updateChosenPlayer);
     // For the names of the areas.
-    connect(&m_courtroom.room(), &Room::areasChanged, this, &PlayerPart::follow);
+    connect(&m_courtroom.room(), &Room::areasChanged, this, &PlayerPart::updateChosenPlayer);
     // For who can be invited.
-    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, &PlayerPart::follow);
-    connect(&m_courtroom, &Courtroom::mutedCharactersChanged, this, &PlayerPart::follow);
+    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, &PlayerPart::updateChosenPlayer);
+    connect(&m_courtroom, &Courtroom::mutedCharactersChanged, this, &PlayerPart::updateChosenPlayer);
     list();
 }
 
@@ -112,7 +112,7 @@ void PlayerPart::muteByName()
     Q_EMIT changed();
 }
 
-void PlayerPart::follow()
+void PlayerPart::updateChosenPlayer()
 {
     const bool canModerate = m_courtroom.room().isModerator();
     if (m_chosen && !isThere(*m_chosen)) {
@@ -214,7 +214,7 @@ void PlayerPart::forgetTask()
     m_isAsked = false;
 }
 
-bool PlayerPart::takesReason() const
+bool PlayerPart::acceptsReason() const
 {
     return m_courtroom.room().features().has(courtroom::feature::modcallReason);
 }
@@ -237,7 +237,7 @@ void PlayerPart::send()
         return;
     }
     if (m_task == Task::CallModerator) {
-        if (reason.isEmpty() && takesReason()) {
+        if (reason.isEmpty() && acceptsReason()) {
             return;
         }
         m_courtroom.callModerator(reason);
@@ -282,7 +282,7 @@ void PlayerPart::addTo(ui::Model &model) const
     const QString reason = m_reason.trimmed();
     const bool isTooLong = reason.size() > longestReason;
     const bool isWrongLength = isBan && !m_isForever && !banMinutes();
-    const bool needsReason = m_task == Task::Report || (m_task == Task::CallModerator && takesReason());
+    const bool needsReason = m_task == Task::Report || (m_task == Task::CallModerator && acceptsReason());
     QList<ui::Model::Entry> entries = m_entries;
     if (m_chosen) {
         const auto chosen = std::ranges::find(entries, QString::number(*m_chosen),
@@ -310,7 +310,7 @@ void PlayerPart::addTo(ui::Model &model) const
                         {u"players.moderator"_s, flag(room.isModerator())},
                         {u"players.task"_s, flag(m_task != Task::None && m_task != Task::CallModerator)},
                         {u"players.calling"_s, flag(m_task == Task::CallModerator)},
-                        {u"players.calling.reason"_s, flag(takesReason())},
+                        {u"players.calling.reason"_s, flag(acceptsReason())},
                         {u"players.reporting"_s, flag(m_task == Task::Report)},
                         {u"players.kicking"_s, flag(m_task == Task::Kick)},
                         {u"players.banning"_s, flag(isBan)},

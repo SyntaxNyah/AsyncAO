@@ -13,13 +13,13 @@
 namespace ao::app {
 
 // Who the player is on a server, and where. Any of it can be empty.
-struct PlayerPlace
+struct PlayerLocation
 {
     QString character;
     QString showname;
     QString area;
 
-    bool operator==(const PlayerPlace &) const = default;
+    bool operator==(const PlayerLocation &) const = default;
 };
 
 // Shows on the player's Discord profile that they play, on which server and as whom, as far as the settings allow. It
@@ -36,7 +36,7 @@ public:
 
     // The name is empty for a server that is on no public list, because its address is nobody else's business.
     void enterServer(const QString &name);
-    void setPlace(const PlayerPlace &place);
+    void setLocation(const PlayerLocation &place);
     void leaveServer();
 
 Q_SIGNALS:
@@ -46,7 +46,7 @@ private:
     void update();
     [[nodiscard]] presence::Activity activity() const;
     // As much of the place as the settings allow.
-    [[nodiscard]] QString placeText() const;
+    [[nodiscard]] QString locationText() const;
     void startConnection();
 
     config::Settings &m_settings;
@@ -54,7 +54,7 @@ private:
     QThread m_thread;
     bool m_isOnServer = false;
     QString m_serverName;
-    PlayerPlace m_place;
+    PlayerLocation m_location;
     QDateTime m_enteredAt;
 };
 

@@ -25,7 +25,7 @@ public:
     void fitWindow();
 
 private:
-    void follow();
+    void onThemeChanged();
     void show();
     [[nodiscard]] ui::Model model() const;
 

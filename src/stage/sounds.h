@@ -33,7 +33,7 @@ public:
 private:
     struct Decoded;
 
-    audio::SoundPointer keep(const QUrl &name, const Decoded &decoded);
+    audio::SoundPointer cacheSound(const QUrl &name, const Decoded &decoded);
 
     media::MediaManager &m_media;
     QThreadPool m_decoders;

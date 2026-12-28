@@ -59,8 +59,8 @@ Q_SIGNALS:
     void changed();
 
 private:
-    void followBackground();
-    void followTestimony();
+    void onBackgroundChanged();
+    void updateTestimony();
     // Once it is known whether there is a picture.
     void show(Announcement announcement);
     [[nodiscard]] QString soundOf(ao2::RTAnimation animation, const QString &name) const;

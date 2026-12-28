@@ -22,7 +22,7 @@ public:
     // The player does something else. Alerts stay as loud as they are, as in AO2-Client.
     void setInBackground(bool isInBackground);
     // From now on it is in the background whenever the program is.
-    void followApplication();
+    void connectApplicationState();
     // It goes into a file. How loud the computer is does not matter for that: music, sounds and blips stay as they are
     // to each other, and the loudest of them is as loud as it can be.
     void setRecorded();

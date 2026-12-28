@@ -133,7 +133,7 @@ VideoFile::VideoFile(QString path, const VideoFormat &format)
     connect(&m_recorder->recorder, &QMediaRecorder::recorderStateChanged, this,
             [this](QMediaRecorder::RecorderState state) {
                 if (state == QMediaRecorder::StoppedState) {
-                    takeEnd();
+                    onEnded();
                 }
             });
     // Queued, as it can fail at once, and nobody listens yet.
@@ -220,7 +220,7 @@ void VideoFile::sendSound()
     }
 }
 
-void VideoFile::takeEnd()
+void VideoFile::onEnded()
 {
     if (std::exchange(m_isOver, true)) {
         return;

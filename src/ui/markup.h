@@ -75,7 +75,7 @@ struct Element
     Element &insert(std::size_t index, std::unique_ptr<Element> child);
     void insert(std::size_t index, std::vector<std::unique_ptr<Element>> added);
     // The indexes go up.
-    [[nodiscard]] std::vector<std::unique_ptr<Element>> take(const std::vector<std::size_t> &indexes);
+    [[nodiscard]] std::vector<std::unique_ptr<Element>> takeChildren(const std::vector<std::size_t> &indexes);
     // Of an element with a parent. All siblings are counted at once, and again after the children change.
     [[nodiscard]] const SiblingPosition &siblingPosition() const;
 

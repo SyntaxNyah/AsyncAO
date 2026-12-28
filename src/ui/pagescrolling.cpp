@@ -89,7 +89,7 @@ void PageScrolling::sizeThumbs()
     }
 }
 
-void PageScrolling::followLayout()
+void PageScrolling::onLayoutChanged()
 {
     std::vector<const Node *> pinned;
     for (const auto &node : m_page.nodes) {
@@ -99,7 +99,7 @@ void PageScrolling::followLayout()
         }
     }
     for (const Node *node : m_scrolling) {
-        node->scroller->followLayout(m_page.nodes, pinned);
+        node->scroller->onLayoutChanged(m_page.nodes, pinned);
         if (node->scroller.get() != m_main) {
             node->item->setTakesScrolling(node->scroller->directions());
         }

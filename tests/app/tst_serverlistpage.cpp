@@ -280,8 +280,8 @@ void ServerListPageTest::rowsShowTheirServer()
     // Nothing in the row makes it taller than its star, which is as tall as a row should be.
     m_screen->ensurePolished();
     const QString element = row.value(u"element"_s);
-    const auto place = m_screen->placeOf(element);
-    const auto star = m_screen->placeOf(element + u"-star"_s);
+    const auto place = m_screen->areaOf(element);
+    const auto star = m_screen->areaOf(element + u"-star"_s);
     QVERIFY(place.has_value() && star.has_value());
     constexpr double borders = 2;
     QCOMPARE_LE(place->height(), star->height() + borders);

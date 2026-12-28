@@ -43,7 +43,7 @@ QList<SavedServer> readServers(const QVariantList &list)
     return servers;
 }
 
-qsizetype placeOf(const QList<SavedServer> &servers, const QUrl &url)
+qsizetype indexOf(const QList<SavedServer> &servers, const QUrl &url)
 {
     const auto found = std::ranges::find(servers, url, &SavedServer::url);
     return found == servers.end() ? -1 : found - servers.begin();
@@ -69,7 +69,7 @@ void SavedServers::write(const QList<SavedServer> &servers)
 void SavedServers::save(const SavedServer &server)
 {
     QList<SavedServer> servers = saved();
-    const qsizetype place = placeOf(servers, server.url);
+    const qsizetype place = indexOf(servers, server.url);
     if (place < 0) {
         servers.append(server);
     } else {
@@ -88,8 +88,8 @@ void SavedServers::remove(const QUrl &url)
 bool SavedServers::change(const QUrl &url, const SavedServer &server)
 {
     QList<SavedServer> servers = saved();
-    const qsizetype place = placeOf(servers, url);
-    const qsizetype other = placeOf(servers, server.url);
+    const qsizetype place = indexOf(servers, url);
+    const qsizetype other = indexOf(servers, server.url);
     if (place < 0 || (other >= 0 && other != place)) {
         return false;
     }
@@ -101,7 +101,7 @@ bool SavedServers::change(const QUrl &url, const SavedServer &server)
 void SavedServers::move(const QUrl &url, qsizetype places)
 {
     QList<SavedServer> servers = saved();
-    const qsizetype from = placeOf(servers, url);
+    const qsizetype from = indexOf(servers, url);
     if (from < 0) {
         return;
     }
@@ -129,7 +129,7 @@ std::optional<qsizetype> SavedServers::addFromText(const QByteArray &text)
     const qsizetype before = servers.size();
     const QList<SavedServer> read = readServers(document.array().toVariantList());
     for (const SavedServer &server : read) {
-        if (placeOf(servers, server.url) < 0 && servers.size() < mostSaved) {
+        if (indexOf(servers, server.url) < 0 && servers.size() < mostSaved) {
             servers.append(server);
         }
     }

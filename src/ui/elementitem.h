@@ -45,7 +45,7 @@ public:
     void setPictures(const QHash<QString, QImage> *pictures) { m_pictures = pictures; }
     [[nodiscard]] const QHash<QString, QImage> *pictures() const { return m_pictures; }
     // Takes the picture's frame of this moment.
-    void takeFrame(const QHash<QString, QImage> &pictures);
+    void updateMovingPicture(const QHash<QString, QImage> &pictures);
     // Draws again if it is seen and one of the moving pictures that it draws has another frame than last time.
     void redrawForNewFrames(const QHash<QString, images::Animation> &moving);
     // Out of view, neither it nor anything inside it is drawn.

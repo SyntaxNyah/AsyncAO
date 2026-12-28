@@ -229,7 +229,7 @@ void Wardrobe::change()
     Q_EMIT changed();
 }
 
-qsizetype Wardrobe::entryPlace(const QString &character) const
+qsizetype Wardrobe::entryIndex(const QString &character) const
 {
     const auto isIt
         = [&character](const Entry &entry) { return entry.character.compare(character, Qt::CaseInsensitive) == 0; };
@@ -237,7 +237,7 @@ qsizetype Wardrobe::entryPlace(const QString &character) const
     return entry == m_content.entries.end() ? -1 : entry - m_content.entries.begin();
 }
 
-qsizetype Wardrobe::folderPlace(const QString &id) const
+qsizetype Wardrobe::folderIndex(const QString &id) const
 {
     const auto folder = std::ranges::find(m_content.folders, id, &Folder::id);
     return folder == m_content.folders.end() ? -1 : folder - m_content.folders.begin();
@@ -248,7 +248,7 @@ qsizetype Wardrobe::add(const QStringList &characters, const QString &folder)
     if (!m_isLoaded) {
         return 0;
     }
-    const QStringList folders = folderPlace(folder) < 0 ? QStringList() : QStringList(folder);
+    const QStringList folders = folderIndex(folder) < 0 ? QStringList() : QStringList(folder);
     QSet<QString> known;
     for (const Entry &entry : std::as_const(m_content.entries)) {
         known.insert(entry.character.toCaseFolded());
@@ -271,7 +271,7 @@ qsizetype Wardrobe::add(const QStringList &characters, const QString &folder)
 
 void Wardrobe::remove(const QString &character)
 {
-    if (const qsizetype place = entryPlace(character); place >= 0) {
+    if (const qsizetype place = entryIndex(character); place >= 0) {
         m_content.entries.removeAt(place);
         change();
     }
@@ -279,8 +279,8 @@ void Wardrobe::remove(const QString &character)
 
 void Wardrobe::move(const QString &character, const QString &target)
 {
-    const qsizetype from = entryPlace(character);
-    const qsizetype to = entryPlace(target);
+    const qsizetype from = entryIndex(character);
+    const qsizetype to = entryIndex(target);
     if (from >= 0 && to >= 0 && from != to) {
         m_content.entries.move(from, to);
         change();
@@ -289,7 +289,7 @@ void Wardrobe::move(const QString &character, const QString &target)
 
 void Wardrobe::setNickname(const QString &character, const QString &nickname)
 {
-    const qsizetype place = entryPlace(character);
+    const qsizetype place = entryIndex(character);
     if (place < 0) {
         return;
     }
@@ -303,7 +303,7 @@ void Wardrobe::setNickname(const QString &character, const QString &nickname)
 
 void Wardrobe::setWorn(const QString &character, const QDateTime &when)
 {
-    if (const qsizetype place = entryPlace(character); place >= 0) {
+    if (const qsizetype place = entryIndex(character); place >= 0) {
         m_content.entries[place].lastWorn = when;
         change();
     }
@@ -321,7 +321,7 @@ void Wardrobe::removeFromFolder(const QString &character, const QString &folder)
 
 void Wardrobe::removeFromAllFolders(const QString &character)
 {
-    const qsizetype place = entryPlace(character);
+    const qsizetype place = entryIndex(character);
     if (place >= 0 && !m_content.entries.at(place).folders.isEmpty()) {
         m_content.entries[place].folders.clear();
         change();
@@ -330,13 +330,13 @@ void Wardrobe::removeFromAllFolders(const QString &character)
 
 void Wardrobe::moveToFolder(const QString &character, const QString &from, const QString &to)
 {
-    const qsizetype place = entryPlace(character);
+    const qsizetype place = entryIndex(character);
     if (place < 0 || from == to) {
         return;
     }
     QStringList folders = m_content.entries.at(place).folders;
     folders.removeAll(from);
-    if (folderPlace(to) >= 0 && !folders.contains(to)) {
+    if (folderIndex(to) >= 0 && !folders.contains(to)) {
         folders.append(to);
     }
     if (folders != m_content.entries.at(place).folders) {
@@ -385,7 +385,7 @@ std::expected<QString, NameProblem> Wardrobe::addFolder(const QString &name, con
 
 std::optional<NameProblem> Wardrobe::renameFolder(const QString &id, const QString &name)
 {
-    const qsizetype place = folderPlace(id);
+    const qsizetype place = folderIndex(id);
     if (place < 0) {
         return std::nullopt;
     }
@@ -402,7 +402,7 @@ std::optional<NameProblem> Wardrobe::renameFolder(const QString &id, const QStri
 
 void Wardrobe::deleteFolder(const QString &id, bool keepEntries)
 {
-    const qsizetype place = folderPlace(id);
+    const qsizetype place = folderIndex(id);
     if (place < 0) {
         return;
     }
@@ -418,8 +418,8 @@ void Wardrobe::deleteFolder(const QString &id, bool keepEntries)
 
 void Wardrobe::moveFolder(const QString &id, const QString &target)
 {
-    const qsizetype from = folderPlace(id);
-    const qsizetype to = folderPlace(target);
+    const qsizetype from = folderIndex(id);
+    const qsizetype to = folderIndex(target);
     if (from >= 0 && to >= 0 && from != to) {
         m_content.folders.move(from, to);
         change();
@@ -428,7 +428,7 @@ void Wardrobe::moveFolder(const QString &id, const QString &target)
 
 void Wardrobe::setFolderIcon(const QString &id, const QString &icon)
 {
-    if (const qsizetype place = folderPlace(id); place >= 0) {
+    if (const qsizetype place = folderIndex(id); place >= 0) {
         m_content.folders[place].icon = cut(icon, longestLook);
         m_content.folders[place].image.clear();
         change();
@@ -437,7 +437,7 @@ void Wardrobe::setFolderIcon(const QString &id, const QString &icon)
 
 void Wardrobe::setFolderColor(const QString &id, const QString &color)
 {
-    if (const qsizetype place = folderPlace(id); place >= 0) {
+    if (const qsizetype place = folderIndex(id); place >= 0) {
         m_content.folders[place].color = cut(color, longestLook);
         change();
     }
@@ -445,7 +445,7 @@ void Wardrobe::setFolderColor(const QString &id, const QString &color)
 
 void Wardrobe::setFolderImage(const QString &id, const QString &image)
 {
-    if (const qsizetype place = folderPlace(id); place >= 0) {
+    if (const qsizetype place = folderIndex(id); place >= 0) {
         m_content.folders[place].image = usableImage(image);
         change();
     }

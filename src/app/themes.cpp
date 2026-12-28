@@ -287,15 +287,15 @@ void Themes::load()
         if (m_isOutdated) {
             load();
         } else {
-            take(reading);
+            applyLoaded(reading);
         }
     });
 }
 
-void Themes::take(const Reading &reading)
+void Themes::applyLoaded(const Reading &reading)
 {
     m_files = reading.files;
-    follow(m_files);
+    watchFiles(m_files);
     const auto warn = [](const ui::LoadError &error) {
         qCWarning(lcThemes).noquote() << u"%1:%2: %3"_s.arg(error.file).arg(error.line).arg(error.message);
     };
@@ -318,7 +318,7 @@ void Themes::take(const Reading &reading)
     Q_EMIT problemChanged();
 }
 
-void Themes::follow(const Files &files)
+void Themes::watchFiles(const Files &files)
 {
     QStringList wanted = files.keys();
     if (!m_folder.startsWith(u':') && QFileInfo::exists(m_folder)) {
@@ -357,7 +357,7 @@ void Themes::checkFiles()
             load();
         } else {
             // An editor that puts a new file in the place of the old one ends the following of it.
-            follow(files);
+            watchFiles(files);
         }
     });
 }
@@ -366,7 +366,7 @@ void Themes::look()
 {
     QtConcurrent::run(choicesIn, m_ownFolder).then(this, [this](const QList<Choice> &choices) {
         m_choices = choices;
-        follow(m_files);
+        watchFiles(m_files);
         Q_EMIT choicesChanged();
     });
 }

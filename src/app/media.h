@@ -43,7 +43,7 @@ Q_SIGNALS:
     void proxyChanged(const ao::network::ProxySettings &proxy);
 
 private:
-    void follow(const QString &key);
+    void onSettingChanged(const QString &key);
     void sendFolders();
     // With the extra hosts that the player has given it.
     void sendServer(const QUrl &assets);

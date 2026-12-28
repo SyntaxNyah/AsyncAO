@@ -14,16 +14,16 @@ constexpr std::chrono::milliseconds longestPause{30000};
 } // namespace
 
 Server::Server(Dial dial, RoomServer about)
-    : m_about(std::move(about)), m_dial(std::move(dial)), m_connection(m_dial()), m_pause(firstPause)
+    : m_info(std::move(about)), m_dial(std::move(dial)), m_connection(m_dial()), m_pause(firstPause)
 {
     m_retryTimer.setSingleShot(true);
     connect(&m_retryTimer, &QTimer::timeout, this, &Server::reconnect);
-    followConnection();
+    connectServerSession();
 }
 
 Server::~Server() = default;
 
-void Server::followConnection()
+void Server::connectServerSession()
 {
     const courtroom::ServerSession *session = m_connection->server();
     connect(session, &courtroom::ServerSession::received, this, &Server::packetReceived);
@@ -58,13 +58,13 @@ void Server::followConnection()
     connect(session, &courtroom::ServerSession::removed, this,
             [this](courtroom::RemovalKind kind, const QString &reason) {
                 end((kind == courtroom::RemovalKind::Banned ? tr("%1 has banned you: %2") : tr("%1 has kicked you: %2"))
-                        .arg(m_about.name, reason));
+                        .arg(m_info.name, reason));
             });
     connect(m_connection->firstPlayer().get(), &courtroom::PlayerSession::ready, this, &Server::onJoined);
     const Connection *closing = m_connection.get();
     connect(closing, &Connection::closed, this, [this](const QString &error) {
-        onClosed(error.isEmpty() ? tr("%1 closed the connection.").arg(m_about.name)
-                                 : tr("%1: %2").arg(m_about.name, error));
+        onClosed(error.isEmpty() ? tr("%1 closed the connection.").arg(m_info.name)
+                                 : tr("%1: %2").arg(m_info.name, error));
     });
 }
 
@@ -77,7 +77,7 @@ void Server::close()
 {
     m_retryTimer.stop();
     m_connection.reset();
-    end(tr("You have left %1 with your first character there.").arg(m_about.name));
+    end(tr("You have left %1 with your first character there.").arg(m_info.name));
 }
 
 void Server::addPlayer(const std::shared_ptr<courtroom::PlayerSession> &player)
@@ -138,7 +138,7 @@ void Server::reconnect()
     m_isModerator = false;
     m_players.clear();
     m_connection = m_dial();
-    followConnection();
+    connectServerSession();
     Q_EMIT moderatorChanged();
     Q_EMIT connectionMade();
     m_connection->open();

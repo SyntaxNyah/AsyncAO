@@ -80,7 +80,7 @@ void ServerListPage::handleActions()
     m_handlers.onAction(u"export"_s, [this](const QString &) { copySaved(); });
     m_handlers.onAction(u"import"_s, [this](const QString &) { pasteSaved(); });
     m_handlers.onAction(u"show-old"_s, [this](const QString &) { m_showsOld = true; });
-    connect(&m_search, &SearchText::changed, this, &ServerListPage::followSearch);
+    connect(&m_search, &SearchText::changed, this, &ServerListPage::onSearchChanged);
     m_handlers.onAction(u"reload"_s, [this](const QString &) { fetch(); });
     m_handlers.onAction(u"browse"_s, {{u"words"_s, u"link"_s}}, [this](const QString &page) {
         if (m_screen.window() != nullptr) {
@@ -299,7 +299,7 @@ void ServerListPage::press(const QString &id)
     m_screen.reveal(u"marked"_s);
 }
 
-void ServerListPage::followSearch()
+void ServerListPage::onSearchChanged()
 {
     m_isOpen = false;
     if (!m_search.isEmpty()) {
@@ -354,7 +354,7 @@ void ServerListPage::connectByAddress()
         return;
     }
     const QString name = m_form.name.trimmed();
-    join({.url = *url, .name = name.isEmpty() ? url->authority() : keep(*url, name), .listedName = {}});
+    join({.url = *url, .name = name.isEmpty() ? url->authority() : saveServer(*url, name), .listedName = {}});
 }
 
 void ServerListPage::saveAddress()
@@ -364,14 +364,14 @@ void ServerListPage::saveAddress()
         m_screen.focus(u"address"_s);
         return;
     }
-    const QString name = keep(*url, m_form.name.trimmed());
+    const QString name = saveServer(*url, m_form.name.trimmed());
     closeForm();
     mark(url->toString());
     m_screen.reveal(u"marked"_s);
     m_note.say(tr("%1 is saved and stays on top.").arg(name));
 }
 
-QString ServerListPage::keep(const QUrl &url, const QString &name)
+QString ServerListPage::saveServer(const QUrl &url, const QString &name)
 {
     const ShownServer *known = m_rows.find(url.toString());
     QString shownName = name;

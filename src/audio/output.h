@@ -39,7 +39,7 @@ Q_SIGNALS:
 private:
     void open();
     void checkState();
-    void followDevices();
+    void onDevicesChanged();
     void giveUp(const QString &text);
     [[nodiscard]] QAudioDevice wantedDevice() const;
 

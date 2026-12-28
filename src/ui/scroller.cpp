@@ -66,7 +66,7 @@ void Scroller::sizeThumbs()
     m_across.sizeThumb();
 }
 
-void Scroller::followLayout(const NodeList &nodes, const std::vector<const Node *> &pinned)
+void Scroller::onLayoutChanged(const NodeList &nodes, const std::vector<const Node *> &pinned)
 {
     forgetElements();
     for (const Node *node : pinned) {

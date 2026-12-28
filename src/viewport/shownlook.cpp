@@ -318,7 +318,7 @@ ShownLook lookAt(const look::Look &look, images::Time time, QSizeF stage)
     return shown;
 }
 
-QRectF placeWith(const look::Look &look, const QRectF &place, images::Time time, QSizeF stage)
+QRectF areaWithLook(const look::Look &look, const QRectF &place, images::Time time, QSizeF stage)
 {
     constexpr double percent = 100;
     QRectF moved(QPointF(), place.size() * (look.scale / percent));

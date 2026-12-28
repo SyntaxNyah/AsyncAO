@@ -128,7 +128,7 @@ void PresenceTest::thePlayerShowsAsFarAsTheyLike()
     QTRY_COMPARE(details(), u"Phoenix Court"_s);
     QCOMPARE(state(), QString());
 
-    m_presence->setPlace({.character = u"Phoenix"_s, .showname = u"Nick"_s, .area = u"Courtroom 1"_s});
+    m_presence->setLocation({.character = u"Phoenix"_s, .showname = u"Nick"_s, .area = u"Courtroom 1"_s});
     QTRY_COMPARE(state(), u"Nick as Phoenix"_s);
     m_settings->discordArea.set(true);
     QTRY_COMPARE(state(), u"Nick as Phoenix — Courtroom 1"_s);
@@ -148,7 +148,7 @@ void PresenceTest::aNameLikeTheCharacterIsSaidOnce()
     m_settings->discordPresence.set(true);
     m_presence->enterServer(u"Phoenix Court"_s);
 
-    m_presence->setPlace({.character = u"phoenix"_s, .showname = u"Phoenix"_s, .area = {}});
+    m_presence->setLocation({.character = u"phoenix"_s, .showname = u"Phoenix"_s, .area = {}});
 
     QTRY_COMPARE(state(), u"Phoenix"_s);
 }

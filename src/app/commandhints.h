@@ -24,7 +24,7 @@ public:
     ~CommandHints() override;
 
     // After every change of the line.
-    void follow();
+    void updateHints();
     void addTo(ui::Model &model) const;
 
 Q_SIGNALS:
@@ -33,7 +33,7 @@ Q_SIGNALS:
 private:
     void useKey(QKeyEvent *event);
     void mark(qsizetype hint);
-    void take(qsizetype hint);
+    void insertHint(qsizetype hint);
     void close();
 
     ui::Screen &m_screen;

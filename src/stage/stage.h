@@ -220,7 +220,7 @@ private:
     [[nodiscard]] int stageHolder() const;
     // The others go when they are still there.
     [[nodiscard]] bool isForCorner(const courtroom::ChatMessage &message);
-    void leavePlaying();
+    void stopPlaying();
     void skip(const Queued &queued);
     void prepareNext();
     void advance();
@@ -240,11 +240,11 @@ private:
     [[nodiscard]] std::optional<std::chrono::milliseconds> slideTimeOf(const courtroom::ChatMessage &message) const;
     // A picture came that the plan did not know of.
     void updatePlan(Time now);
-    void follow(Time now);
+    void updatePlayback(Time now);
     void showMoment(const Playing &playing, const courtroom::StageMoment &moment);
-    void followText(const courtroom::MessagePlan &plan, std::chrono::milliseconds time);
-    void followEffects(Playing &playing, std::chrono::milliseconds time, Time now);
-    void followFrames(const Playing &playing, Time now);
+    void updateText(const courtroom::MessagePlan &plan, std::chrono::milliseconds time);
+    void updateEffects(Playing &playing, std::chrono::milliseconds time, Time now);
+    void runFrameEvents(const Playing &playing, Time now);
     void shake(Time now);
     void flash(const PreparedMessage &message, Time now);
     // Calls it with the event and the next moment when its frame shows.
@@ -272,10 +272,10 @@ private:
     void moveCamera(const courtroom::ChatMessage &message, Time now);
     // Whether both can be seen in one court, and how far one is from the other, in widths of the stage.
     [[nodiscard]] bool areConnected(const QString &from, const QString &to, courtroom::PairLayout layout) const;
-    [[nodiscard]] double wayBetween(const QString &from, const QString &to) const;
+    [[nodiscard]] double distanceBetween(const QString &from, const QString &to) const;
     // Puts what stands in the court where the camera sees it.
     void seeFromCamera(viewport::Layer &layer) const;
-    [[nodiscard]] QPointF placeOfSpeaker(const courtroom::ChatMessage &message) const;
+    [[nodiscard]] QPointF offsetOfSpeaker(const courtroom::ChatMessage &message) const;
     [[nodiscard]] QList<viewport::Layer> stickerLayers() const;
     void addFigures(QList<viewport::Layer> &layers, const Figures &figures) const;
     [[nodiscard]] static Time poseStartOf(const Figures &before, const Figures &after);

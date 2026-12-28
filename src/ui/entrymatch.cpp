@@ -43,8 +43,8 @@ Places ascending(const Places &places)
 
 // For lists of which one only has entries of the other, in the same order, such as while the player types a search:
 // where each entry of the shorter one is in the longer one. Nothing for others.
-std::optional<std::vector<std::size_t>> placesOfAll(const QList<Model::Entry> &shorter,
-                                                    const QList<Model::Entry> &longer)
+std::optional<std::vector<std::size_t>> indexesOfAll(const QList<Model::Entry> &shorter,
+                                                     const QList<Model::Entry> &longer)
 {
     std::vector<std::size_t> places;
     places.reserve(static_cast<std::size_t>(shorter.size()));
@@ -63,11 +63,11 @@ std::vector<std::optional<std::size_t>> matchEntries(const QList<Model::Entry> &
 {
     Places places(static_cast<std::size_t>(after.size()));
     if (after.size() <= before.size()) {
-        if (const auto all = placesOfAll(after, before)) {
+        if (const auto all = indexesOfAll(after, before)) {
             std::ranges::copy(*all, places.begin());
             return places;
         }
-    } else if (const auto all = placesOfAll(before, after)) {
+    } else if (const auto all = indexesOfAll(before, after)) {
         for (std::size_t i = 0; i < all->size(); ++i) {
             places.at(all->at(i)) = i;
         }

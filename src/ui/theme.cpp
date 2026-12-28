@@ -836,7 +836,7 @@ QString searchIn(const QString &text, const Values &values)
 
 bool isShown(const Element &element, const Values &values)
 {
-    return !element.condition || element.condition->holds([&values](const QString &name) { return values.of(name); });
+    return !element.condition || element.condition->isMet([&values](const QString &name) { return values.of(name); });
 }
 
 std::unique_ptr<Element> fillInElement(const Element &element, const Values &values);

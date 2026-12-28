@@ -70,10 +70,10 @@ QString aboutFor(const ShownServer &server, const values::Search &search)
     constexpr qsizetype lead = 12;
     QString line = server.line;
     if (!search.isEmpty()) {
-        qsizetype place = search.placeIn(line);
+        qsizetype place = search.indexIn(line);
         if (place < 0) {
             const QString all = QString(server.about).replace(u'\n', u' ');
-            place = search.placeIn(all);
+            place = search.indexIn(all);
             line = place < 0 ? line : all;
         }
         if (place > mostAhead) {

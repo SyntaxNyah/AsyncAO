@@ -13,7 +13,7 @@ constexpr ScreenTime scrollDuration{140};
 
 } // namespace
 
-double ScrollAxis::along(QPointF place) const
+double ScrollAxis::coordinateOf(QPointF place) const
 {
     return m_orientation == Qt::Vertical ? place.y() : place.x();
 }
@@ -58,7 +58,7 @@ void ScrollAxis::jumpTo(double position)
 void ScrollAxis::grab(QPointF place, ScreenTime now)
 {
     const QRectF thumb = m_thumb != nullptr ? m_thumb->box->rect : QRectF();
-    const double onThumb = along(place) - start(thumb);
+    const double onThumb = coordinateOf(place) - start(thumb);
     const bool isOnThumb = onThumb >= 0 && onThumb <= length(thumb);
     m_grip = isOnThumb ? onThumb : length(thumb) / 2;
     dragTo(place, now);
@@ -68,7 +68,7 @@ void ScrollAxis::dragTo(QPointF place, ScreenTime now)
 {
     const QRectF track = trackArea();
     const double room = length(track) - (m_thumb != nullptr ? length(m_thumb->box->rect) : 0);
-    const double share = room > 0 ? (along(place) - m_grip - start(track)) / room : 0;
+    const double share = room > 0 ? (coordinateOf(place) - m_grip - start(track)) / room : 0;
     m_start = m_target = std::clamp(share, 0.0, 1.0) * farthest();
     m_startTime = now;
     m_isMoving = true;

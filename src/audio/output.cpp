@@ -56,17 +56,17 @@ void Output::setDevice(const QByteArray &id)
         m_devices = std::make_unique<QMediaDevices>();
         connect(m_devices.get(), &QMediaDevices::audioOutputsChanged, this, [this] {
             Q_EMIT devicesChanged(QMediaDevices::audioOutputs());
-            followDevices();
+            onDevicesChanged();
         });
         Q_EMIT devicesChanged(QMediaDevices::audioOutputs());
     }
-    followDevices();
+    onDevicesChanged();
     if (isFirst) {
         loadDecoders();
     }
 }
 
-void Output::followDevices()
+void Output::onDevicesChanged()
 {
     // By id, as a device is also another one when it becomes the system's default.
     if (!m_sink || wantedDevice().id() != m_device.id()) {

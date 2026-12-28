@@ -117,14 +117,14 @@ bool PageLazy::canBeEmptied(const Box &box) const
         && (focused == nullptr || !node->item->isAncestorOf(focused));
 }
 
-void PageLazy::fill(Box &box)
+void PageLazy::fillContent(Box &box)
 {
     const KeptLayout kept(box);
     // The theme's element is the same one that the box already has.
     Element &element = elementOf(box);
     fillInLazy(element, m_page.model);
     m_page.siblingMatches.clear();
-    m_elements.fill(element, box);
+    m_elements.fillContent(element, box);
     if (m_page.theme->styles.looksInside()) {
         m_styles.changedInside(*m_page.nodes.find(&box));
         m_page.screen.polish();
@@ -134,10 +134,10 @@ void PageLazy::fill(Box &box)
     layoutInside(box);
 }
 
-void PageLazy::empty(Box &box)
+void PageLazy::clearContent(Box &box)
 {
     const KeptLayout kept(box);
-    m_elements.empty(elementOf(box), box);
+    m_elements.clearContent(elementOf(box), box);
     m_page.siblingMatches.clear();
 }
 

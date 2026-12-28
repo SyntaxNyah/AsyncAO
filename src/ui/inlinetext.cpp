@@ -320,7 +320,7 @@ bool InlineText::staysWith(double width) const
            });
 }
 
-double InlineText::place(double width)
+double InlineText::layOut(double width)
 {
     if (m_placedHeight && staysWith(width)) {
         m_paragraph.rect.setWidth(width);
@@ -490,7 +490,7 @@ bool InlineText::hasSpaceBefore(const Box &text) const
     return false;
 }
 
-void InlineText::follow()
+void InlineText::updateBoxPositions()
 {
     for (const Piece &piece : m_pieces) {
         if (piece.box->parent == m_container) {

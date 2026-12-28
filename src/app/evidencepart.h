@@ -28,7 +28,7 @@ private:
     void handlePictures();
     void handleFiles();
     void show(const std::optional<qsizetype> &looked);
-    void followDraft();
+    void updateDraftPicture();
     [[nodiscard]] QString pictureOf(const QString &image) const;
     [[nodiscard]] QString draftPicture() const;
     void addPictures(ui::Model &model) const;

@@ -81,7 +81,7 @@ public:
 
     [[nodiscard]] bool isLoaded() const { return m_isLoaded; }
     [[nodiscard]] const Content &content() const { return m_content; }
-    [[nodiscard]] bool contains(const QString &character) const { return entryPlace(character) >= 0; }
+    [[nodiscard]] bool contains(const QString &character) const { return entryIndex(character) >= 0; }
 
     // Adds those that are not saved yet to a folder, or to none, and says how many these were.
     qsizetype add(const QStringList &characters, const QString &folder = {});
@@ -120,8 +120,8 @@ Q_SIGNALS:
 private:
     [[nodiscard]] values::DelayedSaver::Write nextWrite() const;
     void change();
-    [[nodiscard]] qsizetype entryPlace(const QString &character) const;
-    [[nodiscard]] qsizetype folderPlace(const QString &id) const;
+    [[nodiscard]] qsizetype entryIndex(const QString &character) const;
+    [[nodiscard]] qsizetype folderIndex(const QString &id) const;
 
     QString m_file;
     Content m_content;

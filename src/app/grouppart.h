@@ -22,8 +22,8 @@ public:
 
 private:
     void handleInput();
-    void followInvitation();
-    void followGroup();
+    void onInvitationChanged();
+    void onGroupChanged();
     void sendName();
 
     // What the player types, until their group is called that.

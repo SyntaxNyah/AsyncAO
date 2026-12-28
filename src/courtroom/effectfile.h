@@ -16,14 +16,14 @@ namespace ao::courtroom {
 // How the picture of an effect is shown.
 struct EffectLook
 {
-    enum class Place {
+    enum class Layer {
         BehindSpeaker,
         BehindDesk,
         OverStage,
         OverChatbox,
     };
 
-    Place place = Place::OverChatbox;
+    Layer layer = Layer::OverChatbox;
     PictureScaling scaling = PictureScaling::Automatic;
     bool isStretched = false;
     bool isMirroredWithSpeaker = false;

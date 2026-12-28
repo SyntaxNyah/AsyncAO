@@ -27,11 +27,11 @@ public:
 
     [[nodiscard]] NaturalWidths measure();
     // Returns the height.
-    [[nodiscard]] double place(double width);
+    [[nodiscard]] double layOut(double width);
     // Whether there is a space between this text and the one before it, which neither of them has.
     [[nodiscard]] bool hasSpaceBefore(const Box &text) const;
     // Brings the boxes to where the paragraph is now.
-    void follow();
+    void updateBoxPositions();
 
 private:
     enum class Kind {

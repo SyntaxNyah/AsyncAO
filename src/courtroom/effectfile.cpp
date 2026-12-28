@@ -109,11 +109,11 @@ EffectLook effectLook(const QList<EffectFile> &files, const QString &effect)
                     .goesAway = isOn(u"cull"_s),
                     .longestFrame = std::chrono::milliseconds(std::max(property(u"max_duration"_s).toInt(), 0))};
     if (layer == u"behind") {
-        look.place = EffectLook::Place::BehindSpeaker;
+        look.layer = EffectLook::Layer::BehindSpeaker;
     } else if (layer == u"character") {
-        look.place = EffectLook::Place::BehindDesk;
+        look.layer = EffectLook::Layer::BehindDesk;
     } else if (layer == u"over") {
-        look.place = EffectLook::Place::OverStage;
+        look.layer = EffectLook::Layer::OverStage;
     }
     return look;
 }

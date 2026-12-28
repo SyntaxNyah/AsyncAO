@@ -711,7 +711,7 @@ void DemoPageTest::leavingAsksAboutChanges()
     openDemo({u"SC#Phoenix#%"_s, says(u"One"_s)});
     int leftCount = 0;
     const auto go = [&leftCount] { ++leftCount; };
-    m_editor->leave(go);
+    m_editor->askBeforeLeaving(go);
     QCOMPARE(leftCount, 1);
 
     const auto isAsked = [this] {
@@ -721,7 +721,7 @@ void DemoPageTest::leavingAsksAboutChanges()
     press(u"demo-edit"_s);
     press(u"demo-line-0"_s);
     rewrite(u"demo.edit.text"_s, u"Uno"_s);
-    m_editor->leave(go);
+    m_editor->askBeforeLeaving(go);
     QVERIFY(isAsked());
     press(u"demo-stay"_s);
     QVERIFY(!isAsked());
@@ -734,7 +734,7 @@ void DemoPageTest::leavingAsksAboutChanges()
 
     // It leaves once everything is saved, and not when that did not work.
     rewrite(u"demo.edit.text"_s, u"Dos"_s);
-    m_editor->leave(go);
+    m_editor->askBeforeLeaving(go);
     m_editor->save(m_folder->path());
     QTRY_VERIFY(!shown(u"demo.edit.problem"_s).isEmpty());
     QCOMPARE(leftCount, 1);
@@ -743,7 +743,7 @@ void DemoPageTest::leavingAsksAboutChanges()
     QTRY_COMPARE(leftCount, 2);
 
     rewrite(u"demo.edit.text"_s, u"Tres"_s);
-    m_editor->leave(go);
+    m_editor->askBeforeLeaving(go);
     QVERIFY(isAsked());
     press(u"demo-leave"_s);
     QTRY_COMPARE(leftCount, 3);

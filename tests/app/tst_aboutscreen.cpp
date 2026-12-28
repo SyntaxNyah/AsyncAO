@@ -121,7 +121,7 @@ void AboutScreenTest::elementsAreWhereABrowserPutsThem()
     constexpr double tolerance = 0.05;
 
     // The items themselves lie on whole pixels.
-    const QRectF actual = m_screen->placeOf(id).value_or(QRectF());
+    const QRectF actual = m_screen->areaOf(id).value_or(QRectF());
     const QMarginsF difference(actual.left() - expected.left(), actual.top() - expected.top(),
                                actual.right() - expected.right(), actual.bottom() - expected.bottom());
     for (const double side : {difference.left(), difference.top(), difference.right(), difference.bottom()}) {

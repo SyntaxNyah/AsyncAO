@@ -23,7 +23,7 @@ Media::Media(config::Settings &settings, passwords::PasswordStore &passwords, co
     connect(this, &Media::foldersChanged, m_manager, &media::MediaManager::setFolders);
     connect(this, &Media::sourcesChanged, m_manager, &media::MediaManager::setSources);
     connect(this, &Media::proxyChanged, m_manager, &media::MediaManager::setProxy);
-    connect(&m_settings, &config::Settings::valueChanged, this, &Media::follow);
+    connect(&m_settings, &config::Settings::valueChanged, this, &Media::onSettingChanged);
     connect(&m_passwords, &passwords::PasswordStore::changed, this, &Media::sendProxy);
     m_thread.setObjectName(u"media"_s);
     m_thread.start();
@@ -61,7 +61,7 @@ void Media::sendServer(const QUrl &assets)
     Q_EMIT serverChanged(assets, mirrors);
 }
 
-void Media::follow(const QString &key)
+void Media::onSettingChanged(const QString &key)
 {
     if (key.startsWith(u"network/proxy/")) {
         sendProxy();

@@ -19,11 +19,11 @@ OocPart::OocPart(ui::Screen &screen, Courtroom &courtroom, QObject *page)
             return;
         }
         m_screen.focus(m_courtroom.sayOoc() ? u"ooc-text"_s : u"ooc-name"_s);
-        m_hints.follow();
+        m_hints.updateHints();
     });
     m_handlers.onValue(u"ooc.text"_s, [this](const QString &text) {
         m_courtroom.writeOoc(text);
-        m_hints.follow();
+        m_hints.updateHints();
     });
     connect(&m_hints, &CommandHints::changed, this, &OocPart::changed);
     m_handlers.onValue(u"ooc.name"_s, [this](const QString &name) { m_courtroom.setOocName(name); });

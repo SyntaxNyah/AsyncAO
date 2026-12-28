@@ -57,7 +57,7 @@ private:
     void endPass();
     void beginPass(double second);
     void prepareNext();
-    void keep(std::span<const Frame> frames, qint64 at);
+    void keepForLoop(std::span<const Frame> frames, qint64 at);
     void append(const Frames &frames);
     // Through the resampler.
     void give(std::span<const Frame> frames);

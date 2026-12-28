@@ -30,7 +30,7 @@ private:
     static const std::array<std::pair<QLatin1StringView, Kind>, 4> kinds;
     [[nodiscard]] static std::optional<Kind> kindNamed(const QString &name);
 
-    void follow();
+    void updatePreview();
     void play(Kind kind);
     [[nodiscard]] stage::SpritePointer picture(Kind kind) const;
     // Whether the emote has that picture; not known at once for the last one.

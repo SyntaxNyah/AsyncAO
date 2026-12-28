@@ -198,7 +198,7 @@ public:
     // Without what is locked.
     void setOffset(ao2::Offset offset);
     // Also what is locked, which stays locked.
-    void center();
+    void centerOffset();
     void setLocked(bool isXLocked, bool isYLocked);
     void setFlipped(bool isFlipped);
 
@@ -219,7 +219,7 @@ public:
     [[nodiscard]] QString position() const { return m_position.isEmpty() ? usualPosition() : m_position; }
     [[nodiscard]] QString usualPosition() const { return m_characterFile.position(); }
     // Empty for the usual one.
-    void stand(const QString &position);
+    void setPosition(const QString &position);
     // Also tells the server, which otherwise only learns of it with the next message.
     void moveTo(const QString &position);
     [[nodiscard]] Inventory &inventory() { return m_inventory; }
@@ -252,7 +252,7 @@ public:
     void write(const QString &text);
     // The part of it that the player has selected.
     [[nodiscard]] QString selectedText() const { return m_text.mid(m_selection.start, m_selection.length); }
-    void select(qsizetype start, qsizetype length);
+    void selectText(qsizetype start, qsizetype length);
     // As the player wrote it, empty for the character's own.
     [[nodiscard]] QString showname() const { return m_settings.showname(); }
     void setShowname(const QString &name) { m_settings.showname.set(name); }
@@ -275,7 +275,7 @@ public:
     [[nodiscard]] bool sayOoc(const QString &text);
 
     // One of the server, also without a name.
-    void command(const QString &command);
+    void sendServerCommand(const QString &command);
 
     // The text stays until the server has sent the message to everyone.
     void say();
@@ -300,7 +300,7 @@ private:
         LogLine line;
     };
 
-    void followRoom();
+    void onRoomChanged();
     // False when it is too early, or without a character.
     bool send(const QString &text, const QList<look::EffectRange> &wordEffects);
     void useSettings();
@@ -318,8 +318,8 @@ private:
     void shortenLogs();
     [[nodiscard]] bool hasCallword(const QString &text) const;
     // Gets the player's attention.
-    void call(const QString &sound, const QString &text);
-    void followShownEvidence();
+    void alertPlayer(const QString &sound, const QString &text);
+    void updateShownEvidence();
     [[nodiscard]] bool isUnwanted(int character) const;
     // False when they are the same as before.
     bool colorWritten();
@@ -379,7 +379,7 @@ private:
     QList<look::EffectRange> m_wordEffects;
     QElapsedTimer m_sinceSaid;
     // The last message was not the text that the player is writing.
-    bool m_wasSaidApart = false;
+    bool m_lastMessageWasNotDraft = false;
     QList<LogLine> m_log;
     // One for each message of the player that the stage has not begun.
     QList<WaitingLine> m_waiting;

@@ -74,7 +74,7 @@ void InlineTest::show(const QString &css, const QString &markup, const ao::ui::M
 
 QRectF InlineTest::placeOf(const QString &id) const
 {
-    return m_screen->placeOf(id).value_or(QRectF());
+    return m_screen->areaOf(id).value_or(QRectF());
 }
 
 void InlineTest::elementsShareALine()

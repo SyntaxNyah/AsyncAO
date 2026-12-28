@@ -61,7 +61,7 @@ WritingPart::WritingPart(ui::Screen &screen, Courtroom &courtroom, QObject *page
     m_handlers.onValue(u"say"_s, [this](const QString &text) { m_courtroom.write(text); });
     connect(&m_screen, &ui::Screen::textSelected, this, [this](const QString &name, qsizetype start, qsizetype length) {
         if (name == u"say") {
-            m_courtroom.select(start, length);
+            m_courtroom.selectText(start, length);
         }
     });
     m_handlers.onValue(u"showname"_s, [this](const QString &name) { m_courtroom.setShowname(name); });

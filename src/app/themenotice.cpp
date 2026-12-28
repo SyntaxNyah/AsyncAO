@@ -15,7 +15,7 @@ namespace {
 // Over the screens and what lies over those.
 constexpr int noticeLevel = 2;
 
-QString placeOf(const ui::LoadError &error)
+QString locationOf(const ui::LoadError &error)
 {
     const QString file = QDir::toNativeSeparators(error.file);
     return error.line > 0 ? u"%1, line %2"_s.arg(file).arg(error.line) : file;
@@ -25,13 +25,13 @@ QString placeOf(const ui::LoadError &error)
 
 ThemeNotice::ThemeNotice(Themes &themes, QQuickWindow &window) : m_themes(themes), m_window(window)
 {
-    connect(&m_themes, &Themes::problemChanged, this, &ThemeNotice::follow);
+    connect(&m_themes, &Themes::problemChanged, this, &ThemeNotice::onThemeChanged);
 }
 
 void ThemeNotice::setMissingScreen(const QString &name)
 {
     m_missingScreen = name;
-    follow();
+    onThemeChanged();
 }
 
 void ThemeNotice::setAlone(bool isAlone)
@@ -49,7 +49,7 @@ void ThemeNotice::fitWindow()
     }
 }
 
-void ThemeNotice::follow()
+void ThemeNotice::onThemeChanged()
 {
     m_isClosed = false;
     show();
@@ -63,7 +63,7 @@ ui::Model ThemeNotice::model() const
     if (const auto &problem = m_themes.problem()) {
         add(u"notice.title"_s, u"There is a mistake in the theme"_s);
         add(u"notice.text"_s, problem->message);
-        add(u"notice.file"_s, placeOf(*problem));
+        add(u"notice.file"_s, locationOf(*problem));
         add(u"notice.hint"_s,
             theme != nullptr
                 ? u"Until it is fixed, you see the last theme that worked."_s
@@ -74,7 +74,7 @@ ui::Model ThemeNotice::model() const
     } else if (theme != nullptr && theme->userStyleError) {
         add(u"notice.title"_s, u"There is a mistake in your user.css"_s);
         add(u"notice.text"_s, theme->userStyleError->message);
-        add(u"notice.file"_s, placeOf(*theme->userStyleError));
+        add(u"notice.file"_s, locationOf(*theme->userStyleError));
         add(u"notice.hint"_s, u"The theme is shown without it."_s);
     } else {
         return model;

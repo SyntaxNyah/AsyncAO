@@ -26,7 +26,7 @@ ServerSession::ServerSession(const QString &hardwareId, const std::shared_ptr<Pl
     m_answerTimer.setSingleShot(true);
     m_answerTimer.setInterval(answerTime);
     connect(&m_answerTimer, &QTimer::timeout, this, [this] { end(tr("The server stopped answering.")); });
-    admit(std::nullopt, firstPlayer);
+    connectPlayer(std::nullopt, firstPlayer);
 }
 
 void ServerSession::receive(const protocol::ReceivedPacket &packet)
@@ -59,7 +59,7 @@ void ServerSession::send(ao2::PacketToServer packet)
 
 // Several players.
 
-void ServerSession::admit(std::optional<int> mark, const std::shared_ptr<PlayerSession> &player)
+void ServerSession::connectPlayer(std::optional<int> mark, const std::shared_ptr<PlayerSession> &player)
 {
     m_members.push_back({.mark = mark, .player = player});
     player->setServer(mark.value_or(m_firstNumber), m_details);
@@ -94,7 +94,7 @@ void ServerSession::handle(const ao2::APToClient &packet)
             Q_EMIT packetReady({.player = packet.player_id, .packet = ao2::RP(), .legacy = {}});
         }
     } else if (isAdmitted) {
-        admit(packet.player_id, player);
+        connectPlayer(packet.player_id, player);
         // The server sends these lists only once for a connection.
         player->copyLists(*m_members.front().player);
     } else {

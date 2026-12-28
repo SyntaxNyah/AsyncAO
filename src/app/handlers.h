@@ -76,7 +76,7 @@ private:
     };
 
     void runAction(const ui::Request &request);
-    void takeValue(const QString &name, const ui::Argument &value);
+    void runValue(const QString &name, const ui::Argument &value);
 
     const ui::Screen &m_screen;
     std::function<bool()> m_isLocked = [] { return false; };

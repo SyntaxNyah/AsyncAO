@@ -240,7 +240,7 @@ void PlayerSession::handle(const ao2::TI &packet)
         return;
     }
     ServerClock &clock = m_clocks.at(static_cast<std::size_t>(packet.timer_id));
-    clock.follow(packet, ServerClock::Clock::now());
+    clock.applyPacket(packet, ServerClock::Clock::now());
     Q_EMIT clockChanged(packet.timer_id, clock);
 }
 

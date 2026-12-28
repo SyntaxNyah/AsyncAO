@@ -16,14 +16,14 @@ void PlaceInput::mousePressEvent(QMouseEvent *event)
     setKeepMouseGrab(true);
     forceActiveFocus(Qt::MouseFocusReason);
     m_start = event->position();
-    Q_EMIT taken();
+    Q_EMIT dragStarted();
 }
 
 void PlaceInput::mouseMoveEvent(QMouseEvent *event)
 {
     if (!size().isEmpty()) {
         const QPointF way = event->position() - m_start;
-        Q_EMIT pulled({way.x() / width(), way.y() / height()});
+        Q_EMIT dragged({way.x() / width(), way.y() / height()});
     }
 }
 

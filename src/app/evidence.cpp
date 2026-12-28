@@ -26,13 +26,13 @@ Evidence::Item emptyItem()
 
 Evidence::Evidence(Room &room, Inventory &inventory) : m_room(room), m_inventory(inventory)
 {
-    connect(&m_room, &Room::evidenceChanged, this, &Evidence::follow);
-    connect(&m_inventory, &Inventory::changed, this, &Evidence::follow);
+    connect(&m_room, &Room::evidenceChanged, this, &Evidence::updateChosen);
+    connect(&m_inventory, &Inventory::changed, this, &Evidence::updateChosen);
 }
 
 Evidence::~Evidence() = default;
 
-void Evidence::follow()
+void Evidence::updateChosen()
 {
     if (!m_chosen) {
         Q_EMIT changed();
@@ -97,7 +97,7 @@ void Evidence::choose(qsizetype index)
 
 void Evidence::setPresented(bool isPresented)
 {
-    const bool presents = isPresented && m_chosen && !m_isOwn;
+    const bool presents = isPresented && m_chosen && !m_showsInventory;
     if (m_isPresented != presents) {
         m_isPresented = presents;
         Q_EMIT changed();
@@ -176,12 +176,12 @@ bool Evidence::save()
         if (staysOpen) {
             m_draft = item;
         }
-        if (m_isOwn) {
+        if (m_showsInventory) {
             m_inventory.edit(*m_chosen, item);
         } else {
             m_room.editEvidence(*m_chosen, item);
         }
-    } else if (m_isOwn) {
+    } else if (m_showsInventory) {
         m_inventory.add(item);
     } else {
         m_room.addEvidence(item);
@@ -195,7 +195,7 @@ void Evidence::remove()
     if (const auto place = m_chosen) {
         reset();
         forgetChosen();
-        if (m_isOwn) {
+        if (m_showsInventory) {
             m_inventory.remove(*place);
         } else {
             m_room.removeEvidence(*place);
@@ -209,7 +209,7 @@ void Evidence::copy()
     if (!m_chosen) {
         return;
     }
-    if (m_isOwn) {
+    if (m_showsInventory) {
         m_room.addEvidence(m_item);
     } else {
         m_inventory.add(m_item);
@@ -218,20 +218,20 @@ void Evidence::copy()
     Q_EMIT changed();
 }
 
-void Evidence::setOwn(bool isOwn)
+void Evidence::setShowsInventory(bool isOwn)
 {
-    if (m_isOwn == isOwn) {
+    if (m_showsInventory == isOwn) {
         return;
     }
     close();
     if (!m_draft) {
         forgetChosen();
-        m_isOwn = isOwn;
+        m_showsInventory = isOwn;
         Q_EMIT changed();
     }
 }
 
-void Evidence::takeNewer()
+void Evidence::useNewerVersion()
 {
     if (m_draft && m_chosen) {
         reset();

@@ -18,8 +18,8 @@ PanelWindows::PanelWindows(std::shared_ptr<const ui::Theme> theme, std::shared_p
     : m_theme(std::move(theme)), m_courtroom(std::move(courtroom)), m_places(std::move(places)), m_pictures(pictures),
       m_mainWindow(mainWindow)
 {
-    connect(m_places.get(), &PanelPlaces::changed, this, &PanelWindows::follow);
-    follow();
+    connect(m_places.get(), &PanelPlaces::changed, this, &PanelWindows::updateWindows);
+    updateWindows();
 }
 
 PanelWindows::~PanelWindows()
@@ -36,11 +36,11 @@ void PanelWindows::setHome(ui::Screen &screen)
 {
     if (m_home != &screen) {
         m_home = &screen;
-        followDrags(screen);
+        connectDrags(screen);
     }
 }
 
-void PanelWindows::follow()
+void PanelWindows::updateWindows()
 {
     const QStringList wanted = m_places->inWindows();
     for (const QString &panel : wanted) {
@@ -68,7 +68,7 @@ void PanelWindows::add(const QString &panel)
     Q_EMIT opened(window->page());
     // The program ends with the main window, whatever else is open.
     window->setTransientParent(&m_mainWindow);
-    followDrags(window->page());
+    connectDrags(window->page());
     connect(window, &PanelWindow::titleDragged, this,
             [this, panel](QPointF pointer) { m_places->drag(panel, isOverPlace(panel, pointer)); });
     connect(window, &PanelWindow::titleDropped, this, &PanelWindows::drop);
@@ -90,7 +90,7 @@ void PanelWindows::add(const QString &panel)
     window->show();
 }
 
-void PanelWindows::followDrags(ui::Screen &screen)
+void PanelWindows::connectDrags(ui::Screen &screen)
 {
     connect(&screen, &ui::Screen::dragged, this, &PanelWindows::drag);
     connect(&screen, &ui::Screen::dropped, this, &PanelWindows::drop);

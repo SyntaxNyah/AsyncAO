@@ -70,7 +70,7 @@ void ChatTextTest::init()
     style.font.setPixelSize(20);
     style.color = Qt::darkCyan;
     style.lineHeight = 60;
-    m_text->followStyle(style);
+    m_text->applyStyle(style);
     m_window->show();
     QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
 }
@@ -160,12 +160,12 @@ void ChatTextTest::wordsStartOnTheirLine()
     const QString message = u"HHHHH HHHHHHHHHH"_s;
     const qsizetype word = message.indexOf(u' ') + 1;
     showPart(message, message.size());
-    const QPointF place = m_text->placeOf(word);
-    QVERIFY(place.y() > m_text->placeOf(0).y());
+    const QPointF place = m_text->positionOf(word);
+    QVERIFY(place.y() > m_text->positionOf(0).y());
     for (qsizetype shown = 1; shown < message.size(); ++shown) {
         showPart(message, shown);
         QCOMPARE(m_text->text(), message.first(shown));
-        QCOMPARE(m_text->placeOf(word), place);
+        QCOMPARE(m_text->positionOf(word), place);
     }
     // The part that has not appeared cannot be seen.
     showPart(message, word - 1);
@@ -188,7 +188,7 @@ void ChatTextTest::lettersAreHiddenUntilTheyAppear()
     for (qsizetype shown = 0; shown <= length; ++shown) {
         showPart(message, shown);
         const QRect area = areaOf(picture());
-        const double end = shown < length ? m_text->placeOf(shown).x() : size.width();
+        const double end = shown < length ? m_text->positionOf(shown).x() : size.width();
         QVERIFY2(area.right() <= end,
                  qPrintable(u"%1 letters: up to %2, not %3"_s.arg(shown).arg(area.right()).arg(end)));
         QCOMPARE(area.isEmpty(), shown == 0);
@@ -200,9 +200,9 @@ void ChatTextTest::onlyLinesWithLettersMoveTheText()
     const QString message = u"HHHHH HHHHHHHHHH"_s;
     const qsizetype word = message.indexOf(u' ') + 1;
     showPart(message, word);
-    const double before = m_text->placeOf(0).y();
+    const double before = m_text->positionOf(0).y();
     showPart(message, word + 1);
-    QVERIFY(m_text->placeOf(0).y() < before);
+    QVERIFY(m_text->positionOf(0).y() < before);
 }
 
 QTEST_MAIN(ChatTextTest)

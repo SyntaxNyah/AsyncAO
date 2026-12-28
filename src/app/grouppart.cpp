@@ -17,12 +17,12 @@ GroupPart::GroupPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : 
 {
     handleInput();
     m_countdown.setInterval(std::chrono::seconds(1));
-    connect(&m_countdown, &QTimer::timeout, this, &GroupPart::followInvitation);
-    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, &GroupPart::followGroup);
-    connect(&m_courtroom.room(), &Room::pairInvitationChanged, this, &GroupPart::followInvitation);
+    connect(&m_countdown, &QTimer::timeout, this, &GroupPart::onInvitationChanged);
+    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, &GroupPart::onGroupChanged);
+    connect(&m_courtroom.room(), &Room::pairInvitationChanged, this, &GroupPart::onInvitationChanged);
     // For the names.
     connect(&m_courtroom.room(), &Room::playersChanged, this, &GroupPart::changed);
-    followInvitation();
+    onInvitationChanged();
 }
 
 void GroupPart::handleInput()
@@ -31,14 +31,14 @@ void GroupPart::handleInput()
     for (const auto &[action, command] :
          {std::pair(u"pair.accept"_s, u"/accept"_s), std::pair(u"pair.decline"_s, u"/deny"_s),
           std::pair(u"pair.leave"_s, u"/leavegroup"_s)}) {
-        m_handlers.onAction(action, [this, command](const QString &) { m_courtroom.command(command); });
+        m_handlers.onAction(action, [this, command](const QString &) { m_courtroom.sendServerCommand(command); });
     }
     // About another one, by their number.
     for (const auto &[action, command] :
          {std::pair(u"pair.remove"_s, u"/pairremove %1"_s), std::pair(u"pair.focus"_s, u"/pairfocus %1"_s),
           std::pair(u"pair.up"_s, u"/pairorder %1 up"_s), std::pair(u"pair.down"_s, u"/pairorder %1 down"_s)}) {
         m_handlers.onNumber(action, {{u"group"_s}},
-                            [this, command](int player) { m_courtroom.command(command.arg(player)); });
+                            [this, command](int player) { m_courtroom.sendServerCommand(command.arg(player)); });
     }
     m_handlers.onNumber(u"pair.invite"_s, {{u"players"_s}}, [this](int player) { invite(player); });
     m_handlers.onValue(u"pair.name"_s, [this](const QString &name) {
@@ -47,14 +47,14 @@ void GroupPart::handleInput()
     });
     m_handlers.onAction(u"pair.rename"_s, [this](const QString &) { sendName(); });
     m_handlers.onAction(u"pair.layout"_s, [this](const QString &name) {
-        m_courtroom.command(u"/pairlayout %1"_s.arg(courtroom::nameOf(courtroom::pairLayoutNamed(name))));
+        m_courtroom.sendServerCommand(u"/pairlayout %1"_s.arg(courtroom::nameOf(courtroom::pairLayoutNamed(name))));
     });
 }
 
 void GroupPart::sendName()
 {
     if (m_typedName) {
-        m_courtroom.command(u"/pairname %1"_s.arg(m_typedName->simplified()).trimmed());
+        m_courtroom.sendServerCommand(u"/pairname %1"_s.arg(m_typedName->simplified()).trimmed());
     }
 }
 
@@ -62,17 +62,17 @@ void GroupPart::invite(int player)
 {
     const Room &room = m_courtroom.room();
     if (const auto &invitation = room.pairInvitation(); invitation && invitation->from == player) {
-        m_courtroom.command(u"/accept"_s);
+        m_courtroom.sendServerCommand(u"/accept"_s);
         return;
     }
     // The first invitation starts the group, and says its name.
     if (room.pairGroup().members.isEmpty()) {
         sendName();
     }
-    m_courtroom.command(u"/grouppair %1"_s.arg(player));
+    m_courtroom.sendServerCommand(u"/grouppair %1"_s.arg(player));
 }
 
-void GroupPart::followGroup()
+void GroupPart::onGroupChanged()
 {
     const courtroom::PairGroup &group = m_courtroom.room().pairGroup();
     if (group.members.isEmpty()) {
@@ -85,7 +85,7 @@ void GroupPart::followGroup()
     Q_EMIT changed();
 }
 
-void GroupPart::followInvitation()
+void GroupPart::onInvitationChanged()
 {
     if (!m_courtroom.room().pairInvitation()) {
         m_countdown.stop();

@@ -83,7 +83,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    void take(const QKeyEvent &event);
+    void assignKey(const QKeyEvent &event);
     void save(const QList<Hotkey> &hotkeys);
     // Only when there is such a step.
     void changeSteps(qsizetype hotkey, qsizetype step, const std::function<void(QList<Step> &)> &change);

@@ -43,7 +43,7 @@ void takeLook(Element &element, Element &fresh)
 
 } // namespace
 
-void PageUpdate::followModel()
+void PageUpdate::applyModel()
 {
     const std::unique_ptr<Element> fresh = outline(*m_page.content->source, m_page.model);
     ModelChanges changes(m_filledIn, m_page.model);
@@ -211,7 +211,7 @@ std::size_t PageUpdate::updateChild(Node &node, std::size_t index, std::unique_p
     const auto skipped = static_cast<std::size_t>(std::distance(start, found));
     m_elements.removeChildren(node, index, skipped);
     Element &child = *element.children.at(index);
-    Box &box = *node.box->children.at(placeOfBox(*node.box, child, index));
+    Box &box = *node.box->children.at(indexOfBox(*node.box, child, index));
     if (child.isUnfilled) {
         updateUnfilled(node, child, box, *wanted);
         return skipped + 1;

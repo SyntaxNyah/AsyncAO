@@ -11,7 +11,7 @@ namespace {
 // How often something that moves is drawn.
 constexpr images::Time movementStep{16};
 
-QRectF placeFor(const Layer &layer, images::Time time, QSizeF picture, QSizeF stage)
+QRectF areaFor(const Layer &layer, images::Time time, QSizeF picture, QSizeF stage)
 {
     const QPointF offset = layer.slide ? slidTo(*layer.slide, layer.offset, time) : layer.offset;
     const QPointF jolt = layer.shake ? joltAt(*layer.shake, time) * stage.height() : QPointF();
@@ -51,7 +51,7 @@ bool ShownLayer::isReduced() const
     return !hasHardPixels && (place.width() < image().width() || place.height() < image().height());
 }
 
-QRectF ShownLayer::placeOf(const QRectF &part) const
+QRectF ShownLayer::unturnedAreaOf(const QRectF &part) const
 {
     const double scaleX = place.width() / image().width();
     const double scaleY = place.height() / image().height();
@@ -63,13 +63,13 @@ QRectF ShownLayer::placeOf(const QRectF &part) const
 QRectF ShownLayer::areaOf(const QRectF &part) const
 {
     if (!look) {
-        return placeOf(part);
+        return unturnedAreaOf(part);
     }
     QTransform turn;
     turn.translate(place.center().x(), place.center().y());
     turn.rotate(look->angle);
     turn.translate(-place.center().x(), -place.center().y());
-    const QRectF turned = turn.mapRect(placeOf(part));
+    const QRectF turned = turn.mapRect(unturnedAreaOf(part));
     QRectF area;
     for (const Copy &copy : look->copies) {
         area |= turned.translated(copy.moved);
@@ -84,7 +84,7 @@ ShownLayer shownAt(const Layer &layer, images::Time time, QSizeF stage)
     const bool growsByAo2Rules = layer.fit == Fit::Height && size.height() < stage.height();
     ShownLayer shown{.picture = layer.picture,
                      .frame = frame,
-                     .place = placeFor(layer, time, size, stage),
+                     .place = areaFor(layer, time, size, stage),
                      .isMirrored = layer.isMirrored != layer.look.isMirrored,
                      .hasHardPixels
                      = layer.scaling == Scaling::Pixels || (layer.scaling == Scaling::Automatic && growsByAo2Rules),
@@ -92,7 +92,7 @@ ShownLayer shownAt(const Layer &layer, images::Time time, QSizeF stage)
     if (!layer.look.isUsual()) {
         // On the viewport's clock, so that nothing jumps when the character begins to speak.
         shown.look = lookAt(layer.look, time, stage);
-        shown.place = placeWith(layer.look, shown.place, time, stage);
+        shown.place = areaWithLook(layer.look, shown.place, time, stage);
     }
     return shown;
 }

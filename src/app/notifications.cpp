@@ -14,7 +14,7 @@ Notifications::Notifications(const config::Settings &settings, Show show)
 
 Notifications::~Notifications() = default;
 
-void Notifications::tell(const QString &title, const QString &text)
+void Notifications::notify(const QString &title, const QString &text)
 {
     constexpr std::chrono::seconds pause{4};
     constexpr qsizetype longestText = 200;

@@ -73,10 +73,10 @@ QFuture<audio::SoundPointer> Sounds::get(const QList<QUrl> &names, media::Group 
                   });
               })
         .unwrap()
-        .then(this, [this, name](const Decoded &decoded) { return keep(name, decoded); });
+        .then(this, [this, name](const Decoded &decoded) { return cacheSound(name, decoded); });
 }
 
-audio::SoundPointer Sounds::keep(const QUrl &name, const Decoded &decoded)
+audio::SoundPointer Sounds::cacheSound(const QUrl &name, const Decoded &decoded)
 {
     --m_searches;
     if (!decoded.sound) {

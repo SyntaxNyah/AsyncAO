@@ -30,7 +30,7 @@ public:
 
     // After a layout, before and after the elements are shown.
     void sizeThumbs();
-    void followLayout();
+    void onLayoutChanged();
     struct Advanced
     {
         bool hasScrolled = false;

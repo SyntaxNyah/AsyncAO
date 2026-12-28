@@ -102,8 +102,8 @@ struct MediaManager::Host
     bool areFormatsKnown = false;
     int downloads = 0;
     // What waits for a free download.
-    QList<std::pair<RequestPointer, Place>> now;
-    QList<std::pair<RequestPointer, Place>> later;
+    QList<std::pair<RequestPointer, Candidate>> now;
+    QList<std::pair<RequestPointer, Candidate>> later;
     // Searches that wait for the formats.
     QList<RequestPointer> searches;
     bool isAsking = false;
@@ -116,7 +116,7 @@ struct MediaManager::Server
 };
 
 // One copy that may exist.
-struct MediaManager::Place
+struct MediaManager::Candidate
 {
     enum class Kind {
         Memory,
@@ -143,7 +143,7 @@ struct MediaManager::Request
     std::optional<Found> last;
     QList<QUrl> names;
     // The copies of the current name that were not asked for yet.
-    QList<Place> places;
+    QList<Candidate> candidates;
     // One of them did not work, so the file may exist and no later name counts.
     std::optional<QString> failure;
     bool isSearching = false;
@@ -161,7 +161,7 @@ MediaManager::MediaManager(const MediaOptions &options)
       m_memory(options.memoryLimit)
 {
     m_files.setObjectName(u"media files"_s);
-    connect(this, &MediaManager::asked, this, &MediaManager::answer, Qt::QueuedConnection);
+    connect(this, &MediaManager::asked, this, &MediaManager::handleAsk, Qt::QueuedConnection);
     connect(this, &MediaManager::rejected, this, &MediaManager::dropFile, Qt::QueuedConnection);
 }
 
@@ -225,7 +225,7 @@ void MediaManager::reject(const File &file)
     Q_EMIT rejected(file.url, file.isOwn, QPrivateSignal());
 }
 
-void MediaManager::answer(const std::shared_ptr<Ask> &ask)
+void MediaManager::handleAsk(const std::shared_ptr<Ask> &ask)
 {
     const RequestName name{.url = ask->key.name, .group = ask->key.group, .isStream = ask->key.isStream};
     if (const RequestPointer running = m_requests.value(name)) {
@@ -289,7 +289,7 @@ void MediaManager::search(const RequestPointer &request)
 // Any copy of a name wins over every copy of the next name, as in AO2-Client (path_functions.cpp, get_real_path).
 void MediaManager::askNext(const RequestPointer &request)
 {
-    while (request->places.isEmpty()) {
+    while (request->candidates.isEmpty()) {
         if (!request->isWanted()) {
             m_requests.remove(request->name());
             return;
@@ -299,7 +299,7 @@ void MediaManager::askNext(const RequestPointer &request)
             return;
         }
         if (const auto last = std::exchange(request->last, std::nullopt)) {
-            request->places = placesOf(*last);
+            request->candidates = candidatesOf(*last);
             continue;
         }
         if (request->names.isEmpty()) {
@@ -316,9 +316,9 @@ void MediaManager::askNext(const RequestPointer &request)
                 return;
             }
         }
-        request->places = placesOf(request->names.takeFirst(), request->key);
+        request->candidates = candidatesOf(request->names.takeFirst(), request->key);
     }
-    ask(request, request->places.takeFirst());
+    readFrom(request, request->candidates.takeFirst());
 }
 
 bool MediaManager::isUsed(const OwnMount &mount) const
@@ -326,7 +326,8 @@ bool MediaManager::isUsed(const OwnMount &mount) const
     return m_sources.testFlag(mount.source);
 }
 
-void MediaManager::addOwnPlaces(const Server &server, const QUrl &url, QList<Place> &held, QList<Place> &unknown) const
+void MediaManager::addOwnCandidates(const Server &server, const QUrl &url, QList<Candidate> &held,
+                                    QList<Candidate> &unknown) const
 {
     const auto path = pathBelow(server.hosts.front()->address, url);
     if (!path || isRejected({.url = url, .isOwn = true})) {
@@ -336,34 +337,35 @@ void MediaManager::addOwnPlaces(const Server &server, const QUrl &url, QList<Pla
         const Answer answer = isUsed(*own) ? own->mount->has(*path) : Answer::No;
         if (answer != Answer::No) {
             (answer == Answer::Yes ? held : unknown)
-                .append({.kind = Place::Kind::Own, .url = url, .path = *path, .mount = own->mount, .host = nullptr});
+                .append(
+                    {.kind = Candidate::Kind::Own, .url = url, .path = *path, .mount = own->mount, .host = nullptr});
         }
     }
 }
 
-void MediaManager::addHostPlaces(const std::shared_ptr<Host> &host, const QUrl &url, QList<Place> &held,
-                                 QList<Place> &unknown) const
+void MediaManager::addHostCandidates(const std::shared_ptr<Host> &host, const QUrl &url, QList<Candidate> &held,
+                                     QList<Candidate> &unknown) const
 {
     if (isRejected({.url = url, .isOwn = false})) {
         return;
     }
     if (m_memory.contains(url)) {
-        held.append({.kind = Place::Kind::Memory, .url = url, .path = {}, .mount = nullptr, .host = host});
+        held.append({.kind = Candidate::Kind::Memory, .url = url, .path = {}, .mount = nullptr, .host = host});
         return;
     }
     const Answer onDisk = m_disk->has(url);
     if (onDisk != Answer::No) {
         (onDisk == Answer::Yes ? held : unknown)
-            .append({.kind = Place::Kind::Disk, .url = url, .path = {}, .mount = nullptr, .host = host});
+            .append({.kind = Candidate::Kind::Disk, .url = url, .path = {}, .mount = nullptr, .host = host});
     }
 }
 
-QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, const Key &key)
+QList<MediaManager::Candidate> MediaManager::candidatesOf(const QUrl &name, const Key &key)
 {
     // First what is known to exist, then what has to be tried, each in the order of the places.
-    QList<Place> held;
-    QList<Place> unknown;
-    QList<Place> onWeb;
+    QList<Candidate> held;
+    QList<Candidate> unknown;
+    QList<Candidate> onWeb;
     const Server *server = serverOf(name);
     std::vector<std::shared_ptr<Host>> hosts;
     std::optional<QString> path;
@@ -384,11 +386,11 @@ QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, const Key &k
         const QStringList formats = host->formats.of(key.group);
         for (const QString &format : formats) {
             const QUrl url = withFormat(below(host->address, *path), format);
-            addHostPlaces(host, url, held, unknown);
+            addHostCandidates(host, url, held, unknown);
             if (m_sources.testFlag(Source::Web) && !isRejected({.url = url, .isOwn = false})
                 && host->mount->has(*path + format) != Answer::No) {
                 onWeb.append(
-                    {.kind = Place::Kind::Web, .url = url, .path = *path + format, .mount = nullptr, .host = host});
+                    {.kind = Candidate::Kind::Web, .url = url, .path = *path + format, .mount = nullptr, .host = host});
             }
         }
     }
@@ -396,24 +398,24 @@ QList<MediaManager::Place> MediaManager::placesOf(const QUrl &name, const Key &k
         // The server's list describes its files, not the player's.
         const QStringList formats = everyFormat(key.group);
         for (const QString &format : formats) {
-            addOwnPlaces(*server, withFormat(name, format), held, unknown);
+            addOwnCandidates(*server, withFormat(name, format), held, unknown);
         }
     }
     return held + unknown + onWeb;
 }
 
-QList<MediaManager::Place> MediaManager::placesOf(const Found &found)
+QList<MediaManager::Candidate> MediaManager::candidatesOf(const Found &found)
 {
-    QList<Place> held;
-    QList<Place> unknown;
+    QList<Candidate> held;
+    QList<Candidate> unknown;
     for (const Server &server : m_servers) {
         if (found.isOwn) {
-            addOwnPlaces(server, found.url, held, unknown);
+            addOwnCandidates(server, found.url, held, unknown);
             continue;
         }
         for (const auto &host : server.hosts) {
             if (pathBelow(host->address, found.url)) {
-                addHostPlaces(host, found.url, held, unknown);
+                addHostCandidates(host, found.url, held, unknown);
             }
         }
     }
@@ -421,26 +423,26 @@ QList<MediaManager::Place> MediaManager::placesOf(const Found &found)
     return held + unknown;
 }
 
-void MediaManager::ask(const RequestPointer &request, const Place &place)
+void MediaManager::readFrom(const RequestPointer &request, const Candidate &place)
 {
     switch (place.kind) {
-    case Place::Kind::Memory:
+    case Candidate::Kind::Memory:
         if (const QByteArray *bytes = m_memory.object(place.url)) {
             succeed(request, place, *bytes);
         } else {
             search(request);
         }
         return;
-    case Place::Kind::Disk:
-        m_disk->get(place.url).then(this,
-                                    [this, request, place](const ReadResult &result) { take(request, place, result); });
+    case Candidate::Kind::Disk:
+        m_disk->get(place.url).then(
+            this, [this, request, place](const ReadResult &result) { handleResult(request, place, result); });
         return;
-    case Place::Kind::Own:
+    case Candidate::Kind::Own:
         place.mount->get(place.path).then(this, [this, request, place](const ReadResult &result) {
-            take(request, place, result);
+            handleResult(request, place, result);
         });
         return;
-    case Place::Kind::Web:
+    case Candidate::Kind::Web:
         if (request->key.isStream) {
             if (const auto running = m_streams.value(place.url).lock()) {
                 end(request, File{.stream = running, .url = place.url});
@@ -467,7 +469,8 @@ void MediaManager::askWaiting(const std::shared_ptr<Host> &host)
             continue;
         }
         if (!host->error.isEmpty()) {
-            take(request, place, std::unexpected(ReadError{.kind = ReadError::Kind::Failed, .text = host->error}));
+            handleResult(request, place,
+                         std::unexpected(ReadError{.kind = ReadError::Kind::Failed, .text = host->error}));
             continue;
         }
         ++host->downloads;
@@ -478,14 +481,14 @@ void MediaManager::askWaiting(const std::shared_ptr<Host> &host)
         // Another request can have found out in the meantime; then this costs nothing.
         host->mount->get(place.path).then(this, [this, host, request, place](const ReadResult &result) {
             --host->downloads;
-            take(request, place, result);
+            handleResult(request, place, result);
             askWaiting(host);
         });
     }
     host->isAsking = false;
 }
 
-void MediaManager::take(const RequestPointer &request, const Place &place, const ReadResult &result)
+void MediaManager::handleResult(const RequestPointer &request, const Candidate &place, const ReadResult &result)
 {
     if (result) {
         succeed(request, place, *result);
@@ -497,7 +500,8 @@ void MediaManager::take(const RequestPointer &request, const Place &place, const
     search(request);
 }
 
-void MediaManager::askForStream(const std::shared_ptr<Host> &host, const RequestPointer &request, const Place &place)
+void MediaManager::askForStream(const std::shared_ptr<Host> &host, const RequestPointer &request,
+                                const Candidate &place)
 {
     const auto release = [this, host] {
         --host->downloads;
@@ -505,7 +509,7 @@ void MediaManager::askForStream(const std::shared_ptr<Host> &host, const Request
     };
     host->mount->stream(place.path).then(this, [this, request, place, release](const StreamResult &result) {
         if (!result) {
-            take(request, place, std::unexpected(result.error()));
+            handleResult(request, place, std::unexpected(result.error()));
             release();
             return;
         }
@@ -523,17 +527,17 @@ void MediaManager::askForStream(const std::shared_ptr<Host> &host, const Request
     });
 }
 
-void MediaManager::succeed(const RequestPointer &request, const Place &place, const QByteArray &bytes)
+void MediaManager::succeed(const RequestPointer &request, const Candidate &place, const QByteArray &bytes)
 {
-    if (place.kind == Place::Kind::Web) {
+    if (place.kind == Candidate::Kind::Web) {
         m_disk->put(place.url, bytes);
     }
-    if (place.kind == Place::Kind::Web || place.kind == Place::Kind::Disk) {
+    if (place.kind == Candidate::Kind::Web || place.kind == Candidate::Kind::Disk) {
         // A file over the limit is not kept.
         m_memory.insert(place.url, new QByteArray(bytes), bytes.size());
     }
     countFound(request, place);
-    const bool isOwn = place.kind == Place::Kind::Own;
+    const bool isOwn = place.kind == Candidate::Kind::Own;
     if (request->key.isStream) {
         end(request, File{.stream = std::make_shared<GrowingFile>(bytes), .url = place.url, .isOwn = isOwn});
     } else {
@@ -541,10 +545,10 @@ void MediaManager::succeed(const RequestPointer &request, const Place &place, co
     }
 }
 
-void MediaManager::countFound(const RequestPointer &request, const Place &place)
+void MediaManager::countFound(const RequestPointer &request, const Candidate &place)
 {
     if (request->key.group != Group::Exact) {
-        if (place.host != nullptr && place.kind == Place::Kind::Web) {
+        if (place.host != nullptr && place.kind == Candidate::Kind::Web) {
             place.host->formats.countFound(request->key.group, formatOf(place.url));
         }
         if (m_found.size() >= mostFound) {

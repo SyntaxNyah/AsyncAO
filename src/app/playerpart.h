@@ -32,7 +32,7 @@ private:
     };
 
     void handleInput();
-    void follow();
+    void updateChosenPlayer();
     void list();
     [[nodiscard]] ui::Model::Entry entryOf(const courtroom::Player &player) const;
     [[nodiscard]] QString areaName(int area) const;
@@ -42,7 +42,7 @@ private:
     void begin(Task task);
     void forgetTask();
     // Whether the server wants to know why a moderator is called.
-    [[nodiscard]] bool takesReason() const;
+    [[nodiscard]] bool acceptsReason() const;
     void send();
     // Nothing when what is written is no length.
     [[nodiscard]] std::optional<int> banMinutes() const;

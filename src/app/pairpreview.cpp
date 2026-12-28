@@ -29,8 +29,8 @@ PairPreview::PairPreview(ui::Screen &screen, Courtroom &courtroom, QObject *pane
 {
     screen.embed(u"pairing-preview"_s, m_viewport);
     screen.embed(u"pairing-place"_s, m_input);
-    connect(&m_input, &PlaceInput::taken, this, [this] { m_start = m_courtroom.pairing().offset; });
-    connect(&m_input, &PlaceInput::pulled, this, [this](QPointF way) {
+    connect(&m_input, &PlaceInput::dragStarted, this, [this] { m_start = m_courtroom.pairing().offset; });
+    connect(&m_input, &PlaceInput::dragged, this, [this](QPointF way) {
         move({.x = m_start.x + qRound(way.x() * wholeStage), .y = m_start.y + qRound(way.y() * wholeStage)});
     });
     connect(&m_input, &PlaceInput::nudged, this, [this](QPoint step) {

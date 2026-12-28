@@ -61,7 +61,7 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *pa
         // Also when it is the same one, so that it begins again.
         m_character.clear();
         m_courtroom.lookAtEmote(number - 1);
-        follow();
+        updatePreview();
     });
     m_handlers.onAction(u"emote.preview.play"_s, [this](const QString &name) {
         if (const auto kind = kindNamed(name); kind && m_isHeld && has(*kind)) {
@@ -74,7 +74,7 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *pa
         if (m_character != m_courtroom.character()) {
             m_hovered.reset();
         }
-        follow();
+        updatePreview();
         showPicture();
     });
     connect(&m_viewport, &QQuickItem::windowChanged, this, [this](QQuickWindow *window) {
@@ -82,7 +82,7 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *pa
         if (window == nullptr) {
             return;
         }
-        follow();
+        updatePreview();
         // Closed with its window, it does not come up somewhere else.
         connect(window, &QWindow::visibleChanged, this, [this, window](bool isVisible) {
             if (!isVisible && m_viewport.window() == window) {
@@ -97,7 +97,7 @@ EmotePreview::EmotePreview(ui::Screen &screen, Courtroom &courtroom, QObject *pa
             Q_EMIT changed();
         }
     });
-    follow();
+    updatePreview();
 }
 
 void EmotePreview::setHovered(std::optional<qsizetype> emote)
@@ -105,11 +105,11 @@ void EmotePreview::setHovered(std::optional<qsizetype> emote)
     m_rest.stop();
     if (m_hovered != emote) {
         m_hovered = emote;
-        follow();
+        updatePreview();
     }
 }
 
-void EmotePreview::follow()
+void EmotePreview::updatePreview()
 {
     const std::optional<qsizetype> held = m_courtroom.lookedAtEmote();
     if (held) {

@@ -56,7 +56,7 @@ Q_SIGNALS:
 private:
     void sendPicture();
     void sendSound();
-    void takeEnd();
+    void onEnded();
 
     QString m_path;
     VideoFormat m_format;

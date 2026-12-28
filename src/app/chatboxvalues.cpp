@@ -19,7 +19,7 @@ QString percent(double part, double whole)
     return QString::number(part / whole * hundred);
 }
 
-void addPlace(QHash<QString, QString> &values, const QString &name, const QRectF &place, const QSizeF &around)
+void addArea(QHash<QString, QString> &values, const QString &name, const QRectF &place, const QSizeF &around)
 {
     values.insert(name + u".left"_s, percent(place.left(), around.width()));
     values.insert(name + u".top"_s, percent(place.top(), around.height()));
@@ -52,9 +52,9 @@ QHash<QString, QString> chatboxValues(const std::optional<stage::PreparedChatbox
 {
     const courtroom::ChatboxLook look = chatbox ? chatbox->look : courtroom::readChatboxLook({});
     QHash<QString, QString> values;
-    addPlace(values, u"box"_s, look.box, look.stage);
-    addPlace(values, u"box.name"_s, look.name, look.box.size());
-    addPlace(values, u"box.text"_s, look.text, look.box.size());
+    addArea(values, u"box"_s, look.box, look.stage);
+    addArea(values, u"box.name"_s, look.name, look.box.size());
+    addArea(values, u"box.text"_s, look.text, look.box.size());
     addLetters(values, u"box.name"_s, look.nameLetters, look.stage.height());
     addLetters(values, u"box.text"_s, look.textLetters, look.stage.height());
     values.insert(u"box.text.placed"_s, ui::flag(look.isTextPlaced));

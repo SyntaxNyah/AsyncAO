@@ -681,7 +681,7 @@ double placeColumn(Box &column, const QRectF &area, std::optional<double> height
         top += item.size + gap + spacing.between + (sides.bottom.isAuto ? autoMargin : 0);
     }
     for (const auto &shared : column.inlineTexts) {
-        shared->follow();
+        shared->updateBoxPositions();
     }
     return used;
 }
@@ -1201,7 +1201,7 @@ void placeInside(Box &box, double width, std::optional<double> height)
         return;
     }
     if (box.inlineText != nullptr) {
-        box.contentHeight = box.inlineText->place(width);
+        box.contentHeight = box.inlineText->layOut(width);
         box.rect.setSize({width, box.contentHeight});
         return;
     }

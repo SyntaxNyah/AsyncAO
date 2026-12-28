@@ -16,7 +16,7 @@ QString entryId(int list, qsizetype place)
     return u"%1-%2"_s.arg(list).arg(place);
 }
 
-std::optional<int> placeOf(const QString &id, int list)
+std::optional<int> entryIndex(const QString &id, int list)
 {
     const bool isOfList = values::numberIn(id.section(u'-', 0, 0)) == list;
     return isOfList ? values::numberIn(id.section(u'-', 1, 1)) : std::nullopt;

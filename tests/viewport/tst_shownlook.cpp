@@ -21,7 +21,7 @@ constexpr int step = 10;
 
 QPointF movedAt(const Look &look, int time)
 {
-    return placeWith(look, place, Time(time), stage).center() - place.center();
+    return areaWithLook(look, place, Time(time), stage).center() - place.center();
 }
 
 } // namespace
@@ -61,7 +61,7 @@ void ShownLookTest::movementsStayNearTheirPlace()
     QFETCH(Look, look);
     double farthest = 0;
     for (int time = 0; time < fiveSeconds; time += step) {
-        QCOMPARE(placeWith(look, place, Time(time), stage).size(), place.size());
+        QCOMPARE(areaWithLook(look, place, Time(time), stage).size(), place.size());
         const QPointF moved = movedAt(look, time);
         farthest = std::max(farthest, std::hypot(moved.x(), moved.y()));
     }

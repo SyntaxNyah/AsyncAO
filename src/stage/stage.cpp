@@ -124,11 +124,11 @@ Stage::Stage(Viewports &viewports, media::MediaManager &media, Sprites &sprites,
 
 Stage::~Stage()
 {
-    leavePlaying();
+    stopPlaying();
 }
 
 // Its picture stays until something else is shown.
-void Stage::leavePlaying()
+void Stage::stopPlaying()
 {
     m_player.stop(audio::Group::Blips);
     m_player.stop(audio::Group::Shouts);
@@ -149,7 +149,7 @@ void Stage::skip(const Queued &queued)
 void Stage::clear()
 {
     const std::deque<Queued> dropped = m_queue;
-    leavePlaying();
+    stopPlaying();
     for (const Queued &queued : dropped) {
         skip(queued);
     }
@@ -168,7 +168,7 @@ void Stage::clear()
 void Stage::jumpTo(const std::shared_ptr<const courtroom::ChatMessage> &message, milliseconds played,
                    const PastText &before)
 {
-    leavePlaying();
+    stopPlaying();
     m_comments.clear();
     m_newest = message;
     m_queue.push_back({.message = message,
@@ -284,7 +284,7 @@ void Stage::loadBackground(const QString &name)
 void Stage::useBackgroundFile(const courtroom::BackgroundFile &file)
 {
     m_background.setFile(file);
-    m_comments.followBackground();
+    m_comments.onBackgroundChanged();
     Q_EMIT backgroundFileChanged();
     for (Queued &queued : m_queue) {
         queued.scenery.reset();
@@ -468,9 +468,9 @@ void Stage::advance()
 {
     const Time now = m_viewport.now();
     updatePlan(now);
-    follow(now);
+    updatePlayback(now);
     if (beginNext(now)) {
-        follow(now);
+        updatePlayback(now);
     }
     showLayers();
     wakeForNext(now);
@@ -537,7 +537,7 @@ void Stage::play(const MessagePointer &message, Time now, const std::optional<Ju
 
     if (!content.group || content.group->layout != courtroom::PairLayout::Commentary
         || content.group->speaker == m_comments.player()) {
-        m_comments.leave();
+        m_comments.emptyCorner();
     }
     m_player.stop(audio::Group::Blips);
     const PreparedMessage::Heard &sounds = message->sounds();
@@ -596,7 +596,7 @@ void Stage::updatePlan(Time now)
                              slide ? std::optional(slide->length) : std::nullopt);
 }
 
-void Stage::follow(Time now)
+void Stage::updatePlayback(Time now)
 {
     if (!m_playing) {
         return;
@@ -607,9 +607,9 @@ void Stage::follow(Time now)
     if (moment && m_shownMoment != moment->time) {
         showMoment(playing, *moment);
     }
-    followEffects(playing, time, now);
-    followFrames(playing, now);
-    followText(playing.plan, time);
+    updateEffects(playing, time, now);
+    runFrameEvents(playing, now);
+    updateText(playing.plan, time);
     if (time >= playing.plan.textStart && !std::exchange(playing.hasShownEvidence, true)) {
         const courtroom::ChatMessage &message = playing.message->message();
         if (message.evidence) {
@@ -683,7 +683,7 @@ void Stage::flash(const PreparedMessage &message, Time now)
         return;
     }
     if (hasPicture(message.flash().picture)) {
-        m_effects.show(message.flash(), message.message().isFlipped, placeOfSpeaker(message.message()),
+        m_effects.show(message.flash(), message.message().isFlipped, offsetOfSpeaker(message.message()),
                        m_options.usualScaling, now);
     } else {
         m_effects.flash();
@@ -691,7 +691,7 @@ void Stage::flash(const PreparedMessage &message, Time now)
     }
 }
 
-void Stage::followEffects(Playing &playing, milliseconds time, Time now)
+void Stage::updateEffects(Playing &playing, milliseconds time, Time now)
 {
     const courtroom::MessagePlan &plan = playing.plan;
     const PreparedMessage &message = *playing.message;
@@ -699,7 +699,7 @@ void Stage::followEffects(Playing &playing, milliseconds time, Time now)
     if (effect && m_options.effects && time >= plan.textStart && !std::exchange(playing.hasShownEffect, true)
         && !playing.isPast(plan.textStart)) {
         const bool isFlash = effect->name.compare(u"realization", Qt::CaseInsensitive) == 0;
-        m_effects.show(message.effect(), message.message().isFlipped, placeOfSpeaker(message.message()),
+        m_effects.show(message.effect(), message.message().isFlipped, offsetOfSpeaker(message.message()),
                        m_options.usualScaling, now);
         if (isFlash && !hasPicture(message.effect().picture)) {
             m_effects.flash();
@@ -743,7 +743,7 @@ void Stage::forEachFrameEvent(const std::function<void(const courtroom::FrameEve
 }
 
 // AO2-Client's notifyFrameEffect (animationlayer.cpp): each time the frame shows, also when the picture loops.
-void Stage::followFrames(const Playing &playing, Time now)
+void Stage::runFrameEvents(const Playing &playing, Time now)
 {
     forEachFrameEvent([&](const courtroom::FrameEvent &event, Time start) {
         if (start > now || start < playing.shownSince) {
@@ -768,7 +768,7 @@ void Stage::followFrames(const Playing &playing, Time now)
     m_figures.seenFrames = std::max(m_figures.seenFrames, now - m_figures.poseStart + moment);
 }
 
-void Stage::followText(const courtroom::MessagePlan &plan, milliseconds time)
+void Stage::updateText(const courtroom::MessagePlan &plan, milliseconds time)
 {
     const qsizetype shown = lettersAt(plan, time);
     const bool isFinished = time >= plan.end;
@@ -844,14 +844,14 @@ void Stage::showLayers()
     const auto slide
         = isBeforeStage && now >= m_playing->start + m_playing->plan.shoutEnd ? m_playing->plan.slide : std::nullopt;
     QList<viewport::Layer> shown = m_playing && slide ? slidingLayers(*m_playing, *slide) : layers(m_figures);
-    shown += m_effects.layers(courtroom::EffectLook::Place::OverStage, now);
+    shown += m_effects.layers(courtroom::EffectLook::Layer::OverStage, now);
     if (isBeforeStage && !slide && hasPicture(m_playing->message->pictures().shout)) {
         shown.append({.picture = m_playing->message->pictures().shout->picture.playing(1), .start = m_playing->start});
     }
     m_viewport.setLayers(shown);
 
     const bool hadEffect = hasEffectOverChatbox();
-    QList<viewport::Layer> front = m_effects.layers(courtroom::EffectLook::Place::OverChatbox, now);
+    QList<viewport::Layer> front = m_effects.layers(courtroom::EffectLook::Layer::OverChatbox, now);
     for (viewport::Layer &layer : front) {
         // Each viewport has a clock of its own.
         layer.start += m_overChatbox.now() - now;
@@ -896,7 +896,7 @@ QList<viewport::Layer> Stage::layers(const Figures &figures) const
     addSides(layers, &BackgroundPlace::picture);
     addScenery(layers, m_scenery.place, m_scenery.place.picture);
     addFigures(layers, figures);
-    layers += m_effects.layers(courtroom::EffectLook::Place::BehindDesk, m_viewport.now());
+    layers += m_effects.layers(courtroom::EffectLook::Layer::BehindDesk, m_viewport.now());
     addSides(layers, &BackgroundPlace::desk);
     if (m_hasDesk) {
         addScenery(layers, m_scenery.place, m_scenery.place.desk);
@@ -988,7 +988,7 @@ void Stage::addSides(QList<viewport::Layer> &layers, SpritePointer BackgroundPla
         addScenery(layers, side, side.*picture);
         if (layers.size() > known) {
             viewport::Layer &layer = layers.last();
-            const double way = wayBetween(m_scenery.place.position, side.position);
+            const double way = distanceBetween(m_scenery.place.position, side.position);
             layer.offset.rx() += way;
             if (layer.slide) {
                 layer.slide->from.rx() += way;
@@ -1003,7 +1003,7 @@ bool Stage::areConnected(const QString &from, const QString &to, courtroom::Pair
         || (layout == courtroom::PairLayout::Wide && placesInCourt().contains(from) && placesInCourt().contains(to));
 }
 
-double Stage::wayBetween(const QString &from, const QString &to) const
+double Stage::distanceBetween(const QString &from, const QString &to) const
 {
     if (from == to) {
         return 0;
@@ -1042,7 +1042,7 @@ void Stage::seeFromCamera(viewport::Layer &layer) const
     const View &view = m_camera->view;
     layer.offset.rx() -= view.offset;
     if (const auto &before = m_camera->before) {
-        const double way = wayBetween(before->position, view.position) + view.offset - before->offset;
+        const double way = distanceBetween(before->position, view.position) + view.offset - before->offset;
         if (way != 0) {
             layer.slide
                 = {.from = layer.offset + QPointF(way, 0), .start = m_camera->start, .length = Time(cameraTime)};
@@ -1050,7 +1050,7 @@ void Stage::seeFromCamera(viewport::Layer &layer) const
     }
 }
 
-QPointF Stage::placeOfSpeaker(const courtroom::ChatMessage &message) const
+QPointF Stage::offsetOfSpeaker(const courtroom::ChatMessage &message) const
 {
     const QPointF place = shareOf(message.offset);
     return m_camera ? QPointF(0, place.y()) : place;
@@ -1078,7 +1078,7 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
     }
     const Time now = m_viewport.now();
     const auto addSpeaker = [&] {
-        layers += m_effects.layers(courtroom::EffectLook::Place::BehindSpeaker, now);
+        layers += m_effects.layers(courtroom::EffectLook::Layer::BehindSpeaker, now);
         if (hasPicture(picture)) {
             const QString name = moment.pose == Pose::Preanimation && message.preanimation ? message.preanimation->name
                                                                                            : message.emote;
@@ -1112,7 +1112,7 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
             viewport::Layer layer
                 = figureLayer(beside.picture->picture.playing(0), beside.file, who.emote, m_options.usualScaling);
             layer.start = figures.start;
-            layer.offset = shareOf(who.offset) + QPointF(wayBetween(message.position, position), 0);
+            layer.offset = shareOf(who.offset) + QPointF(distanceBetween(message.position, position), 0);
             layer.isMirrored = who.isFlipped;
             layer.look = who.look;
             layer.shake = m_effects.shakeOf(SceneEffects::Shaken::Partner, now);

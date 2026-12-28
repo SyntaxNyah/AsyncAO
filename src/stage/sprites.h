@@ -55,7 +55,7 @@ private:
 
     void find(const std::shared_ptr<Loading> &loading);
     void decode(const std::shared_ptr<Loading> &loading, const media::File &file);
-    void take(const std::shared_ptr<Loading> &loading, const images::Decoded &result);
+    void onDecoded(const std::shared_ptr<Loading> &loading, const images::Decoded &result);
     void finish(const std::shared_ptr<Loading> &loading);
 
     media::MediaManager &m_media;

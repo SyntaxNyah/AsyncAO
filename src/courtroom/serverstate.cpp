@@ -30,7 +30,7 @@ std::chrono::milliseconds ServerClock::remaining(Clock::time_point now) const
     return std::max(std::chrono::milliseconds(0), std::chrono::duration_cast<std::chrono::milliseconds>(*end - now));
 }
 
-void ServerClock::follow(const ao2::TI &packet, Clock::time_point now)
+void ServerClock::applyPacket(const ao2::TI &packet, Clock::time_point now)
 {
     const std::chrono::milliseconds time(std::max(0, packet.time));
     switch (packet.command) {

@@ -6,7 +6,7 @@ namespace ao::ui {
 
 using namespace Qt::StringLiterals;
 
-void PageStates::follow(Node &node)
+void PageStates::connectNode(Node &node)
 {
     QObject::connect(node.item, &ElementItem::underMouseChanged, &m_page.screen, [this, &node] {
         if (node.item->hasMouse()) {
@@ -23,7 +23,7 @@ void PageStates::follow(Node &node)
     }
 }
 
-void PageStates::followPart(Node &part)
+void PageStates::connectPart(Node &part)
 {
     part.item->setInteractive(true, true);
     part.item->setActiveFocusOnTab(false);

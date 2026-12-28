@@ -35,9 +35,9 @@ Q_SIGNALS:
     void opened(ao::ui::Screen &screen);
 
 private:
-    void follow();
+    void updateWindows();
     void add(const QString &panel);
-    void followDrags(ui::Screen &screen);
+    void connectDrags(ui::Screen &screen);
     void drag(const QString &panel, QPointF pointer);
     void drop(const QString &panel, QPointF pointer);
     [[nodiscard]] bool isOverPlace(const QString &panel, QPointF pointer) const;

@@ -280,7 +280,7 @@ void LiveTest::conditions()
     const auto read = Condition::read(condition);
 
     QVERIFY(read.has_value());
-    QCOMPARE(read->holds([&values](const QString &name) { return values.value(name); }), result);
+    QCOMPARE(read->isMet([&values](const QString &name) { return values.value(name); }), result);
 }
 
 void LiveTest::brokenConditions_data()
@@ -621,7 +621,7 @@ void LiveTest::typedTextOnlyShows()
          {.texts = {}, .lists = {}, .fields = {}, .searches = {{u"find"_s, u"apple"_s}}},
          u".line { display: flex; } .on { height: 90px; }"_s);
     QVERIFY(m_screen != nullptr);
-    const auto before = m_screen->placeOf(u"read"_s);
+    const auto before = m_screen->areaOf(u"read"_s);
     click(u"note"_s);
     for (const char letter : QByteArray("apple")) {
         QTest::keyClick(m_window.get(), letter);
@@ -629,7 +629,7 @@ void LiveTest::typedTextOnlyShows()
     update();
     QCOMPARE(m_screen->model().fields.value(u"note"_s), u"apple"_s);
 
-    QCOMPARE(m_screen->placeOf(u"read"_s), before);
+    QCOMPARE(m_screen->areaOf(u"read"_s), before);
     QVERIFY(m_screen->item(u"asked"_s) == nullptr);
     QVERIFY(m_screen->item(u"found"_s) != nullptr);
     QVERIFY(m_screen->item(u"lost"_s) == nullptr);
@@ -1325,7 +1325,7 @@ void LiveTest::theZoomChangesPixelsOnly()
          "@media (width >= 300px) { #wide { width: 20px; } }"_s);
     const auto sizeOf = [this](const QString &id) {
         m_screen->ensurePolished();
-        return m_screen->placeOf(id)->size();
+        return m_screen->areaOf(id)->size();
     };
     QCOMPARE(sizeOf(u"wide"_s), QSizeF(20, 10));
     m_screen->setZoom(1.5);
@@ -1679,7 +1679,7 @@ void LiveTest::aLongListOpensWithoutWhatIsFar()
     show(lazyList, withNames(manyNames()), lazyStyle);
     QVERIFY(m_screen->item(u"in-n0"_s) != nullptr);
     QVERIFY(m_screen->item(u"n199"_s) == nullptr);
-    QCOMPARE(m_screen->placeOf(u"n199"_s).value_or(QRectF()), QRectF(0, 199 * 30.0, windowSize.width(), 30));
+    QCOMPARE(m_screen->areaOf(u"n199"_s).value_or(QRectF()), QRectF(0, 199 * 30.0, windowSize.width(), 30));
 }
 
 void LiveTest::lazyElementsAreFilledCloseToTheView()
@@ -1693,7 +1693,7 @@ void LiveTest::lazyElementsAreFilledCloseToTheView()
     QVERIFY(m_screen->item(u"in-n199"_s) == nullptr);
     // Every entry has its place, filled or not, and none counts as empty.
     QVERIFY(m_screen->item(u"n199"_s) == nullptr);
-    const auto last = m_screen->placeOf(u"n199"_s);
+    const auto last = m_screen->areaOf(u"n199"_s);
     QVERIFY(last.has_value());
     QCOMPARE(last.value_or(QRectF()).top(), 199 * 30.0);
     QCOMPARE(last.value_or(QRectF()).height(), 30.0);
@@ -1733,16 +1733,16 @@ void LiveTest::farLazyElementsFollowTheirStyle()
     QStringList names = manyNames();
     m_screen->setModel(withNames(names));
     update();
-    QCOMPARE(m_screen->placeOf(u"n199"_s).value_or(QRectF()).height(), 50.0);
+    QCOMPARE(m_screen->areaOf(u"n199"_s).value_or(QRectF()).height(), 50.0);
     names.append(u"new"_s);
     m_screen->setModel(withNames(names));
     update();
-    QCOMPARE(m_screen->placeOf(u"n199"_s).value_or(QRectF()).height(), 30.0);
-    QCOMPARE(m_screen->placeOf(u"new"_s).value_or(QRectF()).height(), 50.0);
+    QCOMPARE(m_screen->areaOf(u"n199"_s).value_or(QRectF()).height(), 30.0);
+    QCOMPARE(m_screen->areaOf(u"new"_s).value_or(QRectF()).height(), 50.0);
     m_screen->setWidth(200);
     update();
-    QCOMPARE(m_screen->placeOf(u"n198"_s).value_or(QRectF()).height(), 40.0);
-    QCOMPARE(m_screen->placeOf(u"n198"_s).value_or(QRectF()).top(), 198 * 40.0);
+    QCOMPARE(m_screen->areaOf(u"n198"_s).value_or(QRectF()).height(), 40.0);
+    QCOMPARE(m_screen->areaOf(u"n198"_s).value_or(QRectF()).top(), 198 * 40.0);
 }
 
 void LiveTest::aFarLazyElementCanBeRevealed()

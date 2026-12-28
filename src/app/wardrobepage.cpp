@@ -61,7 +61,7 @@ void WardrobePage::handleActions()
     m_handlers.onAction(u"watch"_s, [this](const QString &) { m_room->watch(); });
     m_handlers.onAction(u"take-off"_s, [this](const QString &) { takeOff(); });
     // One of the actions for the selected card.
-    m_handlers.onAction(u"do"_s, {{u"actions"_s}}, [this](const QString &action) { act(action); });
+    m_handlers.onAction(u"do"_s, {{u"actions"_s}}, [this](const QString &action) { runAction(action); });
     m_handlers.onAction(u"bar-close"_s, [this](const QString &) { m_view.bar = Bar::Actions; });
     m_handlers.onAction(u"nickname-save"_s, [this](const QString &) {
         m_view.bar = Bar::Actions;
@@ -93,7 +93,7 @@ void WardrobePage::handleActions()
     m_handlers.onAction(u"add-save"_s, [this](const QString &) { addNames(); });
 }
 
-void WardrobePage::act(const QString &action)
+void WardrobePage::runAction(const QString &action)
 {
     const auto item = selected();
     if (action == u"take-off") {
@@ -252,7 +252,7 @@ void WardrobePage::moveSelection(int key)
     const qsizetype step = isForward ? 1 : -1;
     qsizetype next = found == all.end() ? 0 : std::clamp<qsizetype>(place + step, 0, all.size() - 1);
     const auto placeOf
-        = [this, &all](qsizetype card) { return m_screen.placeOf(cardId(all.at(card))).value_or(QRectF()).center(); };
+        = [this, &all](qsizetype card) { return m_screen.areaOf(cardId(all.at(card))).value_or(QRectF()).center(); };
     if (found != all.end() && (key == Qt::Key_Up || key == Qt::Key_Down)) {
         const QPointF from = placeOf(place);
         while (next + step >= 0 && next + step < all.size() && qFuzzyCompare(placeOf(next).y(), from.y())) {

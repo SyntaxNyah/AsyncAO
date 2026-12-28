@@ -76,7 +76,7 @@ private:
     void mark(const QString &id);
     void moveMark(qsizetype steps);
     void press(const QString &id);
-    void followSearch();
+    void onSearchChanged();
 
     void toggleSaved(const QString &id);
     void openForm();
@@ -84,7 +84,7 @@ private:
     void connectByAddress();
     void saveAddress();
     // Saves the server under the name, or under what the public list calls it.
-    QString keep(const QUrl &url, const QString &name);
+    QString saveServer(const QUrl &url, const QString &name);
     void startEdit(const QString &id);
     void saveEdit();
     void copySaved();

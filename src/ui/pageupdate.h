@@ -20,7 +20,7 @@ public:
 
     // The elements were just filled in from the model.
     void start() { m_filledIn = m_page.model; }
-    void followModel();
+    void applyModel();
 
 private:
     void updateElement(Node &node, Element &fresh, ModelChanges &changes);

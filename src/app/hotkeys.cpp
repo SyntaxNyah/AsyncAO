@@ -236,7 +236,7 @@ void Hotkeys::setText(qsizetype hotkey, qsizetype step, const QString &text)
     changeSteps(hotkey, step, [step, &text](QList<Step> &steps) { steps[step].text = text; });
 }
 
-void Hotkeys::take(const QKeyEvent &event)
+void Hotkeys::assignKey(const QKeyEvent &event)
 {
     if (event.key() == Qt::Key_Escape) {
         stopChanging();
@@ -293,7 +293,7 @@ bool Hotkeys::eventFilter(QObject *watched, QEvent *event)
         return false;
     }
     if (m_changing) {
-        take(key);
+        assignKey(key);
         return true;
     }
     const QList<Hotkey> hotkeys = list();

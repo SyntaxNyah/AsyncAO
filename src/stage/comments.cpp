@@ -83,7 +83,7 @@ void Comments::add(const std::shared_ptr<const courtroom::ChatMessage> &message)
     advance();
 }
 
-void Comments::followBackground()
+void Comments::onBackgroundChanged()
 {
     for (Queued &queued : m_queue) {
         queued.place = m_background.at(queued.message->message().position);
@@ -94,7 +94,7 @@ void Comments::followBackground()
     advance();
 }
 
-void Comments::leave()
+void Comments::emptyCorner()
 {
     m_audio.stop(audio::Group::CommentBlips);
     m_waitingSince.reset();
@@ -118,7 +118,7 @@ void Comments::leave()
 void Comments::clear()
 {
     m_known.clear();
-    leave();
+    emptyCorner();
 }
 
 Comments::Time Comments::nextStart() const
@@ -140,12 +140,12 @@ bool Comments::isLoading() const
 void Comments::advance()
 {
     const Time now = m_viewport.now();
-    follow(now);
+    updatePlayback(now);
     if (canBegin(now)) {
         begin(now);
-        follow(now);
+        updatePlayback(now);
     }
-    changePlace(now);
+    changePosition(now);
     showPicture();
     wakeForNext(now);
 }
@@ -190,7 +190,7 @@ void Comments::begin(Time now)
     Q_EMIT began(*begun);
 }
 
-void Comments::follow(Time now)
+void Comments::updatePlayback(Time now)
 {
     if (m_current == nullptr) {
         return;
@@ -213,7 +213,7 @@ void Comments::follow(Time now)
     }
 }
 
-void Comments::changePlace(Time now)
+void Comments::changePosition(Time now)
 {
     if (!m_nextPlace || !m_background.isReady(*m_nextPlace)) {
         return;
@@ -224,7 +224,7 @@ void Comments::changePlace(Time now)
     m_place = std::exchange(m_nextPlace, std::nullopt);
 }
 
-void Comments::addPlace(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const
+void Comments::addBackground(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const
 {
     if (m_place && hasPicture((*m_place).*picture)) {
         layers.append(layerOf(*m_place, (*m_place).*picture, m_viewport.size(), m_options.usualScaling));
@@ -241,7 +241,7 @@ void Comments::showPicture()
     const courtroom::ChatMessage &message = m_current->message();
     const auto moment = m_plan.at(std::chrono::floor<milliseconds>(m_viewport.now() - m_start));
     QList<viewport::Layer> layers;
-    addPlace(layers, &BackgroundPlace::picture);
+    addBackground(layers, &BackgroundPlace::picture);
     const PreparedMessage::Pictures &pictures = m_current->pictures();
     const bool isTalking = moment && moment->pose == courtroom::Pose::Talking && hasPicture(pictures.talking);
     const SpritePointer &picture = isTalking ? pictures.talking : pictures.idle;
@@ -255,7 +255,7 @@ void Comments::showPicture()
     }
     // As on the stage, where one who is seen from near has none.
     if (!message.zooms && (!moment || moment->hasDesk)) {
-        addPlace(layers, &BackgroundPlace::desk);
+        addBackground(layers, &BackgroundPlace::desk);
     }
     m_viewport.setLayers(layers);
 }

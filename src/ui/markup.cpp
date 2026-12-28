@@ -252,7 +252,7 @@ void Element::insert(std::size_t index, std::vector<std::unique_ptr<Element>> ad
                     std::make_move_iterator(added.end()));
 }
 
-std::vector<std::unique_ptr<Element>> Element::take(const std::vector<std::size_t> &indexes)
+std::vector<std::unique_ptr<Element>> Element::takeChildren(const std::vector<std::size_t> &indexes)
 {
     ++m_childrenRevision;
     std::vector<std::unique_ptr<Element>> taken;

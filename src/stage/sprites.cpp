@@ -83,7 +83,7 @@ void Sprites::decode(const std::shared_ptr<Loading> &loading, const media::File 
 {
     auto *watcher = new QFutureWatcher<images::Decoded>(this);
     connect(watcher, &QFutureWatcher<images::Decoded>::resultReadyAt, this,
-            [this, watcher, loading](int index) { take(loading, watcher->resultAt(index)); });
+            [this, watcher, loading](int index) { onDecoded(loading, watcher->resultAt(index)); });
     connect(watcher, &QFutureWatcher<images::Decoded>::finished, this, [this, watcher, loading, file] {
         watcher->deleteLater();
         if (loading->sprite->picture.isEmpty()) {
@@ -98,7 +98,7 @@ void Sprites::decode(const std::shared_ptr<Loading> &loading, const media::File 
     watcher->setFuture(images::decode(m_decoders, file.bytes));
 }
 
-void Sprites::take(const std::shared_ptr<Loading> &loading, const images::Decoded &result)
+void Sprites::onDecoded(const std::shared_ptr<Loading> &loading, const images::Decoded &result)
 {
     Sprite &sprite = *loading->sprite;
     if (!result) {

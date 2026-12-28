@@ -49,8 +49,8 @@ Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQ
     connect(&m_controls, &PageControls::textSelected, this, &Screen::textSelected);
     connect(&m_controls, &PageControls::pulledAway, this, &Screen::beginDrag);
     // The parent can already have a window, and then nothing announces it.
-    followFrames(window());
-    connect(this, &QQuickItem::windowChanged, this, &Screen::followFrames);
+    connectFrames(window());
+    connect(this, &QQuickItem::windowChanged, this, &Screen::connectFrames);
     setActiveFocusOnTab(true);
     setFocus(true);
     const QStyleHints *hints = QGuiApplication::styleHints();
@@ -84,7 +84,7 @@ void Screen::build()
 
 void Screen::refresh()
 {
-    m_update.followModel();
+    m_update.applyModel();
     deleteRemoved();
     collectAndSound();
     m_controls.showValues();
@@ -158,13 +158,13 @@ void Screen::changeLazyElements(const std::vector<Box *> &filled, const std::vec
     const bool neededLayout = std::exchange(m_page.needsLayout, false);
     const bool showedAgain = m_page.showsAgain;
     for (Box *box : emptied) {
-        m_lazy.empty(*box);
+        m_lazy.clearContent(*box);
     }
     deleteRemoved();
     bool movesOthers = false;
     std::vector<Node *> changed;
     for (Box *box : filled) {
-        m_lazy.fill(*box);
+        m_lazy.fillContent(*box);
         // One whose height comes from what is inside moves everything after it.
         movesOthers = movesOthers || box->style.height.isAuto;
         const auto add = [this, &changed](const auto &addAll, const Box &of) -> void {
@@ -277,7 +277,7 @@ QString Screen::fontFamily() const
     return QFontInfo(style.font).family();
 }
 
-std::optional<QRectF> Screen::placeOf(const QString &id) const
+std::optional<QRectF> Screen::areaOf(const QString &id) const
 {
     const Box *found = boxOfId(id);
     if (found == nullptr) {
@@ -398,7 +398,7 @@ void Screen::itemChange(ItemChange change, const ItemChangeData &value)
     QQuickItem::itemChange(change, value);
 }
 
-void Screen::followFrames(QQuickWindow *window)
+void Screen::connectFrames(QQuickWindow *window)
 {
     disconnect(m_frames);
     if (window != nullptr) {
@@ -424,7 +424,7 @@ void Screen::updatePolish()
     }
     m_styles.restyleByAnswersInside();
     m_elements.restyleChanged();
-    if (m_styles.followEnvironment()) {
+    if (m_styles.updateEnvironment()) {
         m_lazy.restyle();
     }
     if (m_page.needsLayout && !m_page.nodes.isEmpty()) {
@@ -468,7 +468,7 @@ void Screen::showNodes()
             showNode(*node);
         }
     }
-    m_scrolling.followLayout();
+    m_scrolling.onLayoutChanged();
     m_controls.placeLists();
     m_withEffects = findEffects(m_page.nodes);
     cullAll(m_page.nodes);
@@ -514,7 +514,7 @@ void Screen::showNode(Node &node)
             - QPointF(node.box->rect.width(), node.box->rect.height());
         const QRectF inside(onPixels(area.topLeft(), pixelRatio), onPixels(end, pixelRatio));
         if (auto *styled = qobject_cast<EmbeddedItem *>(node.embedded.get())) {
-            styled->followStyle(node.box->style);
+            styled->applyStyle(node.box->style);
         }
         node.embedded->setPosition(inside.topLeft());
         node.embedded->setSize(inside.size());
@@ -564,7 +564,7 @@ void Screen::advance()
     if (looks.isMoving || scrolled.isMoving || scrollsSelection || m_fillsMore || m_styles.movesInView()) {
         m_page.requestFrame();
     }
-    m_page.pictures.follow();
+    m_page.pictures.updateFrames();
 }
 
 void Screen::wheelEvent(QWheelEvent *event)

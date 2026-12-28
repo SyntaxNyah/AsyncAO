@@ -42,7 +42,7 @@ Announcements::Announcements(const stage::Stage &stage, stage::Sprites &sprites,
                              media::MediaManager &media, audio::Player &player)
     : m_stage(stage), m_sprites(sprites), m_sounds(sounds), m_media(media), m_player(player)
 {
-    connect(&stage, &stage::Stage::backgroundFileChanged, this, &Announcements::followBackground);
+    connect(&stage, &stage::Stage::backgroundFileChanged, this, &Announcements::onBackgroundChanged);
     connect(&sprites, &stage::Sprites::changed, this, [this](const stage::SpritePointer &sprite) {
         if (m_waiting && sprite == m_waiting->picture && sprite->isDone) {
             show(*std::exchange(m_waiting, std::nullopt));
@@ -58,7 +58,7 @@ Announcements::Announcements(const stage::Stage &stage, stage::Sprites &sprites,
 
 Announcements::~Announcements() = default;
 
-void Announcements::followBackground()
+void Announcements::onBackgroundChanged()
 {
     const QString folder = m_assets.isEmpty() ? QString() : m_stage.backgroundFile().folder();
     if (folder == m_folder) {
@@ -68,7 +68,7 @@ void Announcements::followBackground()
     m_soundNames = {};
     m_folderFile = {};
     m_testimony.reset();
-    followTestimony();
+    updateTestimony();
     if (folder.isEmpty()) {
         return;
     }
@@ -94,10 +94,10 @@ void Announcements::followBackground()
 void Announcements::setTestimony(bool isRecorded)
 {
     m_recordsTestimony = isRecorded;
-    followTestimony();
+    updateTestimony();
 }
 
-void Announcements::followTestimony()
+void Announcements::updateTestimony()
 {
     const bool isWanted = m_recordsTestimony && !m_folder.isEmpty();
     if (isWanted == (m_testimony != nullptr)) {

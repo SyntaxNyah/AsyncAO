@@ -16,9 +16,9 @@ public:
     explicit PlaceInput(QQuickItem *parent = nullptr);
 
 Q_SIGNALS:
-    void taken();
+    void dragStarted();
     // How far from where it was taken, as shares of the stage.
-    void pulled(QPointF way);
+    void dragged(QPointF distance);
     // One step to a side: right and down are positive.
     void nudged(QPoint step);
 

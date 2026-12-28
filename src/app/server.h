@@ -42,7 +42,7 @@ public:
     Q_DISABLE_COPY_MOVE(Server)
     ~Server() override;
 
-    [[nodiscard]] const RoomServer &about() const { return m_about; }
+    [[nodiscard]] const RoomServer &info() const { return m_info; }
 
     void open();
     // For good, because the first player leaves.
@@ -84,12 +84,12 @@ Q_SIGNALS:
     void packetReceived(const ao::protocol::ReceivedPacket &packet);
 
 private:
-    void followConnection();
+    void connectServerSession();
     void onClosed(const QString &reason);
     void onJoined();
     void end(const QString &reason);
 
-    RoomServer m_about;
+    RoomServer m_info;
     Dial m_dial;
     std::unique_ptr<Connection> m_connection;
     QTimer m_retryTimer;

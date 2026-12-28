@@ -138,7 +138,7 @@ std::expected<Condition, QString> Condition::read(const QString &text)
     return condition;
 }
 
-bool Condition::holds(const std::function<QString(const QString &name)> &valueOf) const
+bool Condition::isMet(const std::function<QString(const QString &name)> &valueOf) const
 {
     return ConditionReader(m_pieces, valueOf).read().value_or(false);
 }

@@ -70,9 +70,9 @@ std::optional<SceneEffects::Time> SceneEffects::endOfEffect() const
     return m_shown->layer.start + length;
 }
 
-QList<viewport::Layer> SceneEffects::layers(courtroom::EffectLook::Place place, Time now) const
+QList<viewport::Layer> SceneEffects::layers(courtroom::EffectLook::Layer place, Time now) const
 {
-    if (!m_shown || m_shown->effect.look.place != place || m_shown->effect.picture->picture.isEmpty()) {
+    if (!m_shown || m_shown->effect.look.layer != place || m_shown->effect.picture->picture.isEmpty()) {
         return {};
     }
     if (const auto end = endOfEffect(); end && now >= *end) {

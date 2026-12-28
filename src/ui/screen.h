@@ -33,7 +33,7 @@ public:
     // Nothing for one with the attribute "lazy" that is far from the view.
     [[nodiscard]] ElementItem *item(const QString &id) const;
     // Where the element is while nothing is scrolled, whether it has an item or not.
-    [[nodiscard]] std::optional<QRectF> placeOf(const QString &id) const;
+    [[nodiscard]] std::optional<QRectF> areaOf(const QString &id) const;
     // The name of the font that the screen is written in: of those in its style, the first that there is.
     [[nodiscard]] QString fontFamily() const;
     // Shows an item of the program inside the element, in its size, over what the element draws itself. An EmbeddedItem
@@ -119,7 +119,7 @@ private:
     // After these changed how they look, and nothing its place.
     void showNewLooks(const std::vector<Node *> &changed);
 
-    void followFrames(QQuickWindow *window);
+    void connectFrames(QQuickWindow *window);
     void advance();
 
     void beginDrag(const QString &name, QPointF start, QPointF pointer);

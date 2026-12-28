@@ -93,7 +93,7 @@ void MusicPart::handleInput()
 
 QString MusicPart::entryOf(const QString &id) const
 {
-    return m_courtroom.room().musicList().value(placeOf(id, m_revision).value_or(-1));
+    return m_courtroom.room().musicList().value(entryIndex(id, m_revision).value_or(-1));
 }
 
 void MusicPart::setAllOpen(bool isOpen)

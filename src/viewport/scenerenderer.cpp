@@ -88,7 +88,7 @@ void addCopy(std::vector<LookVertex> &vertices, const ShownLayer &layer, const S
     const QRect part = keptPart(layer.picture, layer.frame);
     const QRectF band = bandOf(copy, part, layer.image().height());
     std::vector<Vertex> corners;
-    addQuad(corners, layer.placeOf(band), layer.isMirrored, stage, isYUp);
+    addQuad(corners, layer.unturnedAreaOf(band), layer.isMirrored, stage, isYUp);
 
     LookVertex vertex{.place = {},
                       .color = copy.color,
@@ -254,7 +254,7 @@ void SceneRenderer::writeQuads(const Shown &layers, QRhiResourceUpdateBatch &upd
     const bool isYUp = m_rhi->isYUpInNDC();
     addQuad(vertices, QRectF(QPointF(), m_stage), false, m_stage, isYUp);
     for (const ShownLayer &layer : layers) {
-        addQuad(vertices, layer.placeOf(keptPart(layer.picture, layer.frame)), layer.isMirrored, m_stage, isYUp);
+        addQuad(vertices, layer.unturnedAreaOf(keptPart(layer.picture, layer.frame)), layer.isMirrored, m_stage, isYUp);
     }
     write(m_quads, vertices.data(), vertices.size() * sizeof(Vertex), updates);
 }

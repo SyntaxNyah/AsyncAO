@@ -132,11 +132,11 @@ bool looksAtSiblings(const Selector &selector)
 }
 
 // Whether it matters where the element stands among the others, or whether there is anything in it.
-bool dependsOnPlace(const SelectorPart &part)
+bool dependsOnSiblings(const SelectorPart &part)
 {
     return !part.childTests.isEmpty() || part.combinator == Combinator::NextSibling
         || part.combinator == Combinator::LaterSibling
-        || anyNested(part, [](const Selector &inner) { return std::ranges::any_of(inner.parts, dependsOnPlace); });
+        || anyNested(part, [](const Selector &inner) { return std::ranges::any_of(inner.parts, dependsOnSiblings); });
 }
 
 bool dependsOnContent(const SelectorPart &part)
@@ -741,7 +741,7 @@ void StyleSheet::indexRules()
             m_siblingRules.append(i);
         }
         for (const SelectorPart &part : selector.parts) {
-            if (dependsOnPlace(part)) {
+            if (dependsOnSiblings(part)) {
                 m_placeTests.push_back(part);
             }
             if (dependsOnContent(part)) {

@@ -151,7 +151,7 @@ Q_SIGNALS:
 private:
     struct Host;
     struct OwnMount;
-    struct Place;
+    struct Candidate;
     struct Request;
     struct Server;
     using RequestPointer = std::shared_ptr<Request>;
@@ -175,26 +175,27 @@ private:
         }
     };
 
-    void answer(const std::shared_ptr<Ask> &ask);
+    void handleAsk(const std::shared_ptr<Ask> &ask);
     [[nodiscard]] QFuture<FolderList> listHere(const QUrl &folder);
     void dropFile(const QUrl &url, bool isOwn);
 
     void search(const RequestPointer &request);
     void askNext(const RequestPointer &request);
-    [[nodiscard]] QList<Place> placesOf(const QUrl &name, const Key &key);
-    [[nodiscard]] QList<Place> placesOf(const Found &found);
-    void addOwnPlaces(const Server &server, const QUrl &url, QList<Place> &held, QList<Place> &unknown) const;
-    void addHostPlaces(const std::shared_ptr<Host> &host, const QUrl &url, QList<Place> &held,
-                       QList<Place> &unknown) const;
+    [[nodiscard]] QList<Candidate> candidatesOf(const QUrl &name, const Key &key);
+    [[nodiscard]] QList<Candidate> candidatesOf(const Found &found);
+    void addOwnCandidates(const Server &server, const QUrl &url, QList<Candidate> &held,
+                          QList<Candidate> &unknown) const;
+    void addHostCandidates(const std::shared_ptr<Host> &host, const QUrl &url, QList<Candidate> &held,
+                           QList<Candidate> &unknown) const;
     [[nodiscard]] std::shared_ptr<OwnMount> openMount(Source source, const QString &path);
     [[nodiscard]] bool isUsed(const OwnMount &mount) const;
     [[nodiscard]] bool isRejected(const Found &found) const;
 
-    void ask(const RequestPointer &request, const Place &place);
-    void take(const RequestPointer &request, const Place &place, const ReadResult &result);
-    void askForStream(const std::shared_ptr<Host> &host, const RequestPointer &request, const Place &place);
-    void countFound(const RequestPointer &request, const Place &place);
-    void succeed(const RequestPointer &request, const Place &place, const QByteArray &bytes);
+    void readFrom(const RequestPointer &request, const Candidate &place);
+    void handleResult(const RequestPointer &request, const Candidate &place, const ReadResult &result);
+    void askForStream(const std::shared_ptr<Host> &host, const RequestPointer &request, const Candidate &place);
+    void countFound(const RequestPointer &request, const Candidate &place);
+    void succeed(const RequestPointer &request, const Candidate &place, const QByteArray &bytes);
     void end(const RequestPointer &request, const MediaResult &result);
     void askWaiting(const std::shared_ptr<Host> &host);
 

@@ -24,7 +24,7 @@ double beyond(double value, double low, double high)
 
 } // namespace
 
-void PageSelection::follow(Node &node)
+void PageSelection::connectNode(Node &node)
 {
     connect(node.item, &ElementItem::pointerPressed, this, [this, &node](QPointF pointer) {
         if (node.item->selectsText()) {
@@ -33,7 +33,7 @@ void PageSelection::follow(Node &node)
     });
     connect(node.item, &ElementItem::pointerMoved, this, [this, &node](QPointF pointer) {
         if (m_held == &node) {
-            reach(pointer);
+            extendTo(pointer);
         }
     });
     connect(node.item, &ElementItem::textDoubleClicked, this,
@@ -50,7 +50,7 @@ void PageSelection::start(Node &node, QPointF pointer)
         }
         m_scope = parent;
     }
-    const std::optional<Place> place = placeAt(pointer);
+    const std::optional<TextPosition> place = textPositionAt(pointer);
     if (!place) {
         m_scope = nullptr;
         return;
@@ -81,16 +81,16 @@ void PageSelection::selectWord(Node &node, QPointF pointer)
            {.text = m_from.text, .letter = end < 0 ? words.size() : end});
 }
 
-void PageSelection::reach(QPointF pointer)
+void PageSelection::extendTo(QPointF pointer)
 {
     m_pointer = pointer;
-    if (const std::optional<Place> place = placeAt(pointer)) {
+    if (const std::optional<TextPosition> place = textPositionAt(pointer)) {
         select(m_from, *place);
     }
     m_page.requestFrame();
 }
 
-void PageSelection::select(const Place &from, const Place &to)
+void PageSelection::select(const TextPosition &from, const TextPosition &to)
 {
     const bool wasEmpty = isEmpty();
     m_from = from;
@@ -114,7 +114,7 @@ void PageSelection::update()
         return;
     }
     const std::vector<Text> texts = textsIn(*m_scope);
-    const auto placeOf = [&texts](const Place &place) {
+    const auto placeOf = [&texts](const TextPosition &place) {
         return std::pair(std::ranges::find(texts, place.text, &Text::box) - texts.begin(), place.letter);
     };
     const auto [first, last] = std::minmax({placeOf(m_from), placeOf(m_to)});
@@ -203,7 +203,7 @@ std::vector<PageSelection::Text> PageSelection::textsIn(Node &scope) const
 }
 
 // The letter that is nearest: first the line of text, then the place in it.
-std::optional<PageSelection::Place> PageSelection::placeAt(QPointF pointer) const
+std::optional<PageSelection::TextPosition> PageSelection::textPositionAt(QPointF pointer) const
 {
     QPointF point = m_page.screen.mapFromScene(pointer);
     if (const Node *area = scrollerAround(*m_scope)) {
@@ -245,7 +245,8 @@ std::optional<PageSelection::Place> PageSelection::placeAt(QPointF pointer) cons
     const Line &nearest = *std::ranges::min_element(lines, {}, distanceAcross);
     const Box &text = *nearest.text->box;
     const double across = nearest.text->node->item->mapFromItem(&m_page.screen, point).x() - text.rect.x();
-    return Place{.text = &text, .letter = writtenLetter(text, text.text->lineAt(nearest.number).xToCursor(across))};
+    return TextPosition{.text = &text,
+                        .letter = writtenLetter(text, text.text->lineAt(nearest.number).xToCursor(across))};
 }
 
 Node *PageSelection::scrollerAround(const Node &node) const
@@ -278,7 +279,7 @@ bool PageSelection::advance(ScreenTime time)
     constexpr double speed = 0.01;
     constexpr ScreenTime longestStep{50};
     area->scroller->jumpBy(outside * speed * std::min(passed, longestStep).count());
-    reach(m_pointer);
+    extendTo(m_pointer);
     return true;
 }
 

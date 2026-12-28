@@ -61,9 +61,9 @@ struct ShownLayer
     [[nodiscard]] const QImage &image() const { return picture.image(frame); }
     // It is drawn smaller than it is, which needs smaller copies of the picture to look smooth.
     [[nodiscard]] bool isReduced() const;
-    // Where a part of the picture lies on the stage.
-    [[nodiscard]] QRectF placeOf(const QRectF &part) const;
-    // What such a part can cover on the stage, wherever the look puts it.
+    // Where a part of the picture lies on the stage before the look turns or copies it.
+    [[nodiscard]] QRectF unturnedAreaOf(const QRectF &part) const;
+    // Everything on the stage that the part covers, with the turning and the copies of the look.
     [[nodiscard]] QRectF areaOf(const QRectF &part) const;
 };
 

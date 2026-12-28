@@ -36,8 +36,8 @@ public:
     };
     // Those in view and a few around it are to be filled, and those far away emptied.
     [[nodiscard]] Choice choose() const;
-    void fill(Box &box);
-    void empty(Box &box);
+    void fillContent(Box &box);
+    void clearContent(Box &box);
     // Those that are not filled, for a new size of the window.
     void restyle();
 

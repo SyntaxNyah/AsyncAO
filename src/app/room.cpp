@@ -24,9 +24,9 @@ Room::Room(std::shared_ptr<Server> server, bool isFirst) : m_server(std::move(se
     m_playersTimer.setInterval(playersPause);
     connect(&m_playersTimer, &QTimer::timeout, this, &Room::playersChanged);
     m_pairInvitationEnd.setSingleShot(true);
-    connect(&m_pairInvitationEnd, &QTimer::timeout, this, [this] { takePairInvitation({}); });
-    followServer();
-    followPlayer();
+    connect(&m_pairInvitationEnd, &QTimer::timeout, this, [this] { setPairInvitation({}); });
+    connectServer();
+    connectPlayerSession();
 }
 
 Room::~Room()
@@ -48,12 +48,12 @@ void Room::open()
     }
 }
 
-std::shared_ptr<Room> Room::another() const
+std::shared_ptr<Room> Room::createAnotherPlayer() const
 {
     return std::shared_ptr<Room>(new Room(m_server, false));
 }
 
-void Room::followServer()
+void Room::connectServer()
 {
     const Server *server = m_server.get();
     connect(server, &Server::packetReceived, this, [this](const protocol::ReceivedPacket &received) {
@@ -78,7 +78,7 @@ void Room::followServer()
     });
 }
 
-void Room::followPlayer()
+void Room::connectPlayerSession()
 {
     const Connection *connection = m_server->connection();
     m_player = m_isFirst ? connection->firstPlayer() : connection->createPlayer();
@@ -91,7 +91,7 @@ void Room::followPlayer()
     connect(player, &courtroom::PlayerSession::takenCharactersChanged, this, [this](const QList<bool> &taken) {
         m_taken = taken;
         Q_EMIT changed();
-        takePlace();
+        restoreCharacter();
     });
     connect(player, &courtroom::PlayerSession::characterPicked, this, &Room::onPicked);
     connect(player, &courtroom::PlayerSession::backgroundChanged, this,
@@ -130,10 +130,10 @@ void Room::followPlayer()
         }
         // Whoever has joined has no invitation any more.
         if (!group.members.isEmpty()) {
-            takePairInvitation({});
+            setPairInvitation({});
         }
     });
-    connect(player, &courtroom::PlayerSession::pairInvitationChanged, this, &Room::takePairInvitation);
+    connect(player, &courtroom::PlayerSession::pairInvitationChanged, this, &Room::setPairInvitation);
     connect(player, &courtroom::PlayerSession::songChanged, this, [this](const courtroom::Song &song) {
         m_songs.at(static_cast<std::size_t>(song.channel)) = song;
         Q_EMIT songChanged(song);
@@ -152,7 +152,7 @@ void Room::followPlayer()
     connect(player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
     connect(player, &courtroom::PlayerSession::moderatorCalled, this, &Room::moderatorCalled);
     connect(player, &courtroom::PlayerSession::ready, this, &Room::onReady);
-    connect(player, &courtroom::PlayerSession::areasChanged, this, &Room::takeAreas);
+    connect(player, &courtroom::PlayerSession::areasChanged, this, &Room::setAreas);
     connect(player, &courtroom::PlayerSession::evidenceChanged, this,
             [this](const QList<ao2::LEEvidenceItem> &evidence) {
                 m_evidence = evidence;
@@ -191,7 +191,7 @@ void Room::followPlayer()
     sendRequests();
 }
 
-void Room::takePairInvitation(const std::optional<courtroom::PairInvitation> &invitation)
+void Room::setPairInvitation(const std::optional<courtroom::PairInvitation> &invitation)
 {
     if (!invitation && !m_pairInvitation) {
         return;
@@ -245,8 +245,8 @@ void Room::onLost(const QString &reason)
     }
     if (!std::exchange(m_isAway, true)) {
         // One who was still waiting for their character waits on.
-        if (m_hasEntered && !m_place) {
-            m_place = Place{.character = characterName(), .worn = m_worn};
+        if (m_hasEntered && !m_lostState) {
+            m_lostState = LostState{.character = characterName(), .worn = m_worn};
         }
         Q_EMIT oocReceived(server().name, tr("%1 Trying to connect again.").arg(reason), true);
     }
@@ -265,11 +265,11 @@ void Room::onConnectionMade()
     m_health.fill(std::nullopt);
     m_recordsTestimony = false;
     m_clocks.fill({});
-    followPlayer();
+    connectPlayerSession();
     Q_EMIT commandsChanged();
     Q_EMIT serverSettingsChanged();
     Q_EMIT pairGroupChanged();
-    takePairInvitation({});
+    setPairInvitation({});
     Q_EMIT courtChanged();
     Q_EMIT clocksChanged();
     Q_EMIT mutedChanged();
@@ -285,24 +285,24 @@ void Room::onReady()
     m_isAway = false;
     Q_EMIT oocReceived(server().name, tr("Connected again."), true);
     Q_EMIT awayChanged();
-    takePlace();
+    restoreCharacter();
 }
 
-void Room::takePlace()
+void Room::restoreCharacter()
 {
-    if (!m_place || m_isAway) {
+    if (!m_lostState || m_isAway) {
         return;
     }
-    const auto character = static_cast<int>(characters().indexOf(m_place->character));
+    const auto character = static_cast<int>(characters().indexOf(m_lostState->character));
     // The server can take a while to notice that the old connection is gone, and the character is taken until then.
     if (character < 0 || isTaken(character)) {
-        if (!m_place->isWatching) {
-            m_place->isWatching = true;
+        if (!m_lostState->isWatching) {
+            m_lostState->isWatching = true;
             Q_EMIT pickRequested(courtroom::noCharacter, QPrivateSignal());
         }
         return;
     }
-    m_wearNext.emplace(character, m_place->worn);
+    m_wearNext.emplace(character, m_lostState->worn);
     Q_EMIT pickRequested(character, QPrivateSignal());
 }
 
@@ -312,10 +312,10 @@ void Room::onPicked(int character)
     m_hasEntered = true;
     const auto next = std::exchange(m_wearNext, std::nullopt);
     m_worn = next && next->first == character ? next->second : QString();
-    if (m_place) {
+    if (m_lostState) {
         // The player has asked for nothing and stays on their screen.
-        if (m_character || m_place->character.isEmpty()) {
-            m_place.reset();
+        if (m_character || m_lostState->character.isEmpty()) {
+            m_lostState.reset();
         }
         Q_EMIT changed();
         return;
@@ -324,7 +324,7 @@ void Room::onPicked(int character)
     Q_EMIT entered();
 }
 
-void Room::takeAreas(const QList<courtroom::Area> &areas)
+void Room::setAreas(const QList<courtroom::Area> &areas)
 {
     // Busy servers repeat what they have said.
     if (areas == m_areas) {
@@ -422,7 +422,7 @@ void Room::playAnimation(ao2::RTAnimation animation)
 void Room::pick(int character)
 {
     m_wearNext.reset();
-    m_place.reset();
+    m_lostState.reset();
     Q_EMIT pickRequested(character, QPrivateSignal());
 }
 

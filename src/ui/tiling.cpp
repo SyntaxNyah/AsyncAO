@@ -130,13 +130,13 @@ std::pair<double, double> reachOf(const Axis &axis, double clipStart, double cli
     return {std::max(clipStart, axis.start), std::min(clipEnd, axis.start + axis.tile)};
 }
 
-struct Place
+struct RoundedArea
 {
     QRectF rect;
     Corners<Radius> radii{};
 };
 
-Place placeOf(BackgroundBox which, const Box &box, QSizeF size, double pixelRatio)
+RoundedArea areaOf(BackgroundBox which, const Box &box, QSizeF size, double pixelRatio)
 {
     const PaddingBox padding = paddingBoxOf(box.style, size, pixelRatio);
     switch (which) {
@@ -270,8 +270,8 @@ BackgroundAreas backgroundAreasOf(const Box &box, const BackgroundLayer &layer, 
     // Whole and opaque borders hide what lies under them, so it is not worth drawing there.
     const bool isOverBorder = layer.clip == BackgroundBox::BorderBox && box.style.borderWidth != Sides<double>{}
         && box.style.borderImage.picture.isEmpty() && hidesWhatIsUnder(box.style);
-    const Place clip = placeOf(isOverBorder ? BackgroundBox::PaddingBox : layer.clip, box, size, pixelRatio);
-    return {.origin = placeOf(layer.origin, box, size, pixelRatio).rect, .clip = clip.rect, .clipRadii = clip.radii};
+    const RoundedArea clip = areaOf(isOverBorder ? BackgroundBox::PaddingBox : layer.clip, box, size, pixelRatio);
+    return {.origin = areaOf(layer.origin, box, size, pixelRatio).rect, .clip = clip.rect, .clipRadii = clip.radii};
 }
 
 QRectF borderImageAreaOf(const ComputedStyle &style, QSizeF size)

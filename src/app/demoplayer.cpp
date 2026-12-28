@@ -64,10 +64,10 @@ DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &m
         }
         Q_EMIT changed();
     });
-    m_volumes.followApplication();
+    m_volumes.connectApplicationState();
 
     connect(&m_nextEvent, &timing::Alarm::rang, this, &DemoPlayer::advance);
-    connect(&m_songWait, &timing::Alarm::rang, this, &DemoPlayer::followSongs);
+    connect(&m_songWait, &timing::Alarm::rang, this, &DemoPlayer::updateSongs);
     connect(&m_stage, &stage::Stage::began, this, [this](const stage::PreparedMessage &message) {
         if (const auto event = m_waiting.constFind(&message.message()); event != m_waiting.constEnd()) {
             if (!isComment(message.message())) {
@@ -80,7 +80,7 @@ DemoPlayer::DemoPlayer(const QString &path, config::Settings &settings, Media &m
     });
     connect(&m_stage, &stage::Stage::skipped, this,
             [this](const courtroom::ChatMessage &message) { m_waiting.remove(&message); });
-    connect(&m_stage, &stage::Stage::evidenceChanged, this, &DemoPlayer::followShownEvidence);
+    connect(&m_stage, &stage::Stage::evidenceChanged, this, &DemoPlayer::updateShownEvidence);
     connect(&m_stage, &stage::Stage::effectsChanged, this, &DemoPlayer::changed);
     connect(&m_announcements, &Announcements::changed, this, &DemoPlayer::changed);
 
@@ -226,7 +226,7 @@ void DemoPlayer::play()
     }
     m_isPlaying = true;
     m_startTime = m_time.now();
-    followSongs();
+    updateSongs();
     m_stage.setPaused(false);
     advance();
     Q_EMIT clocksChanged();
@@ -258,7 +258,7 @@ void DemoPlayer::advance()
 {
     const milliseconds now = position();
     while (m_moment.next < m_demo.events.size() && m_demo.events.at(m_moment.next).time <= now) {
-        takeNext();
+        processNextEvent();
     }
     const bool hasNext = m_moment.next < m_demo.events.size();
     if (!hasNext && now >= m_demo.length && m_stage.isIdle()) {
@@ -276,7 +276,7 @@ void DemoPlayer::advance()
     m_nextEvent.start(std::clamp(untilNext, 1ms, tellTime));
 }
 
-void DemoPlayer::takeNext()
+void DemoPlayer::processNextEvent()
 {
     const qsizetype number = m_moment.next;
     const demo::Event &event = m_demo.events.at(number);
@@ -288,7 +288,7 @@ void DemoPlayer::takeNext()
     } else if (const auto *background = std::get_if<courtroom::Background>(&event.what)) {
         m_stage.setBackground(*background);
     } else if (std::holds_alternative<courtroom::Song>(event.what)) {
-        followSongs();
+        updateSongs();
         setLineOf(number);
     } else if (std::holds_alternative<demo::OocLine>(event.what)) {
         setLineOf(number);
@@ -362,7 +362,7 @@ void DemoPlayer::show(const demo::Moment &moment, milliseconds position, millise
     Q_EMIT changed();
 }
 
-void DemoPlayer::followSongs()
+void DemoPlayer::updateSongs()
 {
     if (!m_isPlaying) {
         return;
@@ -446,7 +446,7 @@ stage::PastText DemoPlayer::textBefore(qsizetype message) const
     return before;
 }
 
-void DemoPlayer::followShownEvidence()
+void DemoPlayer::updateShownEvidence()
 {
     m_shownEvidence.reset();
     const auto &evidence = m_stage.evidence();

@@ -32,8 +32,8 @@ template<class Editor> Caret *replaceCursor(Editor &editor)
     editor.setCursorVisible(false);
     QObject::connect(&editor, &QQuickItem::activeFocusChanged, caret, &Caret::setFocused);
     QObject::connect(&editor, &Editor::cursorRectangleChanged, caret,
-                     [caret, &editor] { caret->follow(editor.cursorRectangle()); });
-    caret->follow(editor.cursorRectangle());
+                     [caret, &editor] { caret->moveTo(editor.cursorRectangle()); });
+    caret->moveTo(editor.cursorRectangle());
     return caret;
 }
 
@@ -74,7 +74,7 @@ void Caret::restartBlinking()
     }
 }
 
-void Caret::followStyle(const ComputedStyle &style)
+void Caret::applyStyle(const ComputedStyle &style)
 {
     m_box.style.background = style.caretColor.value_or(style.color);
     const auto width = readLength(style.variables.value(u"--caret-width"_s),
@@ -87,7 +87,7 @@ void Caret::followStyle(const ComputedStyle &style)
     redraw();
 }
 
-void Caret::follow(const QRectF &cursor)
+void Caret::moveTo(const QRectF &cursor)
 {
     m_cursor = cursor;
     redraw();
@@ -121,7 +121,7 @@ void TextField::show(const Box &box, bool usesOwnLetters)
     const QPointF letters(area.left(), line + baselineOf(box.style));
     setPosition(onPixels(letters, pixelRatioOf(*this)) - QPointF(0, baselineOffset()));
     setSize({area.width(), std::ceil(contentHeight())});
-    m_caret->followStyle(box.style);
+    m_caret->applyStyle(box.style);
     m_variables = box.style.variables;
     colorLetters();
 }
@@ -209,7 +209,7 @@ TextArea::TextArea(QQuickItem *parent) : QQuickItem(parent)
     m_text->setSelectByMouse(true);
     m_caret = replaceCursor(*m_text);
     connect(m_text, &QQuickTextEdit::textChanged, this, &TextArea::textChanged);
-    connect(m_text, &QQuickTextEdit::cursorRectangleChanged, this, &TextArea::followCursor);
+    connect(m_text, &QQuickTextEdit::cursorRectangleChanged, this, &TextArea::scrollToCursor);
     connect(m_text, &QQuickTextEdit::contentSizeChanged, this, &TextArea::placeText);
 }
 
@@ -222,7 +222,7 @@ void TextArea::show(const Box &box, bool usesOwnLetters)
     m_text->setWidth(area.width());
     m_firstLine = onPixels(baselineOf(box.style), pixelRatioOf(*this)) - m_text->baselineOffset();
     placeText();
-    m_caret->followStyle(box.style);
+    m_caret->applyStyle(box.style);
 }
 
 QSizeF TextArea::preferredSize(const ComputedStyle &style)
@@ -240,7 +240,7 @@ void TextArea::placeText()
     m_text->setY(m_firstLine - onPixels(m_scrolled, pixelRatioOf(*this)));
 }
 
-void TextArea::followCursor()
+void TextArea::scrollToCursor()
 {
     const QRectF cursor = m_text->cursorRectangle().translated(0, m_firstLine);
     if (cursor.top() < m_scrolled) {

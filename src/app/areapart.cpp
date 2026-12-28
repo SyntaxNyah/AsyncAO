@@ -24,7 +24,7 @@ QString className(const QString &value)
 
 AreaPart::AreaPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : CourtroomPart(screen, courtroom, page)
 {
-    m_handlers.onAction(u"areas.go"_s, {{u"areas"_s}}, [this](const QString &id) { go(id); });
+    m_handlers.onAction(u"areas.go"_s, {{u"areas"_s}}, [this](const QString &id) { goToArea(id); });
     connect(&m_search, &SearchText::changed, this, &AreaPart::changed);
     connect(&m_courtroom.room(), &Room::areasChanged, this, &AreaPart::changed);
 }
@@ -55,10 +55,10 @@ void AreaPart::addTo(ui::Model &model) const
     model.texts.insert(u"areas.unfound"_s, flag(!room.areas().isEmpty() && entries.isEmpty()));
 }
 
-void AreaPart::go(const QString &id)
+void AreaPart::goToArea(const QString &id)
 {
     const Room &room = m_courtroom.room();
-    const std::optional<int> place = placeOf(id, room.areaList());
+    const std::optional<int> place = entryIndex(id, room.areaList());
     if (place && *place >= 0 && *place < room.areas().size()) {
         m_courtroom.goToArea(room.areas().at(*place).name);
     }

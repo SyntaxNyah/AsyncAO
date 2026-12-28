@@ -76,7 +76,7 @@ ChatText::ChatText(QQuickItem *parent, timing::TimeSource &time)
     connect(&m_nextStep, &timing::Alarm::rang, this, &ChatText::moveLetters);
 }
 
-void ChatText::followStyle(const ui::ComputedStyle &style)
+void ChatText::applyStyle(const ui::ComputedStyle &style)
 {
     m_style = style;
     setClip(style.overflowX != ui::Overflow::Visible);
@@ -215,7 +215,7 @@ std::shared_ptr<QTextLayout> ChatText::makeLayout(bool hasColors) const
     return layout;
 }
 
-QPointF ChatText::placeOf(qsizetype letter) const
+QPointF ChatText::positionOf(qsizetype letter) const
 {
     const QTextLine line = m_layout != nullptr ? m_layout->lineForTextPosition(static_cast<int>(letter)) : QTextLine();
     return line.isValid() ? m_layout->position() + QPointF(line.cursorToX(static_cast<int>(letter)), line.y())
@@ -226,7 +226,7 @@ void ChatText::breakLines()
 {
     m_layout = makeLayout(true);
     m_shadowLayout = m_style.textShadows.isEmpty() ? nullptr : makeLayout(false);
-    takeMovingLetters();
+    collectMovingLetters();
     m_isNew = true;
     update();
     const bool changes = !m_text.isEmpty() && !isMotionReduced()
@@ -239,7 +239,7 @@ void ChatText::breakLines()
     }
 }
 
-void ChatText::takeMovingLetters()
+void ChatText::collectMovingLetters()
 {
     m_moving.clear();
     qsizetype start = 0;
@@ -265,7 +265,7 @@ void ChatText::takeMovingLetters()
                 };
                 m_moving.append({.effect = part.style.effect,
                                  .number = i,
-                                 .place = placeOf(i),
+                                 .place = positionOf(i),
                                  .layout = single(true),
                                  .shadowLayout = m_shadowLayout != nullptr ? single(false) : nullptr});
             }

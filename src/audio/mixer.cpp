@@ -103,10 +103,10 @@ void Mixer::setMusicVolume(std::size_t channel, float volume)
 
 void Mixer::mix(std::span<float> output, Clock::time_point now)
 {
-    keepTime(now);
+    updateClock(now);
     Command command;
     while (m_commands.pop(command)) {
-        follow(command);
+        execute(command);
     }
     if (const float wanted = m_isPaused ? 0.F : 1.F; m_running.target != wanted) {
         m_running.moveTo(wanted, volumeFrames);
@@ -139,7 +139,7 @@ void Mixer::mix(std::span<float> output, Clock::time_point now)
     }
 }
 
-void Mixer::keepTime(Clock::time_point now)
+void Mixer::updateClock(Clock::time_point now)
 {
     if (m_isClockNew.exchange(false)) {
         m_clockBlocks = 0;
@@ -153,7 +153,7 @@ void Mixer::keepTime(Clock::time_point now)
     }
 }
 
-void Mixer::follow(Command &command)
+void Mixer::execute(Command &command)
 {
     if (auto *sound = std::get_if<PlaySound>(&command)) {
         add(*sound);
@@ -173,7 +173,7 @@ void Mixer::follow(Command &command)
             if (one.state == Song::State::Waiting) {
                 one = {};
             } else if (one.state == Song::State::Playing && !stopSong->isOnlyWaiting) {
-                leave(one, stopSong->fadeOut);
+                fadeOut(one, stopSong->fadeOut);
             }
         }
     }
@@ -284,7 +284,7 @@ Mixer::Song *Mixer::find(Music &music, Song::State state)
     return song == music.songs.end() ? nullptr : &*song;
 }
 
-void Mixer::leave(Song &song, milliseconds fade)
+void Mixer::fadeOut(Song &song, milliseconds fade)
 {
     song.state = Song::State::Leaving;
     song.fade.moveTo(0, framesIn(std::max(fade, shortestFade)));
@@ -338,7 +338,7 @@ void Mixer::startWaiting(Music &music, std::size_t frames)
         return;
     }
     if (last != nullptr) {
-        leave(*last, song->fadeLastOut);
+        fadeOut(*last, song->fadeLastOut);
     }
     song->state = Song::State::Playing;
     song->fade = {.value = song->fadeIn.count() > 0 ? 0.F : 1.F};

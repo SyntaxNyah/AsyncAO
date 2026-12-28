@@ -36,7 +36,7 @@ images::Time MovingPictures::now() const
     return std::chrono::duration_cast<images::Time>(m_time.now() - m_start);
 }
 
-void MovingPictures::follow()
+void MovingPictures::updateFrames()
 {
     if (m_moving.isEmpty()) {
         return;
@@ -55,7 +55,7 @@ void MovingPictures::follow()
     next.set(m_nextFrame);
 }
 
-// Elements that are seen and show another frame than before are drawn again, which leads to follow() again.
+// Elements that are seen and show another frame than before are drawn again, which leads to updateFrames() again.
 void MovingPictures::showFrames()
 {
     const images::Time time = now();
@@ -66,7 +66,7 @@ void MovingPictures::showFrames()
     collectElements(m_screen, elements);
     // All new frames first, because a layer draws the pictures of elements inside its item.
     for (ElementItem *element : std::as_const(elements)) {
-        element->takeFrame(m_current);
+        element->updateMovingPicture(m_current);
     }
     for (ElementItem *element : std::as_const(elements)) {
         element->redrawForNewFrames(m_moving);

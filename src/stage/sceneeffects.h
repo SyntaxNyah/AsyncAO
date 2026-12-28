@@ -43,7 +43,7 @@ public:
     // Each in its own way; nothing while it does not shake.
     enum class Shaken { Background, Speaker, Partner };
     [[nodiscard]] std::optional<viewport::Shake> shakeOf(Shaken thing, Time now) const;
-    [[nodiscard]] QList<viewport::Layer> layers(courtroom::EffectLook::Place place, Time now) const;
+    [[nodiscard]] QList<viewport::Layer> layers(courtroom::EffectLook::Layer place, Time now) const;
     // When something ends; nothing when that does not matter.
     [[nodiscard]] std::optional<Time> nextEnd(Time now) const;
 

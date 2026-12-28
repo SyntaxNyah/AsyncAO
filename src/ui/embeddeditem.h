@@ -15,7 +15,7 @@ public:
     using QQuickItem::QQuickItem;
 
     // Called before it is shown for the first time, and whenever the style is another one.
-    virtual void followStyle(const ComputedStyle &style) = 0;
+    virtual void applyStyle(const ComputedStyle &style) = 0;
 };
 
 } // namespace ao::ui

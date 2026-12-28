@@ -25,11 +25,11 @@ public:
     Q_DISABLE_COPY_MOVE(Evidence)
     ~Evidence() override;
 
-    [[nodiscard]] const QList<Item> &list() const { return m_isOwn ? m_inventory.list() : m_room.evidence(); }
+    [[nodiscard]] const QList<Item> &list() const { return m_showsInventory ? m_inventory.list() : m_room.evidence(); }
     // Whether it is about the player's own evidence, which cannot be presented.
-    [[nodiscard]] bool isOwn() const { return m_isOwn; }
+    [[nodiscard]] bool showsInventory() const { return m_showsInventory; }
     // Nothing happens while the player is asked what to do with their changes.
-    void setOwn(bool isOwn);
+    void setShowsInventory(bool isOwn);
     // Its place in the list.
     [[nodiscard]] std::optional<qsizetype> chosen() const { return m_chosen; }
     void choose(qsizetype index);
@@ -62,19 +62,19 @@ public:
 
     // Somebody else has changed the piece since the player began to edit it.
     [[nodiscard]] bool hasNewer() const { return m_hasNewer; }
-    void takeNewer();
+    void useNewerVersion();
 
 Q_SIGNALS:
     void changed();
 
 private:
-    void follow();
+    void updateChosen();
     void reset();
     void forgetChosen();
 
     Room &m_room;
     Inventory &m_inventory;
-    bool m_isOwn = false;
+    bool m_showsInventory = false;
     bool m_isCopied = false;
     std::optional<qsizetype> m_chosen;
     // How the player knows it, to find it again.

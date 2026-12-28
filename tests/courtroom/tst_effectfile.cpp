@@ -7,7 +7,7 @@
 using namespace Qt::StringLiterals;
 using namespace ao::courtroom;
 using std::chrono::milliseconds;
-using Place = EffectLook::Place;
+using Place = EffectLook::Layer;
 using Kind = FrameEvent::Kind;
 
 // The effects a message can bring: effects.ini, and what happens on single frames.
@@ -33,16 +33,16 @@ void EffectFileTest::numberedEffects()
     QCOMPARE(file.property(u"hearts"_s, u"sound"_s), u"sfx-hearts"_s);
 
     const EffectLook hearts = effectLook({file}, u"hearts"_s);
-    QCOMPARE(hearts.place, Place::BehindDesk);
+    QCOMPARE(hearts.layer, Place::BehindDesk);
     QCOMPARE(hearts.scaling, PictureScaling::Pixels);
     QVERIFY(hearts.isStretched && hearts.goesAway && hearts.isMirroredWithSpeaker && hearts.isMovedWithSpeaker);
     QVERIFY(!hearts.loops);
     QCOMPARE(hearts.longestFrame, milliseconds(40));
 
     const EffectLook rain = effectLook({file}, u"rain"_s);
-    QCOMPARE(rain.place, Place::BehindSpeaker);
+    QCOMPARE(rain.layer, Place::BehindSpeaker);
     QVERIFY(rain.loops && !rain.goesAway && !rain.isStretched);
-    QCOMPARE(effectLook({file}, u"unknown"_s).place, Place::OverChatbox);
+    QCOMPARE(effectLook({file}, u"unknown"_s).layer, Place::OverChatbox);
 }
 
 void EffectFileTest::effectsOfOldFiles()
@@ -52,10 +52,10 @@ void EffectFileTest::effectsOfOldFiles()
     QCOMPARE(file.names(), (QStringList{u"realization"_s, u"hearts"_s, u"realization_alt"_s}));
     QCOMPARE(file.property(u"hearts"_s, u"sound"_s), u"sfx-squee"_s);
     const EffectLook flash = effectLook({file}, u"realization"_s);
-    QCOMPARE(flash.place, Place::OverChatbox);
+    QCOMPARE(flash.layer, Place::OverChatbox);
     QVERIFY(flash.isStretched && flash.goesAway);
     const EffectLook hearts = effectLook({file}, u"hearts"_s);
-    QCOMPARE(hearts.place, Place::BehindDesk);
+    QCOMPARE(hearts.layer, Place::BehindDesk);
     QCOMPARE(hearts.scaling, PictureScaling::Smooth);
 }
 
@@ -63,7 +63,7 @@ void EffectFileTest::theFirstFileDecides()
 {
     const EffectFile theme("[version]\nmajor=2\n[1]\nname=hearts\nlayer=over\n");
     const EffectFile character("[version]\nmajor=2\n[1]\nname=hearts\nlayer=behind\nsound=sfx-own\n");
-    QCOMPARE(effectLook({theme, character}, u"hearts"_s).place, Place::OverStage);
+    QCOMPARE(effectLook({theme, character}, u"hearts"_s).layer, Place::OverStage);
     QCOMPARE(effectProperty({theme, character}, u"hearts"_s, u"sound"_s), u"sfx-own"_s);
 }
 

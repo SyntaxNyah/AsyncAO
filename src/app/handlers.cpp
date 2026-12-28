@@ -32,7 +32,7 @@ Handlers::Handlers(const ui::Screen &screen, QObject *page, Qt::ConnectionType a
     : QObject(page), m_screen(screen)
 {
     connect(&screen, &ui::Screen::actionRequested, this, &Handlers::runAction, actions);
-    connect(&screen, &ui::Screen::valueEdited, this, &Handlers::takeValue);
+    connect(&screen, &ui::Screen::valueEdited, this, &Handlers::runValue);
 }
 
 void Handlers::onAction(const QString &name, const Offers &offers, Handler handler)
@@ -107,7 +107,7 @@ void Handlers::runAction(const ui::Request &request)
     Q_EMIT finished();
 }
 
-void Handlers::takeValue(const QString &name, const ui::Argument &value)
+void Handlers::runValue(const QString &name, const ui::Argument &value)
 {
     if (m_isLocked()) {
         return;

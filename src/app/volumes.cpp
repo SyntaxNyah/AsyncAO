@@ -29,7 +29,7 @@ void Volumes::setInBackground(bool isInBackground)
     apply();
 }
 
-void Volumes::followApplication()
+void Volumes::connectApplicationState()
 {
     const auto follow = [this](Qt::ApplicationState state) { setInBackground(state != Qt::ApplicationActive); };
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, follow);

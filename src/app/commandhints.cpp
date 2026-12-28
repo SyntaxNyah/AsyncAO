@@ -20,21 +20,21 @@ constexpr qsizetype mostUsages = 3;
 CommandHints::CommandHints(ui::Screen &screen, Courtroom &courtroom, QObject *parent)
     : QObject(parent), m_screen(screen), m_courtroom(courtroom)
 {
-    m_handlers.onNumber(u"ooc.hint.take"_s, {{u"ooc.hints"_s}}, [this](int hint) { take(hint); });
+    m_handlers.onNumber(u"ooc.hint.take"_s, {{u"ooc.hints"_s}}, [this](int hint) { insertHint(hint); });
     connect(&m_screen, &ui::Screen::keyPressed, this, &CommandHints::useKey);
-    connect(&m_courtroom.room(), &Room::commandsChanged, this, &CommandHints::follow);
-    connect(&m_courtroom.room(), &Room::playersChanged, this, &CommandHints::follow);
+    connect(&m_courtroom.room(), &Room::commandsChanged, this, &CommandHints::updateHints);
+    connect(&m_courtroom.room(), &Room::playersChanged, this, &CommandHints::updateHints);
     connect(&m_courtroom.settings(), &config::Settings::valueChanged, this, [this](const QString &key) {
         if (key == m_courtroom.settings().commandHints.key()) {
-            follow();
+            updateHints();
         }
     });
-    follow();
+    updateHints();
 }
 
 CommandHints::~CommandHints() = default;
 
-void CommandHints::follow()
+void CommandHints::updateHints()
 {
     const Room &room = m_courtroom.room();
     const QString &line = m_courtroom.oocText();
@@ -81,7 +81,7 @@ void CommandHints::useKey(QKeyEvent *event)
         if (m_hints.isEmpty()) {
             return;
         }
-        take(m_marked);
+        insertHint(m_marked);
         break;
     default:
         return;
@@ -98,20 +98,20 @@ void CommandHints::mark(qsizetype hint)
     }
 }
 
-void CommandHints::take(qsizetype hint)
+void CommandHints::insertHint(qsizetype hint)
 {
     if (hint < 0 || hint >= m_hints.size()) {
         return;
     }
     m_courtroom.writeOoc(m_hints.at(hint).line);
     m_screen.focus(u"ooc-text"_s);
-    follow();
+    updateHints();
 }
 
 void CommandHints::close()
 {
     m_isClosed = true;
-    follow();
+    updateHints();
 }
 
 void CommandHints::addTo(ui::Model &model) const

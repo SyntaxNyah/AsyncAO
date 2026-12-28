@@ -37,7 +37,7 @@ public:
     void open();
 
     // For another player on the same connection, which not every server allows. It ends with the first player.
-    [[nodiscard]] std::shared_ptr<Room> another() const;
+    [[nodiscard]] std::shared_ptr<Room> createAnotherPlayer() const;
     [[nodiscard]] bool isFirstPlayer() const { return m_isFirst; }
     [[nodiscard]] bool isConnectedWith(const Room &other) const { return m_server == other.m_server; }
 
@@ -50,7 +50,7 @@ public:
     // Tries at once instead of waiting for the next time.
     void reconnect() { m_server->reconnect(); }
 
-    [[nodiscard]] const RoomServer &server() const { return m_server->about(); }
+    [[nodiscard]] const RoomServer &server() const { return m_server->info(); }
     [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_server->assets(); }
 
     [[nodiscard]] const courtroom::ServerFeatures &features() const { return m_server->features(); }
@@ -218,7 +218,7 @@ Q_SIGNALS:
 
 private:
     // Where the player was when the connection was lost.
-    struct Place
+    struct LostState
     {
         // Empty for one who watched.
         QString character;
@@ -229,26 +229,26 @@ private:
 
     Room(std::shared_ptr<Server> server, bool isFirst);
 
-    void followServer();
+    void connectServer();
     // Of the connection that there is now.
-    void followPlayer();
+    void connectPlayerSession();
     void sendRequests();
     void end(const QString &reason);
     void onLost(const QString &reason);
     void onConnectionMade();
     void onReady();
     // Asks for the character the player had, as soon as nobody else has it.
-    void takePlace();
+    void restoreCharacter();
     void onPicked(int character);
-    void takePairInvitation(const std::optional<courtroom::PairInvitation> &invitation);
-    void takeAreas(const QList<courtroom::Area> &areas);
+    void setPairInvitation(const std::optional<courtroom::PairInvitation> &invitation);
+    void setAreas(const QList<courtroom::Area> &areas);
 
     std::shared_ptr<Server> m_server;
     bool m_isFirst = true;
     std::shared_ptr<courtroom::PlayerSession> m_player;
     bool m_wasReady = false;
     bool m_isAway = false;
-    std::optional<Place> m_place;
+    std::optional<LostState> m_lostState;
     QList<bool> m_taken;
     std::optional<int> m_character;
     bool m_hasEntered = false;

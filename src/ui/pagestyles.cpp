@@ -326,7 +326,7 @@ void PageStyles::restyleInContainers()
     }
 }
 
-bool PageStyles::followEnvironment()
+bool PageStyles::updateEnvironment()
 {
     const MediaEnvironment before = m_styled;
     const bool isZoomed = std::exchange(m_styledZoom, m_page.zoom) != m_page.zoom;

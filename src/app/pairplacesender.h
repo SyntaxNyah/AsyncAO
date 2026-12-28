@@ -21,7 +21,7 @@ public:
     Q_DISABLE_COPY_MOVE(PairPlaceSender)
     ~PairPlaceSender() override;
 
-    void follow();
+    void sendIfChanged();
 
 private:
     struct Place

@@ -84,7 +84,7 @@ public:
 
     // Runs this at once if nothing gets lost, otherwise when the player has decided so. That is a moment after their
     // answer, because the page it comes from can go with it.
-    void leave(const std::function<void()> &go);
+    void askBeforeLeaving(const std::function<void()> &go);
     // The player has yet to decide.
     [[nodiscard]] bool isLeaving() const { return m_go != nullptr && isUnsaved(); }
     void stay();
@@ -99,7 +99,7 @@ private:
 
     [[nodiscard]] bool isFormChanged() const { return m_form != m_formBefore; }
     // The form is about the line that the demo is at.
-    void follow();
+    void onRecordChanged();
     void load();
     void write(const Form &form);
     void push(const demo::Records &changed, qsizetype next);

@@ -38,7 +38,7 @@ public:
     // Chooses @container rules by the new sizes, until these stay the same.
     void restyleInContainers();
     // Follows the size of the window and the settings of the system. Returns whether anything can look different.
-    bool followEnvironment();
+    bool updateEnvironment();
 
     struct Advanced
     {

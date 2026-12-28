@@ -44,11 +44,11 @@ public:
 
     void setOptions(const Options &options);
     // There is another background, or its file has come.
-    void followBackground();
+    void onBackgroundChanged();
     void setPaused(bool isPaused);
     void add(const std::shared_ptr<const courtroom::ChatMessage> &message);
     // The corner is empty. Those who have been in it stay known.
-    void leave();
+    void emptyCorner();
     // Nobody is known any more.
     void clear();
 
@@ -83,11 +83,11 @@ private:
     void advance();
     [[nodiscard]] bool canBegin(Time now);
     void begin(Time now);
-    void follow(Time now);
+    void updatePlayback(Time now);
     void wakeForNext(Time now);
-    void changePlace(Time now);
+    void changePosition(Time now);
     void showPicture();
-    void addPlace(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const;
+    void addBackground(QList<viewport::Layer> &layers, SpritePointer BackgroundPlace::*picture) const;
     [[nodiscard]] Time nextStart() const;
 
     viewport::Viewport &m_viewport;

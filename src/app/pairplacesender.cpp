@@ -15,12 +15,12 @@ PairPlaceSender::PairPlaceSender(Room &room, const Pairing &pairing) : m_room(ro
 {
     m_pause.setSingleShot(true);
     m_pause.setInterval(pause);
-    connect(&m_pause, &QTimer::timeout, this, &PairPlaceSender::follow);
+    connect(&m_pause, &QTimer::timeout, this, &PairPlaceSender::sendIfChanged);
 }
 
 PairPlaceSender::~PairPlaceSender() = default;
 
-void PairPlaceSender::follow()
+void PairPlaceSender::sendIfChanged()
 {
     if (!m_room.pairGroup().joined().contains(m_room.number())) {
         m_sent.reset();

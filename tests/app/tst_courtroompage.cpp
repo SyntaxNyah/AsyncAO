@@ -44,7 +44,7 @@ using ao::ui::Screen;
 class LettersProbe : public ao::ui::EmbeddedItem
 {
 public:
-    void followStyle(const ao::ui::ComputedStyle &style) override { size = style.font.pixelSize(); }
+    void applyStyle(const ao::ui::ComputedStyle &style) override { size = style.font.pixelSize(); }
 
     int size = 0;
 };
@@ -194,7 +194,7 @@ void CourtroomPageTest::aCharacterBringsItsChatbox()
     QVERIFY(text(u"box"_s).endsWith(u"/misc/kurain/chatbox.png"));
 
     // The items themselves lie on whole pixels.
-    const auto placeOf = [this](const QString &id) { return m_screen->placeOf(id).value_or(QRectF()); };
+    const auto placeOf = [this](const QString &id) { return m_screen->areaOf(id).value_or(QRectF()); };
     const QRectF stage = placeOf(u"viewport"_s);
     const auto isAt = [&stage](const QRectF &place, double left, double top, double width, double height) {
         constexpr double tolerance = 1;
@@ -255,7 +255,7 @@ void CourtroomPageTest::aChatboxWithoutSizesHasThoseOfTheTheme()
     };
     QCOMPARE(sizeFor(u"Maya"_s, u"/plain/"_s), 20);
     // 18 points of AO2's scene, which is 192 pixels high.
-    const double stage = m_screen->placeOf(u"viewport"_s).value_or(QRectF()).height();
+    const double stage = m_screen->areaOf(u"viewport"_s).value_or(QRectF()).height();
     QCOMPARE(sizeFor(u"Phoenix"_s, u"/large/"_s), qRound(stage * 24 / 192));
 }
 
@@ -337,7 +337,7 @@ void CourtroomPageTest::aMessageFollowsItsWholeStyle()
     style.lineHeight = 60;
     style.textAlignment = Qt::AlignRight;
     style.textShadows = {{.offset = {0, 100}, .color = Qt::red}};
-    text.followStyle(style);
+    text.applyStyle(style);
     text.show({.isVisible = true, .showname = {}, .before = {}, .text = {.text = u"HH"_s}, .shown = 2});
     QImage shown = m_window->grabWindow().copy(0, 0, 200, 200);
     const auto areaOf = [&shown](const QColor &color) {

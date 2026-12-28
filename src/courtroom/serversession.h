@@ -94,7 +94,7 @@ private:
 
     void send(ao2::PacketToServer packet);
     void passOn(const ao2::PacketToClient &packet);
-    void admit(std::optional<int> mark, const std::shared_ptr<PlayerSession> &player);
+    void connectPlayer(std::optional<int> mark, const std::shared_ptr<PlayerSession> &player);
     void announcePlayers();
     void replaceDetails(ServerDetails details);
 

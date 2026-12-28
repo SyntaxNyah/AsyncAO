@@ -107,8 +107,8 @@ private:
 
     static void drop(PlayingSong &song);
     void check();
-    void takeStarted(PlayingSong &song);
-    void takeFailed(quint64 id, const QString &text);
+    void onSongStarted(PlayingSong &song);
+    void onSongFailed(quint64 id, const QString &text);
     // Null once it was dropped.
     [[nodiscard]] PlayingSong *find(quint64 id) const;
     [[nodiscard]] PlayingSong *latest(std::size_t channel) const;

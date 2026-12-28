@@ -28,12 +28,12 @@ class ChatText : public ui::EmbeddedItem
 public:
     explicit ChatText(QQuickItem *parent = nullptr, timing::TimeSource &time = timing::TimeSource::ofComputer());
 
-    void followStyle(const ui::ComputedStyle &style) override;
+    void applyStyle(const ui::ComputedStyle &style) override;
     void show(const stage::ShownText &text);
     // As much as has appeared.
     [[nodiscard]] QString text() const { return m_text.first(m_shown); }
     // Where a letter is, also one that has not appeared yet.
-    [[nodiscard]] QPointF placeOf(qsizetype letter) const;
+    [[nodiscard]] QPointF positionOf(qsizetype letter) const;
 
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
@@ -55,7 +55,7 @@ private:
     void breakLines();
     [[nodiscard]] std::shared_ptr<QTextLayout> makeLayout(bool hasColors) const;
     [[nodiscard]] QTextCharFormat formatOf(const courtroom::LetterStyle &style, bool hasColors) const;
-    void takeMovingLetters();
+    void collectMovingLetters();
     [[nodiscard]] LetterTime time() const;
     void moveLetters();
     void addText(QSGNode &node, QTextLayout *layout, QTextLayout *shadowLayout, QPointF place) const;

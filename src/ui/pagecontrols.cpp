@@ -101,20 +101,22 @@ QSizeF controlSizeOf(const Node &node)
 
 void PageControls::add(Node &node)
 {
-    const auto act = [this, &node](const QString &attribute) {
+    const auto requestAction = [this, &node](const QString &attribute) {
         if (const auto request = Request::writtenFor(*node.element, attribute)) {
             Q_EMIT actionRequested(*request);
         }
     };
-    connect(node.item, &ElementItem::clicked, &m_page.screen, [this, act, &node] {
+    connect(node.item, &ElementItem::clicked, &m_page.screen, [this, requestAction, &node] {
         // The action can take the element away.
         if (const QString sound = wordFor(*node.element, u"click-sound"_s); !sound.isEmpty()) {
             Q_EMIT soundWanted(sound);
         }
-        act(u"on-click"_s);
+        requestAction(u"on-click"_s);
     });
-    connect(node.item, &ElementItem::doubleClicked, &m_page.screen, [act] { act(u"on-double-click"_s); });
-    connect(node.item, &ElementItem::rightClicked, &m_page.screen, [act] { act(u"on-right-click"_s); });
+    connect(node.item, &ElementItem::doubleClicked, &m_page.screen,
+            [requestAction] { requestAction(u"on-double-click"_s); });
+    connect(node.item, &ElementItem::rightClicked, &m_page.screen,
+            [requestAction] { requestAction(u"on-right-click"_s); });
     connect(node.item, &ElementItem::pulledAway, &m_page.screen, [this, &node](QPointF start, QPointF pointer) {
         Q_EMIT pulledAway(wordFor(*node.element, u"drag"_s), start, pointer);
     });

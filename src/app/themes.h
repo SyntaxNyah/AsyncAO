@@ -84,8 +84,8 @@ private:
     [[nodiscard]] QString wantedSubtheme() const;
     void choose();
     void load();
-    void take(const Reading &reading);
-    void follow(const Files &files);
+    void applyLoaded(const Reading &reading);
+    void watchFiles(const Files &files);
     void checkFiles();
 
     config::Settings &m_settings;

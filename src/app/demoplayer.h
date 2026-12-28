@@ -130,13 +130,13 @@ private:
     void useAssets();
     void advance();
     // What the next event does while it plays.
-    void takeNext();
+    void processNextEvent();
     // The stage shows this moment. The message has been going on for as long as it was played.
     void show(const demo::Moment &moment, std::chrono::milliseconds position, std::chrono::milliseconds played);
     void goToEvent(qsizetype event);
     void step(int by);
-    void followSongs();
-    void followShownEvidence();
+    void updateSongs();
+    void updateShownEvidence();
     void setLineOf(qsizetype event);
     // The texts that an additive message goes on from.
     [[nodiscard]] stage::PastText textBefore(qsizetype message) const;

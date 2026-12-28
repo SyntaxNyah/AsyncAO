@@ -50,7 +50,7 @@ Session::Session(int number, std::shared_ptr<Room> room, config::Settings &setti
             qCWarning(lcSound).noquote() << "no sound:" << problem;
         }
     });
-    m_stage->volumes.followApplication();
+    m_stage->volumes.connectApplicationState();
     connect(m_room.get(), &Room::changed, this, &Session::changed);
     connect(m_room.get(), &Room::entered, this, &Session::changed);
     connect(m_room.get(), &Room::awayChanged, this, &Session::changed);
@@ -74,7 +74,7 @@ void Session::setInFront(bool isInFront)
     }
     m_isInFront = isInFront;
     m_unread = 0;
-    followPlace();
+    updateMuted();
     if (!isInFront) {
         m_panels.reset();
     }
@@ -84,10 +84,10 @@ void Session::setInFront(bool isInFront)
 void Session::setQuiet(bool isQuiet)
 {
     m_isQuiet = isQuiet;
-    followPlace();
+    updateMuted();
 }
 
-void Session::followPlace()
+void Session::updateMuted()
 {
     m_stage->volumes.setSilent(!m_isInFront || m_isQuiet);
 }

@@ -213,7 +213,7 @@ bool SoundReader::readNext()
     if (isLoopEnd) {
         frames.resize(static_cast<std::size_t>(end - begin));
     }
-    keep(frames, begin);
+    keepForLoop(frames, begin);
     give(frames);
     if (isLoopEnd) {
         endPass();
@@ -221,7 +221,7 @@ bool SoundReader::readNext()
     return true;
 }
 
-void SoundReader::keep(std::span<const Frame> frames, qint64 at)
+void SoundReader::keepForLoop(std::span<const Frame> frames, qint64 at)
 {
     if (!m_options.isLooping) {
         return;

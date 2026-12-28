@@ -113,7 +113,7 @@ void ElementItem::setPainted(std::vector<Painted> elements, bool usesOwnLetters)
     }
 }
 
-void ElementItem::takeFrame(const QHash<QString, QImage> &pictures)
+void ElementItem::updateMovingPicture(const QHash<QString, QImage> &pictures)
 {
     if (!m_imageName.isEmpty()) {
         m_image = pictures.value(m_imageName);

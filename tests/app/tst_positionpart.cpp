@@ -126,7 +126,7 @@ void PositionPartTest::thePlayerCanGoBack()
     play();
     openList();
     QVERIFY(m_screen->item(u"position-usual"_s) == nullptr);
-    m_courtroom->stand(u"jud"_s);
+    m_courtroom->setPosition(u"jud"_s);
     m_screen->ensurePolished();
     QVERIFY(m_courtroom->isJudge());
     click(u"position-usual"_s);

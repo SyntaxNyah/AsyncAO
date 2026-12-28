@@ -15,7 +15,7 @@ namespace ao::app {
 // For an entry of a list that the server can replace while the player clicks it. The list has a number of its own.
 [[nodiscard]] QString entryId(int list, qsizetype place);
 // Nothing for an entry of an older list. The id can go on after another "-".
-[[nodiscard]] std::optional<int> placeOf(const QString &id, int list);
+[[nodiscard]] std::optional<int> entryIndex(const QString &id, int list);
 
 // As they are called everywhere; by their number when they have no name at all.
 [[nodiscard]] QString shownName(const courtroom::Player &player);

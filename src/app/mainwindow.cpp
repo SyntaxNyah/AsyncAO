@@ -62,8 +62,8 @@ MainWindow::MainWindow(Services services, QList<QUrl> serverListAddresses)
 {
     setTitle(QGuiApplication::applicationName());
     resize(defaultWidth, defaultHeight);
-    m_place = std::make_unique<WindowPlace>(*this, *m_services.settings);
-    connect(m_services.themes, &Themes::changed, this, &MainWindow::followTheme);
+    m_windowPlace = std::make_unique<WindowPlace>(*this, *m_services.settings);
+    connect(m_services.themes, &Themes::changed, this, &MainWindow::onThemeChanged);
     connect(m_services.updates, &Updates::changed, this, &MainWindow::showUpdate);
     connect(&m_hotkeys, &Hotkeys::requested, this, [this](const ui::Request &request) {
         if (m_screen != nullptr && m_overlay == nullptr) {
@@ -96,7 +96,7 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
     connect(session, &Session::changed, this, &MainWindow::showSessions);
     const auto showPlaceInFront = [this, session] {
         if (session == m_session) {
-            showPlace();
+            updatePresence();
         }
     };
     connect(session->courtroom().get(), &Courtroom::changed, session, showPlaceInFront);
@@ -105,11 +105,11 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
     // Until the player comes back to it; a window in use does not blink.
     connect(session->courtroom().get(), &Courtroom::playerCalled, session, [this, session](const QString &text) {
         alert(0);
-        m_services.notifications->tell(session->room()->server().name, text);
+        m_services.notifications->notify(session->room()->server().name, text);
     });
     connect(room.get(), &Room::entered, session, [this, session] {
         if (session == m_session && !isDemoInUse()) {
-            openPlaceOf(session);
+            openScreenOf(session);
         }
     });
     connect(room.get(), &Room::changed, session, [this, session] {
@@ -134,17 +134,17 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
     bringToFront(session);
 }
 
-void MainWindow::showPlace() const
+void MainWindow::updatePresence() const
 {
     const Courtroom &courtroom = *m_session->courtroom();
-    PlayerPlace place{.character = courtroom.character(), .showname = {}, .area = room()->areaName()};
+    PlayerLocation place{.character = courtroom.character(), .showname = {}, .area = room()->areaName()};
     if (!place.character.isEmpty()) {
         place.showname = courtroom.showname().isEmpty() ? courtroom.usualShowname() : courtroom.showname();
     }
-    m_services.presence->setPlace(place);
+    m_services.presence->setLocation(place);
 }
 
-void MainWindow::openPlaceOf(const Session *session)
+void MainWindow::openScreenOf(const Session *session)
 {
     open(session == nullptr ? QString(firstScreen) : session->room()->hasEntered() ? u"courtroom"_s : u"wardrobe"_s);
 }
@@ -161,13 +161,13 @@ void MainWindow::bringToFront(Session *session)
         if (session != nullptr) {
             session->setInFront(true);
             m_services.presence->enterServer(room()->server().listedName);
-            showPlace();
+            updatePresence();
         } else {
             m_services.presence->leaveServer();
         }
         m_services.themes->setServerSubtheme(session != nullptr ? room()->subtheme() : QString());
     }
-    openPlaceOf(session);
+    openScreenOf(session);
 }
 
 bool MainWindow::canAddPlayer() const
@@ -182,7 +182,7 @@ void MainWindow::addPlayer()
         return;
     }
     m_note.clear();
-    m_newPlayer = room()->another();
+    m_newPlayer = room()->createAnotherPlayer();
     connect(m_newPlayer.get(), &Room::ready, this, [this] {
         const std::shared_ptr<Room> added = std::exchange(m_newPlayer, nullptr);
         added->disconnect(this);
@@ -209,7 +209,7 @@ std::function<bool(const std::unique_ptr<Session> &)> MainWindow::endsWith(const
     };
 }
 
-void MainWindow::leave(const Session &session)
+void MainWindow::closeSession(const Session &session)
 {
     const auto isLeaving = endsWith(session);
     if (m_newPlayer != nullptr && session.room()->isFirstPlayer() && m_newPlayer->isConnectedWith(*session.room())) {
@@ -236,7 +236,7 @@ void MainWindow::leave(const Session &session)
     showSessions();
 }
 
-void MainWindow::askToLeave(const Session &session)
+void MainWindow::askToCloseSession(const Session &session)
 {
     const bool endsOthers = std::ranges::count_if(m_sessions, endsWith(session)) > 1;
     // A theme that cannot ask does not keep the player here.
@@ -244,7 +244,7 @@ void MainWindow::askToLeave(const Session &session)
         m_leaving = session.number();
         showSessions();
     } else {
-        leave(session);
+        closeSession(session);
     }
 }
 
@@ -256,7 +256,7 @@ void MainWindow::showLost(const Session &session)
     const auto first = std::ranges::find_if(m_sessions, [&session](const auto &each) {
         return each->isLost() && each->room()->isFirstPlayer() && each->room()->isConnectedWith(*session.room());
     });
-    leave(first != m_sessions.end() ? **first : session);
+    closeSession(first != m_sessions.end() ? **first : session);
     open(QString(firstScreen));
     if (auto *page = m_screen->findChild<ServerListPage *>(Qt::FindDirectChildrenOnly)) {
         page->showLost(server, reason);
@@ -332,7 +332,7 @@ void MainWindow::open(const QString &screenName)
     }
     m_wanted = screenName;
     if (theme() == nullptr) {
-        // Comes back here through followTheme().
+        // Comes back here through onThemeChanged().
         return;
     }
     if (!hasScreen(screenName)) {
@@ -344,7 +344,7 @@ void MainWindow::open(const QString &screenName)
     showScreen(*kind);
 }
 
-void MainWindow::followTheme()
+void MainWindow::onThemeChanged()
 {
     m_checked.clear();
     if (m_overlay != nullptr) {
@@ -358,7 +358,7 @@ void MainWindow::followTheme()
     if (const ScreenKind *kind = kindOf(m_wanted); kind != nullptr && canOpen(*kind)) {
         open(m_wanted);
     } else {
-        openPlaceOf(m_session);
+        openScreenOf(m_session);
     }
     if (!isVisible()) {
         // Not show(), which would forget that it is maximised.
@@ -366,7 +366,7 @@ void MainWindow::followTheme()
     }
 }
 
-void MainWindow::followPlayer(ui::Screen &screen) const
+void MainWindow::connectUserStyle(ui::Screen &screen) const
 {
     const auto show = [this, &screen] {
         // The screen of a theme that was just left has none any more.
@@ -474,7 +474,7 @@ void MainWindow::addActions(ui::Screen &screen)
     const auto onLeaving = [this, &actions](const QString &name, const Handlers::Handler &handler) {
         // Those with a number are about one of the servers.
         actions.onAction(name, {{u"servers.open"_s}}, [this, handler](const QString &argument) {
-            leaveDemo([handler, argument] { handler(argument); });
+            askBeforeLeavingDemo([handler, argument] { handler(argument); });
         });
     };
     onLeaving(u"open"_s, [this](const QString &screenName) { open(screenName); });
@@ -482,12 +482,12 @@ void MainWindow::addActions(ui::Screen &screen)
         if (m_session != nullptr && m_session->isLost()) {
             showLost(*m_session);
         } else {
-            openPlaceOf(m_session);
+            openScreenOf(m_session);
         }
     });
     onLeaving(u"leave"_s, [this](const QString &) {
         if (m_session != nullptr) {
-            askToLeave(*m_session);
+            askToCloseSession(*m_session);
         }
     });
     onLeaving(u"server"_s, [this](const QString &number) {
@@ -499,13 +499,13 @@ void MainWindow::addActions(ui::Screen &screen)
     });
     onLeaving(u"server.leave"_s, [this](const QString &number) {
         if (const Session *session = sessionOf(number)) {
-            askToLeave(*session);
+            askToCloseSession(*session);
         }
     });
     onLeaving(u"server.leave.sure"_s, [this](const QString &) {
         const auto number = std::exchange(m_leaving, std::nullopt);
         if (const Session *session = number ? sessionOf(QString::number(*number)) : nullptr) {
-            leave(*session);
+            closeSession(*session);
         }
     });
     actions.onAction(u"server.leave.cancel"_s, [this](const QString &) {
@@ -560,7 +560,7 @@ void MainWindow::showScreen(const ScreenKind &kind)
     (this->*kind.addPages)(*screen);
     addActions(*screen);
     screen->setCommonModel(sessionsModel());
-    followPlayer(*screen);
+    connectUserStyle(*screen);
     reportUnknownNames(*screen, screenName);
     screen->setSize(size());
     screen->ensurePolished();
@@ -583,10 +583,10 @@ void MainWindow::showScreen(const ScreenKind &kind)
     m_notice.setAlone(false);
     m_shownSession = m_session;
     showUpdate();
-    followPanels();
+    showPanelWindows();
 }
 
-void MainWindow::followPanels()
+void MainWindow::showPanelWindows()
 {
     if (m_session == nullptr || !hasScreen(PanelWindow::screenName)) {
         return;
@@ -597,11 +597,11 @@ void MainWindow::followPanels()
         connect(m_session->panels(), &PanelWindows::opened, this, [this](ui::Screen &screen) {
             // Other screens open in the main window.
             handlersFor(screen).onAction(u"open"_s, [this](const QString &screenName) {
-                leaveDemo([this, screenName] { open(screenName); });
+                askBeforeLeavingDemo([this, screenName] { open(screenName); });
                 requestActivate();
             });
             reportUnknownNames(screen, PanelWindow::screenName);
-            followPlayer(screen);
+            connectUserStyle(screen);
         });
     }
     m_session->panels()->setHome(*m_screen);
@@ -625,7 +625,7 @@ void MainWindow::showUpdate()
         }
         m_overlay = new ui::Screen(theme(), updateScreen, m_services.updates->model(), contentItem());
         new UpdatePage(*m_overlay, *m_services.updates);
-        followPlayer(*m_overlay);
+        connectUserStyle(*m_overlay);
         reportUnknownNames(*m_overlay, updateScreen);
         m_overlay->setZ(1);
         m_overlay->setSize(size());
@@ -657,7 +657,7 @@ bool MainWindow::mustAskAboutDemo() const
     return isDemoUnsaved() && hasScreen(u"demo"_s) && hasAction(*theme()->screen(u"demo"_s), DemoPage::discardAction);
 }
 
-void MainWindow::leaveDemo(const std::function<void()> &go)
+void MainWindow::askBeforeLeavingDemo(const std::function<void()> &go)
 {
     if (!mustAskAboutDemo()) {
         go();
@@ -667,14 +667,14 @@ void MainWindow::leaveDemo(const std::function<void()> &go)
         // It would hide the question.
         m_services.updates->later();
     }
-    m_demoEditor->leave(go);
+    m_demoEditor->askBeforeLeaving(go);
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     if (mustAskAboutDemo()) {
         event->ignore();
-        leaveDemo([this] { close(); });
+        askBeforeLeavingDemo([this] { close(); });
     } else {
         QQuickWindow::closeEvent(event);
     }

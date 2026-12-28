@@ -21,7 +21,7 @@ public:
     ~PageSelection() override = default;
     Q_DISABLE_COPY_MOVE(PageSelection)
 
-    void follow(Node &node);
+    void connectNode(Node &node);
     // After elements or texts came or went.
     void update();
     // Scrolls while the mouse is held outside of what scrolls. True while it does.
@@ -41,7 +41,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    struct Place
+    struct TextPosition
     {
         // Only compared with the texts that are on the page.
         const Box *text = nullptr;
@@ -55,18 +55,18 @@ private:
 
     void start(Node &node, QPointF pointer);
     void selectWord(Node &node, QPointF pointer);
-    void reach(QPointF pointer);
-    void select(const Place &from, const Place &to);
+    void extendTo(QPointF pointer);
+    void select(const TextPosition &from, const TextPosition &to);
     // Everything in the element that can be selected, in the order of the markup.
     [[nodiscard]] std::vector<Text> textsIn(Node &scope) const;
-    [[nodiscard]] std::optional<Place> placeAt(QPointF pointer) const;
+    [[nodiscard]] std::optional<TextPosition> textPositionAt(QPointF pointer) const;
     [[nodiscard]] Node *scrollerAround(const Node &node) const;
 
     Page &m_page;
     // What the selection stays inside of; nothing without a selection.
     Node *m_scope = nullptr;
-    Place m_from;
-    Place m_to;
+    TextPosition m_from;
+    TextPosition m_to;
     std::vector<Node *> m_changed;
     // While the button is down: the element that was pressed, and where the mouse is in the window.
     Node *m_held = nullptr;

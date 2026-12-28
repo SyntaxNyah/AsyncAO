@@ -73,9 +73,9 @@ void SceneTest::layersLieWhereAo2PutsThem()
 {
     Layer layer{.picture = moving({QRect(0, 0, 10, 10)}), .offset = QPointF(0.25, -0.1)};
     QCOMPARE(show(layer).place, QRectF(100, -10, 100, 100));
-    QCOMPARE(show(layer).placeOf(QRectF(0, 0, 10, 10)), QRectF(100, -10, 10, 10));
+    QCOMPARE(show(layer).unturnedAreaOf(QRectF(0, 0, 10, 10)), QRectF(100, -10, 10, 10));
     layer.isMirrored = true;
-    QCOMPARE(show(layer).placeOf(QRectF(0, 0, 10, 10)), QRectF(190, -10, 10, 10));
+    QCOMPARE(show(layer).unturnedAreaOf(QRectF(0, 0, 10, 10)), QRectF(190, -10, 10, 10));
     layer.fit = Fit::Stretch;
     layer.offset = {};
     QCOMPARE(show(layer).place, QRectF(QPointF(), stage));

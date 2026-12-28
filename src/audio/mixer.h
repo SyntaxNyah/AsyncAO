@@ -144,7 +144,7 @@ private:
         std::array<Song, mostSongs> songs;
     };
 
-    void follow(Command &command);
+    void execute(Command &command);
     void add(PlaySound &sound);
     void add(PlaySong &song);
     // Each frame of the part as loud as the volume is by then.
@@ -156,8 +156,8 @@ private:
     static void startWaiting(Music &music, std::size_t frames);
     void mixSong(Song &song, std::span<Frame> block);
     static Song *find(Music &music, Song::State state);
-    static void leave(Song &song, std::chrono::milliseconds fade);
-    void keepTime(Clock::time_point now);
+    static void fadeOut(Song &song, std::chrono::milliseconds fade);
+    void updateClock(Clock::time_point now);
 
     Ring<Command> m_commands;
     std::array<Voices, groupCount> m_groups;

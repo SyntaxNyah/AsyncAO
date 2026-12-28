@@ -25,12 +25,12 @@ void NotificationsTest::theyShowOnlyWhileThePlayerIsAway()
     const auto show = [&shown](const QString &title, const QString &text) { shown.append(title + u'|' + text); };
     Notifications notifications(settings, show);
     // No window of this program is open.
-    notifications.tell(u"Court"_s, u"Nick:\n  Hello "_s + QString(1000, u'!'));
+    notifications.notify(u"Court"_s, u"Nick:\n  Hello "_s + QString(1000, u'!'));
     QCOMPARE(shown.size(), 1);
     QVERIFY(shown.constFirst().startsWith(u"Court|Nick: Hello !"_s));
     QVERIFY(shown.constFirst().size() < 250);
     // Too soon after the first one.
-    notifications.tell(u"Court"_s, u"Again"_s);
+    notifications.notify(u"Court"_s, u"Again"_s);
     QCOMPARE(shown.size(), 1);
 
     QWindow window;
@@ -38,7 +38,7 @@ void NotificationsTest::theyShowOnlyWhileThePlayerIsAway()
     window.requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(&window));
     Notifications others(settings, show);
-    others.tell(u"Court"_s, u"In front"_s);
+    others.notify(u"Court"_s, u"In front"_s);
     QCOMPARE(shown.size(), 1);
 }
 
@@ -49,7 +49,7 @@ void NotificationsTest::theSettingTurnsThemOff()
     settings.showsNotifications.set(false);
     int shown = 0;
     Notifications notifications(settings, [&shown](const QString &, const QString &) { ++shown; });
-    notifications.tell(u"Court"_s, u"Hello"_s);
+    notifications.notify(u"Court"_s, u"Hello"_s);
     QCOMPARE(shown, 0);
 }
 

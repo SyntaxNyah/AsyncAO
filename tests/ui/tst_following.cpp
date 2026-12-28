@@ -188,16 +188,16 @@ void FollowingTest::aShortenedTextGetsItsLettersBack()
     Screen screen(*theme, u"test"_s, {});
     screen.setSize(wide);
     screen.ensurePolished();
-    const auto before = screen.placeOf(u"label"_s);
+    const auto before = screen.areaOf(u"label"_s);
     QVERIFY(before.has_value());
 
     screen.setSize(narrow);
     screen.ensurePolished();
-    QCOMPARE_NE(screen.placeOf(u"label"_s), before);
+    QCOMPARE_NE(screen.areaOf(u"label"_s), before);
 
     screen.setSize(wide);
     screen.ensurePolished();
-    QCOMPARE(screen.placeOf(u"label"_s), before);
+    QCOMPARE(screen.areaOf(u"label"_s), before);
 }
 
 void FollowingTest::anotherFontHasItsOwnLetters()

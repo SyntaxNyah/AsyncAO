@@ -120,14 +120,14 @@ private:
     // A theme that cannot ask does not keep the player here.
     [[nodiscard]] bool mustAskAboutDemo() const;
     // Runs this, but asks first when it would lose changes to the demo.
-    void leaveDemo(const std::function<void()> &go);
+    void askBeforeLeavingDemo(const std::function<void()> &go);
     [[nodiscard]] const std::shared_ptr<const ui::Theme> &theme() const { return m_services.themes->theme(); }
     [[nodiscard]] bool hasScreen(const QString &screenName) const;
     // Builds everything again, from the theme as it is now.
-    void followTheme();
+    void onThemeChanged();
     // Lets the player change the sizes on a screen, and shows those they have chosen.
     // The sizes that the player has given it.
-    void followPlayer(ui::Screen &screen) const;
+    void connectUserStyle(ui::Screen &screen) const;
     // The parts of all screens get the sizes that the theme gives them.
     void resetSizes();
     void showScreen(const ScreenKind &kind);
@@ -135,7 +135,7 @@ private:
     // Lays "What's new" over the screen or takes it away, as the updates ask for.
     void showUpdate();
     // Lets the panels of the courtroom have windows.
-    void followPanels();
+    void showPanelWindows();
     void enter(const std::shared_ptr<Room> &room);
     // Another player on the connection to the server in front. It gets a tab once the server has agreed.
     [[nodiscard]] bool canAddPlayer() const;
@@ -145,25 +145,25 @@ private:
     // Those that end when this one does, itself among them: the first player takes the whole connection along.
     [[nodiscard]] static std::function<bool(const std::unique_ptr<Session> &)> endsWith(const Session &session);
     // If it was in front, the one beside it comes there.
-    void leave(const Session &session);
+    void closeSession(const Session &session);
     // The same, but asks first when others would end with it.
-    void askToLeave(const Session &session);
+    void askToCloseSession(const Session &session);
     void showLost(const Session &session);
     // Of the server in front, on the player's Discord profile.
-    void showPlace() const;
+    void updatePresence() const;
     void showSessions();
     // For the tabs, which every screen can have.
     [[nodiscard]] ui::Model sessionsModel() const;
     [[nodiscard]] Session *sessionOf(const QString &number) const;
     [[nodiscard]] const std::shared_ptr<Room> &room() const { return m_session->room(); }
-    void openPlaceOf(const Session *session);
+    void openScreenOf(const Session *session);
 
     Services m_services;
     Hotkeys m_hotkeys{*m_services.settings};
     QList<QUrl> m_serverListAddresses;
     ThemeNotice m_notice;
     // Made once the window has its usual size.
-    std::unique_ptr<WindowPlace> m_place;
+    std::unique_ptr<WindowPlace> m_windowPlace;
     // The screen the player asked for last.
     QString m_wanted;
     QString m_screenName;

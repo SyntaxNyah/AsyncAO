@@ -22,7 +22,7 @@ public:
     Q_DISABLE_COPY_MOVE(Notifications)
     ~Notifications() override;
 
-    void tell(const QString &title, const QString &text);
+    void notify(const QString &title, const QString &text);
 
 private:
     const config::Settings &m_settings;

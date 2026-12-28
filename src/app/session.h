@@ -59,7 +59,7 @@ Q_SIGNALS:
 private:
     struct Stage;
 
-    void followPlace();
+    void updateMuted();
 
     int m_number;
     std::shared_ptr<Room> m_room;

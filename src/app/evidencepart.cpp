@@ -30,15 +30,15 @@ EvidencePart::EvidencePart(ui::Screen &screen, Courtroom &courtroom, QObject *pa
             Q_EMIT changed();
         }
     });
-    followDraft();
+    updateDraftPicture();
     connect(&m_courtroom.evidence(), &Evidence::changed, this, [this] {
-        followDraft();
+        updateDraftPicture();
         Q_EMIT changed();
     });
     connect(&m_courtroom.evidencePictures(), &EvidencePictures::changed, this, &EvidencePart::changed);
 }
 
-void EvidencePart::followDraft()
+void EvidencePart::updateDraftPicture()
 {
     const auto &draft = m_courtroom.evidence().draft();
     if (!draft) {
@@ -66,7 +66,7 @@ void EvidencePart::handleInput()
     // What is on the stage.
     m_handlers.onAction(u"evidence.open"_s, [this, &evidence](const QString &) {
         if (const auto &shown = m_courtroom.shownEvidence()) {
-            evidence.setOwn(false);
+            evidence.setShowsInventory(false);
             evidence.choose(shown->index);
             evidence.open();
         }
@@ -88,7 +88,7 @@ void EvidencePart::handleInput()
     m_handlers.onAction(u"evidence.copy"_s, [&evidence](const QString &) { evidence.copy(); });
     m_handlers.onAction(u"evidence.show"_s, [this, &evidence](const QString &which) {
         show(std::nullopt);
-        evidence.setOwn(which == u"own");
+        evidence.setShowsInventory(which == u"own");
     });
 }
 
@@ -103,7 +103,7 @@ void EvidencePart::handleWriting()
     m_handlers.onAction(u"evidence.close"_s, [&evidence](const QString &) { evidence.close(); });
     m_handlers.onAction(u"evidence.discard"_s, [&evidence](const QString &) { evidence.discard(); });
     m_handlers.onAction(u"evidence.keep-writing"_s, [&evidence](const QString &) { evidence.keepWriting(); });
-    m_handlers.onAction(u"evidence.newer"_s, [&evidence](const QString &) { evidence.takeNewer(); });
+    m_handlers.onAction(u"evidence.newer"_s, [&evidence](const QString &) { evidence.useNewerVersion(); });
     m_handlers.onAction(u"evidence.delete"_s, [&evidence](const QString &) { evidence.remove(); });
     m_handlers.onAction(u"evidence.save"_s, [this, &evidence](const QString &) {
         if (!evidence.save()) {
@@ -220,10 +220,10 @@ void EvidencePart::addTo(ui::Model &model) const
                         {u"evidence.changed"_s, flag(evidence.hasNewer())}});
     const QStringList &files = m_courtroom.inventory().saved();
     model.fields.insert(u"evidence.file"_s, m_fileName);
-    model.texts.insert({{u"evidence.own"_s, flag(evidence.isOwn())},
-                        {u"evidence.area"_s, flag(!evidence.isOwn())},
+    model.texts.insert({{u"evidence.own"_s, flag(evidence.showsInventory())},
+                        {u"evidence.area"_s, flag(!evidence.showsInventory())},
                         {u"evidence.copied"_s, flag(evidence.isCopied())},
-                        {u"evidence.files"_s, flag(m_showsFiles && evidence.isOwn())},
+                        {u"evidence.files"_s, flag(m_showsFiles && evidence.showsInventory())},
                         {u"evidence.files.any"_s, flag(!files.isEmpty())},
                         {u"evidence.file.known"_s, flag(files.contains(m_fileName.trimmed(), Qt::CaseInsensitive))},
                         {u"evidence.file.failed"_s, flag(!m_failedFile.isEmpty())}});

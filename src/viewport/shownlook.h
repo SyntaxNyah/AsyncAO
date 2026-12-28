@@ -59,6 +59,6 @@ struct ShownLook
 
 [[nodiscard]] ShownLook lookAt(const look::Look &look, images::Time time, QSizeF stage);
 // Where the look brings a picture that would lie there.
-[[nodiscard]] QRectF placeWith(const look::Look &look, const QRectF &place, images::Time time, QSizeF stage);
+[[nodiscard]] QRectF areaWithLook(const look::Look &look, const QRectF &area, images::Time time, QSizeF stage);
 
 } // namespace ao::viewport

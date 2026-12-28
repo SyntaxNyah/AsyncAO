@@ -36,9 +36,9 @@ public:
     // The indexes go up.
     void removeChildren(Node &node, const std::vector<std::size_t> &indexes);
     // Gives an element that only had its place everything else.
-    void fill(Element &element, Box &box);
+    void fillContent(Element &element, Box &box);
     // Takes that away. The box is replaced by one that only has its place.
-    void empty(Element &element, Box &box);
+    void clearContent(Element &element, Box &box);
 
     void applyAttributes(Node &node);
     void updatePlaceholder(Node &field);
@@ -92,6 +92,6 @@ private:
 
 // Where the box of an element inside is in the list. The search begins where it is as a rule, because a list can have
 // thousands of them. Every element there has one.
-[[nodiscard]] std::size_t placeOfBox(const Box &parent, const Element &element, std::size_t likely);
+[[nodiscard]] std::size_t indexOfBox(const Box &parent, const Element &element, std::size_t likely);
 
 } // namespace ao::ui

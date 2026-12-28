@@ -42,7 +42,8 @@ void advance(Moment &moment, const Demo &demo)
         moment.recordsTestimony = testimony->isRecorded;
     } else if (const auto *clock = std::get_if<ao2::TI>(&event.what)) {
         if (clock->timer_id >= 0 && static_cast<std::size_t>(clock->timer_id) < moment.clocks.size()) {
-            moment.clocks.at(static_cast<std::size_t>(clock->timer_id)).follow(*clock, Clock::time_point(event.time));
+            moment.clocks.at(static_cast<std::size_t>(clock->timer_id))
+                .applyPacket(*clock, Clock::time_point(event.time));
         }
     }
 }

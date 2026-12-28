@@ -43,8 +43,8 @@ public:
     void placeScrollbar(double pixelRatio);
 
 private:
-    [[nodiscard]] double along(QPointF place) const;
-    [[nodiscard]] double start(const QRectF &area) const { return along(area.topLeft()); }
+    [[nodiscard]] double coordinateOf(QPointF place) const;
+    [[nodiscard]] double start(const QRectF &area) const { return coordinateOf(area.topLeft()); }
     [[nodiscard]] double length(const QRectF &area) const;
     // Where the thumb can be.
     [[nodiscard]] QRectF trackArea() const;
