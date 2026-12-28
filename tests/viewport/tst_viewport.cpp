@@ -71,6 +71,12 @@ int drawsWithin(TextureWindow &window, std::chrono::milliseconds time)
     return draws;
 }
 
+// However busy the computer is.
+bool drawsSoon(TextureWindow &window)
+{
+    return QTest::qWaitFor([&window] { return drawsWithin(window, 20ms) > 0; });
+}
+
 // Of any color in any pixel.
 int largestDifference(const QImage &one, const QImage &other)
 {
@@ -304,30 +310,39 @@ void ViewportTest::nothingIsDrawnWhileNothingChanges()
     Viewport viewport(window.contentItem());
     viewport.setSize(stage);
     viewport.setLayers({{.picture = animationOf({filled(stage, Qt::red), filled(stage, Qt::blue)}, still)}});
-    QVERIFY(drawsWithin(window, 300ms) > 0);
-    QCOMPARE(drawsWithin(window, 500ms), 0);
+    QVERIFY(drawsSoon(window));
+    QTRY_COMPARE(drawsWithin(window, 500ms), 0);
 }
 
 void ViewportTest::framesThatFollowAreShownInTime()
 {
     constexpr Time frameTime(100);
-    constexpr std::chrono::milliseconds watched(1050);
-    constexpr int fewest = 7;
-    constexpr int most = 12;
+    constexpr int frames = 10;
+    ao::timing::SteppedTime time;
+    const auto step = std::chrono::ceil<std::chrono::milliseconds>(frameTime);
     TextureWindow window(stage);
-    Viewport viewport(window.contentItem());
+    Viewport viewport(window.contentItem(), Viewport::Ground::Black, time);
     viewport.setSize(stage);
     const Animation picture = animationOf({filled(stage, Qt::red), filled(stage, Qt::blue)}, frameTime);
     // Two that change together are one draw.
     viewport.setLayers({{.picture = picture, .start = viewport.now()}, {.picture = picture, .start = viewport.now()}});
-    QVERIFY(drawsWithin(window, std::chrono::ceil<std::chrono::milliseconds>(frameTime)) > 0);
-    const int draws = drawsWithin(window, watched);
-    QVERIFY2(draws >= fewest && draws <= most, qPrintable(QString::number(draws)));
+    QVERIFY(drawsSoon(window));
+    QTRY_COMPARE(drawsWithin(window, 50ms), 0);
+    for (int frame = 0; frame < frames; ++frame) {
+        time.moveTo(time.now() + step);
+        int draws = 0;
+        QTRY_VERIFY((draws += drawsWithin(window, 20ms)) > 0);
+        QCOMPARE(draws + drawsWithin(window, 20ms), 1);
+    }
 
     viewport.setVisible(false);
     // The frame that was due already may still come.
-    QVERIFY(drawsWithin(window, 200ms) <= 2);
-    QCOMPARE(drawsWithin(window, 400ms), 0);
+    time.moveTo(time.now() + step);
+    QTRY_COMPARE(drawsWithin(window, 50ms), 0);
+    for (int frame = 0; frame < frames; ++frame) {
+        time.moveTo(time.now() + step);
+        QCOMPARE(drawsWithin(window, 20ms), 0);
+    }
 }
 
 void ViewportTest::looksChangeThePicture_data()
@@ -382,8 +397,8 @@ void ViewportTest::onlyLooksThatMoveAreDrawnAgain()
     Layer layer{.picture = animationOf({withPart({120, 120}, {40, 40, 40, 40}, Qt::red)}, still)};
     layer.look = ao::look::readLook(u"outline;shadow;rotate=20;filter=neon"_s);
     viewport.setLayers({layer});
-    QVERIFY(drawsWithin(window, 300ms) > 0);
-    QCOMPARE(drawsWithin(window, 300ms), 0);
+    QVERIFY(drawsSoon(window));
+    QTRY_COMPARE(drawsWithin(window, 300ms), 0);
 
     layer.look = ao::look::readLook(u"motion=sway"_s);
     viewport.setLayers({layer});

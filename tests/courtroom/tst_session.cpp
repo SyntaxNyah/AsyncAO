@@ -3,6 +3,7 @@
 
 #include "courtroom/serversession.h"
 
+#include <QElapsedTimer>
 #include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTest>
@@ -357,6 +358,8 @@ void SessionTest::aStartedClockCountsTheTimeOnTheWay()
     QSignalSpy sent(&session, &ServerSession::packetReady);
     session.receive({.player = {}, .packet = ao2::IDToClient()});
     sent.clear();
+    QElapsedTimer sinceBeforePing;
+    sinceBeforePing.start();
     QVERIFY(sent.wait());
     QTest::qSleep(static_cast<int>(roundTrip.count()));
 
@@ -368,7 +371,8 @@ void SessionTest::aStartedClockCountsTheTimeOnTheWay()
 
     const auto remaining = last<ServerClock>(clocks, 1).remaining(ServerClock::Clock::now());
     QVERIFY(remaining <= milliseconds(minute) - roundTrip / 2);
-    QVERIFY(remaining > milliseconds(minute) - roundTrip * 2);
+    // The time on the way and since, which together are not longer than all of it.
+    QVERIFY(remaining >= milliseconds(minute - sinceBeforePing.elapsed() - 1));
 }
 
 void SessionTest::onlySongsChangeTheMusic_data()
@@ -628,7 +632,7 @@ void SessionTest::aSilentServerIsGone()
     // Each ping would start the time anew if it could.
     QTest::qWait(200);
 
-    QCOMPARE(ended.size(), ends);
+    QTRY_COMPARE(ended.size(), ends);
     // The socket tells it too, later.
     session.end(u"gone"_s);
     QCOMPARE(ended.size(), 1);

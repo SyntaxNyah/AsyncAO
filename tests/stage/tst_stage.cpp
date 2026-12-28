@@ -13,6 +13,7 @@
 #include <QTest>
 
 #include <array>
+#include <functional>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -121,6 +122,11 @@ private:
     void addPicture(const QString &path, const QColor &color);
     void addMoving(const QString &path) { addFile(path + u".webp"_s, QByteArray::fromHex(movingWebp)); }
     void addFile(const QString &path, const QByteArray &bytes);
+    // The stage anew, by a time that only playUntil moves. How fast the computer is does not matter then.
+    void useSteppedTime();
+    // Goes on once the files are there.
+    bool playUntil(const std::function<bool()> &isReached);
+    void makeStage(ao::timing::TimeSource &time);
     void add(const ChatMessage &message) { m_stage->add(std::make_shared<const ChatMessage>(message)); }
     // The layers from the farthest to the nearest, by the names of their pictures.
     [[nodiscard]] QStringList layers() const { return layersOf(m_viewports->scene); }
@@ -133,6 +139,7 @@ private:
     std::unique_ptr<Sounds> m_sounds;
     std::unique_ptr<ao::audio::AudioPlayer> m_player;
     std::unique_ptr<QQuickWindow> m_window;
+    std::unique_ptr<ao::timing::SteppedTime> m_time;
     std::unique_ptr<ao::stage::Viewports> m_viewports;
     std::unique_ptr<Stage> m_stage;
 };
@@ -180,7 +187,13 @@ void StageTest::init()
     m_player = std::make_unique<ao::audio::AudioPlayer>(ao::audio::AudioPlayer::Device::None);
     m_window = std::make_unique<QQuickWindow>();
     m_window->resize(windowSize);
-    m_viewports = std::make_unique<ao::stage::Viewports>();
+    makeStage(ao::timing::TimeSource::ofComputer());
+}
+
+void StageTest::makeStage(ao::timing::TimeSource &time)
+{
+    m_stage.reset();
+    m_viewports = std::make_unique<ao::stage::Viewports>(time);
     for (Viewport *viewport :
          {&m_viewports->scene, &m_viewports->overChatbox, &m_viewports->sticker, &m_viewports->comment}) {
         viewport->setParentItem(m_window->contentItem());
@@ -192,10 +205,42 @@ void StageTest::init()
     m_stage->setBackground({.name = u"Court"_s, .position = std::nullopt});
 }
 
+void StageTest::useSteppedTime()
+{
+    m_time = std::make_unique<ao::timing::SteppedTime>();
+    makeStage(*m_time);
+}
+
+bool StageTest::playUntil(const std::function<bool()> &isReached)
+{
+    constexpr milliseconds step(10);
+    constexpr milliseconds longest(20'000);
+    const auto isLoaded = [this] { return !m_stage->isLoading() && !m_sprites->isLoading() && !m_sounds->isLoading(); };
+    // What has come is taken first by everyone who waited for it, and can lead to more.
+    const auto isSettled = [&] {
+        if (!isLoaded()) {
+            return false;
+        }
+        QCoreApplication::processEvents();
+        return isLoaded();
+    };
+    for (milliseconds played(0); played < longest; played += step) {
+        if (!QTest::qWaitFor(isSettled)) {
+            return false;
+        }
+        if (isReached()) {
+            return true;
+        }
+        m_time->moveTo(m_time->now() + step);
+    }
+    return false;
+}
+
 void StageTest::cleanup()
 {
     m_stage.reset();
     m_viewports.reset();
+    m_time.reset();
     m_window.reset();
     m_player.reset();
     m_sounds.reset();
@@ -678,13 +723,14 @@ void StageTest::aNarratorLeavesTheSpeaker()
 
 void StageTest::messagesWaitForEachOther()
 {
+    useSteppedTime();
     add(says(u"abcde"_s));
     add(says(u"fghij"_s));
-    QTRY_COMPARE(m_stage->text().text.text, u"abcde"_s);
+    QVERIFY(playUntil([this] { return m_stage->text().text.text == u"abcde"; }));
     QCOMPARE(m_stage->waiting(), 1);
-    QTRY_VERIFY(m_stage->text().isFinished);
+    QVERIFY(playUntil([this] { return m_stage->text().isFinished; }));
     const auto end = m_viewports->scene.now();
-    QTRY_COMPARE(m_stage->text().text.text, u"fghij"_s);
+    QVERIFY(playUntil([this] { return m_stage->text().text.text == u"fghij"; }));
     const auto pause = m_viewports->scene.now() - end;
     QVERIFY2(pause > milliseconds(120) && pause < milliseconds(500), qPrintable(QString::number(pause.count())));
     QCOMPARE(m_stage->waiting(), 0);
@@ -692,33 +738,36 @@ void StageTest::messagesWaitForEachOther()
 
 void StageTest::aShoutInterrupts()
 {
+    useSteppedTime();
     ChatMessage first = says(QString(200, u'a'));
     ChatMessage shout = says(u"No"_s);
     shout.shout = ao2::ShoutModifier::hold_it;
     add(says(u"x"_s));
     add(first);
     add(shout);
-    QTRY_COMPARE(m_stage->text().text.text, first.text);
+    QVERIFY(playUntil([&] { return m_stage->text().text.text == first.text; }));
     const auto start = m_viewports->scene.now();
-    QTRY_COMPARE(m_stage->text().text.text, u"No"_s);
+    QVERIFY(playUntil([this] { return m_stage->text().text.text == u"No"; }));
     const auto took = m_viewports->scene.now() - start;
     QVERIFY2(took > milliseconds(1300) && took < milliseconds(2000), qPrintable(QString::number(took.count())));
 }
 
 void StageTest::nothingMovesWhilePaused()
 {
+    useSteppedTime();
     add(says(QString(40, u'a')));
-    QTRY_VERIFY(m_stage->text().shown > 2);
+    QVERIFY(playUntil([this] { return m_stage->text().shown > 2; }));
     m_stage->setPaused(true);
     const auto time = m_viewports->scene.now();
     const qsizetype shown = m_stage->text().shown;
-    QTest::qWait(150);
+    m_time->moveTo(m_time->now() + milliseconds(10'000));
+    QCoreApplication::processEvents();
     QCOMPARE(m_viewports->scene.now(), time);
     QCOMPARE(m_stage->text().shown, shown);
 
     m_stage->setPaused(false);
-    QTRY_VERIFY(m_stage->text().shown > shown);
-    QTRY_VERIFY(m_stage->text().isFinished);
+    QVERIFY(playUntil([&] { return m_stage->text().shown > shown; }));
+    QVERIFY(playUntil([this] { return m_stage->text().isFinished; }));
     const auto took = m_viewports->scene.now();
     QVERIFY2(took < milliseconds(4000), qPrintable(QString::number(took.count())));
 }
@@ -860,6 +909,7 @@ void StageTest::effectsLieWhereTheirFileSays()
 
 void StageTest::framesDoSomethingEachTimeTheyShow()
 {
+    useSteppedTime();
     addMoving(u"characters/maya/(a)happy"_s);
     QVERIFY(QFile::remove(m_folder->filePath(u"characters/maya/(a)happy.png"_s)));
     ChatMessage message = says({});
@@ -868,22 +918,23 @@ void StageTest::framesDoSomethingEachTimeTheyShow()
     message.frameEffects
         = ao::courtroom::FrameEffects{.shake = {}, .realization = u"-^(b)happy^(a)happy|1=1^"_s, .sound = {}};
     add(message);
-    QTRY_COMPARE(m_stage->flashes(), 1);
+    QVERIFY(playUntil([this] { return m_stage->flashes() == 1; }));
     // The picture takes half a second and starts over.
     const auto first = m_viewports->scene.now();
-    QTRY_COMPARE(m_stage->flashes(), 2);
+    QVERIFY(playUntil([this] { return m_stage->flashes() == 2; }));
     const auto took = m_viewports->scene.now() - first;
     QVERIFY2(took > milliseconds(400) && took < milliseconds(650), qPrintable(QString::number(took.count())));
 }
 
 void StageTest::theStageSlidesToTheSpeaker()
 {
+    useSteppedTime();
     addFile(u"background/hall/design.ini"_s,
             "[court:def]\norigin=1\nslide_ms_pro=300\n[court:pro]\norigin=3\nslide_ms_def=300\n");
     addPicture(u"background/hall/court"_s, Qt::darkGreen);
     m_stage->setBackground({.name = u"hall"_s, .position = std::nullopt});
     add(says(u"a"_s));
-    QTRY_VERIFY(m_stage->text().isFinished);
+    QVERIFY(playUntil([this] { return m_stage->text().isFinished; }));
     const QStringList standing{u"court"_s, u"(a)normal"_s};
     QCOMPARE(layers(), standing);
     const double from = m_viewports->scene.layers().constFirst().offset.x();
@@ -900,7 +951,8 @@ void StageTest::theStageSlidesToTheSpeaker()
         }
     });
     add(message);
-    QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)normal"_s, u"(a)happy"_s}));
+    const QStringList both{u"court"_s, u"(a)normal"_s, u"(a)happy"_s};
+    QVERIFY(playUntil([&] { return layers() == both; }));
     speaks.reset();
     const QList<Layer> sliding = m_viewports->scene.layers();
     const double way = sliding.at(0).offset.x() - from;
@@ -911,9 +963,10 @@ void StageTest::theStageSlidesToTheSpeaker()
     QCOMPARE(sliding.at(2).slide->from.x(), -way);
     QCOMPARE(sliding.at(2).offset.x(), 0);
     QVERIFY(!m_stage->text().isVisible);
-    QTRY_COMPARE(layers(), (QStringList{u"court"_s, u"(a)happy"_s}));
-    // 300 ms of sliding and as long a rest. This test may look late, so it does not measure by itself.
-    QTRY_VERIFY(speaks);
+    const QStringList other{u"court"_s, u"(a)happy"_s};
+    QVERIFY(playUntil([&] { return layers() == other; }));
+    // 300 ms of sliding and as long a rest.
+    QVERIFY(playUntil([&] { return speaks.has_value(); }));
     const auto took = *speaks - sliding.at(0).slide->start;
     QVERIFY2(took >= milliseconds(600) && took < milliseconds(900), qPrintable(QString::number(took.count())));
     QCOMPARE(m_viewports->scene.layers().constFirst().offset.x(), from + way);
@@ -952,7 +1005,7 @@ void StageTest::messagesCanInterruptEachOther()
     QTRY_VERIFY(m_stage->text().shown > 0);
     add(says(u"Stop"_s));
     // The first one would take eight seconds.
-    QTRY_COMPARE_WITH_TIMEOUT(m_stage->text().text.text, u"Stop"_s, 2000);
+    QTRY_COMPARE(m_stage->text().text.text, u"Stop"_s);
 }
 
 void StageTest::aStickerComesWithTheChatbox()

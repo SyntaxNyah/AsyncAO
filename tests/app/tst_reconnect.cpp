@@ -81,7 +81,8 @@ void ReconnectTest::aLostConnectionIsMadeAgain()
     QVERIFY(wasAsked(u"CC#0#0#"_s) || wasAsked(u"CC#1#0#"_s));
     send(u"PV#1#CID#0#%"_s);
     QTest::qWait(50);
-    QCOMPARE(m_room->characterName(), u"Phoenix"_s);
+    QTRY_VERIFY(m_room->isListening());
+    QTRY_COMPARE(m_room->characterName(), u"Phoenix"_s);
     QCOMPARE(m_room->worn(), u"Maya"_s);
     QCOMPARE(m_courtroom->text(), u"Not sent yet"_s);
     QVERIFY(m_room->isListening());

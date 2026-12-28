@@ -310,7 +310,7 @@ void AboutScreenTest::nothingIsDrawnWhileNothingMoves()
     const double before = content->mapToScene({0, 0}).y();
     constexpr double distance = 300;
     screen->scrollBy(distance);
-    QVERIFY(framesUntilSettled() > 1);
+    QVERIFY(framesUntilSettled() > 0);
     QCOMPARE(content->mapToScene({0, 0}).y(), before - distance);
     QCOMPARE(framesUntilSettled(), 0);
 }

@@ -55,7 +55,7 @@ private:
 
 namespace {
 
-constexpr WebMountTimes shortTimes{.missing = 300ms, .quiet = 300ms, .retry = 10ms, .firstPause = 200ms};
+constexpr WebMountTimes shortTimes{.missing = 1s, .quiet = 1s, .retry = 10ms, .firstPause = 1s};
 
 bool isAbsent(const std::optional<ReadResult> &result)
 {

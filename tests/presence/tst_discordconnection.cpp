@@ -194,8 +194,12 @@ void DiscordConnectionTest::aRefusalDoesNotRepeatTheActivity()
 
     m_discord->send(1, R"({"evt":"ERROR","data":{"message":"child \"activity\" fails"}})");
     QTest::qWait(enoughForAWrongMessage);
-
     QCOMPARE(m_discord->frames().size(), 3);
+
+    // It is sent only once the refusal has arrived.
+    connection.show(court(u"Another Hall"_s));
+    QTRY_COMPARE(m_discord->frames().size(), 4);
+    QCOMPARE(m_discord->activity().value(u"details"_s).toString(), u"Another Hall"_s);
     QCOMPARE(m_discord->connections(), 1);
 }
 

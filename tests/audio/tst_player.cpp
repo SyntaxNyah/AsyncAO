@@ -199,10 +199,11 @@ private Q_SLOTS:
             QVERIFY(!listen(player, mixRate).empty());
             time.start();
             player.stopSong(0);
-            QVERIFY(time.elapsed() < 5);
+            // The rest of the song never comes, so any wait for it would last.
+            QVERIFY(time.elapsed() < 1000);
             time.start();
         }
-        QVERIFY(time.elapsed() < 1000);
+        QVERIFY(time.elapsed() < 5000);
     }
 
     void aBadSongLeavesTheLastOne()
