@@ -25,6 +25,8 @@ public:
 private:
     void updateElement(Node &node, Element &fresh, ModelChanges &changes);
     [[nodiscard]] std::size_t updateRepeat(Node &node, std::size_t index, const Element &repeat, ModelChanges &changes);
+    std::size_t updateEntry(Node &node, std::size_t index, std::size_t shownCount, Element &filled,
+                            ModelChanges &changes);
     [[nodiscard]] std::unique_ptr<Element> complete(std::unique_ptr<Element> wanted) const;
     std::size_t updateChild(Node &node, std::size_t index, std::unique_ptr<Element> wanted, ModelChanges &changes,
                             std::size_t end);

@@ -208,6 +208,87 @@ Tiling movedBy(Tiling tiling, QPointF offset)
     return tiling;
 }
 
+void addBoxParts(std::vector<Part> &parts, const Painted &element, double pixelRatio)
+{
+    const Box &box = *element.box;
+    // An inline element has one box in each of its lines.
+    const QList<QRectF> areas = box.fragments.isEmpty() ? QList{QRectF({0, 0}, element.size)} : box.fragments;
+    for (qsizetype i = 0; i < areas.size(); ++i) {
+        const QRectF boxArea(onPixels(areas.at(i).topLeft(), pixelRatio),
+                             onPixels(areas.at(i).bottomRight(), pixelRatio));
+        const QPointF start = element.place + boxArea.topLeft();
+        parts.push_back({.kind = Kind::Box,
+                         .area = boxAreaOf(box.style, boxArea.size()).translated(start),
+                         .element = &element,
+                         .place = QRectF(start, boxArea.size()),
+                         .isCutLeft = i > 0,
+                         .isCutRight = i + 1 < areas.size()});
+    }
+}
+
+// The pictures must share one texture, and there must be at least one.
+void addPictures(std::vector<Part> &parts, const std::vector<PictureQuad> &quads)
+{
+    QRectF covered;
+    for (const PictureQuad &quad : quads) {
+        covered |= quad.tiling.area;
+    }
+    parts.push_back({.kind = Kind::Picture,
+                     .area = covered,
+                     .quads = &quads,
+                     .look = static_cast<std::size_t>(quads.front().texture->comparisonKey())});
+}
+
+// How many parts from the first one on can be drawn together with it.
+std::size_t countOfGroup(std::span<const Part> parts)
+{
+    const Part &first = parts.front();
+    const auto isInGroup = [&first](const Part &part) {
+        return part.kind == first.kind && part.level == first.level && part.look == first.look;
+    };
+    return static_cast<std::size_t>(std::distance(parts.begin(), std::ranges::find_if_not(parts, isInGroup)));
+}
+
+// Uses the nodes of the last time first.
+template<typename Node> Node &nextNode(std::vector<std::unique_ptr<Node>> &nodes, std::size_t &usedCount)
+{
+    if (usedCount == nodes.size()) {
+        nodes.push_back(std::make_unique<Node>());
+    }
+    return *nodes.at(usedCount++);
+}
+
+// Both return how many parts had room in the node.
+std::size_t fillPictures(PictureNode &node, std::span<const Part> parts)
+{
+    node.clear();
+    std::size_t count = 0;
+    for (; count < parts.size() && node.hasRoomFor(parts[count].quads->size()); ++count) {
+        for (const PictureQuad &quad : *parts[count].quads) {
+            node.add(quad);
+        }
+    }
+    node.finish();
+    return count;
+}
+
+std::size_t fillBoxes(BoxNode &node, std::span<const Part> parts, double pixelRatio)
+{
+    node.clear();
+    std::size_t count = 0;
+    for (; count < parts.size() && node.hasRoomFor(parts[count].element->box->style); ++count) {
+        const Part &part = parts[count];
+        const ComputedStyle &style = part.element->box->style;
+        if (part.isCutLeft || part.isCutRight) {
+            node.add(openAtTheCut(style, part), part.place, pixelRatio);
+        } else {
+            node.add(style, part.place, pixelRatio);
+        }
+    }
+    node.finish();
+    return count;
+}
+
 } // namespace
 
 // Deleting a node also takes it out of its parent.
@@ -242,6 +323,7 @@ struct LayerNode::Pieces
     void updateImage(QQuickWindow &window, const Painted &element, const QRectF &area);
     void placeText(QPointF place);
     void updateText(QQuickWindow &window, const Painted &element, bool usesOwnLetters);
+    void addParts(std::vector<Part> &parts, const Painted &element, double pixelRatio) const;
 };
 
 void LayerNode::Pieces::updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer,
@@ -460,6 +542,37 @@ void LayerNode::Pieces::placeText(QPointF place)
     }
 }
 
+// What the element consists of, from the farthest to the nearest.
+void LayerNode::Pieces::addParts(std::vector<Part> &parts, const Painted &element, double pixelRatio) const
+{
+    const Box &box = *element.box;
+    const QRectF area(element.place, element.size);
+    if (rectangle != nullptr) {
+        parts.push_back({.kind = Kind::Rectangle, .area = area, .node = rectangle.get()});
+    } else if (!element.isTextOnly && hasBox(box.style)) {
+        addBoxParts(parts, element, pixelRatio);
+    }
+    for (const BackgroundPiece &piece : background) {
+        if (piece.gradient != nullptr) {
+            parts.push_back({.kind = Kind::Gradient, .area = area, .node = piece.gradient.get()});
+        } else if (!piece.picture.empty()) {
+            addPictures(parts, piece.picture);
+        }
+    }
+    if (!frame.empty()) {
+        addPictures(parts, frame);
+    }
+    if (image != nullptr) {
+        parts.push_back({.kind = Kind::Image, .area = area, .node = image.get()});
+    }
+    if (textPlace != nullptr) {
+        parts.push_back({.kind = Kind::Text,
+                         .area = textAreaOf(box).translated(element.place),
+                         .node = textPlace.get(),
+                         .look = look});
+    }
+}
+
 LayerNode::LayerNode() = default;
 
 LayerNode::~LayerNode() = default;
@@ -470,59 +583,11 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
     std::vector<Part> parts;
     const double pixelRatio = window.effectiveDevicePixelRatio();
     for (const Painted &element : elements) {
-        const Box &box = *element.box;
-        auto known = before.find(&box);
-        std::unique_ptr<Pieces> pieces = known != before.end() ? std::move(known->second) : std::make_unique<Pieces>();
+        const auto found = before.find(element.box);
+        std::unique_ptr<Pieces> pieces = found != before.end() ? std::move(found->second) : std::make_unique<Pieces>();
         pieces->update(window, element, usesOwnLetters);
-
-        const QRectF area(element.place, element.size);
-        const QList<QRectF> places = box.fragments.isEmpty() ? QList{QRectF({0, 0}, element.size)} : box.fragments;
-        if (pieces->rectangle != nullptr) {
-            parts.push_back({.kind = Kind::Rectangle, .area = area, .node = pieces->rectangle.get()});
-        } else if (!element.isTextOnly && hasBox(box.style)) {
-            for (qsizetype i = 0; i < places.size(); ++i) {
-                const QRectF place(onPixels(places.at(i).topLeft(), pixelRatio),
-                                   onPixels(places.at(i).bottomRight(), pixelRatio));
-                const QPointF start = element.place + place.topLeft();
-                parts.push_back({.kind = Kind::Box,
-                                 .area = boxAreaOf(box.style, place.size()).translated(start),
-                                 .element = &element,
-                                 .place = QRectF(start, place.size()),
-                                 .isCutLeft = i > 0,
-                                 .isCutRight = i + 1 < places.size()});
-            }
-        }
-        for (const BackgroundPiece &piece : pieces->background) {
-            if (piece.gradient != nullptr) {
-                parts.push_back({.kind = Kind::Gradient, .area = area, .node = piece.gradient.get()});
-            } else if (!piece.picture.empty()) {
-                const PictureQuad &quad = piece.picture.front();
-                parts.push_back({.kind = Kind::Picture,
-                                 .area = quad.tiling.area,
-                                 .quads = &piece.picture,
-                                 .look = static_cast<std::size_t>(quad.texture->comparisonKey())});
-            }
-        }
-        if (!pieces->frame.empty()) {
-            QRectF covered;
-            for (const PictureQuad &quad : pieces->frame) {
-                covered |= quad.tiling.area;
-            }
-            parts.push_back({.kind = Kind::Picture,
-                             .area = covered,
-                             .quads = &pieces->frame,
-                             .look = static_cast<std::size_t>(pieces->frame.front().texture->comparisonKey())});
-        }
-        if (pieces->image != nullptr) {
-            parts.push_back({.kind = Kind::Image, .area = area, .node = pieces->image.get()});
-        }
-        if (pieces->textPlace != nullptr) {
-            parts.push_back({.kind = Kind::Text,
-                             .area = textAreaOf(box).translated(element.place),
-                             .node = pieces->textPlace.get(),
-                             .look = pieces->look});
-        }
-        m_pieces.emplace(&box, std::move(pieces));
+        pieces->addParts(parts, element, pixelRatio);
+        m_pieces.emplace(element.box, std::move(pieces));
     }
     assignLevels(parts);
     std::ranges::stable_sort(parts, {}, [](const Part &part) { return std::tuple(part.level, part.kind, part.look); });
@@ -530,49 +595,21 @@ void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements,
     std::vector<QSGNode *> order;
     std::size_t usedBoxes = 0;
     std::size_t usedPictures = 0;
-    for (auto part = parts.begin(); part != parts.end();) {
-        if (part->kind == Kind::Picture) {
-            const auto isTogether = [&part](const Part &other) {
-                return other.kind == Kind::Picture && other.level == part->level && other.look == part->look;
-            };
-            const auto end = std::find_if_not(part, parts.end(), isTogether);
-            if (usedPictures == m_pictures.size()) {
-                m_pictures.push_back(std::make_unique<PictureNode>());
-            }
-            PictureNode &pictures = *m_pictures.at(usedPictures++);
-            pictures.clear();
-            for (; part != end && pictures.hasRoomFor(part->quads->size()); ++part) {
-                for (const PictureQuad &quad : *part->quads) {
-                    pictures.add(quad);
-                }
-            }
-            pictures.finish();
+    for (std::span<const Part> remaining = parts; !remaining.empty();) {
+        const Part &first = remaining.front();
+        std::size_t drawnCount = 1;
+        if (first.kind == Kind::Picture) {
+            PictureNode &pictures = nextNode(m_pictures, usedPictures);
+            drawnCount = fillPictures(pictures, remaining.first(countOfGroup(remaining)));
             order.push_back(&pictures);
-            continue;
+        } else if (first.kind == Kind::Box) {
+            BoxNode &boxes = nextNode(m_boxes, usedBoxes);
+            drawnCount = fillBoxes(boxes, remaining.first(countOfGroup(remaining)), pixelRatio);
+            order.push_back(&boxes);
+        } else {
+            order.push_back(first.node);
         }
-        if (part->kind != Kind::Box) {
-            order.push_back(part->node);
-            ++part;
-            continue;
-        }
-        const std::size_t level = part->level;
-        const auto isTogether = [level](const Part &other) { return other.kind == Kind::Box && other.level == level; };
-        const auto end = std::find_if_not(part, parts.end(), isTogether);
-        if (usedBoxes == m_boxes.size()) {
-            m_boxes.push_back(std::make_unique<BoxNode>());
-        }
-        BoxNode &boxes = *m_boxes.at(usedBoxes++);
-        boxes.clear();
-        for (; part != end && boxes.hasRoomFor(part->element->box->style); ++part) {
-            const ComputedStyle &style = part->element->box->style;
-            if (part->isCutLeft || part->isCutRight) {
-                boxes.add(openAtTheCut(style, *part), part->place, pixelRatio);
-            } else {
-                boxes.add(style, part->place, pixelRatio);
-            }
-        }
-        boxes.finish();
-        order.push_back(&boxes);
+        remaining = remaining.subspan(drawnCount);
     }
     m_boxes.resize(usedBoxes);
     m_pictures.resize(usedPictures);

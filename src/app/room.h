@@ -232,6 +232,12 @@ private:
     void connectServer();
     // Of the connection that there is now.
     void connectPlayerSession();
+    void connectPlayer(const courtroom::PlayerSession &player);
+    void connectScenery(const courtroom::PlayerSession &player);
+    void connectLists(const courtroom::PlayerSession &player);
+    void connectPairing(const courtroom::PlayerSession &player);
+    void connectMessages(const courtroom::PlayerSession &player);
+    void connectCourt(const courtroom::PlayerSession &player);
     void sendRequests();
     void end(const QString &reason);
     void onLost(const QString &reason);

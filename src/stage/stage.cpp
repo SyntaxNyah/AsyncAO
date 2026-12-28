@@ -1062,71 +1062,88 @@ void Stage::addFigures(QList<viewport::Layer> &layers, const Figures &figures) c
     if (figures.message == nullptr) {
         return;
     }
-    const courtroom::ChatMessage &message = figures.message->message();
-    const PreparedMessage::Pictures &pictures = figures.message->pictures();
-    const StageMoment &moment = figures.moment;
-    const RemainingMember *alone
-        = m_remainingMember && m_remainingMember->message.get() == &message ? &*m_remainingMember : nullptr;
-    const bool hasSpeaker = alone == nullptr || alone->isSpeaker;
-    if (hasSpeaker && moment.hasSpeedLines && hasPicture(pictures.speedLines)) {
-        layers.append({.picture = pictures.speedLines->picture.playing(0), .start = figures.poseStart});
+    const RemainingMember *remaining = remainingMemberOf(figures);
+    const bool hasSpeaker = remaining == nullptr || remaining->isSpeaker;
+    const SpritePointer &speedLines = figures.message->pictures().speedLines;
+    if (hasSpeaker && figures.moment.hasSpeedLines && hasPicture(speedLines)) {
+        layers.append({.picture = speedLines->picture.playing(0), .start = figures.poseStart});
     }
+    addCompanions(layers, figures, false);
+    if (hasSpeaker) {
+        addSpeaker(layers, figures);
+    }
+    addCompanions(layers, figures, true);
+}
 
-    const bool playsOnce = !isDialog(moment.pose);
-    SpritePointer picture = pictureOf(*figures.message, moment.pose);
+const Stage::RemainingMember *Stage::remainingMemberOf(const Figures &figures) const
+{
+    const bool isOfMessage = m_remainingMember && m_remainingMember->message.get() == &figures.message->message();
+    return isOfMessage ? &*m_remainingMember : nullptr;
+}
+
+void Stage::addSpeaker(QList<viewport::Layer> &layers, const Figures &figures) const
+{
+    const Time now = m_viewport.now();
+    layers += m_effects.layers(courtroom::EffectLook::Layer::BehindSpeaker, now);
+
+    const Pose pose = figures.moment.pose;
+    SpritePointer picture = pictureOf(*figures.message, pose);
     // One that is still on its way.
     if (!hasPicture(picture)) {
-        picture = pictures.idle;
+        picture = figures.message->pictures().idle;
     }
-    const Time now = m_viewport.now();
-    const auto addSpeaker = [&] {
-        layers += m_effects.layers(courtroom::EffectLook::Layer::BehindSpeaker, now);
-        if (hasPicture(picture)) {
-            const QString name = moment.pose == Pose::Preanimation && message.preanimation ? message.preanimation->name
-                                                                                           : message.emote;
-            QPointF place = shareOf(moment.offset);
-            if (m_camera) {
-                // In its middle wherever they stand, also in a zoom.
-                place.setX(m_camera->view.offset);
-            }
-            viewport::Layer layer = figureLayer(picture->picture.playing(playsOnce ? 1 : 0),
-                                                figures.message->speakerFile(), name, m_options.usualScaling);
-            layer.start = figures.poseStart;
-            layer.offset = place;
-            layer.isMirrored = message.isFlipped;
-            layer.look = message.look;
-            layer.shake = m_effects.shakeOf(SceneEffects::Shaken::Speaker, now);
-            seeFromCamera(layer);
-            layers.append(layer);
-        }
-    };
-    const auto addBeside = [&](bool isInFront) {
-        for (const PreparedMessage::PreparedCompanion &beside : figures.message->companions()) {
-            const courtroom::Companion &who = beside.companion;
-            const QString position = who.position.isEmpty() ? message.position : who.position;
-            const bool isThere = alone != nullptr
-                ? who.number == alone->member
-                : moment.hasPartner && (!message.group || message.group->layout != courtroom::PairLayout::Commentary);
-            if (who.isInFront != isInFront || !isThere || !hasPicture(beside.picture)
-                || !areConnected(message.position, position, courtroom::PairLayout::Wide)) {
-                continue;
-            }
-            viewport::Layer layer
-                = figureLayer(beside.picture->picture.playing(0), beside.file, who.emote, m_options.usualScaling);
-            layer.start = figures.start;
-            layer.offset = shareOf(who.offset) + QPointF(distanceBetween(message.position, position), 0);
-            layer.isMirrored = who.isFlipped;
-            layer.look = who.look;
-            layer.shake = m_effects.shakeOf(SceneEffects::Shaken::Partner, now);
-            seeFromCamera(layer);
-            layers.append(layer);
-        }
-    };
-    addBeside(false);
-    if (hasSpeaker) {
-        addSpeaker();
+    if (!hasPicture(picture)) {
+        return;
     }
-    addBeside(true);
+    const courtroom::ChatMessage &message = figures.message->message();
+    const QString emote
+        = pose == Pose::Preanimation && message.preanimation ? message.preanimation->name : message.emote;
+    const bool playsOnce = !isDialog(pose);
+    viewport::Layer layer = figureLayer(picture->picture.playing(playsOnce ? 1 : 0), figures.message->speakerFile(),
+                                        emote, m_options.usualScaling);
+    layer.start = figures.poseStart;
+    layer.offset = shareOf(figures.moment.offset);
+    if (m_camera) {
+        // In its middle wherever they stand, also in a zoom.
+        layer.offset.setX(m_camera->view.offset);
+    }
+    layer.isMirrored = message.isFlipped;
+    layer.look = message.look;
+    layer.shake = m_effects.shakeOf(SceneEffects::Shaken::Speaker, now);
+    seeFromCamera(layer);
+    layers.append(layer);
+}
+
+bool Stage::isOnStage(const courtroom::Companion &companion, const Figures &figures) const
+{
+    if (const RemainingMember *remaining = remainingMemberOf(figures)) {
+        return companion.number == remaining->member;
+    }
+    const auto &group = figures.message->message().group;
+    const bool isCommentary = group && group->layout == courtroom::PairLayout::Commentary;
+    return figures.moment.hasPartner && !isCommentary;
+}
+
+void Stage::addCompanions(QList<viewport::Layer> &layers, const Figures &figures, bool isInFront) const
+{
+    const QString &speakerPosition = figures.message->message().position;
+    for (const PreparedMessage::PreparedCompanion &prepared : figures.message->companions()) {
+        const courtroom::Companion &companion = prepared.companion;
+        const QString position = companion.position.isEmpty() ? speakerPosition : companion.position;
+        if (companion.isInFront != isInFront || !isOnStage(companion, figures) || !hasPicture(prepared.picture)
+            || !areConnected(speakerPosition, position, courtroom::PairLayout::Wide)) {
+            continue;
+        }
+        viewport::Layer layer
+            = figureLayer(prepared.picture->picture.playing(0), prepared.file, companion.emote, m_options.usualScaling);
+        layer.start = figures.start;
+        layer.offset = shareOf(companion.offset) + QPointF(distanceBetween(speakerPosition, position), 0);
+        layer.isMirrored = companion.isFlipped;
+        layer.look = companion.look;
+        layer.shake = m_effects.shakeOf(SceneEffects::Shaken::Partner, m_viewport.now());
+        seeFromCamera(layer);
+        layers.append(layer);
+    }
 }
 
 } // namespace ao::stage

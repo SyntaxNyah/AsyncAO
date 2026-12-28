@@ -301,6 +301,9 @@ private:
     };
 
     void onRoomChanged();
+    [[nodiscard]] courtroom::PreanimationUse preanimationUse() const;
+    // Without a name when the message has no effect.
+    [[nodiscard]] ao2::Effect effectForMessage() const;
     // False when it is too early, or without a character.
     bool send(const QString &text, const QList<look::EffectRange> &wordEffects);
     void useSettings();

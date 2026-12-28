@@ -278,6 +278,12 @@ private:
     [[nodiscard]] QPointF offsetOfSpeaker(const courtroom::ChatMessage &message) const;
     [[nodiscard]] QList<viewport::Layer> stickerLayers() const;
     void addFigures(QList<viewport::Layer> &layers, const Figures &figures) const;
+    void addSpeaker(QList<viewport::Layer> &layers, const Figures &figures) const;
+    // Those next to the speaker, either all in front of them or all behind them.
+    void addCompanions(QList<viewport::Layer> &layers, const Figures &figures, bool isInFront) const;
+    [[nodiscard]] bool isOnStage(const courtroom::Companion &companion, const Figures &figures) const;
+    // Null unless the others of the figures' pair group have left the stage to comment.
+    [[nodiscard]] const RemainingMember *remainingMemberOf(const Figures &figures) const;
     [[nodiscard]] static Time poseStartOf(const Figures &before, const Figures &after);
 
     viewport::Viewport &m_viewport;

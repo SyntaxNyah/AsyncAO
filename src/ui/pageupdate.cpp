@@ -41,6 +41,78 @@ void takeLook(Element &element, Element &fresh)
     element.id = std::move(fresh.id);
 }
 
+// The elements of one entry of a <repeat>, as they are on the page.
+struct ShownEntry
+{
+    RepeatEntry *entry = nullptr;
+    std::size_t start = 0;
+    std::size_t elementCount = 0;
+};
+
+RepeatEntry *entryOfRepeat(const Element &element, const Element &repeat)
+{
+    RepeatEntry *entry = outermostEntry(element);
+    return entry != nullptr && entry->repeat == &repeat ? entry : nullptr;
+}
+
+std::vector<ShownEntry> shownEntriesOf(const Element &parent, std::size_t start, const Element &repeat)
+{
+    std::vector<ShownEntry> shown;
+    for (std::size_t i = start; i < parent.children.size(); ++i) {
+        RepeatEntry *entry = entryOfRepeat(*parent.children.at(i), repeat);
+        if (entry == nullptr) {
+            break;
+        }
+        if (shown.empty() || shown.back().entry != entry) {
+            shown.push_back({.entry = entry, .start = i});
+        }
+        ++shown.back().elementCount;
+    }
+    return shown;
+}
+
+// What happens to the shown entries when the list has changed.
+struct EntryPlan
+{
+    // For each new entry, the shown one whose elements it uses; nothing when it needs elements of its own.
+    std::vector<std::optional<std::size_t>> reusedEntries;
+    // The indexes of the elements that no new entry uses.
+    std::vector<std::size_t> removedElements;
+};
+
+// Each new entry with a match uses the elements of that match. One without a match uses the next shown entry that would
+// go otherwise, if there is one before the next match.
+EntryPlan planEntries(const std::vector<ShownEntry> &shown, const std::vector<std::optional<std::size_t>> &matches)
+{
+    // For each new entry, the match of itself or of the first one after it that has any.
+    std::vector<std::size_t> nextMatch(matches.size() + 1, shown.size());
+    for (std::size_t i = matches.size(); i > 0; --i) {
+        nextMatch.at(i - 1) = matches.at(i - 1).value_or(nextMatch.at(i));
+    }
+
+    EntryPlan plan{.reusedEntries = std::vector<std::optional<std::size_t>>(matches.size()), .removedElements = {}};
+    std::size_t nextShown = 0;
+    const auto removeUpTo = [&](std::size_t end) {
+        for (; nextShown < end; ++nextShown) {
+            const ShownEntry &removed = shown.at(nextShown);
+            for (std::size_t i = 0; i < removed.elementCount; ++i) {
+                plan.removedElements.push_back(removed.start + i);
+            }
+        }
+    };
+    for (std::size_t i = 0; i < matches.size(); ++i) {
+        if (const std::optional<std::size_t> match = matches.at(i)) {
+            removeUpTo(*match);
+        }
+        if (matches.at(i) || nextShown < nextMatch.at(i)) {
+            plan.reusedEntries.at(i) = nextShown;
+            ++nextShown;
+        }
+    }
+    removeUpTo(shown.size());
+    return plan;
+}
+
 } // namespace
 
 void PageUpdate::applyModel()
@@ -84,105 +156,70 @@ void PageUpdate::updateElement(Node &node, Element &fresh, ModelChanges &changes
     m_elements.removeChildren(node, index, element.children.size() - index);
 }
 
-// Returns the place after the last element of the <repeat>.
+// Returns the index after the last element of the <repeat>.
 std::size_t PageUpdate::updateRepeat(Node &node, std::size_t index, const Element &repeat, ModelChanges &changes)
 {
-    struct Shown
-    {
-        RepeatEntry *entry = nullptr;
-        std::size_t start = 0;
-        std::size_t elements = 0;
-    };
     Element &element = *node.element;
-    const auto isOfRepeat = [&repeat](const std::unique_ptr<Element> &child) {
-        const RepeatEntry *entry = outermostEntry(*child);
-        return entry != nullptr && entry->repeat == &repeat;
-    };
     // What still stands before the list belongs to something that is gone.
+    const auto isOfRepeat
+        = [&repeat](const std::unique_ptr<Element> &child) { return entryOfRepeat(*child, repeat) != nullptr; };
     const auto start = element.children.begin() + static_cast<std::ptrdiff_t>(index);
     if (const auto first = std::find_if(start, element.children.end(), isOfRepeat); first != element.children.end()) {
         m_elements.removeChildren(node, index, static_cast<std::size_t>(std::distance(start, first)));
     }
-    std::vector<Shown> shown;
-    QList<Model::Entry> before;
-    for (std::size_t i = index; i < element.children.size(); ++i) {
-        RepeatEntry *entry = outermostEntry(*element.children.at(i));
-        if (entry == nullptr || entry->repeat != &repeat) {
-            break;
-        }
-        if (shown.empty() || shown.back().entry != entry) {
-            shown.push_back({.entry = entry, .start = i});
-            before.append(entry->values);
-        }
-        ++shown.back().elements;
-    }
 
+    const std::vector<ShownEntry> shown = shownEntriesOf(element, index, repeat);
+    QList<Model::Entry> shownValues;
+    for (const ShownEntry &entry : shown) {
+        shownValues.append(entry.entry->values);
+    }
     const auto entries = m_page.model.lists.value(repeat.attributes.value(u"model"_s));
-    const std::vector<std::optional<std::size_t>> kept = matchEntries(before, entries);
-    // Old entries that stay for none of the new ones are filled with those that come at the same place.
-    std::vector<std::size_t> nextKept(kept.size() + 1, shown.size());
-    for (std::size_t i = kept.size(); i > 0; --i) {
-        nextKept.at(i - 1) = kept.at(i - 1).value_or(nextKept.at(i));
-    }
-
-    // Which of the old ones each new entry takes over, and what goes. That goes at once, because a search can leave
-    // little of a long list.
-    std::vector<std::optional<std::size_t>> takenOver(kept.size());
-    std::vector<std::size_t> gone;
-    std::size_t next = 0;
-    const auto dropUpTo = [&](std::size_t end) {
-        for (; next < end; ++next) {
-            for (std::size_t i = 0; i < shown.at(next).elements; ++i) {
-                gone.push_back(shown.at(next).start + i);
-            }
-        }
-    };
-    for (std::size_t i = 0; i < kept.size(); ++i) {
-        if (const std::optional<std::size_t> place = kept.at(i)) {
-            dropUpTo(*place);
-        }
-        if (next < nextKept.at(i) || kept.at(i)) {
-            takenOver.at(i) = next;
-            ++next;
-        }
-    }
-    dropUpTo(shown.size());
-    m_elements.removeChildren(node, gone);
+    const std::vector<std::optional<std::size_t>> matches = matchEntries(shownValues, entries);
+    const EntryPlan plan = planEntries(shown, matches);
+    // At once, because a search can leave little of a long list.
+    m_elements.removeChildren(node, plan.removedElements);
 
     // New elements come in together, so that a long list is not moved for each of them.
     std::vector<std::unique_ptr<Element>> added;
-    const auto addWaiting = [&] {
+    const auto insertAdded = [&] {
         const std::size_t count = added.size();
         m_elements.addChildren(node, index, std::exchange(added, {}));
         index += count;
     };
-    for (std::size_t i = 0; i < kept.size(); ++i) {
-        const Model::Entry &entry = entries.at(static_cast<qsizetype>(i));
-        const std::optional<std::size_t> old = takenOver.at(i);
-        if (old) {
-            addWaiting();
-        }
-        if (old && kept.at(i) && !changes.reach(repeat, *shown.at(*old).entry)) {
-            // The next comparison is quick when both share the same values.
-            shown.at(*old).entry->values = entry;
-            index += shown.at(*old).elements;
-            continue;
-        }
-        const std::unique_ptr<Element> filled = fillInEntry(repeat, entry, m_page.model);
-        if (!old) {
+    for (std::size_t i = 0; i < matches.size(); ++i) {
+        const Model::Entry &values = entries.at(static_cast<qsizetype>(i));
+        const std::optional<std::size_t> reused = plan.reusedEntries.at(i);
+        if (!reused) {
+            const std::unique_ptr<Element> filled = fillInEntry(repeat, values, m_page.model);
             for (auto &wanted : filled->children) {
                 added.push_back(complete(std::move(wanted)));
             }
             continue;
         }
-        std::size_t left = shown.at(*old).elements;
-        for (auto &wanted : filled->children) {
-            left -= updateChild(node, index, std::move(wanted), changes, index + left);
-            ++index;
+        insertAdded();
+        const ShownEntry &entry = shown.at(*reused);
+        if (matches.at(i) && !changes.reach(repeat, *entry.entry)) {
+            // The next comparison is quick when both share the same values.
+            entry.entry->values = values;
+            index += entry.elementCount;
+        } else {
+            index = updateEntry(node, index, entry.elementCount, *fillInEntry(repeat, values, m_page.model), changes);
         }
-        m_elements.removeChildren(node, index, left);
     }
-    addWaiting();
+    insertAdded();
+    return index;
+}
+
+// Turns the elements of a shown entry into those of another one. Returns the index after its last element.
+std::size_t PageUpdate::updateEntry(Node &node, std::size_t index, std::size_t shownCount, Element &filled,
+                                    ModelChanges &changes)
+{
+    std::size_t remaining = shownCount;
+    for (auto &wanted : filled.children) {
+        remaining -= updateChild(node, index, std::move(wanted), changes, index + remaining);
+        ++index;
+    }
+    m_elements.removeChildren(node, index, remaining);
     return index;
 }
 

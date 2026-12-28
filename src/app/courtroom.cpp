@@ -840,6 +840,36 @@ void Courtroom::say(const QString &text)
     }
 }
 
+courtroom::PreanimationUse Courtroom::preanimationUse() const
+{
+    if (!m_playsPreanimation) {
+        return courtroom::PreanimationUse::None;
+    }
+    // Servers get the text beside the preanimation in the same field as the showname.
+    const bool playsWithText = m_isImmediate && m_room->features().has(courtroom::feature::shownames);
+    return playsWithText ? courtroom::PreanimationUse::WithText : courtroom::PreanimationUse::BeforeText;
+}
+
+ao2::Effect Courtroom::effectForMessage() const
+{
+    // As in AO2-Client, a flash is an effect too where there is one.
+    const QString flash = u"realization"_s;
+    const bool isFlashAnEffect = m_sceneExtras.flashes && effects().contains(flash);
+    const QString effect = m_sceneExtras.effect.isEmpty() && isFlashAnEffect ? flash : m_sceneExtras.effect;
+    if (effect.isEmpty()) {
+        return {};
+    }
+    QString sound = courtroom::effectProperty(m_effectFiles, effect, u"sound"_s);
+    if (effect == flash && !m_characterFile.realizationSound().isEmpty()) {
+        sound = m_characterFile.realizationSound();
+    }
+    if (!m_playsPreanimation && m_messageSound.replacesThatOfEffects()) {
+        const QString silence = u"0"_s;
+        sound = silence;
+    }
+    return {.name = effect, .folder = m_characterFile.effects(), .sound = sound};
+}
+
 bool Courtroom::send(const QString &text, const QList<look::EffectRange> &wordEffects)
 {
     if (!m_room->isListening() || m_emotes.isEmpty()
@@ -847,12 +877,7 @@ bool Courtroom::send(const QString &text, const QList<look::EffectRange> &wordEf
         return false;
     }
     m_sinceSaid.start();
-    // Servers learn of the second one in the same field as of the showname.
-    const bool isAtOnce = m_isImmediate && m_room->features().has(courtroom::feature::shownames);
-    const auto preanimation = !m_playsPreanimation ? courtroom::PreanimationUse::None
-        : isAtOnce                                 ? courtroom::PreanimationUse::WithText
-                                                   : courtroom::PreanimationUse::BeforeText;
-    courtroom::OutgoingChatMessage message = courtroom::messageWith(m_emotes.at(m_emote), preanimation);
+    courtroom::OutgoingChatMessage message = courtroom::messageWith(m_emotes.at(m_emote), preanimationUse());
     m_messageSound.addTo(message, m_settings.soundWithoutPreanimation());
     message.textColor = m_textColor;
     message.isAdditive = isAdditive();
@@ -876,21 +901,7 @@ bool Courtroom::send(const QString &text, const QList<look::EffectRange> &wordEf
     message.shakesScreen = m_sceneExtras.shakes;
     message.slides = m_sceneExtras.slides;
     message.frameEffects = m_characterFile.frameEffects(m_emotes.at(m_emote), m_settings.frameEffects());
-    // As in AO2-Client, a flash is an effect too where there is one.
-    const QString flash = u"realization"_s;
-    const QString effect = m_sceneExtras.effect.isEmpty() && m_sceneExtras.flashes && effects().contains(flash)
-        ? flash
-        : m_sceneExtras.effect;
-    if (!effect.isEmpty()) {
-        QString sound = courtroom::effectProperty(m_effectFiles, effect, u"sound"_s);
-        if (effect == flash && !m_characterFile.realizationSound().isEmpty()) {
-            sound = m_characterFile.realizationSound();
-        }
-        if (!m_playsPreanimation && m_messageSound.replacesThatOfEffects()) {
-            sound = u"0"_s;
-        }
-        message.effect = {.name = effect, .folder = m_characterFile.effects(), .sound = sound};
-    }
+    message.effect = effectForMessage();
     message.look = look();
     // The first one that covers a letter counts.
     message.letterEffects

@@ -82,18 +82,40 @@ void Room::connectPlayerSession()
     const Connection *connection = m_server->connection();
     m_player = m_isFirst ? connection->firstPlayer() : connection->createPlayer();
     m_number = 0;
-    const courtroom::PlayerSession *player = m_player.get();
-    connect(player, &courtroom::PlayerSession::numberGiven, this, [this](int number) {
+    connectPlayer(*m_player);
+    connectScenery(*m_player);
+    connectLists(*m_player);
+    connectPairing(*m_player);
+    connectMessages(*m_player);
+    connectCourt(*m_player);
+    sendRequests();
+}
+
+void Room::connectPlayer(const courtroom::PlayerSession &player)
+{
+    connect(&player, &courtroom::PlayerSession::numberGiven, this, [this](int number) {
         m_number = number;
         Q_EMIT playersChanged();
     });
-    connect(player, &courtroom::PlayerSession::takenCharactersChanged, this, [this](const QList<bool> &taken) {
+    connect(&player, &courtroom::PlayerSession::takenCharactersChanged, this, [this](const QList<bool> &taken) {
         m_taken = taken;
         Q_EMIT changed();
         restoreCharacter();
     });
-    connect(player, &courtroom::PlayerSession::characterPicked, this, &Room::onPicked);
-    connect(player, &courtroom::PlayerSession::backgroundChanged, this,
+    connect(&player, &courtroom::PlayerSession::characterPicked, this, &Room::onPicked);
+    connect(&player, &courtroom::PlayerSession::mutedChanged, this, [this](bool isMuted) {
+        m_isMuted = isMuted;
+        Q_EMIT mutedChanged();
+    });
+    connect(&player, &courtroom::PlayerSession::noticeReceived, this, &Room::noticeReceived);
+    connect(&player, &courtroom::PlayerSession::ready, this, &Room::onReady);
+    connect(&player, &courtroom::PlayerSession::refused, this,
+            [this](const QString &reason) { end(tr("%1 refused you: %2").arg(server().name, reason)); });
+}
+
+void Room::connectScenery(const courtroom::PlayerSession &player)
+{
+    connect(&player, &courtroom::PlayerSession::backgroundChanged, this,
             [this](const courtroom::AreaBackground &background) {
                 m_background = background;
                 m_positions.clear();
@@ -102,24 +124,48 @@ void Room::connectPlayerSession()
                     Q_EMIT positionForced(*background.position);
                 }
             });
-    connect(player, &courtroom::PlayerSession::subthemeWanted, this, [this](const QString &name) {
+    connect(&player, &courtroom::PlayerSession::subthemeWanted, this, [this](const QString &name) {
         m_subtheme = name;
         Q_EMIT subthemeChanged();
     });
-    connect(player, &courtroom::PlayerSession::musicListChanged, this, [this](const QStringList &music) {
+    connect(&player, &courtroom::PlayerSession::positionForced, this, &Room::positionForced);
+    connect(&player, &courtroom::PlayerSession::positionsGiven, this, [this](const QStringList &positions) {
+        m_positions = positions;
+        m_positions.removeAll(QString());
+        m_positions.removeDuplicates();
+        // Each has a picture to look for.
+        constexpr qsizetype most = 100;
+        m_positions.resize(std::min(m_positions.size(), most));
+        Q_EMIT positionsChanged();
+    });
+}
+
+void Room::connectLists(const courtroom::PlayerSession &player)
+{
+    connect(&player, &courtroom::PlayerSession::musicListChanged, this, [this](const QStringList &music) {
         m_musicList = music;
         Q_EMIT musicListChanged();
     });
-    connect(player, &courtroom::PlayerSession::commandsChanged, this, [this](const courtroom::CommandList &commands) {
+    connect(&player, &courtroom::PlayerSession::commandsChanged, this, [this](const courtroom::CommandList &commands) {
         m_commands = commands;
         Q_EMIT commandsChanged();
     });
-    connect(player, &courtroom::PlayerSession::serverSettingsChanged, this,
+    connect(&player, &courtroom::PlayerSession::serverSettingsChanged, this,
             [this](const QList<courtroom::SettingPage> &pages) {
                 m_serverSettings = pages;
                 Q_EMIT serverSettingsChanged();
             });
-    connect(player, &courtroom::PlayerSession::pairGroupChanged, this, [this](const courtroom::PairGroup &group) {
+    connect(&player, &courtroom::PlayerSession::areasChanged, this, &Room::setAreas);
+    connect(&player, &courtroom::PlayerSession::evidenceChanged, this,
+            [this](const QList<ao2::LEEvidenceItem> &evidence) {
+                m_evidence = evidence;
+                Q_EMIT evidenceChanged();
+            });
+}
+
+void Room::connectPairing(const courtroom::PlayerSession &player)
+{
+    connect(&player, &courtroom::PlayerSession::pairGroupChanged, this, [this](const courtroom::PairGroup &group) {
         using courtroom::PairLayout;
         const courtroom::PairGroup before = std::exchange(m_pairGroup, group);
         Q_EMIT pairGroupChanged();
@@ -132,32 +178,23 @@ void Room::connectPlayerSession()
             setPairInvitation({});
         }
     });
-    connect(player, &courtroom::PlayerSession::pairInvitationChanged, this, &Room::setPairInvitation);
-    connect(player, &courtroom::PlayerSession::songChanged, this, [this](const courtroom::Song &song) {
+    connect(&player, &courtroom::PlayerSession::pairInvitationChanged, this, &Room::setPairInvitation);
+}
+
+void Room::connectMessages(const courtroom::PlayerSession &player)
+{
+    connect(&player, &courtroom::PlayerSession::chatMessageReceived, this, &Room::chatMessageReceived);
+    connect(&player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
+    connect(&player, &courtroom::PlayerSession::moderatorCalled, this, &Room::moderatorCalled);
+    connect(&player, &courtroom::PlayerSession::songChanged, this, [this](const courtroom::Song &song) {
         m_songs.at(static_cast<std::size_t>(song.channel)) = song;
         Q_EMIT songChanged(song);
     });
-    connect(player, &courtroom::PlayerSession::positionForced, this, &Room::positionForced);
-    connect(player, &courtroom::PlayerSession::positionsGiven, this, [this](const QStringList &positions) {
-        m_positions = positions;
-        m_positions.removeAll(QString());
-        m_positions.removeDuplicates();
-        // Each has a picture to look for.
-        constexpr qsizetype most = 100;
-        m_positions.resize(std::min(m_positions.size(), most));
-        Q_EMIT positionsChanged();
-    });
-    connect(player, &courtroom::PlayerSession::chatMessageReceived, this, &Room::chatMessageReceived);
-    connect(player, &courtroom::PlayerSession::oocReceived, this, &Room::oocReceived);
-    connect(player, &courtroom::PlayerSession::moderatorCalled, this, &Room::moderatorCalled);
-    connect(player, &courtroom::PlayerSession::ready, this, &Room::onReady);
-    connect(player, &courtroom::PlayerSession::areasChanged, this, &Room::setAreas);
-    connect(player, &courtroom::PlayerSession::evidenceChanged, this,
-            [this](const QList<ao2::LEEvidenceItem> &evidence) {
-                m_evidence = evidence;
-                Q_EMIT evidenceChanged();
-            });
-    connect(player, &courtroom::PlayerSession::healthChanged, this, [this](ao2::PenaltyBar bar, int value) {
+}
+
+void Room::connectCourt(const courtroom::PlayerSession &player)
+{
+    connect(&player, &courtroom::PlayerSession::healthChanged, this, [this](ao2::PenaltyBar bar, int value) {
         if (value >= 0 && value <= courtroom::highestHealth) {
             const auto before = std::exchange(m_health.at(static_cast<std::size_t>(bar)), value);
             if (before && *before != value) {
@@ -166,28 +203,20 @@ void Room::connectPlayerSession()
             Q_EMIT courtChanged();
         }
     });
-    connect(player, &courtroom::PlayerSession::judgeControlsChanged, this, [this](ao2::JudgeState state) {
+    connect(&player, &courtroom::PlayerSession::judgeControlsChanged, this, [this](ao2::JudgeState state) {
         m_judgeState = state;
         Q_EMIT courtChanged();
     });
-    connect(player, &courtroom::PlayerSession::testimonyChanged, this, [this](bool isRecording) {
+    connect(&player, &courtroom::PlayerSession::testimonyChanged, this, [this](bool isRecording) {
         m_recordsTestimony = isRecording;
         Q_EMIT courtChanged();
     });
-    connect(player, &courtroom::PlayerSession::clockChanged, this,
+    connect(&player, &courtroom::PlayerSession::clockChanged, this,
             [this](int index, const courtroom::ServerClock &clock) {
                 m_clocks.at(static_cast<std::size_t>(index)) = clock;
                 Q_EMIT clocksChanged();
             });
-    connect(player, &courtroom::PlayerSession::mutedChanged, this, [this](bool isMuted) {
-        m_isMuted = isMuted;
-        Q_EMIT mutedChanged();
-    });
-    connect(player, &courtroom::PlayerSession::noticeReceived, this, &Room::noticeReceived);
-    connect(player, &courtroom::PlayerSession::animationPlayed, this, &Room::animationPlayed);
-    connect(player, &courtroom::PlayerSession::refused, this,
-            [this](const QString &reason) { end(tr("%1 refused you: %2").arg(server().name, reason)); });
-    sendRequests();
+    connect(&player, &courtroom::PlayerSession::animationPlayed, this, &Room::animationPlayed);
 }
 
 void Room::setPairInvitation(const std::optional<courtroom::PairInvitation> &invitation)

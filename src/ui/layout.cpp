@@ -990,32 +990,11 @@ double leastWidth(Box &box)
     return canShrink ? limitedWidth(box, horizontal(edgesOf(box, 0)), std::nullopt) : naturalWidth(box, true);
 }
 
-double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
+// Gives every item its cells, and the grid all tracks that they need.
+void assignCells(std::vector<GridItem> &items, const ComputedStyle &style, QList<Track> &columns, QList<Track> &rows)
 {
-    const std::vector<Box *> boxes = itemsOf(grid);
-    if (boxes.empty()) {
-        return 0;
-    }
-    const ComputedStyle &style = grid.style;
-    double columnGap = style.columnGap.resolveOrZero(area.width());
-    double rowGap = style.rowGap.resolveOrZero(height.value_or(0));
-    const bool byColumn = style.gridFlowsByColumn;
-
-    QList<Track> columns = expandTracks(style.columns, area.width(), columnGap, boxes.size());
-    QList<Track> rows = expandTracks(style.rows, height.value_or(0), rowGap, boxes.size());
-    std::vector<GridItem> items;
-    items.reserve(boxes.size());
-    for (Box *box : boxes) {
-        items.push_back(
-            {.box = box,
-             .rowLines = numbered(box->style.row, style.rows, rows.size(), style.areas, true),
-             .columnLines = numbered(box->style.column, style.columns, columns.size(), style.areas, false)});
-    }
-    if (columns.isEmpty() && style.autoColumns.tracks.isEmpty() && style.areas.columns == 0 && !byColumn) {
-        columns.append(Track{.kind = Track::Kind::Fraction, .length = {}, .fraction = 1});
-    }
     // The other direction grows as the items are placed.
-    if (byColumn) {
+    if (style.gridFlowsByColumn) {
         const qsizetype rowCount = std::max(
             {rows.size(), static_cast<qsizetype>(style.areas.rows), neededTracks(items, &GridItem::rowLines)});
         transpose(items);
@@ -1041,41 +1020,95 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
     }
     addImplicitTracks(columns, static_cast<qsizetype>(columnCount), style.autoColumns);
     addImplicitTracks(rows, static_cast<qsizetype>(rowCount), style.autoRows);
-    columnCount = static_cast<std::size_t>(columns.size());
+}
 
-    std::vector<double> neededWidths(columnCount);
+std::vector<double> neededWidthsOf(std::span<const GridItem> items, const QList<Track> &columns)
+{
+    std::vector<double> neededWidths(static_cast<std::size_t>(columns.size()));
     for (const GridItem &item : items) {
-        const bool wantsContent = columns.at(static_cast<qsizetype>(item.column)).kind == Track::Kind::Content;
-        if (item.columnSpan == 1) {
-            const double margins = horizontal(marginOf(*item.box, 0));
-            double &needed = neededWidths.at(item.column);
-            needed
-                = std::max(needed, (wantsContent ? naturalWidth(*item.box, false) : leastWidth(*item.box)) + margins);
+        if (item.columnSpan != 1) {
+            continue;
         }
+        const bool wantsContent = columns.at(static_cast<qsizetype>(item.column)).kind == Track::Kind::Content;
+        const double width = wantsContent ? naturalWidth(*item.box, false) : leastWidth(*item.box);
+        double &needed = neededWidths.at(item.column);
+        needed = std::max(needed, width + horizontal(marginOf(*item.box, 0)));
     }
-    std::vector<double> widths = sizeTracks(columns, neededWidths, area.width(), columnGap);
-    Spacing across;
-    if (isMovedAsAWhole(style.justifyContent)) {
-        across = justify(style.justifyContent, area.width() - sumOf(widths, columnGap), widths.size());
-        columnGap += across.between;
-    } else {
-        stretchTracks(columns, area.width(), columnGap, widths);
-    }
+    return neededWidths;
+}
 
-    std::vector<double> neededHeights(static_cast<std::size_t>(rows.size()));
+// Lays the items out in their widths, which says how high the rows have to be.
+std::vector<double> neededHeightsOf(std::span<const GridItem> items, const Box &grid, std::span<const double> widths,
+                                    double columnGap, std::size_t rowCount)
+{
+    std::vector<double> neededHeights(rowCount);
     for (const GridItem &item : items) {
-        const double cellWidth = sumOf(std::span(widths).subspan(item.column, item.columnSpan), columnGap);
+        const double cellWidth = sumOf(widths.subspan(item.column, item.columnSpan), columnGap);
         place(*item.box, widthInCell(*item.box, grid, cellWidth), std::nullopt);
         if (item.rowSpan == 1) {
             double &needed = neededHeights.at(item.row);
             needed = std::max(needed, item.box->rect.height() + vertical(marginOf(*item.box, cellWidth)));
         }
     }
+    return neededHeights;
+}
+
+void placeInCell(Box &box, const Box &grid, const QRectF &cell)
+{
+    const QMarginsF margin = marginOf(box, cell.width());
+    const double freeHeight = cell.height() - vertical(margin);
+    const Align align = alignmentOf(box, grid);
+    if (align == Align::Stretch && box.style.height.isAuto) {
+        place(box, box.rect.width(), freeHeight);
+    }
+    const double freeWidth = cell.width() - horizontal(margin) - box.rect.width();
+    const double left = cell.left() + margin.left() + offsetFor(justificationOf(box, grid), freeWidth);
+    const double top = cell.top() + margin.top() + offsetFor(align, freeHeight - box.rect.height());
+    moveTo(box, {left, top}, cell.size());
+}
+
+double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
+{
+    const std::vector<Box *> boxes = itemsOf(grid);
+    if (boxes.empty()) {
+        return 0;
+    }
+    const ComputedStyle &style = grid.style;
+    double columnGap = style.columnGap.resolveOrZero(area.width());
+    double rowGap = style.rowGap.resolveOrZero(height.value_or(0));
+
+    QList<Track> columns = expandTracks(style.columns, area.width(), columnGap, boxes.size());
+    QList<Track> rows = expandTracks(style.rows, height.value_or(0), rowGap, boxes.size());
+    std::vector<GridItem> items;
+    items.reserve(boxes.size());
+    for (Box *box : boxes) {
+        items.push_back(
+            {.box = box,
+             .rowLines = numbered(box->style.row, style.rows, rows.size(), style.areas, true),
+             .columnLines = numbered(box->style.column, style.columns, columns.size(), style.areas, false)});
+    }
+    if (columns.isEmpty() && style.autoColumns.tracks.isEmpty() && style.areas.columns == 0
+        && !style.gridFlowsByColumn) {
+        columns.append(Track{.kind = Track::Kind::Fraction, .length = {}, .fraction = 1});
+    }
+    assignCells(items, style, columns, rows);
+
+    std::vector<double> widths = sizeTracks(columns, neededWidthsOf(items, columns), area.width(), columnGap);
+    Spacing columnSpacing;
+    if (isMovedAsAWhole(style.justifyContent)) {
+        columnSpacing = justify(style.justifyContent, area.width() - sumOf(widths, columnGap), widths.size());
+        columnGap += columnSpacing.between;
+    } else {
+        stretchTracks(columns, area.width(), columnGap, widths);
+    }
+
+    const std::vector<double> neededHeights
+        = neededHeightsOf(items, grid, widths, columnGap, static_cast<std::size_t>(rows.size()));
     std::vector<double> heights = sizeTracks(rows, neededHeights, height, rowGap);
-    Spacing down;
+    Spacing rowSpacing;
     if (height && isMovedAsAWhole(style.alignContent)) {
-        down = justify(style.alignContent, *height - sumOf(heights, rowGap), heights.size());
-        rowGap += down.between;
+        rowSpacing = justify(style.alignContent, *height - sumOf(heights, rowGap), heights.size());
+        rowGap += rowSpacing.between;
     } else if (style.alignContent == Align::Stretch) {
         stretchTracks(rows, height, rowGap, heights);
     }
@@ -1083,20 +1116,11 @@ double placeGrid(Box &grid, const QRectF &area, std::optional<double> height)
     const std::vector<double> lefts = startsOf(widths, columnGap);
     const std::vector<double> tops = startsOf(heights, rowGap);
     for (const GridItem &item : items) {
-        Box &box = *item.box;
-        const double cellWidth = sumOf(std::span(widths).subspan(item.column, item.columnSpan), columnGap);
-        const double cellHeight = sumOf(std::span(heights).subspan(item.row, item.rowSpan), rowGap);
-        const QMarginsF margin = marginOf(box, cellWidth);
-        const double freeHeight = cellHeight - vertical(margin);
-        const Align align = alignmentOf(box, grid);
-        if (align == Align::Stretch && box.style.height.isAuto) {
-            place(box, box.rect.width(), freeHeight);
-        }
-        const double freeWidth = cellWidth - horizontal(margin) - box.rect.width();
-        const double left = area.left() + across.before + lefts.at(item.column) + margin.left()
-            + offsetFor(justificationOf(box, grid), freeWidth);
-        const double top = area.top() + down.before + tops.at(item.row) + margin.top();
-        moveTo(box, {left, top + offsetFor(align, freeHeight - box.rect.height())}, {cellWidth, cellHeight});
+        const QRectF cell(area.left() + columnSpacing.before + lefts.at(item.column),
+                          area.top() + rowSpacing.before + tops.at(item.row),
+                          sumOf(std::span(widths).subspan(item.column, item.columnSpan), columnGap),
+                          sumOf(std::span(heights).subspan(item.row, item.rowSpan), rowGap));
+        placeInCell(*item.box, grid, cell);
     }
     return sumOf(heights, rowGap);
 }
