@@ -57,7 +57,6 @@ Q_STATIC_LOGGING_CATEGORY(lcApp, "ao.app", QtInfoMsg)
 // Not "config" and "AsyncAO": those belong to AsyncAO 2, whose settings have another format.
 constexpr QLatin1StringView portableFolderName{"config-qt"};
 constexpr QLatin1StringView systemFolderName{"AsyncAO-Qt"};
-constexpr QLatin1StringView version2FolderName{"AsyncAO"};
 
 constexpr QLatin1StringView settingsFileName{"settings.json"};
 constexpr QLatin1StringView wardrobeFileName{"wardrobe.json"};
@@ -124,27 +123,11 @@ ao::update::Version2Remains version2Remains()
 {
 #if defined(Q_OS_WIN)
     const QFileInfo program(QCoreApplication::applicationFilePath());
-    const auto inFolderOf = [](const char *variable) {
-        const QString folder = qEnvironmentVariable(variable);
-        return folder.isEmpty() ? QString() : QDir(folder).filePath(version2FolderName);
-    };
-    return {.folder = program.absolutePath(),
-            .program = program.fileName(),
-            .settings = inFolderOf("APPDATA"),
-            .cache = inFolderOf("LOCALAPPDATA"),
-            .registryParent = uR"(HKEY_CURRENT_USER\Software\Classes\AppUserModelId)"_s,
-            .registryKey = u"io.github.SyntaxNyah.AsyncAO"_s};
+    return {.folder = program.absolutePath(), .program = program.fileName()};
 #elif defined(Q_OS_MACOS)
     // Next to the app is the file that starts it, with the name of AsyncAO 2's program.
     const QDir programFolder(QCoreApplication::applicationDirPath());
-    const QDir systemDataFolder(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
-    const QDir systemCacheFolder(QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation));
-    return {.folder = QDir::cleanPath(programFolder.filePath(u"../../.."_s)),
-            .program = u"asyncao-macos-arm64"_s,
-            .settings = systemDataFolder.filePath(version2FolderName),
-            .cache = systemCacheFolder.filePath(version2FolderName),
-            .registryParent = {},
-            .registryKey = {}};
+    return {.folder = QDir::cleanPath(programFolder.filePath(u"../../.."_s)), .program = u"asyncao-macos-arm64"_s};
 #else
     return {};
 #endif

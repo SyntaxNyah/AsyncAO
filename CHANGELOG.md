@@ -13,8 +13,9 @@ Everything up to v2.3 is about AsyncAO 1 and 2, which were written in Go.
   version again.
 - **Your settings do not come along.** You start fresh: saved servers, favourites, macros, hotkeys and themes have to be
   set up again.
-- **The first start clears AsyncAO 2 away.** On Windows and macOS it moves your old settings, logs and recordings into
-  the folder `asyncao-2-data` next to the program, and deletes the old libraries and downloaded files.
+- **Your files are safe.** The first start on Windows and macOS moves AsyncAO 2 with your settings, themes, logs and
+  recordings into the folder `asyncao-2` next to the program. Nothing is deleted, and on Windows the old version still
+  starts from there.
 - **It is a preview.** Features are missing, and there will be bugs.
 
 **Only want to try it? Do not press Update.** Download it from the release page and unpack it into a **new, empty

@@ -27,15 +27,18 @@ Close AsyncAO before you change `settings.json`. Passwords are not in it: they a
 ## After AsyncAO 2
 
 This version does not read the settings of AsyncAO 2. When AsyncAO 2 updated itself to this version on Windows or macOS,
-the first start
+the first start moves it into the folder `asyncao-2` next to the program, with its settings, themes, logs, recordings,
+screenshots and playlists. **Nothing is deleted.**
 
-- moves everything of yours into the folder `asyncao-2-data` next to the program: its settings, themes, logs,
-  recordings, screenshots, playlists and exported settings. Nothing in it is deleted; remove the folder when you no
-  longer need it;
-- deletes its libraries, its downloaded files, and its entry for notifications in Windows.
+- On Windows AsyncAO 2 still starts from there: open `asyncao.exe` in `asyncao-2`.
+- On macOS its updater deletes the old program itself. Download version 2.3.0 from the
+  [release page](https://github.com/SyntaxNyah/AsyncAO/releases/tag/v2.3.0) and unpack it into `asyncao-2`.
+- `packages` stays where it is, because this version uses it too. For AsyncAO 2, copy it into `asyncao-2`.
+- Settings and downloads that AsyncAO 2 kept in your user folder stay there, and it still finds them.
 
-`packages` stays where it is, because this version uses it too. A folder that you chose for the downloads yourself also
-stays.
+Delete `asyncao-2` when you no longer need it. Its downloads are in `%LOCALAPPDATA%\AsyncAO` on Windows and in
+`~/Library/Caches/AsyncAO` on macOS.
 
-Otherwise nothing of AsyncAO 2 is touched. That is so when it is in another folder, and on Linux, where its updater only
-opens the release page.
+When another program is in the same folder, such as AO2-Client, everything stays where it is, and AsyncAO 2 is
+`asyncao-2.exe` there. Nothing is touched when AsyncAO 2 is in another folder, or on Linux, where its updater only opens
+the release page.

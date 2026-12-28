@@ -9,7 +9,7 @@ It needs a 64-bit Windows 10 (1809 or newer) or Windows 11.
 
 - It connects only to servers with WebSocket.
 - Settings, favourites and logs are in the folder config-qt next to the program. If AsyncAO 2 updated itself to this
-  version, its settings, logs and themes are in the folder asyncao-2-data. This version does not read them.
+  version, all of it is in the folder asyncao-2, where it can still be started. This version does not read its settings.
 - Your own characters, sounds and more go into the folder packages next to the program, each package a folder.
 - Fonts belong to the theme; "OpenDyslexic" is a variant of it in the settings, under Theme. Fonts that chatboxes of
   characters ask for go into the folder fonts next to the program.

@@ -9,7 +9,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLoggingCategory>
-#include <QSettings>
 
 #include <algorithm>
 #include <array>
@@ -25,15 +24,12 @@ Q_STATIC_LOGGING_CATEGORY(lcVersion2, "ao.update.version2", QtInfoMsg)
 constexpr QLatin1StringView settingsFile{"config/asset_preferences.json"};
 constexpr QLatin1StringView macLibraryFolderName{"lib"};
 
-constexpr std::array playersFiles{
+// The player's files, and the program's own logs.
+constexpr std::array files{
     "config",           "themes", "logs", "recordings", "screenshots", "jukebox-playlists.json", "asyncao-crash.log",
     "asyncao-debug.log"};
 // With the time in their names.
-constexpr std::array playersExports{"asyncao-settings-*.json", "asyncao-debug-*.txt"};
-// Kept with the downloads when the folder of the program was read-only.
-constexpr std::array cachedLogs{"asyncao-crash.log", "asyncao-debug.log"};
-// Not the whole folder: Qt keeps a cache for this program there too.
-constexpr std::array downloads{"assets", "thumbs", "notification.ico"};
+constexpr std::array exports{"asyncao-settings-*.json", "asyncao-debug-*.txt"};
 
 // Those of every release for Windows from v1.0.0 to v2.3.0.
 constexpr std::array libraries{
@@ -78,23 +74,18 @@ bool isShared(const QDir &folder)
                                [](const QString &name) { return !name.startsWith(u"asyncao", Qt::CaseInsensitive); });
 }
 
-bool isLink(const QFileInfo &file)
+// Nothing there counts as moved. Nothing is overwritten.
+bool moveTo(const QDir &kept, const QDir &folder, const QString &name)
 {
-    return file.isSymbolicLink() || file.isJunction();
-}
-
-// Nothing there counts as saved.
-bool save(const QString &path, const QDir &saved, const QString &name)
-{
-    const QFileInfo file(path);
-    if (!file.exists() && !file.isSymbolicLink()) {
+    const QString path = folder.filePath(name);
+    if (const QFileInfo file(path); !file.exists() && !file.isSymbolicLink()) {
         return true;
     }
-    QString target = saved.filePath(name);
+    QString target = kept.filePath(name);
     for (int number = 2; QFileInfo::exists(target); ++number) {
-        target = saved.filePath(u"%1 (%2)"_s.arg(name).arg(number));
+        target = kept.filePath(u"%1 (%2)"_s.arg(name).arg(number));
     }
-    if (!QDir().mkpath(saved.path()) || !QDir().rename(path, target)) {
+    if (!QDir().mkpath(QFileInfo(target).path()) || !QDir().rename(path, target)) {
         qCWarning(lcVersion2).noquote() << path << "of AsyncAO 2 could not be moved and stays";
         return false;
     }
@@ -102,94 +93,70 @@ bool save(const QString &path, const QDir &saved, const QString &name)
     return true;
 }
 
-bool removeFile(const QString &path)
+// The update has renamed it. One that is there already is the right one.
+bool moveProgram(const QString &old, const QString &target)
 {
-    return !QFile::exists(path) || QFile::remove(path);
-}
-
-void removeDownloads(const QString &cache)
-{
-    const QDir folder(cache);
-    for (const char *name : downloads) {
-        const QFileInfo file(folder.filePath(QLatin1StringView(name)));
-        if (file.isDir() && !isLink(file)) {
-            QDir(file.filePath()).removeRecursively();
-        } else {
-            (void)removeFile(file.filePath());
-        }
+    if (!QFile::exists(old) || QFile::exists(target)) {
+        return true;
     }
-    // Only when it is empty.
-    (void)QDir().rmdir(cache);
-}
-
-bool removeLibraries(const QDir &folder, const QString &program)
-{
-    if (!removeFile(folder.filePath(program + oldSuffix))) {
+    if (!QDir().mkpath(QFileInfo(target).path()) || !QFile::rename(old, target)) {
+        qCWarning(lcVersion2).noquote() << old << "of AsyncAO 2 could not be moved and stays";
         return false;
     }
-    const auto remove = [&folder](const QString &name) {
-        return removeFile(folder.filePath(name + oldSuffix)) && removeFile(folder.filePath(name));
-    };
+    qCInfo(lcVersion2).noquote() << "AsyncAO 2 is now" << target;
+    return true;
+}
+
+QStringList namesIn(const QDir &folder)
+{
     QStringList names;
+    for (const char *name : files) {
+        names.append(QLatin1StringView(name));
+    }
+    for (const char *pattern : exports) {
+        names += folder.entryList({QLatin1StringView(pattern)}, QDir::Files);
+    }
     for (const char *name : libraries) {
         names.append(QLatin1StringView(name));
+    }
+    const QStringList mac = macLibraries(folder);
+    if (!mac.isEmpty()) {
+        names.append(u"INSTALL.txt"_s);
     }
     for (const char *name : marks) {
         names.append(QLatin1StringView(name));
     }
-    if (const QStringList mac = macLibraries(folder); !mac.isEmpty()) {
-        names.append(u"INSTALL.txt"_s);
-        names += mac;
-    }
-    // Stops at the first one in use, so that the marks still say that there is something to do.
-    const bool areGone = std::ranges::all_of(names, remove);
-    (void)folder.rmdir(macLibraryFolderName);
-    return areGone;
+    return names + mac;
 }
 
 } // namespace
 
-void removeVersion2(const Version2Remains &remains)
+void keepVersion2(const Version2Remains &remains)
 {
     const QDir folder(remains.folder);
     if (remains.folder.isEmpty() || !wasHere(folder)) {
         return;
     }
 
-    const QDir saved(folder.filePath(version2SavedFolderName));
-    bool isSaved = true;
-    for (const char *name : playersFiles) {
-        isSaved = save(folder.filePath(QLatin1StringView(name)), saved, QLatin1StringView(name)) && isSaved;
-    }
-    for (const char *pattern : playersExports) {
-        const QStringList names = folder.entryList({QLatin1StringView(pattern)}, QDir::Files);
-        for (const QString &name : names) {
-            isSaved = save(folder.filePath(name), saved, name) && isSaved;
-        }
-    }
-    if (!remains.settings.isEmpty()) {
-        // It cannot be moved to another disk, and is as safe where it is.
-        (void)save(remains.settings, saved, u"settings"_s);
-    }
-    if (!remains.cache.isEmpty()) {
-        for (const char *name : cachedLogs) {
-            (void)save(QDir(remains.cache).filePath(QLatin1StringView(name)), saved, QLatin1StringView(name));
-        }
-        removeDownloads(remains.cache);
-    }
-#ifdef Q_OS_WIN
-    if (!remains.registryKey.isEmpty()) {
-        QSettings(remains.registryParent, QSettings::NativeFormat).remove(remains.registryKey);
-    }
-#endif
+    const QString oldProgram = folder.filePath(remains.program + oldSuffix);
     if (isShared(folder)) {
-        qCWarning(lcVersion2).noquote() << "the libraries of AsyncAO 2 stay in" << folder.path()
-                                        << "because another program is there too";
+        // Which files are whose cannot be told, so AsyncAO 2 stays among them.
+        const QString suffix = QFileInfo(remains.program).suffix();
+        const QString name = version2FolderName + (suffix.isEmpty() ? QString() : u'.' + suffix);
+        (void)moveProgram(oldProgram, folder.filePath(name));
         return;
     }
-    // The libraries show a later start that something is left to do.
-    if (isSaved && removeLibraries(folder, remains.program)) {
-        qCInfo(lcVersion2) << "AsyncAO 2 is removed";
+
+    const QDir kept(folder.filePath(version2FolderName));
+    if (!moveProgram(oldProgram, kept.filePath(remains.program))) {
+        return;
+    }
+    // Stops at the first one in use, so that the marks still say that there is something to do.
+    const QStringList names = namesIn(folder);
+    const bool isMoved = std::ranges::all_of(names, [&](const QString &name) { return moveTo(kept, folder, name); });
+    (void)folder.rmdir(macLibraryFolderName);
+    if (isMoved) {
+        qCInfo(lcVersion2).noquote() << "AsyncAO 2 is complete in" << kept.path();
     }
 }
 

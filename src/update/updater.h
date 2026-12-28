@@ -82,7 +82,7 @@ public:
     void cancel();
 
 public Q_SLOTS:
-    // Deletes files that earlier updates and AsyncAO 2 have left.
+    // Deletes files that earlier updates have left, and moves those of AsyncAO 2 into a folder.
     void removeLeftovers();
     // Replaces a check that is still running; ignored while an update is being installed.
     void check(bool includePrereleases, const ao::network::ProxySettings &proxy);

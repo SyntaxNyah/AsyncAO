@@ -134,7 +134,7 @@ void Updater::removeLeftovers()
     if (m_options.installation) {
         update::removeLeftovers(*m_options.installation);
     }
-    removeVersion2(m_options.version2);
+    keepVersion2(m_options.version2);
 }
 
 bool Updater::isAllowed(const QUrl &url) const

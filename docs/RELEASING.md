@@ -88,7 +88,7 @@ What AsyncAO 2 can install decides how the packages look:
 - **Linux:** AsyncAO 2 cannot replace its AppImage and opens the release page.
 - At most 256 MiB, downloaded within 5 minutes.
 
-What AsyncAO 2 leaves behind is cleaned up by `src/update/version2.cpp`.
+AsyncAO 2 is moved into a folder of its own by `src/update/version2.cpp`.
 
 On macOS players of this program update by hand: its updater refuses archives with links, and Qt's frameworks need them.
 
