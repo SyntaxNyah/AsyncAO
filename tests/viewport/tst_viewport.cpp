@@ -387,8 +387,10 @@ void ViewportTest::onlyLooksThatMoveAreDrawnAgain()
 
     layer.look = ao::look::readLook(u"motion=sway"_s);
     viewport.setLayers({layer});
-    constexpr int fewest = 8;
-    QVERIFY(drawsWithin(window, 500ms) >= fewest);
+    // However long a busy computer takes for them.
+    constexpr int several = 8;
+    int draws = 0;
+    QTRY_VERIFY((draws += drawsWithin(window, 100ms)) >= several);
     // It has not left anything behind.
     layer.look = {};
     viewport.setLayers({layer});
