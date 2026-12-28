@@ -137,6 +137,6 @@ under their own. The fonts Inter and OpenDyslexic are under the SIL OFL 1.1.
 
 The protocol follows the GPLv3 [AO2-Client](https://github.com/AttorneyOnline/AO2-Client).
 
-**Copyright © 2026 SyntaxNyah and the AsyncAO contributors.** You may redistribute AsyncAO, also as a binary, under
+**Copyright © 2026 SyntaxNyah.** You may redistribute AsyncAO, also as a binary, under
 the GPL v3. Include the licence notices of the libraries and a link to this source; the packages have them already.
 See [NOTICE](NOTICE) for the short version.

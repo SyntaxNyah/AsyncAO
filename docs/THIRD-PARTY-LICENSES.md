@@ -1,6 +1,6 @@
 # Third-party licences — AsyncAO is free software, top to bottom
 
-**Copyright © 2026 SyntaxNyah and the AsyncAO contributors. Licensed under the
+**Copyright © 2026 SyntaxNyah. Licensed under the
 [GNU GPL v3](../LICENSE).** This document lists
 every dependency and its licence, and explains why the whole stack is compatible
 with the GPL v3 — i.e. AsyncAO is *genuinely* free/libre software with no
