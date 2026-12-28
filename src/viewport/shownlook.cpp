@@ -318,11 +318,11 @@ ShownLook lookAt(const look::Look &look, images::Time time, QSizeF stage)
     return shown;
 }
 
-QRectF areaWithLook(const look::Look &look, const QRectF &place, images::Time time, QSizeF stage)
+QRectF areaWithLook(const look::Look &look, const QRectF &area, images::Time time, QSizeF stage)
 {
     constexpr double percent = 100;
-    QRectF moved(QPointF(), place.size() * (look.scale / percent));
-    moved.moveCenter(place.center());
+    QRectF moved(QPointF(), area.size() * (look.scale / percent));
+    moved.moveCenter(area.center());
     if (look.wobbles) {
         moved.translate(wobble(time, stage));
     }

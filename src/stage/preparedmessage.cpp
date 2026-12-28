@@ -64,7 +64,7 @@ PreparedMessage::PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> m
 void PreparedMessage::readFile(courtroom::CharacterFile &target, const QString &character)
 {
     ++m_missing;
-    const auto take = [this, &target](const media::MediaResult &found) {
+    const auto useFile = [this, &target](const media::MediaResult &found) {
         if (found) {
             target = courtroom::CharacterFile(found->bytes);
         }
@@ -74,10 +74,10 @@ void PreparedMessage::readFile(courtroom::CharacterFile &target, const QString &
         finishOne();
     };
     if (character.isEmpty() || m_assets.isEmpty()) {
-        QtFuture::makeReadyValueFuture(media::MediaResult(std::unexpected(media::MediaError()))).then(this, take);
+        QtFuture::makeReadyValueFuture(media::MediaResult(std::unexpected(media::MediaError()))).then(this, useFile);
         return;
     }
-    m_media.get({.name = m_assets.characterFile(character)}, media::Urgency::Now).then(this, take);
+    m_media.get({.name = m_assets.characterFile(character)}, media::Urgency::Now).then(this, useFile);
 }
 
 void PreparedMessage::askForPictures()

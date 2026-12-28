@@ -31,9 +31,9 @@ void Volumes::setInBackground(bool isInBackground)
 
 void Volumes::connectApplicationState()
 {
-    const auto follow = [this](Qt::ApplicationState state) { setInBackground(state != Qt::ApplicationActive); };
-    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, follow);
-    follow(QGuiApplication::applicationState());
+    const auto onStateChanged = [this](Qt::ApplicationState state) { setInBackground(state != Qt::ApplicationActive); };
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, onStateChanged);
+    onStateChanged(QGuiApplication::applicationState());
 }
 
 void Volumes::setRecorded()

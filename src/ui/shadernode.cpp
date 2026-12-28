@@ -168,7 +168,7 @@ QList<double> stopPositions(const QList<Gradient::Stop> &stops, double lineLengt
 {
     const auto last = stops.size() - 1;
     // Nothing for a stop that leaves its place open; the first and the last one always have a place.
-    const auto placeOf = [&stops, lineLength, last](qsizetype index) -> std::optional<double> {
+    const auto positionOf = [&stops, lineLength, last](qsizetype index) -> std::optional<double> {
         const auto pixels = stops.at(index).position.resolve(lineLength);
         if (pixels) {
             return lineLength > 0 ? *pixels / lineLength : 0;
@@ -179,11 +179,11 @@ QList<double> stopPositions(const QList<Gradient::Stop> &stops, double lineLengt
     QList<double> positions;
     for (qsizetype i = 0; i <= last; ++i) {
         qsizetype next = i;
-        while (!placeOf(next)) {
+        while (!positionOf(next)) {
             ++next;
         }
         const double before = positions.isEmpty() ? 0 : positions.constLast();
-        const double end = placeOf(next).value_or(1);
+        const double end = positionOf(next).value_or(1);
         const double position = next == i ? end : before + ((end - before) / static_cast<double>(next - i + 1));
         // CSS moves a stop that lies before an earlier one up to that one.
         positions.append(positions.isEmpty() ? position : std::max(position, before));

@@ -251,18 +251,18 @@ void WardrobePage::moveSelection(int key)
     const bool isForward = key == Qt::Key_Right || key == Qt::Key_Down;
     const qsizetype step = isForward ? 1 : -1;
     qsizetype next = found == allItems.end() ? 0 : std::clamp<qsizetype>(index + step, 0, allItems.size() - 1);
-    const auto placeOf = [this, &allItems](qsizetype card) {
+    const auto centerOf = [this, &allItems](qsizetype card) {
         return m_screen.areaOf(cardId(allItems.at(card))).value_or(QRectF()).center();
     };
     if (found != allItems.end() && (key == Qt::Key_Up || key == Qt::Key_Down)) {
-        const QPointF from = placeOf(index);
-        while (next + step >= 0 && next + step < allItems.size() && qFuzzyCompare(placeOf(next).y(), from.y())) {
+        const QPointF from = centerOf(index);
+        while (next + step >= 0 && next + step < allItems.size() && qFuzzyCompare(centerOf(next).y(), from.y())) {
             next += step;
         }
         // In the next row now, so along it to what is closest.
-        const double row = placeOf(next).y();
-        const auto distance = [&placeOf, &from](qsizetype card) { return std::abs(placeOf(card).x() - from.x()); };
-        while (next + step >= 0 && next + step < allItems.size() && qFuzzyCompare(placeOf(next + step).y(), row)
+        const double row = centerOf(next).y();
+        const auto distance = [&centerOf, &from](qsizetype card) { return std::abs(centerOf(card).x() - from.x()); };
+        while (next + step >= 0 && next + step < allItems.size() && qFuzzyCompare(centerOf(next + step).y(), row)
                && distance(next + step) < distance(next)) {
             next += step;
         }

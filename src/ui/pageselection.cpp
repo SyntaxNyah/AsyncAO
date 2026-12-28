@@ -114,10 +114,10 @@ void PageSelection::update()
         return;
     }
     const std::vector<Text> texts = textsIn(*m_scope);
-    const auto placeOf = [&texts](const TextPosition &place) {
+    const auto orderOf = [&texts](const TextPosition &place) {
         return std::pair(std::ranges::find(texts, place.text, &Text::box) - texts.begin(), place.letter);
     };
-    const auto [first, last] = std::minmax({placeOf(m_from), placeOf(m_to)});
+    const auto [first, last] = std::minmax({orderOf(m_from), orderOf(m_to)});
     if (std::cmp_greater_equal(last.first, texts.size())) {
         clear();
         return;

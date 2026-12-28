@@ -14,14 +14,14 @@ namespace feature = courtroom::feature;
 PairPart::PairPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : CourtroomPart(screen, courtroom, page)
 {
     handleInput();
-    const auto follow = [this] {
+    const auto updateAndNotify = [this] {
         if (updateList()) {
             Q_EMIT changed();
         }
     };
-    connect(&m_courtroom.room(), &Room::changed, this, follow);
-    connect(&m_courtroom.room(), &Room::playersChanged, this, follow);
-    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, follow);
+    connect(&m_courtroom.room(), &Room::changed, this, updateAndNotify);
+    connect(&m_courtroom.room(), &Room::playersChanged, this, updateAndNotify);
+    connect(&m_courtroom.room(), &Room::pairGroupChanged, this, updateAndNotify);
     // The page shows itself for this one, so it only has to be connected before the page is.
     connect(&m_courtroom, &Courtroom::changed, this, &PairPart::updateList);
     updateList();

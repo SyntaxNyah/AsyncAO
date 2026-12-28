@@ -1461,12 +1461,13 @@ ComputedStyle computeStyle(const Declarations &declarations, const ComputedStyle
     if (!declarations.contains(u"outline-color"_s)) {
         style.outlineColor = style.color;
     }
-    const auto take = [](LineStyle line, double &width) { width = line == LineStyle::None ? 0 : width; };
-    take(style.borderStyle.top, style.borderWidth.top);
-    take(style.borderStyle.right, style.borderWidth.right);
-    take(style.borderStyle.bottom, style.borderWidth.bottom);
-    take(style.borderStyle.left, style.borderWidth.left);
-    take(style.outlineStyle, style.outlineWidth);
+    const auto removeWidthWithoutLine
+        = [](LineStyle line, double &width) { width = line == LineStyle::None ? 0 : width; };
+    removeWidthWithoutLine(style.borderStyle.top, style.borderWidth.top);
+    removeWidthWithoutLine(style.borderStyle.right, style.borderWidth.right);
+    removeWidthWithoutLine(style.borderStyle.bottom, style.borderWidth.bottom);
+    removeWidthWithoutLine(style.borderStyle.left, style.borderWidth.left);
+    removeWidthWithoutLine(style.outlineStyle, style.outlineWidth);
     // One that is cut off or scrolls in one direction does not show more in the other.
     if (style.overflowX == Overflow::Visible && style.overflowY != Overflow::Visible) {
         style.overflowX = Overflow::Scroll;

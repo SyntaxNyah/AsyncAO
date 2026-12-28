@@ -36,7 +36,7 @@ qsizetype sendBlips(const courtroom::MessagePlan &plan, qsizetype sent, millisec
 std::optional<milliseconds> nextTextStep(const courtroom::MessagePlan &plan, qsizetype sentBlips, milliseconds time)
 {
     std::optional<milliseconds> next;
-    const auto take = [&next, time](milliseconds step) {
+    const auto considerStep = [&next, time](milliseconds step) {
         if (step > time) {
             next = std::min(next.value_or(step), step);
         }
@@ -44,13 +44,13 @@ std::optional<milliseconds> nextTextStep(const courtroom::MessagePlan &plan, qsi
     const auto letter
         = std::ranges::upper_bound(plan.text.letters, time - plan.textStart, {}, &courtroom::Letter::time);
     if (letter != plan.text.letters.end()) {
-        take(plan.textStart + letter->time);
+        considerStep(plan.textStart + letter->time);
     }
     if (sentBlips < plan.text.blips.size()) {
-        take(plan.textStart + plan.text.blips.at(sentBlips) - blipLead);
+        considerStep(plan.textStart + plan.text.blips.at(sentBlips) - blipLead);
     }
-    take(plan.textStart);
-    take(plan.end);
+    considerStep(plan.textStart);
+    considerStep(plan.end);
     return next;
 }
 
