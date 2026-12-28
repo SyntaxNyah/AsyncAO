@@ -21,7 +21,7 @@ class PanelPlaces : public QObject
 public:
     using Place = ui::PanelPlace;
 
-    // Those of the theme, in their order there.
+    // The panels that the theme has, in its order.
     void setPanels(const QList<ui::PanelInfo> &panels);
     [[nodiscard]] Place of(const QString &panel) const;
     [[nodiscard]] QStringList inWindows() const;
@@ -55,11 +55,11 @@ Q_SIGNALS:
     void changed();
 
 private:
-    // One that the theme does not name is a tab.
+    // A panel that the theme does not name is a tab.
     [[nodiscard]] ui::PanelInfo infoOf(const QString &panel) const;
 
     QList<ui::PanelInfo> m_panels;
-    // Those that are not where the theme has them.
+    // Only the panels that the player has moved away from where the theme has them.
     QHash<QString, Place> m_places;
     QHash<QString, QRect> m_windows;
     QString m_chosen;

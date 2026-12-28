@@ -56,6 +56,19 @@
 - A function that returns an error or hands over ownership is `[[nodiscard]]`.
 - A constructor that takes one argument is `explicit`.
 
+## Names and comments
+
+- A function is named after what it does: `connect…` connects signals, `on…` reacts to a signal, `update…` brings
+  something up to date, `indexOf…` returns an index and `areaOf…` a rectangle. No `follow`, `take` or `handle` alone.
+- One word has one meaning. An `index` counts in a list, a `position` is where a character stands or a point on the
+  screen, an `area` is a rectangle.
+- A variable is a noun that says what it holds: `ownPlayer`, `found`, `distance`. Not `own`, `known`, `one`, `all`, `way`
+  or `most` alone. `i`, `x`, `y` and `id` are fine where their meaning is usual.
+- Two classes do not share a name, also not in different namespaces. A nested type can have a short name such as `Kind`,
+  because its class stands before it. A file is named after its class.
+- A comment names what it is about and can be read alone: "The clock that playback uses", not "What it goes by".
+- A function that does several things calls one function for each of them.
+
 ## Themes
 
 - What is a panel, and what is in it, is up to the theme. C++ only gives it values and runs its actions, and both work

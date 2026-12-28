@@ -28,7 +28,7 @@ private:
 
     // What the player types, until their group is called that.
     std::optional<QString> m_typedName;
-    // For the seconds that are left.
+    // Updates the seconds that are left to answer an invitation.
     QTimer m_countdown{this};
 };
 

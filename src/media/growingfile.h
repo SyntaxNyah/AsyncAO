@@ -24,7 +24,7 @@ public:
     ~GrowingFile() = default;
 
     void append(const QByteArray &bytes);
-    // Nothing more comes, because that was all of it.
+    // To be called when the download is complete.
     void finish();
     // Nothing more comes, although there is more: the download failed. Readers that wait end.
     void abort();

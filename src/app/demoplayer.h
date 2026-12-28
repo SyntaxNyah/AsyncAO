@@ -59,10 +59,10 @@ public:
     Q_DISABLE_COPY_MOVE(DemoPlayer)
     ~DemoPlayer() override;
 
-    // What it plays goes into a file.
+    // To be called when the demo is recorded into a video file.
     void setRecorded() { m_volumes.setRecorded(); }
     [[nodiscard]] audio::Mixer &mixer() { return m_player.mixer(); }
-    // What it goes by.
+    // The clock that playback uses.
     [[nodiscard]] timing::TimeSource &time() const { return m_time; }
     // Something that shows or sounds now is not there yet.
     [[nodiscard]] bool isLoading() const;
@@ -70,7 +70,7 @@ public:
     [[nodiscard]] State state() const { return m_state; }
     // Why it cannot be played.
     [[nodiscard]] const QString &problem() const { return m_problem; }
-    // Of the file.
+    // The name of the demo's file.
     [[nodiscard]] const QString &name() const { return m_name; }
     [[nodiscard]] const QList<DemoLine> &lines() const { return m_lines; }
     // The place in lines() of what happened last.
@@ -83,7 +83,7 @@ public:
     [[nodiscard]] bool knowsAssets() const { return !m_demo.assets.isEmpty(); }
     [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
 
-    // From the beginning when it is at its end.
+    // Starts over when the demo is at its end.
     void play();
     void pause();
     // Back to the beginning.
@@ -111,7 +111,7 @@ public:
     [[nodiscard]] courtroom::ServerClocks clocks() const;
     [[nodiscard]] const std::optional<ShownEvidence> &shownEvidence() const { return m_shownEvidence; }
     [[nodiscard]] stage::Viewports &viewports() { return m_viewports; }
-    // By its name on the server.
+    // The name is the one the server uses for the sound.
     void playSound(const QString &name);
 
 Q_SIGNALS:

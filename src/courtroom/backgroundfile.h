@@ -30,7 +30,7 @@ public:
 
     // Where on a wide picture the middle of the stage is, in the picture's own pixels.
     [[nodiscard]] std::optional<int> origin(const QString &position) const;
-    // Nothing for positions the stage cannot slide between.
+    // Empty when the stage cannot slide between the positions.
     [[nodiscard]] std::optional<std::chrono::milliseconds> slideTime(const QString &from, const QString &to) const;
 
     // Whether who stands there may use the controls of a judge.

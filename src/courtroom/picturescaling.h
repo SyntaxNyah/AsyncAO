@@ -11,7 +11,7 @@ enum class PictureScaling {
     Pixels,
 };
 
-// By its name in an INI file.
+// Reads the scaling from its name in an INI file.
 [[nodiscard]] inline PictureScaling pictureScaling(const QString &name)
 {
     if (name == u"smooth") {

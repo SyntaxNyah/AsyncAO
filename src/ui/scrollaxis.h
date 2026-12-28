@@ -25,7 +25,7 @@ public:
     void scrollBy(double distance, ScreenTime now);
     // Scrolls as far as it takes to see the part from start to end, in the coordinates of the content.
     void reveal(double start, double end, ScreenTime now);
-    // Without moving there.
+    // Scrolls at once, without an animation.
     void jumpTo(double position);
     // The mouse was pressed at this place of the element. Next to the thumb, that brings the thumb there.
     void grab(QPointF place, ScreenTime now);
@@ -36,7 +36,7 @@ public:
 
     // After a layout, which can leave less to scroll.
     void stayInRange();
-    // Whoever is at the end stays there when more is added.
+    // When the view is at the end, it stays there when content is added.
     void stayAtEnd() { m_staysAtEnd = true; }
     // Makes the thumb as long as the part that is shown, after a layout and before anything is shown.
     void sizeThumb();

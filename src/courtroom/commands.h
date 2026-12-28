@@ -75,7 +75,7 @@ struct CommandValue
     bool operator==(const CommandValue &) const = default;
 };
 
-// One that can follow in a line, or an explanation.
+// Something that can come next in the line, or an explanation.
 struct CommandHint
 {
     // The whole line with it; empty for an explanation.
@@ -94,7 +94,7 @@ public:
     // One JSON object in each entry. Those that nobody can read are left out.
     explicit CommandList(const QStringList &entries);
 
-    // By name.
+    // Sorted by name.
     [[nodiscard]] const QList<Command> &all() const { return m_commands; }
     // In the order of the server; an empty one for commands without a group.
     [[nodiscard]] const QStringList &groups() const { return m_groups; }

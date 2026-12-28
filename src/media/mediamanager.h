@@ -33,7 +33,7 @@ class DiskCache;
 enum class Source {
     // The player's folders and zip packs.
     Folders = 1,
-    // Those in the packages folder next to the program.
+    // The packages in the folder next to the program.
     Packages = 2,
     // The server, and after it its mirrors.
     Web = 4,
@@ -76,7 +76,7 @@ struct MediaFile
 struct MediaError
 {
     enum class Kind {
-        // It is nowhere.
+        // No place has the file.
         Missing,
         // A place where it could be does not work.
         Failed,

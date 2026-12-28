@@ -25,7 +25,7 @@ struct ReadError
     enum class Kind {
         // The file is not there.
         Absent,
-        // It may be there, but could not be read.
+        // The file may exist, but it could not be read.
         Failed,
     } kind = Kind::Absent;
     // Empty when the file is not there.

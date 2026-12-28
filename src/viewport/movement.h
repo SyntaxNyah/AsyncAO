@@ -10,7 +10,7 @@ namespace ao::viewport {
 // Brings a layer from another place to its own, slowly at both ends.
 struct Slide
 {
-    // As shares of the stage.
+    // Where the layer comes from, as shares of the stage.
     QPointF from;
     images::Time start{0};
     images::Time length{0};
@@ -30,7 +30,7 @@ struct Shake
 
 // What is added to the place, as a share of the stage.
 [[nodiscard]] QPointF slidTo(const Slide &slide, const QPointF &place, images::Time time);
-// As a share of the height.
+// How far the layer is moved, as a share of the stage's height.
 [[nodiscard]] QPointF joltAt(const Shake &shake, images::Time time);
 
 } // namespace ao::viewport

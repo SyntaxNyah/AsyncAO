@@ -36,7 +36,7 @@ public:
         std::chrono::milliseconds textStay{0};
     };
 
-    // Whoever comments is shown in the viewport.
+    // The viewport shows the member who comments.
     Comments(viewport::Viewport &viewport, const BackgroundLoader &background, media::MediaManager &media,
              Sprites &sprites, Sounds &sounds, audio::AudioPlayer &player, QObject *parent = nullptr);
     Q_DISABLE_COPY_MOVE(Comments)

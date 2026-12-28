@@ -40,12 +40,12 @@ public:
     // it; without one, it is as in its file.
     void start(const QString &file, const VideoFormat &format, const std::shared_ptr<const ui::Theme> &theme,
                const demo::Script &script = {});
-    // Nothing is left of the video.
+    // Stops the export and deletes the unfinished video.
     void cancel();
 
     [[nodiscard]] bool isRunning() const { return m_state == State::Running; }
     [[nodiscard]] State state() const { return m_state; }
-    // Of the last video.
+    // The file of the last video.
     [[nodiscard]] const QString &file() const { return m_file; }
     // Why it failed.
     [[nodiscard]] const QString &problem() const { return m_problem; }

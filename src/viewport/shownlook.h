@@ -52,7 +52,7 @@ struct ShownLook
     double angle = 0;
     look::Filter filter = look::Filter::None;
     std::optional<Paint> paint;
-    // Those in front last.
+    // From the farthest to the nearest.
     QList<Copy> copies;
     bool operator==(const ShownLook &) const = default;
 };

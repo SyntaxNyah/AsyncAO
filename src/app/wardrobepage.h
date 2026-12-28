@@ -26,7 +26,7 @@ class WardrobePage : public QObject
     Q_OBJECT
 
 public:
-    // It belongs to the screen.
+    // The screen is its parent and deletes it.
     WardrobePage(ui::Screen &screen, std::shared_ptr<Room> room, wardrobe::Wardrobe &saved, media::MediaManager &media,
                  Pictures &pictures);
     Q_DISABLE_COPY_MOVE(WardrobePage)

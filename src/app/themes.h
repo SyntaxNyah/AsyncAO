@@ -26,7 +26,7 @@ class Themes : public QObject
 public:
     static constexpr QLatin1StringView defaultName{"default"};
 
-    // One that can be chosen.
+    // A theme that the player can choose.
     struct Choice
     {
         // What the setting has for it.
@@ -44,7 +44,7 @@ public:
     [[nodiscard]] const std::shared_ptr<const ui::Theme> &theme() const { return m_theme; }
     // Why the theme, as it is now, cannot be used.
     [[nodiscard]] const std::optional<ui::LoadError> &problem() const { return m_problem; }
-    // For the messages in the log.
+    // The folder of the theme, for messages in the log.
     [[nodiscard]] const QString &folder() const { return m_folder; }
     [[nodiscard]] bool isDefault() const;
     // The sizes that the player has chosen in this theme; null when there is no place to keep them.
@@ -71,7 +71,7 @@ Q_SIGNALS:
     void changed();
     void problemChanged();
     void choicesChanged();
-    // For the program that shows folders.
+    // The system's file manager should show this folder.
     void folderWanted(const QString &folder);
 
 private:
@@ -100,7 +100,7 @@ private:
     // Something has changed while it was loading.
     bool m_isOutdated = false;
 
-    // As they were when the theme was read.
+    // The theme's files as they were when it was read.
     Files m_files;
     QFileSystemWatcher m_watcher;
     // Editors and file managers change a file in several steps.

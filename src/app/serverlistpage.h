@@ -133,7 +133,7 @@ private:
     Note m_note{this};
 
     bool m_isJoining = false;
-    // Of the last attempt, also after it failed.
+    // The server of the last attempt to join, also after it failed.
     ServerInfo m_target;
     QString m_joinProblem;
     QElapsedTimer m_sinceJoin;

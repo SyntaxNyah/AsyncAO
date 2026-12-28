@@ -25,7 +25,7 @@ struct ShownAnnouncement
     QString name;
     // What the server or the background brings for it; null leaves the look to the theme.
     stage::SpritePointer picture;
-    // It has a sound of its own, too.
+    // The server or the background also brings a sound for it.
     bool hasSound = false;
 };
 
@@ -41,7 +41,7 @@ public:
     Q_DISABLE_COPY_MOVE(Announcements)
     ~Announcements() override;
 
-    // Before the stage gets them.
+    // To be called before Stage::setAssets().
     void setAssets(const courtroom::AssetAddresses &assets) { m_assets = assets; }
     void setTestimony(bool isRecorded);
     // The name is only for those a server has for itself.
@@ -61,7 +61,7 @@ Q_SIGNALS:
 private:
     void onBackgroundChanged();
     void updateTestimony();
-    // Once it is known whether there is a picture.
+    // To be called once it is known whether there is a picture.
     void show(ShownAnnouncement announcement);
     [[nodiscard]] QString soundOf(ao2::RTAnimation animation, const QString &name) const;
 

@@ -21,7 +21,7 @@ struct Viewports
     viewport::Viewport overChatbox;
     // The picture of whoever speaks, over the chatbox.
     viewport::Viewport sticker;
-    // Whoever comments from the corner.
+    // The member who comments from the corner.
     viewport::Viewport comment;
 };
 

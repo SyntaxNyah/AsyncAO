@@ -114,7 +114,7 @@ private:
     // What the form is about.
     std::optional<qsizetype> m_record;
     std::optional<Form> m_form;
-    // As it was filled in.
+    // The form without the changes that are not applied yet.
     std::optional<Form> m_formBefore;
     // What the player wanted to do when something was not saved.
     std::function<void()> m_go;

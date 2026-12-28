@@ -156,7 +156,7 @@ private:
     void takeBack(Declarations &declarations, const QList<qsizetype> &rules) const;
 
     QList<Rule> m_rules;
-    // By the generated box they are for.
+    // The keys are the names of the generated boxes.
     QHash<QString, RuleIndex> m_index;
     // The places of those that ask for a state somewhere.
     QList<qsizetype> m_stateRules;

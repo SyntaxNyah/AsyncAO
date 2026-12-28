@@ -57,7 +57,7 @@ public:
     void remove();
     // Puts the chosen piece into the other list too.
     void copy();
-    // Until the player does something else.
+    // True after copying, until the player does something else.
     [[nodiscard]] bool isCopied() const { return m_isCopied; }
 
     // Somebody else has changed the piece since the player began to edit it.

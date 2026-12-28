@@ -12,7 +12,7 @@ struct Check
 {
     std::optional<double> smallest;
     std::optional<double> largest;
-    // For what limits cannot say.
+    // A check of its own, for rules that a minimum and a maximum cannot express.
     bool (*accepts)(const QVariant &value) = nullptr;
 };
 

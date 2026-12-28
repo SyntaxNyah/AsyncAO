@@ -14,9 +14,9 @@ namespace ao::app {
 
 // The stage and its chatbox, as the theme gets them.
 [[nodiscard]] QHash<QString, QString> stageValues(const stage::Stage &stage);
-// Those that change while a text appears.
+// The values that change while a text appears.
 [[nodiscard]] QHash<QString, QString> textValues(const stage::ShownText &text);
-// Whoever comments from the corner.
+// The values for the member who comments from the corner.
 [[nodiscard]] QHash<QString, QString> commentValues(const stage::Stage &stage);
 [[nodiscard]] QHash<QString, QString> evidenceValues(const std::optional<ShownEvidence> &evidence,
                                                      const courtroom::AssetAddresses &assets);

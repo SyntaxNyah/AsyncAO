@@ -71,7 +71,7 @@ public:
     void setTakesFocus(bool takes) { m_takesFocus = takes; }
     // Tells when the mouse takes it away.
     void setDraggable(bool isDraggable);
-    // As if the mouse had clicked it.
+    // Does the same as a click with the mouse.
     void click();
     // Takes scrolling in these directions for itself instead of passing it on.
     void setTakesScrolling(Qt::Orientations directions) { m_scrolling = directions; }

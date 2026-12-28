@@ -43,7 +43,7 @@ struct Folder
 
 struct Content
 {
-    // Both in the player's order.
+    // entries and folders are in the player's order.
     QList<Entry> entries;
     QList<Folder> folders;
     bool operator==(const Content &) const = default;
@@ -51,7 +51,7 @@ struct Content
 
 inline constexpr qsizetype mostEntries = 4096;
 inline constexpr qsizetype mostFolders = 200;
-// Of a folder's name and a nickname, in characters.
+// The limit for the names of folders and for nicknames, in characters.
 inline constexpr qsizetype longestName = 40;
 
 // The format is that of AsyncAO 2, so its file can be used here. Nothing when it is no such file; entries and folders
@@ -114,7 +114,7 @@ public:
     void setFolderImage(const QString &id, const QString &image);
 
 Q_SIGNALS:
-    // Also once the file is read.
+    // Also sent once the file has been read.
     void changed();
 
 private:

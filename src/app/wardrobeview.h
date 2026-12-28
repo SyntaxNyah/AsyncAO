@@ -81,7 +81,7 @@ inline constexpr std::array sourceRows{QLatin1StringView("characters"), QLatin1S
 // Why a folder cannot have the name; empty when it can.
 [[nodiscard]] QString folderProblem(const wardrobe::Wardrobe &saved, const QString &name, const QString &id);
 
-// Of the element that shows it.
+// The id of the element that shows this card.
 [[nodiscard]] QString cardId(const wardrobe::Item &item);
 
 // What was shown of every card so far, by the id of its item, apart from the selected one. A card that is in here is

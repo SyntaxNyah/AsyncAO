@@ -59,7 +59,7 @@ private:
     std::unique_ptr<QRhiBuffer> m_quads;
     std::unique_ptr<QRhiBuffer> m_copies;
 
-    // From the viewport.
+    // A copy of the viewport's layers.
     QList<Layer> m_layers;
     QList<Layer> m_next;
     images::Time m_time{0};

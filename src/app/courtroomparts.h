@@ -33,7 +33,7 @@ Q_SIGNALS:
 private:
     PanelPlaces &m_places;
     Handlers m_handlers;
-    // They belong to this.
+    // This object is their parent and deletes them.
     QList<const CourtroomPart *> m_parts;
 };
 

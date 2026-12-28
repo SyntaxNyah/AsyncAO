@@ -14,7 +14,7 @@ class UpdatePage : public QObject
     Q_OBJECT
 
 public:
-    // It belongs to the screen.
+    // The screen is its parent and deletes it.
     UpdatePage(ui::Screen &screen, Updates &updates);
 
 private:

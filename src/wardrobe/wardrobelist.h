@@ -49,7 +49,7 @@ enum class Order {
     Custom,
     Name,
     LastWorn,
-    // By folder, and by name in each.
+    // Sorted by folder, and by name inside each folder.
     Folder,
 };
 
@@ -70,7 +70,7 @@ struct Query
     QSet<int> hidden;
 };
 
-// One card.
+// One card of the Wardrobe.
 struct Item
 {
     // Stays the same whatever is searched for and however the cards are ordered.

@@ -26,7 +26,7 @@ public:
     void update();
     // Scrolls while the mouse is held outside of what scrolls. True while it does.
     [[nodiscard]] bool advance(ScreenTime time);
-    // Those whose text looks different now.
+    // The nodes whose text looks different since the last call.
     [[nodiscard]] std::vector<Node *> takeChanged() { return std::exchange(m_changed, {}); }
 
     [[nodiscard]] bool isEmpty() const;

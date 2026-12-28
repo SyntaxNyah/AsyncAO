@@ -38,7 +38,7 @@ public:
     void setLoop(const LoopPoints &loop);
     // The next piece; empty when there is none yet. Decoding goes on only as it is read.
     [[nodiscard]] Frames read();
-    // Nothing more comes, as it ended or failed.
+    // No more frames come, because the file has ended or failed.
     [[nodiscard]] bool isAtEnd() const { return m_isAllRead && m_output.empty(); }
 
 Q_SIGNALS:

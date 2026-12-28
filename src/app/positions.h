@@ -31,7 +31,7 @@ public:
 
     // Looks for the pictures, once for each background.
     void find();
-    // As far as they are known.
+    // The positions that are known so far.
     [[nodiscard]] QList<Position> list() const;
     [[nodiscard]] bool isComplete() const { return m_missing == 0; }
 

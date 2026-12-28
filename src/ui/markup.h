@@ -20,7 +20,7 @@ struct SiblingPosition
 {
     int index = 1;
     int fromEnd = 1;
-    // Among those with the same tag.
+    // Its position among the siblings with the same tag, from 1.
     int ofType = 1;
     int ofTypeFromEnd = 1;
     // The element before it, so that walking back does not search the list each time.
@@ -34,10 +34,10 @@ struct RepeatEntry
     const struct Element *repeat = nullptr;
     // Its name in the theme with a dot, such as "c.".
     QString prefix;
-    // Of the model.
+    // The name of the list in the model.
     QString list;
     QHash<QString, QString> values;
-    // Of the <repeat> around that one.
+    // The entry of the <repeat> around this one.
     std::shared_ptr<RepeatEntry> around;
 };
 

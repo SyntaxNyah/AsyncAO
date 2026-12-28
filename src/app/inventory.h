@@ -54,7 +54,7 @@ private:
     QString m_folder;
     QList<Item> m_items;
     QStringList m_saved;
-    // One file after the other.
+    // Has one thread, so that files are written one after the other.
     QThreadPool m_files;
 };
 

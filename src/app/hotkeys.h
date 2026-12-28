@@ -24,13 +24,13 @@ class Hotkeys : public QObject
 public:
     struct Action
     {
-        // As in an on-click of a theme.
+        // Written like in the on-click of a theme.
         QString id;
         QString title;
         // What the player has to write for it; empty when nothing.
         QString hint;
     };
-    // One thing after the other.
+    // One action of a hotkey. The steps run one after the other.
     struct Step
     {
         QString action;
@@ -53,7 +53,7 @@ public:
     // Everything that a step can do, with the panels of the theme.
     [[nodiscard]] static QList<Action> actions(const QList<ui::PanelInfo> &panels);
     [[nodiscard]] QList<Hotkey> list() const;
-    // For the player to read; empty for none.
+    // The keys as a text for the player; empty for no keys.
     [[nodiscard]] static QString textOf(QKeyCombination keys);
 
     // Asks for its key at once.

@@ -30,7 +30,7 @@ public:
 
     void applyStyle(const ui::ComputedStyle &style) override;
     void show(const stage::ShownText &text);
-    // As much as has appeared.
+    // The part of the text that has appeared so far.
     [[nodiscard]] QString text() const { return m_text.first(m_shown); }
     // Where a letter is, also one that has not appeared yet.
     [[nodiscard]] QPointF positionOf(qsizetype letter) const;

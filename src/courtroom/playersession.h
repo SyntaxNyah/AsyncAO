@@ -56,9 +56,9 @@ public Q_SLOTS:
     void playSong(const QString &track, const QString &showname, const ao2::MusicEffects &effects);
     // About a player, by their number on the server, or about nobody.
     void callModerator(const QString &reason, std::optional<int> player = {});
-    // For moderators.
+    // Only moderators can use kick() and ban().
     void kick(int player, const QString &reason);
-    // Without a length, for good.
+    // A ban without minutes is permanent.
     void ban(int player, std::optional<int> minutes, const QString &reason);
     void setHealth(ao2::PenaltyBar bar, int value);
     // Where the player will stand with their next message, for the previews of their pair group.
@@ -72,14 +72,14 @@ public Q_SLOTS:
 Q_SIGNALS:
     void packetReady(const ao::protocol::OutgoingPacket &packet);
 
-    // Which of the players on the server it is.
+    // The server has given the player this number.
     void numberGiven(int number);
     // Everything needed to pick a character is there.
     void ready();
     // The server does not want this player.
     void refused(const QString &reason);
 
-    // One for each character of the server.
+    // The list has one entry for each character of the server.
     void takenCharactersChanged(const QList<bool> &isTaken);
     void areasChanged(const QList<ao::courtroom::Area> &areas);
     void musicListChanged(const QStringList &music);
@@ -91,20 +91,20 @@ Q_SIGNALS:
 
     void characterPicked(int characterId);
     void positionForced(const QString &position);
-    // Those the player can pick on this background.
+    // The positions that the player can choose on this background.
     void positionsGiven(const QStringList &positions);
     void judgeControlsChanged(ao2::JudgeState state);
 
     // Shared, as a message can be long and more than one place wants it.
     void chatMessageReceived(const std::shared_ptr<const ao::courtroom::ChatMessage> &message);
     void oocReceived(const QString &name, const QString &text, bool isFromServer);
-    // Those the player may use, again whenever they change.
+    // The commands that the player may use. Sent again whenever they change.
     void commandsChanged(const ao::courtroom::CommandList &commands);
-    // Those the player may see, again whenever they change.
+    // The settings that the player may see. Sent again whenever they change.
     void serverSettingsChanged(const QList<ao::courtroom::SettingPage> &pages);
-    // One without members when the player is in none.
+    // The group has no members when the player is in none.
     void pairGroupChanged(const ao::courtroom::PairGroup &group);
-    // Nothing once it is over.
+    // Empty once the invitation is over.
     void pairInvitationChanged(const std::optional<ao::courtroom::PairInvitation> &invitation);
     void animationPlayed(ao2::RTAnimation animation, const QString &name);
     void testimonyChanged(bool isRecording);

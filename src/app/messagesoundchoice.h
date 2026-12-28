@@ -25,7 +25,7 @@ public:
     // Back to the emote's own, and other sounds to choose from. The character is empty for somebody who only watches.
     void setCharacter(const courtroom::AssetAddresses &assets, const QString &character);
 
-    // Those of the character, then those of the server.
+    // The sounds of the character, then those of the server.
     [[nodiscard]] QList<courtroom::ListedSound> list() const { return m_ofCharacter + m_ofServer; }
 
     // Nothing for the emote's own, empty for silence.

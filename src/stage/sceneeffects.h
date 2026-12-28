@@ -27,7 +27,7 @@ class SceneEffects
 public:
     using Time = images::Time;
 
-    // For the next message.
+    // Removes the effects of the last message.
     void clear();
     void shake(Time now);
     // Takes the place of the one before. Without a picture there is just none.
@@ -57,7 +57,7 @@ private:
     // When its last frame is over; nothing for one that stays, or is still being decoded.
     [[nodiscard]] std::optional<Time> endOfEffect() const;
 
-    // By what shakes.
+    // The index is a SceneEffects::Shaken.
     QList<viewport::Shake> m_shakes;
     std::optional<Shown> m_shown;
     int m_flashes = 0;

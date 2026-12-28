@@ -12,7 +12,7 @@
 // What a server tells about itself, as values that can be handed to other threads.
 namespace ao::courtroom {
 
-// Both sides begin with it.
+// The health that both sides begin with.
 inline constexpr int highestHealth = 10;
 
 struct Character

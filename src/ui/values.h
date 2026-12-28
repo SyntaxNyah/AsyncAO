@@ -243,7 +243,7 @@ struct Units
     double zoom = 1;
     // What "ch" and "ex" are measured with; without one, both are half of the font size.
     const QFont *font = nullptr;
-    // Which of the two colours of light-dark() counts.
+    // Whether light-dark() gives its second color.
     bool isDark = false;
 };
 

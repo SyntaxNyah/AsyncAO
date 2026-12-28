@@ -17,7 +17,7 @@ struct ColorTransform
                                              QVector4D(0, 0, 0, 1)};
     QVector4D offset;
 
-    // Both in one: the other one first, then this one.
+    // A transform that does the other one first, and then this one.
     [[nodiscard]] ColorTransform after(const ColorTransform &other) const;
 };
 

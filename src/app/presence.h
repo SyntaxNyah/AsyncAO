@@ -45,7 +45,7 @@ Q_SIGNALS:
 private:
     void update();
     [[nodiscard]] presence::Activity activity() const;
-    // As much of the place as the settings allow.
+    // The character and the area, as far as the settings allow.
     [[nodiscard]] QString locationText() const;
     void startConnection();
 

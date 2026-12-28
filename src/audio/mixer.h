@@ -108,7 +108,7 @@ private:
     struct Voice
     {
         SoundPointer sound;
-        // Both count the mixer's frames.
+        // start and cut count the mixer's frames.
         qint64 start = 0;
         std::optional<qint64> cut;
         bool isLooping = false;
@@ -150,7 +150,7 @@ private:
     // Each frame of the part as loud as the volume is by then.
     static void addTo(std::span<Frame> block, std::span<const Frame> part, Fade &fade);
     void mixVoices(VoiceGroup &group, std::size_t most, std::span<Frame> block) const;
-    static void begin(VoiceGroup &group, Voice &voice, std::size_t most);
+    static void begin(VoiceGroup &group, Voice &voice, std::size_t maximumVoices);
     void mixVoice(const Voice &voice, std::span<Frame> block) const;
     void mixMusic(ChannelSongs &music, std::span<Frame> block);
     static void startWaiting(ChannelSongs &music, std::size_t frames);

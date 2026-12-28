@@ -32,7 +32,7 @@ public:
     // Elements inside came or went.
     void changedChildren(Node &node);
     void restyleOtherChildren();
-    // For a page that was just built.
+    // To be called for a page that was just built.
     void readAnswersInside();
     void restyleByAnswersInside();
     // Chooses @container rules by the new sizes, until these stay the same.
@@ -42,7 +42,7 @@ public:
 
     struct Advanced
     {
-        // Those that look different now.
+        // The nodes that look different now.
         std::vector<Node *> changed;
         bool isMoving = false;
     };
@@ -73,11 +73,11 @@ private:
     MediaEnvironment m_styled;
     double m_styledZoom = 1;
     std::vector<Node *> m_restyled;
-    // Those that isMoving is set for.
+    // The nodes with isMoving.
     std::vector<Node *> m_moving;
-    // Those that hasChangedInside is set for.
+    // The nodes with hasChangedInside.
     std::vector<Node *> m_changedInside;
-    // Those that hasOtherChildren is set for.
+    // The nodes with hasOtherChildren.
     std::vector<Node *> m_withOtherChildren;
     // Once an element takes what is not inherited from its parent, every change of a parent is passed down.
     bool m_hasTakenFromParent = false;

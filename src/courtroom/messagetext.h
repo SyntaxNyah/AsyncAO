@@ -25,7 +25,7 @@ struct TextSpeed
     bool hasBlipsOnSpaces = false;
 };
 
-// One that the theme decides on, or an exact one.
+// A named color, which the theme defines, or an exact one.
 using LetterColor = std::variant<ao2::TextColor, QColor>;
 
 struct LetterStyle
@@ -53,7 +53,7 @@ struct ColoredPart
 
 struct Letter
 {
-    // Since the start of the text.
+    // When the letter appears, from the start of the text.
     std::chrono::milliseconds time{0};
     // How much of the text is seen from then on.
     qsizetype end = 0;

@@ -103,7 +103,7 @@ private:
 
     Caret *m_caret = nullptr;
     QList<ColoredText> m_colors;
-    // Of the element, for the colors.
+    // The CSS variables of the element, which give the colors.
     QHash<QString, QString> m_variables;
 };
 

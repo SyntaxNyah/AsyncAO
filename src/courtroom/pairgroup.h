@@ -23,7 +23,7 @@ enum class PairLayout {
     Wide,
 };
 
-// As servers call it.
+// The name that servers use for the layout.
 [[nodiscard]] QString nameOf(PairLayout layout);
 // Together for one that is not known.
 [[nodiscard]] PairLayout pairLayoutNamed(QStringView name);
@@ -51,7 +51,7 @@ struct PairGroup
     QList<Member> members;
 
     [[nodiscard]] bool has(int player) const { return std::ranges::contains(members, player, &Member::number); }
-    // Without those who have not answered yet.
+    // The members without those who have not answered their invitation yet.
     [[nodiscard]] QList<int> joined() const;
     bool operator==(const PairGroup &) const = default;
 };

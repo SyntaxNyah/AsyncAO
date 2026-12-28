@@ -21,7 +21,7 @@ public:
     Ring<Frame> frames{std::size_t{mixRate} * secondsAhead};
     // Everything was put into frames.
     std::atomic<bool> isComplete = false;
-    // It was heard, or it would be if it was not muted.
+    // Playback has begun, even if the song is muted.
     std::atomic<bool> hasStarted = false;
     // How many frames left the queue.
     std::atomic<qint64> taken = 0;

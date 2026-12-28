@@ -41,9 +41,9 @@ enum class PanelPlace {
 struct PanelInfo
 {
     QString name;
-    // Of its window and of its hotkey.
+    // The title of the panel's window and of its hotkey.
     QString title = {};
-    // Of its window; empty for the usual one.
+    // The size of the panel's window; empty for the usual one.
     QSize size = {};
     PanelPlace start = PanelPlace::Tab;
     // Where it goes when it is shown while it is closed: into a window or over the stage.
@@ -110,7 +110,7 @@ struct ThemeOptions
 {
     // The player's own style sheet, which comes after those of the theme. There need not be one.
     QString userStyle = {};
-    // One that the theme does not have counts as none.
+    // A subtheme that the theme does not have is ignored.
     QString subtheme = {};
 };
 
@@ -123,7 +123,7 @@ inline constexpr QLatin1StringView layoutName{"layout.html"};
 // Registers its fonts, which only the GUI thread can do.
 [[nodiscard]] LoadedTheme finishTheme(const ReadTheme &read);
 
-// Both at once.
+// Reads and finishes the theme in one call.
 [[nodiscard]] LoadedTheme loadTheme(const QString &folder, const ThemeOptions &options = {});
 
 // Only what the <head> of its layout.html says.
@@ -163,7 +163,7 @@ struct Model
     // NOLINTEND(readability-redundant-member-init)
 
     [[nodiscard]] bool isTyped(const QString &name) const { return fields.contains(name) || searches.contains(name); }
-    // Of any kind.
+    // Whether there is a value of any kind with this name.
     [[nodiscard]] bool has(const QString &name) const { return isTyped(name) || texts.contains(name); }
     [[nodiscard]] QString valueOf(const QString &name) const
     {
@@ -186,7 +186,7 @@ void fillInLazy(Element &element, const Model &model);
 class ModelChanges
 {
 public:
-    // Both have to stay.
+    // Both models have to outlive this object.
     ModelChanges(const Model &before, const Model &after);
 
     // Whether something inside this <repeat> can use what changed. Its own entries do not count.

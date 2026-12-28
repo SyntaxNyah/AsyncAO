@@ -61,13 +61,13 @@ public:
     void play(Group group, const SoundPointer &sound, Clock::time_point at, bool isLooping = false);
     // At once.
     void play(Group group, const SoundPointer &sound) { play(group, sound, m_time.now()); }
-    // Also those that are planned.
+    // Also stops sounds that are planned for later.
     void stop(Group group);
     void stopLooping(Group group);
 
     void playSong(std::size_t channel, const SongRequest &request);
     void stopSong(std::size_t channel, std::chrono::milliseconds fadeOut = {});
-    // Of the song asked for last.
+    // Sets the loop of the song that was asked for last on this channel.
     void setLoop(std::size_t channel, const LoopPoints &loop);
     [[nodiscard]] std::optional<SongPosition> position(std::size_t channel) const;
 
@@ -88,7 +88,7 @@ public Q_SLOTS:
     void setDevice(const QByteArray &id);
 
 Q_SIGNALS:
-    // It is heard now.
+    // The song can be heard from now on.
     void songStarted(std::size_t channel);
     // It came to its end, which one that loops never does.
     void songEnded(std::size_t channel);
@@ -97,9 +97,9 @@ Q_SIGNALS:
     void devicesChanged(const QList<QAudioDevice> &devices);
     // Nothing is heard for this reason; empty once it works again.
     void outputFailed(const QString &text);
-    // For the output's thread.
+    // Handled on the output's thread.
     void deviceWanted(const QByteArray &id, QPrivateSignal);
-    // For the song's thread.
+    // Handled on the thread of the SongReader.
     void loopChanged(quint64 song, const ao::audio::LoopPoints &loop, QPrivateSignal);
 
 private:

@@ -18,7 +18,7 @@ class MusicPlayer : public QObject
     Q_OBJECT
 
 public:
-    // Of the newest song of the music channel.
+    // The state of the newest song on the music channel.
     enum class State { Silent, Loading, Playing, Missing };
 
     MusicPlayer(media::MediaManager &media, audio::AudioPlayer &player, QObject *parent = nullptr);

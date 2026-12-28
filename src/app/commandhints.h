@@ -39,7 +39,7 @@ private:
     ui::Screen &m_screen;
     Courtroom &m_courtroom;
     Handlers m_handlers{m_screen, this};
-    // Those that can be taken, and the explanations.
+    // The hints that can be inserted, and those that only explain something.
     QList<courtroom::CommandHint> m_hints;
     QList<courtroom::CommandHint> m_usages;
     QString m_line;

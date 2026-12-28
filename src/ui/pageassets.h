@@ -20,11 +20,11 @@ public:
     // Drops the pictures that no element shows any more.
     void dropUnused();
 
-    // Without a size until it comes.
+    // A null image until the picture has come.
     [[nodiscard]] QImage picture(const QString &name) const { return m_pictures.value(name); }
     // Gives it to the elements that wait for it; false when none does.
     bool setPicture(const QString &name, const QImage &picture);
-    // Those whose picture came since the last time.
+    // The nodes whose picture has come since the last call.
     [[nodiscard]] std::vector<Node *> takeChanged() { return std::exchange(m_changed, {}); }
 
     // What to ask the program for, and only once for each name. Not to be called before the page knows where everything

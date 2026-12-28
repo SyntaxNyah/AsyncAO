@@ -36,7 +36,7 @@ struct Page
     MovingPictures pictures;
     Model model;
     double zoom = 1;
-    // Nothing can be pulled to another size or place.
+    // While this is true, the mouse cannot move or resize anything.
     bool isLayoutLocked = false;
     // Declarations of variables that win over those of the theme.
     QString variables;

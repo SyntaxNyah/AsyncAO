@@ -26,7 +26,7 @@ public:
 
 private:
     enum class Kind { Preanimation, Idle, Talking, AfterText };
-    // By the names that themes have for them.
+    // The kinds with the names that themes use for them.
     static const std::array<std::pair<QLatin1StringView, Kind>, 4> kinds;
     [[nodiscard]] static std::optional<Kind> kindNamed(const QString &name);
 
@@ -55,7 +55,7 @@ private:
     bool m_isHeld = false;
     images::Time m_start{0};
     stage::SpritePointer m_sprite;
-    // Of the held one; most emotes have none.
+    // The picture after the text, of the emote that is held; most emotes have none.
     stage::SpritePointer m_afterText;
 };
 

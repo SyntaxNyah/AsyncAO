@@ -65,7 +65,7 @@ struct MessagePlan
     std::optional<std::chrono::milliseconds> sound{}; // NOLINT(readability-redundant-member-init)
     // Shakes and flashes of the message and its text, in order.
     QList<TimedEffect> effects{}; // NOLINT(readability-redundant-member-init)
-    // From then on the next message may come.
+    // The time from which the next message may play.
     std::chrono::milliseconds end{0};
 
     // What the stage shows at a time; nothing during the shout and the slide.

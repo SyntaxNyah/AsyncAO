@@ -94,10 +94,10 @@ public:
     void report(int player, const QString &reason);
     void callModerator(const QString &reason);
     void kick(int player, const QString &reason);
-    // Without a length, for good.
+    // A ban without minutes is permanent.
     void ban(int player, std::optional<int> minutes, const QString &reason);
 
-    // Of the area the player is in.
+    // The evidence of the area that the player is in.
     [[nodiscard]] const QList<ao2::LEEvidenceItem> &evidence() const { return m_evidence; }
     void addEvidence(const ao2::LEEvidenceItem &item);
     void editEvidence(qsizetype index, const ao2::LEEvidenceItem &item);
@@ -113,7 +113,7 @@ public:
     // Who may use the controls of a judge.
     [[nodiscard]] ao2::JudgeState judgeState() const { return m_judgeState; }
     [[nodiscard]] bool recordsTestimony() const { return m_recordsTestimony; }
-    // Each with the number that the server has for it.
+    // The index of a clock is its number on the server.
     [[nodiscard]] const courtroom::ServerClocks &clocks() const { return m_clocks; }
     // The server takes no messages, songs and announcements from this player.
     [[nodiscard]] bool isMuted() const { return m_isMuted; }
@@ -137,7 +137,7 @@ public:
     // What the player may see of the settings of the server and of their area.
     [[nodiscard]] const QList<courtroom::SettingPage> &serverSettings() const { return m_serverSettings; }
 
-    // Without members while the player is in none.
+    // Has no members while the player is in no group.
     [[nodiscard]] const courtroom::PairGroup &pairGroup() const { return m_pairGroup; }
     // Whether the player can ask somebody to join them.
     [[nodiscard]] bool canInvite() const;
@@ -161,7 +161,7 @@ Q_SIGNALS:
     void ready();
     // The server does not want the player, or the connection is gone. The text says why.
     void ended(const QString &reason);
-    // It is away, or back again.
+    // isAway() has changed.
     void awayChanged();
     void changed();
     // The server has given the player a character, or lets them watch.
@@ -223,14 +223,14 @@ private:
         // Empty for one who watched.
         QString character;
         QString worn;
-        // Until the character is free.
+        // Set once the player watches because somebody else has the character.
         bool isWatching = false;
     };
 
     Room(std::shared_ptr<Server> server, bool isFirst);
 
     void connectServer();
-    // Of the connection that there is now.
+    // Makes the player on the current connection, and connects to its signals.
     void connectPlayerSession();
     void connectPlayer(const courtroom::PlayerSession &player);
     void connectScenery(const courtroom::PlayerSession &player);

@@ -29,7 +29,7 @@ public:
     ~PageElements() = default;
     Q_DISABLE_COPY_MOVE(PageElements)
 
-    // For the content of the page.
+    // Builds the elements of the whole page.
     void build();
     void addChildren(Node &node, std::size_t index, std::vector<std::unique_ptr<Element>> added);
     void removeChildren(Node &node, std::size_t index, std::size_t count);

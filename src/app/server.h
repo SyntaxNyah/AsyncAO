@@ -45,7 +45,7 @@ public:
     [[nodiscard]] const ServerInfo &info() const { return m_info; }
 
     void open();
-    // For good, because the first player leaves.
+    // Closes the connection and makes no other one, because the first player leaves.
     void close();
     // Null once it is closed.
     [[nodiscard]] const Connection *connection() const { return m_connection.get(); }
@@ -58,7 +58,7 @@ public:
     void reconnect();
     // The connection is lost, and it tries to get another one.
     [[nodiscard]] bool isAway() const { return m_isAway; }
-    // Why.
+    // Why the connection was lost.
     [[nodiscard]] const QString &problem() const { return m_problem; }
 
     [[nodiscard]] const courtroom::AssetAddresses &assets() const { return m_assets; }
@@ -72,9 +72,9 @@ Q_SIGNALS:
     void connectionMade();
     // The server has let the first player in, so it can take others.
     void joined();
-    // It goes on with another connection.
+    // The connection is lost, and the server is dialed again.
     void lost(const QString &reason);
-    // It does not.
+    // The connection is lost, and there will be no other one.
     void ended(const QString &reason);
     // The files, the features or the characters.
     void changed();

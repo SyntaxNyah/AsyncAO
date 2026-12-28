@@ -19,7 +19,7 @@ struct BackgroundView
     courtroom::BackgroundFile file;
     QString position;
     SpritePointer picture;
-    // Which one it is, is known once the picture is found.
+    // Set once the picture is found, because the picture decides which desk belongs to it.
     SpritePointer desk{}; // NOLINT(readability-redundant-member-init)
 };
 

@@ -23,7 +23,7 @@ struct ChatLogFile
     QString server;
     // Without the ending. It begins with when that was.
     QString name;
-    // Which files there are of it.
+    // Which files the visit has.
     bool hasLog = true;
     bool hasDemo = false;
 
@@ -50,7 +50,7 @@ class ChatLogs : public QObject
     Q_OBJECT
 
 public:
-    // As much as is read at once.
+    // The most lines that are read at once.
     static constexpr qsizetype mostLines = 20'000;
 
     explicit ChatLogs(QString folder);

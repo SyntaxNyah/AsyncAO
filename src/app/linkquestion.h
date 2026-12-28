@@ -24,7 +24,7 @@ class LinkQuestion : public QObject
     Q_OBJECT
 
 public:
-    // It belongs to the window.
+    // The window is the parent of the question and deletes it.
     static void ask(QQuickWindow &window, const QUrl &page);
     ~LinkQuestion() override;
     Q_DISABLE_COPY_MOVE(LinkQuestion)

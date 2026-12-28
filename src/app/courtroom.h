@@ -68,16 +68,16 @@ struct LogLine
     // Counts all lines of the courtroom.
     int number = 0;
     Kind kind = Kind::Message;
-    // As it shows, and the character behind it.
+    // The showname, and below it the folder of the character.
     QString name;
     QString character;
     QString text;
-    // Of a message; together they cover the whole text.
+    // The styles of a message; together they cover the whole text.
     QList<courtroom::StyledPart> styles;
     bool isOwn = false;
     // The player's own message, before its turn on the stage.
     bool isWaiting = false;
-    // One of the player's words is in it.
+    // The text contains one of the player's callwords.
     bool hasCallword = false;
     QDateTime time{};
 };
@@ -118,7 +118,7 @@ public:
 
     [[nodiscard]] const Room &room() const { return *m_room; }
     [[nodiscard]] const stage::Stage &stage() const { return m_stage; }
-    // For the screen that shows it.
+    // The viewports that a screen shows the stage with.
     [[nodiscard]] stage::Viewports &viewports() { return m_viewports; }
 
     // The folder of the character the player looks like; empty while they only watch.
@@ -137,20 +137,20 @@ public:
         return m_isAdditive && m_room->features().has(courtroom::feature::additiveText);
     }
     void setAdditive(bool isAdditive);
-    // Of the whole message.
+    // The color of the whole message, apart from the parts in writtenColors().
     [[nodiscard]] ao2::TextColor textColor() const { return m_textColor; }
-    // For what is selected, or else for the whole message.
+    // Colors the selected text, or the whole message when nothing is selected.
     void pickColor(ao2::TextColor color);
-    // Those of what is written so far; empty while all of it has the usual one.
+    // The colors of the text that is written so far; empty while all of it has the usual color.
     [[nodiscard]] const QList<courtroom::ColoredPart> &writtenColors() const { return m_writtenColors; }
-    // What is written so far.
+    // The message that the player is writing.
     [[nodiscard]] const QString &text() const { return m_text; }
 
     // The shout that the next message begins with.
     [[nodiscard]] ao2::ShoutModifier shout() const { return m_shout; }
-    // The character's, none where the server does not have them.
+    // The custom shouts of the character; none when the server does not support them.
     [[nodiscard]] QList<courtroom::CustomShout> customShouts() const;
-    // Which of them a custom shout is.
+    // The index of the chosen custom shout in customShouts().
     [[nodiscard]] qsizetype customShout() const;
     // The same shout again turns it off.
     void chooseShout(ao2::ShoutModifier shout);
@@ -175,7 +175,7 @@ public:
     void setSongEffects(const ao2::MusicEffects &effects) { m_songEffects = effects; }
     // Asks the server to play it for everyone.
     void playSong(const QString &track);
-    // For everyone too.
+    // Asks the server to stop the song for everyone.
     void stopSong(const ao2::MusicEffects &effects);
 
     // The characters whose messages the player does not want, by their places in the list. It is over with the visit.
@@ -195,9 +195,9 @@ public:
     // The same partner again ends pairing.
     void choosePartner(int character);
     void setSpeakerInFront(bool isInFront);
-    // Without what is locked.
+    // Leaves an axis that is locked as it is.
     void setOffset(ao2::Offset offset);
-    // Also what is locked, which stays locked.
+    // Also centers locked axes; they stay locked.
     void centerOffset();
     void setLocked(bool isXLocked, bool isYLocked);
     void setFlipped(bool isFlipped);
@@ -207,18 +207,18 @@ public:
 
     [[nodiscard]] look::Look look() const { return look::readLook(m_settings.look()); }
     void setLook(const look::Look &look);
-    // Of the whole text.
+    // The effect of the whole text, apart from the words in wordEffects().
     [[nodiscard]] look::LetterEffect letterEffect() const { return look::letterEffectNamed(m_settings.letterEffect()); }
     void setLetterEffect(look::LetterEffect effect);
-    // Of single words, the one given last first.
+    // The effects of single words, the newest first.
     [[nodiscard]] const QList<look::EffectRange> &wordEffects() const { return m_wordEffects; }
     [[nodiscard]] look::LetterEffect selectedEffect() const;
-    // For what is selected.
+    // Gives the effect to the selected text.
     void setSelectedEffect(look::LetterEffect effect);
     void removeWordEffect(qsizetype index);
     [[nodiscard]] QString position() const { return m_position.isEmpty() ? usualPosition() : m_position; }
     [[nodiscard]] QString usualPosition() const { return m_characterFile.position(); }
-    // Empty for the usual one.
+    // An empty position means the usual one of the character.
     void setPosition(const QString &position);
     // Also tells the server, which otherwise only learns of it with the next message.
     void moveTo(const QString &position);
@@ -236,7 +236,7 @@ public:
     // Asks the server to change it for everyone.
     void changeHealth(ao2::PenaltyBar bar, int change);
     void announce(ao2::RTAnimation animation);
-    // For a few seconds after it came.
+    // An announcement stays here for a few seconds after it came.
     [[nodiscard]] const Announcements &announcements() const { return m_announcements; }
 
     [[nodiscard]] CourtState courtState() const;
@@ -274,7 +274,7 @@ public:
     // Leaves what the player is writing as it is, as say(text) does.
     [[nodiscard]] bool sayOoc(const QString &text);
 
-    // One of the server, also without a name.
+    // Sends a command to the server, also while the player has no OOC name.
     void sendServerCommand(const QString &command);
 
     // The text stays until the server has sent the message to everyone.
@@ -362,7 +362,7 @@ private:
     MessageSoundChoice m_messageSound;
     Pairing m_pairing;
     PairPlaceSender m_pairPlace{*m_room, m_pairing};
-    // By their places in the list of characters.
+    // The keys are indexes in the server's list of characters.
     QHash<int, SeenFigure> m_seen;
     Inventory &m_inventory;
     Evidence m_evidence;

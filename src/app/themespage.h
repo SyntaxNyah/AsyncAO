@@ -14,7 +14,7 @@ class ThemesPage : public QObject
     Q_OBJECT
 
 public:
-    // It belongs to the screen.
+    // The screen is its parent and deletes it.
     ThemesPage(ui::Screen &screen, config::Settings &settings, Themes &themes);
 
 private:

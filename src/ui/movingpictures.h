@@ -23,7 +23,7 @@ public:
 
     // Every picture by name. The object stays the same, and moving pictures change in it.
     [[nodiscard]] const QHash<QString, QImage> &current() const { return m_current; }
-    // Before a frame is drawn.
+    // To be called before each frame is drawn.
     void updateFrames();
 
 private:

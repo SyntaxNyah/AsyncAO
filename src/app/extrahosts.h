@@ -19,7 +19,7 @@ class ExtraHosts : public QObject
     Q_OBJECT
 
 public:
-    // It belongs to the screen.
+    // The screen is its parent and deletes it.
     ExtraHosts(ui::Screen &screen, config::Settings &settings, Media &media);
 
     // As the address of a folder, or empty where it is none on the web.

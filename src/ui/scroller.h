@@ -28,7 +28,7 @@ public:
     void scrollBy(QPointF distance, ScreenTime now);
     // Scrolls as far as it takes to see this part of the content.
     void reveal(const QRectF &part, ScreenTime now);
-    // Without moving there.
+    // Scrolls at once, without an animation.
     void jumpTo(QPointF position);
     void jumpBy(QPointF distance) { jumpTo(position() + distance); }
     // Moves on to this time; true while it has not arrived.

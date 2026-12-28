@@ -115,7 +115,7 @@ private:
     // Any other screen would end it.
     [[nodiscard]] bool isExporting() const { return m_demoExport != nullptr && m_demoExport->isRunning(); }
     [[nodiscard]] bool isDemoUnsaved() const { return m_demoEditor != nullptr && m_demoEditor->isUnsaved(); }
-    // Nothing but the player may end it then.
+    // While this is true, only the player may close the demo.
     [[nodiscard]] bool isDemoInUse() const { return isExporting() || isDemoUnsaved(); }
     // A theme that cannot ask does not keep the player here.
     [[nodiscard]] bool mustAskAboutDemo() const;
@@ -152,7 +152,7 @@ private:
     // Of the server in front, on the player's Discord profile.
     void updatePresence() const;
     void showSessions();
-    // For the tabs, which every screen can have.
+    // The values for the tabs of the sessions, which every screen can show.
     [[nodiscard]] ui::Model sessionsModel() const;
     [[nodiscard]] Session *sessionOf(const QString &number) const;
     [[nodiscard]] const std::shared_ptr<Room> &room() const { return m_session->room(); }
@@ -182,10 +182,10 @@ private:
     // The one in front; null while there is none.
     Session *m_session = nullptr;
     std::shared_ptr<DemoPlayer> m_demo;
-    // Both of the same one.
+    // The editor and the export both work on m_demo.
     std::shared_ptr<DemoEditor> m_demoEditor;
     std::shared_ptr<DemoExport> m_demoExport;
-    // What the screen is made of.
+    // The theme that the current screen was built from.
     std::shared_ptr<const ui::Theme> m_shownTheme;
     // Whose courtroom or Wardrobe the screen shows.
     const Session *m_shownSession = nullptr;

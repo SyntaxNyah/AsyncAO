@@ -58,7 +58,7 @@ enum class Overflow {
 // Whether the elements inside can ask for its size in @container rules.
 enum class ContainerType {
     Normal,
-    // For the width alone.
+    // Only the width can be asked about.
     InlineSize,
     Size,
 };
@@ -322,7 +322,7 @@ struct ComputedStyle
     bool takesPointer = true;
     // The mouse can mark the text, which can then be copied.
     bool selectsText = false;
-    // Both or none are visible, as in browsers.
+    // Either both axes are Visible or none is, as in browsers.
     Overflow overflowX = Overflow::Visible;
     Overflow overflowY = Overflow::Visible;
 
@@ -406,7 +406,7 @@ struct SelectionColors
     QColor background;
     QColor letters;
 };
-// Those of ::selection, or else those of the system.
+// The colors of ::selection, or else those of the system.
 [[nodiscard]] SelectionColors selectionColorsOf(const ComputedStyle &style);
 
 // The value with every var() in it replaced.

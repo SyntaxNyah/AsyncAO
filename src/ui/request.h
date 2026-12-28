@@ -35,7 +35,7 @@ public:
     [[nodiscard]] static bool isAllowed(const QString &written, const QStringList &repeats);
 
     [[nodiscard]] bool isEmpty() const { return m_text.isEmpty(); }
-    // For the page and for messages, wherever it is from.
+    // The text wherever it comes from, only for showing it on the page or in messages.
     [[nodiscard]] const QString &shown() const { return m_text; }
     // A word, or what the player wrote; nothing for the value of an entry.
     [[nodiscard]] std::optional<QString> text() const;

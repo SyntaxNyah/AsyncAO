@@ -21,7 +21,7 @@ public:
     Q_DISABLE_COPY_MOVE(PageStates)
 
     void connectNode(Node &node);
-    // For a generated box that the mouse can move.
+    // Connects a generated box that the mouse can move, such as the thumb of a slider.
     void connectPart(Node &part);
     // Returns the preview= of the innermost element under the mouse when it is another one, and empty when there is
     // none.

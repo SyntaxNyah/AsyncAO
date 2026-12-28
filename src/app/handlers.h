@@ -59,7 +59,7 @@ public:
     [[nodiscard]] bool knowsValue(const QString &name) const;
 
 Q_SIGNALS:
-    // Before and after a handler runs.
+    // starting() comes before a handler runs, finished() after it.
     void starting();
     void finished();
 

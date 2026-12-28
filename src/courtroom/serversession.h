@@ -46,7 +46,7 @@ public Q_SLOTS:
     void end(const QString &error);
 
 Q_SIGNALS:
-    // Before anything is told about it.
+    // Sent before any other signal about the packet.
     void received(const ao::protocol::ReceivedPacket &packet);
     void packetReady(const ao::protocol::OutgoingPacket &packet);
     void closeRequested();
@@ -117,7 +117,7 @@ private:
     bool m_answersPings = false;
     bool m_hasEnded = false;
     std::optional<ServerClock::Clock::time_point> m_pingTime;
-    // From a ping to its answer.
+    // The time from a ping to its answer.
     std::chrono::milliseconds m_roundTrip{0};
 };
 

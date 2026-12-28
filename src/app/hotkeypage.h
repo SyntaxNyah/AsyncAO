@@ -14,7 +14,7 @@ class HotkeyPage : public QObject
     Q_OBJECT
 
 public:
-    // It belongs to the screen.
+    // The screen is its parent and deletes it.
     HotkeyPage(ui::Screen &screen, Hotkeys &hotkeys);
     Q_DISABLE_COPY_MOVE(HotkeyPage)
     ~HotkeyPage() override;

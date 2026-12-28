@@ -23,7 +23,7 @@ inline constexpr QLatin1StringView fileEnding{".demo"};
 
 struct Record
 {
-    // Before it.
+    // The pause before this record.
     std::chrono::milliseconds pause{0};
     // As they are in the file: one, or a message behind the packets with its group and its style. None where one was
     // deleted, and in the last record when the file ends with a pause.
@@ -46,7 +46,7 @@ struct Words
 {
     // The one that is chosen, not that of the character.
     QString name;
-    // With its markup; nothing for a song.
+    // The text with its markup; nothing for a song.
     std::optional<QString> text;
 
     bool operator==(const Words &) const = default;

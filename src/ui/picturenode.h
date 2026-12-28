@@ -16,7 +16,7 @@ namespace ao::ui {
 // How a picture is read when it is shown in another size.
 enum class Sampling {
     Smooth,
-    // For one that is shown much smaller.
+    // For a picture that is shown much smaller than it is.
     WithSmallerCopies,
     // Every pixel keeps its edges.
     Pixelated,

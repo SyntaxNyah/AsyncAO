@@ -25,7 +25,7 @@ struct Painted
     // Belongs to the element's item; nothing for an element without a picture.
     const QImage *image = nullptr;
     QPointF place;
-    // As it is drawn, on whole pixels.
+    // The size on the screen, in whole pixels.
     QSizeF size;
     // Another number means that the element looks different.
     int revision = 0;

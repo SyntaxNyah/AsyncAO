@@ -34,7 +34,7 @@ public:
     // Stops a download and waits for files that are being moved into place.
     ~Updates() override;
 
-    // Once, after the program started.
+    // To be called once, after the program has started.
     void start();
     void check();
     // Downloads and installs the offer, or opens its page where the program cannot replace itself.
@@ -97,7 +97,7 @@ private:
     QString m_checkError;
     QDateTime m_checkedAt;
     std::optional<update::AvailableUpdate> m_offer;
-    // Those of the offer.
+    // The release notes of the available update.
     QList<NoteBlock> m_notes;
     bool m_canInstall = false;
     Install m_install = Install::Idle;

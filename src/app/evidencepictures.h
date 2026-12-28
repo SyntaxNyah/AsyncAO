@@ -28,7 +28,7 @@ public:
 
     // Asks again every time, and keeps what is known until then.
     void find();
-    // By name.
+    // Sorted by name.
     [[nodiscard]] const QList<Picture> &list() const { return m_list; }
     [[nodiscard]] bool isSearching() const { return m_isSearching; }
 

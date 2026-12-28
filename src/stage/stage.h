@@ -44,7 +44,7 @@ struct StageOptions
     // What others say to do on single frames of their characters.
     bool frameEffects = true;
     bool slides = true;
-    // Those that characters bring.
+    // Whether characters may bring chatboxes of their own.
     bool ownChatboxes = true;
     // Members of a pair group who comment from the corner.
     bool comments = true;
@@ -79,7 +79,7 @@ public:
     // The others of the pair group comment from now on, so they leave the stage.
     void giveStageTo(int member);
 
-    // What it goes by.
+    // The clock that playback uses.
     [[nodiscard]] timing::TimeSource &time() const { return m_viewport.time(); }
     // Everything stands still, and nothing is heard. What is added or jumped to shows as it is at that moment.
     void setPaused(bool isPaused);
@@ -144,7 +144,7 @@ private:
         // Later than its start after a jump. What it did before that is not made up for.
         Time shownSince{0};
         qsizetype sentBlips = 0;
-        // Of the plan's shakes and flashes.
+        // How many of the plan's shakes and flashes have been shown.
         qsizetype shownEffects = 0;
         bool hasShownEffect = false;
         bool hasShownEvidence = false;
@@ -208,11 +208,11 @@ private:
     struct Queued
     {
         std::shared_ptr<const courtroom::ChatMessage> message;
-        // Both are made for the first few.
+        // prepared and scenery are only made for the first messages of the queue.
         MessagePointer prepared;
         std::optional<Scenery> scenery;
         std::optional<Jump> jump{}; // NOLINT(readability-redundant-member-init)
-        // Those that came while this one was the last.
+        // The comments that came while this message was the last one in the queue.
         QList<std::shared_ptr<const courtroom::ChatMessage>> comments{}; // NOLINT(readability-redundant-member-init)
     };
 

@@ -55,7 +55,7 @@ struct ServerCounts
 {
     qsizetype servers = 0;
     qsizetype players = 0;
-    // Those that only take the old connection type.
+    // The number of servers that only support the old connection type.
     qsizetype old = 0;
 };
 

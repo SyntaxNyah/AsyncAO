@@ -18,7 +18,7 @@ struct CourtState
     bool recordsTestimony = false;
     // By the numbers of the penalty bars. Nothing until the server has told it.
     std::array<std::optional<int>, 2> health;
-    // For a moment after it happened.
+    // The last change of each side, for a moment after it happened.
     std::array<std::optional<HealthChange>, 2> changes;
 };
 

@@ -83,7 +83,7 @@ public:
     [[nodiscard]] const SoundSet &sounds() const { return m_soundSet; }
     // Without a picture when there is no such effect.
     [[nodiscard]] const PreparedEffect &effect() const { return m_effect; }
-    // Of all flashes in the message.
+    // The effect that every flash in the message uses.
     [[nodiscard]] const PreparedEffect &flash() const { return m_flash; }
     // What happens on single frames, and the sounds for it as far as they are there.
     [[nodiscard]] const QList<courtroom::FrameEvent> &frameEvents() const { return m_frameEvents; }
@@ -95,7 +95,7 @@ public:
 
     // Everything is there that it cannot start without, or is known to be missing.
     [[nodiscard]] bool isReady() const;
-    // Of the pictures that are complete.
+    // The lengths of the pictures that are complete.
     [[nodiscard]] courtroom::PictureLengths lengths() const;
 
 Q_SIGNALS:
@@ -104,7 +104,7 @@ Q_SIGNALS:
 
 private:
     void askForPictures();
-    // For what the speaker's file decides.
+    // Asks for the files that depend on the char.ini of the speaker.
     void useSpeakerFile();
     void askForSound(audio::SoundPointer SoundSet::*target, const QList<QUrl> &names, media::Group group);
     void readFile(courtroom::CharacterFile &target, const QString &character);
@@ -116,7 +116,7 @@ private:
     // The folder of the chatbox that the speaker brings; empty for that of the theme.
     [[nodiscard]] QString chatboxFolder() const;
     void askForChatboxFile(QByteArray courtroom::ChatboxFiles::*target, const QList<QUrl> &names);
-    // Once its files are there.
+    // To be called once the files of the chatbox are there.
     void useChatboxFiles();
     void finishOne();
 

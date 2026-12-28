@@ -21,7 +21,7 @@ class SettingsPage : public QObject
     Q_OBJECT
 
 public:
-    // It belongs to the screen.
+    // The screen is its parent and deletes it.
     SettingsPage(ui::Screen &screen, config::Settings &settings, passwords::PasswordStore &passwords);
 
 private:

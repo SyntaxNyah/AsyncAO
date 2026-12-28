@@ -28,7 +28,7 @@ public:
     // A theme that has it can ask whether something that is not saved may go.
     static constexpr QLatin1StringView discardAction{"demo.edit.discard"};
 
-    // It belongs to the screen.
+    // The screen is its parent and deletes it.
     DemoPage(ui::Screen &screen, std::shared_ptr<DemoPlayer> player, std::shared_ptr<DemoEditor> editor,
              std::shared_ptr<DemoExport> video, config::Settings &settings, Pictures &pictures,
              std::shared_ptr<const ui::Theme> theme);
@@ -47,7 +47,7 @@ private:
     void show();
     void showPosition();
     void showLine();
-    // Those that the search finds.
+    // Lists the lines that the search finds.
     void listLines();
     void listAgain();
     // Of the video while one is made, otherwise of the player.

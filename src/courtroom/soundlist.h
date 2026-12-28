@@ -9,9 +9,9 @@ namespace ao::courtroom {
 // A sound that a character or a server offers for messages.
 struct ListedSound
 {
-    // As a message names it.
+    // The name of the sound in a message.
     QString sound;
-    // For the player.
+    // The name that the player sees.
     QString title;
 
     bool operator==(const ListedSound &) const = default;

@@ -58,7 +58,7 @@ private:
 
     TimeSource &m_time;
     bool m_isActive = false;
-    // For the time of the computer.
+    // Runs on the time of the computer.
     QTimer m_timer{this};
 };
 
@@ -70,7 +70,7 @@ public:
 
     explicit NextMoment(Time now) : m_now(now) { }
 
-    // One that is past does not count.
+    // Ignores a time that has already passed.
     void add(Time time)
     {
         if (time > m_now) {

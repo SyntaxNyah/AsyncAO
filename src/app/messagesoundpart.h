@@ -23,7 +23,7 @@ public:
 
 private:
     void choose(const std::optional<QString> &sound);
-    // Those of the list that have the search text in them.
+    // The sounds whose names contain the search text.
     [[nodiscard]] QList<ui::Model::Entry> found() const;
 
     OpenState m_list{m_handlers, QStringLiteral("sounds"), this};

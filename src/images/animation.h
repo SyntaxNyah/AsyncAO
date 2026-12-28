@@ -38,7 +38,7 @@ public:
     [[nodiscard]] Animation atStart() const;
     // No frame stays longer than this.
     [[nodiscard]] Animation withFramesUpTo(Time longest) const;
-    // Of one play; it must have a frame.
+    // The length of playing it once. There must be at least one frame.
     [[nodiscard]] Time length() const { return m_ends.constLast(); }
 
     [[nodiscard]] bool isEmpty() const { return m_frames.isEmpty(); }

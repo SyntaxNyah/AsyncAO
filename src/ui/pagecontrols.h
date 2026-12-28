@@ -60,7 +60,7 @@ Q_SIGNALS:
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const Argument &value);
     void textSelected(const QString &name, qsizetype start, qsizetype length);
-    // Before it goes to the next control.
+    // Sent before the Tab key moves the focus to the next control.
     void tabPressed(QKeyEvent *event);
 
 private:
