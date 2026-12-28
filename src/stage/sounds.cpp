@@ -53,8 +53,8 @@ QFuture<audio::SoundPointer> Sounds::get(const QList<QUrl> &names, media::Group 
         return QtFuture::makeReadyValueFuture(audio::SoundPointer());
     }
     const QUrl &name = names.constFirst();
-    if (const audio::SoundPointer *known = m_known.object(name)) {
-        return QtFuture::makeReadyValueFuture(*known);
+    if (const audio::SoundPointer *cached = m_known.object(name)) {
+        return QtFuture::makeReadyValueFuture(*cached);
     }
     // Some name a sound with its format.
     const QStringList formats = media::everyFormat(group);

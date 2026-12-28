@@ -11,9 +11,9 @@ namespace ao::app {
 
 using namespace Qt::StringLiterals;
 
-QString entryId(int list, qsizetype place)
+QString entryId(int list, qsizetype index)
 {
-    return u"%1-%2"_s.arg(list).arg(place);
+    return u"%1-%2"_s.arg(list).arg(index);
 }
 
 std::optional<int> entryIndex(const QString &id, int list)
@@ -30,9 +30,9 @@ QString shownName(const courtroom::PlayerInfo &player)
 
 QString shownName(const Room &room, int player)
 {
-    const auto known = std::ranges::find(room.players(), player, &courtroom::PlayerInfo::id);
-    if (known != room.players().end()) {
-        return shownName(*known);
+    const auto found = std::ranges::find(room.players(), player, &courtroom::PlayerInfo::id);
+    if (found != room.players().end()) {
+        return shownName(*found);
     }
     courtroom::PlayerInfo unknown;
     unknown.id = player;

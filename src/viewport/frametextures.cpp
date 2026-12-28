@@ -97,8 +97,8 @@ bool FrameTextures::copy(const QList<WantedFrame> &wanted, qsizetype neededNow, 
     for (qsizetype i = 0; i < wanted.size(); ++i) {
         const WantedFrame &frame = wanted.at(i);
         const Key key{.image = frame.image.cacheKey(), .hasSmallerCopies = frame.hasSmallerCopies};
-        if (const auto known = m_textures.find(key); known != m_textures.end()) {
-            known->second.lastWanted = m_draws;
+        if (const auto found = m_textures.find(key); found != m_textures.end()) {
+            found->second.lastWanted = m_draws;
             continue;
         }
         // One always goes, or a single large frame would wait for ever.
@@ -131,11 +131,11 @@ void FrameTextures::makeRoom()
 
 QRhiShaderResourceBindings *FrameTextures::bindings(const ShownLayer &layer) const
 {
-    const auto known = m_textures.find({.image = layer.image().cacheKey(), .hasSmallerCopies = layer.isReduced()});
-    if (known == m_textures.end()) {
+    const auto found = m_textures.find({.image = layer.image().cacheKey(), .hasSmallerCopies = layer.isReduced()});
+    if (found == m_textures.end()) {
         return nullptr;
     }
-    return layer.hasHardPixels ? known->second.hard.get() : known->second.smooth.get();
+    return layer.hasHardPixels ? found->second.hard.get() : found->second.smooth.get();
 }
 
 } // namespace ao::viewport

@@ -201,8 +201,10 @@ void DemoPlayer::listLines()
 
 void DemoPlayer::useAssets()
 {
-    const QString own = m_settings.demoAssets().trimmed();
-    m_assets = courtroom::AssetAddresses(knowsAssets() ? m_demo.assets : own.isEmpty() ? m_otherAssets : own);
+    const QString chosenAssets = m_settings.demoAssets().trimmed();
+    m_assets = courtroom::AssetAddresses(knowsAssets()                ? m_demo.assets
+                                             : chosenAssets.isEmpty() ? m_otherAssets
+                                                                      : chosenAssets);
     m_media.useServer(m_assets.base(), m_name);
     m_announcements.setAssets(m_assets);
     m_stage.setAssets(m_assets);
@@ -397,16 +399,16 @@ std::optional<qsizetype> DemoPlayer::messageBeside(qsizetype event, int directio
     return std::nullopt;
 }
 
-void DemoPlayer::step(int by)
+void DemoPlayer::step(int steps)
 {
     if (m_state != State::Ready) {
         return;
     }
     // Between two messages the next event is the end of what was before.
-    const qsizetype from = m_shownMessage.value_or(by > 0 ? m_moment.next - 1 : m_moment.next);
-    if (const auto message = messageBeside(from, by)) {
+    const qsizetype from = m_shownMessage.value_or(steps > 0 ? m_moment.next - 1 : m_moment.next);
+    if (const auto message = messageBeside(from, steps)) {
         goToEvent(*message);
-    } else if (by < 0) {
+    } else if (steps < 0) {
         seek(0ms);
     }
 }

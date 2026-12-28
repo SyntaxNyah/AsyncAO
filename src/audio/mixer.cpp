@@ -160,20 +160,21 @@ void Mixer::execute(Command &command)
     } else if (auto *song = std::get_if<PlaySong>(&command)) {
         add(*song);
     } else if (const auto *stop = std::get_if<StopSounds>(&command)) {
-        std::vector<Voice> &all = m_groups.at(static_cast<std::size_t>(stop->group)).voices;
-        std::erase_if(
-            all, [stop](const Voice &voice) { return !voice.hasStarted && (voice.isLooping || !stop->isOnlyLooping); });
-        for (Voice &voice : all) {
+        std::vector<Voice> &groupVoices = m_groups.at(static_cast<std::size_t>(stop->group)).voices;
+        std::erase_if(groupVoices, [stop](const Voice &voice) {
+            return !voice.hasStarted && (voice.isLooping || !stop->isOnlyLooping);
+        });
+        for (Voice &voice : groupVoices) {
             if (voice.isLooping || !stop->isOnlyLooping) {
                 voice.cut = std::min(voice.cut.value_or(m_mixed), m_mixed);
             }
         }
     } else if (const auto *stopSong = std::get_if<StopSong>(&command)) {
-        for (ActiveSong &one : m_music.at(stopSong->channel).songs) {
-            if (one.state == ActiveSong::State::Waiting) {
-                one = {};
-            } else if (one.state == ActiveSong::State::Playing && !stopSong->isOnlyWaiting) {
-                fadeOut(one, stopSong->fadeOut);
+        for (ActiveSong &channelSong : m_music.at(stopSong->channel).songs) {
+            if (channelSong.state == ActiveSong::State::Waiting) {
+                channelSong = {};
+            } else if (channelSong.state == ActiveSong::State::Playing && !stopSong->isOnlyWaiting) {
+                fadeOut(channelSong, stopSong->fadeOut);
             }
         }
     }
@@ -181,18 +182,18 @@ void Mixer::execute(Command &command)
 
 void Mixer::add(PlaySound &sound)
 {
-    std::vector<Voice> &all = m_groups.at(static_cast<std::size_t>(sound.group)).voices;
-    if (all.size() == mostVoices || !m_origin || !sound.sound || sound.sound->empty()) {
+    std::vector<Voice> &groupVoices = m_groups.at(static_cast<std::size_t>(sound.group)).voices;
+    if (groupVoices.size() == mostVoices || !m_origin || !sound.sound || sound.sound->empty()) {
         return;
     }
     const qint64 start = framesIn(sound.at - *m_origin);
-    all.push_back({.sound = std::move(sound.sound),
-                   .start = std::max(start, m_mixed),
-                   .cut = std::nullopt,
-                   .isLooping = sound.isLooping});
+    groupVoices.push_back({.sound = std::move(sound.sound),
+                           .start = std::max(start, m_mixed),
+                           .cut = std::nullopt,
+                           .isLooping = sound.isLooping});
 }
 
-void Mixer::begin(VoiceGroup &group, Voice &voice, std::size_t most)
+void Mixer::begin(VoiceGroup &group, Voice &voice, std::size_t maximumVoices)
 {
     voice.hasStarted = true;
     Voice *oldest = nullptr;
@@ -207,7 +208,7 @@ void Mixer::begin(VoiceGroup &group, Voice &voice, std::size_t most)
             oldest = &other;
         }
     }
-    if (count > most && oldest != nullptr) {
+    if (count > maximumVoices && oldest != nullptr) {
         oldest->cut = voice.start;
     }
 }
@@ -271,10 +272,10 @@ void Mixer::mixVoice(const Voice &voice, std::span<Frame> block) const
         if (voice.cut && frame >= *voice.cut) {
             volume = static_cast<float>(*voice.cut + cutFrames - frame) / static_cast<float>(cutFrames);
         }
-        const Frame &from = sound[static_cast<std::size_t>((frame - voice.start) % length)];
-        Frame &to = block[static_cast<std::size_t>(frame - m_mixed)];
-        to.left += from.left * volume;
-        to.right += from.right * volume;
+        const Frame &source = sound[static_cast<std::size_t>((frame - voice.start) % length)];
+        Frame &mixed = block[static_cast<std::size_t>(frame - m_mixed)];
+        mixed.left += source.left * volume;
+        mixed.right += source.right * volume;
     }
 }
 
@@ -293,22 +294,23 @@ void Mixer::fadeOut(ActiveSong &song, milliseconds fade)
 void Mixer::add(PlaySong &song)
 {
     ChannelSongs &music = m_music.at(song.channel);
-    ActiveSong *free = find(music, ActiveSong::State::Waiting);
-    if (free == nullptr) {
-        free = find(music, ActiveSong::State::None);
+    ActiveSong *slot = find(music, ActiveSong::State::Waiting);
+    if (slot == nullptr) {
+        slot = find(music, ActiveSong::State::None);
     }
-    if (free == nullptr) {
+    if (slot == nullptr) {
         // All others fade out; the quietest will be missed least.
-        for (ActiveSong &one : music.songs) {
-            if (one.state == ActiveSong::State::Leaving && (free == nullptr || one.fade.value < free->fade.value)) {
-                free = &one;
+        for (ActiveSong &leaving : music.songs) {
+            if (leaving.state == ActiveSong::State::Leaving
+                && (slot == nullptr || leaving.fade.value < slot->fade.value)) {
+                slot = &leaving;
             }
         }
     }
-    if (free == nullptr) {
+    if (slot == nullptr) {
         return;
     }
-    *free = {.state = ActiveSong::State::Waiting,
+    *slot = {.state = ActiveSong::State::Waiting,
              .feed = std::move(song.feed),
              .fade = {},
              .fadeIn = song.fadeIn,

@@ -216,7 +216,7 @@ void MainWindow::closeSession(const Session &session)
         m_newPlayer->disconnect(this);
         m_newPlayer.reset();
     }
-    const auto place = std::distance(m_sessions.begin(), std::ranges::find_if(m_sessions, isLeaving));
+    const auto index = std::distance(m_sessions.begin(), std::ranges::find_if(m_sessions, isLeaving));
     std::vector<std::unique_ptr<Session>> staying;
     // The Wardrobe screen keeps the room for a moment longer.
     std::vector<std::unique_ptr<Session>> ended;
@@ -231,7 +231,7 @@ void MainWindow::closeSession(const Session &session)
     if (std::ranges::contains(ended, m_session, &std::unique_ptr<Session>::get)) {
         const auto last = std::ssize(m_sessions) - 1;
         bringToFront(m_sessions.empty() ? nullptr
-                                        : m_sessions.at(static_cast<std::size_t>(std::min(place, last))).get());
+                                        : m_sessions.at(static_cast<std::size_t>(std::min(index, last))).get());
     }
     showSessions();
 }

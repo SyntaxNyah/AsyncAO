@@ -29,18 +29,18 @@ bool isAnimatedPng(const QByteArray &file)
     constexpr qsizetype lengthSize = 4;
     constexpr qsizetype nameSize = 4;
     constexpr qsizetype checksumSize = 4;
-    qsizetype place = signatureSize;
-    while (file.size() - place >= lengthSize + nameSize) {
-        const auto name = file.sliced(place + lengthSize, nameSize);
+    qsizetype index = signatureSize;
+    while (file.size() - index >= lengthSize + nameSize) {
+        const auto name = file.sliced(index + lengthSize, nameSize);
         if (name == "acTL" || name == "IDAT") {
             return name == "acTL";
         }
-        const auto length = static_cast<qint64>(qFromBigEndian<quint32>(file.sliced(place, lengthSize).constData()));
+        const auto length = static_cast<qint64>(qFromBigEndian<quint32>(file.sliced(index, lengthSize).constData()));
         const qint64 whole = lengthSize + nameSize + length + checksumSize;
-        if (whole > file.size() - place) {
+        if (whole > file.size() - index) {
             return false;
         }
-        place += static_cast<qsizetype>(whole);
+        index += static_cast<qsizetype>(whole);
     }
     return false;
 }

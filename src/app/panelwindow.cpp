@@ -30,8 +30,8 @@ PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QS
       m_parts(new CourtroomParts(*m_screen, *m_courtroom, *m_places, nullptr, pictures, m_screen))
 {
     const auto &panels = theme->info.panels;
-    const auto known = std::ranges::find(panels, panel, &ui::PanelInfo::name);
-    const ui::PanelInfo info = known != panels.end() ? *known : ui::PanelInfo{.name = panel};
+    const auto found = std::ranges::find(panels, panel, &ui::PanelInfo::name);
+    const ui::PanelInfo info = found != panels.end() ? *found : ui::PanelInfo{.name = panel};
     setTitle(u"%1 – %2"_s.arg(info.title.isEmpty() ? panel : info.title, QGuiApplication::applicationName()));
     // Without a button to minimise it: it is not in the taskbar, so nobody could bring it back.
     setFlags(Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowSystemMenuHint

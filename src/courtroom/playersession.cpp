@@ -310,9 +310,9 @@ void PlayerSession::handle(const ao2::STLToClient &packet)
     if (packet.page.isEmpty()) {
         QList<SettingPage> pages = readSettingPages(packet.settings);
         for (SettingPage &page : pages) {
-            const auto known = std::ranges::find(m_settingPages, page.id, &SettingPage::id);
-            if (known != m_settingPages.end()) {
-                page.settings = known->settings;
+            const auto found = std::ranges::find(m_settingPages, page.id, &SettingPage::id);
+            if (found != m_settingPages.end()) {
+                page.settings = found->settings;
             } else {
                 send(ao2::STLToServer{.page = page.id, .extras = {}});
             }

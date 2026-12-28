@@ -134,7 +134,7 @@ private:
     // The stage shows this moment. The message has been going on for as long as it was played.
     void show(const demo::Moment &moment, std::chrono::milliseconds position, std::chrono::milliseconds played);
     void goToEvent(qsizetype event);
-    void step(int by);
+    void step(int steps);
     void updateSongs();
     void updateShownEvidence();
     void setLineOf(qsizetype event);

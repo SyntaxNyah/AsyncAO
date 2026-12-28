@@ -30,8 +30,8 @@ PairPreview::PairPreview(ui::Screen &screen, Courtroom &courtroom, QObject *pane
     screen.embed(u"pairing-preview"_s, m_viewport);
     screen.embed(u"pairing-place"_s, m_input);
     connect(&m_input, &PlaceInput::dragStarted, this, [this] { m_start = m_courtroom.pairing().offset; });
-    connect(&m_input, &PlaceInput::dragged, this, [this](QPointF way) {
-        move({.x = m_start.x + qRound(way.x() * wholeStage), .y = m_start.y + qRound(way.y() * wholeStage)});
+    connect(&m_input, &PlaceInput::dragged, this, [this](QPointF distance) {
+        move({.x = m_start.x + qRound(distance.x() * wholeStage), .y = m_start.y + qRound(distance.y() * wholeStage)});
     });
     connect(&m_input, &PlaceInput::nudged, this, [this](QPoint step) {
         const ao2::Offset offset = m_courtroom.pairing().offset;
@@ -74,8 +74,8 @@ stage::SpritePointer PairPreview::pictureOf(const QString &character, const QStr
 
 QString PairPreview::firstEmoteOf(const QString &character)
 {
-    if (const auto known = m_firstEmotes.constFind(character); known != m_firstEmotes.cend()) {
-        return *known;
+    if (const auto found = m_firstEmotes.constFind(character); found != m_firstEmotes.cend()) {
+        return *found;
     }
     if (m_courtroom.room().assets().isEmpty()) {
         return {};
@@ -120,9 +120,9 @@ void PairPreview::show()
     }
     const Pairing &pairing = m_courtroom.pairing();
     const QList<PairFigure> others = m_courtroom.pairFigures();
-    m_firstEmotes.removeIf([&](const auto &known) {
+    m_firstEmotes.removeIf([&](const auto &entry) {
         return std::ranges::none_of(others, [&](const PairFigure &figure) {
-            return m_courtroom.room().characters().value(figure.character) == known.key();
+            return m_courtroom.room().characters().value(figure.character) == entry.key();
         });
     });
     QList<viewport::Layer> figures;
@@ -136,12 +136,12 @@ void PairPreview::show()
     if (const QList<courtroom::Emote> &emotes = m_courtroom.emotes(); !emotes.isEmpty()) {
         const QString &emote = emotes.at(m_courtroom.emote()).picture;
         m_own = pictureOf(m_courtroom.character(), emote);
-        viewport::Layer own = stage::figureLayer(m_own->picture, m_courtroom.characterFile(), emote,
-                                                 m_courtroom.stage().usualScaling());
-        own.offset = shareOf(pairing.offset);
-        own.isMirrored = pairing.isFlipped;
-        own.look = m_courtroom.look();
-        figures.insert(behind, own);
+        viewport::Layer ownLayer = stage::figureLayer(m_own->picture, m_courtroom.characterFile(), emote,
+                                                      m_courtroom.stage().usualScaling());
+        ownLayer.offset = shareOf(pairing.offset);
+        ownLayer.isMirrored = pairing.isFlipped;
+        ownLayer.look = m_courtroom.look();
+        figures.insert(behind, ownLayer);
     }
     QList<viewport::Layer> layers = m_courtroom.stage().background() + figures + m_courtroom.stage().desk();
     for (viewport::Layer &layer : layers) {

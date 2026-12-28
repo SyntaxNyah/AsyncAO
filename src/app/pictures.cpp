@@ -40,8 +40,8 @@ Pictures::~Pictures()
 
 void Pictures::show(ui::Screen &screen, const QString &name, const QUrl &address, media::Group group)
 {
-    if (const QImage *known = m_known.object(address)) {
-        screen.setAsset(name, *known);
+    if (const QImage *cached = m_known.object(address)) {
+        screen.setAsset(name, *cached);
         return;
     }
     QList<Waiting> &waiting = m_waiting[address];
@@ -69,7 +69,8 @@ void Pictures::showOfCourtroom(ui::Screen &screen, const QString &name, const QS
 bool Pictures::isLoading(const ui::Screen &screen) const
 {
     return std::ranges::any_of(m_waiting, [&screen](const QList<Waiting> &waiting) {
-        return std::ranges::any_of(waiting, [&screen](const Waiting &one) { return one.screen == &screen; });
+        return std::ranges::any_of(waiting,
+                                   [&screen](const Waiting &waitingScreen) { return waitingScreen.screen == &screen; });
     });
 }
 
@@ -141,9 +142,9 @@ void Pictures::finish(const QUrl &address, const QImage &picture)
         m_known.insert(address, new QImage(picture), picture.sizeInBytes());
     }
     const QList<Waiting> waiting = m_waiting.take(address);
-    for (const Waiting &one : waiting) {
-        if (one.screen != nullptr) {
-            one.screen->setAsset(one.name, picture);
+    for (const Waiting &waitingScreen : waiting) {
+        if (waitingScreen.screen != nullptr) {
+            waitingScreen.screen->setAsset(waitingScreen.name, picture);
         }
     }
     --m_searches;

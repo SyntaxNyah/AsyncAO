@@ -39,16 +39,16 @@ void Evidence::updateChosen()
         return;
     }
     const QList<Item> &items = list();
-    const qsizetype place = *m_chosen;
-    if (place < items.size() && items.at(place) == m_item) {
+    const qsizetype index = *m_chosen;
+    if (index < items.size() && items.at(index) == m_item) {
         Q_EMIT changed();
         return;
     }
     const bool isWritten = isModified();
     if (const qsizetype moved = items.indexOf(m_item); moved >= 0) {
         m_chosen = moved;
-    } else if (place < items.size() && isEditOf(items.at(place), m_item)) {
-        m_item = items.at(place);
+    } else if (index < items.size() && isEditOf(items.at(index), m_item)) {
+        m_item = items.at(index);
         m_hasNewer = isWritten && m_draft != m_item;
         if (m_draft && !isWritten) {
             m_draft = m_item;
@@ -192,13 +192,13 @@ bool Evidence::save()
 
 void Evidence::remove()
 {
-    if (const auto place = m_chosen) {
+    if (const auto index = m_chosen) {
         reset();
         forgetChosen();
         if (m_showsInventory) {
-            m_inventory.remove(*place);
+            m_inventory.remove(*index);
         } else {
-            m_room.removeEvidence(*place);
+            m_room.removeEvidence(*index);
         }
         Q_EMIT changed();
     }

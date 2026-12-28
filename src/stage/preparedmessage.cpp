@@ -45,8 +45,8 @@ PreparedMessage::PreparedMessage(std::shared_ptr<const courtroom::ChatMessage> m
       m_sprites(sprites), m_sounds(sounds)
 {
     readFile(m_speakerFile, m_message->character);
-    for (const courtroom::Companion &who : courtroom::companionsOf(*m_message)) {
-        m_companions.push_back({.companion = who, .picture = nullptr, .file = {}});
+    for (const courtroom::Companion &companion : courtroom::companionsOf(*m_message)) {
+        m_companions.push_back({.companion = companion, .picture = nullptr, .file = {}});
     }
     for (PreparedCompanion &beside : m_companions) {
         readFile(beside.file, beside.companion.folder);

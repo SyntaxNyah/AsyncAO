@@ -12,18 +12,18 @@
 namespace ao::ui {
 
 // The attribute at this place of a shader, for the table that describes a vertex.
-[[nodiscard]] inline QSGGeometry::Attribute fourFloats(int place)
+[[nodiscard]] inline QSGGeometry::Attribute fourFloats(int location)
 {
     constexpr int count = 4;
-    return QSGGeometry::Attribute::createWithAttributeType(place, count, QSGGeometry::FloatType,
+    return QSGGeometry::Attribute::createWithAttributeType(location, count, QSGGeometry::FloatType,
                                                            QSGGeometry::UnknownAttribute);
 }
 
 // The place of the corner, which the scene graph has to know.
-[[nodiscard]] inline QSGGeometry::Attribute cornerPosition(int place)
+[[nodiscard]] inline QSGGeometry::Attribute cornerPosition(int location)
 {
     constexpr int count = 2;
-    return QSGGeometry::Attribute::createWithAttributeType(place, count, QSGGeometry::FloatType,
+    return QSGGeometry::Attribute::createWithAttributeType(location, count, QSGGeometry::FloatType,
                                                            QSGGeometry::PositionAttribute);
 }
 

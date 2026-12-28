@@ -23,15 +23,15 @@ constexpr int usualSplit = 30;
 
 QString hueOf(const QString &color)
 {
-    const auto known = look::colorNamed(color);
-    return QString::number(known ? std::max(known->hsvHue(), 0) : 0);
+    const auto named = look::colorNamed(color);
+    return QString::number(named ? std::max(named->hsvHue(), 0) : 0);
 }
 
 QString withHue(const QString &degrees)
 {
     constexpr int full = 255;
-    constexpr int most = 359;
-    return QColor::fromHsv(std::clamp(degrees.toInt(), 0, most), full, full).name().sliced(1);
+    constexpr int maximumHue = 359;
+    return QColor::fromHsv(std::clamp(degrees.toInt(), 0, maximumHue), full, full).name().sliced(1);
 }
 
 } // namespace
@@ -105,8 +105,8 @@ void StylePart::handleInput()
         setSplit({.from = percent.toInt(), .color = split().color});
     });
     const auto setSplitColor = [split, setSplit](const QString &color) {
-        if (const auto known = look::colorNamed(color)) {
-            setSplit({.from = split().from, .color = *known});
+        if (const auto named = look::colorNamed(color)) {
+            setSplit({.from = split().from, .color = *named});
         }
     };
     m_handlers.onAction(u"look.split.color"_s, setSplitColor);

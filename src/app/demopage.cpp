@@ -282,10 +282,10 @@ void DemoPage::showLine()
     }
     m_marked.reset();
     if (m_shownLine && m_found) {
-        const auto place = std::ranges::lower_bound(*m_found, *m_shownLine);
+        const auto nextFound = std::ranges::lower_bound(*m_found, *m_shownLine);
         // The search may leave it out.
-        if (place != m_found->end() && *place == *m_shownLine) {
-            m_marked = place - m_found->begin();
+        if (nextFound != m_found->end() && *nextFound == *m_shownLine) {
+            m_marked = nextFound - m_found->begin();
             m_lines[*m_marked].insert(u"on"_s, flag(true));
             m_screen.reveal(idOf(*m_shownLine));
         }

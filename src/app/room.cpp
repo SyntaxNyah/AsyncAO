@@ -134,8 +134,8 @@ void Room::connectScenery(const courtroom::PlayerSession &player)
         m_positions.removeAll(QString());
         m_positions.removeDuplicates();
         // Each has a picture to look for.
-        constexpr qsizetype most = 100;
-        m_positions.resize(std::min(m_positions.size(), most));
+        constexpr qsizetype maximumPositions = 100;
+        m_positions.resize(std::min(m_positions.size(), maximumPositions));
         Q_EMIT positionsChanged();
     });
 }
@@ -379,17 +379,18 @@ int Room::characterNamed(const QString &name) const
 QList<courtroom::PlayerInfo> Room::playersHere() const
 {
     QList<courtroom::PlayerInfo> here = players();
-    const auto own = std::ranges::find(std::as_const(here), m_number, &courtroom::PlayerInfo::id);
-    if (own != here.cend()) {
-        here.removeIf([area = own->areaId](const courtroom::PlayerInfo &player) { return player.areaId != area; });
+    const auto ownPlayer = std::ranges::find(std::as_const(here), m_number, &courtroom::PlayerInfo::id);
+    if (ownPlayer != here.cend()) {
+        here.removeIf(
+            [area = ownPlayer->areaId](const courtroom::PlayerInfo &player) { return player.areaId != area; });
     }
     return here;
 }
 
 QString Room::areaName() const
 {
-    const auto own = std::ranges::find(players(), m_number, &courtroom::PlayerInfo::id);
-    return own != players().cend() ? m_areas.value(own->areaId).name : QString();
+    const auto ownPlayer = std::ranges::find(players(), m_number, &courtroom::PlayerInfo::id);
+    return ownPlayer != players().cend() ? m_areas.value(ownPlayer->areaId).name : QString();
 }
 
 void Room::callModerator(const QString &reason)

@@ -58,9 +58,9 @@ void AreaPart::addTo(ui::Model &model) const
 void AreaPart::goToArea(const QString &id)
 {
     const Room &room = m_courtroom.room();
-    const std::optional<int> place = entryIndex(id, room.areaList());
-    if (place && *place >= 0 && *place < room.areas().size()) {
-        m_courtroom.goToArea(room.areas().at(*place).name);
+    const std::optional<int> index = entryIndex(id, room.areaList());
+    if (index && *index >= 0 && *index < room.areas().size()) {
+        m_courtroom.goToArea(room.areas().at(*index).name);
     }
 }
 

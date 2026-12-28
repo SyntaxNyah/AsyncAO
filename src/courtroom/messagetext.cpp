@@ -228,9 +228,9 @@ bool Reader::readColor()
                 color = exact;
             }
         }
-    } else if (const auto *known = std::ranges::find(namedColors, name, &NamedColor::name);
-               known != namedColors.end()) {
-        color = QColor(known->color);
+    } else if (const auto *found = std::ranges::find(namedColors, name, &NamedColor::name);
+               found != namedColors.end()) {
+        color = QColor(found->color);
     }
     if (!color) {
         return false;
@@ -265,8 +265,9 @@ bool Reader::readColorMark(const QString &character)
 look::LetterEffect Reader::letterEffect() const
 {
     const qsizetype last = m_place - 1;
-    const auto range = std::ranges::find_if(
-        m_effects, [last](const look::EffectRange &one) { return last >= one.start && last < one.start + one.length; });
+    const auto range = std::ranges::find_if(m_effects, [last](const look::EffectRange &range) {
+        return last >= range.start && last < range.start + range.length;
+    });
     return range != m_effects.end() ? range->effect : look::LetterEffect::None;
 }
 

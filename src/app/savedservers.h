@@ -45,7 +45,7 @@ public:
     // False when another saved server has the new address already.
     [[nodiscard]] bool change(const QUrl &url, const SavedServer &server);
     // Towards the end of the list for a positive number of places.
-    void move(const QUrl &url, qsizetype places);
+    void move(const QUrl &url, qsizetype steps);
 
     // To share with others, in the format of AsyncAO 2.
     [[nodiscard]] QByteArray asText() const;

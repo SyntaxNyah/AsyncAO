@@ -990,9 +990,9 @@ const Element *Theme::screen(const QString &name) const
 
 const Subtheme *ThemeInfo::subtheme(const QString &name) const
 {
-    const auto known = std::ranges::find_if(
+    const auto found = std::ranges::find_if(
         subthemes, [&name](const Subtheme &each) { return each.name.compare(name, Qt::CaseInsensitive) == 0; });
-    return known != subthemes.end() ? &*known : nullptr;
+    return found != subthemes.end() ? &*found : nullptr;
 }
 
 ReadTheme readTheme(const QString &folder, const ThemeOptions &options)
@@ -1070,7 +1070,7 @@ ModelChanges::ModelChanges(const Model &before, const Model &after) : m_before(&
 {
     const auto addChanged = [this](const Model::Entry &old, const Model::Entry &fresh) {
         for (const auto &[name, value] : fresh.asKeyValueRange()) {
-            if (const auto known = old.constFind(name); known == old.cend() || *known != value) {
+            if (const auto found = old.constFind(name); found == old.cend() || *found != value) {
                 m_texts.append(name);
             }
         }
@@ -1086,8 +1086,8 @@ ModelChanges::ModelChanges(const Model &before, const Model &after) : m_before(&
 
 bool ModelChanges::reach(const Element &repeat)
 {
-    if (const auto known = m_known.constFind(&repeat); known != m_known.cend()) {
-        return *known;
+    if (const auto found = m_known.constFind(&repeat); found != m_known.cend()) {
+        return *found;
     }
     const bool isReached = std::ranges::any_of(repeat.children, [this](const auto &child) { return isUsedIn(*child); });
     m_known.insert(&repeat, isReached);
@@ -1110,9 +1110,9 @@ bool ModelChanges::reach(const Element &repeat, const RepeatEntry &entry)
 
 QStringList ModelChanges::ownLists(const Element &repeat)
 {
-    const auto known = m_ownLists.constFind(&repeat);
-    if (known != m_ownLists.cend()) {
-        return *known;
+    const auto found = m_ownLists.constFind(&repeat);
+    if (found != m_ownLists.cend()) {
+        return *found;
     }
     QStringList lists;
     addListsWithValues(repeat, lists);

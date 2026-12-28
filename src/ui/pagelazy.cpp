@@ -61,7 +61,7 @@ PageLazy::Choice PageLazy::choose() const
 {
     // In heights of the page. What is this close is filled before it comes into view, a few in every frame.
     constexpr double close = 1.5;
-    constexpr double far = 4;
+    constexpr double viewsAhead = 4;
     constexpr std::size_t mostAhead = 8;
     Choice choice;
     std::vector<std::pair<double, Box *>> ahead;
@@ -77,7 +77,7 @@ PageLazy::Choice PageLazy::choose() const
             distance = std::max(distance, place.scroller->distanceOf(box->rect.translated(place.offset)));
         }
         if (!box->element->isUnfilled) {
-            if (distance > far && canBeEmptied(*box)) {
+            if (distance > viewsAhead && canBeEmptied(*box)) {
                 choice.emptied.push_back(box);
             }
         } else if (distance <= 0) {

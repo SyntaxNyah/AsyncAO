@@ -60,11 +60,11 @@ void LinkQuestion::show(const std::shared_ptr<const ui::Theme> &look)
     // Nothing below the question can be clicked or scrolled.
     auto *blocker = new ui::ClickCatcher(m_screen);
     blocker->setZ(-1);
-    const auto fit = [this, blocker] {
+    const auto resizeToWindow = [this, blocker] {
         m_screen->setSize(m_window.size());
         blocker->setSize(m_window.size());
     };
-    fit();
+    resizeToWindow();
     // Queued, because the screen goes with the click on it.
     auto *actions = new Handlers(*m_screen, m_screen, Qt::QueuedConnection);
     actions->onAction(u"link.yes"_s, [this](const QString &) {
@@ -72,8 +72,8 @@ void LinkQuestion::show(const std::shared_ptr<const ui::Theme> &look)
         close();
     });
     actions->onAction(u"link.no"_s, [this](const QString &) { close(); });
-    connect(m_window.contentItem(), &QQuickItem::widthChanged, m_screen, fit);
-    connect(m_window.contentItem(), &QQuickItem::heightChanged, m_screen, fit);
+    connect(m_window.contentItem(), &QQuickItem::widthChanged, m_screen, resizeToWindow);
+    connect(m_window.contentItem(), &QQuickItem::heightChanged, m_screen, resizeToWindow);
     m_window.installEventFilter(this);
 }
 

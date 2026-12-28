@@ -25,9 +25,9 @@ const QHash<QString, BorderImageRepeat> &repeatNames()
 // One to four values, spread over the sides as for margins.
 template<typename Value, typename Read> std::optional<Sides<Value>> readSides(const QStringList &words, Read read)
 {
-    constexpr qsizetype most = 4;
+    constexpr qsizetype maximumSides = 4;
     constexpr qsizetype leftWord = 3;
-    if (words.isEmpty() || words.size() > most) {
+    if (words.isEmpty() || words.size() > maximumSides) {
         return std::nullopt;
     }
     QList<Value> values;

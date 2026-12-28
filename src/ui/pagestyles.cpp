@@ -43,8 +43,8 @@ SharedStyles::Pointer PageStyles::sharedStyleOf(const Box &box, States generated
             key.ownStyle += u';' + m_page.variables;
         }
     }
-    if (SharedStyles::Pointer known = m_sharedStyles.find(key)) {
-        return known;
+    if (SharedStyles::Pointer shared = m_sharedStyles.find(key)) {
+        return shared;
     }
 
     auto style = std::make_shared<SharedStyle>();
@@ -403,9 +403,9 @@ QList<StyledKeyframe> PageStyles::keyframesOf(const Node &node, const QString &a
                           .style = computeStyle(combined, node.motion.target(), m_page.units(), m_problems)});
         if (keyframe.declarations.contains(u"animation-timing-function"_s)) {
             const ComputedStyle &style = keyframes.constLast().style;
-            if (const auto own = std::ranges::find(style.animations, animation, &Animation::name);
-                own != style.animations.end()) {
-                keyframes.last().timing = own->timing;
+            if (const auto found = std::ranges::find(style.animations, animation, &Animation::name);
+                found != style.animations.end()) {
+                keyframes.last().timing = found->timing;
             }
         }
     }

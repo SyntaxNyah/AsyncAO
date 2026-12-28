@@ -22,8 +22,8 @@ void PlaceInput::mousePressEvent(QMouseEvent *event)
 void PlaceInput::mouseMoveEvent(QMouseEvent *event)
 {
     if (!size().isEmpty()) {
-        const QPointF way = event->position() - m_start;
-        Q_EMIT dragged({way.x() / width(), way.y() / height()});
+        const QPointF distance = event->position() - m_start;
+        Q_EMIT dragged({distance.x() / width(), distance.y() / height()});
     }
 }
 

@@ -28,14 +28,14 @@ struct Number
 {
     QLatin1StringView name;
     int Look::*member = nullptr;
-    int least = 0;
-    int most = 0;
+    int minimum = 0;
+    int maximum = 0;
 };
 constexpr std::array numbers{
-    Number{.name = "opacity"_L1, .member = &Look::opacity, .least = 25, .most = 100},
-    Number{.name = "brightness"_L1, .member = &Look::brightness, .least = 20, .most = 200},
-    Number{.name = "scale"_L1, .member = &Look::scale, .least = 50, .most = 150},
-    Number{.name = "rotate"_L1, .member = &Look::rotation, .least = 0, .most = 359},
+    Number{.name = "opacity"_L1, .member = &Look::opacity, .minimum = 25, .maximum = 100},
+    Number{.name = "brightness"_L1, .member = &Look::brightness, .minimum = 20, .maximum = 200},
+    Number{.name = "scale"_L1, .member = &Look::scale, .minimum = 50, .maximum = 150},
+    Number{.name = "rotate"_L1, .member = &Look::rotation, .minimum = 0, .maximum = 359},
 };
 
 constexpr std::array switches{
@@ -59,9 +59,9 @@ QString digitsOf(const QColor &color)
     return color.name().sliced(1);
 }
 
-std::optional<int> numberIn(const QString &text, int least, int most)
+std::optional<int> numberIn(const QString &text, int minimum, int maximum)
 {
-    return values::numberIn(text).transform([=](int number) { return std::clamp(number, least, most); });
+    return values::numberIn(text).transform([=](int number) { return std::clamp(number, minimum, maximum); });
 }
 
 // Two hexadecimal digits for each point, with 8 in the middle.
@@ -101,13 +101,13 @@ QString writePath(const QList<QPoint> &path)
 
 void readOption(Look &look, const QString &name, const QString &value)
 {
-    if (const auto *known = std::ranges::find(switches, name, &decltype(switches)::value_type::first);
-        known != switches.end()) {
-        look.*known->second = true;
+    if (const auto *found = std::ranges::find(switches, name, &decltype(switches)::value_type::first);
+        found != switches.end()) {
+        look.*found->second = true;
         return;
     }
-    if (const auto *known = std::ranges::find(numbers, name, &Number::name); known != numbers.end()) {
-        look.*known->member = numberIn(value, known->least, known->most).value_or(Look().*known->member);
+    if (const auto *found = std::ranges::find(numbers, name, &Number::name); found != numbers.end()) {
+        look.*found->member = numberIn(value, found->minimum, found->maximum).value_or(Look().*found->member);
         return;
     }
     if (name == u"tint") {
@@ -198,8 +198,8 @@ Look withOption(const Look &look, const QString &name, const QString &value)
 
 QString optionOf(const Look &look, const QString &name)
 {
-    if (const auto *known = std::ranges::find(numbers, name, &Number::name); known != numbers.end()) {
-        return QString::number(look.*known->member);
+    if (const auto *found = std::ranges::find(numbers, name, &Number::name); found != numbers.end()) {
+        return QString::number(look.*found->member);
     }
     const QStringList options = writeLook(look).split(u';');
     for (const QString &option : options) {

@@ -197,9 +197,9 @@ QFuture<FolderList> MediaManager::listHere(const QUrl &folder)
         return QtFuture::makeReadyValueFuture(FolderList());
     }
     QStringList folders;
-    for (const auto &own : m_ownMounts) {
-        if (isUsed(*own)) {
-            folders.append(own->path + u'/' + *path);
+    for (const auto &mount : m_ownMounts) {
+        if (isUsed(*mount)) {
+            folders.append(mount->path + u'/' + *path);
         }
     }
     const std::shared_ptr<Host> host = server->hosts.front();
@@ -211,9 +211,9 @@ QFuture<FolderList> MediaManager::listHere(const QUrl &folder)
         if (result) {
             list.ofServer = filesInPage(*result, folder);
         }
-        for (const QString &own : folders) {
+        for (const QString &playerFolder : folders) {
             // Nothing for a zip pack, which is no folder.
-            list.own.append(QDir(own).entryList(QDir::Files));
+            list.own.append(QDir(playerFolder).entryList(QDir::Files));
         }
         list.own.removeDuplicates();
         return list;
@@ -333,12 +333,12 @@ void MediaManager::addOwnCandidates(const Server &server, const QUrl &url, QList
     if (!path || isRejected({.url = url, .isOwn = true})) {
         return;
     }
-    for (const auto &own : m_ownMounts) {
-        const Answer answer = isUsed(*own) ? own->mount->has(*path) : Answer::No;
+    for (const auto &mount : m_ownMounts) {
+        const Answer answer = isUsed(*mount) ? mount->mount->has(*path) : Answer::No;
         if (answer != Answer::No) {
             (answer == Answer::Yes ? held : unknown)
                 .append(
-                    {.kind = Candidate::Kind::Own, .url = url, .path = *path, .mount = own->mount, .host = nullptr});
+                    {.kind = Candidate::Kind::Own, .url = url, .path = *path, .mount = mount->mount, .host = nullptr});
         }
     }
 }
@@ -601,7 +601,7 @@ void MediaManager::setFolders(const QStringList &folders, const QStringList &pac
     const auto before = std::exchange(m_ownMounts, {});
     const auto add = [this, &before](const QStringList &paths, Source source) {
         for (const QString &path : paths) {
-            const auto isSame = [&](const auto &own) { return own->source == source && own->path == path; };
+            const auto isSame = [&](const auto &mount) { return mount->source == source && mount->path == path; };
             const auto same = std::ranges::find_if(before, isSame);
             m_ownMounts.push_back(same != before.end() ? *same : openMount(source, path));
         }
@@ -641,8 +641,8 @@ const MediaManager::Server *MediaManager::serverOf(const QUrl &url) const
 
 std::shared_ptr<MediaManager::Host> MediaManager::hostOf(const QUrl &address, bool hasFormatList)
 {
-    if (const auto known = m_hosts.value(address)) {
-        return known;
+    if (const auto host = m_hosts.value(address)) {
+        return host;
     }
     if (m_hosts.size() >= mostHosts) {
         // Those of servers and running downloads stay alive without the table.

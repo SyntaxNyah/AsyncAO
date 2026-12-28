@@ -85,7 +85,7 @@ bool isEnd(const ao2::PacketToClient &packet)
 class Remaining
 {
 public:
-    void add(qsizetype place, const ao2::PacketToClient &packet)
+    void add(qsizetype index, const ao2::PacketToClient &packet)
     {
         if (isArea(packet)) {
             return;
@@ -103,13 +103,13 @@ public:
         if (isEnd(packet)) {
             m_latest.remove(state);
         } else if (state.isEmpty()) {
-            addOther(place);
+            addOther(index);
         } else {
-            m_latest.insert(state, place);
+            m_latest.insert(state, index);
         }
     }
     // One that only the server or other programs know.
-    void addOther(qsizetype place) { m_others.append(place); }
+    void addOther(qsizetype index) { m_others.append(index); }
     [[nodiscard]] QList<qsizetype> places() const { return m_others + m_latest.values(); }
 
 private:
@@ -191,8 +191,8 @@ Records startingWith(const Script &script, qsizetype record)
     Script changed(record);
     changed.append({.pause = {}, .packets = script.at(record).packets});
     const QList<qsizetype> places = remaining.places();
-    for (const qsizetype place : places) {
-        changed[place].packets = runFor(script.at(place).packets, time - times.at(place));
+    for (const qsizetype index : places) {
+        changed[index].packets = runFor(script.at(index).packets, time - times.at(index));
     }
     Records different;
     for (qsizetype i = 0; i < changed.size(); ++i) {

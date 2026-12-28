@@ -32,13 +32,13 @@ Corners<Radius> resolvedRadii(const Corners<CornerRadius> &radius, QSizeF size)
                           .bottomRight = resolve(radius.bottomRight),
                           .bottomLeft = resolve(radius.bottomLeft)};
     double share = 1;
-    const auto fit = [&share](double first, double second, double side) {
+    const auto limitShare = [&share](double first, double second, double side) {
         share = first + second > side ? std::min(share, side / (first + second)) : share;
     };
-    fit(radii.topLeft.across, radii.topRight.across, size.width());
-    fit(radii.bottomLeft.across, radii.bottomRight.across, size.width());
-    fit(radii.topLeft.down, radii.bottomLeft.down, size.height());
-    fit(radii.topRight.down, radii.bottomRight.down, size.height());
+    limitShare(radii.topLeft.across, radii.topRight.across, size.width());
+    limitShare(radii.bottomLeft.across, radii.bottomRight.across, size.width());
+    limitShare(radii.topLeft.down, radii.bottomLeft.down, size.height());
+    limitShare(radii.topRight.down, radii.bottomRight.down, size.height());
     if (share < 1) {
         for (Radius *corner : {&radii.topLeft, &radii.topRight, &radii.bottomRight, &radii.bottomLeft}) {
             corner->across *= share;

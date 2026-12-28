@@ -37,13 +37,13 @@ struct Part
     QSGNode *node = nullptr;
     const Painted *element = nullptr;
     // Of the box, without its shadows.
-    QRectF place{}; // NOLINT(readability-redundant-member-init)
+    QRectF boxArea{}; // NOLINT(readability-redundant-member-init)
     // Where an inline element goes on in another line.
     bool isCutLeft = false;
     bool isCutRight = false;
     const std::vector<PictureQuad> *quads = nullptr;
     // Text with the same font and colour has the same number, and so do pictures of one texture.
-    std::size_t look = 0;
+    std::size_t groupKey = 0;
     std::size_t level = 0;
 };
 
@@ -91,14 +91,14 @@ QSizeF shownSizeOf(QSizeF picture, Fit fit, QSizeF space)
 
 void placeImage(QSGImageNode &node, const QImage &image, const ComputedStyle &style, const QRectF &space)
 {
-    const QRectF all = placed(shownSizeOf(image.size(), style.fit, space.size()), space, style.objectPosition);
+    const QRectF wholeArea = placed(shownSizeOf(image.size(), style.fit, space.size()), space, style.objectPosition);
     // What lies outside the element is not shown.
-    const QRectF seen = all & space;
-    const double scaleX = image.width() / all.width();
-    const double scaleY = image.height() / all.height();
+    const QRectF seen = wholeArea & space;
+    const double scaleX = image.width() / wholeArea.width();
+    const double scaleY = image.height() / wholeArea.height();
     node.setRect(seen);
-    node.setSourceRect(QRectF((seen.x() - all.x()) * scaleX, (seen.y() - all.y()) * scaleY, seen.width() * scaleX,
-                              seen.height() * scaleY));
+    node.setSourceRect(QRectF((seen.x() - wholeArea.x()) * scaleX, (seen.y() - wholeArea.y()) * scaleY,
+                              seen.width() * scaleX, seen.height() * scaleY));
 }
 
 QSGTextNode *makeTextNode(QQuickWindow &window, const Box &box, bool usesOwnLetters, const QColor &color,
@@ -158,7 +158,7 @@ ComputedStyle openAtTheCut(ComputedStyle style, const Part &part)
 // Whether the first can be drawn before the second within one level.
 bool isInOrder(const Part &first, const Part &second)
 {
-    return first.kind < second.kind || (first.kind == second.kind && first.look == second.look);
+    return first.kind < second.kind || (first.kind == second.kind && first.groupKey == second.groupKey);
 }
 
 // Whatever lies on something of a later kind has to wait for the next level.
@@ -220,7 +220,7 @@ void addBoxParts(std::vector<Part> &parts, const Painted &element, double pixelR
         parts.push_back({.kind = Kind::Box,
                          .area = boxAreaOf(box.style, boxArea.size()).translated(start),
                          .element = &element,
-                         .place = QRectF(start, boxArea.size()),
+                         .boxArea = QRectF(start, boxArea.size()),
                          .isCutLeft = i > 0,
                          .isCutRight = i + 1 < areas.size()});
     }
@@ -236,7 +236,7 @@ void addPictures(std::vector<Part> &parts, const std::vector<PictureQuad> &quads
     parts.push_back({.kind = Kind::Picture,
                      .area = covered,
                      .quads = &quads,
-                     .look = static_cast<std::size_t>(quads.front().texture->comparisonKey())});
+                     .groupKey = static_cast<std::size_t>(quads.front().texture->comparisonKey())});
 }
 
 // How many parts from the first one on can be drawn together with it.
@@ -244,7 +244,7 @@ std::size_t countOfGroup(std::span<const Part> parts)
 {
     const Part &first = parts.front();
     const auto isInGroup = [&first](const Part &part) {
-        return part.kind == first.kind && part.level == first.level && part.look == first.look;
+        return part.kind == first.kind && part.level == first.level && part.groupKey == first.groupKey;
     };
     return static_cast<std::size_t>(std::distance(parts.begin(), std::ranges::find_if_not(parts, isInGroup)));
 }
@@ -280,9 +280,9 @@ std::size_t fillBoxes(BoxNode &node, std::span<const Part> parts, double pixelRa
         const Part &part = parts[count];
         const ComputedStyle &style = part.element->box->style;
         if (part.isCutLeft || part.isCutRight) {
-            node.add(openAtTheCut(style, part), part.place, pixelRatio);
+            node.add(openAtTheCut(style, part), part.boxArea, pixelRatio);
         } else {
-            node.add(style, part.place, pixelRatio);
+            node.add(style, part.boxArea, pixelRatio);
         }
     }
     node.finish();
@@ -292,7 +292,7 @@ std::size_t fillBoxes(BoxNode &node, std::span<const Part> parts, double pixelRa
 } // namespace
 
 // Deleting a node also takes it out of its parent.
-struct LayerNode::Pieces
+struct LayerNode::ElementNodes
 {
     std::unique_ptr<QSGSimpleRectNode> rectangle;
     // From the farthest layer to the nearest.
@@ -308,7 +308,7 @@ struct LayerNode::Pieces
     // Its place is a matrix, so that text can move without being made again.
     std::unique_ptr<QSGTransformNode> textPlace;
     std::size_t shownText = 0;
-    std::size_t look = 0;
+    std::size_t groupKey = 0;
 
     int shownRevision = -1;
     bool hasOwnLetters = false;
@@ -326,8 +326,8 @@ struct LayerNode::Pieces
     void addParts(std::vector<Part> &parts, const Painted &element, double pixelRatio) const;
 };
 
-void LayerNode::Pieces::updateGradient(BackgroundPiece &piece, const Painted &element, const BackgroundLayer &layer,
-                                       double pixelRatio)
+void LayerNode::ElementNodes::updateGradient(BackgroundPiece &piece, const Painted &element,
+                                             const BackgroundLayer &layer, double pixelRatio)
 {
     const auto &gradient = layer.image->gradient;
     const BackgroundAreas areas = backgroundAreasOf(*element.box, layer, element.size, pixelRatio);
@@ -343,8 +343,8 @@ void LayerNode::Pieces::updateGradient(BackgroundPiece &piece, const Painted &el
     piece.gradient->setValues(gradientValues(*gradient, *tiling, areas));
 }
 
-void LayerNode::Pieces::updatePicture(QQuickWindow &window, BackgroundPiece &piece, const Painted &element,
-                                      const BackgroundLayer &layer)
+void LayerNode::ElementNodes::updatePicture(QQuickWindow &window, BackgroundPiece &piece, const Painted &element,
+                                            const BackgroundLayer &layer)
 {
     piece.picture.clear();
     if (element.pictures == nullptr) {
@@ -372,7 +372,7 @@ void LayerNode::Pieces::updatePicture(QQuickWindow &window, BackgroundPiece &pie
                              .texture = std::move(texture)});
 }
 
-void LayerNode::Pieces::updateBackground(QQuickWindow &window, const Painted &element)
+void LayerNode::ElementNodes::updateBackground(QQuickWindow &window, const Painted &element)
 {
     const ComputedStyle &style = element.box->style;
     // One that only shows in the letters is drawn by an EffectLayer.
@@ -392,7 +392,7 @@ void LayerNode::Pieces::updateBackground(QQuickWindow &window, const Painted &el
     }
 }
 
-void LayerNode::Pieces::updateFrame(QQuickWindow &window, const Painted &element)
+void LayerNode::ElementNodes::updateFrame(QQuickWindow &window, const Painted &element)
 {
     // Kept until the end, so that the texture is not made again.
     const std::vector<PictureQuad> before = std::exchange(frame, {});
@@ -421,7 +421,7 @@ void LayerNode::Pieces::updateFrame(QQuickWindow &window, const Painted &element
     }
 }
 
-void LayerNode::Pieces::updateImage(QQuickWindow &window, const Painted &element, const QRectF &area)
+void LayerNode::ElementNodes::updateImage(QQuickWindow &window, const Painted &element, const QRectF &area)
 {
     const QSizeF size = area.size();
     if (element.image == nullptr || element.image->isNull() || size.isEmpty()) {
@@ -450,7 +450,7 @@ void LayerNode::Pieces::updateImage(QQuickWindow &window, const Painted &element
     placeImage(*image, *element.image, style, area);
 }
 
-void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, bool letters)
+void LayerNode::ElementNodes::update(QQuickWindow &window, const Painted &element, bool letters)
 {
     const ComputedStyle &style = element.box->style;
     const QRectF area(element.place, element.size);
@@ -488,7 +488,7 @@ void LayerNode::Pieces::update(QQuickWindow &window, const Painted &element, boo
     placeText(element.place);
 }
 
-void LayerNode::Pieces::updateText(QQuickWindow &window, const Painted &element, bool usesOwnLetters)
+void LayerNode::ElementNodes::updateText(QQuickWindow &window, const Painted &element, bool usesOwnLetters)
 {
     const Box &box = *element.box;
     const bool hasText = std::ranges::any_of(box.children, [](const auto &child) { return child->text != nullptr; });
@@ -498,19 +498,19 @@ void LayerNode::Pieces::updateText(QQuickWindow &window, const Painted &element,
     }
     const ComputedStyle &style = box.style;
     const QColor letters = style.fillColor.value_or(style.color);
-    look = qHashMulti(0, letters.rgba(), style.font);
+    groupKey = qHashMulti(0, letters.rgba(), style.font);
     for (const Shadow &shadow : style.textShadows) {
-        look = qHashMulti(look, shadow.color.rgba(), shadow.offset.x(), shadow.offset.y(), shadow.blur);
+        groupKey = qHashMulti(groupKey, shadow.color.rgba(), shadow.offset.x(), shadow.offset.y(), shadow.blur);
     }
     const double pixelRatio = window.effectiveDevicePixelRatio();
     const LineDecoration &lines = style.decoration;
     if ((lines.hasLines() && !lines.isPlain()) || style.stroke.width > 0) {
-        look = qHashMulti(look, lines.isUnderlined, lines.isOverlined, lines.isStruckOut,
-                          lines.color.value_or(style.color).rgba(), lines.style, lines.thickness.pixels,
-                          lines.thickness.percent, lines.offset.pixels, lines.offset.percent, style.stroke.width,
-                          style.stroke.color.value_or(style.color).rgba(), pixelRatio);
+        groupKey = qHashMulti(groupKey, lines.isUnderlined, lines.isOverlined, lines.isStruckOut,
+                              lines.color.value_or(style.color).rgba(), lines.style, lines.thickness.pixels,
+                              lines.thickness.percent, lines.offset.pixels, lines.offset.percent, style.stroke.width,
+                              style.stroke.color.value_or(style.color).rgba(), pixelRatio);
     }
-    const std::size_t text = qHashMulti(look, textStampOf(box), usesOwnLetters, pixelRatio);
+    const std::size_t text = qHashMulti(groupKey, textStampOf(box), usesOwnLetters, pixelRatio);
     if (textPlace == nullptr || shownText != text) {
         shownText = text;
         textPlace = std::make_unique<QSGTransformNode>();
@@ -530,7 +530,7 @@ void LayerNode::Pieces::updateText(QQuickWindow &window, const Painted &element,
     }
 }
 
-void LayerNode::Pieces::placeText(QPointF place)
+void LayerNode::ElementNodes::placeText(QPointF place)
 {
     if (textPlace == nullptr) {
         return;
@@ -543,7 +543,7 @@ void LayerNode::Pieces::placeText(QPointF place)
 }
 
 // What the element consists of, from the farthest to the nearest.
-void LayerNode::Pieces::addParts(std::vector<Part> &parts, const Painted &element, double pixelRatio) const
+void LayerNode::ElementNodes::addParts(std::vector<Part> &parts, const Painted &element, double pixelRatio) const
 {
     const Box &box = *element.box;
     const QRectF area(element.place, element.size);
@@ -569,7 +569,7 @@ void LayerNode::Pieces::addParts(std::vector<Part> &parts, const Painted &elemen
         parts.push_back({.kind = Kind::Text,
                          .area = textAreaOf(box).translated(element.place),
                          .node = textPlace.get(),
-                         .look = look});
+                         .groupKey = groupKey});
     }
 }
 
@@ -579,18 +579,20 @@ LayerNode::~LayerNode() = default;
 
 void LayerNode::show(QQuickWindow &window, const std::vector<Painted> &elements, bool usesOwnLetters)
 {
-    std::unordered_map<const Box *, std::unique_ptr<Pieces>> before = std::exchange(m_pieces, {});
+    std::unordered_map<const Box *, std::unique_ptr<ElementNodes>> before = std::exchange(m_elementNodes, {});
     std::vector<Part> parts;
     const double pixelRatio = window.effectiveDevicePixelRatio();
     for (const Painted &element : elements) {
         const auto found = before.find(element.box);
-        std::unique_ptr<Pieces> pieces = found != before.end() ? std::move(found->second) : std::make_unique<Pieces>();
+        std::unique_ptr<ElementNodes> pieces
+            = found != before.end() ? std::move(found->second) : std::make_unique<ElementNodes>();
         pieces->update(window, element, usesOwnLetters);
         pieces->addParts(parts, element, pixelRatio);
-        m_pieces.emplace(element.box, std::move(pieces));
+        m_elementNodes.emplace(element.box, std::move(pieces));
     }
     assignLevels(parts);
-    std::ranges::stable_sort(parts, {}, [](const Part &part) { return std::tuple(part.level, part.kind, part.look); });
+    std::ranges::stable_sort(parts, {},
+                             [](const Part &part) { return std::tuple(part.level, part.kind, part.groupKey); });
 
     std::vector<QSGNode *> order;
     std::size_t usedBoxes = 0;

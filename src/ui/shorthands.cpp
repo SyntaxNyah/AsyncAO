@@ -456,11 +456,12 @@ void addDeclaration(Declarations &declarations, const QString &written, const QS
     } else if (property == u"mask") {
         const auto layers = backgroundDeclarations(value);
         for (const auto &[name, part] : layers.asKeyValueRange()) {
-            const QString own = u"mask"_s + name.sliced(name.indexOf(u'-'));
+            const QString maskName = u"mask"_s + name.sliced(name.indexOf(u'-'));
             // It has no colour, and starts at the border.
-            if (own != u"mask-color") {
+            if (maskName != u"mask-color") {
                 declarations.insert(
-                    own, own == u"mask-origin" ? QString(part).replace(u"padding-box"_s, u"border-box"_s) : part);
+                    maskName,
+                    maskName == u"mask-origin" ? QString(part).replace(u"padding-box"_s, u"border-box"_s) : part);
             }
         }
     } else if (property == u"flex") {

@@ -70,14 +70,14 @@ QString aboutFor(const ShownServer &server, const values::Search &search)
     constexpr qsizetype lead = 12;
     QString line = server.line;
     if (!search.isEmpty()) {
-        qsizetype place = search.indexIn(line);
-        if (place < 0) {
-            const QString all = QString(server.about).replace(u'\n', u' ');
-            place = search.indexIn(all);
-            line = place < 0 ? line : all;
+        qsizetype index = search.indexIn(line);
+        if (index < 0) {
+            const QString description = QString(server.about).replace(u'\n', u' ');
+            index = search.indexIn(description);
+            line = index < 0 ? line : description;
         }
-        if (place > mostAhead) {
-            line = u"… "_s + line.sliced(line.lastIndexOf(u' ', place - lead) + 1);
+        if (index > mostAhead) {
+            line = u"… "_s + line.sliced(line.lastIndexOf(u' ', index - lead) + 1);
         }
     }
     return line.isEmpty() ? server.visit : line;
@@ -125,7 +125,7 @@ public:
     }
 
 private:
-    [[nodiscard]] Entry entryOf(const ShownServer &server, qsizetype place) const
+    [[nodiscard]] Entry entryOf(const ShownServer &server, qsizetype index) const
     {
         if (!m_state.edited.isEmpty() && server.id == m_state.edited) {
             return {{u"kind"_s, u"edit"_s}, {u"id"_s, server.id}, {u"saved"_s, u"true"_s}};
@@ -145,7 +145,7 @@ private:
         }
         return {{u"kind"_s, u"server"_s},
                 {u"id"_s, server.id},
-                {u"element"_s, u"server-%1"_s.arg(place)},
+                {u"element"_s, u"server-%1"_s.arg(index)},
                 {u"name"_s, server.entry.name},
                 {u"about"_s, aboutFor(server, m_state.search)},
                 {u"players"_s, server.isListed ? QString::number(server.entry.players) : u"–"_s},
@@ -278,9 +278,9 @@ ServerRows::Groups ServerRows::groups(const ListState &state) const
 
 QStringList ServerRows::ids(const ListState &state) const
 {
-    const Groups all = groups(state);
+    const Groups serverGroups = groups(state);
     QStringList ids;
-    for (const auto *group : {&all.saved, &all.open, &all.visited, &all.old}) {
+    for (const auto *group : {&serverGroups.saved, &serverGroups.open, &serverGroups.visited, &serverGroups.old}) {
         for (const ShownServer *server : *group) {
             ids.append(server->id);
         }
@@ -290,16 +290,17 @@ QStringList ServerRows::ids(const ListState &state) const
 
 QList<Entry> ServerRows::rows(const ListState &state) const
 {
-    const Groups all = groups(state);
-    const qsizetype found = all.saved.size() + all.open.size() + all.visited.size() + all.old.size();
+    const Groups serverGroups = groups(state);
+    const qsizetype found
+        = serverGroups.saved.size() + serverGroups.open.size() + serverGroups.visited.size() + serverGroups.old.size();
     RowWriter writer(state);
 
-    if (state.search.isEmpty() || !all.saved.isEmpty() || found == 0) {
+    if (state.search.isEmpty() || !serverGroups.saved.isEmpty() || found == 0) {
         writer.head("saved-head",
                     m_savedServers.isEmpty()
                         ? text(QT_TRANSLATE_NOOP("ServerRows", "Click the star of a server to keep it here."))
                         : QString());
-        writer.servers(all.saved);
+        writer.servers(serverGroups.saved);
         writer.add({{u"kind"_s, state.isByAddress ? u"address"_s : u"tools"_s}});
     }
     if (state.isLoading) {
@@ -310,24 +311,24 @@ QList<Entry> ServerRows::rows(const ListState &state) const
         writer.add({{u"kind"_s, u"failed"_s}});
     } else {
         writer.head("public-head");
-        writer.servers(all.open);
+        writer.servers(serverGroups.open);
     }
-    if (!all.visited.isEmpty()) {
+    if (!serverGroups.visited.isEmpty()) {
         writer.head("visited-head");
-        writer.servers(all.visited);
+        writer.servers(serverGroups.visited);
     }
-    if (!all.old.isEmpty()) {
+    if (!serverGroups.old.isEmpty()) {
         writer.head("old-head");
-        writer.servers(all.old);
+        writer.servers(serverGroups.old);
     }
-    if (!state.search.isEmpty() && all.hidden > 0) {
+    if (!state.search.isEmpty() && serverGroups.hidden > 0) {
         writer.endCard();
-        writer.add(
-            {{u"kind"_s, u"hidden"_s},
-             {u"about"_s,
-              all.hidden == 1 ? text(QT_TRANSLATE_NOOP("ServerRows", "One of them matches your search. Click to show."))
-                              : text(QT_TRANSLATE_NOOP("ServerRows", "%n of them match your search. Click to show."),
-                                     static_cast<int>(all.hidden))}});
+        writer.add({{u"kind"_s, u"hidden"_s},
+                    {u"about"_s,
+                     serverGroups.hidden == 1
+                         ? text(QT_TRANSLATE_NOOP("ServerRows", "One of them matches your search. Click to show."))
+                         : text(QT_TRANSLATE_NOOP("ServerRows", "%n of them match your search. Click to show."),
+                                static_cast<int>(serverGroups.hidden))}});
     } else if (!state.search.isEmpty() && found == 0) {
         writer.endCard();
         writer.add({{u"kind"_s, u"no-match"_s}});

@@ -89,8 +89,8 @@ double limitedWidth(const Box &box, double width, std::optional<double> whole)
 {
     // With a ratio, the limits of the height limit a width that is not given, too.
     if (box.style.width.isAuto && box.style.aspectRatio > 0) {
-        if (const auto most = outerHeight(box, box.style.maximumHeight, std::nullopt)) {
-            width = std::min(width, widthForRatio(box, *most));
+        if (const auto maximumHeight = outerHeight(box, box.style.maximumHeight, std::nullopt)) {
+            width = std::min(width, widthForRatio(box, *maximumHeight));
         }
         if (const auto least = outerHeight(box, box.style.minimumHeight, std::nullopt)) {
             width = std::max(width, widthForRatio(box, *least));
@@ -344,9 +344,9 @@ double measureNaturalWidth(Box &box, bool narrowest);
 // The width a box takes when nothing limits it, or the least it needs with every line broken early.
 double naturalWidth(Box &box, bool narrowest)
 {
-    const auto &known = narrowest ? box.remembered.smallestWidth : box.remembered.preferredWidth;
-    if (known) {
-        return *known;
+    const auto &remembered = narrowest ? box.remembered.smallestWidth : box.remembered.preferredWidth;
+    if (remembered) {
+        return *remembered;
     }
     if (box.text || box.inlineText != nullptr) {
         const NaturalWidths widths = box.text ? measureText(box) : box.inlineText->measure();
@@ -709,8 +709,8 @@ QList<Track> expandTracks(const TrackList &list, double available, double gap, s
         groupSize += std::max(1.0, track.length.resolveOrZero(available)) + gap;
     }
     const double fitting = std::floor((available + gap) / groupSize);
-    const double most = std::max(1.0, std::floor(lastGridLine / static_cast<double>(list.tracks.size())));
-    auto count = static_cast<std::size_t>(std::clamp(fitting, 1.0, most));
+    const double maximumCount = std::max(1.0, std::floor(lastGridLine / static_cast<double>(list.tracks.size())));
+    auto count = static_cast<std::size_t>(std::clamp(fitting, 1.0, maximumCount));
     if (list.dropsEmpty) {
         count = std::clamp<std::size_t>(itemCount, 1, count);
     }
@@ -806,8 +806,8 @@ qsizetype neededTracks(std::span<const GridItem> items, GridLines GridItem::*lin
 {
     int needed = 1;
     for (const GridItem &item : items) {
-        const GridLines &own = item.*lines;
-        needed = std::max(needed, std::max(0, own.start - 1) + own.trackCount());
+        const GridLines &itemLines = item.*lines;
+        needed = std::max(needed, std::max(0, itemLines.start - 1) + itemLines.trackCount());
     }
     return needed;
 }

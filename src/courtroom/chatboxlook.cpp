@@ -56,9 +56,9 @@ std::optional<QColor> colorOf(const IniFile &file, const QString &name)
     if (!numbers) {
         return std::nullopt;
     }
-    const auto part = [&numbers](Part one) {
-        constexpr double most = 255;
-        return static_cast<int>(std::clamp(numbers->at(one), 0.0, most));
+    const auto part = [&numbers](Part part) {
+        constexpr double maximum = 255;
+        return static_cast<int>(std::clamp(numbers->at(part), 0.0, maximum));
     };
     return QColor(part(Red), part(Green), part(Blue));
 }

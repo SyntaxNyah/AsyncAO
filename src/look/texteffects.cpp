@@ -67,7 +67,7 @@ QString writeTextEffects(const QList<EffectRange> &ranges, const QString &messag
 {
     const QList<qsizetype> places = beginnings(message);
     const auto countUntil
-        = [&places](qsizetype place) { return std::distance(places.begin(), std::ranges::lower_bound(places, place)); };
+        = [&places](qsizetype index) { return std::distance(places.begin(), std::ranges::lower_bound(places, index)); };
     QStringList parts;
     for (const EffectRange &range : ranges) {
         const qsizetype start = countUntil(range.start);

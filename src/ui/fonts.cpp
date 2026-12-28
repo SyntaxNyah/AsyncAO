@@ -216,12 +216,12 @@ std::expected<FontFace, QString> FontFace::read(const QByteArray &font, const QS
         return std::unexpected(u"is a WOFF2 font, which is not supported; WOFF, TrueType and OpenType are"_s);
     }
     const auto unpacked = font.startsWith("wOFF") ? unpackedWoff(font) : std::optional(font);
-    const auto own = unpacked ? renamed(*unpacked, family) : std::nullopt;
-    if (!own) {
+    const auto renamedFont = unpacked ? renamed(*unpacked, family) : std::nullopt;
+    if (!renamedFont) {
         return std::unexpected(u"is not a TrueType, OpenType or WOFF font"_s);
     }
     FontFace face;
-    face.m_font = std::make_shared<Font>(family, *own);
+    face.m_font = std::make_shared<Font>(family, *renamedFont);
     face.m_name = name;
     face.m_weight = weight;
     face.m_isItalic = isItalic;

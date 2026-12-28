@@ -285,8 +285,8 @@ std::optional<GridAreas> readAreas(const QString &text)
                 continue;
             }
             ++cells[name];
-            const auto known = indexes.constFind(name);
-            if (known == indexes.cend()) {
+            const auto found = indexes.constFind(name);
+            if (found == indexes.cend()) {
                 if (areas.named.size() >= lastGridLine) {
                     return std::nullopt;
                 }
@@ -294,7 +294,7 @@ std::optional<GridAreas> readAreas(const QString &text)
                 areas.named.append({.name = name, .top = line, .bottom = line + 1, .left = i + 1, .right = i + 2});
                 continue;
             }
-            GridArea &area = areas.named[*known];
+            GridArea &area = areas.named[*found];
             area.bottom = line + 1;
             area.left = std::min(area.left, i + 1);
             area.right = std::max(area.right, i + 2);
@@ -449,8 +449,8 @@ bool readDecorationLines(const QString &text, const Units & /*units*/, ComputedS
     lines.isUnderlined = words.contains(u"underline");
     lines.isOverlined = words.contains(u"overline");
     lines.isStruckOut = words.contains(u"line-through");
-    const int known = (lines.isUnderlined ? 1 : 0) + (lines.isOverlined ? 1 : 0) + (lines.isStruckOut ? 1 : 0);
-    return text == u"none" || words.size() == known;
+    const int wordCount = (lines.isUnderlined ? 1 : 0) + (lines.isOverlined ? 1 : 0) + (lines.isStruckOut ? 1 : 0);
+    return text == u"none" || words.size() == wordCount;
 }
 
 bool readDecorationThickness(const QString &text, const Units &units, ComputedStyle &style)

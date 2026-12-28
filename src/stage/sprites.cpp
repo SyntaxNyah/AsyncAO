@@ -55,8 +55,8 @@ SpritePointer Sprites::get(const QList<QUrl> &names, media::Group group)
         return std::make_shared<const Sprite>(Sprite{.picture = {}, .url = {}, .isDone = true});
     }
     const QUrl &name = names.constFirst();
-    if (const SpritePointer *known = m_known.object(name)) {
-        return *known;
+    if (const SpritePointer *cached = m_known.object(name)) {
+        return *cached;
     }
     if (const auto loading = m_loading.value(name)) {
         return loading->sprite;

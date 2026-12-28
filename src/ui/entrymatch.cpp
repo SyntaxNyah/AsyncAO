@@ -18,11 +18,11 @@ Places ascending(const Places &places)
     std::vector<std::size_t> ends;
     Places previous(places.size());
     for (std::size_t i = 0; i < places.size(); ++i) {
-        const std::optional<std::size_t> place = places.at(i);
-        if (!place) {
+        const std::optional<std::size_t> index = places.at(i);
+        if (!index) {
             continue;
         }
-        const auto end = std::ranges::lower_bound(ends, *place, {},
+        const auto end = std::ranges::lower_bound(ends, *index, {},
                                                   [&places](std::size_t at) { return places.at(at).value_or(0); });
         if (end != ends.begin()) {
             previous.at(i) = *(end - 1);
@@ -104,7 +104,7 @@ std::vector<std::optional<std::size_t>> matchEntries(const QList<Model::Entry> &
     Places kept = ascending(places);
     // After sorting a list the other way round hardly any can stay, and giving the elements other entries is quicker
     // than making new ones.
-    const qsizetype stays = std::ranges::count_if(kept, [](const auto &place) { return place.has_value(); });
+    const qsizetype stays = std::ranges::count_if(kept, [](const auto &index) { return index.has_value(); });
     if ((stays - start - end) * 2 >= shorter - start - end) {
         return kept;
     }

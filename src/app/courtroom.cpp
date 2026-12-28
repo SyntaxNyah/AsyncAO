@@ -271,11 +271,11 @@ bool Courtroom::isJudge() const
     return m_stage.backgroundFile().isJudge(position());
 }
 
-void Courtroom::changeHealth(ao2::PenaltyBar bar, int by)
+void Courtroom::changeHealth(ao2::PenaltyBar bar, int change)
 {
     const int health = m_room->health(bar).value_or(courtroom::highestHealth);
     // What is asked for can be any number.
-    const int wanted = std::clamp(health + std::clamp(by, -courtroom::highestHealth, courtroom::highestHealth), 0,
+    const int wanted = std::clamp(health + std::clamp(change, -courtroom::highestHealth, courtroom::highestHealth), 0,
                                   courtroom::highestHealth);
     if (wanted != health) {
         m_room->setHealth(bar, wanted);
@@ -394,9 +394,9 @@ void Courtroom::addToLog(LogLine line)
 
 void Courtroom::shortenLogs()
 {
-    const qsizetype most = m_settings.logLength();
-    m_log.remove(0, std::max<qsizetype>(m_log.size() - most, 0));
-    m_oocLines.remove(0, std::max<qsizetype>(m_oocLines.size() - most, 0));
+    const qsizetype maximumLines = m_settings.logLength();
+    m_log.remove(0, std::max<qsizetype>(m_log.size() - maximumLines, 0));
+    m_oocLines.remove(0, std::max<qsizetype>(m_oocLines.size() - maximumLines, 0));
 }
 
 void Courtroom::receiveOoc(const QString &name, const QString &text, bool isFromServer)
@@ -605,8 +605,8 @@ std::optional<int> Courtroom::partner() const
 std::optional<int> Courtroom::characterOf(int player) const
 {
     const QList<courtroom::PlayerInfo> &players = m_room->players();
-    const auto known = std::ranges::find(players, player, &courtroom::PlayerInfo::id);
-    const int character = known != players.end() ? m_room->characterNamed(known->character) : -1;
+    const auto found = std::ranges::find(players, player, &courtroom::PlayerInfo::id);
+    const int character = found != players.end() ? m_room->characterNamed(found->character) : -1;
     return character >= 0 ? std::optional(character) : std::nullopt;
 }
 
@@ -779,10 +779,10 @@ void Courtroom::selectText(qsizetype start, qsizetype length)
 
 look::LetterEffect Courtroom::selectedEffect() const
 {
-    const auto known = std::ranges::find_if(m_wordEffects, [this](const look::EffectRange &range) {
+    const auto found = std::ranges::find_if(m_wordEffects, [this](const look::EffectRange &range) {
         return range.start == m_selection.start && range.length == m_selection.length;
     });
-    return known != m_wordEffects.end() ? known->effect : look::LetterEffect::None;
+    return found != m_wordEffects.end() ? found->effect : look::LetterEffect::None;
 }
 
 void Courtroom::setSelectedEffect(look::LetterEffect effect)

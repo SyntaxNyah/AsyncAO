@@ -85,7 +85,7 @@ UserStyle::~UserStyle() = default;
 
 void UserStyle::setVariable(const QString &name, const QString &value)
 {
-    if (const auto known = m_changes.constFind(name); known != m_changes.cend() && *known == value) {
+    if (const auto found = m_changes.constFind(name); found != m_changes.cend() && *found == value) {
         return;
     }
     m_changes.insert(name, value);

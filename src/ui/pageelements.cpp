@@ -249,12 +249,12 @@ void PageElements::removeChildren(Node &node, const std::vector<std::size_t> &in
     m_page.needsLayout = true;
     forgetLayout(*node.box);
     auto &boxes = node.box->children;
-    std::size_t place = indexes.front();
+    std::size_t index = indexes.front();
     for (auto &element : node.element->takeChildren(indexes)) {
         // The boxes are in the same order as their elements.
-        place = indexOfBox(*node.box, *element, place);
-        m_removed.push_back({.element = std::move(element), .contents = {}, .box = std::move(boxes.at(place))});
-        ++place;
+        index = indexOfBox(*node.box, *element, index);
+        m_removed.push_back({.element = std::move(element), .contents = {}, .box = std::move(boxes.at(index))});
+        ++index;
     }
     std::erase(boxes, nullptr);
     m_styles.changedChildren(node);
@@ -265,13 +265,13 @@ void PageElements::fillContent(Element &element, Box &box)
     const Node &parent = *m_page.nodes.find(box.parent);
     Node &node = addNode(element, box, itemFor(parent));
     addNodes(node);
-    const auto place = std::ranges::find(parent.box->children, &box, [](const auto &child) { return child.get(); });
-    putInOrder(parent, node, static_cast<std::size_t>(std::distance(parent.box->children.begin(), place)));
+    const auto found = std::ranges::find(parent.box->children, &box, [](const auto &child) { return child.get(); });
+    putInOrder(parent, node, static_cast<std::size_t>(std::distance(parent.box->children.begin(), found)));
 }
 
 void PageElements::clearContent(Element &element, Box &box)
 {
-    const auto place = std::ranges::find(box.parent->children, &box, [](const auto &child) { return child.get(); });
+    const auto found = std::ranges::find(box.parent->children, &box, [](const auto &child) { return child.get(); });
     auto fresh = std::make_unique<Box>();
     fresh->element = &element;
     fresh->parent = box.parent;
@@ -280,7 +280,7 @@ void PageElements::clearContent(Element &element, Box &box)
     fresh->remembered = box.remembered;
     m_removed.push_back({.element = nullptr,
                          .contents = std::exchange(element.children, {}),
-                         .box = std::exchange(*place, std::move(fresh))});
+                         .box = std::exchange(*found, std::move(fresh))});
     element.states = {};
     element.isUnfilled = true;
 }

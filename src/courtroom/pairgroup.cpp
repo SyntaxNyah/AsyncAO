@@ -35,14 +35,15 @@ int percentOf(const QJsonObject &member, QLatin1StringView axis)
 
 QString nameOf(PairLayout layout)
 {
-    const auto *const known = std::ranges::find(layoutNames, layout, &std::pair<PairLayout, QLatin1StringView>::first);
-    return known != layoutNames.end() ? QString(known->second) : QString();
+    const auto *const found = std::ranges::find(layoutNames, layout, &std::pair<PairLayout, QLatin1StringView>::first);
+    return found != layoutNames.end() ? QString(found->second) : QString();
 }
 
 PairLayout pairLayoutNamed(QStringView name)
 {
-    const auto *const known = std::ranges::find_if(layoutNames, [name](const auto &one) { return one.second == name; });
-    return known != layoutNames.end() ? known->first : PairLayout::Together;
+    const auto *const found
+        = std::ranges::find_if(layoutNames, [name](const auto &layoutName) { return layoutName.second == name; });
+    return found != layoutNames.end() ? found->first : PairLayout::Together;
 }
 
 const PairScene::Figure *PairScene::figureOf(int player) const

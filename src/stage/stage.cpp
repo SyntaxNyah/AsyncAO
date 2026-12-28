@@ -48,16 +48,16 @@ const QStringList &placesInCourt()
 QStringList sidesOf(const courtroom::ChatMessage &message)
 {
     const QStringList &places = placesInCourt();
-    const qsizetype own = places.indexOf(message.position);
-    if (!message.group || message.group->layout != courtroom::PairLayout::Wide || own < 0) {
+    const qsizetype speakerIndex = places.indexOf(message.position);
+    if (!message.group || message.group->layout != courtroom::PairLayout::Wide || speakerIndex < 0) {
         return {};
     }
-    qsizetype first = own;
-    qsizetype last = own;
+    qsizetype first = speakerIndex;
+    qsizetype last = speakerIndex;
     for (const courtroom::PairScene::Figure &figure : message.group->figures) {
-        if (const qsizetype place = places.indexOf(figure.position); place >= 0) {
-            first = std::min(first, place);
-            last = std::max(last, place);
+        if (const qsizetype index = places.indexOf(figure.position); index >= 0) {
+            first = std::min(first, index);
+            last = std::max(last, index);
         }
     }
     QStringList sides = places.sliced(first, last - first + 1);
@@ -307,13 +307,13 @@ void Stage::usePosition(const QString &position, const QStringList &sides)
 
 std::optional<Stage::Scenery> Stage::sceneryAt(const QString &position, const QStringList &sides) const
 {
-    const auto place = m_background.at(position);
-    if (!place) {
+    const auto view = m_background.at(position);
+    if (!view) {
         return std::nullopt;
     }
-    Scenery scenery{.view = *place};
+    Scenery scenery{.view = *view};
     // A picture of the whole court has them already.
-    if (!place->file.origin(position)) {
+    if (!view->file.origin(position)) {
         for (const QString &side : sides) {
             if (const auto beside = m_background.at(side)) {
                 scenery.sides.append(*beside);
@@ -664,10 +664,10 @@ Stage::Time Stage::poseStartOf(const Figures &before, const Figures &after)
     }
     const courtroom::ChatMessage &last = before.message->message();
     const courtroom::ChatMessage &next = after.message->message();
-    const SpritePointer one = pictureOf(*before.message, before.moment.pose);
+    const SpritePointer previousPicture = pictureOf(*before.message, before.moment.pose);
     const SpritePointer other = pictureOf(*after.message, after.moment.pose);
-    const bool goesOn = last.character == next.character && last.emote == next.emote && hasPicture(one)
-        && hasPicture(other) && one->picture.size() == other->picture.size();
+    const bool goesOn = last.character == next.character && last.emote == next.emote && hasPicture(previousPicture)
+        && hasPicture(other) && previousPicture->picture.size() == other->picture.size();
     return goesOn ? before.poseStart : after.poseStart;
 }
 
@@ -910,7 +910,7 @@ QList<viewport::Layer> Stage::layers(const Figures &figures) const
 QList<viewport::Layer> Stage::slidingLayers(const Playing &playing, const courtroom::MessagePlan::Slide &slide) const
 {
     const courtroom::ChatMessage &next = playing.message->message();
-    const double way = shiftTo(next.position) - shiftTo(m_scenery.view.position);
+    const double distance = shiftTo(next.position) - shiftTo(m_scenery.view.position);
     const Time start = playing.start + slide.start;
     const Time length = slide.length;
     const auto addStill = [&](QList<viewport::Layer> &layers, const MessagePointer &message, double from, double to) {
@@ -933,18 +933,18 @@ QList<viewport::Layer> Stage::slidingLayers(const Playing &playing, const courtr
         layers += figures;
     };
     const auto addMoving = [&](QList<viewport::Layer> &layers, const SpritePointer &picture) {
-        const qsizetype known = layers.size();
+        const qsizetype countBefore = layers.size();
         addScenery(layers, m_scenery.view, picture);
-        for (qsizetype i = known; i < layers.size(); ++i) {
+        for (qsizetype i = countBefore; i < layers.size(); ++i) {
             const QPointF from = layers.at(i).offset;
             layers[i].slide = {.from = from, .start = start, .length = length};
-            layers[i].offset = from + QPointF(way, 0);
+            layers[i].offset = from + QPointF(distance, 0);
         }
     };
     QList<viewport::Layer> layers;
     addMoving(layers, m_scenery.view.picture);
-    addStill(layers, m_figures.message, 0, way);
-    addStill(layers, playing.message, -way, 0);
+    addStill(layers, m_figures.message, 0, distance);
+    addStill(layers, playing.message, -distance, 0);
     if (playing.plan.moments.constFirst().hasDesk) {
         addMoving(layers, m_scenery.view.desk);
     }
@@ -985,14 +985,14 @@ void Stage::addScenery(QList<viewport::Layer> &layers, const BackgroundView &pla
 void Stage::addSides(QList<viewport::Layer> &layers, SpritePointer BackgroundView::*picture) const
 {
     for (const BackgroundView &side : m_scenery.sides) {
-        const qsizetype known = layers.size();
+        const qsizetype countBefore = layers.size();
         addScenery(layers, side, side.*picture);
-        if (layers.size() > known) {
+        if (layers.size() > countBefore) {
             viewport::Layer &layer = layers.last();
-            const double way = distanceBetween(m_scenery.view.position, side.position);
-            layer.offset.rx() += way;
+            const double distance = distanceBetween(m_scenery.view.position, side.position);
+            layer.offset.rx() += distance;
             if (layer.slide) {
-                layer.slide->from.rx() += way;
+                layer.slide->from.rx() += distance;
             }
         }
     }
@@ -1043,10 +1043,10 @@ void Stage::seeFromCamera(viewport::Layer &layer) const
     const CameraView &view = m_camera->view;
     layer.offset.rx() -= view.offset;
     if (const auto &before = m_camera->before) {
-        const double way = distanceBetween(before->position, view.position) + view.offset - before->offset;
-        if (way != 0) {
+        const double distance = distanceBetween(before->position, view.position) + view.offset - before->offset;
+        if (distance != 0) {
             layer.slide
-                = {.from = layer.offset + QPointF(way, 0), .start = m_camera->start, .length = Time(cameraTime)};
+                = {.from = layer.offset + QPointF(distance, 0), .start = m_camera->start, .length = Time(cameraTime)};
         }
     }
 }

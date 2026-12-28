@@ -123,12 +123,12 @@ QString Announcements::soundOf(ao2::RTAnimation animation, const QString &name) 
     if (animation == ao2::RTAnimation::custom) {
         return name;
     }
-    const auto *const known = std::ranges::find(files, animation, &Files::animation);
-    if (known == files.end()) {
+    const auto *const found = std::ranges::find(files, animation, &Files::animation);
+    if (found == files.end()) {
         return {};
     }
-    const QString first = m_soundNames.value(QString(), known->sounds.front());
-    return first.isEmpty() ? m_soundNames.value(QString(), known->sounds.back()) : first;
+    const QString first = m_soundNames.value(QString(), found->sounds.front());
+    return first.isEmpty() ? m_soundNames.value(QString(), found->sounds.back()) : first;
 }
 
 void Announcements::announce(ao2::RTAnimation animation, const QString &name)
@@ -137,8 +137,8 @@ void Announcements::announce(ao2::RTAnimation animation, const QString &name)
         .number = ++m_count, .animation = animation, .name = name, .picture = nullptr, .hasSound = false};
     m_waiting.reset();
     QList<QUrl> pictures;
-    const auto *const known = std::ranges::find(files, animation, &Files::animation);
-    const QString picture = known != files.end() ? QString(known->picture) : name;
+    const auto *const found = std::ranges::find(files, animation, &Files::animation);
+    const QString picture = found != files.end() ? QString(found->picture) : name;
     if (!m_folder.isEmpty() && !picture.isEmpty()) {
         pictures.append(m_assets.shared(m_folder, picture));
     }

@@ -234,7 +234,7 @@ public:
     // Whether the player may use the controls of a judge.
     [[nodiscard]] bool isJudge() const;
     // Asks the server to change it for everyone.
-    void changeHealth(ao2::PenaltyBar bar, int by);
+    void changeHealth(ao2::PenaltyBar bar, int change);
     void announce(ao2::RTAnimation animation);
     // For a few seconds after it came.
     [[nodiscard]] const Announcements &announcements() const { return m_announcements; }

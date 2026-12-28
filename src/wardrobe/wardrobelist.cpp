@@ -16,7 +16,7 @@ constexpr qsizetype mostInServerList = 4096;
 class NameList
 {
 public:
-    explicit NameList(qsizetype most) : m_most(most) { }
+    explicit NameList(qsizetype maximumNames) : m_most(maximumNames) { }
 
     void add(const QString &text)
     {
@@ -48,16 +48,16 @@ QList<Item> savedItems(const Content &saved, const Slots &characters, const Quer
 {
     const values::Search search(query.search);
     QList<Item> items;
-    int place = -1;
+    int index = -1;
     for (const Entry &entry : saved.entries) {
-        ++place;
+        ++index;
         const bool isShown = search.isEmpty() ? isIn(entry.folders, query.folder)
                                               : search.finds(entry.nickname) || search.finds(entry.character);
         if (!isShown) {
             continue;
         }
         const bool hasNickname = !entry.nickname.isEmpty();
-        items.append({.id = QString::number(place),
+        items.append({.id = QString::number(index),
                       .character = entry.character,
                       .name = hasNickname ? entry.nickname : entry.character,
                       .hasNickname = hasNickname,
@@ -78,21 +78,21 @@ QList<Item> serverItems(const Content &saved, const Slots &characters, const QSt
     }
     QList<Item> items;
     const bool isOfServer = query.source == Source::Characters;
-    int place = -1;
+    int index = -1;
     for (const QString &name : names) {
-        ++place;
-        if ((isOfServer && query.hidden.contains(place)) || !search.finds(name)) {
+        ++index;
+        if ((isOfServer && query.hidden.contains(index)) || !search.finds(name)) {
             continue;
         }
         // The same name can be in the server's list more than once.
-        const std::optional<int> slot = isOfServer ? place : characters.find(name);
-        const auto known = folders.constFind(name.toCaseFolded());
-        const bool isSaved = known != folders.constEnd();
-        items.append({.id = QString::number(place),
+        const std::optional<int> slot = isOfServer ? index : characters.find(name);
+        const auto found = folders.constFind(name.toCaseFolded());
+        const bool isSaved = found != folders.constEnd();
+        items.append({.id = QString::number(index),
                       .character = name,
                       .name = name,
                       .hasNickname = false,
-                      .folders = isSaved ? *known : QStringList(),
+                      .folders = isSaved ? *found : QStringList(),
                       .slot = slot,
                       .lastWorn = {},
                       .isSaved = isSaved});
@@ -140,20 +140,20 @@ QStringList parseNames(const QString &text, qsizetype most)
 
 Slots::Slots(const QStringList &characters) : m_characters(characters)
 {
-    int place = 0;
+    int index = 0;
     for (const QString &character : characters) {
         const QString folded = character.toCaseFolded();
         if (!m_places.contains(folded)) {
-            m_places.insert(folded, place);
+            m_places.insert(folded, index);
         }
-        ++place;
+        ++index;
     }
 }
 
 std::optional<int> Slots::find(const QString &character) const
 {
-    const auto place = m_places.constFind(character.toCaseFolded());
-    return place == m_places.constEnd() ? std::nullopt : std::optional(*place);
+    const auto found = m_places.constFind(character.toCaseFolded());
+    return found == m_places.constEnd() ? std::nullopt : std::optional(*found);
 }
 
 QList<Group> shownGroups(const Content &saved, const Slots &characters, const QStringList &iniswaps, const Query &query)

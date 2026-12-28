@@ -159,8 +159,8 @@ void PlayerPart::list()
     const Room &room = m_courtroom.room();
     QList<courtroom::PlayerInfo> players = room.isModerator() ? room.players() : room.playersHere();
     if (room.isModerator()) {
-        const auto own = std::ranges::find(std::as_const(players), room.number(), &courtroom::PlayerInfo::id);
-        const std::optional<int> area = own != players.cend() ? std::optional(own->areaId) : std::nullopt;
+        const auto ownPlayer = std::ranges::find(std::as_const(players), room.number(), &courtroom::PlayerInfo::id);
+        const std::optional<int> area = ownPlayer != players.cend() ? std::optional(ownPlayer->areaId) : std::nullopt;
         // The area the player is in comes first.
         std::ranges::stable_sort(players, {}, [area](const courtroom::PlayerInfo &player) {
             return std::pair(player.areaId != area, player.areaId);

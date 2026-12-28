@@ -103,10 +103,10 @@ const courtroom::CommandForm *CommandPart::currentForm() const
     return command != nullptr && m_form >= 0 && m_form < command->forms.size() ? &command->forms.at(m_form) : nullptr;
 }
 
-const courtroom::CommandArgument *CommandPart::argumentAt(qsizetype place) const
+const courtroom::CommandArgument *CommandPart::argumentAt(qsizetype index) const
 {
     const courtroom::CommandForm *form = currentForm();
-    return form != nullptr && place >= 0 && place < form->arguments.size() ? &form->arguments.at(place) : nullptr;
+    return form != nullptr && index >= 0 && index < form->arguments.size() ? &form->arguments.at(index) : nullptr;
 }
 
 QList<courtroom::CommandValue> CommandPart::valuesFor(qsizetype argument) const

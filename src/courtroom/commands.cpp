@@ -287,26 +287,26 @@ QList<CommandValue> CommandList::values(const CommandForm &form, const QStringLi
         return {};
     }
     const CommandArgument &argument = form.arguments.at(typed.size() - 1);
-    QList<CommandValue> all;
+    QList<CommandValue> allValues;
     for (qsizetype i = 0; i < argument.choices.size(); ++i) {
-        all.append({.text = argument.choices.at(i), .detail = argument.meanings.value(i)});
+        allValues.append({.text = argument.choices.at(i), .detail = argument.meanings.value(i)});
     }
     if (argument.type == yesNoType) {
-        all.append({{.text = u"yes"_s, .detail = {}}, {.text = u"no"_s, .detail = {}}});
+        allValues.append({{.text = u"yes"_s, .detail = {}}, {.text = u"no"_s, .detail = {}}});
     } else if (argument.type == personType) {
-        all += known(personType);
+        allValues += known(personType);
     } else if (argument.list == u"command") {
-        std::ranges::transform(m_commands, std::back_inserter(all), [](const Command &command) {
+        std::ranges::transform(m_commands, std::back_inserter(allValues), [](const Command &command) {
             return CommandValue{.text = command.name, .detail = command.description};
         });
     } else if (!argument.list.isEmpty()) {
-        all += known(argument.list);
+        allValues += known(argument.list);
     }
 
     const QString current = argument.read(typed.constLast()).current;
     QList<CommandValue> first;
     QList<CommandValue> second;
-    for (const CommandValue &value : std::as_const(all)) {
+    for (const CommandValue &value : std::as_const(allValues)) {
         if (value.text.startsWith(current, Qt::CaseInsensitive)) {
             first.append(value);
         } else if (value.text.contains(current, Qt::CaseInsensitive)

@@ -52,8 +52,8 @@ void WardrobePage::handleActions()
     m_handlers.onAction(u"folder"_s, [this](const QString &id) { openFolder(id); });
     // A row of the drawer.
     m_handlers.onAction(u"drawer"_s, {{u"drawer"_s, u"row"_s}}, [this](const QString &row) {
-        const auto *known = std::ranges::find(sourceRows, row, [](const auto &source) { return QString(source); });
-        known != sourceRows.end() ? openSource(row) : openFolder(row);
+        const auto *found = std::ranges::find(sourceRows, row, [](const auto &source) { return QString(source); });
+        found != sourceRows.end() ? openSource(row) : openFolder(row);
     });
     m_handlers.onAction(u"sort"_s, {{u"sorts"_s}}, [this](const QString &name) { sortBy(name); });
     m_handlers.onAction(u"layout"_s, [this](const QString &name) { m_view.isList = name == u"list"; });
@@ -226,9 +226,9 @@ QList<Item> WardrobePage::items() const
 
 std::optional<Item> WardrobePage::selected() const
 {
-    const QList<Item> all = items();
-    const auto found = std::ranges::find(all, m_view.selected, &Item::character);
-    return found != all.end() ? std::optional(*found) : std::nullopt;
+    const QList<Item> allItems = items();
+    const auto found = std::ranges::find(allItems, m_view.selected, &Item::character);
+    return found != allItems.end() ? std::optional(*found) : std::nullopt;
 }
 
 void WardrobePage::select(const QString &character)
@@ -242,35 +242,36 @@ void WardrobePage::select(const QString &character)
 // The cards know best where they are, whatever the size of the window and the theme.
 void WardrobePage::moveSelection(int key)
 {
-    const QList<Item> all = items();
-    if (all.isEmpty()) {
+    const QList<Item> allItems = items();
+    if (allItems.isEmpty()) {
         return;
     }
-    const auto found = std::ranges::find(all, m_view.selected, &Item::character);
-    const qsizetype place = std::distance(all.begin(), found);
+    const auto found = std::ranges::find(allItems, m_view.selected, &Item::character);
+    const qsizetype index = std::distance(allItems.begin(), found);
     const bool isForward = key == Qt::Key_Right || key == Qt::Key_Down;
     const qsizetype step = isForward ? 1 : -1;
-    qsizetype next = found == all.end() ? 0 : std::clamp<qsizetype>(place + step, 0, all.size() - 1);
-    const auto placeOf
-        = [this, &all](qsizetype card) { return m_screen.areaOf(cardId(all.at(card))).value_or(QRectF()).center(); };
-    if (found != all.end() && (key == Qt::Key_Up || key == Qt::Key_Down)) {
-        const QPointF from = placeOf(place);
-        while (next + step >= 0 && next + step < all.size() && qFuzzyCompare(placeOf(next).y(), from.y())) {
+    qsizetype next = found == allItems.end() ? 0 : std::clamp<qsizetype>(index + step, 0, allItems.size() - 1);
+    const auto placeOf = [this, &allItems](qsizetype card) {
+        return m_screen.areaOf(cardId(allItems.at(card))).value_or(QRectF()).center();
+    };
+    if (found != allItems.end() && (key == Qt::Key_Up || key == Qt::Key_Down)) {
+        const QPointF from = placeOf(index);
+        while (next + step >= 0 && next + step < allItems.size() && qFuzzyCompare(placeOf(next).y(), from.y())) {
             next += step;
         }
         // In the next row now, so along it to what is closest.
         const double row = placeOf(next).y();
         const auto distance = [&placeOf, &from](qsizetype card) { return std::abs(placeOf(card).x() - from.x()); };
-        while (next + step >= 0 && next + step < all.size() && qFuzzyCompare(placeOf(next + step).y(), row)
+        while (next + step >= 0 && next + step < allItems.size() && qFuzzyCompare(placeOf(next + step).y(), row)
                && distance(next + step) < distance(next)) {
             next += step;
         }
         if (qFuzzyCompare(row, from.y())) {
-            next = place;
+            next = index;
         }
     }
-    select(all.at(next).character);
-    m_screen.reveal(cardId(all.at(next)));
+    select(allItems.at(next).character);
+    m_screen.reveal(cardId(allItems.at(next)));
 }
 
 void WardrobePage::press(const QString &character)
@@ -399,8 +400,8 @@ void WardrobePage::openTask(FolderTask task, const QString &folder)
     m_view.taskFolder = folder;
     m_view.folderName.clear();
     const QList<wardrobe::Folder> &folders = m_saved.content().folders;
-    if (const auto known = std::ranges::find(folders, folder, &wardrobe::Folder::id); known != folders.end()) {
-        m_view.folderName = known->name;
+    if (const auto found = std::ranges::find(folders, folder, &wardrobe::Folder::id); found != folders.end()) {
+        m_view.folderName = found->name;
     }
     m_screen.focus(task == FolderTask::Create || task == FolderTask::Look ? u"folder-name"_s : QString());
 }

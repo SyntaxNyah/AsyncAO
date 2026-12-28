@@ -118,8 +118,8 @@ PictureTextures &PictureTextures::of(QQuickWindow &window)
 std::shared_ptr<QSGTexture> PictureTextures::get(QQuickWindow &window, const QImage &image, Sampling sampling)
 {
     const Key key{.image = image.cacheKey(), .sampling = sampling};
-    if (const auto known = m_textures.find(key); known != m_textures.end()) {
-        if (auto texture = known->second.lock()) {
+    if (const auto found = m_textures.find(key); found != m_textures.end()) {
+        if (auto texture = found->second.lock()) {
             return texture;
         }
     }

@@ -181,9 +181,9 @@ std::shared_ptr<QTextLayout> ChatText::makeLayout(bool hasColors) const
         } else if (effect != look::LetterEffect::None && hasColors) {
             const QColor usual = colorOf(part.style.color);
             for (qsizetype i = start; i < shownEnd; ++i) {
-                QTextCharFormat own = format;
-                own.setForeground(letterColor(effect, usual, now, i));
-                add(i, i + 1, own);
+                QTextCharFormat letterFormat = format;
+                letterFormat.setForeground(letterColor(effect, usual, now, i));
+                add(i, i + 1, letterFormat);
             }
         } else {
             add(start, shownEnd, format);
@@ -256,10 +256,10 @@ void ChatText::collectMovingLetters()
                                          .length = static_cast<int>(letter.size()),
                                          .format = formatOf(part.style, hasColors)}});
                     layout->beginLayout();
-                    QTextLine own = layout->createLine();
+                    QTextLine letterLine = layout->createLine();
                     // It has no height before this.
-                    own.setLineWidth(width());
-                    own.setPosition({0, line.ascent() - own.ascent()});
+                    letterLine.setLineWidth(width());
+                    letterLine.setPosition({0, line.ascent() - letterLine.ascent()});
                     layout->endLayout();
                     return layout;
                 };

@@ -52,8 +52,8 @@ QString countOf(qsizetype characters)
 
 const Folder *find(const QList<Folder> &folders, const QString &id)
 {
-    const auto known = std::ranges::find(folders, id, &Folder::id);
-    return known != folders.end() ? &*known : nullptr;
+    const auto found = std::ranges::find(folders, id, &Folder::id);
+    return found != folders.end() ? &*found : nullptr;
 }
 
 QString lastWorn(const QDateTime &when, const QDateTime &now)
@@ -154,18 +154,18 @@ private:
 
 void ModelMaker::addPlayer()
 {
-    const QString own = m_room.characterName();
+    const QString ownCharacter = m_room.characterName();
     const QString worn = m_room.worn();
-    QString name = own;
+    QString name = ownCharacter;
     QString text = Text::tr("Your character");
     if (!worn.isEmpty()) {
-        name = own.isEmpty() ? worn : own;
-        text = own.isEmpty() ? Text::tr("Worn while spectating") : Text::tr("Wearing %1").arg(worn);
-    } else if (own.isEmpty()) {
+        name = ownCharacter.isEmpty() ? worn : ownCharacter;
+        text = ownCharacter.isEmpty() ? Text::tr("Worn while spectating") : Text::tr("Wearing %1").arg(worn);
+    } else if (ownCharacter.isEmpty()) {
         name = m_room.hasEntered() ? Text::tr("Spectating") : Text::tr("No character yet");
         text = m_room.hasEntered() ? Text::tr("Pick a character to play") : Text::tr("Pick one to join in");
     }
-    const QString shown = worn.isEmpty() ? own : worn;
+    const QString shown = worn.isEmpty() ? ownCharacter : worn;
     set(u"you.name"_s, name);
     set(u"you.text"_s, text);
     set(u"you.shown"_s, shown);
@@ -368,11 +368,11 @@ void ModelMaker::addCards()
                 cards.append(card(item));
                 continue;
             }
-            auto known = m_known.find(item.id);
-            if (known == m_known.end()) {
-                known = m_known.insert(item.id, card(item));
+            auto found = m_known.find(item.id);
+            if (found == m_known.end()) {
+                found = m_known.insert(item.id, card(item));
             }
-            cards.append(*known);
+            cards.append(*found);
         }
     }
     m_model.lists.insert(u"cards"_s, cards);
@@ -573,8 +573,9 @@ QString cardId(const Item &item)
 
 bool showsSameCards(const WardrobeView &view, const WardrobeView &other)
 {
-    const auto cardsOf = [](const WardrobeView &of) {
-        return std::tie(of.source, of.folder, of.search, of.order, of.isReversed, of.isList, of.showsTaken);
+    const auto cardsOf = [](const WardrobeView &view) {
+        return std::tie(view.source, view.folder, view.search, view.order, view.isReversed, view.isList,
+                        view.showsTaken);
     };
     return cardsOf(view) == cardsOf(other);
 }

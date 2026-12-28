@@ -119,14 +119,14 @@ void MusicPart::toggleFavorite(const QString &song)
     if (songs.removeAll(song) == 0) {
         songs.append(song);
     }
-    QVariantMap all = m_courtroom.settings().favoriteSongs();
+    QVariantMap favoritesByServer = m_courtroom.settings().favoriteSongs();
     const QString server = m_courtroom.room().server().name;
     if (songs.isEmpty()) {
-        all.remove(server);
+        favoritesByServer.remove(server);
     } else {
-        all.insert(server, songs);
+        favoritesByServer.insert(server, songs);
     }
-    m_courtroom.settings().favoriteSongs.set(all);
+    m_courtroom.settings().favoriteSongs.set(favoritesByServer);
     relist();
 }
 
@@ -231,14 +231,14 @@ void MusicPart::addTo(ui::Model &model) const
     const Room &room = m_courtroom.room();
     const auto song = room.song(ao2::MusicChannel::music);
     const bool isSong = song && !song->track.isEmpty();
-    QString by;
+    QString requestedBy;
     if (isSong) {
-        by = song->showname.isEmpty() ? room.characters().value(song->characterId) : song->showname;
+        requestedBy = song->showname.isEmpty() ? room.characters().value(song->characterId) : song->showname;
     }
     const stage::MusicPlayer::State state = m_courtroom.music().state();
     const ao2::MusicEffects &effects = m_courtroom.songEffects();
     model.texts.insert(u"music.song"_s, isSong ? courtroom::songName(song->track) : QString());
-    model.texts.insert(u"music.by"_s, by);
+    model.texts.insert(u"music.by"_s, requestedBy);
     model.texts.insert(u"music.loading"_s, flag(state == stage::MusicPlayer::State::Loading));
     model.texts.insert(u"music.missing"_s, flag(state == stage::MusicPlayer::State::Missing));
     m_search.addTo(model);

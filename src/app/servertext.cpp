@@ -51,8 +51,8 @@ QString tidied(const QString &description)
     QString spaced = description;
     spaced.replace(u":http://"_s, u": http://"_s).replace(u":https://"_s, u": https://"_s);
     QStringList lines;
-    const QStringList all = spaced.split(u'\n');
-    for (const QString &line : all) {
+    const QStringList allLines = spaced.split(u'\n');
+    for (const QString &line : allLines) {
         if (const QString simple = line.simplified(); !simple.isEmpty()) {
             lines.append(simple);
         }
@@ -69,8 +69,8 @@ QString onOneLine(const QString &tidiedText)
     for (const QString &sentence : sentences) {
         QStringList words;
         QStringList others;
-        const QStringList all = sentence.split(u' ', Qt::SkipEmptyParts);
-        for (const QString &word : all) {
+        const QStringList allWords = sentence.split(u' ', Qt::SkipEmptyParts);
+        for (const QString &word : allWords) {
             QString shown;
             bool hasLink = false;
             const QList<TextPiece> pieces = findLinks(word);
@@ -103,8 +103,8 @@ QList<Word> wordsOf(const QString &tidiedText)
     const QStringList lines = tidiedText.split(u'\n');
     for (const QString &line : lines) {
         bool startsLine = !words.isEmpty();
-        const QStringList all = line.split(u' ', Qt::SkipEmptyParts);
-        for (const QString &word : all) {
+        const QStringList lineWords = line.split(u' ', Qt::SkipEmptyParts);
+        for (const QString &word : lineWords) {
             const QList<TextPiece> pieces = findLinks(word);
             const auto link
                 = std::ranges::find_if(pieces, [](const TextPiece &piece) { return !piece.page.isEmpty(); });

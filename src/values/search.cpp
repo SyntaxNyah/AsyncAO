@@ -15,8 +15,8 @@ bool Search::finds(const QString &name) const
 qsizetype Search::indexIn(const QString &text) const
 {
     for (const QString &word : m_words) {
-        if (const qsizetype place = text.indexOf(word, 0, Qt::CaseInsensitive); place >= 0) {
-            return place;
+        if (const qsizetype index = text.indexOf(word, 0, Qt::CaseInsensitive); index >= 0) {
+            return index;
         }
     }
     return -1;

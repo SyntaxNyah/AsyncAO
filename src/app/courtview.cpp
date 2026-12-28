@@ -17,8 +17,8 @@ namespace {
 
 QString percent(int health)
 {
-    constexpr int all = 100;
-    return QString::number(health * all / courtroom::highestHealth);
+    constexpr int fullPercent = 100;
+    return QString::number(health * fullPercent / courtroom::highestHealth);
 }
 
 } // namespace

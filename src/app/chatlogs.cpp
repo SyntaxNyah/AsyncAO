@@ -76,8 +76,8 @@ QList<ChatLogFile> filesIn(const QString &folder)
         }
         for (const QString &name : demos) {
             const QString visit = name.chopped(demo::fileEnding.size());
-            if (const auto place = places.constFind(visit); place != places.constEnd()) {
-                files[*place].hasDemo = true;
+            if (const auto found = places.constFind(visit); found != places.constEnd()) {
+                files[*found].hasDemo = true;
             } else {
                 files.append({.server = server, .name = visit, .hasLog = false, .hasDemo = true});
             }
@@ -106,15 +106,15 @@ QList<SavedLine> linesOf(const QString &folder, const QList<ChatLogFile> &files)
         }
         file.seek(std::max<qint64>(file.size() - mostBytes, 0));
         QTextStream stream(&file);
-        QList<SavedLine> own;
+        QList<SavedLine> ownLines;
         while (!stream.atEnd()) {
             if (const QString line = stream.readLine(longestLine); !line.isEmpty()) {
-                own.append({.server = each.server, .text = line});
+                ownLines.append({.server = each.server, .text = line});
             }
         }
         // The end of a visit is newer than its beginning.
-        own.remove(0, std::max<qsizetype>(lines.size() + own.size() - ChatLogs::mostLines, 0));
-        lines.append(own);
+        ownLines.remove(0, std::max<qsizetype>(lines.size() + ownLines.size() - ChatLogs::mostLines, 0));
+        lines.append(ownLines);
         if (lines.size() >= ChatLogs::mostLines) {
             break;
         }
@@ -130,23 +130,23 @@ QString now()
 // The words of AO2-Client.
 QString textOf(const LogLine &line)
 {
-    QString who = line.name;
+    QString speakerName = line.name;
     if (!line.character.isEmpty() && line.character != line.name) {
-        who += u" (%1)"_s.arg(line.character);
+        speakerName += u" (%1)"_s.arg(line.character);
     }
     switch (line.kind) {
     case LogLine::Kind::Message:
-        return u"%1: %2"_s.arg(who, line.text);
+        return u"%1: %2"_s.arg(speakerName, line.text);
     case LogLine::Kind::Shout:
-        return u"%1 shouts: %2"_s.arg(who, line.text);
+        return u"%1 shouts: %2"_s.arg(speakerName, line.text);
     case LogLine::Kind::Evidence:
-        return u"%1 has presented evidence: %2"_s.arg(who, line.text);
+        return u"%1 has presented evidence: %2"_s.arg(speakerName, line.text);
     case LogLine::Kind::Song:
-        return u"%1 has played a song: %2"_s.arg(who, line.text);
+        return u"%1 has played a song: %2"_s.arg(speakerName, line.text);
     case LogLine::Kind::Silence:
-        return u"%1 has stopped the music"_s.arg(who);
+        return u"%1 has stopped the music"_s.arg(speakerName);
     }
-    return who;
+    return speakerName;
 }
 
 } // namespace

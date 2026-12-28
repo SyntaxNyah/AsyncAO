@@ -61,12 +61,12 @@ Fonts::~Fonts() = default;
 void Fonts::look()
 {
     const auto read
-        = [known = m_files, folder = m_folder, packages = m_packagesFolder, own = m_settings.mediaFolders()] {
+        = [known = m_files, folder = m_folder, packages = m_packagesFolder, mediaFolders = m_settings.mediaFolders()] {
               QStringList folders;
               if (!folder.isEmpty()) {
                   folders.append(folder);
               }
-              const QStringList places = own + (packages.isEmpty() ? QStringList() : packagesIn(packages));
+              const QStringList places = mediaFolders + (packages.isEmpty() ? QStringList() : packagesIn(packages));
               for (const QString &place : places) {
                   folders.append(QDir(place).filePath(folderName));
               }

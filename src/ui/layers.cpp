@@ -97,9 +97,9 @@ private:
             return;
         }
         const QPointF position = parentPlace + node.item->position();
-        const QRectF own = node.item->matrix().mapRect(node.paintedByItself).translated(position);
+        const QRectF ownArea = node.item->matrix().mapRect(node.paintedByItself).translated(position);
         const bool liesOnLayer
-            = std::ranges::any_of(layer.covered, [&own](const QRectF &area) { return area.intersects(own); });
+            = std::ranges::any_of(layer.covered, [&ownArea](const QRectF &area) { return area.intersects(ownArea); });
         if (isLayer(node) || liesOnLayer) {
             layer.covered.push_back(node.item->matrix().mapRect(node.painted).translated(position));
             paintAsLayer(node, layer.usesOwnLetters);
@@ -111,7 +111,7 @@ private:
         paintWithChildren(node, layer, position + node.item->matrix().map(QPointF()));
         if (node.editor != nullptr) {
             // Its text is an item of its own above this layer.
-            layer.covered.push_back(own);
+            layer.covered.push_back(ownArea);
         }
         if (node.embedded != nullptr) {
             const QRectF inside(node.embedded->position(), node.embedded->size());

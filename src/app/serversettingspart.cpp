@@ -105,18 +105,18 @@ QList<ServerSettingsPart::Item> ServerSettingsPart::items() const
 
 std::optional<ServerSettingsPart::Item> ServerSettingsPart::itemOf(const QString &id) const
 {
-    const QList<Item> all = items();
-    const auto found = std::ranges::find(all, id, &Item::id);
-    return found != all.end() ? std::optional(*found) : std::nullopt;
+    const QList<Item> allItems = items();
+    const auto found = std::ranges::find(allItems, id, &Item::id);
+    return found != allItems.end() ? std::optional(*found) : std::nullopt;
 }
 
 void ServerSettingsPart::onSettings()
 {
-    const QList<Item> all = items();
+    const QList<Item> allItems = items();
     for (auto sent = m_sent.begin(); sent != m_sent.end(); ++sent) {
-        const auto item = std::ranges::find(all, sent.key(), &Item::key);
+        const auto item = std::ranges::find(allItems, sent.key(), &Item::key);
         // Of a secret, the server only says that there is one.
-        if (item != all.end() && sent->state != Sent::State::Saved
+        if (item != allItems.end() && sent->state != Sent::State::Saved
             && (item->setting->isSecret || item->setting->value != sent->before)) {
             sent->state = Sent::State::Saved;
             QTimer::singleShot(savedTime, this, [this, key = sent.key(), number = sent->number] {
@@ -192,15 +192,15 @@ bool ServerSettingsPart::send(const Item &item, const QString &written)
 void ServerSettingsPart::save()
 {
     const auto drafts = std::as_const(m_drafts);
-    const QList<Item> all = items();
+    const QList<Item> allItems = items();
     const auto isWrong = [&drafts](const Item &item) {
         const auto draft = drafts.find(item.key());
         return draft != drafts.end() && !item.setting->problemWith(*draft).isEmpty();
     };
-    if (std::ranges::any_of(all, isWrong)) {
+    if (std::ranges::any_of(allItems, isWrong)) {
         return;
     }
-    for (const Item &item : all) {
+    for (const Item &item : allItems) {
         if (const auto draft = drafts.find(item.key()); draft != drafts.end()) {
             send(item, *draft);
         }
@@ -239,20 +239,20 @@ QString ServerSettingsPart::answerTo(const Sent &sent, const QString &name) cons
 void ServerSettingsPart::update()
 {
     m_shown = {};
-    const QList<Item> all = items();
-    if (!std::ranges::contains(all, m_section, &Item::section)) {
-        m_section = all.isEmpty() ? QString() : all.constFirst().section();
+    const QList<Item> allItems = items();
+    if (!std::ranges::contains(allItems, m_section, &Item::section)) {
+        m_section = allItems.isEmpty() ? QString() : allItems.constFirst().section();
     }
-    const Sections sections = sectionsOf(all);
-    listSections(all, sections);
-    listItems(all, sections);
+    const Sections sections = sectionsOf(allItems);
+    listSections(allItems, sections);
+    listItems(allItems, sections);
     const auto draftOf = [this](const Item &item) { return m_drafts.contains(item.key()); };
-    const bool isWrong = std::ranges::any_of(all, [this](const Item &item) {
+    const bool isWrong = std::ranges::any_of(allItems, [this](const Item &item) {
         const auto draft = m_drafts.find(item.key());
         return draft != m_drafts.end() && !item.setting->problemWith(*draft).isEmpty();
     });
-    const qsizetype drafts = std::ranges::count_if(all, draftOf);
-    m_shown.texts.insert(u"server.settings.any"_s, flag(!all.isEmpty()));
+    const qsizetype drafts = std::ranges::count_if(allItems, draftOf);
+    m_shown.texts.insert(u"server.settings.any"_s, flag(!allItems.isEmpty()));
     m_search.addTo(m_shown);
     m_shown.texts.insert(u"server.settings.drafts"_s, drafts > 0 ? QString::number(drafts) : QString());
     m_shown.texts.insert(u"server.settings.wrong"_s, flag(isWrong));

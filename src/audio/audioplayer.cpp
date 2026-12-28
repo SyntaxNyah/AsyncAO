@@ -160,7 +160,9 @@ void AudioPlayer::playSong(std::size_t channel, const SongRequest &request)
     connect(&thread, &QThread::finished, song, &QObject::deleteLater);
     connect(
         &thread, &QThread::finished, this,
-        [this, id] { std::erase_if(m_songs, [id](const auto &one) { return one->id == id && one->thread.wait(); }); },
+        [this, id] {
+            std::erase_if(m_songs, [id](const auto &song) { return song->id == id && song->thread.wait(); });
+        },
         Qt::QueuedConnection);
     connect(
         this, &AudioPlayer::loopChanged, song,
@@ -224,10 +226,10 @@ void AudioPlayer::onSongStarted(PlayingSong &song)
 {
     song.wasStarted = true;
     const std::size_t channel = song.channel;
-    for (const auto &one : m_songs) {
+    for (const auto &earlier : m_songs) {
         // It fades out from what was decoded ahead.
-        if (one->channel == channel && one->id < song.id && !one->isDropped) {
-            drop(*one);
+        if (earlier->channel == channel && earlier->id < song.id && !earlier->isDropped) {
+            drop(*earlier);
         }
     }
     Q_EMIT songStarted(channel);

@@ -402,9 +402,9 @@ private:
             part.states |= *state;
             part.dependsOnStates = true;
         } else if (const auto counting = countings.constFind(name); counting != countings.cend()) {
-            for (const Counting &how : *counting) {
+            for (const Counting &rule : *counting) {
                 part.childTests.append(
-                    {.step = 0, .offset = 1, .countsFromEnd = how.countsFromEnd, .countsOfType = how.countsOfType});
+                    {.step = 0, .offset = 1, .countsFromEnd = rule.countsFromEnd, .countsOfType = rule.countsOfType});
             }
         } else if (name == u"root") {
             part.isRoot = true;

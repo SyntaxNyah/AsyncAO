@@ -50,12 +50,12 @@ public:
     void show(QQuickWindow &window, const std::vector<Painted> &elements, bool usesOwnLetters);
 
 private:
-    struct Pieces;
+    struct ElementNodes;
 
     void arrange(const std::vector<QSGNode *> &order);
 
     // The nodes of each element, apart from its box.
-    std::unordered_map<const Box *, std::unique_ptr<Pieces>> m_pieces;
+    std::unordered_map<const Box *, std::unique_ptr<ElementNodes>> m_elementNodes;
     // One for each level of boxes that lie on something other than boxes.
     std::vector<std::unique_ptr<BoxNode>> m_boxes;
     // One for each level and texture of background pictures.

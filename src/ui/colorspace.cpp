@@ -77,8 +77,8 @@ double fromLinear(double value)
 
 QColor fromEncoded(const Triple &rgb, double alpha)
 {
-    const auto cut = [](double value) { return static_cast<float>(std::clamp(value, 0.0, 1.0)); };
-    return QColor::fromRgbF(cut(rgb[0]), cut(rgb[1]), cut(rgb[2]), cut(alpha));
+    const auto limited = [](double value) { return static_cast<float>(std::clamp(value, 0.0, 1.0)); };
+    return QColor::fromRgbF(limited(rgb[0]), limited(rgb[1]), limited(rgb[2]), limited(alpha));
 }
 
 QColor fromLinearParts(const Triple &rgb, double alpha)
@@ -176,8 +176,8 @@ QColor toColor(ColorSpace space, const SpaceColor &color)
         return fromEncoded(rgb, color.alpha);
     }
     case ColorSpace::Lab: {
-        const double up = (parts[0] + labOffset) / labScale;
-        const Triple roots{(parts[1] / labAcross) + up, up, up - (parts[2] / labUp)};
+        const double fy = (parts[0] + labOffset) / labScale;
+        const Triple roots{(parts[1] / labAcross) + fy, fy, fy - (parts[2] / labUp)};
         Triple xyz{};
         for (std::size_t i = 0; i < xyz.size(); ++i) {
             const double cube = roots[i] * roots[i] * roots[i];
@@ -270,9 +270,9 @@ QColor mixColors(ColorSpace space, const QColor &first, double firstShare, const
         if (i == hue) {
             // The shorter way around.
             constexpr double halfTurn = fullTurn / 2;
-            double way = std::fmod(to.parts[i] - from.parts[i], fullTurn);
-            way += way > halfTurn ? -fullTurn : way < -halfTurn ? fullTurn : 0;
-            mixed.parts[i] = from.parts[i] + (way * share);
+            double hueDistance = std::fmod(to.parts[i] - from.parts[i], fullTurn);
+            hueDistance += hueDistance > halfTurn ? -fullTurn : hueDistance < -halfTurn ? fullTurn : 0;
+            mixed.parts[i] = from.parts[i] + (hueDistance * share);
         } else if (mixed.alpha > 0) {
             // A transparent colour adds less of its own.
             mixed.parts[i] = between(from.parts[i] * from.alpha, to.parts[i] * to.alpha) / mixed.alpha;

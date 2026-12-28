@@ -273,10 +273,10 @@ void ServerListPage::moveMark(qsizetype steps)
     if (ids.isEmpty()) {
         return;
     }
-    const qsizetype place = ids.indexOf(m_marked);
+    const qsizetype index = ids.indexOf(m_marked);
     // Without a mark it is the nearest end of the list.
-    const qsizetype from = place < 0 && steps < 0 ? ids.size() : place;
-    mark(ids.at(std::clamp<qsizetype>(place < 0 ? from + (steps > 0 ? 1 : -1) : from + steps, 0, ids.size() - 1)));
+    const qsizetype from = index < 0 && steps < 0 ? ids.size() : index;
+    mark(ids.at(std::clamp<qsizetype>(index < 0 ? from + (steps > 0 ? 1 : -1) : from + steps, 0, ids.size() - 1)));
     m_screen.reveal(u"marked"_s);
 }
 
@@ -373,13 +373,13 @@ void ServerListPage::saveAddress()
 
 QString ServerListPage::saveServer(const QUrl &url, const QString &name)
 {
-    const ShownServer *known = m_rows.find(url.toString());
+    const ShownServer *listed = m_rows.find(url.toString());
     QString shownName = name;
     if (shownName.isEmpty()) {
-        shownName = known != nullptr ? known->entry.name : url.authority();
+        shownName = listed != nullptr ? listed->entry.name : url.authority();
     }
     m_saved.save(
-        {.name = shownName, .url = url, .description = known != nullptr ? known->entry.description : QString()});
+        {.name = shownName, .url = url, .description = listed != nullptr ? listed->entry.description : QString()});
     updateSaved();
     return shownName;
 }

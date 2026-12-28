@@ -100,8 +100,8 @@ void PanelWindows::drag(const QString &panel, QPointF pointer)
 {
     if (m_dragged != panel) {
         m_dragged = panel;
-        const PanelWindow *known = m_windows.value(panel);
-        m_hold = known != nullptr ? pointer - QPointF(known->framePosition()) : usualHold;
+        const PanelWindow *window = m_windows.value(panel);
+        m_hold = window != nullptr ? pointer - QPointF(window->framePosition()) : usualHold;
         m_places->put(panel, Place::Window);
     }
     if (PanelWindow *window = m_windows.value(panel)) {

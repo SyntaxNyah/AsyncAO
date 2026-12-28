@@ -20,9 +20,9 @@ std::vector<Underlay> underlaysOf(const Node &node, const NodeList &nodes)
 {
     std::vector<Underlay> underlays;
     // Places count without the elements' own transforms, which are taken care of where they are drawn.
-    const auto placeOf = [&nodes](const Node &of) {
+    const auto placeOf = [&nodes](const Node &node) {
         const QQuickItem *root = nodes.root().item;
-        return of.item == root ? QPointF() : of.item->parentItem()->mapToItem(root, of.item->position());
+        return node.item == root ? QPointF() : node.item->parentItem()->mapToItem(root, node.item->position());
     };
     const QPointF origin = placeOf(node);
     const auto offsetOf = [&placeOf, origin](const Node &other) { return placeOf(other) - origin; };

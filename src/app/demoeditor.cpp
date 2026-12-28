@@ -301,26 +301,26 @@ void DemoEditor::renameEverywhere()
     changeMany([record = *m_record, name](const demo::Script &script) { return demo::renamed(script, record, name); });
 }
 
-bool DemoEditor::canMove(int by) const
+bool DemoEditor::canMove(int steps) const
 {
-    return m_record && m_player->recordBeside(*m_record, by).has_value();
+    return m_record && m_player->recordBeside(*m_record, steps).has_value();
 }
 
-void DemoEditor::move(int by)
+void DemoEditor::move(int steps)
 {
     apply();
     const qsizetype from = m_record.value_or(-1);
-    const std::optional<qsizetype> beside = canMove(by) ? m_player->recordBeside(from, by) : std::nullopt;
+    const std::optional<qsizetype> beside = canMove(steps) ? m_player->recordBeside(from, steps) : std::nullopt;
     if (!beside) {
         return;
     }
-    const qsizetype to = *beside;
+    const qsizetype target = *beside;
     const demo::Script &script = m_player->script();
     const demo::Record &moved = script.at(from);
-    const demo::Record &other = script.at(to);
+    const demo::Record &other = script.at(target);
     const demo::Records changed{{from, {.pause = moved.pause, .packets = other.packets}},
-                                {to, {.pause = other.pause, .packets = moved.packets}}};
-    push(changed, to);
+                                {target, {.pause = other.pause, .packets = moved.packets}}};
+    push(changed, target);
 }
 
 void DemoEditor::remove()

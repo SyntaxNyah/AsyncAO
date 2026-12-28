@@ -520,8 +520,8 @@ void PageControls::addGrip(Node &node)
         const QString edge = node.element->attributes.value(u"edge"_s);
         const bool isUpright = edge == u"top" || edge == u"bottom";
         const bool growsBackwards = edge == u"left" || edge == u"top";
-        const QPointF way = pointer - hold->pointer;
-        const double moved = isUpright ? way.y() : way.x();
+        const QPointF distance = pointer - hold->pointer;
+        const double moved = isUpright ? distance.y() : distance.x();
         if (moved == 0) {
             return;
         }

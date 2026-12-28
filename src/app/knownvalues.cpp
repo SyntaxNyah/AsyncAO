@@ -20,10 +20,11 @@ QList<courtroom::CommandValue> knownValues(const Room &room, const QString &list
     if (list == u"person") {
         QList<courtroom::PlayerInfo> players = room.players();
         // Those in the player's own area come first.
-        const auto own = std::ranges::find(players, room.number(), &courtroom::PlayerInfo::id);
-        if (own != players.end()) {
-            std::ranges::stable_partition(
-                players, [area = own->areaId](const courtroom::PlayerInfo &player) { return player.areaId == area; });
+        const auto ownPlayer = std::ranges::find(players, room.number(), &courtroom::PlayerInfo::id);
+        if (ownPlayer != players.end()) {
+            std::ranges::stable_partition(players, [area = ownPlayer->areaId](const courtroom::PlayerInfo &player) {
+                return player.areaId == area;
+            });
         }
         std::ranges::transform(players, std::back_inserter(values), [](const courtroom::PlayerInfo &player) {
             return courtroom::CommandValue{.text = QString::number(player.id),

@@ -167,9 +167,9 @@ void Screen::changeLazyElements(const std::vector<Box *> &filled, const std::vec
         m_lazy.fillContent(*box);
         // One whose height comes from what is inside moves everything after it.
         movesOthers = movesOthers || box->style.height.isAuto;
-        const auto add = [this, &changed](const auto &addAll, const Box &of) -> void {
-            changed.push_back(m_page.nodes.find(&of));
-            for (const auto &child : of.children) {
+        const auto add = [this, &changed](const auto &addAll, const Box &box) -> void {
+            changed.push_back(m_page.nodes.find(&box));
+            for (const auto &child : box.children) {
                 addAll(addAll, *child);
             }
         };

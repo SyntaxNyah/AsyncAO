@@ -31,10 +31,10 @@ QColor hue(double degrees)
     return QColor::fromHsvF(static_cast<float>(std::fmod(degrees, wholeTurn) / wholeTurn), saturation, 1);
 }
 
-QColor dimmed(const QColor &color, double by)
+QColor dimmed(const QColor &color, double amount)
 {
-    return QColor::fromRgbF(static_cast<float>(color.redF() * by), static_cast<float>(color.greenF() * by),
-                            static_cast<float>(color.blueF() * by), color.alphaF());
+    return QColor::fromRgbF(static_cast<float>(color.redF() * amount), static_cast<float>(color.greenF() * amount),
+                            static_cast<float>(color.blueF() * amount), color.alphaF());
 }
 
 } // namespace
@@ -126,16 +126,16 @@ QPointF letterOffset(LetterEffect effect, LetterTime time, qsizetype number)
 
 QColor letterColor(LetterEffect effect, const QColor &usual, LetterTime time, qsizetype number)
 {
-    const auto place = static_cast<double>(number);
+    const auto index = static_cast<double>(number);
     switch (effect) {
     case LetterEffect::Rainbow: {
         constexpr double perSecond = 95;
         constexpr double perLetter = 16;
-        return hue((time.count() * perSecond) + (place * perLetter));
+        return hue((time.count() * perSecond) + (index * perLetter));
     }
     case LetterEffect::Gradient: {
         constexpr double perLetter = 26;
-        return hue(place * perLetter);
+        return hue(index * perLetter);
     }
     case LetterEffect::Pulse: {
         constexpr Swing swing{.pace = 2.2, .perLetter = -0.35};

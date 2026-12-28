@@ -110,14 +110,14 @@ void addCopy(std::vector<LookVertex> &vertices, const ShownLayer &layer, const S
     // Around the middle of the stage's square pixels, and back.
     const QTransform turn = QTransform().rotate(look.angle);
     const QSizeF half = QSizeF(stage) / 2;
-    const double up = isYUp ? -1 : 1;
+    const double upwards = isYUp ? -1 : 1;
     const QPointF center = layer.place.center();
     for (const Vertex &corner : corners) {
-        const QPointF place((corner.x + 1) * half.width(), ((up * corner.y) + 1) * half.height());
+        const QPointF place((corner.x + 1) * half.width(), ((upwards * corner.y) + 1) * half.height());
         const QPointF turned = turn.map(place - center) + center + copy.moved;
         vertex.place
             = {.x = static_cast<float>((turned.x() / half.width()) - 1),
-               .y = static_cast<float>(up * ((turned.y() / half.height()) - 1)),
+               .y = static_cast<float>(upwards * ((turned.y() / half.height()) - 1)),
                .u = corner.u,
                .v = static_cast<float>((band.top() + (corner.v * band.height()) - part.top()) / part.height())};
         vertices.push_back(vertex);

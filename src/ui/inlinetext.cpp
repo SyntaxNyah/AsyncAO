@@ -200,7 +200,7 @@ void InlineText::collectElement(Box &box, double width, double raised)
     m_hasWaitingSpace = m_hasWaitingSpace || (element != nullptr && element->followsSpace);
     addWaitingSpace();
     const QMarginsF around = marginOf(box, width) + edgesOf(box, width);
-    const std::size_t place = m_pieces.size();
+    const std::size_t index = m_pieces.size();
     m_pieces.push_back({.kind = Kind::Element, .box = &box, .start = m_text.size(), .raised = raised});
     if (around.left() != 0) {
         addGap(QChar::Nbsp, around.left(), box.style);
@@ -215,7 +215,7 @@ void InlineText::collectElement(Box &box, double width, double raised)
         addWaitingSpace();
         addGap(QChar::Nbsp, around.right(), box.style);
     }
-    m_pieces.at(place).end = m_text.size();
+    m_pieces.at(index).end = m_text.size();
 }
 
 void InlineText::collectOther(Box &box, double width, double raised)
@@ -290,15 +290,15 @@ InlineText::LineHeight InlineText::heightOf(qsizetype start, qsizetype end) cons
         if (piece.start >= end || piece.end <= start) {
             continue;
         }
-        LineHeight own;
+        LineHeight pieceHeight;
         if (piece.kind == Kind::Other) {
             const Standing box = standingOf(*piece.box, m_paragraph.rect.width());
-            own = {.above = box.baseline, .below = box.height - box.baseline};
+            pieceHeight = {.above = box.baseline, .below = box.height - box.baseline};
         } else {
-            own = standing(piece.kind == Kind::Text ? piece.box->parent->style : piece.box->style);
+            pieceHeight = standing(piece.kind == Kind::Text ? piece.box->parent->style : piece.box->style);
         }
-        height.above = std::max(height.above, own.above + piece.raised);
-        height.below = std::max(height.below, own.below - piece.raised);
+        height.above = std::max(height.above, pieceHeight.above + piece.raised);
+        height.below = std::max(height.below, pieceHeight.below - piece.raised);
     }
     return height;
 }
@@ -363,12 +363,12 @@ double InlineText::layOut(double width)
             if (text.endsWith(QChar::LineSeparator)) {
                 text.chop(1);
             }
-            const double one = line.cursorToX(static_cast<int>(from));
-            const double other = line.cursorToX(static_cast<int>(to));
+            const double startX = line.cursorToX(static_cast<int>(from));
+            const double endX = line.cursorToX(static_cast<int>(to));
             fragments.at(j).push_back({.text = text,
-                                       .left = std::min(one, other),
+                                       .left = std::min(startX, endX),
                                        .baseline = baseline - piece.raised,
-                                       .width = std::abs(other - one)});
+                                       .width = std::abs(endX - startX)});
         }
         top += height.above + height.below;
     }
@@ -511,8 +511,8 @@ const InlineText *inlineTextOf(const Box &text)
         outermost = outermost->parent;
     }
     const auto &children = outermost->parent->children;
-    const auto place = std::ranges::find(children, outermost, [](const auto &child) { return child.get(); });
-    const auto index = static_cast<std::size_t>(place - children.begin());
+    const auto foundChild = std::ranges::find(children, outermost, [](const auto &child) { return child.get(); });
+    const auto index = static_cast<std::size_t>(foundChild - children.begin());
     const auto &texts = outermost->parent->inlineTexts;
     const auto found = std::ranges::find_if(texts, [index](const auto &lines) {
         return index >= lines->first() && index < lines->first() + lines->count();

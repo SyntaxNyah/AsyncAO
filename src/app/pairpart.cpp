@@ -132,13 +132,13 @@ bool PairPart::updateCharacters()
             m_shown, [&search](const ui::Model::Entry &entry) { return search.isStartOf(entry.value(u"name"_s)); });
     }
     const QString partner = view.partner ? QString::number(*view.partner) : QString();
-    const QString own = view.own ? QString::number(*view.own) : QString();
+    const QString ownNumber = view.own ? QString::number(*view.own) : QString();
     for (ui::Model::Entry &entry : m_shown) {
         const QString id = entry.value(u"id"_s);
         if (id == partner) {
             entry.insert(u"on"_s, flag(true));
         }
-        if (id == own) {
+        if (id == ownNumber) {
             entry.insert(u"own"_s, flag(true));
         }
     }

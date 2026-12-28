@@ -168,9 +168,9 @@ void LogsPage::show()
     QList<ui::Model::Entry> lines;
     const qsizetype first = m_page * linesOnPage;
     const QList<qsizetype> places = m_found.sliced(first, std::min(m_found.size() - first, linesOnPage));
-    for (const qsizetype place : places) {
-        const SavedLine &line = m_lines.at(place);
-        lines.append({{u"id"_s, QString::number(place)},
+    for (const qsizetype index : places) {
+        const SavedLine &line = m_lines.at(index);
+        lines.append({{u"id"_s, QString::number(index)},
                       {u"text"_s, line.text},
                       {u"server"_s, line.server},
                       {u"ooc"_s, flag(line.text.startsWith(u"[OOC]"))}});

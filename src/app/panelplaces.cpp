@@ -21,8 +21,8 @@ void PanelPlaces::setPanels(const QList<ui::PanelInfo> &panels)
 
 ui::PanelInfo PanelPlaces::infoOf(const QString &panel) const
 {
-    const auto known = std::ranges::find(m_panels, panel, &ui::PanelInfo::name);
-    return known != m_panels.end() ? *known : ui::PanelInfo{.name = panel};
+    const auto found = std::ranges::find(m_panels, panel, &ui::PanelInfo::name);
+    return found != m_panels.end() ? *found : ui::PanelInfo{.name = panel};
 }
 
 PanelPlaces::Place PanelPlaces::of(const QString &panel) const
@@ -71,8 +71,8 @@ QString PanelPlaces::open() const
         return m_chosen;
     }
     // The chosen one, or the first while there is none.
-    const auto known = std::ranges::find(m_panels, m_chosen, &ui::PanelInfo::name);
-    const auto chosen = known != m_panels.end() ? known : m_panels.begin();
+    const auto found = std::ranges::find(m_panels, m_chosen, &ui::PanelInfo::name);
+    const auto chosen = found != m_panels.end() ? found : m_panels.begin();
     if (const auto after = std::find_if(chosen, m_panels.end(), isThere); after != m_panels.end()) {
         return after->name;
     }

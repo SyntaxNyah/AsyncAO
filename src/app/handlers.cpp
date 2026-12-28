@@ -112,18 +112,18 @@ void Handlers::runValue(const QString &name, const ui::Argument &value)
     if (m_isLocked()) {
         return;
     }
-    const auto run = [this, &name, &value](const Value &known, const QString &part) {
-        const std::optional<QString> taken = read(value, known.offers);
+    const auto run = [this, &name, &value](const Value &registered, const QString &part) {
+        const std::optional<QString> taken = read(value, registered.offers);
         if (!taken) {
             refuse(name);
             return;
         }
         Q_EMIT starting();
-        known.handler(part, *taken);
+        registered.handler(part, *taken);
         Q_EMIT finished();
     };
-    if (const auto known = m_values.constFind(name); known != m_values.cend()) {
-        run(Value(*known), name);
+    if (const auto found = m_values.constFind(name); found != m_values.cend()) {
+        run(Value(*found), name);
         return;
     }
     for (const auto &[start, known] : m_valueStarts.asKeyValueRange()) {

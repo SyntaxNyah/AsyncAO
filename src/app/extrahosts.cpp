@@ -28,17 +28,17 @@ ExtraHosts::ExtraHosts(ui::Screen &screen, config::Settings &settings, Media &me
     });
     m_handlers.onAction(u"media.host.add"_s, [this](const QString &) { add(); });
     m_handlers.onNumber(u"media.host.remove"_s, {{u"media.hosts"_s}}, [this](int number) {
-        QStringList all = hosts();
-        if (number >= 0 && number < all.size()) {
-            all.remove(number);
-            set(all);
+        QStringList changedHosts = hosts();
+        if (number >= 0 && number < changedHosts.size()) {
+            changedHosts.remove(number);
+            set(changedHosts);
         }
     });
     m_handlers.onNumber(u"media.host.up"_s, {{u"media.hosts"_s}}, [this](int number) {
-        QStringList all = hosts();
-        if (number > 0 && number < all.size()) {
-            all.swapItemsAt(number, number - 1);
-            set(all);
+        QStringList changedHosts = hosts();
+        if (number > 0 && number < changedHosts.size()) {
+            changedHosts.swapItemsAt(number, number - 1);
+            set(changedHosts);
         }
     });
     connect(&m_settings, &config::Settings::valueChanged, this, [this](const QString &key) {
@@ -101,13 +101,13 @@ void ExtraHosts::add()
 
 void ExtraHosts::set(const QStringList &hosts)
 {
-    QVariantMap all = m_settings.extraHosts();
+    QVariantMap hostsByServer = m_settings.extraHosts();
     if (hosts.isEmpty()) {
-        all.remove(server());
+        hostsByServer.remove(server());
     } else {
-        all.insert(server(), hosts);
+        hostsByServer.insert(server(), hosts);
     }
-    m_settings.extraHosts.set(all);
+    m_settings.extraHosts.set(hostsByServer);
 }
 
 void ExtraHosts::show()

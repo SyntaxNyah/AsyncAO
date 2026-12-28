@@ -18,8 +18,8 @@ QString CharacterFile::option(const QString &name) const
 
 QString CharacterFile::emoteOption(const QString &emote, const QString &name) const
 {
-    const QString own = m_file.value(name, emote);
-    return own.isEmpty() ? option(name) : own;
+    const QString ofEmote = m_file.value(name, emote);
+    return ofEmote.isEmpty() ? option(name) : ofEmote;
 }
 
 QString CharacterFile::showname(const QString &folder, const Emote &emote) const
@@ -91,8 +91,8 @@ QList<CustomShout> CharacterFile::customShouts() const
 QString CharacterFile::shoutText(ao2::ShoutModifier shout, const QString &customShout) const
 {
     const auto text = [this](const QString &name, const QString &usual) {
-        const QString own = m_file.value(u"Shouts"_s, name + u"_message");
-        return own.isEmpty() ? usual : own;
+        const QString ownMessage = m_file.value(u"Shouts"_s, name + u"_message");
+        return ownMessage.isEmpty() ? usual : ownMessage;
     };
     switch (shout) {
     case ao2::ShoutModifier::hold_it:

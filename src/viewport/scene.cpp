@@ -51,8 +51,8 @@ void addArea(QList<QRect> &areas, QRect area)
         return;
     }
     while (true) {
-        const auto overlapping = std::ranges::find_if(std::as_const(areas),
-                                                      [&area](const QRect &known) { return known.intersects(area); });
+        const auto overlapping = std::ranges::find_if(
+            std::as_const(areas), [&area](const QRect &changedArea) { return changedArea.intersects(area); });
         if (overlapping == areas.cend()) {
             areas.append(area);
             return;
@@ -117,13 +117,13 @@ QList<WantedFrame> wantedFrames(const Shown &now, const Shown &next, qint64 most
     qint64 bytes = 0;
     const auto add = [&](const ShownLayer &layer, qsizetype frame) {
         const QImage &image = layer.picture.image(frame);
-        const WantedFrame one{
+        const WantedFrame wantedFrame{
             .image = image, .part = keptPart(layer.picture, frame), .hasSmallerCopies = layer.isReduced()};
-        const std::pair key(image.cacheKey(), one.hasSmallerCopies);
-        if (!one.part.isEmpty() && !known.contains(key)) {
+        const std::pair key(image.cacheKey(), wantedFrame.hasSmallerCopies);
+        if (!wantedFrame.part.isEmpty() && !known.contains(key)) {
             known.insert(key);
-            bytes += bytesOf(one);
-            wanted.append(one);
+            bytes += bytesOf(wantedFrame);
+            wanted.append(wantedFrame);
         }
     };
     // The next frame of every layer before the one after it, as all of them play at once. False when it is full.

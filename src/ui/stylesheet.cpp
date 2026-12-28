@@ -434,7 +434,7 @@ private:
         auto elements = std::make_shared<std::vector<Selector>>();
         std::ranges::copy_if(selectors, std::back_inserter(*elements),
                              [](const Selector &selector) { return selector.generatedBox.isEmpty(); });
-        const ParentSelectors own = std::move(elements);
+        const ParentSelectors ownSelectors = std::move(elements);
 
         QString declarations;
         const qsizetype bodyStart = m_position;
@@ -457,7 +457,7 @@ private:
             m_position = end + 1;
             const bool read = isConditional(text) ? readConditional(text, around, parent, selectors, depth)
                 : text.startsWith(u'@')           ? fail(u"%1 is not supported inside a rule"_s.arg(text))
-                                                  : readRule(text, around, own, depth + 1);
+                                                  : readRule(text, around, ownSelectors, depth + 1);
             if (!read) {
                 return false;
             }
@@ -487,11 +487,11 @@ private:
         }
         for (const Selector &selector : selectors) {
             rule.selector = selector;
-            Rule own = rule;
-            if (selector.generatedBox == selectionBox && !useForSelection(own)) {
+            Rule copy = rule;
+            if (selector.generatedBox == selectionBox && !useForSelection(copy)) {
                 return failAt(source, start, u"::selection can only have a color and a background-color"_s);
             }
-            m_sheet.m_rules.append(own);
+            m_sheet.m_rules.append(copy);
         }
         return true;
     }
@@ -703,8 +703,8 @@ std::optional<StyleSheet::Reach> StyleSheet::reachOf(const QBitArray &before, co
 {
     std::optional<Reach> reach;
     for (std::size_t i = 0; i < m_insideTests.size(); ++i) {
-        const auto place = static_cast<qsizetype>(i);
-        if (before.isNull() || before.testBit(place) != after.testBit(place)) {
+        const auto index = static_cast<qsizetype>(i);
+        if (before.isNull() || before.testBit(index) != after.testBit(index)) {
             reach = std::max(reach.value_or(Reach::Itself), m_insideTests.at(i).reach);
         }
     }
@@ -782,8 +782,8 @@ QList<qsizetype> StyleSheet::matchingRules(const Element &element, const MediaEn
         return size && container->query.matches({.viewport = *size, .isDark = false, .prefersReducedMotion = false});
     };
     QList<qsizetype> matching = possibleRules(element, generatedBox);
-    matching.removeIf([this, &element, &environment, &holds, generatedStates, known](qsizetype place) {
-        const Rule &rule = m_rules.at(place);
+    matching.removeIf([this, &element, &environment, &holds, generatedStates, known](qsizetype index) {
+        const Rule &rule = m_rules.at(index);
         return (rule.media && !rule.media->matches(environment))
             || (rule.selector.generatedStates & ~generatedStates) != States()
             || !matchesSelector(rule.selector, element, Compare::Everything, nullptr, known)
@@ -855,30 +855,31 @@ bool StyleSheet::changesBetween(QSizeF before, QSizeF after) const
 
 bool StyleSheet::hasStateRules(const Element &element) const
 {
-    return std::ranges::any_of(m_stateRules, [this, &element](qsizetype place) {
-        return dependsOnStatesOf(element, m_rules.at(place).selector, Depending::ItOrOthers);
+    return std::ranges::any_of(m_stateRules, [this, &element](qsizetype index) {
+        return dependsOnStatesOf(element, m_rules.at(index).selector, Depending::ItOrOthers);
     });
 }
 
 bool StyleSheet::hasStateRulesForOthers(const Element &element) const
 {
-    return std::ranges::any_of(m_stateRules, [this, &element](qsizetype place) {
-        return dependsOnStatesOf(element, m_rules.at(place).selector, Depending::OthersOnly);
+    return std::ranges::any_of(m_stateRules, [this, &element](qsizetype index) {
+        return dependsOnStatesOf(element, m_rules.at(index).selector, Depending::OthersOnly);
     });
 }
 
 bool StyleSheet::hasStateRulesForSiblings(const Element &element) const
 {
-    return std::ranges::any_of(m_stateRules, [this, &element](qsizetype place) {
-        const Selector &selector = m_rules.at(place).selector;
+    return std::ranges::any_of(m_stateRules, [this, &element](qsizetype index) {
+        const Selector &selector = m_rules.at(index).selector;
         return looksAtSiblings(selector) && dependsOnStatesOf(element, selector, Depending::OthersOnly);
     });
 }
 
 bool StyleSheet::dependsOnChildren(const Element &element) const
 {
-    const auto isAbout
-        = [](const Element &one) { return [&one](const SelectorPart &part) { return matchesElement(part, one); }; };
+    const auto isAbout = [](const Element &candidate) {
+        return [&candidate](const SelectorPart &part) { return matchesElement(part, candidate); };
+    };
     return std::ranges::any_of(m_contentTests, isAbout(element))
         || (!m_placeTests.empty() && std::ranges::any_of(element.children, [this, &isAbout](const auto &child) {
                return !child->isText() && std::ranges::any_of(m_placeTests, isAbout(*child));
@@ -887,8 +888,8 @@ bool StyleSheet::dependsOnChildren(const Element &element) const
 
 bool StyleSheet::matterToSiblings(const Element &element, const QStringList &classes, const QStringList &ids) const
 {
-    return std::ranges::any_of(m_siblingRules, [&](qsizetype place) {
-        const QList<SelectorPart> &parts = m_rules.at(place).selector.parts;
+    return std::ranges::any_of(m_siblingRules, [&](qsizetype index) {
+        const QList<SelectorPart> &parts = m_rules.at(index).selector.parts;
         for (qsizetype i = 0; i < parts.size(); ++i) {
             const SelectorPart &part = parts.at(i);
             if (anyNested(part, looksAtSiblings)) {
@@ -909,8 +910,8 @@ bool StyleSheet::matterToSiblings(const Element &element, const QStringList &cla
 
 bool StyleSheet::hasGeneratedBox(const Element &element, QStringView name) const
 {
-    return std::ranges::any_of(possibleRules(element, name), [this, &element](qsizetype place) {
-        return matchesSelector(m_rules.at(place).selector, element, Compare::AllButStates);
+    return std::ranges::any_of(possibleRules(element, name), [this, &element](qsizetype index) {
+        return matchesSelector(m_rules.at(index).selector, element, Compare::AllButStates);
     });
 }
 

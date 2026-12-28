@@ -116,16 +116,16 @@ void blur(QImage &picture, double deviation)
         std::ranges::transform(line, row.begin(), toByte);
     }
     line.resize(static_cast<std::size_t>(picture.height()));
-    const auto all = std::views::counted(picture.bits(), picture.sizeInBytes());
+    const auto bytes = std::views::counted(picture.bits(), picture.sizeInBytes());
     const auto stride = static_cast<std::size_t>(picture.bytesPerLine());
     const auto width = static_cast<std::size_t>(picture.width());
     for (std::size_t x = 0; x < width; ++x) {
         for (std::size_t y = 0; y < line.size(); ++y) {
-            line[y] = all[(y * stride) + x];
+            line[y] = bytes[(y * stride) + x];
         }
         blurLine(line, radius);
         for (std::size_t y = 0; y < line.size(); ++y) {
-            all[(y * stride) + x] = toByte(line[y]);
+            bytes[(y * stride) + x] = toByte(line[y]);
         }
     }
 }

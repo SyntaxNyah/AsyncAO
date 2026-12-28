@@ -31,11 +31,11 @@ void PageAssets::dropUnused()
 
 bool PageAssets::setPicture(const QString &name, const QImage &picture)
 {
-    const auto known = m_pictures.find(name);
-    if (known == m_pictures.end() || (known->isNull() && picture.isNull())) {
+    const auto found = m_pictures.find(name);
+    if (found == m_pictures.end() || (found->isNull() && picture.isNull())) {
         return false;
     }
-    *known = picture;
+    *found = picture;
     for (Node *node : m_ofName.values(name)) {
         node->item->setImage({}, picture);
         node->isOutdated = true;

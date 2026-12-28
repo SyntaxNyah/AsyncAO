@@ -65,8 +65,8 @@ QStringList BackgroundFile::positions() const
     for (const OldNames &usual : oldNames) {
         names.append(usual.position);
     }
-    const QStringList own = m_file.value(QString(), u"positions"_s).split(u',');
-    for (const QString &name : own) {
+    const QStringList listed = m_file.value(QString(), u"positions"_s).split(u',');
+    for (const QString &name : listed) {
         // Without a name before the part, there is no picture.
         if (!name.trimmed().section(partSeparator, 0, 0).isEmpty()) {
             names.append(name.trimmed());
@@ -78,9 +78,9 @@ QStringList BackgroundFile::positions() const
 
 QString BackgroundFile::desk(const QString &picture) const
 {
-    QString own = m_file.value(u"overlays"_s, picture);
-    if (!own.isEmpty()) {
-        return own;
+    QString overlay = m_file.value(u"overlays"_s, picture);
+    if (!overlay.isEmpty()) {
+        return overlay;
     }
     const auto *const old = std::ranges::find(oldNames, picture, &OldNames::picture);
     return old != oldNames.end() ? QString(old->desk) : picture + u"_overlay"_s;

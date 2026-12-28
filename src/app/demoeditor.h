@@ -50,8 +50,8 @@ public:
     void apply();
 
     // It changes places with the line before (-1) or after it (1). The pauses stay where they are.
-    [[nodiscard]] bool canMove(int by) const;
-    void move(int by);
+    [[nodiscard]] bool canMove(int steps) const;
+    void move(int steps);
 
     // It goes, with the pause before it. One line always stays.
     [[nodiscard]] bool canRemove() const { return canMove(-1) || canMove(1); }

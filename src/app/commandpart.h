@@ -48,7 +48,7 @@ private:
     [[nodiscard]] QList<GroupLook> groupLooks() const;
     void listGroups();
     void listCommands();
-    [[nodiscard]] const courtroom::CommandArgument *argumentAt(qsizetype place) const;
+    [[nodiscard]] const courtroom::CommandArgument *argumentAt(qsizetype index) const;
     void addForm(ui::Model &model) const;
     [[nodiscard]] QString lineToRead(const courtroom::CommandForm &form) const;
 

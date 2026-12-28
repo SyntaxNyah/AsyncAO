@@ -74,8 +74,9 @@ void MessageSoundPart::addTo(ui::Model &model) const
     m_search.addTo(model);
     model.texts.insert(u"sounds.always"_s, flag(m_courtroom.settings().soundWithoutPreanimation()));
     const QList<courtroom::ListedSound> sounds = m_courtroom.messageSound().list();
-    const auto known = std::ranges::find(sounds, chosen.value_or(QString()), &courtroom::ListedSound::sound);
-    model.texts.insert(u"sounds.chosen"_s, known != sounds.end() ? known->title : chosen.value_or(QString()));
+    const auto chosenSound = std::ranges::find(sounds, chosen.value_or(QString()), &courtroom::ListedSound::sound);
+    model.texts.insert(u"sounds.chosen"_s,
+                       chosenSound != sounds.end() ? chosenSound->title : chosen.value_or(QString()));
     // A server can have thousands.
     model.lists.insert(u"sounds.list"_s, m_list.isOpen() ? found() : QList<ui::Model::Entry>());
 }
