@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 SyntaxNyah
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "ui/borderimage.h"
 #include "ui/picturenode.h"
 #include "ui/screen.h"

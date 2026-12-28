@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Makes src/app/themes/default/fonts/icons.ttf from the shapes below.
 
 Needs fonttools and skia-pathops (pip install fonttools skia-pathops). Run it from the repository root after changing a shape.

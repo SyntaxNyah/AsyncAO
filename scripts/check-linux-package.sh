@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Whether a folder with a Linux program brings its libraries along: it may only need those listed here from the system,
 # and no newer glibc or libstdc++ than Qt itself, which decide on which distributions it starts.
 #

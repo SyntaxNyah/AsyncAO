@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 SyntaxNyah
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "app/extrahosts.h"
 #include "app/media.h"
 #include "app/proxysettings.h"

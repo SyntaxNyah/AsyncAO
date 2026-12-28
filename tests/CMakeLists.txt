@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # One QTest executable per test file; a test links the library it tests, never the app.
 
 find_package(Qt6 6.12 REQUIRED COMPONENTS Test)

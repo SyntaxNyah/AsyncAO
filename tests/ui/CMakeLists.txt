@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 asyncao_add_test(background LIBRARIES ao_ui)
 asyncao_add_test(borderimage LIBRARIES ao_ui)
 asyncao_add_test(movingpictures LIBRARIES ao_ui)

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Signs the app with a Developer ID and has Apple notarize it. Without a certificate it gets the signature that ARM
 # Macs need to start it at all. Fails if a certificate exists and signing breaks. See docs/CODE-SIGNING.md.
 set -euo pipefail

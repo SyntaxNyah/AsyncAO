@@ -129,7 +129,7 @@ Thank you everyone for spending the time to read this.
 
 ## License & free software
 
-AsyncAO is **free software**, licensed under the **[GNU GPL v3](LICENSE)**. Every library it uses is open source
+AsyncAO is **free software**, licensed under the **[GNU GPL v3](LICENSE) or later**. Every library it uses is open source
 under a licence that fits the GPL v3: Qt and FFmpeg (LGPL), aolib (MIT), QtKeychain, QtApng, libwebp and PCRE2
 (BSD), LLVM's libc++ (Apache-2.0 with the LLVM exception), and FreeType, HarfBuzz, libpng, zlib and libjpeg-turbo
 under their own. The fonts Inter and OpenDyslexic are under the SIL OFL 1.1.

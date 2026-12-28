@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 SyntaxNyah
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "../texturewindow.h"
 #include "images/areas.h"
 #include "viewport/viewport.h"

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Checks and conversions of values that come from outside, such as files and text fields.
 
 qt_add_library(ao_values STATIC

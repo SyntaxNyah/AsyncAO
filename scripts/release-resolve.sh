@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Decides whether this commit releases, and what. Writes proceed, version and
 # prerelease to GITHUB_OUTPUT. Needs a full clone and GH_TOKEN.
 # Usage: scripts/release-resolve.sh changelog|<version>

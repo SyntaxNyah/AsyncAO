@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 qt_add_library(ao_network STATIC
     proxy.cpp proxy.h
     proxybypass.cpp proxybypass.h

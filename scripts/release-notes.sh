@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Prints a version's release notes: its CHANGELOG section, which the
 # program shows when it offers the update, else the tag annotation, else a bare title.
 # Usage: scripts/release-notes.sh <version>

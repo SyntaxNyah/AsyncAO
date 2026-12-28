@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # AsyncAO 2 installs this over its own program and starts it. It unpacks the app next to itself and opens that.
 set -eu
 

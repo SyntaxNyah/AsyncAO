@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Open in Qt Creator with a Qt 6.12 kit, which tells CMake where Qt and the compiler are.
 
 cmake_minimum_required(VERSION 3.30)

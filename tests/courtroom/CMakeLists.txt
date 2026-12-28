@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 asyncao_add_test(commands LIBRARIES ao_courtroom)
 asyncao_add_test(assetaddresses LIBRARIES ao_courtroom)
 asyncao_add_test(session LIBRARIES ao_courtroom)

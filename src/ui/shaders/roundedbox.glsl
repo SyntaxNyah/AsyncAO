@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 SyntaxNyah
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // What every shader with rounded corners shares. The radii of the corners go top left, top right, bottom right,
 // bottom left; the first four count across and the others down.
 

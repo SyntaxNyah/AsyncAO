@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # ao_app is everything but main.cpp, so tests can link it without the executable.
 
 qt_add_library(ao_app STATIC

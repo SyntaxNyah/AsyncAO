@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # The one way to a package, for CI, releases and at home. The platform is the one this runs on.
 #
 # Usage: scripts/package.sh build [version] | pack | smoke | flatpak
