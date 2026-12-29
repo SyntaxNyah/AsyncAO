@@ -1421,6 +1421,10 @@ and color:
 | `players.reason`, `players.length`, `players.unit`, `players.forever` (bind) | The form for it |
 | `players.reason.long`, `players.length.wrong`, `players.unready`, `players.sure`, `players.sure.reason`, `players.sure.forever` | What is wrong with the form; the last question before it is sent |
 | `players.calling`, `players.calling.reason` | The player is about to call a moderator; the server wants to know why |
+| `login.can`, `login.open`, `login.named`; actions `login`, `login.send`, `login.cancel` | The player can log in, as a moderator or to an account; the window for it is open; the server wants a username too |
+| `login.username`, `login.password`, `login.remember` (bind), `login.unready` | What the player types, and that something is missing |
+| `login.refused`, `login.unencrypted`, `login.forgotten` | The server has refused the last login; the connection is not encrypted; a remembered password is gone when the program quits |
+| `login.unsupported` | The program does not know how to log in on this server. Its commands may still work |
 | actions `players.call`, `players.report`, `players.kick`, `players.ban`, `players.send`, `players.cancel` | |
 
 **Music and sound.**

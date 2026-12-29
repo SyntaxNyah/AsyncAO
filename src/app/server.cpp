@@ -54,10 +54,12 @@ void Server::connectServerSession()
             });
     connect(session, &courtroom::ServerSession::moderatorStateChanged, this, [this](ao2::AuthState state) {
         // A login that fails does not end an earlier one.
-        if (state != ao2::AuthState::failed) {
-            m_isModerator = state == ao2::AuthState::success;
-            Q_EMIT moderatorChanged();
+        if (state == ao2::AuthState::failed) {
+            Q_EMIT loginRefused();
+            return;
         }
+        m_isModerator = state == ao2::AuthState::success;
+        Q_EMIT moderatorChanged();
     });
     connect(session, &courtroom::ServerSession::removed, this,
             [this](courtroom::RemovalKind kind, const QString &reason) {

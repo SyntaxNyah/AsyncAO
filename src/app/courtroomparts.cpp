@@ -11,6 +11,7 @@
 #include "app/evidencepart.h"
 #include "app/grouppart.h"
 #include "app/judgepart.h"
+#include "app/loginpart.h"
 #include "app/logpart.h"
 #include "app/messagesoundpart.h"
 #include "app/musicpart.h"
@@ -42,6 +43,7 @@ CourtroomParts::CourtroomParts(ui::Screen &screen, Courtroom &courtroom, PanelPl
         new OocPart(screen, courtroom, this),
         new AreaPart(screen, courtroom, this),
         new PlayerPart(screen, courtroom, this),
+        new LoginPart(screen, courtroom, this),
         evidence,
         new MusicPart(screen, courtroom, this),
         pairing,

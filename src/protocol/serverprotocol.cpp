@@ -3,6 +3,9 @@
 
 #include "protocol/serverprotocol.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QStringList>
 
 #include <algorithm>
@@ -49,6 +52,44 @@ bool announcesJson(const ao2::PacketToClient &packet)
     return greeting != nullptr && greeting->value.compare(u"json"_s, Qt::CaseInsensitive) == 0;
 }
 
+QString encodeLogin(const LoginPacket &packet, bool isJson)
+{
+    constexpr QLatin1StringView header{"AUTH"};
+    if (isJson) {
+        const QJsonObject object{{u"$header"_s, header},
+                                 {u"credentials"_s, QJsonArray::fromStringList(packet.credentials)}};
+        return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
+    }
+    QStringList parts{header};
+    for (QString field : packet.credentials) {
+        parts.append(field.replace(u'#', u"<num>"_s)
+                         .replace(u'%', u"<percent>"_s)
+                         .replace(u'$', u"<dollar>"_s)
+                         .replace(u'&', u"<and>"_s));
+    }
+    parts.append(u"%"_s);
+    return parts.join(fieldSeparator);
+}
+
+// Servers know MEX and pair groups only as text. In JSON, those with an older aolib refuse MC for its new field
+// "no_repeat"; in text it is only one more bit.
+bool isAlwaysText(const ao2::PacketToServer &packet)
+{
+    return std::holds_alternative<ao2::MEXToServer>(packet) || std::holds_alternative<ao2::PGToServer>(packet)
+        || std::holds_alternative<ao2::PGP>(packet) || std::holds_alternative<ao2::MCToServer>(packet);
+}
+
+std::expected<QString, ProtocolError> encodePacket(const ao2::PacketToServer &packet, const LegacyFields &legacy,
+                                                   bool usesJson)
+{
+    const bool isJson = usesJson && !isAlwaysText(packet);
+    const auto frame = ao2::writePacket(packet, isJson ? ao2::WireFormat::Json : ao2::WireFormat::Text);
+    if (!frame) {
+        return std::unexpected(ProtocolError{.header = frame.error().header, .reason = frame.error().reason});
+    }
+    return isJson ? *frame : withLegacyFields(*frame, legacy);
+}
+
 } // namespace
 
 std::expected<ReceivedPacket, ProtocolError> ServerProtocol::receive(QStringView frame)
@@ -67,19 +108,12 @@ std::expected<ReceivedPacket, ProtocolError> ServerProtocol::receive(QStringView
 
 std::expected<QString, ProtocolError> ServerProtocol::encode(const OutgoingPacket &packet) const
 {
-    // Servers know MEX and pair groups only as text. In JSON, those with an older aolib refuse MC for its new field
-    // "no_repeat"; in text it is only one more bit.
-    const bool isAlwaysText = std::holds_alternative<ao2::MEXToServer>(packet.packet)
-        || std::holds_alternative<ao2::PGToServer>(packet.packet) || std::holds_alternative<ao2::PGP>(packet.packet)
-        || std::holds_alternative<ao2::MCToServer>(packet.packet);
-    const bool isJson = m_usesJson && !isAlwaysText;
-    const auto format = isJson ? ao2::WireFormat::Json : ao2::WireFormat::Text;
-    auto frame = ao2::writePacket(packet.packet, format);
+    const auto *login = std::get_if<LoginPacket>(&packet.packet);
+    const std::expected<QString, ProtocolError> frame = login != nullptr
+        ? encodeLogin(*login, m_usesJson)
+        : encodePacket(std::get<ao2::PacketToServer>(packet.packet), packet.legacy, m_usesJson);
     if (!frame) {
-        return std::unexpected(ProtocolError{.header = frame.error().header, .reason = frame.error().reason});
-    }
-    if (!isJson) {
-        *frame = withLegacyFields(*frame, packet.legacy);
+        return frame;
     }
     if (!packet.player) {
         return *frame;

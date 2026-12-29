@@ -538,6 +538,8 @@ void SessionTest::thePlayersActionsReachTheServer_data()
                           << u"CC#1#2#test-id#%"_s;
     QTest::newRow("ooc") << Action([](PlayerSession &session) { session.sendOoc(u"Nick"_s, u"50% & more"_s); })
                          << u"CT#Nick#50<percent> <and> more#%"_s;
+    QTest::newRow("login") << Action([](PlayerSession &session) { session.logIn({u"root"_s, u"a#b"_s}); })
+                           << u"AUTH#root#a<num>b#%"_s;
     QTest::newRow("area") << Action([](PlayerSession &session) { session.goToArea(u"Basement"_s); })
                           << u"MC#Basement#-1#%"_s;
     QTest::newRow("testimony") << Action([](PlayerSession &session) {

@@ -132,8 +132,8 @@ indistinguishable from flooding.
 `yellowtext flipping customobjections fastloading noencryption deskmod
 evidence cccc_ic_support arup casing_alerts modcall_reason looping_sfx
 additive effects y_offset expanded_desk_mods auth_packet prezoom
-custom_blips`, and from Akashi `command_packets several_players settings_list` — matching
-is case-insensitive.
+custom_blips`, one of `auth_password auth_basic` (see Logging in), and from Akashi
+`command_packets several_players settings_list` — matching is case-insensitive.
 
 Gating rules implemented:
 - MS fields ≥ 15 are honored only with `cccc_ic_support`.
@@ -141,6 +141,28 @@ Gating rules implemented:
 - `x&y` offsets are sent only with `y_offset` (else x-only).
 - Custom objection names (`4&name`) require `customobjections`.
 - `flipping` gates whether pair/self flips are rendered.
+
+## Logging in (`auth_password`, `auth_basic`)
+
+AO2 only has `AUTH` from the server: `AUTH#1#%` after a login as a moderator,
+`AUTH#0#%` when it failed, `AUTH#-1#%` after a logout. With one of these features,
+the client can send `AUTH` too, in place of a command in the OOC chat:
+
+| Feature | Client → server |
+|---|---|
+| `auth_password` | `AUTH#<password>#%` |
+| `auth_basic` | `AUTH#<username>#<password>#%` |
+
+- A server announces **exactly one** method, the one that it uses, in addition to
+  `auth_packet`. The packet does not name it again.
+- Another `auth_<name>` is free for other methods. A client that does not know the
+  name, or finds more than one, says so and leaves it to the server's commands.
+- Fields are escaped as usual. In JSON it is
+  `{"$header": "AUTH", "credentials": ["<username>", "<password>"]}`.
+- The answers stay those of AO2. `AUTH#1#%` is only for moderators: a login to the
+  account of a player is confirmed in the OOC chat. So is everything else, such as
+  a wait after too many attempts.
+- Servers should count failed attempts the same way as for their command.
 
 ## Commands as packets (`command_packets`, Akashi)
 

@@ -24,9 +24,9 @@ Q_STATIC_LOGGING_CATEGORY(lcSound, "ao.app.sound", QtInfoMsg)
 // A screen can hold on to the courtroom for a moment after the session has ended, and the courtroom needs its sound.
 struct Session::Stage
 {
-    Stage(const std::shared_ptr<Room> &room, config::Settings &settings, Inventory &inventory, ChatLogs &logs,
-          media::MediaManager &media, audio::AudioPlayer::Device device)
-        : player(device), volumes(settings, player), courtroom(room, settings, inventory, media, player),
+    Stage(const std::shared_ptr<Room> &room, config::Settings &settings, passwords::PasswordStore &passwords,
+          Inventory &inventory, ChatLogs &logs, media::MediaManager &media, audio::AudioPlayer::Device device)
+        : player(device), volumes(settings, player), courtroom(room, settings, passwords, inventory, media, player),
           file(ChatLogs::start(room->server().name)), record(logs, *room, courtroom, settings, file),
           demo(logs, *room, settings, file)
     {
@@ -40,10 +40,11 @@ struct Session::Stage
     DemoRecord demo;
 };
 
-Session::Session(int number, std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory,
-                 ChatLogs &logs, media::MediaManager &media, audio::AudioPlayer::Device device)
+Session::Session(int number, std::shared_ptr<Room> room, config::Settings &settings,
+                 passwords::PasswordStore &passwords, Inventory &inventory, ChatLogs &logs, media::MediaManager &media,
+                 audio::AudioPlayer::Device device)
     : m_number(number), m_room(std::move(room)),
-      m_stage(std::make_shared<Stage>(m_room, settings, inventory, logs, media, device)),
+      m_stage(std::make_shared<Stage>(m_room, settings, passwords, inventory, logs, media, device)),
       m_courtroom(m_stage, &m_stage->courtroom), m_places(std::make_shared<PanelPlaces>())
 {
     connect(&m_stage->player, &audio::AudioPlayer::outputFailed, this, [](const QString &problem) {

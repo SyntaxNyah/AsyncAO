@@ -460,7 +460,8 @@ void MusicPartTest::musicGoesOnWithoutThePageAndEndsWithTheCourtroom()
     QTRY_VERIFY(!isHeard(0));
 
     // A new one begins with what the server asked for last.
-    m_courtroom = std::make_shared<Courtroom>(m_room, *m_settings, *m_inventory, m_media->manager(), *m_sound);
+    m_courtroom
+        = std::make_shared<Courtroom>(m_room, *m_settings, *m_passwords, *m_inventory, m_media->manager(), *m_sound);
     QTRY_VERIFY(isHeard(0));
 }
 

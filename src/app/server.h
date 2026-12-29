@@ -84,6 +84,7 @@ Q_SIGNALS:
     // It can come many times in a row, while people join.
     void playersChanged();
     void moderatorChanged();
+    void loginRefused();
     void packetReceived(const ao::protocol::ReceivedPacket &packet);
 
 private:

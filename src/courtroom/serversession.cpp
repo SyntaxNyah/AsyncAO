@@ -155,6 +155,9 @@ void ServerSession::handle(const ao2::FL &packet)
     replaceDetails({.hardwareId = m_details->hardwareId,
                     .features = ServerFeatures(packet.features),
                     .characterCount = m_details->characterCount});
+    if (m_details->features.loginMethod() == LoginMethod::Unsupported) {
+        qCWarning(lcServer) << "no known way to log in, or more than one:" << packet.features;
+    }
     Q_EMIT featuresChanged(m_details->features);
 }
 

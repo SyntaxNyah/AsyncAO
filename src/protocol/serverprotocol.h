@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 #include <QStringView>
 
 #include <ao2/codec.h>
@@ -11,6 +12,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <variant>
 #include <vector>
 
 namespace ao::protocol {
@@ -38,11 +40,17 @@ struct LegacyFields
     std::map<qsizetype, QString> replaced;
 };
 
+// AUTH from a client, which aolib 2.7 does not know. The login method in FL tells what belongs in it.
+struct LoginPacket
+{
+    QStringList credentials;
+};
+
 struct OutgoingPacket
 {
     // The first player of a connection has no number here.
     std::optional<int> player;
-    ao2::PacketToServer packet;
+    std::variant<ao2::PacketToServer, LoginPacket> packet;
     LegacyFields legacy;
 };
 

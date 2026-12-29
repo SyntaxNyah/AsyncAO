@@ -7,7 +7,11 @@
     <div id="players-search-clear" class="close" if="players.search.any" on-click="players.search.clear"><div class="icon icon-close"></div></div>
   </div>
   <div class="call-moderator">
-    <button id="players-call" if="!players.calling" on-click="players.call">Call a moderator</button>
+    <div class="moderator-buttons" if="!players.calling">
+      <button id="players-call" on-click="players.call">Call a moderator</button>
+      <button id="players-login" if="login.can" on-click="login">Log in</button>
+    </div>
+    <div class="login-unsupported" if="login.unsupported">AsyncAO does not know how to log in here. Use the command of the server in the OOC chat.</div>
     <div class="player-task" if="players.calling">
       <input id="players-reason" class.wrong="{players.reason.long}" if="players.calling.reason" bind="players.reason" placeholder="What is it about?" on-submit="players.send">
       <div class="player-problem" if="players.reason.long">The reason is too long.</div>

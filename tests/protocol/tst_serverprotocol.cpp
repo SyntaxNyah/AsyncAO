@@ -11,6 +11,7 @@
 
 using namespace Qt::StringLiterals;
 using ao::protocol::LegacyFields;
+using ao::protocol::LoginPacket;
 using ao::protocol::OutgoingPacket;
 using ao::protocol::ServerProtocol;
 
@@ -60,6 +61,7 @@ private Q_SLOTS:
     void serversOfOldGetFewerFields();
     void jsonIgnoresWhatServersOfOldNeed();
     void looksAndGroupsAreAlwaysText();
+    void aLoginIsWrittenInBothForms();
     void badFramesAreErrors_data();
     void badFramesAreErrors();
     void errorsNameTheirPacket();
@@ -321,6 +323,20 @@ void ServerProtocolTest::jsonIgnoresWhatServersOfOldNeed()
 
     QCOMPARE(json[u"name"].toString(), u"Phoenix"_s);
     QCOMPARE(json[u"message"].toString(), u"hello"_s);
+}
+
+void ServerProtocolTest::aLoginIsWrittenInBothForms()
+{
+    ServerProtocol protocol;
+    constexpr int number = 4;
+    OutgoingPacket login{.player = {}, .packet = LoginPacket{{u"root"_s, u"50% & <$#"_s}}, .legacy = {}};
+    QCOMPARE(protocol.encode(login).value(), u"AUTH#root#50<percent> <and> <<dollar><num>#%"_s);
+    login.player = number;
+    QVERIFY(protocol.encode(login).value().startsWith(u"@4#AUTH#root#"));
+
+    QVERIFY(protocol.receive(u"decryptor#json#%"_s).has_value());
+    login.player.reset();
+    QCOMPARE(protocol.encode(login).value(), uR"({"$header":"AUTH","credentials":["root","50% & <$#"]})"_s);
 }
 
 void ServerProtocolTest::looksAndGroupsAreAlwaysText()

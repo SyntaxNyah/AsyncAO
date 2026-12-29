@@ -428,6 +428,11 @@ void PlayerSession::callModerator(const QString &reason, std::optional<int> play
          firstFields(takesReason ? withReason : withoutReason));
 }
 
+void PlayerSession::logIn(const QStringList &credentials)
+{
+    Q_EMIT packetReady({.player = {}, .packet = protocol::LoginPacket{credentials}, .legacy = {}});
+}
+
 void PlayerSession::kick(int player, const QString &reason)
 {
     send(ao2::MA{.player_id = player, .duration_minutes = 0, .reason = reason, .extras = {}});

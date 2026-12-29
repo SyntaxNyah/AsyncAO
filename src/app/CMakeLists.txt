@@ -48,6 +48,8 @@ qt_add_library(ao_app STATIC
     lettermotion.cpp lettermotion.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
+    login.cpp login.h
+    loginpart.cpp loginpart.h
     logpart.cpp logpart.h
     logspage.cpp logspage.h
     mainwindow.cpp mainwindow.h
@@ -143,6 +145,7 @@ set(theme_files
     modules/hotkeys.html
     modules/folder-name.html
     modules/judge.html
+    modules/login.html
     modules/log.html
     modules/log-lines.html
     modules/music.html
@@ -196,6 +199,7 @@ set(theme_files
     styles/hotkeys.css
     styles/icons.css
     styles/judge.css
+    styles/login.css
     styles/log.css
     styles/music.css
     styles/ooc.css

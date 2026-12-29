@@ -8,6 +8,7 @@
 #include "app/evidence.h"
 #include "app/evidencepictures.h"
 #include "app/inventory.h"
+#include "app/login.h"
 #include "app/messagesoundchoice.h"
 #include "app/pairing.h"
 #include "app/pairplacesender.h"
@@ -23,6 +24,7 @@
 #include "look/look.h"
 #include "look/texteffects.h"
 #include "media/mediamanager.h"
+#include "passwords/passwordstore.h"
 #include "stage/musicplayer.h"
 #include "stage/sounds.h"
 #include "stage/sprites.h"
@@ -114,8 +116,8 @@ class Courtroom : public QObject
     Q_OBJECT
 
 public:
-    Courtroom(std::shared_ptr<Room> room, config::Settings &settings, Inventory &inventory, media::MediaManager &media,
-              audio::AudioPlayer &player);
+    Courtroom(std::shared_ptr<Room> room, config::Settings &settings, passwords::PasswordStore &passwords,
+              Inventory &inventory, media::MediaManager &media, audio::AudioPlayer &player);
     Q_DISABLE_COPY_MOVE(Courtroom)
     ~Courtroom() override;
 
@@ -166,6 +168,7 @@ public:
 
     [[nodiscard]] MessageSoundChoice &messageSound() { return m_messageSound; }
 
+    [[nodiscard]] Login &login() { return m_login; }
     void goToArea(const QString &area) { m_room->goToArea(area); }
     void callModerator(const QString &reason) { m_room->callModerator(reason); }
     void report(int player, const QString &reason) { m_room->report(player, reason); }
@@ -331,6 +334,7 @@ private:
     bool colorWritten();
 
     std::shared_ptr<Room> m_room;
+    Login m_login;
     config::Settings &m_settings;
     media::MediaManager &m_media;
     stage::Sprites m_sprites;

@@ -40,6 +40,18 @@ inline constexpr QLatin1StringView shownames{"cccc_ic_support"};
 inline constexpr QLatin1StringView verticalOffsets{"y_offset"};
 } // namespace feature
 
+// How a server lets players log in with AUTH, which it names in FL.
+enum class LoginMethod {
+    // Only with a command.
+    None,
+    // "auth_password": the password that all moderators share.
+    Password,
+    // "auth_basic": a username and a password.
+    Basic,
+    // Another one, or more than one, which no server should announce.
+    Unsupported,
+};
+
 // What a server says it can do.
 class ServerFeatures
 {
@@ -48,6 +60,7 @@ public:
     explicit ServerFeatures(const QStringList &names);
 
     [[nodiscard]] bool has(QLatin1StringView name) const { return m_names.contains(name); }
+    [[nodiscard]] LoginMethod loginMethod() const;
 
 private:
     QStringList m_names;

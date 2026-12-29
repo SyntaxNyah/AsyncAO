@@ -1,0 +1,16 @@
+<!-- Logging in as a moderator, or to an account of the server. -->
+<link rel="stylesheet" href="styles/server-notices.css">
+<link rel="stylesheet" href="styles/login.css">
+<div id="login-window" class="server-question login" if="login.open">
+  <div class="notice-title">Log in</div>
+  <div class="login-problem" if="login.refused">The server has refused this login.</div>
+  <input id="login-username" if="login.named" bind="login.username" placeholder="Username" on-submit="login.send">
+  <input id="login-password" type="password" bind="login.password" placeholder="Password" on-submit="login.send">
+  <label class="tick"><input type="checkbox" id="login-remember" bind="login.remember">Remember on this computer</label>
+  <div class="login-problem" if="login.remember && login.forgotten">This computer does not store passwords. AsyncAO forgets it when you quit.</div>
+  <div class="login-problem" if="login.unencrypted">The connection to this server is not encrypted, so others on the way could read the password.</div>
+  <div class="notice-buttons">
+    <button id="login-cancel" on-click="login.cancel">Cancel</button>
+    <button id="login-send" class="strong" disabled="{login.unready}" on-click="login.send">Log in</button>
+  </div>
+</div>

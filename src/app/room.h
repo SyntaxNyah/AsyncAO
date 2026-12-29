@@ -94,6 +94,8 @@ public:
     [[nodiscard]] int number() const { return m_number; }
     // After a login the server has agreed to.
     [[nodiscard]] bool isModerator() const { return m_server->isModerator(); }
+    // With what the login method of the server asks for.
+    void logIn(const QStringList &credentials);
     void report(int player, const QString &reason);
     void callModerator(const QString &reason);
     void kick(int player, const QString &reason);
@@ -184,6 +186,8 @@ Q_SIGNALS:
     void areasChanged();
     // The players, bundled because servers tell every detail on its own, or what this one may do.
     void playersChanged();
+    // A login of any player on the connection.
+    void loginRefused();
     void evidenceChanged();
     // The health, the testimony or who may judge.
     void courtChanged();
@@ -204,6 +208,7 @@ Q_SIGNALS:
     void pairInvitationChanged();
 
     void reportRequested(const QString &reason, std::optional<int> player, QPrivateSignal);
+    void logInRequested(const QStringList &credentials, QPrivateSignal);
     void kickRequested(int player, const QString &reason, QPrivateSignal);
     void banRequested(int player, std::optional<int> minutes, const QString &reason, QPrivateSignal);
     void goToAreaRequested(const QString &area, QPrivateSignal);

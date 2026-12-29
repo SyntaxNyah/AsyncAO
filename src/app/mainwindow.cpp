@@ -93,8 +93,9 @@ void MainWindow::enter(const std::shared_ptr<Room> &room)
     Session *session
         = m_sessions
               .insert(last != m_sessions.rend() ? last.base() : m_sessions.end(),
-                      std::make_unique<Session>(++m_lastSession, room, *m_services.settings, *m_services.inventory,
-                                                *m_services.chatLogs, m_services.media->manager(), m_services.sound))
+                      std::make_unique<Session>(++m_lastSession, room, *m_services.settings, *m_services.passwords,
+                                                *m_services.inventory, *m_services.chatLogs,
+                                                m_services.media->manager(), m_services.sound))
               ->get();
     connect(session, &Session::changed, this, &MainWindow::showSessions);
     const auto showPlaceInFront = [this, session] {

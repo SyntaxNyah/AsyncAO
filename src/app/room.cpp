@@ -70,6 +70,7 @@ void Room::connectServer()
         }
     });
     connect(server, &Server::moderatorChanged, this, &Room::playersChanged);
+    connect(server, &Server::loginRefused, this, &Room::loginRefused);
     connect(server, &Server::ended, this, &Room::end);
     connect(server, &Server::lost, this, &Room::onLost);
     connect(server, &Server::connectionMade, this, &Room::onConnectionMade);
@@ -257,6 +258,7 @@ void Room::sendRequests()
     connect(this, &Room::editEvidenceRequested, player, &courtroom::PlayerSession::editEvidence);
     connect(this, &Room::removeEvidenceRequested, player, &courtroom::PlayerSession::removeEvidence);
     connect(this, &Room::reportRequested, player, &courtroom::PlayerSession::callModerator);
+    connect(this, &Room::logInRequested, player, &courtroom::PlayerSession::logIn);
     connect(this, &Room::kickRequested, player, &courtroom::PlayerSession::kick);
     connect(this, &Room::banRequested, player, &courtroom::PlayerSession::ban);
 }
@@ -404,6 +406,11 @@ void Room::callModerator(const QString &reason)
 void Room::report(int player, const QString &reason)
 {
     Q_EMIT reportRequested(reason, player, QPrivateSignal());
+}
+
+void Room::logIn(const QStringList &credentials)
+{
+    Q_EMIT logInRequested(credentials, QPrivateSignal());
 }
 
 void Room::kick(int player, const QString &reason)

@@ -59,6 +59,8 @@ public Q_SLOTS:
     void playSong(const QString &track, const QString &showname, const ao2::MusicEffects &effects);
     // About a player, by their number on the server, or about nobody.
     void callModerator(const QString &reason, std::optional<int> player = {});
+    // With what the login method of the server asks for.
+    void logIn(const QStringList &credentials);
     // Only moderators can use kick() and ban().
     void kick(int player, const QString &reason);
     // A ban without minutes is permanent.
