@@ -150,6 +150,10 @@ QStringList unknownNames(const ui::Element &markup, const QList<const Handlers *
     for (const auto &attribute : {u"on-click"_s, u"on-double-click"_s, u"on-right-click"_s, u"on-submit"_s}) {
         check(ui::parseAction(markup.attributes.value(attribute)).name, &Handlers::knowsAction);
     }
+    if (const QString through = markup.attributes.value(u"scroll-through"_s); !through.isEmpty()) {
+        check(through + u".next"_s, &Handlers::knowsAction);
+        check(through + u".previous"_s, &Handlers::knowsAction);
+    }
     if (!markup.attributes.contains(u"readonly"_s)) {
         check(markup.attributes.value(u"bind"_s), &Handlers::knowsValue);
     }

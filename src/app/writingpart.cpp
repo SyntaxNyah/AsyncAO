@@ -6,6 +6,8 @@
 #include "app/chattext.h"
 #include "ui/flag.h"
 
+#include <algorithm>
+
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
@@ -15,6 +17,15 @@ WritingPart::WritingPart(ui::Screen &screen, Courtroom &courtroom, QObject *page
     : CourtroomPart(screen, courtroom, page)
 {
     connect(&m_list, &OpenState::changed, this, &WritingPart::changed);
+    onStep(u"color"_s, [this](int step) {
+        constexpr int count = static_cast<int>(ao2::TextColor::grey) + 1;
+        const ao2::TextColor color = m_courtroom.selectedText().isEmpty()
+            ? m_courtroom.textColor()
+            : courtroom::selectedMarks(m_courtroom.draft()).color;
+        // One that no menu has can only come from the server.
+        const auto place = std::min<qsizetype>(static_cast<int>(color), count - 1);
+        m_courtroom.pickColor(static_cast<ao2::TextColor>(stepFrom(place, step, count)));
+    });
     m_handlers.onAction(u"color.pick"_s, [this](const QString &name) {
         if (const auto color = textColorNamed(name)) {
             m_list.close();

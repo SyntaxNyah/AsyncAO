@@ -3,6 +3,8 @@
   .pill.on { background-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
   .pill:disabled, .pill:disabled:hover { color: var(--faint); }
   .name { max-width: 110px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* Always as wide, so that it stays under the mouse that scrolls through the names. */
+  .name.chosen { width: 110px; text-align: center; }
   .more { width: 28px; padding: 0; justify-content: center; }
   .more::before { content: "n"; font-family: "AsyncAO Icons"; font-size: 9px; rotate: 180deg; }
   .more.open { background-color: var(--line); color: var(--text); }

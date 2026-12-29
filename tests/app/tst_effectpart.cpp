@@ -106,6 +106,16 @@ void EffectPartTest::effectsComeFromTheServerAndTheCharacter()
     click(u"effects-list"_s);
     click(u"effect-3"_s);
     QCOMPARE(text(u"effects.chosen"_s), QString());
+    // From none to the last and on to the first.
+    for (const QString &expected : {u"flames"_s, u"hearts"_s}) {
+        Q_EMIT m_screen->actionRequested(written(u"effects.previous"_s));
+        QCOMPARE(text(u"effects.chosen"_s), expected);
+    }
+    for (const QString &expected : {u"flames"_s, QString(), u"realization"_s}) {
+        Q_EMIT m_screen->actionRequested(written(u"effects.next"_s));
+        QCOMPARE(text(u"effects.chosen"_s), expected);
+    }
+    Q_EMIT m_screen->actionRequested(written(u"effects.previous"_s));
     Q_EMIT m_screen->valueEdited(u"effects.flash"_s, typed(u"true"_s));
     QCOMPARE(said().value(Field::Effect), u"realization|fire|sfx-realization"_s);
 }

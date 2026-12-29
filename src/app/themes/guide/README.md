@@ -331,6 +331,7 @@ is typed can be several words, in any order.
 | `on-click`, `on-double-click` | The element is clicked. The first of two clicks also counts as one |
 | `on-right-click` | The same with the right button. In an `<input>` the cursor goes there first, unless that is in the selected words |
 | `on-submit` | Enter in a line to write in |
+| `scroll-through="position"` | The mouse wheel turns over the element: runs `position.next`, or `position.previous` for up. It works for `emote`, `position`, `color`, `effects`, `sounds` and everything else that has both actions |
 | `preview="{e.id}"` | The mouse is on the element. AsyncAO shows what the entry is, for emotes and evidence |
 | `bind="…"` | What is written, ticked, moved or chosen here is this value, in both directions |
 | `readonly="yes"` | An `<input>` that shows its text and cannot be written in |
@@ -1320,7 +1321,7 @@ and color:
 | `preanimation` (bind) | |
 | `immediate` (bind), `immediate.can`, `immediate.off` | The text appears while the preanimation plays; whether the server knows that; there is no preanimation to play |
 | `additive` (bind), `additive.can` | The text goes on after that of the player's last message; whether the server knows that |
-| `color`, `color.<name>`, `color.open`, `color.selected`; actions `color.pick(name)`, `color.list` | The color of the text: `white` for the usual one, `green`, `red`, `orange`, `blue`, `yellow`, `pink`, `cyan`, `grey`. While words are selected, picking one colors only them |
+| `color`, `color.<name>`, `color.open`, `color.selected`; actions `color.pick(name)`, `color.list`, `color.next`, `color.previous` | The color of the text: `white` for the usual one, `green`, `red`, `orange`, `blue`, `yellow`, `pink`, `cyan`, `grey`. While words are selected, picking one colors only them |
 | list `say.colors`: `length`, `color` | The colors of what is written so far, for `colors` of the field |
 | `marks.shown` | Words are selected in `say`, and the popup for them was not closed |
 | `marks.bold`, `marks.italic`, `marks.shake`, `marks.flash`, `marks.pause`; actions with the same names | What the selected words have; gives it to them, or takes it back. Shaking, flashing and waiting happen right before the words, or at the cursor while nothing is selected. Only AsyncAO shows bold and italic |
@@ -1333,7 +1334,7 @@ and color:
 | `muted` | The server takes nothing from the player |
 | `notice`; action `notice.close` | What the server has to tell the player; closing it brings the next one |
 | `clock.0` … `clock.4`, `clock.0.running` …, `clocks.any` | Which clocks the server shows, and which of them run |
-| list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; actions `emote(id)`, `emote.next` | |
+| list `emotes`: `id`, `name`, `icon`, `icon.on`, `on`; actions `emote(id)`, `emote.next`, `emote.previous` | |
 | `emote.preview`, `emote.preview.name`, `emote.preview.missing` | The player looks at an emote, with the mouse or because it is held, and `emote.preview.name` is its name. For the mouse, its button needs `preview="{e.id}"`. The character appears in the element with the id `emote-preview`. Where the element is shown all the time, it has the chosen emote while the player looks at none |
 | `emote.preview.held`; actions `emote.hold(id)`, `emote.preview.close` | The preview of this emote stays, for example after a right click, until it is closed. It changes to the emote that the player chooses. |
 | `emote.preview.preanimation`, `.idle`, `.talking`, `.after`; `emote.preview.can.preanimation`, `.idle`, `.talking`, `.after`; action `emote.preview.play(name)` | Which picture of the held emote plays: before the text, without it, during it or after it; and which of them the emote has |
@@ -1379,13 +1380,13 @@ and color:
 | `shouts.name`, `shouts.any`, `shouts.several`, `shouts.off`, `shouts.open` | The custom one; there is one; several; none can be used; the list is open |
 | list `shouts.list`: `id`, `name`, `on`; actions `shouts.choose(name)`, `shouts.pick(id)`, `shouts.list` | |
 | `effects.flash`, `effects.shake`, `effects.slide` (bind), `effects.can.shake`, `effects.can.slide` | What the next message does to the scene, and whether the server takes it |
-| list `effects.list`: `id`, `name`, `on`; `effects.chosen`, `effects.any`, `effects.off`, `effects.open`; actions `effects.list`, `effects.pick(id)` | Effects of the character and the server |
-| `sounds.changed`, `sounds.usual`, `sounds.chosen`, `sounds.silenced`, `sounds.off`, `sounds.open`; actions `sounds.list`, `sounds.usual`, `sounds.silent`, `sounds.pick(sound)`, `sounds.play(sound)` | The sound of the player's messages: another one than the emote's, its title, or none. `sounds.play` is only for the player to hear |
+| list `effects.list`: `id`, `name`, `on`; `effects.chosen`, `effects.any`, `effects.off`, `effects.open`; actions `effects.list`, `effects.pick(id)`, `effects.next`, `effects.previous` | Effects of the character and the server |
+| `sounds.changed`, `sounds.usual`, `sounds.chosen`, `sounds.silenced`, `sounds.off`, `sounds.open`; actions `sounds.list`, `sounds.usual`, `sounds.silent`, `sounds.pick(sound)`, `sounds.next`, `sounds.previous`, `sounds.play(sound)` | The sound of the player's messages: another one than the emote's, its title, or none. `sounds.play` is only for the player to hear |
 | list `sounds.list`: `id`, `sound`, `title`, `on` | Those of the character and the server, while the menu is open |
 | `sounds.search` (bind); actions `sounds.search.clear`, `sounds.pick-text`, `sounds.play-text` | Searches the list, and can be the name of any other sound. |
 | `sounds.always` (bind) | The chosen sound also plays without a preanimation |
 | `position`, `position.usual`, `position.changed`, `position.any`, `position.off`, `position.open`, `position.searching` | |
-| list `position.list`: `name`, `picture`, `on`; actions `position.list`, `position.pick(name)`, `position.next` | |
+| list `position.list`: `name`, `picture`, `on`; actions `position.list`, `position.pick(name)`, `position.next`, `position.previous` | |
 
 **Log and out-of-character chat.**
 
@@ -1433,6 +1434,7 @@ and color:
 | list `areas`: `id`, `name`, `players`, `status`, `status.class`, `manager`, `lock`, `lock.class`; action `areas.go(id)` | |
 | `areas.search` (bind), `areas.none`, `areas.unfound`; action `areas.search.clear` | |
 | list `players`: `id`, `name`, `character`, `ooc`, `area`, `icon`, `initials`, `ipid`, `own`, `on`; action `players.choose(id)` | |
+| `players.total` | How many players are on the whole server, for example `<div if="players.total">{players.total} online</div>`. Empty when the server does not say it. The default theme does not show it |
 | `players.count`, `players.none`, `players.unfound`, `players.search` (bind); action `players.search.clear` | |
 | list `players`: `invitable`; action `pair.invite(id)` | Whether the chosen player can be invited to a pair group |
 | list `players`: `mutable`, `muted`; action `players.mute` | Whether the chosen player has a character to mute, and is muted. Their messages do not show then |

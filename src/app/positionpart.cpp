@@ -6,12 +6,20 @@
 #include "ui/flag.h"
 
 #include <algorithm>
+#include <chrono>
 #include <iterator>
+#include <utility>
 
 namespace ao::app {
 
 using namespace Qt::StringLiterals;
 using ui::flag;
+
+namespace {
+
+constexpr std::chrono::milliseconds pauseBeforeTelling{500};
+
+} // namespace
 
 PositionPart::PositionPart(ui::Screen &screen, Courtroom &courtroom, QObject *page)
     : CourtroomPart(screen, courtroom, page)
@@ -25,19 +33,24 @@ PositionPart::PositionPart(ui::Screen &screen, Courtroom &courtroom, QObject *pa
     // Without a name, the usual one of the character.
     m_handlers.onAction(u"position.pick"_s, {{u"position.list"_s, u"name"_s}}, [this](const QString &name) {
         m_list.close();
+        m_tellServer.stop();
         m_courtroom.moveTo(name);
         Q_EMIT changed();
         goOnWriting();
     });
     m_handlers.onAction(u"position.use"_s, [this](const QString &name) {
         if (m_courtroom.room().character()) {
+            m_tellServer.stop();
             m_courtroom.moveTo(name.trimmed());
             Q_EMIT changed();
         }
     });
-    m_handlers.onAction(u"position.next"_s, [this](const QString &) {
+    m_tellServer.setSingleShot(true);
+    m_tellServer.setInterval(pauseBeforeTelling);
+    connect(&m_tellServer, &QTimer::timeout, this, [this] { m_courtroom.moveTo(m_courtroom.position()); });
+    onStep(u"position"_s, [this](int step) {
         if (m_courtroom.room().character()) {
-            m_wantsNext = true;
+            m_steps += step;
             m_courtroom.positions().find();
             moveOn();
         }
@@ -45,11 +58,11 @@ PositionPart::PositionPart(ui::Screen &screen, Courtroom &courtroom, QObject *pa
     // There are other places then.
     connect(&courtroom.room(), &Room::backgroundChanged, this, [this] {
         m_list.close();
-        m_wantsNext = false;
+        m_steps = 0;
     });
     connect(&courtroom.positions(), &Positions::changed, this, [this] {
         // The background's file can come meanwhile, and then it all starts again.
-        if (m_list.isOpen() || m_wantsNext) {
+        if (m_list.isOpen() || m_steps != 0) {
             m_courtroom.positions().find();
         }
         moveOn();
@@ -59,17 +72,22 @@ PositionPart::PositionPart(ui::Screen &screen, Courtroom &courtroom, QObject *pa
 
 void PositionPart::moveOn()
 {
-    if (!m_wantsNext || !m_courtroom.positions().isComplete()) {
+    if (m_steps == 0 || !m_courtroom.positions().isComplete()) {
         return;
     }
-    m_wantsNext = false;
+    const int steps = std::exchange(m_steps, 0);
     const QList<Position> positions = m_courtroom.positions().list();
     if (positions.isEmpty()) {
         return;
     }
     const auto current = std::ranges::find(positions, m_courtroom.position(), &Position::name);
-    const bool isLast = current == positions.end() || std::next(current) == positions.end();
-    m_courtroom.moveTo(isLast ? positions.constFirst().name : std::next(current)->name);
+    // From one that is not in the list, it goes to the first or the last.
+    const qsizetype start = current != positions.end() ? std::distance(positions.begin(), current)
+        : steps > 0                                    ? positions.size() - 1
+                                                       : 0;
+    const qsizetype place = stepFrom(start, static_cast<int>(steps % positions.size()), positions.size());
+    m_courtroom.setPosition(positions.at(place).name);
+    m_tellServer.start();
     Q_EMIT changed();
 }
 

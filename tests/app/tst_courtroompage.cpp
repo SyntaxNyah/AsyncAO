@@ -491,6 +491,10 @@ void CourtroomPageTest::theChosenEmoteIsSent()
     QTRY_COMPARE(chosen(), u"*Normal Point"_s);
     Q_EMIT m_screen->actionRequested(written(u"emote.next"_s));
     QCOMPARE(chosen(), u"Normal *Point"_s);
+    Q_EMIT m_screen->actionRequested(written(u"emote.previous"_s));
+    QCOMPARE(chosen(), u"*Normal Point"_s);
+    Q_EMIT m_screen->actionRequested(written(u"emote.previous"_s));
+    QCOMPARE(chosen(), u"Normal *Point"_s);
     Q_EMIT m_screen->actionRequested(written(u"emote.next"_s));
     QCOMPARE(chosen(), u"*Normal Point"_s);
     click(u"emote-2"_s);

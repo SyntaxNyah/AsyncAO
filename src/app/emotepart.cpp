@@ -31,9 +31,10 @@ EmotePart::EmotePart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : 
             m_courtroom.setPlaysPreanimation(emotes.at(emote).wantsPreanimation());
         }
     });
-    m_handlers.onAction(u"emote.next"_s, [this](const QString &) {
-        if (const qsizetype count = m_courtroom.emotes().size(); count > 0) {
-            m_courtroom.chooseEmote((m_courtroom.emote() + 1) % count);
+    onStep(u"emote"_s, [this](int step) {
+        // Choosing the same one again would turn it around.
+        if (const qsizetype count = m_courtroom.emotes().size(); count > 1) {
+            m_courtroom.chooseEmote(stepFrom(m_courtroom.emote(), step, count));
         }
     });
 }

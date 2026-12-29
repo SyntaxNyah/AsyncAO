@@ -5,6 +5,7 @@
 
 #include "ui/flag.h"
 
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -40,6 +41,18 @@ EffectPart::EffectPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) 
         m_courtroom.setSceneExtras(extras);
         Q_EMIT changed();
         goOnWriting();
+    });
+    // The first one is none.
+    onStep(u"effects"_s, [this](int step) {
+        if (!m_courtroom.room().character()) {
+            return;
+        }
+        const QStringList effects = QStringList{QString()} + m_courtroom.effects();
+        SceneExtras extras = m_courtroom.sceneExtras();
+        const qsizetype place = std::max(effects.indexOf(extras.effect), qsizetype(0));
+        extras.effect = effects.at(stepFrom(place, step, effects.size()));
+        m_courtroom.setSceneExtras(extras);
+        Q_EMIT changed();
     });
 }
 

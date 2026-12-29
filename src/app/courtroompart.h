@@ -9,6 +9,8 @@
 
 #include <QObject>
 
+#include <functional>
+
 namespace ao::app {
 
 // The base of the parts that CourtroomParts makes for a screen of the courtroom. What only helps one of them is no
@@ -33,6 +35,15 @@ protected:
 
     // After a choice, the player can go on with their message at once.
     void goOnWriting() { m_screen.focus(QStringLiteral("say")); }
+
+    // The actions "color.next" and "color.previous" for "color", by a hotkey or by scrolling over an element with
+    // scroll-through="color". Gets 1 or -1.
+    void onStep(const QString &of, const std::function<void(int)> &go);
+    // The place in a list after such a step. It begins again behind its end.
+    [[nodiscard]] static qsizetype stepFrom(qsizetype place, int step, qsizetype count)
+    {
+        return (place + step + count) % count;
+    }
 
     ui::Screen &m_screen;
     Courtroom &m_courtroom;

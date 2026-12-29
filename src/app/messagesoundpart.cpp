@@ -37,6 +37,19 @@ MessageSoundPart::MessageSoundPart(ui::Screen &screen, Courtroom &courtroom, QOb
             choose(sound);
         }
     });
+    // In the order of the menu: the emote's own, none, the list.
+    onStep(u"sounds"_s, [this](int step) {
+        if (!m_courtroom.room().character()) {
+            return;
+        }
+        QList<std::optional<QString>> choices{std::nullopt, QString()};
+        const QList<courtroom::ListedSound> sounds = m_courtroom.messageSound().list();
+        for (const courtroom::ListedSound &sound : sounds) {
+            choices.append(sound.sound);
+        }
+        const qsizetype place = std::max(choices.indexOf(m_courtroom.messageSound().chosen()), qsizetype(0));
+        m_courtroom.messageSound().choose(choices.at(stepFrom(place, step, choices.size())));
+    });
     m_handlers.onValue(u"sounds.always"_s, [this](const QString &isOn) {
         m_courtroom.settings().soundWithoutPreanimation.set(ui::isTrue(isOn));
         Q_EMIT changed();

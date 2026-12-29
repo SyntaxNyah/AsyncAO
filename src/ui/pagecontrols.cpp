@@ -130,6 +130,14 @@ void PageControls::add(Node &node)
         }
         requestAction(u"on-right-click"_s);
     });
+    connect(node.item, &ElementItem::stepped, &m_page.screen, [this, &node](int steps) {
+        const QString through = wordFor(*node.element, u"scroll-through"_s);
+        // The action can take the element away.
+        const auto request = Request::ofPlayer(through + (steps > 0 ? u".next"_s : u".previous"_s));
+        for (int step = std::abs(steps); step > 0; --step) {
+            Q_EMIT actionRequested(request);
+        }
+    });
     connect(node.item, &ElementItem::pulledAway, &m_page.screen, [this, &node](QPointF start, QPointF pointer) {
         Q_EMIT pulledAway(wordFor(*node.element, u"drag"_s), start, pointer);
     });

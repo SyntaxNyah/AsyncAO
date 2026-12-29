@@ -91,6 +91,15 @@ void WritingPartTest::theWholeTextHasAColor()
 
     Q_EMIT m_screen->actionRequested(written(u"color.pick( Green )"_s));
     QCOMPARE(text(u"color"_s), u"green"_s);
+    for (const QString &next : {u"red"_s, u"orange"_s}) {
+        Q_EMIT m_screen->actionRequested(written(u"color.next"_s));
+        QCOMPARE(text(u"color"_s), next);
+    }
+    for (const QString &previous : {u"red"_s, u"green"_s, u"white"_s, u"grey"_s}) {
+        Q_EMIT m_screen->actionRequested(written(u"color.previous"_s));
+        QCOMPARE(text(u"color"_s), previous);
+    }
+    Q_EMIT m_screen->actionRequested(written(u"color.pick(green)"_s));
     for (const QString &wrong : {u"rainbow"_s, u"mauve"_s, QString()}) {
         Q_EMIT m_screen->actionRequested(written(u"color.pick(%1)"_s.arg(wrong)));
         QCOMPARE(text(u"color"_s), u"green"_s);
@@ -115,6 +124,10 @@ void WritingPartTest::selectedWordsGetAColor()
     QCOMPARE(colors(), (QStringList{u"inherit 4"_s, u"code 1"_s, u"orange 6"_s, u"code 1"_s}));
     const QStringList message = said();
     QCOMPARE(message.value(Field::Text), u"not |guilty|"_s);
+    // The words stay selected, so scrolling gives them the next color.
+    Q_EMIT m_screen->actionRequested(written(u"color.previous"_s));
+    QCOMPARE(text(u"say"_s), u"not ~guilty~"_s);
+    QCOMPARE(text(u"color"_s), u"white"_s);
     QCOMPARE(message.value(Field::Color), u"0"_s);
 }
 

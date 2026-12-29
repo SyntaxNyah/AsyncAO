@@ -351,6 +351,15 @@ void ElementItem::mouseMoveEvent(QMouseEvent *event)
 
 void ElementItem::wheelEvent(QWheelEvent *event)
 {
+    if (const int turned = -event->angleDelta().y(); m_takesSteps && turned != 0) {
+        const bool turnsBack = (turned > 0) != (m_partOfStep > 0);
+        m_partOfStep = turnsBack ? turned : m_partOfStep + turned;
+        if (const int steps = m_partOfStep / QWheelEvent::DefaultDeltasPerStep; steps != 0) {
+            m_partOfStep %= QWheelEvent::DefaultDeltasPerStep;
+            Q_EMIT stepped(steps);
+        }
+        return;
+    }
     const QPointF lines = scrollLinesOf(*event);
     const bool isUsed = (lines.y() != 0 && m_scrolling.testFlag(Qt::Vertical))
         || (lines.x() != 0 && m_scrolling.testFlag(Qt::Horizontal));

@@ -12,6 +12,12 @@ CourtroomPart::CourtroomPart(ui::Screen &screen, Courtroom &courtroom, QObject *
 
 CourtroomPart::~CourtroomPart() = default;
 
+void CourtroomPart::onStep(const QString &of, const std::function<void(int)> &go)
+{
+    m_handlers.onAction(of + u".next", [go](const QString &) { go(1); });
+    m_handlers.onAction(of + u".previous", [go](const QString &) { go(-1); });
+}
+
 } // namespace ao::app
 
 #include "moc_courtroompart.cpp"

@@ -1,8 +1,8 @@
 <link rel="stylesheet" href="styles/shouts.css">
 <link rel="stylesheet" href="styles/sounds.css">
 <div class="extras sounds pills">
-  <div id="sounds-list" class="pill" class.on="{sounds.changed}" disabled="{sounds.off}" on-click="sounds.list">
-    <div class="name" if="sounds.chosen">{sounds.chosen}</div>
+  <div id="sounds-list" scroll-through="sounds" class="pill" class.on="{sounds.changed}" disabled="{sounds.off}" on-click="sounds.list">
+    <div class="name chosen" if="sounds.chosen">{sounds.chosen}</div>
     <div class="name" if="sounds.silenced">No sound</div>
     <div class="name" if="!sounds.changed">SFX</div>
   </div>

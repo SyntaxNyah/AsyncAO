@@ -22,6 +22,7 @@ private Q_SLOTS:
     void theBackgroundSaysWhichThereAre();
     void theServerCanSayWhichThereAre();
     void theNextOneComesAfterTheLast();
+    void theServerHearsOnlyOfTheLastOne();
     void thePlayerCanGoBack();
     void aPositionCanBeNamed();
     void theServerMovesThePlayer();
@@ -123,6 +124,29 @@ void PositionPartTest::theNextOneComesAfterTheLast()
     QTRY_COMPARE(text(u"position"_s), u"wit"_s);
     Q_EMIT m_screen->actionRequested(written(u"position.next"_s));
     QTRY_COMPARE(text(u"position"_s), u"def"_s);
+}
+
+void PositionPartTest::theServerHearsOnlyOfTheLastOne()
+{
+    play();
+    send(u"SD#def*wit*jud#%"_s);
+    QTRY_COMPARE(m_room->positions().size(), 3);
+    m_courtroom->setOocName(u"Nick"_s);
+    m_received->clear();
+    const auto go = [this](const QString &action) { Q_EMIT m_screen->actionRequested(written(action)); };
+    for (int round = 0; round < 20; ++round) {
+        go(u"position.next"_s);
+    }
+    go(u"position.previous"_s);
+    QTRY_COMPARE(text(u"position"_s), u"wit"_s);
+    go(u"position.previous"_s);
+    go(u"position.previous"_s);
+    QCOMPARE(text(u"position"_s), u"jud"_s);
+    QTRY_COMPARE(m_received->size(), 1);
+    // Nothing follows.
+    QTest::qWait(700);
+    QCOMPARE(m_received->size(), 1);
+    QCOMPARE(m_received->constFirst().constFirst().toString(), u"CT#Nick#/pos jud#%"_s);
 }
 
 void PositionPartTest::thePlayerCanGoBack()

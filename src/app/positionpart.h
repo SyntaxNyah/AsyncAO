@@ -6,6 +6,8 @@
 #include "app/courtroompart.h"
 #include "app/openstate.h"
 
+#include <QTimer>
+
 namespace ao::app {
 
 // Where the player stands, and the list to pick another place from.
@@ -23,7 +25,10 @@ private:
     void moveOn();
 
     OpenState m_list{m_handlers, QStringLiteral("position"), this};
-    bool m_wantsNext = false;
+    // How many positions the player goes on, or back.
+    int m_steps = 0;
+    // Servers take only so many messages, so they hear of the last position once the player stops.
+    QTimer m_tellServer;
 };
 
 } // namespace ao::app

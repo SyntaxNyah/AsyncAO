@@ -115,6 +115,7 @@ private Q_SLOTS:
     void aSliderShowsItsValue();
     void aSliderCanBeStyled();
     void aDisabledSliderDoesNothing();
+    void theWheelGoesThroughAList();
     void theMouseTellsOnceWhatItHasSelected();
     void anElementLiesNextToTheSelectedWords();
     void anElementAvoidsWhatTheThemeSays();
@@ -1320,6 +1321,27 @@ void ControlsTest::aDisabledSliderDoesNothing()
     QTest::keyClick(m_window.get(), Qt::Key_Right);
 
     QCOMPARE(edits.size(), 0);
+}
+
+void ControlsTest::theWheelGoesThroughAList()
+{
+    show(u"<div id=\"place\" scroll-through=\"place\"><div>wit</div></div>"
+         "<div id=\"off\" scroll-through=\"off\" disabled=\"true\">x</div>"_s);
+    QStringList actions;
+    connect(m_screen, &Screen::actionRequested, this,
+            [&actions](const ao::ui::Request &request) { actions.append(request.name()); });
+    scroll(centerOf(u"place"_s), 1);
+    QCOMPARE(actions, QStringList{u"place.next"_s});
+    scroll(centerOf(u"place"_s), -2);
+    QCOMPARE(actions, (QStringList{u"place.next"_s, u"place.previous"_s, u"place.previous"_s}));
+    // A touchpad has many small ones.
+    actions.clear();
+    scroll(centerOf(u"place"_s), 0.5);
+    QCOMPARE(actions, QStringList());
+    scroll(centerOf(u"place"_s), 0.5);
+    QCOMPARE(actions, QStringList{u"place.next"_s});
+    scroll(centerOf(u"off"_s), 1);
+    QCOMPARE(actions.size(), 1);
 }
 
 void ControlsTest::theMouseTellsOnceWhatItHasSelected()

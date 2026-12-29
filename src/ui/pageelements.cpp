@@ -107,6 +107,7 @@ void PageElements::applyAttributes(Node &node)
         node.item->setTracksPointer(isGrip);
     }
     node.item->setRightClickable(!element.attributes.value(u"on-right-click"_s).isEmpty());
+    node.item->setTakesSteps(element.attributes.contains(u"scroll-through"_s));
     node.item->setDraggable(!m_page.isLayoutLocked && !element.attributes.value(u"drag"_s).isEmpty());
     const bool isLockedGrip = m_page.isLayoutLocked && !element.attributes.value(u"resize"_s).isEmpty();
     const bool isDisabled = isLockedGrip || isTrue(element.attributes.value(u"disabled"_s));

@@ -92,6 +92,15 @@ void MessageSoundPartTest::theCharacterAndTheServerOfferSounds()
     click(u"sound-1"_s);
     QCOMPARE(text(u"sounds.chosen"_s), u"Stab"_s);
     QCOMPARE(text(u"sounds.open"_s), QString());
+    // The menu begins with the emote's own and with silence.
+    for (const QString &expected : {u"Ding"_s, QString(), QString(), u"Desk slam"_s}) {
+        Q_EMIT m_screen->actionRequested(written(u"sounds.next"_s));
+        QCOMPARE(text(u"sounds.chosen"_s), expected);
+    }
+    Q_EMIT m_screen->actionRequested(written(u"sounds.previous"_s));
+    QVERIFY(!text(u"sounds.silenced"_s).isEmpty());
+    Q_EMIT m_screen->actionRequested(written(u"sounds.previous"_s));
+    QVERIFY(!text(u"sounds.usual"_s).isEmpty());
 }
 
 void MessageSoundPartTest::anotherNameOfTheListIsKnown()

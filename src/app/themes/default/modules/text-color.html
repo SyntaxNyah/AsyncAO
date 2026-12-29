@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="styles/writing.css">
 <div class="text-color">
-  <div id="color" class="pill current" class.open="{color.open}" on-click="color.list"><div class="dot" style="background-color: var(--chat-{color}, #f7f7f7)"></div></div>
+  <div id="color" scroll-through="color" class="pill current" class.open="{color.open}" on-click="color.list"><div class="dot" style="background-color: var(--chat-{color}, #f7f7f7)"></div></div>
   <div id="color-cover" class="cover-all" if="color.open" on-click="color.list"></div>
   <div class="menu" if="color.open">
     <div class="title" if="!color.selected">Color of the text</div>

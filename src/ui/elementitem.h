@@ -78,6 +78,8 @@ public:
     void click();
     // Takes scrolling in these directions for itself instead of passing it on.
     void setTakesScrolling(Qt::Orientations directions) { m_scrolling = directions; }
+    // The same for going through a list: tells the steps of the wheel instead.
+    void setTakesSteps(bool takes) { m_takesSteps = takes; }
     // Both at once, for one change of states. Focus from the keyboard shows, focus from the mouse only on text.
     void setFocus(bool isOn, bool isVisible);
 
@@ -95,6 +97,8 @@ Q_SIGNALS:
     void textDoubleClicked(QPointF position);
     // As scrollLinesOf() counts them.
     void scrolled(QPointF lines);
+    // How many steps down, less than 0 for up.
+    void stepped(int steps);
 
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
@@ -131,6 +135,9 @@ private:
     QPointF m_pressedAt;
     bool m_takesFocus = true;
     Qt::Orientations m_scrolling;
+    bool m_takesSteps = false;
+    // What a finer wheel or a touchpad has done of the next step.
+    int m_partOfStep = 0;
     QList<QRectF> m_parts;
     bool m_isClickedOn = false;
     bool m_hasMouse = false;

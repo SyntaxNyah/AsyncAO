@@ -726,7 +726,7 @@ private:
     {
         const auto isAllowed = [this](const QString &written) { return Argument::isAllowed(written, m_repeats); };
         for (const QString &attribute :
-             {u"sound"_s, u"click-sound"_s, u"resize"_s, u"drag"_s, u"next-to"_s, u"avoid"_s}) {
+             {u"sound"_s, u"click-sound"_s, u"resize"_s, u"drag"_s, u"next-to"_s, u"avoid"_s, u"scroll-through"_s}) {
             if (element.attributes.value(attribute).contains(u'{')) {
                 return u"%1= is a name, without a {value}"_s.arg(attribute);
             }
