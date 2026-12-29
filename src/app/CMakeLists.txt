@@ -166,6 +166,7 @@ set(theme_files
     modules/style.html
     modules/volume.html
     modules/waiting-server.html
+    my/changes.css
     screens/about.css
     screens/about.html
     screens/courtroom.css
@@ -259,7 +260,7 @@ endfunction()
 
 asyncao_theme(default ${theme_files})
 asyncao_theme(square layout.html styles/square.css)
-asyncao_theme(starter layout.html my/changes.css subthemes/light/subtheme.css)
+asyncao_theme(starter layout.html subthemes/light/subtheme.css)
 qt_add_resources(ao_app notice_theme
     PREFIX /themes/notice
     BASE themes/notice

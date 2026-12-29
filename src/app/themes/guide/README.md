@@ -42,13 +42,17 @@ What you learn there works here, except for what [Which CSS works](#which-css-wo
 
 1. **Copy Starter.** In AsyncAO, open **Settings**, then **Theme**, and choose **Starter**. Click **Copy this theme**. The
    copy, *My Starter*, is chosen at once and its folder opens.
-2. **Change a color.** Open `my/changes.css` in your editor, and write at the end:
+2. **Change a color.** Open `my/changes.css` in your editor. This file is for your own styles and has only remarks at
+   first. Write at its end:
 
    ```css
    screen { --accent: #ff8fc7; --accent-light: #ffb3d9; }
    ```
 
    Save. AsyncAO shows the change right away; there is nothing to restart or reload. Keep both windows next to each other.
+
+   *Is the file missing?* In v2.9.9-rc.1 only Starter had it. Make the folder `my` with an empty file `changes.css` in it,
+   and write `<link rel="stylesheet" href="my/changes.css">` in `layout.html`, on a line of its own right before `</body>`.
 3. **Make a mistake.** Take away the last `}` and save. AsyncAO names the file and the line, and goes on showing the last
    version that worked. Put it back, and the notice goes.
 4. **Give it a name.** Open `layout.html`, and change the text in `<title>` and the `content` of `author`.
@@ -173,7 +177,7 @@ that come with AsyncAO are arranged like this:
 | `modules/` | Parts that a screen puts together, or that several screens use |
 | `images/`, `fonts/` | Pictures and fonts |
 | `subthemes/` | Other looks of the same theme |
-| `my/` | In Starter: your own files |
+| `my/` | Your own files. `my/changes.css` comes after all other styles, so what you write there wins |
 | `user.css` | Not a part of the theme. AsyncAO keeps the player's own sizes there |
 
 A path in HTML (`src=`, `href=`) starts at the theme's folder: `<img src="images/logo.png">` works the same in every
@@ -1690,6 +1694,7 @@ help with that or stand in its way.
 | What you see | Why |
 |---|---|
 | *There is a mistake in the theme* | The file and line are in the notice. AsyncAO goes on as soon as you save a version without it |
+| There is no `my/changes.css` | See step 2 of [Your first theme](#your-first-theme) |
 | A change does not show | Another rule wins. Put yours in `my/changes.css`, and make its selector as exact as the other one |
 | A button does nothing | Its action has a name that AsyncAO does not know. `asyncao.log` in the data folder lists those: *names that do nothing* |
 | Sizes do not change | You have pulled them before, and your `user.css` wins. **Reset UI** in the settings takes that back |

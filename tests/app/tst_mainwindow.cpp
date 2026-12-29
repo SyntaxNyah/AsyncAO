@@ -87,6 +87,7 @@ private Q_SLOTS:
     void aThemeWithAMistakeWaitsForItsMaker();
     void whatIsSavedShowsAtOnce();
     void anotherThemeCanBeChosen();
+    void aCopyOfAThemeIsThePlayers_data();
     void aCopyOfAThemeIsThePlayers();
     void theFontOfTheThemeIsNamed();
     void theServerCanAskForASubtheme();
@@ -1117,22 +1118,33 @@ void MainWindowTest::anotherThemeCanBeChosen()
     QCOMPARE(m_themes->theme()->info.title, u"Square"_s);
 }
 
+void MainWindowTest::aCopyOfAThemeIsThePlayers_data()
+{
+    QTest::addColumn<QString>("title");
+    QTest::newRow("default") << u"Default"_s;
+    QTest::newRow("square") << u"Square"_s;
+    QTest::newRow("starter") << u"Starter"_s;
+}
+
 void MainWindowTest::aCopyOfAThemeIsThePlayers()
 {
+    QFETCH(const QString, title);
     openAndWait(u"settings"_s);
-    m_settings->themeName.set(u"starter"_s);
-    QTRY_COMPARE(m_themes->theme()->info.title, u"Starter"_s);
+    m_settings->themeName.set(title.toLower());
+    QTRY_COMPARE(m_themes->theme()->info.title, title);
     const QSignalSpy shown(m_themes.get(), &Themes::folderWanted);
 
     click(u"tab-theme"_s);
     click(u"theme-copy"_s);
 
-    QTRY_COMPARE(m_themes->theme()->info.title, u"My Starter"_s);
-    const QString folder = m_folder->filePath(u"themes/my-starter"_s);
+    QTRY_COMPARE(m_themes->theme()->info.title, u"My "_s + title);
+    const QString folder = m_folder->filePath(u"themes/my-"_s + title.toLower());
     QCOMPARE(shown.size(), 1);
     QCOMPARE(shown.constFirst().constFirst().toString(), folder);
-    QCOMPARE(m_settings->themeName(), u"folder/my-starter"_s);
+    QCOMPARE(m_settings->themeName(), u"folder/my-"_s + title.toLower());
     QFile changes(folder + u"/my/changes.css"_s);
+    // The guide begins with this file.
+    QVERIFY(changes.exists());
     QVERIFY(changes.open(QIODevice::WriteOnly));
     changes.write("#theme-copy { width: 321px; }");
     changes.close();
@@ -1144,7 +1156,7 @@ void MainWindowTest::aCopyOfAThemeIsThePlayers()
     QTRY_COMPARE(width(), written);
 
     m_themes->copy();
-    QTRY_COMPARE(m_themes->theme()->info.title, u"My Starter 2"_s);
+    QTRY_COMPARE(m_themes->theme()->info.title, u"My "_s + title + u" 2"_s);
 }
 
 void MainWindowTest::theFontOfTheThemeIsNamed()
