@@ -98,7 +98,6 @@ public:
     // An entry can be in several folders.
     void addToFolder(const QString &character, const QString &folder);
     void removeFromFolder(const QString &character, const QString &folder);
-    void removeFromAllFolders(const QString &character);
     // To no folder when the second is empty; it stays in all others it is in.
     void moveToFolder(const QString &character, const QString &from, const QString &to);
 
@@ -110,11 +109,9 @@ public:
     std::optional<NameProblem> renameFolder(const QString &id, const QString &name);
     // Entries that are only in this folder can go with it.
     void deleteFolder(const QString &id, bool keepEntries);
-    void moveFolder(const QString &id, const QString &target);
     // Takes its picture away.
     void setFolderIcon(const QString &id, const QString &icon);
     void setFolderColor(const QString &id, const QString &color);
-    void setFolderImage(const QString &id, const QString &image);
 
 Q_SIGNALS:
     // Also sent once the file has been read.

@@ -30,7 +30,6 @@ private Q_SLOTS:
     void aRemovedFileIsGone();
     void aFileThatWentAwayIsForgotten();
     void theOldestGoOverTheLimit();
-    void aLowerLimitCountsAtOnce();
     void otherFilesAreLeftAlone();
     void withoutAFolderNothingIsKept();
 
@@ -172,16 +171,6 @@ void DiskCacheTest::theOldestGoOverTheLimit()
     QCOMPARE(cache->has(m_second), Answer::Yes);
     QCOMPARE(cache->has(m_elsewhere), Answer::Yes);
     QTRY_VERIFY(!QFile::exists(old.constFirst()));
-}
-
-void DiskCacheTest::aLowerLimitCountsAtOnce()
-{
-    const auto cache = open();
-    cache->put(m_first, QByteArray(400, '1'));
-
-    cache->setLimit(100);
-
-    QCOMPARE(cache->has(m_first), Answer::No);
 }
 
 void DiskCacheTest::otherFilesAreLeftAlone()

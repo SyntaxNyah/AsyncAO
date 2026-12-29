@@ -322,15 +322,6 @@ void Wardrobe::removeFromFolder(const QString &character, const QString &folder)
     moveToFolder(character, folder, {});
 }
 
-void Wardrobe::removeFromAllFolders(const QString &character)
-{
-    const qsizetype index = entryIndex(character);
-    if (index >= 0 && !m_content.entries.at(index).folders.isEmpty()) {
-        m_content.entries[index].folders.clear();
-        change();
-    }
-}
-
 void Wardrobe::moveToFolder(const QString &character, const QString &from, const QString &to)
 {
     const qsizetype index = entryIndex(character);
@@ -419,16 +410,6 @@ void Wardrobe::deleteFolder(const QString &id, bool keepEntries)
     change();
 }
 
-void Wardrobe::moveFolder(const QString &id, const QString &target)
-{
-    const qsizetype from = folderIndex(id);
-    const qsizetype targetIndex = folderIndex(target);
-    if (from >= 0 && targetIndex >= 0 && from != targetIndex) {
-        m_content.folders.move(from, targetIndex);
-        change();
-    }
-}
-
 void Wardrobe::setFolderIcon(const QString &id, const QString &icon)
 {
     if (const qsizetype index = folderIndex(id); index >= 0) {
@@ -442,14 +423,6 @@ void Wardrobe::setFolderColor(const QString &id, const QString &color)
 {
     if (const qsizetype index = folderIndex(id); index >= 0) {
         m_content.folders[index].color = cut(color, longestLook);
-        change();
-    }
-}
-
-void Wardrobe::setFolderImage(const QString &id, const QString &image)
-{
-    if (const qsizetype index = folderIndex(id); index >= 0) {
-        m_content.folders[index].image = usableImage(image);
         change();
     }
 }

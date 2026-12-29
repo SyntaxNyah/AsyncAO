@@ -19,16 +19,6 @@ struct Check
     bool (*accepts)(const QVariant &value) = nullptr;
 };
 
-[[nodiscard]] constexpr Check atLeast(double smallest)
-{
-    return {.smallest = smallest, .largest = {}};
-}
-
-[[nodiscard]] constexpr Check atMost(double largest)
-{
-    return {.smallest = {}, .largest = largest};
-}
-
 [[nodiscard]] constexpr Check inRange(double smallest, double largest)
 {
     return {.smallest = smallest, .largest = largest};

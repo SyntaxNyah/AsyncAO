@@ -32,7 +32,6 @@ public:
     // Nothing more comes, although there is more: the download failed. Readers that wait end.
     void abort();
 
-    [[nodiscard]] bool isAborted() const;
     [[nodiscard]] qint64 size() const;
     // Waits for bytes that are not there yet. Less than asked for only at the end, -1 after abort() and when it is
     // cancelled.

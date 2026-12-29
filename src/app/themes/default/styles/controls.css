@@ -99,7 +99,6 @@ img:placeholder-shown + .initials { visibility: visible; }
   .pills { height: 24px; padding: 0; }
   .pill { height: 22px; }
 }
-.server-name { min-width: 0; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* What the mouse pulls to give something another size; it lies on the edge of that. A double click takes it back. */
 .grip { position: absolute; z-index: 6; opacity: 0; background-color: var(--accent); transition: opacity 120ms; }

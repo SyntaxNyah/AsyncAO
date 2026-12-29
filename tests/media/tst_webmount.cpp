@@ -17,6 +17,17 @@ using namespace std::chrono_literals;
 using namespace ao::media;
 using ao::update::stubs::WebServer;
 
+namespace {
+
+// Even what is there can no longer be read.
+bool isAborted(GrowingFile &file)
+{
+    char first = 0;
+    return file.read(0, &first, 1, false) < 0;
+}
+
+} // namespace
+
 class WebMountTest : public QObject
 {
     Q_OBJECT
@@ -264,7 +275,7 @@ void WebMountTest::aStreamThatStaysBrokenIsAborted()
     QVERIFY(stream && *stream);
     m_server->on("/base/a.opus", {.status = "502 Bad Gateway", .body = "", .header = {}});
     QVERIFY(hasFailed(wait((*stream)->whole)));
-    QVERIFY((*stream)->file->isAborted());
+    QVERIFY(isAborted(*(*stream)->file));
 }
 
 void WebMountTest::aStreamNobodyHoldsEnds()
@@ -288,7 +299,7 @@ void WebMountTest::deletingItAbortsItsStreams()
     const auto stream = open(u"a.opus"_s);
     QVERIFY(stream && *stream);
     m_mount.reset();
-    QVERIFY((*stream)->file->isAborted());
+    QVERIFY(isAborted(*(*stream)->file));
 }
 
 QTEST_GUILESS_MAIN(WebMountTest)

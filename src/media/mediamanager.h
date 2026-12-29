@@ -144,7 +144,6 @@ public Q_SLOTS:
     void setFolders(const QStringList &folders, const QStringList &packages);
     void setSources(ao::media::Sources sources);
     void setProxy(const ao::network::ProxySettings &proxy);
-    void setDiskLimit(qint64 limit);
 
 Q_SIGNALS:
     // For the slots below.

@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to release, like v2.1.0, or v2.1.0-test.1 for a prerelease.
+        description: Version to release, like v3.0.0, or v3.0.0-test.1 for a prerelease.
         type: string
         required: true
 

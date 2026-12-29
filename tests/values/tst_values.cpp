@@ -15,8 +15,6 @@
 #include <limits>
 
 using namespace Qt::StringLiterals;
-using ao::values::atLeast;
-using ao::values::atMost;
 using ao::values::Check;
 using ao::values::converted;
 using ao::values::fitted;
@@ -158,14 +156,16 @@ void ValuesTest::limits()
     QFETCH(double, high);
     QFETCH(double, both);
     constexpr double most = 100;
+    constexpr Check notBelow{.smallest = 0, .largest = {}};
+    constexpr Check notAbove{.smallest = {}, .largest = most};
     const auto fit = [value](const Check &check) { return fitted(value, QMetaType::fromType<int>(), check); };
 
-    QCOMPARE(fit(atLeast(0)).value().toDouble(), low);
-    QCOMPARE(fit(atMost(most)).value().toDouble(), high);
+    QCOMPARE(fit(notBelow).value().toDouble(), low);
+    QCOMPARE(fit(notAbove).value().toDouble(), high);
     QCOMPARE(fit(inRange(0, most)).value().toDouble(), both);
     // Too large for an int, but the limit is not.
-    QCOMPARE(fitted(1e300, QMetaType::fromType<int>(), atMost(most)).value().toDouble(), most);
-    QVERIFY(!fitted(u"loud"_s, QMetaType::fromType<int>(), atMost(most)).has_value());
+    QCOMPARE(fitted(1e300, QMetaType::fromType<int>(), notAbove).value().toDouble(), most);
+    QVERIFY(!fitted(u"loud"_s, QMetaType::fromType<int>(), notAbove).has_value());
 }
 
 void ValuesTest::ownCheck()

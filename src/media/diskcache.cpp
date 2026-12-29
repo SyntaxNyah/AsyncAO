@@ -176,12 +176,6 @@ void DiskCache::remove(const QUrl &url)
     m_writer.start([path = pathOf(m_folder, name)] { QFile::remove(path); });
 }
 
-void DiskCache::setLimit(qint64 limit)
-{
-    m_limit = limit;
-    removeOldest();
-}
-
 void DiskCache::add(const QString &name, qint64 size)
 {
     forget(name);

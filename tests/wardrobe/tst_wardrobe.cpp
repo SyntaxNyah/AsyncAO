@@ -289,16 +289,18 @@ void WardrobeTest::deletingAFolder()
 
 void WardrobeTest::aFoldersLook()
 {
-    const QString id = addFolder(u"Defense"_s);
-    m_wardrobe->setFolderImage(id, u"C:\\pictures\\badge.png"_s);
+    m_wardrobe.reset();
+    QVERIFY(write(file(), goFile));
+    open();
+    const QString id = m_wardrobe->content().folders.constLast().id;
+    QCOMPARE(m_wardrobe->content().folders.constLast().image, u"f2.png"_s);
     m_wardrobe->setFolderColor(id, u"blue"_s);
-    QCOMPARE(m_wardrobe->content().folders.constFirst().image, u"badge.png"_s);
-    QCOMPARE(m_wardrobe->content().folders.constFirst().color, u"blue"_s);
+    QCOMPARE(m_wardrobe->content().folders.constLast().color, u"blue"_s);
 
     m_wardrobe->setFolderIcon(id, u"star"_s);
 
-    QCOMPARE(m_wardrobe->content().folders.constFirst().icon, u"star"_s);
-    QCOMPARE(m_wardrobe->content().folders.constFirst().image, QString());
+    QCOMPARE(m_wardrobe->content().folders.constLast().icon, u"star"_s);
+    QCOMPARE(m_wardrobe->content().folders.constLast().image, QString());
 }
 
 void WardrobeTest::onlyChangesAreTold()

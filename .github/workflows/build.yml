@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: Version of the program, like v2.0.0. dev never looks for updates.
+        description: Version of the program, like v3.0.0. dev never looks for updates.
         type: string
         required: false
         default: dev

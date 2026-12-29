@@ -32,7 +32,6 @@ public:
     [[nodiscard]] QFuture<ReadResult> get(const QUrl &url);
     void put(const QUrl &url, const QByteArray &bytes);
     void remove(const QUrl &url);
-    void setLimit(qint64 limit);
 
     struct Entry
     {

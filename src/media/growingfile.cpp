@@ -98,12 +98,6 @@ void GrowingFile::abort()
     }
 }
 
-bool GrowingFile::isAborted() const
-{
-    const QMutexLocker lock(&m_mutex);
-    return m_state == State::Aborted;
-}
-
 qint64 GrowingFile::size() const
 {
     const QMutexLocker lock(&m_mutex);

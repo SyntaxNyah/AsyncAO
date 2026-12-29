@@ -618,11 +618,6 @@ void MediaManager::setSources(Sources sources)
     m_sources = sources;
 }
 
-void MediaManager::setDiskLimit(qint64 limit)
-{
-    m_disk->setLimit(limit);
-}
-
 void MediaManager::setProxy(const network::ProxySettings &proxy)
 {
     if (proxy == m_proxy) {
