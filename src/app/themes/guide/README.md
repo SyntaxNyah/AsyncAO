@@ -154,7 +154,7 @@ scene.
 | The log and the out-of-character chat | `styles/log.css`, `styles/ooc.css`, `modules/log-lines.html`, `modules/ooc-lines.html` |
 | Evidence | `styles/evidence.css`, `modules/evidence.html` |
 | Another panel | The files with its name in `styles/` and `modules/`; **Sound** is `volume` |
-| The popup for selected words, and the **+** menu | `styles/marks.css`, `modules/marks.html`, `modules/insert.html` |
+| The popup for selected words, and the **+** menu | `styles/marks.css`, `modules/marks.html`, `modules/insert.html`, `modules/moments.html` |
 | The line to write in | `.write` in `screens/courtroom.css`; its menus in `styles/shouts.css`, `position.css`, `sounds.css`, `writing.css` |
 | A panel in a window of its own | `screens/panel.html` |
 | The server list, the Wardrobe, the settings, the logs, demos | The files with that name in `screens/` |
@@ -329,7 +329,7 @@ is typed can be several words, in any order.
 | Attribute | When |
 |---|---|
 | `on-click`, `on-double-click` | The element is clicked. The first of two clicks also counts as one |
-| `on-right-click` | The same with the right button |
+| `on-right-click` | The same with the right button. In an `<input>` the cursor goes there first, unless that is in the selected words |
 | `on-submit` | Enter in a line to write in |
 | `preview="{e.id}"` | The mouse is on the element. AsyncAO shows what the entry is, for emotes and evidence |
 | `bind="…"` | What is written, ticked, moved or chosen here is this value, in both directions |
@@ -365,7 +365,7 @@ Themes come from anywhere, so none can find out what the player writes, or send 
 | `key="{…}"` | With another key it is a new element: its animations begin again and its sound plays again |
 | `stays-at-end="yes"` | What scrolls stays at its end when more is added, as in a chat |
 | `resize="--side-width" edge="left"` | The mouse can pull at that edge of the element around it, which sets the variable. AsyncAO keeps the size in the player's `user.css`; a double click takes it back. Give the element a smallest size, as in `clamp(240px, var(--side-width, 360px), 60vw)`, or the edge can vanish with it |
-| `next-to="say"` | A small window next to the element with that `id`, or next to the words that are selected in that field: above it, or below where there is no room. It lies over everything else and never leaves the window. `--distance: 8px` in its CSS keeps it that far away |
+| `next-to="say"` | A small window next to the element with that `id`, or next to the words that are selected in that field, or its cursor: above it, or below where there is no room. It lies over everything else and never leaves the window. `--distance: 8px` in its CSS keeps it that far away |
 | `avoid="viewport write"` | For an element with `next-to`: the `id`s of what it should not cover. It moves to the closest free place, and covers as little as possible where there is none. Without it, only the field or element that it belongs to stays free |
 | `drag="log"`, `drop="log ooc"` | For the panels of the courtroom: what can be pulled out, and where it can be dropped again |
 
@@ -1328,6 +1328,7 @@ and color:
 | action `marks.line` | A new line at the cursor |
 | `marks.color`, `marks.color.<name>`, `marks.color.open`; actions `marks.color(name)`, `marks.color.list` | The color of the selected words, with the names of `color`; `white` takes it back |
 | `marks.letters`, `marks.letters.<name>`, `marks.letters.open`; actions `marks.letters(name)`, `marks.letters.list` | The letter effect of the selected words; the name is `none` without one, and `marks.letters()` takes it back. Offer it only `if="look.known"` |
+| `marks.here.open`; actions `marks.here`, `marks.here.list` | For the `on-right-click` of the field: shows the popup again while words are selected, and opens another menu at the cursor while none are. The second action closes that menu |
 | `marks.more.open`; action `marks.more.list` | For a menu of what can happen at the cursor |
 | `muted` | The server takes nothing from the player |
 | `notice`; action `notice.close` | What the server has to tell the player; closing it brings the next one |

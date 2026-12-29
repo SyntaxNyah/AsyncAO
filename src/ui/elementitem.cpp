@@ -364,7 +364,7 @@ void ElementItem::mouseReleaseEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::RightButton) {
         if (contains(event->position())) {
-            Q_EMIT rightClicked();
+            Q_EMIT rightClicked(event->scenePosition());
         }
         return;
     }

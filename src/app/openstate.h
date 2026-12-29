@@ -23,6 +23,7 @@ public:
     ~OpenState() override;
 
     [[nodiscard]] bool isOpen() const { return m_isOpen; }
+    void open() { setOpen(true); }
     void close() { setOpen(false); }
 
     void addTo(ui::Model &model) const;

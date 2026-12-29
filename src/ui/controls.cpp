@@ -124,13 +124,27 @@ void TextField::selectText(qsizetype start, qsizetype length)
     select(static_cast<int>(start), static_cast<int>(start + length));
 }
 
+void TextField::goTo(QPointF scenePosition)
+{
+    const double wanted = mapFromScene(scenePosition).x();
+    const auto distanceTo = [this, wanted](int place) { return std::abs(positionToRectangle(place).left() - wanted); };
+    int nearest = 0;
+    for (int place = 1; place <= length(); ++place) {
+        if (distanceTo(place) < distanceTo(nearest)) {
+            nearest = place;
+        }
+    }
+    forceActiveFocus(Qt::MouseFocusReason);
+    if (selectionStart() == selectionEnd() || nearest < selectionStart() || nearest > selectionEnd()) {
+        select(nearest, nearest);
+    }
+}
+
 std::optional<QRectF> TextField::selectionArea() const
 {
-    if (selectionStart() == selectionEnd()) {
-        return std::nullopt;
-    }
-    const double left = positionToRectangle(selectionStart()).left();
-    const double right = positionToRectangle(selectionEnd()).left();
+    const bool hasSelection = selectionStart() != selectionEnd();
+    const double left = positionToRectangle(hasSelection ? selectionStart() : cursorPosition()).left();
+    const double right = positionToRectangle(hasSelection ? selectionEnd() : cursorPosition()).left();
     const auto inside = [this](double x) { return std::clamp(x, 0.0, width()); };
     return QRectF(QPointF(inside(std::min(left, right)), 0), QPointF(inside(std::max(left, right)), height()));
 }

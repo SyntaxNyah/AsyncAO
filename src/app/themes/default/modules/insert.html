@@ -2,9 +2,10 @@
 <div id="insert" class="pill insert" class.open="{marks.more.open}" disabled="{muted}" on-click="marks.more.list"><div class="icon icon-plus"></div></div>
 <div id="insert-cover" class="cover-all insert-cover" if="marks.more.open" on-click="marks.more.list"></div>
 <div class="mark-menu" if="marks.more.open" next-to="insert" avoid="viewport write">
-  <div class="title">Where the cursor is</div>
-  <div id="insert-shake" class="entry" on-click="marks.shake"><div class="icon icon-shake"></div>Shake the screen</div>
-  <div id="insert-flash" class="entry" on-click="marks.flash"><div class="icon icon-flash"></div>Flash</div>
-  <div id="insert-pause" class="entry" on-click="marks.pause"><div class="icon icon-pause"></div>Wait half a second</div>
-  <div id="insert-line" class="entry" on-click="marks.line"><div class="icon icon-list"></div>New line</div>
+  <module src="modules/moments.html"></module>
+</div>
+<!-- A right click in the line to write in. -->
+<div id="here-cover" class="cover-all insert-cover" if="marks.here.open" on-click="marks.here.list" on-right-click="marks.here.list"></div>
+<div id="here" class="mark-menu" if="marks.here.open" next-to="say" avoid="viewport write">
+  <module src="modules/moments.html"></module>
 </div>

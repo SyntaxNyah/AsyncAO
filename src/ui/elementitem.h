@@ -88,7 +88,7 @@ Q_SIGNALS:
     void pulledAway(QPointF start, QPointF pointer);
     void clicked();
     void doubleClicked();
-    void rightClicked();
+    void rightClicked(QPointF scenePosition);
     // Both in the coordinates of the screen. The first is followed by the second.
     void pointerPressed(QPointF position);
     void pointerMoved(QPointF position);

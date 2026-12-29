@@ -80,7 +80,7 @@
     <module src="modules/text-color.html"></module>
     <module src="modules/insert.html"></module>
     <div class="line-to-say">
-      <input id="say" bind="say" colors="say.colors" disabled="{muted}{server.away}" placeholder="Say something" on-submit="say">
+      <input id="say" bind="say" colors="say.colors" disabled="{muted}{server.away}" placeholder="Say something" on-submit="say" on-right-click="marks.here">
       <div id="muted" class="muted" if="muted">The server has muted you.</div>
     </div>
     <module src="modules/marks.html"></module>

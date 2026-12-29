@@ -1352,10 +1352,14 @@ void ControlsTest::anElementLiesNextToTheSelectedWords()
          u"#box { position: absolute; left: 20px; top: 150px; width: 300px; height: 30px; overflow: hidden; }"
          "#say { width: 300px; height: 30px; } #popup { width: 40px; height: 20px; --distance: 5px; }"_s);
     // The box around it does not cut it off.
-    QCOMPARE(rectOf(u"popup"_s), QRect(150, 125, 40, 20));
+    m_screen->selectText(u"say"_s, 7, 0);
+    m_screen->ensurePolished();
+    const int atCursor = rectOf(u"popup"_s).left();
+    QCOMPARE(rectOf(u"popup"_s).top(), 125);
     m_screen->selectText(u"say"_s, 14, 4);
     m_screen->ensurePolished();
     const int first = rectOf(u"popup"_s).left();
+    QVERIFY(first > atCursor);
     QCOMPARE(rectOf(u"popup"_s).top(), 125);
     m_screen->selectText(u"say"_s, 19, 4);
     m_screen->ensurePolished();
@@ -1373,10 +1377,10 @@ void ControlsTest::anElementAvoidsWhatTheThemeSays()
                         "#popup { width: 40px; height: 20px; }"_s;
     const QString page = u"<div id=\"stage\"></div><input id=\"say\" bind=\"say\">"_s;
     show(page + u"<div id=\"popup\" next-to=\"say\"></div>"_s, {}, css);
-    QCOMPARE(rectOf(u"popup"_s), QRect(180, 140, 40, 20));
+    QCOMPARE(rectOf(u"popup"_s).top(), 140);
     // The field lies on the stage.
     show(page + u"<div id=\"popup\" next-to=\"say\" avoid=\"nothing stage\"></div>"_s, {}, css);
-    QCOMPARE(rectOf(u"popup"_s), QRect(180, 200, 40, 20));
+    QCOMPARE(rectOf(u"popup"_s).top(), 200);
 }
 
 QTEST_MAIN(ControlsTest)

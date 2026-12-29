@@ -148,6 +148,7 @@ set(theme_files
     modules/hotkeys.html
     modules/insert.html
     modules/marks.html
+    modules/moments.html
     modules/folder-name.html
     modules/judge.html
     modules/login.html

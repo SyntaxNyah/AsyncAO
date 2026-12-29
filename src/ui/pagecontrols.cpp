@@ -124,8 +124,12 @@ void PageControls::add(Node &node)
     });
     connect(node.item, &ElementItem::doubleClicked, &m_page.screen,
             [requestAction] { requestAction(u"on-double-click"_s); });
-    connect(node.item, &ElementItem::rightClicked, &m_page.screen,
-            [requestAction] { requestAction(u"on-right-click"_s); });
+    connect(node.item, &ElementItem::rightClicked, &m_page.screen, [requestAction, &node](QPointF position) {
+        if (node.editor != nullptr) {
+            node.editor->goTo(position);
+        }
+        requestAction(u"on-right-click"_s);
+    });
     connect(node.item, &ElementItem::pulledAway, &m_page.screen, [this, &node](QPointF start, QPointF pointer) {
         Q_EMIT pulledAway(wordFor(*node.element, u"drag"_s), start, pointer);
     });
@@ -196,9 +200,8 @@ void PageControls::addTextField(Node &node, bool isPassword)
     connect(field, &TextField::textChanged, &m_page.screen,
             [&node] { node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty()); });
     connect(field, &TextField::textSelected, &m_page.screen, [this, &node](qsizetype start, qsizetype length) {
-        // What lies beside the selected words goes with them.
-        if (length > 0
-            && std::ranges::any_of(m_page.nodes, [](const auto &other) { return isBesideElement(*other); })) {
+        // What lies beside the selected words or the cursor goes with them.
+        if (std::ranges::any_of(m_page.nodes, [](const auto &other) { return isBesideElement(*other); })) {
             m_page.showsAgain = true;
             m_page.screen.polish();
         }

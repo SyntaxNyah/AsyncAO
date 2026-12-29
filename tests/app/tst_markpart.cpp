@@ -28,6 +28,7 @@ private Q_SLOTS:
     void escapeClosesIt();
     void anotherActionClosesIt();
     void theCursorGetsWhatHappensThere();
+    void aRightClickOpensAMenuThere();
     void itAvoidsTheScene();
 
 private:
@@ -164,6 +165,48 @@ void MarkPartTest::theCursorGetsWhatHappensThere()
     QTRY_COMPARE(m_screen->focusedId(), u"say"_s);
     QTest::keyClick(m_window.get(), '!');
     QCOMPARE(text(u"say"_s), u"No\\s\\n!"_s);
+}
+
+void MarkPartTest::aRightClickOpensAMenuThere()
+{
+    play(u"I am innocent"_s);
+    const auto *field = m_screen->item(u"say"_s);
+    const auto rightClickAt = [this, field](double x) {
+        QTest::mouseClick(m_window.get(), Qt::RightButton, {},
+                          field->mapToScene(QPointF(x, field->height() / 2)).toPoint());
+        m_screen->ensurePolished();
+    };
+    // Behind the text.
+    rightClickAt(field->width() - 20);
+    QCOMPARE(m_courtroom->draft().start, u"I am innocent"_s.size());
+    QVERIFY(shows(u"here"_s));
+    QVERIFY(!shows(u"marks"_s));
+    click(u"insert-flash"_s);
+    QCOMPARE(text(u"say"_s), u"I am innocent\\f"_s);
+    QVERIFY(!shows(u"here"_s));
+
+    // In front of it; typing closes the menu.
+    rightClickAt(1);
+    QCOMPARE(m_courtroom->draft().start, 0);
+    QVERIFY(shows(u"here"_s));
+    QTest::keyClick(m_window.get(), 'A');
+    QCOMPARE(text(u"say"_s), u"AI am innocent\\f"_s);
+    QVERIFY(!shows(u"here"_s));
+
+    // On selected words it brings their popup back.
+    select(0, 6);
+    QTest::keyClick(m_window.get(), Qt::Key_Escape);
+    QVERIFY(!shows(u"marks"_s));
+    rightClickAt(20);
+    QVERIFY(shows(u"marks"_s));
+    QVERIFY(!shows(u"here"_s));
+    QCOMPARE(m_courtroom->selectedText(), u"AI am "_s);
+    // Beside them they are no longer selected.
+    rightClickAt(field->width() - 20);
+    QVERIFY(!shows(u"marks"_s));
+    QVERIFY(shows(u"here"_s));
+    QTest::keyClick(m_window.get(), Qt::Key_Escape);
+    QVERIFY(!shows(u"here"_s));
 }
 
 void MarkPartTest::itAvoidsTheScene()

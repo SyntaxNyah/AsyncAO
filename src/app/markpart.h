@@ -27,6 +27,7 @@ private:
     OpenState m_colors{m_handlers, QStringLiteral("marks.color"), this};
     OpenState m_letters{m_handlers, QStringLiteral("marks.letters"), this};
     OpenState m_more{m_handlers, QStringLiteral("marks.more"), this};
+    OpenState m_here{m_handlers, QStringLiteral("marks.here"), this};
     bool m_isClosed = false;
 };
 

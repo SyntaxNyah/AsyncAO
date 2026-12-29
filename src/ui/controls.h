@@ -37,7 +37,9 @@ public:
     virtual void deselectText() = 0;
     // Without a length, the cursor goes there.
     virtual void selectText(qsizetype /*start*/, qsizetype /*length*/) { }
-    // Where the selected letters are that can be seen, in the coordinates of its item; nothing without a selection.
+    // Puts the cursor there, unless that is inside of the selection.
+    virtual void goTo(QPointF /*scenePosition*/) { }
+    // Where the selected letters are that can be seen, or else the cursor, in the coordinates of its item.
     [[nodiscard]] virtual std::optional<QRectF> selectionArea() const { return std::nullopt; }
     // Follows the look and the size of the element around it.
     virtual void show(const Box &box, bool usesOwnLetters) = 0;
@@ -93,6 +95,7 @@ public:
     }
     void deselectText() override { deselect(); }
     void selectText(qsizetype start, qsizetype length) override;
+    void goTo(QPointF scenePosition) override;
     [[nodiscard]] std::optional<QRectF> selectionArea() const override;
     void show(const Box &box, bool usesOwnLetters) override;
     [[nodiscard]] bool usesOwnLetters() const override { return renderType() == CurveRendering; }
