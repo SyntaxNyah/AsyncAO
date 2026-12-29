@@ -163,9 +163,9 @@ void Hotkeys::save(const QList<Hotkey> &hotkeys)
         if (!hotkey.name.isEmpty()) {
             map.insert(u"name"_s, hotkey.name);
         }
-        if (hotkey.place) {
-            map.insert(u"left"_s, hotkey.place->x());
-            map.insert(u"top"_s, hotkey.place->y());
+        if (const auto place = hotkey.place) {
+            map.insert(u"left"_s, place->x());
+            map.insert(u"top"_s, place->y());
         }
         saved.append(map);
     }

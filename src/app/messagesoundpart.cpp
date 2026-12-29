@@ -47,7 +47,7 @@ MessageSoundPart::MessageSoundPart(ui::Screen &screen, Courtroom &courtroom, QOb
         for (const courtroom::ListedSound &sound : sounds) {
             choices.append(sound.sound);
         }
-        const qsizetype place = std::max(choices.indexOf(m_courtroom.messageSound().chosen()), qsizetype(0));
+        const qsizetype place = std::max<qsizetype>(choices.indexOf(m_courtroom.messageSound().chosen()), 0);
         m_courtroom.messageSound().choose(choices.at(stepFrom(place, step, choices.size())));
     });
     m_handlers.onValue(u"sounds.always"_s, [this](const QString &isOn) {

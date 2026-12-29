@@ -10,20 +10,15 @@ namespace ao::app {
 using namespace Qt::StringLiterals;
 using ui::flag;
 
-namespace {
-
-const ui::AllowedList buttons{u"hotkeys.buttons"_s};
-
-} // namespace
-
 HotkeyButtons::HotkeyButtons(ui::Screen &screen, Hotkeys &hotkeys, QObject *page)
     : QObject(page), m_hotkeys(hotkeys), m_handlers(screen, this)
 {
+    const ui::AllowedList buttons{u"hotkeys.buttons"_s};
     m_handlers.onNumber(u"hotkey.run"_s, {buttons}, [this, &screen](int hotkey) {
         screen.focus(u"say"_s);
         m_hotkeys.run(hotkey);
     });
-    connect(&screen, &ui::Screen::moved, this, [this](const ui::Argument &name, QPointF percent) {
+    connect(&screen, &ui::Screen::moved, this, [this, buttons](const ui::Argument &name, QPointF percent) {
         if (const auto hotkey = name.entryOf({buttons})) {
             m_hotkeys.setPlace(hotkey->toInt(), percent);
         }

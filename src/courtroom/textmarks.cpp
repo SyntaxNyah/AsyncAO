@@ -83,7 +83,7 @@ private:
     void insert(qsizetype index, const QString &code);
     void removeAt(qsizetype index);
     // Of the codes from one index to the other.
-    template<class Predicate> void removeCodes(qsizetype first, qsizetype last, Predicate isGone);
+    template<class Predicate> void removeCodes(qsizetype first, qsizetype last, const Predicate &isGone);
     // Undoes the opposite code if one stands there, instead of writing another one.
     void balance(qsizetype first, qsizetype last, qsizetype index, const QString &code, const QString &opposite);
 
@@ -105,6 +105,12 @@ bool isHiddenColor(TextColor color)
 {
     const auto marks = colorMarksOf(color);
     return marks && !marks->isShown;
+}
+
+bool endsColor(const QString &text, TextColor color)
+{
+    const auto marks = colorMarksOf(color);
+    return marks && text == marks->end;
 }
 
 std::optional<TextColor> colorStartedBy(const QString &text)
@@ -165,7 +171,7 @@ MarkedText::State MarkedText::stateAt(qsizetype index) const
             state.step = std::min(state.step + 1, mostSpeedSteps);
         } else if (piece.isCode && piece.text == codeOf(TextMark::Faster)) {
             state.step = std::max(state.step - 1, -mostSpeedSteps);
-        } else if (!state.colors.isEmpty() && piece.text == colorMarksOf(state.colors.constLast())->end) {
+        } else if (!state.colors.isEmpty() && endsColor(piece.text, state.colors.constLast())) {
             state.colors.removeLast();
         } else if (const auto color = colorStartedBy(piece.text)) {
             state.colors.append(*color);
@@ -243,7 +249,7 @@ void MarkedText::removeAt(qsizetype index)
     m_to -= index < m_to ? 1 : 0;
 }
 
-template<class Predicate> void MarkedText::removeCodes(qsizetype first, qsizetype last, Predicate isGone)
+template<class Predicate> void MarkedText::removeCodes(qsizetype first, qsizetype last, const Predicate &isGone)
 {
     for (qsizetype index = last - 1; index >= first; --index) {
         if (m_pieces.at(index).isCode && isGone(m_pieces.at(index).text)) {

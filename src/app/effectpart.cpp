@@ -49,7 +49,7 @@ EffectPart::EffectPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) 
         }
         const QStringList effects = QStringList{QString()} + m_courtroom.effects();
         SceneExtras extras = m_courtroom.sceneExtras();
-        const qsizetype place = std::max(effects.indexOf(extras.effect), qsizetype(0));
+        const qsizetype place = std::max<qsizetype>(effects.indexOf(extras.effect), 0);
         extras.effect = effects.at(stepFrom(place, step, effects.size()));
         m_courtroom.setSceneExtras(extras);
         Q_EMIT changed();

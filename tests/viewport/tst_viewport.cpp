@@ -77,6 +77,17 @@ bool drawsSoon(TextureWindow &window)
     return QTest::qWaitFor([&window] { return drawsWithin(window, 20ms) > 0; });
 }
 
+// Counts them until there are enough, however busy the computer is. Looks once in each step.
+int drawsUntil(TextureWindow &window, int enough, std::chrono::milliseconds step)
+{
+    int draws = 0;
+    const bool isEnough = QTest::qWaitFor([&] {
+        draws += drawsWithin(window, step);
+        return draws >= enough;
+    });
+    return isEnough ? draws : 0;
+}
+
 // Of any color in any pixel.
 int largestDifference(const QImage &one, const QImage &other)
 {
@@ -330,8 +341,7 @@ void ViewportTest::framesThatFollowAreShownInTime()
     QTRY_COMPARE(drawsWithin(window, 50ms), 0);
     for (int frame = 0; frame < frames; ++frame) {
         time.moveTo(time.now() + step);
-        int draws = 0;
-        QTRY_VERIFY((draws += drawsWithin(window, 20ms)) > 0);
+        const int draws = drawsUntil(window, 1, 20ms);
         QCOMPARE(draws + drawsWithin(window, 20ms), 1);
     }
 
@@ -404,8 +414,7 @@ void ViewportTest::onlyLooksThatMoveAreDrawnAgain()
     viewport.setLayers({layer});
     // However long a busy computer takes for them.
     constexpr int several = 8;
-    int draws = 0;
-    QTRY_VERIFY((draws += drawsWithin(window, 100ms)) >= several);
+    QVERIFY(drawsUntil(window, several, 100ms) >= several);
     // It has not left anything behind.
     layer.look = {};
     viewport.setLayers({layer});

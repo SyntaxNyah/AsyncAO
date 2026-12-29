@@ -49,7 +49,7 @@ public:
         // Of its button in the courtroom; empty for none.
         QString name = {};
         // Where the player has put the button, in percent of the room that it has.
-        std::optional<QPointF> place = {};
+        std::optional<QPointF> place = std::nullopt;
     };
     static constexpr qsizetype mostHotkeys = 100;
     static constexpr qsizetype mostSteps = 20;
