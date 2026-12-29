@@ -3,8 +3,6 @@
 
 #include "app/login.h"
 
-#include <QUrl>
-
 #include <utility>
 
 namespace ao::app {
@@ -12,7 +10,8 @@ namespace ao::app {
 using namespace Qt::StringLiterals;
 using courtroom::LoginMethod;
 
-Login::Login(Room &room, passwords::PasswordStore &passwords) : m_room(room), m_passwords(passwords)
+Login::Login(Room &room, config::Settings &settings, passwords::PasswordStore &passwords)
+    : m_room(room), m_accounts(settings, passwords)
 {
     connect(&m_room, &Room::changed, this, &Login::changed);
     connect(&m_room, &Room::playersChanged, this, &Login::changed);
@@ -21,8 +20,10 @@ Login::Login(Room &room, passwords::PasswordStore &passwords) : m_room(room), m_
     connect(&m_room, &Room::awayChanged, this, [this] {
         m_isSent = false;
         close();
+        logInByItself();
     });
-    connect(&m_passwords, &passwords::PasswordStore::changed, this, &Login::fillIn);
+    connect(&passwords, &passwords::PasswordStore::changed, this, &Login::onRead);
+    logInByItself();
 }
 
 Login::~Login() = default;
@@ -45,17 +46,16 @@ void Login::open()
     }
     m_isOpen = true;
     m_wasRefused = false;
-    m_isReading = true;
-    m_passwords.read(usernameKey());
-    m_passwords.read(passwordKey());
-    fillIn();
+    m_reading = Reading::ForTheWindow;
+    m_accounts.read(m_room.server().url);
+    onRead();
     Q_EMIT changed();
 }
 
 void Login::close()
 {
     m_isOpen = false;
-    m_isReading = false;
+    m_reading = Reading::Nothing;
     m_password.clear();
     Q_EMIT changed();
 }
@@ -78,9 +78,15 @@ void Login::setRemembers(bool remembers)
     Q_EMIT changed();
 }
 
+void Login::setAutomatic(bool isAutomatic)
+{
+    m_isAutomatic = isAutomatic;
+    Q_EMIT changed();
+}
+
 bool Login::isForgottenAtTheEnd() const
 {
-    return m_passwords.storage(passwordKey()) == passwords::PasswordStore::Storage::SessionOnly;
+    return m_accounts.isForgottenAtTheEnd(m_room.server().url);
 }
 
 bool Login::isReady() const
@@ -94,53 +100,77 @@ void Login::send()
         return;
     }
     remember();
-    m_isSent = true;
-    m_room.logIn(needsUsername() ? QStringList{m_username, m_password} : QStringList{m_password});
+    m_hasGivenUp = false;
+    logIn(m_username, m_password);
     close();
 }
 
-// Of each server on its own, so that no other one gets it.
-QString Login::key(const QString &field) const
+void Login::logIn(const QString &username, const QString &password)
 {
-    const QString address = m_room.server().url.toString(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment
-                                                         | QUrl::StripTrailingSlash);
-    return u"login/%1/%2"_s.arg(field, address);
+    m_isSent = true;
+    m_room.logIn(needsUsername() ? QStringList{username, password} : QStringList{password});
 }
 
-QString Login::usernameKey() const
+void Login::logInByItself()
 {
-    return key(u"username"_s);
-}
-
-QString Login::passwordKey() const
-{
-    return key(u"password"_s);
-}
-
-void Login::fillIn()
-{
-    if (!m_isReading || !m_passwords.isKnown(usernameKey()) || !m_passwords.isKnown(passwordKey())) {
+    const auto account = m_accounts.find(m_room.server().url);
+    if (!account || !account->isAutomatic || m_hasGivenUp || m_room.isAway() || !isPossible()) {
         return;
     }
-    m_isReading = false;
-    const QString password = m_passwords.password(passwordKey());
-    m_remembers = !password.isEmpty();
+    m_reading = Reading::ToLogIn;
+    m_accounts.read(account->url);
+    onRead();
+}
+
+void Login::onRead()
+{
+    if (m_reading == Reading::Nothing) {
+        return;
+    }
+    const auto login = m_accounts.login(m_room.server().url);
+    if (!login) {
+        return;
+    }
+    if (std::exchange(m_reading, Reading::Nothing) == Reading::ToLogIn) {
+        sendRemembered(*login);
+        return;
+    }
+    const auto account = m_accounts.find(m_room.server().url);
+    m_remembers = account.has_value();
+    m_isAutomatic = account && account->isAutomatic;
     // The player may have begun to type.
-    if (m_password.isEmpty() && (m_username.isEmpty() || m_username == m_passwords.password(usernameKey()))) {
-        m_username = m_passwords.password(usernameKey());
-        m_password = password;
+    if (m_password.isEmpty() && (m_username.isEmpty() || m_username == login->username)) {
+        m_username = login->username;
+        m_password = login->password;
     }
     Q_EMIT changed();
 }
 
+void Login::sendRemembered(const Accounts::Login &login)
+{
+    // Another player on the connection can have logged in meanwhile.
+    if (!isPossible()) {
+        return;
+    }
+    if (login.password.isEmpty() || (needsUsername() && login.username.isEmpty())) {
+        // The system has lost it, or the server asks for something else now.
+        open();
+        return;
+    }
+    m_username = login.username;
+    m_remembers = true;
+    m_isAutomatic = true;
+    logIn(login.username, login.password);
+}
+
 void Login::remember()
 {
+    const ServerInfo &server = m_room.server();
     if (m_remembers) {
-        m_passwords.set(usernameKey(), needsUsername() ? m_username : QString());
-        m_passwords.set(passwordKey(), m_password);
-    } else if (!m_passwords.password(passwordKey()).isEmpty()) {
-        m_passwords.set(usernameKey(), {});
-        m_passwords.set(passwordKey(), {});
+        m_accounts.remember({.name = server.name, .url = server.url, .isAutomatic = m_isAutomatic},
+                            {.username = needsUsername() ? m_username : QString(), .password = m_password});
+    } else if (m_accounts.find(server.url)) {
+        m_accounts.forget(server.url);
     }
 }
 
@@ -151,6 +181,7 @@ void Login::onRefused()
         return;
     }
     m_wasRefused = true;
+    m_hasGivenUp = true;
     m_isOpen = true;
     Q_EMIT changed();
     Q_EMIT refused();

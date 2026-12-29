@@ -39,6 +39,10 @@
   .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .folder-line + .hint { margin-top: 8px; }
 
+  .account { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .account .address { margin-top: 0; }
+  .account + .hint { margin-top: 10px; }
+
   .version-line { display: flex; align-items: center; gap: 12px; min-height: var(--control); margin-top: 12px; }
   .version { font-size: 18px; font-weight: 700; color: var(--text); }
   .badge { padding: 2px 10px; border-radius: var(--radius-round); font-size: 12px; background-color: var(--accent); color: var(--accent-ink); }

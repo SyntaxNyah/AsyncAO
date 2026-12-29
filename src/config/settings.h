@@ -253,6 +253,8 @@ public:
     Setting<QStringList> lockedLayouts{this, QStringLiteral("theme/lockedLayouts"), QStringList()};
     // Where the list of public servers comes from instead of the usual places; empty for those.
     Setting<QString> serverListAddress{this, QStringLiteral("servers/listAddress"), QString()};
+    // The servers with a remembered login, without the login itself. Read and written by app::Accounts.
+    Setting<QVariantList> accounts{this, QStringLiteral("accounts/servers"), QVariantList()};
     // Read and written by app::SavedServers.
     Setting<QVariantList> savedServers{this, QStringLiteral("servers/saved"), QVariantList()};
     Setting<QVariantList> serverVisits{this, QStringLiteral("servers/visits"), QVariantList()};

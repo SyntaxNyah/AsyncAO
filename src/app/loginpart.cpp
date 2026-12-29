@@ -35,6 +35,7 @@ LoginPart::LoginPart(ui::Screen &screen, Courtroom &courtroom, QObject *page) : 
     m_handlers.onValue(u"login.username"_s, [login](const QString &username) { login->setUsername(username); });
     m_handlers.onValue(u"login.password"_s, [login](const QString &password) { login->setPassword(password); });
     m_handlers.onValue(u"login.remember"_s, [login](const QString &value) { login->setRemembers(ui::isTrue(value)); });
+    m_handlers.onValue(u"login.automatic"_s, [login](const QString &value) { login->setAutomatic(ui::isTrue(value)); });
 }
 
 void LoginPart::addTo(ui::Model &model) const
@@ -45,6 +46,7 @@ void LoginPart::addTo(ui::Model &model) const
                         {u"login.open"_s, flag(login.isOpen())},
                         {u"login.named"_s, flag(login.needsUsername())},
                         {u"login.remember"_s, flag(login.remembers())},
+                        {u"login.automatic"_s, flag(login.isAutomatic())},
                         {u"login.forgotten"_s, flag(login.isForgottenAtTheEnd())},
                         {u"login.unencrypted"_s, flag(!login.isEncrypted())},
                         {u"login.refused"_s, flag(login.wasRefused())},

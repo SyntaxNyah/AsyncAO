@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SyntaxNyah
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "app/accountspage.h"
 #include "app/extrahosts.h"
 #include "app/media.h"
 #include "app/proxysettings.h"
@@ -67,6 +68,9 @@ private Q_SLOTS:
     void foldersCanBeAddedAndRemoved();
     void extraHostsCanBeAddedAndMoved();
     void theSearchFindsSettings();
+    void rememberedLoginsCanBeChanged();
+    void loginsCanBeForgotten();
+    void theProxyPasswordCanBeForgotten();
     void aMissingDeviceStaysChosen();
     void theThemeGetsNothingTyped();
     void anEmptyThemeWorks();
@@ -74,6 +78,7 @@ private Q_SLOTS:
 private:
     void open(BackendStatus passwordStatus);
     void type(const QString &id, const QString &text);
+    void click(const QString &id);
 
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<Settings> m_settings;
@@ -112,6 +117,7 @@ void SettingsPageTest::open(BackendStatus passwordStatus)
     m_screen = new Screen(*theme, u"settings"_s, {}, m_window->contentItem());
     m_screen->setSize(windowSize);
     new ao::app::SettingsPage(*m_screen, *m_settings, *m_passwords);
+    new ao::app::AccountsPage(*m_screen, *m_settings, *m_passwords);
     m_window->show();
     m_window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
@@ -128,6 +134,74 @@ void SettingsPageTest::type(const QString &id, const QString &text)
         QTest::keyClick(m_window.get(), letter.toLatin1());
         m_screen->ensurePolished();
     }
+}
+
+void SettingsPageTest::click(const QString &id)
+{
+    (void)m_window->grabWindow();
+    const auto *item = m_screen->item(id);
+    QVERIFY2(item != nullptr, qPrintable(id));
+    QTest::mouseClick(m_window.get(), Qt::LeftButton, {}, item->mapToScene(item->boundingRect().center()).toPoint());
+    m_screen->ensurePolished();
+}
+
+void SettingsPageTest::rememberedLoginsCanBeChanged()
+{
+    ao::app::Accounts accounts(*m_settings, *m_passwords);
+    const QUrl first(u"wss://one.test"_s);
+    const QUrl second(u"ws://two.test:27016"_s);
+    m_settings->settingsTab.set(u"accounts"_s);
+    m_screen->ensurePolished();
+    QVERIFY(m_screen->item(u"accounts-none"_s) != nullptr);
+    accounts.remember({.name = u"One"_s, .url = first}, {.username = u"nick"_s, .password = u"1"_s});
+    accounts.remember({.name = u"Two"_s, .url = second}, {.username = u"root"_s, .password = u"2"_s});
+
+    click(u"account-1-automatic"_s);
+    QVERIFY(accounts.find(second)->isAutomatic);
+    QVERIFY(!accounts.find(first)->isAutomatic);
+
+    click(u"account-1-change"_s);
+    type(u"account-password"_s, u"new"_s);
+    click(u"account-save"_s);
+
+    QCOMPARE(accounts.login(second)->username, u"root"_s);
+    QCOMPARE(accounts.login(second)->password, u"new"_s);
+    QCOMPARE(accounts.login(first)->password, u"1"_s);
+    QVERIFY(accounts.find(second)->isAutomatic);
+    QVERIFY(m_screen->item(u"account-password"_s) == nullptr);
+    // What is typed is only for the fields.
+    QCOMPARE(m_screen->model().texts.value(u"accounts.password"_s), QString());
+    QCOMPARE(m_screen->model().fields.value(u"accounts.password"_s), QString());
+}
+
+void SettingsPageTest::loginsCanBeForgotten()
+{
+    ao::app::Accounts accounts(*m_settings, *m_passwords);
+    const QUrl first(u"wss://one.test"_s);
+    const QUrl second(u"wss://two.test"_s);
+    accounts.remember({.name = u"One"_s, .url = first}, {.username = {}, .password = u"1"_s});
+    accounts.remember({.name = u"Two"_s, .url = second}, {.username = {}, .password = u"2"_s});
+    m_settings->settingsTab.set(u"accounts"_s);
+    click(u"account-0-change"_s);
+
+    click(u"account-0-forget"_s);
+
+    QCOMPARE(accounts.all().size(), 1);
+    QVERIFY(accounts.find(second).has_value());
+    QCOMPARE(accounts.login(first)->password, QString());
+    QCOMPARE(accounts.login(second)->password, u"2"_s);
+    QVERIFY(m_screen->item(u"account-password"_s) == nullptr);
+}
+
+void SettingsPageTest::theProxyPasswordCanBeForgotten()
+{
+    m_settings->settingsTab.set(u"accounts"_s);
+    QCOMPARE(m_passwords->password(ao::app::proxyPasswordKey()), u"saved"_s);
+
+    click(u"account-proxy-forget"_s);
+
+    QCOMPARE(m_passwords->password(ao::app::proxyPasswordKey()), QString());
+    QVERIFY(m_screen->item(u"account-proxy-none"_s) != nullptr);
 }
 
 void SettingsPageTest::onlyAManualProxyHasAnAddress()

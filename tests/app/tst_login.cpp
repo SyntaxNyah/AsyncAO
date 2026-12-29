@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: 2026 SyntaxNyah
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "app/accounts.h"
 #include "app/login.h"
 #include "courtroomserver.h"
 
+#include <QJsonDocument>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
+using ao::app::Accounts;
 using ao::app::stubs::CourtroomTest;
 
 // Logging in with AUTH, from the panel of the players.
@@ -27,6 +30,10 @@ private Q_SLOTS:
     void aLoginIsRemembered();
     void aLoginIsForgotten();
     void noOtherServerGetsIt();
+    void aRememberedLoginCanBeAutomatic();
+    void itLogsInAgainAfterALostConnection();
+    void aRefusedLoginIsNotRepeated();
+    void withoutAPasswordItAsks();
 
 private:
     void enterWith(const QString &method);
@@ -35,6 +42,7 @@ private:
     [[nodiscard]] bool isShown(const QString &id);
     [[nodiscard]] QString key(const QString &field) const;
     [[nodiscard]] QStringList sentLogins() const;
+    void rememberAutomatically();
 };
 
 void LoginTest::enterWith(const QString &method)
@@ -210,15 +218,21 @@ void LoginTest::aLoginIsRemembered()
     QCOMPARE(m_courtroom->login().username(), u"root"_s);
     QCOMPARE(m_courtroom->login().password(), u"secret"_s);
     QVERIFY(m_courtroom->login().remembers());
-    // Only the player sends it.
+    // Only the player sends it, as they have not asked for more.
+    const auto account = Accounts(*m_settings, *m_passwords).find(m_room->server().url);
+    QVERIFY(account.has_value());
+    QCOMPARE(account->name, u"Court"_s);
+    QVERIFY(!account->isAutomatic);
+    const ao::app::Login next(*m_room, *m_settings, *m_passwords);
     QTRY_COMPARE(sentLogins().size(), 1);
 }
 
 void LoginTest::aLoginIsForgotten()
 {
     enterWith(u"#auth_password"_s);
-    m_passwords->set(key(u"username"_s), {});
-    m_passwords->set(key(u"password"_s), u"secret"_s);
+    Accounts accounts(*m_settings, *m_passwords);
+    const QUrl url = m_room->server().url;
+    accounts.remember({.name = u"Court"_s, .url = url}, {.username = {}, .password = u"secret"_s});
     openWindow();
 
     click(u"login-remember"_s);
@@ -226,6 +240,7 @@ void LoginTest::aLoginIsForgotten()
 
     QTRY_COMPARE(sentLogins(), QStringList{u"AUTH#secret#%"_s});
     QCOMPARE(m_passwords->password(key(u"password"_s)), QString());
+    QVERIFY(!accounts.find(url).has_value());
 }
 
 void LoginTest::noOtherServerGetsIt()
@@ -237,6 +252,100 @@ void LoginTest::noOtherServerGetsIt()
     openWindow();
 
     QCOMPARE(m_courtroom->login().password(), QString());
+}
+
+void LoginTest::rememberAutomatically()
+{
+    openWindow();
+    type(u"login-username"_s, u"root"_s);
+    type(u"login-password"_s, u"secret"_s);
+    QVERIFY(!isShown(u"login-automatic"_s));
+    click(u"login-remember"_s);
+    click(u"login-automatic"_s);
+    click(u"login-send"_s);
+    QTRY_COMPARE(sentLogins().size(), 1);
+}
+
+void LoginTest::aRememberedLoginCanBeAutomatic()
+{
+    enterWith(u"#auth_basic"_s);
+    rememberAutomatically();
+
+    // As when the player joins the next time.
+    const ao::app::Login next(*m_room, *m_settings, *m_passwords);
+    QTRY_COMPARE(sentLogins(), QStringList(2, u"AUTH#root#secret#%"_s));
+    QVERIFY(!next.isOpen());
+
+    // Not in the settings, which others may see.
+    for (const QString &name : m_settings->keys()) {
+        const QString value = QString::fromUtf8(QJsonDocument::fromVariant(m_settings->value(name)).toJson());
+        QVERIFY2(!value.contains(u"secret") && !value.contains(u"root"), qPrintable(name));
+    }
+
+    // Moderators are logged in already.
+    send(u"AUTH#1#%"_s);
+    QTRY_VERIFY(m_room->isModerator());
+    const ao::app::Login another(*m_room, *m_settings, *m_passwords);
+    m_courtroom->sendServerCommand(u"/about"_s);
+    QTRY_VERIFY(m_received->constLast().constFirst().toString().contains(u"/about"));
+    QCOMPARE(sentLogins().size(), 2);
+}
+
+void LoginTest::itLogsInAgainAfterALostConnection()
+{
+    enterWith(u"#auth_basic"_s);
+    m_room->setReconnects(true);
+    rememberAutomatically();
+    send(u"AUTH#1#%"_s);
+    QTRY_VERIFY(m_room->isModerator());
+
+    m_player->close();
+    QTRY_VERIFY(m_room->isAway());
+    accept(u"auth_packet#auth_basic"_s);
+
+    QTRY_COMPARE(sentLogins(), QStringList{u"AUTH#root#secret#%"_s});
+}
+
+void LoginTest::aRefusedLoginIsNotRepeated()
+{
+    enterWith(u"#auth_basic"_s);
+    m_room->setReconnects(true);
+    Accounts(*m_settings, *m_passwords)
+        .remember({.name = {}, .url = m_room->server().url, .isAutomatic = true},
+                  {.username = u"root"_s, .password = u"old"_s});
+    m_player->close();
+    QTRY_VERIFY(m_room->isAway());
+    accept(u"auth_packet#auth_basic"_s);
+    QTRY_COMPARE(sentLogins(), QStringList{u"AUTH#root#old#%"_s});
+
+    send(u"AUTH#0#%"_s);
+    QTRY_VERIFY(isShown(u"login-window"_s));
+    QVERIFY(!text(u"login.refused"_s).isEmpty());
+    QCOMPARE(m_courtroom->login().username(), u"root"_s);
+    QVERIFY(m_courtroom->login().isAutomatic());
+
+    m_player->close();
+    QTRY_VERIFY(m_room->isAway());
+    accept(u"auth_packet#auth_basic"_s);
+    QTRY_VERIFY(!m_room->isAway());
+    m_courtroom->sendServerCommand(u"/about"_s);
+    QTRY_VERIFY(m_received->constLast().constFirst().toString().contains(u"/about"));
+    QCOMPARE(sentLogins(), QStringList());
+}
+
+void LoginTest::withoutAPasswordItAsks()
+{
+    enterWith(u"#auth_basic"_s);
+    // As after a login on a server that only wanted a password.
+    Accounts(*m_settings, *m_passwords)
+        .remember({.name = {}, .url = m_room->server().url, .isAutomatic = true},
+                  {.username = {}, .password = u"secret"_s});
+
+    const ao::app::Login next(*m_room, *m_settings, *m_passwords);
+
+    QVERIFY(next.isOpen());
+    QVERIFY(!next.wasRefused());
+    QCOMPARE(sentLogins(), QStringList());
 }
 
 QTEST_MAIN(LoginTest)

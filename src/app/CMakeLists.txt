@@ -48,6 +48,8 @@ qt_add_library(ao_app STATIC
     lettermotion.cpp lettermotion.h
     logfile.cpp logfile.h
     loghandler.cpp loghandler.h
+    accounts.cpp accounts.h
+    accountspage.cpp accountspage.h
     login.cpp login.h
     loginpart.cpp loginpart.h
     logpart.cpp logpart.h

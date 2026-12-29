@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "app/accounts.h"
 #include "app/room.h"
 #include "courtroom/serverfeatures.h"
 #include "passwords/passwordstore.h"
@@ -19,7 +20,8 @@ class Login : public QObject
     Q_OBJECT
 
 public:
-    Login(Room &room, passwords::PasswordStore &passwords);
+    // Logs in at once where the player wants that.
+    Login(Room &room, config::Settings &settings, passwords::PasswordStore &passwords);
     Q_DISABLE_COPY_MOVE(Login)
     ~Login() override;
 
@@ -36,9 +38,12 @@ public:
     [[nodiscard]] const QString &username() const { return m_username; }
     [[nodiscard]] const QString &password() const { return m_password; }
     [[nodiscard]] bool remembers() const { return m_remembers; }
+    // To log in by itself from the next time on. Only a remembered login can.
+    [[nodiscard]] bool isAutomatic() const { return m_isAutomatic; }
     void setUsername(const QString &username);
     void setPassword(const QString &password);
     void setRemembers(bool remembers);
+    void setAutomatic(bool isAutomatic);
     // The system does not take passwords, so this one is only remembered until AsyncAO quits.
     [[nodiscard]] bool isForgottenAtTheEnd() const;
 
@@ -53,21 +58,30 @@ Q_SIGNALS:
     void refused();
 
 private:
-    [[nodiscard]] QString key(const QString &field) const;
-    [[nodiscard]] QString usernameKey() const;
-    [[nodiscard]] QString passwordKey() const;
-    void fillIn();
+    enum class Reading {
+        Nothing,
+        ForTheWindow,
+        ToLogIn, // by itself
+    };
+
+    void logInByItself();
+    void onRead();
+    void sendRemembered(const Accounts::Login &login);
     void remember();
+    void logIn(const QString &username, const QString &password);
     void onRefused();
 
     Room &m_room;
-    passwords::PasswordStore &m_passwords;
+    Accounts m_accounts;
     QString m_username;
     QString m_password;
     bool m_remembers = false;
+    bool m_isAutomatic = false;
     bool m_isOpen = false;
-    // The remembered login has not been read yet.
-    bool m_isReading = false;
+    // What the remembered login is being read for.
+    Reading m_reading = Reading::Nothing;
+    // The server did not take the remembered login. Servers count failed attempts, so only the player tries again.
+    bool m_hasGivenUp = false;
     bool m_isSent = false;
     bool m_wasRefused = false;
 };

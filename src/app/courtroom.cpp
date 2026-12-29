@@ -41,11 +41,12 @@ LogLine lineOf(const courtroom::ChatMessage &message, const QString &name)
 
 Courtroom::Courtroom(std::shared_ptr<Room> room, config::Settings &settings, passwords::PasswordStore &passwords,
                      Inventory &inventory, media::MediaManager &media, audio::AudioPlayer &player)
-    : m_room(std::move(room)), m_login(*m_room, passwords), m_settings(settings), m_media(media), m_sprites(media),
-      m_sounds(media), m_music(media, player), m_stage(m_viewports, media, m_sprites, m_sounds, player),
-      m_messageSound(media), m_inventory(inventory), m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media),
-      m_positions(*m_room, m_stage, media), m_announcements(m_stage, m_sprites, m_sounds, media, player),
-      m_player(player), m_spareOocName(u"AsyncAO%1"_s.arg(QRandomGenerator::global()->bounded(spareNames)))
+    : m_room(std::move(room)), m_login(*m_room, settings, passwords), m_settings(settings), m_media(media),
+      m_sprites(media), m_sounds(media), m_music(media, player),
+      m_stage(m_viewports, media, m_sprites, m_sounds, player), m_messageSound(media), m_inventory(inventory),
+      m_evidence(*m_room, inventory), m_evidencePictures(*m_room, media), m_positions(*m_room, m_stage, media),
+      m_announcements(m_stage, m_sprites, m_sounds, media, player), m_player(player),
+      m_spareOocName(u"AsyncAO%1"_s.arg(QRandomGenerator::global()->bounded(spareNames)))
 {
     connect(m_room.get(), &Room::changed, this, &Courtroom::onRoomChanged);
     connect(m_room.get(), &Room::backgroundChanged, this, [this] { m_stage.setBackground(m_room->background()); });

@@ -55,6 +55,8 @@ protected:
     // Connects to the server and opens the page. The player has not picked a character yet.
     void enter(const QString &features = QStringLiteral("cccc_ic_support#deskmod#flipping"),
                const QString &areasAndMusic = QStringLiteral("Lobby#a.mp3"));
+    // The player connects, and gets everything up to DONE.
+    void accept(const QString &features, const QString &areasAndMusic = QStringLiteral("Lobby#a.mp3"));
     void leave();
     void openPage();
     void send(const QString &frame) { m_player->sendTextMessage(frame); }
@@ -119,15 +121,7 @@ inline void CourtroomTest::enter(const QString &features, const QString &areasAn
         ao::app::ServerInfo{.url = url, .name = u"Court"_s, .listedName = {}});
     const QSignalSpy ready(m_room.get(), &Room::ready);
     m_room->open();
-    QTRY_VERIFY(m_game->hasPendingConnections());
-    m_player.reset(m_game->nextPendingConnection());
-    m_received = std::make_unique<QSignalSpy>(m_player.get(), &QWebSocket::textMessageReceived);
-    for (const QString &frame :
-         {u"decryptor#34#%"_s, u"ID#1#akashi#1#%"_s, u"PN#2#100#%"_s, u"FL#%1#%"_s.arg(features),
-          u"ASS#http://127.0.0.1:%1/base/#%"_s.arg(m_web->port()), u"SI#2#0#0#%"_s, u"SC#Phoenix#Maya#%"_s,
-          u"SM#%1#%"_s.arg(areasAndMusic), u"BN#court#%"_s, u"DONE#%"_s}) {
-        send(frame);
-    }
+    accept(features, areasAndMusic);
     QTRY_COMPARE(ready.size(), 1);
     m_media->useServer(m_room->assets().base(), m_room->server().name);
     m_inventory = std::make_unique<Inventory>(m_folder->filePath(u"inventories"_s));
@@ -139,6 +133,19 @@ inline void CourtroomTest::enter(const QString &features, const QString &areasAn
     openPage();
     m_window->show();
     QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+}
+
+inline void CourtroomTest::accept(const QString &features, const QString &areasAndMusic)
+{
+    QTRY_VERIFY(m_game->hasPendingConnections());
+    m_player.reset(m_game->nextPendingConnection());
+    m_received = std::make_unique<QSignalSpy>(m_player.get(), &QWebSocket::textMessageReceived);
+    for (const QString &frame :
+         {u"decryptor#34#%"_s, u"ID#1#akashi#1#%"_s, u"PN#2#100#%"_s, u"FL#%1#%"_s.arg(features),
+          u"ASS#http://127.0.0.1:%1/base/#%"_s.arg(m_web->port()), u"SI#2#0#0#%"_s, u"SC#Phoenix#Maya#%"_s,
+          u"SM#%1#%"_s.arg(areasAndMusic), u"BN#court#%"_s, u"DONE#%"_s}) {
+        send(frame);
+    }
 }
 
 inline void CourtroomTest::openPage()

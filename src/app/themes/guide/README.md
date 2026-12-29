@@ -1422,7 +1422,7 @@ and color:
 | `players.reason.long`, `players.length.wrong`, `players.unready`, `players.sure`, `players.sure.reason`, `players.sure.forever` | What is wrong with the form; the last question before it is sent |
 | `players.calling`, `players.calling.reason` | The player is about to call a moderator; the server wants to know why |
 | `login.can`, `login.open`, `login.named`; actions `login`, `login.send`, `login.cancel` | The player can log in, as a moderator or to an account; the window for it is open; the server wants a username too |
-| `login.username`, `login.password`, `login.remember` (bind), `login.unready` | What the player types, and that something is missing |
+| `login.username`, `login.password`, `login.remember`, `login.automatic` (bind), `login.unready` | What the player types and ticks, and that something is missing. A remembered login can be used without asking when the player joins |
 | `login.refused`, `login.unencrypted`, `login.forgotten` | The server has refused the last login; the connection is not encrypted; a remembered password is gone when the program quits |
 | `login.unsupported` | The program does not know how to log in on this server. Its commands may still work |
 | actions `players.call`, `players.report`, `players.kick`, `players.ban`, `players.send`, `players.cancel` | |
@@ -1555,6 +1555,9 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `audio.lettersPerBlip`, `audio.blipsOnSpaces` (bind) | How often blips are heard |
 | `chat.styles` (bind) | Off: the styles that others give their characters and letters (MEX) do not show |
 | `log.length`, `log.times`, `log.timeFormat`, `log.newestFirst`, `log.saves`, `log.savesDemos` (bind) | The logs of both chats, and whether visits are recorded as demos |
+| list `accounts`: `id`, `name`, `address`, `automatic`, `unencrypted`, `forgotten`, `changing`; `accounts.none`, `accounts.automatic.<id>` (bind); actions `accounts.change(id)`, `accounts.forget(id)` | The servers with a remembered login; whether the program logs in there by itself |
+| `accounts.username`, `accounts.password` (bind), `accounts.unready`; actions `accounts.save`, `accounts.cancel` | The login of the server that is `changing`, and that the password is missing |
+| `accounts.proxy`; action `accounts.proxy.forget` | There is a password for the proxy |
 | `network.reconnects` (bind) | Whether a lost connection is made again |
 | `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
 | `network.proxy.problem`, `network.proxy.password.forgotten` | |

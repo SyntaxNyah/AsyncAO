@@ -4,6 +4,7 @@
 #include "app/mainwindow.h"
 
 #include "app/aboutmodel.h"
+#include "app/accountspage.h"
 #include "app/courtroompage.h"
 #include "app/demopage.h"
 #include "app/extrahosts.h"
@@ -416,6 +417,7 @@ void MainWindow::addServerList(ui::Screen &screen)
 void MainWindow::addSettings(ui::Screen &screen)
 {
     new SettingsPage(screen, *m_services.settings, *m_services.passwords);
+    new AccountsPage(screen, *m_services.settings, *m_services.passwords);
     new ExtraHosts(screen, *m_services.settings, *m_services.media);
     new UpdatePage(screen, *m_services.updates);
     new HotkeyPage(screen, m_hotkeys);
