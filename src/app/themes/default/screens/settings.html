@@ -387,7 +387,14 @@
             <div class="problem" if="a.automatic && a.unencrypted">The connection to this server is not encrypted, so others on the way could read the password each time.</div>
             <div class="problem" if="a.forgotten">This computer does not store passwords. AsyncAO forgets it when you quit.</div>
             <div class="folder-line" if="a.changing">
-              <input id="account-username" bind="accounts.username" placeholder="Username, if the server wants one" on-submit="accounts.save">
+              <div class="path">The server asks for</div>
+              <select id="account-method" bind="accounts.method">
+                <option value="password">Only a password</option>
+                <option value="basic">Username and password</option>
+              </select>
+            </div>
+            <div class="folder-line" if="a.changing">
+              <input id="account-username" if="accounts.method == 'basic'" bind="accounts.username" placeholder="Username" on-submit="accounts.save">
               <input id="account-password" type="password" bind="accounts.password" placeholder="Password" on-submit="accounts.save">
               <button id="account-cancel" on-click="accounts.cancel">Cancel</button>
               <button id="account-save" class="strong" disabled="{accounts.unready}" on-click="accounts.save">Save</button>

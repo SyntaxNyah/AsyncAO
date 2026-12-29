@@ -41,6 +41,7 @@
 
   .account { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .account .address { margin-top: 0; }
+  .account select { width: 220px; }
   .account + .hint { margin-top: 10px; }
 
   .version-line { display: flex; align-items: center; gap: 12px; min-height: var(--control); margin-top: 12px; }

@@ -69,6 +69,7 @@ private Q_SLOTS:
     void extraHostsCanBeAddedAndMoved();
     void theSearchFindsSettings();
     void rememberedLoginsCanBeChanged();
+    void aLoginCanGetAUsername();
     void loginsCanBeForgotten();
     void theProxyPasswordCanBeForgotten();
     void aMissingDeviceStaysChosen();
@@ -172,6 +173,41 @@ void SettingsPageTest::rememberedLoginsCanBeChanged()
     // What is typed is only for the fields.
     QCOMPARE(m_screen->model().texts.value(u"accounts.password"_s), QString());
     QCOMPARE(m_screen->model().fields.value(u"accounts.password"_s), QString());
+}
+
+void SettingsPageTest::aLoginCanGetAUsername()
+{
+    ao::app::Accounts accounts(*m_settings, *m_passwords);
+    const QUrl url(u"wss://one.test"_s);
+    accounts.remember({.name = u"One"_s, .url = url, .isAutomatic = true}, {.username = {}, .password = u"1"_s});
+    m_settings->settingsTab.set(u"accounts"_s);
+    const auto method = [this] { return m_screen->model().texts.value(u"accounts.method"_s); };
+    const auto choose = [this](Qt::Key direction) {
+        click(u"account-method"_s);
+        QTest::keyClick(m_window.get(), direction);
+        QTest::keyClick(m_window.get(), Qt::Key_Return);
+        m_screen->ensurePolished();
+    };
+    click(u"account-0-change"_s);
+    QCOMPARE(method(), u"password"_s);
+    QVERIFY(m_screen->item(u"account-username"_s) == nullptr);
+
+    choose(Qt::Key_Down);
+    // It needs one now.
+    click(u"account-save"_s);
+    QVERIFY(m_screen->item(u"account-username"_s) != nullptr);
+    type(u"account-username"_s, u"nick"_s);
+    click(u"account-save"_s);
+    QCOMPARE(accounts.login(url)->username, u"nick"_s);
+    QCOMPARE(accounts.login(url)->password, u"1"_s);
+    QVERIFY(accounts.find(url)->isAutomatic);
+
+    click(u"account-0-change"_s);
+    QCOMPARE(method(), u"basic"_s);
+    choose(Qt::Key_Up);
+    click(u"account-save"_s);
+    QCOMPARE(accounts.login(url)->username, QString());
+    QCOMPARE(accounts.login(url)->password, u"1"_s);
 }
 
 void SettingsPageTest::loginsCanBeForgotten()

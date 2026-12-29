@@ -29,6 +29,8 @@ public:
 private:
     [[nodiscard]] std::optional<Accounts::Account> at(int number) const;
     void change(const QUrl &url);
+    // Whether the login that is being changed has all that its kind needs.
+    [[nodiscard]] bool isReady() const;
     void fillIn();
     void save();
     void close();
@@ -42,8 +44,9 @@ private:
     QUrl m_changed;
     // Its login has not been read yet.
     bool m_isReading = false;
-    // As typed.
+    // As typed. A username is kept while the server is said to want only a password, and not saved.
     Accounts::Login m_login;
+    bool m_hasUsername = false;
 };
 
 } // namespace ao::app

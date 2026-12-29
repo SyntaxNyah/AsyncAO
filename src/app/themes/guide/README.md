@@ -1565,7 +1565,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `chat.styles` (bind) | Off: the styles that others give their characters and letters (MEX) do not show |
 | `log.length`, `log.times`, `log.timeFormat`, `log.newestFirst`, `log.saves`, `log.savesDemos` (bind) | The logs of both chats, and whether visits are recorded as demos |
 | list `accounts`: `id`, `name`, `address`, `automatic`, `unencrypted`, `forgotten`, `changing`; `accounts.none`, `accounts.automatic.<id>` (bind); actions `accounts.change(id)`, `accounts.forget(id)` | The servers with a remembered login; whether the program logs in there by itself |
-| `accounts.username`, `accounts.password` (bind), `accounts.unready`; actions `accounts.save`, `accounts.cancel` | The login of the server that is `changing`, and that the password is missing |
+| `accounts.method`, `accounts.username`, `accounts.password` (bind), `accounts.unready`; actions `accounts.save`, `accounts.cancel` | The login of the server that is `changing`, and that something is missing. The `method` is `password`, or `basic` for a username and a password; saving with `password` drops the username |
 | `accounts.proxy`; action `accounts.proxy.forget` | There is a password for the proxy |
 | `network.reconnects` (bind) | Whether a lost connection is made again |
 | `network.proxy.mode` (`System`, `Direct`, `Manual`), `network.proxy.address`, `network.proxy.user`, `network.proxy.password`, `network.proxy.bypass` (bind) | |
