@@ -750,7 +750,7 @@ shows the whole file that is named above it. Where it says *under* or *in place 
 matters.
 
 Every other file that an example names in `my/` or `subthemes/` is new, except `my/changes.css`: make it yourself, with
-exactly that name. The folder `my` is there already.
+exactly that name, and its folder if there is none yet. The folder `my` is there already.
 
 ### Example: other colors and rounder corners
 
@@ -1007,7 +1007,7 @@ the name of its folder, `night`.
 <link rel="subtheme" href="subthemes/night/" title="Night">
 ```
 
-`subthemes/night/subtheme.css`, in a new folder `night`:
+`subthemes/night/subtheme.css`:
 
 ```css
 screen {
