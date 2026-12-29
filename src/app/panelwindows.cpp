@@ -17,9 +17,10 @@ constexpr QPointF usualHold{70, 14};
 } // namespace
 
 PanelWindows::PanelWindows(std::shared_ptr<const ui::Theme> theme, std::shared_ptr<Courtroom> courtroom,
-                           std::shared_ptr<PanelPlaces> places, Pictures &pictures, QQuickWindow &mainWindow)
+                           std::shared_ptr<PanelPlaces> places, Pictures &pictures, Hotkeys &hotkeys,
+                           QQuickWindow &mainWindow)
     : m_theme(std::move(theme)), m_courtroom(std::move(courtroom)), m_places(std::move(places)), m_pictures(pictures),
-      m_mainWindow(mainWindow)
+      m_hotkeys(hotkeys), m_mainWindow(mainWindow)
 {
     connect(m_places.get(), &PanelPlaces::changed, this, &PanelWindows::updateWindows);
     updateWindows();
@@ -66,7 +67,7 @@ void PanelWindows::updateWindows()
 
 void PanelWindows::add(const QString &panel)
 {
-    auto *window = new PanelWindow(m_theme, panel, m_courtroom, m_places, m_pictures);
+    auto *window = new PanelWindow(m_theme, panel, m_courtroom, m_places, m_pictures, m_hotkeys);
     m_windows.insert(panel, window);
     Q_EMIT opened(window->page());
     // The program ends with the main window, whatever else is open.

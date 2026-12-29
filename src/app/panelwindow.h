@@ -27,7 +27,8 @@ public:
 
     // The panel has the name that the theme gives it.
     PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QString &panel,
-                std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures);
+                std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures,
+                Hotkeys &hotkeys);
     Q_DISABLE_COPY_MOVE(PanelWindow)
     ~PanelWindow() override;
 

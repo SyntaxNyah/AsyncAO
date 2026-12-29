@@ -11,6 +11,7 @@
 #include <QKeyEvent>
 #include <QList>
 #include <QObject>
+#include <QPointF>
 #include <QString>
 #include <QTimer>
 
@@ -45,9 +46,14 @@ public:
         // Qt::Key_unknown for none.
         QKeyCombination keys{Qt::Key_unknown};
         QList<Step> steps;
+        // Of its button in the courtroom; empty for none.
+        QString name = {};
+        // Where the player has put the button, in percent of the room that it has.
+        std::optional<QPointF> place = {};
     };
     static constexpr qsizetype mostHotkeys = 100;
     static constexpr qsizetype mostSteps = 20;
+    static constexpr qsizetype longestName = 40;
 
     explicit Hotkeys(config::Settings &settings);
     Q_DISABLE_COPY_MOVE(Hotkeys)
@@ -75,6 +81,12 @@ public:
     void setAction(qsizetype hotkey, qsizetype step, const QString &action);
     void setText(qsizetype hotkey, qsizetype step, const QString &text);
 
+    void setName(qsizetype hotkey, const QString &name);
+    // Nothing for the place that it has at first.
+    void setPlace(qsizetype hotkey, std::optional<QPointF> place);
+
+    // Again from the start, if it still runs.
+    void run(qsizetype hotkey);
     // What is left of the one that runs is not done.
     void stop();
 

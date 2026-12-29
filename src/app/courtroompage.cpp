@@ -12,9 +12,9 @@ namespace ao::app {
 using namespace Qt::StringLiterals;
 
 CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom,
-                             std::shared_ptr<PanelPlaces> places, Pictures &pictures)
+                             std::shared_ptr<PanelPlaces> places, Pictures &pictures, Hotkeys &hotkeys)
     : QObject(&screen), m_screen(screen), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
-      m_parts(screen, *m_courtroom, *m_places, &m_courtroom->viewports(), pictures, this)
+      m_parts(screen, *m_courtroom, *m_places, &m_courtroom->viewports(), pictures, hotkeys, this)
 {
     m_places->setPanels(screen.theme().info.panels);
     m_courtroom->sprites().setMissingPicture(screen.theme().missingPicture);

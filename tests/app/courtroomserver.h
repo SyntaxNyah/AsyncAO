@@ -80,6 +80,7 @@ protected:
     std::shared_ptr<Room> m_room;
     std::shared_ptr<Courtroom> m_courtroom;
     std::shared_ptr<PanelPlaces> m_places;
+    std::unique_ptr<ao::app::Hotkeys> m_hotkeys;
     std::unique_ptr<QQuickWindow> m_window;
     // The screen belongs to the window, and the page to the screen.
     Screen *m_screen = nullptr;
@@ -128,6 +129,7 @@ inline void CourtroomTest::enter(const QString &features, const QString &areasAn
     m_courtroom
         = std::make_shared<Courtroom>(m_room, *m_settings, *m_passwords, *m_inventory, m_media->manager(), *m_sound);
     m_places = std::make_shared<PanelPlaces>();
+    m_hotkeys = std::make_unique<ao::app::Hotkeys>(*m_settings);
     m_window = std::make_unique<QQuickWindow>();
     m_window->resize(windowSize);
     openPage();
@@ -151,7 +153,7 @@ inline void CourtroomTest::accept(const QString &features, const QString &areasA
 inline void CourtroomTest::openPage()
 {
     m_screen = new Screen(*m_theme, u"courtroom"_s, {}, m_window->contentItem());
-    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
+    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures, *m_hotkeys);
     m_screen->setSize(windowSize);
     m_screen->ensurePolished();
 }
@@ -159,6 +161,7 @@ inline void CourtroomTest::openPage()
 inline void CourtroomTest::leave()
 {
     m_window.reset();
+    m_hotkeys.reset();
     m_courtroom.reset();
     m_places.reset();
     m_inventory.reset();

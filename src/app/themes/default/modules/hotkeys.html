@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="styles/hotkeys.css">
 <div class="hotkeys">
-  <div class="hint">A hotkey does one thing, or several one after the other. It also works while you write. What belongs to the courtroom only happens while you are there.</div>
+  <div class="hint">A hotkey does one thing, or several one after the other. It also works while you write. What belongs to the courtroom only happens while you are there. With a name it also gets a button in the courtroom, which you can pull anywhere with the mouse.</div>
   <repeat model="hotkeys" as="h">
     <div class="hotkey" class.waiting="{h.waiting}">
       <div class="hotkey-head">
@@ -20,6 +20,11 @@
           <div id="hotkey-{h.id}-{s.id}-remove" class="close" on-click="hotkey.step.remove({s.place})"><div class="icon icon-close"></div></div>
         </div>
       </repeat>
+      <div class="hotkey-button-line">
+        <div>Button in the courtroom</div>
+        <input id="hotkey-{h.id}-name" bind="hotkey.{h.id}.name" placeholder="Its name; empty for no button">
+        <button id="hotkey-{h.id}-first-place" if="h.placed" on-click="hotkey.first-place({h.id})">Back to its first place</button>
+      </div>
       <button id="hotkey-{h.id}-add" class="hotkey-more" on-click="hotkey.step.add({h.id})">Add a step</button>
     </div>
   </repeat>

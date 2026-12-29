@@ -69,6 +69,8 @@ Q_SIGNALS:
     void pulledAway(const QString &name, QPointF start, QPointF pointer);
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const Argument &value);
+    // The mouse has put an element with move="…" there.
+    void moved(const ao::ui::Argument &name, QPointF percent);
     void textSelected(const QString &name, qsizetype start, qsizetype length);
     // Sent before the Tab key moves the focus to the next control.
     void tabPressed(QKeyEvent *event);
@@ -92,6 +94,7 @@ private:
     void pickOption(const Node &select, qsizetype index);
     [[nodiscard]] bool pickByKey(const Node &select, int key);
     [[nodiscard]] bool slideByKey(const Node &slider, int key);
+    void addMovable(Node &node);
     void addGrip(Node &node);
     void slideTo(Node &slider, QPointF position);
     // Brings the picked option into view, at once for a list that was just opened.

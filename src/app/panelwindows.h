@@ -27,7 +27,7 @@ class PanelWindows : public QObject
 
 public:
     PanelWindows(std::shared_ptr<const ui::Theme> theme, std::shared_ptr<Courtroom> courtroom,
-                 std::shared_ptr<PanelPlaces> places, Pictures &pictures, QQuickWindow &mainWindow);
+                 std::shared_ptr<PanelPlaces> places, Pictures &pictures, Hotkeys &hotkeys, QQuickWindow &mainWindow);
     Q_DISABLE_COPY_MOVE(PanelWindows)
     ~PanelWindows() override;
 
@@ -49,6 +49,7 @@ private:
     std::shared_ptr<Courtroom> m_courtroom;
     std::shared_ptr<PanelPlaces> m_places;
     Pictures &m_pictures;
+    Hotkeys &m_hotkeys;
     QQuickWindow &m_mainWindow;
     QPointer<ui::Screen> m_home;
     QHash<QString, PanelWindow *> m_windows;

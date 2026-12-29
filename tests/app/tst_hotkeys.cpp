@@ -33,6 +33,8 @@ private Q_SLOTS:
     void keysForWritingAreRefused();
     void stepsCanBeMovedAndRemoved();
     void theyAreKept();
+    void aButtonDoesTheSameAsTheKey();
+    void aBrokenPlaceDoesNoHarm();
 
 private:
     // The first step of a new one.
@@ -220,6 +222,43 @@ void HotkeysTest::theyAreKept()
     m_requested = std::make_unique<QSignalSpy>(m_hotkeys.get(), &Hotkeys::requested);
     QTest::keyClick(&m_window, Qt::Key_1, Qt::ControlModifier);
     QCOMPARE(requested(), QStringList{u"say(Hello)"_s});
+}
+
+void HotkeysTest::aButtonDoesTheSameAsTheKey()
+{
+    add(Qt::Key_G, u"ooc-say"_s, u"/gas"_s);
+    m_hotkeys->setName(0, u"Gas"_s);
+    m_hotkeys->setPlace(0, QPointF(25, 100));
+    m_hotkeys->setName(1, u"nobody"_s);
+    m_hotkeys->setPlace(-1, QPointF());
+    // They are in the file.
+    {
+        const Hotkeys others(*m_settings);
+        QCOMPARE(others.list().constFirst().name, u"Gas"_s);
+        QCOMPARE(others.list().constFirst().place, QPointF(25, 100));
+    }
+    static_cast<void>(requested());
+    m_hotkeys->run(0);
+    const QStringList byButton = requested();
+    QCOMPARE(byButton.size(), 1);
+    QTest::keyClick(&m_window, Qt::Key_G, Qt::ControlModifier);
+    QCOMPARE(requested(), byButton);
+    m_hotkeys->run(1);
+    m_hotkeys->run(-1);
+    QCOMPARE(requested(), QStringList());
+    m_hotkeys->setPlace(0, std::nullopt);
+    QVERIFY(!m_hotkeys->list().constFirst().place);
+}
+
+void HotkeysTest::aBrokenPlaceDoesNoHarm()
+{
+    const auto placeOf = [this](const QVariant &left, const QVariant &top) {
+        m_settings->hotkeys.set(QVariantList{QVariantMap{{u"name"_s, u"x"_s}, {u"left"_s, left}, {u"top"_s, top}}});
+        return m_hotkeys->list().constFirst().place;
+    };
+    QCOMPARE(placeOf(u"wrong"_s, -5), QPointF(0, 0));
+    QCOMPARE(placeOf(qQNaN(), 1e300), QPointF(0, 100));
+    QCOMPARE(placeOf(QVariantList{1}, qInf()), QPointF(0, 100));
 }
 
 QTEST_MAIN(HotkeysTest)

@@ -373,7 +373,7 @@ void PairPartTest::anEmptyThemeWorks()
     const auto theme = ao::app::stubs::emptyTheme(folder, u"courtroom"_s);
     QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
     m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
-    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
+    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures, *m_hotkeys);
     m_screen->setSize(windowSize);
     for (const QString &action : {u"pairing.choose(1)"_s, u"pairing.search.clear"_s, u"pairing.center"_s}) {
         Q_EMIT m_screen->actionRequested(written(action));

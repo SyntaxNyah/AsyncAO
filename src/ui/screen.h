@@ -51,8 +51,8 @@ public:
     void setVariables(const QHash<QString, QString> &variables);
     // How large the pixels of the theme are. Its parts of the window, such as vw, stay as they are.
     void setZoom(double zoom);
-    // While it is locked, the mouse gives nothing another size or place: resize= and drag= do nothing, and takes() is
-    // false.
+    // While it is locked, the mouse gives nothing another size or place: resize=, drag= and move= do nothing, and
+    // takes() is false.
     void setLayoutLocked(bool isLocked);
     // One value of the model. A checkbox is "true" or empty.
     void setValue(const QString &name, const QString &value) { m_controls.setValue(name, value); }
@@ -88,6 +88,9 @@ Q_SIGNALS:
     // went down. The element itself can go meanwhile.
     void dragged(const QString &name, QPointF pointer);
     void dropped(const QString &name, QPointF pointer);
+    // The mouse has put an element with move="{b.id}" somewhere else in the element around it. 0 is the left or the top
+    // of the room that it has there, 100 the right or the bottom.
+    void moved(const ao::ui::Argument &name, QPointF percent);
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const ao::ui::Argument &value);
     // The player has selected another part of the text in the <input> that is bound to this, or moved its cursor, and

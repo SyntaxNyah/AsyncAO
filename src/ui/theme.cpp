@@ -747,8 +747,10 @@ private:
                     .arg(attribute);
             }
         }
-        if (!isAllowed(element.attributes.value(u"preview"_s))) {
-            return u"preview= is a single {value} of a <repeat> around it"_s;
+        for (const QString &attribute : {u"preview"_s, u"move"_s}) {
+            if (!isAllowed(element.attributes.value(attribute))) {
+                return u"%1= is a single {value} of a <repeat> around it"_s.arg(attribute);
+            }
         }
         if (element.tag == u"option" && !isAllowed(optionValue(element))) {
             return u"the value of an <option> is written out, or a single {value} of a <repeat> around it"_s;

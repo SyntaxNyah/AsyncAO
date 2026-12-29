@@ -66,12 +66,14 @@ public:
     // Its text can be marked, and the mouse does nothing else with it.
     [[nodiscard]] bool selectsText() const
     {
-        return m_selectsText && m_takesPointer && !m_isClickable && !m_isDraggable && !m_tracksPointer;
+        return m_selectsText && m_takesPointer && !m_isClickable && !m_isDraggable && !m_isMovable && !m_tracksPointer;
     }
     // The left button is down on it.
     [[nodiscard]] bool isPressed() const { return m_states.testFlag(State::Active); }
     // Whether a click gives it the keyboard.
     void setTakesFocus(bool takes) { m_takesFocus = takes; }
+    // The mouse can put it somewhere else. Then it is not clicked.
+    void setMovable(bool isMovable);
     // Tells when the mouse takes it away.
     void setDraggable(bool isDraggable);
     // Does the same as a click with the mouse.
@@ -88,6 +90,9 @@ Q_SIGNALS:
     void underMouseChanged();
     // The mouse went away from it with the button down. Where it was pressed and where it is, both on the desktop.
     void pulledAway(QPointF start, QPointF pointer);
+    // The mouse moves it: how far from where it was, on the screen. Then it lets go.
+    void moved(QPointF distance);
+    void moveEnded();
     void clicked();
     void doubleClicked();
     void rightClicked(QPointF scenePosition);
@@ -132,6 +137,9 @@ private:
     bool m_usesOwnLetters = false;
     bool m_tracksPointer = false;
     bool m_isDraggable = false;
+    bool m_isMovable = false;
+    bool m_isMoving = false;
+    QPointF m_scenePressedAt;
     QPointF m_pressedAt;
     bool m_takesFocus = true;
     Qt::Orientations m_scrolling;

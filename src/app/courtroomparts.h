@@ -5,6 +5,7 @@
 
 #include "app/courtroom.h"
 #include "app/courtroompart.h"
+#include "app/hotkeybuttons.h"
 #include "app/panelplaces.h"
 #include "app/pictures.h"
 #include "stage/viewports.h"
@@ -24,7 +25,7 @@ class CourtroomParts : public QObject
 public:
     // Everything it is given outlives it. The viewports can only be on one screen; the others get none.
     CourtroomParts(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places, stage::Viewports *viewports,
-                   Pictures &pictures, QObject *page);
+                   Pictures &pictures, Hotkeys &hotkeys, QObject *page);
     Q_DISABLE_COPY_MOVE(CourtroomParts)
     ~CourtroomParts() override;
 
@@ -36,6 +37,7 @@ Q_SIGNALS:
 private:
     PanelPlaces &m_places;
     Handlers m_handlers;
+    HotkeyButtons m_buttons;
     // This object is their parent and deletes them.
     QList<const CourtroomPart *> m_parts;
 };

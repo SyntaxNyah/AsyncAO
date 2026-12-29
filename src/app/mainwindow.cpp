@@ -462,7 +462,7 @@ void MainWindow::addWardrobe(ui::Screen &screen)
 
 void MainWindow::addCourtroom(ui::Screen &screen)
 {
-    new CourtroomPage(screen, m_session->courtroom(), m_session->places(), *m_services.pictures);
+    new CourtroomPage(screen, m_session->courtroom(), m_session->places(), *m_services.pictures, m_hotkeys);
 }
 
 Handlers &MainWindow::handlersFor(ui::Screen &screen) const
@@ -599,7 +599,7 @@ void MainWindow::showPanelWindows()
     }
     if (m_session->panels() == nullptr) {
         m_session->setPanels(std::make_unique<PanelWindows>(theme(), m_session->courtroom(), m_session->places(),
-                                                            *m_services.pictures, *this));
+                                                            *m_services.pictures, m_hotkeys, *this));
         connect(m_session->panels(), &PanelWindows::opened, this, [this](ui::Screen &screen) {
             // Other screens open in the main window.
             handlersFor(screen).onAction(u"open"_s, [this](const QString &screenName) {

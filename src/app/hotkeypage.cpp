@@ -30,6 +30,8 @@ HotkeyPage::HotkeyPage(ui::Screen &screen, Hotkeys &hotkeys) : QObject(&screen),
     m_handlers.onAction(u"hotkey.add"_s, [this](const QString &) { m_hotkeys.add(); });
     m_handlers.onNumber(u"hotkey.change"_s, {{u"hotkeys"_s}}, [this](int hotkey) { m_hotkeys.change(hotkey); });
     m_handlers.onNumber(u"hotkey.remove"_s, {{u"hotkeys"_s}}, [this](int hotkey) { m_hotkeys.remove(hotkey); });
+    m_handlers.onNumber(u"hotkey.first-place"_s, {{u"hotkeys"_s}},
+                        [this](int hotkey) { m_hotkeys.setPlace(hotkey, std::nullopt); });
     m_handlers.onNumber(u"hotkey.step.add"_s, {{u"hotkeys"_s}}, [this](int hotkey) { m_hotkeys.addStep(hotkey); });
     m_handlers.onAction(u"hotkey.step.remove"_s, {{u"hotkey."_s, u"place"_s}}, [this](const QString &name) {
         const auto [hotkey, step] = stepIn(name);
@@ -50,6 +52,8 @@ HotkeyPage::HotkeyPage(ui::Screen &screen, Hotkeys &hotkeys) : QObject(&screen),
             m_hotkeys.setAction(hotkey, step, value);
         } else if (name.endsWith(u".text")) {
             m_hotkeys.setText(hotkey, step, value);
+        } else if (name.endsWith(u".name")) {
+            m_hotkeys.setName(hotkey, value);
         }
     });
     connect(&m_hotkeys, &Hotkeys::changed, this, &HotkeyPage::show);
@@ -85,8 +89,10 @@ void HotkeyPage::show()
         const QString id = QString::number(entries.size());
         entries.append(ui::Model::Entry{{u"id"_s, id},
                                         {u"key"_s, Hotkeys::textOf(hotkey.keys)},
+                                        {u"placed"_s, flag(hotkey.place.has_value())},
                                         {u"waiting"_s, flag(isWaiting)},
                                         {u"refused"_s, flag(isWaiting && m_hotkeys.wasRefused())}});
+        model.fields.insert(nameStart + id + u".name"_s, hotkey.name);
         QList<ui::Model::Entry> steps;
         for (const Hotkeys::Step &step : hotkey.steps) {
             const QString number = QString::number(steps.size());

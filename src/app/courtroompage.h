@@ -24,7 +24,7 @@ class CourtroomPage : public QObject
 public:
     // The screen is its parent and deletes it.
     CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places,
-                  Pictures &pictures);
+                  Pictures &pictures, Hotkeys &hotkeys);
     Q_DISABLE_COPY_MOVE(CourtroomPage)
     ~CourtroomPage() override;
 

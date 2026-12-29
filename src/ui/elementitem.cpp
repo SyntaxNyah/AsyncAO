@@ -202,6 +202,12 @@ void ElementItem::setDraggable(bool isDraggable)
     }
 }
 
+void ElementItem::setMovable(bool isMovable)
+{
+    m_isMovable = isMovable;
+    applyPointer();
+}
+
 void ElementItem::setTracksPointer(bool tracks)
 {
     m_tracksPointer = tracks;
@@ -210,7 +216,8 @@ void ElementItem::setTracksPointer(bool tracks)
 
 void ElementItem::applyPointer()
 {
-    const bool isPressable = m_takesPointer && (m_isClickable || m_isDraggable || m_tracksPointer || m_selectsText);
+    const bool isPressable
+        = m_takesPointer && (m_isClickable || m_isDraggable || m_isMovable || m_tracksPointer || m_selectsText);
     setAcceptHoverEvents(m_takesPointer && m_reactsToState);
     Qt::MouseButtons buttons;
     buttons.setFlag(Qt::LeftButton, isPressable);
@@ -322,6 +329,7 @@ void ElementItem::mousePressEvent(QMouseEvent *event)
     }
     m_isSecondClick = false;
     m_pressedAt = event->globalPosition();
+    m_scenePressedAt = event->scenePosition();
     if (m_isClickable) {
         takeFocus();
     }
@@ -335,6 +343,14 @@ void ElementItem::mousePressEvent(QMouseEvent *event)
 void ElementItem::mouseMoveEvent(QMouseEvent *event)
 {
     if (!event->buttons().testFlag(Qt::LeftButton)) {
+        return;
+    }
+    if (m_isMovable) {
+        const QPointF distance = event->scenePosition() - m_scenePressedAt;
+        m_isMoving = m_isMoving || distance.manhattanLength() >= QGuiApplication::styleHints()->startDragDistance();
+        if (m_isMoving) {
+            Q_EMIT moved(distance);
+        }
         return;
     }
     // Further than a hand slips while it clicks.
@@ -378,6 +394,10 @@ void ElementItem::mouseReleaseEvent(QMouseEvent *event)
         return;
     }
     setState(State::Active, false);
+    if (std::exchange(m_isMoving, false)) {
+        Q_EMIT moveEnded();
+        return;
+    }
     if (!contains(event->position())) {
         return;
     }
@@ -423,6 +443,9 @@ void ElementItem::itemChange(ItemChange change, const ItemChangeData &value)
 void ElementItem::mouseUngrabEvent()
 {
     setState(State::Active, false);
+    if (std::exchange(m_isMoving, false)) {
+        Q_EMIT moveEnded();
+    }
 }
 
 } // namespace ao::ui

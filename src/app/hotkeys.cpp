@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <iterator>
 
 namespace ao::app {
 
@@ -51,6 +52,14 @@ bool isFree(const QKeyEvent &event)
 bool has(const auto &list, qsizetype index)
 {
     return index >= 0 && index < list.size();
+}
+
+// The file can have anything.
+double percentIn(const QVariant &value)
+{
+    constexpr double whole = 100;
+    const double number = value.toDouble();
+    return number >= 0 ? std::min(number, whole) : 0;
 }
 
 std::chrono::milliseconds waitTime(QString seconds)
@@ -126,6 +135,10 @@ QList<Hotkeys::Hotkey> Hotkeys::list() const
         const QVariantMap map = entry.toMap();
         const QKeySequence keys = QKeySequence::fromString(map.value(u"keys"_s).toString(), QKeySequence::PortableText);
         Hotkey hotkey{.keys = keys.isEmpty() ? noKeys : keys[0], .steps = {}};
+        hotkey.name = map.value(u"name"_s).toString().left(longestName);
+        if (map.contains(u"left"_s) && map.contains(u"top"_s)) {
+            hotkey.place = QPointF(percentIn(map.value(u"left"_s)), percentIn(map.value(u"top"_s)));
+        }
         const QVariantList steps = map.value(u"steps"_s).toList();
         for (const QVariant &step : steps) {
             const QVariantMap parts = step.toMap();
@@ -146,7 +159,15 @@ void Hotkeys::save(const QList<Hotkey> &hotkeys)
         }
         const QString keys
             = hotkey.keys == noKeys ? QString() : QKeySequence(hotkey.keys).toString(QKeySequence::PortableText);
-        saved.append(QVariantMap{{u"keys"_s, keys}, {u"steps"_s, steps}});
+        QVariantMap map{{u"keys"_s, keys}, {u"steps"_s, steps}};
+        if (!hotkey.name.isEmpty()) {
+            map.insert(u"name"_s, hotkey.name);
+        }
+        if (hotkey.place) {
+            map.insert(u"left"_s, hotkey.place->x());
+            map.insert(u"top"_s, hotkey.place->y());
+        }
+        saved.append(map);
     }
     m_settings.hotkeys.set(saved);
     Q_EMIT changed();
@@ -239,6 +260,34 @@ void Hotkeys::setText(qsizetype hotkey, qsizetype step, const QString &text)
     changeSteps(hotkey, step, [step, &text](QList<Step> &steps) { steps[step].text = text; });
 }
 
+void Hotkeys::setName(qsizetype hotkey, const QString &name)
+{
+    QList<Hotkey> hotkeys = list();
+    if (has(hotkeys, hotkey)) {
+        hotkeys[hotkey].name = name.left(longestName);
+        save(hotkeys);
+    }
+}
+
+void Hotkeys::setPlace(qsizetype hotkey, std::optional<QPointF> place)
+{
+    QList<Hotkey> hotkeys = list();
+    if (has(hotkeys, hotkey)) {
+        hotkeys[hotkey].place = place;
+        save(hotkeys);
+    }
+}
+
+void Hotkeys::run(qsizetype hotkey)
+{
+    const QList<Hotkey> hotkeys = list();
+    if (has(hotkeys, hotkey)) {
+        stop();
+        m_left = hotkeys.at(hotkey).steps;
+        goOn();
+    }
+}
+
 void Hotkeys::assignKey(const QKeyEvent &event)
 {
     if (event.key() == Qt::Key_Escape) {
@@ -305,10 +354,7 @@ bool Hotkeys::eventFilter(QObject *watched, QEvent *event)
         return false;
     }
     if (!key.isAutoRepeat()) {
-        // Again from the start, if it still runs.
-        stop();
-        m_left = hotkey->steps;
-        goOn();
+        run(std::distance(hotkeys.begin(), hotkey));
     }
     return true;
 }

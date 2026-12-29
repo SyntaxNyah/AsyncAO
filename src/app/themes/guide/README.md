@@ -153,6 +153,7 @@ scene.
 | Health, clocks, *Witness testimony*, *Guilty* | `styles/court-state.css`, `modules/court-state.html` |
 | The log and the out-of-character chat | `styles/log.css`, `styles/ooc.css`, `modules/log-lines.html`, `modules/ooc-lines.html` |
 | Evidence | `styles/evidence.css`, `modules/evidence.html` |
+| The buttons for hotkeys | `.hotkey-buttons` in `styles/hotkeys.css`, `modules/hotkey-buttons.html` |
 | Another panel | The files with its name in `styles/` and `modules/`; **Sound** is `volume` |
 | The popup for selected words, and the **+** menu | `styles/marks.css`, `modules/marks.html`, `modules/insert.html`, `modules/moments.html` |
 | The line to write in | `.write` in `screens/courtroom.css`; its menus in `styles/shouts.css`, `position.css`, `sounds.css`, `writing.css` |
@@ -368,6 +369,7 @@ Themes come from anywhere, so none can find out what the player writes, or send 
 | `resize="--side-width" edge="left"` | The mouse can pull at that edge of the element around it, which sets the variable. AsyncAO keeps the size in the player's `user.css`; a double click takes it back. Give the element a smallest size, as in `clamp(240px, var(--side-width, 360px), 60vw)`, or the edge can vanish with it |
 | `next-to="say"` | A small window next to the element with that `id`, or next to the words that are selected in that field, or its cursor: above it, or below where there is no room. It lies over everything else and never leaves the window. `--distance: 8px` in its CSS keeps it that far away |
 | `avoid="viewport write"` | For an element with `next-to`: the `id`s of what it should not cover. It moves to the closest free place, and covers as little as possible where there is none. Without it, only the field or element that it belongs to stays free |
+| `move="{b.id}"` | The mouse can put the element anywhere in the element around it, and AsyncAO keeps the place. For the buttons of `hotkeys.buttons`. Once it is `placed`, its CSS needs `position: absolute`, and `left`, `top` and `translate` as in `modules/hotkey-buttons.html` |
 | `drag="log"`, `drop="log ooc"` | For the panels of the courtroom: what can be pulled out, and where it can be dropped again |
 
 ## Which CSS works
@@ -1331,6 +1333,7 @@ and color:
 | `marks.letters`, `marks.letters.<name>`, `marks.letters.open`; actions `marks.letters(name)`, `marks.letters.list` | The letter effect of the selected words; the name is `none` without one, and `marks.letters()` takes it back. Offer it only `if="look.known"` |
 | `marks.here.open`; actions `marks.here`, `marks.here.list` | For the `on-right-click` of the field: shows the popup again while words are selected, and opens another menu at the cursor while none are. The second action closes that menu |
 | `marks.more.open`; action `marks.more.list` | For a menu of what can happen at the cursor |
+| list `hotkeys.buttons`: `id`, `name`, `key`, `left`, `top`, `placed`; `hotkeys.buttons.any`; action `hotkey.run(id)` | Hotkeys that the player has given a name, as buttons. `left` and `top` are where they belong, in percent, and `placed` says that the player has put it there with `move="{b.id}"` |
 | `muted` | The server takes nothing from the player |
 | `notice`; action `notice.close` | What the server has to tell the player; closing it brings the next one |
 | `clock.0` … `clock.4`, `clock.0.running` …, `clocks.any` | Which clocks the server shows, and which of them run |
@@ -1553,7 +1556,7 @@ open, and `settings.tab.sound` is on for that one. The first one a player sees i
 | `audio.device` (bind), `audio.device.missing`; list `audio.devices`: `id`, `name` | What plays the sound; empty for the system's own. The chosen one can be missing |
 | `text.interfaceSize` (bind) | The size of everything in percent, from 75 to 200 |
 | `settings.search` (bind); action `settings.search.clear` | What the player looks for. No part of the settings is on meanwhile |
-| list `hotkeys`: `id`, `key`, `waiting`, `refused`; `hotkeys.any`; actions `hotkey.add`, `hotkey.change(id)`, `hotkey.remove(id)` | The keys that the player has given something to do. While one is waiting, the next key becomes its key; one that is needed for writing is refused |
+| list `hotkeys`: `id`, `key`, `waiting`, `refused`, `placed`; `hotkey.<id>.name` (bind); `hotkeys.any`; actions `hotkey.add`, `hotkey.change(id)`, `hotkey.remove(id)`, `hotkey.first-place(id)` | The keys that the player has given something to do. While one is waiting, the next key becomes its key; one that is needed for writing is refused. With a name, it has a button in the courtroom; `placed` when the player has moved that, and `hotkey.first-place` takes this back |
 | list `hotkey.<id>`: `id`, `place`, `number`, `first`, `hint`; `hotkey.<id>.<step>.do`, `hotkey.<id>.<step>.text` (bind); actions `hotkey.step.add(id)`, `hotkey.step.remove(place)`, `hotkey.step.up(place)` | What one does, step by step. With a `hint`, the step needs a text |
 | list `hotkey.actions`: `id`, `title` | What a step can do. This comes from the program and is the same in every theme |
 | `chat.showname`, `chat.oocName` (bind) | The names that the player goes by |

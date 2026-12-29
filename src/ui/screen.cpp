@@ -50,6 +50,7 @@ Screen::Screen(std::shared_ptr<const Theme> theme, QString name, Model model, QQ
     connect(&m_controls, &PageControls::valueEdited, this, &Screen::valueEdited);
     connect(&m_controls, &PageControls::tabPressed, this, &Screen::keyPressed);
     connect(&m_controls, &PageControls::textSelected, this, &Screen::textSelected);
+    connect(&m_controls, &PageControls::moved, this, &Screen::moved);
     connect(&m_controls, &PageControls::pulledAway, this, &Screen::beginDrag);
     // The parent can already have a window, and then nothing announces it.
     connectFrames(window());
@@ -235,7 +236,8 @@ void Screen::setLayoutLocked(bool isLocked)
     m_page.isLayoutLocked = isLocked;
     for (const auto &node : m_page.nodes) {
         const auto &attributes = node->element->attributes;
-        if (node->box->generatedBox.isEmpty() && (attributes.contains(u"resize"_s) || attributes.contains(u"drag"_s))) {
+        if (node->box->generatedBox.isEmpty()
+            && (attributes.contains(u"resize"_s) || attributes.contains(u"drag"_s) || attributes.contains(u"move"_s))) {
             m_elements.applyAttributes(*node);
             m_styles.needRestyle(*node, false);
         }

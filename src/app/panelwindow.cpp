@@ -27,10 +27,11 @@ constexpr QSize smallestSize{240, 160};
 } // namespace
 
 PanelWindow::PanelWindow(const std::shared_ptr<const ui::Theme> &theme, const QString &panel,
-                         std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures)
+                         std::shared_ptr<Courtroom> courtroom, std::shared_ptr<PanelPlaces> places, Pictures &pictures,
+                         Hotkeys &hotkeys)
     : m_panel(panel), m_courtroom(std::move(courtroom)), m_places(std::move(places)),
       m_screen(new ui::Screen(theme, screenName, {}, contentItem())),
-      m_parts(new CourtroomParts(*m_screen, *m_courtroom, *m_places, nullptr, pictures, m_screen))
+      m_parts(new CourtroomParts(*m_screen, *m_courtroom, *m_places, nullptr, pictures, hotkeys, m_screen))
 {
     const auto &panels = theme->info.panels;
     const auto found = std::ranges::find(panels, panel, &ui::PanelInfo::name);

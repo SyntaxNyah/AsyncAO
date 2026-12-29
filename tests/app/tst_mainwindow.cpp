@@ -336,6 +336,8 @@ void MainWindowTest::hotkeysAreMadeInTheSettings()
     }
     QCOMPARE(shownIn(current()->model(), u"hotkey.0.0.text"_s), u"Hi"_s);
 
+    Q_EMIT current()->valueEdited(u"hotkey.0.name"_s, typed(u"Greet"_s));
+    QCOMPARE(shownIn(current()->model(), u"hotkey.0.name"_s), u"Greet"_s);
     click(u"hotkey-0-add"_s);
     QTRY_VERIFY(current()->item(u"hotkey-0-1"_s) != nullptr);
     Q_EMIT current()->valueEdited(u"hotkey.0.1.do"_s, typed(u"music.any"_s));

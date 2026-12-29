@@ -1,0 +1,7 @@
+<link rel="stylesheet" href="styles/hotkeys.css">
+<!-- They lie over the whole courtroom. Those that the player has not moved yet are in a row at the top. left and top are where the others were put, and with translate they never reach out of it. -->
+<div class="hotkey-buttons" if="hotkeys.buttons.any">
+  <repeat model="hotkeys.buttons" as="b">
+    <div id="hotkey-button-{b.id}" class="hotkey-button" class.placed="{b.placed}" move="{b.id}" on-click="hotkey.run({b.id})" style="left: {b.left}%; top: {b.top}%; translate: -{b.left}% -{b.top}%">{b.name}</div>
+  </repeat>
+</div>

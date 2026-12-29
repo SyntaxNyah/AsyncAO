@@ -33,6 +33,7 @@ qt_add_library(ao_app STATIC
     effectpart.cpp effectpart.h
     entries.cpp entries.h
     openstate.cpp openstate.h
+    hotkeybuttons.cpp hotkeybuttons.h
     hotkeypage.cpp hotkeypage.h
     hotkeys.cpp hotkeys.h
     evidence.cpp evidence.h
@@ -145,6 +146,7 @@ set(theme_files
     modules/emote-preview.html
     modules/evidence.html
     modules/face.html
+    modules/hotkey-buttons.html
     modules/hotkeys.html
     modules/insert.html
     modules/marks.html

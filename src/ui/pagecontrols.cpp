@@ -153,6 +153,9 @@ void PageControls::add(Node &node)
     if (!element.attributes.value(u"resize"_s).isEmpty()) {
         addGrip(node);
     }
+    if (element.attributes.contains(u"move"_s)) {
+        addMovable(node);
+    }
     if (isTextArea(element)) {
         addTextArea(node);
     } else if (isRange(element)) {
@@ -617,6 +620,46 @@ void PageControls::addGrip(Node &node)
     });
     connect(node.item, &ElementItem::doubleClicked, &m_page.screen,
             [this, &node] { Q_EMIT variableEdited(wordFor(*node.element, u"resize"_s), {}); });
+}
+
+// It stays inside of the element around it, and there until the page places it again.
+void PageControls::addMovable(Node &node)
+{
+    struct Start
+    {
+        QPointF position;
+        QRectF area;
+    };
+    const auto start = std::make_shared<std::optional<Start>>();
+    connect(node.item, &ElementItem::moved, &m_page.screen, [&node, start](QPointF distance) {
+        QQuickItem &item = *node.item;
+        const QQuickItem &around = *item.parentItem();
+        if (!*start) {
+            *start
+                = Start{.position = item.position(), .area = item.mapRectToItem(&around, QRectF({0, 0}, item.size()))};
+        }
+        const QRectF &area = (*start)->area;
+        const QPointF wanted = area.topLeft() + around.mapFromScene(distance) - around.mapFromScene({0, 0});
+        const QPointF place(std::max(0.0, std::min(wanted.x(), around.width() - area.width())),
+                            std::max(0.0, std::min(wanted.y(), around.height() - area.height())));
+        item.setPosition((*start)->position + place - area.topLeft());
+    });
+    connect(node.item, &ElementItem::moveEnded, &m_page.screen, [this, &node, start] {
+        start->reset();
+        const QQuickItem &item = *node.item;
+        const QRectF area = item.mapRectToItem(item.parentItem(), QRectF({0, 0}, item.size()));
+        const auto percentOf = [](double place, double room) {
+            constexpr double whole = 100;
+            return room > 0 ? std::clamp(place / room, 0.0, 1.0) * whole : 0.0;
+        };
+        const QPointF percent(percentOf(area.left(), item.parentItem()->width() - area.width()),
+                              percentOf(area.top(), item.parentItem()->height() - area.height()));
+        const Element *source = node.element->source;
+        if (const auto name = Argument::writtenFor(
+                *node.element, source != nullptr ? source->attributes.value(u"move"_s) : QString())) {
+            Q_EMIT moved(*name, percent);
+        }
+    });
 }
 
 void PageControls::slideTo(Node &slider, QPointF position)

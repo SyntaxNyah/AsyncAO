@@ -15,4 +15,17 @@
   .hotkey-text input { width: 100%; }
   .close.off { visibility: hidden; }
   .hotkey-more { width: 120px; margin: 8px 0 0 28px; }
+  .hotkey-button-line { display: flex; align-items: center; gap: 8px; margin: 8px 0 0 28px; color: var(--soft); }
+  .hotkey-button-line input { width: 230px; }
+}
+/* The buttons of hotkeys in the courtroom, over everything but its menus and messages. */
+.hotkey-buttons {
+  position: fixed; left: 4px; top: 3px; right: 4px; bottom: 4px; z-index: 5; pointer-events: none;
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 32px 4px 0;
+  .hotkey-button {
+    flex-shrink: 0; max-width: 200px; height: 24px; padding: 0 10px; line-height: 22px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: auto; cursor: pointer;
+    font-size: 13px; color: var(--text); background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  }
+  .hotkey-button.placed { position: absolute; }
+  .hotkey-button:hover { background-color: var(--raised); border-color: var(--accent); }
 }

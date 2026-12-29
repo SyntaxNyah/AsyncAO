@@ -32,8 +32,8 @@
 namespace ao::app {
 
 CourtroomParts::CourtroomParts(ui::Screen &screen, Courtroom &courtroom, PanelPlaces &places,
-                               stage::Viewports *viewports, Pictures &pictures, QObject *page)
-    : QObject(page), m_places(places), m_handlers(screen, this)
+                               stage::Viewports *viewports, Pictures &pictures, Hotkeys &hotkeys, QObject *page)
+    : QObject(page), m_places(places), m_handlers(screen, this), m_buttons(screen, hotkeys, this)
 {
     auto *pairing = new PairPart(screen, courtroom, this);
     auto *group = new GroupPart(screen, courtroom, this);
@@ -67,6 +67,7 @@ CourtroomParts::CourtroomParts(ui::Screen &screen, Courtroom &courtroom, PanelPl
     for (const CourtroomPart *part : std::as_const(m_parts)) {
         connect(part, &CourtroomPart::changed, this, &CourtroomParts::changed);
     }
+    connect(&m_buttons, &HotkeyButtons::changed, this, &CourtroomParts::changed);
     m_places.handleActions(m_handlers);
     connect(&screen, &ui::Screen::actionRequested, this,
             [this](const ui::Request &request) { m_places.showFor(request.name()); });
@@ -84,6 +85,7 @@ CourtroomParts::~CourtroomParts() = default;
 void CourtroomParts::addTo(ui::Model &model) const
 {
     m_places.addTo(model);
+    m_buttons.addTo(model);
     for (const CourtroomPart *part : m_parts) {
         part->addTo(model);
     }

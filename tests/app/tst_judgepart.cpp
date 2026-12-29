@@ -282,7 +282,7 @@ void JudgePartTest::anEmptyThemeWorks()
     const auto theme = ao::app::stubs::emptyTheme(folder, u"courtroom"_s);
     QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
     m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
-    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
+    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures, *m_hotkeys);
     m_screen->setSize(windowSize);
     send(u"HP#1#3#%"_s);
     send(u"RT#judgeruling#1#%"_s);

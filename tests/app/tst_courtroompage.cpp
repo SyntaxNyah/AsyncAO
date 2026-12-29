@@ -77,6 +77,7 @@ private Q_SLOTS:
     void anEmptyThemeWorks();
     void everySearchShowsItsText();
     void theChosenEmoteIsSent();
+    void hotkeysCanBeButtonsAnywhere();
     void onlyThePlayerSendsMessages();
     void noActionTakesAMessage();
     void theThemeGetsNothingTyped();
@@ -367,7 +368,7 @@ void CourtroomPageTest::anEmptyThemeWorks()
     const auto theme = ao::app::stubs::emptyTheme(folder, u"courtroom"_s);
     QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
     m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
-    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
+    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures, *m_hotkeys);
     m_screen->setSize(windowSize);
     m_screen->ensurePolished();
     send(u"MS#1#-#Phoenix#normal#Hello#def#1#0#0#0#0#0#0#0#0#Nicky#-1#0#0#%"_s);
@@ -485,6 +486,62 @@ void CourtroomPageTest::everySearchShowsItsText()
     }
 }
 
+void CourtroomPageTest::hotkeysCanBeButtonsAnywhere()
+{
+    connect(m_hotkeys.get(), &ao::app::Hotkeys::requested, m_screen, &Screen::actionRequested);
+    m_settings->hotkeys.set(QVariantList{
+        QVariantMap{{u"steps"_s, QVariantList{QVariantMap{{u"do"_s, u"music.stop"_s}}}}},
+        QVariantMap{{u"steps"_s, QVariantList{QVariantMap{{u"do"_s, u"ooc-say"_s}, {u"text"_s, u"/gas"_s}}}}}});
+    m_hotkeys->setName(1, u"Gas"_s);
+    m_screen->ensurePolished();
+    // Only with a name.
+    QVERIFY(m_screen->item(u"hotkey-button-0"_s) == nullptr);
+    QVERIFY(m_screen->item(u"hotkey-button-1"_s) != nullptr);
+    m_courtroom->setOocName(u"Nick"_s);
+    m_received->clear();
+    click(u"hotkey-button-1"_s);
+    QTRY_COMPARE(m_received->size(), 1);
+    QCOMPARE(m_received->constFirst().constFirst().toString(), u"CT#Nick#/gas#%"_s);
+
+    // What lies under the others can still be clicked.
+    click(u"open-evidence"_s);
+    QTRY_VERIFY(m_screen->item(u"evidence-heading"_s) != nullptr);
+    click(u"open-evidence"_s);
+    QTRY_VERIFY(m_screen->item(u"evidence-heading"_s) == nullptr);
+
+    // Over the scene, and out of the window.
+    const auto areaOf = [this](const QString &id) {
+        const auto *item = m_screen->item(id);
+        return item->mapRectToItem(m_screen, QRectF({0, 0}, item->size()));
+    };
+    const auto pull = [this, &areaOf](QPoint to) {
+        const QPoint from = areaOf(u"hotkey-button-1"_s).center().toPoint();
+        QTest::mousePress(m_window.get(), Qt::LeftButton, {}, from);
+        QTest::mouseMove(m_window.get(), (from + to) / 2);
+        QTest::mouseMove(m_window.get(), to);
+        QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, to);
+        m_screen->ensurePolished();
+    };
+    const QPoint middle = areaOf(u"viewport"_s).center().toPoint();
+    pull(middle);
+    const QPointF distance = areaOf(u"hotkey-button-1"_s).center() - middle;
+    QVERIFY2(distance.manhattanLength() < 4, qPrintable(QDebug::toString(distance)));
+    pull({3000, 3000});
+    QCOMPARE(m_hotkeys->list().constLast().place, QPointF(100, 100));
+    const QRectF corner = areaOf(u"hotkey-button-1"_s);
+    QVERIFY(QRectF({0, 0}, m_screen->size()).contains(corner));
+    // Moving it is no click, and there it still works.
+    QTest::qWait(50);
+    QCOMPARE(m_received->size(), 1);
+    click(u"hotkey-button-1"_s);
+    QTRY_COMPARE(m_received->size(), 2);
+    // Not in a locked layout.
+    m_screen->setLayoutLocked(true);
+    pull(middle);
+    QCOMPARE(m_hotkeys->list().constLast().place, QPointF(100, 100));
+    QCOMPARE(areaOf(u"hotkey-button-1"_s), corner);
+}
+
 void CourtroomPageTest::theChosenEmoteIsSent()
 {
     send(u"PV#1#CID#0#%"_s);
@@ -586,7 +643,7 @@ void CourtroomPageTest::thePreviewHasAWindowOfItsOwn()
     };
     QVERIFY(!isInCourtroom());
     {
-        ao::app::PanelWindow window(*m_theme, u"emote"_s, m_courtroom, m_places, *m_pictures);
+        ao::app::PanelWindow window(*m_theme, u"emote"_s, m_courtroom, m_places, *m_pictures, *m_hotkeys);
         window.show();
         Screen &page = window.page();
         const auto shown = [&page](const QString &name) { return page.model().texts.value(name); };
@@ -712,7 +769,7 @@ void CourtroomPageTest::aMissingCharacterShowsThePictureOfTheTheme()
     QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
     const QImage missing = (*theme)->missingPicture.image(0);
     m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
-    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
+    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures, *m_hotkeys);
     send(u"MS#1#-#Nobody#nowhere#Hello there#def#1#0#0#0#0#0#0#0#0#Nicky#-1#0#0#%"_s);
     QTRY_VERIFY(std::ranges::any_of(m_courtroom->viewports().scene.layers(), [&missing](const auto &layer) {
         return layer.picture.image(0).cacheKey() == missing.cacheKey();
@@ -1099,7 +1156,7 @@ void CourtroomPageTest::aThemeCanPutAnythingIntoOnePanel()
     worksOn(*m_screen);
     Q_EMIT m_screen->actionRequested(written(u"window(talk)"_s));
     QCOMPARE(m_places->inWindows(), QStringList{u"talk"_s});
-    ao::app::PanelWindow window(*m_theme, u"talk"_s, m_courtroom, m_places, *m_pictures);
+    ao::app::PanelWindow window(*m_theme, u"talk"_s, m_courtroom, m_places, *m_pictures, *m_hotkeys);
     window.show();
     QVERIFY(window.title().startsWith(u"Talk and sound"));
     QCOMPARE(window.size(), QSize(420, 600));
@@ -1110,7 +1167,7 @@ void CourtroomPageTest::aPanelWindowHasAllThatTheCourtroomHas()
 {
     send(u"PV#1#CID#0#%"_s);
     QTRY_COMPARE(chosen(), u"*Normal Point"_s);
-    ao::app::PanelWindow window(*m_theme, u"log"_s, m_courtroom, m_places, *m_pictures);
+    ao::app::PanelWindow window(*m_theme, u"log"_s, m_courtroom, m_places, *m_pictures, *m_hotkeys);
     const auto &there = window.page().model();
     const auto &here = m_page->model();
     for (const QString &name : here.texts.keys()) {

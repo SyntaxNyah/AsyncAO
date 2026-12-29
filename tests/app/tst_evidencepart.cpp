@@ -504,7 +504,7 @@ void EvidencePartTest::anEmptyThemeWorks()
     const auto theme = ao::app::stubs::emptyTheme(folder, u"courtroom"_s);
     QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
     m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
-    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
+    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures, *m_hotkeys);
     m_screen->setSize(windowSize);
     act(u"evidence.choose(0)"_s);
     act(u"evidence.present"_s);
