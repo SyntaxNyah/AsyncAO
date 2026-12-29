@@ -1,15 +1,8 @@
 /build/
 /dist/
 
-# What Qt Creator and other editors keep for each developer
+# Settings of editors
 /.qtcreator/
-CMakeLists.txt.user*
-.vscode/
-.idea/
-*.swp
-
-# Scratch files at the root begin with an underscore.
-/_*
-
-# Reference material of others, never to be published
-/docs/wip/
+/CMakeLists.txt.user*
+/.vscode/
+/.idea/
