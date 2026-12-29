@@ -76,7 +76,7 @@ Your themes are in the folder `themes` in AsyncAO's data folder; **Show my theme
 data folder is `config-qt` next to the program. `asyncao.log` in it says what is wrong with a theme that loads but does not
 do what it should.
 
-To use somebody else's theme, put its folder into `themes`. To share yours, send its folder without `user.css`.
+To use somebody else's theme, put its folder into `themes`. To share yours, send its folder without `user.css`, if there is one.
 
 ### HTML and CSS in five minutes
 
@@ -178,13 +178,15 @@ that come with AsyncAO are arranged like this:
 | `images/`, `fonts/` | Pictures and fonts |
 | `subthemes/` | Other looks of the same theme |
 | `my/` | Your own files. `my/changes.css` comes after all other styles, so what you write there wins |
-| `user.css` | Not a part of the theme. AsyncAO keeps the player's own sizes there |
+| `user.css` | Not a part of the theme. AsyncAO makes it when the player first pulls something to another size, and keeps the sizes there |
 
 A path in HTML (`src=`, `href=`) starts at the theme's folder: `<img src="images/logo.png">` works the same in every
 file. A path in CSS (`url()`) starts at the style sheet that has it, as on the web: `url("../images/logo.png")`. No path
 can lead out of the folder.
 
 ### layout.html
+
+This one is made up, to show what can be in it: its panel `talk` and its folder `snow` are in no theme that comes with AsyncAO.
 
 ```html
 <html>
@@ -636,7 +638,7 @@ It needs a height, or `flex: 1; min-height: 0` inside a column that has one.
 
 ## Ready-made parts
 
-A theme that began as a copy of Starter has these in `styles/controls.css` and `styles/icons.css`. Use the classes, and your
+A copy of Default, Square or Starter has these in `styles/controls.css` and `styles/icons.css`. Use the classes, and your
 own parts match the others.
 
 ### Buttons
@@ -743,8 +745,12 @@ Starter has a light one to look at. If a server asks for a subtheme that your th
 
 ## Examples
 
-Each example works in a new copy of Starter, except the last one, which is a theme of its own. A block shows the whole file
-that is named above it. Where it says *under* or *in place of* a line, only that line of the file matters.
+Each example works in a new copy of Default, Square or Starter, except the last one, which is a theme of its own. A block
+shows the whole file that is named above it. Where it says *under* or *in place of* a line, only that line of the file
+matters.
+
+Every other file that an example names in `my/` or `subthemes/` is new, except `my/changes.css`: make it yourself, with
+exactly that name. The folder `my` is there already.
 
 ### Example: other colors and rounder corners
 
@@ -995,13 +1001,13 @@ the name of its folder, `night`.
 
 ![The courtroom in dark blue, with a darker scene](guide/example-night.png)
 
-`layout.html`, under `<link rel="subtheme" href="subthemes/light/" title="Light">`:
+`layout.html`, under `<link rel="subtheme" href="subthemes/opendyslexic/" title="OpenDyslexic">`:
 
 ```html
 <link rel="subtheme" href="subthemes/night/" title="Night">
 ```
 
-`subthemes/night/subtheme.css`:
+`subthemes/night/subtheme.css`, in a new folder `night`:
 
 ```css
 screen {
@@ -1198,6 +1204,8 @@ Shorter ones, for `my/changes.css` or a style sheet of your own.
 
 ### Your own font
 
+The font is yours to bring: put its file into `fonts/`, here as `Court.ttf`.
+
 ```css
 @font-face { font-family: "Court"; src: url("../fonts/Court.ttf"); }
 screen { font-family: "Court", "Inter"; }
@@ -1209,6 +1217,7 @@ have another font, as `subthemes/opendyslexic/` does. Chatboxes that characters 
 ### A chatbox from a picture
 
 `border-image` keeps the corners as they are and stretches what is between them. The numbers are pixels of the picture.
+The picture is yours to make: put it into `images/`, here as `chatbox.png`.
 
 ```css
 .courtroom-screen .chatbox {
@@ -1226,7 +1235,8 @@ have another font, as `subthemes/opendyslexic/` does. Chatboxes that characters 
 
 ## Screens, values and actions
 
-The file in the default theme that shows a value or uses an action is the best example of it. A name that AsyncAO does
+The file in the default theme that shows a value or uses an action is the best example of it. The default theme is inside the
+program; to see its files, choose **Default** in the settings and click **Copy this theme**. A name that AsyncAO does
 not know does nothing, and the log says so.
 
 Every screen can use:
@@ -1629,7 +1639,8 @@ credits in.
 
 - **Change variables before rules.** One line in `tokens.css` or `my/changes.css` changes every screen in the same way. A
   color written into twenty rules has to be found twenty times.
-- **Keep your changes in `my/`.** You can then take over the files of a newer AsyncAO by copying them over yours.
+- **Keep your changes in `my/`.** You can then take over the files of a newer AsyncAO, see
+  [Compatibility](#compatibility).
 - **Prefer CSS to HTML.** `display: none`, `order` and `grid-area` hide and move things. An HTML file that you change is
   yours to look after from then on.
 - **Give a module a class of its own.** Style sheets count for all screens, whichever file names them. Put a class around
@@ -1666,14 +1677,16 @@ help with that or stand in its way.
 ## Compatibility
 
 - **A theme that began as a copy of an older version** may not name its panels in [layout.html](#layouthtml). Then all of
-  them are tabs and none is in front at the beginning. Copy the `panel` lines from the default theme.
+  them are tabs and none is in front at the beginning. Take the `panel` lines from a new copy of
+  Default.
 - **Themes of AO2 and of the older AsyncAO** (`courtroom_design.ini`, `asyncao_theme.ini`) do not work. Their pictures can
   be used in a new theme.
 - **Chatboxes of characters** come with the character (`misc/` in AO2), so a theme only says how they fit into the scene:
   `.chatbox.own` in `styles` of the courtroom does it with the values `box.…`. Leave the class out and all chatboxes are
   yours; players can also turn them off.
 - **A newer AsyncAO** may bring new parts of screens. Your theme goes on working without them, since it is whole; players
-  just do not see them. To add them, copy the new files over yours and keep `my/`, or take over the module that you miss.
+  just do not see them. To add them, make a new copy of the theme that yours began with, and
+  copy its files over yours, but not `my/` and the files that you have changed. Or take over only the module that you miss.
   The list of changes in each release names new values and actions.
 - **The number in `format`** goes up only when old themes would no longer work. Since 3, a theme no longer sees what the
   player writes: `on-enter`, `on-leave` and `<output>` are gone, and actions take no values that are put together. See
@@ -1699,7 +1712,7 @@ help with that or stand in its way.
 | A button does nothing | Its action has a name that AsyncAO does not know. `asyncao.log` in the data folder lists those: *names that do nothing* |
 | Sizes do not change | You have pulled them before, and your `user.css` wins. **Reset UI** in the settings takes that back |
 | *The theme has no such screen* | A button leads to a screen that your theme leaves out |
-| Nothing works any more | Start AsyncAO with `--theme default`, or put another name into `theme` in `settings.json` |
+| Nothing works any more | Start AsyncAO with `--theme default`. Or close it, and write `"default"` for `name` under `theme` in `settings.json` in the data folder |
 
 `user.css` is for players: it comes after all styles of the theme and can have rules of its own, but no pictures. AsyncAO
 reads it when it starts and whenever the theme changes, and only ever writes the block that it marks as its own.
