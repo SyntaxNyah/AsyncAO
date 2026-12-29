@@ -3,6 +3,44 @@
 What changed, newest first. The notes of a release are its section here.
 Everything up to v2.3 is about AsyncAO 1 and 2, which were written in Go.
 
+## v2.9.9-rc.2 - 2026-12-29
+
+### ⚠️ Coming from AsyncAO 2? There is no way back
+- **This is a different program and still a preview.** Once it is installed over AsyncAO 2, it will never offer you an
+  older version again.
+- **Your settings do not come along.** On Windows and macOS your old files are moved into the folder `asyncao-2` next to
+  the program. Nothing is deleted.
+- **Only want to try it? Do not press Update.** Download it from the release page and unpack it into a **new, empty
+  folder**.
+
+If you have v2.9.9-rc.1 already, just update.
+
+### New
+- **Style single words of a message.** Select them, and a popup offers bold, italic, colors, letter effects, speed,
+  shaking, flashing and pauses. Codes are dimmed while you write. (#131)
+- **Shaking, flashing, pauses and new lines at the cursor**, from the **+** next to the line or with a right click in
+  it. (#131)
+- **Hotkeys can have a button in the courtroom.** Give a hotkey a name and pull its button wherever you want it. (#164)
+- **Scrolling over a dropdown** in the courtroom goes through its choices. (#60)
+- **A window to log in**, as a moderator or to your account, on servers that support it. Its button is in the list of
+  players.
+- **AsyncAO can remember logins** in the password store of your system and, if you like, log you in when you join.
+  Change or forget them under Settings ▸ Accounts, where you can also forget the password of the proxy.
+
+### For themes
+- **Every theme has `my/changes.css`** for your own changes. The guide says how to add it to a copy made with
+  v2.9.9-rc.1.
+- **`next-to` and `avoid`** put a small window next to an element or the selected words, without covering others.
+- **`move`** is for buttons that players can pull to another place, and **`scroll-through`** for dropdowns that
+  scrolling changes.
+- **`missing-picture`** names a picture for characters whose own is missing. The themes that come with AsyncAO have none.
+- **`players.total`** is the number of players on the server. (#145)
+- **The guide** no longer speaks of files that are not there, and its night example works in every theme.
+
+### Fixed
+- The emotes could take nearly all of the side and squeeze the panels below them, for example when the judge's buttons
+  came or went.
+
 ## v2.9.9-rc.1 - 2026-12-28
 
 # ⚠️ WARNING: THERE IS NO WAY BACK ⚠️
