@@ -451,7 +451,7 @@ FlexItem makeRowItem(Box &box, double available)
 
     FlexItem item{.box = &box};
     item.minimum = outerWidth(box, style.minimumWidth, available).value_or(automaticMinimum) + margins;
-    item.maximum = outerWidth(box, style.maximumWidth, available).value_or(unlimited);
+    item.maximum = outerWidth(box, style.maximumWidth, available).value_or(unlimited) + margins;
     item.base = (basis ? *basis : width ? *width : naturalWidth(box, false)) + margins;
     item.size = std::max(item.minimum, std::min(item.base, item.maximum));
     return item;
@@ -643,9 +643,9 @@ FlexItem makeColumnItem(Box &box, const Box &column, double width, std::optional
     FlexItem item{.box = &box};
     item.minimum
         = outerHeight(box, box.style.minimumHeight, height).value_or(canBeAnySize ? 0 : natural) + vertical(margin);
-    item.maximum = outerHeight(box, box.style.maximumHeight, height).value_or(unlimited);
+    item.maximum = outerHeight(box, box.style.maximumHeight, height).value_or(unlimited) + vertical(margin);
     item.base = basis.value_or(natural) + vertical(margin);
-    item.size = std::max(item.minimum, item.base);
+    item.size = std::max(item.minimum, std::min(item.base, item.maximum));
     return item;
 }
 

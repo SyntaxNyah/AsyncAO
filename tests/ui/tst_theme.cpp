@@ -711,6 +711,13 @@ void ThemeTest::flexAndGridPlaceBoxes_data()
     QTest::newRow("sparse")
         << u"#box { display: grid; width: 90px; grid-template-columns: repeat(3, 30px); grid-auto-rows: 10px } #a { grid-column: span 2 } #b { grid-column: span 2 }"_s
         << QList<QRectF>{{0, 0, 60, 10}, {0, 10, 60, 10}, {60, 10, 30, 10}};
+    // There is room for more, but not for this one.
+    QTest::newRow("a largest height")
+        << u"#box { display: flex; flex-direction: column; width: 100px; height: 200px } #a { flex-basis: 150px; max-height: 40%; margin: 5px 0 } #b { flex: 1 }"_s
+        << QList<QRectF>{{0, 5, 100, 80}, {0, 90, 100, 110}, {0, 200, 100, 0}};
+    QTest::newRow("a largest width")
+        << u"#box { display: flex; width: 200px; height: 20px } #a { flex-basis: 80px; max-width: 50px; margin: 0 10px } #b { flex: 1 }"_s
+        << QList<QRectF>{{10, 0, 50, 20}, {70, 0, 130, 20}, {200, 0, 0, 20}};
 }
 
 void ThemeTest::flexAndGridPlaceBoxes()

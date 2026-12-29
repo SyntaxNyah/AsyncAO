@@ -27,6 +27,7 @@ private Q_SLOTS:
     void theServerMovesThePlayer();
     void theServerIsToldAtOnce();
     void aNewBackgroundHasOtherPlaces();
+    void thePanelsKeepTheirRoom();
 
 private:
     // As Phoenix, who usually stands at "def".
@@ -207,6 +208,41 @@ void PositionPartTest::aNewBackgroundHasOtherPlaces()
     QTRY_VERIFY(text(u"position.open"_s).isEmpty());
     openList();
     QTRY_COMPARE(names(), QStringList{u"jud"_s});
+}
+
+// The judge's buttons come and go above them.
+void PositionPartTest::thePanelsKeepTheirRoom()
+{
+    enter();
+    // They nearly fill the side of this window when nothing limits them.
+    constexpr int emotes = 66;
+    constexpr QSize window(1920, 1040);
+    QByteArray character = "[Emotions]\nnumber=" + QByteArray::number(emotes) + '\n';
+    for (int i = 1; i <= emotes; ++i) {
+        character += QByteArray::number(i) + "=Emote#-#normal#0#1\n";
+    }
+    m_web->serve(u"/base/characters/phoenix/char.ini"_s, character);
+    m_web->serve(u"/base/background/hall/judgestand.png"_s, picture(Qt::blue));
+    m_web->serve(u"/base/background/hall/witnessempty.png"_s, picture(Qt::red));
+    send(u"PV#1#CID#0#%"_s);
+    send(u"BN#hall#%"_s);
+    QTRY_COMPARE(m_room->background().name, u"hall"_s);
+    m_window->resize(window);
+    m_screen->setSize(window);
+    const auto part = [this] {
+        m_screen->ensurePolished();
+        const auto *panels = m_screen->item(u"tabbed"_s);
+        return panels->height() / panels->parentItem()->height();
+    };
+    constexpr double enough = 0.4;
+    QTRY_VERIFY(m_screen->item(u"emote-65"_s) != nullptr);
+    QVERIFY2(part() > enough, qPrintable(QString::number(part())));
+    for (const QString &position : {u"jud"_s, u"wit"_s}) {
+        openList();
+        click(u"position-"_s + position);
+        QTRY_COMPARE(text(u"position"_s), position);
+        QVERIFY2(part() > enough, qPrintable(QString::number(part())));
+    }
 }
 
 QTEST_MAIN(PositionPartTest)
