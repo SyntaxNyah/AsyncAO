@@ -38,7 +38,8 @@ struct Node
     TextEditor *editor = nullptr;
     // An item of the program that is shown inside the element.
     QPointer<QQuickItem> embedded;
-    // The list of a <select> lies above everything else, wherever its element is.
+    // The list of a <select> and an element with next-to="…" lie above everything else, wherever they stand in the
+    // page.
     bool isOverlay = false;
     // Draws the element in its place when its style needs that.
     EffectLayer *layer = nullptr;

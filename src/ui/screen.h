@@ -62,6 +62,11 @@ public:
     void reveal(const QString &id) { change(m_revealed, id); }
     // Gives the keyboard to the control, once the page has caught up with its model; without an id, to the page.
     void focus(const QString &id) { change(m_focused, id); }
+    // Selects this in the <input> that is bound to the name. Without a length, the cursor goes there.
+    void selectText(const QString &name, qsizetype start, qsizetype length)
+    {
+        m_controls.selectText(name, start, length);
+    }
     // A picture that the page asked for with assetWanted(). One without a size takes away what was there.
     void setAsset(const QString &name, const QImage &picture);
     // Whether what has this name in drag= can be dropped there: on an element with the name in its drop=.
@@ -85,8 +90,8 @@ Q_SIGNALS:
     void dropped(const QString &name, QPointF pointer);
     // The player changed what a control is bound to.
     void valueEdited(const QString &name, const ao::ui::Argument &value);
-    // The player selects another part of the text in the <input> that is bound to this. It stays while something else
-    // has the keyboard.
+    // The player has selected another part of the text in the <input> that is bound to this, or moved its cursor, and
+    // then the length is 0. The selection stays while something else has the keyboard.
     void textSelected(const QString &name, qsizetype start, qsizetype length);
     // An <img asset="…"> is in view or close to it. Asked once for each name, for as long as the page has it.
     void assetWanted(const QString &name);

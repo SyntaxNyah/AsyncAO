@@ -5,6 +5,7 @@
 
 #include "ui/clickcatcher.h"
 #include "ui/controls.h"
+#include "ui/placement.h"
 #include "ui/range.h"
 #include "ui/scroller.h"
 
@@ -40,6 +41,11 @@ bool hasControl(const Element &element)
 const std::vector<std::unique_ptr<Element>> &optionsOf(const Element &select)
 {
     return select.children.front()->children;
+}
+
+bool isBesideElement(const Node &node)
+{
+    return node.element->attributes.contains(u"next-to"_s);
 }
 
 // The place of the option with this value; -1 without one.
@@ -127,8 +133,8 @@ void PageControls::add(Node &node)
     const QString type = element.attributes.value(u"type"_s, u"text"_s);
     const bool isCheckbox = element.tag == u"input" && type == u"checkbox";
     const bool isSelect = element.tag == u"select";
-    node.isOverlay = element.tag == u"options";
-    node.box->anchor = node.isOverlay ? Box::Anchor::BorderBox : Box::Anchor::Positioned;
+    node.isOverlay = element.tag == u"options" || isBesideElement(node);
+    node.box->anchor = node.isOverlay && !isBesideElement(node) ? Box::Anchor::BorderBox : Box::Anchor::Positioned;
     if (node.isOverlay) {
         node.item->setParentItem(&m_page.screen);
     }
@@ -189,12 +195,15 @@ void PageControls::addTextField(Node &node, bool isPassword)
     connect(field, &TextField::textEdited, &m_page.screen, [this, &node] { write(node); });
     connect(field, &TextField::textChanged, &m_page.screen,
             [&node] { node.item->setState(State::PlaceholderShown, node.editor->content().isEmpty()); });
-    const auto tellSelection = [this, &node, field] {
-        Q_EMIT textSelected(node.element->attributes.value(u"bind"_s), field->selectionStart(),
-                            field->selectionEnd() - field->selectionStart());
-    };
-    connect(field, &TextField::selectionStartChanged, &m_page.screen, tellSelection);
-    connect(field, &TextField::selectionEndChanged, &m_page.screen, tellSelection);
+    connect(field, &TextField::textSelected, &m_page.screen, [this, &node](qsizetype start, qsizetype length) {
+        // What lies beside the selected words goes with them.
+        if (length > 0
+            && std::ranges::any_of(m_page.nodes, [](const auto &other) { return isBesideElement(*other); })) {
+            m_page.showsAgain = true;
+            m_page.screen.polish();
+        }
+        Q_EMIT textSelected(node.element->attributes.value(u"bind"_s), start, length);
+    });
     connect(field, &TextField::tabPressed, this, &PageControls::tabPressed);
     connect(field, &TextField::accepted, &m_page.screen, [this, &node] {
         if (const auto request = Request::writtenFor(*node.element, u"on-submit"_s)) {
@@ -363,7 +372,7 @@ Node *PageControls::listOf(const Node &select) const
 {
     const auto list = std::ranges::find_if(select.box->children, [this](const auto &child) {
         const Node *node = m_page.nodes.find(child.get());
-        return node != nullptr && node->isOverlay;
+        return node != nullptr && node->element->tag == u"options";
     });
     return list != select.box->children.end() ? m_page.nodes.find(list->get()) : nullptr;
 }
@@ -467,20 +476,77 @@ void PageControls::revealPicked(const Node &select, bool atOnce)
     }
 }
 
+void PageControls::selectText(const QString &name, qsizetype start, qsizetype length)
+{
+    for (const auto &node : m_page.nodes) {
+        if (node->editor != nullptr && node->element->attributes.value(u"bind"_s) == name) {
+            node->editor->selectText(start, length);
+        }
+    }
+}
+
 // Below its element, or above it where there is no room.
-void PageControls::placeLists()
+void PageControls::placeList(const Node &list) const
+{
+    const ElementItem &select = *m_page.nodes.find(list.box->parent)->item;
+    const QRectF anchor = select.mapRectToItem(&m_page.screen, QRectF({0, 0}, select.size()));
+    const double listHeight = list.item->height();
+    const bool fitsBelow = anchor.bottom() + listHeight <= m_page.screen.height();
+    const double left = std::max(0.0, std::min(anchor.left(), m_page.screen.width() - list.item->width()));
+    const double top = fitsBelow ? anchor.bottom() : std::max(0.0, anchor.top() - listHeight);
+    list.item->setPosition(onPixels(QPointF(left, top), pixelRatioOf(m_page.screen)));
+}
+
+std::optional<QRectF> PageControls::areaOf(const QString &id) const
+{
+    const Node *node = m_page.nodes.findId(id);
+    return node != nullptr && node->item->isVisible()
+        ? std::optional(node->item->mapRectToItem(&m_page.screen, QRectF({0, 0}, node->item->size())))
+        : std::nullopt;
+}
+
+void PageControls::placeBesideElement(const Node &node) const
+{
+    const auto &attributes = node.element->attributes;
+    const QString id = attributes.value(u"next-to"_s);
+    const std::optional<QRectF> anchor = areaOf(id);
+    if (!anchor) {
+        return;
+    }
+    Surroundings around{.anchor = *anchor, .page = QRectF({0, 0}, m_page.screen.size()), .avoided = {}, .distance = 0};
+    if (const Node &field = *m_page.nodes.findId(id); field.editor != nullptr) {
+        if (const auto selected = field.editor->selectionArea()) {
+            // As tall as the whole field, whose edge would be covered otherwise.
+            const QRectF area = field.editor->item().mapRectToItem(&m_page.screen, *selected);
+            around.avoided.append(*anchor);
+            around.anchor.setLeft(area.left());
+            around.anchor.setRight(area.right());
+        }
+    }
+    const QStringList avoided = attributes.value(u"avoid"_s).split(u' ', Qt::SkipEmptyParts);
+    for (const QString &other : avoided) {
+        if (const auto area = areaOf(other)) {
+            around.avoided.append(*area);
+        }
+    }
+    const ComputedStyle &style = node.box->style;
+    if (const auto distance = readLength(style.variables.value(u"--distance"_s), m_page.units())) {
+        around.distance = distance->resolveOrZero(0);
+    }
+    node.item->setPosition(onPixels(placeBeside(node.item->size(), around), pixelRatioOf(m_page.screen)));
+}
+
+void PageControls::placeOverlays()
 {
     for (const auto &node : m_page.nodes) {
         if (!node->isOverlay || !node->item->isVisible()) {
             continue;
         }
-        const ElementItem &select = *m_page.nodes.find(node->box->parent)->item;
-        const QRectF anchor = select.mapRectToItem(&m_page.screen, QRectF({0, 0}, select.size()));
-        const double listHeight = node->item->height();
-        const bool fitsBelow = anchor.bottom() + listHeight <= m_page.screen.height();
-        const double left = std::max(0.0, std::min(anchor.left(), m_page.screen.width() - node->item->width()));
-        const double top = fitsBelow ? anchor.bottom() : std::max(0.0, anchor.top() - listHeight);
-        node->item->setPosition(onPixels(QPointF(left, top), pixelRatioOf(m_page.screen)));
+        if (isBesideElement(*node)) {
+            placeBesideElement(*node);
+        } else {
+            placeList(*node);
+        }
     }
     if (std::exchange(m_showsPicked, false) && m_openSelect != nullptr) {
         revealPicked(*m_openSelect, true);

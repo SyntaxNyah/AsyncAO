@@ -9,6 +9,7 @@
 #include <QQuickItem>
 #include <QTimer>
 
+#include <optional>
 #include <private/qquicktextedit_p.h>
 #include <private/qquicktextinput_p.h>
 
@@ -34,6 +35,10 @@ public:
     [[nodiscard]] virtual QString content() const = 0;
     virtual void setContent(const QString &text) = 0;
     virtual void deselectText() = 0;
+    // Without a length, the cursor goes there.
+    virtual void selectText(qsizetype /*start*/, qsizetype /*length*/) { }
+    // Where the selected letters are that can be seen, in the coordinates of its item; nothing without a selection.
+    [[nodiscard]] virtual std::optional<QRectF> selectionArea() const { return std::nullopt; }
     // Follows the look and the size of the element around it.
     virtual void show(const Box &box, bool usesOwnLetters) = 0;
     // Whether the letters are drawn from their curves, as last shown.
@@ -87,6 +92,8 @@ public:
         }
     }
     void deselectText() override { deselect(); }
+    void selectText(qsizetype start, qsizetype length) override;
+    [[nodiscard]] std::optional<QRectF> selectionArea() const override;
     void show(const Box &box, bool usesOwnLetters) override;
     [[nodiscard]] bool usesOwnLetters() const override { return renderType() == CurveRendering; }
     void setColors(const QList<ColoredText> &colors) override;
@@ -96,15 +103,23 @@ public:
 Q_SIGNALS:
     // It goes to the next control unless somebody accepts it here.
     void tabPressed(QKeyEvent *event);
+    // Another part is selected, or the cursor has moved. With the mouse, once the button is up again.
+    void textSelected(qsizetype start, qsizetype length);
 
 protected:
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseUngrabEvent() override;
     void inputMethodEvent(QInputMethodEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
 
 private:
     void colorLetters();
+    void tellSelection();
 
     Caret *m_caret = nullptr;
+    // The mouse is selecting.
+    bool m_isPressed = false;
     QList<ColoredText> m_colors;
     // The CSS variables of the element, which give the colors.
     QHash<QString, QString> m_variables;

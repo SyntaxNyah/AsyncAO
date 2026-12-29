@@ -7,6 +7,9 @@
 #include "ui/request.h"
 
 #include <QObject>
+#include <QRectF>
+
+#include <optional>
 
 namespace ao::ui {
 
@@ -42,9 +45,13 @@ public:
     // Without waiting for the next frame, as the player can go on typing before that.
     void showTexts();
 
+    // In the <input> that is bound to this. Without a length, the cursor goes there.
+    void selectText(const QString &name, qsizetype start, qsizetype length);
+
     // Puts the thumbs of sliders and the placeholders of fields where they belong.
     void placeParts();
-    void placeLists();
+    // The lists of controls, and the elements with next-to="…".
+    void placeOverlays();
     void closeList();
     // For a key that the control with the keyboard uses; false for any other.
     [[nodiscard]] bool useKey(int key);
@@ -90,6 +97,10 @@ private:
     // Brings the picked option into view, at once for a list that was just opened.
     void revealPicked(const Node &select, bool atOnce);
     [[nodiscard]] Node *listOf(const Node &select) const;
+    void placeList(const Node &list) const;
+    void placeBesideElement(const Node &node) const;
+    // Of the element that is shown with this id, on the screen.
+    [[nodiscard]] std::optional<QRectF> areaOf(const QString &id) const;
 
     Page &m_page;
     // The one whose list is open.

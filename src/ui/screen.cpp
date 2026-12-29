@@ -472,7 +472,7 @@ void Screen::showNodes()
         }
     }
     m_scrolling.onLayoutChanged();
-    m_controls.placeLists();
+    m_controls.placeOverlays();
     m_withEffects = findEffects(m_page.nodes);
     cullAll(m_page.nodes);
     showEffects(m_page.nodes, m_withEffects);
@@ -548,7 +548,7 @@ void Screen::advance()
             if (!scrolled.hasScrolled) {
                 m_scrolling.placeMain();
             }
-            m_controls.placeLists();
+            m_controls.placeOverlays();
             showNewLooks(looks.changed);
         }
         const bool showsOthers = m_scrolling.cull();

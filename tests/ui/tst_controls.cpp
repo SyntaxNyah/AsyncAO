@@ -115,6 +115,9 @@ private Q_SLOTS:
     void aSliderShowsItsValue();
     void aSliderCanBeStyled();
     void aDisabledSliderDoesNothing();
+    void theMouseTellsOnceWhatItHasSelected();
+    void anElementLiesNextToTheSelectedWords();
+    void anElementAvoidsWhatTheThemeSays();
 
 private:
     // Without a window on the screen, the pictures are taken from the scene alone; effects such as opacity need that.
@@ -1317,6 +1320,63 @@ void ControlsTest::aDisabledSliderDoesNothing()
     QTest::keyClick(m_window.get(), Qt::Key_Right);
 
     QCOMPARE(edits.size(), 0);
+}
+
+void ControlsTest::theMouseTellsOnceWhatItHasSelected()
+{
+    show(u"<input id=\"say\" bind=\"say\">"_s,
+         {.texts = {{u"say"_s, u"one two three"_s}}, .lists = {}, .fields = {}, .searches = {}});
+    QSignalSpy selected(m_screen, &Screen::textSelected);
+    const QRect field = rectOf(u"say"_s);
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, {field.left() + 12, field.center().y()});
+    selected.clear();
+    QTest::mouseMove(m_window.get(), {field.left() + 30, field.center().y()});
+    QTest::mouseMove(m_window.get(), {field.left() + 60, field.center().y()});
+    QCOMPARE(selected.size(), 0);
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, {field.left() + 60, field.center().y()});
+    QVERIFY(!selected.isEmpty());
+    QCOMPARE(selected.constLast().at(0).toString(), u"say"_s);
+    QVERIFY(selected.constLast().at(2).toLongLong() > 1);
+
+    m_screen->selectText(u"say"_s, 4, 3);
+    QCOMPARE(editOf(u"say"_s)->property("selectedText").toString(), u"two"_s);
+    m_screen->selectText(u"say"_s, 7, 0);
+    QCOMPARE(editOf(u"say"_s)->property("selectedText").toString(), QString());
+    QCOMPARE(editOf(u"say"_s)->property("cursorPosition").toInt(), 7);
+}
+
+void ControlsTest::anElementLiesNextToTheSelectedWords()
+{
+    show(u"<div id=\"box\"><input id=\"say\" bind=\"say\"><div id=\"popup\" next-to=\"say\"></div></div>"_s,
+         {.texts = {{u"say"_s, u"one two three four five six"_s}}, .lists = {}, .fields = {}, .searches = {}},
+         u"#box { position: absolute; left: 20px; top: 150px; width: 300px; height: 30px; overflow: hidden; }"
+         "#say { width: 300px; height: 30px; } #popup { width: 40px; height: 20px; --distance: 5px; }"_s);
+    // The box around it does not cut it off.
+    QCOMPARE(rectOf(u"popup"_s), QRect(150, 125, 40, 20));
+    m_screen->selectText(u"say"_s, 14, 4);
+    m_screen->ensurePolished();
+    const int first = rectOf(u"popup"_s).left();
+    QCOMPARE(rectOf(u"popup"_s).top(), 125);
+    m_screen->selectText(u"say"_s, 19, 4);
+    m_screen->ensurePolished();
+    QVERIFY(rectOf(u"popup"_s).left() > first);
+    // It stays in the window.
+    m_screen->selectText(u"say"_s, 0, 1);
+    m_screen->ensurePolished();
+    QVERIFY(rectOf(u"popup"_s).left() >= 0);
+}
+
+void ControlsTest::anElementAvoidsWhatTheThemeSays()
+{
+    const QString css = u"#stage { position: absolute; left: 0; top: 0; width: 400px; height: 200px; }"
+                        "#say { position: absolute; left: 50px; top: 160px; width: 300px; height: 30px; }"
+                        "#popup { width: 40px; height: 20px; }"_s;
+    const QString page = u"<div id=\"stage\"></div><input id=\"say\" bind=\"say\">"_s;
+    show(page + u"<div id=\"popup\" next-to=\"say\"></div>"_s, {}, css);
+    QCOMPARE(rectOf(u"popup"_s), QRect(180, 140, 40, 20));
+    // The field lies on the stage.
+    show(page + u"<div id=\"popup\" next-to=\"say\" avoid=\"nothing stage\"></div>"_s, {}, css);
+    QCOMPARE(rectOf(u"popup"_s), QRect(180, 200, 40, 20));
 }
 
 QTEST_MAIN(ControlsTest)

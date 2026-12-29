@@ -77,6 +77,7 @@ constexpr QStringView baseStyles
       "  overflow: scroll;"
       "  border: 1px solid gray; background-color: white; color: black; }"
       "select:open options { display: block; }"
+      "[next-to] { position: fixed; z-index: 900; }"
       "option { padding: 2px 6px; }"
       "option:hover, option:checked { background-color: #d0d0d0; }";
 
@@ -724,7 +725,8 @@ private:
     [[nodiscard]] std::optional<QString> forbiddenIn(const Element &element) const
     {
         const auto isAllowed = [this](const QString &written) { return Argument::isAllowed(written, m_repeats); };
-        for (const QString &attribute : {u"sound"_s, u"click-sound"_s, u"resize"_s, u"drag"_s}) {
+        for (const QString &attribute :
+             {u"sound"_s, u"click-sound"_s, u"resize"_s, u"drag"_s, u"next-to"_s, u"avoid"_s}) {
             if (element.attributes.value(attribute).contains(u'{')) {
                 return u"%1= is a name, without a {value}"_s.arg(attribute);
             }

@@ -113,6 +113,54 @@ TextField::TextField(bool isPassword, QQuickItem *parent) : QQuickTextInput(pare
     // Long text scrolls inside the field and must not show outside of it.
     setClip(true);
     m_caret = replaceCursor(*this);
+    connect(this, &TextField::selectionStartChanged, this, &TextField::tellSelection);
+    connect(this, &TextField::selectionEndChanged, this, &TextField::tellSelection);
+    // Also when the text moves inside the field.
+    connect(this, &TextField::cursorRectangleChanged, this, &TextField::tellSelection);
+}
+
+void TextField::selectText(qsizetype start, qsizetype length)
+{
+    select(static_cast<int>(start), static_cast<int>(start + length));
+}
+
+std::optional<QRectF> TextField::selectionArea() const
+{
+    if (selectionStart() == selectionEnd()) {
+        return std::nullopt;
+    }
+    const double left = positionToRectangle(selectionStart()).left();
+    const double right = positionToRectangle(selectionEnd()).left();
+    const auto inside = [this](double x) { return std::clamp(x, 0.0, width()); };
+    return QRectF(QPointF(inside(std::min(left, right)), 0), QPointF(inside(std::max(left, right)), height()));
+}
+
+void TextField::tellSelection()
+{
+    if (!m_isPressed) {
+        const bool hasSelection = selectionStart() != selectionEnd();
+        Q_EMIT textSelected(hasSelection ? selectionStart() : cursorPosition(), selectionEnd() - selectionStart());
+    }
+}
+
+void TextField::mousePressEvent(QMouseEvent *event)
+{
+    QQuickTextInput::mousePressEvent(event);
+    m_isPressed = event->button() == Qt::LeftButton;
+}
+
+void TextField::mouseReleaseEvent(QMouseEvent *event)
+{
+    QQuickTextInput::mouseReleaseEvent(event);
+    m_isPressed = false;
+    tellSelection();
+}
+
+void TextField::mouseUngrabEvent()
+{
+    QQuickTextInput::mouseUngrabEvent();
+    m_isPressed = false;
+    tellSelection();
 }
 
 void TextField::show(const Box &box, bool usesOwnLetters)
