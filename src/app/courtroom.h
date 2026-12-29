@@ -21,6 +21,7 @@
 #include "courtroom/effectfile.h"
 #include "courtroom/emote.h"
 #include "courtroom/messagetext.h"
+#include "courtroom/textmarks.h"
 #include "look/look.h"
 #include "look/texteffects.h"
 #include "media/mediamanager.h"
@@ -146,8 +147,10 @@ public:
     [[nodiscard]] ao2::TextColor textColor() const { return m_textColor; }
     // Colors the selected text, or the whole message when nothing is selected.
     void pickColor(ao2::TextColor color);
-    // The colors of the text that is written so far; empty while all of it has the usual color.
-    [[nodiscard]] const QList<courtroom::ColoredPart> &writtenColors() const { return m_writtenColors; }
+    // Gives it to the selected words, or puts it to the cursor.
+    void mark(courtroom::TextMark mark) { setDraft(courtroom::withMark(draft(), mark)); }
+    // The colors and codes of the text that is written so far; empty while all of it is plain.
+    [[nodiscard]] const QList<courtroom::WrittenPiece> &writtenColors() const { return m_writtenColors; }
     // The message that the player is writing.
     [[nodiscard]] const QString &text() const { return m_text; }
 
@@ -258,7 +261,12 @@ public:
     void write(const QString &text);
     // The part of it that the player has selected.
     [[nodiscard]] QString selectedText() const { return m_text.mid(m_selection.start, m_selection.length); }
-    void selectText(qsizetype start, qsizetype length);
+    // Without a length it is where the cursor is. Returns whether something else is selected now.
+    bool selectText(qsizetype start, qsizetype length);
+    [[nodiscard]] courtroom::Draft draft() const
+    {
+        return {.text = m_text, .start = m_selection.start, .length = m_selection.length, .effects = m_wordEffects};
+    }
     // As the player wrote it, empty for the character's own.
     [[nodiscard]] QString showname() const { return m_settings.showname(); }
     void setShowname(const QString &name) { m_settings.showname.set(name); }
@@ -292,6 +300,8 @@ Q_SIGNALS:
     void logged(const ao::app::LogLine &line);
     void oocLogged(const ao::app::OocLine &line);
     void changed();
+    // The program has changed what the player is writing; this is selected in it now.
+    void draftChanged(qsizetype start, qsizetype length);
     void oocChanged();
     void mutedCharactersChanged();
     void noticesChanged();
@@ -300,6 +310,8 @@ Q_SIGNALS:
     void logChanged();
 
 private:
+    void setDraft(const courtroom::Draft &draft);
+
     struct WaitingLine
     {
         std::shared_ptr<const courtroom::ChatMessage> message;
@@ -354,7 +366,7 @@ private:
     bool m_isImmediate = false;
     bool m_isAdditive = false;
     ao2::TextColor m_textColor = ao2::TextColor::white;
-    QList<courtroom::ColoredPart> m_writtenColors;
+    QList<courtroom::WrittenPiece> m_writtenColors;
     QSet<int> m_mutedCharacters;
     QStringList m_notices;
     // Picked by the player or the server since the player has this character; otherwise it is the usual one.

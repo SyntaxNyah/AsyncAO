@@ -112,7 +112,7 @@ void WritingPartTest::selectedWordsGetAColor()
     click(u"color-orange"_s);
     QCOMPARE(text(u"say"_s), u"not |guilty|"_s);
     QCOMPARE(text(u"color"_s), u"white"_s);
-    QCOMPARE(colors(), (QStringList{u"inherit 4"_s, u"orange 8"_s}));
+    QCOMPARE(colors(), (QStringList{u"inherit 4"_s, u"code 1"_s, u"orange 6"_s, u"code 1"_s}));
     const QStringList message = said();
     QCOMPARE(message.value(Field::Text), u"not |guilty|"_s);
     QCOMPARE(message.value(Field::Color), u"0"_s);

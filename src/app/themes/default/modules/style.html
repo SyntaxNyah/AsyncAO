@@ -93,7 +93,6 @@
   </div>
   <div class="title">Text</div>
   <div class="line"><div class="label">All letters</div><select id="style-letters" bind="look.letters"><option value="">None</option><option value="shake">Shake</option><option value="wave">Wave</option><option value="bounce">Bounce</option><option value="sway">Sway</option><option value="shiver">Shiver</option><option value="wobble">Wobble</option><option value="tremble">Tremble</option><option value="float">Float</option><option value="rainbow">Rainbow</option><option value="gradient">Gradient</option><option value="pulse">Pulse</option><option value="blink">Blink</option><option value="sparkle">Sparkle</option></select></div>
-  <div class="line" if="look.selected"><div class="label">Selection</div><select id="style-words" bind="look.words"><option value="">None</option><option value="shake">Shake</option><option value="wave">Wave</option><option value="bounce">Bounce</option><option value="sway">Sway</option><option value="shiver">Shiver</option><option value="wobble">Wobble</option><option value="tremble">Tremble</option><option value="float">Float</option><option value="rainbow">Rainbow</option><option value="gradient">Gradient</option><option value="pulse">Pulse</option><option value="blink">Blink</option><option value="sparkle">Sparkle</option></select></div>
   <div class="hint" if="!look.selected && !look.words.any">Select words in your message to give only them an effect.</div>
   <div class="words" if="look.words.any">
     <repeat model="look.words" as="w">

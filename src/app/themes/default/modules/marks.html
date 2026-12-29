@@ -1,0 +1,43 @@
+<link rel="stylesheet" href="styles/marks.css">
+<!-- next-to: what it lies next to, here the selected words. avoid: the ids of what it should not cover. -->
+<div id="marks" class="marks" if="marks.shown" next-to="say" avoid="viewport write">
+  <div id="marks-bold" class="mark bold" class.on="{marks.bold}" on-click="marks.bold">B<div class="mark-name">Bold, only in AsyncAO</div></div>
+  <div id="marks-italic" class="mark italic" class.on="{marks.italic}" on-click="marks.italic">I<div class="mark-name">Italic, only in AsyncAO</div></div>
+  <div class="mark-line"></div>
+  <div id="marks-color" class="mark menu-of" class.open="{marks.color.open}" on-click="marks.color.list"><div class="dot" style="background-color: var(--chat-{marks.color}, #f7f7f7)"></div><div class="mark-name">Color</div></div>
+  <div id="marks-letters" class="mark menu-of" if="look.known" class.on="{marks.letters}" class.open="{marks.letters.open}" on-click="marks.letters.list">A<div class="mark-name">Letters, only in AsyncAO</div></div>
+  <div class="mark-line"></div>
+  <div id="marks-slower" class="mark" class.on="{marks.slower}" on-click="marks.slower"><div class="icon icon-slower"></div><div class="steps" if="marks.slower">{marks.slower}</div><div class="mark-name">Slower</div></div>
+  <div id="marks-faster" class="mark" class.on="{marks.faster}" on-click="marks.faster"><div class="icon icon-faster"></div><div class="steps" if="marks.faster">{marks.faster}</div><div class="mark-name">Faster</div></div>
+  <div class="mark-line"></div>
+  <div id="marks-shake" class="mark" class.on="{marks.shake}" on-click="marks.shake"><div class="icon icon-shake"></div><div class="mark-name">Shake the screen before these words</div></div>
+  <div id="marks-flash" class="mark" class.on="{marks.flash}" on-click="marks.flash"><div class="icon icon-flash"></div><div class="mark-name">Flash before these words</div></div>
+  <div id="marks-pause" class="mark" class.on="{marks.pause}" on-click="marks.pause"><div class="icon icon-pause"></div><div class="mark-name">Wait before these words</div></div>
+</div>
+<div class="mark-menu" if="marks.shown && marks.color.open" next-to="marks-color" avoid="marks">
+  <div id="marks-color-white" class="entry" class.on="{marks.color.white}" on-click="marks.color(white)"><div class="dot" style="background-color: #f7f7f7"></div>Default</div>
+  <div id="marks-color-green" class="entry" class.on="{marks.color.green}" on-click="marks.color(green)"><div class="dot" style="background-color: var(--chat-green)"></div>Green</div>
+  <div id="marks-color-red" class="entry" class.on="{marks.color.red}" on-click="marks.color(red)"><div class="dot" style="background-color: var(--chat-red)"></div>Red</div>
+  <div id="marks-color-orange" class="entry" class.on="{marks.color.orange}" on-click="marks.color(orange)"><div class="dot" style="background-color: var(--chat-orange)"></div>Orange</div>
+  <div id="marks-color-blue" class="entry" class.on="{marks.color.blue}" on-click="marks.color(blue)"><div class="dot" style="background-color: var(--chat-blue)"></div>Blue: only thought</div>
+  <div id="marks-color-yellow" class="entry" class.on="{marks.color.yellow}" on-click="marks.color(yellow)"><div class="dot" style="background-color: var(--chat-yellow)"></div>Yellow</div>
+  <div id="marks-color-pink" class="entry" class.on="{marks.color.pink}" on-click="marks.color(pink)"><div class="dot" style="background-color: var(--chat-pink)"></div>Pink</div>
+  <div id="marks-color-cyan" class="entry" class.on="{marks.color.cyan}" on-click="marks.color(cyan)"><div class="dot" style="background-color: var(--chat-cyan)"></div>Cyan</div>
+  <div id="marks-color-grey" class="entry" class.on="{marks.color.grey}" on-click="marks.color(grey)"><div class="dot" style="background-color: var(--chat-grey)"></div>Grey</div>
+</div>
+<div class="mark-menu" if="marks.shown && look.known && marks.letters.open" next-to="marks-letters" avoid="marks">
+  <div id="marks-letters-none" class="entry" class.on="{marks.letters.none}" on-click="marks.letters()">None</div>
+  <div id="marks-letters-shake" class="entry" class.on="{marks.letters.shake}" on-click="marks.letters(shake)">Shake</div>
+  <div id="marks-letters-wave" class="entry" class.on="{marks.letters.wave}" on-click="marks.letters(wave)">Wave</div>
+  <div id="marks-letters-bounce" class="entry" class.on="{marks.letters.bounce}" on-click="marks.letters(bounce)">Bounce</div>
+  <div id="marks-letters-sway" class="entry" class.on="{marks.letters.sway}" on-click="marks.letters(sway)">Sway</div>
+  <div id="marks-letters-shiver" class="entry" class.on="{marks.letters.shiver}" on-click="marks.letters(shiver)">Shiver</div>
+  <div id="marks-letters-wobble" class="entry" class.on="{marks.letters.wobble}" on-click="marks.letters(wobble)">Wobble</div>
+  <div id="marks-letters-tremble" class="entry" class.on="{marks.letters.tremble}" on-click="marks.letters(tremble)">Tremble</div>
+  <div id="marks-letters-float" class="entry" class.on="{marks.letters.float}" on-click="marks.letters(float)">Float</div>
+  <div id="marks-letters-rainbow" class="entry" class.on="{marks.letters.rainbow}" on-click="marks.letters(rainbow)">Rainbow</div>
+  <div id="marks-letters-gradient" class="entry" class.on="{marks.letters.gradient}" on-click="marks.letters(gradient)">Gradient</div>
+  <div id="marks-letters-pulse" class="entry" class.on="{marks.letters.pulse}" on-click="marks.letters(pulse)">Pulse</div>
+  <div id="marks-letters-blink" class="entry" class.on="{marks.letters.blink}" on-click="marks.letters(blink)">Blink</div>
+  <div id="marks-letters-sparkle" class="entry" class.on="{marks.letters.sparkle}" on-click="marks.letters(sparkle)">Sparkle</div>
+</div>

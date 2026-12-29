@@ -12,7 +12,6 @@
 #include <ao2/packets.h>
 #include <chrono>
 #include <optional>
-#include <utility>
 #include <variant>
 
 namespace ao::courtroom {
@@ -47,11 +46,13 @@ struct StyledPart
     bool operator==(const StyledPart &) const = default;
 };
 
-struct ColoredPart
+// A letter of the message as it was written, or a code such as "\\s".
+struct WrittenPiece
 {
     qsizetype length = 0;
     LetterColor color = ao2::TextColor::white;
-    bool operator==(const ColoredPart &) const = default;
+    bool isCode = false;
+    bool operator==(const WrittenPiece &) const = default;
 };
 
 struct Letter
@@ -87,8 +88,8 @@ struct MessageText
     QList<Letter> letters{}; // NOLINT(readability-redundant-member-init)
     QList<std::chrono::milliseconds> blips{}; // NOLINT(readability-redundant-member-init)
     QList<TimedEffect> effects{}; // NOLINT(readability-redundant-member-init)
-    // Of the message as it was written, markup and all. Together they cover it.
-    QList<ColoredPart> writtenColors{}; // NOLINT(readability-redundant-member-init)
+    // Together they cover the message as it was written, markup and all.
+    QList<WrittenPiece> written{}; // NOLINT(readability-redundant-member-init)
     // When the text counts as finished, which is a moment after its last letter.
     std::chrono::milliseconds length{0};
 };
@@ -97,7 +98,19 @@ struct MessageText
 [[nodiscard]] MessageText readMessageText(const QString &message, ao2::TextColor color, const TextSpeed &speed,
                                           const QList<look::EffectRange> &effects = {});
 
-// What to write before and after a text to give it that color; nothing for those that have no such characters.
-[[nodiscard]] std::optional<std::pair<QChar, QChar>> colorMarksOf(ao2::TextColor color);
+// How often text can become slower, and faster, than the usual speed.
+inline constexpr int mostSpeedSteps = 3;
+
+// What to write before and after a text to give it that color.
+struct ColorMark
+{
+    QChar start;
+    QChar end;
+    ao2::TextColor color = ao2::TextColor::white;
+    // Part of the text too.
+    bool isShown = false;
+};
+// Nothing for those that have no such characters.
+[[nodiscard]] std::optional<ColorMark> colorMarksOf(ao2::TextColor color);
 
 } // namespace ao::courtroom

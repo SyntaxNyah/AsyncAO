@@ -12,7 +12,9 @@
 .icon-disk::before { content: "a"; }
 .icon-down::before { content: "n"; }
 .icon-edit::before { content: "w"; }
+.icon-faster::before { content: ">"; }
 .icon-find::before { content: "f"; }
+.icon-flash::before { content: "z"; }
 .icon-folder::before { content: "F"; }
 .icon-gag::before { content: "q"; }
 .icon-gear::before { content: "o"; }
@@ -26,14 +28,17 @@
 .icon-lock-open::before { content: "K"; }
 .icon-note::before { content: "m"; }
 .icon-page::before { content: "A"; }
+.icon-pause::before { content: "y"; }
 .icon-person::before { content: "P"; }
 .icon-picture::before { content: "i"; }
 .icon-plus::before { content: "p"; }
 .icon-reload::before { content: "r"; }
 .icon-scales::before { content: "b"; }
+.icon-shake::before { content: "Z"; }
 .icon-share::before { content: "t"; }
 .icon-shield::before { content: "E"; }
 .icon-shield-checked::before { content: "v"; }
 .icon-shield-empty::before { content: "e"; }
+.icon-slower::before { content: "<"; }
 .icon-star::before { content: "S"; }
 .icon-up::before { content: "u"; }

@@ -13,6 +13,7 @@
 #include "app/judgepart.h"
 #include "app/loginpart.h"
 #include "app/logpart.h"
+#include "app/markpart.h"
 #include "app/messagesoundpart.h"
 #include "app/musicpart.h"
 #include "app/oocpart.h"
@@ -58,6 +59,7 @@ CourtroomParts::CourtroomParts(ui::Screen &screen, Courtroom &courtroom, PanelPl
         new MessageSoundPart(screen, courtroom, this),
         new PositionPart(screen, courtroom, this),
         new WritingPart(screen, courtroom, this),
+        new MarkPart(screen, courtroom, this),
         new EmotePart(screen, courtroom, this),
         new EmotePreview(screen, courtroom, this),
         new ScenePart(screen, courtroom, viewports, this),

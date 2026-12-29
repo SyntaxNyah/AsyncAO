@@ -213,7 +213,6 @@ void StylePartTest::onlyTheSelectedWordsMove()
         QTest::keyClick(m_window.get(), letter);
     }
     m_screen->ensurePolished();
-    QVERIFY(m_screen->item(u"style-words"_s) == nullptr);
     for (qsizetype i = 0; i < u" world"_s.size(); ++i) {
         QTest::keyClick(m_window.get(), Qt::Key_Left);
     }
@@ -224,7 +223,6 @@ void StylePartTest::onlyTheSelectedWordsMove()
     m_screen->focus({});
     m_screen->ensurePolished();
     QVERIFY(!text(u"look.selected"_s).isEmpty());
-    QVERIFY(m_screen->item(u"style-words"_s) != nullptr);
     change(u"look.words"_s, u"shake"_s);
     change(u"look.letters"_s, u"wave"_s);
     QCOMPARE(text(u"look.words"_s), u"shake"_s);

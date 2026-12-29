@@ -269,9 +269,12 @@ void MessageTextTest::writtenTextKeepsItsColors()
     QFETCH(QString, message);
     QString result;
     qsizetype start = 0;
-    for (const ColoredPart &part : read(message).writtenColors) {
-        result += u'<' + QString::number(static_cast<int>(std::get<TextColor>(part.color))) + u'>'
-            + message.sliced(start, part.length);
+    std::optional<LetterColor> last;
+    for (const WrittenPiece &part : read(message).written) {
+        if (std::exchange(last, part.color) != part.color) {
+            result += u'<' + QString::number(static_cast<int>(std::get<TextColor>(part.color))) + u'>';
+        }
+        result += message.sliced(start, part.length);
         start += part.length;
     }
     QCOMPARE(start, message.size());
@@ -284,7 +287,7 @@ void MessageTextTest::colorsCanBeWritten()
         const auto color = static_cast<TextColor>(number);
         const auto marks = colorMarksOf(color);
         QVERIFY(marks.has_value());
-        const QList<StyledPart> styles = read(marks->first + u"word"_s + marks->second).styles;
+        const QList<StyledPart> styles = read(marks->start + u"word"_s + marks->end).styles;
         QCOMPARE(styles.size(), 1);
         QCOMPARE(styles.constFirst().style.color, LetterColor(color));
     }

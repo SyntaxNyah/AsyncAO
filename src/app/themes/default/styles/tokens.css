@@ -47,6 +47,7 @@ screen {
   /* Colored words of messages. */
   --chat-green: #00f700; --chat-red: #f70039; --chat-orange: #f77339; --chat-blue: #6bc6f7;
   --chat-yellow: #f7f700; --chat-pink: #f773f7; --chat-cyan: #80f7f7; --chat-grey: #a0b5cd;
+  --chat-code: #74747e;     /* \b, { and other codes in the line to write in */
 
   display: block; height: 100vh; background-color: var(--panel); color: var(--soft);
   font-family: var(--font), "Inter"; font-size: var(--font-size);

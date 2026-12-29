@@ -154,6 +154,7 @@ scene.
 | The log and the out-of-character chat | `styles/log.css`, `styles/ooc.css`, `modules/log-lines.html`, `modules/ooc-lines.html` |
 | Evidence | `styles/evidence.css`, `modules/evidence.html` |
 | Another panel | The files with its name in `styles/` and `modules/`; **Sound** is `volume` |
+| The popup for selected words, and the **+** menu | `styles/marks.css`, `modules/marks.html`, `modules/insert.html` |
 | The line to write in | `.write` in `screens/courtroom.css`; its menus in `styles/shouts.css`, `position.css`, `sounds.css`, `writing.css` |
 | A panel in a window of its own | `screens/panel.html` |
 | The server list, the Wardrobe, the settings, the logs, demos | The files with that name in `screens/` |
@@ -364,6 +365,8 @@ Themes come from anywhere, so none can find out what the player writes, or send 
 | `key="{…}"` | With another key it is a new element: its animations begin again and its sound plays again |
 | `stays-at-end="yes"` | What scrolls stays at its end when more is added, as in a chat |
 | `resize="--side-width" edge="left"` | The mouse can pull at that edge of the element around it, which sets the variable. AsyncAO keeps the size in the player's `user.css`; a double click takes it back. Give the element a smallest size, as in `clamp(240px, var(--side-width, 360px), 60vw)`, or the edge can vanish with it |
+| `next-to="say"` | A small window next to the element with that `id`, or next to the words that are selected in that field: above it, or below where there is no room. It lies over everything else and never leaves the window. `--distance: 8px` in its CSS keeps it that far away |
+| `avoid="viewport write"` | For an element with `next-to`: the `id`s of what it should not cover. It moves to the closest free place, and covers as little as possible where there is none. Without it, only the field or element that it belongs to stays free |
 | `drag="log"`, `drop="log ooc"` | For the panels of the courtroom: what can be pulled out, and where it can be dropped again |
 
 ## Which CSS works
@@ -412,6 +415,7 @@ these:
 | Variable | What AsyncAO does with it |
 |---|---|
 | `--chat-green`, `--chat-red`, `--chat-orange`, `--chat-blue`, `--chat-yellow`, `--chat-pink`, `--chat-cyan`, `--chat-grey` | The colored words of messages |
+| `--chat-code` | The codes in the line to write in, such as `\s` and `{`; without it they look like the words around them |
 | `--selection-bg`, `--selection-color` | Marked text, in fields and in logs |
 | `--caret-width` | The line that shows where you write |
 | `--font`, `--font-size` | The usual letters of every screen |
@@ -1318,6 +1322,13 @@ and color:
 | `additive` (bind), `additive.can` | The text goes on after that of the player's last message; whether the server knows that |
 | `color`, `color.<name>`, `color.open`, `color.selected`; actions `color.pick(name)`, `color.list` | The color of the text: `white` for the usual one, `green`, `red`, `orange`, `blue`, `yellow`, `pink`, `cyan`, `grey`. While words are selected, picking one colors only them |
 | list `say.colors`: `length`, `color` | The colors of what is written so far, for `colors` of the field |
+| `marks.shown` | Words are selected in `say`, and the popup for them was not closed |
+| `marks.bold`, `marks.italic`, `marks.shake`, `marks.flash`, `marks.pause`; actions with the same names | What the selected words have; gives it to them, or takes it back. Shaking, flashing and waiting happen right before the words, or at the cursor while nothing is selected. Only AsyncAO shows bold and italic |
+| `marks.slower`, `marks.faster`; actions with the same names | By how many steps the selected words are slower or faster, up to 3; one step more. The two undo each other |
+| action `marks.line` | A new line at the cursor |
+| `marks.color`, `marks.color.<name>`, `marks.color.open`; actions `marks.color(name)`, `marks.color.list` | The color of the selected words, with the names of `color`; `white` takes it back |
+| `marks.letters`, `marks.letters.<name>`, `marks.letters.open`; actions `marks.letters(name)`, `marks.letters.list` | The letter effect of the selected words; the name is `none` without one, and `marks.letters()` takes it back. Offer it only `if="look.known"` |
+| `marks.more.open`; action `marks.more.list` | For a menu of what can happen at the cursor |
 | `muted` | The server takes nothing from the player |
 | `notice`; action `notice.close` | What the server has to tell the player; closing it brings the next one |
 | `clock.0` … `clock.4`, `clock.0.running` …, `clocks.any` | Which clocks the server shows, and which of them run |

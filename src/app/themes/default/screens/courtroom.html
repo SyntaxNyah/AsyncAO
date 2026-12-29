@@ -71,17 +71,19 @@
       <module src="modules/server-settings.html" if="panel.server"></module>
     </div>
   </div>
-  <div class="write">
+  <div id="write" class="write">
     <module src="modules/shouts.html"></module>
     <module src="modules/effects.html"></module>
     <module src="modules/sounds.html"></module>
     <input id="showname" bind="showname" placeholder="{showname.usual}" if="shownames">
     <module src="modules/position.html"></module>
     <module src="modules/text-color.html"></module>
+    <module src="modules/insert.html"></module>
     <div class="line-to-say">
       <input id="say" bind="say" colors="say.colors" disabled="{muted}{server.away}" placeholder="Say something" on-submit="say">
       <div id="muted" class="muted" if="muted">The server has muted you.</div>
     </div>
+    <module src="modules/marks.html"></module>
     <button id="send" disabled="{muted}{server.away}" on-click="say">Send</button>
   </div>
   <module src="modules/connection.html"></module>

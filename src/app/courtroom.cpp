@@ -528,14 +528,11 @@ void Courtroom::pickColor(ao2::TextColor color)
 {
     if (selectedText().isEmpty()) {
         m_textColor = color;
-    } else if (const auto marks = courtroom::colorMarksOf(color)) {
-        const qsizetype start = m_selection.start;
-        const qsizetype end = start + m_selection.length;
-        // One after the other, so that the effects of words stay with their words.
-        write(QString(m_text).insert(end, marks->second));
-        write(QString(m_text).insert(start, marks->first));
+    } else {
         // As in AO2-Client.
         m_textColor = ao2::TextColor::white;
+        setDraft(courtroom::withColor(draft(), color));
+        return;
     }
     static_cast<void>(colorWritten());
     Q_EMIT changed();
@@ -543,9 +540,17 @@ void Courtroom::pickColor(ao2::TextColor color)
 
 bool Courtroom::colorWritten()
 {
-    QList<courtroom::ColoredPart> colors = courtroom::readMessageText(m_text, m_textColor, {}).writtenColors;
-    const auto isUsual = [](const courtroom::ColoredPart &part) {
-        return part.color == courtroom::LetterColor(ao2::TextColor::white);
+    QList<courtroom::WrittenPiece> colors;
+    const courtroom::MessageText read = courtroom::readMessageText(m_text, m_textColor, {});
+    for (const courtroom::WrittenPiece &piece : read.written) {
+        if (colors.isEmpty() || colors.constLast().color != piece.color || colors.constLast().isCode != piece.isCode) {
+            colors.append(piece);
+        } else {
+            colors.last().length += piece.length;
+        }
+    }
+    const auto isUsual = [](const courtroom::WrittenPiece &piece) {
+        return piece.color == courtroom::LetterColor(ao2::TextColor::white) && !piece.isCode;
     };
     if (std::ranges::all_of(colors, isUsual)) {
         colors.clear();
@@ -772,19 +777,31 @@ void Courtroom::write(const QString &text)
     }
 }
 
-void Courtroom::selectText(qsizetype start, qsizetype length)
+void Courtroom::setDraft(const courtroom::Draft &draft)
 {
-    if (m_selection.start != start || m_selection.length != length) {
-        m_selection.start = start;
-        m_selection.length = length;
+    m_text = draft.text;
+    m_wordEffects = draft.effects;
+    static_cast<void>(colorWritten());
+    Q_EMIT changed();
+    Q_EMIT draftChanged(draft.start, draft.length);
+}
+
+bool Courtroom::selectText(qsizetype start, qsizetype length)
+{
+    const bool isAnother = length != m_selection.length || (length > 0 && start != m_selection.start);
+    m_selection.start = start;
+    m_selection.length = length;
+    // The cursor moves with every letter that is typed.
+    if (isAnother) {
         Q_EMIT changed();
     }
+    return isAnother;
 }
 
 look::LetterEffect Courtroom::selectedEffect() const
 {
     const auto found = std::ranges::find_if(m_wordEffects, [this](const look::EffectRange &range) {
-        return range.start == m_selection.start && range.length == m_selection.length;
+        return range.start <= m_selection.start && range.start + range.length >= m_selection.start + m_selection.length;
     });
     return found != m_wordEffects.end() ? found->effect : look::LetterEffect::None;
 }

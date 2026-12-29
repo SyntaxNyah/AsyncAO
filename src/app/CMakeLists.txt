@@ -103,6 +103,7 @@ qt_add_library(ao_app STATIC
     themespage.cpp themespage.h
     typing.cpp typing.h
     updatepage.cpp updatepage.h
+    markpart.cpp markpart.h
     writingpart.cpp writingpart.h
     stageoptions.cpp stageoptions.h
     stagevalues.cpp stagevalues.h
@@ -145,6 +146,8 @@ set(theme_files
     modules/evidence.html
     modules/face.html
     modules/hotkeys.html
+    modules/insert.html
+    modules/marks.html
     modules/folder-name.html
     modules/judge.html
     modules/login.html
@@ -202,6 +205,7 @@ set(theme_files
     styles/icons.css
     styles/judge.css
     styles/login.css
+    styles/marks.css
     styles/log.css
     styles/music.css
     styles/ooc.css

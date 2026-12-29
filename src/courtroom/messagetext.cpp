@@ -19,14 +19,7 @@ namespace {
 using std::chrono::milliseconds;
 using Time = std::chrono::duration<double, std::milli>;
 
-// Characters that color what stands between them. AO2 themes can change them, but everyone writes these.
-struct ColorMark
-{
-    QChar start;
-    QChar end;
-    ao2::TextColor color = ao2::TextColor::white;
-    bool isShown = false;
-};
+// AO2 themes can change them, but everyone writes these.
 constexpr std::array colorMarks{
     ColorMark{.start = u'`', .end = u'`', .color = ao2::TextColor::green, .isShown = false},
     ColorMark{.start = u'~', .end = u'~', .color = ao2::TextColor::red, .isShown = false},
@@ -52,8 +45,8 @@ constexpr std::array namedColors{
 };
 
 // How many letter times one letter takes at each speed; { goes to a slower one and } to a faster one.
-constexpr std::array<double, 7> speeds{0, 0.25, 0.65, 1, 1.25, 1.75, 2.25};
-constexpr std::size_t usualSpeed = 3;
+constexpr std::size_t usualSpeed = mostSpeedSteps;
+constexpr std::array<double, (2 * usualSpeed) + 1> speeds{0, 0.25, 0.65, 1, 1.25, 1.75, 2.25};
 
 // Goes through the message once.
 class Reader
@@ -94,7 +87,9 @@ private:
     QList<look::EffectRange> m_effects;
     MessageText m_result;
     qsizetype m_place = 0;
-    // How much of the message has its color among the written ones.
+    // Whether what was read last is a letter and no code.
+    bool m_isLetter = false;
+    // How much of the message is in the written pieces.
     qsizetype m_writtenEnd = 0;
     // When the next letter appears.
     Time m_time{0};
@@ -166,13 +161,9 @@ void Reader::readNext()
 void Reader::addWritten(const LetterColor &color)
 {
     const qsizetype length = m_place - std::exchange(m_writtenEnd, m_place);
-    if (length == 0) {
-        return;
+    if (length > 0) {
+        m_result.written.append({.length = length, .color = color, .isCode = !std::exchange(m_isLetter, false)});
     }
-    if (m_result.writtenColors.isEmpty() || m_result.writtenColors.constLast().color != color) {
-        m_result.writtenColors.append({.length = 0, .color = color});
-    }
-    m_result.writtenColors.last().length += length;
 }
 
 void Reader::readEscaped(const QString &character)
@@ -306,6 +297,7 @@ void Reader::addLetter(const QString &character)
     constexpr double longestPause = 1.5;
 
     append(character);
+    m_isLetter = true;
     const Time usual = m_speed.letterTime;
     const Time delay = usual * speeds.at(m_step);
     // Letters without a delay appear together with the next one, whose blip is enough. The last has none after it.
@@ -347,10 +339,10 @@ MessageText readMessageText(const QString &message, ao2::TextColor color, const 
     return Reader(message, color, speed, effects).read();
 }
 
-std::optional<std::pair<QChar, QChar>> colorMarksOf(ao2::TextColor color)
+std::optional<ColorMark> colorMarksOf(ao2::TextColor color)
 {
     const auto *mark = std::ranges::find(colorMarks, color, &ColorMark::color);
-    return mark != colorMarks.end() ? std::optional(std::pair(mark->start, mark->end)) : std::nullopt;
+    return mark != colorMarks.end() ? std::optional(*mark) : std::nullopt;
 }
 
 } // namespace ao::courtroom

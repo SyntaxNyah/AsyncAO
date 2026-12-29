@@ -16,12 +16,18 @@
 #include <QQuickItem>
 #include <QTextLayout>
 
+#include <optional>
+
 namespace ao::app {
 
 // What the theme calls a color, empty for one that it does not decide on.
 [[nodiscard]] QString variableOf(ao2::TextColor color);
 // The color as a value for CSS: the theme's variable for it, or an exact one.
 [[nodiscard]] QString colorInTheme(const courtroom::LetterColor &color);
+
+// The names in the theme are those of the protocol. AO2-Client sends none after grey.
+[[nodiscard]] QString nameOf(ao2::TextColor color);
+[[nodiscard]] std::optional<ao2::TextColor> textColorNamed(const QString &name);
 
 // The text inside a chatbox, as much of it as has appeared. Text that does not fit moves up.
 class ChatText : public ui::EmbeddedItem

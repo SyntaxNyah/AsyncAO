@@ -21,6 +21,7 @@ qt_add_library(ao_courtroom STATIC
     serverstate.cpp serverstate.h
     serversettings.cpp serversettings.h
     soundlist.cpp soundlist.h
+    textmarks.cpp textmarks.h
     serversession.cpp serversession.h)
 target_include_directories(ao_courtroom PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(ao_courtroom

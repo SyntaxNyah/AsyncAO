@@ -8,6 +8,7 @@
 #include <QAccessibilityHints>
 #include <QGuiApplication>
 #include <QMatrix4x4>
+#include <QMetaEnum>
 #include <QQuickWindow>
 #include <QSGTextNode>
 #include <QStyleHints>
@@ -70,6 +71,20 @@ QString colorInTheme(const courtroom::LetterColor &color)
     }
     const QString variable = variableOf(std::get<ao2::TextColor>(color));
     return variable.isEmpty() ? u"inherit"_s : u"var(%1, inherit)"_s.arg(variable);
+}
+
+QString nameOf(ao2::TextColor color)
+{
+    return QString::fromLatin1(QMetaEnum::fromType<ao2::TextColor>().valueToKey(static_cast<quint64>(color)));
+}
+
+std::optional<ao2::TextColor> textColorNamed(const QString &name)
+{
+    const QByteArray wanted = name.trimmed().toLower().toLatin1();
+    const auto color = QMetaEnum::fromType<ao2::TextColor>().keyToValue(wanted.constData());
+    return color >= 0 && color <= static_cast<int>(ao2::TextColor::grey)
+        ? std::optional(static_cast<ao2::TextColor>(color))
+        : std::nullopt;
 }
 
 ChatText::ChatText(QQuickItem *parent, timing::TimeSource &time)
