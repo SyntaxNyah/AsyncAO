@@ -102,7 +102,9 @@ void PreparedMessage::askForPictures()
         m_pictures.afterText = emote(message.character, message.emote, EmotePicture::AfterText);
     }
     for (PreparedCompanion &beside : m_companions) {
-        beside.picture = emote(beside.companion.folder, beside.companion.emote, EmotePicture::Idle);
+        if (!beside.companion.emote.isEmpty()) {
+            beside.picture = emote(beside.companion.folder, beside.companion.emote, EmotePicture::Idle);
+        }
     }
 }
 

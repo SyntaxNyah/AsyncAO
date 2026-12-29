@@ -68,6 +68,7 @@ private Q_SLOTS:
     void nothingTellsWhatIsTyped_data();
     void nothingTellsWhatIsTyped();
     void aSubthemeReplacesLooks();
+    void itCanShowThatAPictureIsMissing();
     void aSubthemeCannotHavePages();
     void anUnknownSubthemeIsNone();
     void mistakesInASubthemeNameItsFile();
@@ -359,6 +360,32 @@ void ThemeTest::nothingTellsWhatIsTyped()
     QCOMPARE(theme.has_value(), works);
     if (!works) {
         QCOMPARE(theme.error().line, 2);
+    }
+}
+
+void ThemeTest::itCanShowThatAPictureIsMissing()
+{
+    const auto themeWith = [this](const QByteArray &source) {
+        write(u"layout.html"_s,
+              "<html><head>\n<meta name=\"missing-picture\" content=\"" + source
+                  + "\">\n<link rel=\"subtheme\" href=\"night/\"></head><body></body></html>");
+        return m_folder->filePath(u"theme"_s);
+    };
+    write(u"gone.png"_s, picture(themesWidth));
+    QVERIFY(QDir(m_folder->path()).mkpath(u"theme/night"_s));
+    write(u"night/gone.png"_s, picture(nightsWidth));
+
+    const auto theme = loadTheme(themeWith("gone.png"));
+    QVERIFY(theme.has_value());
+    QCOMPARE((*theme)->missingPicture.image(0).width(), themesWidth);
+    const auto night = loadTheme(themeWith("gone.png"), {.subtheme = u"night"_s});
+    QVERIFY(night.has_value());
+    QCOMPARE((*night)->missingPicture.image(0).width(), nightsWidth);
+
+    for (const QByteArray &wrong : {"nowhere.png"_ba, "../gone.png"_ba, ""_ba}) {
+        const auto refused = loadTheme(themeWith(wrong));
+        QVERIFY(!refused.has_value());
+        QCOMPARE(refused.error().line, 2);
     }
 }
 

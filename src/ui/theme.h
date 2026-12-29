@@ -83,6 +83,8 @@ struct Theme
     // The first frame for moving pictures.
     QHash<QString, QImage> images;
     QHash<QString, images::Animation> moving;
+    // For characters whose picture is missing; empty when the theme has none.
+    images::Animation missingPicture;
     std::shared_ptr<const QList<FontFace>> faces;
     // Why the player's own style sheet is not used.
     std::optional<LoadError> userStyleError;

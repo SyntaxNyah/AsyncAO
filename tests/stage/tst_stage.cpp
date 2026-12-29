@@ -102,6 +102,8 @@ private Q_SLOTS:
     void messagesWaitForEachOther();
     void aShoutInterrupts();
     void missingFilesDoNotStopAMessage();
+    void theThemeShowsThatAPictureIsMissing();
+    void aMissingPreanimationIsNotShown();
     void aBackgroundWithAPositionStartsOver();
     void theSceneShakes();
     void aFlashIsLeftToTheTheme();
@@ -838,6 +840,61 @@ void StageTest::missingFilesDoNotStopAMessage()
     QTRY_VERIFY(m_stage->text().isFinished);
     QCOMPARE(m_stage->text().showname, u"Nobody"_s);
     QCOMPARE(layers(), (QStringList{u"defenseempty"_s, u"defensedesk"_s}));
+}
+
+void StageTest::theThemeShowsThatAPictureIsMissing()
+{
+    m_names.insert(QColor(Qt::magenta).rgba(), u"missing"_s);
+    QImage picture(4, 4, QImage::Format_ARGB32_Premultiplied);
+    picture.fill(Qt::magenta);
+    ao::images::Animation missing;
+    missing.append({.image = picture, .visible = picture.rect(), .changed = picture.rect()});
+    missing.finish(1);
+    addPicture(u"characters/nick/(a)quiet"_s, Qt::white);
+
+    ChatMessage message = says(u"abc"_s);
+    message.character = u"Nobody"_s;
+    message.partner = ao::courtroom::Partner{.characterId = 1, .folder = u"Nobody"_s, .emote = u"x"_s, .offset = {}};
+    add(message);
+    QTRY_VERIFY(m_stage->text().isFinished);
+    QCOMPARE(layers(), (QStringList{u"defenseempty"_s, u"defensedesk"_s}));
+    // Also for whoever is there already.
+    m_sprites->setMissingPicture(missing);
+    QCOMPARE(layers(), (QStringList{u"defenseempty"_s, u"missing"_s, u"missing"_s, u"defensedesk"_s}));
+
+    // Only the talking picture is missing.
+    message = says(QString(100, u'a'));
+    message.emote = u"quiet"_s;
+    add(message);
+    QTRY_COMPARE(m_stage->text().text.text.size(), 100);
+    QTRY_COMPARE(layers(), (QStringList{u"defenseempty"_s, u"missing"_s, u"defensedesk"_s}));
+
+    // Nobody speaks, and no picture is missing.
+    m_stage->clear();
+    message = says(u"Later"_s);
+    message.emote.clear();
+    add(message);
+    QTRY_VERIFY(m_stage->text().isFinished);
+    QCOMPARE(layers(), (QStringList{u"defenseempty"_s, u"defensedesk"_s}));
+}
+
+void StageTest::aMissingPreanimationIsNotShown()
+{
+    QImage picture(4, 4, QImage::Format_ARGB32_Premultiplied);
+    picture.fill(Qt::magenta);
+    ao::images::Animation missing;
+    missing.append({.image = picture, .visible = picture.rect(), .changed = picture.rect()});
+    m_sprites->setMissingPicture(missing);
+    ChatMessage message = says(u"abc"_s);
+    message.preanimation = ao::courtroom::Preanimation{.name = u"nowhere"_s, .textWaits = true};
+    add(message);
+    while (!m_stage->text().isFinished) {
+        QTest::qWait(1);
+        for (const Layer &layer : m_viewports->scene.layers()) {
+            QVERIFY(layer.picture.image(0).pixelColor(0, 0) != QColor(Qt::magenta));
+        }
+    }
+    QCOMPARE(layers(), (QStringList{u"defenseempty"_s, u"(a)normal"_s, u"defensedesk"_s}));
 }
 
 void StageTest::aBackgroundWithAPositionStartsOver()

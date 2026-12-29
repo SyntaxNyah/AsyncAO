@@ -186,7 +186,8 @@ can lead out of the folder.
 
 ### layout.html
 
-This one is made up, to show what can be in it: its panel `talk` and its folder `snow` are in no theme that comes with AsyncAO.
+This one is made up, to show what can be in it: its panel `talk`, its folder `snow` and its
+`images/missing.png` are in no theme that comes with AsyncAO.
 
 ```html
 <html>
@@ -197,6 +198,7 @@ This one is made up, to show what can be in it: its panel `talk` and its folder 
 <meta name="author" content="You">
 <meta name="license" content="CC-BY-4.0">
 <meta name="description" content="Dark wood and brass.">
+<meta name="missing-picture" content="images/missing.png">
 <meta name="panel" content="log" title="Log">
 <meta name="panel" content="talk" title="Talk and sound" size="420 600">
 <meta name="panel" content="evidence" title="Evidence" start="closed" opens="over" shown-by="evidence.open">
@@ -212,6 +214,10 @@ This one is made up, to show what can be in it: its panel `talk` and its folder 
 
 `title`, `author`, `version` and `description` show in the settings. `format` is the version of these rules; AsyncAO
 refuses a theme with a higher number than it knows.
+
+`missing-picture` names a picture in the theme's folder. It shows in place of a character whose picture is not there, so
+that everyone sees that a file is missing. It can move, and a subtheme can have its own. No theme that comes with
+AsyncAO has one: without this line, nothing shows there. To have it, add the line and put your picture in that place.
 
 Each `panel` is one that the courtroom has, in the order of the tabs. The first one is in front at the beginning. What is
 in it is up to your screens; see [the example](#example-a-panel-of-your-own).

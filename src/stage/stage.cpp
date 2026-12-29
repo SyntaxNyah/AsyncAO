@@ -120,6 +120,7 @@ Stage::Stage(Viewports &viewports, media::MediaManager &media, Sprites &sprites,
     connect(&m_nextStep, &timing::Alarm::rang, this, &Stage::advance);
     // Queued, as many frames can come at once, and a message must not go while it tells of a file.
     connect(&m_sprites, &Sprites::changed, this, &Stage::advance, Qt::QueuedConnection);
+    connect(&m_sprites, &Sprites::missingPictureChanged, this, &Stage::showLayers);
     // The place of a wide background depends on the shape of the stage.
     connect(&m_viewport, &QQuickItem::widthChanged, this, &Stage::showLayers);
     connect(&m_viewport, &QQuickItem::heightChanged, this, &Stage::showLayers);
@@ -1090,20 +1091,19 @@ void Stage::addSpeaker(QList<viewport::Layer> &layers, const Figures &figures) c
     layers += m_effects.layers(courtroom::EffectLook::Layer::BehindSpeaker, now);
 
     const Pose pose = figures.moment.pose;
-    SpritePointer picture = pictureOf(*figures.message, pose);
-    // One that is still on its way.
-    if (!hasPicture(picture)) {
-        picture = figures.message->pictures().idle;
-    }
-    if (!hasPicture(picture)) {
+    const SpritePointer ofPose = pictureOf(*figures.message, pose);
+    // Nobody is told of a missing preanimation, as in AO2-Client.
+    const bool isLeftOut = !isDialog(pose) && isMissing(ofPose);
+    const images::Animation picture = m_sprites.shown(isLeftOut ? nullptr : ofPose, figures.message->pictures().idle);
+    if (picture.isEmpty()) {
         return;
     }
     const courtroom::ChatMessage &message = figures.message->message();
     const QString emote
         = pose == Pose::Preanimation && message.preanimation ? message.preanimation->name : message.emote;
     const bool playsOnce = !isDialog(pose);
-    viewport::Layer layer = figureLayer(picture->picture.playing(playsOnce ? 1 : 0), figures.message->speakerFile(),
-                                        emote, m_options.usualScaling);
+    viewport::Layer layer = figureLayer(picture.playing(playsOnce ? 1 : 0), figures.message->speakerFile(), emote,
+                                        m_options.usualScaling);
     layer.start = figures.poseStart;
     layer.offset = shareOf(figures.moment.offset);
     if (m_camera) {
@@ -1133,12 +1133,12 @@ void Stage::addCompanions(QList<viewport::Layer> &layers, const Figures &figures
     for (const PreparedMessage::PreparedCompanion &prepared : figures.message->companions()) {
         const courtroom::Companion &companion = prepared.companion;
         const QString position = companion.position.isEmpty() ? speakerPosition : companion.position;
-        if (companion.isInFront != isInFront || !isOnStage(companion, figures) || !hasPicture(prepared.picture)
+        const images::Animation picture = m_sprites.shown(prepared.picture, nullptr);
+        if (companion.isInFront != isInFront || !isOnStage(companion, figures) || picture.isEmpty()
             || !areConnected(speakerPosition, position, courtroom::PairLayout::Wide)) {
             continue;
         }
-        viewport::Layer layer
-            = figureLayer(prepared.picture->picture.playing(0), prepared.file, companion.emote, m_options.usualScaling);
+        viewport::Layer layer = figureLayer(picture.playing(0), prepared.file, companion.emote, m_options.usualScaling);
         layer.start = figures.start;
         layer.offset = shareOf(companion.offset) + QPointF(distanceBetween(speakerPosition, position), 0);
         layer.isMirrored = companion.isFlipped;

@@ -17,6 +17,7 @@ CourtroomPage::CourtroomPage(ui::Screen &screen, std::shared_ptr<Courtroom> cour
       m_parts(screen, *m_courtroom, *m_places, &m_courtroom->viewports(), pictures, this)
 {
     m_places->setPanels(screen.theme().info.panels);
+    m_courtroom->sprites().setMissingPicture(screen.theme().missingPicture);
     connect(&m_parts, &CourtroomParts::changed, this, &CourtroomPage::show);
     show();
     m_screen.focus(u"say"_s);

@@ -89,6 +89,7 @@ private Q_SLOTS:
     void anotherCharacterBringsItsEmotes();
     void whoWatchesCannotSpeak();
     void theStageGoesOnWithoutItsScreen();
+    void aMissingCharacterShowsThePictureOfTheTheme();
     void oocIsReadAndWritten();
     void linksInOocOpen();
     void logAndOocAreCopied();
@@ -689,6 +690,29 @@ void CourtroomPageTest::theStageGoesOnWithoutItsScreen()
     openPage();
     QCOMPARE(text(u"chat.name"_s), u"Nicky"_s);
     QCOMPARE(m_courtroom->viewports().scene.parentItem(), m_screen->item(u"viewport"_s));
+}
+
+void CourtroomPageTest::aMissingCharacterShowsThePictureOfTheTheme()
+{
+    delete std::exchange(m_screen, nullptr);
+    const QTemporaryDir folder;
+    const auto write = [&folder](const QString &name, const QByteArray &content) {
+        QFile file(folder.filePath(name));
+        QVERIFY(file.open(QIODevice::WriteOnly) && file.write(content) == content.size());
+    };
+    write(u"gone.png"_s, ao::app::stubs::picture(Qt::magenta));
+    write(u"layout.html"_s,
+          R"(<html><head><meta name="missing-picture" content="gone.png"></head>)"
+          R"(<body><screen name="courtroom"></screen></body></html>)");
+    const auto theme = ao::ui::loadTheme(folder.path());
+    QVERIFY2(theme.has_value(), theme.has_value() ? "" : qPrintable(theme.error().message));
+    const QImage missing = (*theme)->missingPicture.image(0);
+    m_screen = new Screen(*theme, u"courtroom"_s, {}, m_window->contentItem());
+    m_page = new CourtroomPage(*m_screen, m_courtroom, m_places, *m_pictures);
+    send(u"MS#1#-#Nobody#nowhere#Hello there#def#1#0#0#0#0#0#0#0#0#Nicky#-1#0#0#%"_s);
+    QTRY_VERIFY(std::ranges::any_of(m_courtroom->viewports().scene.layers(), [&missing](const auto &layer) {
+        return layer.picture.image(0).cacheKey() == missing.cacheKey();
+    }));
 }
 
 void CourtroomPageTest::oocIsReadAndWritten()

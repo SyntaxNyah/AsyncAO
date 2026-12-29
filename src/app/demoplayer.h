@@ -109,6 +109,7 @@ public:
     [[nodiscard]] std::optional<qsizetype> recordBeside(qsizetype record, int direction) const;
 
     [[nodiscard]] const stage::Stage &stage() const { return m_stage; }
+    [[nodiscard]] stage::Sprites &sprites() { return m_sprites; }
     [[nodiscard]] const Announcements &announcements() const { return m_announcements; }
     [[nodiscard]] CourtState courtState() const;
     [[nodiscard]] courtroom::ServerClocks clocks() const;

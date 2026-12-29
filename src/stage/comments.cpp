@@ -43,6 +43,7 @@ Comments::Comments(viewport::Viewport &viewport, const BackgroundLoader &backgro
 {
     connect(&m_nextStep, &timing::Alarm::rang, this, &Comments::advance);
     connect(&m_sprites, &Sprites::changed, this, &Comments::advance, Qt::QueuedConnection);
+    connect(&m_sprites, &Sprites::missingPictureChanged, this, &Comments::showPicture);
     // The place of a wide background depends on the shape of the corner.
     connect(&m_viewport, &QQuickItem::widthChanged, this, &Comments::showPicture);
     connect(&m_viewport, &QQuickItem::heightChanged, this, &Comments::showPicture);
@@ -246,11 +247,11 @@ void Comments::showPicture()
     QList<viewport::Layer> layers;
     addBackground(layers, &BackgroundView::picture);
     const PreparedMessage::Pictures &pictures = m_current->pictures();
-    const bool isTalking = moment && moment->pose == courtroom::Pose::Talking && hasPicture(pictures.talking);
-    const SpritePointer &picture = isTalking ? pictures.talking : pictures.idle;
-    if (hasPicture(picture)) {
+    const bool isTalking = moment && moment->pose == courtroom::Pose::Talking;
+    const images::Animation picture = m_sprites.shown(isTalking ? pictures.talking : pictures.idle, pictures.idle);
+    if (!picture.isEmpty()) {
         viewport::Layer layer
-            = figureLayer(picture->picture.playing(0), m_current->speakerFile(), message.emote, m_options.usualScaling);
+            = figureLayer(picture.playing(0), m_current->speakerFile(), message.emote, m_options.usualScaling);
         layer.start = m_start;
         layer.isMirrored = message.isFlipped;
         layer.look = message.look;

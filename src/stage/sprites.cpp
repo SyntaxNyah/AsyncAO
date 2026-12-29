@@ -71,6 +71,27 @@ SpritePointer Sprites::get(const QList<QUrl> &names, media::Group group)
     return loading->sprite;
 }
 
+void Sprites::setMissingPicture(const images::Animation &picture)
+{
+    m_missingPicture = picture;
+    Q_EMIT missingPictureChanged();
+}
+
+images::Animation Sprites::shown(const SpritePointer &picture, const SpritePointer &other) const
+{
+    if (hasPicture(picture)) {
+        return picture->picture;
+    }
+    // As in AO2-Client (animationlayer.cpp), also when only the talking picture is missing.
+    if (isMissing(picture) && !m_missingPicture.isEmpty()) {
+        return m_missingPicture;
+    }
+    if (hasPicture(other)) {
+        return other->picture;
+    }
+    return picture == nullptr && isMissing(other) ? m_missingPicture : images::Animation();
+}
+
 void Sprites::find(const std::shared_ptr<Loading> &loading)
 {
     m_media.get(loading->key, media::Urgency::Now).then(this, [this, loading](const media::MediaResult &found) {

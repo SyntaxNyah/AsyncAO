@@ -22,6 +22,7 @@ DemoStage::DemoStage(ui::Screen &screen, DemoPlayer &player, Pictures &pictures,
     connect(&m_player, &DemoPlayer::clocksChanged, this, [this] { m_clocks.setClocks(m_player.clocks()); });
     connect(&m_clocks, &ClockTexts::changed, this, &DemoStage::changed);
     m_clocks.setClocks(m_player.clocks());
+    m_player.sprites().setMissingPicture(screen.theme().missingPicture);
 }
 
 DemoStage::~DemoStage() = default;

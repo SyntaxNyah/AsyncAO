@@ -447,6 +447,8 @@ private:
         QString asWritten;
         QString file;
         int line = 0;
+        // The one for characters without a picture.
+        bool isForMissing = false;
     };
 
     // Reads and decodes everything in m_pictures at the same time, each file once however often it is named.
@@ -476,6 +478,10 @@ private:
                     LoadError{.file = picture.file,
                               .line = picture.line,
                               .message = u"the image %1 %2"_s.arg(picture.asWritten, animation.error())});
+            }
+            if (picture.isForMissing) {
+                theme.missingPicture = *animation;
+                continue;
             }
             theme.images.insert(picture.name, animation->image(0));
             if (animation->size() > 1) {
@@ -601,6 +607,10 @@ private:
                 return errorAt(element, u"<link rel=%1> is not supported"_s.arg(kind));
             }
         }
+        // The other ones have been read by addInfo().
+        if (element.tag == u"meta" && element.attributes.value(u"name"_s) == u"missing-picture") {
+            return noteMissingPicture(element);
+        }
         if (!sources.contains(element.tag)) {
             return loadChildren(element, theme, depth);
         }
@@ -656,6 +666,25 @@ private:
             m_repeats.removeLast();
         }
         return loaded;
+    }
+
+    std::expected<void, LoadError> noteMissingPicture(const Element &element)
+    {
+        if (m_files.size() > 1) {
+            return errorAt(element, u"only layout.html can name the missing-picture"_s);
+        }
+        const QString source = element.attributes.value(u"content"_s);
+        const auto path = pathOf(source);
+        if (!path) {
+            return errorAt(element, u"'%1' is not a file in the theme's folder"_s.arg(source));
+        }
+        m_pictures.append({.path = *path,
+                           .name = source,
+                           .asWritten = source,
+                           .file = m_files.last(),
+                           .line = element.line,
+                           .isForMissing = true});
+        return {};
     }
 
     [[nodiscard]] std::expected<void, LoadError> addModule(Element &element, const QString &path,
