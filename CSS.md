@@ -47,66 +47,8 @@ how far something is scrolled. Borders and outlines get no wider than written, b
 layout itself keeps its fractions, so lines of text break in the same places at every scale. What a transform moves,
 turns or scales is not rounded.
 
-A `<module src="modules/search.html" name="search" value="search.text">` puts the elements of that file in its place.
-Its other attributes are the values of the module: `{module.name}` there becomes `search` when the theme is read. A
-value can be the name of something in the model, so `bind="{module.value}"` and `{{module.value}}` both work. A value the
-module asks for and does not get is a load error, and so is one it has no use for. `if=` works on a module and on a
-`<repeat>` too.
-
-A `<link>` in a module counts for every screen, so the outermost class of a module needs a name that no screen uses for
-something else.
-
-The head of `layout.html` has the theme's `<title>`, its `<meta>` (`author`, `version`, `license`, `description` and
-`format`) and its subthemes: `<link rel="subtheme" href="subthemes/night/" title="Night">`. Any other `rel` than that and
-`stylesheet` is a load error, and so is a `format` higher than `themeFormat` in `src/ui/theme.cpp`. Files in the folder of
-the subtheme in use replace those at the same place in the theme, except HTML, and its `subtheme.css` comes after all styles
-of the theme. Every `<screen>` then has the attribute `subtheme`. The guide for those who make themes is
-`src/app/themes/guide/README.md`.
-
-A click on a `<label>` is a click on the control inside it.
-
-Besides `on-click`, an element can have `on-double-click` and `on-right-click`. The first of two quick clicks is still a
-click. Only a click or a key runs an action. With `preview="{e.id}"`, the program can show the entry that the mouse is on.
-
-A page does not know what is typed: `Model::fields` and `Model::searches` show only in text fields, whose size does not
-depend on it, and `found-by=` finds with a search. What goes to the program is an `Argument` (`src/ui/request.h`): a word
-of the theme's file, the value of one entry, or what the player wrote. `<input readonly="yes">` only shows its text.
-
-A class can come from the model, as in `class="folder {f.color}"`; `class.open="{f.open}"` adds one while the value is not
-empty.
-
-The name of a list can contain values of the entry around it, so `<repeat model="log.{l.id}" as="p">` inside a
-`<repeat model="log" as="l">` gives every line parts of its own.
-
-An element with `stays-at-end="yes"` that scrolls begins at its end and stays there when more is added, unless somebody has
-scrolled away from it.
-
-An element with `sound="sfx-guilty"` plays that sound of the server when it comes while the page is open, so an `if=` or a
-new entry of a `<repeat>` can be heard. With `key="{a.number}"`, another key makes it a new element: its animations begin
-again, and its sound plays again. `click-sound="sfx-selectblip"` plays with every click on an element that has an
-`on-click`.
-
-The mouse can pull an element with `drag="log"` away, and drop it on one that has the name in its `drop="log ooc"`. The
-program decides what that does: in the courtroom, a panel gets a window of its own and comes back. A click on the element
-stays a click.
-
-An element with `resize="--side-width" edge="left"` lets the mouse pull at that edge (`left`, `right`, `top` or `bottom`) of
-the element around it. Pulling sets the variable, in `vw` or `vh`, and a double click takes that back; the CSS says what
-the variable does and how far it goes: `width: clamp(240px, var(--side-width, 360px), 60vw)`. The size
-without any pulling is the second part of `var()`, not a variable on `:root`. Leave a smallest size, or the handle is gone
-with its element. The program keeps the sizes in the player's `themes/<theme>/user.css`.
-`on-click="sizes.reset"` takes back all of them.
-
-The chatbox of the default theme cannot be pulled. Its style sets the height, in parts of the stage:
-`:root { --chatbox-height: 40%; }`. Without that it is 30%, and the court record ends above it either way.
-
-That `user.css` comes after every style sheet of the theme and can have any rules, but no pictures. The program only
-touches the block that it marks as its own. With a mistake in it the theme is shown without it, and the log says where the
-mistake is.
-
-`<img asset="{a.value}">` shows a picture that the program finds, such as a character's icon, instead of one of the
-theme. The attribute is one value and nothing else. It is only asked for once it is in view. Until it comes, and when there is none, the element is
-`:placeholder-shown`, so `img:placeholder-shown + .initials` can show something in its place.
+The markup, such as modules, lists, `bind=` and `resize=`, is in the
+[theme guide](src/app/themes/guide/README.md#how-the-html-works).
 
 A page scrolls with its first element that has `overflow-y: auto`; any other one scrolls while the mouse is over it and
 it has something to scroll. With Shift the wheel scrolls to the side. `scroll` is the same as `auto`, and a scrollbar only

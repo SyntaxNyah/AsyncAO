@@ -310,6 +310,9 @@ entries, and give each entry a fixed `height` in CSS.
 In that file, `{module.hint}` becomes `Search servers`. A module has to get every value it asks for, and none that it has
 no use for.
 
+The styles that a module links count for every screen. Give its outermost element a class that no screen uses for
+something else.
+
 This module is every search field of the default theme. All of them work alike: the one of `areas` has the text as
 `areas.search`, the action `areas.search.clear`, and an element with the id `areas-search`, which gets the keyboard. What
 is typed can be several words, in any order.
@@ -354,7 +357,7 @@ Themes come from anywhere, so none can find out what the player writes, or send 
 | `click-sound="sfx-selectblip"` | Plays with every click on it |
 | `key="{…}"` | With another key it is a new element: its animations begin again and its sound plays again |
 | `stays-at-end="yes"` | What scrolls stays at its end when more is added, as in a chat |
-| `resize="--side-width" edge="left"` | The mouse can pull at that edge of the element around it, which sets the variable. AsyncAO keeps the size in the player's `user.css`; a double click takes it back |
+| `resize="--side-width" edge="left"` | The mouse can pull at that edge of the element around it, which sets the variable. AsyncAO keeps the size in the player's `user.css`; a double click takes it back. Give the element a smallest size, as in `clamp(240px, var(--side-width, 360px), 60vw)`, or the edge can vanish with it |
 | `drag="log"`, `drop="log ooc"` | For the panels of the courtroom: what can be pulled out, and where it can be dropped again |
 
 ## Which CSS works

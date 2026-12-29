@@ -3,16 +3,8 @@
 The release pipeline (`.github/workflows/build.yml`) signs the Windows `.exe`
 and signs and notarizes the macOS app **when the signing secrets are present**.
 
-Signing is fully optional: with no secrets, the pipeline ships **unsigned**
-builds exactly as before — Windows users may see a SmartScreen "unknown
-publisher" prompt and macOS users a Gatekeeper warning, but nothing breaks. Add
-the secrets below (repo → Settings → Secrets and variables → Actions) to turn
-signing on; nothing else changes.
-
-> Signing an unsigned Windows binary is also the durable fix for the
-> `Trojan:Win32/Bearfoos.A!ml` Defender false positive — see
-> `docs/DEFENDER-FALSE-POSITIVE.md` for the full maintainer checklist and the
-> OV-vs-EV tradeoff in context.
+Without the secrets below (repo → Settings → Secrets and variables → Actions) the builds are **unsigned**: Windows may
+warn about an unknown publisher, and macOS asks the player to allow the app.
 
 > These steps were authored without certificates to test against. With a
 > certificate set, a signing failure fails the release; with none, signing is
@@ -74,3 +66,17 @@ to start it at all; macOS then asks the player to allow it.
 - **Linux** AppImage — Linux uses repo/distro trust, not per-binary
   Authenticode-style signing; nothing to configure.
 - **Builds at home** — unsigned.
+
+## When Windows Defender flags a release
+
+It has happened with AsyncAO 2, as `Trojan:Win32/Bearfoos.A!ml`. The `!ml` says that a model guessed, and no known
+signature matched. AsyncAO looks suspicious to it because it is unsigned, reads `MachineGuid` from the registry for the
+hardware id that AO2 needs, and replaces its own files when it updates.
+
+1. Look at the file on <https://www.virustotal.com>. Few or no engines that go by signatures speak for a false positive.
+2. Send exactly this `.exe` to <https://www.microsoft.com/en-us/wdsi/filesubmission> as detected by mistake, with the link
+   to VirusTotal.
+3. Only signing helps for good. The reputation belongs to the certificate and grows with downloads, so the first signed
+   releases may have to be sent in as well.
+
+Never tell players to exclude AsyncAO from Defender.

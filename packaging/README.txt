@@ -23,7 +23,8 @@ It needs a 64-bit Windows 10 (1809 or newer) or Windows 11.
   config-qt/logs with everything that was said, so think of the others before you share one.
 - When something goes wrong, config-qt/asyncao.log and asyncao.previous.log help. They can hold names of
   servers and folders on your computer, so read them before you share them.
-- To remove it, delete the folder. A saved proxy password stays in the Windows Credential Manager.
+- To remove it, delete the folder. Saved passwords stay in the Windows Credential Manager, unless you
+  forget them first: Settings, Accounts.
 
 AsyncAO is free software under the GNU General Public License, version 3 or later (licenses/AsyncAO-GPL-3.0.txt,
 there after the first start).

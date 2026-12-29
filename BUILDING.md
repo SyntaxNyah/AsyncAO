@@ -28,6 +28,12 @@
 | `src/archive` | `ao_archive`: reads .zip files |
 | `src/media` | `ao_media`: finds pictures, sounds and texts: in memory, on disk, in the player's folders and packs, and on the web |
 | `src/wardrobe` | `ao_wardrobe`: the characters the player saved, and what the Wardrobe lists; no GUI |
+| `src/demo` | `ao_demo`: visits to servers as .demo files, to read, write and change |
+| `src/look` | `ao_look`: the styles of characters and text that the MEX packet carries |
+| `src/passwords` | `ao_passwords`: passwords in the system's password store |
+| `src/identity` | `ao_identity`: the hardware id that servers know a player by |
+| `src/timing` | `ao_timing`: the time that moving things go by |
+| `src/values` | `ao_values`: reading, checking and converting values, saving files, searching |
 | `src/ui` | `ao_ui`: theme markup and CSS to elements on Qt Quick's scene graph, without QML; see [CSS.md](CSS.md) |
 | `src/app` | The application's own code as `ao_app`: the window, the log, and `Connections` with one socket per tab where servers need that; and `main.cpp`, which builds and connects everything |
 | `tests/<module>` | One QTest file per unit, `tst_<name>.cpp`; a test links its library, never the app |
@@ -89,6 +95,6 @@ It makes a zip on Windows (in Git Bash), an AppImage on Linux and a disk image o
 A Linux package brings all libraries along except for the ones listed in `scripts/check-linux-package.sh`: glibc, the
 graphics driver and what the driver shares with the program. Build it on AlmaLinux 9, or it will not start on older
 distributions; the script stops when a library is missing or needs a newer system than Qt.
- With a
-version after `build`, such as `v3.0.0-rc.1`, the program looks for updates; without one it never does. Whoever gets a
-package has to be able to get its source as well, for example with `git archive`.
+
+With a version after `build`, such as `v3.0.0-rc.1`, the program looks for updates; without one it never does. Whoever
+gets a package has to be able to get its source as well, for example with `git archive`.

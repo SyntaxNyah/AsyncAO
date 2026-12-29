@@ -23,4 +23,4 @@ back and choose how it is shown:
 - **Commentary**: the others comment on the main person from a corner of the scene.
 - **Wide court**: the court is as wide as the group needs.
 
-**Settings > Effects > Pair groups** changes how you see groups, whatever the group has chosen.
+**Settings > Chat > Effects** changes how you see groups, whatever the group has chosen.

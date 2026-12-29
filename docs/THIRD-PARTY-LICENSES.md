@@ -14,7 +14,7 @@ proprietary or licence-incompatible pieces.
 The GPL v3 lets you combine in:
 
 - **Permissive licences** — MIT, BSD (2-/3-clause), ISC, zlib, the libpng and
-  FreeType licences. One-way compatible: permissive code can be included in an
+  FreeType licences. One-way compatible: permissive code can be included in a
   GPL work.
 - **GNU family** — GPL v3 code, and **LGPL** libraries (a GPL
   program may use LGPL libraries freely).
@@ -57,7 +57,7 @@ not themselves copyrightable, as a **clean-room reimplementation** — it does
 not copy source from these projects:
 
 - **[AO2-Client](https://github.com/AttorneyOnline/AO2-Client)** — GPL v3, the
-  canonical protocol reference. (It is under the GPL v3 too.)
+  canonical protocol reference.
 - **[webAO](https://github.com/AttorneyOnline/webAO)** — asset-URL conventions.
 
 ## Compliance notes

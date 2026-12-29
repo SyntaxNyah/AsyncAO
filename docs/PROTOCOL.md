@@ -84,48 +84,21 @@ Notes for server authors:
   player regardless of what any client's UI chooses to display — a modified
   client sees whatever it is sent.
 - **The value is opaque.** Akashi uses 8 hex characters; Athena/Nyathena use a
-  longer base64-ish token. AsyncAO stores it verbatim and validates nothing
-  beyond non-empty, so any server's format works.
-- **It is sticky.** An omitted or empty type 4 never clears an IPID already held,
-  so a server may send it once per player rather than on every update.
+  longer base64-ish token. AsyncAO shows it as it is, so any
+  server's format works.
 - Escape it like any other text field.
 
-The alternative in the wild is the witches/wizards Akashi-party trick of
-appending a `(<hex>)` token to the `PU` **name** field. AsyncAO still supports
-that, but only for servers identifying as that family, because a player whose OOC
-name merely ends in brackets would otherwise be mis-read as an IPID and could
-build a wrong-target ban. A dedicated type has no such ambiguity and therefore
-needs no family gate — prefer it.
+Some servers put the IPID in brackets behind the name instead. AsyncAO shows that as part of the name.
 
 ## Rate limits and close codes
 
-Servers flood-guard **inbound** packets and kick on breach. Nyathena's `pktOOC`
-runs two counters: `checkIPOOCRateLimit` (`ooc_rate_limit`, counted per **IP** —
-every tab behind one address shares the budget) and `CheckRateLimit`
-(`message_rate_limit`, counted per client across every message kind). Either
-breach runs `KickForRateLimit`. Both budgets are operator-set with no built-in
-default — the shipped sample is 4 per 1 s for OOC and 20 per 10 s for messages,
-and deployed servers commonly tighten the message budget to nearer 1.4/s, which
-is the figure the client's pacing is sized against.
+Servers limit how much a client may send. Akashi counts packets per second: by default it warns at 20 and disconnects
+at 40 (10 and 20 in older configurations). Joining and logging in takes about 16.
+Nyathena counts out-of-character messages per IP (`ooc_rate_limit`) and all messages per client (`message_rate_limit`);
+its sample has 4 in 1 s and 20 in 10 s.
 
-That kick is silent on the wire: the server queues its explanation
-**asynchronously** and closes the socket **synchronously**, so the reason
-usually loses the race and only the close arrives.
-
-Nor does the close frame say anything. Nyathena wraps each client in
-`websocket.NetConn`, and coder/nhooyr's `netConn.Close()` is hardcoded to
-`Close(StatusNormalClosure, "")` — so kick, ban, area cleanup and shutdown all
-emit an identical **1000, empty reason**. On these servers that code means only
-"server code called `Close()`"; it is *not* evidence of an idle timeout or a
-graceful goodbye, and a client must not report it as one. If anything it points
-the other way: a moderator kick (`KK`) normally lands before the socket goes, so
-a reasonless close is the fingerprint of an automated guard.
-
-The implementer's rule: **never emit a burst of automated commands.** Anything
-sent without a keypress behind it — roster polls, login sequences, macros —
-needs a hard minimum gap enforced where the packet is *sent*, not where it is
-scheduled, because a queue that stalls and then flushes its due entries is
-indistinguishable from flooding.
+Nyathena often closes the connection before its explanation is sent, and always with code **1000 and no reason**, also for a
+kick, a ban or a shutdown. A close without a reason therefore says nothing about why.
 
 ## Features (`FL`), wire names
 
@@ -377,42 +350,14 @@ full).
 
 ## Music list — display name vs wire name
 
-`SM` ships music entries raw and `MC` echoes them raw; the raw string is also
-what `sounds/music/<track>` is built from. What AO2 *shows* is derived, in
-`Courtroom::list_music` (courtroom.cpp:1682-1782):
+`SM` has the music entries as the server names them, and `MC` and `sounds/music/<track>` need them unchanged. What the
+player sees is only for display: the part after the last `/`, without the last ending. For a web address it is the name
+of the file, without the query.
 
-```
-listname = entry.left(entry.lastIndexOf("."));
-listname = listname.right(listname.length() - (listname.lastIndexOf("/") + 1));
-```
-
-Cut at the LAST `.`, *then* keep everything after the LAST `/`. That order is
-canonical and is *not* basename-first: `vol.2/name` → `vol`. For
-any entry that genuinely ends in an extension the two agree, so
-`999/songs/that/slap/[999] Tranquility.ogg` displays as `[999] Tranquility`.
-A direct `http(s)://` track is instead shown as `QUrl(f_song).fileName()`
-(courtroom.cpp `handle_song`), which drops the query first — necessary because a
-signed CDN link carries dots after its extension.
-
-Two classifications ride on the same transform:
-
-- **Category headers.** `QString::left(-1)` returns the whole string, so an
-  entry with no `.` comes back unchanged, and AO2 reads `listname == entry` as a
-  category — a top-level tree item that the following entries nest under.
-  AsyncAO classifies headers by audio extension instead, the same rule the `SM`
-  area/music split uses, which cannot mis-cut a header that happens to contain a
-  dot.
-- **Stop sentinels.** `~stop.mp3`, and any entry that reads "stop" once `=` is
-  stripped (`=stop=`), are not tracks — AO2 has no stop packet, so stopping is
-  requesting one of those fake entries (courtroom.cpp `music_stop`), and
-  `list_music` skips them so they can't be clicked as songs. AsyncAO leaves them
-  in the list (its Stop button halts local playback first and requests the
-  sentinel second, so a server that lacks one still stops for the listener).
-
-The derived name is **display only**. The `MC` request and the music URL must
-carry the entry byte-exact — the transform is lossy (it drops exactly the
-directory and extension a fetch needs), so a client that shortens the name it
-sends will request a track no server has.
+- **Headings**: an entry whose shown name is the entry itself, so one without an ending or a folder, starts a category.
+  Areas end at the first entry with an audio ending; the entry right before that one is the first heading.
+- **Stopping**: AO2 has no packet for it, so the client asks for `~stop.mp3`. That entry, and any that reads "stop"
+  without its `=`, is not listed.
 
 ## Asset URL conventions (webAO-mirrored)
 
