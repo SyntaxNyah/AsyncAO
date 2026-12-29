@@ -83,6 +83,7 @@ void AreaPartTest::whatTheServerReportsIsShown()
     send(u"ARUP#1#LOOKING-FOR-PLAYERS#CASING#IDLE#%"_s);
     send(u"ARUP#2#FREE#[2] Phoenix#FREE#%"_s);
     send(u"ARUP#3#FREE#LOCKED#SPECTATABLE#%"_s);
+    QTRY_COMPARE(text(u"players.total"_s), u"5"_s);
     QTRY_COMPARE(values(u"lock"_s), u"FREE|LOCKED|SPECTATABLE"_s);
     QCOMPARE(values(u"players"_s), u"5|0|"_s);
     QCOMPARE(values(u"status"_s), u"LOOKING-FOR-PLAYERS|CASING|IDLE"_s);

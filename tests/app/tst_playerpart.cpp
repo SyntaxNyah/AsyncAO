@@ -109,6 +109,8 @@ void PlayerPartTest::whoIsInTheAreaIsListed()
     QVERIFY(values(u"icon"_s).constLast().endsWith(u"/characters/maya/char_icon"));
     m_screen->ensurePolished();
     QVERIFY(m_screen->item(u"player-2"_s) != nullptr);
+    // Those of the other areas as well.
+    QCOMPARE(text(u"players.total"_s), u"3"_s);
 
     // Into the area and out of it.
     send(u"PU#3#3#1#%"_s);

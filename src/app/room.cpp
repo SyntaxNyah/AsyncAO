@@ -392,6 +392,21 @@ QList<courtroom::PlayerInfo> Room::playersHere() const
     return here;
 }
 
+std::optional<qsizetype> Room::playerCount() const
+{
+    if (!players().isEmpty()) {
+        return players().size();
+    }
+    // Servers without a player list still count the players of each area.
+    std::optional<qsizetype> count;
+    for (const courtroom::Area &area : areas()) {
+        if (area.playerCount) {
+            count = count.value_or(0) + *area.playerCount;
+        }
+    }
+    return count;
+}
+
 QString Room::areaName() const
 {
     const auto ownPlayer = std::ranges::find(players(), m_number, &courtroom::PlayerInfo::id);

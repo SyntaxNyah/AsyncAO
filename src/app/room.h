@@ -90,6 +90,8 @@ public:
     [[nodiscard]] const QList<courtroom::PlayerInfo> &players() const { return m_server->players(); }
     // Those in the player's own area, or everyone while that is not known.
     [[nodiscard]] QList<courtroom::PlayerInfo> playersHere() const;
+    // Of the whole server. Nothing when it does not say it.
+    [[nodiscard]] std::optional<qsizetype> playerCount() const;
     // The number of this one.
     [[nodiscard]] int number() const { return m_number; }
     // After a login the server has agreed to.

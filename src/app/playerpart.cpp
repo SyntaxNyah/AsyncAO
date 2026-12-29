@@ -308,6 +308,7 @@ void PlayerPart::addTo(ui::Model &model) const
     model.texts.insert({{u"players.muted.any"_s, flag(!muted.isEmpty())},
                         {u"players.mute.unknown"_s, flag(m_isNameUnknown)},
                         {u"players.count"_s, QString::number(m_entries.size())},
+                        {u"players.total"_s, room.playerCount() ? QString::number(*room.playerCount()) : QString()},
                         {u"players.none"_s, flag(room.players().isEmpty())},
                         {u"players.unfound"_s, flag(!m_search.isEmpty() && m_entries.isEmpty())},
                         {u"players.moderator"_s, flag(room.isModerator())},
