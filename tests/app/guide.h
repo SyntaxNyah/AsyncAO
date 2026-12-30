@@ -17,10 +17,11 @@ namespace ao::app::stubs {
 
 using namespace Qt::StringLiterals;
 
+// With the line ends of the guide, which Git changes in other files on Windows.
 inline QString read(const QString &path)
 {
     QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).replace(u"\r\n"_s, u"\n"_s) : QString();
 }
 
 inline QString guide()
@@ -34,11 +35,12 @@ inline bool write(const QString &path, const QString &text)
     return QDir().mkpath(QFileInfo(path).path()) && file.open(QIODevice::WriteOnly) && file.write(text.toUtf8()) != -1;
 }
 
-// Does what an example says with the files of a theme: a block is a whole file, or belongs under or in place of a line.
+// Does what an example says with the files of a theme: a block is a whole file, belongs under or in place of a line, or
+// is cut out of the file.
 inline void applyExample(const QString &example, const QString &folder)
 {
     static const QRegularExpression block(
-        uR"re(^`([^`\n]+)`(?:, (under|in place of) `([^`\n]+)`)?:[^\n]*\n\n```\w+\n(.*?)^```$)re"_s,
+        uR"re((?:^|\. )`([^`\n]+)`(?:, (under|in place of) `([^`\n]+)`|, (without))?:[^\n]*\n\n```\w+\n(.*?)^```$)re"_s,
         QRegularExpression::MultilineOption | QRegularExpression::DotMatchesEverythingOption);
     int count = 0;
     for (const QRegularExpressionMatch &match : block.globalMatch(example)) {
@@ -46,8 +48,12 @@ inline void applyExample(const QString &example, const QString &folder)
         const QString path = folder + u'/' + match.captured(1);
         const QString place = match.captured(2);
         const QString line = match.captured(3);
-        QString text = match.captured(4);
-        if (!place.isEmpty()) {
+        QString text = match.captured(5);
+        if (!match.captured(4).isEmpty()) {
+            QString file = read(path);
+            QVERIFY2(file.count(text) == 1, qPrintable(text));
+            text = file.remove(text);
+        } else if (!place.isEmpty()) {
             QString file = read(path);
             QVERIFY2(file.count(line) == 1, qPrintable(line));
             text = file.replace(line, place == u"under"_s ? line + u'\n' + text : text);

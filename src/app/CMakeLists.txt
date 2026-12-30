@@ -235,10 +235,15 @@ set(guide_files
     guide/courtroom.png
     guide/example-chatbox.png
     guide/example-colors.png
+    guide/example-emotes.png
     guide/example-left.png
+    guide/example-log.png
+    guide/example-music.png
     guide/example-night.png
     guide/example-people.png
     guide/example-playing.png
+    guide/example-sliders.png
+    guide/example-tabs.png
     guide/example-tiny-servers.png
     guide/example-tiny.png
     guide/layout-cards.png

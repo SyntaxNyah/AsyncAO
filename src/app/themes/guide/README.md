@@ -8,19 +8,20 @@ This guide describes format 3 of the theme files.
 
 1. [Getting started](#getting-started)
 2. [Where is what](#where-is-what)
-3. [The files of a theme](#the-files-of-a-theme)
-4. [How the HTML works](#how-the-html-works)
-5. [Which CSS works](#which-css-works)
-6. [Layout](#layout)
-7. [Ready-made parts](#ready-made-parts)
-8. [Subthemes](#subthemes)
-9. [Examples](#examples)
-10. [Recipes](#recipes)
-11. [Screens, values and actions](#screens-values-and-actions)
-12. [Good habits](#good-habits)
-13. [Speed](#speed)
-14. [Compatibility](#compatibility)
-15. [When something does not work](#when-something-does-not-work)
+3. [Moving things around](#moving-things-around)
+4. [The files of a theme](#the-files-of-a-theme)
+5. [How the HTML works](#how-the-html-works)
+6. [Which CSS works](#which-css-works)
+7. [Layout](#layout)
+8. [Ready-made parts](#ready-made-parts)
+9. [Subthemes](#subthemes)
+10. [Examples](#examples)
+11. [Recipes](#recipes)
+12. [Screens, values and actions](#screens-values-and-actions)
+13. [Good habits](#good-habits)
+14. [Speed](#speed)
+15. [Compatibility](#compatibility)
+16. [When something does not work](#when-something-does-not-work)
 
 ## Getting started
 
@@ -62,7 +63,8 @@ What you learn there works here, except for what [Which CSS works](#which-css-wo
    .stage .chatbox { background-color: #301020d0; }
    ```
 
-6. **Go on with the [examples](#examples).** Each one can be copied into a new copy of Starter as it is.
+6. **Go on with the [examples](#examples).** Each one can be copied into a new copy of Starter as it is. To put parts of the
+   courtroom somewhere else, read [Moving things around](#moving-things-around) first.
 
 Join a server while you work on the courtroom, or play a demo under **Logs**: it shows the same scene, and you can go back to
 the same message as often as you like.
@@ -163,6 +165,170 @@ scene.
 To find anything else, search the folder for a word that you see on the screen: *Take that* is in `modules/shouts.html`. The
 class next to it leads to its style. To see which element a rule means, give it `outline: 2px solid red` for a moment.
 
+## Moving things around
+
+**`layout.html` does not say where things are.** It is the list of what belongs to the theme, and changing the order of its
+`<module>` lines moves nothing. Where a part of the courtroom is, is in two other files:
+
+| To | Change |
+|---|---|
+| Put the panels, the scene or the line to write in somewhere else, or give them more room | The grid in `screens/courtroom.css`, from `my/changes.css` |
+| Move something from one part to another, such as the emotes out of the side | `screens/courtroom.html` |
+| Move something inside a module, such as the buttons of the shouts | The file in `modules/`, or `order` in `my/changes.css` |
+| Move something that lies on the scene, such as the chatbox | `left`, `right`, `top` and `bottom` in `my/changes.css`; the usual ones are in `styles/stage.css` |
+| Choose which panels there are, which one is in front and which are closed at first | The `panel` lines in [layout.html](#layouthtml) |
+| Change the order of the tabs | The tabs in `screens/courtroom.html`, and the `panel` lines in `layout.html` |
+
+The other screens work in the same way: `screens/settings.html` and `screens/settings.css`, and so on.
+
+### How the courtroom is put together
+
+The screen is a grid of two columns and three rows. Four boxes lie in it, and everything else is inside one of them:
+
+```text
+             column 1                  column 2
+         +------------------------------------------------+
+row 1    | .banner                                        |  30px
+         +--------------------------+---------------------+
+row 2    | .court                   | .side               |  all that is left
+         |   .stage                 |   .judge            |
+         |     the scene            |   .emotes-part      |
+         |     .chatbox             |   .message-options  |
+         |                          |   .tabbed           |
+         +--------------------------+---------------------+
+row 3    | .write                                         |  46px
+         +------------------------------------------------+
+           all that is left           var(--side)
+```
+
+In `screens/courtroom.html` you find the same boxes. Shortened, it is:
+
+```html
+<screen name="courtroom" class="courtroom-screen">
+  <div class="banner"> the buttons at the top </div>
+  <div class="court"> the scene, with evidence over it </div>
+  <div class="side">
+    the edge to pull, the controls of the judge
+    <div class="emotes-part"> the emotes </div>
+    <div class="message-options"> what to tick for the next message </div>
+    <div id="tabbed" class="tabbed"> the tabs, and below them the panels </div>
+  </div>
+  <div id="write" class="write"> shouts, showname, position, the line to write in </div>
+  menus and messages that lie over everything
+</screen>
+```
+
+And in `screens/courtroom.css`, these lines give the boxes their places:
+
+```css
+grid-template-columns: minmax(0, 1fr) var(--side); grid-template-rows: 30px minmax(0, 1fr) 46px;
+
+.banner { grid-column: 1 / 3; grid-row: 1; }
+.court { grid-column: 1; grid-row: 2; }
+.side { grid-column: 2; grid-row: 2; }
+.write { grid-column: 1 / 3; grid-row: 3; }
+```
+
+`grid-template-columns` and `grid-template-rows` say how many columns and rows there are, and how large. `1fr` is the room
+that is left. `grid-column: 1 / 3` goes from the first line of the grid to the third, so it covers both columns: two
+columns have three lines.
+
+### Three ways to move something
+
+**1. To another place in the grid.** Give the box another `grid-column` or `grid-row`. No HTML changes, so try this first.
+Write it into `my/changes.css`, inside `.courtroom-screen { … }`:
+
+```css
+.courtroom-screen {
+  .write { grid-column: 1; }
+  .side { grid-row: 2 / 4; }
+}
+```
+
+The line to write in is only below the scene now, and the panels go down to the edge of the window.
+[The panels on the left](#example-the-panels-on-the-left) does the same with the columns.
+
+**2. Before or after its neighbors.** In a box with `display: flex`, `order` changes the order. Everything has `0` at first;
+lower numbers come first, higher ones last:
+
+```css
+.courtroom-screen {
+  .emotes-part { order: 1; }
+  .message-options { order: 2; }
+}
+```
+
+The panels are at the top of the side now, then the emotes, then what to tick. This works for `.side`, `.banner`,
+`.write` and `.panels`, but only among the elements directly inside the same box.
+
+**3. Into another box.** CSS cannot do this, so the lines move in `screens/courtroom.html`:
+
+1. Find the element. Search the file for its class or `id`.
+2. Take all of it: from its start tag to the end tag that belongs to it. The lines in between are further to the right, and
+   the end tag is exactly below the start tag. A `<module …></module>` is a single line, with a whole part of the screen
+   in it.
+3. Cut it, and paste it between two other elements, not into the middle of a tag.
+4. Save. When an end tag is missing or left over, AsyncAO names the line and goes on showing the last version that worked.
+5. Its styles may have been meant for the old place. Give it a place in the grid, if it is directly in the `<screen>` now.
+
+[The emotes below the scene](#example-the-emotes-below-the-scene) shows this from beginning to end, and
+[a log that is always there](#example-a-log-that-is-always-there) does it with a panel.
+
+Do not leave a copy in the old place: an `id` can only be there once.
+
+### The size of the scene
+
+The scene is always 4 by 3, so it cannot simply fill its box. `--stage` is its height, and it is worked out from what the
+other boxes leave:
+
+```css
+--stage: min(100vh - 76px, (100vw - var(--side)) * 3 / 4);
+```
+
+`76px` are the first and the last row, 30 and 46 pixels. **When you add a row or a column, or change the size of one, take it
+off here as well,** or the scene lies over its neighbors. With another row of 130 pixels:
+
+```css
+.courtroom-screen {
+  --stage: min(100vh - 206px, (100vw - var(--side)) * 3 / 4);
+  grid-template-rows: 30px minmax(0, 1fr) 130px 46px;
+}
+```
+
+A new column belongs into the other half: `(100vw - var(--side) - 280px) * 3 / 4`.
+
+Something that lies on the scene has places in percent, so that it stays there when the window becomes larger: `left: 4%`
+rather than `left: 40px`.
+
+### Sizes that the mouse can change
+
+Players pull the edge of the side and that of the emotes with the mouse, and AsyncAO keeps the size in `user.css`. To give
+your theme another one to begin with, set its variable:
+
+```css
+.courtroom-screen { --side-width: 480px; --emotes-height: 200px; }
+```
+
+What somebody has pulled wins over this, also for you. While you work on sizes, click **Reset UI** in the settings, under
+**Theme**. **Lock the layout** in the same place keeps the mouse from changing them.
+
+### When it does not go where it should
+
+| What you see | Why |
+|---|---|
+| Nothing changes at all | The rule is less exact than the one of the theme. `.side { … }` loses to `.courtroom-screen .side { … }`, even in `my/changes.css`. Put it inside `.courtroom-screen { … }` |
+| Nothing changes, and only the size is wrong | You have pulled it before. Click **Reset UI** |
+| `order` does nothing | The element is not directly in the box with `display: flex`, or that box is a grid with places of its own |
+| `grid-column` does nothing | The element is not directly in the `<screen>`. Those inside `.side` belong to the side, not to the grid |
+| The scene lies over something | `--stage` does not know of your row or column. See [the size of the scene](#the-size-of-the-scene) |
+| Two parts lie on each other | They have the same place in the grid. Each box needs its own `grid-row` and `grid-column` |
+| A part is pressed together or cut off | It needs `min-height: 0` and `overflow: auto` in a column, or `min-width: 0` in a row |
+| `left` and `top` do nothing | They need `position: absolute`, and `position: relative` for the box that they count from |
+| It moved, but looks different | Its styles name the old box, as in `.side .emotes`. Search the `.css` files for its class |
+| A tab moved, but another panel is in front | The first `panel` line in `layout.html` is the one in front |
+
+To see where a box ends, give it `outline: 2px solid red` for a moment, and its neighbor another color.
+
 ## The files of a theme
 
 Only `layout.html` has to be there. It names everything else, so the other files can be arranged in any way. The themes
@@ -187,6 +353,9 @@ file. A path in CSS (`url()`) starts at the style sheet that has it, as on the w
 can lead out of the folder.
 
 ### layout.html
+
+AsyncAO reads this file first. It says what the theme is called, which panels the courtroom has, and which other files belong
+to it. It does not say where things are on the screen; that is in [Moving things around](#moving-things-around).
 
 This one is made up, to show what can be in it: its panel `talk`, its folder `snow` and its
 `images/missing.png` are in no theme that comes with AsyncAO.
@@ -214,6 +383,21 @@ This one is made up, to show what can be in it: its panel `talk`, its folder `sn
 </html>
 ```
 
+From top to bottom:
+
+| Line | What it does | Change it to |
+|---|---|---|
+| `<title>`, `author`, `license`, `description` | Tell players about the theme | Give your copy a name |
+| `panel` | Names a panel of the courtroom | Choose which panels there are, and how they start |
+| `<link rel="stylesheet">` in the head | The styles that every screen uses | Add a style sheet of your own |
+| `<link rel="subtheme">` | Another look of the theme | Add a [subtheme](#subthemes) |
+| `<module>` in the body | One file for each screen. Their order does not matter, since only one screen shows at a time | Add a screen, or leave one out |
+| `<link>` right before `</body>` | In the shipped themes, `my/changes.css` | Leave it at the end |
+
+**The order of the style sheets does matter:** when two rules are equally exact, the one that is read later wins. The files
+are read from top to bottom, and the styles that a screen or module names are read where its `<module>` is. That is why
+`my/changes.css` comes last.
+
 `title`, `author`, `version` and `description` show in the settings. `format` is the version of these rules; AsyncAO
 refuses a theme with a higher number than it knows.
 
@@ -221,8 +405,177 @@ refuses a theme with a higher number than it knows.
 that everyone sees that a file is missing. It can move, and a subtheme can have its own. No theme that comes with
 AsyncAO has one: without this line, nothing shows there. To have it, add the line and put your picture in that place.
 
-Each `panel` is one that the courtroom has, in the order of the tabs. The first one is in front at the beginning. What is
-in it is up to your screens; see [the example](#example-a-panel-of-your-own).
+The `panel` lines and the `<module>` lines work together, but not in this file: see [Panels and modules](#panels-and-modules).
+
+### Panels and modules
+
+These two are easily mixed up:
+
+| | A module | A panel |
+|---|---|---|
+| Is | A file with HTML | A name, such as `log` |
+| Is made with | `<module src="modules/log.html"></module>`, in any HTML file | `<meta name="panel" content="log" title="Log">`, only in `layout.html` |
+| Does | Puts the contents of the file in this place | Lets AsyncAO remember where something is: a tab, a window, over the scene or closed |
+| Without it | You would write everything into one long file | It could not be a tab or a window. It would always be there, or never |
+
+**AsyncAO does not connect them.** The panel `log` and the file `modules/log.html` have the same name only to make them easy to
+find. What connects them is a line in `screens/courtroom.html`:
+
+```html
+<module src="modules/log.html" if="panel.log"></module>
+```
+
+It says: put the contents of this file here, while the tab `log` is in front. So the panel **Sound** can have its contents in
+`modules/volume.html`, and one panel can have several modules, or none.
+
+#### What the lines in layout.html do
+
+Here are the lines from above once more:
+
+```html
+<meta name="panel" content="log" title="Log">
+<meta name="panel" content="talk" title="Talk and sound" size="420 600">
+<meta name="panel" content="evidence" title="Evidence" start="closed" opens="over" shown-by="evidence.open">
+```
+
+- **`log`** is a tab, since there is no `start`. It is the first tab, so it is in front at the beginning.
+- **`talk`** is a tab, too. When the player pulls it out, its window is 420 pixels wide and 600 high, and *Talk and sound* is
+  its title.
+- **`evidence`** is closed at first. When the player clicks the evidence on the scene, which is the action `evidence.open`, it
+  opens, and it opens over the scene rather than in a window.
+
+```html
+<module src="screens/servers.html"></module>
+<module src="screens/courtroom.html"></module>
+```
+
+- These are the **screens**, not the contents of the panels. Each file has a `<screen name="…">` in it. The contents of the
+  panels are modules inside `screens/courtroom.html` and `screens/panel.html`.
+
+So a module leads to the next one, until everything is there:
+
+```text
+layout.html
+  screens/courtroom.html          the screen
+    modules/log.html              the contents of the panel "log"
+      modules/search.html         the search field in it
+      modules/log-lines.html      the lines
+    modules/music.html            the contents of the panel "music"
+      modules/search.html         the same file again, for another list
+  screens/panel.html              the screen for windows
+    modules/log.html              the same contents, for when the log is in a window
+```
+
+#### Everything that belongs to a panel
+
+Take the music. These are all the lines that have to do with its panel:
+
+| | Where | Line | For |
+|---|---|---|---|
+| 1 | `layout.html` | `<meta name="panel" content="music" title="Music">` | The panel is known |
+| 2 | `screens/courtroom.html`, in `.panels` | `<div id="panel-music" class="pill" class.on="{panel.music}" if="!window.music" on-click="panel(music)" drag="music">Music</div>` | Its tab |
+| 3 | `screens/courtroom.html`, below the tabs | `<module src="modules/music.html" if="panel.music"></module>` | Its contents as a tab |
+| 4 | `screens/panel.html` | `<module src="modules/music.html" if="panel.music"></module>` | Its contents in a window |
+| 5 | `screens/courtroom.html`, at `.tabbed` | `drop="log ooc … music …"` | Its window can be dropped on the tabs again |
+
+The name is the same in all of them. When one is missing, only that is missing: without 2 there is no tab to click, without 3 the
+space below the tabs stays empty, without 4 its window is empty, and without 5 it cannot be dropped on the tabs.
+
+The tab in line 2 is made of these parts:
+
+- `class.on="{panel.music}"` marks it while it is in front.
+- `if="!window.music"` takes the tab away while the panel is in a window.
+- `on-click="panel(music)"` brings it to the front.
+- `drag="music"` lets the mouse pull it out into a window.
+
+#### Where a panel is
+
+A panel is in one place at a time. AsyncAO keeps the place, and tells it to your HTML with these values:
+
+| Place | Is on | How it gets there |
+|---|---|---|
+| A tab, in front | `panel.music` | `on-click="panel(music)"`, or dropping its window on the tabs |
+| A tab, behind another one | None of them | Another tab was chosen |
+| In a window | `window.music`; inside that window also `panel.music` | `on-click="window(music)"`, or pulling out something with `drag="music"` |
+| Over the scene | `over.music` | `on-click="over(music)"` |
+| Closed | `closed.music` | Closing it, for a panel that does not start as a tab |
+
+`window(music)` and `over(music)` are switches: a second click closes the panel. It then goes back to the tabs when it started
+as one, and is closed otherwise. So one button is enough, and `class.on="{window.music}"` shows whether it is open.
+
+**Your HTML has to do something with the value.** `over(music)` only turns on `over.music`. Without an element that has
+`if="over.music"` in the scene, the panel is nowhere to be seen. The default theme has such an element only for the evidence.
+
+#### Which start to choose
+
+| You want | Line in `layout.html` | And also |
+|---|---|---|
+| A tab | `<meta name="panel" content="music" title="Music">` | Lines 2 to 5 |
+| A window that a button opens | `start="closed"` | A button with `window(music)`, and line 4 |
+| A window that is there from the beginning | `start="window"` | The same |
+| Something over the scene that a button opens | `start="closed" opens="over"` | A button with `over(music)`, and an element with `if="over.music"` in `.stage` |
+| One that opens by itself when the player does something | `start="closed" shown-by="…"`, with the names of actions | What its place needs. `opens` says which place that is |
+| Something that is always there | No line at all | Only its `<module>`, without `if` |
+
+The examples: [the smallest panel](#example-the-smallest-panel) is a window with a button,
+[the music over the scene](#example-the-music-over-the-scene) lies over the scene,
+[a panel of your own](#example-a-panel-of-your-own) is a tab with several modules, and
+[a log that is always there](#example-a-log-that-is-always-there) stops being a panel.
+
+#### What to know about modules
+
+- **A module leaves nothing of itself behind.** Its place is taken by what is in the file, as if you had written it there. So a
+  `class` or an `id` on a `<module>` does nothing, and AsyncAO does not warn you. Put a box around it, and give that one the
+  class:
+
+  ```html
+  <div class="log-column"><module src="modules/log.html"></module></div>
+  ```
+
+- **`if=` works on it,** and takes away everything that is in it.
+- **The same file can be used many times.** With [values of its own](#modules-with-values-of-their-own) it can be different
+  each time; [one module, three sliders](#example-one-module-three-sliders) shows how.
+- **A change in the file shows everywhere** where it is used: a change in `modules/log.html` counts for the tab and the
+  window.
+- **It can have modules in it,** but not itself.
+- **It brings its styles.** `<link rel="stylesheet" href="…">` at the beginning of the file is enough. It is read once, even
+  when the module does not show, and counts everywhere.
+- **It knows the values of the place where it is.** Inside a `<repeat … as="p">`, it can use `{p.name}`.
+- **Its `src` starts at the folder of the theme,** not at the file that has the line: `modules/search.html`, also inside
+  `modules/log.html`.
+- **Panels do not need one.** Short contents can be written right there, in a `<div if="panel.rules">`.
+
+#### Changing the panels
+
+| To | In `layout.html` | In `screens/courtroom.html` |
+|---|---|---|
+| Have another panel in front at first | Move its `panel` line to the top | Nothing |
+| Change the order of the tabs | Move the `panel` line, so that both have the same order | Move the tab, the line with `id="panel-…"` |
+| Close a panel at first | Add `start="closed"` | The `if=` of its tab needs `&& !closed.music`, as that of Pairing has it. It also needs a button that opens it, such as `on-click="window(music)"` |
+| Give a tab another name | Change `title`, for its window | Change the text of the tab |
+| Remove a panel | Remove its `panel` line | Remove its tab, its `<module>` and its name in `drop=` |
+| Join two panels | Remove one of the lines | Put both modules under the same `if`, and remove the tab of the other. The same in `screens/panel.html` |
+| Add a panel | A new line | [All that belongs to it](#everything-that-belongs-to-a-panel) |
+
+[Example: other tabs](#example-other-tabs) does the first two and removes a panel. One that you have already moved with the
+mouse stays where it is until you join the server again.
+
+#### When a panel does not show
+
+| What you see | Why |
+|---|---|
+| The tab can be clicked, but nothing is below it | There is no `<module … if="panel.…">` below the tabs, or its name is written differently there |
+| The window is empty | The module is missing in `screens/panel.html` |
+| A button does nothing | Its panel opens in a place that your HTML does not have, such as `over(music)` without `if="over.music"` |
+| A panel is there twice | One of its modules has no `if`, or the wrong one |
+| Its tab is gone, and there is no way back | It is closed. Without a button for it, it stays so |
+| *there are two panels with the name …* | Two `panel` lines have the same `content` |
+| The `class` of a `<module>` has no effect | A module leaves no element behind. Put a box around it, and give that one the class |
+| *this module has no use for …=* | The `<module>` has an attribute that its file does not ask for, or a `style`. Take it away |
+| *the page gives this module no …=* | The file asks for `{module.…}`. Give the `<module>` this attribute |
+| *there is no file …* | `src` starts at the folder of the theme. Capital letters count on Linux |
+
+#### The attributes of a panel
 
 | Attribute | |
 |---|---|
@@ -315,7 +668,11 @@ entries, and give each entry a fixed `height` in CSS.
 <module src="modules/search.html" of="servers" hint="Search servers" submit="join-marked"></module>
 ```
 
-In that file, `{module.hint}` becomes `Search servers`. A module has to get every value it asks for, and none that it has
+In that file, `{module.hint}` becomes `Search servers`. It can also be the name of a value: with `value="audio.music"`,
+`bind="{module.value}"` becomes `bind="audio.music"`, and `{{module.value}}` in a text becomes `{audio.music}`, which shows
+the number. [Example: one module, three sliders](#example-one-module-three-sliders) does this.
+
+A module has to get every value it asks for, and none that it has
 no use for.
 
 The styles that a module links count for every screen. Give its outermost element a class that no screen uses for
@@ -763,7 +1120,7 @@ Starter has a light one to look at. If a server asks for a subtheme that your th
 
 Each example works in a new copy of Default, Square or Starter, except the last one, which is a theme of its own. A block
 shows the whole file that is named above it. Where it says *under* or *in place of* a line, only that line of the file
-matters.
+matters. *Without* means to cut these lines out of the file.
 
 Every other file that an example names in `my/` or `subthemes/` is new, except `my/changes.css`: make it yourself, with
 exactly that name, and its folder if there is none yet. The folder `my` is there already.
@@ -845,6 +1202,340 @@ The edge that the mouse can pull is an element, so it moves in the HTML.
 <div id="size-side" class="grip" resize="--side-width" edge="right"></div>
 ```
 
+### Example: the emotes below the scene
+
+The emotes leave the side for a row of their own, and the panels get their room. This is the third of the
+[ways to move something](#three-ways-to-move-something): the lines go to another box.
+
+![The emotes in a row below the scene, and the log over the whole height of the side](guide/example-emotes.png)
+
+First cut the emotes out of the side. `screens/courtroom.html`, without:
+
+```html
+    <div class="emotes-part">
+    <div class="emotes">
+      <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
+      <repeat model="emotes" as="e">
+        <div id="emote-{e.id}" class="emote" class.on="{e.on}" on-click="emote({e.id})" on-right-click="emote.hold({e.id})" preview="{e.id}">
+          <img asset="{e.icon}"><div class="text">{e.name}</div>
+          <img if="e.on" asset="{e.icon.on}">
+        </div>
+      </repeat>
+    </div>
+      <module src="modules/emote-preview.html" if="emote.preview && !window.emote"></module>
+      <div id="size-emotes" class="grip" resize="--emotes-height" edge="bottom"></div>
+    </div>
+```
+
+Then paste them below the scene, directly in the screen. They come right before the side.
+
+`screens/courtroom.html`, in place of `<div class="side">`:
+
+```html
+    <div class="emotes-part">
+    <div class="emotes">
+      <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
+      <repeat model="emotes" as="e">
+        <div id="emote-{e.id}" class="emote" class.on="{e.on}" on-click="emote({e.id})" on-right-click="emote.hold({e.id})" preview="{e.id}">
+          <img asset="{e.icon}"><div class="text">{e.name}</div>
+          <img if="e.on" asset="{e.icon.on}">
+        </div>
+      </repeat>
+    </div>
+      <module src="modules/emote-preview.html" if="emote.preview && !window.emote"></module>
+      <div id="size-emotes" class="grip" resize="--emotes-height" edge="bottom"></div>
+    </div>
+  <div class="side">
+```
+
+The grid needs a row for them, and the scene has to leave it free. `my/changes.css`:
+
+```css
+.courtroom-screen {
+  /* The new row is 130 pixels high: 76 + 130 = 206. */
+  --stage: min(100vh - 206px, (100vw - var(--side)) * 3 / 4);
+  grid-template-rows: 30px minmax(0, 1fr) 130px 46px;
+
+  .emotes-part { grid-column: 1; grid-row: 3; height: auto; max-height: none; min-height: 0; border-top: 1px solid var(--line); }
+  .side { grid-row: 2 / 4; }
+  .write { grid-row: 4; }
+
+  /* The row has a fixed height, so there is nothing to pull. */
+  #size-emotes { display: none; }
+
+  /* The emote under the mouse shows above the row, over the scene. */
+  .emote-preview { right: auto; left: 8px; top: auto; bottom: calc(100% + 8px); }
+}
+```
+
+`height`, `max-height` and `min-height` take back what `screens/courtroom.css` says for the emotes in the side.
+
+### Example: a log that is always there
+
+The log gets a column on the left, and the tabs are for the other panels.
+
+![The log on the left, the scene in the middle, the emotes and the OOC chat on the right](guide/example-log.png)
+
+It is no panel any more, so its line goes. `layout.html`, without:
+
+```html
+<meta name="panel" content="log" title="Log">
+```
+
+Its tab goes as well. `screens/courtroom.html`, without:
+
+```html
+        <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
+```
+
+The module with its contents moves out of the tabs. `screens/courtroom.html`, without:
+
+```html
+      <module src="modules/log.html" if="panel.log"></module>
+```
+
+It comes back in a box of its own, right before the scene, and without the `if`, so that it always shows.
+
+`screens/courtroom.html`, in place of `<div class="court">`:
+
+```html
+<div class="log-column">
+    <module src="modules/log.html"></module>
+  </div>
+  <div class="court">
+```
+
+Nothing can be dropped on the tabs under this name any more.
+
+`screens/courtroom.html`, in place of `drop="log ooc areas players evidence music sound pairing style commands server"`:
+
+```html
+drop="ooc areas players evidence music sound pairing style commands server"
+```
+
+`my/changes.css`:
+
+```css
+.courtroom-screen {
+  --log-column: 280px;
+  --stage: min(100vh - 76px, (100vw - var(--side) - var(--log-column)) * 3 / 4);
+  grid-template-columns: var(--log-column) minmax(0, 1fr) var(--side);
+
+  /* Everything moves on by one column. */
+  .banner, .write { grid-column: 1 / 4; }
+  .log-column { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; background-color: var(--drawer); border-right: 1px solid var(--line); }
+  .court { grid-column: 2; }
+  .side { grid-column: 3; }
+
+  .log-tools { flex-wrap: wrap; border-top: none; }
+  .log-tools .search { flex: 1 0 100%; }
+}
+```
+
+### Example: other tabs
+
+**Players** comes first and is in front, and **Sound** is gone: the settings have the volume, too.
+
+![The tabs begin with Players, which is in front](guide/example-tabs.png)
+
+`layout.html` says which panel is in front, and which there are. `layout.html`, without:
+
+```html
+<meta name="panel" content="players" title="Players">
+```
+
+`layout.html`, without:
+
+```html
+<meta name="panel" content="sound" title="Sound">
+```
+
+`layout.html`, in place of `<meta name="panel" content="log" title="Log">`:
+
+```html
+<meta name="panel" content="players" title="Players">
+<meta name="panel" content="log" title="Log">
+```
+
+The tabs themselves are in the courtroom. `screens/courtroom.html`, without:
+
+```html
+        <div id="panel-players" class="pill" class.on="{panel.players}" if="!window.players" on-click="panel(players)" drag="players">Players</div>
+```
+
+`screens/courtroom.html`, under `<div class="pills panels">`:
+
+```html
+        <div id="panel-players" class="pill" class.on="{panel.players}" if="!window.players" on-click="panel(players)" drag="players">Players</div>
+```
+
+`screens/courtroom.html`, without:
+
+```html
+        <div id="panel-sound" class="pill" class.on="{panel.sound}" if="!window.sound" on-click="panel(sound)" drag="sound">Sound</div>
+```
+
+`screens/courtroom.html`, without:
+
+```html
+      <module src="modules/volume.html" if="panel.sound"></module>
+```
+
+`screens/courtroom.html`, in place of `drop="log ooc areas players evidence music sound pairing style commands server"`:
+
+```html
+drop="log ooc areas players evidence music pairing style commands server"
+```
+
+### Example: the smallest panel
+
+A window with the rules of your case, and a button that opens it. It is never a tab, so it needs only three things: its line,
+a button and its contents. They are short, so there is no module.
+
+The panel. `layout.html`, under `<meta name="panel" content="ooc" title="OOC">`:
+
+```html
+<meta name="panel" content="rules" title="Rules" start="closed" size="320 220">
+```
+
+The button. A second click closes the window.
+
+`screens/courtroom.html`, under `<div class="line-between"></div>`:
+
+```html
+<button id="open-rules" class.on="{window.rules}" on-click="window(rules)">Rules</button>
+```
+
+The contents, in the screen for windows.
+
+`screens/panel.html`, under `<screen name="panel" class="panel-screen">`:
+
+```html
+<div class="rules" if="panel.rules">
+  <div>1. No objections before the first testimony.</div>
+  <div>2. Evidence needs a picture.</div>
+  <div>3. Be kind to the judge.</div>
+</div>
+```
+
+`my/changes.css`:
+
+```css
+.rules { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+```
+
+To see what each line does, take one away at a time: without the first, the window is called *rules* and has the usual size;
+without the last, it is empty.
+
+### Example: the music over the scene
+
+The music leaves the tabs and lies over the scene, where a button opens and closes it. The module `modules/music.html` stays as
+it is. Only the place that names it is another one.
+
+![The list of songs over the left half of the scene, and no tab for it](guide/example-music.png)
+
+`layout.html`, in place of `<meta name="panel" content="music" title="Music">`:
+
+```html
+<meta name="panel" content="music" title="Music" start="over" opens="over">
+```
+
+With `start="closed"` it waits for the button. With `start="over"`, as here, it is open at first.
+
+It has no tab any more. `screens/courtroom.html`, without:
+
+```html
+        <div id="panel-music" class="pill" class.on="{panel.music}" if="!window.music" on-click="panel(music)" drag="music">Music</div>
+```
+
+`screens/courtroom.html`, without:
+
+```html
+      <module src="modules/music.html" if="panel.music"></module>
+```
+
+`screens/courtroom.html`, in place of `drop="log ooc areas players evidence music sound pairing style commands server"`:
+
+```html
+drop="log ooc areas players evidence sound pairing style commands server"
+```
+
+Instead, it gets a place in the scene, which shows while `over.music` is on.
+
+`screens/courtroom.html`, under `<module src="modules/stage.html"></module>`:
+
+```html
+<div class="music-over" if="over.music"><module src="modules/music.html"></module></div>
+```
+
+`screens/courtroom.html`, under `<div class="line-between"></div>`:
+
+```html
+<button id="open-music" class.on="{over.music}" on-click="over(music)">Music</button>
+```
+
+`my/changes.css`:
+
+```css
+.courtroom-screen .music-over {
+  position: absolute; left: 2%; top: 3%; width: 48%; height: 60%; z-index: 5; display: flex; flex-direction: column; overflow: hidden;
+  background-color: var(--drawer); border: 1px solid var(--line-strong); border-radius: var(--radius);
+}
+```
+
+The box around the module is needed: a module has no place and no size of its own.
+
+### Example: one module, three sliders
+
+A small module that is used three times, each time for another value. The sliders are always at the top of the side, so they need
+no panel.
+
+![Three sliders for all sound, the music and the blips above the emotes](guide/example-sliders.png)
+
+`my/slider.html`:
+
+```html
+<div class="my-slider">
+  <div class="my-slider-name">{module.name}</div>
+  <input type="range" min="0" max="100" bind="{module.value}">
+  <div class="my-slider-number">{{module.value}}</div>
+</div>
+```
+
+`name` and `value` are names that this file has chosen. Whoever uses it has to give both.
+
+`my/sliders.html`:
+
+```html
+<link rel="stylesheet" href="my/sliders.css">
+<div class="my-sliders">
+  <module src="my/slider.html" name="Everything" value="audio.master"></module>
+  <module src="my/slider.html" name="Music" value="audio.music" if="music.song"></module>
+  <module src="my/slider.html" name="Blips" value="audio.blips"></module>
+</div>
+```
+
+The one for the music is only there while a song plays.
+
+`my/sliders.css`:
+
+```css
+.my-sliders {
+  display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line);
+
+  .my-slider { display: flex; align-items: center; gap: 10px; height: 22px; }
+  .my-slider-name { width: 80px; color: var(--dim); }
+  .my-slider input { flex: 1; min-width: 0; }
+  .my-slider-number { width: 30px; text-align: right; }
+}
+```
+
+`screens/courtroom.html`, under `<div id="size-side" class="grip" resize="--side-width" edge="left"></div>`:
+
+```html
+<module src="my/sliders.html"></module>
+```
+
 ### Example: a panel of your own
 
 A panel can have anything in it, also what other panels have. This one, `talk`, has the OOC chat and the volume. Every value and
@@ -872,7 +1563,8 @@ action of the courtroom works in every panel, as a tab and in a window.
 <meta name="panel" content="talk" title="Talk and sound" size="420 600">
 ```
 
-It needs a tab, a place below the tabs, and one in the screen for windows.
+It needs a tab, a place below the tabs, and one in the screen for windows. [Everything that belongs to a
+panel](#everything-that-belongs-to-a-panel) says what each of them is for.
 
 `screens/courtroom.html`, under `<div class="pills panels">`:
 
@@ -1743,6 +2435,7 @@ help with that or stand in its way.
 | There is no `my/changes.css` | See step 2 of [Your first theme](#your-first-theme) |
 | A change does not show | Another rule wins. Put yours in `my/changes.css`, and make its selector as exact as the other one |
 | A button does nothing | Its action has a name that AsyncAO does not know. `asyncao.log` in the data folder lists those: *names that do nothing* |
+| Something does not go where it should | See [the list for that](#when-it-does-not-go-where-it-should) |
 | Sizes do not change | You have pulled them before, and your `user.css` wins. **Reset UI** in the settings takes that back |
 | *The theme has no such screen* | A button leads to a screen that your theme leaves out |
 | Nothing works any more | Start AsyncAO with `--theme default`. Or close it, and write `"default"` for `name` under `theme` in `settings.json` in the data folder |
