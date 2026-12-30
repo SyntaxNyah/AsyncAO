@@ -9,19 +9,22 @@ This guide describes format 3 of the theme files.
 1. [Getting started](#getting-started)
 2. [Where is what](#where-is-what)
 3. [Moving things around](#moving-things-around)
-4. [The files of a theme](#the-files-of-a-theme)
-5. [How the HTML works](#how-the-html-works)
-6. [Which CSS works](#which-css-works)
-7. [Layout](#layout)
-8. [Ready-made parts](#ready-made-parts)
-9. [Subthemes](#subthemes)
-10. [Examples](#examples)
-11. [Recipes](#recipes)
-12. [Screens, values and actions](#screens-values-and-actions)
-13. [Good habits](#good-habits)
-14. [Speed](#speed)
-15. [Compatibility](#compatibility)
-16. [When something does not work](#when-something-does-not-work)
+4. [Layouts that can be resized](#layouts-that-can-be-resized)
+5. [The files of a theme](#the-files-of-a-theme)
+6. [Building blocks](#building-blocks)
+7. [How the HTML works](#how-the-html-works)
+8. [Which CSS works](#which-css-works)
+9. [Layout](#layout)
+10. [Ready-made parts](#ready-made-parts)
+11. [Subthemes](#subthemes)
+12. [Examples](#examples)
+13. [Recipes](#recipes)
+14. [Screens, values and actions](#screens-values-and-actions)
+15. [Coming from an AO2 theme](#coming-from-an-ao2-theme)
+16. [Good habits](#good-habits)
+17. [Speed](#speed)
+18. [Compatibility](#compatibility)
+19. [When something does not work](#when-something-does-not-work)
 
 ## Getting started
 
@@ -302,15 +305,19 @@ rather than `left: 40px`.
 
 ### Sizes that the mouse can change
 
-Players pull the edge of the side and that of the emotes with the mouse, and AsyncAO keeps the size in `user.css`. To give
-your theme another one to begin with, set its variable:
+Players pull the edge of the side and that of the emotes with the mouse. To let them begin with another size, write it as the second
+value of `var()`, which counts until somebody pulls:
 
 ```css
-.courtroom-screen { --side-width: 480px; --emotes-height: 200px; }
+.courtroom-screen {
+  --side: clamp(240px, var(--side-width, 480px), 60vw);
+  .emotes-part { height: var(--emotes-height, 200px); }
+}
 ```
 
 What somebody has pulled wins over this, also for you. While you work on sizes, click **Reset UI** in the settings, under
-**Theme**. **Lock the layout** in the same place keeps the mouse from changing them.
+**Theme**. [Layouts that can be resized](#layouts-that-can-be-resized) has the rest: edges of your own, and how to lock
+everything in.
 
 ### When it does not go where it should
 
@@ -328,6 +335,148 @@ What somebody has pulled wins over this, also for you. While you work on sizes, 
 | A tab moved, but another panel is in front | The first `panel` line in `layout.html` is the one in front |
 
 To see where a box ends, give it `outline: 2px solid red` for a moment, and its neighbor another color.
+
+## Layouts that can be resized
+
+Some players want to pull everything to their own size, others want a layout that never moves. Decide which one yours is:
+
+| Your theme | Write | What players get |
+|---|---|---|
+| **Fits itself** | `1fr`, `%`, `vw`, `vh` and `--stage`, no edges to pull | It fills every window, and only the window changes it |
+| **Can be pulled** | The same, and `resize` with a variable and `clamp()` | They pull edges, and AsyncAO keeps the sizes. Default is like this |
+| **Is locked in** | `px`, and no edges | Every part always has the same size. In a larger window, there is room around it |
+
+You can begin with the second and end with the third: pull until it looks right, then [lock it
+in](#tweak-first-then-lock-it-in).
+
+### Do this, and it has this effect
+
+| Do this | Effect | Without it |
+|---|---|---|
+| Give the scene's column and row `minmax(0, 1fr)` | The scene takes what the other parts leave | A gap stays, or parts go out of the window |
+| Take every row and column off in `--stage` | The scene shrinks when a part grows | The scene lies over the part |
+| Write sizes that can be pulled as `clamp(smallest, var(--name, start), largest)` | Nobody can pull a part away, or over everything | A part can get 0 pixels wide, and its edge is gone with it |
+| Use one variable for the result, as `--side`, in the grid and in `--stage` | Both always agree | The part has its limit, but the scene does not know |
+| Give text and lists `min-width: 0`, `min-height: 0` and `overflow: auto` | They scroll when the part is small | They push their neighbors away |
+| Give rows of buttons `flex-wrap: wrap` | Buttons go to the next line | They are cut off |
+| Give pictures `aspect-ratio` and only a `width` | They keep their shape | They are stretched |
+| Place what lies on the scene in `%` | It stays where it belongs | It moves away when the scene grows |
+
+### An edge to pull
+
+It takes four things:
+
+```html
+<div class="log-row">
+  <module src="modules/log.html"></module>
+  <div id="size-log" class="grip" resize="--log-row-height" edge="top"></div>
+</div>
+```
+
+```css
+.courtroom-screen {
+  --log-row: clamp(100px, var(--log-row-height, 160px), 40vh);
+  grid-template-rows: 30px minmax(0, 1fr) var(--log-row) 46px;
+  .log-row { position: relative; }
+}
+```
+
+1. **The edge,** an element with `resize` and the name of a variable. You choose the name, but each edge needs its own.
+2. **`edge`,** the side where it is: `left`, `right`, `top` or `bottom`. Take the one that faces the scene. For a part on
+   the right, that is `left`; for one at the bottom, `top`.
+3. **The box around it,** with `position: relative`. The edge must be directly inside the box whose size it changes.
+4. **CSS that uses the variable.** The mouse only sets it. Without `var(--log-row-height, …)` somewhere, nothing happens.
+
+- **The class `grip`** makes it thin, puts it on the edge, and shows it under the mouse.
+- **Do not put it into a box that scrolls.** It would scroll away, or be cut off. Put it around that box, as
+  `.emotes-part` is around `.emotes`.
+- **Sizes are kept as a part of the window:** `--side-width: 32.81vw`. So a part that somebody has pulled grows with the
+  window, even if it began in pixels. The limits in `clamp()` can stay in pixels.
+- **A double click** on the edge takes the size back.
+- **A part in the middle** of a box with `justify-content: center` grows to both sides, and its edge runs away from the
+  mouse. Let it begin at one side.
+
+[A log that can be pulled](#example-a-log-that-can-be-pulled) is complete.
+
+### Panels to drag
+
+Players drag a tab out of the courtroom, and it becomes a window. They drop it on the tabs, and it is back. Two attributes
+do that:
+
+```html
+<div class="tabbed" drop="log ooc">
+  <div class="pill" drag="log" if="!window.log" on-click="panel(log)">Log</div>
+</div>
+```
+
+| Do this | Effect | Without it |
+|---|---|---|
+| `drag="log"` at the tab | It can be dragged out | It stays where it is |
+| `log` in the list of `drop` | It can be dropped there again | Only closing its window brings it back |
+| `if="!window.log"` at the tab | The tab goes while the panel is a window | The tab is still there, and shows nothing |
+| `drop` at a large box, such as `.tabbed` | Easy to hit | Players miss it |
+| `class.over="{dropping.log}"` there, with a color | Players see where they can drop | They have to guess |
+
+Panels can go into a window and back, but not from one box of the courtroom into another. Where a box is, is up to the
+theme. Try each panel in a small window: it can be as small as 240 by 160 pixels.
+
+### Tweak first, then lock it in
+
+1. **Pull everything** until it looks right, with the window as large as you usually have it.
+2. **Close AsyncAO,** and open `user.css` in the folder of your theme. The sizes are there:
+
+   ```css
+   :root {
+     --emotes-height: 25.00vh;
+     --side-width: 32.81vw;
+   }
+   ```
+
+3. **Copy the numbers into `my/changes.css`,** to where the variables are used:
+
+   | You want | Write |
+   |---|---|
+   | Your size to begin with, and players can still pull | `--side: clamp(240px, var(--side-width, 32.81vw), 60vw);` |
+   | Always this part of the window | `--side: 32.81vw;` |
+   | Always the same pixels | `--side: 420px;` |
+
+   For pixels, multiply with the size of the window and divide by 100: `32.81vw` in a window of 1280 is 32.81 × 1280 / 100
+   = 420.
+4. **Take the edges away,** if nobody should pull: `.grip { display: none; }`. This is for all of them. Without `var()`,
+   sizes from before do not count any more, either.
+5. **Take `drag="…"` out of the tabs** in `screens/courtroom.html`, if the panels should stay, too. `start` in
+   `layout.html` says where each one is.
+6. **Start AsyncAO again, and click Reset UI.** Now you see what others will see.
+7. **Leave `user.css` out** when you share the theme.
+
+[A layout that is locked in](#example-a-layout-that-is-locked-in) shows the result.
+
+**Players can lock a layout themselves,** with **Lock the layout** in the settings. So a theme that can be pulled is also
+good for those who want everything to stay. Only lock it in when your pictures need exact sizes.
+
+### Before you share it
+
+Try these, and pull every edge as far as it goes, in both directions:
+
+- [ ] A small window, about 1000 by 600, and a maximized one
+- [ ] A very wide window, and one that is higher than wide
+- [ ] The size of the interface at 150 %, in the settings
+- [ ] A long showname, a long message, and a server with many areas
+- [ ] Every panel dragged out, made small, and dropped back
+- [ ] As a judge and as a spectator: both have other parts in the side
+- [ ] **Reset UI**, and then everything as somebody new sees it
+
+### When it cannot be pulled
+
+| What you see | Why |
+|---|---|
+| Nothing happens when you pull | The variable is not used anywhere, or its name is written in another way. Or **Lock the layout** is on |
+| There is no edge under the mouse | The box around it has no `position: relative`, or `overflow` cuts the edge off |
+| The part gets smaller instead of larger | `edge` names the wrong side |
+| The edge stops, but the mouse goes on | That is the limit in `clamp()` |
+| The part does not follow the mouse exactly | It is in the middle, or has `flex: 1`. Give it `flex: none` |
+| It jumps to another size at the next start | A more exact rule gives the same variable a value. Only use the variable, as in `var(--side-width, 480px)` |
+| The size of your theme does not come back after **Reset UI** | A rule gives the variable a value. Write it as the second value of `var()`, or start AsyncAO again |
 
 ## The files of a theme
 
@@ -594,6 +743,292 @@ When a player opens a screen that the theme does not have, AsyncAO says so and o
 
 So begin with a copy, and take away what you do not want.
 
+## Building blocks
+
+What a screen is made of, one part after the other. [Panels and modules](#panels-and-modules) are explained further up.
+
+### Screens
+
+A screen fills the window. AsyncAO opens it by its name, and shows one at a time. Each has a file of its own, which begins
+and ends like this:
+
+```html
+<link rel="stylesheet" href="screens/settings.css">
+<screen name="settings" class="settings-screen">
+  what is on it
+  <module src="modules/server-notices.html"></module>
+</screen>
+```
+
+- **The names are fixed.** `<screen name="lobby">` does no harm, but nothing opens it. A page of your own is a
+  [panel](#example-a-dialog-of-your-own) instead.
+- **`class` is for your CSS.** Write the rules inside `.settings-screen { … }`, or they count for the other screens, too.
+- **The file has to be named in `layout.html`** with a `<module>`.
+- **`open(settings)` goes there,** from any screen, and `back` returns.
+
+| Screen | Without it |
+|---|---|
+| `servers` | Nobody can join a server |
+| `courtroom` | Nobody can play |
+| `settings` | Players cannot choose another theme, nor anything else |
+| `wardrobe` | Players cannot choose a character |
+| `panel` | Panels cannot be pulled out into windows |
+| `demo`, `logs`, `about` | Only this page is missing |
+| `recording` | Demos cannot be made into videos |
+| `update` | Players do not hear of new versions by themselves |
+
+**What several screens have in common belongs into a module.** The scene is the best example: `modules/stage.html` is in
+`courtroom`, `demo` and `recording`. Change the chatbox there, and it is the same in all three. The other way round: what
+you put into `screens/courtroom.html` does not show in demos and videos.
+
+Each screen says for itself how large the scene is, with `--stage`. See [the size of the scene](#the-size-of-the-scene).
+
+### Lists
+
+`<repeat>` writes its contents once for every entry of a list. AsyncAO has the lists; the tables under [Screens, values
+and actions](#screens-values-and-actions) say what each entry has.
+
+```html
+<repeat model="players" as="p">
+  <div class="player" on-click="players.choose({p.id})">{p.name}</div>
+</repeat>
+```
+
+`model` is the name of the list. `p` is your own name for an entry, and `{p.name}` is its name. With three players, there
+are three `<div>`. Like a module, `<repeat>` leaves no element behind: put a box around it for a grid or a row.
+
+**When the list is empty,** nothing is there, not even a hint. Most lists have a value for that:
+
+```html
+<div class="hint" if="areas.none">This server has no areas.</div>
+<div class="hint" if="areas.unfound">No area has that name.</div>
+<repeat model="areas" as="a"> … </repeat>
+```
+
+**When the entries are not all alike,** `if` tells them apart. The songs and the headings of their folders are one list:
+
+```html
+<repeat model="music" as="s">
+  <div class="music-heading" if="s.heading" on-click="music.folder({s.id})">{s.name}</div>
+  <div class="music-entry" if="!s.heading" on-click="music.play({s.id})">{s.name}</div>
+</repeat>
+```
+
+**A list inside a list** has the entry around it in its name. A message in the log is made of parts with different colors:
+
+```html
+<repeat model="log" as="l">
+  <div>
+    {l.name}: <repeat model="log.{l.id}" as="part"><span style="color: {part.color}">{part.text}</span></repeat>
+  </div>
+</repeat>
+```
+
+Each needs its own name after `as`. Inside, both can be used. [A log with names above](#example-a-log-with-names-above)
+does this.
+
+**How an entry looks** depends on its values, with [classes that come and go](#classes-that-come-and-go), or with a value
+in the name of a class: `class="area status-{a.status.class}"` becomes `area status-casing`, for `.status-casing` in your
+CSS.
+
+**Long lists** need two things to stay fast:
+
+```html
+<div lazy="yes" class="player">…</div>
+```
+
+```css
+.player { height: 46px; }
+```
+
+`lazy="yes"` leaves an entry empty while it is far from the view. Without a fixed `height`, an empty entry is flat, so the
+scrollbar jumps when the entries fill. Leave `lazy` out for short lists.
+
+**An `id` in a list** has to be different for each entry: `id="player-{p.id}"`.
+
+### Elements that AsyncAO fills
+
+Most of what you see is made of values. The scene, the text of a message and some others are not: AsyncAO draws them, into
+the element with the right `id`. The element itself stays empty.
+
+```html
+<div id="viewport" class="viewport"></div>
+```
+
+| `id` | Screen | What comes into it |
+|---|---|---|
+| `viewport` | `courtroom`, `demo`, `recording` | Background, characters, desk and shouts |
+| `message` | the same | The message, letter by letter |
+| `effect`, `sticker` | the same | What belongs over the chatbox |
+| `comment-picture`, `comment-message` | the same | A comment of a pair group |
+| `testimony-picture`, `announcement-picture` | the same | *Testimony*, *Witness testimony* and the like, from the server |
+| `clock-0` to `clock-4` | the same | The clocks |
+| `emote-preview` | `courtroom`, `panel` | The emote under the mouse |
+| `pairing-preview`, `pairing-place` | the same | Where the player stands in the pair |
+| `style-preview`, `style-path` | the same | The player's own style |
+| `demo-video-picture` | `demo` | The video while it is made |
+
+The rules are few, but nothing warns you when one is broken:
+
+- **Keep the `id`.** The `class` is yours to change.
+- **Use it only once on a screen.** The scene cannot be in two places; only one of them gets it.
+- **Give it a size.** It is empty, so without `width` and `height`, or `flex: 1` in a box that has them, it is 0 pixels
+  high, and nothing shows. What AsyncAO draws is as large as the element.
+- **Give text its looks from outside.** `font-size`, `color` and `font-family` of `message` and the clocks come from your
+  CSS.
+- **Keep its `if`.** `clock-0` has `if="clock.0"`, so that there is no empty box while the server shows no clock.
+
+Other fields only get the keyboard by their `id`, such as `say`. See [Compatibility](#compatibility).
+
+[The chosen emote, always in view](#example-the-chosen-emote-always-in-view) moves one of them.
+
+### Menus
+
+The menus of the shouts, the effects, the position and the color are all made in the same way, of three parts in one box:
+
+```html
+<div class="text-color">
+  <div class="pill" on-click="color.list">Color</div>
+  <div class="cover-all" if="color.open" on-click="color.list"></div>
+  <div class="menu" if="color.open"> the entries </div>
+</div>
+```
+
+```css
+.text-color { position: relative; }
+.text-color .cover-all { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 10; }
+.text-color .menu { position: absolute; left: 0; bottom: 40px; z-index: 11; width: 210px; }
+```
+
+1. **The button.** Its action `color.list` opens the menu, and closes it the next time. AsyncAO turns the value
+   `color.open` on and off.
+2. **The cover.** It lies over the whole window, and nobody sees it. A click next to the menu hits it, and closes the
+   menu. Without it, only the button closes the menu.
+3. **The menu.** `bottom: 40px` puts it above the button, counted from the box with `position: relative`.
+
+So move all three together, with the box around them. **At the top of the window there is no room above the button:**
+write `bottom: auto; top: 40px`, and the menu opens downwards. At the right edge, `left: auto; right: 0` keeps it inside.
+[The line to write in at the top](#example-the-line-to-write-in-at-the-top) does this for all of them.
+
+| Menu | Is open while | Opened and closed by | File |
+|---|---|---|---|
+| Shouts | `shouts.open` | `shouts.list` | `modules/shouts.html` |
+| Effects | `effects.open` | `effects.list` | `modules/effects.html` |
+| Sounds | `sounds.open` | `sounds.list` | `modules/sounds.html` |
+| Position | `position.open` | `position.list` | `modules/position.html` |
+| Color of the text | `color.open` | `color.list` | `modules/text-color.html` |
+| The **+** | `marks.more.open` | `marks.more.list` | `modules/insert.html` |
+
+The last one, and the popup for selected words, find their place by themselves: they have `next-to` instead of `left` and
+`bottom`. See [More attributes](#more-attributes).
+
+**A menu of your own** needs something that remembers whether it is open. A panel does: with `start="closed"
+opens="over"`, `over(more)` opens and closes it, and `over.more` says so. [A menu of your
+own](#example-a-menu-of-your-own) shows it.
+
+**A list to choose from** can also be a `<select>`, which opens by itself. It works for values with *(bind)* in the
+tables.
+
+### Dialogs and messages
+
+Some parts are only there when something happens. They stand at the end of a screen, each in a module, and lie over
+everything else:
+
+| Module | Shows | When |
+|---|---|---|
+| `connection.html` | *Trying to connect again…* | `server.away` |
+| `notice.html` | What the server has to tell the player | `notice` |
+| `pair-invitation.html` | Somebody wants to pair | `invitation` |
+| `login.html` | The window to log in | `login.open` |
+| `server-notices.html` | *Leave?*, and why a player could not join | `server.leaving`, `server.players.problem` |
+
+**Do not leave them out without a reason.** Nobody notices at first, since they show so rarely. Then a server refuses
+something, and the player never learns why. Without `login.html`, the button to log in does nothing.
+
+They need no place in the grid, because they have `position: absolute`. Where they are is in `styles/notice.css`,
+`styles/connection.css` and `styles/server-notices.css`.
+
+**The ready-made window** is in `styles/controls.css`. It has a head, a body and a foot, and `cover` makes everything
+behind it darker, and cannot be clicked through:
+
+```html
+<div class="cover" if="over.rules">
+  <div class="window">
+    <div class="window-head"><div class="window-title">Rules</div></div>
+    <div class="window-body"> the contents </div>
+    <div class="window-foot"><div class="space"></div><button on-click="over(rules)">Close</button></div>
+  </div>
+</div>
+```
+
+Always give it a button that closes it. The body does not scroll by itself: write `overflow: auto` for it when the
+contents can be long. [A dialog of your own](#example-a-dialog-of-your-own) is complete.
+
+### What lies over what
+
+Usually, what comes later in the HTML lies over what comes before. An element with `position: relative` or `absolute`, and
+one that is moved or see-through, lies over its plain neighbors. `z-index` changes the order: the higher number is on top.
+
+**`z-index` only counts among neighbors,** which are the elements directly in the same box. This is stricter than in a
+browser. A menu
+with `z-index: 1000` inside `.banner` is still below `.court`, when `.banner` itself is below `.court`. Then `.banner` needs the
+`z-index`:
+
+```css
+.courtroom-screen .banner { position: relative; z-index: 6; }
+```
+
+These numbers are taken in the default courtroom, among the elements directly in the `<screen>`:
+
+| `z-index` | What |
+|---|---|
+| none | `.banner`, `.court`, `.side`, `.write` |
+| 5 | The buttons of hotkeys |
+| 10 | The cover of the **+** menu |
+| 19, 20 | The lost connection, and messages of the server |
+| 40 | Questions: log in, invitations, *Leave?* |
+
+So a part of the courtroom can have 1 to 4, or 6 to 9 to be over the hotkeys, and a dialog of yours 30.
+
+**`overflow: hidden` and `auto` cut off everything that sticks out,** also menus, whatever their `z-index` is. When a menu
+is cut off, move it out of that box, or take the `overflow` away.
+
+### Small windows
+
+`@media` has rules that only count while the window is small. Put them at the end, so that they win over the usual ones:
+
+```css
+@media (max-width: 800px) {
+  .courtroom-screen .message-options { display: none; }
+}
+```
+
+- `max-width: 800px` means up to 800 pixels wide, and `min-width: 1600px` from 1600 on. `max-height` works in the same
+  way.
+- `(orientation: portrait)` is on while the window is higher than wide.
+- In the window of a panel, the size of that window counts.
+- With the interface at 125 %, a window of 1000 pixels counts as 800.
+- `@container` asks for the size of a box instead. The evidence does that, since its panel can be small in a large window:
+  the box has `container-type: inline-size`, and the rules are in `@container (min-width: 480px) { … }`.
+
+The default courtroom has no such rules: the side only becomes narrower. [The courtroom in a narrow
+window](#example-the-courtroom-in-a-narrow-window) puts the panels below the scene instead.
+
+### When a building block does not work
+
+| What you see | Why |
+|---|---|
+| A menu does not show at all | It is below its neighbor, or a box with `overflow` cuts it off. See [What lies over what](#what-lies-over-what) |
+| A menu goes out of the window | It opens upwards at the top, or to the right at the right edge. See [Menus](#menus) |
+| A menu cannot be closed by clicking elsewhere | Its cover is missing, or below something |
+| Nothing can be clicked | A cover lies over everything, and its `if` is missing or wrong |
+| The scene or the message is empty | The `id` is gone, it is there twice, or the element has no height |
+| A list shows nothing | The name after `model` is wrong, or `if` has the name of another entry. `asyncao.log` lists names that do nothing |
+| A list shows `{p.name}` or empty lines | The name in the braces is not the one after `as` |
+| A list jumps while it scrolls | Its entries have `lazy="yes"` and no fixed `height` |
+| A page does not open | Its screen is missing in `layout.html`, or has another name |
+| Rules in `@media` do nothing | The usual rule comes later, or is more exact |
+
 ## How the HTML works
 
 Every element needs its end tag, except `<img>`, `<input>`, `<br>`, `<link>` and `<meta>`. A mistake is never guessed
@@ -649,18 +1084,10 @@ nothing else. `settings.search.any` is on while something is searched for, and e
 
 `class.on="{p.on}"` adds the class `on` while the value is on.
 
-### Lists
+### Lists and other blocks
 
-```html
-<repeat model="players" as="p">
-  <div lazy="yes" class="player" on-click="players.choose({p.id})">{p.name}</div>
-</repeat>
-```
-
-`p` is your own name for an entry. The name of a list can contain a value, as in `model="log.{l.id}"`.
-
-`lazy="yes"` leaves an entry without contents while it is far from the view. Use it for lists that can have hundreds of
-entries, and give each entry a fixed `height` in CSS.
+`<repeat model="players" as="p">` writes its contents once for each entry of a list. The name of a list can contain a value, as in
+`model="log.{l.id}"`. [Lists](#lists) explains them, and [Building blocks](#building-blocks) has screens, menus and dialogs.
 
 ### Modules with values of their own
 
@@ -1536,6 +1963,442 @@ The one for the music is only there while a song plays.
 <module src="my/sliders.html"></module>
 ```
 
+### Example: a log that can be pulled
+
+The log is below the scene, and its upper edge can be pulled. The scene makes room.
+
+![The log below the scene, with a line on its upper edge](guide/example-pull.png)
+
+As in [a log that is always there](#example-a-log-that-is-always-there), it is no panel any more.
+
+`layout.html`, without:
+
+```html
+<meta name="panel" content="log" title="Log">
+```
+
+`screens/courtroom.html`, without:
+
+```html
+        <div id="panel-log" class="pill" class.on="{panel.log}" if="!window.log" on-click="panel(log)" drag="log">Log</div>
+```
+
+`screens/courtroom.html`, without:
+
+```html
+      <module src="modules/log.html" if="panel.log"></module>
+```
+
+`screens/courtroom.html`, in place of `drop="log ooc areas players evidence music sound pairing style commands server"`:
+
+```html
+drop="ooc areas players evidence music sound pairing style commands server"
+```
+
+The log comes back in a box with an edge. `screens/courtroom.html`, in place of `<div class="side">`:
+
+```html
+<div class="log-row">
+    <module src="modules/log.html"></module>
+    <div id="size-log" class="grip" resize="--log-row-height" edge="top"></div>
+  </div>
+  <div class="side">
+```
+
+`my/changes.css`:
+
+```css
+.courtroom-screen {
+  /* At least 100 pixels, 160 at first, and never more than 40 % of the window. */
+  --log-row: clamp(100px, var(--log-row-height, 160px), 40vh);
+  --stage: min(100vh - 76px - var(--log-row), (100vw - var(--side)) * 3 / 4);
+  grid-template-rows: 30px minmax(0, 1fr) var(--log-row) 46px;
+
+  .log-row {
+    position: relative; grid-column: 1; grid-row: 3; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    background-color: var(--drawer); border-top: 1px solid var(--line);
+  }
+  .side { grid-row: 2 / 4; }
+  .write { grid-row: 4; }
+
+  /* Always a little visible, so that players find it. */
+  #size-log { opacity: 0.4; }
+  #size-log:hover { opacity: 0.8; }
+}
+```
+
+### Example: a layout that is locked in
+
+Everything has its size in pixels, and nothing can be pulled. In a larger window, the courtroom is in the middle.
+
+![The courtroom in the middle of the window, with room around it](guide/example-locked.png)
+
+`my/changes.css`:
+
+```css
+.courtroom-screen { .grip { display: none; } }
+
+/* Only where there is room for all of it. In a smaller window, the usual sizes count, so nothing is cut off. */
+@media (min-width: 1140px) and (min-height: 616px) {
+  .courtroom-screen {
+    --side: 420px; --stage: 540px;
+    grid-template-columns: 720px 420px; grid-template-rows: 30px 540px 46px;
+    justify-content: center; align-content: center;
+
+    .emotes-part { height: 138px; }
+  }
+}
+```
+
+The numbers belong together: 720 is 540 × 4 / 3, for the scene. 720 and 420 are 1140, and 30, 540 and 46 are 616.
+
+### Example: the line to write in at the top
+
+The line goes between the buttons and the scene. That is easy; the menus are what needs care. They open upwards, where
+there is no room any more, and they would be below the side.
+
+![The line to write in right below the buttons at the top](guide/example-line.png)
+
+`my/changes.css`:
+
+```css
+.courtroom-screen {
+  grid-template-rows: 30px 46px minmax(0, 1fr);
+
+  /* Over the scene and the side, since its menus lie over them. */
+  .write { grid-row: 2; position: relative; z-index: 3; border-top: none; border-bottom: 1px solid var(--line); }
+  .court, .side { grid-row: 3; }
+
+  /* All its menus open downwards. */
+  .write .menu { bottom: auto; top: 40px; }
+}
+```
+
+`--stage` stays as it is: the rows are only in another order. The **+** and the popup for selected words look for room by
+themselves.
+
+### Example: a menu of your own
+
+**Pairing** and **Style** leave the top for a menu **More**. A panel remembers whether the menu is open; see
+[Menus](#menus).
+
+![An open menu with two entries below the button More](guide/example-menu.png)
+
+`layout.html`, under `<meta name="panel" content="ooc" title="OOC">`:
+
+```html
+<meta name="panel" content="more" title="More" start="closed" opens="over">
+```
+
+`screens/courtroom.html`, without:
+
+```html
+    <button id="open-pairing" class.on="{window.pairing}" on-click="window(pairing)">Pairing</button>
+    <button id="open-style" class.on="{window.style}" on-click="window(style)">Style</button>
+```
+
+The button, the cover and the menu, in one box.
+
+`screens/courtroom.html`, under `<div class="line-between"></div>`:
+
+```html
+<div class="more-menu">
+  <button id="open-more" class.on="{over.more}" on-click="over(more)">More</button>
+  <div class="more-cover" if="over.more" on-click="over(more)"></div>
+  <div class="more-entries" if="over.more">
+    <div class="more-entry" class.on="{window.pairing}" on-click="window(pairing)">Pairing</div>
+    <div class="more-entry" class.on="{window.style}" on-click="window(style)">Style</div>
+  </div>
+</div>
+```
+
+`my/changes.css`:
+
+```css
+/* The scene comes later in the HTML, so the menu would be below it. */
+.courtroom-screen .banner { position: relative; z-index: 6; }
+
+.more-menu {
+  position: relative;
+
+  .more-cover { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 10; }
+  .more-entries {
+    position: absolute; right: 0; top: 28px; z-index: 11; width: 160px; padding: 5px;
+    background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-large); box-shadow: 0 8px 24px #00000088;
+  }
+  .more-entry { height: 28px; padding: 0 8px; line-height: 28px; border-radius: var(--radius-inner); }
+  .more-entry:hover { background-color: var(--raised); color: var(--text); }
+  .more-entry.on { color: var(--accent); }
+}
+```
+
+The menu stays open after a click on an entry, until the player clicks somewhere else. An element has only one `on-click`.
+
+### Example: a dialog of your own
+
+The rules of the case once more, this time over the whole courtroom, in the [ready-made window](#dialogs-and-messages).
+
+![A window with three rules in the middle of the darkened courtroom](guide/example-dialog.png)
+
+`layout.html`, under `<meta name="panel" content="ooc" title="OOC">`:
+
+```html
+<meta name="panel" content="rules" title="Rules" start="closed" opens="over">
+```
+
+`screens/courtroom.html`, under `<div class="line-between"></div>`:
+
+```html
+<button id="open-rules" on-click="over(rules)">Rules</button>
+```
+
+At the end of the screen, next to the other dialogs. `screens/courtroom.html`, under `<module src="modules/login.html"></module>`:
+
+```html
+<module src="my/rules.html" if="over.rules"></module>
+```
+
+`my/rules.html`:
+
+```html
+<link rel="stylesheet" href="my/rules.css">
+<div class="cover rules">
+  <div class="window">
+    <div class="window-head"><div class="window-title">Rules of this case</div></div>
+    <div class="window-body">
+      <div>1. No objections before the first testimony.</div>
+      <div>2. Evidence needs a picture.</div>
+      <div>3. Be kind to the judge.</div>
+    </div>
+    <div class="window-foot"><div class="space"></div><button class="strong" on-click="over(rules)">Close</button></div>
+  </div>
+</div>
+```
+
+`my/rules.css`:
+
+```css
+/* Over the scene and the hotkeys, below the questions of the program. */
+.rules {
+  z-index: 30;
+  .window { width: 420px; }
+  .window-body { overflow: auto; }
+}
+```
+
+### Example: a log with names above
+
+A list inside a list: `log` has the lines, and `log.` with the `id` of a line has the parts of its message.
+
+![The log, with each name in a line of its own above the message](guide/example-names.png)
+
+`modules/log-lines.html`:
+
+```html
+<link rel="stylesheet" href="my/log-lines.css">
+<repeat model="log" as="l">
+  <div id="log-{l.id}" class="my-line" class.own="{l.own}" class.called="{l.called}" class.waiting="{l.waiting}">
+    <div class="my-line-head"><div class="my-line-name">{l.name}</div><div class="log-time">{l.time}</div></div>
+    <div if="l.message">
+      <repeat model="log.{l.id}" as="part">
+        <span class="log-words" if="!part.link" class.bold="{part.bold}" class.italic="{part.italic}" style="color: {part.color}">{part.text}</span>
+        <a class="link log-words" if="part.link" on-click="link.open({part.link})">{part.text}</a>
+      </repeat>
+    </div>
+    <div class="log-shout" if="l.shout">{l.text}</div>
+    <div if="l.evidence">Evidence: {l.text}</div>
+    <div class="log-song" if="l.song">♪ {l.text}</div>
+    <div class="log-song" if="l.silence">♪ Silence</div>
+  </div>
+</repeat>
+```
+
+`my/log-lines.css`:
+
+```css
+.my-line {
+  flex-shrink: 0; padding: 6px 10px; overflow-wrap: anywhere; background-color: var(--card); border-left: 3px solid var(--line-strong);
+
+  .my-line-head { display: flex; align-items: center; gap: 8px; }
+  .my-line-name { flex: 1; min-width: 0; font-weight: 700; color: var(--text); }
+}
+.my-line.own { border-left-color: var(--accent); }
+```
+
+The entries of `log` are of different kinds, so each kind has an `if`. Keep the `id` and the classes `own`, `called` and
+`waiting`: the styles of the default theme use them.
+
+### Example: the chosen emote, always in view
+
+`emote-preview` is one of the [elements that AsyncAO fills](#elements-that-asyncao-fills). In the default theme it only
+comes with the mouse. Here it has a place in the side, and shows the chosen emote while the mouse is elsewhere.
+
+![The character large at the top of the side, above the small pictures of the emotes](guide/example-emote.png)
+
+The `id` can only be there once, so the old place goes.
+
+`screens/courtroom.html`, in place of `<module src="modules/emote-preview.html" if="emote.preview && !window.emote"></module>`:
+
+```html
+<!-- The preview is at the top of the side. -->
+```
+
+`screens/courtroom.html`, under `<div id="size-side" class="grip" resize="--side-width" edge="left"></div>`:
+
+```html
+<div class="my-emote" if="playing"><div id="emote-preview" class="my-emote-picture" scroll-through="emote"></div></div>
+```
+
+`my/changes.css`:
+
+```css
+/* The scene is 4 by 3, and so is the preview. Without a height it would not show. */
+.my-emote { flex-shrink: 0; padding: 10px 10px 0; }
+.my-emote-picture { width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background-color: var(--inset); border-radius: var(--radius); }
+```
+
+`scroll-through="emote"` lets the player scroll through the emotes on the picture.
+
+### Example: the courtroom in a narrow window
+
+Up to 800 pixels, the scene is as wide as the window, and the panels are below it.
+
+![A narrow window: the scene at the top, the emotes and the log below, and the line to write in in two rows](guide/example-narrow.png)
+
+`my/changes.css`:
+
+```css
+@media (max-width: 800px) {
+  .courtroom-screen {
+    /* The scene may take half of the height. */
+    --stage: min(50vh, 100vw * 3 / 4);
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: 30px var(--stage) minmax(0, 1fr) auto;
+
+    .banner, .court, .side, .write { grid-column: 1; }
+    .side { grid-row: 3; border-left: none; }
+    .write { grid-row: 4; flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; }
+    .line-to-say { flex: 1 1 40%; }
+
+    /* There is no side to pull any more. */
+    #size-side { display: none; }
+    .emote-preview { right: 8px; }
+  }
+}
+```
+
+Pull the window of AsyncAO smaller, and the courtroom changes at once.
+
+### Example: places as in AO2
+
+Every part has its place in pixels, as in `courtroom_design.ini`, and the whole courtroom grows with the window. A line of
+AO2 such as `ic_chatlog = 512, 0, 448, 240` becomes `--x: 512; --y: 0; --width: 448; --height: 240` here. The courtroom of
+this example is 960 by 640.
+
+![A courtroom with fixed places: the scene at the top left, log, chat and areas on the right, the emotes below](guide/example-ao2.png)
+
+`layout.html`, in place of `<module src="screens/courtroom.html"></module>`:
+
+```html
+<module src="my/ao2.html"></module>
+```
+
+`my/ao2.html`:
+
+```html
+<link rel="stylesheet" href="screens/courtroom.css">
+<link rel="stylesheet" href="my/ao2.css">
+<screen name="courtroom" class="courtroom-screen ao2-screen">
+  <div class="ao2">
+    <div class="at" style="--x: 0; --y: 0; --width: 512; --height: 384">
+      <div class="stage">
+        <module src="modules/stage.html"></module>
+        <div if="shown.evidence && !shown.again" sound="sfx-evidenceshoop"></div>
+        <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.beside="{comment}" class.right-of-comment="{comment.left}" class.again="{shown.again}" if="shown.evidence" on-click="evidence.open">
+          <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>
+        </div>
+        <div class="over-stage" if="over.evidence"><module src="modules/evidence.html"></module></div>
+      </div>
+    </div>
+    <div class="at" style="--x: 512; --y: 0; --width: 448; --height: 240"><module src="modules/log.html"></module></div>
+    <div class="at" style="--x: 512; --y: 240; --width: 448; --height: 160"><module src="modules/ooc.html"></module></div>
+    <div class="at" style="--x: 512; --y: 400; --width: 448; --height: 148"><module src="modules/areas.html"></module></div>
+    <div class="at" style="--x: 0; --y: 384; --width: 512; --height: 128">
+      <div class="emotes">
+        <div class="no-emotes" if="!playing">You are watching. Pick a character in the Wardrobe to speak.</div>
+        <repeat model="emotes" as="e">
+          <div id="emote-{e.id}" class="emote" class.on="{e.on}" on-click="emote({e.id})" on-right-click="emote.hold({e.id})" preview="{e.id}">
+            <img asset="{e.icon}"><div class="text">{e.name}</div>
+            <img if="e.on" asset="{e.icon.on}">
+          </div>
+        </repeat>
+      </div>
+    </div>
+    <div class="at row" style="--x: 0; --y: 512; --width: 512; --height: 36">
+      <label class="tick"><input type="checkbox" id="preanimation" bind="preanimation">Preanimation</label>
+      <div class="space"></div>
+      <button on-click="judge.testimony" if="judge">Testimony</button>
+      <button on-click="judge.examination" if="judge">Cross-exam</button>
+    </div>
+    <div class="at row" style="--x: 0; --y: 548; --width: 960; --height: 46">
+      <module src="modules/shouts.html"></module>
+      <module src="modules/effects.html"></module>
+      <module src="modules/sounds.html"></module>
+      <input id="showname" bind="showname" placeholder="{showname.usual}" if="shownames">
+      <module src="modules/position.html"></module>
+      <module src="modules/text-color.html"></module>
+      <module src="modules/insert.html"></module>
+      <div class="line-to-say">
+        <input id="say" bind="say" colors="say.colors" disabled="{muted}{server.away}" placeholder="Say something" on-submit="say" on-right-click="marks.here">
+        <div id="muted" class="muted" if="muted">The server has muted you.</div>
+      </div>
+      <module src="modules/marks.html"></module>
+      <button id="send" disabled="{muted}{server.away}" on-click="say">Send</button>
+    </div>
+    <div class="at row" style="--x: 0; --y: 594; --width: 960; --height: 46">
+      <button on-click="open(wardrobe)">Change character</button>
+      <button class.on="{over.evidence}" on-click="over(evidence)">Evidence</button>
+      <button class.on="{window.music}" on-click="window(music)">Music</button>
+      <button class.on="{window.players}" on-click="window(players)">Players</button>
+      <button class.on="{window.pairing}" on-click="window(pairing)">Pair</button>
+      <div class="space"></div>
+      <button on-click="open(settings)">Settings</button>
+      <button on-click="leave">Back to lobby</button>
+    </div>
+  </div>
+  <module src="modules/hotkey-buttons.html"></module>
+  <module src="modules/connection.html"></module>
+  <module src="modules/notice.html"></module>
+  <module src="modules/pair-invitation.html"></module>
+  <module src="modules/login.html"></module>
+  <module src="modules/server-notices.html"></module>
+</screen>
+```
+
+`my/ao2.css`:
+
+```css
+.ao2-screen {
+  /* As high as the window, or as its width allows. The scene is 384 of the 640 pixels. */
+  --ao2: min(100vh, 100vw * 640 / 960); --stage: calc(var(--ao2) * 384 / 640);
+  display: flex; align-items: center; justify-content: center;
+
+  .ao2 { position: relative; height: var(--ao2); aspect-ratio: 960 / 640; background-color: var(--drawer); }
+  .at {
+    position: absolute; display: flex; flex-direction: column;
+    left: calc(var(--x) * 100% / 960); top: calc(var(--y) * 100% / 640); width: calc(var(--width) * 100% / 960); height: calc(var(--height) * 100% / 640);
+  }
+  .row { flex-direction: row; align-items: center; gap: 8px; padding: 0 10px; }
+  .emotes { flex: 1; }
+  #showname { width: 110px; flex: none; }
+}
+```
+
+To take over a theme, change 960 and 640 to the size in its line `courtroom`, and 384 to the height of its `viewport`.
+Then copy the four numbers of each part. [The names](#the-names) says which module belongs to which.
+
+Letters and buttons keep their size when the window grows. The panels that have no place here open in windows; one of your
+own place needs only its module in another `at`.
+
 ### Example: a panel of your own
 
 A panel can have anything in it, also what other panels have. This one, `talk`, has the OOC chat and the volume. Every value and
@@ -2315,7 +3178,8 @@ The servers with the visits to them, and what was said there, from the files in 
 ### demo
 
 Plays a recorded visit. The scene is the one of the courtroom: `modules/stage.html` shows it on both screens, with the
-values `chat.*`, `box`, `sticker`, `comment.*`, `effect`, `flash`, `shown.*`, `health.*`, `testimony`, `announced.*` and `clock.*` of
+values `chat.*`, `box`, `sticker`, `comment.*`, `effect`, `flash`, `shown.*`, `health.*`, `testimony`, `announced.*` and
+`clock.*` of
 [courtroom](#courtroom), and the embedded `viewport`, `message`, `sticker`, `effect`, `comment-picture` and `comment-message`.
 
 | Name | |
@@ -2360,6 +3224,144 @@ high, whatever the size of the video is, so texts are as large in a video as in 
 `about.links.libraries` and `about.links.qt`, each with `label` and `url`. If you share your theme, please leave the
 credits in.
 
+## Coming from an AO2 theme
+
+AsyncAO does not read `courtroom_design.ini`, but nearly everything in it has a counterpart. In AO2, a theme gives every
+part a place in pixels. Here, parts are in boxes that grow with the window, which is why the default theme fits every
+size. You can have both: [places as in AO2](#example-places-as-in-ao2) takes over numbers as they are.
+
+### The files
+
+| AO2 | AsyncAO |
+|---|---|
+| `courtroom_design.ini` | `screens/courtroom.html` and the CSS |
+| `courtroom_fonts.ini` | `--font`, `--message-size`, `--speaker-size` and `--log-size` in `styles/tokens.css`, and `color` and `font-weight` in the CSS |
+| `courtroom_stylesheets.css` | `my/changes.css`. The names are other ones, and QSS is not CSS: write the rules anew |
+| `courtroom_sounds.ini` | `sound=` and `click-sound=`, with the names of sounds that the server has |
+| `chat_config.ini` | `--chat-green`, `--chat-red` and so on |
+| `lobby_design.ini` | `screens/servers.html` |
+| `penalty/` | `styles/court-state.css`, or [pictures](#recipes-for-ao2-pictures) |
+| `misc/` | Comes from the server, together with its characters |
+| `effects/` | Comes from the server |
+| A subtheme | A [subtheme](#subthemes), with the same name, so that `/subtheme` finds it |
+
+### The names
+
+| In `courtroom_design.ini` | In AsyncAO |
+|---|---|
+| `courtroom` | The window; players choose its size |
+| `viewport` | `#viewport` in `.stage` |
+| `ao2_chatbox`, `showname`, `message`, `chat_arrow` | `.chatbox`, `.chatbox .name`, `#message`, `.chatbox .more` |
+| `showname_align` | `text-align`, and a `width` for the name |
+| `showname_extra_width` | Not needed: the name is as wide as its text |
+| `chatbox_always_show` | `.stage .chatbox { visibility: visible; }` |
+| `ic_chatlog` | The module `log.html` |
+| `ms_chatlog`, `server_chatlog`, `ooc_toggle` | The module `ooc.html`. There is only one chat, that of the server |
+| `ooc_chat_name`, `ooc_chat_message` | `bind="ooc.name"`, `bind="ooc.text"` |
+| `ao2_ic_chat_name`, `ao2_ic_chat_message` | `bind="showname"`, `bind="say"` |
+| `music_list`, `music_search`, `music_name`, `music_display` | The module `music.html`, and `{music.song}` |
+| `area_list`, `switch_area_music` | The module `areas.html`, and two tabs instead of a switch |
+| `player_list` | The module `players.html` |
+| `emotes`, `emote_left`, `emote_right` | The list `emotes`. It scrolls, so there are no pages |
+| `emote_button_size`, `emote_button_spacing` | `width` and `height` of `.emote`, `gap` of `.emotes` |
+| `emote_dropdown` | The list `emotes`, with `{e.name}` |
+| `pos_dropdown`, `pos_remove` | The module `position.html` |
+| `iniswap_dropdown`, `iniswap_remove`, `change_character` | The Wardrobe: `open(wardrobe)` |
+| `text_color` | The module `text-color.html` |
+| `sfx_dropdown`, `effects_dropdown` | The modules `sounds.html` and `effects.html` |
+| `hold_it`, `objection`, `take_that`, `custom_objection` | `shouts.choose(holdit)` and so on, in `modules/shouts.html` |
+| `realization`, `screenshake`, `slide_enable` | `bind="effects.flash"`, `bind="effects.shake"`, `bind="effects.slide"` |
+| `pre`, `immediate`, `additive` | `bind="preanimation"`, `bind="immediate"`, `bind="additive"` |
+| `flip`, `pair_button`, `pair_list`, `pair_offset_spinbox`, `pair_order_dropdown` | The module `pairing.html` |
+| `evidence_button`, `evidence_…` | `over(evidence)`, and the module `evidence.html` |
+| `defense_bar`, `prosecution_bar` | `{health.defense}`, `{health.prosecution}`, in `modules/court-state.html` |
+| `witness_testimony`, `cross_examination`, `guilty`, `not_guilty`, `defense_plus` … | `judge.testimony` and so on, in `modules/judge.html` |
+| `testimony`, `clock_0` … | `.testimony`, `#clock-0` …, in `modules/court-state.html` |
+| `mute_button`, `mute_list`, `call_mod` | The module `players.html` |
+| `music_slider`, `sfx_slider`, `blip_slider` | `bind="audio.music"`, `bind="audio.sounds"`, `bind="audio.blips"` |
+| `settings`, `back_to_lobby` | `open(settings)`, `leave` |
+| `reload_theme` | Not needed: what you save shows at once |
+| `char_select`, `char_buttons`, `char_search` | The screen `wardrobe` |
+| `area_free_color`, `area_casing_color` … | `.status-casing` and so on, in `styles/areas.css` |
+
+### Recipes for AO2 pictures
+
+The pictures of an AO2 theme can go into `images/`, if you may use them. A path in HTML starts at the folder of the theme,
+and one in `my/changes.css` at `my/`.
+
+**A button with pictures,** one for each state. This is the *Objection!* of `modules/shouts.html`:
+
+```css
+.courtroom-screen #shout-objection {
+  width: 76px; height: 28px; padding: 0; font-size: 0px; border-radius: 0;
+  background: url("../images/objection.png") center / 100% 100% no-repeat;
+}
+.courtroom-screen #shout-objection.on { background-image: url("../images/objection_selected.png"); }
+```
+
+`font-size: 0px` hides the words.
+
+**The background of the courtroom:**
+
+```css
+.courtroom-screen { background: url("../images/courtroombackground.png") center / cover no-repeat; }
+.courtroom-screen :is(.banner, .court, .side, .write) { background-color: transparent; }
+```
+
+**The arrow after a message,** also a moving one, in `modules/stage.html` in place of the element with the class `more`:
+
+```html
+<img class="arrow" src="images/chat_arrow.gif" if="chat.finished">
+```
+
+```css
+.stage .chatbox .arrow { position: absolute; right: 10px; bottom: 8px; width: 12px; height: 12px; }
+```
+
+**Health in eleven pictures.** `health.defense` goes from 0 to 100 in steps of 10, and AO2 names its pictures from 0 to 10. In
+`modules/court-state.html`, one line for each, in place of the element with the id `health-defense`:
+
+```html
+<img class="bar-picture" src="images/defensebar0.png" if="health.defense == '0'">
+<img class="bar-picture" src="images/defensebar1.png" if="health.defense == '10'">
+```
+
+```css
+.stage .bar-picture { position: absolute; left: 2%; top: 2%; width: 26%; aspect-ratio: 84 / 14; }
+```
+
+Use the size of your pictures for `aspect-ratio`. The prosecution has `right: 2%` instead.
+
+**A picture while a song plays,** as `music_display` has it: `<img src="images/music_name.gif" if="music.song">`.
+
+**A name with an outline:** `-webkit-text-stroke: 1px #000000`, or four shadows as `styles/stage.css` has them.
+
+**A hint under the mouse.** There is none that comes by itself, but a small box can do it:
+
+```html
+<div class="has-hint"><button on-click="open(wardrobe)">W</button><div class="hint-box">Wardrobe</div></div>
+```
+
+```css
+.has-hint { position: relative; }
+.has-hint .hint-box { display: none; position: absolute; left: 0; top: 100%; padding: 3px 8px; white-space: nowrap; pointer-events: none; background-color: #000000d0; }
+.has-hint:hover .hint-box { display: block; }
+```
+
+In the bar at the top, the hint is below the scene until `.banner` gets a `z-index`; see [What lies over
+what](#what-lies-over-what).
+
+### What a theme cannot do yet
+
+- **Bring its own sounds.** `sound=` plays sounds of the server only.
+- **Bring its own shouts and effects.** The bubbles, the speed lines and the effects come from the character or the
+  server. *Witness testimony* and *Guilty* are yours, when you take the `announced.picture` lines out of
+  `modules/court-state.html`.
+- **Give long names another picture of its own chatbox.** `chatmed` and `chatbig` work for the chatboxes that characters
+  bring. For yours, give the name a background of its own, which grows with the text.
+- **Draw letters without smooth edges** (`_sharp`).
+- **Make letters grow with the window by themselves.** Sizes in `vw` or `vh` do: `--message-size: 2.8vh`.
+
 ## Good habits
 
 - **Change variables before rules.** One line in `tokens.css` or `my/changes.css` changes every screen in the same way. A
@@ -2374,7 +3376,8 @@ credits in.
 - **Try narrow windows, long names and empty lists.** Names of servers, characters and songs can be very long:
   `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap` keeps them in place. Make the window small,
   and pull a panel out of the courtroom.
-- **Let sizes have limits.** `clamp(240px, var(--side-width, 360px), 60vw)` keeps a side usable, whatever the player pulls.
+- **Let sizes have limits.** `clamp(240px, var(--side-width, 360px), 60vw)` keeps a side usable, whatever the player pulls. See
+  [Layouts that can be resized](#layouts-that-can-be-resized).
 - **Keep text readable.** Aim for a contrast of at least 4.5 to 1 between text and what is behind it. Show what is chosen
   by more than the color alone.
 - **Think of players who do not want motion.** Put large movements in `@media (prefers-reduced-motion: no-preference)`.
@@ -2404,8 +3407,8 @@ help with that or stand in its way.
 - **A theme that began as a copy of an older version** may not name its panels in [layout.html](#layouthtml). Then all of
   them are tabs and none is in front at the beginning. Take the `panel` lines from a new copy of
   Default.
-- **Themes of AO2 and of the older AsyncAO** (`courtroom_design.ini`, `asyncao_theme.ini`) do not work. Their pictures can
-  be used in a new theme.
+- **Themes of AO2 and of the older AsyncAO** (`courtroom_design.ini`, `asyncao_theme.ini`) do not work. Their pictures and
+  their places can be used in a new theme: see [Coming from an AO2 theme](#coming-from-an-ao2-theme).
 - **Chatboxes of characters** come with the character (`misc/` in AO2), so a theme only says how they fit into the scene:
   `.chatbox.own` in `styles` of the courtroom does it with the values `box.…`. Leave the class out and all chatboxes are
   yours; players can also turn them off.
@@ -2423,7 +3426,8 @@ help with that or stand in its way.
 - **The scale of the display** (125 %, 150 %) is taken care of: 1 `px` is then larger than a point of the screen, and
   every edge and border is moved to the nearest whole point. A border of `1px` stays one point wide at 150 %. Pictures
   that should stay sharp need twice the size; pixel art wants `image-rendering: pixelated`.
-- **What the ids of elements are for.** `viewport`, `message`, `effect`, `sticker`, `comment-picture`, `comment-message`, `announcement-picture`,
+- **What the ids of elements are for.** `viewport`, `message`, `effect`, `sticker`, `comment-picture`, `comment-message`,
+  `announcement-picture`,
   `testimony-picture`, `emote-preview`, `pairing-preview`, `pairing-place`, `style-preview` and `style-path` are where AsyncAO puts something. Fields such as `say`, `servers-search` and `address` get the
   keyboard by their id. Everything else works without its id, and nothing breaks when an element is missing.
 

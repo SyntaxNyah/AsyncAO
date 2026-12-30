@@ -233,15 +233,24 @@ set(theme_files
 set(guide_files
     README.md
     guide/courtroom.png
+    guide/example-ao2.png
     guide/example-chatbox.png
     guide/example-colors.png
+    guide/example-dialog.png
+    guide/example-emote.png
     guide/example-emotes.png
     guide/example-left.png
+    guide/example-line.png
+    guide/example-locked.png
     guide/example-log.png
+    guide/example-menu.png
     guide/example-music.png
+    guide/example-names.png
+    guide/example-narrow.png
     guide/example-night.png
     guide/example-people.png
     guide/example-playing.png
+    guide/example-pull.png
     guide/example-sliders.png
     guide/example-tabs.png
     guide/example-tiny-servers.png

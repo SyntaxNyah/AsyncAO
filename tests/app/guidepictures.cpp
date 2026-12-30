@@ -17,6 +17,7 @@ namespace {
 
 constexpr QSize sceneSize(960, 720);
 constexpr QSize snippetSize(480, 400);
+constexpr QSize narrowSize(600, 800);
 // Room under the last thing in a snippet.
 constexpr int snippetMargin = 12;
 // The pictures of whole screens are this wide.
@@ -270,10 +271,17 @@ void GuidePictures::examples()
         image = draw(screen, 1);
     } else {
         openScene();
+        if (file.contains(u"menu"_s)) {
+            m_places->show(u"more"_s);
+        } else if (file.contains(u"dialog"_s)) {
+            m_places->show(u"rules"_s);
+        } else if (file.contains(u"narrow"_s)) {
+            m_screen->setSize(narrowSize);
+        }
         image = draw(*m_screen, 1);
         leave();
     }
-    save(image.scaledToWidth(screenWidth, Qt::SmoothTransformation), file);
+    save(image.width() < screenWidth ? image : image.scaledToWidth(screenWidth, Qt::SmoothTransformation), file);
 }
 
 // The numbers are those of the table below the picture.
