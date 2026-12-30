@@ -1,0 +1,4 @@
+/* Letters that are easier to tell apart for some readers. */
+@font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Regular.otf"); }
+
+screen { --font: "OpenDyslexic"; }

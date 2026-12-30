@@ -1,0 +1,45 @@
+/* Flat boxes: one weight of line for each kind, and lines and fills instead of shapes to show what is chosen. */
+screen {
+  --radius: 0; --radius-inner: 0; --radius-small: 0; --radius-large: 0; --radius-window: 0; --radius-round: 0;
+  --edge: #3c3c45; --edge-hover: #6a6a78;
+}
+::scrollbar-thumb, ::scrollbar-x-thumb { border-radius: 0; }
+
+button, input, select, textarea, .search, .pills { border-color: var(--edge); }
+button:hover, .search:hover { border-color: var(--edge-hover); }
+button.strong { border-color: var(--accent); }
+button.strong:hover, button.danger.full:hover { border-color: #ffffff; }
+button.danger { border-color: var(--danger-line); }
+button.danger:hover, button.danger.full { border-color: var(--danger); }
+.search:focus-within { border-color: var(--accent); }
+.search input, .search input:hover, .search input:focus { border: none; }
+input[type=range] { border: none; }
+input[type=range]::thumb { width: 8px; height: 16px; }
+options, .menu, .window { box-shadow: none; border-color: var(--edge-hover); }
+
+/* The parts of a switch fill its frame, with a line between them. */
+.pills { gap: 0; padding: 0; }
+.pill { justify-content: center; height: 100%; padding: 0 12px; }
+.panels .pill { height: 26px; }
+.pill + .pill { border-left: 1px solid var(--edge); }
+.pill:hover { background-color: var(--hover); }
+.pill.on { background-color: #41414c; color: var(--text); }
+
+.server-tabs { align-items: stretch; .server-tab { height: 100%; border-top-width: 0; } }
+
+.wardrobe-screen {
+  .card { border-color: var(--edge); }
+  .card:hover { border-color: var(--edge-hover); }
+  .card.selected { border-color: var(--accent); }
+  .cards.as-list { gap: 4px; }
+  .as-list .card { border: 1px solid var(--line); background-color: var(--card); }
+  .as-list .card:hover { background-color: var(--hover); border-color: var(--edge-hover); }
+  .as-list .card.selected { background-color: var(--chosen); border-color: var(--accent); }
+  .folder { margin-bottom: 3px; }
+  .folder:hover { border-color: var(--edge); }
+  .folder.open { border-color: color-mix(in srgb, var(--color) 60%, #1f1f24); box-shadow: inset 3px 0 0 var(--color); }
+}
+
+.about-screen {
+  --radius-control: 0; --radius-card: 0; --radius-hero: 0; --radius-pill: 0;
+}

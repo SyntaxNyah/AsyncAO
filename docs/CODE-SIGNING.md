@@ -1,19 +1,10 @@
 # Code signing (Windows SmartScreen + macOS notarization)
 
 The release pipeline (`.github/workflows/build.yml`) signs the Windows `.exe`
-and codesigns/notarizes the macOS binary **and its bundled dylibs** **when the
-signing secrets are present**.
+and signs and notarizes the macOS app **when the signing secrets are present**.
 
-Signing is fully optional: with no secrets, the pipeline ships **unsigned**
-builds exactly as before — Windows users may see a SmartScreen "unknown
-publisher" prompt and macOS users a Gatekeeper warning, but nothing breaks. Add
-the secrets below (repo → Settings → Secrets and variables → Actions) to turn
-signing on; nothing else changes.
-
-> Signing an unsigned Windows binary is also the durable fix for the
-> `Trojan:Win32/Bearfoos.A!ml` Defender false positive — see
-> `docs/DEFENDER-FALSE-POSITIVE.md` for the full maintainer checklist and the
-> OV-vs-EV tradeoff in context.
+Without the secrets below (repo → Settings → Secrets and variables → Actions) the builds are **unsigned**: Windows may
+warn about an unknown publisher, and macOS asks the player to allow the app.
 
 > These steps were authored without certificates to test against. With a
 > certificate set, a signing failure fails the release; with none, signing is
@@ -65,37 +56,27 @@ base64 -i developer_id_application.p12 | pbcopy
 Codesigning works with just the first three secrets; add the `APPLE_NOTARY_*`
 three to also notarize.
 
-**What gets signed.** The macOS build is self-contained: `scripts/bundle-macos.sh`
-collects the SDL3/libwebp/libavif dylib closure into a `lib/` folder beside the
-binary (the macOS analogue of the Windows DLL staging). The codesign step then
-signs **inside-out** — every `lib/*.dylib` first, then the binary that loads
-them — because notarization rejects a Mach-O whose nested code is unsigned. With
-no secrets the bundle script has already *ad-hoc* signed everything, so the build
-still runs on a clean Mac (Gatekeeper just warns).
-
-**What gets notarized.** The notarize `.zip` contains the **whole staged folder**
-(binary + `lib/`), not just the bare binary, so Gatekeeper's online check covers
-the nested dylibs. A folder/bare binary can't be *stapled* (stapling needs an
-`.app`/`.dmg`/`.pkg`), so verification happens online on first run. Packaging a
-`.dmg` for offline stapling is a future step.
-
-Two macOS assets ship: the bundle tarball
-(`asyncao-macos-bundle-arm64.tar.gz`, binary + bundled `lib/` + `INSTALL.txt`),
-which installs without Homebrew and is what the in-app updater downloads, and
-the Homebrew edition tarball (`asyncao-macos-homebrew-arm64.tar.gz`, the binary
-+ `INSTALL.txt`, libraries from `brew`). No bare binary ships, because clients
-up to v1.95.1 would copy it over themselves without its libraries. Both tarballs' `INSTALL.txt`
-carries the `xattr -dr com.apple.quarantine .` relief for the first-launch
-Gatekeeper prompts an unsigned/unnotarized download triggers per bundled Mach-O.
-
-> **Self-update and `lib/`.** The in-app updater downloads the bundle tarball and
-> replaces the binary and every dylib in `lib/` together (`internal/update.StageBundle`),
-> so a library version change (`libavif.16.dylib` → `libavif.17.dylib`) can't leave a
-> new binary beside an old `lib/`. `preflightDarwinSwap` still refuses a single-binary
-> swap whose `@rpath` imports are missing from a sibling `lib/`.
+**What gets signed.** Everything in `asyncao.app`, from the inside out: libraries and plugins, then frameworks, then the
+app, because notarization refuses unsigned code inside. Then the app is notarized and the ticket stapled to it, so it also
+starts on a Mac that is offline. Without the secrets the app gets an ad-hoc signature, which Macs with Apple Silicon need
+to start it at all; macOS then asks the player to allow it.
 
 ## What is NOT signed
 
-- **Linux** AppImage / Flatpak — Linux uses repo/distro trust, not per-binary
+- **Linux** AppImage — Linux uses repo/distro trust, not per-binary
   Authenticode-style signing; nothing to configure.
-- **Local dev builds** (`scripts\build.ps1`) — unsigned by design.
+- **Builds at home** — unsigned.
+
+## When Windows Defender flags a release
+
+It has happened with AsyncAO 2, as `Trojan:Win32/Bearfoos.A!ml`. The `!ml` says that a model guessed, and no known
+signature matched. AsyncAO looks suspicious to it because it is unsigned, reads `MachineGuid` from the registry for the
+hardware id that AO2 needs, and replaces its own files when it updates.
+
+1. Look at the file on <https://www.virustotal.com>. Few or no engines that go by signatures speak for a false positive.
+2. Send exactly this `.exe` to <https://www.microsoft.com/en-us/wdsi/filesubmission> as detected by mistake, with the link
+   to VirusTotal.
+3. Only signing helps for good. The reputation belongs to the certificate and grows with downloads, so the first signed
+   releases may have to be sent in as well.
+
+Never tell players to exclude AsyncAO from Defender.

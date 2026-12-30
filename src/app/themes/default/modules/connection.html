@@ -1,0 +1,8 @@
+<!-- The connection to the server in front is lost, and the program tries to get another one. Any screen can have it. -->
+<link rel="stylesheet" href="styles/connection.css">
+<div id="connection" class="connection-lost" if="server.away">
+  <div class="icon icon-reload"></div>
+  <div class="connection-text"><div class="connection-title">Trying to connect again…</div><div class="connection-problem">{server.problem}</div></div>
+  <button id="connection-now" on-click="server.reconnect">Try now</button>
+  <button id="connection-leave" on-click="leave">Leave</button>
+</div>

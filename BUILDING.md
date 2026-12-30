@@ -1,249 +1,100 @@
 # Building AsyncAO
 
-AsyncAO is Go ≥ 1.24 with CGO. The C dependencies are:
+## Requirements
 
-| Library | Used for |
+- Qt 6.12 with Qt Image Formats, Qt Multimedia, Qt Shader Tools and Qt WebSockets
+- For release builds on Windows: `fxc` from the Windows SDK in `PATH`. Without it, Direct3D compiles the shaders on
+  the first start, which delays the first frame by about 130 ms.
+- A C++23 compiler; the reference toolchain is llvm-mingw 22 (Qt's `llvm-mingw_64` kit)
+- CMake 3.30 or newer, Ninja and Git
+- On Linux: the development packages of OpenGL, xkbcommon and libsecret. CI installs them in
+  `.github/actions/setup-build`, which is also the list of what a build needs.
+
+## Layout
+
+| Folder | Contents |
 |---|---|
-| SDL3 (≥ 3.4) | window, renderer, input |
-| SDL3_ttf | font rasterization |
-| SDL3_mixer (with opusfile) | music + SFX: Opus/OGG/MP3/FLAC/WAV decoding, loop points, crossfades |
-| libwebp + libwebpdemux | static & animated WebP decode (SIMD) |
-| libavif (+ dav1d/aom) | AVIF image decode |
-| opus | Opus music via SDL3_mixer |
+| `src/<module>` | One static library per module, `ao_<module>`, in namespace `ao::<module>` |
+| `src/config` | `ao_config`: the settings and their file |
+| `src/protocol` | `ao_protocol`: server frames to aolib's typed packets and back; no GUI |
+| `src/network` | `ao_network`: the WebSocket connection to a server, on a thread of its own |
+| `src/images` | `ao_images`: decodes pictures on a thread pool, frame by frame, and knows when a moving picture has to be drawn again |
+| `src/courtroom` | `ao_courtroom`: one `ServerSession` per connection and one `PlayerSession` for each player on it, on the courtroom thread; what the files of characters and backgrounds say, and when everything in a message happens |
+| `src/audio` | `ao_audio`: plays sounds at planned times, and music, with Qt Multimedia |
+| `src/viewport` | `ao_viewport`: the courtroom scene, any number of moving pictures over each other, of which only the changed areas are drawn again |
+| `src/stage` | `ao_stage`: plays messages one after the other, with their pictures, sounds and text |
+| `src/presence` | `ao_presence`: shows on Discord what the player is doing, over the socket of the Discord app on this computer |
+| `src/update` | `ao_update`: looks for a newer release on GitHub, downloads it, checks its SHA-256 and replaces the program's files; no GUI |
+| `src/archive` | `ao_archive`: reads .zip files |
+| `src/media` | `ao_media`: finds pictures, sounds and texts: in memory, on disk, in the player's folders and packs, and on the web |
+| `src/wardrobe` | `ao_wardrobe`: the characters the player saved, and what the Wardrobe lists; no GUI |
+| `src/demo` | `ao_demo`: visits to servers as .demo files, to read, write and change |
+| `src/look` | `ao_look`: the styles of characters and text that the MEX packet carries |
+| `src/passwords` | `ao_passwords`: passwords in the system's password store |
+| `src/identity` | `ao_identity`: the hardware id that servers know a player by |
+| `src/timing` | `ao_timing`: the time that moving things go by |
+| `src/values` | `ao_values`: reading, checking and converting values, saving files, searching |
+| `src/ui` | `ao_ui`: theme markup and CSS to elements on Qt Quick's scene graph, without QML; see [CSS.md](CSS.md) |
+| `src/app` | The application's own code as `ao_app`: the window, the log, and `Connections` with one socket per tab where servers need that; and `main.cpp`, which builds and connects everything |
+| `tests/<module>` | One QTest file per unit, `tst_<name>.cpp`; a test links its library, never the app |
 
-Everything else is pure Go and fetched by `go build` automatically.
+A portable build (the default) keeps its data in `config-qt` next to the program, and looks there for the player's
+`packages` and `fonts`. With `ASYNCAO_PORTABLE=OFF`, for Linux and macOS packages, all of it is in `AsyncAO-Qt` in the
+user's data folder. The log of the current run is `asyncao.log`, the one before it `asyncao.previous.log`.
+`QT_LOGGING_RULES="ao.*.debug=true"` turns on debug messages.
 
----
+### Who is on which server
 
-## Windows (MSYS2 / UCRT64) — the easy way
-
-1. **Install Go ≥ 1.24** from <https://go.dev/dl/> (the normal Windows MSI).
-
-2. **Install the C toolchain + libraries** (installs MSYS2 if needed):
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\setup-deps.ps1
-   ```
-
-   Or by hand in an *MSYS2 UCRT64* shell:
-
-   ```bash
-   pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf \
-             mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-sdl3-ttf \
-             mingw-w64-ucrt-x86_64-sdl3-mixer mingw-w64-ucrt-x86_64-opusfile \
-             mingw-w64-ucrt-x86_64-libwebp mingw-w64-ucrt-x86_64-libavif
-   ```
-
-3. **Build** (sets all the CGO env vars for you, stages runtime DLLs):
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Release
-   bin\asyncao.exe
-   ```
-
-   Manual equivalent:
-
-   ```powershell
-   $env:PATH        = "C:\msys64\ucrt64\bin;$env:PATH"
-   $env:CGO_ENABLED = "1"
-   $env:CC          = "C:\msys64\ucrt64\bin\gcc.exe"
-   $env:CGO_CFLAGS  = "-IC:\msys64\ucrt64\include"
-   $env:CGO_LDFLAGS = "-LC:\msys64\ucrt64\lib"
-   $env:PKG_CONFIG_PATH = "C:\msys64\ucrt64\lib\pkgconfig"
-   go build -pgo=auto -trimpath -ldflags "-s -w" -o bin\asyncao.exe .\cmd\asyncao
-   ```
-
-   To run the exe outside an MSYS2 shell, the SDL3/webp DLLs must sit next to
-   it — `scripts\build.ps1` copies them for you.
-
-### Windows troubleshooting
-
-- **`gcc: fatal error: cannot execute 'cc1'`** — you have a partial MinGW
-  somewhere on PATH (e.g. `C:\ProgramData\mingw64`). Use the full MSYS2
-  UCRT64 toolchain; set `CC` explicitly as above.
-- **pacman SSL errors** (`unable to get local issuer certificate`) — corporate
-  AV/proxy intercepts TLS. Edit `C:\msys64\etc\pacman.conf`, uncomment
-  `XferCommand` and add `-k` to the curl line. Packages remain GPG-verified.
-- **`Access is denied` running freshly built test binaries** — overzealous
-  antivirus scanning new exes. Re-run; consider excluding `%TEMP%\go-build*`.
-- **`collect2: fatal error: cannot find 'ld'`** — your antivirus quarantined
-  MSYS2's linker. Restore it with `pacman -S mingw-w64-ucrt-x86_64-binutils`
-  and add `C:\msys64` to the AV's exclusions.
-- **Missing DLL on launch** — run `scripts\build.ps1` (stages DLLs) or launch
-  from a UCRT64 shell where `C:\msys64\ucrt64\bin` is on PATH.
-
----
-
-## Linux
-
-```bash
-./scripts/setup-deps.sh        # Debian/Ubuntu (builds SDL3 from source), Fedora, Arch auto-detected
-go build -pgo=auto -trimpath -ldflags "-s -w" -o asyncao ./cmd/asyncao
-./asyncao
-```
-
-Package names if you'd rather install manually:
-
-- **Debian/Ubuntu:** `libwebp-dev libavif-dev libopus-dev libopusfile-dev`, then
-  `sudo scripts/build-sdl3.sh /usr/local` (the distro SDL3 is older than 3.4)
-- **Fedora:** `SDL3-devel SDL3_ttf-devel SDL3_mixer-devel libwebp-devel libavif-devel opus-devel opusfile-devel`
-- **Arch:** `sdl3 sdl3_ttf sdl3_mixer libwebp libavif opus opusfile`
-
-### Linux AppImage (self-contained download)
-
-The bare binary above runs only where the SDL3/webp/avif shared libraries are
-already installed. To produce a **single self-contained executable** that
-bundles those libraries (the Linux equivalent of the Windows DLL bundle):
-
-```bash
-./scripts/setup-deps.sh           # the dev libraries, once
-sudo apt-get install -y patchelf desktop-file-utils   # AppImage tooling
-./scripts/build-appimage.sh       # → dist/AsyncAO-x86_64.AppImage
-```
-
-The script builds the release binary, downloads `linuxdeploy` (cached under
-`/.deps/`), bundles the binary's shared-library dependencies, and packs them
-with the Mayo icon and `packaging/linux/asyncao.desktop`. The result runs on any
-reasonably modern x86_64 desktop with no install step. CI packages the same
-AppImage on every ready PR and release.
-
-## macOS
-
-```bash
-brew install sdl3 sdl3_ttf sdl3_mixer webp libavif opus opusfile pkg-config
-go build -pgo=auto -trimpath -ldflags "-s -w" -o asyncao ./cmd/asyncao
-./asyncao
-```
-
-Works on Apple Silicon and Intel. Homebrew is a **build-time** dependency here:
-a from-source build links against the brew dylibs and needs them present to run.
-(`opusfile` — not the bare `opus` codec — is what gives
-SDL3_mixer Ogg-Opus **music** decode and seeking; the formula links it, so
-brew pulls it in anyway, but it's named explicitly to pin the requirement.)
-Release builds use a cached source build of SDL3_mixer instead (the same one
-`scripts/build-sdl3.sh` makes): Homebrew's formula links every codec it can,
-MIDI and tracker libraries included, and the bundle would ship them all.
-
-The **prebuilt release** (`asyncao-macos-bundle-arm64.tar.gz`) needs **no
-Homebrew** — the release pipeline runs `scripts/bundle-macos.sh` to collect the
-dylib closure into a `lib/` folder beside the binary (rewriting install names to
-`@rpath/`, the macOS analogue of the Windows DLL staging), so it runs on a clean
-Mac. The script asserts both directions: no Homebrew path survives in the
-binary, **and** the SDL3_mixer + opusfile dylibs made it into `lib/` (SDL3_mixer
-builds Vorbis/MP3/FLAC into its own dylib, so those need no separate staging)
-— the bundler only follows hard links, so a switch to dlopen codec shims would
-otherwise silently ship a tarball whose music can't play on a brew-less Mac. To
-install, `tar -xzf asyncao-macos-bundle-arm64.tar.gz` (the binary and its `lib/`
-land flat in the current folder) and run `./asyncao-macos-arm64`. The in-app
-updater downloads the same tarball and replaces the binary and `lib/` together.
-
-A downloaded, unsigned/unnotarized build carries `com.apple.quarantine` on every
-extracted file, so on first launch Gatekeeper asks to allow each bundled library
-individually. Clear it in one shot from the extracted folder:
-
-```bash
-xattr -dr com.apple.quarantine .
-chmod +x ./asyncao-macos-arm64
-```
-
-then right-click → Open once (macOS remembers the choice). Each tarball ships an
-`INSTALL.txt` (`packaging/macos/INSTALL-bundle.txt` /
-`packaging/macos/INSTALL-homebrew.txt`) restating these steps.
-
-For a smaller download the release also publishes a **Homebrew edition**,
-`asyncao-macos-homebrew-arm64.tar.gz` (bare binary + `INSTALL.txt`, no bundled
-`lib/`). Run `brew install sdl3 sdl3_ttf sdl3_mixer webp libavif opus opusfile` and the
-binary resolves its libraries via its `/opt/homebrew/lib` rpath fallback, which
-`bundle-macos.sh` writes into it. No bare binary is published: clients up to
-v1.95.1 would copy one over themselves without its libraries.
-
-## Android / iOS
-
-Out of scope: the SDL3 + CGO toolchain story on mobile is a project of its
-own. Desktop Windows/Linux/macOS are the supported targets.
-
-## Supported platforms (why no 32-bit or Windows 7 build)
-
-AsyncAO ships **64-bit Windows 10+ / Linux / macOS** only. A 32-bit Windows 7
-build has been asked about; it isn't offered, for two independent reasons:
-
-- **Windows 7/8 — blocked by Go.** Go dropped Windows 7/8 support in **Go 1.21**;
-  Go 1.20 was the last release whose binaries run there. AsyncAO is on Go ≥ 1.24,
-  so *any* build from this tree (32- or 64-bit) won't start on Windows 7.
-  Supporting it would mean pinning the whole project back to Go 1.20, with the
-  dependency downgrades and permanent dual-toolchain upkeep that implies.
-- **32-bit — no maintained CGO toolchain.** The C dependencies come from MSYS2,
-  which dropped 32-bit (i686 / MINGW32) packages — no new ones since Dec 2023,
-  and the community 32-bit repo went dark in Nov 2025. The AVIF decode chain is
-  the worst offender (SVT-AV1 is x86-64-only), so a 32-bit build would also have
-  to drop AVIF. It's a from-scratch toolchain project, not a CI flag.
-
----
-
-## Build variants
-
-| Command | What you get |
+| Class | What it is |
 |---|---|
-| `go build ./cmd/asyncao` | debug build |
-| `go build -pgo=auto -trimpath -ldflags "-s -w" ...` | release (uses `default.pgo`) |
-| `GOAMD64=v3 go build ...` | AVX2-tuned build (2013+ CPUs); ship the default build as baseline fallback |
-| `go build -tags nocgo_webp ...` | pure-Go WebP fallback (static images only; animated WebP errors visibly) |
-| `go build -tags nocgo_avif ...` | no libavif binding (AVIF sniffing stays; decode errors visibly) |
-| `CGO_ENABLED=0 go build ./cmd/asyncao-cache` | cache companion CLI (stats/inspect/prune/warm T3) — pure Go, no SDL/CGO, builds anywhere |
+| `app::Connection` | One socket to a server, with the network thread it runs on |
+| `app::Server` | A server and its current connection, shared by all players on it; makes a new connection when one is lost |
+| `app::Room` | One player on a server, and everything the server has told them |
+| `app::Session` | One tab of the window: a `Room` with its `Courtroom`, panels and volumes |
+| `courtroom::ServerSession` | Reads and answers the packets of one connection, on the courtroom thread |
+| `courtroom::PlayerSession` | The part of that for one player |
 
-## Debug builds & crash logs
+## Build and test
 
-For crash diagnosis (e.g. a custom sprite or asset that hard-crashes the
-client), build the symbolized, Delve-friendly test build:
+Open `CMakeLists.txt` in Qt Creator with the Qt 6.12 `llvm-mingw_64` kit; the kit supplies Qt, the
+compiler and Ninja. Tests run from Qt Creator's test panel or with `ctest` in the build folder.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-debug.ps1      # build to testbuild-debug\
-powershell -ExecutionPolicy Bypass -File scripts\build-debug.ps1 -Run # build, then launch with -debug
+CMake downloads [aolib](https://github.com/AO-Underground/aolib), the AO2 protocol library, QtKeychain, and libpng and
+QtApng for animated PNG, and applies our patches to the last two. It stops when a patch is missing.
+
+Options, set in the build settings' CMake variables or with `-D` on the command line:
+
+| Variable | Effect |
+|---|---|
+| `ASYNCAO_PORTABLE` | `ON` (default): data next to the program. `OFF`: in the user's data folder |
+| `ASYNCAO_QT_CHECKS` | `ON` stops at an index out of range in Qt's containers, which a Release build otherwise does not notice. For the build that runs the tests, not for packages |
+| `ASYNCAO_SANITIZERS` | Sanitizers to build with, e.g. `address;undefined` (Debug builds) |
+| `ASYNCAO_RELEASE_VERSION` | The version of a release, such as `3.0.0-rc.1`. Empty (default): a development build, which never updates itself |
+| `ASYNCAO_CLANG_TIDY` | `ON` runs clang-tidy on every file as it compiles |
+| `CMAKE_COMPILE_WARNING_AS_ERROR` | `ON` turns warnings into errors |
+
+Building the `clazy` target runs clazy, Qt's static analyzer, on every source file. It is found next to the
+compiler or in Qt Creator. The rules the checks enforce are in [RULES.md](RULES.md).
+
+ThreadSanitizer does not exist for Windows targets; it runs in the Linux build.
+
+`asyncao --exit-after-first-frame` prints the time from process start to the first frame on screen and quits.
+
+## Packages
+
+```sh
+export CMAKE_PREFIX_PATH=<Qt kit>
+scripts/package.sh build   # compile, and collect the program and its libraries in dist/stage
+scripts/package.sh pack    # dist/assets/…
+scripts/package.sh smoke   # start the package and wait for its first frame
 ```
 
-`build-debug.ps1` keeps the console subsystem (stderr stays visible), omits
-`-s -w` (keeps symbols), and passes `-gcflags "all=-N -l"` (no optimization or
-inlining — full `file:line` traces, and the binary loads in Delve:
-`dlv exec testbuild-debug\asyncao.exe`).
+It makes a zip on Windows (in Git Bash), an AppImage on Linux and a disk image on macOS, and CI uses it too.
+`scripts/package.sh flatpak` makes a Flatpak out of the AppImage.
 
-Every build now installs a **process-wide crash hook** at startup
-(`cmd/asyncao/main.go` → `setupCrashOutput`) via `runtime/debug.SetCrashOutput`,
-so any unhandled panic or fatal runtime error — including cgo signal faults from
-the SDL3/webp/avif decode paths — is written with a full goroutine dump
-(`debug.SetTraceback("all")`) to:
+A Linux package brings all libraries along except for the ones listed in `scripts/check-linux-package.sh`: glibc, the
+graphics driver and what the driver shares with the program. Build it on AlmaLinux 9, or it will not start on older
+distributions; the script stops when a library is missing or needs a newer system than Qt.
 
-- `asyncao-crash.log` — next to the exe (all builds)
-- `recordings\scene-maker-crash.log` — frame-loop / picker panics recovered by the UI
-
-`-debug` additionally exposes `http://localhost:6060/debug/pprof/` for live
-heap / goroutine snapshots.
-
-## Discord (never required)
-
-**Building AsyncAO never requires Discord, a Discord SDK, or any
-Discord-related dependency.** The optional Rich Presence integration
-(`internal/presence`) is pure Go standard library: it talks to a locally
-running Discord client over its IPC pipe (`\\.\pipe\discord-ipc-N` on
-Windows, `$XDG_RUNTIME_DIR/discord-ipc-N` elsewhere) — nothing is linked,
-fetched, or vendored.
-
-- The feature is ON by default; turn it off in Settings → Discord. Without Discord running it idles silently (one paced
-  reconnect probe per 30 s, only while updates are pending). There is no
-  Discord DLL — the code is in the exe itself; the DLLs staged next to
-  `asyncao.exe` on Windows are the SDL3/webp/avif engine and are required
-  regardless of Discord, so deleting one breaks the client (it does not
-  "remove Discord").
-- To get the AsyncAO icon on profiles, create a Discord application named
-  "AsyncAO" in the developer portal, upload the icon under the asset key
-  `appicon`, and paste the application ID into Settings → Discord.
-
-## Tests & benchmarks
-
-```bash
-go test -race ./...                          # full suite, race detector
-go test -run=NONE -bench=. -benchmem ./...   # alloc-gated benchmarks
-```
-
-The pure-Go packages (`config`, `cache`, `network`, `protocol`, `assets`,
-`courtroom`, `theme`) test fine with `CGO_ENABLED=0`; `render`/`ui` need the
-SDL3 toolchain and use SDL's dummy video driver headlessly.
+With a version after `build`, such as `v3.0.0-rc.1`, the program looks for updates; without one it never does. Whoever
+gets a package has to be able to get its source as well, for example with `git archive`.

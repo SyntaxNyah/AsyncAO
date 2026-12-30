@@ -1,9 +1,9 @@
-# Every file a release publishes, besides SHA256SUMS.txt. A missing required
-# asset or an unlisted file stops the release before anything is published.
-# No bare binary ships: clients up to v1.95.1 copy one over themselves without
-# its libraries; with nothing to match they open the release page instead.
+# Every file a release publishes, besides SHA256SUMS.txt. A missing or an unlisted file stops the release before
+# anything is published. The updaters of this program (src/update/release.cpp) and of AsyncAO 2 look for the first three
+# by name, so AsyncAO 2 installs a release that has them over itself.
+# No name may have "windows-x86_64.exe" or "macos-arm64" in it: AsyncAO 1 puts such a file in the place of its program.
 required asyncao-windows-x86_64-bundle.zip
 required AsyncAO-linux-x86_64.AppImage
 required asyncao-macos-bundle-arm64.tar.gz
-required asyncao-macos-homebrew-arm64.tar.gz
-optional AsyncAO-linux-x86_64.flatpak
+required AsyncAO-macos.dmg
+required AsyncAO-linux-x86_64.flatpak

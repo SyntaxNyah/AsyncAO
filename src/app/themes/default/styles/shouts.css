@@ -1,0 +1,22 @@
+.courtroom-screen :is(.shouts, .extras) {
+  position: relative;
+  .pill.on { background-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .pill:disabled, .pill:disabled:hover { color: var(--faint); }
+  .name { max-width: 110px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* Always as wide, so that it stays under the mouse that scrolls through the names. */
+  .name.chosen { width: 110px; text-align: center; }
+  .more { width: 28px; padding: 0; justify-content: center; }
+  .more::before { content: "n"; font-family: "AsyncAO Icons"; font-size: 9px; rotate: 180deg; }
+  .more.open { background-color: var(--line); color: var(--text); }
+  .cover-all { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 10; }
+  .menu {
+    position: absolute; right: 0; bottom: 40px; z-index: 11; width: 220px; max-height: 260px; overflow-y: auto; padding: 5px;
+    background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-large); box-shadow: 0 -8px 24px #00000088;
+    animation: appear 160ms ease-out;
+  }
+  .tick { padding: 0 8px; }
+  .entry { height: 28px; padding: 0 8px; line-height: 28px; border-radius: var(--radius-inner); }
+  .entry div { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .entry:hover { background-color: var(--raised); color: var(--text); }
+  .entry.on { background-color: var(--chosen); color: var(--text); }
+}

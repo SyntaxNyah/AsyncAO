@@ -1,0 +1,136 @@
+.wardrobe-screen {
+  display: grid; grid-template-columns: clamp(140px, var(--drawer-width, 200px), 50vw) minmax(0, 1fr); grid-template-rows: 30px minmax(0, 1fr);
+
+  .banner { grid-column: 1 / 3; grid-row: 1; }
+  .banner .pill { padding: 0 8px; }
+  .banner .pill .icon { font-size: 15px; }
+  .lead { color: var(--dim); white-space: nowrap; text-transform: uppercase; }
+  .note { color: var(--note); }
+
+  /* The colors a folder can have. */
+  .blue { --color: #78aaff; color: var(--color); }
+  .green { --color: #6fd98a; color: var(--color); }
+  .yellow { --color: #e6c35c; color: var(--color); }
+  .orange { --color: #f0a060; color: var(--color); }
+  .red { --color: #f08c8c; color: var(--color); }
+  .pink { --color: #f08cc8; color: var(--color); }
+  .purple { --color: #b49cff; color: var(--color); }
+  .grey { --color: #a0a0a6; color: var(--color); }
+
+  /* Names that end in dots when there is no room. */
+  .note, .as-list .folders, .hint-text, .ask, .choice .name, .folder .name, .added-row .name, .chosen .name, .chosen .real {
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .main { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .toolbar { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 12px; flex-shrink: 0; }
+  .count { color: var(--dim); white-space: nowrap; }
+  .cards {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: auto; align-content: start; gap: 8px;
+    flex: 1; min-height: 0; overflow: auto; padding: 2px 12px 12px;
+  }
+  .empty { grid-column: 1 / -1; padding: 40px 0; text-align: center; color: var(--dim); }
+  .group { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; height: 34px; }
+  .group-name { text-transform: uppercase; }
+  .dot { width: 8px; height: 8px; border-radius: var(--radius-round); background-color: currentcolor; }
+  .line { flex: 1; height: 1px; background-color: var(--line); }
+  .card {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; min-width: 0; height: 118px; padding: 8px 6px 0;
+    background-color: var(--card); border: 2px solid var(--line); border-radius: var(--radius-large);
+  }
+  .card:hover { background-color: var(--hover); }
+  .card.selected { background-color: var(--chosen); border-color: var(--accent); }
+  .card .name { width: 100%; margin-top: 4px; line-height: 17px; line-clamp: 2; text-align: center; overflow: hidden; overflow-wrap: anywhere; color: var(--text); }
+  .card .real { width: 100%; line-height: 17px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
+  /* In the upper right corner of the icon, on a dark ground that shows it on every picture. */
+  .card .star { position: absolute; right: calc(50% - var(--icon) / 2 + 2px); top: 10px; width: 22px; height: 22px; font-size: 15px; background-color: #0c0c0fa6; border-radius: var(--radius-inner); }
+  .card .star .icon { line-height: 22px; }
+  .card .star:not(:hover, .on) { color: #e0e0e4; }
+  /* The star of what is not saved only shows on the card under the mouse and on the selected one. */
+  .card:not(:hover, .selected) .star:not(.on) { visibility: hidden; }
+  /* Only for the star that was just clicked. */
+  .star.starred .icon { animation: star-pulse 380ms ease-in-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .star.starred .icon { animation: none; }
+  }
+  .veil { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; background-color: #46464cbe; color: var(--text); }
+  .veil > div { rotate: -45deg; }
+  .mark { position: absolute; left: 0; right: 0; bottom: 0; line-height: 17px; text-align: center; font-size: 13px; background-color: var(--accent); color: var(--accent-ink); }
+  .cards.as-list { display: flex; flex-direction: column; gap: 2px; }
+  .as-list .group, .as-list .card { flex-shrink: 0; }
+  .as-list .card { flex-direction: row; gap: 12px; height: 72px; padding: 0 12px 0 4px; background-color: transparent; border: 1px solid transparent; border-radius: var(--radius); }
+  .as-list .card:hover { background-color: var(--hover); }
+  .as-list .card.selected { background-color: var(--chosen); border-color: var(--accent); }
+  .as-list .card .name { flex: 1; width: auto; min-width: 0; margin: 0; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+  .as-list .card .real { flex: 1; width: auto; min-width: 0; text-align: left; }
+  .as-list .folders { width: 160px; color: var(--dim); }
+  .as-list .worn { width: 80px; text-align: right; color: var(--dim); }
+  .as-list .card .star { position: static; background-color: transparent; }
+  .as-list .card .star:not(:hover, .on) { color: var(--faint); }
+  .actions { position: relative; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 16px; flex-shrink: 0; background-color: var(--drawer); border-top: 1px solid var(--line); }
+  .hint-text { color: var(--dim); }
+  .chosen { flex: 1; min-width: 90px; }
+  .chosen .name { font-weight: 700; color: var(--text); }
+  .chosen .real { font-size: 13px; color: var(--dim); }
+  .ask { color: var(--text); }
+  #nickname { width: 220px; }
+  .menu { position: absolute; right: 16px; bottom: 56px; width: 220px; max-height: 320px; overflow: auto; padding: 5px; background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-large); box-shadow: 0 8px 24px #00000088; }
+  .menu-empty { padding: 6px 8px; color: var(--dim); }
+  .choice { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: var(--radius-inner); }
+  .choice:hover { background-color: var(--raised); color: var(--text); }
+  .drawer { position: relative; grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; background-color: var(--drawer); border-right: 1px solid var(--line); }
+  .you { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .you .picture { --icon: 56px; }
+  .who { flex: 1; min-width: 0; line-height: 17px; overflow-wrap: anywhere; }
+  .who .name { color: var(--text); }
+  .who .text { color: var(--dim); }
+  .you button { width: 100%; }
+  .folder-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px 8px; }
+  .drawer-head { padding: 12px 6px 5px; font-size: 12px; color: var(--dim); text-transform: uppercase; }
+  .folder .icon, .choice .icon { font-size: 16px; flex-shrink: 0; }
+  .folder { display: flex; align-items: center; gap: 8px; height: 34px; margin-bottom: 2px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius); }
+  .folder:hover { background-color: var(--hover); }
+  .folder.open { background-color: color-mix(in srgb, var(--color) 16%, var(--drawer)); border-color: color-mix(in srgb, var(--color) 55%, var(--drawer)); }
+  .folder .name { flex: 1; color: var(--soft); }
+  .folder.open .name { color: var(--text); }
+  .folder.new, .folder.new .name { color: var(--dim); }
+  .amount { color: var(--dim); }
+  .here { width: 14px; height: 14px; border-radius: var(--radius-round); background-color: #2c3c36; color: #6fd98a; }
+  .here .icon { font-size: 8px; line-height: 14px; text-align: center; }
+  .tools { display: none; }
+  .folder:hover .tools { display: flex; }
+  .folder.own:hover .amount, .folder.own:hover .here { display: none; }
+  .tool { width: 24px; height: 24px; border-radius: var(--radius-small); color: var(--dim); }
+  .tool:hover { background-color: var(--line); color: var(--text); }
+  .tool .icon { font-size: 14px; line-height: 24px; text-align: center; }
+  .panel { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; padding: 8px; background-color: var(--card); border: 1px solid var(--line); border-radius: var(--radius-large); }
+  .panel button { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+  .pair { display: flex; gap: 6px; }
+  .pair button { flex: 1; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 3px; }
+  .swatch { width: 24px; height: 24px; border: 1px solid var(--line); border-radius: var(--radius-inner); }
+  .swatch.on { border-color: var(--accent); color: var(--text); }
+  .swatch .icon { font-size: 14px; line-height: 22px; text-align: center; }
+  .paint { width: 18px; height: 18px; border: 2px solid transparent; border-radius: var(--radius-round); background-color: currentcolor; }
+  .paint.on { border-color: #ffffff; }
+  .window textarea { height: 96px; }
+  .window select { width: 200px; }
+  .added { height: 230px; overflow: auto; }
+  .added-row { display: flex; align-items: center; gap: 10px; height: 38px; }
+  .added-row .picture { --icon: 32px; }
+  .added-row .name { flex: 1; color: var(--text); }
+  .added-row.known .name { color: var(--faint); }
+  @media (max-width: 799px) {
+    .count, .toolbar .space { display: none; }
+    .toolbar { gap: 8px; }
+    .toolbar .pill { padding: 0 6px; }
+    .toolbar .search { min-width: 90px; }
+    .toolbar button, .actions button { padding: 0 8px; }
+    .chosen { min-width: 60px; }
+    #nickname { flex: 1; min-width: 100px; }
+    .actions .space { display: none; }
+  }
+}
+
+@keyframes star-pulse { 0% { transform: scale(1); } 35% { transform: scale(1.6); } 70% { transform: scale(0.8); } 100% { transform: scale(1); } }

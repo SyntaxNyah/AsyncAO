@@ -1,0 +1,39 @@
+<link rel="stylesheet" href="styles/court-state.css">
+<div id="health-defense" class="health defense" class.lost="{health.defense.lost}" class.gained="{health.defense.gained}" class.empty="{health.defense.empty}" if="health.defense.known" key="{health.defense.change}">
+  <div class="health-bar">
+    <div class="health-left" style="width: {health.defense}%"></div>
+    <div class="health-lost" if="health.defense.lost" style="left: {health.defense}%; width: {health.defense.lost}%"></div>
+    <div class="health-gained" if="health.defense.gained" style="width: {health.defense}%"></div>
+  </div>
+  <div class="health-burst" if="health.defense.lost" style="left: {health.defense}%"></div>
+</div>
+<div if="health.defense.lost" key="{health.defense.change}" sound="sfx-stab"></div>
+<div if="health.defense.gained" key="{health.defense.change}" sound="sfx-realization"></div>
+<div id="health-prosecution" class="health prosecution" class.lost="{health.prosecution.lost}" class.gained="{health.prosecution.gained}" class.empty="{health.prosecution.empty}" if="health.prosecution.known" key="{health.prosecution.change}">
+  <div class="health-bar">
+    <div class="health-left" style="width: {health.prosecution}%"></div>
+    <div class="health-lost" if="health.prosecution.lost" style="right: {health.prosecution}%; width: {health.prosecution.lost}%"></div>
+    <div class="health-gained" if="health.prosecution.gained" style="width: {health.prosecution}%"></div>
+  </div>
+  <div class="health-burst" if="health.prosecution.lost" style="right: {health.prosecution}%"></div>
+</div>
+<div if="health.prosecution.lost" key="{health.prosecution.change}" sound="sfx-stab"></div>
+<div if="health.prosecution.gained" key="{health.prosecution.change}" sound="sfx-realization"></div>
+<div class="clocks" if="clocks.any">
+  <div id="clock-0" class="clock" class.running="{clock.0.running}" if="clock.0"></div>
+  <div id="clock-1" class="clock" class.running="{clock.1.running}" if="clock.1"></div>
+  <div id="clock-2" class="clock" class.running="{clock.2.running}" if="clock.2"></div>
+  <div id="clock-3" class="clock" class.running="{clock.3.running}" if="clock.3"></div>
+  <div id="clock-4" class="clock" class.running="{clock.4.running}" if="clock.4"></div>
+</div>
+<div id="testimony-picture" class="court-picture" if="testimony.picture"></div>
+<div id="testimony" class="testimony" if="testimony && !testimony.picture">Testimony</div>
+<div id="announcement-picture" class="court-picture" if="announced.picture"></div>
+<div id="announcement" class="announcement testimony-starts" if="announced.testimony && !announced.picture" key="{announced}"><div class="first">Witness</div><div class="second">Testimony</div></div>
+<div id="announcement" class="announcement examination" if="announced.examination && !announced.picture" key="{announced}"><div class="first">Cross</div><div class="second">Examination</div></div>
+<div id="announcement" class="announcement not-guilty" if="announced.notguilty && !announced.picture" key="{announced}"><div class="first">Not</div><div class="second">Guilty</div></div>
+<div id="announcement" class="announcement guilty" if="announced.guilty && !announced.picture" key="{announced}"><div class="second">Guilty</div></div>
+<div if="announced.testimony && !announced.sound" key="{announced}" sound="sfx-testimony2"></div>
+<div if="announced.examination && !announced.sound" key="{announced}" sound="sfx-testimony"></div>
+<div if="announced.notguilty && !announced.sound" key="{announced}" sound="sfx-notguilty"></div>
+<div if="announced.guilty && !announced.sound" key="{announced}" sound="sfx-guilty"></div>

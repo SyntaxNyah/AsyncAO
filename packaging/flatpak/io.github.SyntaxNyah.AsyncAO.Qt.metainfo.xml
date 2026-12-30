@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.SyntaxNyah.AsyncAO.Qt</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>AsyncAO</name>
+  <summary>A client for Attorney Online 2</summary>
+  <description>
+    <p>
+      AsyncAO plays on Attorney Online 2 servers and streams their characters, backgrounds and sounds while you play,
+      so there is nothing to download first. It connects to servers over WebSocket.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.SyntaxNyah.AsyncAO.Qt.desktop</launchable>
+  <url type="homepage">https://github.com/SyntaxNyah/AsyncAO</url>
+  <url type="bugtracker">https://github.com/SyntaxNyah/AsyncAO/issues</url>
+  <developer id="io.github.syntaxnyah">
+    <name>SyntaxNyah</name>
+  </developer>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+</component>

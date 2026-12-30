@@ -1,0 +1,7 @@
+.panel-screen {
+  display: flex; flex-direction: column; background-color: var(--drawer);
+
+  /* These lines are for the tabs above them in the courtroom. */
+  .log, .ooc, .areas, .evidence, .music, .pairing, .style, .volume, .commands { border-top: none; }
+  .emote-preview, .emote-preview.held { position: relative; right: auto; top: auto; flex: 1; width: auto; aspect-ratio: auto; border: none; border-radius: 0; box-shadow: none; animation: none; }
+}

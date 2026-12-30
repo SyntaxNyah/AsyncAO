@@ -1,0 +1,21 @@
+<link rel="stylesheet" href="styles/areas.css">
+<div class="areas">
+  <module src="modules/search.html" of="areas" hint="Search areas" submit=""></module>
+  <div id="areas-list" class="area-list">
+    <div class="no-areas" if="areas.none">This server has no areas.</div>
+    <div class="no-areas" if="areas.unfound">No area has that name.</div>
+    <repeat model="areas" as="a">
+      <div lazy="yes" id="area-{a.id}" class="area status-{a.status.class} lock-{a.lock.class}" on-click="areas.go({a.id})">
+        <div class="area-head">
+          <div class="area-name">{a.name}</div>
+          <div class="area-players" if="a.players">{a.players} users</div>
+        </div>
+        <div class="area-about">
+          <div class="area-status" if="a.status">{a.status}</div>
+          <div class="area-manager" if="a.manager">CM: {a.manager}</div>
+          <div class="area-lock" if="a.lock">{a.lock}</div>
+        </div>
+      </div>
+    </repeat>
+  </div>
+</div>

@@ -1,78 +1,44 @@
-# Where AsyncAO stores your settings & data
+# Where your data is
 
-Short version: open **Settings → Data**. It shows the exact path, says whether
-you're **portable** or using the OS config folder, and has one-click "Open config
-folder", "Open settings file", "Make portable", and Export/Import buttons. The
-rest of this page documents what lives where.
+| System | Folder |
+|---|---|
+| Windows | `config-qt`, next to `asyncao.exe` |
+| Linux, AppImage | `~/.local/share/AsyncAO-Qt` |
+| Linux, Flatpak | `~/.var/app/io.github.SyntaxNyah.AsyncAO.Qt/data/AsyncAO-Qt` |
+| macOS | `~/Library/Application Support/AsyncAO-Qt` |
 
-## Your settings (and how to edit them)
+On Windows the program and everything of yours are in one folder, which you can copy to another computer.
 
-Everything you configure — layout, favourites, hotkeys, colours, scales, volumes,
-toggles, saved logins, learned asset formats — is one human-readable JSON file:
+| In it | |
+|---|---|
+| `settings.json` | the settings, with your saved servers and hotkeys |
+| `wardrobe.json` | your favourite characters |
+| `inventories` | your own evidence, in the format of AO2-Client |
+| `themes` | your themes, and the sizes you gave to panels |
+| `logs` | what was said on servers, and the demos of your visits |
+| `cache` | downloaded files. You can delete it while AsyncAO is closed |
+| `asyncao.log`, `asyncao.previous.log` | what the program did, for bug reports. They can hold names of servers and folders |
 
-```
-asset_preferences.json
-```
+The folders `packages` and `fonts` for your own files are next to `asyncao.exe` on Windows, and in the folder above on
+Linux and macOS.
 
-### Portable-first
+Close AsyncAO before you change `settings.json`. Passwords are not in it: they are in the password store of your system.
 
-AsyncAO looks for that file in two places, **in this order**:
+## After AsyncAO 2
 
-1. **Portable** — a `config/` folder right next to the AsyncAO program. If it's
-   there, AsyncAO uses it. This is the default for a fresh install whenever the
-   program's own folder is writable (unzipped to your Desktop, a Downloads
-   folder, or a **USB stick**), so your settings travel with the program — just
-   copy the whole AsyncAO folder.
-2. **OS config folder** — the classic per-user location, used when no portable
-   `config/` exists yet, or when the program folder is read-only (e.g. installed
-   under `Program Files`):
+This version does not read the settings of AsyncAO 2. When AsyncAO 2 updated itself to this version on Windows or macOS,
+the first start moves it into the folder `asyncao-2` next to the program, with its settings, themes, logs, recordings,
+screenshots and playlists. **Nothing is deleted.**
 
-   | OS | Location |
-   |----|----------|
-   | **Windows** | `%AppData%\AsyncAO\asset_preferences.json`  (`C:\Users\<you>\AppData\Roaming\AsyncAO\`) |
-   | **Linux** | `~/.config/AsyncAO/asset_preferences.json` |
-   | **macOS** | `~/Library/Application Support/AsyncAO/asset_preferences.json` |
+- On Windows AsyncAO 2 still starts from there: open `asyncao.exe` in `asyncao-2`.
+- On macOS its updater deletes the old program itself. Download version 2.3.0 from the
+  [release page](https://github.com/SyntaxNyah/AsyncAO/releases/tag/v2.3.0) and unpack it into `asyncao-2`.
+- `packages` stays where it is, because this version uses it too. For AsyncAO 2, copy it into `asyncao-2`.
+- Settings and downloads that AsyncAO 2 kept in your user folder stay there, and it still finds them.
 
-Whichever folder is active also holds your per-server **case notebooks** and the
-**jukebox** playlist library (each in its own file), so they always stay together.
+Delete `asyncao-2` when you no longer need it. Its downloads are in `%LOCALAPPDATA%\AsyncAO` on Windows and in
+`~/Library/Caches/AsyncAO` on macOS.
 
-It's plain JSON, so you can hand-edit it — **close AsyncAO first**, because it
-autosaves (debounced) and would overwrite your edits on exit.
-
-## Moving settings between PCs / going portable
-
-- **Already on a stick / copied folder?** Nothing to do — the `config/` folder
-  beside the program is found automatically.
-- **Settings → Data → "Make portable"** copies your current settings (plus
-  notebooks and jukebox) into a `config/` folder beside the program. Your old
-  copy is left untouched, and the change takes effect the next time you launch.
-- Or copy files by hand without going portable:
-  - **Settings → Data → "Export settings"** writes a portable
-    `asyncao-settings-*.json` bundle (everything except passwords).
-  - **"Import settings…"** then drop that file onto the window on the other PC.
-
-## Data that lives next to the program
-
-These are written beside the AsyncAO executable (so they travel with a portable
-copy), **not** in the config folder:
-
-```
-logs\           per-server chat transcripts (detailed logging)
-logs\exports\   saved log-browser searches
-recordings\     .aorec scene recordings / replays (imported AO2 .demo files land here too)
-screenshots\    Ctrl+S / Extras → Screenshot PNGs
-```
-
-## Asset disk cache
-
-Streamed sprites/backgrounds are cached in your OS cache directory (separate from
-config, safe to delete — it just re-downloads):
-
-| OS | Location |
-|----|----------|
-| **Windows** | `%LocalAppData%\AsyncAO\assets` |
-| **Linux** | `~/.cache/AsyncAO/assets` |
-| **macOS** | `~/Library/Caches/AsyncAO/assets` |
-
-**Settings → Assets → Cache browser** shows live stats and has its own "open in
-Explorer" button, plus clear buttons.
+When another program is in the same folder, such as AO2-Client, everything stays where it is, and AsyncAO 2 is
+`asyncao-2.exe` there. Nothing is touched when AsyncAO 2 is in another folder, or on Linux, where its updater only opens
+the release page.

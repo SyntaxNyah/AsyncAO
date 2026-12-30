@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SyntaxNyah
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Authenticode-signs dist\stage\asyncao.exe. Skips with no certificate; fails if a
 # certificate exists and signing breaks. See docs/CODE-SIGNING.md for the secrets.
 $ErrorActionPreference = "Stop"

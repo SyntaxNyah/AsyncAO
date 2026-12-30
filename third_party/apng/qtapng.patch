@@ -1,0 +1,226 @@
+diff --git a/src/plugins/imageformats/apng/apngimagehandler.cpp b/src/plugins/imageformats/apng/apngimagehandler.cpp
+index 90b0437..573eea6 100644
+--- a/src/plugins/imageformats/apng/apngimagehandler.cpp
++++ b/src/plugins/imageformats/apng/apngimagehandler.cpp
+@@ -76,7 +76,7 @@ int ApngImageHandler::loopCount() const
+ 		if(plays == 0)
+ 			return -1;
+ 		else
+-			return static_cast<int>(plays);
++			return static_cast<int>(plays - 1); // how often it starts again
+ 	} else
+ 		return 0;
+ }
+diff --git a/src/plugins/imageformats/apng/apngreader.cpp b/src/plugins/imageformats/apng/apngreader.cpp
+index cc6df0e..cdf803d 100644
+--- a/src/plugins/imageformats/apng/apngreader.cpp
++++ b/src/plugins/imageformats/apng/apngreader.cpp
+@@ -1,6 +1,8 @@
+ #include "apngreader_p.h"
+ #include <QDebug>
+ #include <QImage>
++#include <QImageReader>
++#include <QPainter>
+ #include <QRect>
+ #include <QThread>
+ #include <QtEndian>
+@@ -67,6 +69,7 @@ bool ApngReader::init(QIODevice *device)
+ 	//set png jump position
+ 	if (setjmp(png_jmpbuf(_png))) {
+ 		_infoOffset = 0;
++		_failed = true;
+ 		return false;
+ 	}
+ 
+@@ -89,8 +92,12 @@ ApngReader::ApngFrame ApngReader::readFrame(int index)
+ 	if(index < _allFrames.size())
+ 		return _allFrames[index];
+ 
+-	if (setjmp(png_jmpbuf(_png)))
++	if (_failed)
+ 		return {};
++	if (setjmp(png_jmpbuf(_png))) {
++		_failed = true;
++		return {};
++	}
+ 
+ 	auto valid = false;
+ 	do {
+@@ -153,15 +160,22 @@ void ApngReader::info_fn(png_structp png_ptr, png_infop info_ptr)
+ 	frame.dop = PNG_DISPOSE_OP_NONE;
+ 	frame.bop = PNG_BLEND_OP_SOURCE;
+ 	frame.rowbytes = png_get_rowbytes(png_ptr, info_ptr);
+-	frame.p = new unsigned char[frame.height * frame.rowbytes];
+-	frame.rows = new png_bytep[frame.height * sizeof(png_bytep)];
++	// The size comes from the file, so it is checked before anything is made that large.
++	const quint64 bytes = frame.height * frame.rowbytes;
++	const quint64 limit = static_cast<quint64>(QImageReader::allocationLimit()) * 1024 * 1024;
++	if (limit > 0 && bytes > limit)
++		png_error(png_ptr, "the picture is too large");
++	frame.p = new unsigned char[bytes]();
++	frame.rows = new png_bytep[frame.height];
+ 	for (quint32 j = 0; j < frame.height; j++)
+ 		frame.rows[j] = frame.p + j * frame.rowbytes;
+ 
+ 	// init image
+ 	reader->_lastImg = QImage(static_cast<int>(frame.width),
+ 							  static_cast<int>(frame.height),
+-							  QImage::Format_ARGB32);
++							  QImage::Format_ARGB32_Premultiplied);
++	if (reader->_lastImg.isNull())
++		png_error(png_ptr, "out of memory");
+ 	reader->_lastImg.fill(Qt::transparent);
+ 
+ 	//read apng information
+@@ -195,7 +209,7 @@ void ApngReader::end_fn(png_structp png_ptr, png_infop info_ptr)
+ 	Frame &frame = reader->_frame;
+ 
+ 	if(!reader->_animated) {
+-		reader->copyOver();
++		reader->compose(false);
+ 		reader->_allFrames.append(reader->_lastImg);
+ 	}
+ 
+@@ -246,28 +260,23 @@ void ApngReader::frame_end_fn(png_structp png_ptr, png_uint_32 frame_num)
+ 	if(frame.dop == PNG_DISPOSE_OP_PREVIOUS)
+ 		temp = image;
+ 
+-	if (frame.bop == PNG_BLEND_OP_OVER)
+-		reader->blendOver();
+-	else
+-		reader->copyOver();
++	reader->compose(frame.bop == PNG_BLEND_OP_OVER);
+ 
+ 	reader->_allFrames.append({image, frame.delay_num, frame.delay_den});
+ 
+ 	if (frame.dop == PNG_DISPOSE_OP_PREVIOUS)
+ 		image = temp;
+ 	else if (frame.dop == PNG_DISPOSE_OP_BACKGROUND) {
+-		for(auto y = 0u; y < frame.height; y++) {
+-			for(auto x = 0u; x < frame.width; x++)
+-				image.setPixelColor(static_cast<int>(x + frame.x),
+-									static_cast<int>(y + frame.y),
+-									Qt::transparent);
+-		}
++		QPainter painter(&image);
++		painter.setCompositionMode(QPainter::CompositionMode_Clear);
++		painter.fillRect(static_cast<int>(frame.x), static_cast<int>(frame.y),
++						 static_cast<int>(frame.width), static_cast<int>(frame.height), Qt::transparent);
+ 	}
+ }
+ 
+ bool ApngReader::readChunk(quint32 len)
+ {
+-	QByteArray data;
++	QByteArray &data = _chunk;
+ 	if(len == 0) {// read exactly 1 chunk
+ 		//read 4 bytes -> size
+ 		data = _device->read(4);
+@@ -283,69 +292,18 @@ bool ApngReader::readChunk(quint32 len)
+ 	return !_device->atEnd();
+ }
+ 
+-void ApngReader::copyOver()
+-{
+-	for(quint32 y = 0; y < _frame.height; y++) {
+-		for(quint32 x = 0; x < _frame.width; x++) {
+-			auto px = x*4;
+-
+-			QColor c;
+-			c.setBlue(_frame.rows[y][px]);
+-			c.setGreen(_frame.rows[y][px+1]);
+-			c.setRed(_frame.rows[y][px+2]);
+-			c.setAlpha(_frame.rows[y][px+3]);
+-
+-			_lastImg.setPixelColor(static_cast<int>(x + _frame.x),
+-								   static_cast<int>(y + _frame.y),
+-								   c);
+-		}
+-	}
+-}
+-
+-void ApngReader::blendOver()
++void ApngReader::compose(bool blends)
+ {
+-	for(quint32 y = 0; y < _frame.height; y++) {
+-		for(quint32 x = 0; x < _frame.width; x++) {
+-			auto px = x*4;
+-
+-			QColor src;
+-			src.setBlue(_frame.rows[y][px]);
+-			src.setGreen(_frame.rows[y][px+1]);
+-			src.setRed(_frame.rows[y][px+2]);
+-			src.setAlpha(_frame.rows[y][px+3]);
+-
+-			if(src.alpha() == 0xFF) {
+-				_lastImg.setPixelColor(static_cast<int>(x + _frame.x),
+-									   static_cast<int>(y + _frame.y),
+-									   src);
+-			} else if(src.alpha() != 0x00) {
+-				auto dst = _lastImg.pixelColor(static_cast<int>(x + _frame.x),
+-											   static_cast<int>(y + _frame.y));
+-
+-				//do porter-duff blending
+-				if(dst.alpha() != 0x00) {
+-					auto u = src.alpha() * 0xFF;
+-					auto v = (0xFF - src.alpha()) * dst.alpha();
+-					auto al = u + v;
+-					src.setBlue((src.blue() * u + dst.blue() * v) / al);
+-					src.setGreen((src.green() * u + dst.green() * v) / al);
+-					src.setRed((src.red() * u + dst.red() * v) / al);
+-					src.setAlpha(al/255);
+-				}
+-
+-				_lastImg.setPixelColor(static_cast<int>(x + _frame.x),
+-									   static_cast<int>(y + _frame.y),
+-									   src);
+-			}
+-		}
+-	}
++	const QImage part(_frame.p, static_cast<int>(_frame.width), static_cast<int>(_frame.height),
++					  static_cast<qsizetype>(_frame.rowbytes), QImage::Format_ARGB32);
++	QPainter painter(&_lastImg);
++	painter.setCompositionMode(blends ? QPainter::CompositionMode_SourceOver : QPainter::CompositionMode_Source);
++	painter.drawImage(static_cast<int>(_frame.x), static_cast<int>(_frame.y), part);
+ }
+ 
+-
+-
+ ApngReader::ApngFrame::ApngFrame(const QImage &image, quint16 delay_num, quint16 delay_den) :
+ 	QImage{image},
+-	_delay{static_cast<double>(delay_num) / static_cast<double>(delay_den)}
++	_delay{static_cast<double>(delay_num) / static_cast<double>(delay_den == 0 ? 100 : delay_den)}
+ {}
+ 
+ double ApngReader::ApngFrame::delay() const
+diff --git a/src/plugins/imageformats/apng/apngreader_p.h b/src/plugins/imageformats/apng/apngreader_p.h
+index 6d3fb1f..f821c45 100644
+--- a/src/plugins/imageformats/apng/apngreader_p.h
++++ b/src/plugins/imageformats/apng/apngreader_p.h
+@@ -51,6 +51,7 @@ private:
+ 
+ 	//image info
+ 	qint64 _infoOffset = 0;
++	bool _failed = false;
+ 	bool _animated = false;
+ 	bool _skipFirst = false;
+ 	QSize _imageSize;
+@@ -74,6 +75,8 @@ private:
+ 		png_bytepp rows = nullptr;
+ 	} _frame;
+ 
++	// Not a local variable, because an error in libpng jumps out of the functions that use it.
++	QByteArray _chunk;
+ 	QImage _lastImg;
+ 
+ 	QList<ApngFrame> _allFrames;
+@@ -86,8 +89,7 @@ private:
+ 	static void frame_end_fn(png_structp png_ptr, png_uint_32 frame_num);
+ 
+ 	bool readChunk(quint32 len = 0);
+-	void copyOver();
+-	void blendOver();
++	void compose(bool blends);
+ };
+ 
+ #endif // APNGREADER_P_H

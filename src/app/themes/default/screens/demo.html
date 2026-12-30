@@ -1,0 +1,114 @@
+<link rel="stylesheet" href="screens/demo.css">
+<screen name="demo" class="demo-screen">
+  <div class="banner">
+    <div class="demo-name">{demo.name}</div>
+    <div class="space"></div>
+    <button id="demo-edit" disabled="{demo.unready}" on-click="demo.edit"><div if="!demo.edit.on">Edit</div><div if="demo.edit.on">Done editing</div></button>
+    <button id="back" disabled="{demo.video.running}" on-click="open(logs)">Back</button>
+  </div>
+  <div class="court">
+    <div class="stage">
+      <module src="modules/stage.html"></module>
+      <div id="shown-evidence" class="shown-evidence" class.left="{shown.left}" class.beside="{comment}" class.right-of-comment="{comment.left}" if="shown.evidence">
+        <img asset="{shown.picture}"><div class="shown-name">{shown.name}</div>
+      </div>
+      <div id="demo-video-picture" class="demo-video-picture" if="demo.video.running"></div>
+      <div class="demo-note" if="demo.reading">Reading…</div>
+      <div id="demo-problem" class="demo-note" if="demo.problem">This demo cannot be played. {demo.problem}</div>
+    </div>
+  </div>
+  <div class="demo-side">
+    <div id="size-transcript" class="grip" disabled="{demo.video.running}" resize="--transcript-width" edge="left"></div>
+    <div class="demo-assets" disabled="{demo.video.running}" if="demo.assets.wanted">
+      <div class="hint">This demo does not say where its pictures and sounds are. Enter the address of the server's files:</div>
+      <div class="demo-address"><input id="demo-assets" bind="demo.assets" placeholder="https://…/base/" on-submit="demo.assets.use"><button id="demo-assets-use" on-click="demo.assets.use">Use</button></div>
+    </div>
+    <div class="demo-find" disabled="{demo.video.running}">
+      <module src="modules/search.html" of="demo" hint="Search what was said" submit=""></module>
+    </div>
+    <div id="demo-lines" class="demo-lines" disabled="{demo.video.running}">
+      <div class="demo-nothing" if="demo.unfound">Nothing was found.</div>
+      <repeat model="demo.lines" as="l">
+        <div lazy="yes" id="demo-line-{l.id}" class="demo-line" class.on="{l.on}" class.aside="{l.ooc}{l.song}" on-click="demo.line({l.id})">
+          <div class="demo-by"><div class="demo-who">{l.name}</div><div class="demo-time">{l.time}</div></div>
+          <div class="demo-said" if="!l.song">{l.text}</div>
+          <div class="demo-said" if="l.song && l.text">plays {l.text}</div>
+          <div class="demo-said" if="l.song && !l.text">stops the music</div>
+        </div>
+      </repeat>
+    </div>
+    <div class="demo-editor" if="demo.edit.leaving">
+      <div class="hint warns">Your changes to this demo are not saved.</div>
+      <div class="demo-edit-row buttons">
+        <button id="demo-leave-save" class="strong" on-click="demo.edit.save">Save as…</button>
+        <button id="demo-leave" class="danger" on-click="demo.edit.discard">Leave without saving</button>
+        <button id="demo-stay" on-click="demo.edit.stay">Stay</button>
+      </div>
+      <div class="demo-video-note problem" if="demo.edit.problem">That did not work. {demo.edit.problem}</div>
+    </div>
+    <div class="demo-editor" if="demo.edit.on && !demo.edit.leaving">
+      <div class="hint" if="!demo.edit.line">Click a line to change it.</div>
+      <div if="demo.edit.line">
+        <div class="demo-edit-row"><div class="demo-edit-label">Name</div><input id="demo-edit-name" bind="demo.edit.name" placeholder="As the character" on-submit="demo.edit.apply"><button id="demo-edit-rename" on-click="demo.edit.rename" disabled="{demo.edit.name.same}">Everywhere</button></div>
+        <div class="demo-edit-row tall" if="demo.edit.text.any"><div class="demo-edit-label">Text</div><textarea id="demo-edit-text" bind="demo.edit.text"></textarea></div>
+        <div class="demo-edit-row"><div class="demo-edit-label">Wait</div><input id="demo-edit-pause" class="demo-edit-pause" class.wrong="{demo.edit.pause.wrong}" bind="demo.edit.pause" on-submit="demo.edit.apply"><div class="hint">seconds after the line before</div></div>
+        <div class="demo-edit-row buttons">
+          <button id="demo-edit-up" on-click="demo.edit.up" disabled="{demo.edit.first}">Up</button>
+          <button id="demo-edit-down" on-click="demo.edit.down" disabled="{demo.edit.last}">Down</button>
+          <div class="space"></div>
+          <button id="demo-edit-apply" on-click="demo.edit.apply">Apply</button>
+        </div>
+        <div class="demo-edit-row buttons">
+          <div class="demo-edit-label">Delete</div>
+          <button id="demo-edit-delete" class="danger" on-click="demo.edit.delete" disabled="{demo.edit.only}">This</button>
+          <button id="demo-edit-delete-earlier" class="danger" on-click="demo.edit.delete.earlier" disabled="{demo.edit.first}">Earlier</button>
+          <button id="demo-edit-delete-later" class="danger" on-click="demo.edit.delete.later" disabled="{demo.edit.last}">Later</button>
+          <button id="demo-edit-delete-ooc" class="danger" on-click="demo.edit.delete.ooc" disabled="{demo.edit.ooc.none}">All OOC</button>
+        </div>
+      </div>
+      <div class="demo-edit-row buttons">
+        <button id="demo-edit-undo" on-click="demo.edit.undo" disabled="{demo.edit.undo.none}">Undo</button>
+        <button id="demo-edit-redo" on-click="demo.edit.redo" disabled="{demo.edit.redo.none}">Redo</button>
+        <div class="space"></div>
+        <button id="demo-edit-save" class="strong" on-click="demo.edit.save">Save as…</button>
+      </div>
+      <div id="demo-edit-file" class="demo-video-note" if="demo.edit.file">Saved as {demo.edit.file}</div>
+      <div id="demo-edit-problem" class="demo-video-note problem" if="demo.edit.problem">That did not work. {demo.edit.problem}</div>
+    </div>
+    <div class="demo-video" if="!demo.edit.on && !demo.edit.leaving">
+      <div if="!demo.video.running">
+        <div class="demo-video-row">
+          <div class="demo-video-label">Size</div>
+          <input id="demo-video-width" class="demo-video-side" bind="demo.video.width" on-submit="demo.video.start"><div>×</div><input id="demo-video-height" class="demo-video-side" bind="demo.video.height" on-submit="demo.video.start">
+          <div class="space"></div>
+          <label class="tick"><input type="checkbox" id="demo-video-sound" bind="demo.video.sound">Audio</label>
+        </div>
+        <div class="demo-video-row">
+          <div class="demo-video-label">fps</div>
+          <div class="demo-rate">
+            <input type="range" id="demo-video-rate" bind="demo.video.rate" min="0" max="{demo.video.rate.last}" step="1">
+            <div class="demo-rates"><repeat model="demo.video.rates" as="r"><div class="demo-rate-stop" class.on="{r.on}">{r.rate}</div></repeat></div>
+          </div>
+        </div>
+        <button id="demo-video-start" on-click="demo.video.start" disabled="{demo.unready}">Export as MP4…</button>
+      </div>
+      <div class="demo-video-row" if="demo.video.running">
+        <div class="demo-progress"><div id="demo-video-progress" class="demo-progress-done" style="width: {demo.video.percent}%"></div></div>
+        <div class="demo-clock">{demo.video.percent}%</div>
+        <button id="demo-video-cancel" on-click="demo.video.cancel">Cancel</button>
+      </div>
+      <div id="demo-video-done" class="demo-video-note" if="demo.video.done">Saved as {demo.video.file}</div>
+      <div id="demo-video-problem" class="demo-video-note problem" if="demo.video.problem">The video could not be made. {demo.video.problem}</div>
+    </div>
+  </div>
+  <div class="demo-controls">
+    <button id="demo-previous" on-click="demo.previous" disabled="{demo.unready}">Previous</button>
+    <button id="demo-play" class="strong" on-click="demo.play" disabled="{demo.unready}"><div if="!demo.playing">Start</div><div if="demo.playing">Pause</div></button>
+    <button id="demo-stop" on-click="demo.stop" disabled="{demo.unready}">Stop</button>
+    <button id="demo-next" on-click="demo.next" disabled="{demo.unready}">Next</button>
+    <div id="demo-time" class="demo-clock">{demo.time}</div>
+    <input type="range" id="demo-position" disabled="{demo.unready}" bind="demo.position" min="0" max="{demo.length}" step="100">
+    <div class="demo-clock">{demo.length.time}</div>
+    <label class="tick" disabled="{demo.video.running}"><input type="checkbox" id="demo-skip" bind="demo.skipsPauses">Skip pauses</label>
+  </div>
+</screen>

@@ -1,0 +1,43 @@
+.pairing {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--line); --icon: 32px;
+
+  .note { padding: 16px 12px; text-align: center; color: var(--dim); }
+  .place { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; padding: 8px 10px 0; }
+  .preview { position: relative; height: 180px; max-width: 100%; aspect-ratio: 4 / 3; align-self: center; margin-bottom: 4px; overflow: hidden; background-color: var(--inset); border-radius: var(--radius); }
+  .picture-of-both { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #pairing-place { cursor: move; }
+  .offset { display: flex; align-items: center; gap: 10px; height: 22px; }
+  .label { width: 70px; flex-shrink: 0; color: var(--dim); }
+  .offset input { flex: 1; min-width: 0; }
+  .number { width: 44px; flex-shrink: 0; text-align: right; color: var(--text); }
+  .lock { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex-shrink: 0; font-size: 14px; color: var(--dim); border: 1px solid var(--line); border-radius: var(--radius-small); }
+  .lock:hover { color: var(--text); border-color: var(--line-strong); }
+  .lock.on { background-color: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .options { display: flex; align-items: center; gap: 12px; height: 32px; }
+
+  .group { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; padding: 8px 10px; }
+  .group-name { flex: 1; min-width: 0; height: 26px; }
+  .member { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px 0 10px; background-color: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  .member button { height: 24px; line-height: 22px; }
+  .member .step { width: 26px; padding: 0; text-align: center; }
+
+  .choice { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 6px; padding: 8px 10px 0; }
+  .status { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .with { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tinted-text); }
+  .status button { height: 24px; line-height: 22px; }
+
+  .partners {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 40px; gap: 4px; align-content: start;
+    flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 8px;
+  }
+  .empty { grid-column: 1 / -1; text-align: center; line-height: 40px; color: var(--dim); }
+  .partner {
+    display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 3px;
+    background-color: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .partner:hover { background-color: var(--hover); border-color: var(--line-strong); color: var(--text); }
+  .partner.on { background-color: var(--chosen); border-color: var(--accent); color: var(--text); }
+  .name { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .you { flex-shrink: 0; font-size: 11px; color: var(--note); }
+  .mark { flex-shrink: 0; font-size: 11px; color: var(--accent); }
+}

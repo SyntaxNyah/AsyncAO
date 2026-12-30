@@ -1,0 +1,15 @@
+<link rel="stylesheet" href="styles/ooc.css">
+<div class="ooc">
+  <div class="ooc-lines" stays-at-end="yes" if="!log.reversed"><module src="modules/ooc-lines.html"></module></div>
+  <div class="ooc-lines" if="log.reversed"><module src="modules/ooc-lines.html"></module></div>
+  <div class="ooc-help" if="ooc.hints.any || ooc.usages.any">
+    <div class="ooc-hints" if="ooc.hints.any">
+      <repeat model="ooc.hints" as="h"><div id="ooc-hint-{h.id}" class="ooc-hint" class.on="{h.on}" on-click="ooc.hint.take({h.id})"><div class="hint-text">{h.text}</div><div class="hint-detail">{h.detail}</div></div></repeat>
+    </div>
+    <repeat model="ooc.usages" as="u"><div class="ooc-usage"><span class="hint-usage">{u.text}</span> {u.detail}</div></repeat>
+  </div>
+  <div class="ooc-write">
+    <input id="ooc-name" bind="ooc.name" placeholder="OOC name">
+    <input id="ooc-text" bind="ooc.text" placeholder="OOC chat or /command" on-submit="ooc-say">
+  </div>
+</div>

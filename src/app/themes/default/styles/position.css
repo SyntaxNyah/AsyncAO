@@ -1,0 +1,23 @@
+.courtroom-screen .position {
+  position: relative; flex-shrink: 0;
+  .current { max-width: 120px; gap: 6px; background-color: var(--card); border: 1px solid var(--line-strong); }
+  .current:hover, .current.open { background-color: var(--raised); color: var(--text); }
+  .current:disabled, .current:disabled:hover { color: var(--faint); }
+  .current::after { content: "n"; font-family: "AsyncAO Icons"; font-size: 9px; rotate: 180deg; }
+  .name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .cover-all { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 10; }
+  .menu {
+    position: absolute; left: 0; bottom: 40px; z-index: 11; width: 316px; max-height: 420px; overflow-y: auto; padding: 10px;
+    display: flex; flex-direction: column; gap: 8px;
+    background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-large); box-shadow: 0 -8px 24px #00000088;
+    animation: appear 160ms ease-out;
+  }
+  .title { font-size: 13px; font-weight: 700; color: var(--dim); flex-shrink: 0; }
+  .hint { font-size: 13px; color: var(--dim); flex-shrink: 0; }
+  .places { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+  .place { position: relative; width: 143px; height: 84px; overflow: hidden; background-color: var(--inset); border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+  .place img { width: 100%; height: 100%; object-fit: cover; }
+  .place:hover { border-color: var(--line-strong); }
+  .place.on { border-color: var(--accent); }
+  .place-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 8px; font-size: 13px; color: #ffffff; background-color: #000000a8; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}

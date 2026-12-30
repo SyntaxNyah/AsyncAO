@@ -1,0 +1,34 @@
+# Qt's coding style on WebKit's base, with a 120-column limit.
+BasedOnStyle: WebKit
+ColumnLimit: 120
+Standard: Latest
+PointerAlignment: Right
+AlignAfterOpenBracket: true
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterFunction: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterEnum: false
+  AfterNamespace: false
+  AfterControlStatement: Never
+  BeforeElse: false
+BreakConstructorInitializers: BeforeColon
+AllowShortFunctionsOnASingleLine: Inline
+FixNamespaceComments: true
+NamespaceIndentation: None
+Cpp11BracedListStyle: true
+SpaceBeforeCpp11BracedList: false
+# Includes in three groups: our own headers, Qt, then the standard library.
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '^<Q'
+    Priority: 2
+  - Regex: '^<'
+    Priority: 3
+SortIncludes: CaseSensitive
+SpaceAfterTemplateKeyword: false
+QualifierAlignment: Left

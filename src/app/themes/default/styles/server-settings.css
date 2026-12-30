@@ -1,0 +1,21 @@
+.server-settings {
+  .server-setting { display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; }
+  .server-setting.changed { background-color: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+  .setting-title { display: flex; align-items: center; gap: 8px; }
+  .setting-name { flex: 1; min-width: 0; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+  .setting-state { flex: none; font-size: 12px; color: var(--dim); }
+  .setting-state.saved { color: var(--accent); }
+  .server-setting select { align-self: flex-start; min-width: min(180px, 100%); max-width: 100%; }
+  .server-setting textarea { height: 110px; }
+  .setting-secret, .setting-color { display: flex; align-items: center; gap: 8px; }
+  .setting-secret input { flex: 1; min-width: 0; }
+  .setting-color input { width: 110px; }
+  .swatch { flex: none; width: 26px; height: 26px; border: 1px solid var(--line-strong); border-radius: var(--radius-small); }
+  .setting-table { background-color: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-small); }
+  .setting-table:empty { display: none; }
+  .setting-row { display: flex; gap: 10px; padding: 5px 10px; border-top: 1px solid var(--line); }
+  .setting-row.head { border-top-width: 0; color: var(--dim); font-size: 12px; }
+  .setting-cell { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .problem { font-size: 13px; }
+  .settings-to-save { display: flex; flex: none; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
+}

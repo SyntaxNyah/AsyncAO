@@ -1,0 +1,40 @@
+/* The popup for selected words, and the + next to the line to write in. Their places are in their HTML. */
+.marks {
+  --distance: 8px; display: flex; align-items: center; gap: 2px; padding: 4px;
+  background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-large); box-shadow: 0 8px 24px #000000aa;
+  animation: marks-come 140ms ease-out;
+  .mark {
+    position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 30px; height: 30px; padding: 0 6px;
+    font-size: 15px; color: var(--soft); border-radius: var(--radius-inner); cursor: pointer;
+  }
+  .mark:hover, .mark.open { background-color: var(--raised); color: var(--text); }
+  .mark.on { background-color: var(--chosen); color: var(--tinted-text); }
+  .bold { font-weight: 700; }
+  .italic { font-style: italic; }
+  .menu-of::after { content: "n"; font-family: "AsyncAO Icons"; font-size: 9px; }
+  .steps { position: absolute; right: 2px; top: 1px; font-size: 10px; line-height: 10px; font-weight: 700; }
+  .mark-line { width: 1px; height: 20px; flex-shrink: 0; margin: 0 3px; background-color: var(--line-strong); }
+  /* Shows while the mouse is on the button. */
+  .mark-name {
+    display: none; position: absolute; left: 0; bottom: 38px; padding: 3px 9px; font-size: 13px; font-weight: 400; font-style: normal; white-space: nowrap;
+    color: var(--text); background-color: var(--inset); border: 1px solid var(--line-strong); border-radius: var(--radius-inner);
+  }
+  .mark:nth-last-child(-n+3) .mark-name { left: auto; right: 0; }
+  .mark:hover .mark-name { display: block; }
+  .mark.open .mark-name { display: none; }
+}
+.mark-menu {
+  --distance: 6px; width: 200px; padding: 5px; font-size: 14px;
+  background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-large); box-shadow: 0 8px 24px #000000aa;
+  animation: marks-come 140ms ease-out;
+  .title { padding: 4px 8px; font-size: 13px; font-weight: 700; color: var(--dim); }
+  .entry { display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 8px; border-radius: var(--radius-inner); cursor: pointer; }
+  .entry:hover { background-color: var(--raised); color: var(--text); }
+  .entry.on { background-color: var(--chosen); color: var(--text); }
+}
+:is(.marks, .mark-menu) .dot { width: 14px; height: 14px; flex-shrink: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-round); }
+.insert { width: 30px; flex-shrink: 0; padding: 0; justify-content: center; background-color: var(--card); border: 1px solid var(--line-strong); }
+.insert:hover, .insert.open { background-color: var(--raised); color: var(--text); }
+.insert:disabled, .insert:disabled:hover { color: var(--faint); }
+.insert-cover { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 10; }
+@keyframes marks-come { from { opacity: 0; } to { opacity: 1; } }

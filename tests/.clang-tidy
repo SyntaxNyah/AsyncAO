@@ -1,0 +1,4 @@
+# QFETCH declares its variables without const, expected values stand in data tables, and QVERIFY checks optionals.
+# Qt Test only calls methods, so tests stay some even without using their object.
+InheritParentConfig: true
+Checks: -misc-const-correctness,-readability-convert-member-functions-to-static,-readability-magic-numbers,-bugprone-unchecked-optional-access

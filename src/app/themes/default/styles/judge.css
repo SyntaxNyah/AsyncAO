@@ -1,0 +1,7 @@
+.judge {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 0;
+  .judge-row { display: flex; align-items: center; gap: 6px; }
+  .judge-row button { flex: 1 1 auto; padding: 0 4px; font-size: 13px; }
+  .judge-row .step { flex: none; width: 30px; font-size: 16px; }
+  .judge-side { color: var(--dim); font-size: 13px; }
+}

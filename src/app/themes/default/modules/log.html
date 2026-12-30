@@ -1,0 +1,24 @@
+<link rel="stylesheet" href="styles/log.css">
+<div class="log-tools">
+  <module src="modules/search.html" of="log" hint="Search the log" submit=""></module>
+  <select id="log-filter" bind="log.filter">
+    <option value="">Everything</option>
+    <option value="messages">Messages</option>
+    <option value="songs">Songs</option>
+    <option value="evidence">Evidence</option>
+    <option value="called">Call words</option>
+    <option value="own">My own</option>
+    <option value="green">Green text</option>
+    <option value="red">Red text</option>
+    <option value="orange">Orange text</option>
+    <option value="blue">Blue text</option>
+    <option value="yellow">Yellow text</option>
+    <option value="pink">Pink text</option>
+    <option value="cyan">Cyan text</option>
+    <option value="grey">Grey text</option>
+  </select>
+  <button id="log-saved" on-click="open(logs)">Saved</button>
+</div>
+<div class="log-unfound" if="log.unfound">Nothing in the log fits.</div>
+<div id="log" class="log" stays-at-end="yes" if="!log.reversed"><module src="modules/log-lines.html"></module></div>
+<div id="log-reversed" class="log" if="log.reversed"><module src="modules/log-lines.html"></module></div>

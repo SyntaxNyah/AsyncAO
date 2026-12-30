@@ -1,0 +1,18 @@
+<link rel="stylesheet" href="styles/judge.css">
+<div class="judge">
+  <div class="judge-row">
+    <button id="judge-testimony" on-click="judge.testimony">Testimony</button>
+    <button id="judge-examination" on-click="judge.examination">Cross-exam</button>
+    <button id="judge-notguilty" on-click="judge.notguilty">Not guilty</button>
+    <button id="judge-guilty" class="danger" on-click="judge.guilty">Guilty</button>
+  </div>
+  <div class="judge-row">
+    <div class="judge-side">Defense</div>
+    <button id="judge-defense-less" class="step" on-click="judge.defense(-1)">–</button>
+    <button id="judge-defense-more" class="step" on-click="judge.defense(1)">+</button>
+    <div class="space"></div>
+    <div class="judge-side">Prosecution</div>
+    <button id="judge-prosecution-less" class="step" on-click="judge.prosecution(-1)">–</button>
+    <button id="judge-prosecution-more" class="step" on-click="judge.prosecution(1)">+</button>
+  </div>
+</div>

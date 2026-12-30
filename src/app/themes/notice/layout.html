@@ -1,0 +1,35 @@
+<!-- What AsyncAO says about the theme in use, so it cannot be a part of that theme. -->
+<html>
+<head>
+<link rel="stylesheet" href="notice.css">
+</head>
+<body>
+<screen name="notice" class="{notice.place}">
+  <div class="notice">
+    <div class="words">
+      <div id="notice-title" class="title">{notice.title}</div>
+      <div id="notice-text" class="text">{notice.text}</div>
+      <div id="notice-file" class="file" if="notice.file">{notice.file}</div>
+      <div class="hint" if="notice.hint">{notice.hint}</div>
+    </div>
+    <div class="buttons">
+      <button id="notice-default" on-click="theme.default" if="notice.default">Use the default theme</button>
+      <button id="notice-close" on-click="notice.close" if="notice.closes">Close</button>
+    </div>
+  </div>
+</screen>
+<!-- Asks before a page that somebody else has linked opens in the browser. -->
+<screen name="link">
+  <div class="question">
+    <div class="title">Open this page in your browser?</div>
+    <div id="link-host" class="host">{link.host}</div>
+    <div id="link-address" class="address">{link.address}</div>
+    <div class="hint">This link is not from AsyncAO. The page will see your internet address.</div>
+    <div class="buttons">
+      <button id="link-yes" on-click="link.yes">Open the page</button>
+      <button id="link-no" on-click="link.no">Cancel</button>
+    </div>
+  </div>
+</screen>
+</body>
+</html>

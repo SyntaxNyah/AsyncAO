@@ -1,0 +1,29 @@
+/* Your own styles. They come after all others, so a rule here wins over one with the same selector elsewhere.
+
+   Take the comment signs away from a part to see what it does. styles/tokens.css lists every color and size there is. */
+
+/* Other colors for everything at once. */
+/*
+screen {
+  --accent: #ff8fc7; --accent-light: #ffb3d9; --chosen: #56364a;
+  --radius: 10px; --radius-inner: 8px;
+}
+*/
+
+/* A chatbox that takes more of the scene, with the name in the middle. */
+/*
+:root { --chatbox-height: 38%; }
+.stage .chatbox { background-color: #1b1030d0; border-top: 3px solid var(--accent); }
+.stage .chatbox .name { left: 50%; translate: -50%; background-color: var(--accent); color: var(--accent-ink); }
+*/
+
+/* Buttons that move a little under the mouse. */
+/*
+button { transition: translate 120ms ease-out; }
+button:hover { translate: 0 -2px; }
+*/
+
+/* Something you never use can go. */
+/*
+#open-style, #panel-style { display: none; }
+*/

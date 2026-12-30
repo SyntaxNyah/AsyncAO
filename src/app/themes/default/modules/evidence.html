@@ -1,0 +1,102 @@
+<link rel="stylesheet" href="styles/evidence.css">
+<div class="evidence">
+  <div class="evidence-tools" if="!evidence.open">
+    <div id="evidence-heading" class="evidence-heading" if="over.evidence" drag="evidence">Court Record</div>
+    <div class="pills">
+      <div id="evidence-area" click-sound="sfx-selectblip" class="pill" class.on="{evidence.area}" on-click="evidence.show(area)">Area</div>
+      <div id="evidence-own" click-sound="sfx-selectblip" class="pill" class.on="{evidence.own}" on-click="evidence.show(own)">Mine</div>
+    </div>
+    <div class="space"></div>
+    <button id="evidence-files" click-sound="sfx-selectblip" class.on="{evidence.files}" if="evidence.own" on-click="evidence.files">Files</button>
+    <button id="evidence-copy" click-sound="sfx-saveblip" if="evidence.chosen" on-click="evidence.copy"><span if="evidence.copied">Copied</span><span if="!evidence.copied && evidence.own">Add to area</span><span if="!evidence.copied && !evidence.own">Keep a copy</span></button>
+    <div id="evidence-put-away" click-sound="sfx-cancel" class="close" if="over.evidence" on-click="over(evidence)"><div class="icon icon-close"></div></div>
+  </div>
+  <div class="evidence-tools" if="evidence.open">
+    <div class="evidence-heading" if="evidence.new">New evidence</div>
+    <div class="evidence-heading" if="!evidence.new">Evidence</div>
+    <div class="space"></div>
+    <button id="evidence-delete" click-sound="sfx-cancel" class="danger" if="!evidence.new" on-click="evidence.delete">Delete</button>
+    <button id="evidence-save" click-sound="sfx-saveblip" class="strong" if="evidence.modified" on-click="evidence.save">OK</button>
+    <div id="evidence-close" click-sound="sfx-cancel" class="close" on-click="evidence.close"><div class="icon icon-close"></div></div>
+  </div>
+
+  <div if="evidence.open" sound="sfx-pageturn"></div>
+
+  <div class="record">
+    <div id="evidence-picture" class="record-picture" class.pick="{evidence.open}">
+      <img asset="{evidence.picture}" if="evidence.shown || evidence.open"><div class="evidence-blank">?</div>
+    </div>
+    <div class="record-side" if="!evidence.open">
+      <div id="evidence-title" class="record-name">{evidence.name}</div>
+      <div class="record-text" if="evidence.shown" on-click="evidence.examine">{evidence.description}</div>
+      <div class="record-text hint" if="!evidence.shown">Click a piece to pick it, and double click it to read or change it.</div>
+    </div>
+    <div class="record-side" if="evidence.open">
+      <input id="evidence-name" class="record-name" bind="evidence.draft.name" placeholder="Name" on-submit="evidence.save">
+      <div class="record-image">
+        <input id="evidence-image" bind="evidence.draft.image" placeholder="empty.png" on-submit="evidence.save">
+        <button id="evidence-choose-picture" click-sound="sfx-selectblip" class.on="{evidence.picking}" on-click="evidence.pictures"><span if="!evidence.picking">Choose…</span><span if="evidence.picking">Done</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="evidence-asks" if="evidence.asks">
+    <div class="evidence-question">Save your changes?</div>
+    <button id="evidence-asked-save" click-sound="sfx-saveblip" class="strong" on-click="evidence.save">Save</button>
+    <button id="evidence-discard" click-sound="sfx-cancel" on-click="evidence.discard">Discard</button>
+    <button id="evidence-stay" click-sound="sfx-cancel" on-click="evidence.keep-writing">Cancel</button>
+  </div>
+  <div class="evidence-asks" if="evidence.changed && !evidence.asks">
+    <div class="evidence-question">Somebody else has changed this evidence.</div>
+    <button id="evidence-newer" click-sound="sfx-selectblip" on-click="evidence.newer">Show theirs</button>
+  </div>
+
+  <div class="evidence-lists" if="evidence.files && !evidence.open">
+    <div class="evidence-save">
+      <input id="evidence-file" bind="evidence.file" placeholder="Name of the list" on-submit="evidence.files.save">
+      <button id="evidence-file-save" click-sound="sfx-saveblip" on-click="evidence.files.save"><span if="!evidence.file.known">Save</span><span if="evidence.file.known">Replace</span></button>
+      <button id="evidence-folder" on-click="evidence.files.folder">Open folder</button>
+    </div>
+    <div class="problem" if="evidence.file.failed">This name does not work. Try another one.</div>
+    <div class="hint" if="evidence.files.any">Loading a list replaces what is below.</div>
+    <div class="evidence-saved" if="evidence.files.any">
+      <repeat model="evidence.files" as="f" key="name">
+        <div id="evidence-load-{f.name}" click-sound="sfx-pageturn" class="evidence-saved-one" class.on="{f.on}" on-click="evidence.files.load({f.name})">{f.name}</div>
+      </repeat>
+    </div>
+  </div>
+
+  <div class="evidence-grid" if="!evidence.open">
+    <repeat model="evidence" as="e">
+      <div lazy="yes" id="evidence-{e.id}" click-sound="sfx-selectblip" class="evidence-item" class.on="{e.on}" on-click="evidence.choose({e.id})" on-double-click="evidence.examine({e.id})" preview="{e.id}">
+        <img asset="{e.picture}"><div class="evidence-blank">{e.name}</div>
+      </div>
+    </repeat>
+    <div id="evidence-add" click-sound="sfx-selectblip2" class="evidence-item evidence-new" on-click="evidence.add"><div class="icon icon-plus"></div></div>
+    <div class="evidence-none hint" if="evidence.none && !evidence.own">There is no evidence in this area yet.</div>
+    <div class="evidence-none hint" if="evidence.none && evidence.own">Only you see the evidence here, and it stays when you leave.</div>
+  </div>
+
+  <textarea id="evidence-description" if="evidence.open && !evidence.picking" bind="evidence.draft.description" placeholder="Description"></textarea>
+
+  <div class="evidence-pictures" if="evidence.picking">
+    <div class="evidence-find">
+      <module src="modules/search.html" of="evidence" hint="Search pictures" submit=""></module>
+      <div class="hint" if="evidence.pictures.any">{evidence.pictures.count}</div>
+    </div>
+    <div class="evidence-grid">
+      <repeat model="evidence.pictures" as="p" key="name">
+        <div lazy="yes" id="evidence-pick-{p.name}" click-sound="sfx-selectblip" class="evidence-item" class.on="{p.on}" on-click="evidence.pictures.pick({p.name})" on-double-click="evidence.pictures">
+          <img asset="{p.picture}"><div class="evidence-blank">{p.name}</div>
+          <div class="evidence-only-own" if="p.own">Only you</div>
+        </div>
+      </repeat>
+      <div class="evidence-none hint" if="evidence.searching">Asking the server for its pictures…</div>
+      <div class="evidence-none hint" if="!evidence.searching && !evidence.pictures.any">No pictures found. You can still write the name of a picture above.</div>
+    </div>
+  </div>
+
+  <div class="evidence-foot" if="evidence.playing && !evidence.own && !evidence.new">
+    <button id="evidence-present" click-sound="sfx-selectblip2" class.on="{evidence.presented}" disabled="{evidence.unpicked}" on-click="evidence.present"><span if="!evidence.presented">Present</span><span if="evidence.presented">Presenting with your next message</span></button>
+  </div>
+</div>

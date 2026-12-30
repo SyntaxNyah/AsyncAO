@@ -1,0 +1,23 @@
+.ooc {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--line);
+
+  .ooc-lines { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; gap: 4px; padding: 8px 12px; font-size: var(--log-size); user-select: text; }
+  .ooc-line { flex-shrink: 0; }
+  .ooc-from { font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
+  .server .ooc-from { color: var(--note); }
+  .ooc-words { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); }
+  .link { color: var(--accent); cursor: pointer; }
+  .link:hover, .link:focus-visible { color: var(--accent-light); text-decoration: underline; }
+  .ooc-help { flex: none; padding: 4px; background-color: var(--card); border-top: 1px solid var(--line-strong); }
+  .ooc-hints { max-height: 182px; overflow: auto; }
+  .ooc-hint { display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 8px; border-radius: var(--radius-inner); }
+  .ooc-hint:hover { background-color: var(--hover); }
+  .ooc-hint.on { background-color: var(--chosen); }
+  .hint-text { flex: none; max-width: 70%; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hint-detail { flex: 1; min-width: 0; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ooc-usage { padding: 3px 8px; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+  .hint-usage { color: var(--accent); }
+  .ooc-write { display: flex; gap: 6px; padding: 8px 10px; flex-shrink: 0; }
+  .ooc-write input { flex: 1; min-width: 0; }
+  .ooc-write #ooc-name { width: 96px; flex: none; }
+}

@@ -1,0 +1,42 @@
+<!-- Every screen has a file with its elements and one with its own styles; what several of them use is in styles/ and
+     modules/. README.md says how all of it works. -->
+<html>
+<head>
+<title>Default</title>
+<meta name="format" content="3">
+<meta name="version" content="1.0">
+<meta name="author" content="SyntaxNyah">
+<meta name="license" content="GPL-3.0">
+<meta name="description" content="Dark and calm.">
+<!-- The panels of the courtroom, in the order of their tabs. -->
+<meta name="panel" content="log" title="Log">
+<meta name="panel" content="ooc" title="OOC">
+<meta name="panel" content="areas" title="Areas">
+<meta name="panel" content="players" title="Players">
+<meta name="panel" content="evidence" title="Evidence" start="closed" opens="over" shown-by="evidence.open">
+<meta name="panel" content="music" title="Music">
+<meta name="panel" content="sound" title="Sound">
+<meta name="panel" content="pairing" title="Pairing" start="closed">
+<meta name="panel" content="style" title="Style" start="closed">
+<meta name="panel" content="commands" title="Commands" start="closed">
+<meta name="panel" content="server" title="Server settings" start="closed">
+<meta name="panel" content="emote" title="Emote" start="closed" size="360 308">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/icons.css">
+<link rel="stylesheet" href="styles/controls.css">
+<link rel="subtheme" href="subthemes/opendyslexic/" title="OpenDyslexic">
+</head>
+<body>
+<module src="screens/servers.html"></module>
+<module src="screens/wardrobe.html"></module>
+<module src="screens/courtroom.html"></module>
+<module src="screens/panel.html"></module>
+<module src="screens/recording.html"></module>
+<module src="screens/settings.html"></module>
+<module src="screens/logs.html"></module>
+<module src="screens/demo.html"></module>
+<module src="screens/about.html"></module>
+<module src="screens/update.html"></module>
+<link rel="stylesheet" href="my/changes.css">
+</body>
+</html>

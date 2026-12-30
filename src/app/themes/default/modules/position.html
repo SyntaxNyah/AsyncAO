@@ -1,0 +1,22 @@
+<link rel="stylesheet" href="styles/position.css">
+<div class="position">
+  <div id="position" scroll-through="position" class="pill current" class.open="{position.open}" disabled="{position.off}" on-click="position.list">
+    <div class="name">{position}</div>
+  </div>
+  <div id="position-cover" class="cover-all" if="position.open" on-click="position.list"></div>
+  <div class="menu" if="position.open">
+    <div class="title">Position</div>
+    <div class="places" if="position.any">
+      <repeat model="position.list" as="p" key="name">
+        <div id="position-{p.name}" class="place" class.on="{p.on}" on-click="position.pick({p.name})">
+          <img asset="{p.picture}" if="p.picture">
+          <div class="no-picture" if="!p.picture"></div>
+          <div class="place-name">{p.name}</div>
+        </div>
+      </repeat>
+    </div>
+    <div class="hint" if="position.searching">Looking for places…</div>
+    <div class="hint" if="!position.searching && !position.any">This background shows no other places.</div>
+    <button id="position-usual" if="position.changed" on-click="position.pick">Back to {position.usual}</button>
+  </div>
+</div>

@@ -1,0 +1,513 @@
+<link rel="stylesheet" href="screens/settings.css">
+<screen name="settings" class="settings-screen">
+  <div class="banner">
+    <module src="modules/server-tabs.html"></module>
+    <div class="space"></div>
+    <button id="back" on-click="back">Back</button>
+  </div>
+  <div class="tabs">
+    <div class="title">Settings</div>
+    <module src="modules/search.html" of="settings" hint="Search" submit=""></module>
+    <div id="tab-general" class="tab" class.on="{settings.tab.general}" on-click="settings.tab(general)">General</div>
+    <div id="tab-theme" class="tab" class.on="{settings.tab.theme}" on-click="settings.tab(theme)">Theme</div>
+    <div id="tab-assets" class="tab" class.on="{settings.tab.assets}" on-click="settings.tab(assets)">Assets</div>
+    <div id="tab-audio" class="tab" class.on="{settings.tab.audio}" on-click="settings.tab(audio)">Audio</div>
+    <div id="tab-chat" class="tab" class.on="{settings.tab.chat}" on-click="settings.tab(chat)">Chat</div>
+    <div id="tab-hotkeys" class="tab" class.on="{settings.tab.hotkeys}" on-click="settings.tab(hotkeys)">Hotkeys</div>
+    <div id="tab-accounts" class="tab" class.on="{settings.tab.accounts}" on-click="settings.tab(accounts)">Accounts</div>
+    <div id="tab-network" class="tab" class.on="{settings.tab.network}" on-click="settings.tab(network)">Network</div>
+    <div id="tab-updates" class="tab" class.on="{settings.tab.updates}" on-click="settings.tab(updates)">Updates</div>
+  </div>
+  <div id="settings-content" class="content" key="{settings.tab}">
+    <div class="page" if="settings.search.any || settings.tab == 'general'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Identity</div>
+        <div class="line">
+          <div class="name">Showname</div>
+          <div class="value">
+            <input id="settings-showname" bind="chat.showname" placeholder="The name of your character">
+            <div class="hint">The name over your messages, on servers that allow one of your own.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">OOC name</div>
+          <div class="value">
+            <input id="settings-ooc-name" bind="chat.oocName" placeholder="Your name out of character">
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Discord</div>
+        <div class="line">
+          <div class="name">Presence</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="discord-presence" bind="discord.presence">Show on my profile that I play</label>
+            <div class="hint">While the Discord app runs on this computer.</div>
+          </div>
+        </div>
+        <div class="line" if="discord.presence">
+          <div class="name"></div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="discord-server" bind="discord.server">With the name of the server</label>
+            <div class="hint">A server you joined by its address is never named.</div>
+            <label class="tick"><input type="checkbox" id="discord-character" bind="discord.character">With my character</label>
+            <label class="tick"><input type="checkbox" id="discord-showname" bind="discord.showname">With my showname</label>
+            <label class="tick"><input type="checkbox" id="discord-area" bind="discord.area">With the area I am in</label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.search.any || settings.tab == 'theme'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Theme</div>
+        <div class="line">
+          <div class="name">Theme</div>
+          <div class="value">
+            <select id="theme-name" bind="theme.name"><repeat model="themes" as="t"><option value="{t.id}">{t.title}</option></repeat></select>
+            <div class="hint" if="theme.author">{theme.description} By {theme.author}, version {theme.version}</div>
+          </div>
+        </div>
+        <div class="line" if="theme.subthemes.any">
+          <div class="name">Variant</div>
+          <div class="value">
+            <select id="theme-subtheme" bind="theme.subtheme">
+              <option value="">As the server asks</option>
+              <repeat model="theme.subthemes" as="s"><option value="{s.id}">{s.title}</option></repeat>
+            </select>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Font</div>
+          <div id="theme-font" class="value name">{theme.font}</div>
+        </div>
+        <div class="line">
+          <div class="name">Interface size</div>
+          <div class="value">
+            <select id="text-interface-size" class="font-size" bind="text.interfaceSize"><option value="75">75%</option><option value="90">90%</option><option value="100">100%</option><option value="110">110%</option><option value="125">125%</option><option value="150">150%</option><option value="175">175%</option><option value="200">200%</option></select>
+            <div class="hint">Makes everything larger or smaller, also buttons and pictures.</div>
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Your own</div>
+        <div class="line">
+          <div class="name">Themes</div>
+          <div class="value">
+            <div class="buttons">
+              <button id="theme-copy" on-click="theme.copy">Copy this theme</button>
+              <button id="theme-folder" on-click="theme.folder">Show my themes</button>
+            </div>
+            <div class="hint">What you save in the files of the copy shows here at once. Its README.md says how themes work.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Layout</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="theme-locked" bind="theme.locked">Lock the layout</label>
+            <div class="hint">The mouse can no longer pull edges to another size or panels out of their place. Each theme has its own lock.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Sizes</div>
+          <div class="value">
+            <div class="buttons"><button id="reset-sizes" on-click="sizes.reset">Reset UI</button></div>
+            <div class="hint">Everything you have pulled to another size goes back to how the theme has it.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.search.any || settings.tab == 'assets'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Where pictures and sounds come from</div>
+        <div class="line">
+          <div class="name">On this computer</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="media-folders" bind="media.useFolders">My folders</label>
+            <label class="tick"><input type="checkbox" id="media-packages" bind="media.usePackages">Packages</label>
+            <div class="hint">What is found here is not downloaded.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Internet</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="media-web" bind="media.useWeb">The address that the server gives</label>
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">My folders</div>
+        <div class="folder-line" if="media.folders.none"><div class="hint">None yet. A folder of AO2, such as C:\AO2\base, can be used as it is.</div></div>
+        <repeat model="media.folders" as="f">
+          <div class="folder-line">
+            <div class="path">{f.path}</div>
+            <div class="problem" if="f.missing">Not found</div>
+            <button id="media-folder-{f.id}-remove" on-click="media.folder.remove({f.id})">Remove</button>
+          </div>
+        </repeat>
+        <div class="folder-line">
+          <input id="media-folder" bind="media.folder" placeholder="The path of a folder" on-submit="media.folder.add">
+          <button id="media-folder-browse" if="media.folder.browsable" on-click="media.folder.browse">Browse…</button>
+          <button id="media-folder-add" on-click="media.folder.add" disabled="{media.folder.unusable}">Add</button>
+        </div>
+        <div class="hint">The first folder that has a file wins.</div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Extra asset hosts</div>
+        <div class="folder-line" if="!media.hosts.server"><div class="hint">Join a server first. Each has its own.</div></div>
+        <div class="line" if="media.hosts.server">
+          <div class="name">For the server</div>
+          <div class="value"><select id="media-hosts-server" bind="media.hosts.server"><repeat model="media.hosts.servers" as="s"><option value="{s.id}">{s.title}</option></repeat></select></div>
+        </div>
+        <repeat model="media.hosts" as="h">
+          <div class="folder-line">
+            <div class="path">{h.address}</div>
+            <button id="media-host-{h.id}-up" if="!h.first" on-click="media.host.up({h.id})">Up</button>
+            <button id="media-host-{h.id}-remove" on-click="media.host.remove({h.id})">Remove</button>
+          </div>
+        </repeat>
+        <div class="folder-line" if="media.hosts.server">
+          <input id="media-host" bind="media.host" placeholder="https://…" on-submit="media.host.add">
+          <button id="media-host-add" on-click="media.host.add" disabled="{media.host.unusable}">Add</button>
+        </div>
+        <div class="problem" if="media.host.problem == 'address'">It has to begin with http:// or https://.</div>
+        <div class="problem" if="media.host.problem == 'known'">This address is already asked.</div>
+        <div class="problem" if="media.host.problem == 'full'">No more fit. Remove one first.</div>
+        <div class="hint">Asked in this order for files that the server does not have.</div>
+      </div>
+    </div>
+    <div class="page" if="settings.search.any || settings.tab == 'audio'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Volume</div>
+        <module src="modules/volume.html"></module>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Output</div>
+        <div class="line">
+          <div class="name">Device</div>
+          <div class="value">
+            <select id="audio-device" bind="audio.device">
+              <option value="">As the system has it</option>
+              <repeat model="audio.devices" as="d"><option value="{d.id}">{d.name}</option></repeat>
+            </select>
+            <div class="hint">While the chosen one is not connected, the system's own plays.</div>
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Blips</div>
+        <div class="line">
+          <div class="name">How often</div>
+          <div class="value">
+            <div class="slider"><div class="label">Letters for one</div><input type="range" id="audio-letters-per-blip" bind="audio.lettersPerBlip" min="0" max="10"><div class="number">{audio.lettersPerBlip}</div></div>
+            <div class="hint">0 plays a single blip at the start of a message.</div>
+            <label class="tick"><input type="checkbox" id="audio-blips-on-spaces" bind="audio.blipsOnSpaces">Also on spaces</label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.search.any || settings.tab == 'chat'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Messages</div>
+        <div class="line">
+          <div class="name">Styles</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-styles" bind="chat.styles">Show how others style their characters and letters</label>
+            <div class="hint">Off shows every message as in AO2. It counts from the next message on.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Names</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-shownames" bind="chat.shownames">Show the names that others have chosen</label>
+            <div class="hint">Off shows the names of their characters.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Sounds</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-sound-without-preanimation" bind="chat.soundWithoutPreanimation">Play the sound I choose also without a preanimation</label>
+            <label class="tick"><input type="checkbox" id="chat-keeps-sound" bind="chat.keepsSound">Keep it for the messages after that</label>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Emotes</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-emote-preview" bind="chat.emotePreview">Show the one under the mouse large</label>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Commands</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-command-hints" bind="chat.commandHints">Help me write them in the OOC chat</label>
+            <div class="hint">On servers that list their commands. Tab takes the one that is marked.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Chatboxes</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-own-chatboxes" bind="chat.ownChatboxes">Show those that characters bring</label>
+            <label class="tick"><input type="checkbox" id="chat-stickers" bind="chat.stickers">Show stickers over them</label>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Objection!</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-objection-stops-music" bind="chat.objectionStopsMusic">Stop the music when I object</label>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Text</div>
+          <div class="value">
+            <div class="slider"><div class="label">Each letter</div><input type="range" id="chat-letter-time" bind="chat.letterTime" min="0" max="150"><div class="number">{chat.letterTime} ms</div></div>
+            <div class="slider"><div class="label">Next message</div><input type="range" id="chat-text-stay" bind="chat.textStay" min="0" max="3000" step="50"><div class="number">{chat.textStay} ms</div></div>
+            <div class="hint">AO2 takes 40 ms for a letter and waits 200 ms before the next message. With 0 there, messages interrupt each other.</div>
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Logs</div>
+        <div class="line">
+          <div class="name">Lines</div>
+          <div class="value">
+            <div class="slider"><div class="label">Keep</div><input type="range" id="log-length" bind="log.length" min="50" max="2000" step="50"><div class="number">{log.length}</div></div>
+            <label class="tick"><input type="checkbox" id="log-newest-first" bind="log.newestFirst">Newest at the top</label>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Times</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="log-times" bind="log.times">Show when each line came</label>
+            <input id="log-time-format" bind="log.timeFormat" if="log.times">
+            <div class="hint" if="log.times">HH:mm:ss is 21:05:09, and h:mm AP is 9:05 PM.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Files</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="log-saves" bind="log.saves">Save what is said, in character and out of it</label>
+            <label class="tick"><input type="checkbox" id="log-saves-demos" bind="log.savesDemos">Record visits as demos, to watch them again</label>
+            <div class="buttons"><button id="open-logs" on-click="open(logs)">Saved logs</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Alerts</div>
+        <div class="line">
+          <div class="name">Call words</div>
+          <div class="value">
+            <input id="alerts-words" bind="alerts.words" placeholder="Phoenix, Nick">
+            <div class="hint">When somebody says one of them, a sound plays, the window blinks and the log marks the line. Commas go between them.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Their sound</div>
+          <div class="value"><input id="alerts-word-sound" bind="alerts.wordSound"></div>
+        </div>
+        <div class="line">
+          <div class="name">Desktop</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="alerts-notifications" bind="alerts.notifications">Notify me there while I do something else</label>
+            <div class="hint">Only on Windows so far.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Moderators</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="alerts-moderator-calls" bind="alerts.moderatorCalls">Tell me when somebody calls a moderator</label>
+            <div class="hint">Servers only tell their moderators.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Their sound</div>
+          <div class="value">
+            <input id="alerts-moderator-call-sound" bind="alerts.moderatorCallSound">
+            <div class="hint">Names of sounds that the server has, like in a character's files.</div>
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Effects</div>
+        <div class="line">
+          <div class="name">Scene</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-shakes" bind="chat.shakes">Shaking</label>
+            <label class="tick"><input type="checkbox" id="chat-effects" bind="chat.effects">Flashes and pictures over the scene</label>
+            <label class="tick"><input type="checkbox" id="chat-slides" bind="chat.slides">Slides from one position to another</label>
+            <div class="hint">Shaking and slides also stay off while the system asks for less motion.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Pair groups</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-comments" bind="chat.comments">Comments in the corner of the scene</label>
+            <div class="hint">Without them, comments are only in the log.</div>
+            <label class="tick"><input type="checkbox" id="chat-groupsAsCommentary" bind="chat.groupsAsCommentary">Show every group as commentary</label>
+            <div class="hint">Only for you, whatever the group or the server has picked.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Pictures</div>
+          <div class="value">
+            <select id="chat-scaling" bind="chat.scaling">
+              <option value="">By their size</option>
+              <option value="smooth">Smooth</option>
+              <option value="pixel">Sharp pixels</option>
+            </select>
+            <div class="hint">For characters and backgrounds that do not say it themselves. By their size, small ones stay sharp and large ones are smooth.</div>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Animations</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="chat-frame-effects" bind="chat.frameEffects">Effects and sounds on single frames</label>
+            <div class="hint">What characters bring for their own animations, also known as FrameFX. Off also leaves it out of your messages.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.search.any || settings.tab == 'hotkeys'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Hotkeys</div>
+        <module src="modules/hotkeys.html"></module>
+      </div>
+    </div>
+    <div class="page" if="settings.search.any || settings.tab == 'accounts'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Logins on servers</div>
+        <div id="accounts-none" class="hint" if="accounts.none">None yet. Log in on a server, from its list of players, and let AsyncAO remember it.</div>
+        <repeat model="accounts" as="a">
+          <div class="account">
+            <div class="folder-line">
+              <div class="path">{a.name}</div>
+              <button id="account-{a.id}-change" if="!a.changing" on-click="accounts.change({a.id})">Change</button>
+              <button id="account-{a.id}-forget" on-click="accounts.forget({a.id})">Forget</button>
+            </div>
+            <div class="hint address">{a.address}</div>
+            <label class="tick"><input type="checkbox" id="account-{a.id}-automatic" bind="accounts.automatic.{a.id}">Log in by itself when I join</label>
+            <div class="problem" if="a.automatic && a.unencrypted">The connection to this server is not encrypted, so others on the way could read the password each time.</div>
+            <div class="problem" if="a.forgotten">This computer does not store passwords. AsyncAO forgets it when you quit.</div>
+            <div class="folder-line" if="a.changing">
+              <div class="path">The server asks for</div>
+              <select id="account-method" bind="accounts.method">
+                <option value="password">Only a password</option>
+                <option value="basic">Username and password</option>
+              </select>
+            </div>
+            <div class="folder-line" if="a.changing">
+              <input id="account-username" if="accounts.method == 'basic'" bind="accounts.username" placeholder="Username" on-submit="accounts.save">
+              <input id="account-password" type="password" bind="accounts.password" placeholder="Password" on-submit="accounts.save">
+              <button id="account-cancel" on-click="accounts.cancel">Cancel</button>
+              <button id="account-save" class="strong" disabled="{accounts.unready}" on-click="accounts.save">Save</button>
+            </div>
+          </div>
+        </repeat>
+        <div class="hint" if="!accounts.none">Changes only what AsyncAO remembers, not the password on the server.</div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Other passwords</div>
+        <div class="folder-line">
+          <div class="path">Proxy</div>
+          <div id="account-proxy-none" class="hint" if="!accounts.proxy">None</div>
+          <button id="account-proxy-change" on-click="settings.tab(network)">Change</button>
+          <button id="account-proxy-forget" if="accounts.proxy" on-click="accounts.proxy.forget">Forget</button>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.search.any || settings.tab == 'network'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Connection</div>
+        <div class="line">
+          <div class="name">Lost connections</div>
+          <div class="value"><label class="tick"><input type="checkbox" id="network-reconnects" bind="network.reconnects">Connect again and take my character back</label></div>
+        </div>
+        <div class="line">
+          <div class="name">Server list</div>
+          <div class="value">
+            <input id="server-list-address" bind="servers.listAddress" class.wrong="{servers.listAddress.wrong}" placeholder="https://…">
+            <div id="server-list-wrong" class="problem" if="servers.listAddress.wrong">The address must start with https:// or http://. The usual list is used.</div>
+            <div class="hint">Another master server to get the public servers from. Empty for the usual ones.</div>
+          </div>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Proxy</div>
+        <div class="line">
+          <div class="name">Connect</div>
+          <div class="value">
+            <select id="proxy-mode" bind="network.proxy.mode">
+              <option value="System">Use the system's settings</option>
+              <option value="Direct">No proxy</option>
+              <option value="Manual">Manual</option>
+            </select>
+            <div class="hint">New connections use the proxy. Those already open stay as they are.</div>
+          </div>
+        </div>
+        <div class="manual" if="network.proxy.mode == 'Manual'">
+          <div class="line">
+            <div class="name">Address</div>
+            <div class="value">
+              <input id="proxy-address" bind="network.proxy.address" class.wrong="{network.proxy.problem}">
+              <div id="proxy-problem" class="problem" if="network.proxy.problem">{network.proxy.problem}</div>
+            </div>
+          </div>
+          <div class="line">
+            <div class="name">User name</div>
+            <div class="value">
+              <input id="proxy-user" bind="network.proxy.user">
+            </div>
+          </div>
+          <div class="line">
+            <div class="name">Password</div>
+            <div class="value">
+              <input id="proxy-password" type="password" bind="network.proxy.password">
+              <div id="password-forgotten" class="problem" if="network.proxy.password.forgotten">This system has no password store that can be used, so the password is forgotten when AsyncAO closes.</div>
+            </div>
+          </div>
+          <div class="line">
+            <div class="name">Not used for</div>
+            <div class="value">
+              <input id="proxy-bypass" bind="network.proxy.bypass">
+              <div class="hint">Addresses with commas between them, such as localhost, .lan</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page" if="settings.search.any || settings.tab == 'updates'">
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">This version</div>
+        <div class="version-line">
+          <div id="update-version" class="version">{update.version}</div>
+          <div class="badge" class.early="{update.prerelease}" if="update.kind">{update.kind}</div>
+          <div class="space"></div>
+          <button id="update-check" on-click="update.check" disabled="{update.checking}" if="!update.development">{update.check.label}</button>
+        </div>
+        <div id="update-status" class="hint" class.problem="{update.status.failed}" if="update.status">{update.status}</div>
+        <div id="update-offer" class="version-line offer" if="update.offer">
+          <div class="version">{update.offer.version}</div>
+          <div class="badge" class.early="{update.offer.prerelease}">{update.offer.kind}</div>
+          <div class="hint">New version available</div>
+          <div class="space"></div>
+          <button id="update-open" class="strong" on-click="update.open">Patch notes &amp; install…</button>
+        </div>
+      </div>
+      <div class="box" found-by="{settings.search}">
+        <div class="box-title">Options</div>
+        <div class="line">
+          <div class="name">Check</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="updates-check" bind="updates.check">When AsyncAO starts</label>
+          </div>
+        </div>
+        <div class="line">
+          <div class="name">Pre-releases</div>
+          <div class="value">
+            <label class="tick"><input type="checkbox" id="updates-prereleases" bind="updates.prereleases">Offer them too</label>
+            <div class="hint">Off: stable releases only.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <module src="modules/server-notices.html"></module>
+</screen>

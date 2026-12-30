@@ -18,39 +18,88 @@ jobs:
     uses: ./.github/workflows/lint.yml
 
   test:
-    name: Tests (${{ matrix.os }})
-    # A lint failure is cheaper to find than three race runs, so they wait for it; skipped is fine when the caller
-    # linted already.
+    name: Tests (${{ matrix.target.os }})
+    # Skipped is fine when the caller linted already.
     needs: lint
     if: ${{ !cancelled() && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    runs-on: ${{ matrix.target.os }}
+    container: ${{ matrix.target.container }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-24.04, shell: bash }
-          - { os: windows-2025, shell: "msys2 {0}" }
-          - { os: macos-15, shell: bash }
+        target:
+          - { os: windows-2025 }
+          - { os: ubuntu-24.04, container: "almalinux:9" }
+          - { os: macos-26 }
     defaults:
       run:
-        shell: ${{ matrix.shell }}
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-build
-        with:
-          go-cache-key-file: .github/workflows/checks.yml
-      - name: Race tests
-        run: go test -race -timeout 600s -count=1 ./...
-      # Linux only, sharing this job's setup; !cancelled() so failed tests don't hide the gates.
-      - name: Benchmarks
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: go test -run=NONE -bench=. -benchmem -benchtime=200ms -count=6 ./... | tee bench.txt
-      - name: Benchmark alloc gates
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: bash scripts/check-bench.sh bench.txt
-      - if: ${{ !cancelled() && runner.os == 'Linux' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: benchmarks
-          path: bench.txt
+      - name: Configure
+        run: cmake -S . -B build/tests -DCMAKE_BUILD_TYPE=Release -DASYNCAO_QT_CHECKS=ON
+      - name: Build
+        run: cmake --build build/tests
+      - name: Tests
+        env:
+          QTEST_FUNCTION_TIMEOUT: 120000 # A test that hangs crashes, which shows where.
+        run: |
+          # On Linux, Qt only gets OpenGL from an X server.
+          if [ "$RUNNER_OS" = Linux ]; then display=(xvfb-run -a); fi
+          "${display[@]}" ctest --test-dir build/tests --parallel 3 --timeout 300 --output-on-failure
+      # Qt prints no stack there, but macOS writes one into a file.
+      - name: Crashes on macOS
+        if: ${{ failure() && runner.os == 'macOS' }}
+        run: |
+          sleep 20 # macOS takes a moment to write them
+          python3 - <<'EOF'
+          import glob, json, os
+          for path in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*.ips')):
+              with open(path) as file:
+                  file.readline()
+                  report = json.load(file)
+              print(f"\n{report['procName']}: {report.get('exception')}")
+              for number, thread in enumerate(report['threads']):
+                  print(f"Thread {number}{' crashed' if thread.get('triggered') else ''}")
+                  for frame in thread['frames'][:60 if thread.get('triggered') else 12]:
+                      image = report['usedImages'][frame['imageIndex']].get('name', '?')
+                      print(f"  {image}: {frame.get('symbol', hex(frame['imageOffset']))}")
+          EOF
+      - name: Failed tests again in the debugger (macOS)
+        if: ${{ failure() && runner.os == 'macOS' }}
+        env:
+          QTEST_FUNCTION_TIMEOUT: 120000
+        run: |
+          # The log has lines like "12:mainwindow"; pixels_2 is another run of tst_pixels.
+          cut -d: -f2 build/tests/Testing/Temporary/LastTestsFailed.log | while read -r name; do
+            program=$(find build/tests -type f \( -name "tst_$name" -o -name "tst_${name%_*}" \) -perm -u+x | head -n 1)
+            [ -n "$program" ] || continue
+            echo "::group::$name"
+            # macOS has no timeout command.
+            perl -e 'alarm 240; exec @ARGV' lldb --batch -o run -k 'bt all' -k quit -- "$program" < /dev/null 2>&1 \
+              | tail -n 300 || true
+            echo "::endgroup::"
+          done
+
+  # A build of its own: clang-tidy takes longer than the compiler.
+  strict:
+    name: Warnings and clang-tidy
+    needs: lint
+    if: ${{ !cancelled() && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
+    runs-on: windows-2025
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-build
+      - name: Configure
+        run: >-
+          cmake -S . -B build/strict -DCMAKE_BUILD_TYPE=Release
+          -DASYNCAO_CLANG_TIDY=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+      # Past the first error, so that one run shows all of them.
+      - name: Build
+        run: cmake --build build/strict -- -k 0

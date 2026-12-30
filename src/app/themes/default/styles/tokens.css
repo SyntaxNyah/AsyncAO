@@ -1,0 +1,54 @@
+/* The colors, sizes and fonts of every screen. Most of a new look is made by changing only these. A screen can set any of
+   them again for itself, as the About screen and the court record do. */
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-Regular.ttf"); }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-Bold.ttf"); font-weight: 700; }
+
+screen {
+  /* Backgrounds, from the lowest to the highest. */
+  --inset: #18181c;         /* fields to write in, lists that lie deeper */
+  --drawer: #1f1f24;        /* the panels beside the courtroom */
+  --panel: #24242a;         /* the screens themselves, and windows */
+  --card: #2b2b32;          /* cards, menus */
+  --hover: #2e2e35;         /* a row under the mouse */
+  --raised: #40404a;        /* a button under the mouse */
+  --shade: #0c0c0fb8;       /* over the screen while a window is open */
+
+  /* Lines around and between things; also buttons at rest. */
+  --line: #34343c; --line-strong: #484854;
+
+  /* Text, from the strongest to the weakest. */
+  --text: #ebebeb; --soft: #d0d0d5; --dim: #a0a0a6; --faint: #66666c;
+
+  /* What is chosen, ticked or most important, and the text on it. */
+  --accent: #78aaff; --accent-light: #93bbff; --accent-ink: #10141c;
+  --tinted: #38445f; --tinted-line: #6388ca; --tinted-text: #bbd4ff; --chosen: #364156;
+  --selection-bg: #3d5f9e;  /* behind selected text */
+
+  /* Mistakes and everything that cannot be undone. */
+  --danger: #eb5050; --danger-soft: #f08c8c; --danger-line: #5a3434; --danger-back: #2a2226;
+
+  --note: #e6c35c;          /* remarks */
+  --gold: #ffb020;          /* stars, early versions */
+
+  /* The letters of everything, and how large they are in messages, in the names above them and in logs. A chatbox that a
+     character brings has its own. */
+  --font: "Inter"; --font-size: 14px;
+  --message-size: 20px; --speaker-size: 14px; --log-size: 14px;
+
+  /* The height of buttons and fields, and the size of a character's icon. */
+  --control: 30px; --icon: 64px;
+
+  /* Corners. With all of them at 0 nothing is round. */
+  --radius: 6px;            /* buttons, fields, cards */
+  --radius-inner: 5px;      /* something inside one of those */
+  --radius-small: 4px; --radius-large: 8px; --radius-window: 10px;
+  --radius-round: 999px;    /* dots, badges, sliders */
+
+  /* Colored words of messages. */
+  --chat-green: #00f700; --chat-red: #f70039; --chat-orange: #f77339; --chat-blue: #6bc6f7;
+  --chat-yellow: #f7f700; --chat-pink: #f773f7; --chat-cyan: #80f7f7; --chat-grey: #a0b5cd;
+  --chat-code: #74747e;     /* \b, { and other codes in the line to write in */
+
+  display: block; height: 100vh; background-color: var(--panel); color: var(--soft);
+  font-family: var(--font), "Inter"; font-size: var(--font-size);
+}

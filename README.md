@@ -1,139 +1,76 @@
 # AsyncAO
 
-**A maximum-performance Attorney Online 2 client written in Go.** Zero-fallback
-asset streaming, learned formats, three-tier caching, lock-free hot paths, a
-zero-allocation render loop  and full AO2 ≥ 2.6/2.8 pairing.
+**A fast Attorney Online 2 client, written in C++ with Qt 6.** It streams the characters, backgrounds and
+sounds of a server while you play, so there is nothing to download first.
 
-Made by **SyntaxNyah**, because people shouldn't have to download 20 gigabytes
-of files to play, client lookups shouldn't take ages, and the stock AO2 client
-is, let's be honest, a bit slow. AsyncAO streams exactly the assets it needs,
-learns what formats your server ships (one probe per asset, ever), caches
-everything in memory and on disk, and renders without allocating.
+Made by **SyntaxNyah**, because people shouldn't have to download 20 gigabytes of files to play.
 
 <p align="center">
-  <img src="internal/ui/assets/mayo.png" alt="Mayo — the AsyncAO mascot and app icon" width="220"><br>
+  <img src="src/app/themes/default/images/mayo.png" alt="Mayo — the AsyncAO mascot and app icon" width="220"><br>
   <sub><b>Mayo</b> — the AsyncAO mascot &amp; app icon, by <a href="https://www.instagram.com/hlenbchan2">hlenbchan</a> (see <a href="#mayo--the-mascot--app-icon">Credits</a>)</sub>
 </p>
 
+> **This is a preview.** The released versions 1 and 2 of AsyncAO were written in Go; this is the client that
+> follows them. The two share no settings. The code of version 2 is in the
+> [`v2.*` tags](https://github.com/SyntaxNyah/AsyncAO/tags).
+
 ## Highlights
 
-- **Built for speed** — zero-fallback asset streaming (exactly one network probe
-  per asset; the first probe *learns* what formats your server ships, so later
-  loads resolve in <100 ns without touching the network), a three-tier cache
-  (64 MiB GPU textures — full animations downscale to fit a 500 MiB budget
-  — / 128 MiB raw bytes / on-disk by full URL), and a
-  **zero-allocation render loop**. Cold-loading a
-  200-character server costs ~285 probes, not thousands.
-- **Easy on your GPU and battery** — a real frame limiter, not vsync: a static
-  courtroom renders *nothing at all* (near-zero GPU), and the client only redraws
-  the moment something actually changes — typing, an animation, a packet, input.
-  Every rate is a slider (active / idle / background), and sound stays smooth even
-  at a 1 fps cap, so a 165 Hz laptop stops burning its GPU and fan on a quiet room.
-  Minimising the window stops the *drawing* only — the session keeps pumping at
-  exactly the rate a focused one does, so a tab can sit idle all day.
-- **Two servers at once** — every connection is a tab, and any background tab can
-  be **popped out into a floating, movable, resizable second client** you watch
-  or play alongside the main one (click it to take control; full-theme view with
-  zoom + pan). Drag a tab downward to tear it off, Chrome-style.
-- **Live layout editor** — drag and resize *every* box on both the default and
-  Legacy layouts: the viewport, log, music, the IC input and each of its controls
-  (colour, showname, sound, the FX button), the movable evidence
-  window, even torn-off panels — with undo/redo and Tab-cycle. Custom themes can
-  position the IC controls separately too (via `courtroom_design.ini`). Your layout
-  persists across sessions.
-- **In-app self-update** — AsyncAO checks GitHub Releases on launch and updates
-  itself in place, with a "What's new" panel. Install once; no more hand-shipped
-  builds.
-- **Talks to every modern AO server** — KFO-Server, tsuserver3 / tsuserverCC,
-  Athena / Nyathena, Akashi, witches and Ferris-AO, including a dedicated **KFO
-  compatibility mode**. WebSocket-only (AO2 2.11-compatible); legacy raw-TCP
-  servers are intentionally unsupported (the server list hides them, and has a
-  guide for their owners).
-- **Speaks both wire formats** — the classic FantaCode (`HEADER#a#b#…#%`) *and*
-  the JSON wire (`{"$header":"MS",…}`) used by Nyathena and LemmyAO, via the
-  [aolib-go](https://github.com/AO-Underground/aolib/tree/main/go) library. The
-  client auto-detects the wire per frame and answers the server in kind.
-- **Full pairing** — two characters with offsets, flip and z-order, fetched in
-  parallel so a paired message costs the same wall-clock as a solo one.
-- **Looks the way you want** — AsyncAO themes (a folder in `themes/` with an
-  `asyncao_theme.ini`, or an imported `.aotheme` file; plain AO2 themes are not
-  supported), chrome colour presets
-  including eye-friendly **Soft Dark** and **Warm**, plus optional visual FX:
-  shout punch, chatbox tint, outlines & shadows, vignette / scanlines / grain,
-  animated chat text and inline emoji.
-- **Accessible by default** — colour emoji, broad Unicode + CJK font fallback,
-  an **OpenDyslexic** font option, adjustable UI scale, and desktop toasts.
-- **Audio that obeys you** — master + per-channel volume with *per-server* and
-  *per-character* mixing, per-channel and per-SFX mute, an **SFX picker + browser**
-  (preview and saved favourites) on the IC bar, callword alerts on a dedicated
-  channel, and a cross-server **jukebox** for the `/play` links DJs share.
-- **Plays well with others** — sprite styles, animated text and
-  inline emoji ride a side-channel that **degrades gracefully** on stock
-  AO2/webAO clients. Export a scene to **MP4/WebM**, or a replay to a **comic
-  strip**.
-- **Mod & CM tools** — a standalone Mod/CM dashboard with an **area-grouped roster
-  and character icons**, single or **bulk** ban/kick with a live command preview,
-  reason templates and a session audit log — speaking each server family's syntax.
-- **Server list & local mode** — save any server (public or
-  private) and put them in order, connect by `ip:port` / `url:port` / `ws(s)://`, or turn
-  streaming off entirely and read from local AO2 asset folders.
-- **Discord Rich Presence (optional, no DLL)** — show server, character,
-  showname and area on your profile, with per-field privacy toggles. On by
-  default, turned off in Settings → Discord, and **pure-Go IPC** — no DLL, no Discord dependency, and a closed
-  Discord never blocks launch. See [docs/DISCORD.md](docs/DISCORD.md)
-  and [BUILDING.md](BUILDING.md).
-- **Quality-of-life everything** — a non-blocking **floating Extras box**, a live
-  **player list** that groups a `/gas` by area and jumps you there on a click,
-  name colours, instant replay, a scene timeline, sprite
-  preview on hover, custom window size + borderless fullscreen (F11), and much
-  more. See [docs/FEATURES.md](docs/FEATURES.md) for the full inventory.
+- **Streaming.** Art, sounds and music load while you play, and songs play while they download. Your own AO2
+  folders and packages are used first.
+- **Themes in HTML and CSS.** A theme decides what the client looks like and which panels there are. Copy one and
+  change it: what you save shows at once. The guide comes with every theme and is
+  [here](src/app/themes/guide/README.md) as well.
+- **Several servers and characters at once**, each in a tab of its own.
+- **Pairing**, and on servers that have them groups of more than two, with commentary and a wide court.
+- **Wardrobe**: favourite characters with folders and nicknames, together with character select.
+- **Logs and demos**: search what was said, watch a visit again and save it as a video.
+- **Character styles and animated text** that other AsyncAO players see.
+- **Evidence, judge controls, areas, player list and moderation**, and help with the commands of servers that
+  list theirs.
+- **Discord presence**, if you turn it on. See [docs/DISCORD.md](docs/DISCORD.md).
 
-## Quick start
+AsyncAO speaks both wire formats of AO2, the classic one and JSON. It connects over WebSocket only (`ws://` and
+`wss://`); the server list says which servers are too old for that.
 
-**Download the latest [release](https://github.com/SyntaxNyah/AsyncAO/releases)** —
-on Windows grab `asyncao-windows-x86_64-bundle.zip` (unzip, run `asyncao.exe`),
-on Linux the `.AppImage` (`chmod +x`, run), on macOS (Apple Silicon)
-`asyncao-macos-bundle-arm64.tar.gz` (`tar -xzf` unpacks the binary and its
-`lib/` flat into the current folder, then run `./asyncao-macos-arm64` — the
-bundled `lib/` beside it makes it self-contained, no Homebrew required). On macOS
-a downloaded build is quarantined, so run `xattr -dr com.apple.quarantine .` in
-the extracted folder once (clears the per-library Gatekeeper prompts), then
-right-click → Open on the first launch; each tarball's `INSTALL.txt` spells this
-out. Prefer Homebrew and a smaller download? Grab
-`asyncao-macos-homebrew-arm64.tar.gz`, run `brew install sdl3 sdl3_ttf sdl3_mixer
-webp libavif opus opusfile`, and it uses those libraries instead of a bundled `lib/`.
-After the first install AsyncAO keeps itself up to date in place. Prefer to build from source? See **[BUILDING.md](BUILDING.md)** for the
-detailed per-OS guide.
+## Install
 
-```text
-asyncao                 # open the lobby
-asyncao -server ws://my.private.server:50001
-asyncao -debug          # pprof on localhost:6060
-```
+Packages are on the [release page](https://github.com/SyntaxNyah/AsyncAO/releases). Those of this client have
+version 2.9.9 or higher; 2.9.9 is the preview of version 3.
+
+| System | File | How |
+|---|---|---|
+| Windows 10 (1809 or newer) and 11 | `asyncao-windows-x86_64-bundle.zip` | Unpack the whole folder, start `asyncao.exe` |
+| Linux: Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 or newer | `AsyncAO-linux-x86_64.AppImage` | `chmod +x`, then start it |
+| Any Linux with Flatpak | `AsyncAO-linux-x86_64.flatpak` | `flatpak install --user` with the file |
+| macOS 14.4 or newer, Apple Silicon | `AsyncAO-macos.dmg` | Drag it to Applications. The first time, macOS may ask you to allow it under Privacy & Security |
+
+On Windows and as an AppImage AsyncAO updates itself. For macOS and Flatpak, download the new version.
+
+AsyncAO 2 updates to this client on Windows and macOS like to any other version. **There is no way back**, and your
+settings do not come along. To only try it, unpack it into a new folder. What happens to its files is in
+[Where your data is](docs/user/config-location.md#after-asyncao-2). `asyncao-macos-bundle-arm64.tar.gz` is only for that.
+
+To build it yourself, see [BUILDING.md](BUILDING.md).
 
 ## Documentation
 
-| Doc | What's in it |
+| For players | |
 |---|---|
-| [BUILDING.md](BUILDING.md) | Step-by-step build guide (Windows/Linux/macOS) |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Thread model, cache tiers, pipelines |
-| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Tuning, PGO capture, profiling |
-| [docs/adr/0001-zero-fallback-by-default.md](docs/adr/0001-zero-fallback-by-default.md) | Why zero fallbacks |
-| [docs/PROTOCOL.md](docs/PROTOCOL.md) | The AO2 wire protocol as implemented |
-| [docs/DISCORD.md](docs/DISCORD.md) | Discord Rich Presence: setup, privacy, building without it |
-| [docs/user/lobby.md](docs/user/lobby.md) | Server list, connecting by address, character select |
-| [docs/user/themes.md](docs/user/themes.md) | Where themes go, what they can set, and the `asyncao_ic_*` keys for placing IC controls |
-| [docs/user/asset-preferences.md](docs/user/asset-preferences.md) | Format settings guide |
-| [docs/user/pairing.md](docs/user/pairing.md) | Pairing guide |
-| [docs/user/music.md](docs/user/music.md) | Music fade, sync, and custom loop points |
-| [docs/user/local-assets.md](docs/user/local-assets.md) | No-streaming legacy mode |
+| [Server list and characters](docs/user/lobby.md) | Joining, saved servers, connecting by address, character select |
+| [Your own files](docs/user/local-assets.md) | Folders, packages and extra asset hosts |
+| [Pairing](docs/user/pairing.md) | Pairs and groups |
+| [Music](docs/user/music.md) | Fades and loop points |
+| [Where your data is](docs/user/config-location.md) | Settings, logs and cache |
+| [Making a theme](src/app/themes/guide/README.md) | The guide, with pictures |
 
-## Roadmap
-
-Planned, not yet built but future expansions:
-
-- **Eventual mobile support** — native Android / iOS binaries.
-- Dedicated built in theme builder so people can easily make AsyncAO themes by importing images, fonts, colours and exporting them for later. Encourages people to stop relying on QT based themes, while making the proccess streamlined and easy for anyone.
+| For developers | |
+|---|---|
+| [BUILDING.md](BUILDING.md) | Building, options, modules and packages |
+| [RULES.md](RULES.md) | The C++ rules |
+| [CSS.md](CSS.md) | The CSS that themes can use |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | The AO2 protocol as implemented |
+| [docs/RELEASING.md](docs/RELEASING.md) | CI and releases |
 
 ## Credits
 
@@ -147,13 +84,13 @@ of their work and follows their protocol and conventions:
   contributor — the canonical client whose protocol semantics AsyncAO mirrors
 - **[webAO](https://github.com/AttorneyOnline/webAO)** — the asset-URL
   conventions over HTTP come from their work
-- **[AO-SDL](https://github.com/AttorneyOnline/AO-SDL)** — the SDL2 rendering
-  model reference
+- **[AO-SDL](https://github.com/AttorneyOnline/AO-SDL)** — the rendering model of
+  AsyncAO 1 and 2 followed theirs
 - **[KFO](https://github.com/Killing-Fever-Online)** — [Crystalwarrior](https://github.com/Crystalwarrior) and the entire KFO community for helping direct updates, extensive bug testing and pushing the client to it's limits.
 - The whole AO community at [aceattorneyonline.com](https://aceattorneyonline.com)
-- **[aolib-go](https://github.com/AO-Underground/aolib/tree/main/go)** — the AO2
-  wire-protocol library (FantaCode **and** JSON) that AsyncAO now uses for every
-  packet encode/decode. Created by **OmniTroid**, co-authored with **SyntaxNyah**.
+- **[aolib](https://github.com/AO-Underground/aolib)** — the AO2 wire-protocol
+  library (FantaCode **and** JSON) that AsyncAO uses for every packet. Created by
+  **OmniTroid**, co-authored with **SyntaxNyah**.
 
 ### Beta testers
 
@@ -177,7 +114,7 @@ Meet **Mayo** (shown at the top), AsyncAO's mascot and app icon. The client was
 almost called **"MayAO"** (Maya + AO), but became **AsyncAO** — we wanted more
 Maya representation, since the AO2 client only ever showed Phoenix and Edgeworth.
 So the mascot is Mayo: inspired by **Maya Fey** from *Ace Attorney*, with the
-**Go gopher's** blue palette (AsyncAO is written in Go).
+**Go gopher's** blue palette (AsyncAO was first written in Go).
 
 Art **commissioned by Nyah** and illustrated by
 **[hlenbchan](https://www.instagram.com/hlenbchan2)** (Instagram
@@ -193,37 +130,14 @@ Thank you everyone for spending the time to read this.
 
 ## License & free software
 
-AsyncAO is **free software**, licensed under the **[GNU AGPL v3](LICENSE)** — and
-it's free *all the way down*. **Every dependency is open-source under an
-AGPL-v3-compatible licence**, with no proprietary or licence-incompatible pieces:
+AsyncAO is **free software**, licensed under the **[GNU GPL v3](LICENSE) or later**. Every library it uses is open source
+under a licence that fits the GPL v3: Qt and FFmpeg (LGPL), aolib (MIT), QtKeychain, QtApng, libwebp and PCRE2
+(BSD), LLVM's libc++ (Apache-2.0 with the LLVM exception), and FreeType, HarfBuzz, libpng, zlib and libjpeg-turbo
+under their own. The fonts Inter and OpenDyslexic are under the SIL OFL 1.1.
+**The full list: [docs/THIRD-PARTY-LICENSES.md](docs/THIRD-PARTY-LICENSES.md).**
 
-- **Go libraries** — ISC ([coder/websocket](https://github.com/coder/websocket)),
-  MIT ([aolib](https://github.com/AO-Underground/aolib/tree/main/go),
-  [xxhash](https://github.com/cespare/xxhash)), Apache-2.0
-  ([jsonschema](https://github.com/santhosh-tekuri/jsonschema)), BSD-3
-  ([kettek/apng](https://github.com/kettek/apng) and the
-  `golang.org/x/*` libraries), and MPL-2.0
-  ([hashicorp/golang-lru](https://github.com/hashicorp/golang-lru)).
-- **Bundled engine** — zlib ([SDL3](https://www.libsdl.org) / SDL3_ttf / SDL3_mixer);
-  BSD ([libwebp](https://chromium.googlesource.com/webm/libwebp),
-  [libavif](https://github.com/AOMediaCodec/libavif) + dav1d/aom,
-  [Opus/Ogg](https://xiph.org), WavPack, stb_vorbis); MIT / public-domain (qoa,
-  dr_mp3, dr_flac); the [FreeType](https://freetype.org),
-  [HarfBuzz](https://harfbuzz.github.io), [libpng](https://www.libpng.org) and
-  [zlib](https://zlib.net) licences; LGPL (GLib, gettext — used as separate
-  DLLs); and the GCC runtime under its **Runtime Library Exception**.
-- **Font** — [OpenDyslexic](https://opendyslexic.org), SIL OFL 1.1.
+The protocol follows the GPLv3 [AO2-Client](https://github.com/AttorneyOnline/AO2-Client).
 
-MPL-2.0, LGPL and the GCC exception are all AGPL-compatible, so the whole stack is
-genuinely libre. The protocol comes from the GPLv3
-[AO2-Client](https://github.com/AttorneyOnline/AO2-Client), reimplemented
-clean-room in Go (protocols aren't copyrightable, and GPLv3 is AGPLv3-compatible
-regardless). **Full per-dependency list with licences & links:
-[docs/THIRD-PARTY-LICENSES.md](docs/THIRD-PARTY-LICENSES.md).**
-
-**Copyright © 2026 SyntaxNyah and the AsyncAO contributors.** Because AsyncAO and
-all of its dependencies are AGPL-v3-compatible free software, it may be freely
-redistributed — **including binary GitHub releases** — in full compliance with
-the AGPL v3 and every dependency's licence. Binary releases should ship the
-third-party licence notices listed above alongside the [LICENSE](LICENSE) and a
-link to this source. See the [NOTICE](NOTICE) file for the short version.
+**Copyright © 2026 SyntaxNyah.** You may redistribute AsyncAO, also as a binary, under
+the GPL v3. Include the licence notices of the libraries and a link to this source; the packages have them already.
+See [NOTICE](NOTICE) for the short version.

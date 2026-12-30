@@ -1,0 +1,31 @@
+.hotkeys {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 8px;
+
+  .hotkey { width: 100%; padding: 10px 12px; background-color: var(--inset); border: 1px solid var(--line); border-radius: var(--radius); animation: appear 160ms ease-out; }
+  .hotkey.waiting { border-color: var(--accent); }
+  .hotkey-head { display: flex; align-items: center; gap: 12px; }
+  .hotkey-head .close { margin-left: auto; }
+  .hotkey-key { min-width: 140px; font-weight: 700; }
+  .waiting .hotkey-key { border-color: var(--accent); color: var(--accent); }
+  .hotkey-problem { font-size: 13px; color: var(--danger); }
+  .hotkey-step { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .hotkey-number { width: 20px; flex-shrink: 0; text-align: right; color: var(--dim); }
+  .hotkey-step select { width: 230px; flex-shrink: 0; }
+  .hotkey-text { flex: 1; min-width: 0; }
+  .hotkey-text input { width: 100%; }
+  .close.off { visibility: hidden; }
+  .hotkey-more { width: 120px; margin: 8px 0 0 28px; }
+  .hotkey-button-line { display: flex; align-items: center; gap: 8px; margin: 8px 0 0 28px; color: var(--soft); }
+  .hotkey-button-line input { width: 230px; }
+}
+/* The buttons of hotkeys in the courtroom, over everything but its menus and messages. */
+.hotkey-buttons {
+  position: fixed; left: 4px; top: 3px; right: 4px; bottom: 4px; z-index: 5; pointer-events: none;
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 32px 4px 0;
+  .hotkey-button {
+    flex-shrink: 0; max-width: 200px; height: 24px; padding: 0 10px; line-height: 22px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: auto; cursor: pointer;
+    font-size: 13px; color: var(--text); background-color: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  }
+  .hotkey-button.placed { position: absolute; }
+  .hotkey-button:hover { background-color: var(--raised); border-color: var(--accent); }
+}
