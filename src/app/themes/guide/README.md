@@ -3353,14 +3353,19 @@ what](#what-lies-over-what).
 
 ### What a theme cannot do yet
 
-- **Bring its own sounds.** `sound=` plays sounds of the server only.
-- **Bring its own shouts and effects.** The bubbles, the speed lines and the effects come from the character or the
-  server. *Witness testimony* and *Guilty* are yours, when you take the `announced.picture` lines out of
-  `modules/court-state.html`.
-- **Give long names another picture of its own chatbox.** `chatmed` and `chatbig` work for the chatboxes that characters
-  bring. For yours, give the name a background of its own, which grows with the text.
-- **Draw letters without smooth edges** (`_sharp`).
-- **Make letters grow with the window by themselves.** Sizes in `vw` or `vh` do: `--message-size: 2.8vh`.
+AO2 can do these, and AsyncAO cannot:
+
+| Missing | In AO2 | Until then |
+|---|---|---|
+| Sounds of the theme | `courtroom_sounds.ini`, `sounds/` | `sound=` and `click-sound=` play sounds that the server has |
+| Shouts of the theme: bubbles and their sounds | `holdit_bubble`, `objection_bubble` … | They come from the character or the server |
+| Speed lines and effects of the theme | `defense_speedlines`, `effects/` | They come from the character or the server. *Witness testimony* and *Guilty* can be yours: take the `announced.picture` lines out of `modules/court-state.html` |
+| A wider picture of the theme's own chatbox for long names | `chatmed`, `chatbig`, `showname_extra_width` | Give the name a background of its own, which grows with the text. Chatboxes that characters bring have their wider pictures |
+| Letters without smooth edges | `showname_sharp`, `message_sharp` … | Nothing |
+| Hints under the mouse with one attribute | Every button has one | The hint in [Recipes for AO2 pictures](#recipes-for-ao2-pictures) |
+| Not hearing when somebody calls a moderator | `guard` | Turn the volume down |
+
+Letters do not grow with the window by themselves, in AO2 neither. Sizes in `vw` or `vh` do: `--message-size: 2.8vh`.
 
 ## Good habits
 
