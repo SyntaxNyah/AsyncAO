@@ -3,7 +3,7 @@
 What changed, newest first. The notes of a release are its section here.
 Everything up to v2.3 is about AsyncAO 1 and 2, which were written in Go.
 
-## v2.9.9-rc.2 - 2026-12-29
+## v2.9.9-rc.2 - 2026-12-30
 
 ### ⚠️ Coming from AsyncAO 2? There is no way back
 - **This is a different program and still a preview.** Once it is installed over AsyncAO 2, it will never offer you an
